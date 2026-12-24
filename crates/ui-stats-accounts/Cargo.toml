@@ -143,6 +143,7 @@ dioxus-ssr.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 # For the example page around the usage dashboard, whose header has a button for a window of its own.
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
+js-sys.workspace = true
 kangentic-port-fixtures.workspace = true
 
 [dev-dependencies.web-sys]

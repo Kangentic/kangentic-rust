@@ -10,7 +10,8 @@ import { I18nProvider } from '@lingui/react';
 import '../../../../src/renderer/index.css';
 import { activateLocale } from '../../../../src/renderer/i18n';
 import { StatsDashboardBody } from '../../../../src/renderer/components/stats/StatsDashboardBody';
-import { DASHBOARDS, fill } from '../../fixtures/record/dashboard';
+import { fill } from '../../fixtures/record/dashboard';
+import { DASHBOARDS } from '../../fixtures/record/dashboard-cases';
 
 const shown = DASHBOARDS[Number(new URLSearchParams(location.search).get('case') ?? 0)];
 if (!shown) throw new Error('no such case');

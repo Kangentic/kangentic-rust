@@ -7,6 +7,7 @@ mod quiet_window;
 mod settings_live;
 mod settings_panel;
 mod settings_pieces;
+mod stage;
 #[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
 mod window_app;
 
@@ -75,6 +76,10 @@ fn app() -> Element {
         Page {
             name: "login",
             show: Login,
+        },
+        Page {
+            name: "walks",
+            show: stage::Walks,
         },
     ];
     rsx! {

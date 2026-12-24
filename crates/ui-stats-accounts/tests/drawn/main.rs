@@ -16,6 +16,7 @@ mod dashboard;
 mod pieces;
 #[path = "../../examples/pages/quiet_window.rs"]
 mod quiet_window;
+mod saving;
 mod screens;
 #[path = "../../examples/pages/settings_panel.rs"]
 mod settings_panel;

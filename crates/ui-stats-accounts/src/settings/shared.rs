@@ -242,6 +242,8 @@ pub fn SettingTextInput(
         let (typed, field) = (Rc::clone(&typed), field.clone());
         move |value: &String| {
             typed.borrow_mut().committed.clone_from(value);
+            // Kept from the original: a field that has the keyboard keeps its old text even when nothing was typed,
+            // so leaving it saves that text over the change from outside.
             let is_typing = field.get().is_some() && page::focused() == field.get();
             if !is_typing && *draft.peek() != *value {
                 typed.borrow_mut().draft.clone_from(value);

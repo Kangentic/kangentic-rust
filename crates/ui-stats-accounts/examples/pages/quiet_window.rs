@@ -1,7 +1,8 @@
 //! A window whose main process knows nothing but what a page gives it. The tests use it too.
 
 use std::cell::{Cell, RefCell};
-use std::future::{poll_fn, ready};
+use std::collections::HashMap;
+use std::future::{pending, poll_fn, ready};
 use std::rc::Rc;
 use std::task::{Poll, Waker};
 
@@ -19,12 +20,15 @@ use kangentic_ui_stores::accounts::{Accounts, AccountsWindow};
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
 use kangentic_ui_stores::features::FeatureWindow;
 use kangentic_ui_stores::ids::IdWindow;
-use kangentic_ui_stores::projects::{ProjectWindow, Projects};
+use kangentic_ui_stores::projects::{ProjectWindow, Projects, ProjectsState};
 use kangentic_ui_stores::toasts::Toasts;
 use kangentic_ui_stores::usage_dashboard::{UsageDashboard, UsageDashboardWindow};
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
 use kangentic_ui_stores::{Store, Subscription};
 use kangentic_ui_stores_board::screen::Screens;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
 
 /// A sign-in without a program behind it.
 #[derive(Clone, Default)]
@@ -38,6 +42,29 @@ pub struct LoginTalk {
     pub terminal: Rc<RefCell<Option<HearLoginOutput>>>,
 }
 
+/// An answer of a walk, so many milliseconds after it was asked for.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Given {
+    #[serde(default)]
+    after: i32,
+    #[serde(flatten)]
+    says: Says,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+enum Says {
+    Ok { ok: Value },
+    Error { error: String },
+}
+
+/// What a walk makes the main process say, by the names of `ElectronAPI`, and what that was asked.
+#[derive(Default)]
+pub struct Talk {
+    pub says: RefCell<HashMap<String, Given>>,
+    pub asked: RefCell<Vec<(&'static str, Value)>>,
+}
+
 /// What the main process of a page answers.
 #[derive(Clone, Default)]
 pub struct Answers {
@@ -45,10 +72,15 @@ pub struct Answers {
     pub config: AppConfig,
     pub agents: Vec<AgentDetectionInfo>,
     pub login: LoginTalk,
+    /// With it, what a walk can answer comes from here.
+    pub talk: Option<Rc<Talk>>,
+    /// The clock, which stands without it.
+    pub now: Option<Rc<dyn Fn() -> i64>>,
 }
 
 pub struct QuietWindow {
     screens: Screens,
+    projects: Store<ProjectsState>,
     answers: Answers,
     ids: Cell<u32>,
 }
@@ -65,12 +97,12 @@ fn answered<T: 'static>(answer: T) -> Answer<T> {
     Box::pin(ready(Ok(answer)))
 }
 
-/// Answers after the page has drawn once without it, as a real main process does. Where there is no page it answers
-/// at once.
-fn answered_later<T: 'static>(answer: T) -> Answer<T> {
+/// Answers so many milliseconds later, when the page has drawn without it, as a real main process does. Where there
+/// is no page it answers at once.
+fn answered_later<T: 'static>(milliseconds: i32, answer: Result<T, CaughtError>) -> Answer<T> {
     let waiting = Rc::new(RefCell::new(None::<Waker>));
     let is_due = Rc::new(Cell::new(false));
-    let timeout = Timeout::new(20, {
+    let timeout = Timeout::new(milliseconds, {
         let (waiting, is_due) = (waiting.clone(), is_due.clone());
         move || {
             is_due.set(true);
@@ -88,7 +120,7 @@ fn answered_later<T: 'static>(answer: T) -> Answer<T> {
             Poll::Pending
         })
         .await;
-        Ok(answer)
+        answer
     })
 }
 
@@ -105,17 +137,48 @@ macro_rules! quiet {
     };
 }
 
+impl QuietWindow {
+    fn note(&self, name: &'static str, told: Value) {
+        if let Some(talk) = &self.answers.talk {
+            talk.asked.borrow_mut().push((name, told));
+        }
+    }
+
+    /// Asks what a walk says, where a walk plays. What it has no answer for waits for good.
+    fn ask<T: DeserializeOwned + 'static>(&self, name: &'static str, asked: Value) -> Option<Answer<T>> {
+        let talk = self.answers.talk.as_ref()?;
+        talk.asked.borrow_mut().push((name, asked));
+        let Some(given) = talk.says.borrow().get(name).cloned() else {
+            return Some(Box::pin(pending()));
+        };
+        let answer = match given.says {
+            Says::Ok { ok } => serde_json::from_value(ok).map_err(|error| error.to_string()),
+            Says::Error { error } => Err(error),
+        };
+        let answer = answer.map_err(|message| CaughtError {
+            name: Some("Error".to_owned()),
+            message,
+            ..CaughtError::default()
+        });
+        Some(answered_later(given.after, answer))
+    }
+}
+
 impl Window for QuietWindow {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
         self.screens.spawn(work);
     }
 
     fn now(&self) -> i64 {
-        0
+        self.answers.now.as_ref().map_or(0, |now| now())
     }
 
     fn current_project(&self) -> Option<OpenProject> {
-        None
+        let project = self.projects.get().current_project.clone()?;
+        Some(OpenProject {
+            id: project.id.clone(),
+            path: project.path.clone(),
+        })
     }
 
     fn describe_error(&self, error: &CaughtError) -> String {
@@ -129,13 +192,16 @@ impl Window for QuietWindow {
         }
     }
 
+    fn report_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+        self.note("report", json!([area, operation]));
+    }
+
     fn as_sentence(&self, reason: &str) -> String {
         reason.to_owned()
     }
 
     quiet! {
         fn add_toast(Toast);
-        fn report_failure(&'static str, &'static str, &CaughtError);
     }
 }
 
@@ -147,7 +213,9 @@ impl IdWindow for QuietWindow {
 }
 
 impl FeatureWindow for QuietWindow {
-    fn track_feature_used(&self, _: &'static str) {}
+    fn track_feature_used(&self, feature: &'static str) {
+        self.note("analytics.trackFeatureUsed", json!([feature]));
+    }
 }
 
 impl ConfigWindow for QuietWindow {
@@ -160,14 +228,23 @@ impl ConfigWindow for QuietWindow {
     }
 
     fn agents(&self, _: Option<bool>) -> Answer<Vec<AgentDetectionInfo>> {
+        self.note("agents.list", json!([]));
         answered(self.answers.agents.clone())
     }
 
+    fn set_project_overrides(&self, path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult> {
+        let asked = json!([path, overrides]);
+        let answer = self.ask("config.setProjectOverridesByPath", asked);
+        answer.unwrap_or_else(failed)
+    }
+
+    fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
+        self.ask("config.set", json!([patch])).unwrap_or_else(failed)
+    }
+
     quiet! {
-        fn set_config(&ConfigPatch) -> Answer<ConfigSetResult>;
         fn set_config_now(&ConfigPatch);
         fn project_overrides(&str) -> Answer<Option<ConfigPatch>>;
-        fn set_project_overrides(&str, &ConfigPatch) -> Answer<ConfigSetResult>;
         fn save_design_guide(&DesignGuideEdit) -> Answer<ConfigSetResult>;
         fn app_version() -> Answer<String>;
         fn detect_git(Option<bool>) -> Answer<GitDetectResult>;
@@ -179,15 +256,20 @@ impl ConfigWindow for QuietWindow {
 }
 
 impl UsageDashboardWindow for QuietWindow {
-    /// The same numbers for every range and scope.
+    /// The same numbers for every range and scope, or what a walk says.
     fn dashboard_stats(
         &self,
-        _: &UsageStatsScope,
-        _: &OrUnknown<UsageTimePeriod>,
-        _: Option<UsageDayDrill>,
-        _: Option<UsageCustomWindow>,
+        scope: &UsageStatsScope,
+        period: &OrUnknown<UsageTimePeriod>,
+        drill: Option<UsageDayDrill>,
+        custom_window: Option<UsageCustomWindow>,
     ) -> Answer<UsageDashboardStats> {
-        self.answers.stats.clone().map_or_else(failed, answered_later)
+        let asked = json!([scope, period, drill, custom_window]);
+        if let Some(answer) = self.ask("usage.getDashboardStats", asked) {
+            return answer;
+        }
+        let stats = self.answers.stats.clone();
+        stats.map_or_else(failed, |stats| answered_later(20, Ok(stats)))
     }
 }
 
@@ -303,11 +385,14 @@ impl SettingsWindow for QuietWindow {
         answered(combos.iter().map(probe).collect())
     }
 
+    fn track_feature_used(&self, feature: &'static str) {
+        self.note("analytics.trackFeatureUsed", json!([feature]));
+    }
+
     quiet! {
         fn available_shells() -> Answer<Vec<ShellGetAvailableResultItem>>;
         fn available_fonts() -> Answer<Vec<String>>;
         fn apply_prompt_change(&str, &BoardPromptChange) -> Answer<BoardPromptChangeResult>;
-        fn track_feature_used(&'static str);
     }
 }
 
@@ -317,15 +402,17 @@ pub fn quiet_app(answers: Answers) -> StatsAccountsApp {
 }
 
 pub fn quiet_app_with(answers: Answers, open: Rc<dyn OpenParts>) -> StatsAccountsApp {
+    let projects = Store::<ProjectsState>::default();
     let window = Rc::new(QuietWindow {
         screens: Screens::here(),
+        projects: projects.clone(),
         answers,
         ids: Cell::default(),
     });
     let configs = Configs::new(Store::default(), window.clone());
     StatsAccountsApp::new(StatsAccountsParts {
         dashboard: UsageDashboard::new(Store::default(), window.clone(), configs.clone()),
-        projects: Projects::new(Store::default(), window.clone(), configs.clone()),
+        projects: Projects::new(projects, window.clone(), configs.clone()),
         sessions: Store::default(),
         accounts: Accounts::new(Store::default(), window.clone()),
         toasts: Toasts::new(Store::default(), window.clone(), configs.clone()),

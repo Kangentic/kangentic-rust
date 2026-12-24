@@ -5184,6 +5184,7 @@ dependencies = [
  "futures-util",
  "indexmap",
  "jiff",
+ "js-sys",
  "kangentic-artifact-viewer",
  "kangentic-i18n",
  "kangentic-port-fixtures",
