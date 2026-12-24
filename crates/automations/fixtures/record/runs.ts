@@ -20,7 +20,7 @@ import { scenarios, type Call, type Log, type Methods } from './steps';
 import { column, row, task } from './values';
 
 /** What a part of the app does when it is asked. Without one it answers nothing at once. */
-interface Reply {
+export interface Reply {
   value?: unknown;
   fails?: string;
   as?: 'retry' | 'permanent' | 'timeout' | 'paste';
@@ -67,7 +67,7 @@ interface Group {
 }
 
 /** The first column of every new project. The runs' own ids start at 8. */
-const RAN = '00000000-0000-4000-8000-000000000001';
+export const RAN = '00000000-0000-4000-8000-000000000001';
 const TASK = `INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at) VALUES ('task', 'T', 1, '${RAN}', 0, 't', 't')`;
 
 const failure = ({ fails = '', as, retryAfter }: Reply): Error => {
@@ -79,7 +79,7 @@ const failure = ({ fails = '', as, retryAfter }: Reply): Error => {
 };
 
 /** The parts of the app: each is written down when it is asked, and answers what the world says. */
-function parts(world: World, log: Log) {
+export function parts(world: { replies?: Record<string, Reply[]> }, log: Log) {
   const replies = structuredClone(world.replies ?? {});
   return async (part: string, values: unknown[], signal?: AbortSignal): Promise<unknown> => {
     log([part, ...values]);
@@ -95,7 +95,7 @@ function parts(world: World, log: Log) {
   };
 }
 
-function database(sql: string[] = [], hasColumns = true) {
+export function database(sql: string[] = [], hasColumns = true) {
   const db = new Database(':memory:');
   runProjectMigrations(db);
   if (!hasColumns) db.pragma('foreign_keys = OFF');
@@ -104,13 +104,13 @@ function database(sql: string[] = [], hasColumns = true) {
   return db;
 }
 
-const reports = (log: Log, reporter: object, ...said: unknown[]) => {
+export const reports = (log: Log, reporter: object, ...said: unknown[]) => {
   Object.assign(reporter, {
     report: (error: Error, details: { tags: unknown; detailTags?: unknown }) => { log(['report', ...said, error.name, error.message, details.tags, details.detailTags ?? {}]); return true; },
   });
 };
 
-const mapOf = <Item>(members: Record<string, Item> | undefined) => (members ? new Map(Object.entries(members)) : undefined);
+export const mapOf = <Item>(members: Record<string, Item> | undefined) => (members ? new Map(Object.entries(members)) : undefined);
 
 function app(world: World, log: Log): Methods {
   const ask = parts(world, log);

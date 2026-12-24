@@ -33,6 +33,8 @@ function runner<World>(app: (world: World, log: Log) => Methods) {
     mock.timers.reset();
     mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: Date.parse(NOW) });
     let events: unknown[] = [];
+    // What calls answered, by the number of the call.
+    let answers: Array<[number, unknown]> = [];
     const log: Log = (event) => { events.push(sorted(JSON.parse(JSON.stringify(sorted(event))))); };
     const methods = app(world, log);
     const recorded: unknown[] = [];
@@ -40,10 +42,12 @@ function runner<World>(app: (world: World, log: Log) => Methods) {
     let broken: unknown;
     for (const [index, [method, ...values]] of calls.entries()) {
       events = [];
-      const answered = (answer: unknown) => { log(answer === undefined || answer === null ? ['done', index] : ['answer', index, answer]); };
+      answers = [];
+      const say = (event: unknown[]) => { answers.push([index, sorted(JSON.parse(JSON.stringify(sorted(event))))]); };
+      const answered = (answer: unknown) => { say(answer === undefined || answer === null ? ['done', index] : ['answer', index, answer]); };
       const failed = (error: unknown) => {
         if (isOurs(error)) broken ??= error;
-        log(['threw', index, textOf(error)]);
+        say(['threw', index, textOf(error)]);
       };
       if (method === 'tick') mock.timers.tick(Number(values[0]));
       else {
@@ -57,7 +61,8 @@ function runner<World>(app: (world: World, log: Log) => Methods) {
       }
       await settle();
       if (broken) throw broken;
-      recorded.push(events);
+      // Which of two promises settles first is Node's own order, so the answers come last.
+      recorded.push([...events, ...answers.sort(([left], [right]) => left - right).map(([, event]) => event)]);
     }
     // What it still asks from here on belongs to no call.
     events = [];

@@ -48,16 +48,21 @@ use crate::*;
 /// What a part of the app does when it is asked.
 #[derive(Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-struct Reply {
+pub(super) struct Reply {
     value: Value,
     fails: Option<String>,
     r#as: Option<String>,
     retry_after: Option<f64>,
     after: Option<f64>,
     heeds: bool,
+    code: Option<String>,
+    stage: Option<String>,
+    before: bool,
+    detail: Option<String>,
+    sender: Option<String>,
 }
 
-type Replies = HashMap<String, VecDeque<Reply>>;
+pub(super) type Replies = HashMap<String, VecDeque<Reply>>;
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -108,25 +113,32 @@ struct GivenGroup {
 
 /// An error of the paste engine, which another task ports.
 #[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-struct PasteFailure(String);
+#[error("{message}")]
+struct PasteFailure {
+    message: String,
+    /// What the paste engine says of it.
+    detail: Option<String>,
+    /// What the user who sent it reads.
+    sender: Option<String>,
+    wrote_nothing: bool,
+}
 
 /// The parts of the app: each is written down when it is asked, and answers what the world says.
 #[derive(Clone)]
-struct Parts {
+pub(super) struct Parts {
     bench: Rc<Bench>,
     replies: Rc<RefCell<Replies>>,
 }
 
 impl Parts {
-    fn new(bench: &Rc<Bench>, replies: Replies) -> Self {
+    pub(super) fn new(bench: &Rc<Bench>, replies: Replies) -> Self {
         Self {
             bench: bench.clone(),
             replies: Rc::new(RefCell::new(replies)),
         }
     }
 
-    fn ask(
+    pub(super) fn ask(
         &self,
         part: &str,
         values: impl IntoIterator<Item = Value>,
@@ -172,7 +184,23 @@ impl Parts {
                     .into(),
                     Some("permanent") => AutomationError::Permanent(message).into(),
                     Some("timeout") => AutomationError::Timeout(message).into(),
-                    Some("paste") => PasteFailure(message).into(),
+                    Some("paste") => {
+                        let detail = "The message was pasted, but the agent showed no sign of taking it.";
+                        PasteFailure {
+                            message,
+                            detail: Some(detail.to_owned()),
+                            sender: None,
+                            wrote_nothing: false,
+                        }
+                        .into()
+                    }
+                    None if reply.code.is_some() => PasteFailure {
+                        message,
+                        detail: reply.detail,
+                        sender: reply.sender,
+                        wrote_nothing: reply.before || reply.stage.as_deref() == Some("writing"),
+                    }
+                    .into(),
                     _ => message.into(),
                 }),
             }
@@ -215,8 +243,16 @@ impl Reports for Parts {
 
 impl PasteErrors for Parts {
     fn user_facing_detail(&self, error: &(dyn Error + 'static)) -> Option<String> {
-        let is_paste = error.is::<PasteFailure>();
-        is_paste.then(|| "The message was pasted, but the agent showed no sign of taking it.".to_owned())
+        error.downcast_ref::<PasteFailure>()?.detail.clone()
+    }
+
+    fn wrote_nothing(&self, error: &(dyn Error + 'static)) -> bool {
+        let paste = error.downcast_ref::<PasteFailure>();
+        paste.is_some_and(|error| error.wrote_nothing)
+    }
+
+    fn sender_message(&self, error: &(dyn Error + 'static)) -> Option<String> {
+        error.downcast_ref::<PasteFailure>()?.sender.clone()
     }
 }
 
@@ -377,7 +413,7 @@ fn fake_host(script: Arc<Mutex<Option<Script>>>) -> OffMain {
 const TASK: &str = "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at)
     VALUES ('task', 'T', 1, '00000000-0000-4000-8000-000000000001', 0, 't', 't')";
 
-fn database(stamps: &dyn kangentic_database::Stamps, statements: &[String]) -> Rc<Connection> {
+pub(super) fn database(stamps: &dyn kangentic_database::Stamps, statements: &[String]) -> Rc<Connection> {
     let connection = project_in_memory(stamps).unwrap();
     connection.execute_batch(TASK).unwrap();
     for statement in statements {
@@ -390,8 +426,15 @@ fn rows_of(connection: &Connection) -> Value {
     let columns =
         "id, automation_id, automation_name, type, trigger, status, detail, attempts, condition_met,
         condition_reason, final_line_met, final_line_reason, background_call_id";
-    let query = format!("SELECT {columns} FROM automation_runs ORDER BY rowid");
-    let mut statement = connection.prepare(&query).unwrap();
+    query(
+        connection,
+        &format!("SELECT {columns} FROM automation_runs ORDER BY rowid"),
+    )
+}
+
+/// The rows of a query, by the names of their columns.
+pub(super) fn query(connection: &Connection, sql: &str) -> Value {
+    let mut statement = connection.prepare(sql).unwrap();
     let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
     let rows = statement.query_map([], |row| {
         let member = |(index, name): (usize, &String)| {
@@ -417,7 +460,7 @@ struct App {
 }
 
 /// The arguments of an injection report, as the original's own field says them.
-fn report_of(value: &Value) -> InjectionReport {
+pub(super) fn report_of(value: &Value) -> InjectionReport {
     InjectionReport {
         session_id: value["sessionId"].as_str().unwrap().to_owned(),
         outcome: serde_json::from_value(value["outcome"].clone()).unwrap(),
@@ -676,7 +719,7 @@ impl App {
 }
 
 /// A number as JavaScript writes it, without `.0`.
-fn whole(value: f64) -> Value {
+pub(super) fn whole(value: f64) -> Value {
     json!(kangentic_shared_types::Number::new(value))
 }
 

@@ -5,7 +5,7 @@
 //! between two lines unless there is an `await` between them. One thread owns it all, with one
 //! [`Timers`](kangentic_activity_tracking::Timers).
 //!
-//! **What another part of the app does** is a trait in [`app`], one for each part.
+//! **What another part of the app does** is a trait in [`app`] or [`turn_app`], one for each part.
 
 mod abort;
 mod adapter;
@@ -13,11 +13,13 @@ pub mod adapters;
 pub mod app;
 mod automation_agent;
 mod background_calls;
+pub mod changes_comments;
 mod column_message;
 mod condition_check;
 mod condition_prompt;
 mod errors;
 mod first_message_gate;
+pub mod held_messages;
 mod interpolate;
 mod js;
 mod move_message_outcome;
@@ -30,6 +32,8 @@ mod runner;
 mod sent_message_runs;
 mod started;
 mod stopped_mark;
+pub mod turn_app;
+pub mod turn_end;
 
 #[cfg(test)]
 mod tests;

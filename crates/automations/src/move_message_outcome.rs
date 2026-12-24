@@ -1,9 +1,9 @@
 //! `turn-end/move-message-outcome.ts`: what the run of a Move to column row says about its message.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// What came of the message a row sent along with a move.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum MoveMessageOutcome {
     Delivered,

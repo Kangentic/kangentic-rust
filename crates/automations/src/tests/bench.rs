@@ -2,6 +2,7 @@
 //! `fixtures/record/steps.ts` has the same for the original.
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,6 +61,8 @@ pub(super) struct Bench {
     jobs: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     has_new: Cell<bool>,
     log: RefCell<Vec<Value>>,
+    /// What calls answered, by the number of the call.
+    answers: RefCell<BTreeMap<usize, Value>>,
 }
 
 impl Background for Bench {
@@ -87,6 +90,8 @@ impl Stamps for Bench {
 pub(super) enum Answer {
     /// `undefined`, at once.
     Nothing,
+    /// At once.
+    Now(Result<Value, Failure>),
     Later(LocalBoxFuture<'static, Result<Value, Failure>>),
 }
 
@@ -138,12 +143,17 @@ impl Bench {
             jobs: RefCell::default(),
             has_new: Cell::new(false),
             log: RefCell::default(),
+            answers: RefCell::default(),
         })
     }
 
     /// Adds to the list of what was asked.
     pub(super) fn log(&self, event: Value) {
         self.log.borrow_mut().push(sorted(event));
+    }
+
+    fn answered(&self, call: usize, event: Value) {
+        self.answers.borrow_mut().insert(call, sorted(event));
     }
 
     /// Lets everything that can go on do so.
@@ -186,28 +196,27 @@ pub(super) fn replay<World: DeserializeOwned, App>(
         let app = app(&bench, case.argument(0));
         let mut recorded = Vec::new();
         for (index, step) in case.argument::<Vec<Vec<Value>>>(1).iter().enumerate() {
-            let answered = move |value: Value| match value {
-                Value::Null => json!(["done", index]),
-                value => json!(["answer", index, value]),
+            let ended = move |result: Result<Value, Failure>| match result {
+                Ok(Value::Null) => json!(["done", index]),
+                Ok(value) => json!(["answer", index, value]),
+                Err(error) => json!(["threw", index, error.to_string()]),
             };
             let values = Values(&step[1..]);
             match step[0].as_str().unwrap() {
                 "tick" => bench.tick(values.get(0)),
                 method => match call(&app, method, &values) {
                     Answer::Nothing => {}
+                    Answer::Now(result) => bench.answered(index, ended(result)),
                     Answer::Later(work) => {
                         let log = bench.clone();
-                        bench.spawn(Box::pin(async move {
-                            log.log(match work.await {
-                                Ok(value) => answered(value),
-                                Err(error) => json!(["threw", index, error.to_string()]),
-                            });
-                        }));
+                        bench.spawn(Box::pin(async move { log.answered(index, ended(work.await)) }));
                     }
                 },
             }
             bench.settle();
-            recorded.push(Value::Array(bench.log.take()));
+            let mut events = bench.log.take();
+            events.extend(bench.answers.take().into_values());
+            recorded.push(Value::Array(events));
         }
         case.assert_returns(&recorded);
     }

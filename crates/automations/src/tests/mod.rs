@@ -2,8 +2,10 @@
 
 mod agent;
 mod bench;
+mod messages;
 mod rules;
 mod runs;
+mod terminal;
 
 use std::cell::Cell;
 use std::error::Error;

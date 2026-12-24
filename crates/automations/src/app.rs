@@ -172,6 +172,13 @@ pub trait ErrorFacts {
 pub trait PasteErrors {
     /// `userFacingDetailOf`: a plain sentence for a paste that failed, and `None` for any other error.
     fn user_facing_detail(&self, error: &(dyn Error + 'static)) -> Option<String>;
+
+    /// Whether the paste failed before anything of it was written: `beforeWrite`, or held in the stage `writing`.
+    fn wrote_nothing(&self, error: &(dyn Error + 'static)) -> bool;
+
+    /// `translatePasteSubmitError`: what the user who sent it reads. `None` for an error that is no
+    /// `PasteSubmitError`.
+    fn sender_message(&self, error: &(dyn Error + 'static)) -> Option<String>;
 }
 
 /// How the typing of a message ended.
