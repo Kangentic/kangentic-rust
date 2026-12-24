@@ -252,7 +252,7 @@ function main(argv) {
   }
   if (missing.length > 0) {
     console.error(`port-api: found no public ${missing.join(', ')} in ${crate}. Without a name, the script lists what it finds. A name a macro makes up is not in it: search crates/${crate}/src.`);
-    process.exit(1);
+    if (missing.length === names.length) process.exit(1);
   }
 }
 
