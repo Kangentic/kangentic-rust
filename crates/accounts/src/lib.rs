@@ -2,6 +2,8 @@
 //!
 //! - [`identity`] says which row of the list a login belongs to, and [`order`] which account runs next.
 //! - [`env`](mod@env), [`key_file`] and [`move_notice`] are what a session gets from its account.
+//! - [`folder`] makes the home an account's CLI uses, and [`home_record`] keeps what it was made from.
+//!   [`inherited_home`] sorts out the homes the app was started with.
 //! - [`task_switch`] moves one running task to the account an agent asked for.
 //! - [`session_move`] moves every running session of an agent, [`order_follow`] asks for that when the first
 //!   account changes, and [`continuation`] when a session meets its limit.
@@ -18,7 +20,10 @@ mod background;
 pub mod config_changed;
 pub mod continuation;
 pub mod env;
+pub mod folder;
+pub mod home_record;
 pub mod identity;
+pub mod inherited_home;
 pub mod key_file;
 pub mod listed_agents;
 pub mod login;

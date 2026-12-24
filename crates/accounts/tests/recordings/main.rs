@@ -3,6 +3,11 @@
 #![expect(clippy::unwrap_used, reason = "helpers of the tests below")]
 
 mod continuation;
+#[path = "../../../agent-launch/tests/recordings/fake_disk.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
+mod fake_disk;
+mod folder;
+mod links;
 mod lists;
 mod login;
 mod order_follow;
