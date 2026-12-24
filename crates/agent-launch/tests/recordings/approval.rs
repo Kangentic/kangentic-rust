@@ -1,0 +1,195 @@
+use kangentic_agent_launch::board_prompts::*;
+use kangentic_agent_launch::plan_approval::*;
+use kangentic_agent_launch::running_work::*;
+use kangentic_shared_types::{Number, OrUnknown, PermissionMode, PlanApproval};
+use proptest::prelude::*;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::{assert_constant, each_case};
+
+#[test]
+fn judges_what_the_owner_said() {
+    each_case("judge-owner-replies", |case| {
+        let replies: Vec<OwnerReply> = case.argument(0);
+        let display_ids: Vec<Number> = case.argument(1);
+        let asked_ids: Vec<Number> = case.argument(2);
+        case.assert_returns(&judge_owner_replies(&replies, &display_ids, &asked_ids));
+    });
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "lowercase")]
+enum Step {
+    Add {
+        session: String,
+        conversation: String,
+        tasks: Vec<ApprovalTask>,
+        at: i64,
+    },
+    Find {
+        session: String,
+        conversation: String,
+        tasks: Vec<ApprovalTask>,
+    },
+    Use {
+        ask: usize,
+        tasks: Vec<ApprovalTask>,
+    },
+    Retain {
+        sessions: Vec<String>,
+    },
+}
+
+fn view(ask: &PendingAsk) -> Value {
+    json!({
+        "ask": ask.marker.parse::<usize>().unwrap(),
+        "conversation": ask.agent_session_id,
+        "tasks": ask.tasks.values().collect::<Vec<_>>(),
+        "askedIds": ask.asked_ids,
+        "answered": ask.answered,
+        "lastAddedAt": ask.last_added_at,
+    })
+}
+
+#[test]
+fn keeps_the_questions_that_wait() {
+    assert_constant("ask-join-window", &ASK_JOIN_WINDOW_MS);
+    each_case("pending-asks", |case| {
+        let mut asks = PendingAsks::default();
+        let mut given = 0;
+        let mut run = |step: Step| match step {
+            Step::Add {
+                session,
+                conversation,
+                tasks,
+                at,
+            } => {
+                let ask = asks.add(&session, &conversation, &tasks, at, || {
+                    given += 1;
+                    (given - 1).to_string()
+                });
+                assert_eq!(asks.with_marker(&ask.marker), Some(&ask));
+                view(&ask)
+            }
+            Step::Find {
+                session,
+                conversation,
+                tasks,
+            } => asks
+                .find(&session, &conversation, &tasks)
+                .map_or(Value::Null, view),
+            Step::Use { ask, tasks } => {
+                asks.use_answer(&ask.to_string(), &tasks);
+                Value::Null
+            }
+            Step::Retain { sessions } => {
+                asks.retain(|session| sessions.iter().any(|live| live == session));
+                Value::Null
+            }
+        };
+        let steps: Vec<Step> = case.argument(0);
+        case.assert_returns(&steps.into_iter().map(&mut run).collect::<Vec<_>>());
+    });
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Decision {
+    agent_can_approve: bool,
+    automations_disabled: bool,
+    bypass_available: bool,
+    column: Column,
+    workflow_task_value: Option<OrUnknown<PlanApproval>>,
+    target: Option<DecisionColumn>,
+    task_permission_mode: Option<StoredMode>,
+    global_permission_mode: StoredMode,
+}
+
+#[derive(Deserialize)]
+struct Column {
+    name: String,
+    permission_mode: Option<StoredMode>,
+    plan_approval: OrUnknown<PlanApproval>,
+}
+
+/// `resolveEffectivePermissionMode`, which another crate ports.
+fn effective_mode(task: Option<&StoredMode>, lane: Option<&StoredMode>, global: &StoredMode) -> StoredMode {
+    let plan = lane.filter(|mode| **mode == PermissionMode::Plan);
+    plan.or(task).or(lane).unwrap_or(global).clone()
+}
+
+#[test]
+fn decides_on_a_plan() {
+    each_case("plan-approval-decision", |case| {
+        let decision: Decision = case.argument(0);
+        let input = PlanApprovalDecisionInput {
+            agent_can_approve: decision.agent_can_approve,
+            automations_disabled: decision.automations_disabled,
+            bypass_available: decision.bypass_available,
+            column: DecisionColumn {
+                name: decision.column.name,
+                permission_mode: decision.column.permission_mode,
+            },
+            column_plan_approval: decision.column.plan_approval,
+            workflow_task_value: decision.workflow_task_value,
+            target: decision.target,
+            task_permission_mode: decision.task_permission_mode,
+            global_permission_mode: decision.global_permission_mode,
+        };
+        case.assert_returns(&resolve_plan_approval_decision(&input, effective_mode));
+    });
+}
+
+#[test]
+fn starts_a_planning_agent_that_can_bypass() {
+    each_case("plan-spawn-needs-bypass", |case| {
+        let mode: Option<StoredMode> = case.argument(0);
+        let answer: Option<String> = case.argument(2);
+        let spawns = PlanApprovalSpawns::new();
+        if answer.as_deref() != Some("none") {
+            spawns.set_mode_resolver(move |project_id, task_id| {
+                assert_eq!((project_id, task_id), ("p1", "task-1"));
+                match answer.as_deref() {
+                    Some("throws") => Err("no such project".to_owned()),
+                    answer => Ok(answer.map(StoredMode::from_text)),
+                }
+            });
+        }
+        case.assert_returns(&spawns.needs_bypass(mode.as_ref(), case.argument(1), "p1", "task-1"));
+    });
+}
+
+#[test]
+fn remembers_the_sessions_it_may_approve_for() {
+    let spawns = PlanApprovalSpawns::new();
+    let session = SpawnedSession {
+        session_dir: "/mock/sessions/s1".to_owned(),
+        bypass_available: true,
+    };
+    spawns.note("s1", session.clone());
+    assert_eq!(spawns.get("s1"), Some(session));
+    spawns.forget("s1");
+    assert_eq!(spawns.get("s1"), None);
+}
+
+#[test]
+fn knows_the_icons() {
+    assert_constant("icon-name-max-chars", &ICON_NAME_MAX_CHARS);
+    each_case("is-known-icon-name", |case| {
+        case.assert_returns(&is_known_icon_name(&case.argument::<String>(0)));
+    });
+    each_case("closest-icon-names", |case| {
+        case.assert_returns(&closest_icon_names(&case.argument::<String>(0), case.argument(1)));
+    });
+}
+
+proptest! {
+    #[test]
+    fn only_a_yes_approves(text in "[a-z0-9# ,é]{0,12}") {
+        let reply = OwnerReply::Message { text: text.clone(), shown: "This resets #7".to_owned() };
+        let seven = [Number::new(7.0)];
+        let verdict = judge_owner_replies(&[reply], &seven, &seven);
+        prop_assert!(verdict != ReplyVerdict::Approved || text.trim().starts_with("yes"));
+    }
+}

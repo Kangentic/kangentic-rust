@@ -5,6 +5,9 @@
 //! - [`conversation`] reads what an agent wrote: the message trail, the tail of a transcript, a page of it.
 //! - [`terminal`] reads what an agent shows: its status records, its status bar, its first screens and last lines.
 //! - [`launch`] settles how an agent starts.
+//! - [`answer`] reads what an agent answers to one question of the app, and [`terminal_namer`] asks for a name.
+//! - [`plan_approval`] and [`running_work`] stand in for the owner, or ask the owner.
+//! - [`board_prompts`] and [`issue_links`] are what a user adds to a board and a task.
 //!
 //! A fact of one agent comes in as a small struct or a closure, never as the adapter itself, which a later
 //! crate owns. Where the original keeps a value for the whole app, such as [`launch::SummarizeSlots`], the app
@@ -14,10 +17,16 @@
 
 mod js;
 
+pub mod answer;
+pub mod board_prompts;
 pub mod bounded;
 pub mod conversation;
 pub mod css;
+pub mod issue_links;
 pub mod launch;
+pub mod plan_approval;
 pub mod prompt;
+pub mod running_work;
 pub mod terminal;
+pub mod terminal_namer;
 pub mod text;

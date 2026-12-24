@@ -2,6 +2,7 @@
 
 mod budget;
 mod recap;
+mod task_vars;
 mod template;
 mod workflow_xml;
 mod xml;
@@ -10,6 +11,9 @@ pub use budget::{INLINE_PROMPT_BUDGET, KeptPart, command_line_length, fit_comman
 pub use recap::{
     ExpiredConversationRecapInput, ExpiredConversationRecapSources, NoRecapSources, RecapGitState, RecapMode,
     RecapTask, build_expired_conversation_recap,
+};
+pub use task_vars::{
+    RemoteAgentPaths, TaskVarsHost, TaskVarsInput, TemplateMove, resolve_task_template_vars,
 };
 pub use template::{TemplateVars, interpolate_task_template, interpolate_template};
 pub use workflow_xml::{

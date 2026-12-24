@@ -7,7 +7,7 @@ use regress::{Match, Regex};
 use serde_json::Value;
 
 pub(crate) use kangentic_shared_domain::js::{
-    is_space, join_spaces, length, stringify, trim, trim_end, trim_start,
+    in_property_order, is_space, join_spaces, length, stringify, trim, trim_end, trim_start,
 };
 
 /// `text.slice(0, count)`. Half an emoji at the cut becomes U+FFFD, which is one unit long as well, so every

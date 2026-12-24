@@ -2,11 +2,16 @@
 
 #![expect(clippy::unwrap_used, reason = "helpers of the tests below")]
 
+mod answer;
+mod approval;
 mod conversation;
 mod css;
+mod issues;
 mod launch;
 mod prompt;
+mod task_vars;
 mod terminal;
+mod terminal_namer;
 
 use std::future::Future;
 
