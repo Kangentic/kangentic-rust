@@ -504,7 +504,8 @@ fn RuleCard(
             onchange: toggle,
             disabled: false,
             aria_label: title.clone(),
-            test_id: format!("{test_id}-switch"),
+            read_only: false,
+            test_id: Some(format!("{test_id}-switch")),
             disabled_reason: None,
         })
     });

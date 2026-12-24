@@ -79,8 +79,10 @@ pub struct ToggleSwitchField {
     pub checked: bool,
     pub onchange: EventHandler<bool>,
     pub disabled: bool,
+    /// Says that the value is real, and not one that cannot be had. `disabled` is what stops a click.
+    pub read_only: bool,
     pub aria_label: String,
-    pub test_id: String,
+    pub test_id: Option<String>,
     /// Its tip while it is disabled.
     pub disabled_reason: Option<String>,
 }

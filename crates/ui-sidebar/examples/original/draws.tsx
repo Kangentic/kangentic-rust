@@ -7,6 +7,8 @@ import { Bot, Zap } from 'lucide-react';
 import { AddAutomationPicker } from '../../../../src/renderer/components/dialogs/board-manager/AddAutomationPicker';
 import { moveRow, replaceRow, setEnabled, type AutomationDraft } from '../../../../src/renderer/components/dialogs/board-manager/automation-drafts';
 import { AutomationsPane } from '../../../../src/renderer/components/dialogs/board-manager/AutomationsPane';
+import { ALL_COLUMNS_ID, ColumnRail, type RailRow } from '../../../../src/renderer/components/dialogs/board-manager/ColumnRail';
+import { ColumnsOverview, type OverviewRow } from '../../../../src/renderer/components/dialogs/board-manager/ColumnsOverview';
 import { EditAutomationDialog, FirstMessageDialog, type AutomationTemplatePickerProps } from '../../../../src/renderer/components/dialogs/board-manager/EditAutomationDialog';
 import { AutomationIcon, AutomationMarks } from '../../../../src/renderer/components/dialogs/board-manager/automation-icons';
 import { DisabledSectionNotice, GroupHeading, SECTION_FULL_SPAN, SECTION_GRID_CLASS, SectionCard, SettingField } from '../../../../src/renderer/components/dialogs/board-manager/form-layout';
@@ -15,6 +17,7 @@ import { ProfileBar } from '../../../../src/renderer/components/dialogs/board-ma
 import { ProfileNameDialog } from '../../../../src/renderer/components/dialogs/board-manager/ProfileNameDialog';
 import { TextMatchPatternsTip } from '../../../../src/renderer/components/dialogs/board-manager/TextMatchPatternsTip';
 import { TemplateVariablePicker } from '../../../../src/renderer/components/TemplateVariablePicker';
+import { IsolatedIcon } from '../../../../src/renderer/components/IsolatedBadge';
 import { ProjectSidebar } from '../../../../src/renderer/components/sidebar/ProjectSidebar';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
@@ -193,9 +196,39 @@ function AddAutomation({ props, tell }: { props: Props; tell: Tell }) {
   );
 }
 
+function Rail({ props, tell }: { props: Props; tell: Tell }) {
+  const [rows, setRows] = useState(props.rows as RailRow[]);
+  const [activeId, setActiveId] = useState(props.activeId as string);
+  return (
+    <div style={{ display: 'flex', height: 420 }}>
+      <ColumnRail
+        rows={rows}
+        activeId={activeId}
+        onSelect={(id) => { tell('select')(id); setActiveId(id); }}
+        onSelectOverview={() => { tell('overview')(); setActiveId(ALL_COLUMNS_ID); }}
+        onReorder={(order) => { tell('reorder')(order); setRows(order.map((id) => rows.find((row) => row.id === id)!)); }}
+        onAddColumn={() => tell('add')()}
+        profileBar={props.bar === true ? <p>Profile</p> : undefined}
+        structureLocked={props.locked === true}
+      />
+    </div>
+  );
+}
+
+function Overview({ props, tell }: { props: Props; tell: Tell }) {
+  const rows = (props.rows as (OverviewRow & { isIsolated?: boolean })[]).map(({ isIsolated, ...row }) => (isIsolated ? { ...row, session: { ...row.session, icon: <IsolatedIcon size={14} /> } } : row));
+  return (
+    <div style={{ display: 'flex', height: 420 }}>
+      <ColumnsOverview rows={rows} onSelect={tell('select')} />
+    </div>
+  );
+}
+
 export const DRAWS: Record<string, (given: { props: Props; tell: Tell }) => ReactNode> = {
   addAutomation: AddAutomation,
   automations: Automations,
+  columnRail: Rail,
+  columnsOverview: Overview,
   editAutomation: EditAutomation,
   firstMessage: FirstMessage,
   layout: Layout,

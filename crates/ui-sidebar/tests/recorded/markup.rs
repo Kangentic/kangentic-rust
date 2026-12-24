@@ -43,7 +43,8 @@ fn Shows(given: Given) -> Element {
         })
     });
     given.app.provide();
-    provide_drag_help(Rc::new(Help));
+    let help = use_hook(|| Rc::new(Help::follow()));
+    provide_drag_help(help);
     let tell = use_callback(|_| {});
     rsx! {
         Draw { name: given.name, props: given.props, tell }

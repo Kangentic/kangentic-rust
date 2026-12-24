@@ -1,18 +1,23 @@
 //! The components a walk can draw, and how a walk's state gets into their stores: `examples/original/draws.tsx`.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_content::automations::describe::{AutomationRowMark, AutomationRowMarkKind};
 use kangentic_shared_types::{AutomationTaskFilter, AutomationTrigger, Number, Swimlane};
 use kangentic_ui_common::column_picker::ColumnPickerChoice;
-use kangentic_ui_common::page::use_element_ref;
+use kangentic_ui_common::page::{self, Listener, use_element_ref};
 use kangentic_ui_common::swimlane_icons::ColumnIcon;
-use kangentic_ui_common::tab_focus::tab_focus;
+use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_helpers_board::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
     sortable_role_description,
 };
+use kangentic_ui_helpers_text::intent_keyboard_sensor::{
+    FocusOrigin, FocusOriginEvent, moves_focus_by_default, next_focus_origin,
+};
+use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
 use kangentic_ui_kit::icon::{BOT, ZAP};
 use kangentic_ui_sidebar::board_manager::add_automation_picker::{AddAutomationPicker, ColumnDrafts};
@@ -20,6 +25,10 @@ use kangentic_ui_sidebar::board_manager::automation_drafts::{AutomationDraft, mo
 use kangentic_ui_sidebar::board_manager::automation_icons::{AutomationIcon, AutomationMarks};
 use kangentic_ui_sidebar::board_manager::automations_pane::{
     AutomationMove, AutomationsPane, FirstMessageRowState,
+};
+use kangentic_ui_sidebar::board_manager::column_rail::{ALL_COLUMNS_ID, ColumnRail, RailRow};
+use kangentic_ui_sidebar::board_manager::columns_overview::{
+    ColumnsOverview, OverviewFlag, OverviewRow, OverviewValue,
 };
 use kangentic_ui_sidebar::board_manager::edit_automation_dialog::{
     EditAutomationDialog, FirstMessageDialog, FirstMessageEdit,
@@ -35,6 +44,8 @@ use kangentic_ui_sidebar::sidebar::project_sidebar::ProjectSidebar;
 use kangentic_ui_stores::Shared;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use wasm_bindgen::JsCast;
+use web_sys::{Element as WebElement, KeyboardEvent as WebKeyboardEvent};
 
 use super::FakeApp;
 
@@ -102,8 +113,56 @@ pub fn fill(app: &FakeApp, state: &Value) {
     });
 }
 
-/// What a drag says to a screen reader, as `crates/app` gives it.
-pub struct Help;
+type Focus = Rc<RefCell<FocusOrigin<WebElement>>>;
+
+/// What a drag says to a screen reader, and which elements the keyboard may pick up, as `crates/app` gives it.
+pub struct Help {
+    focus: Focus,
+    _listeners: Vec<Listener>,
+}
+
+fn hear(focus: &Focus, event: FocusOriginEvent<WebElement>) {
+    let origin = focus.take();
+    focus.replace(next_focus_origin(origin, event));
+}
+
+impl Help {
+    /// Follows the focus of the page for as long as it is kept.
+    pub fn follow() -> Self {
+        let focus = Focus::default();
+        let mut listeners = Vec::new();
+        if let Some(document) = page::document() {
+            let (keys, timers) = (Rc::clone(&focus), PageTimers::default());
+            listeners.push(Listener::capture(&document, "keydown", move |event| {
+                let Some(key) = event.dyn_ref::<WebKeyboardEvent>().map(WebKeyboardEvent::key) else {
+                    return;
+                };
+                let moves = moves_focus_by_default(&key);
+                hear(&keys, FocusOriginEvent::KeyDown { key });
+                if moves {
+                    let keys = Rc::clone(&keys);
+                    timers.set_timeout(
+                        0.0,
+                        Box::new(move || hear(&keys, FocusOriginEvent::PendingExpired)),
+                    );
+                }
+            }));
+            let moved = Rc::clone(&focus);
+            listeners.push(Listener::capture(&document, "focusin", move |event| {
+                let target = event.target().and_then(|target| target.dyn_into().ok());
+                hear(&moved, FocusOriginEvent::FocusIn { target });
+            }));
+            let pressed = Rc::clone(&focus);
+            listeners.push(Listener::capture(&document, "pointerdown", move |_| {
+                hear(&pressed, FocusOriginEvent::PointerDown);
+            }));
+        }
+        Self {
+            focus,
+            _listeners: listeners,
+        }
+    }
+}
 
 fn place(over: Option<&Over>) -> Option<DragOver> {
     over.map(|over| match &over.place {
@@ -133,8 +192,8 @@ impl DragHelp for Help {
         }
     }
 
-    fn reached_by_keyboard(&self, _: &web_sys::Element) -> bool {
-        tab_focus().focus_came_from_tab()
+    fn reached_by_keyboard(&self, element: &WebElement) -> bool {
+        self.focus.borrow().keyboard_focused.as_ref() == Some(element)
     }
 }
 
@@ -403,6 +462,116 @@ fn AddAutomation(tell: Tell, props: Rc<Value>) -> Element {
     }
 }
 
+fn rail_row(row: &Value) -> RailRow {
+    RailRow {
+        id: given(row, "id"),
+        name: given(row, "name"),
+        tab_name: given(row, "tabName"),
+        color: given(row, "color"),
+        icon: given(row, "icon"),
+        role: given(row, "role"),
+        dirty: given(row, "dirty"),
+        agent_override_label: given(row, "agentOverrideLabel"),
+        isolated: given(row, "isolated"),
+        automation_count: given(row, "automationCount"),
+    }
+}
+
+#[component]
+fn Rail(tell: Tell, props: Rc<Value>) -> Element {
+    let mut rows = use_signal(|| {
+        let rows: Vec<Value> = given(&props, "rows");
+        rows.iter().map(rail_row).collect::<Vec<_>>()
+    });
+    let mut active_id = use_signal(|| given::<String>(&props, "activeId"));
+    let has_bar: bool = given(&props, "bar");
+    rsx! {
+        div { style: "display:flex;height:420px",
+            ColumnRail {
+                rows: rows(),
+                active_id: active_id(),
+                onselect: move |id: String| {
+                    tell.call(("select", json!(id)));
+                    active_id.set(id);
+                },
+                onselectoverview: move |()| {
+                    tell.call(("overview", Value::Null));
+                    active_id.set(ALL_COLUMNS_ID.to_owned());
+                },
+                onreorder: move |order: Vec<String>| {
+                    tell.call(("reorder", json!(order)));
+                    let next = order.iter().filter_map(|id| rows.peek().iter().find(|row| row.id == *id).cloned());
+                    let next = next.collect();
+                    rows.set(next);
+                },
+                onaddcolumn: move |()| tell.call(("add", Value::Null)),
+                profile_bar: has_bar.then(|| rsx! {
+                    p { "Profile" }
+                }),
+                structure_locked: given::<bool>(&props, "locked"),
+            }
+        }
+    }
+}
+
+fn overview_value(row: &Value, name: &str) -> OverviewValue {
+    let value = &row[name];
+    OverviewValue {
+        label: given(value, "label"),
+        changed: given(value, "changed"),
+        applicable: given(value, "applicable"),
+        reason: given(value, "reason"),
+        tip: given(value, "tip"),
+        newer: given(value, "newer"),
+        is_isolated: name == "session" && given(row, "isIsolated"),
+    }
+}
+
+fn overview_flag(row: &Value, name: &str) -> OverviewFlag {
+    let flag = &row[name];
+    OverviewFlag {
+        on: given(flag, "on"),
+        applicable: given(flag, "applicable"),
+        reason: given(flag, "reason"),
+        aria_label: given(flag, "ariaLabel"),
+    }
+}
+
+fn overview_row(row: &Value) -> OverviewRow {
+    OverviewRow {
+        id: given(row, "id"),
+        name: given(row, "name"),
+        color: given(row, "color"),
+        icon: given(row, "icon"),
+        role: given(row, "role"),
+        dirty: given(row, "dirty"),
+        auto_spawn: overview_flag(row, "autoSpawn"),
+        agent: overview_value(row, "agent"),
+        model: overview_value(row, "model"),
+        effort: overview_value(row, "effort"),
+        permission: overview_value(row, "permission"),
+        handoff: overview_flag(row, "handoff"),
+        session: overview_value(row, "session"),
+        one_at_a_time: overview_flag(row, "oneAtATime"),
+        on_enter: overview_value(row, "onEnter"),
+        on_turn_end: overview_value(row, "onTurnEnd"),
+        on_exit: overview_value(row, "onExit"),
+    }
+}
+
+#[component]
+fn Overview(tell: Tell, props: Rc<Value>) -> Element {
+    let rows: Vec<Value> = given(&props, "rows");
+    rsx! {
+        div { style: "display:flex;height:420px",
+            ColumnsOverview {
+                rows: rows.iter().map(overview_row).collect::<Vec<_>>(),
+                onselect: move |id: String| tell.call(("select", json!(id))),
+            }
+        }
+    }
+}
+
 /// Every walk's component. Its page has given it all it asks for.
 #[component]
 pub fn Draw(name: String, props: Rc<Value>, tell: Tell) -> Element {
@@ -412,6 +581,12 @@ pub fn Draw(name: String, props: Rc<Value>, tell: Tell) -> Element {
         },
         "automations" => rsx! {
             Automations { props, tell }
+        },
+        "columnRail" => rsx! {
+            Rail { props, tell }
+        },
+        "columnsOverview" => rsx! {
+            Overview { props, tell }
         },
         "editAutomation" => rsx! {
             EditAutomation { props, tell }

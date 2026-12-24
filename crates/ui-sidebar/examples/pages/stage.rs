@@ -308,7 +308,8 @@ fn OneWalk(shown: Shown) -> Element {
         })
     });
     app.provide();
-    provide_drag_help(Rc::new(Help));
+    let help = use_hook(|| Rc::new(Help::follow()));
+    provide_drag_help(help);
     let window = app.dialogs.window.clone();
     let tell = use_callback(move |(name, value): (&'static str, Value)| {
         window.asked.borrow_mut().push(("told", json!([name, value])));

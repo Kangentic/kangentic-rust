@@ -150,6 +150,7 @@ impl Elsewhere for FakeElsewhere {
                 checked: field.checked,
                 onchange: field.onchange,
                 disabled: field.disabled,
+                read_only: field.read_only,
                 aria_label: field.aria_label,
                 test_id: field.test_id,
                 disabled_reason: field.disabled_reason,
@@ -163,8 +164,9 @@ fn FakeToggleSwitch(
     checked: bool,
     onchange: EventHandler<bool>,
     disabled: bool,
+    read_only: bool,
     aria_label: String,
-    test_id: String,
+    test_id: Option<String>,
     disabled_reason: Option<String>,
 ) -> Element {
     let track = if checked { "bg-accent" } else { "bg-edge-input" };
@@ -186,6 +188,7 @@ fn FakeToggleSwitch(
                     role: "switch",
                     "aria-checked": "{checked}",
                     "aria-label": aria_label.clone(),
+                    "aria-readonly": read_only.then_some("true"),
                     "data-testid": test_id.clone(),
                     disabled,
                     onclick: move |_| {

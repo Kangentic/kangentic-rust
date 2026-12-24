@@ -11,6 +11,8 @@ sources = [
     "src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx",
     "src/renderer/components/dialogs/board-manager/AutomationTypePicker.tsx",
     "src/renderer/components/dialogs/board-manager/AutomationsPane.tsx",
+    "src/renderer/components/dialogs/board-manager/ColumnRail.tsx",
+    "src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx",
     "src/renderer/components/dialogs/board-manager/ConditionList.tsx",
     "src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx",
     "src/renderer/components/dialogs/board-manager/PatternLinesField.tsx",

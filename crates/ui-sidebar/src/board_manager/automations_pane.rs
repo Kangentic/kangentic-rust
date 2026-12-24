@@ -340,8 +340,9 @@ fn AutomationRow(
         checked: draft.enabled && can_run,
         onchange: toggle,
         disabled: read_only || !can_run,
+        read_only: false,
         aria_label: t!("{name} enabled", name = &draft.name),
-        test_id: "column-automation-enabled".to_owned(),
+        test_id: Some("column-automation-enabled".to_owned()),
         disabled_reason: refusal,
     });
     rsx! {
@@ -449,8 +450,9 @@ fn FirstMessageRow(state: FirstMessageRowState, read_only: bool) -> Element {
         checked: state.enabled,
         onchange: state.ontoggle,
         disabled: read_only,
+        read_only: false,
         aria_label: t!("{name} enabled", name = &name),
-        test_id: "column-first-message-enabled".to_owned(),
+        test_id: Some("column-first-message-enabled".to_owned()),
         disabled_reason: None,
     });
     rsx! {

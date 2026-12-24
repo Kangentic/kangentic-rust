@@ -350,7 +350,10 @@ const panes: Walk[] = [
   pane('stops in its group', four, [...pick(1, [0, 60], [0, 400]), { up: true }, { wait: 300 }]),
   pane('gives a drag up', four, [...pick(0, [0, 70]), { key: 'Escape' }, { up: true }, { wait: 300 }]),
   pane('a lone row', [four[0], four[3]], [...pick(0, [0, 30]), { up: true }]),
-  pane('drags by the keyboard', four, [{ focus: 'column-automation-add' }, { key: 'Tab' }, { focus: 'column-automation-row' }, { key: ' ' }, { wait: 50 }, { key: 'ArrowDown' }, { wait: 300 }, { key: ' ' }, { wait: 300 }]),
+  pane('drags by the keyboard', four, [
+    { focus: 'column-automation-row' }, { key: ' ' }, { focus: 'column-automation-add' }, { tabTo: 'column-automation-row' }, { key: ' ' }, { wait: 50 }, { key: 'ArrowDown' }, { wait: 300 }, { key: ' ' }, { wait: 300 },
+    { tabTo: 'column-automation-row@1' }, { key: ' ' }, { wait: 50 }, { key: 'ArrowDown' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 },
+  ]),
   pane('drags in a short list', many, [...pick(1, [0, 60], [0, 100]), { wait: 2000 }, { up: true }, { wait: 300 }], { height: 300 }, { moves: true }),
 ];
 
@@ -366,4 +369,66 @@ const pickers: Walk[] = [
   picker('types it cannot run', { column: todo, otherColumns: others }, [{ click: 'column-automation-picker-type' }, { click: 'column-automation-picker-type@3' }]),
 ];
 
-export const walks: Walk[] = [...parts, ...dialogs, ...conditions, ...messages, ...panes, ...pickers, ...shown, ...search, ...menus, ...activity, ...drags];
+const tab = (name: string, more: object = {}) => ({
+  id: name.toLowerCase(), name, tabName: name, color: '#3b82f6', icon: null, role: null, dirty: false, agentOverrideLabel: null, isolated: false, automationCount: 0, ...more,
+});
+const tabs = [
+  tab('To Do', { role: 'todo', icon: 'layers' }), tab('Planning', { icon: 'map', color: '#a855f7', automationCount: 1 }),
+  tab('Executing', { agentOverrideLabel: 'Codex', isolated: true, automationCount: 3, dirty: true }), tab('Review', { name: 'A column whose name is too long for the rail', role: 'planning' }),
+  tab('Testing', { name: '', icon: 'no-such-icon', color: '#ef4444' }), tab('Done', { role: 'done', color: '#22c55e' }),
+];
+const grip = (index: number) => `css:[data-drag-handle]@${index}`;
+const rail = (name: string, props: object, steps: Step[] = []): Walk => small('columnRail', name, { rows: tabs, activeId: 'planning', ...props }, steps);
+const carry = (index: number, ...to: [number, number][]): Step[] => [{ down: grip(index) }, { moveTo: [0, 7] }, ...to.map((moveTo) => ({ moveTo }))];
+const rails: Walk[] = [
+  rail('columns', {}, [
+    { click: 'board-manager-tab-all' }, { click: 'board-manager-tab@2' }, { click: 'board-manager-add-column' }, { moveOn: 'css:[data-testid="board-manager-tab"] .lucide-bot' }, { wait: 500 }, { moveOn: 'isolated-icon' }, { wait: 500 },
+    { moveOn: 'board-manager-tab-automation' }, { wait: 500 }, { moveOn: 'board-manager-tab-automation@1' }, { wait: 500 }, { moveOn: grip(1) }, { wait: 500 },
+  ]),
+  rail('the arrows', { activeId: 'to do' }, [
+    { focus: 'board-manager-tab' }, { key: 'ArrowDown' }, { key: 'ArrowUp' }, { key: 'ArrowUp' }, { key: 'ArrowUp' }, { key: 'ArrowDown' }, { key: 'ArrowRight' }, { focus: grip(0) }, { key: 'ArrowDown' },
+  ]),
+  rail('a profile', { locked: true, bar: true }, [{ click: 'board-manager-tab@3' }]),
+  rail('a column that is gone', { activeId: 'gone', rows: tabs.slice(1) }, [{ focus: 'board-manager-tab' }, { key: 'ArrowDown' }]),
+  rail('drags down', {}, [...carry(0, [0, 40], [0, 80]), { up: true }, { wait: 300 }]),
+  rail('drags above To Do', {}, [...carry(2, [0, -60], [0, -200]), { up: true }, { wait: 300 }]),
+  rail('drags past Done', {}, [...carry(1, [0, 60], [20, 200]), { up: true }, { wait: 300 }]),
+  rail('gives a drag up', {}, [...carry(0, [0, 80]), { key: 'Escape' }, { up: true }, { wait: 300 }]),
+  rail('drags by the keyboard', {}, [
+    { focus: grip(1) }, { key: ' ' }, { focus: 'board-manager-tab-all' }, { tabTo: grip(1) }, { key: ' ' }, { wait: 50 }, { key: 'ArrowDown' }, { wait: 300 }, { key: 'ArrowDown' }, { wait: 300 }, { key: ' ' }, { wait: 300 },
+    { tabTo: grip(0) }, { key: ' ' }, { wait: 50 }, { key: 'ArrowDown' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 },
+  ]),
+];
+
+const set = (label: string, more: object = {}) => ({ label, changed: true, applicable: true, ...more });
+const unset = (label = 'Default') => ({ label, changed: false, applicable: true });
+const missing = (reason: string | undefined = 'Start an agent here is off.', label = '0') => ({ label, changed: false, applicable: false, reason });
+const turned = (on: boolean) => ({ on, applicable: true, ariaLabel: 'Start an agent here' });
+const noSwitch = (reason?: string) => ({ on: false, applicable: false, reason, ariaLabel: 'Start an agent here' });
+const inColumn = (name: string, more: object = {}) => ({
+  id: name.toLowerCase(), name, color: '#3b82f6', icon: null, role: null, dirty: false, autoSpawn: turned(true), agent: unset('Claude Code'), model: unset(), effort: unset(), permission: unset(), handoff: turned(false),
+  session: unset('Continue'), oneAtATime: turned(false), onEnter: { ...unset('0'), reason: '' }, onTurnEnd: { ...unset('0'), reason: '' }, onExit: { ...unset('0'), reason: '' }, ...more,
+});
+const off = (reason: string) => ({
+  agent: missing(reason, 'Claude Code'), model: missing(reason), effort: missing(reason), permission: missing(reason), handoff: noSwitch(reason), session: missing(reason), oneAtATime: noSwitch(reason),
+});
+const inColumns = [
+  inColumn('To Do', { role: 'todo', icon: 'layers', autoSpawn: noSwitch('No sessions.'), ...off('No sessions.'), onTurnEnd: missing('Nothing runs at a turn end in To Do.') }),
+  inColumn('Executing', {
+    dirty: true, icon: 'code', agent: set('Codex'), model: set('Opus 5', { tip: 'opus is claude-opus-5', newer: 'Opus 5.1' }), effort: set('high'), permission: set('Accept Edits (a name that is too long)'), handoff: turned(true),
+    session: set('Its own conversation'), isIsolated: true, oneAtATime: turned(true), onEnter: set('2', { reason: 'Notify, Script' }), onExit: set('1', { reason: 'Webhook' }),
+  }),
+  inColumn('Unknown', { name: '', icon: 'no-such-icon', role: 'planning', model: { ...unset('A model that is too long for its cell'), newer: 'Newer' } }), inColumn('Icon', { icon: 'no-such-icon', role: 'todo', color: '#ef4444' }),
+  inColumn('Quiet', { autoSpawn: turned(false), ...off('Start an agent here is off.'), onTurnEnd: missing(undefined) }), inColumn('Done', { role: 'done', color: '#22c55e', autoSpawn: noSwitch('No sessions.'), ...off('No sessions.') }),
+];
+const cell = (state: string, index: number): Step[] => [{ moveOn: `css:[data-state="${state}"]@${index}` }, { wait: 500 }];
+const overview = (name: string, rows: object[], steps: Step[] = [], more: Partial<Walk> = {}): Walk => small('columnsOverview', name, { rows }, steps, more);
+const overviews: Walk[] = [
+  overview('narrow', inColumns, [{ click: 'board-manager-overview-row@1' }, { click: 'css:[role="switch"]@1' }, ...cell('not-applicable', 0), ...cell('changed', 2)]),
+  overview('wide', inColumns, [
+    ...cell('changed', 2), ...cell('unchanged', 3), { moveOn: 'css:[data-overview-newer]' }, { wait: 500 }, { moveOn: 'css:[data-enter="2"] span' }, { wait: 500 }, { click: 'css:thead th@2' }, { click: 'board-manager-overview-row@4' },
+  ], { width: 1500 }),
+  overview('no columns', []),
+];
+
+export const walks: Walk[] = [...rails, ...overviews, ...parts, ...dialogs, ...conditions, ...messages, ...panes, ...pickers, ...shown, ...search, ...menus, ...activity, ...drags];
