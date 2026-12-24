@@ -3,6 +3,7 @@ import { AGENTS, LANES, project, reasons, running, session, task } from '../../.
 import type { State, Step, Walk } from '../../../../scripts/port-walk';
 import type { Task, WorkflowDetail, WorkflowTaskPlace, WorkflowViewTask } from '../../../../src/shared/types';
 import { detail, step, viewTask } from '../../fixtures/record/data';
+import { partWalks } from './part-walks';
 
 const HOME = 'project-1';
 const projects = { projects: [project()], currentProject: project() };
@@ -77,6 +78,8 @@ const hundred = Array.from({ length: 100 }, (_, index) => planned(`many-${index}
 const hundredLinks = hundred.slice(10).map((each, index): [string, string] => [`many-${index}`, each.key]);
 
 export const walks: Walk[] = [
+  ...partWalks,
+
   // What shows.
   canvas('a draft', { detail: draft() }),
   canvas('a draft with nothing in it', { detail: draft([], []) }),

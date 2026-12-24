@@ -1,12 +1,16 @@
 //! What the screens of this crate need of the rest of the app. Whoever draws one hands a [`WorkflowsApp`] to it with
 //! [`use_workflows_app_provider`], and the page of `ui-board`, which has most of the stores.
 
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_board::board_page::BoardPage;
+use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_helpers_text::minute_clock::MinuteClock;
 use kangentic_ui_stores::monitor::Monitor;
 use kangentic_ui_stores::updater::Updater;
 use kangentic_ui_windows::WindowManager;
@@ -22,13 +26,23 @@ pub struct WorkflowsParts {
     /// The task windows over the Workflows page: `window_managers().workflows`.
     pub windows: WindowManager,
     pub overlays: OverlayGate,
+    /// The clock that every label with a time in it shares.
+    pub minutes: Rc<MinuteClock>,
+    /// Since when each session is in the state it is in. The board has the same one.
+    pub reasons: Rc<ReasonStarts>,
     /// What crates own that are not ported yet.
     pub others: Rc<dyn WorkflowsOthers>,
 }
 
 /// The app, as these screens see it. A clone is the same one.
 #[derive(Clone)]
-pub struct WorkflowsApp(Rc<WorkflowsParts>);
+pub struct WorkflowsApp(Rc<Inner>);
+
+struct Inner {
+    parts: WorkflowsParts,
+    /// The windows that open with the task ready to edit.
+    pending_edits: RefCell<HashSet<String>>,
+}
 
 impl PartialEq for WorkflowsApp {
     fn eq(&self, other: &Self) -> bool {
@@ -40,14 +54,21 @@ impl Deref for WorkflowsApp {
     type Target = WorkflowsParts;
 
     fn deref(&self) -> &WorkflowsParts {
-        &self.0
+        &self.0.parts
     }
 }
 
 impl WorkflowsApp {
     #[must_use]
     pub fn new(parts: WorkflowsParts) -> Self {
-        Self(Rc::new(parts))
+        Self(Rc::new(Inner {
+            parts,
+            pending_edits: RefCell::default(),
+        }))
+    }
+
+    pub(crate) fn pending_edits(&self) -> &RefCell<HashSet<String>> {
+        &self.0.pending_edits
     }
 }
 

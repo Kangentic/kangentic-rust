@@ -1,0 +1,306 @@
+//! The app around a part of the Workflows page: that of the board's example, with stores for the workflows, the page,
+//! the monitor and the updates that a walk fills and answers.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
+use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
+use kangentic_artifact_viewer::bridge::messages::{monitor, task_detail_ownership, tasks};
+use kangentic_core_link::Failure;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::SerializedWorkspace;
+use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
+use kangentic_ui_common::outside::{use_outside, use_outside_provider};
+use kangentic_ui_common::page;
+use kangentic_ui_common::tab_focus::PageTimers;
+use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_helpers_board::page::Clock;
+use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_helpers_text::minute_clock::MinuteClock;
+use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
+use kangentic_ui_stores::monitor::Monitor;
+use kangentic_ui_stores::toasts::NewToast;
+use kangentic_ui_stores::updater::{Updater, UpdaterState};
+use kangentic_ui_stores::workflows::{Workflows, WorkflowsState};
+use kangentic_ui_stores::workflows_page::{WorkflowsPage, WorkflowsPageState, WorkflowsPageView};
+use kangentic_ui_stores_board::pop_out::app::{Pushes, use_pop_out_app_provider};
+use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
+use kangentic_ui_stores_board::{Store, Subscription};
+use kangentic_ui_windows::terminal::browser::BrowserWindow;
+use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
+use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
+use kangentic_ui_windows::{
+    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, WindowViews, WindowsApp,
+    WindowsHost, WindowsParts, use_windows_app_provider, window_managers,
+};
+use kangentic_ui_workflows::app::{WorkflowsApp, WorkflowsParts, use_workflows_app_provider};
+use kangentic_ui_workflows::open::WorkflowsOthers;
+use serde_json::{Value, json};
+
+use crate::app::main_process::MainProcess;
+use crate::app::read;
+use crate::outside::WalkOutside;
+use crate::quiet_app::quiet_app;
+use crate::window::WalkWindow;
+
+/// Puts the fields a walk names over those of a state.
+macro_rules! lay_over {
+    ($state:expr, $data:expr; $($field:ident $name:literal),* $(,)?) => {
+        for (name, value) in $data.as_object().into_iter().flatten() {
+            match name.as_str() {
+                $($name => $state.$field = read(value),)*
+                _ => tracing::error!(name, "nothing fills this"),
+            }
+        }
+    };
+}
+
+pub fn fill_workflows(state: &mut WorkflowsState, data: &Value) {
+    lay_over!(state, data;
+        project_id "projectId", summaries "summaries", entries "entries", entries_loaded "entriesLoaded",
+        entries_load_failed "entriesLoadFailed", superseded_by "supersededBy", view_project_id "viewProjectId",
+        selected_workflow_id "selectedWorkflowId", detail "detail", selected_task_key "selectedTaskKey",
+        home_summaries "homeSummaries", agent_unavailable "agentUnavailable",
+        agent_setup_needed "agentSetupNeeded", agent_starts_on_request "agentStartsOnRequest",
+        agent_pane_session_id "agentPaneSessionId", agent_pane_collapsed "agentPaneCollapsed");
+}
+
+pub fn fill_workflows_page(state: &mut WorkflowsPageState, data: &Value) {
+    let mut data = data.clone();
+    if let Some(view) = data.as_object_mut().and_then(|data| data.remove("view")) {
+        state.view = if view["kind"] == json!("workflow") {
+            WorkflowsPageView::Workflow {
+                home_project_id: read(&view["homeProjectId"]),
+                workflow_id: read(&view["workflowId"]),
+            }
+        } else {
+            WorkflowsPageView::List
+        };
+    }
+    lay_over!(state, data; page_open "pageOpen", origin "origin");
+}
+
+pub fn fill_updater(state: &mut UpdaterState, data: &Value) {
+    lay_over!(state, data;
+        status "status", page_open "pageOpen", history "history", expanded_versions "expandedVersions",
+        checking "checking", landing "landing", previous_version "previousVersion");
+}
+
+/// The time of the walks, which stands still.
+struct Still(i64);
+
+impl Clock for Still {
+    fn now(&self) -> i64 {
+        self.0
+    }
+}
+
+struct Others;
+
+impl WorkflowsOthers for Others {}
+
+struct Host {
+    page: BoardPage,
+}
+
+impl WindowsHost for Host {
+    fn now(&self) -> i64 {
+        self.page.window.now()
+    }
+
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        self.page.window.spawn(work);
+    }
+
+    fn add_toast(&self, toast: NewToast) {
+        self.page.toasts.add_toast(toast);
+    }
+
+    fn report_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+        self.page.window.report_failure(area, operation, error);
+    }
+
+    fn open_project(&self, _: &str) {}
+
+    fn load_archived_tasks(&self) -> LocalBoxFuture<'static, ()> {
+        std::future::ready(()).boxed_local()
+    }
+
+    fn set_detail_task_id(&self, _: Option<&str>) {}
+
+    fn clear_conversation(&self) {}
+
+    fn resume_on_open(&self, _: &str, _: &str) {}
+
+    fn set_browser_open(&self, _: &str, _: bool, _: &BrowserOpenOptions) {}
+
+    fn save_workspace_for_project(&self, _: &str, _: SerializedWorkspace) {}
+
+    fn flush_workspace_for_project(&self, _: &str, _: SerializedWorkspace) {}
+}
+
+/// Only the board's layer draws these, and no walk has it.
+struct Views;
+
+impl WindowViews for Views {
+    fn use_conversation(&self, _: ConversationInput) -> ConversationView {
+        unreachable!("no walk opens a conversation")
+    }
+
+    fn command_terminal(&self, _: kangentic_ui_stores_board::Shared<ManagedWindow>, _: bool) -> Element {
+        VNode::empty()
+    }
+
+    fn task_detail(&self, _: BoardTaskDetail) -> Element {
+        VNode::empty()
+    }
+}
+
+struct NoPushes;
+
+impl Pushes for NoPushes {
+    fn hear(&self, _: &'static str, _: Box<dyn Fn(Value)>) -> Subscription {
+        Subscription::new(|| {})
+    }
+}
+
+fn silent() -> Failure {
+    Failure::new("NoAnswer", "Nothing answers here")
+}
+
+/// What the screens ask the core themselves, answered by the walk.
+fn core(main: &Rc<MainProcess>) -> Core {
+    let core = FakeCore::default();
+    core.answer(|_: GetActivityStats| Ok(None));
+    let asked_main = main.clone();
+    core.answer(move |asked: monitor::GetTaskDetail| {
+        let answer = asked_main.answer_now("monitor.getTaskDetail", json!([asked.project_id, asked.task_id]));
+        answer.unwrap_or(Ok(None))
+    });
+    let asked_main = main.clone();
+    core.answer(move |asked: tasks::Move| {
+        let answer = asked_main.answer_now("tasks.move", json!([asked.input, asked.project_id]));
+        answer.unwrap_or_else(|| Err(silent()))
+    });
+    let asked_main = main.clone();
+    core.answer(move |asked: tasks::Delete| {
+        let answer = asked_main.answer_now("tasks.delete", json!([asked.id, asked.project_id]));
+        answer.unwrap_or_else(|| Err(silent()))
+    });
+    let asked_main = main.clone();
+    core.answer(move |asked: task_detail_ownership::RequestOpen| {
+        let asked = json!([asked.project_id, asked.task_id, asked.host]);
+        let answer = asked_main.answer_now("taskDetailOwnership.requestOpen", asked);
+        answer.unwrap_or_else(|| Err(silent()))
+    });
+    core.answer(|_: task_detail_ownership::SyncOwned| Ok(()));
+    Core::new(core)
+}
+
+fn windows_app(page: &BoardPage, overlays: OverlayGate) -> WindowsApp {
+    let timers = Rc::new(PageTimers::default());
+    let window = Rc::new(BrowserWindow);
+    let trace = Rc::new(TerminalTrace::new(false, Rc::new(Still(0))));
+    let gate = ManagerResizeGate::new(
+        Rc::clone(&window) as _,
+        Rc::clone(&timers) as _,
+        Rc::clone(&window) as _,
+        Rc::clone(&trace),
+    );
+    let is_hidden = || page::document().is_some_and(|document| document.hidden());
+    WindowsApp::new(WindowsParts {
+        layers: window_managers(),
+        host: Rc::new(Host { page: page.clone() }),
+        views: Rc::new(Views),
+        core: page.core.clone(),
+        pushes: Rc::new(NoPushes),
+        resizes: WindowTerminalResizes::new(gate, Rc::clone(&window) as _, Rc::clone(&window) as _),
+        layouts: TerminalLayouts::new(Rc::clone(&timers) as _, window, trace, Box::new(is_hidden)),
+        timers,
+        closing: Rc::default(),
+        overlays,
+        board: page.board.store().clone(),
+        sessions: page.sessions.store().clone(),
+        configs: page.configs.store().clone(),
+        projects: page.projects.store().clone(),
+        pop_outs: page.pop_outs.store().clone(),
+    })
+}
+
+/// The page of the board's example with stores that `window` answers for.
+fn walk_page(under: &BoardPage, core: Core, window: &Rc<WalkWindow>, data: &Value) -> BoardPage {
+    let workflows = Workflows::new(Store::default(), window.clone(), under.session_replica.clone());
+    workflows.set(|state| fill_workflows(state, &data["flows"]));
+    let workflows_page = WorkflowsPage::new(
+        Store::default(),
+        window.clone(),
+        (workflows.clone(), under.pop_outs.clone()),
+    );
+    workflows_page.set(|state| fill_workflows_page(state, &data["flowsPage"]));
+    BoardPage::new(BoardParts {
+        core,
+        window: under.window.clone(),
+        board: under.board.clone(),
+        sessions: under.sessions.clone(),
+        session_replica: under.session_replica.clone(),
+        configs: under.configs.clone(),
+        projects: under.projects.clone(),
+        workflows,
+        workflows_page,
+        backlog: under.backlog.clone(),
+        ssh: under.ssh.clone(),
+        toasts: under.toasts.clone(),
+        pop_outs: under.pop_outs.clone(),
+        session_updates: under.session_updates.clone(),
+        others: under.others.clone(),
+    })
+}
+
+/// Gives a component below all that the workflows need. `under` is the page of the board's example.
+pub fn use_walk_app(under: &BoardPage, data: &Value, main: &Rc<MainProcess>) -> WorkflowsApp {
+    let core = use_core_provider(|| core(main));
+    let window = use_hook(|| {
+        Rc::new(WalkWindow {
+            under: under.window.clone(),
+            main: main.clone(),
+            windows: window_managers().workflows,
+            configs: RefCell::new(Some(under.configs.clone())),
+        })
+    });
+    let page = use_board_page_provider(|| walk_page(under, core, &window, data));
+    let overlays = use_hook(OverlayGate::default);
+    let under_outside = use_outside();
+    use_outside_provider(|| {
+        Rc::new(WalkOutside {
+            under: under_outside,
+            overlays: overlays.clone(),
+        })
+    });
+    let windows = use_windows_app_provider(|| windows_app(&page, overlays.clone()));
+    use_pop_out_app_provider(quiet_app);
+    use_workflows_app_provider(|| {
+        let reasons = Rc::new(ReasonStarts::default());
+        let monitor = Monitor::new(Store::default(), window.clone(), reasons.clone());
+        monitor.set(|state| {
+            state.monitor_open = data["monitor"]["monitorOpen"] == json!(true);
+        });
+        let updater = Updater::new(Store::default(), window.clone());
+        updater.set(|state| fill_updater(state, &data["updater"]));
+        let clock = Rc::new(Still(page.window.now()));
+        WorkflowsApp::new(WorkflowsParts {
+            board: page.clone(),
+            monitor,
+            updater,
+            windows: windows.layers.workflows.clone(),
+            overlays,
+            minutes: MinuteClock::new(clock, Rc::new(PageTimers::default())),
+            reasons,
+            others: Rc::new(Others),
+        })
+    })
+}

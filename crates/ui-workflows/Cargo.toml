@@ -9,16 +9,30 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/renderer/components/updates/release-notes-sections.ts",
+    "src/renderer/components/workflows/NewWorkflowMenu.tsx",
+    "src/renderer/components/workflows/NoWorkflowsIllustration.tsx",
+    "src/renderer/components/workflows/WorkflowBreadcrumb.tsx",
     "src/renderer/components/workflows/WorkflowCanvas.tsx",
     "src/renderer/components/workflows/WorkflowCanvasCard.tsx",
+    "src/renderer/components/workflows/WorkflowCardMenu.tsx",
+    "src/renderer/components/workflows/WorkflowDialogs.tsx",
     "src/renderer/components/workflows/WorkflowEdge.tsx",
+    "src/renderer/components/workflows/WorkflowHeader.tsx",
+    "src/renderer/components/workflows/WorkflowInspector.tsx",
+    "src/renderer/components/workflows/WorkflowProgressPill.tsx",
+    "src/renderer/components/workflows/WorkflowStateChip.tsx",
     "src/renderer/components/workflows/WorkflowStrip.tsx",
     "src/renderer/components/workflows/WorkflowTaskNode.tsx",
+    "src/renderer/components/workflows/WorkflowsListBody.tsx",
+    "src/renderer/components/workflows/WorkflowsPageHeader.tsx",
     "src/renderer/components/workflows/canvas-arrange.ts",
     "src/renderer/components/workflows/canvas-card-heights.ts",
     "src/renderer/components/workflows/open-workflow-agent-settings.ts",
     "src/renderer/components/workflows/plan-step-wait.ts",
     "src/renderer/components/workflows/show-project-board.ts",
+    "src/renderer/components/workflows/useBreadcrumbCollapse.ts",
+    "src/renderer/components/workflows/useWorkflowLiveState.ts",
+    "src/renderer/components/workflows/useWorkflowsDetailOwnership.ts",
     "src/renderer/components/workflows/workflow-aria-labels.ts",
     "src/renderer/components/workflows/workflow-back.ts",
     "src/renderer/components/workflows/workflow-breadcrumb.ts",
@@ -51,10 +65,13 @@ kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 kangentic-ui-windows = { path = "../ui-windows" }
 serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
 wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
@@ -69,6 +86,7 @@ features = [
     "EventTarget",
     "HtmlElement",
     "HtmlHeadElement",
+    "HtmlInputElement",
     "KeyboardEvent",
     "MediaQueryList",
     "MouseEvent",
@@ -90,5 +108,4 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-core-link = { path = "../core-link" }
 kangentic-port-fixtures.workspace = true
 kangentic-shared-content = { path = "../shared-content" }
-serde_json.workspace = true
 wasm-bindgen-futures.workspace = true

@@ -4,7 +4,13 @@
 #[path = "../../../ui-board/examples/pages/app/mod.rs"]
 mod app;
 mod many;
+mod outside;
+mod parts;
+#[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
+mod quiet_app;
 mod stage;
+mod walk_app;
+mod window;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::page;

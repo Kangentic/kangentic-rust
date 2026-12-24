@@ -12,18 +12,35 @@ import { ReactFlowProvider } from '@xyflow/react';
 import '../../../../src/renderer/index.css';
 // After the app's, as there: the view brings it when it is first opened, and the later layer wins.
 import '@xyflow/react/dist/base.css';
+import { NewWorkflowMenu } from '../../../../src/renderer/components/workflows/NewWorkflowMenu';
 import { WorkflowCanvas } from '../../../../src/renderer/components/workflows/WorkflowCanvas';
+import { WorkflowCardMenu } from '../../../../src/renderer/components/workflows/WorkflowCardMenu';
+import { DeleteWorkflowDialog, RemoveTaskDialog, RenameWorkflowDialog, StartWorkflowDialog } from '../../../../src/renderer/components/workflows/WorkflowDialogs';
+import { WorkflowHeader } from '../../../../src/renderer/components/workflows/WorkflowHeader';
+import { WorkflowInspector } from '../../../../src/renderer/components/workflows/WorkflowInspector';
+import { WorkflowProgressPill } from '../../../../src/renderer/components/workflows/WorkflowProgressPill';
+import { WorkflowStateChip } from '../../../../src/renderer/components/workflows/WorkflowStateChip';
+import { WorkflowsListBody } from '../../../../src/renderer/components/workflows/WorkflowsListBody';
 import { activateLocale } from '../../../../src/renderer/i18n';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
+import { useMonitorStore } from '../../../../src/renderer/stores/monitor-store';
+import { usePopOutStore } from '../../../../src/renderer/stores/pop-out-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
+import { useUpdaterStore } from '../../../../src/renderer/stores/updater-store';
+import { useWorkflowStore } from '../../../../src/renderer/stores/workflow-store';
+import { useWorkflowsPageStore } from '../../../../src/renderer/stores/workflows-page-store';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import { DEFAULT_CONFIG } from '../../../../src/shared/types';
-import type { Session, WorkflowDetail } from '../../../../src/shared/types';
-import type { Stage, State, Walk } from '../../../../scripts/port-walk';
+import type {
+  Session, Task, Workflow, WorkflowDetail, WorkflowStartedWaiter, WorkflowState, WorkflowSummary, WorkflowViewTask,
+} from '../../../../src/shared/types';
+import type { FirstCrumb } from '../../../../src/renderer/components/workflows/workflow-breadcrumb';
+import type { ProgressCounts } from '../../../../src/renderer/components/workflows/workflow-progress';
+import type { Answers, Stage, State, Walk } from '../../../../scripts/port-walk';
 
 /** The time in both pages, which is `NOW` of the board's scenarios. */
 const NOW = Date.UTC(2026, 0, 2, 12);
@@ -42,9 +59,31 @@ type Fields = Record<string, unknown>;
 interface Kept { getState(): object; getInitialState(): object; setState(state: object, replace?: boolean): void }
 
 let heard: unknown[] = [];
+let answers: Answers = {};
 const tell = (name: string) => (...given: unknown[]) => { heard.push(['told', [name, ...given]]); };
 
-const stores = { board: useBoardStore, projects: useProjectStore, session: useSessionStore } as unknown as Record<string, Kept>;
+/** Main says only what a walk makes it say, and what it is asked is written down. */
+function holdMain() {
+  const api = window.electronAPI as unknown as Record<string, Record<string, unknown>>;
+  for (const area of ['backlog', 'config', 'monitor', 'projects', 'sessions', 'swimlanes', 'taskDetailOwnership', 'tasks', 'updater', 'workflows']) {
+    for (const [method, does] of Object.entries(api[area] ?? {})) {
+      if (typeof does !== 'function' || method.startsWith('on')) continue;
+      const name = `${area}.${method}`;
+      api[area][method] = (...given: unknown[]) => {
+        heard.push([name, given]);
+        const answer = answers[name];
+        if (!answer) return new Promise(() => {});
+        const says = () => ('error' in answer ? Promise.reject(new Error(answer.error)) : Promise.resolve(structuredClone(answer.ok)));
+        return answer.after ? new Promise((resolve) => { setTimeout(resolve, answer.after); }).then(says) : says();
+      };
+    }
+  }
+}
+
+const stores = {
+  board: useBoardStore, projects: useProjectStore, session: useSessionStore, flows: useWorkflowStore, flowsPage: useWorkflowsPageStore, updater: useUpdaterStore,
+  monitor: useMonitorStore, popOut: usePopOutStore,
+} as unknown as Record<string, Kept>;
 
 function fill(state: State) {
   for (const [name, store] of Object.entries(stores)) if (state[name]) store.setState(state[name] as Fields);
@@ -98,7 +137,106 @@ function Canvas({ props: given }: { props: Fields }) {
   );
 }
 
+/** The page around the panel beside the canvas: it keeps the picked task, as `WorkflowsView` does. */
+function Inspector({ props: given }: { props: Fields }) {
+  const [props, setProps] = useState(given);
+  changeProps = (more) => setProps((before) => ({ ...before, ...more }));
+  const inTask = props.variant === 'taskDetail';
+  return (
+    <div className="flex" style={{ height: `${(props.height as number | undefined) ?? 620}px` }}>
+      <WorkflowInspector
+        detail={props.detail as WorkflowDetail}
+        selectedTaskKey={(props.selectedTaskKey as string | undefined) ?? null}
+        planHeld={props.planHeld === true}
+        doneColumnColor="#10b981"
+        visibleKeys={props.visibleKeys ? new Set(props.visibleKeys as string[]) : null}
+        variant={inTask ? 'taskDetail' : 'canvas'}
+        onSelectTask={(key) => {
+          tell('select')(key);
+          changeProps({ selectedTaskKey: key });
+        }}
+        onOpenTask={(key) => tell('open')(key)}
+        onRequestRemove={(key) => tell('remove')(key)}
+        onSetRoute={(key, columns) => tell('route')(key, columns)}
+        onSetWait={(key, columns) => tell('wait')(key, columns)}
+        onSetLink={(blocker, blocked, linked) => tell('link')(blocker, blocked, linked)}
+        onRefuse={(why) => tell('refuse')(why)}
+        onOpenWorkflow={inTask ? () => tell('open-workflow')() : undefined}
+        onSetTaskPlanApproval={props.fixedPlanApproval === true ? undefined : (key, approval) => tell('plan-approval')(key, approval)}
+      />
+    </div>
+  );
+}
+
+function Header({ props: given }: { props: Fields }) {
+  const [props, setProps] = useState(given);
+  changeProps = (more) => setProps((before) => ({ ...before, ...more }));
+  const says = (what: string) => () => tell(what)();
+  return (
+    <WorkflowHeader
+      summary={(props.summary as WorkflowSummary | undefined) ?? null}
+      detail={(props.detail as WorkflowDetail | undefined) ?? null}
+      planHeld={props.planHeld === true}
+      homeProjectId={(props.homeProjectId as string | undefined) ?? null}
+      workflowId={(props.workflowId as string | undefined) ?? null}
+      findQuery={(props.findQuery as string | undefined) ?? ''}
+      onFindChange={(findQuery) => {
+        tell('find')(findQuery);
+        changeProps({ findQuery });
+      }}
+      firstCrumb={(props.firstCrumb as FirstCrumb | undefined) ?? null}
+      onFirstCrumb={says('first-crumb')}
+      onWorkflows={says('workflows')}
+      onRename={says('rename')}
+      onStart={says('start')}
+      onPause={says('pause')}
+      onResume={says('resume')}
+      onDelete={says('delete')}
+    />
+  );
+}
+
+/** The page around the menu: it goes when the menu closes. */
+function CardMenu({ props }: { props: Fields }) {
+  const [isOpen, setIsOpen] = useState(true);
+  if (!isOpen) return null;
+  return (
+    <WorkflowCardMenu
+      viewTask={props.viewTask as WorkflowViewTask & { task: Task }}
+      position={props.position as { x: number; y: number }}
+      onClose={() => {
+        tell('close')();
+        setIsOpen(false);
+      }}
+      onOpenOnBoard={props.detached === true ? undefined : (task) => tell('on-board')(task.key)}
+      onDelete={(task, projectId) => tell('delete')(task.id, projectId)}
+    />
+  );
+}
+
 const DRAWS: Record<string, (given: { props: Fields }) => ReactNode> = {
+  WorkflowStateChip: ({ props }) => <WorkflowStateChip state={props.state as WorkflowState} />,
+  WorkflowProgressPill: ({ props }) => <div className="@container"><WorkflowProgressPill counts={props.counts as ProgressCounts} stretch={props.stretch === true} /></div>,
+  NewWorkflowMenu: ({ props }) => <NewWorkflowMenu variant={props.variant === 'empty' ? 'empty' : 'toolbar'} />,
+  StartWorkflowDialog: ({ props }) => (
+    <StartWorkflowDialog
+      summary={props.summary as WorkflowSummary}
+      startedWaiters={props.startedWaiters as WorkflowStartedWaiter[]}
+      boardNameOf={(projectId) => (props.boardNames as Record<string, string>)[projectId] ?? null}
+      sourceTaskLabel={(props.sourceTaskLabel as string | undefined) ?? null}
+      onConfirm={() => tell('confirm')()}
+      onCancel={() => tell('cancel')()}
+    />
+  ),
+  DeleteWorkflowDialog: ({ props }) => <DeleteWorkflowDialog summary={props.summary as WorkflowSummary} onConfirm={(neverStarted) => tell('confirm')(neverStarted)} onCancel={() => tell('cancel')()} />,
+  RemoveTaskDialog: ({ props }) => (
+    <RemoveTaskDialog workflow={props.workflow as Workflow} task={props.task as WorkflowViewTask} onConfirm={() => tell('confirm')()} onCancel={() => tell('cancel')()} />
+  ),
+  RenameWorkflowDialog: ({ props }) => <RenameWorkflowDialog name={props.name as string} onRename={(name) => tell('rename')(name)} onCancel={() => tell('cancel')()} />,
+  WorkflowHeader: Header,
+  WorkflowsListBody: ({ props }) => <div style={{ height: `${(props.height as number | undefined) ?? 560}px` }}><WorkflowsListBody /></div>,
+  WorkflowInspector: Inspector,
+  WorkflowCardMenu: CardMenu,
   // The view above it gives it the library's store.
   WorkflowCanvas: ({ props }) => <ReactFlowProvider><Canvas props={props} /></ReactFlowProvider>,
 };
@@ -111,6 +249,8 @@ function Walked() {
       flushSync(() => setShown(({ turn }) => ({ walk: null, turn })));
       startOver();
       heard = [];
+      answers = walk?.answers ?? {};
+      changeProps = () => {};
       fill({ config: {}, ...walk?.state });
       flushSync(() => setShown(({ turn }) => ({ walk, turn: turn + 1 })));
     },
@@ -121,10 +261,14 @@ function Walked() {
         if (state.props) changeProps(state.props as Fields);
       });
     },
-    answers: () => {},
+    answers: (more) => { answers = { ...answers, ...(JSON.parse(more) as Answers) }; },
     heard: () => {
       const toasts = useToastStore.getState().toasts.map((toast) => [toast.variant, toast.title, toast.message]);
-      return JSON.stringify({ asked: heard.splice(0), toasts });
+      const [flows, page, settings] = [useWorkflowStore.getState(), useWorkflowsPageStore.getState(), useConfigStore.getState()];
+      return JSON.stringify({
+        asked: heard.splice(0), toasts, page: [page.pageOpen, page.view, page.origin], picked: [flows.selectedWorkflowId, flows.selectedTaskKey],
+        settings: [settings.settingsOpen, settings.projectSettingsInitialTab],
+      });
     },
   };
   Object.assign(window, { stage });
@@ -137,6 +281,7 @@ function Walked() {
 }
 
 document.documentElement.className = `theme-${new URLSearchParams(location.search).get('theme') ?? 'night'}`;
+holdMain();
 setRendererFailureSink((_, { area, op }) => { heard.push(['report', [area, op]]); });
 await activateLocale('en');
 createRoot(document.getElementById('root')!).render(<I18nProvider i18n={i18n}><Walked /></I18nProvider>);

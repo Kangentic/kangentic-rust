@@ -5,16 +5,14 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use jiff::tz::TimeZone;
 use js_sys::{Object, Reflect};
-use kangentic_i18n::Locale;
 use kangentic_shared_types::{Session, WorkflowDetail};
-use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_stores_board::sessions::set_sessions;
+use kangentic_ui_workflows::app::WorkflowsApp;
 use kangentic_ui_workflows::workflow_canvas::{MoveCards, WorkflowCanvas};
 use kangentic_ui_workflows::workflow_layout::Point;
 use serde::Deserialize;
@@ -24,6 +22,8 @@ use wasm_bindgen::{JsCast, JsValue};
 
 use crate::app::main_process::{Answers, MainProcess};
 use crate::app::{board_state, read, use_app_with};
+use crate::parts::Part;
+use crate::walk_app::{fill_updater, fill_workflows, fill_workflows_page, use_walk_app};
 
 /// `NOW` of the board's scenarios: noon in UTC on the second of January 2026.
 const NOW: f64 = 1_767_355_200_000.0;
@@ -43,7 +43,7 @@ struct Shown {
     walk: Walk,
     main: Rc<MainProcess>,
     /// Set when the walk is drawn.
-    page: Rc<RefCell<Option<BoardPage>>>,
+    app: Rc<RefCell<Option<WorkflowsApp>>>,
     turn: usize,
 }
 
@@ -56,9 +56,9 @@ impl PartialEq for Shown {
 static SHOWN: GlobalSignal<Option<Shown>> = Signal::global(|| None);
 static TURN: GlobalSignal<usize> = Signal::global(|| 0);
 /// What the walk's component is given now.
-static PROPS: GlobalSignal<Value> = Signal::global(|| Value::Null);
+pub static PROPS: GlobalSignal<Value> = Signal::global(|| Value::Null);
 /// The workflow in `PROPS`. The same one until a walk sets another.
-static DETAIL: GlobalSignal<Option<Shared<WorkflowDetail>>> = Signal::global(|| None);
+pub static DETAIL: GlobalSignal<Option<Shared<WorkflowDetail>>> = Signal::global(|| None);
 
 fn show(text: &str) {
     let walk: Value = serde_json::from_str(text).unwrap_or(Value::Null);
@@ -73,18 +73,19 @@ fn show(text: &str) {
     let turn = *TURN.peek() + 1;
     *TURN.write() = turn;
     *PROPS.write() = json!({});
+    *DETAIL.write() = None;
     change_props(&walk.props);
     *SHOWN.write() = Some(Shown {
         walk,
         main,
-        page: Rc::default(),
+        app: Rc::default(),
         turn,
     });
 }
 
-fn change_props(more: &Value) {
+pub fn change_props(more: &Value) {
     if let Some(detail) = more.get("detail") {
-        *DETAIL.write() = Some(Shared::new(read(detail)));
+        *DETAIL.write() = read::<Option<WorkflowDetail>>(detail).map(Shared::new);
     }
     let mut props = PROPS.write();
     for (name, value) in more.as_object().into_iter().flatten() {
@@ -93,16 +94,17 @@ fn change_props(more: &Value) {
 }
 
 /// The app of the walk that shows.
-fn shown_app() -> Option<(Rc<MainProcess>, BoardPage)> {
+fn shown_app() -> Option<(Rc<MainProcess>, WorkflowsApp)> {
     let shown = SHOWN.peek().clone()?;
-    let page = shown.page.borrow().clone()?;
-    Some((shown.main, page))
+    let app = shown.app.borrow().clone()?;
+    Some((shown.main, app))
 }
 
 fn set(state: &Value) {
-    let Some((_, page)) = shown_app() else {
+    let Some((_, app)) = shown_app() else {
         return;
     };
+    let page = &app.board;
     if let Some(fields) = state.get("board") {
         page.board
             .store()
@@ -121,19 +123,39 @@ fn set(state: &Value) {
             }
         });
     }
+    if let Some(fields) = state.get("flows") {
+        page.workflows.set(|state| fill_workflows(state, fields));
+    }
+    if let Some(fields) = state.get("flowsPage") {
+        page.workflows_page
+            .set(|state| fill_workflows_page(state, fields));
+    }
+    if let Some(fields) = state.get("updater") {
+        app.updater.set(|state| fill_updater(state, fields));
+    }
     if let Some(props) = state.get("props") {
         change_props(props);
     }
 }
 
 fn heard() -> String {
-    let Some((main, page)) = shown_app() else {
+    let Some((main, app)) = shown_app() else {
         return json!({ "asked": [], "toasts": [] }).to_string();
     };
+    let page = &app.board;
     let toasts = page.toasts.get();
     let toasts = toasts.toasts.iter();
     let toasts = toasts.map(|toast| json!([toast.variant, toast.title, toast.message]));
-    json!({ "asked": main.asked.take(), "toasts": toasts.collect::<Vec<_>>() }).to_string()
+    let (flows, flows_page) = (page.workflows.get(), page.workflows_page.get());
+    let settings = page.configs.get();
+    json!({
+        "asked": main.asked.take(),
+        "toasts": toasts.collect::<Vec<_>>(),
+        "page": [json!(flows_page.page_open), json!(flows_page.view), json!(flows_page.origin)],
+        "picked": [&flows.selected_workflow_id, &flows.selected_task_key],
+        "settings": [json!(settings.settings_open), json!(settings.project_settings_initial_tab)],
+    })
+    .to_string()
 }
 
 /// Puts the stage where `port-walk.ts` finds it: `window.stage`.
@@ -151,7 +173,12 @@ fn offer() {
         let _ = Reflect::set(&object, &name.into(), &does);
     };
     offer("show", show);
-    offer("answers", |_| {});
+    offer("answers", |text| {
+        let more: Answers = serde_json::from_str(text).unwrap_or_default();
+        if let Some((main, _)) = shown_app() {
+            main.answers.borrow_mut().get_or_insert_default().extend(more);
+        }
+    });
     offer("set", |text| {
         set(&serde_json::from_str(text).unwrap_or(Value::Null));
     });
@@ -187,20 +214,24 @@ pub fn Walks() -> Element {
 
 #[component]
 fn OneWalk(shown: Shown) -> Element {
-    let Shown { walk, main, page, .. } = shown;
-    let time = LocalTime {
-        now: NOW,
-        zone: TimeZone::UTC,
-        locale: Locale::En,
-    };
-    let app = use_app_with(&walk.state, Some(time), &main);
-    use_hook(|| page.replace(Some(app)));
+    let Shown {
+        walk,
+        main,
+        app: kept,
+        ..
+    } = shown;
+    let time = LocalTime::at(NOW);
+    let page = use_app_with(&walk.state, Some(time), &main);
+    let app = use_walk_app(&page, &walk.state, &main);
+    use_hook(|| kept.replace(Some(app)));
     let told = use_callback(move |what: Value| main.tell("told", what));
     match walk.draw.as_str() {
         "WorkflowCanvas" => rsx! {
             Canvas { told }
         },
-        other => rsx! { "There is no {other}" },
+        other => rsx! {
+            Part { draw: other, told }
+        },
     }
 }
 
