@@ -1,0 +1,51 @@
+[package]
+name = "kangentic-ui-dialogs"
+description = "The dialogs for tasks and projects, and the pickers of models, branches, fonts and icons"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = [
+    { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
+    { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
+]
+sources = [
+    "src/renderer/components/dialogs/DescriptionLimitNote.tsx",
+    "src/renderer/components/dialogs/IconPickerDialog.tsx",
+    "src/renderer/components/dialogs/LeftoverProcessesDialog.tsx",
+    "src/renderer/components/dialogs/ProjectPathMissingDialog.tsx",
+    "src/renderer/components/dialogs/TaskChangesDialog.tsx",
+    "src/renderer/components/dialogs/WorktreePlacementControl.tsx",
+    "src/renderer/components/dialogs/remote-directory.ts",
+    "src/renderer/components/dialogs/workflow-task-form.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true

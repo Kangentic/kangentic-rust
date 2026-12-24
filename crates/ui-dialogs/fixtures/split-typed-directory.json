@@ -1,0 +1,23 @@
+{
+  "sources": ["src/renderer/components/CountBadge.tsx","src/renderer/components/PanelErrorBoundary.tsx","src/renderer/components/Pill.tsx","src/renderer/components/SegmentedControl.tsx","src/renderer/components/Tooltip.tsx","src/renderer/components/dialogs/BaseDialog.tsx","src/renderer/components/dialogs/ConfirmDialog.tsx","src/renderer/components/dialogs/DescriptionLimitNote.tsx","src/renderer/components/dialogs/IconPickerDialog.tsx","src/renderer/components/dialogs/LeftoverProcessesDialog.tsx","src/renderer/components/dialogs/MaximizeOnDoubleClick.tsx","src/renderer/components/dialogs/ProjectPathMissingDialog.tsx","src/renderer/components/dialogs/TaskChangesDialog.tsx","src/renderer/components/dialogs/WorktreePlacementControl.tsx","src/renderer/components/dialogs/remote-directory.ts","src/renderer/components/dialogs/workflow-task-form.ts","src/renderer/hooks/useKeybinding.ts","src/renderer/hooks/useLeftoverRecheck.ts","src/renderer/hooks/useNow.ts","src/renderer/hooks/useOverlayPhase.ts","src/renderer/i18n/catalog-cache.ts","src/renderer/lib/datetime.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/stores/config-store.ts","src/renderer/stores/hmr-store-pin.ts","src/renderer/stores/leftover-processes-store.ts","src/renderer/stores/project-cache.ts","src/renderer/stores/project-store.ts","src/renderer/stores/session-lifecycle-hooks.ts","src/renderer/stores/toast-store.ts","src/renderer/utils/chunk-load-error.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/format-session.ts","src/renderer/utils/hmr-flag.ts","src/renderer/utils/icon-catalog.ts","src/renderer/utils/icon-registry.ts","src/renderer/utils/keybindings.ts","src/renderer/utils/next-project.ts","src/renderer/utils/overlay-gate.ts","src/renderer/utils/rebind-state.ts","src/renderer/utils/renderer-failure.ts","src/renderer/utils/tab-focus.ts","src/renderer/utils/tooltip.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/model-id.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/ipc-channels.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/workflows/workflow-run-settings.ts"],
+  "cases": [
+    {"input":[""],"output":{"parent":"~/","tail":""}},
+    {"input":["  "],"output":{"parent":"~/","tail":""}},
+    {"input":["~"],"output":{"parent":"~/","tail":""}},
+    {"input":[" ~ "],"output":{"parent":"~/","tail":""}},
+    {"input":["~/"],"output":{"parent":"~/","tail":""}},
+    {"input":["src"],"output":{"parent":"~/","tail":"src"}},
+    {"input":[" src "],"output":{"parent":"~/","tail":"src"}},
+    {"input":["~/src"],"output":{"parent":"~/","tail":"src"}},
+    {"input":["~/src/"],"output":{"parent":"~/src/","tail":""}},
+    {"input":["~/src/app"],"output":{"parent":"~/src/","tail":"app"}},
+    {"input":["/"],"output":{"parent":"/","tail":""}},
+    {"input":["/srv"],"output":{"parent":"/","tail":"srv"}},
+    {"input":["/srv//www"],"output":{"parent":"/srv//","tail":"www"}},
+    {"input":["a/b"],"output":{"parent":"a/","tail":"b"}},
+    {"input":["~x"],"output":{"parent":"~/","tail":"~x"}},
+    {"input":["﻿~/été/日本"],"output":{"parent":"~/été/","tail":"日本"}},
+    {"input":["~/a b/c d"],"output":{"parent":"~/a b/","tail":"c d"}},
+    {"input":["C:\\work"],"output":{"parent":"~/","tail":"C:\\work"}}
+  ]
+}

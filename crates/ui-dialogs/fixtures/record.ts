@@ -1,0 +1,47 @@
+// What the components draw first, and what the plain functions beside them answer. What a click and a key do is
+// compared in the browser: examples/original draws the originals, examples/pages the port.
+import { markup, names } from './record/markup';
+import { breadcrumbOf, chooseFolder, matchingFolders, splitTypedDirectory } from '../../../src/renderer/components/dialogs/remote-directory';
+import { runSettingsFrom, showsPlannedTaskRows } from '../../../src/renderer/components/dialogs/workflow-task-form';
+
+const folders = ['src', 'Sites', 'site-two', '.config', 'Été', 'İstanbul', '日本'].map((name, index) => ({ name, isGitRepo: index % 2 === 0 }));
+
+export default {
+  markup: {
+    call: markup,
+    inputs: names.map((name): [string] => [name]),
+    // Ten minutes after the reports.
+    now: '2026-11-02T09:10:00.000Z',
+  },
+  'split-typed-directory': {
+    call: splitTypedDirectory,
+    inputs: ['', '  ', '~', ' ~ ', '~/', 'src', ' src ', '~/src', '~/src/', '~/src/app', '/', '/srv', '/srv//www', 'a/b', '~x', '\u{feff}~/été/日本', '~/a b/c d', 'C:\\work'].map((text): [string] => [text]),
+  },
+  'matching-folders': {
+    call: matchingFolders,
+    inputs: ['', 's', 'S', 'SITE', 'sites', '.', 'é', 'É', 'i', 'İ', '日', 'zzz', ' s'].map((tail): [typeof folders, string] => [folders, tail]),
+  },
+  'choose-folder': {
+    call: chooseFolder,
+    inputs: [['~/', folders[0]], ['/srv/', folders[4]], ['', folders[6]]] as [string, typeof folders[0]][],
+  },
+  breadcrumb: {
+    call: breadcrumbOf,
+    inputs: [
+      ['/home/dev', '/home/dev'], ['/home/dev', '/home/dev/'], ['/home/dev/', '/home/dev'], ['/home/dev/src/app', '/home/dev'], ['/home/dev/src//app/', '/home/dev///'],
+      ['/home/developer', '/home/dev'], ['/srv/www', '/home/dev'], ['/srv/www', '/'], ['/', '/'], ['', ''], ['/été/日本', '/été'],
+    ] as [string, string][],
+  },
+  'run-settings': {
+    call: runSettingsFrom,
+    inputs: [[undefined], [{
+      base_branch: 'dev', use_worktree: 0, run_mode: 'agent_override', profile_id: 'p', agent_override: 'claude', model_override: 'opus', effort_override: 'high', permission_mode: 'plan',
+    }], [{
+      base_branch: '', use_worktree: 1, run_mode: 'column_settings', profile_id: null, agent_override: '', model_override: null, effort_override: null, permission_mode: null,
+    }]] as unknown as Parameters<typeof runSettingsFrom>[],
+  },
+  'planned-task-rows': {
+    call: (workflowMode: boolean, cardId: string | null) => [showsPlannedTaskRows(workflowMode, undefined), showsPlannedTaskRows(workflowMode, { existing_task_id: cardId })],
+    inputs: [[true, null], [true, ''], [true, 't'], [false, null], [false, 't']] as [boolean, string | null][],
+  },
+};

@@ -1,0 +1,18 @@
+//! The dialogs for tasks and projects, and the pickers of models, branches, fonts and icons that other screens
+//! use too: files of `src/renderer/components/dialogs/` in the original.
+//!
+//! A component has its original's name and stands in a module named after the original's file.
+//!
+//! - **A picker needs nothing but its properties** and what `ui-common` and `ui-hooks` already ask of the app's
+//!   root. Any screen can draw one.
+//! - **A dialog that reads a store** needs a [`app::DialogsApp`] above it. `app` has what else it takes.
+
+pub mod app;
+pub mod description_limit_note;
+pub mod icon_picker_dialog;
+pub mod leftover_processes_dialog;
+pub mod project_path_missing_dialog;
+pub mod remote_directory;
+pub mod task_changes_dialog;
+pub mod workflow_task_form;
+pub mod worktree_placement_control;
