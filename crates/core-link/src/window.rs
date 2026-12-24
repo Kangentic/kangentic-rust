@@ -191,25 +191,13 @@ impl Window {
     /// [`LinkError::Failed`] with the other end's words. [`LinkError::ConnectionLost`] when no answer
     /// can come any more: the request may have been carried out, and is not sent again.
     pub async fn request<R: Request>(&self, request: &R) -> Result<R::Answer, LinkError> {
-        let answer = self.request_by_name(R::NAME, to_raw_value(request)?).await?;
-        Ok(serde_json::from_str(answer.get())?)
+        let asked = self.ask_by_name(R::NAME, to_raw_value(request)?).await?;
+        Ok(serde_json::from_str(asked.await?.get())?)
     }
 
-    /// [`Window::request`] for whoever passes a message on without knowing its type.
-    ///
-    /// # Errors
-    /// As [`Window::request`].
-    pub async fn request_by_name(
-        &self,
-        name: &str,
-        params: Box<RawValue>,
-    ) -> Result<Box<RawValue>, LinkError> {
-        self.ask_by_name(name, params).await?.await
-    }
-
-    /// [`Window::request_by_name`] in two steps: the message is on its way when this returns, and what it
-    /// returns waits for the answer. So one caller can send many messages in their order and wait for all
-    /// the answers at once.
+    /// [`Window::request`] for whoever passes a message on without knowing its type, in two steps: the message
+    /// is on its way when this returns, and what it returns waits for the answer. So one caller can send many
+    /// messages in their order and wait for all the answers at once.
     ///
     /// # Errors
     /// As [`Window::request`], in either step.

@@ -3895,6 +3895,7 @@ version = "0.74.0"
 dependencies = [
  "dioxus",
  "js-sys",
+ "junction",
  "kangentic-core-link",
  "kangentic-database",
  "kangentic-db-repositories",

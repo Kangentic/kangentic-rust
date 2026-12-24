@@ -8,7 +8,7 @@ mod terminals;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use kangentic_core_link::{Claim, Failure, LinkError, Role, Services, claim};
+use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
 use kangentic_run_guard::RunGuard;
 use tokio::sync::Notify;
 
@@ -65,12 +65,8 @@ async fn serve(claim: Claim, board: &BoardThread, build: String) -> Result<(), L
     })?;
     let state = Arc::clone(&board.state);
     services.answer(move |_, OpenTerminalOf { task_id }| {
-        let is_there = state.read(|state| state.tasks.iter().any(|task| task.id == task_id));
-        let opened = if is_there {
-            terminals.open(&task_id)
-        } else {
-            Err(Failure::new("RefusalError", format!("Task {task_id} not found")))
-        };
+        let is_there = || state.read(|state| state.tasks.iter().any(|task| task.id == task_id));
+        let opened = terminals.open(&task_id, is_there);
         async move { opened }
     })?;
     services.answer(move |_, AskBuild {}| {
@@ -96,6 +92,7 @@ mod tests {
     use super::*;
     use crate::messages::{Board, BoardChange};
     use kangentic_core_link::{JoinFrom, TerminalEvent, Update, Window};
+    use serde_json::json;
 
     use std::time::Duration;
 
@@ -132,6 +129,31 @@ mod tests {
             panic!("a new task is a change");
         };
         assert_eq!(change, BoardChange::Saved(vec![task.clone()]));
+
+        // Each message reaches the write it names.
+        let done = &state.columns.last().unwrap().id;
+        let input = serde_json::from_value(json!({ "id": task.id, "title": "uno" })).unwrap();
+        let update = UpdateTask {
+            input,
+            project_id: None,
+        };
+        assert_eq!(window.request(&update).await.unwrap().title, "uno");
+        let input = json!({ "taskId": task.id, "targetSwimlaneId": done, "targetPosition": 0 });
+        let to_done = MoveTask {
+            input: serde_json::from_value(input).unwrap(),
+            project_id: None,
+        };
+        window.request(&to_done).await.unwrap();
+        let input = json!({ "id": task.id, "targetSwimlaneId": state.columns[1].id });
+        let out = UnarchiveTask {
+            input: serde_json::from_value(input).unwrap(),
+            project_id: None,
+        };
+        let back = window.request(&out).await.unwrap().unwrap();
+        assert_eq!(
+            (back.swimlane_id, back.archived_at),
+            (state.columns[1].id.clone(), None)
+        );
 
         let ask = OpenTerminalOf {
             task_id: task.id.clone(),

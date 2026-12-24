@@ -128,25 +128,29 @@ impl BoardDrag {
 
     pub fn end(this: &Rc<RefCell<Self>>, event: &DragEvent, core: &Core) {
         let target = this.borrow_mut().target_of(event);
-        let Some((lane, slot)) = target else {
-            return;
-        };
-        let asked = BOARD.write().drop_on(&event.active.id, &lane, slot);
+        let asked = target.and_then(|(lane, slot)| BOARD.write().drop_on(&event.active.id, &lane, slot));
         let Some((number, ask)) = asked else {
+            // No card is drawn in a new place, so nothing else closes the gap.
+            this.borrow_mut().handed_over = false;
+            clear_gaps();
             return;
         };
         let core = core.clone();
         // No component owns it, so it goes on when the board is gone.
         spawn_forever(async move {
+            let is_restore = matches!(ask, Ask::Unarchive(_));
             let (title, answer) = match ask {
                 Ask::Move(ask) => (msg!("Couldn't move task"), core.request(&ask).await),
+                Ask::Reorder(ask) => (msg!("Couldn't reorder task"), core.request(&ask).await),
                 Ask::Unarchive(ask) => {
                     let answer = core.request(&ask).await.map(|_| ());
                     (msg!("Couldn't restore task"), answer)
                 }
             };
-            BOARD.write().answered(number, &answer);
-            if let Err(failure) = answer {
+            let is_replaced = BOARD.write().answered(number, &answer);
+            if let Err(failure) = answer
+                && (is_restore || !is_replaced)
+            {
                 tell_failure(title, &failure);
             }
         });

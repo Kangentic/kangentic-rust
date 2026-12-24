@@ -50,21 +50,40 @@ impl Lane {
 /// What to ask the core for after a drop.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ask {
+    /// To another column.
     Move(MoveTask),
+    /// To another place in its column.
+    Reorder(MoveTask),
     /// For a finished task that is dropped on another column.
     Unarchive(UnarchiveTask),
 }
 
-/// A move the core has not sent yet.
+/// A move whose change the core has not sent yet. The answer can come before the change, and after it.
 #[derive(Debug, Clone, PartialEq)]
 struct Pending {
     number: u32,
     task: String,
     lane: String,
     slot: usize,
-    /// The answer can come before the change it made, and after it.
+    /// What the core was asked for, and what it stores for a move.
+    position: Number,
+    is_restore: bool,
     is_answered: bool,
-    is_heard: bool,
+}
+
+impl Pending {
+    /// Whether one of these is the card as the core stores it for this move.
+    fn is_made(&self, tasks: &[Task], columns: &[Swimlane]) -> bool {
+        let is_to_done = columns
+            .iter()
+            .any(|column| column.id == self.lane && is_done(column));
+        tasks.iter().any(|task| {
+            task.id == self.task
+                && task.swimlane_id == self.lane
+                && task.archived_at.is_some() == is_to_done
+                && (self.is_restore || task.position == self.position)
+        })
+    }
 }
 
 #[derive(Default)]
@@ -109,23 +128,41 @@ impl Store {
         match update {
             Update::Whole { state, .. } => {
                 // Whole after a lost connection too, and then nothing of before is on its way.
-                self.pending.retain(|move_| !move_.is_answered);
+                self.pending
+                    .retain(|move_| !move_.is_answered && !move_.is_made(&state.tasks, &state.columns));
                 self.state = Some(state);
             }
             Update::Change { change, .. } => {
-                for move_ in &mut self.pending {
-                    move_.is_heard |= match &change {
-                        BoardChange::Saved(tasks) => tasks.iter().any(|task| task.id == move_.task),
-                        BoardChange::Deleted(id) => *id == move_.task,
-                    };
-                }
-                self.pending.retain(|move_| !move_.is_answered);
+                self.forget_made(&change);
                 if let Some(state) = &mut self.state {
                     state.apply(change);
                 }
             }
         }
         self.draw_again();
+    }
+
+    /// Takes off the move this change is of. The core makes one move after the other, and each is one change,
+    /// so the newer ones are still to come.
+    fn forget_made(&mut self, change: &BoardChange) {
+        let Some(state) = &self.state else { return };
+        let saved = match change {
+            BoardChange::Saved(saved) => saved,
+            BoardChange::Deleted(id) => {
+                self.pending.retain(|move_| move_.task != *id);
+                return;
+            }
+        };
+        let mut waiting = self.pending.iter();
+        let made = waiting.find(|move_| move_.is_made(saved, &state.columns));
+        match made.map(|move_| move_.number) {
+            // The change of an answered move that is older came before this one.
+            Some(made) => self
+                .pending
+                .retain(|move_| move_.number > made || (move_.number < made && !move_.is_answered)),
+            // Somebody else's change. No answered move waits longer than this, so none can stay for good.
+            None => self.pending.retain(|move_| !move_.is_answered),
+        }
     }
 
     /// Shows the card in its new place, and returns what to ask the core for with the number of this move.
@@ -144,32 +181,39 @@ impl Store {
             .map(|card| &**card)
             .filter(|card| card.id != task)
             .collect();
-        let index = |slot: usize| Number::new(f64::from(u32::try_from(slot).unwrap_or(u32::MAX)));
+        let is_reorder = from.id == to.id;
+        // Within its column the original sends the place in the list, and between columns the stored
+        // position of the card there. The two differ in a column whose positions have holes.
+        let position = if is_finished {
+            index(restore_position(&others, task, slot, None))
+        } else if is_reorder {
+            index(slot)
+        } else {
+            raw_drop_position(&others, slot)
+        };
         let ask = if is_finished {
             Ask::Unarchive(UnarchiveTask {
                 input: TaskUnarchiveInput {
                     id: task.to_owned(),
                     target_swimlane_id: lane.to_owned(),
-                    position: Some(index(restore_position(&others, task, slot, None))),
+                    position: Some(position),
                 },
                 project_id: self.project_id(),
             })
         } else {
-            // Within its column the original sends the place in the list, and between columns the stored
-            // position of the card there. The two differ in a column whose positions have holes.
-            let position = if from.id == to.id {
-                index(slot)
-            } else {
-                raw_drop_position(&others, slot)
-            };
-            Ask::Move(MoveTask {
+            let ask = MoveTask {
                 input: TaskMoveInput {
                     task_id: task.to_owned(),
                     target_swimlane_id: lane.to_owned(),
                     target_position: Some(position),
                 },
                 project_id: self.project_id(),
-            })
+            };
+            if is_reorder {
+                Ask::Reorder(ask)
+            } else {
+                Ask::Move(ask)
+            }
         };
         self.last_number += 1;
         self.pending.push(Pending {
@@ -177,21 +221,28 @@ impl Store {
             task: task.to_owned(),
             lane: lane.to_owned(),
             slot,
+            position,
+            is_restore: is_finished,
             is_answered: false,
-            is_heard: false,
         });
         self.draw_again();
         Some((self.last_number, ask))
     }
 
-    pub fn answered(&mut self, number: u32, answer: &Result<(), Failure>) {
-        for move_ in self.pending.iter_mut().filter(|move_| move_.number == number) {
-            move_.is_answered = true;
+    /// Says whether a newer move of the same card took this one's place. The original is silent about a
+    /// failure then.
+    pub fn answered(&mut self, number: u32, answer: &Result<(), Failure>) -> bool {
+        let Some(move_) = self.pending.iter_mut().find(|move_| move_.number == number) else {
+            return false;
+        };
+        move_.is_answered = true;
+        let task = move_.task.clone();
+        if answer.is_err() {
+            self.pending.retain(|move_| move_.number != number);
         }
-        let is_over = answer.is_err();
-        self.pending
-            .retain(|move_| move_.number != number || !(is_over || move_.is_heard));
         self.draw_again();
+        let mut waiting = self.pending.iter();
+        waiting.any(|move_| move_.task == task && move_.number > number)
     }
 
     fn draw_again(&mut self) {
@@ -208,8 +259,7 @@ impl Store {
             }
         }
         for lane in &mut lanes {
-            lane.cards
-                .sort_by(|one, other| one.position.get().total_cmp(&other.position.get()));
+            sort(&mut lane.cards);
             lane.finished
                 .sort_by(|one, other| other.archived_at.cmp(&one.archived_at));
         }
@@ -220,24 +270,62 @@ impl Store {
     }
 }
 
+fn index(place: usize) -> Number {
+    Number::new(f64::from(u32::try_from(place).unwrap_or(u32::MAX)))
+}
+
+fn sort(cards: &mut [Rc<Task>]) {
+    cards.sort_by(|one, other| one.position.get().total_cmp(&other.position.get()));
+}
+
+/// Puts the card where it was dropped, and gives the cards of both columns the positions that `moveTask`,
+/// `reorderTaskInColumn` and `unarchiveTask` of the original give them. The next drop asks for one of these.
 fn place(lanes: &mut [Lane], move_: &Pending) {
     if !lanes.iter().any(|lane| lane.id == move_.lane) {
         return;
     }
-    let mut card = None;
-    for lane in &mut *lanes {
-        for cards in [&mut lane.cards, &mut lane.finished] {
-            if let Some(at) = cards.iter().position(|card| card.id == move_.task) {
-                card = Some(cards.remove(at));
-            }
+    let Some(from) = lanes.iter_mut().find(|lane| lane.holds(&move_.task)) else {
+        return;
+    };
+    let at = |cards: &[Rc<Task>]| cards.iter().position(|card| card.id == move_.task);
+    let (mut card, was_finished) = if let Some(at) = at(&from.cards) {
+        (from.cards.remove(at), false)
+    } else if let Some(at) = at(&from.finished) {
+        (from.finished.remove(at), true)
+    } else {
+        return;
+    };
+    let left = card.position;
+    let from = from.id.clone();
+    let Some(to) = lanes.iter_mut().find(|lane| lane.id == move_.lane) else {
+        return;
+    };
+    if to.is_done {
+        // The original takes the card off the board, and leaves the others as they are.
+        to.finished.insert(0, card);
+        return;
+    }
+    if from == to.id || was_finished {
+        to.cards.insert(move_.slot.min(to.cards.len()), card);
+        for (place, card) in to.cards.iter_mut().enumerate() {
+            Rc::make_mut(card).position = index(place);
+        }
+        return;
+    }
+    let one = Number::new(1.0);
+    for card in &mut to.cards {
+        if card.position >= move_.position {
+            Rc::make_mut(card).position += one;
         }
     }
-    let to = lanes.iter_mut().find(|lane| lane.id == move_.lane);
-    if let (Some(card), Some(to)) = (card, to) {
-        if to.is_done {
-            to.finished.insert(0, card);
-        } else {
-            to.cards.insert(move_.slot.min(to.cards.len()), card);
+    Rc::make_mut(&mut card).position = move_.position;
+    to.cards.push(card);
+    sort(&mut to.cards);
+    for lane in lanes.iter_mut().filter(|lane| lane.id == from) {
+        for card in &mut lane.cards {
+            if card.position > left {
+                Rc::make_mut(card).position -= one;
+            }
         }
     }
 }
@@ -328,7 +416,7 @@ mod tests {
 
     fn position(ask: Ask) -> f64 {
         let position = match ask {
-            Ask::Move(ask) => ask.input.target_position,
+            Ask::Move(ask) | Ask::Reorder(ask) => ask.input.target_position,
             Ask::Unarchive(ask) => ask.input.position,
         };
         position.unwrap().get()
@@ -339,16 +427,83 @@ mod tests {
         let mut store = store();
         assert_eq!(cards(&store), ["abc", "x", "z"]);
         let (_, ask) = store.drop_on("c", "todo", 1).unwrap();
+        assert!(matches!(ask, Ask::Reorder(_)));
         assert_eq!((position(ask), cards(&store)[0].as_str()), (1.0, "acb"));
         let (_, ask) = store.drop_on("a", "doing", 0).unwrap();
         assert_eq!((position(ask), cards(&store)[1].as_str()), (5.0, "ax"));
+        // `x` made room for `a`, as in `moveTask`, so the place after it is 7.
         let (_, ask) = store.drop_on("b", "doing", 2).unwrap();
-        assert_eq!((position(ask), cards(&store)[1].as_str()), (6.0, "axb"));
+        assert_eq!((position(ask), cards(&store)[1].as_str()), (7.0, "axb"));
         let (_, ask) = store.drop_on("z", "doing", 1).unwrap();
         assert!(matches!(ask, Ask::Unarchive(_)));
         assert_eq!((position(ask), cards(&store)[1].as_str()), (1.0, "azxb"));
         store.drop_on("x", "done", 0).unwrap();
         assert_eq!(cards(&store), ["c", "azb", "x"]);
+    }
+
+    #[test]
+    fn both_columns_have_their_new_positions_before_the_next_drop() {
+        let mut store = store();
+        store.drop_on("a", "doing", 1).unwrap();
+        // `moveTask` leaves `b` at 3 and `c` at 8.
+        let (_, ask) = store.drop_on("x", "todo", 1).unwrap();
+        assert_eq!((position(ask), cards(&store)[0].as_str()), (8.0, "bxc"));
+        store.drop_on("a", "todo", 0).unwrap();
+        // The first card in an empty column is at 0, and one dropped above it goes there.
+        store.drop_on("c", "doing", 0).unwrap();
+        let (_, ask) = store.drop_on("b", "doing", 0).unwrap();
+        assert_eq!((position(ask), cards(&store)[1].as_str()), (0.0, "bc"));
+    }
+
+    #[test]
+    fn a_change_takes_off_its_own_move_and_no_other() {
+        let mut store = store();
+        let (first, _) = store.drop_on("a", "doing", 0).unwrap();
+        let (second, _) = store.drop_on("b", "doing", 0).unwrap();
+        assert_eq!(cards(&store), ["c", "bax", "z"]);
+        store.answered(first, &Ok(()));
+        store.answered(second, &Ok(()));
+        // `b` is in the first change too, because its column closed up.
+        store.hear(saved(vec![
+            read(task("a", "doing", 5.0)),
+            read(task("x", "doing", 6.0)),
+            read(task("b", "todo", 3.0)),
+            read(task("c", "todo", 8.0)),
+        ]));
+        assert_eq!(cards(&store), ["c", "bax", "z"], "b does not jump back");
+        store.hear(saved(vec![
+            read(task("b", "doing", 5.0)),
+            read(task("a", "doing", 6.0)),
+            read(task("x", "doing", 7.0)),
+            read(task("c", "todo", 7.0)),
+        ]));
+        assert_eq!(cards(&store), ["c", "bax", "z"]);
+        assert!(store.pending.is_empty());
+    }
+
+    #[test]
+    fn a_whole_state_that_has_the_move_is_not_moved_again() {
+        let mut store = store();
+        store.drop_on("a", "doing", 0).unwrap();
+        let mut state = store.state.clone().unwrap();
+        state.apply(BoardChange::Saved(vec![
+            read(task("a", "doing", 5.0)),
+            read(task("x", "doing", 6.0)),
+        ]));
+        store.hear(whole(state));
+        assert!(store.pending.is_empty());
+        assert_eq!(cards(&store), ["bc", "ax", "z"]);
+    }
+
+    #[test]
+    fn a_failure_is_not_told_when_a_newer_move_took_its_place() {
+        let mut store = store();
+        let refused = Err(Failure::new("Error", "no"));
+        let (first, _) = store.drop_on("a", "doing", 0).unwrap();
+        let (second, _) = store.drop_on("a", "todo", 2).unwrap();
+        assert!(store.answered(first, &refused));
+        assert!(!store.answered(second, &refused));
+        assert_eq!(cards(&store), ["abc", "x", "z"]);
     }
 
     #[test]
@@ -372,15 +527,15 @@ mod tests {
         for answer_first in [true, false] {
             let mut store = store();
             let (number, _) = store.drop_on("a", "doing", 1).unwrap();
-            // The core put it first, and not second as the window showed it.
-            let change = saved(vec![read(task("a", "doing", 1.0))]);
+            // Another window put `x` below it meanwhile, so the core says something else than this one showed.
+            let change = saved(vec![read(task("a", "doing", 6.0)), read(task("x", "doing", 7.0))]);
             if answer_first {
                 store.answered(number, &Ok(()));
                 assert_eq!(cards(&store)[1], "xa", "nothing jumps back in between");
                 store.hear(change);
             } else {
                 store.hear(change);
-                assert_eq!(cards(&store)[1], "xa");
+                assert_eq!(cards(&store)[1], "ax", "the change counts before the answer");
                 store.answered(number, &Ok(()));
             }
             assert_eq!(cards(&store), ["bc", "ax", "z"]);

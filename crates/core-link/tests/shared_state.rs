@@ -381,7 +381,8 @@ async fn a_message_can_be_passed_on_by_its_name() {
     let mut heard = Vec::new();
     heard.push(serde_json::to_string(&soon(follower.next()).await.unwrap()).unwrap());
     let two = serde_json::value::to_raw_value(&Add(2)).unwrap();
-    let total = soon(window.request_by_name("add", two)).await.unwrap();
+    let asked = soon(window.ask_by_name("add", two)).await.unwrap();
+    let total = soon(asked).await.unwrap();
     heard.push(serde_json::to_string(&soon(follower.next()).await.unwrap()).unwrap());
     assert_eq!(total.get(), "3");
     assert_eq!(
@@ -393,9 +394,8 @@ async fn a_message_can_be_passed_on_by_its_name() {
     );
 
     let nothing = serde_json::value::to_raw_value(&()).unwrap();
-    let unheard = soon(window.request_by_name("unheard", nothing))
-        .await
-        .unwrap_err();
+    let asked = soon(window.ask_by_name("unheard", nothing)).await.unwrap();
+    let unheard = soon(asked).await.unwrap_err();
     assert!(
         matches!(&unheard, LinkError::UnknownName { name } if name == "unheard"),
         "{unheard:?}"

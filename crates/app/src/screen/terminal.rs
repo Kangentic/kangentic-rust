@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use dioxus::core::Runtime;
 use dioxus::prelude::*;
 use kangentic_core_link::Failure;
 use kangentic_shared_domain::terminal::native_terminal_defaults;
@@ -56,6 +57,8 @@ struct Pane {
     terminal: RefCell<Option<Terminal>>,
     joined: RefCell<Option<Joined>>,
     is_closed: Cell<bool>,
+    /// Shows why there is no terminal, or none any more.
+    refuse: Box<dyn Fn(String)>,
 }
 
 impl Pane {
@@ -141,8 +144,8 @@ impl Pane {
             TerminalUpdate::Lost => {
                 let pane = self.clone();
                 wasm_bindgen_futures::spawn_local(async move {
-                    if let Err(error) = pane.open().await {
-                        tracing::error!(error, "the terminal could not be opened again");
+                    if let Err(error) = pane.clone().open().await {
+                        (pane.refuse)(error);
                     }
                 });
             }
@@ -186,7 +189,7 @@ fn platform() -> (Platform, &'static str) {
 pub fn TerminalPane(task_id: String) -> Element {
     let core = use_core();
     let shown = use_hook(|| Rc::new(RefCell::new(None::<Rc<Pane>>)));
-    let mut refusal = use_signal(|| None::<String>);
+    let refusal = use_signal(|| None::<String>);
     use_drop({
         let shown = shown.clone();
         move || {
@@ -199,6 +202,12 @@ pub fn TerminalPane(task_id: String) -> Element {
         let Some(parent) = event.downcast::<web_sys::Element>().cloned() else {
             return;
         };
+        // The core can go away at any time, so this brings the screens' runtime along.
+        let runtime = Runtime::current();
+        let refuse = move |why| {
+            let mut refusal = refusal;
+            runtime.in_scope(ScopeId::ROOT, || refusal.set(Some(why)));
+        };
         let pane = Rc::new(Pane {
             core: core.clone(),
             task: task_id.clone(),
@@ -206,13 +215,14 @@ pub fn TerminalPane(task_id: String) -> Element {
             terminal: RefCell::default(),
             joined: RefCell::default(),
             is_closed: Cell::new(false),
+            refuse: Box::new(refuse),
         });
         if let Some(before) = shown.replace(Some(pane.clone())) {
             before.close();
         }
         spawn(async move {
-            if let Err(error) = pane.open().await {
-                refusal.set(Some(error));
+            if let Err(error) = pane.clone().open().await {
+                (pane.refuse)(error);
             }
         });
     };

@@ -23,11 +23,11 @@ impl Command {
         let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
         if named.as_deref() == Some("core") {
             return match (arguments.next(), arguments.next()) {
-                (Some(build), None) => Ok(Self::Core { build }),
+                (Some(build), None) if !build.starts_with('-') => Ok(Self::Core { build }),
                 (None, _) => Err(AppError::UnknownArgument {
                     argument: "core".to_owned(),
                 }),
-                (_, Some(argument)) => Err(AppError::UnknownArgument { argument }),
+                (Some(argument), None) | (_, Some(argument)) => Err(AppError::UnknownArgument { argument }),
             };
         }
         let (mut pages, mut unfocused) = (None, false);
@@ -85,6 +85,7 @@ mod tests {
             "screens --unfocused",
             "stop --unfocused",
             "core",
+            "core --help",
             "core 1f-2e --unfocused",
             "--pages x",
         ] {

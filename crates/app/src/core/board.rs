@@ -265,7 +265,14 @@ impl Desk {
         }
         let done = work(databases);
         // Also after a failure, because part of it can be written.
-        let now = databases.all_tasks()?;
+        let now = match databases.all_tasks() {
+            Ok(now) => now,
+            // The windows hear of it with the next write. What the work did still counts.
+            Err(error) => {
+                eprintln!("[db] cannot read the board after a write: {error}");
+                return done;
+            }
+        };
         self.state.change(|state| {
             let changes = differences(&state.tasks, now);
             for change in &changes {
@@ -507,6 +514,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_move_in_its_own_column_changes_the_order() {
+        let desktop = start();
+        let one = desktop.create("one", "To Do").await;
+        desktop.create("two", "To Do").await;
+        let three = desktop.create("three", "To Do").await;
+        desktop.move_to(&one, "To Do", Some(1.0)).await;
+        assert_eq!(desktop.titles("To Do"), ["two", "one", "three"]);
+        desktop.move_to(&three, "To Do", Some(0.0)).await;
+        assert_eq!(desktop.titles("To Do"), ["three", "two", "one"]);
+        desktop.is_what_is_stored();
+    }
+
+    #[tokio::test]
+    async fn a_finished_task_that_is_moved_is_finished_no_more() {
+        let desktop = start();
+        let one = desktop.create("one", "Planning").await;
+        desktop.move_to(&one, "Done", None).await;
+        desktop.move_to(&one, "Planning", Some(0.0)).await;
+        assert_eq!(desktop.titles("Planning"), ["one"]);
+        desktop.is_what_is_stored();
+    }
+
+    #[tokio::test]
     async fn a_task_moved_to_done_is_finished_and_can_come_back_where_it_was_dropped() {
         let desktop = start();
         let one = desktop.create("one", "Planning").await;
@@ -566,6 +596,21 @@ mod tests {
             .create(input(String::new()), Some("other".to_owned()));
         assert_eq!(refused.await.unwrap_err().message, "No project is currently open");
         assert!(desktop.titles("To Do").is_empty());
+
+        // One that is too long already may get shorter, and not longer.
+        let one = desktop.create("one", "To Do").await;
+        let about = desktop.board.state.read(|state| state.project.clone().unwrap());
+        let project = open_project(&desktop.guard, &about.id, None, &SystemStamps).unwrap();
+        let long = "x".repeat(28_000);
+        project
+            .execute("UPDATE tasks SET description = ? WHERE id = ?", [&long, &one.id])
+            .unwrap();
+        for (length, is_taken) in [(28_001, false), (27_900, true)] {
+            let input = json!({ "id": one.id, "description": "x".repeat(length) });
+            let input = serde_json::from_value(input).unwrap();
+            let answer = desktop.board.update(input, None).await;
+            assert_eq!(answer.is_ok(), is_taken, "{length}");
+        }
     }
 
     #[tokio::test]

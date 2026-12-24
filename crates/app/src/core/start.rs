@@ -12,10 +12,17 @@ use kangentic_run_guard::RunGuard;
 
 use crate::error::AppError;
 use crate::messages::{AskBuild, StopCore};
-use crate::place::DATA_DIR;
+use crate::place::{DATA_DIR, folder_in};
 
 /// How long a core may take to answer after it was started, and to end after it was asked to.
 const PATIENCE: Duration = Duration::from_secs(15);
+
+/// How often a window that opens asks a core of another build to stop. A window of that build looks for its core
+/// too, and can start it again first.
+const REPLACES: u32 = 3;
+
+/// What the copies of debug builds start with. Nothing else in their folder is this app's to take away.
+const COPY: &str = "kangentic-app-";
 
 /// Why the last core that could not start did not. It has no terminal to say it in.
 const FAILURE: &str = "core-failure.txt";
@@ -36,21 +43,14 @@ impl CoreProgram {
         if !cfg!(debug_assertions) {
             return Ok(Self { program: this, build });
         }
-        let folder = guard.data_dir().join("core");
-        let name = format!("kangentic-app-{build}{}", env::consts::EXE_SUFFIX);
-        let program = folder.join(name);
-        if !program.is_file() {
-            fs::create_dir_all(&folder)?;
-            forget_other_builds(&folder);
-            // Under another name first, so a copy that was cut short is never taken for a whole one.
-            let part = folder.join(format!("part-{}", std::process::id()));
-            fs::copy(&this, &part)?;
-            fs::rename(&part, &program)?;
-        }
+        let part = format!("part-{}", std::process::id());
+        let program = copy_of(&this, &build, &folder_in(guard, "core")?, &part)?;
         Ok(Self { program, build })
     }
 
     fn start(&self, data_dir: &Path) -> io::Result<()> {
+        // The core starts in it, before it could make it itself.
+        fs::create_dir_all(data_dir)?;
         let mut command = Command::new(&self.program);
         command.args(["core", &self.build]);
         command.current_dir(data_dir);
@@ -69,10 +69,37 @@ fn build_of(program: &Path) -> io::Result<String> {
     Ok(format!("{:x}-{written:x}", about.len()))
 }
 
+/// The copy of this build in the folder, made when it is not there. Two windows can do this at once, each with
+/// a `part` of its own.
+fn copy_of(this: &Path, build: &str, folder: &Path, part: &str) -> io::Result<PathBuf> {
+    let name = format!("{COPY}{build}{}", env::consts::EXE_SUFFIX);
+    let program = folder.join(&name);
+    if program.is_file() {
+        return Ok(program);
+    }
+    fs::create_dir_all(folder)?;
+    forget_other_builds(folder, &name);
+    // Under another name first, so a copy that was cut short is never taken for a whole one.
+    let part = folder.join(part);
+    fs::copy(this, &part)?;
+    if let Err(error) = fs::rename(&part, &program) {
+        let _ = fs::remove_file(&part);
+        // The other window was first, and Windows does not replace a program that runs.
+        if !program.is_file() {
+            return Err(error);
+        }
+    }
+    Ok(program)
+}
+
 /// Takes away the copies of earlier builds. One that still runs stays, and goes the next time.
-fn forget_other_builds(folder: &Path) {
+fn forget_other_builds(folder: &Path, this: &str) {
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
-        let _ = fs::remove_file(entry.path());
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(COPY) && name != this {
+            let _ = fs::remove_file(entry.path());
+        }
     }
 }
 
@@ -81,13 +108,27 @@ fn forget_other_builds(folder: &Path) {
 /// With `replace`, a core of another build is asked to stop first. Only a window that opens does that: later on
 /// the core may be the one another window of a newer build has started.
 pub async fn find_core(guard: &RunGuard, core: &CoreProgram, replace: bool) -> Result<Window, AppError> {
-    let window = connect(guard, core).await?;
-    if !replace || window.request(&AskBuild {}).await.ok().as_ref() == Some(&core.build) {
-        return Ok(window);
+    if replace {
+        of_build(&core.build, || connect(guard, core)).await
+    } else {
+        connect(guard, core).await
     }
-    ask_to_stop(&window).await?;
-    drop(window);
-    connect(guard, core).await
+}
+
+/// Connects until the core is of this build, and asks every other one to stop.
+async fn of_build<F>(build: &str, connect: impl Fn() -> F) -> Result<Window, AppError>
+where
+    F: Future<Output = Result<Window, AppError>>,
+{
+    for _ in 0..=REPLACES {
+        let window = connect().await?;
+        if window.request(&AskBuild {}).await.is_ok_and(|its| its == build) {
+            return Ok(window);
+        }
+        ask_to_stop(&window).await?;
+    }
+    let why = "a window of another build keeps starting its own core. Close that window first";
+    Err(AppError::Core(why.to_owned()))
 }
 
 async fn connect(guard: &RunGuard, core: &CoreProgram) -> Result<Window, AppError> {
@@ -150,6 +191,89 @@ mod tests {
         assert_eq!(build_of(&program).unwrap(), first);
         fs::write(&program, "other").unwrap();
         assert_ne!(build_of(&program).unwrap(), first);
+    }
+
+    fn names(folder: &Path) -> Vec<String> {
+        let entries = fs::read_dir(folder).unwrap();
+        let names = entries.map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned());
+        let mut names: Vec<String> = names.collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_copy_takes_the_place_of_earlier_ones_and_of_nothing_else() {
+        let home = tempfile::tempdir().unwrap();
+        let (this, folder) = (home.path().join("app"), home.path().join("data").join("core"));
+        fs::write(&this, "one").unwrap();
+        let first = copy_of(&this, "1", &folder, "part-1").unwrap();
+        assert_eq!(fs::read_to_string(&first).unwrap(), "one");
+        // Another window's copy that is not whole yet, and a file somebody else keeps there.
+        fs::write(folder.join("part-9"), "o").unwrap();
+        fs::write(folder.join("index.db"), "data").unwrap();
+        fs::write(&this, "two").unwrap();
+        let second = copy_of(&this, "2", &folder, "part-1").unwrap();
+        assert_eq!(copy_of(&this, "2", &folder, "part-2").unwrap(), second);
+        let second = second.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(
+            names(&folder),
+            ["index.db".to_owned(), second, "part-9".to_owned()]
+        );
+    }
+
+    // runs-here: No program has this name in the new folder, so nothing starts.
+    #[test]
+    fn a_core_starts_in_a_data_folder_that_was_not_there() {
+        let home = tempfile::tempdir().unwrap();
+        let data = home.path().join("new").join("data");
+        let core = CoreProgram {
+            program: home.path().join("no-program"),
+            build: "1".to_owned(),
+        };
+        assert!(core.start(&data).is_err());
+        assert!(data.is_dir());
+    }
+
+    /// Connects to a new core of the next build each time, as when another window is always first.
+    async fn find(guard: &RunGuard, builds: &[&str]) -> (Result<String, AppError>, usize) {
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let connect = || {
+            let at = asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let build = builds[at].to_owned();
+            async move {
+                let claim = loop {
+                    match kangentic_core_link::claim(guard, Role::Core) {
+                        Ok(claim) => break claim,
+                        // The one before is still ending.
+                        Err(_) => tokio::time::sleep(Duration::from_millis(5)).await,
+                    }
+                };
+                let board = crate::core::BoardThread::start(guard).unwrap();
+                tokio::spawn(async move { crate::core::serve(claim, &board, build).await });
+                Ok(Window::connect(guard, Role::Core).await?)
+            }
+        };
+        let found = match of_build("new", connect).await {
+            Ok(window) => {
+                let build = window.request(&AskBuild {}).await.unwrap();
+                ask_to_stop(&window).await.unwrap();
+                Ok(build)
+            }
+            Err(error) => Err(error),
+        };
+        (found, asked.into_inner())
+    }
+
+    #[tokio::test]
+    async fn a_window_that_opens_ends_up_on_a_core_of_its_own_build() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (found, asked) = find(&guard, &["new"]).await;
+        assert_eq!((found.unwrap().as_str(), asked), ("new", 1));
+        let (found, asked) = find(&guard, &["old", "old", "new"]).await;
+        assert_eq!((found.unwrap().as_str(), asked), ("new", 3));
+        let (found, _) = find(&guard, &["old"; 4]).await;
+        assert!(matches!(found, Err(AppError::Core(_))), "{found:?}");
     }
 
     #[tokio::test]

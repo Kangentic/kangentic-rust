@@ -16,7 +16,7 @@ use tauri::{App, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBu
 use crate::bridge::{Bridge, Heard};
 use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
-use crate::place::named_data_dir;
+use crate::place::{folder_in, named_data_dir};
 
 const MAIN: &str = "main";
 
@@ -197,7 +197,7 @@ fn show(
     // The size and the smallest size of the original's window. Its own title bar belongs to a later task, so
     // this one has the system's.
     let name = app.config().product_name.clone().unwrap_or_default();
-    let browser = guard.data_dir().join(browser);
+    let browser = folder_in(guard, browser).map_err(AppError::io("cannot use the browser's folder"))?;
     let window = WebviewWindowBuilder::new(app, MAIN, address)
         .title(name)
         .background_color(BACKGROUND)

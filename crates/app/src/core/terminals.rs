@@ -56,8 +56,14 @@ impl TaskTerminals {
     }
 
     /// The task's terminal, which starts now when nobody has asked for it before. It needs a runtime.
-    pub fn open(&self, task_id: &str) -> Result<TaskTerminal, Failure> {
+    ///
+    /// `is_there` says whether there is such a task. It is asked under the lock that [`Self::close`] takes, so
+    /// a task that is deleted meanwhile leaves no terminal.
+    pub fn open(&self, task_id: &str, is_there: impl FnOnce() -> bool) -> Result<TaskTerminal, Failure> {
         let mut open = self.lock();
+        if !is_there() {
+            return Err(Failure::new("RefusalError", format!("Task {task_id} not found")));
+        }
         if let Some(playing) = open.get(task_id) {
             return Ok(playing.about);
         }
@@ -98,7 +104,7 @@ impl TaskTerminals {
 /// Writes the recording at its own pace. Typing ends the wait: the rest comes at once, and the text after it.
 async fn play(recording: Recording, output: Arc<TerminalOutput>, mut input: mpsc::Receiver<Vec<u8>>) {
     let start = Instant::now();
-    let mut echo = Echo::default();
+    let mut echo = Echo::new(recording.cols);
     let mut typed = String::new();
     for piece in recording.stream {
         let due = start + Duration::from_millis(piece.t);
@@ -124,12 +130,25 @@ async fn play(recording: Recording, output: Arc<TerminalOutput>, mut input: mpsc
 }
 
 /// Shows typed text the way a simple line editor does: letters, Enter and Backspace.
-#[derive(Default)]
 struct Echo {
+    /// What was typed on this row. A row that is full goes on below, and Backspace stays in its row.
     line: String,
+    columns: usize,
+}
+
+/// The cells a character takes. Two for all but the plain ones, so a row never has more than fit.
+fn cells(character: char) -> usize {
+    if character.is_ascii() { 1 } else { 2 }
 }
 
 impl Echo {
+    fn new(columns: usize) -> Self {
+        Self {
+            line: String::new(),
+            columns,
+        }
+    }
+
     /// What the terminal has to show for one piece of input. Escape sequences show nothing.
     fn hear(&mut self, bytes: &[u8]) -> String {
         let text = String::from_utf8_lossy(bytes);
@@ -150,6 +169,10 @@ impl Echo {
                 }
                 _ if character.is_control() => {}
                 _ => {
+                    if self.line.chars().map(cells).sum::<usize>() + cells(character) > self.columns {
+                        self.line.clear();
+                        shown.push_str("\r\n");
+                    }
                     self.line.push(character);
                     shown.push(character);
                 }
@@ -211,7 +234,7 @@ mod tests {
 
     #[test]
     fn typed_text_comes_back_and_keys_with_no_text_do_not() {
-        let mut echo = Echo::default();
+        let mut echo = Echo::new(80);
         assert_eq!(echo.hear("héllo 🙂".as_bytes()), "héllo 🙂");
         assert_eq!(echo.hear(b"\x7f"), "\rhéllo \x1b[K");
         assert_eq!(echo.hear(b"\r"), "\r\n");
@@ -229,6 +252,15 @@ mod tests {
             assert_eq!(echo.hear(silent.as_bytes()), "", "{silent:?}");
         }
         assert_eq!(echo.hear(b"\x1b[200~pasted\x1b[201~"), "pasted");
+    }
+
+    #[test]
+    fn a_full_row_goes_on_below_and_backspace_stays_in_its_row() {
+        let mut echo = Echo::new(4);
+        assert_eq!(echo.hear(b"abcd"), "abcd");
+        assert_eq!(echo.hear(b"\x7f"), "\rabc\x1b[K");
+        assert_eq!(echo.hear("de漢漢".as_bytes()), "d\r\ne漢\r\n漢");
+        assert_eq!(echo.hear(b"\x7f\x7f"), "\r\x1b[K", "the row above stays");
     }
 
     #[tokio::test(start_paused = true)]
@@ -251,5 +283,8 @@ mod tests {
         keys.send(b"hi".to_vec()).await.unwrap();
         tokio::time::sleep(Duration::from_millis(1)).await;
         assert_eq!(shown(), format!("abc{AFTER_THE_RECORDING}hi"));
+        keys.send(b"!".to_vec()).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        assert_eq!(shown(), format!("abc{AFTER_THE_RECORDING}hi!"));
     }
 }

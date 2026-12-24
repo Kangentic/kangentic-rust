@@ -72,3 +72,6 @@ tauri-build = "2.8"
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+junction = "1"

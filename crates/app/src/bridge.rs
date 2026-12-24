@@ -492,6 +492,76 @@ mod tests {
         assert_eq!(next(&heard).await, Heard::Lost, "another run has other terminals");
     }
 
+    /// Waits until nothing can be heard any more, and says whether something still was.
+    async fn is_quiet<T: Send + 'static>(heard: Receiver<T>) -> bool {
+        let waiting = move || heard.recv_timeout(Duration::from_secs(10));
+        let last = tokio::task::spawn_blocking(waiting).await.unwrap();
+        matches!(last, Err(std::sync::mpsc::RecvTimeoutError::Disconnected))
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_page_that_stops_hears_nothing_more() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (terminal, output, _stop) = core(&guard);
+        let bridge = bridge(&guard);
+        output.append(b"one");
+        for forgets_all in [false, true] {
+            let (sender, updates) = channel();
+            let updates = Arc::new(Mutex::new(updates));
+            let hear = Box::new(move |update| drop(sender.send(update)));
+            let followed = bridge.follow("numbers".to_owned(), hear);
+            next(&updates).await;
+            let (sender, screen) = channel();
+            let screen = Arc::new(Mutex::new(screen));
+            let joined = bridge.join(terminal, Box::new(move |event| drop(sender.send(event))));
+            assert_eq!(next(&screen).await, Heard::Output(b"one".to_vec()));
+            if forgets_all {
+                bridge.forget_page();
+            } else {
+                bridge.unfollow(followed);
+                bridge.leave(joined);
+            }
+            assert!(is_quiet(Arc::into_inner(updates).unwrap().into_inner().unwrap()).await);
+            assert!(is_quiet(Arc::into_inner(screen).unwrap().into_inner().unwrap()).await);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_core_that_ends_again_and_again_is_given_up_on() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let found = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let count = Arc::clone(&found);
+        let find = move |_| {
+            let (guard, count) = (guard.clone(), Arc::clone(&count));
+            async move {
+                count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                while claim(&guard, Role::Core).is_err() {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                let (_, _, stop) = core(&guard);
+                let window = Window::connect(&guard, Role::Core).await?;
+                drop(stop);
+                Ok(window)
+            }
+        };
+        let bridge = Bridge::start(Handle::current(), find);
+        let given_up = async {
+            loop {
+                let answer = bridge.request("add".to_owned(), "1".to_owned()).await;
+                if answer.is_err_and(|failure| failure.message.contains("again and again")) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(10), given_up)
+            .await
+            .unwrap();
+        assert_eq!(found.load(std::sync::atomic::Ordering::Relaxed), TRIES);
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn without_a_core_a_message_fails_with_the_reason() {
         let find = |_| async { Err(AppError::Core("no database".to_owned())) };

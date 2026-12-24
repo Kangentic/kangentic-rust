@@ -121,15 +121,18 @@ impl CoreLink for WindowLink {
         })
     }
 
-    fn join(&self, terminal: TerminalId, mut hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+    fn join(&self, terminal: TerminalId, hear: Hear) -> Joined {
         let channel = Channel::new();
-        let ends = Rc::new(Ends::default());
-        let has_left = ends.clone();
+        let ends = Rc::new(Ends {
+            hear: Cell::new(Some(hear)),
+            ..Ends::default()
+        });
+        let hearing = ends.clone();
         let mut decoder = Utf8::default();
         let heard = Closure::<dyn FnMut(JsValue)>::new(move |update: JsValue| {
-            if has_left.has_left.get() {
+            let Some(mut hear) = hearing.hear.take() else {
                 return;
-            }
+            };
             let update = match update.dyn_ref::<ArrayBuffer>() {
                 Some(bytes) => TerminalUpdate::Output(decoder.decode(&Uint8Array::new(bytes).to_vec())),
                 None => match update.as_string().as_deref() {
@@ -142,9 +145,12 @@ impl CoreLink for WindowLink {
                 },
             };
             hear(update);
+            if !hearing.has_left.get() {
+                hearing.hear.set(Some(hear));
+            }
         });
         channel.set_on_message(&heard);
-        // The closure can be running when the page leaves, so it stays, and hears nothing more.
+        // The closure can be running when the page leaves, so it stays. What the page gave it is let go.
         heard.forget();
         let joining = ends.clone();
         spawn_local(async move {
@@ -163,6 +169,8 @@ impl CoreLink for WindowLink {
     }
 }
 
+type Hear = Box<dyn FnMut(TerminalUpdate)>;
+
 /// A page's end of one terminal. Calls to the window can overtake each other, so there is one at a time, and
 /// what is typed meanwhile goes together in the next.
 #[derive(Default)]
@@ -173,6 +181,8 @@ struct Ends {
     is_drawn: Cell<bool>,
     has_left: Cell<bool>,
     is_sending: Cell<bool>,
+    /// Empty while it is called, and once the page left.
+    hear: Cell<Option<Hear>>,
 }
 
 impl Ends {
@@ -220,6 +230,7 @@ impl TerminalEnds for Rc<Ends> {
 
     fn leave(&self) {
         self.has_left.set(true);
+        drop(self.hear.take());
         self.send();
     }
 }

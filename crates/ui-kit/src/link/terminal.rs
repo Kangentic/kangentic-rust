@@ -55,12 +55,14 @@ impl Drop for Joined {
 
 /// Text from bytes that are cut anywhere, also inside a character. Only [`super::WindowLink`] needs it.
 #[derive(Default)]
-#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
 pub(super) struct Utf8 {
     cut: Vec<u8>,
 }
 
-#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_family = "wasm", test)),
+    expect(dead_code, reason = "only the link in a window reads bytes")
+)]
 impl Utf8 {
     pub fn decode(&mut self, bytes: &[u8]) -> String {
         let mut all = std::mem::take(&mut self.cut);

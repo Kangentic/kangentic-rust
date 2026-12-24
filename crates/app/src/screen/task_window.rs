@@ -126,7 +126,7 @@ fn NewTask(column: String) -> Element {
     let mut is_asking = use_signal(|| false);
     let create = move |_| {
         let project = BOARD.peek().project_id();
-        let ask = CreateTask::new(title.read().trim(), &description.read(), &column, project);
+        let ask = CreateTask::new(title.read().trim(), description.read().trim(), &column, project);
         let core = core.clone();
         is_asking.set(true);
         spawn(async move {
@@ -181,12 +181,13 @@ fn OpenTask(id: String) -> Element {
     let Some(now) = task() else {
         return rsx! {};
     };
-    let is_changed = *title.read().trim() != now.title || *description.read() != now.description;
+    // The original trims a new task's fields, and saves an edit as it was typed.
+    let is_changed = *title.read() != now.title || *description.read() != now.description;
     let save = {
         let (core, id) = (core.clone(), id.clone());
         move |_| {
             let project = BOARD.peek().project_id();
-            let ask = UpdateTask::new(&id, title.read().trim(), &description.read(), project);
+            let ask = UpdateTask::new(&id, &title.read(), &description.read(), project);
             let core = core.clone();
             spawn(async move {
                 let answer = match ask {

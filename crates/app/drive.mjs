@@ -30,6 +30,10 @@ const COLUMNS = ['To Do', 'Planning', 'Executing', 'Code Review', 'Testing', 'Me
 
 const say = (text) => console.log(text);
 
+/** The window that is open. */
+let app = null;
+
+/** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
 async function open() {
   const port = await freePort();
   const started = performance.now();
@@ -41,7 +45,12 @@ async function open() {
     },
     stdio: 'inherit',
   });
-  const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => window.exitCode === null });
+  const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => window.exitCode === null })
+    .catch((error) => {
+      window.kill();
+      throw error;
+    });
+  app = { window, page };
   page.socket.on('message', (text) => {
     const message = JSON.parse(text.toString());
     if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
@@ -52,16 +61,17 @@ async function open() {
   await page.send('Runtime.enable');
   await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
   say(`the board is there ${Math.round(performance.now() - started)} ms after the start`);
-  return { window, page };
+  return app;
 }
 
 /** Closes the window as its cross does, and waits until its process has ended. */
 async function close({ window, page }) {
-  const ended = new Promise((resolve) => window.once('exit', resolve));
+  const ended = window.exitCode ?? new Promise((resolve) => window.once('exit', resolve));
   await page.evaluate(() => { setTimeout(() => window.close(), 0); });
   const code = await Promise.race([ended, sleep(15_000).then(() => 'still there')]);
   page.close();
   assert.equal(code, 0, 'the window closes by itself');
+  app = null;
 }
 
 const board = (page) => page.evaluate(() => Object.fromEntries(
@@ -204,9 +214,8 @@ function stored() {
 const stopCore = () => execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim();
 
 fs.mkdirSync(pictures, { recursive: true });
-let app = await open();
 try {
-  let { page } = app;
+  let { page } = await open();
   for (let number = 1; number <= 10; number += 1) {
     await press(page, '[data-testid="add-task"]');
     await page.waitFor(() => document.activeElement?.dataset.testid === 'task-title', undefined, { what: 'the title to have the keyboard' });
@@ -273,8 +282,7 @@ try {
   await picture(page, 'board-light.png');
 
   await close(app);
-  app = await open();
-  ({ page } = app);
+  ({ page } = await open());
   assert.deepEqual(await board(page), shown, 'the board after the window was closed');
   await press(page, `[data-task-id="${third}"]`);
   assert.ok(await terminalPicture(page, 'terminal-again.png') === before, 'the terminal after the window was closed');
@@ -286,21 +294,23 @@ try {
   assert.equal(onDisk.tasks.length, 9);
   assert.deepEqual(onDisk.tasks.filter((task) => task.finished).map((task) => task.title), ['Task 1']);
   assert.ok(onDisk.tasks.some((task) => task.title === 'Task 3, with an accent: é' && task.description === 'Two lines\nof text' && task.column === 'Executing'));
-  app = await open();
+  await open();
   assert.deepEqual(await board(app.page), shown, 'the board after the core was stopped');
   say('stopped the core as well: the same board from the disk');
   assert.equal(await columnOf(app.page, first), 'Done');
   await close(app);
 } catch (error) {
-  // Beside the data, where the next run does not write over it.
-  await picture(app.page, path.join(home, 'failed.png')).catch(() => {});
-  const seen = await app.page.evaluate(() => ({
-    size: [innerWidth, innerHeight],
-    keyboard: document.activeElement?.outerHTML.slice(0, 200),
-    text: document.body.innerText.slice(0, 1000),
-  })).catch(() => 'the page is gone');
-  say(`the page when it failed: ${JSON.stringify(seen)}`);
-  await close(app).catch(() => app.window.kill());
+  if (app) {
+    // Beside the data, where the next run does not write over it.
+    await picture(app.page, path.join(home, 'failed.png')).catch(() => {});
+    const seen = await app.page.evaluate(() => ({
+      size: [innerWidth, innerHeight],
+      keyboard: document.activeElement?.outerHTML.slice(0, 200),
+      text: document.body.innerText.slice(0, 1000),
+    })).catch(() => 'the page is gone');
+    say(`the page when it failed: ${JSON.stringify(seen)}`);
+    await close(app).catch(() => app.window.kill());
+  }
   throw error;
 } finally {
   say(stopCore());
