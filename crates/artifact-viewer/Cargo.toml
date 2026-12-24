@@ -51,13 +51,14 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 # The browser, for the page itself. All three are the wasm-bindgen project's, with 165 million downloads
-# of web-sys in 90 days as of December 2026.
+# of web-sys in 90 days as of December 2026. The versions are exact because `dx`, which builds the app's
+# screens, reads only what wasm-bindgen 0.2.120 writes, and one build has one wasm-bindgen.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-js-sys = "0.3.107"
-wasm-bindgen = "0.2.130"
+js-sys = "=0.3.97"
+wasm-bindgen = "=0.2.120"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
-version = "0.3.107"
+version = "=0.3.97"
 features = [
     "AddEventListenerOptions",
     "CanvasRenderingContext2d",
@@ -103,4 +104,4 @@ kangentic-port-fixtures.workspace = true
 # Writes the script a browser starts WebAssembly with, in examples/build-page.rs. It has to be the version
 # of wasm-bindgen above.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-wasm-bindgen-cli-support = "0.2.130"
+wasm-bindgen-cli-support = "=0.2.120"

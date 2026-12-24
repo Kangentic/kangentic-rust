@@ -19,13 +19,14 @@ default = ["page"]
 page = ["dep:js-sys", "dep:thiserror", "dep:wasm-bindgen", "dep:web-sys"]
 
 [dependencies]
-js-sys = { version = "0.3", optional = true }
+# js-sys and wasm-bindgen are exact: `dx`, which builds the app's screens, reads only what 0.2.120 writes.
+js-sys = { version = "=0.3.97", optional = true }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 memchr = "2"
 thiserror = { workspace = true, optional = true }
 vte = "0.15"
-wasm-bindgen = { version = "=0.2.130", optional = true }
+wasm-bindgen = { version = "=0.2.120", optional = true }
 
 [dependencies.web-sys]
 version = "0.3"
