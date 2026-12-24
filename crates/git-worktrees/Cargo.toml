@@ -38,9 +38,10 @@ sources = [
     "src/main/git/worktree-task-mark.ts",
     "src/main/project-ownership/project-ownership.ts",
     "src/main/project-ownership/set-aside.ts",
+    "src/main/search/search-core.ts",
 ]
 open = [
-    { name = "runWithProjectLogContext", from = "src/main/diagnostics/project-log-context.ts" },
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     { name = "renameWithRetry", from = "src/main/fs/directory-move.ts" },
     { name = "TRANSIENT_HANDLE_CODES", from = "src/main/fs/directory-move.ts" },
     { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
@@ -54,6 +55,10 @@ open = [
     { name = "pullRequestHeadLocation", from = "src/main/pr/pr-registry.ts" },
     { name = "AgentPaths", from = "src/main/remote/host-paths.ts" },
     { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },
+    { name = "TranscriptSearchHit", from = "src/main/retrieval/memory-search.ts" },
+    { name = "ConversationSearchRequest", from = "src/main/retrieval/retrieval-queries.ts" },
+    { name = "Embedder", from = "src/main/retrieval/types.ts" },
+    { name = "sessionOutputPaths", from = "src/main/transition-engine/session-paths.ts" },
 ]
 
 [lints]
@@ -68,8 +73,10 @@ junction = "1"
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }

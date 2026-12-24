@@ -10,6 +10,7 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
+use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::git_spawn::GitSpawnOptions;
 use tokio::sync::oneshot;
 use tokio::task::AbortHandle;
@@ -293,7 +294,8 @@ impl Worktrees {
         let run = std::mem::replace(&mut job.run, Box::new(|| Box::pin(async {})));
         drop(job);
         let (worktrees, key, queue_id) = (self.clone(), key.to_owned(), queue.id);
-        tokio::spawn(async move {
+        // As in the original, a job that waited logs as the project of the job before it.
+        tokio::spawn(carry_project_log(async move {
             let mut work = run();
             let mut heartbeat = interval_at(Instant::now() + HEARTBEAT, HEARTBEAT);
             loop {
@@ -305,7 +307,7 @@ impl Worktrees {
             }
             tracing::info!("[GIT_QUEUE] done {label} in {}ms", worktrees.now_ms() - now);
             worktrees.run_next(&key, queue_id);
-        });
+        }));
     }
 
     fn log_running_job(&self, key: &str, label: &str, started_at: i64) {
@@ -368,11 +370,11 @@ impl Worktrees {
             tracing::info!("[WORKTREE] Background prune completed for {project}");
             Ok::<_, WorktreeError>(())
         });
-        tokio::spawn(async move {
+        tokio::spawn(carry_project_log(async move {
             if let Err(error) = pruned.await {
                 tracing::warn!("[WORKTREE] Background prune failed (non-fatal): {error}");
             }
-        });
+        }));
     }
 
     /// `git worktree prune`: git forgets the worktrees whose folder is gone.

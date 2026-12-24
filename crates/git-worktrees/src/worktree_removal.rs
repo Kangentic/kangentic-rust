@@ -12,6 +12,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::NodeError;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ChokepointDetails, ReportLevel};
+use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::error::Cause;
 use kangentic_git_core::git_spawn::GitSpawnOptions;
 use kangentic_git_core::git_worktree_report;
@@ -440,7 +441,7 @@ impl Worktrees {
         let listener = lock(self.removal_listeners()).removing.clone();
         let Some(listener) = listener else { return };
         // A task of its own, so one that takes too long still comes to its end.
-        let told = tokio::spawn(listener(worktree_path.to_owned()));
+        let told = tokio::spawn(carry_project_log(listener(worktree_path.to_owned())));
         let error: Cause = match tokio::time::timeout(REMOVING_LISTENER_TIMEOUT, told).await {
             Ok(Ok(Ok(()))) => return,
             Ok(Ok(Err(error))) => error,

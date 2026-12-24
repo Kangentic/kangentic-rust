@@ -7,8 +7,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures_util::future::BoxFuture;
 use kangentic_analytics_push::analytics::handled_report::ReportLevel;
+use kangentic_diagnostics::project_log::{ProjectLogTarget, with_project_log};
 use kangentic_git_core::error::Cause;
 use kangentic_shared_types::Project;
 use tokio::task::AbortHandle;
@@ -28,9 +28,6 @@ pub trait AutoFetchApp: Send + Sync {
     /// # Errors
     /// When the settings cannot be read, which is a defect.
     fn is_auto_fetch_on(&self, project_path: &str) -> Result<bool, Cause>;
-
-    /// `runWithProjectLogContext(projectName, work)`: what `work` logs is the project's.
-    fn in_project_log(&self, project_name: &str, work: BoxFuture<'static, ()>) -> BoxFuture<'static, ()>;
 }
 
 #[derive(Default)]
@@ -122,7 +119,7 @@ impl GitFetchScheduler {
                 tracing::error!("[auto-fetch] sweep failed: {error}");
             }
         };
-        tokio::spawn(inner.app.in_project_log(&project.name, Box::pin(work)));
+        tokio::spawn(with_project_log(ProjectLogTarget::new(&project.name, None), work));
     }
 
     fn arm(&self, project: Arc<Project>, generation: u64, delay_ms: i64) {
@@ -174,6 +171,7 @@ impl GitFetchScheduler {
 mod tests {
     use super::*;
     use crate::test_support::{FakeWorktrees, Said, ScriptedRemote, fake_worktrees_at_host};
+    use kangentic_diagnostics::project_log::current_project_log;
     use kangentic_git_core::error::PlainError;
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -196,10 +194,6 @@ mod tests {
                 return Err(Arc::new(PlainError::new("broken")));
             }
             Ok(self.is_on.load(Ordering::SeqCst))
-        }
-
-        fn in_project_log(&self, _name: &str, work: BoxFuture<'static, ()>) -> BoxFuture<'static, ()> {
-            work
         }
     }
 
@@ -296,6 +290,18 @@ mod tests {
             fixture.wait(5 * MINUTE).await;
             assert_eq!(fixture.sweeps(), 1);
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_a_sweep_logs_names_its_project() {
+        let fixture = Fixture::new(false, true);
+        let seen: Arc<Mutex<Option<ProjectLogTarget>>> = Arc::default();
+        let noted = Arc::clone(&seen);
+        // This runs where git does, inside the queue's own task.
+        *fixture.while_asked.lock().unwrap() =
+            Some(Box::new(move || *noted.lock().unwrap() = current_project_log()));
+        fixture.start("p1").await;
+        assert_eq!(*seen.lock().unwrap(), Some(ProjectLogTarget::new("p1", None)));
     }
 
     #[tokio::test(start_paused = true)]

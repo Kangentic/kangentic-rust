@@ -7,6 +7,7 @@ use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::telemetry::Telemetry;
 use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
+use kangentic_diagnostics::project_log::carry_project_log_into;
 use kangentic_git_core::{Git, GitError};
 use kangentic_shared_types::Task;
 use serde_json::Value;
@@ -198,7 +199,7 @@ impl Worktrees {
 pub(crate) async fn blocking<Answer: Send + 'static>(
     work: impl FnOnce() -> Answer + Send + 'static,
 ) -> Answer {
-    match tokio::task::spawn_blocking(work).await {
+    match tokio::task::spawn_blocking(carry_project_log_into(work)).await {
         Ok(answer) => answer,
         // The runtime ends before the work began, and with it this wait.
         Err(failure) if failure.is_cancelled() => std::future::pending().await,

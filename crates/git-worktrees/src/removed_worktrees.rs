@@ -18,6 +18,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_analytics_push::analytics::handled_report::ReportLevel;
 use kangentic_analytics_push::mobile_bridge::uploads::sweep::{DeletingTree, SweepOutside, TreeDeletion};
+use kangentic_diagnostics::project_log::carry_project_log;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
@@ -525,7 +526,7 @@ impl Worktrees {
             key,
             drain,
         };
-        tokio::spawn(async move { running.run().await });
+        tokio::spawn(carry_project_log(async move { running.run().await }));
     }
 
     fn drain_of(&self, project_path: &str) -> Option<Arc<Drain>> {

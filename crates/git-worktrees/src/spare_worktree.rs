@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use jiff::Timestamp;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_analytics_push::analytics::handled_report::ReportLevel;
+use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::base_branch::WorktreeBaseResolution;
 use kangentic_git_core::error::Cause;
 use kangentic_git_core::fetch_throttle::FetchIfStaleOutcome;
@@ -794,7 +795,9 @@ impl SpareWorktreePool {
             (state.stop_loop.clone(), alive)
         };
         let (pool, project_path) = (self.clone(), project_path.to_owned());
-        tokio::spawn(async move { pool.run_loops(&project_path, &spares, stop, alive).await });
+        tokio::spawn(carry_project_log(async move {
+            pool.run_loops(&project_path, &spares, stop, alive).await;
+        }));
     }
 
     /// `startLoop(projectPath, state)`: again for a request that came after the loop last looked. One that came

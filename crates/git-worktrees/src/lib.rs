@@ -23,6 +23,7 @@ mod remove_folder_within_budget;
 pub mod removed_worktrees;
 pub mod rm_with_retry;
 pub mod run_init_script;
+pub mod search_core;
 pub mod spare_worktree;
 pub mod sparse_exclusion;
 pub mod task_changes;
