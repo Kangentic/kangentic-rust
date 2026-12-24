@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 use kangentic_shared_types::{AppConfigDiffViewMode, GitDiffFileEntry, GitDiffScope};
 
+use super::pop_out_changes_file_root::is_named;
 use crate::Shared;
 use crate::open::DiffContent;
 use crate::pop_out::app::{DiffContentScope, DiffViewer, LinkedFiles, use_pop_out_app};
@@ -29,12 +30,9 @@ pub fn ChangesFileDiffPane(
         let stores = app.stores.clone();
         use_callback(move |mode: AppConfigDiffViewMode| stores.set_diff_view_mode(mode))
     };
-    let of_one_commit = content_scope
-        .commit_oid
-        .as_ref()
-        .is_some_and(|commit| !commit.is_empty());
-    let blame_eligible =
-        !of_one_commit && content_scope.range.is_none() && content_scope.scope != Some(GitDiffScope::Staged);
+    let blame_eligible = !is_named(content_scope.commit_oid.as_ref())
+        && content_scope.range.is_none()
+        && content_scope.scope != Some(GitDiffScope::Staged);
     app.screens.diff_viewer(DiffViewer {
         content: content.result,
         file_path,
@@ -43,7 +41,6 @@ pub fn ChangesFileDiffPane(
         entry,
         view_mode,
         on_view_mode_change,
-        is_focused: true,
         blame_eligible,
         shows_editor_boot_spinner: false,
         content_scope,

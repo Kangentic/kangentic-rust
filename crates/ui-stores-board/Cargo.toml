@@ -165,4 +165,5 @@ dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] 
 # In the workspace through `dioxus`. Its `serialize` has a click that no browser made.
 dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
 dioxus-ssr.workspace = true
+web-sys = { workspace = true, features = ["HtmlElement"] }
 kangentic-port-fixtures.workspace = true

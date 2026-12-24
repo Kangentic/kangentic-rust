@@ -79,6 +79,13 @@ const stats: PopOutScenario[] = [
     start: { configLoaded: true },
     steps: [surface({ kind: 'stats', params: {} }), { unmount: true }, { answer: 'project.loadCurrent' }],
   },
+  {
+    about: 'the usage window closes while it waits for the settings',
+    steps: [
+      surface({ kind: 'stats', params: {} }), { answer: 'project.loadCurrent' }, { unmount: true },
+      { set: { configLoaded: true } }, { wait: 2_000 },
+    ],
+  },
 ];
 
 const frame: PopOutScenario[] = [
@@ -99,6 +106,11 @@ const frame: PopOutScenario[] = [
       { unmount: true },
     ],
   },
+  {
+    about: 'the buttons of a window whose close asks first',
+    steps: [{ mount: 'controls', with: { closes: true } }, { click: 'popout-close' }, { mount: 'controls', with: {} }, { click: 'popout-close' }],
+  },
+  { about: 'a window that is gone does not close', steps: [surface({ kind: 'knowledge-graph', params: {} }), { unmount: true }, { key: 'Escape' }, { unload: true }] },
   { about: 'the system closes a window', steps: [surface({ kind: 'knowledge-graph', params: {} }), { unload: true }] },
 ];
 
@@ -141,6 +153,31 @@ const warm: PopOutScenario[] = [
         },
       },
     ],
+  },
+  {
+    about: 'the open comes before the diff nobody sees is drawn',
+    window: { warmKind: 'changes-file' },
+    steps: [
+      { mount: 'warm', with: { kind: 'changes-file' } },
+      { answer: 'popOut.awaitAdoption', value: { descriptor: { kind: 'stats', params: {} } } },
+      { act: 'WarmDiff.onDrawn' },
+    ],
+  },
+  {
+    about: 'a window built ahead is for another kind than before',
+    window: { warmKind: 'changes-file' },
+    steps: [
+      { mount: 'warm', with: { kind: 'changes-file' } },
+      { act: 'WarmDiff.onDrawn' },
+      { mount: 'warm', with: { kind: 'stats' } },
+      { mount: 'warm', with: { kind: 'changes-file' } },
+      { unmount: true },
+    ],
+  },
+  {
+    about: 'Escape in a window built ahead',
+    window: { warmKind: 'stats' },
+    steps: [{ mount: 'warm', with: { kind: 'stats' } }, { key: 'Escape' }],
   },
   {
     about: 'the ask fails',
@@ -203,6 +240,8 @@ const workflows: PopOutScenario[] = [
   },
   { about: 'the workflows window opens on a workflow', steps: [surface({ kind: 'workflows', params: { homeProjectId: 'project-1', workflowId: 'w1' } })] },
   { about: 'a workflow without its project opens the list', steps: [surface({ kind: 'workflows', params: { workflowId: 'w1' } })] },
+  { about: 'a project without a workflow opens the list', steps: [surface({ kind: 'workflows', params: { homeProjectId: 'project-1' } })] },
+  { about: 'a workflow whose project has no name opens the list', steps: [surface({ kind: 'workflows', params: { homeProjectId: '', workflowId: 'w1' } })] },
 ];
 
 const shellWindow = surface({ kind: 'shell', params: task });
@@ -239,6 +278,18 @@ const shells: PopOutScenario[] = [
     steps: [shellWindow, { fail: 'session.syncSessions', message: 'Error: no sessions' }],
   },
   {
+    about: 'the second read of the sessions fails',
+    replies: { 'config.loadConfig': null },
+    steps: [shellWindow, { answer: 'session.syncSessions', value: false }, { fail: 'session.syncSessions', message: 'Error: no sessions' }],
+  },
+  {
+    about: 'the settings of the shell cannot be read',
+    steps: [
+      shellWindow, { answer: 'session.syncSessions', value: true },
+      { fail: 'config.loadConfig', message: 'Error: no file' }, { fail: 'config.loadConfig', message: 'Error: no file' },
+    ],
+  },
+  {
     about: 'the shell of a Command Terminal, which closed before its sessions were read',
     replies: { 'config.loadConfig': null },
     steps: [surface({ kind: 'shell', params: { projectId: 'project-1', taskId: 'command-terminal.2' } }), { unmount: true }, { answer: 'session.syncSessions', value: true }],
@@ -247,6 +298,10 @@ const shells: PopOutScenario[] = [
 
 const terminalWindow = surface({ kind: 'command-terminal', params: { projectId: 'project-1', projectName: 'Repo' } });
 const fullProject = { ...project, github_url: null, default_agent: 'claude', default_model: null, default_effort: null, group_id: null, position: 0, last_opened: '2026-01-01T00:00:00.000Z', created_at: '2026-01-01T00:00:00.000Z' };
+const terminalReplies = {
+  'projects.list': [fullProject], 'sessions.waitForCommandTerminalRestore': true, 'config.loadConfig': null,
+  'config.loadAgentList': null, 'session.syncSessions': true,
+};
 const terminals: PopOutScenario[] = [
   {
     about: 'the Command Terminal in a window of its own',
@@ -280,6 +335,31 @@ const terminals: PopOutScenario[] = [
     about: 'neither read of the sessions counts for the terminals',
     replies: { 'projects.list': [fullProject], 'sessions.waitForCommandTerminalRestore': true, 'config.loadConfig': null, 'config.loadAgentList': null, 'session.syncSessions': false },
     steps: [terminalWindow],
+  },
+  ...['sessions.waitForCommandTerminalRestore', 'config.loadAgentList', 'session.syncSessions'].map((name): PopOutScenario => ({
+    about: `the terminals cannot be loaded: ${name}`,
+    replies: Object.fromEntries(Object.entries(terminalReplies).filter(([reply]) => reply !== name)),
+    steps: [terminalWindow, { fail: name, message: 'Error: no' }],
+  })),
+  {
+    about: 'the settings of the terminals cannot be read',
+    replies: Object.fromEntries(Object.entries(terminalReplies).filter(([reply]) => reply !== 'config.loadConfig')),
+    steps: [terminalWindow, { fail: 'config.loadConfig', message: 'Error: no' }, { fail: 'config.loadConfig', message: 'Error: no' }],
+  },
+  {
+    about: 'the second read of the sessions fails for the terminals',
+    replies: Object.fromEntries(Object.entries(terminalReplies).filter(([reply]) => reply !== 'session.syncSessions')),
+    steps: [terminalWindow, { answer: 'session.syncSessions', value: false }, { fail: 'session.syncSessions', message: 'Error: no' }],
+  },
+  {
+    about: 'the terminals close while their stores load',
+    replies: { 'projects.list': [fullProject], 'sessions.waitForCommandTerminalRestore': true, 'config.loadConfig': null, 'config.loadAgentList': null },
+    steps: [terminalWindow, { unmount: true }, { answer: 'session.syncSessions', value: false }],
+  },
+  {
+    about: 'the window gets the terminals of another project',
+    replies: terminalReplies,
+    steps: [terminalWindow, surface({ kind: 'command-terminal', params: { projectId: 'project-2', projectName: 'Other' } })],
   },
   { about: 'the terminals close at once', steps: [terminalWindow, { unmount: true }, { answer: 'projects.list', value: [fullProject] }] },
   {
@@ -369,6 +449,7 @@ const changes: PopOutScenario[] = [
       { set: { project } },
       { set: { board: { tasks: [taskRow({ id: 't1', title: 'Renamed', base_branch: 'release' })] } } },
       { set: { config: { git: { defaultBaseBranch: '' } }, board: { tasks: [taskRow({ id: 't1' })] } } },
+      { set: { board: { tasks: [taskRow({ id: 't1', base_branch: '' })] } } },
       { set: { board: { tasks: [] } } },
       { unmount: true },
     ],
@@ -387,6 +468,8 @@ const changes: PopOutScenario[] = [
       { set: { taskChanges: { error: '' } } },
       { set: { taskChanges: { error: null, changes: { ...completed, emptyReason: 'no-commits' } } } },
       { set: { taskChanges: { changes: completed } } },
+      { set: { taskChanges: { error: 'No repository' } } },
+      { set: { taskChanges: { error: '' } } },
     ],
   },
 ];
@@ -468,6 +551,39 @@ const files: PopOutScenario[] = [
     ],
   },
   {
+    about: 'the list of files cannot be read, and the content comes later',
+    steps: [fileWindow(), { fail: 'git.diffFiles', message: 'Error: no repository' }, { answer: 'diff.fetch', value: content('b') }],
+  },
+  {
+    about: 'neither content can be read, of the file as it was known and as it is',
+    steps: [
+      fileWindow({ status: 'A' }),
+      { fail: 'diff.fetch', message: 'Error: locked' },
+      { answer: 'git.diffFiles', value: listed(entry('src/a.ts')) },
+      { fail: 'diff.fetch', message: 'Error: still locked' },
+    ],
+  },
+  {
+    about: 'the content cannot be read again after it showed',
+    steps: [
+      fileWindow(),
+      { answer: 'diff.fetch', value: content('b') },
+      { answer: 'git.diffFiles', value: listed(entry('src/a.ts')) },
+      { push: 'git.onDiffChanged', with: ['/repo'] },
+      { answer: 'git.diffFiles', value: listed(entry('src/a.ts', { status: 'A' })) },
+      { fail: 'diff.fetch', message: 'Error: locked' },
+    ],
+  },
+  {
+    about: 'the file had another name than the opener knew',
+    steps: [
+      fileWindow({ status: 'R', oldPath: 'src/x.ts' }),
+      { answer: 'diff.fetch', value: content('b') },
+      { answer: 'git.diffFiles', value: listed(entry('src/a.ts', { status: 'R', oldPath: 'src/old.ts' })) },
+      { answer: 'diff.fetch', value: content('c') },
+    ],
+  },
+  {
     about: 'the opener showed the same content',
     steps: [
       fileWindow({ scope: 'staged' }, { filePath: 'src/a.ts', content: content('b') }),
@@ -513,6 +629,27 @@ const files: PopOutScenario[] = [
       { answer: 'diff.fetch', value: content('of b') },
     ],
   },
+  {
+    about: 'the window gets another commit, and another project of the same folder',
+    steps: [
+      fileWindow({ commitOid: 'abc', worktreePath: '/a' }),
+      fileWindow({ commitOid: 'def', worktreePath: '/a' }),
+      fileWindow({ commitOid: 'def', worktreePath: '/a', projectPath: '/other' }),
+      fileWindow({ commitOid: 'def', projectPath: '/a' }),
+      fileWindow({ projectPath: '/a' }),
+      { push: 'git.onDiffChanged', with: ['/a'] },
+    ],
+  },
+  {
+    about: 'the window gets another half of a range',
+    steps: [
+      fileWindow({ range: { base: 'a', head: '' } }),
+      fileWindow({ range: { base: 'b', head: '' } }),
+      fileWindow({ range: { base: 'b', head: 'c' } }),
+      fileWindow({ range: { base: 'b', head: 'c' }, scope: 'staged' }),
+    ],
+  },
+  { about: 'a file of a task with no title, in a folder with no name', steps: [fileWindow({ taskTitle: '', worktreePath: '' })] },
   {
     about: 'the window closes before anything is read',
     steps: [
@@ -584,6 +721,19 @@ const taskWindows: PopOutScenario[] = [
     ],
   },
   {
+    about: 'a task window closes before the change of a panel is saved',
+    steps: [taskWindow(), read, { push: 'browser.onPaneOpenRequest', with: ['project-1', 't1', 'for-user'] }, { unload: true }],
+  },
+  {
+    about: 'another task and another project are not of this window',
+    steps: [
+      taskWindow(),
+      { push: 'taskDetailOwnership.onOpenHere', with: ['project-2', 't1', 'task-pop-out'] },
+      { push: 'taskDetailOwnership.onCloseHere', with: ['project-2', 't1', 'task-pop-out'] },
+      { push: 'taskDetailOwnership.onCloseHere', with: ['project-1', 't2', 'task-pop-out'] },
+    ],
+  },
+  {
     about: 'workflows are already watched as the task window starts',
     start: { watchedWorkflows: ['w1'] },
     steps: [taskWindow()],
@@ -597,6 +747,7 @@ const taskWindows: PopOutScenario[] = [
     ],
   },
   { about: 'the overview of the artifacts', steps: [taskWindow({ artifactsView: true }), read] },
+  { about: 'an artifact with no id', steps: [taskWindow({ artifactsView: true, artifactId: '', version: 3 }), read] },
   { about: 'an artifact with no version or place, not on show', steps: [taskWindow({ artifactId: 'a1' }), read] },
   {
     about: 'the artifacts were left open',

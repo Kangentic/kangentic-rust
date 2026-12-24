@@ -1,5 +1,5 @@
 //! What each kind of window does. In the original each kind registers itself in a map, and a kind with none is an
-//! error. Here the kinds are an enum.
+//! error. Here the kinds are an enum. Its `inAppSurface`, which nothing reads, is left out.
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{PopOutDescriptor, PopOutKind};
@@ -13,41 +13,9 @@ use super::surfaces::{
 };
 use crate::screen::Life;
 
-/// Where the main window shows the same thing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InAppSurface {
-    StatsOverlay,
-    TaskChanges,
-    BrowserPane,
-    MonitorOverlay,
-    KnowledgeGraphOverlay,
-    CommandTerminalPanel,
-    WorkflowsOverlay,
-    ShellPane,
-    TaskDetailWindow,
-}
-
-impl InAppSurface {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::StatsOverlay => "stats-overlay",
-            Self::TaskChanges => "task-changes",
-            Self::BrowserPane => "browser-pane",
-            Self::MonitorOverlay => "monitor-overlay",
-            Self::KnowledgeGraphOverlay => "knowledge-graph-overlay",
-            Self::CommandTerminalPanel => "command-terminal-panel",
-            Self::WorkflowsOverlay => "workflows-overlay",
-            Self::ShellPane => "shell-pane",
-            Self::TaskDetailWindow => "task-detail-window",
-        }
-    }
-}
-
 /// What a kind of window has of its own.
 #[derive(Debug, Clone, Copy)]
 pub struct Surface {
-    pub in_app_surface: Option<InAppSurface>,
     /// It draws the title bar itself.
     pub owns_title_bar: bool,
     /// What Escape does, when it is not to close the window at once.
@@ -58,21 +26,8 @@ pub struct Surface {
 
 #[must_use]
 pub const fn get_surface(kind: PopOutKind) -> Surface {
-    let in_app_surface = match kind {
-        PopOutKind::Stats => Some(InAppSurface::StatsOverlay),
-        PopOutKind::Changes => Some(InAppSurface::TaskChanges),
-        PopOutKind::Browser => Some(InAppSurface::BrowserPane),
-        PopOutKind::Monitor => Some(InAppSurface::MonitorOverlay),
-        PopOutKind::ChangesFile => None,
-        PopOutKind::KnowledgeGraph => Some(InAppSurface::KnowledgeGraphOverlay),
-        PopOutKind::CommandTerminal => Some(InAppSurface::CommandTerminalPanel),
-        PopOutKind::Workflows => Some(InAppSurface::WorkflowsOverlay),
-        PopOutKind::Shell => Some(InAppSurface::ShellPane),
-        PopOutKind::TaskDetail => Some(InAppSurface::TaskDetailWindow),
-    };
     let is_task = matches!(kind, PopOutKind::TaskDetail);
     Surface {
-        in_app_surface,
         owns_title_bar: is_task,
         request_close: if is_task {
             Some(task_detail_surface::close_task)

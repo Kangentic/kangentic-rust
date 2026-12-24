@@ -113,7 +113,8 @@ pub struct FailureText {
 
 /// What the actions of both stores need.
 pub trait Window {
-    /// Runs work that nobody waits for. It must go on when the screen that started it goes away.
+    /// Runs work that nobody waits for. It must go on when the screen that started it goes away. A timer or a
+    /// page that closes also calls this, where no screen runs, so take [`crate::screen::Screens::spawn`].
     fn spawn(&self, work: LocalBoxFuture<'static, ()>);
     /// Milliseconds since 1970, UTC.
     fn now(&self) -> i64;

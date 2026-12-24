@@ -183,7 +183,8 @@ pub trait AppStores: SessionWindow {
     fn load_monitor_snapshot(&self);
 
     // knowledge-graph-store
-    /// `open(null)`
+    /// `open(null)`. The original's store also hears four pushes from here on. The one of `ui-stores` does not, so
+    /// this passes them on: `onAnswerStream`, `onGraphBuildProgress`, `onGraphChanged` and `config.onChanged`.
     fn open_knowledge_graph(&self);
     fn close_knowledge_graph(&self);
 
@@ -329,7 +330,7 @@ pub struct DiffContentScope {
     pub range: Option<GitDiffRange>,
 }
 
-/// The properties of `DiffViewer`.
+/// The properties of `DiffViewer`. It is always the focused one in a window of its own.
 #[derive(Clone, PartialEq)]
 pub struct DiffViewer {
     pub content: Shared<DiffContent>,
@@ -340,7 +341,6 @@ pub struct DiffViewer {
     pub entry: GitDiffFileEntry,
     pub view_mode: OrUnknown<AppConfigDiffViewMode>,
     pub on_view_mode_change: Callback<AppConfigDiffViewMode>,
-    pub is_focused: bool,
     pub blame_eligible: bool,
     pub shows_editor_boot_spinner: bool,
     pub content_scope: DiffContentScope,

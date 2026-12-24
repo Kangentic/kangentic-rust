@@ -32,7 +32,7 @@ fn build_seed_entry(params: &PopOutChangesFileParams) -> GitDiffFileEntry {
 }
 
 /// Whether a text is there and not empty.
-fn is_named(text: Option<&String>) -> bool {
+pub(super) fn is_named(text: Option<&String>) -> bool {
     text.is_some_and(|text| !text.is_empty())
 }
 
@@ -227,7 +227,8 @@ pub fn PopOutChangesFileRoot(
     });
     reader.of.replace(of.clone());
     let seed_entry = use_hook(|| Rc::new(Cell::new(Some(build_seed_entry(&params)))));
-    use_effect_on(of.clone(), {
+    // The original reads again for another half of a range too, which the scope does not hold.
+    use_effect_on((of.clone(), params.range.clone()), {
         let reader = Rc::clone(&reader);
         move |_| reader.read(seed_entry.take())
     });
@@ -270,16 +271,19 @@ pub fn PopOutChangesFileRoot(
 
 /// Reads again when the folder changes. A span of history never does.
 fn use_diff_watch(scope: &DiffContentScope, reader: &Rc<FileReader>) {
-    let watch_path = scope
-        .worktree_path
-        .clone()
-        .unwrap_or_else(|| scope.project_path.clone());
-    let watched = Some(watch_path).filter(|path| !path.is_empty() && scope.range.is_none());
-    let of_one_commit = is_named(scope.commit_oid.as_ref());
+    let of = (
+        scope.worktree_path.clone(),
+        scope.project_path.clone(),
+        scope.commit_oid.clone(),
+        scope.range.is_some(),
+    );
     let reader = Rc::clone(reader);
-    use_effect_on((watched, of_one_commit), move |(watched, of_one_commit)| {
-        let worktree_path = watched.clone()?;
-        let (app, of_one_commit) = (reader.app.clone(), *of_one_commit);
+    use_effect_on(of, move |(worktree_path, project_path, commit_oid, is_range)| {
+        let worktree_path = worktree_path.as_ref().unwrap_or(project_path).clone();
+        if worktree_path.is_empty() || *is_range {
+            return None;
+        }
+        let (app, of_one_commit) = (reader.app.clone(), is_named(commit_oid.as_ref()));
         drop(app.ask(SubscribeDiff {
             worktree_path: worktree_path.clone(),
         }));
@@ -303,14 +307,15 @@ fn use_linked_files(
     listed_files: Signal<Vec<GitDiffFileEntry>>,
 ) -> LinkedFiles {
     let app = use_pop_out_app();
-    let listed = use_memo(move || {
+    // As one text, so that another read with the same paths keeps the list.
+    let paths = use_memo(move || {
         let files = listed_files.read();
         let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
-        // Kept from the original: it joins the paths and splits them again, so with no file it lists the
-        // empty path.
-        let listed: Ids = Shared::new(paths.join("\0").split('\0').map(str::to_owned).collect());
-        listed
+        paths.join("\0")
     });
+    // Kept from the original: it splits the text again, so with no file it lists the empty path.
+    let listed =
+        use_memo(move || -> Ids { Shared::new(paths.read().split('\0').map(str::to_owned).collect()) });
     let params = params.clone();
     let open = use_callback(move |path: String| {
         let files = listed_files.peek();

@@ -9,7 +9,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::{Runtime, RuntimeGuard, current_scope_id, has_context, queue_effect};
+use dioxus::core::{Runtime, RuntimeGuard, current_scope_id, has_context, queue_effect, spawn_forever};
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::{Failure, Request};
@@ -39,6 +39,13 @@ impl Screens {
     #[must_use = "dropping it goes out again"]
     pub fn enter(&self) -> RuntimeGuard {
         RuntimeGuard::new(Rc::clone(&self.0))
+    }
+
+    /// Runs work to its end, also when the component that started it goes away. It goes in by itself, so a timer
+    /// or a page that closes can call it.
+    pub fn spawn(&self, work: impl Future<Output = ()> + 'static) {
+        let _screens = self.enter();
+        spawn_forever(work);
     }
 }
 
@@ -96,12 +103,13 @@ pub fn use_effect_on<Of: Clone + PartialEq + 'static, Ends: 'static>(
     use_effect_in_turn(of, effect, |run| run());
 }
 
-/// [`use_effect_on`], after the effects of everything inside the component that is drawn with it.
+/// [`use_effect_on`], after each `use_effect_on` of the components inside this one that are drawn with it. Of two
+/// effects like this, one inside the other, the outer one still runs first.
 pub fn use_effect_after_children<Of: Clone + PartialEq + 'static, Ends: 'static>(
     of: Of,
     effect: impl FnOnce(&Of) -> Ends + 'static,
 ) {
-    // A task gets its turn when no effect is left.
+    // The task gets its turn after the effects that wait, unless one of them changes what is drawn.
     use_effect_in_turn(of, effect, |run| {
         spawn(async move { run() });
     });
@@ -139,6 +147,8 @@ fn use_effect_in_turn<Of: Clone + PartialEq + 'static, Ends: 'static>(
         .push(Subscription::new(move || drop(old.take())));
     let run = move || {
         ending.end_all();
+        // Drawn twice before this ran: the run before this one took both ends, and started again since.
+        drop(ends.take());
         ends.set(Some(effect(&of)));
     };
     // An effect runs in no component of its own, and needs one to start a task.

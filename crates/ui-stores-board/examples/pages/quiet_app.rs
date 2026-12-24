@@ -3,11 +3,10 @@
 use std::future::ready;
 use std::rc::Rc;
 
-use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_artifact_viewer::bridge::messages::{git, monitor, pop_out, window};
+use kangentic_artifact_viewer::bridge::messages::{git, monitor, pop_out, projects, window};
 use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
@@ -25,6 +24,7 @@ use kangentic_ui_stores_board::pop_out::app::{
     Pushes, TaskChanges, TaskWindowLayer, TaskWindows,
 };
 use kangentic_ui_stores_board::pop_out::page::BrowserPage;
+use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Board, Ids, Sessions, Shared, Store, Subscription};
@@ -35,7 +35,9 @@ use wasm_bindgen::JsCast as _;
 static OPEN: GlobalSignal<Ids> =
     Signal::global(|| Shared::new(IndexSet::from(["knowledge-graph".to_owned()])));
 
-struct Quiet;
+struct Quiet {
+    screens: Screens,
+}
 
 fn failed<T: 'static>() -> Answer<T> {
     let error = CaughtError {
@@ -67,7 +69,7 @@ macro_rules! empty {
 
 impl Window for Quiet {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        spawn_forever(work);
+        self.screens.spawn(work);
     }
 
     fn now(&self) -> i64 {
@@ -404,11 +406,14 @@ impl Timers for Quiet {
 fn is_escape_owned_elsewhere(event: &web_sys::KeyboardEvent) -> bool {
     let document = web_sys::window().and_then(|window| window.document());
     let active = document.as_ref().and_then(web_sys::Document::active_element);
-    let is_typing = active.is_some_and(|active| matches!(active.tag_name().as_str(), "INPUT" | "TEXTAREA"));
+    let active = active.and_then(|active| active.dyn_into::<web_sys::HtmlElement>().ok());
+    let is_typing = active.is_some_and(|active| {
+        matches!(active.tag_name().as_str(), "INPUT" | "TEXTAREA") || active.is_content_editable()
+    });
     let layer = document.and_then(|document| document.query_selector("[data-dismissable-layer]").ok()?);
     let target = event
         .target()
-        .and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+        .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok());
     let own_view = target.and_then(|target| target.closest(".xterm, .find-widget").ok()?);
     event.default_prevented() || is_typing || layer.is_some() || own_view.is_some()
 }
@@ -425,6 +430,8 @@ fn write_down(name: &str) {
 fn core() -> Core {
     let core = FakeCore::default();
     core.answer(|_: monitor::GetTaskDetail| Ok(None));
+    core.answer(|_: projects::List| Ok(Vec::new()));
+    core.answer(|_: pop_out::AwaitAdoption| Ok(None));
     core.answer(|_: git::DiffFiles| {
         Ok(GitDiffFilesResult {
             files: Vec::new(),
@@ -456,7 +463,9 @@ fn core() -> Core {
 }
 
 pub fn quiet_app() -> PopOutApp {
-    let quiet = Rc::new(Quiet);
+    let quiet = Rc::new(Quiet {
+        screens: Screens::here(),
+    });
     let sessions = Store::default();
     let trace = Rc::new(TerminalTrace::new(false, quiet.clone()));
     PopOutApp::new(PopOutParts {

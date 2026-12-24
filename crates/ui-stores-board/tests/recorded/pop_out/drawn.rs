@@ -93,6 +93,11 @@ fn escaped(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// Whether this is what a tooltip explains: it got the attributes of the tip.
+fn has_tip(drawn: &Drawn) -> bool {
+    matches!(drawn, Drawn::Element { attributes, .. } if attributes.iter().any(|(name, _)| *name == "data-tip"))
+}
+
 fn write(drawn: &[Drawn], text: &mut String) {
     for one in drawn {
         match one {
@@ -103,8 +108,13 @@ fn write(drawn: &[Drawn], text: &mut String) {
                 inside,
                 ..
             } => {
+                let is_tooltip = attributes.contains(&("of", "Tooltip".to_owned()));
+                assert!(
+                    !is_tooltip || inside.iter().all(has_tip),
+                    "a tooltip explains nothing"
+                );
                 text.push_str(&format!("<{tag}"));
-                for (name, value) in attributes {
+                for (name, value) in attributes.iter().filter(|(name, _)| *name != "data-tip") {
                     text.push_str(&format!(" {name}=\"{}\"", escaped(value)));
                 }
                 text.push('>');

@@ -204,7 +204,14 @@ impl CoreLink for FakeLink {
         if let Some(Value::Object(descriptor)) = params.get("descriptor").cloned() {
             params.as_object_mut().unwrap().extend(descriptor);
         }
-        let names = page.names.parameters[method].iter();
+        let names = &page.names.parameters[method];
+        for name in params.as_object().into_iter().flat_map(|params| params.keys()) {
+            assert!(
+                name == "descriptor" || names.contains(name),
+                "{method} has no {name}"
+            );
+        }
+        let names = names.iter();
         let arguments = names.map(|name| params.get(name).cloned().unwrap_or_default());
         let answer = self.0.call::<Value>(method, arguments.collect());
         Box::pin(async {
@@ -519,7 +526,9 @@ const LINKS: [&str; 4] = ["", "src/a.ts", "src/b.ts", "src/gone.ts"];
 
 impl AppScreens for FakeWindow {
     fn tooltip(&self, label: String, draw: DrawTrigger) -> Element {
-        stand_in("Tooltip", json!({ "label": label }), draw(Vec::new()))
+        // `drawn.rs` looks for it on what the tip explains.
+        let tip = Attribute::new("data-tip", "", None, false);
+        stand_in("Tooltip", json!({ "label": label }), draw(vec![tip]))
     }
 
     fn centered_spinner(&self, class: Option<&'static str>, test_id: Option<&'static str>) -> Element {
@@ -662,7 +671,11 @@ impl AppScreens for FakeWindow {
     }
 
     fn diff_viewer(&self, viewer: DiffViewer) -> Element {
-        assert!(viewer.is_focused);
+        // While it shows, the original keeps the object of its links as long as the same files are listed.
+        let links = viewer.linked_files.listed.clone();
+        let last = use_hook(|| Rc::new(RefCell::new(None::<Ids>)));
+        let before = last.replace(Some(links.clone()));
+        assert!(before.is_none_or(|before| before == links || *before != *links));
         let (open, change_mode) = (viewer.linked_files.open, viewer.on_view_mode_change);
         page().can("DiffViewer.open", move |with| {
             open(with[0].as_str().unwrap().to_owned())

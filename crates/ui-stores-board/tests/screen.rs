@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 
 use dioxus::prelude::*;
 use kangentic_ui_stores_board::screen::{
-    Life, SESSIONS, show_store, use_effect_after_children, use_effect_on, use_shown,
+    Life, SESSIONS, Screens, show_store, use_effect_after_children, use_effect_on, use_shown,
 };
 use kangentic_ui_stores_board::{SessionState, Store, Subscription};
 
@@ -98,6 +98,47 @@ fn an_effect_runs_again_only_for_another_value() {
     assert_eq!(show("a"), [""; 0]);
     assert_eq!(show("b"), ["end a", "start b"]);
     assert_eq!(show(""), ["end b"]);
+}
+
+#[test]
+fn an_effect_ends_before_it_starts_again_when_two_drawings_come_before_it() {
+    let mut dom = VirtualDom::new(Effect);
+    NAME.set("a".to_owned());
+    dom.rebuild_in_place();
+    settle(&mut dom);
+    for name in ["b", "c"] {
+        NAME.set(name.to_owned());
+        dom.mark_dirty(ScopeId::APP);
+        dom.render_immediate(&mut dioxus::core::NoOpMutations);
+    }
+    settle(&mut dom);
+    assert_eq!(heard(), ["start a", "end a", "start b", "end b", "start c"]);
+}
+
+/// Work with a wait in it, which says when it is over.
+async fn waits(name: &'static str) {
+    let mut has_waited = false;
+    std::future::poll_fn(|context| {
+        if has_waited {
+            return std::task::Poll::Ready(());
+        }
+        has_waited = true;
+        context.waker().wake_by_ref();
+        std::task::Poll::Pending
+    })
+    .await;
+    hear(name.to_owned());
+}
+
+#[test]
+fn work_can_start_from_outside_the_screens() {
+    let mut dom = VirtualDom::new(Effect);
+    dom.rebuild_in_place();
+    let screens = dom.in_scope(ScopeId::ROOT, Screens::here);
+    // As the timer of a save does it, or a page that closes.
+    screens.spawn(waits("saved"));
+    settle(&mut dom);
+    assert_eq!(heard(), ["saved"]);
 }
 
 fn heard_until_dropped(name: &str, part: &str) -> Subscription {

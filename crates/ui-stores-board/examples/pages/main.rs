@@ -8,14 +8,15 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{
-    PopOutChangesFileParams, PopOutDescriptor, PopOutTaskDetailParams, PopOutTaskParams,
+    PopOutChangesFileParams, PopOutDescriptor, PopOutKind, PopOutProjectParams, PopOutTaskDetailParams,
+    PopOutTaskParams,
 };
 use kangentic_ui_kit::icon::{CHART_COLUMN, Icon};
 use kangentic_ui_kit::pages::{Page, Pages};
 use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::pop_out::detachable_surface_header::DetachableSurfaceHeader;
 use kangentic_ui_stores_board::pop_out::pop_out_button::PopOutButton;
-use kangentic_ui_stores_board::pop_out::pop_out_surface_root::PopOutSurfaceRoot;
+use kangentic_ui_stores_board::pop_out::pop_out_surface_root::{PopOutSurfaceRoot, PopOutWarmShell};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, show_store};
 use serde_json::{Value, json};
 
@@ -49,6 +50,14 @@ fn app() -> Element {
         Page {
             name: "shell-gone",
             show: ShellGone,
+        },
+        Page {
+            name: "terminals-gone",
+            show: TerminalsGone,
+        },
+        Page {
+            name: "built-ahead",
+            show: BuiltAhead,
         },
         Page {
             name: "buttons",
@@ -116,6 +125,18 @@ fn NoPage() -> Element {
 #[component]
 fn ShellGone() -> Element {
     window(task().map(PopOutDescriptor::Shell))
+}
+
+#[component]
+fn TerminalsGone() -> Element {
+    let params: Option<PopOutProjectParams> =
+        read(json!({ "projectId": "project-1", "projectName": "Repo" }));
+    window(params.map(PopOutDescriptor::CommandTerminal))
+}
+
+#[component]
+fn BuiltAhead() -> Element {
+    rsx! { PopOutWarmShell { kind: PopOutKind::Stats } }
 }
 
 #[component]

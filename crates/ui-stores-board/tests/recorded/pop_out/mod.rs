@@ -28,6 +28,7 @@ use kangentic_ui_stores_board::pop_out::page::KeyPress;
 use kangentic_ui_stores_board::pop_out::pop_out_button::PopOutButton;
 use kangentic_ui_stores_board::pop_out::pop_out_changed::receive_pop_out_open_set;
 use kangentic_ui_stores_board::pop_out::pop_out_surface_root::{PopOutSurfaceRoot, PopOutWarmShell};
+use kangentic_ui_stores_board::pop_out::pop_out_window_controls::PopOutWindowControls;
 use kangentic_ui_stores_board::pop_out::read_descriptor::{
     is_pop_out_window, read_pop_out_descriptor, read_warm_pop_out_kind,
 };
@@ -101,6 +102,10 @@ fn Stage(app: PopOutApp) -> Element {
             }
         }
         "window" => rsx! { Window { descriptor: read::<PopOutDescriptor>(&with["descriptor"]) } },
+        "controls" => {
+            let on_close = is("closes").then(|| Callback::new(|()| parts::say("onClose", vec![])));
+            rsx! { PopOutWindowControls { on_close } }
+        }
         "prewarm" => rsx! { Prewarm { kind: read::<PopOutKind>(&with["kind"]), wanted: is("wanted") } },
         "poppedOut" => rsx! { PoppedOut { project_id: text("projectId"), task_id: text("taskId").unwrap() } },
         _ => panic!("mount {name}"),
@@ -332,12 +337,18 @@ impl Playing {
         }
     }
 
-    fn shows(&self) -> (String, String, Vec<&'static str>) {
+    fn shows(&self) -> (String, String, Vec<&'static str>, Option<String>) {
         let focused = TERMINALS
             .into_iter()
             .filter(|terminal| self.app.focused_terminals.is_terminal_focused(terminal));
         let title = page().title.borrow().clone();
-        (drawn::written(&self.dom), title, focused.collect())
+        let project = self
+            .window
+            .project
+            .borrow()
+            .as_ref()
+            .map(|open| open.path.clone());
+        (drawn::written(&self.dom), title, focused.collect(), project)
     }
 }
 
@@ -398,7 +409,14 @@ fn play(case: &Case, is_mac: bool) {
             WindowClosing::page().is_closing() && !was_closing,
             json!(true),
         );
+        put("project", now.3 != before.3, json!(now.3));
         parts.push(part);
+        // The preload of the original remembers this by itself.
+        let adoption = &step["value"]["descriptor"];
+        if step["answer"] == "popOut.awaitAdoption" && !adoption.is_null() {
+            let became = read_pop_out_descriptor(&*playing.window);
+            assert_eq!(became, Some(read(adoption)));
+        }
         before = now;
     }
     case.assert_returns(&parts);
@@ -456,7 +474,6 @@ fn a_kind_of_window_has_what_it_registers() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "pop-out-surfaces") {
         let surface = get_surface(case.argument(0));
         case.assert_returns(&json!({
-            "inAppSurface": surface.in_app_surface.map(|surface| surface.as_str()),
             "ownsTitleBar": surface.owns_title_bar,
             "asksToClose": surface.request_close.is_some(),
             "prewarms": surface.warms_diff_editor,

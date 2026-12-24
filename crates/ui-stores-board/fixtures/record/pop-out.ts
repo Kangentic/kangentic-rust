@@ -5,7 +5,8 @@
  * - `hears` and `stops`: the pushes it began or ended to listen to, by name, since their order says nothing;
  * - `html`, `title` and `focused` (the terminals this window shows), when the step changed them;
  * - `sessions`: what changed in the session state, as `scenario.ts` writes it;
- * - `closing`: the window was marked as one that closes.
+ * - `closing`: the window was marked as one that closes;
+ * - `project`: the path of the project that is open, when it changed.
  *
  * `tests/recorded/pop_out/` plays the same steps on the port.
  */
@@ -36,6 +37,7 @@ import { useWorkflowsPageStore } from '../../../../src/renderer/stores/workflows
 import { DetachableSurfaceHeader } from '../../../../src/renderer/pop-out/DetachableSurfaceHeader';
 import { PopOutButton } from '../../../../src/renderer/pop-out/PopOutButton';
 import { PopOutSurfaceRoot, PopOutWarmShell } from '../../../../src/renderer/pop-out/PopOutSurfaceRoot';
+import { PopOutWindowControls } from '../../../../src/renderer/pop-out/PopOutWindowControls';
 import { receivePopOutOpenSet } from '../../../../src/renderer/pop-out/pop-out-changed';
 import { isPopOutWindow, readPopOutDescriptor, readWarmPopOutKind } from '../../../../src/renderer/pop-out/read-descriptor';
 import { getSurface } from '../../../../src/renderer/pop-out/surface-registry';
@@ -104,6 +106,8 @@ const tests: Record<string, ComponentType<never>> = {
     const { isOpen, close } = usePopOut(descriptor.kind, descriptor.params);
     return createElement('button', { 'data-testid': 'close', onClick: close }, isOpen ? 'open' : 'closed');
   }) as ComponentType<never>,
+  controls: (({ closes }: { closes?: boolean }) =>
+    createElement(PopOutWindowControls, closes ? { onClose: () => main.call('onClose', []) } : {})) as ComponentType<never>,
   prewarm: (({ kind, wanted }: { kind: PopOutKind; wanted: boolean }) => {
     usePopOutPrewarm(kind, wanted);
     return null;
@@ -238,10 +242,11 @@ async function play(scenario: PopOutScenario): Promise<unknown[]> {
 
   const container = body.appendChild(new PageElement('main')) as PageElement;
   let root: Root | null = null;
-  const shows = (): { html: string; title: string; focused: string[] } => ({
+  const shows = (): { html: string; title: string; focused: string[]; project: string | null } => ({
     html: [...container.childNodes, ...body.childNodes.filter((child) => child !== container)].map(written).join(''),
     title: pageFacts.title,
     focused: TERMINALS.filter(isTerminalFocused),
+    project: useProjectStore.getState().currentProject?.path ?? null,
   });
   const parts: unknown[] = [];
   let before = shows();
@@ -296,6 +301,7 @@ async function play(scenario: PopOutScenario): Promise<unknown[]> {
         ...(now.focused.join() !== before.focused.join() ? { focused: now.focused } : {}),
         ...(Object.keys(sessions).length > 0 ? { sessions } : {}),
         ...(closing.isWindowClosing() && !wasClosing ? { closing: true } : {}),
+        ...(now.project !== before.project ? { project: now.project } : {}),
       });
       [log, hears, stops, before] = [[], [], [], now];
     }
@@ -345,7 +351,6 @@ export async function record(scenarios: PopOutScenario[], windows: [unknown, unk
       return {
         input: [kind],
         output: {
-          inAppSurface: surface.inAppSurface,
           ownsTitleBar: surface.ownsTitleBar === true,
           asksToClose: surface.requestClose !== undefined,
           prewarms: surface.prewarm !== undefined,

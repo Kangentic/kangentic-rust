@@ -5,7 +5,10 @@
 use std::sync::LazyLock;
 
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerPoint;
-use kangentic_shared_types::{ArtifactBoardSize, GitFileContentResult, Number, ViewerRect, ViewerVersionRef};
+use kangentic_shared_types::{
+    ArtifactBoardSize, GitFileContentResult, GitFileImageInputKnownFingerprints, Number, ViewerRect,
+    ViewerVersionRef,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::Shared;
@@ -100,20 +103,14 @@ pub enum DiffImageSide {
     Unreadable,
 }
 
-/// What each side was when it was read, so that the next read can leave out one that is still the same.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DiffImageFingerprints {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub original: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub modified: Option<String>,
-}
-
+/// Both sides of an image that changed. A side that is still the same after another read stays the same
+/// [`Shared`]: what the pixel comparison remembers hangs on it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiffImageContent {
-    pub original: Option<DiffImageSide>,
-    pub modified: Option<DiffImageSide>,
-    pub fingerprints: DiffImageFingerprints,
+    pub original: Option<Shared<DiffImageSide>>,
+    pub modified: Option<Shared<DiffImageSide>>,
+    /// What each side was when it was read, so that the next read can leave out one that is still the same.
+    pub fingerprints: GitFileImageInputKnownFingerprints,
 }
 
 /// Both sides of a file that changed. An SVG has both a text and an image.
