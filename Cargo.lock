@@ -1245,6 +1245,7 @@ version = "0.74.0"
 dependencies = [
  "icu_collator",
  "indexmap",
+ "jiff",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-types",

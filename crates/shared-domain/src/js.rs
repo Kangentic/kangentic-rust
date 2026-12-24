@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 use std::sync::LazyLock;
 
 use icu_collator::{Collator, CollatorBorrowed, options::CollatorOptions};
+use jiff::Timestamp;
 use kangentic_shared_types::Number;
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -94,6 +95,84 @@ pub fn is_digits(text: &str) -> bool {
 pub fn round(value: f64) -> f64 {
     let floor = value.floor();
     if value - floor >= 0.5 { floor + 1.0 } else { floor }
+}
+
+/// `Number.parseInt(text, 10)`: the whole number the text starts with, after spaces. `None` for `NaN`.
+#[must_use]
+pub fn parse_int(text: &str) -> Option<f64> {
+    let text = text.trim_start_matches(is_space);
+    let (sign, digits) = match text.strip_prefix('-') {
+        Some(digits) => (-1.0, digits),
+        None => (1.0, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let end = digits
+        .find(|character: char| !character.is_ascii_digit())
+        .unwrap_or(digits.len());
+    let number: f64 = digits[..end].parse().ok()?;
+    Some(sign * number)
+}
+
+/// `left < right` and `left > right` for two texts, which compare their UTF-16 units.
+#[must_use]
+pub fn compare_units(left: &str, right: &str) -> Ordering {
+    left.encode_utf16().cmp(right.encode_utf16())
+}
+
+/// `encodeURIComponent(text)`
+#[must_use]
+pub fn encode_uri_component(text: &str) -> String {
+    let mut encoded = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+/// `Date.parse(text)` for the ISO 8601 texts JavaScript itself writes, and for the same with fewer digits, a
+/// date alone or an offset, as milliseconds since 1970. `None` for `NaN`.
+///
+/// JavaScript also reads other forms, such as `Aug 1 2026`, and a time with no offset as the computer's own.
+/// Nothing the app reads is written that way, so they are `None` here.
+#[must_use]
+pub fn parse_date(text: &str) -> Option<i64> {
+    static ISO: LazyLock<Regex> = LazyLock::new(|| {
+        pattern(concat!(
+            r"^([0-9]{4})(?:-([0-9]{2})(?:-(0[1-9]|[12][0-9]|3[01]))?)?",
+            r"(?:T([01][0-9]|2[0-4]):([0-5][0-9])(?::([0-5][0-9])(?:\.([0-9]+))?)?",
+            r"(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))?$",
+        ))
+    });
+    let parts = ISO.captures(text)?;
+    let part = |group: usize, missing: &'static str| parts.get(group).map_or(missing, |part| part.as_str());
+    let (minute, second, fraction) = (part(5, "00"), part(6, "00"), part(7, "0"));
+    // Counted from the start of the month, because JavaScript reads 30 February as 2 March.
+    let mut days = part(3, "01").parse::<i64>().ok()? - 1;
+    let mut hour = part(4, "00");
+    if hour == "24" {
+        if minute != "00" || second != "00" || fraction.bytes().any(|digit| digit != b'0') {
+            return None;
+        }
+        hour = "00";
+        days += 1;
+    }
+    // Milliseconds are the most JavaScript keeps.
+    let fraction = &fraction[..fraction.len().min(3)];
+    let (year, month, zone) = (&parts[1], part(2, "01"), part(8, "Z"));
+    let time: Timestamp = format!("{year}-{month}-01T{hour}:{minute}:{second}.{fraction}{zone}")
+        .parse()
+        .ok()?;
+    // Not a `Timestamp`, which ends a day before the year 9999 does.
+    Some(time.as_millisecond() + days * 24 * 60 * 60 * 1000)
+}
+
+/// `date.toISOString()`: `2026-08-04T12:00:00.000Z`
+#[must_use]
+pub fn to_iso_string(time: Timestamp) -> String {
+    format!("{time:.3}")
 }
 
 static ENGLISH_ORDER: LazyLock<CollatorBorrowed<'static>> = LazyLock::new(|| {

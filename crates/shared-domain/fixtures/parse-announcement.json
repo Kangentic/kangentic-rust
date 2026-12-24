@@ -1,0 +1,24 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/notifications/notification-constants.ts","src/shared/notifications/notification-settings.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/pty/pty-host.ts","src/shared/pty/round-trip-input.ts","src/shared/release/announcements.ts","src/shared/release/release-urls.ts","src/shared/release/version-compare.ts","src/shared/remote/host-held.ts","src/shared/templates/task-template-vars.ts","src/shared/templates/template-escape.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-link-limits.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/terminal/terminal-paste.ts","src/shared/terminal/xterm-unicode11.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":[null],"output":null},
+    {"input":[1],"output":null},
+    {"input":["x"],"output":null},
+    {"input":[[]],"output":null},
+    {"input":[{}],"output":null},
+    {"input":[{"id":"a","title":"T","body":"B"}],"output":{"id":"a","title":"T","body":"B","links":[]}},
+    {"input":[{"id":" ","title":"T","body":"B"}],"output":null},
+    {"input":[{"id":"a","title":"﻿\n","body":"B"}],"output":null},
+    {"input":[{"id":"a","title":"T","body":1}],"output":null},
+    {"input":[{"id":" a ","title":"T","body":"B","extra":{"x":1},"links":"no","platforms":"no","priority":"1"}],"output":{"id":" a ","title":"T","body":"B","links":[]}},
+    {"input":[{"id":"a","title":"T","body":"B","links":[{"label":"Ok","url":"https://example.com","qr":true},{"label":"x","url":"http://example.com"},{"label":"x","url":"HTTPS://example.com"},{"label":"NoUrl"},null,"x",[],{"label":"x","url":"https://","qr":"yes"}]}],"output":{"id":"a","title":"T","body":"B","links":[{"label":"Ok","url":"https://example.com","qr":true},{"label":"x","url":"https://"}]}},
+    {"input":[{"id":"a","title":"T","body":"B","sections":[{"heading":"Real","body":"content"},{},"x",null,[],{"links":[{"label":"L","url":"https://example.com"}]},{"heading":"","body":"  "},{"heading":1,"links":[{}]}]}],"output":{"id":"a","title":"T","body":"B","links":[],"sections":[{"heading":"Real","body":"content"},{"links":[{"label":"L","url":"https://example.com"}]}]}},
+    {"input":[{"id":"a","title":"T","body":"B","sections":[{}]}],"output":{"id":"a","title":"T","body":"B","links":[]}},
+    {"input":[{"id":"a","title":"T","body":"B","platforms":["win32","fuchsia",1,null]}],"output":{"id":"a","title":"T","body":"B","links":[],"platforms":["win32"]}},
+    {"input":[{"id":"a","title":"T","body":"B","platforms":["fuchsia"]}],"output":{"id":"a","title":"T","body":"B","links":[],"platforms":[]}},
+    {"input":[{"id":"a","title":"T","body":"B","platforms":[]}],"output":{"id":"a","title":"T","body":"B","links":[],"platforms":[]}},
+    {"input":[{"priority":-1.5,"expiresAt":"x","publishedAt":"","maxVersion":"2","minVersion":" 1","body":"B","title":"T","id":"a"}],"output":{"id":"a","title":"T","body":"B","links":[],"minVersion":" 1","maxVersion":"2","expiresAt":"x","priority":-1.5}},
+    {"input":[{"id":"a","title":"T","body":"B","priority":0}],"output":{"id":"a","title":"T","body":"B","links":[],"priority":0}},
+    {"input":[{"id":"a","title":"T","body":"B","priority":null,"minVersion":null}],"output":{"id":"a","title":"T","body":"B","links":[]}}
+  ]
+}

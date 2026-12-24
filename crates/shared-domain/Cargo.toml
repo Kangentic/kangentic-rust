@@ -27,6 +27,26 @@ sources = [
     "src/shared/i18n/english.ts",
     "src/shared/i18n/locales.ts",
     "src/shared/i18n/text.ts",
+    "src/shared/notifications/notification-constants.ts",
+    "src/shared/notifications/notification-settings.ts",
+    "src/shared/pop-out/pop-out-arg.ts",
+    "src/shared/pop-out/pop-out.ts",
+    "src/shared/pty/pty-host.ts",
+    "src/shared/pty/pty-port-protocol.ts",
+    "src/shared/pty/round-trip-input.ts",
+    "src/shared/release/announcements.ts",
+    "src/shared/release/release-urls.ts",
+    "src/shared/release/version-compare.ts",
+    "src/shared/remote/host-held.ts",
+    "src/shared/templates/task-template-vars.ts",
+    "src/shared/templates/template-escape.ts",
+    "src/shared/terminal/ansi-strip.ts",
+    "src/shared/terminal/terminal-link-limits.ts",
+    "src/shared/terminal/terminal-native-defaults.ts",
+    "src/shared/terminal/terminal-paste.ts",
+    "src/shared/terminal/xterm-unicode11.ts",
+    "src/shared/utils/shell-quote.ts",
+    "src/shared/utils/slugify.ts",
 ]
 open = [
     { name = "effectiveCombo", from = "src/shared/keybindings/keybindings.ts" },
@@ -39,6 +59,7 @@ workspace = true
 [dependencies]
 icu_collator = "2.4"
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true

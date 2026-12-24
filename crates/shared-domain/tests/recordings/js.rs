@@ -18,6 +18,15 @@ fn compares_texts_as_electron_does() {
 }
 
 #[test]
+fn reads_and_writes_dates() {
+    each_case("date-parse", |case| {
+        case.assert_returns(&js::parse_date(&case.argument::<String>(0)));
+    });
+    let time = "2026-08-04T12:00:00.0019Z".parse().unwrap();
+    assert_eq!(js::to_iso_string(time), "2026-08-04T12:00:00.001Z");
+}
+
+#[test]
 fn knows_javascripts_spaces() {
     assert_eq!(js::trim("\u{FEFF}\u{A0}\n a\u{85} \u{2028}"), "a\u{85}");
     let space = regex::Regex::new(&format!("^{}$", js::SPACE)).unwrap();

@@ -1,0 +1,26 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/notifications/notification-constants.ts","src/shared/notifications/notification-settings.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/pty/pty-host.ts","src/shared/pty/round-trip-input.ts","src/shared/release/announcements.ts","src/shared/release/release-urls.ts","src/shared/release/version-compare.ts","src/shared/remote/host-held.ts","src/shared/templates/task-template-vars.ts","src/shared/templates/template-escape.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-link-limits.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/terminal/terminal-paste.ts","src/shared/terminal/xterm-unicode11.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":[""],"output":[null,null]},
+    {"input":["stats"],"output":[null,null]},
+    {"input":["monitor:p1:t1"],"output":[null,null]},
+    {"input":["changes:p1:t1"],"output":[{"kind":"changes","projectId":"p1","taskId":"t1"},null]},
+    {"input":["changes:p1:t1:extra"],"output":[{"kind":"changes","projectId":"p1","taskId":"t1"},null]},
+    {"input":["changes:p1"],"output":[null,null]},
+    {"input":["changes::t1"],"output":[null,null]},
+    {"input":["changes:p1:"],"output":[null,null]},
+    {"input":["changes:p1::x"],"output":[null,null]},
+    {"input":["bogus:p1:t1"],"output":[null,null]},
+    {"input":["browser:p1:command-terminal::p1::slot-2"],"output":[{"kind":"browser","projectId":"p1","taskId":"command-terminal::p1::slot-2"},null]},
+    {"input":["browser:p1::x"],"output":[{"kind":"browser","projectId":"p1","taskId":":x"},null]},
+    {"input":["browser:p1:"],"output":[null,null]},
+    {"input":["changes-file:p1:t1:src/a:b.ts"],"output":[{"kind":"changes-file","projectId":"p1","taskId":"t1"},null]},
+    {"input":["command-terminal:p1"],"output":[null,{"kind":"command-terminal","projectId":"p1"}]},
+    {"input":["command-terminal:p1:t1"],"output":[null,null]},
+    {"input":["command-terminal:"],"output":[null,null]},
+    {"input":["command-terminal"],"output":[null,null]},
+    {"input":["bogus:p1"],"output":[null,null]},
+    {"input":["task-detail:p:t"],"output":[{"kind":"task-detail","projectId":"p","taskId":"t"},null]},
+    {"input":["shell:p1:command-terminal.slot:3"],"output":[{"kind":"shell","projectId":"p1","taskId":"command-terminal.slot"},null]}
+  ]
+}

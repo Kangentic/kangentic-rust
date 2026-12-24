@@ -1,0 +1,20 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/notifications/notification-constants.ts","src/shared/notifications/notification-settings.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/pty/pty-host.ts","src/shared/pty/round-trip-input.ts","src/shared/release/announcements.ts","src/shared/release/release-urls.ts","src/shared/release/version-compare.ts","src/shared/remote/host-held.ts","src/shared/templates/task-template-vars.ts","src/shared/templates/template-escape.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-link-limits.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/terminal/terminal-paste.ts","src/shared/terminal/xterm-unicode11.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":[""],"output":["-a1b2c3d4",false]},
+    {"input":["fix-a1b2c3d4"],"output":["fix-a1b2c3d4-a1b2c3d4",true]},
+    {"input":["fix-12345678"],"output":["fix-12345678-a1b2c3d4",false]},
+    {"input":["fix-1234567a"],"output":["fix-1234567a-a1b2c3d4",true]},
+    {"input":["fix-A1B2C3D4"],"output":["fix-A1B2C3D4-a1b2c3d4",false]},
+    {"input":["-a1b2c3d4"],"output":["-a1b2c3d4-a1b2c3d4",true]},
+    {"input":["a1b2c3d4"],"output":["a1b2c3d4-a1b2c3d4",false]},
+    {"input":["fix-a1b2c3d"],"output":["fix-a1b2c3d-a1b2c3d4",false]},
+    {"input":["fix-a1b2c3d45"],"output":["fix-a1b2c3d45-a1b2c3d4",false]},
+    {"input":["fix-a1b2c3d4\n"],"output":["fix-a1b2c3d4\n-a1b2c3d4",false]},
+    {"input":["fix-a1b2c3dg"],"output":["fix-a1b2c3dg-a1b2c3d4",false]},
+    {"input":["é-abcdef12"],"output":["é-abcdef12-a1b2c3d4",true]},
+    {"input":["fixéabcdef12"],"output":["fixéabcdef12-a1b2c3d4",false]},
+    {"input":["éééé"],"output":["éééé-a1b2c3d4",false]},
+    {"input":["x-feature-deadbeef"],"output":["x-feature-deadbeef-a1b2c3d4",true]}
+  ]
+}

@@ -8,6 +8,8 @@ mod command_terminal;
 mod config;
 mod i18n;
 mod js;
+mod terminal;
+mod windows;
 
 use kangentic_port_fixtures::Case;
 use serde::Serialize;
