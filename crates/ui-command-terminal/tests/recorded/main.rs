@@ -11,6 +11,7 @@ mod logic;
 mod scene;
 #[path = "../shared/mod.rs"]
 mod shared;
+mod windows;
 
 use kangentic_port_fixtures::Case;
 

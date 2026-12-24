@@ -6,12 +6,9 @@ use kangentic_i18n::{language, t};
 use kangentic_shared_domain::command_terminal::{
     command_terminal_display_name, normalize_command_terminal_name,
 };
-use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields_or;
 use kangentic_ui_hooks::reactive::{Live, use_live, use_store};
-use kangentic_ui_stores::toasts::NewToast;
-use kangentic_ui_stores_board::window::ToastVariant;
 
-use crate::command_terminal_page::{error_text, use_command_terminal_page};
+use crate::command_terminal_page::{failure_toast, use_command_terminal_page};
 
 #[derive(Clone, PartialEq)]
 pub struct CommandTerminalRename {
@@ -78,15 +75,7 @@ pub fn use_command_terminal_rename(session_id: Option<&str>, slot: &str) -> Comm
                     pending.set(|pending| pending.0 = None);
                 }
                 if let Err(error) = outcome {
-                    let fields = ipc_failure_toast_fields_or(&error, Some(&error_text(&error)), None);
-                    toasts.add_toast(NewToast {
-                        reported: fields.reported,
-                        ..NewToast::timed(
-                            ToastVariant::Error,
-                            t!("Couldn't rename terminal"),
-                            fields.message,
-                        )
-                    });
+                    toasts.add_toast(failure_toast(t!("Couldn't rename terminal"), &error));
                 }
             }));
         }

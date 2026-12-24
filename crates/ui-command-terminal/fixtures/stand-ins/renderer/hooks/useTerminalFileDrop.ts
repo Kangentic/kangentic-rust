@@ -1,0 +1,1 @@
+export { useTerminalFileDrop } from '../../parts';

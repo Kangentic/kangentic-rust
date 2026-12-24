@@ -1,6 +1,7 @@
 //! The project's shortcuts, as a Command Terminal runs them.
 
 use kangentic_artifact_viewer::bridge::messages::shell::Exec;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_helpers_text::template_vars::{ShortcutContext, resolve_shortcut_command};
 
@@ -24,6 +25,11 @@ pub fn run_command_terminal_shortcut(
         },
     );
     drop(page.ask(Exec { command, cwd }));
+}
+
+/// A shortcut's label, as the test ids of its button and its menu item have it.
+pub(crate) fn shortcut_test_name(label: &str) -> String {
+    js::join_spaces(&label.to_lowercase()).replace(' ', "-")
 }
 
 /// The shortcuts that have something to run.

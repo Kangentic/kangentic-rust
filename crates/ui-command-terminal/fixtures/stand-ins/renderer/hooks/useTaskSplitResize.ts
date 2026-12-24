@@ -1,0 +1,1 @@
+export { useTaskSplitResize } from '../../parts';

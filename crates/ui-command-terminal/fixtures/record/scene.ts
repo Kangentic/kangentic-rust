@@ -86,12 +86,16 @@ const parts = (): Record<string, unknown> => {
   const ids = (name: string) => [...state[name] as Set<string>];
   const { config, globalConfig } = useConfigStore.getState();
   const plain = (value: unknown) => (value instanceof Map ? Object.fromEntries(value) : value);
+  const { windows, focusedWindowId, expandedWindowId } = commandWindowManager.store.getState();
   return {
     open: ids('browserOpenTasks'), held: ids('browserHeldTasks'), changes: ids('changesOpenTasks'), shell: ids('shellOpenEntities'), ratio: plain(state.dividerRatio), refreshes: plain(state.browserUrlRefreshTokens),
     pairs: Object.values(state.transientSessions as Record<string, { slot: string; sessionId: string; branch: string }>).map(({ slot, sessionId, branch }) => [slot, sessionId, branch]),
     sessions: (state.sessions as Session[]).map(({ id }) => id),
     opening: state.commandBarOpening, isVisible: state.commandBarVisible, opens: state._pendingOpenCommandTerminal, hides: state.commandBarHideNonce,
     rail: config.commandTerminalRail, openProject: globalConfig.commandTerminalOpenProjectId ?? null,
+    windows: Object.values(windows).map(({ id, anchor }) => [id, anchor]), focused: focusedWindowId, expanded: expandedWindowId,
+    resumes: Object.fromEntries(Object.entries(state.pendingCommandTerminalResumes as Record<string, { agentSessionId: string }>).map(([key, { agentSessionId }]) => [key, agentSessionId])),
+    prompts: state.pendingCommandTerminalPrompts,
   };
 };
 

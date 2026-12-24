@@ -15,6 +15,7 @@ use kangentic_shared_types::{
     BrowserCrashKind, CommandTerminalBrowserState, PopOutDescriptor, PopOutProjectParams, PopOutTaskParams,
     ShellPaneOwner,
 };
+use kangentic_ui_common::page;
 use kangentic_ui_helpers_board::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::task_split_ratio::{DEFAULT_SPLIT_RATIO, clamp_split_ratio};
@@ -25,10 +26,23 @@ use kangentic_ui_stores_board::sessions::{
 };
 use kangentic_ui_stores_board::{Running, SessionState, Subscription};
 
+use web_sys::Event;
+
 use crate::command_terminal_page::{CommandTerminalPage, use_command_terminal_page};
+
+/// The event that says a window has a place for its Browser pane now, or has none any more.
+pub const COMMAND_TERMINAL_BROWSER_SLOT_EVENT: &str = "kangentic:command-terminal-browser-slot";
 
 /// The element of a window where its Browser pane goes.
 pub const COMMAND_TERMINAL_BROWSER_SLOT_ATTRIBUTE: &str = "data-command-terminal-browser-slot";
+
+/// Has the panes look for their places again.
+pub fn announce_command_terminal_browser_slot() {
+    if let (Some(window), Ok(event)) = (page::window(), Event::new(COMMAND_TERMINAL_BROWSER_SLOT_EVENT)) {
+        // Fails only for an event that is on its way already.
+        let _ = window.dispatch_event(&event);
+    }
+}
 
 /// Whether the project's panel is in a window of its own.
 #[must_use]

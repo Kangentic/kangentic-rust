@@ -5260,6 +5260,7 @@ dependencies = [
  "kangentic-shared-types",
  "kangentic-ui-board",
  "kangentic-ui-common",
+ "kangentic-ui-dialogs",
  "kangentic-ui-helpers-board",
  "kangentic-ui-helpers-text",
  "kangentic-ui-hooks",

@@ -1,0 +1,1 @@
+export { CommandPalettePopover } from '../../../../parts';

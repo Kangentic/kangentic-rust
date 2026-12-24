@@ -1,6 +1,12 @@
 //! What the layer lets its windows do.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use dioxus::prelude::*;
+
+use crate::command_terminal_layer::LayerActions;
+use crate::command_terminal_page::CommandTerminalPage;
 
 /// What became of a start whose slot was taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,14 +28,34 @@ pub struct RefusedCommandTerminalStart {
     pub board_prompt_id: Option<String>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone)]
 pub struct CommandTerminalLayerContext {
     pub hide_layer: Callback<()>,
-    /// Continues an ended conversation in a window of its own.
-    pub resume_beside: Callback<String>,
-    pub start_in_next_slot: Callback<RefusedCommandTerminalStart, NextSlotOutcome>,
-    /// Shows a start that ended after its window was gone. It hears the project and the slot.
-    pub show_landed_start: Callback<(String, String)>,
+    /// What the layer does, as it was last drawn. A start can end when the layer is gone, so this is no callback.
+    actions: Rc<RefCell<LayerActions>>,
+}
+
+impl CommandTerminalLayerContext {
+    pub(crate) fn new(hide_layer: Callback<()>, actions: LayerActions) -> Self {
+        Self {
+            hide_layer,
+            actions: Rc::new(RefCell::new(actions)),
+        }
+    }
+
+    /// The layer of an app whose panel is not drawn. A start that is refused finds the panel gone.
+    #[must_use]
+    pub fn without_panel(page: &CommandTerminalPage, hide_layer: Callback<()>) -> Self {
+        Self::new(hide_layer, LayerActions::without_panel(page))
+    }
+
+    pub(crate) fn actions(&self) -> LayerActions {
+        self.actions.borrow().clone()
+    }
+
+    pub(crate) fn set_actions(&self, actions: LayerActions) {
+        self.actions.replace(actions);
+    }
 }
 
 /// The layer around this component.

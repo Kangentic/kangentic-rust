@@ -11,7 +11,12 @@ use web_sys::{FocusOptions, HtmlElement};
 
 /// It takes the keyboard, so Enter starts one.
 #[component]
-pub fn StartConversationTarget(onstart: EventHandler<()>) -> Element {
+pub fn StartConversationTarget(
+    onstart: EventHandler<()>,
+    /// What puts it into the area of the terminals.
+    #[props(default)]
+    placed: Vec<Attribute>,
+) -> Element {
     let button = use_element_ref();
     use_effect_on((), {
         let button = button.clone();
@@ -28,7 +33,9 @@ pub fn StartConversationTarget(onstart: EventHandler<()>) -> Element {
         }
     });
     rsx! {
-        div { class: "absolute inset-0 flex p-4",
+        div {
+            class: "absolute inset-0 flex p-4",
+            ..placed,
             button {
                 onmounted: move |event| button.keep(&event),
                 r#type: "button",

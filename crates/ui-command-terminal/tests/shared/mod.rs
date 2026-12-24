@@ -11,13 +11,16 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::Call;
 use kangentic_artifact_viewer::bridge::messages::browser::{
-    GetCommandTerminalState, SetCommandTerminalState,
+    GetCommandTerminalState, NavigatePopOut, SetCommandTerminalState,
 };
+use kangentic_artifact_viewer::bridge::messages::config::GetGlobal;
+use kangentic_artifact_viewer::bridge::messages::git::{SubscribeDiff, UnsubscribeDiff};
+use kangentic_artifact_viewer::bridge::messages::pop_out::{Focus, Open};
 use kangentic_artifact_viewer::bridge::messages::sessions::{
     ListCommandTerminalHistory, RemoveCommandTerminalHistory, RenameCommandTerminalHistory, RenameTransient,
     SearchCommandTerminalHistory, WaitForCommandTerminalRestore,
 };
-use kangentic_artifact_viewer::bridge::messages::shell::{Exec, OpenPath};
+use kangentic_artifact_viewer::bridge::messages::shell::{Exec, OpenExternal, OpenPath};
 use kangentic_artifact_viewer::bridge::messages::window::CaptureRegion;
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -25,12 +28,12 @@ use kangentic_shared_types::*;
 use kangentic_ui_command_terminal::command_terminal_page::{
     CommandTerminalMemory, CommandTerminalPage, CommandTerminalParts,
 };
-use kangentic_ui_command_terminal::elsewhere::{
-    CommandTerminalCheckout, CommandTerminalGit, CommandTerminalOthers,
-};
+use kangentic_ui_command_terminal::elsewhere::CommandTerminalOthers;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_text::page::Timers;
+use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
@@ -44,9 +47,7 @@ use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::updater::{Updater, UpdaterWindow};
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
-use kangentic_ui_stores_board::sessions::{
-    BrowserOpenOptions, CommandTerminalTone, SessionWindow, upsert_session,
-};
+use kangentic_ui_stores_board::sessions::{BrowserOpenOptions, SessionWindow, upsert_session};
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Sessions, Shared, Store};
 use kangentic_ui_windows::terminal::browser::PageElement;
@@ -56,7 +57,9 @@ use kangentic_ui_windows::{
     WindowsApp, WindowsHost, WindowsParts,
 };
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+
+pub mod others;
 
 /// What is around the stores: the main process, and the page.
 pub trait Outside {
@@ -66,6 +69,8 @@ pub trait Outside {
     /// Milliseconds since 1970, UTC.
     fn now(&self) -> i64;
     fn report(&self, area: &'static str, operation: &'static str);
+    /// Writes down what a stand-in for another crate was asked to do.
+    fn note(&self, line: Value);
 }
 
 /// What an app stands on.
@@ -79,36 +84,32 @@ pub struct Ground {
     pub views: Rc<dyn WindowViews>,
     pub memory: CommandTerminalMemory,
     pub others: Rc<dyn CommandTerminalOthers>,
+    pub find_bars: TerminalFindRegistry,
 }
 
 /// The method of each message the Command Terminal sends itself.
-const METHODS: [(&str, &str); 11] = [
-    (
-        WaitForCommandTerminalRestore::NAME,
-        WaitForCommandTerminalRestore::METHOD,
-    ),
-    (GetCommandTerminalState::NAME, GetCommandTerminalState::METHOD),
-    (SetCommandTerminalState::NAME, SetCommandTerminalState::METHOD),
-    (Exec::NAME, Exec::METHOD),
-    (OpenPath::NAME, OpenPath::METHOD),
-    (CaptureRegion::NAME, CaptureRegion::METHOD),
-    (
-        ListCommandTerminalHistory::NAME,
-        ListCommandTerminalHistory::METHOD,
-    ),
-    (
-        SearchCommandTerminalHistory::NAME,
-        SearchCommandTerminalHistory::METHOD,
-    ),
-    (
-        RenameCommandTerminalHistory::NAME,
-        RenameCommandTerminalHistory::METHOD,
-    ),
-    (
-        RemoveCommandTerminalHistory::NAME,
-        RemoveCommandTerminalHistory::METHOD,
-    ),
-    (RenameTransient::NAME, RenameTransient::METHOD),
+macro_rules! methods {
+    ($($message:ty),* $(,)?) => { &[$((<$message>::NAME, <$message>::METHOD)),*] };
+}
+const METHODS: &[(&str, &str)] = methods![
+    CaptureRegion,
+    Exec,
+    Focus,
+    GetCommandTerminalState,
+    GetGlobal,
+    ListCommandTerminalHistory,
+    NavigatePopOut,
+    Open,
+    OpenExternal,
+    OpenPath,
+    RemoveCommandTerminalHistory,
+    RenameCommandTerminalHistory,
+    RenameTransient,
+    SearchCommandTerminalHistory,
+    SetCommandTerminalState,
+    SubscribeDiff,
+    UnsubscribeDiff,
+    WaitForCommandTerminalRestore,
 ];
 
 struct Link(Rc<dyn Outside>);
@@ -411,24 +412,27 @@ impl WindowViews for NoViews {
     }
 }
 
-/// For an app that draws nothing of other crates.
-pub struct NoOthers;
-
-impl CommandTerminalOthers for NoOthers {
-    fn command_terminal_summary_label(&self, count: usize, tone: CommandTerminalTone) -> String {
-        format!("{count} terminals, {tone:?}")
-    }
-
-    fn send_prompt_to_command_terminal(&self, _: &str, _: &str) {}
-    fn close_browser_for_task(&self, _: &str, _: &str) {}
-
-    fn use_git_actions(&self, _: Option<CommandTerminalCheckout>) -> CommandTerminalGit {
-        panic!("there is no git here")
+/// The value with sorted keys.
+pub fn plain(value: Value) -> Value {
+    match value {
+        Value::Array(items) => items.into_iter().map(plain).collect(),
+        Value::Object(members) => {
+            let mut members: Vec<(String, Value)> = members.into_iter().collect();
+            members.sort_by(|(left, _), (right, _)| left.cmp(right));
+            let members = members.into_iter().map(|(key, member)| (key, plain(member)));
+            members.collect::<Map<_, _>>().into()
+        }
+        other => other,
     }
 }
 
 /// Makes the app.
 pub fn fake_page(ground: Ground) -> CommandTerminalPage {
+    let failures = Rc::new(RendererFailures::new(String::new));
+    let reports = Rc::clone(&ground.outside);
+    failures.set_sink(Some(Rc::new(move |report| {
+        reports.report(report.tags.area, report.tags.op)
+    })));
     let window = Rc::new(FakeWindow {
         outside: Rc::clone(&ground.outside),
         timers: Rc::clone(&ground.timers),
@@ -484,6 +488,8 @@ pub fn fake_page(ground: Ground) -> CommandTerminalPage {
             pop_outs,
             close: Rc::new(|_| {}),
         },
+        failures,
+        find_bars: ground.find_bars,
         others: ground.others,
         memory: ground.memory,
     });

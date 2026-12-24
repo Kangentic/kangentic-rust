@@ -1,0 +1,1 @@
+export { commandTerminalSummaryLabel } from '../../../../parts';

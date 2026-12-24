@@ -2,7 +2,6 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_domain::js;
 use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_board::prompts_menu::PromptsFlyout;
 use kangentic_ui_common::kebab_menu::{KebabMenuDivider, KebabMenuItem};
@@ -14,6 +13,7 @@ use kangentic_ui_kit::icon::{
 use kangentic_ui_kit::{Icon, IconData};
 
 use crate::command_terminal_page::use_command_terminal_page;
+use crate::command_terminal_shortcuts::shortcut_test_name;
 
 /// The search in a terminal's own text.
 #[derive(Clone, Copy, PartialEq)]
@@ -94,7 +94,7 @@ pub fn CommandTerminalMenuItems(
     let prompt_session_id = actions.prompt_session_id.clone().filter(|id| !id.is_empty());
     let shortcut_rows = actions.shortcuts.iter().map(|action| {
         let (picked, onshortcut) = (action.clone(), actions.onshortcut);
-        let name = js::join_spaces(&action.label.to_lowercase()).replace(' ', "-");
+        let name = shortcut_test_name(&action.label);
         rsx! {
             KebabMenuItem {
                 key: "{action.id.as_ref().unwrap_or(&action.label)}",

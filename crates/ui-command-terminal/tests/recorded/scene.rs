@@ -11,7 +11,10 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_artifact_viewer::bridge::messages::browser::{OnPaneCloseRequest, OnPaneOpenRequest};
-use kangentic_artifact_viewer::bridge::messages::sessions::OnCommandTerminalHistoryChanged;
+use kangentic_artifact_viewer::bridge::messages::git::OnDiffChanged;
+use kangentic_artifact_viewer::bridge::messages::sessions::{
+    OnCommandTerminalHistoryChanged, OnExit, OnRemoved,
+};
 use kangentic_core_link::Failure;
 use kangentic_shared_types::{AppConfig, BrowserCrashKind, Number, Session};
 use kangentic_ui_command_terminal::command_terminal_page::{
@@ -20,6 +23,7 @@ use kangentic_ui_command_terminal::command_terminal_page::{
 use kangentic_ui_helpers_board::page::Clock;
 use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_helpers_text::page::{Microtasks, TimerId, Timers};
+use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_kit::link::Answer;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
@@ -35,14 +39,26 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::shared::{Ground, NoOthers, NoViews, Outside, fake_page, project};
+use crate::shared::others::StandIns;
+use crate::shared::{Ground, NoViews, Outside, fake_page, plain, project};
 
 pub type Step = Vec<Value>;
 type Outcome = Rc<RefCell<Option<Result<Value, Failure>>>>;
 type Listener = (TimerId, &'static str, Rc<dyn Fn(Value)>);
 
 /// The pushes, and their parameters in their order.
-const PUSHES: [(&str, &str, &[&str]); 3] = [
+const PUSHES: [(&str, &str, &[&str]); 6] = [
+    (
+        OnRemoved::METHOD,
+        OnRemoved::CHANNEL,
+        &["sessionId", "session", "projectId"],
+    ),
+    (OnDiffChanged::METHOD, OnDiffChanged::CHANNEL, &["worktreePath"]),
+    (
+        OnExit::METHOD,
+        OnExit::CHANNEL,
+        &["sessionId", "exitCode", "projectId", "intentional"],
+    ),
     (
         OnPaneOpenRequest::METHOD,
         OnPaneOpenRequest::CHANNEL,
@@ -59,20 +75,6 @@ const PUSHES: [(&str, &str, &[&str]); 3] = [
         &["projectId"],
     ),
 ];
-
-/// The value with sorted keys.
-fn plain(value: Value) -> Value {
-    match value {
-        Value::Array(items) => items.into_iter().map(plain).collect(),
-        Value::Object(members) => {
-            let mut members: Vec<(String, Value)> = members.into_iter().collect();
-            members.sort_by(|(left, _), (right, _)| left.cmp(right));
-            let members = members.into_iter().map(|(key, member)| (key, plain(member)));
-            members.collect::<Map<_, _>>().into()
-        }
-        other => other,
-    }
-}
 
 /// The value a step has at this place. One that is not there is `null`.
 pub fn read<T: DeserializeOwned>(values: &[Value], index: usize) -> T {
@@ -218,6 +220,10 @@ impl Outside for Scene {
     fn report(&self, area: &'static str, operation: &'static str) {
         self.note(json!(["report", area, operation]));
     }
+
+    fn note(&self, line: Value) {
+        Self::note(self, line);
+    }
 }
 
 /// What a scene starts from, and what a `state` step changes.
@@ -351,6 +357,11 @@ fn parts(page: &CommandTerminalPage) -> Vec<(&'static str, Value)> {
     let pairs = state.transient_sessions.values();
     let pairs = pairs.map(|pair| json!([pair.slot, pair.session_id, pair.branch]));
     let sessions = state.sessions.iter().map(|session| json!(session.id));
+    let layer = page.windows.layers.command.get();
+    let windows = layer.windows.values();
+    let windows = windows.map(|window| json!([window.id, window.anchor]));
+    let resumes = state.pending_command_terminal_resumes.iter();
+    let resumes = resumes.map(|(key, asked)| (key.clone(), json!(asked.agent_session_id)));
     vec![
         ("open", json!(*state.browser_open_tasks)),
         ("held", json!(*state.browser_held_tasks)),
@@ -369,12 +380,18 @@ fn parts(page: &CommandTerminalPage) -> Vec<(&'static str, Value)> {
             "openProject",
             json!(configs.global_config.command_terminal_open_project_id),
         ),
+        ("windows", windows.collect()),
+        ("focused", json!(layer.focused_window_id)),
+        ("expanded", json!(layer.expanded_window_id)),
+        ("resumes", resumes.collect::<Map<String, Value>>().into()),
+        ("prompts", json!(*state.pending_command_terminal_prompts)),
     ]
 }
 
 /// What a hook gives, as a line shows it. A hook also keeps here what a `use` step calls.
 #[derive(Clone, Default)]
 pub struct Given {
+    pub scene: Rc<Scene>,
     pub shows: Rc<RefCell<Value>>,
     pub uses: Rc<RefCell<Option<Use>>>,
 }
@@ -425,6 +442,8 @@ impl Play {
             Rc::clone(&trace),
         );
         let frames = Rc::new(BrowserWindow);
+        let find_bars = TerminalFindRegistry::default();
+        let others = StandIns::new(Rc::clone(&scene) as _, find_bars.clone(), Rc::new(|_, _| true));
         let page = fake_page(Ground {
             outside: Rc::clone(&scene) as _,
             pushes: Rc::clone(&scene) as _,
@@ -434,7 +453,8 @@ impl Play {
             layers: WindowManagers::default(),
             views: Rc::new(NoViews),
             memory: CommandTerminalMemory::default(),
-            others: Rc::new(NoOthers),
+            others: Rc::new(others),
+            find_bars,
         });
         change(&page, serde_json::from_value(world).unwrap());
         Self {
@@ -481,7 +501,10 @@ impl Play {
             page: self.page.clone(),
             name: name.clone(),
             values: Rc::new(RefCell::new(values.to_vec())),
-            given: Given::default(),
+            given: Given {
+                scene: Rc::clone(&self.scene),
+                ..Given::default()
+            },
             call: self.call,
         };
         let mut dom = VirtualDom::new(mounted).with_root_context(mount.clone());
