@@ -9,6 +9,8 @@ mod fake_server;
 mod goose;
 mod goose_adapter;
 mod opencode;
+mod opencode_adapter;
+mod opencode_answers;
 mod opencode_plugin;
 mod opencode_remote;
 mod opencode_store;

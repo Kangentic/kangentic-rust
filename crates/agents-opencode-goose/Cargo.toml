@@ -26,7 +26,9 @@ sources = [
     "src/main/agent/adapters/opencode/distro-sessions.ts",
     "src/main/agent/adapters/opencode/export-reader.ts",
     "src/main/agent/adapters/opencode/hook-manager.ts",
+    "src/main/agent/adapters/opencode/index.ts",
     "src/main/agent/adapters/opencode/model-inventory-cache.ts",
+    "src/main/agent/adapters/opencode/opencode-adapter.ts",
     "src/main/agent/adapters/opencode/project-relocation.ts",
     "src/main/agent/adapters/opencode/remote-client-v2.ts",
     "src/main/agent/adapters/opencode/remote-client.ts",
@@ -45,6 +47,7 @@ sources = [
 ]
 open = [
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+    { name = "AnswerFromContextOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
     { name = "ParsedSubagentUsage", from = "src/main/agent/agent-adapter.ts" },
     { name = "ParsedTranscriptWindow", from = "src/main/agent/agent-adapter.ts" },
@@ -52,6 +55,8 @@ open = [
     { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
     { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
     { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SummarizeOptions", from = "src/main/agent/agent-adapter.ts" },
+    { name = "WslHookInbox", from = "src/main/pty/readers/wsl-hook-inbox.ts" },
     { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },

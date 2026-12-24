@@ -3,6 +3,7 @@ import '../../agent-launch/fixtures/record/loading-starts';
 import goose from './record/goose';
 import gooseAdapter from './record/goose-adapter';
 import opencode from './record/opencode';
+import openCodeAdapter from './record/opencode-adapter';
 import openCodeRemote from './record/opencode-remote';
 import openCodeStore from './record/opencode-store';
 import taskDetail from './record/task-detail';
@@ -12,6 +13,7 @@ export default {
   ...goose,
   ...gooseAdapter,
   ...opencode,
+  ...openCodeAdapter,
   ...openCodeRemote,
   ...openCodeStore,
   ...taskDetail,

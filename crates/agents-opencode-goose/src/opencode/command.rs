@@ -20,19 +20,22 @@ use serde_json::{Map, Value, json};
 
 use super::plugin::{build_hooks, packaged_plugin_script, remove_leftover_plugin};
 use super::version::{
-    OPENCODE_REMOTE_NEEDS_SERVER_FLAG, OPENCODE_REMOTE_SESSION_NOT_CREATED, is_open_code_v2,
-    open_code_has_server_flag, open_code_spawn_wires_v2, open_code_supports_auto_approve,
+    OPENCODE_REMOTE_NEEDS_SERVER_FLAG, OPENCODE_REMOTE_SESSION_NOT_CREATED, OPENCODE_VERSION_UNREADABLE,
+    is_open_code_v2, open_code_has_server_flag, open_code_spawn_wires_v2, open_code_supports_auto_approve,
 };
 use crate::js;
 use crate::spawn::{PluginFolders, SpawnOptions, full, quote_prompt};
 
 /// Why a session on a server cannot be started.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum OpenCodeCommandError {
     #[error("{OPENCODE_REMOTE_NEEDS_SERVER_FLAG}")]
     NeedsServerFlag,
     #[error("{OPENCODE_REMOTE_SESSION_NOT_CREATED}")]
     SessionNotCreated,
+    /// `seen` says what `opencode --version` answered.
+    #[error("{OPENCODE_VERSION_UNREADABLE} {seen}")]
+    VersionUnreadable { seen: String },
 }
 
 /// `openCodeKangenticMcpEntry(server)`: the app's tools as OpenCode's config names them.

@@ -12,7 +12,9 @@ use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, CliTargets,
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts, WslDistros, WslExec};
 use kangentic_agent_common::clock::SystemClock;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput, HostExecRequest};
@@ -23,11 +25,77 @@ use rusqlite::Connection;
 use crate::fake_disk::FakeDisk;
 use crate::fake_server::FakeServer;
 
-struct NoProcesses;
+/// A program that was started, and what it was started with.
+pub struct Started {
+    pub command: String,
+    pub args: Vec<String>,
+    pub options: SpawnOptions,
+    stdin: Mutex<String>,
+}
 
-impl Processes for NoProcesses {
-    fn spawn(&self, command: &str, _args: &[String], _options: &SpawnOptions) -> Child {
-        unreachable!("a test started {command}")
+impl Started {
+    pub fn stdin(&self) -> String {
+        self.stdin.lock().unwrap().clone()
+    }
+}
+
+impl ChildHandle for Started {
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        ExitStatus::default()
+    }
+
+    fn write_stdin(&self, chunk: &[u8]) {
+        let chunk = String::from_utf8_lossy(chunk);
+        self.stdin.lock().unwrap().push_str(&chunk);
+    }
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _signal: Signal) -> bool {
+        unreachable!("a test ended {}", self.command)
+    }
+}
+
+/// Programs that print what a test told them to and end with that code. No process is started.
+#[derive(Default)]
+pub struct Replays {
+    pub prints: Mutex<VecDeque<(String, i64)>>,
+    pub started: Mutex<Vec<Arc<Started>>>,
+}
+
+impl Processes for Replays {
+    fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
+        let Some((text, code)) = self.prints.lock().unwrap().pop_front() else {
+            unreachable!("a test started {command}")
+        };
+        let started = Arc::new(Started {
+            command: command.to_owned(),
+            args: args.to_vec(),
+            options: options.clone(),
+            stdin: Mutex::default(),
+        });
+        self.started.lock().unwrap().push(Arc::clone(&started));
+        let (tell, events) = tokio::sync::mpsc::unbounded_channel();
+        let status = ExitStatus {
+            code: Some(code),
+            signal: None,
+        };
+        for event in [
+            ChildEvent::Spawned,
+            ChildEvent::Stdout(text.into_bytes()),
+            ChildEvent::Exit(status.clone()),
+            ChildEvent::Close(status),
+        ] {
+            tell.send(event).unwrap();
+        }
+        Child {
+            handle: started,
+            events,
+        }
     }
 
     fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
@@ -77,6 +145,8 @@ impl AgentDatabases for SqlDatabases {
 /// What programs answer, one after another, and what was asked of them.
 #[derive(Default)]
 pub struct Programs {
+    /// What `wsl.exe` prints when the app asks a distro about itself.
+    pub distro: Mutex<VecDeque<String>>,
     pub answers: Mutex<VecDeque<Result<ExecOutput, ExecError>>>,
     pub asked: Mutex<Vec<HostExecRequest>>,
 }
@@ -85,6 +155,7 @@ pub struct Bench {
     pub disk: Arc<FakeDisk>,
     pub databases: Arc<SqlDatabases>,
     pub programs: Arc<Programs>,
+    pub replays: Arc<Replays>,
     pub server: Arc<FakeServer>,
     pub services: AdapterServices,
 }
@@ -99,14 +170,21 @@ impl Bench {
         let databases = Arc::new(SqlDatabases::default());
         let programs = Arc::new(Programs::default());
         let server = Arc::new(FakeServer::default());
-        let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
+        let replays = Arc::new(Replays::default());
+        let off_main = Arc::new(OffMain::new(replays.clone(), platform, None));
         let asked = Arc::clone(&programs);
         off_main.set_executor(Some(Arc::new(move |request, _budget| {
             asked.asked.lock().unwrap().push(request);
             let answer = asked.answers.lock().unwrap().pop_front().unwrap();
             Box::pin(async move { answer })
         })));
-        let run: WslExec = Arc::new(|_, _: Duration| unreachable!("a test asked a distro"));
+        let answers = Arc::clone(&programs);
+        let run: WslExec = Arc::new(move |_, _: Duration| {
+            let Some(text) = answers.distro.lock().unwrap().pop_front() else {
+                unreachable!("a test asked a distro")
+            };
+            Box::pin(async move { printed(&text) })
+        });
         let distros = Arc::new(WslDistros::new(run, Arc::new(SystemClock)));
         let targets = CliTargets::new(
             Arc::clone(&off_main),
@@ -146,6 +224,7 @@ impl Bench {
             )),
             http: server.clone(),
             hook: AgentHook::new(hook, platform),
+            start_hook_inbox: Arc::new(|_, _| Box::new(())),
             plugins: PluginFolders {
                 program: "/app".to_owned(),
                 working: "/work".to_owned(),
@@ -158,9 +237,21 @@ impl Bench {
             disk,
             databases,
             programs,
+            replays,
             server,
             services,
         }
+    }
+}
+
+impl Programs {
+    /// A distro named Ubuntu on a network of its own, whose shell sets these variables too.
+    pub fn have_a_distro(&self, variables: &str) {
+        let shell = format!(
+            "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/usr/bin\n{variables}\n__KANGENTIC_ENV_END__\n"
+        );
+        let paths = "\\\\wsl.localhost\\Ubuntu\\home\\dev\n\\\\wsl.localhost\\Ubuntu\\\nnat\n".to_owned();
+        self.distro.lock().unwrap().extend([shell, paths]);
     }
 }
 

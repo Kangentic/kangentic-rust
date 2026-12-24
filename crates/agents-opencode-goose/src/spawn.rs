@@ -1,15 +1,17 @@
 //! What the app hands an adapter, until the crate of `agent-adapter.ts` has it.
 
+use std::io;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
+use kangentic_agent_common::agent::answer_run_directory::{AnswerDirectories, AnswerDirectoryError};
 use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns};
 use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, ReadEnvironment};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::shared::paths::quote_multiline_arg;
+use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_boards_github_linear::outside::Http;
 use kangentic_shared_domain::utils::is_unix_like_shell;
@@ -112,6 +114,10 @@ pub struct PluginFolders {
     pub working: String,
 }
 
+/// Starts the inbox a run in a distro sends its tool calls through, from the run's folder and its events file.
+/// Dropping the answer stops it.
+pub type StartHookInbox = Arc<dyn Fn(&str, &str) -> Box<dyn Send> + Send + Sync>;
+
 /// What both adapters are made from. The app has one of each.
 #[derive(Clone)]
 pub struct AdapterServices {
@@ -124,6 +130,7 @@ pub struct AdapterServices {
     /// For the agents that have a server.
     pub http: Arc<dyn Http>,
     pub hook: AgentHook,
+    pub start_hook_inbox: StartHookInbox,
     pub plugins: PluginFolders,
     pub platform: Platform,
     pub environment: ReadEnvironment,
@@ -139,6 +146,37 @@ pub enum AgentRunError {
     Distro(#[from] WslFactsError),
     #[error(transparent)]
     Run(#[from] CliPrintError),
+    /// No folder of its own for the run.
+    #[error(transparent)]
+    Directory(#[from] AnswerDirectoryError),
+    /// What lets the run reach the app's tools could not be written.
+    #[error(transparent)]
+    Tools(#[from] io::Error),
+}
+
+/// `AnswerFromContextOptions.retrieval`: the app's own server, which searches for the run.
+#[derive(Clone, Copy)]
+pub struct AnswerRetrieval<'a> {
+    pub url: &'a str,
+    pub token: &'a str,
+}
+
+/// What `AnswerFromContextOptions` and `SummarizeOptions` hold that these adapters read.
+#[derive(Default)]
+pub struct AnswerOptions<'a> {
+    pub retrieval: Option<AnswerRetrieval<'a>>,
+    /// Hears the answer while it is written.
+    pub on_event: Option<Box<dyn FnMut(AnswerStreamEvent) + Send>>,
+    pub effort: Option<&'a str>,
+    /// A folder the caller made for this run.
+    pub run_directory: Option<&'a str>,
+}
+
+/// How a program ended that the caller ran on a host.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RemoteProgramRun {
+    pub code: Option<i64>,
+    pub stdout: String,
 }
 
 /// `ParsedTranscript` of `agent-adapter.ts`

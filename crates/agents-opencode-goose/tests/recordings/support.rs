@@ -33,7 +33,10 @@ impl TestDatabase {
     }
 
     pub fn connect(&self) -> Connection {
-        Connection::open(self.path()).unwrap()
+        let connection = Connection::open(self.path()).unwrap();
+        // Nothing here has to outlive a power cut, and waiting for the drive takes most of the tests' time.
+        connection.pragma_update(None, "synchronous", "OFF").unwrap();
+        connection
     }
 }
 

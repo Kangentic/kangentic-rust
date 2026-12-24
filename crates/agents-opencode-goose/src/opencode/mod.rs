@@ -1,18 +1,22 @@
 //! `src/main/agent/adapters/opencode/`: OpenCode 1 and OpenCode 2. Kilo is a fork of the first, and its adapter uses
 //! parts of this one.
 
+mod adapter;
 mod answer;
 mod command;
 mod discovery;
 mod distro;
 mod export;
 mod history;
+mod host;
 mod inventory;
 mod messages;
 mod plugin;
+mod reads;
 mod relocation;
 mod remote;
 mod remote_v2;
+mod run;
 mod session_id;
 mod status;
 mod subagents;
@@ -22,6 +26,7 @@ mod transcript;
 mod usage;
 mod version;
 
+pub use adapter::{ConfiguredModel, OpenCodeAdapter};
 pub use answer::{
     OpenCodeRunFailure, extract_open_code_answer, open_code_answer_events, open_code_session_id,
 };
@@ -58,6 +63,7 @@ pub use plugin::{
     OPENCODE_HOOK_EVENTS, PluginFile, build_hooks, packaged_plugin_script, read_plugin_load_evidence,
     remove_hooks, remove_leftover_plugin,
 };
+pub use reads::{OpenCodeParsedWindow, OpenCodeTranscriptInput};
 pub use relocation::migrate_open_code_project_data;
 pub use remote::{
     OPENCODE_REQUEST_TIMEOUT, OPENCODE_V2_USERNAME, RequestHeaders, ask_server,
@@ -68,6 +74,7 @@ pub use remote_v2::{
     OpenCodeV2Paging, OpenCodeV2SessionMessages, create_open_code_v2_session,
     fetch_open_code_v2_session_messages, map_open_code_v2_messages, probe_open_code_v2_server,
 };
+pub use run::{open_code_answer_args, open_code_answer_config, open_code_session_delete_args};
 pub use session_id::OpenCodeSessionIds;
 pub use status::parse_open_code_status;
 pub use subagents::{
