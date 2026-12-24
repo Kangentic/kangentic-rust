@@ -6,13 +6,14 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
-use kangentic_automations::{AbortListener, AbortSignal, CheckConditions};
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_automations::{AbortListener, AbortSignal, AutomationError, CheckConditions};
 use kangentic_db_repositories::OwedMessage;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{BoardProfile, LaunchStartPath, Project, Swimlane, Task};
 use kangentic_transitions::StoredMode;
-use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides, StartError};
+use kangentic_transitions::transition_engine::{GroupError, SpawnOutcome, SpawnOverrides, StartError};
 use tokio_util::sync::CancellationToken;
 
 use crate::app::{Background, Failure};
@@ -188,6 +189,16 @@ pub(crate) fn is_abort(error: &(dyn Error + 'static)) -> bool {
             .downcast_ref::<WorktreeError>()
             .is_some_and(WorktreeError::is_abort)
         || matches!(error.downcast_ref(), Some(StartError::CalledOff(_)))
+        || error
+            .downcast_ref::<Caught>()
+            .or(match error.downcast_ref() {
+                Some(GroupError::Failed(caught)) => Some(caught),
+                _ => None,
+            })
+            .is_some_and(|caught| caught.error().name.as_deref() == Some("AbortError"))
+        || error
+            .downcast_ref::<AutomationError>()
+            .is_some_and(|error| error.name() == Some("AbortError"))
 }
 
 /// The error itself, which is what the original throws.
@@ -214,4 +225,19 @@ pub(crate) fn detach<Answer: 'static>(
             Err(_) => std::future::pending().await,
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_what_was_called_off_from_what_failed() {
+        let of_a_group = |name: &str| GroupError::Failed(Caught::named(name, "why"));
+        assert!(is_abort(&of_a_group("AbortError")));
+        assert!(is_abort(&Caught::named("AbortError", "why")));
+        assert!(is_abort(&AutomationError::Aborted));
+        assert!(!is_abort(&of_a_group("TypeError")));
+        assert!(!is_abort(&AutomationError::Permanent("AbortError".to_owned())));
+    }
 }
