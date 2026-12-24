@@ -18,13 +18,16 @@ import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import body from '../../fixtures/record/body';
 import completed from '../../fixtures/record/completed';
+import form from '../../fixtures/record/form';
 import git from '../../fixtures/record/git';
+import header from '../../fixtures/record/header';
+import linear from '../../fixtures/record/linear';
 import { HOST } from '../../fixtures/record/scene';
 import { forgetPanes } from '../../fixtures/stand-ins/parts';
 import { choice } from './draw';
 
 type Step = [string, ...unknown[]];
-const recordings = { ...body, ...completed, ...git } as unknown as Record<string, { call: (steps: Step[]) => Promise<unknown>; inputs: [Step[]][] }>;
+const recordings = { ...body, ...completed, ...form, ...git, ...header, ...linear } as unknown as Record<string, { call: (steps: Step[]) => Promise<unknown>; inputs: [Step[]][] }>;
 const asked = new URLSearchParams(location.search);
 const recording = recordings[asked.get('page') ?? 'task-detail-body'];
 
@@ -98,6 +101,6 @@ Object.assign(window, { stage: { begin, act, cases: () => JSON.stringify(scenes)
 
 const steps = scenes[Number(asked.get('case') ?? 0)];
 const last = Number(asked.get('step') ?? steps.findIndex(([name]) => name === 'show'));
-const byHand = ['click', 'type', 'ended', 'press', 'enter', 'key', 'wait'];
+const byHand = ['click', 'type', 'ended', 'press', 'enter', 'key', 'drag', 'wait'];
 await begin();
 for (const step of steps.slice(0, last + 1)) if (!byHand.includes(step[0])) act(JSON.stringify(step));

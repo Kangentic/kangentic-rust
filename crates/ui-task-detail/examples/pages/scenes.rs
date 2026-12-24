@@ -20,7 +20,7 @@ use crate::stage::{Drawn, RootProps, SceneOutside, Shown, Stage, Subject, root};
 const STAND_INS: &str = "other-part { display: block; min-width: 40px; min-height: 20px; flex: 1 1 0; }";
 
 /// What a person does. `compare.ts` does it to both pages.
-const BY_HAND: [&str; 7] = ["click", "type", "ended", "press", "enter", "key", "wait"];
+const BY_HAND: [&str; 8] = ["click", "type", "ended", "press", "enter", "key", "drag", "wait"];
 
 type Steps = Vec<Vec<Value>>;
 
@@ -123,6 +123,8 @@ pub fn Scenes(of: Recorded) -> Element {
 fn without_missing(value: Value) -> Value {
     let missing = json!({ "$js": "undefined" });
     match value {
+        // An answer of its own.
+        value if value == missing => Value::Null,
         Value::Array(items) => items.into_iter().map(without_missing).collect(),
         Value::Object(members) => {
             let members = members.into_iter().filter(|(_, member)| *member != missing);

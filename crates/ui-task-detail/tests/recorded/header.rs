@@ -10,9 +10,8 @@ use kangentic_ui_task_detail::TaskDetailHostProvider;
 use kangentic_ui_task_detail::task_detail_header::TaskDetailHeader;
 use serde_json::{Value, json};
 
-use crate::hooks::put_sessions;
 use crate::shared::elsewhere::part;
-use crate::stage::{Scene, Shown, Stage, read, scene_host};
+use crate::stage::{Scene, Shown, Stage, put_sessions, read, scene_host};
 
 /// A callback that writes this line down.
 fn says(line: Value) -> Callback<()> {

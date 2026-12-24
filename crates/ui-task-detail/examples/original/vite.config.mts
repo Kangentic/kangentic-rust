@@ -17,6 +17,9 @@ const inPage = new Map([
   [same(path.join(crate, 'fixtures/record/draw.tsx')), path.join(crate, 'examples/original/draw.tsx')],
 ]);
 
+/** Nothing has a size in the recorder. Here a popover has a place, and the real one finds it. */
+const measures = same(path.join(root, 'src/renderer/hooks/usePopoverPosition.ts'));
+
 function standIns(): Plugin {
   return {
     name: 'stand-ins',
@@ -28,6 +31,7 @@ function standIns(): Plugin {
       const file = found.id.split('?')[0];
       const own = inPage.get(same(file));
       if (own) return own.replaceAll('\\', '/');
+      if (same(file) === measures) return found;
       const standIn = path.join(crate, 'fixtures/stand-ins', path.relative(path.join(root, 'src'), file));
       return path.resolve(file).startsWith(path.join(root, 'src')) && existsSync(standIn) ? standIn.replaceAll('\\', '/') : found;
     },

@@ -16,10 +16,10 @@ use kangentic_ui_task_detail::use_task_session_state::{TaskSessionInput, use_tas
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::hooks::put_sessions;
+use crate::form::form_line;
 use crate::play::check;
 use crate::shared::Host;
-use crate::stage::{Drawing, Played, Stage, host, read};
+use crate::stage::{Drawing, Played, Stage, host, put_sessions, read};
 
 /// `LANES` of `fixtures/record/actions.ts`.
 fn lanes() -> Value {
@@ -91,24 +91,6 @@ fn type_in(form: &mut TaskForm, change: &Value) {
             other => unreachable!("{other}"),
         }
     }
-}
-
-pub fn form_line(form: &TaskForm) -> Value {
-    json!(["form", {
-        "agentOverride": form.agent_override.clone().unwrap_or_default(),
-        "artifactChanges": form.artifact_changes,
-        "description": form.description,
-        "effortOverride": form.effort_override.clone().unwrap_or_default(),
-        "issueLinkChanges": form.issue_link_changes,
-        "labels": form.labels,
-        "modelOverride": form.model_override.clone().unwrap_or_default(),
-        "permissionOverride": form.permission_mode.as_ref().map_or_else(|| json!(""), |mode| json!(mode)),
-        "prUrl": form.pr_url,
-        "priority": form.priority,
-        "profileId": form.profile_id,
-        "runMode": form.run_mode,
-        "title": form.title,
-    }])
 }
 
 /// What a scene can do in the window it drew last.

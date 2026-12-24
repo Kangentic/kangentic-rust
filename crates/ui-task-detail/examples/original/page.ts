@@ -7,12 +7,13 @@ import { compileMessage } from '@lingui/message-utils/compileMessage';
 type Waits = { name: string; resolve: (value: unknown) => void; reject: (error: unknown) => void };
 let waiting: Waits[] = [];
 
-const group = (groupName: string) => new Proxy({}, {
-  get: (_target, method) => () => {
+const group = (groupName: string): object => new Proxy({}, {
+  // The calls to Linear are a level deeper than all others.
+  get: (_target, method): unknown => (`${groupName}.${String(method)}` === 'backlog.linear' ? group('backlog.linear') : () => {
     if (method === 'getDescriptor') return null;
     if (/^on[A-Z]/.test(String(method))) return () => undefined;
     return new Promise((resolve, reject) => { waiting.push({ name: `${groupName}.${String(method)}`, resolve, reject }); });
-  },
+  }),
 });
 const computer: Record<string, string> = { platform: 'win32', arch: 'x64' };
 Object.assign(window, { electronAPI: new Proxy({}, { get: (_target, name) => computer[String(name)] ?? group(String(name)) }) });

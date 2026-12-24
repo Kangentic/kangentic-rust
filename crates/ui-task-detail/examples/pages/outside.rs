@@ -4,12 +4,13 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{PRMergeReadiness, PRState};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation, PRMergeReadiness, PRState};
 use kangentic_ui_common::outside::{
     KeybindingOptions, LinkOpener, Outside, PrPillLook, SuggestionMenuOptions, SuggestionMenuState,
 };
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
-use kangentic_ui_helpers_board::open::TimedToastInput;
+use kangentic_ui_helpers_board::open::{FailureFields, TimedToastInput};
 use kangentic_ui_helpers_text::icon_registry::IconCatalogSource;
 
 use crate::common::Example;
@@ -27,6 +28,26 @@ impl Outside for PageOutside {
 
     fn add_toast(&self, toast: TimedToastInput) {
         self.scene.add_toast(toast);
+    }
+
+    fn agent_list(&self) -> Vec<AgentDetectionInfo> {
+        self.scene.agent_list()
+    }
+
+    fn automation_config(&self) -> Option<AppConfigAutomation> {
+        self.scene.automation_config()
+    }
+
+    fn current_project_id(&self) -> Option<String> {
+        self.scene.current_project_id()
+    }
+
+    fn failure_toast_fields(&self, error: &CaughtError, reason_fallback: &str) -> FailureFields {
+        self.scene.failure_toast_fields(error, reason_fallback)
+    }
+
+    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+        self.scene.report_renderer_failure(area, operation, error);
     }
 
     fn as_sentence(&self, reason: &str) -> String {

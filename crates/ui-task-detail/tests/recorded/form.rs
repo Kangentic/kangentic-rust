@@ -12,10 +12,28 @@ use kangentic_ui_task_detail::use_task_actions::TaskForm;
 use kangentic_ui_task_detail::{TaskDetailEditForm, TaskDetailHostProvider};
 use serde_json::{Value, json};
 
-use crate::actions::form_line;
 use crate::header::use_changed_host;
 use crate::shared::elsewhere::part;
 use crate::stage::{Shown, Stage, read};
+
+/// What a form holds, by the names of the original.
+pub fn form_line(form: &TaskForm) -> Value {
+    json!(["form", {
+        "agentOverride": form.agent_override.clone().unwrap_or_default(),
+        "artifactChanges": form.artifact_changes,
+        "description": form.description,
+        "effortOverride": form.effort_override.clone().unwrap_or_default(),
+        "issueLinkChanges": form.issue_link_changes,
+        "labels": form.labels,
+        "modelOverride": form.model_override.clone().unwrap_or_default(),
+        "permissionOverride": form.permission_mode.as_ref().map_or_else(|| json!(""), |mode| json!(mode)),
+        "prUrl": form.pr_url,
+        "priority": form.priority,
+        "profileId": form.profile_id,
+        "runMode": form.run_mode,
+        "title": form.title,
+    }])
+}
 
 #[component]
 fn Form(with: Value) -> Element {

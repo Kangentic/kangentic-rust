@@ -4,10 +4,9 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::{Session, Swimlane, SwimlaneRole, Task, TaskDetailBundleConfig};
+use kangentic_shared_types::{Swimlane, SwimlaneRole, Task, TaskDetailBundleConfig};
 use kangentic_ui_hooks::use_branch_settings::BranchChoice;
 use kangentic_ui_stores::{Shared, rows};
-use kangentic_ui_stores_board::sessions::build_session_by_task_id;
 use kangentic_ui_task_detail::TaskDetailHost;
 use kangentic_ui_task_detail::completed::use_task_report::{
     use_task_changes, use_task_last_message, use_task_report,
@@ -21,7 +20,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::play::check;
-use crate::stage::{Act, Played, Stage, host, read};
+use crate::stage::{Act, Played, Stage, host, put_sessions, read};
 
 fn no_step(_: &Stage, name: &str, _: &[Value]) {
     unreachable!("{name}");
@@ -110,21 +109,6 @@ fn the_last_message_is_read_once_it_is_wanted() {
             host: |stage| host(&stage.scene),
         },
     );
-}
-
-/// The step that says which sessions there are, and with a second value what they do.
-pub fn put_sessions(stage: &Stage, values: &[Value]) {
-    let sessions: Vec<Session> = read(&values[0]);
-    let sessions: Vec<_> = sessions.into_iter().map(Shared::new).collect();
-    let known = |name: &str| values.get(1).and_then(|known| known.get(name)).cloned();
-    let activity = known("activity").unwrap_or_else(|| json!({}));
-    let progress = known("progress").unwrap_or_else(|| json!({}));
-    stage.fake.app.replica.set(|state| {
-        state.session_by_task_id = build_session_by_task_id(&sessions);
-        state.sessions = Shared::new(sessions);
-        state.session_activity = Shared::new(read(&activity));
-        state.spawn_progress = Shared::new(read(&progress));
-    });
 }
 
 #[derive(Deserialize)]

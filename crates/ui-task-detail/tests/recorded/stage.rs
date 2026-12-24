@@ -13,8 +13,8 @@ use indexmap::IndexMap;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfigAutomation, Project, Swimlane, Task, TaskDetailBundleConfig, TaskMoveInput,
-    TaskUnarchiveInput, TaskUpdateInput,
+    AgentDetectionInfo, AppConfigAutomation, Project, Session, Swimlane, Task, TaskDetailBundleConfig,
+    TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
 use kangentic_ui_common::tooltip::TooltipRow;
@@ -36,6 +36,7 @@ use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Rows, Running, Shared, Subscription, rows, start};
 use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::caught;
+use kangentic_ui_stores_board::sessions::build_session_by_task_id;
 use kangentic_ui_task_detail::app::{TaskDetailPage, use_task_detail_app_provider};
 use kangentic_ui_task_detail::task_detail_host::TaskDetailActions;
 use kangentic_ui_task_detail::{TaskDetailHost, TaskDetailHostProvider};
@@ -361,6 +362,21 @@ impl TaskDetailActions for SceneActions {
 
 pub fn read<T: DeserializeOwned>(value: &Value) -> T {
     serde_json::from_value(value.clone()).unwrap()
+}
+
+/// The step that says which sessions there are, and with a second value what they do.
+pub fn put_sessions(stage: &Stage, values: &[Value]) {
+    let sessions: Vec<Session> = read(&values[0]);
+    let sessions: Vec<_> = sessions.into_iter().map(Shared::new).collect();
+    let known = |name: &str| values.get(1).and_then(|known| known.get(name)).cloned();
+    let activity = known("activity").unwrap_or_else(|| json!({}));
+    let progress = known("progress").unwrap_or_else(|| json!({}));
+    stage.fake.app.replica.set(|state| {
+        state.session_by_task_id = build_session_by_task_id(&sessions);
+        state.sessions = Shared::new(sessions);
+        state.session_activity = Shared::new(read(&activity));
+        state.spawn_progress = Shared::new(read(&progress));
+    });
 }
 
 /// The moment the scenes of a component start at.
