@@ -29,6 +29,8 @@ pub enum Shows {
     Inside,
     /// A server on this computer, which live updates come from.
     Server(SocketAddr),
+    /// The same, with example pages. Their data is made up, so no core is started for them.
+    Pages(SocketAddr),
 }
 
 /// The core, for the commands.
@@ -118,13 +120,24 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
 /// Opens the window and stays until it is closed. The core goes on after that.
 pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode, AppError> {
     let context = tauri::generate_context!();
-    let core = CoreProgram::of_this_program(guard).map_err(AppError::io("cannot prepare the core"))?;
+    let core = match shows {
+        Shows::Pages(_) => None,
+        Shows::Inside | Shows::Server(_) => {
+            let core = CoreProgram::of_this_program(guard);
+            Some(core.map_err(AppError::io("cannot prepare the core"))?)
+        }
+    };
     let runtime = tauri::async_runtime::handle();
     let look_in = guard.clone();
     // The window opens while the core starts.
     let bridge = Arc::new(Bridge::start(runtime.inner().clone(), move |replace| {
         let (guard, core) = (look_in.clone(), core.clone());
-        async move { find_core(&guard, &core, replace).await }
+        async move {
+            match core {
+                Some(core) => find_core(&guard, &core, replace).await,
+                None => Err(AppError::Core("the example pages have no core".to_owned())),
+            }
+        }
     }));
     let asks = Arc::clone(&bridge);
     let others: fn(Invoke) -> bool = tauri::generate_handler![
@@ -173,7 +186,7 @@ fn show(
     let (address, may_ask, browser) = match shows {
         Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),
         // Only this address, and only in a program that was started for live updates.
-        Shows::Server(address) => {
+        Shows::Server(address) | Shows::Pages(address) => {
             let url = Url::parse(&format!("http://{address}/"))
                 .map_err(|error| AppError::io("the server's address")(io::Error::other(error)))?;
             let may_ask = may_ask.remote(format!("{url}*"));

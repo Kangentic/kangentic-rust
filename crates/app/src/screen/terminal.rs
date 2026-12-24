@@ -135,7 +135,7 @@ impl Pane {
                 }
             }
             // A real agent draws its whole screen again when its terminal gets a new size, and
-            // `join-terminal` asks for that. Nothing can be asked of a recording.
+            // `join-agents` connects the message for that. Nothing can be asked of a recording.
             TerminalUpdate::Gap => terminal.reset(),
             TerminalUpdate::Ended => {}
             TerminalUpdate::Lost => {

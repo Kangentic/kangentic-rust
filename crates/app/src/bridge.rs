@@ -6,9 +6,7 @@
 //! goes on where it was, when it is the same run of the core.
 
 use std::collections::HashMap;
-
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-
 use std::time::Duration;
 
 use kangentic_core_link::{Failure, JoinFrom, LinkError, TerminalEvent, TerminalId, Window};
