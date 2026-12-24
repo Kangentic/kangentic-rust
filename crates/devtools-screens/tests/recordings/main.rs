@@ -2,4 +2,5 @@
 #![cfg(not(target_family = "wasm"))]
 #![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
+mod page;
 mod tools;

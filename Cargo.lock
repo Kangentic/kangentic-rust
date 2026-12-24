@@ -4442,7 +4442,11 @@ name = "kangentic-devtools-screens"
 version = "0.74.0"
 dependencies = [
  "async-trait",
+ "dioxus",
  "futures-util",
+ "indexmap",
+ "jiff",
+ "js-sys",
  "kangentic-agent-common",
  "kangentic-analytics-push",
  "kangentic-browser-driver",
@@ -4453,12 +4457,19 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-tool-server",
+ "kangentic-ui-common",
+ "kangentic-ui-helpers-board",
+ "kangentic-ui-helpers-text",
+ "kangentic-ui-stores",
+ "kangentic-ui-stores-board",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "url",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

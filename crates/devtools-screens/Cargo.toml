@@ -10,6 +10,10 @@ publish.workspace = true
 sources = [
     "src/devtools/mcp/preview-tools.ts",
     "src/devtools/mcp/register.ts",
+    "src/devtools/renderer/install.tsx",
+    "src/devtools/renderer/lag-recorder.ts",
+    "src/devtools/renderer/state-mirror.ts",
+    "src/devtools/renderer/store-state.ts",
     "src/devtools/shared/types.ts",
 ]
 
@@ -19,8 +23,33 @@ workspace = true
 # One package for two programs. The app's own program has the tools and the start of the inspection server.
 # Its page has the screens, and what the server reads in it.
 [dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+js-sys.workspace = true
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Document",
+    "Element",
+    "HtmlElement",
+    "Performance",
+    "PerformanceObserver",
+    "PerformanceObserverEntryList",
+    "PerformanceObserverInit",
+    "Window",
+]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 async-trait = "0.1"
@@ -28,8 +57,6 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-devtools = { path = "../devtools" }
 kangentic-mcp-server = { path = "../mcp-server" }
-kangentic-shared-domain = { path = "../shared-domain" }
-kangentic-shared-types = { path = "../shared-types" }
 kangentic-tool-server = { path = "../tool-server" }
 reqwest.workspace = true
 tokio.workspace = true
