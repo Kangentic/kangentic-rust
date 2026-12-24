@@ -64,8 +64,7 @@ pub fn summary_passes(
 
 /// The log line about a reply that did not cover its batch. It names the tasks it left out, and quotes the lines
 /// without a label, which stay in this computer's log.
-#[must_use]
-pub fn reply_gaps_line(
+fn reply_gaps_line(
     project_id: &str,
     batch: &[SummaryCandidate],
     gaps: &SummaryReplyGaps,
