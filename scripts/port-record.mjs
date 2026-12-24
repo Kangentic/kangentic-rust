@@ -20,6 +20,11 @@
 //   platform   'win32', 'darwin' or 'linux': process.platform and the path module of that system.
 //   timeZone   'America/New_York'. It is UTC otherwise.
 //
+// `drawn(element)` gives a component's markup. Make `import { drawn } from '../../../scripts/port-record-page'` the first
+// line. Its texts are compiled as in the app, it reads what a store holds now, and a portal stays in its place.
+// For a part another crate has, a file in fixtures/stand-ins/ takes the place of the original at the same path
+// below src/: fixtures/stand-ins/renderer/components/Tooltip.tsx.
+//
 // The original runs cut off from this computer: the modules below are stand-ins that refuse every
 // use, and the process cannot write files, start programs or load native code. So a pure function can
 // be recorded even when its file also imports `fs`. A recording that touches one of them stops here,
@@ -40,6 +45,12 @@ const OUTSIDE = new RegExp(`^(${[
 ].join('|')})$`);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Drawing to text asks a store for its first state, and refuses a portal. A page does neither.
+const AS_ON_A_PAGE = {
+  react: 'const { useSyncExternalStore } = module.exports; module.exports.useSyncExternalStore = (subscribe, read) => useSyncExternalStore(subscribe, read, read);',
+  'react-dom': 'module.exports.createPortal = (children) => children;',
+};
 
 const RUNNER = `
 if (process.env.PORT_RECORD_PLATFORM) Object.defineProperty(process, 'platform', { value: process.env.PORT_RECORD_PLATFORM });
@@ -148,6 +159,15 @@ async function hiddenNames(file, text) {
   return [...new Set(names)].filter((name) => !exported.has(name));
 }
 
+// Lingui's texts are macros, which the app's own build compiles with the same plugin.
+async function withTexts(file, text) {
+  if (!/@lingui\/(react|core)\/macro/.test(text)) return text;
+  const { default: babel } = await import('@babel/core');
+  const syntax = file.endsWith('x') ? ['typescript', 'jsx'] : ['typescript'];
+  return babel.transformSync(text, { filename: file, configFile: false, babelrc: false, parserOpts: { plugins: syntax }, plugins: ['@lingui/babel-plugin-lingui-macro'] }).code;
+}
+
+const replaced = new Set();
 const build = await esbuild.build({
   stdin: { contents: RUNNER, resolveDir: root, loader: 'js' },
   alias: { 'port-record-entry': recordFile },
@@ -167,18 +187,27 @@ const build = await esbuild.build({
       // A stand-in reaches the real module it wraps. Nothing else does.
       builder.onResolve({ filter: OUTSIDE }, ({ path: name, namespace }) => (namespace === 'outside' ? { path: name, external: true } : { path: name, namespace: 'outside' }));
       builder.onLoad({ filter: /.*/, namespace: 'outside' }, ({ path: name }) => ({ contents: standIn(name.replace(/^node:/, '')), loader: 'js' }));
+      builder.onLoad({ filter: /[\\/]node_modules[\\/]react(-dom)?[\\/]index\.js$/ }, ({ path: file }) => (
+        { contents: `${fs.readFileSync(file, 'utf8')}\n${AS_ON_A_PAGE[path.basename(path.dirname(file))]}\n`, loader: 'js', resolveDir: path.dirname(file) }
+      ));
       builder.onLoad({ filter: /\.(ts|tsx|js|mjs|cjs)$/ }, async ({ path: file }) => {
-        if (!/^(src|packages)[\\/](?!.*node_modules)/.test(path.relative(root, file))) return undefined;
+        const name = path.relative(root, file);
+        if (!/^(src|packages)[\\/](?!.*node_modules)/.test(name)) return undefined;
+        const standInFile = path.join(path.dirname(recordFile), 'stand-ins', path.relative('src', name));
+        if (name.startsWith('src') && fs.existsSync(standInFile)) {
+          replaced.add(name.replaceAll('\\', '/'));
+          return { contents: fs.readFileSync(standInFile, 'utf8'), loader: path.extname(file).slice(1), resolveDir: path.dirname(standInFile) };
+        }
         const text = fs.readFileSync(file, 'utf8');
         const names = (await hiddenNames(file, text)).join(', ');
         const isScript = /^\s*(module\.)?exports\b/m.test(text);
         const extra = !names ? '' : isScript ? `\nObject.assign(module.exports, { ${names} });\n` : `\nexport { ${names} };\n`;
-        return { contents: text + extra, loader: path.extname(file).slice(1).replace(/^[cm]js$/, 'js'), resolveDir: path.dirname(file) };
+        return { contents: await withTexts(file, text + extra), loader: path.extname(file).slice(1).replace(/^[cm]js$/, 'js'), resolveDir: path.dirname(file) };
       });
     },
   }],
 }).catch((error) => fail(`cannot bundle ${recordArgument}: ${error.message}`));
-const sources = Object.keys(build.metafile.inputs).map((file) => file.replaceAll('\\', '/')).filter((file) => /^(src|packages)\//.test(file)).sort();
+const sources = Object.keys(build.metafile.inputs).map((file) => file.replaceAll('\\', '/')).filter((file) => /^(src|packages)\//.test(file) && !replaced.has(file)).sort();
 
 function run(platform) {
   const result = spawnSync(process.execPath, ['--permission', `--allow-fs-read=${workFolder}${path.sep}*`, bundle], {

@@ -1,7 +1,7 @@
 // What the originals draw with the same props, and what their plain functions answer. tests/markup.rs draws
 // the same cases, by the same names.
 //
-// A component that uses Lingui's build-time macros cannot run here. Those are compared in the browser.
+// The components with texts are not here. They were compared in the browser, before the recorder could draw them.
 import { Inbox } from 'lucide-react';
 import { createElement as h } from 'react';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
