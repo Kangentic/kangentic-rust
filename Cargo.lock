@@ -4198,11 +4198,17 @@ name = "kangentic-devtools"
 version = "0.74.0"
 dependencies = [
  "async-trait",
+ "bytes",
  "futures-util",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "indexmap",
  "jiff",
  "kangentic-agent-claude",
  "kangentic-agent-common",
+ "kangentic-analytics-push",
  "kangentic-app-config",
  "kangentic-browser-driver",
  "kangentic-browser-sessions",
@@ -4227,7 +4233,9 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
+ "tokio-util",
  "tracing",
+ "url",
  "uuid",
 ]
 

@@ -3,6 +3,7 @@
 //! Development builds only. The app takes this crate as an optional dependency that a packaged build leaves
 //! out, and nothing here is behind a setting.
 //!
+//! - [`server`] answers the requests, and hands most of them to the rest.
 //! - [`lag`] writes down what held the app up.
 //! - [`scroll_latency`] times a wheel or a key in a terminal until its answer is on screen.
 //! - [`preview`] finds and stops the previews that run, and makes the projects they open.
@@ -23,6 +24,7 @@ pub mod preview;
 pub mod reply;
 pub mod scroll_latency;
 pub mod seed;
+pub mod server;
 pub mod spawn_tracer;
 pub mod terminal;
 #[cfg(test)]

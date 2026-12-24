@@ -14,6 +14,7 @@ sources = [
     "src/devtools/main/cookie-jar-routes.ts",
     "src/devtools/main/diagnostics-budget.ts",
     "src/devtools/main/ephemeral-projects.ts",
+    "src/devtools/main/inspection-server.ts",
     "src/devtools/main/instances.ts",
     "src/devtools/main/lag-journal-host.ts",
     "src/devtools/main/lag-journal-reader.ts",
@@ -45,12 +46,21 @@ open = [
     { name = "PreviewLockfileStatus", from = "src/devtools/shared/types.ts" },
     { name = "MirrorDocument", from = "src/devtools/worker/dev-index-methods.ts" },
     { name = "SeedDocument", from = "src/devtools/worker/dev-index-methods.ts" },
+    { name = "commandHandlers", from = "src/main/agent/commands/index.ts" },
+    { name = "buildCommandContextForProject", from = "src/main/agent/mcp-project-context.ts" },
     { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     { name = "appendWorkflowAgentCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
     { name = "enumerateWorktrees", from = "src/main/git/worktree-list.ts" },
     { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+    { name = "detailOwnerRegistry", from = "src/main/ipc/handlers/task-detail-ownership.ts" },
+    { name = "NativeContextMenuRecord", from = "src/main/native-context-menu.ts" },
+    { name = "closeNativeContextMenu", from = "src/main/native-context-menu.ts" },
+    { name = "currentNativeContextMenu", from = "src/main/native-context-menu.ts" },
     { name = "HostProcessInfo", from = "src/main/pty/host/protocol.ts" },
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+    { name = "SessionPipelineStats", from = "src/main/pty/session-manager.ts" },
+    { name = "SessionTerminalDimensions", from = "src/main/pty/session-manager.ts" },
+    { name = "readTerminalTrace", from = "src/main/pty/terminal-trace.ts" },
     { name = "TerminalTraceEvent", from = "src/main/pty/terminal-trace.ts" },
     { name = "TerminalTraceListener", from = "src/main/pty/terminal-trace.ts" },
     { name = "TurnUsageInput", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
@@ -61,6 +71,7 @@ open = [
     { name = "StartupMark", from = "src/main/startup-timer.ts" },
     { name = "setStartupTimelineSink", from = "src/main/startup-timer.ts" },
     { name = "buildWorkflowAgentFirstMessage", from = "src/main/workflows/workflow-agent-prompt.ts" },
+    { name = "getWorkflowEngine", from = "src/main/workflows/workflow-engine-host.ts" },
     { name = "findTaskByWorktreePath", from = "src/main/worktree-task-lookup.ts" },
 ]
 
@@ -69,7 +80,12 @@ workspace = true
 
 [dependencies]
 async-trait = "0.1"
+bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-claude = { path = "../agent-claude" }
@@ -97,10 +113,13 @@ serde_json.workspace = true
 sha1 = "0.11"
 thiserror.workspace = true
 tokio.workspace = true
+tokio-util = "0.7"
 tracing.workspace = true
+url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

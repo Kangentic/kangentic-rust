@@ -15,6 +15,8 @@ mod preview_clones;
 mod preview_stop;
 mod scroll_latency;
 mod seeds;
+mod server;
+mod server_scene;
 mod terminal;
 mod workflow_launch;
 
