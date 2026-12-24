@@ -607,7 +607,7 @@ impl LocalArtifacts {
     /// `designKitLineFor(projectPath)`: the newest kit in one line, or `None` for a project without one.
     pub async fn design_kit_line(&self, project_path: Option<&str>) -> Option<String> {
         let project_path = project_path.filter(|path| !path.is_empty())?;
-        let kit = self.design_kit(&self.place(project_path)).ok()?;
+        let kit = self.design_kit(&self.place(project_path).ok()?).ok()?;
         let records = list_kit_records(kit.as_ref()).await.ok()?;
         records.first().map(kit_line)
     }

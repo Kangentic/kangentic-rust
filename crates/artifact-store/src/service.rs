@@ -14,7 +14,7 @@ use kangentic_remote_hosts::host_transfer::{HostAccess, HostAccessLookup, Projec
 use kangentic_shared_content::artifacts::local_artifacts::summarize_local_artifact;
 use kangentic_shared_types::{LocalArtifact, LocalArtifactSummary, LocalArtifactsChangedEvent, Task};
 
-use crate::error::{ArtifactError, Result, failed};
+use crate::error::{ArtifactError, Result, failed, host_failed};
 use crate::files::ArtifactFs;
 use crate::files::host::HostArtifactFs;
 use crate::files::local::{LocalArtifactFs, LocalDisk};
@@ -109,9 +109,14 @@ impl LocalArtifacts {
         &self.changed
     }
 
-    #[must_use]
-    pub fn place(&self, project_path: &str) -> ArtifactPlace {
-        self.place_with(project_path, self.hosts.paths_of(project_path))
+    /// # Errors
+    /// When the list of projects cannot be read.
+    pub fn place(&self, project_path: &str) -> Result<ArtifactPlace> {
+        let agent_paths = self
+            .hosts
+            .paths_of(project_path)
+            .map_err(|error| host_failed(&error))?;
+        Ok(self.place_with(project_path, agent_paths))
     }
 
     /// The place of a project whose paths are known.
@@ -228,7 +233,7 @@ impl LocalArtifacts {
     }
 
     async fn delete_task_folders(&self, project_path: &str, task_id: &str) -> Result<LocalArtifactStore> {
-        let place = self.place(project_path);
+        let place = self.place(project_path)?;
         let store = self.store(&place)?;
         store.delete_task(task_id).await?;
         let drawings = self.files(&place, Some(DRAWINGS_FOLDER))?;

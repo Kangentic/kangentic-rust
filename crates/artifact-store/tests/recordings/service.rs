@@ -17,6 +17,7 @@ use kangentic_artifact_store::files::local::{LocalDisk, PatientDisk};
 use kangentic_artifact_store::listeners::Listening;
 use kangentic_artifact_store::service::{LocalArtifacts, TaskArtifactIndex};
 use kangentic_artifact_store::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
+use kangentic_remote_hosts::error::HostError;
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_types::{LocalArtifactSummary, LocalArtifactsChangedEvent, ProjectRemote};
 use tempfile::TempDir;
@@ -97,10 +98,13 @@ impl Setup {
         let hosts = ProjectHosts {
             platform: Platform::current(),
             remote_of_project: Arc::new(|path| {
-                (path == "/shells/lab").then(|| ProjectRemote {
+                if path == "/unlisted" {
+                    return Err(HostError::new("database is locked"));
+                }
+                Ok((path == "/shells/lab").then(|| ProjectRemote {
                     host_id: "host-1".to_owned(),
                     path: "/home/dev/lab".to_owned(),
-                })
+                }))
             }),
             access: Arc::new(|_| None),
         };
@@ -195,6 +199,18 @@ async fn a_removal_that_fails_is_reported_and_one_with_no_project_does_nothing()
 }
 
 #[tokio::test]
+async fn a_project_that_cannot_be_looked_up_is_reported_and_has_no_design_kit() {
+    let setup = Setup::new(0);
+    setup
+        .artifacts
+        .remove_task_artifacts(Some("/unlisted"), TASK)
+        .await;
+    assert_eq!(setup.reported(), ["task_delete"]);
+    let line = setup.artifacts.design_kit_line(Some("/unlisted")).await;
+    assert_eq!(line, None);
+}
+
+#[tokio::test]
 async fn a_done_task_loses_its_folder_and_its_index_and_that_is_announced() {
     let setup = Setup::new(1);
     let folder = setup.make(&["artifacts", TASK, "aaaaaaaaaaaa"]);
@@ -259,7 +275,10 @@ async fn a_done_task_writes_its_index_after_a_refresh_that_was_running() {
 async fn a_failed_refresh_reaches_its_own_caller_and_the_next_one_runs() {
     let setup = Setup::new(0);
     let project = setup.project();
-    let store = setup.artifacts.store(&setup.artifacts.place(&project)).unwrap();
+    let store = setup
+        .artifacts
+        .store(&setup.artifacts.place(&project).unwrap())
+        .unwrap();
     let tasks = setup.tasks();
     setup.index.is_locked.store(true, Ordering::SeqCst);
     let failed = setup.artifacts.refresh_index(&store, &tasks, TASK).await;
@@ -272,7 +291,7 @@ async fn a_failed_refresh_reaches_its_own_caller_and_the_next_one_runs() {
 #[tokio::test]
 async fn a_project_whose_host_is_not_set_up_is_refused() {
     let setup = Setup::new(0);
-    let place = setup.artifacts.place("/shells/lab");
+    let place = setup.artifacts.place("/shells/lab").unwrap();
     let refusal = "This project's host is not available, so its artifacts cannot be reached. Try again once it reconnects.";
     let errors = [
         setup.artifacts.store(&place).err().unwrap(),
@@ -295,7 +314,7 @@ async fn names_the_newest_design_kit_of_a_project() {
 
     let kit = setup
         .artifacts
-        .design_kit(&setup.artifacts.place(&project))
+        .design_kit(&setup.artifacts.place(&project).unwrap())
         .unwrap();
     for (key, page, now_ms) in [
         ("7d41e09", "board", 1_797_501_600_000),
