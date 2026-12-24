@@ -189,6 +189,12 @@ const build = await esbuild.build({
   plugins: [{
     name: 'port-record-outside',
     setup(builder) {
+      // Vite reads `x.svg?raw` as the text of the file, and `x?worker` as a class that starts it.
+      builder.onLoad({ filter: /.*/ }, ({ path: file, suffix }) => {
+        if (suffix === '?raw') return { contents: fs.readFileSync(file, 'utf8'), loader: 'text' };
+        if (suffix === '?worker') return { contents: 'export default class { constructor() { throw new Error("a recording starts no worker"); } }', loader: 'js' };
+        return undefined;
+      });
       // A stand-in reaches the real module it wraps. Nothing else does.
       builder.onResolve({ filter: OUTSIDE }, ({ path: name, namespace }) => (namespace === 'outside' ? { path: name, external: true } : { path: name, namespace: 'outside' }));
       builder.onLoad({ filter: /.*/, namespace: 'outside' }, ({ path: name }) => ({ contents: standIn(name.replace(/^node:/, '')), loader: 'js' }));
