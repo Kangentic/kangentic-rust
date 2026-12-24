@@ -1,0 +1,8 @@
+{
+  "sources": ["src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":[["C:\\repo\\packages\\app","","C:\\repo\\packages\\app"],{"C:/repo/.git/HEAD":"x"}],"files":{"C:/repo/.git/HEAD":"x"},"output":["C:\\repo\\packages\\app","C:\\repo"],"filesAfter":{"C:/repo/.git/HEAD":"x"}},
+    {"input":[["C:\\else\\feature"],{"C:/main/.git/HEAD":"x","C:/else/feature/.git":"gitdir: C:/main/.git/worktrees/feature\n"}],"files":{"C:/else/feature/.git":"gitdir: C:/main/.git/worktrees/feature\n","C:/main/.git/HEAD":"x"},"output":["C:\\else\\feature","C:\\main"],"filesAfter":{"C:/else/feature/.git":"gitdir: C:/main/.git/worktrees/feature\n","C:/main/.git/HEAD":"x"}},
+    {"input":[["\\\\server\\share\\repo\\sub"],{"//server/share/repo/sub/.git":"gitdir: ../.git/modules/sub"}],"files":{"//server/share/repo/sub/.git":"gitdir: ../.git/modules/sub"},"output":["\\\\server\\share\\repo\\sub","\\\\server\\share\\repo"],"filesAfter":{"//server/share/repo/sub/.git":"gitdir: ../.git/modules/sub"}}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "sources": ["src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":[""],"output":null},
+    {"input":["gitdir: /repo/.git/worktrees/a\n"],"output":"/repo/.git/worktrees/a"},
+    {"input":["gitdir: C:/repo/.git/worktrees/a\r\n"],"output":"C:/repo/.git/worktrees/a"},
+    {"input":["gitdir:../x"],"output":"../x"},
+    {"input":["gitdir:   a b  \n"],"output":"a b"},
+    {"input":["# note\ngitdir: x"],"output":"x"},
+    {"input":["x\rgitdir: y\rz"],"output":"y"},
+    {"input":["a gitdir: x"],"output":null},
+    {"input":["gitdir:"],"output":null},
+    {"input":["gitdir: "],"output":" "},
+    {"input":["gitdir:\n"],"output":null},
+    {"input":["gitdir:\n\n  next \nmore"],"output":"next"},
+    {"input":["gitdir: é😀 x"],"output":"é😀"},
+    {"input":["x gitdir: y"],"output":"y"},
+    {"input":["GITDIR: x"],"output":null},
+    {"input":["gitdir: ﻿a﻿"],"output":"a"},
+    {"input":["gitdir: a"],"output":"a"}
+  ]
+}

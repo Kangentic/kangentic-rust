@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":[{"A":"1","B":"2"},[]],"output":{"A":"1","B":"2"}},
+    {"input":[{"A":"1","B":"2"},[["A","3"],["C","4"]]],"output":{"A":"3","B":"2","C":"4"}},
+    {"input":[{"A":"1","B":"2"},[["A",{"$js":"undefined"}]]],"output":{"B":"2"}},
+    {"input":[{"A":"1"},[["CHROME_CRASHPAD_PIPE_NAME","x"]]],"output":{"A":"1"}},
+    {"input":[{"Path":"a"},[["PATH","b"]]],"output":{"Path":"a","PATH":"b"}},
+    {"input":[{"A":"1"},[["A",""]]],"output":{"A":""}}
+  ]
+}

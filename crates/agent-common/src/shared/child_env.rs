@@ -1,0 +1,85 @@
+//! `child-env.ts`: the environment a child process gets.
+//!
+//! Chromium names its crash pipe in an environment variable, and a child that inherits it and is Chromium
+//! itself reports its crashes into the app. Every child is started without it.
+
+use indexmap::IndexMap;
+
+/// Environment variables in the order they were set. Two names that differ only in case can both be here,
+/// as they can in the original.
+pub type Environment = IndexMap<String, String>;
+
+/// The variable Chromium sets in the app's main process on Windows.
+pub const CRASHPAD_PIPE_NAME_ENV_KEY: &str = "CHROME_CRASHPAD_PIPE_NAME";
+
+/// `withoutCrashpadPipeName(environment)`: a copy without the pipe's name, in any spelling.
+#[must_use]
+pub fn without_crashpad_pipe_name(environment: &Environment) -> Environment {
+    let mut kept = environment.clone();
+    kept.retain(|key, _| key.to_uppercase() != CRASHPAD_PIPE_NAME_ENV_KEY);
+    kept
+}
+
+/// `childProcessEnv(overrides)` over a given environment. An override of `None` takes the variable away.
+#[must_use]
+pub fn child_process_env_over<'a>(
+    environment: &Environment,
+    overrides: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
+) -> Environment {
+    let mut merged = environment.clone();
+    for (key, value) in overrides {
+        match value {
+            Some(value) => {
+                merged.insert(key.to_owned(), value.to_owned());
+            }
+            None => {
+                merged.shift_remove(key);
+            }
+        }
+    }
+    without_crashpad_pipe_name(&merged)
+}
+
+/// `childProcessEnv(overrides)`: this process's environment with the overrides on top.
+#[must_use]
+pub fn child_process_env<'a>(overrides: impl IntoIterator<Item = (&'a str, Option<&'a str>)>) -> Environment {
+    child_process_env_over(&process_environment(), overrides)
+}
+
+/// `process.env`, without the entries Windows keeps for itself, whose names start with `=`.
+#[must_use]
+pub fn process_environment() -> Environment {
+    std::env::vars_os()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .filter(|(key, _)| !key.starts_with('='))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drops_the_pipe_name_as_the_original() {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "without-crashpad-pipe-name") {
+            // A value that is not set arrives as a missing key, and the original drops it as well.
+            case.assert_returns(&without_crashpad_pipe_name(&case.argument(0)));
+        }
+    }
+
+    #[test]
+    fn lays_the_overrides_over_the_environment_as_the_original() {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "child-process-env") {
+            let overrides: Vec<(String, Option<String>)> = case.argument(1);
+            let overrides = overrides
+                .iter()
+                .map(|(key, value)| (key.as_str(), value.as_deref()));
+            case.assert_returns(&child_process_env_over(&case.argument(0), overrides));
+        }
+    }
+}

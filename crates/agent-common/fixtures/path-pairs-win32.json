@@ -1,0 +1,16 @@
+{
+  "sources": ["src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["C:\\work\\app\\src","C:\\work\\app","E:\\moved"],"output":[false,"C:/work/app/src","E:\\moved\\src"]},
+    {"input":["c:/WORK/app","C:\\work\\APP\\","E:\\moved"],"output":[true,"c:/WORK/app","E:\\moved"]},
+    {"input":["C:\\work\\app2","C:\\work\\app","E:\\moved"],"output":[false,"C:/work/app2",null]},
+    {"input":["C:\\work","C:\\work\\app","E:\\moved"],"output":[false,"C:/work",null]},
+    {"input":["D:\\work\\app","C:\\work\\app","E:\\moved"],"output":[false,"D:/work/app",null]},
+    {"input":["C:\\work\\app\\..\\x","C:\\work\\app","E:\\moved"],"output":[false,"C:/work/x",null]},
+    {"input":["C:\\work\\..x","C:\\work","E:\\moved"],"output":[false,"C:/work/..x",null]},
+    {"input":["\\\\server\\share\\a","\\\\server\\share","E:\\moved"],"output":[false,"//server/share/a","E:\\moved\\a"]},
+    {"input":["C:\\","C:\\","E:\\moved"],"output":[true,"C:/","E:\\moved"]},
+    {"input":["C:\\a","C:\\","E:\\moved"],"output":[false,"C:/a","E:\\moved\\a"]},
+    {"input":["C:\\ÉTÉ\\a","C:\\été","E:\\moved"],"output":[false,"C:/ÉTÉ/a","E:\\moved\\a"]}
+  ]
+}

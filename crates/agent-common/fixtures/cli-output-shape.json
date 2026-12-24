@@ -1,0 +1,36 @@
+{
+  "sources": ["src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":[""],"output":["empty",{"shape":"empty","length":"0"}]},
+    {"input":[" \n\t﻿"],"output":["empty",{"shape":"empty","length":"<100"}]},
+    {"input":[""],"output":["leading_text",{"shape":"leading_text","length":"<100"}]},
+    {"input":["{}"],"output":["other",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["[]"],"output":["other",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["[1,2]"],"output":["other",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["{\"a\":\"}\"} x"],"output":["trailing_text",{"shape":"trailing_text","length":"<100"}]},
+    {"input":["{\"a\":\"\\\"}\"}"],"output":["other",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["{\"a\":"],"output":["truncated_json",{"shape":"truncated_json","length":"<100"}]},
+    {"input":["{\"a\":\"b\\"],"output":["truncated_json",{"shape":"truncated_json","length":"<100"}]},
+    {"input":["[[1]"],"output":["truncated_json",{"shape":"truncated_json","length":"<100"}]},
+    {"input":["hello {\"a\":1}"],"output":["leading_text",{"shape":"leading_text","length":"<100"}]},
+    {"input":["null"],"output":["leading_text",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["\"text\""],"output":["leading_text",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["12"],"output":["leading_text",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["\u001b[31m{\"a\":1}"],"output":["ansi_escape",{"shape":"ansi_escape","length":"<100"}]},
+    {"input":["\u001b]0;x"],"output":["leading_text",{"shape":"leading_text","length":"<100"}]},
+    {"input":[" \n{\"a\":1}\n"],"output":["other",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["{\"a\":1}\n{\"b\":2}"],"output":["trailing_text",{"shape":"trailing_text","length":"<100"}]},
+    {"input":["{a:1}"],"output":["other",{"shape":"other","length":"<100"}]},
+    {"input":["}{"],"output":["leading_text",{"shape":"leading_text","length":"<100"}]},
+    {"input":["[1,]"],"output":["other",{"shape":"other","length":"<100"}]},
+    {"input":["﻿{\"a\":1}"],"output":["other",{"shape":"other","length":"<100"}]},
+    {"input":["[\"\\ud83d\"]"],"output":["other",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["[1e999]"],"output":["other",{"shape":"json_without_answer","length":"<100"}]},
+    {"input":["[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"],"output":["other",{"shape":"json_without_answer","length":"<10k"}]},
+    {"input":["[\"a\u0001\"]"],"output":["other",{"shape":"other","length":"<100"}]},
+    {"input":["[01]"],"output":["other",{"shape":"other","length":"<100"}]},
+    {"input":["[\"été 😀\"] é"],"output":["trailing_text",{"shape":"trailing_text","length":"<100"}]},
+    {"input":["{]"],"output":["other",{"shape":"other","length":"<100"}]},
+    {"input":["[}"],"output":["other",{"shape":"other","length":"<100"}]}
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "sources": ["src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":[""],"output":["",""]},
+    {"input":["claude -p"],"output":["claude -p","claude -p"]},
+    {"input":["'\\\\wsl.localhost\\Ubuntu\\home\\dev\\.local\\bin\\claude' --resume abc"],"output":["'//wsl.localhost/Ubuntu/home/dev/.local/bin/claude' --resume abc","'/home/dev/.local/bin/claude' --resume abc"]},
+    {"input":["\"\\\\wsl.localhost\\Ubuntu\\home\\dev\\.local\\bin\\claude\" --resume abc"],"output":["\"//wsl.localhost/Ubuntu/home/dev/.local/bin/claude\" --resume abc","\"/home/dev/.local/bin/claude\" --resume abc"]},
+    {"input":["\\\\wsl.localhost\\Ubuntu\\home\\dev\\.local\\bin\\claude --resume abc"],"output":["//wsl.localhost/Ubuntu/home/dev/.local/bin/claude --resume abc","/home/dev/.local/bin/claude --resume abc"]},
+    {"input":["'\\\\wsl.localhost\\Ubuntu\\home\\dev\\.local\\bin\\claude' --settings 'C:\\x\\settings.json'"],"output":["'//wsl.localhost/Ubuntu/home/dev/.local/bin/claude' --settings 'C:\\x\\settings.json'","'/home/dev/.local/bin/claude' --settings 'C:\\x\\settings.json'"]},
+    {"input":["'\\\\fileserver\\share\\claude.exe' -p"],"output":["'//fileserver/share/claude.exe' -p","'//fileserver/share/claude.exe' -p"]},
+    {"input":["\"\\\\fileserver\\share\\a b.exe\" -p"],"output":["\"//fileserver/share/a b.exe\" -p","\"//fileserver/share/a b.exe\" -p"]},
+    {"input":["\\\\fileserver\\share\\claude.exe -p"],"output":["//fileserver/share/claude.exe -p","//fileserver/share/claude.exe -p"]},
+    {"input":["'C:\\Users\\dev\\.local\\bin\\claude.exe' -p"],"output":["'/c/Users/dev/.local/bin/claude.exe' -p","'/mnt/c/Users/dev/.local/bin/claude.exe' -p"]},
+    {"input":["\"C:\\Program Files\\nodejs\\node.exe\" \"C:\\x y\\z.js\""],"output":["\"/c/Program Files/nodejs/node.exe\" \"C:\\x y\\z.js\"","\"/mnt/c/Program Files/nodejs/node.exe\" \"C:\\x y\\z.js\""]},
+    {"input":["C:\\tools\\claude.exe --x C:\\y"],"output":["/c/tools/claude.exe --x C:\\y","/mnt/c/tools/claude.exe --x C:\\y"]},
+    {"input":["C:\\tools\\claude.exe x"],"output":["/c/tools/claude.exe x","/mnt/c/tools/claude.exe x"]},
+    {"input":["'C:\\été\\😀.exe'"],"output":["'/c/été/😀.exe'","'/mnt/c/été/😀.exe'"]},
+    {"input":["'C:/forward/claude.exe' -p"],"output":["'C:/forward/claude.exe' -p","'C:/forward/claude.exe' -p"]},
+    {"input":["\"C:\\never closed"],"output":["\"C:\\never closed","\"C:\\never closed"]},
+    {"input":["'C:\\it'\\''s\\a.exe' x"],"output":["'/c/it'\\''s\\a.exe' x","'/mnt/c/it'\\''s\\a.exe' x"]},
+    {"input":["\"C:\\two\nlines\\a.exe\" x"],"output":["\"/c/two\nlines\\a.exe\" x","\"/mnt/c/two\nlines\\a.exe\" x"]},
+    {"input":["'\\\\'"],"output":["'\\\\'","'\\\\'"]},
+    {"input":["\"\\\\\""],"output":["\"\\\\\"","\"\\\\\""]},
+    {"input":["\\\\"],"output":["\\\\","\\\\"]},
+    {"input":["C:"],"output":["C:","C:"]},
+    {"input":["C:\\"],"output":["/c/","/mnt/c/"]},
+    {"input":["\"C:\\\" x"],"output":["\"/c/\" x","\"/mnt/c/\" x"]},
+    {"input":["\"C:\" x"],"output":["\"C:\" x","\"C:\" x"]},
+    {"input":["''"],"output":["''","''"]},
+    {"input":["\""],"output":["\"","\""]},
+    {"input":["'claude' -p"],"output":["'claude' -p","'claude' -p"]}
+  ]
+}

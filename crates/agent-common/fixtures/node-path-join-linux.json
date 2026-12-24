@@ -1,0 +1,20 @@
+{
+  "sources": ["src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["/work/now"],"output":[".","/work/now"]},
+    {"input":["/work/now",""],"output":[".","/work/now"]},
+    {"input":["/work/now","",""],"output":[".","/work/now"]},
+    {"input":["/work/now","a","b"],"output":["a/b","/work/now/a/b"]},
+    {"input":["/work/now","a","..","b"],"output":["b","/work/now/b"]},
+    {"input":["/work/now","/work","../x"],"output":["/x","/x"]},
+    {"input":["/work/now","/","/a"],"output":["/a","/a"]},
+    {"input":["/work/now","/work","/x","y"],"output":["/work/x/y","/x/y"]},
+    {"input":["/work/now","","//a/b"],"output":["/a/b","/a/b"]},
+    {"input":["/work/now","a","/b"],"output":["a/b","/b"]},
+    {"input":["/work/now","/work","été","😀"],"output":["/work/été/😀","/work/été/😀"]},
+    {"input":["/work/now","."],"output":[".","/work/now"]},
+    {"input":["/work/now",".","a"],"output":["a","/work/now/a"]},
+    {"input":["/work/now","..",".."],"output":["../..","/"]},
+    {"input":["/work/now","/work","","a"],"output":["/work/a","/work/a"]}
+  ]
+}

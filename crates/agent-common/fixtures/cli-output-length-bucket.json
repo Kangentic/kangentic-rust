@@ -1,0 +1,15 @@
+{
+  "sources": ["src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["a",0],"output":"0"},
+    {"input":["a",1],"output":"<100"},
+    {"input":["a",99],"output":"<100"},
+    {"input":["a",100],"output":"<10k"},
+    {"input":["é",99],"output":"<100"},
+    {"input":["😀",49],"output":"<100"},
+    {"input":["😀",50],"output":"<10k"},
+    {"input":["a",9999],"output":"<10k"},
+    {"input":["a",10000],"output":"10k+"},
+    {"input":["😀",5000],"output":"10k+"}
+  ]
+}

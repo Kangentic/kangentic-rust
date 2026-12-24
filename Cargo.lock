@@ -2237,6 +2237,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-common"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "kangentic-port-fixtures",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "kangentic-analytics-push"
 version = "0.74.0"
 dependencies = [

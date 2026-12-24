@@ -1,0 +1,81 @@
+//! The disk, behind a trait: what the original does through `node:fs`.
+//!
+//! The calls block, as the disk does. Async code makes them on tokio's threads for blocking work.
+
+use std::io;
+
+mod system;
+pub use system::SystemFiles;
+
+#[cfg(test)]
+mod memory;
+#[cfg(test)]
+pub use memory::MemoryFiles;
+
+/// What a path leads to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EntryKind {
+    File,
+    Directory,
+    /// Only [`Files::link_stat`] answers this.
+    Link,
+    /// A socket, a pipe or a device.
+    Other,
+}
+
+/// What the disk says about a path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileStat {
+    pub kind: EntryKind,
+    pub size: u64,
+    /// When the contents changed last, in nanoseconds since 1970: `mtimeNs`.
+    pub modified_ns: i128,
+    /// The file's number on its disk, or 0 when the system does not tell: `ino`.
+    pub inode: u64,
+    /// The number of the user who owns it. Windows has none.
+    pub owner: Option<u32>,
+}
+
+/// The disk.
+pub trait Files: Send + Sync {
+    /// Follows links.
+    fn stat(&self, path: &str) -> io::Result<FileStat>;
+    /// About a link itself, not what it leads to.
+    fn link_stat(&self, path: &str) -> io::Result<FileStat>;
+    /// The path with every link resolved.
+    fn real_path(&self, path: &str) -> io::Result<String>;
+    fn read(&self, path: &str) -> io::Result<Vec<u8>>;
+    /// The first `length` bytes, or all of a shorter file.
+    fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>>;
+    /// The names in a folder.
+    fn names_in(&self, directory: &str) -> io::Result<Vec<String>>;
+    /// Replaces the file when it is there.
+    fn write(&self, path: &str, contents: &[u8]) -> io::Result<()>;
+    fn copy(&self, from: &str, to: &str) -> io::Result<()>;
+    /// Replaces `to` when it is there.
+    fn rename(&self, from: &str, to: &str) -> io::Result<()>;
+    fn remove_file(&self, path: &str) -> io::Result<()>;
+    /// Only an empty folder.
+    fn remove_directory(&self, path: &str) -> io::Result<()>;
+    /// A folder and all in it. One that is not there is fine.
+    fn remove_tree(&self, path: &str) -> io::Result<()>;
+    /// With the folders above it. One that is there is fine.
+    fn create_directories(&self, path: &str) -> io::Result<()>;
+    /// One folder that only this user can open. One that is there already is an error.
+    fn create_private_directory(&self, path: &str) -> io::Result<()>;
+    /// Lets only this user open the folder. Windows has no such setting.
+    fn make_private(&self, directory: &str) -> io::Result<()>;
+    /// A new folder whose name starts with `prefix`, which is a whole path.
+    fn create_temp_directory(&self, prefix: &str) -> io::Result<String>;
+
+    /// Bad bytes become U+FFFD.
+    fn read_text(&self, path: &str) -> io::Result<String> {
+        self.read(path)
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// `fs.existsSync(path)`
+    fn exists(&self, path: &str) -> bool {
+        self.stat(path).is_ok()
+    }
+}
