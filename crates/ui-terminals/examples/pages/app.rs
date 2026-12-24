@@ -4,6 +4,10 @@
 #[path = "../../../ui-board/examples/pages/app/mod.rs"]
 #[expect(dead_code, reason = "the board's own pages use the rest of it")]
 pub mod board;
+#[path = "play.rs"]
+pub mod play;
+#[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
+mod quiet_app;
 
 use std::cell::RefCell;
 use std::future::ready;
@@ -13,21 +17,36 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
+use kangentic_ui_board::browser_page::BrowserFrames;
 use kangentic_ui_common::page::{self, ElementRef, Timeout, use_element_ref};
+use kangentic_ui_common::tab_focus::PageTimers;
+use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_helpers_text::terminal_init_queue::TerminalInitQueue;
+use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
 use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_kit::Icon;
+use kangentic_ui_kit::icon::CHEVRON_DOWN;
 use kangentic_ui_stores::accounts::{Accounts, AccountsState, AccountsWindow};
-use kangentic_ui_stores_board::Store;
+use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
-use kangentic_ui_terminals::open::{TaskDetailHostFields, TerminalsOthers};
+use kangentic_ui_stores_board::{SessionState, Store};
+use kangentic_ui_terminals::open::{
+    FileDrop, SelectField, TaskDetailHostFields, TerminalHandle, TerminalOptions, TerminalRefit,
+    TerminalsOthers, UsedTerminal,
+};
 use kangentic_ui_terminals::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
+use web_sys::HtmlElement;
 
 use board::main_process::MainProcess;
 use board::{read, use_app_with};
+use play::{TerminalPlay, use_played_file_drop, use_played_refit, use_played_terminal};
+use quiet_app::quiet_app;
 
 /// The window of the board's app, and what only the terminals ask of it.
 struct Asks {
@@ -135,6 +154,7 @@ const PULSE_CLASS: &str = "animate-value-update";
 /// What crates own that are not ported yet.
 struct Others {
     host: TaskDetailHostFields,
+    play: Rc<TerminalPlay>,
 }
 
 impl TerminalsOthers for Others {
@@ -178,11 +198,82 @@ impl TerminalsOthers for Others {
     fn use_task_detail_host(&self) -> TaskDetailHostFields {
         self.host.clone()
     }
+
+    fn use_terminal(&self, options: TerminalOptions) -> UsedTerminal {
+        use_played_terminal(&self.play, options)
+    }
+
+    fn use_terminal_refit(&self, refit: TerminalRefit) {
+        use_played_refit(&self.play, &refit);
+    }
+
+    fn use_terminal_file_drop(
+        &self,
+        session_id: &str,
+        _: &TerminalHandle,
+        shell_name: Option<String>,
+        paste_image_capability: Option<PastedImageCapability>,
+    ) -> FileDrop {
+        let template = paste_image_capability.and_then(|images| images.pasted_image_reference_template);
+        use_played_file_drop(&self.play, session_id, shell_name, template)
+    }
+
+    fn select(&self, field: SelectField) -> Element {
+        rsx! {
+            div { class: field.wrapper_class,
+                select {
+                    "data-testid": field.test_id,
+                    value: "{field.value}",
+                    onchange: move |event| field.onchange.call(event.value()),
+                    class: field.class,
+                    for (value , text) in field.options {
+                        option { key: "{value}", value: "{value}", selected: value == field.value, "{text}" }
+                    }
+                }
+                Icon {
+                    icon: CHEVRON_DOWN,
+                    size: field.chevron_size,
+                    class: "absolute {field.chevron_class} top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none",
+                }
+            }
+        }
+    }
+
+    fn may_take_arrival_focus(
+        &self,
+        session_id: &str,
+        site: ArrivalFocusSite,
+        element: Option<&HtmlElement>,
+    ) -> bool {
+        self.play
+            .hear(json!(["may focus", session_id, site, element.is_some()]));
+        self.play.may_focus()
+    }
 }
 
 /// Takes a field out of a part of the data, for a store the board's app does not fill.
 fn take(data: &mut Value, part: &str, field: &str) -> Option<Value> {
     data.get_mut(part)?.as_object_mut()?.remove(field)
+}
+
+/// Fields of the session store that only the terminals read.
+const SESSION_FIELDS: [&str; 5] = [
+    "latestRateLimits",
+    "dialogSessionIds",
+    "remoteDetailTaskIds",
+    "mobileTerminalStreamedSessionIds",
+    "scrollToEventKey",
+];
+
+pub fn fill_session_field(state: &mut SessionState, name: &str, value: &Value) {
+    match name {
+        "latestRateLimits" => state.latest_rate_limits = read(value),
+        "dialogSessionIds" => state.dialog_session_ids = read(value),
+        "remoteDetailTaskIds" => state.remote_detail_task_ids = read(value),
+        "mobileTerminalStreamedSessionIds" => state.mobile_terminal_streamed_session_ids = read(value),
+        "scrollToEventKey" => state.scroll_to_event_key = read(value),
+        _ => {}
+    }
 }
 
 fn accounts_state(data: &Value) -> AccountsState {
@@ -208,17 +299,19 @@ fn host(data: &Value) -> TaskDetailHostFields {
 pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainProcess>) -> TerminalsPage {
     let parts = use_hook(|| {
         let mut data = data.clone();
-        let limits = take(&mut data, "session", "latestRateLimits");
+        let sessions = SESSION_FIELDS.map(|name| (name, take(&mut data, "session", name)));
         let profiles = take(&mut data, "board", "boardProfiles");
-        Rc::new((data, limits, profiles))
+        Rc::new((data, sessions, profiles))
     });
-    let (data, limits, profiles) = &*parts;
+    let (data, sessions, profiles) = &*parts;
     let board_page = use_app_with(data, now, main);
     use_hook(|| {
-        if let Some(limits) = limits {
-            board_page
-                .sessions
-                .set(|state| state.latest_rate_limits = read(limits));
+        for (name, value) in sessions {
+            if let Some(value) = value {
+                board_page
+                    .sessions
+                    .set(|state| fill_session_field(state, name, value));
+            }
         }
         if let Some(profiles) = profiles {
             board_page
@@ -226,6 +319,17 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
                 .store()
                 .set(|state| state.board_profiles = read(profiles));
         }
+    });
+    // For the button that moves the shell to a window of its own.
+    use_pop_out_app_provider(quiet_app);
+    let play = use_context_provider(|| Rc::new(TerminalPlay::new(main.clone(), data["terminal"].clone())));
+    use_context_provider(|| {
+        TerminalInitQueue::new(
+            Rc::new(PageTimers::default()),
+            Rc::new(BrowserFrames::here()),
+            Rc::new(TerminalTyping::default()),
+            Box::new(|| false),
+        )
     });
     use_terminals_page_provider(|| {
         let asks = Asks {
@@ -235,7 +339,11 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
         TerminalsPage::new(TerminalsParts {
             accounts: Accounts::new(Store::new(accounts_state(data)), Rc::new(asks)),
             platform: "win32",
-            terminals: Rc::new(Others { host: host(data) }),
+            find_bars: TerminalFindRegistry::default(),
+            terminals: Rc::new(Others {
+                host: host(data),
+                play,
+            }),
             board_page,
         })
     })

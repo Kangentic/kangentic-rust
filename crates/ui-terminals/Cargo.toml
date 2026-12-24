@@ -9,6 +9,8 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/renderer/components/shared/ByToolTable.tsx",
+    "src/renderer/components/shell-pane/ShellPane.tsx",
+    "src/renderer/components/terminal/ActivityLog.tsx",
     "src/renderer/components/terminal/ContextBar.tsx",
     "src/renderer/components/terminal/ContextBarOverflow.tsx",
     "src/renderer/components/terminal/ContextBarPopover.tsx",
@@ -18,6 +20,9 @@ sources = [
     "src/renderer/components/terminal/PreSpawnContextBar.tsx",
     "src/renderer/components/terminal/ProfilePicker.tsx",
     "src/renderer/components/terminal/QueuedContextBar.tsx",
+    "src/renderer/components/terminal/TerminalFindBar.tsx",
+    "src/renderer/components/terminal/TerminalPanel.tsx",
+    "src/renderer/components/terminal/TerminalTab.tsx",
     "src/renderer/components/terminal/ToolBreakdownPopover.tsx",
     "src/renderer/components/terminal/context-bar-fold.ts",
     "src/renderer/components/terminal/context-bar-pill.ts",
@@ -27,6 +32,9 @@ sources = [
 open = [
     { name = "useValuePulse", from = "src/renderer/hooks/useValuePulse.ts" },
     { name = "useTerminalFileDrop", from = "src/renderer/hooks/useTerminalFileDrop.ts" },
+    { name = "useTerminal", from = "src/renderer/hooks/useTerminal.ts" },
+    { name = "useTerminalRefit", from = "src/renderer/hooks/useTerminalRefit.ts" },
+    { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
     { name = "useTaskDetailHost", from = "src/renderer/components/dialogs/task-detail/task-detail-host.tsx" },
 ]
 
@@ -65,11 +73,14 @@ features = [
     "Event",
     "EventTarget",
     "HtmlElement",
+    "HtmlInputElement",
     "KeyboardEvent",
     "MouseEvent",
     "MutationObserver",
     "MutationObserverInit",
     "Node",
+    "ScrollBehavior",
+    "ScrollToOptions",
     "Window",
 ]
 

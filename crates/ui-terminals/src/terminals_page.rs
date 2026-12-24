@@ -9,6 +9,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_board::board_page::BoardPage;
+use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_stores::accounts::Accounts;
 
 use crate::open::TerminalsOthers;
@@ -19,6 +20,8 @@ pub struct TerminalsParts {
     pub accounts: Accounts,
     /// `window.electronAPI.platform`: `win32`, `darwin` or `linux`.
     pub platform: &'static str,
+    /// The find bars of this window. The icon that opens one is in a window's header.
+    pub find_bars: TerminalFindRegistry,
     /// What crates own that are not ported yet.
     pub terminals: Rc<dyn TerminalsOthers>,
 }
@@ -47,6 +50,11 @@ impl TerminalsPage {
     #[must_use]
     pub fn platform(&self) -> &'static str {
         self.0.platform
+    }
+
+    #[must_use]
+    pub fn find_bars(&self) -> &TerminalFindRegistry {
+        &self.0.find_bars
     }
 
     /// What other crates own of the terminals. `others` is what they own of the board.

@@ -4,6 +4,8 @@ import { drawn } from '../../../../scripts/port-record-page';
 import { createElement, createRef } from 'react';
 import type { ReactElement } from 'react';
 import { ByToolTable } from '../../../../src/renderer/components/shared/ByToolTable';
+import { ShellPane } from '../../../../src/renderer/components/shell-pane/ShellPane';
+import { ActivityLog } from '../../../../src/renderer/components/terminal/ActivityLog';
 import { ContextBar } from '../../../../src/renderer/components/terminal/ContextBar';
 import { ContextBarOverflow } from '../../../../src/renderer/components/terminal/ContextBarOverflow';
 import { ContextBarPopover } from '../../../../src/renderer/components/terminal/ContextBarPopover';
@@ -13,6 +15,8 @@ import { ModelEffortPicker } from '../../../../src/renderer/components/terminal/
 import { PreSpawnContextBar } from '../../../../src/renderer/components/terminal/PreSpawnContextBar';
 import { ProfilePicker } from '../../../../src/renderer/components/terminal/ProfilePicker';
 import { QueuedContextBar } from '../../../../src/renderer/components/terminal/QueuedContextBar';
+import { TerminalPanel } from '../../../../src/renderer/components/terminal/TerminalPanel';
+import { TerminalTab } from '../../../../src/renderer/components/terminal/TerminalTab';
 import { ToolBreakdownPopover } from '../../../../src/renderer/components/terminal/ToolBreakdownPopover';
 import { RateLimitTrack } from '../../../../src/renderer/components/terminal/rate-limit-meter';
 import { TaskDetailHostProvider } from '../../../../src/renderer/components/dialogs/task-detail/task-detail-host';
@@ -42,6 +46,7 @@ const nothing = () => {};
 const trigger = () => ({ triggerRef: createRef<HTMLElement>(), onClose: nothing });
 
 const components: Record<string, (props: Any) => ReactElement> = {
+  ActivityLog: ({ taskLabels, ...props }) => createElement(ActivityLog, { ...props, taskLabelMap: new Map(Object.entries(taskLabels)) }),
   ByToolTable: (props) => createElement(ByToolTable, props),
   ContextBar: (props) => createElement(ContextBar, props),
   ContextBarOverflow: ({ items, open }) => createElement(ContextBarOverflow, {
@@ -58,6 +63,11 @@ const components: Record<string, (props: Any) => ReactElement> = {
   ProfilePicker: (props) => createElement(ProfilePicker, props),
   QueuedContextBar: ({ task, host }) => createElement(TaskDetailHostProvider, { value: host, children: createElement(QueuedContextBar, { task }) }),
   RateLimitTrack: (props) => createElement(RateLimitTrack, props),
+  ShellPane: ({ canExpand, canCollapse, ...props }) => createElement(ShellPane, {
+    ...props, onExpand: canExpand ? nothing : undefined, onCollapse: canCollapse ? nothing : undefined,
+  }),
+  TerminalPanel: ({ canToggle, ...props }) => createElement(TerminalPanel, { ...props, onToggleCollapse: canToggle ? nothing : undefined }),
+  TerminalTab: (props) => createElement(TerminalTab, props),
   ToolBreakdownPopover: (props) => createElement(ToolBreakdownPopover, { ...trigger(), ...props }),
 };
 
@@ -82,6 +92,8 @@ const pieces = (html: string): string[] => (html.match(/<[^>]*>|[^<]+/g) ?? []).
     .sort();
   return [[name, ...attributes].join(' | ')];
 });
+
+export const asPieces = (element: ReactElement): string[] => pieces(drawn(element));
 
 export function draw(scenario: Scenario): string[] {
   const config = deepMergeConfig(DEFAULT_CONFIG, (scenario.config?.config ?? {}) as never);

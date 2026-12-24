@@ -1,11 +1,14 @@
-// The bar under a terminal: its plain functions, and what its components draw for the scenarios in `record/`.
-import { draw } from './record/draw';
+// The terminals of the bottom panel and the bar under one: their plain functions, and what its components draw for the scenarios in `record/`.
+import { asPieces, draw } from './record/draw';
 import type { Scenario } from './record/draw';
 import { NOW, PRICED, TOOLS, bars, parts, pickers, popovers, tables } from './record/scenarios';
+import { EVENTS, logs, panels, shells, tabs } from './record/terminals';
 import { compareRows, formatToolDuration } from '../../../src/renderer/components/shared/ByToolTable';
+import { EVENT_RENDERERS, isRenderableEventType } from '../../../src/renderer/components/terminal/ActivityLog';
 import { resolveContextBarFold } from '../../../src/renderer/components/terminal/context-bar-fold';
 import { formatResetMoment, formatResetTime } from '../../../src/renderer/components/terminal/rate-limit-meter';
-import type { PerToolStat } from '../../../src/shared/types';
+import { EventType } from '../../../src/shared/types';
+import type { PerToolStat, SessionEvent } from '../../../src/shared/types';
 
 const now = new Date(NOW).toISOString();
 const SECOND = 1000;
@@ -39,7 +42,16 @@ const named = ['zeta', 'Alpha', 'alpha', 'École', 'ecole', 'mcp__a__b', 'mcp_a'
 ));
 const drawing = (scenarios: Scenario[]) => ({ call: draw, inputs: scenarios.map((scenario) => [scenario]), now });
 
+/** Each line of the log. A drawn log has none, since it measures its place first. */
+const line = (event: SessionEvent, showLabel: boolean) => (
+  EVENT_RENDERERS[event.type] ? asPieces(EVENT_RENDERERS[event.type]!({ ts: event.ts, label: 'fix-it', colorClass: 'text-blue-400', showLabel }, event) as never) : null
+);
+
 export default {
+  'renderable-event': { call: isRenderableEventType, inputs: [...Object.values(EventType), 'mystery', 'toString', ''].map((type) => [type]) },
+  'draw-event-lines': { call: line, inputs: EVENTS.flatMap((event) => [false, true].map((showLabel) => [event, showLabel])), now },
+  'draw-panels': drawing(panels),
+  'draw-terminals': drawing([...tabs, ...shells, ...logs]),
   'context-bar-fold': {
     call: (input: Parameters<typeof resolveContextBarFold>[0]) => [...resolveContextBarFold(input)].sort(),
     inputs: [

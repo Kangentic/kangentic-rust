@@ -21,10 +21,14 @@ use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::RateLimitWindow;
+use kangentic_shared_types::PopOutTaskParams;
+use kangentic_shared_types::{EventType, OrUnknown, RateLimitWindow, SessionEvent};
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_common::popover_position::PopoverVertical;
 use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_stores_board::Shared;
+use kangentic_ui_stores_board::sessions::PaneViewMode;
+use kangentic_ui_terminals::activity_log::{ActivityLog, EventLine, is_renderable_event_type};
 use kangentic_ui_terminals::by_tool_table::ByToolTable;
 use kangentic_ui_terminals::context_bar::ContextBar;
 use kangentic_ui_terminals::context_bar_fold::ContextBarFoldId;
@@ -38,9 +42,12 @@ use kangentic_ui_terminals::pre_spawn_context_bar::PreSpawnContextBar;
 use kangentic_ui_terminals::profile_picker::ProfilePicker;
 use kangentic_ui_terminals::queued_context_bar::QueuedContextBar;
 use kangentic_ui_terminals::rate_limit_meter::RateLimitTrack;
+use kangentic_ui_terminals::shell_pane::ShellPane;
+use kangentic_ui_terminals::terminal_panel::TerminalPanel;
+use kangentic_ui_terminals::terminal_tab::TerminalTab;
 use kangentic_ui_terminals::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use app::board::read;
 use app::use_terminals_app;
@@ -183,7 +190,16 @@ fn picker(props: &Given) -> Element {
 }
 
 fn whole(component: &str, props: &Given) -> Element {
+    // A handler that is there, or not.
+    let handler = |name: &str| props.or(name, false).then(|| EventHandler::new(|()| {}));
     match component {
+        "ActivityLog" => rsx! {
+            ActivityLog {
+                active: props.get::<bool>("active"),
+                session_ids: props.get::<Vec<String>>("sessionIds"),
+                task_labels: Shared::new(props.get("taskLabels")),
+            }
+        },
         "ByToolTable" => rsx! { ByToolTable { rows: props.get::<Vec<_>>("rows") } },
         "ContextBar" => rsx! {
             ContextBar {
@@ -209,6 +225,29 @@ fn whole(component: &str, props: &Given) -> Element {
                 RateLimitTrack { limit_window: props.get::<Option<RateLimitWindow>>("limitWindow"), now: props.get::<f64>("now") }
             },
         },
+        "ShellPane" => rsx! {
+            ShellPane {
+                session_id: props.get::<String>("sessionId"),
+                panel_mode: props.get::<Option<PaneViewMode>>("panelMode"),
+                onexpand: handler("canExpand"),
+                oncollapse: handler("canCollapse"),
+                pop_out_params: props.get::<Option<PopOutTaskParams>>("popOutParams"),
+            }
+        },
+        "TerminalPanel" => rsx! {
+            TerminalPanel {
+                collapsed: props.or("collapsed", false),
+                show_content: props.or("showContent", true),
+                ontogglecollapse: handler("canToggle"),
+            }
+        },
+        "TerminalTab" => rsx! {
+            TerminalTab {
+                session_id: props.get::<String>("sessionId"),
+                task_id: props.get::<String>("taskId"),
+                active: props.get::<bool>("active"),
+            }
+        },
         "ToolBreakdownPopover" => rsx! { Tools { given: props.clone() } },
         other => panic!("nothing draws {other}"),
     }
@@ -227,7 +266,7 @@ fn Shows(scenario: Value) -> Element {
 }
 
 /// What the original drew in each case.
-fn originals(name: &str) -> Vec<Vec<String>> {
+fn originals<Drawn: DeserializeOwned>(name: &str) -> Vec<Drawn> {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("fixtures/{name}.json"));
     let recording: Value =
         serde_json::from_str(&fs::read_to_string(file).expect("a recording")).expect("a recording");
@@ -235,13 +274,15 @@ fn originals(name: &str) -> Vec<Vec<String>> {
     cases.iter().map(|case| read(&case["output"])).collect()
 }
 
-/// Leaves out what makes no difference on a page: the order of the styles and of the classes, and an empty one of
-/// either.
+/// Leaves out what makes no difference on a page: the order of the styles and of the classes, an empty one of
+/// either, and the value of a `select`, which React never writes down.
 fn as_shown(piece: &str) -> String {
     if !piece.starts_with('<') {
         return piece.to_owned();
     }
+    let is_select = piece.starts_with("<select ");
     let parts = piece.split(" | ").filter_map(|part| match part.split_once('=') {
+        Some(("value", _)) if is_select => None,
         Some(("class", "")) => None,
         Some(("class", words)) => {
             let mut words: Vec<&str> = words.split(' ').collect();
@@ -266,6 +307,10 @@ fn as_shown(piece: &str) -> String {
     parts.collect::<Vec<_>>().join(" | ")
 }
 
+fn shown(pieces: &[String]) -> Vec<String> {
+    pieces.iter().map(|piece| as_shown(piece)).collect()
+}
+
 /// The first pieces where the two part.
 fn difference(original: &[String], drawn: &[String]) -> Option<String> {
     let at = (0..original.len().max(drawn.len())).find(|&at| original.get(at) != drawn.get(at))?;
@@ -284,17 +329,15 @@ fn difference(original: &[String], drawn: &[String]) -> Option<String> {
 fn draws_as_the_original(name: &str) {
     let mut different = Vec::new();
     let cases = load(env!("CARGO_MANIFEST_DIR"), name);
-    for (index, (case, original)) in cases.into_iter().zip(originals(name)).enumerate() {
+    for (index, (case, original)) in cases.into_iter().zip(originals::<Vec<String>>(name)).enumerate() {
         let scenario: Value = case.argument(0);
         let drawn = std::panic::catch_unwind(AssertUnwindSafe(|| {
             let mut page = VirtualDom::new_with_props(Shows, ShowsProps { scenario });
             page.rebuild_in_place();
             pieces(&dioxus_ssr::render(&page))
         }));
-        let shown =
-            |pieces: Vec<String>| -> Vec<String> { pieces.iter().map(|piece| as_shown(piece)).collect() };
         let found = match drawn {
-            Ok(drawn) => difference(&shown(original), &shown(drawn)),
+            Ok(drawn) => difference(&shown(&original), &shown(&drawn)),
             Err(_) => Some("it panics".to_owned()),
         };
         if let Some(found) = found {
@@ -303,6 +346,59 @@ fn draws_as_the_original(name: &str) {
         }
     }
     assert!(different.is_empty(), "{name}: cases {different:?} differ");
+}
+
+#[component]
+fn OneLine(event: Shared<SessionEvent>, show_label: bool) -> Element {
+    let time = LocalTime {
+        now: NOW,
+        zone: TimeZone::UTC,
+        locale: Locale::En,
+    };
+    use_terminals_app(&Value::Object(Map::new()), Some(time), &Rc::default());
+    rsx! { EventLine { event, label: "fix-it", color_class: "text-blue-400", show_label } }
+}
+
+#[test]
+fn each_line_of_the_log_draws_as_in_the_original() {
+    let name = "draw-event-lines";
+    let cases = load(env!("CARGO_MANIFEST_DIR"), name);
+    for (index, (case, original)) in cases
+        .into_iter()
+        .zip(originals::<Option<Vec<String>>>(name))
+        .enumerate()
+    {
+        let event: Shared<SessionEvent> = case.argument(0);
+        let show_label: bool = case.argument(1);
+        let mut page = VirtualDom::new_with_props(OneLine, OneLineProps { event, show_label });
+        page.rebuild_in_place();
+        let drawn = shown(&pieces(&dioxus_ssr::render(&page)));
+        // The original gives nothing at all for an event with no line.
+        let found = difference(&shown(&original.unwrap_or_default()), &drawn);
+        assert!(
+            found.is_none(),
+            "{name} case {index}, {}",
+            found.unwrap_or_default()
+        );
+    }
+}
+
+#[test]
+fn an_event_has_a_line_when_it_has_one_in_the_original() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "renderable-event") {
+        let r#type: OrUnknown<EventType> = case.argument(0);
+        case.assert_returns(&is_renderable_event_type(&r#type));
+    }
+}
+
+#[test]
+fn the_bottom_panel_draws_as_in_the_original() {
+    draws_as_the_original("draw-panels");
+}
+
+#[test]
+fn a_terminal_a_shell_and_the_log_draw_as_in_the_original() {
+    draws_as_the_original("draw-terminals");
 }
 
 #[test]
