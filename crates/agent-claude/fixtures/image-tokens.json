@@ -1,0 +1,22 @@
+{
+  "sources": ["src/main/agent/adapters/claude/file-change-tools.ts","src/main/agent/adapters/claude/model-display-name.ts","src/main/agent/adapters/claude/pasted-content.ts","src/main/agent/adapters/claude/question-tool.ts","src/main/agent/adapters/claude/status-parser.ts","src/main/agent/adapters/claude/thinking-signature.ts","src/main/agent/adapters/claude/tool-result-tokens.ts","src/main/agent/adapters/claude/transcript-parser.ts","src/main/agent/shared/bounded-lru.ts","src/main/agent/shared/cli-target.ts","src/main/agent/shared/history-scan.ts","src/main/agent/shared/jsonl-history-page.ts","src/main/agent/shared/tool-call-cursor.ts","src/main/agent/shared/transcript-truncation.ts","src/main/agent/shared/wsl-distro.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/remote/protocol/messages.ts","src/main/shared/child-env.ts","src/main/shared/paths.ts","src/main/utility-process/off-main-exec.ts","src/shared/agent/model-id.ts","src/shared/conversation/conversation-history.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAAMgAAADI"}],"output":64},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAA+gAAAPo"}],"output":1296},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAABEQAAARE"}],"output":1521},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAB4AAAAQ4"}],"output":2691},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAB9AAAAXc"}],"output":3888},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAADwAAAAhw"}],"output":4784},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAFCAAAACM"}],"output":276},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAH0AAAB9A"}],"output":4784},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAAAEAAAAB"}],"output":1},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAAAEAAYag"}],"output":0},
+    {"input":[{"data":"iVBORw0KGgoAAAAAAAAAAAAAChEAAAAN"}],"output":92},
+    {"input":[{"data":"bm90IGFuIGltYWdl"}],"output":4784},
+    {"input":[{"$js":"undefined"}],"output":4784},
+    {"input":[null],"output":4784},
+    {"input":[7],"output":4784},
+    {"input":[{"data":7}],"output":4784},
+    {"input":[["iVBORw0KGgoAAAAAAAAAAAAAAAEAAAAB"]],"output":4784}
+  ]
+}

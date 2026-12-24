@@ -1,0 +1,23 @@
+{
+  "sources": ["src/main/agent/adapters/claude/file-change-tools.ts","src/main/agent/adapters/claude/model-display-name.ts","src/main/agent/adapters/claude/pasted-content.ts","src/main/agent/adapters/claude/question-tool.ts","src/main/agent/adapters/claude/status-parser.ts","src/main/agent/adapters/claude/thinking-signature.ts","src/main/agent/adapters/claude/tool-result-tokens.ts","src/main/agent/adapters/claude/transcript-parser.ts","src/main/agent/shared/bounded-lru.ts","src/main/agent/shared/cli-target.ts","src/main/agent/shared/history-scan.ts","src/main/agent/shared/jsonl-history-page.ts","src/main/agent/shared/tool-call-cursor.ts","src/main/agent/shared/transcript-truncation.ts","src/main/agent/shared/wsl-distro.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/remote/protocol/messages.ts","src/main/shared/child-env.ts","src/main/shared/paths.ts","src/main/utility-process/off-main-exec.ts","src/shared/agent/model-id.ts","src/shared/conversation/conversation-history.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["Opus",["opus","sonnet"]],"output":"opus"},
+    {"input":["Opus",[]],"output":"Opus"},
+    {"input":["Sonnet (1M)",["opus","sonnet"]],"output":"sonnet[1m]"},
+    {"input":["Sonnet (1M)",[]],"output":"sonnet[1m]"},
+    {"input":["Opus 5.5",["opus","sonnet"]],"output":"claude-opus-5-5"},
+    {"input":["Opus 5.5",[]],"output":"claude-opus-5-5"},
+    {"input":["opus",["opus","sonnet"]],"output":"opus"},
+    {"input":["opus",[]],"output":"opus"},
+    {"input":["claude-opus-5-5",["opus","sonnet"]],"output":"claude-opus-5-5"},
+    {"input":["claude-opus-5-5",[]],"output":"claude-opus-5-5"},
+    {"input":["  sonnet  ",["opus","sonnet"]],"output":"sonnet"},
+    {"input":["  sonnet  ",[]],"output":"sonnet"},
+    {"input":["Workhorse",["opus","sonnet"]],"output":"Workhorse"},
+    {"input":["Workhorse",[]],"output":"Workhorse"},
+    {"input":["OPUS",["opus","sonnet"]],"output":"OPUS"},
+    {"input":["OPUS",[]],"output":"OPUS"},
+    {"input":["",["opus","sonnet"]],"output":""},
+    {"input":["",[]],"output":""}
+  ]
+}

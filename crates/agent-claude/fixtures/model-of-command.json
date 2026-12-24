@@ -1,0 +1,19 @@
+{
+  "sources": ["src/main/agent/adapters/claude/file-change-tools.ts","src/main/agent/adapters/claude/model-display-name.ts","src/main/agent/adapters/claude/pasted-content.ts","src/main/agent/adapters/claude/question-tool.ts","src/main/agent/adapters/claude/status-parser.ts","src/main/agent/adapters/claude/thinking-signature.ts","src/main/agent/adapters/claude/tool-result-tokens.ts","src/main/agent/adapters/claude/transcript-parser.ts","src/main/agent/shared/bounded-lru.ts","src/main/agent/shared/cli-target.ts","src/main/agent/shared/history-scan.ts","src/main/agent/shared/jsonl-history-page.ts","src/main/agent/shared/tool-call-cursor.ts","src/main/agent/shared/transcript-truncation.ts","src/main/agent/shared/wsl-distro.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/remote/protocol/messages.ts","src/main/shared/child-env.ts","src/main/shared/paths.ts","src/main/utility-process/off-main-exec.ts","src/shared/agent/model-id.ts","src/shared/conversation/conversation-history.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["& \"C:/claude.cmd\" --settings \"x.json\" --model claude-opus-4-8 --effort xhigh"],"output":["claude-opus-4-8",{"id":"claude-opus-4-8","displayName":"Opus 4.8"}]},
+    {"input":["claude --model \"claude-opus-4-8[1m]\""],"output":["claude-opus-4-8[1m]",{"id":"claude-opus-4-8[1m]","displayName":"Opus 4.8 (1M)"}]},
+    {"input":["claude --model 'claude-fable-5'"],"output":["claude-fable-5",{"id":"claude-fable-5","displayName":"Fable 5"}]},
+    {"input":["claude --resume abc-123 --effort xhigh"],"output":[null,null]},
+    {"input":["& \"C:/claude.cmd\" --resume abc --print -- \"<task>Fix the --model flag parsing</task>\""],"output":[null,null]},
+    {"input":["& \"C:/claude.cmd\" --model claude-opus-4-8 --print -- \"<task>rework the --model regex</task>\""],"output":["claude-opus-4-8",{"id":"claude-opus-4-8","displayName":"Opus 4.8"}]},
+    {"input":["claude --model \" \" x"],"output":[null,null]},
+    {"input":["claude --model \"\" x"],"output":["\"\"",{"id":"\"\"","displayName":"\"\""}]},
+    {"input":["claude --model"],"output":[null,null]},
+    {"input":["claude --model  \t opus --"],"output":["opus",{"id":"opus","displayName":"Opus"}]},
+    {"input":["claude --model '20251001'"],"output":["20251001",null]},
+    {"input":["claude --model=opus"],"output":[null,null]},
+    {"input":["claude --\n--model opus"],"output":[null,null]},
+    {"input":["claude --model \"a'b\""],"output":["a'b",{"id":"a'b","displayName":"A'b"}]}
+  ]
+}

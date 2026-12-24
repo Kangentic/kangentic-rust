@@ -2332,6 +2332,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-claude"
+version = "0.74.0"
+dependencies = [
+ "base64 0.23.1",
+ "indexmap",
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-agent-common"
 version = "0.74.0"
 dependencies = [
