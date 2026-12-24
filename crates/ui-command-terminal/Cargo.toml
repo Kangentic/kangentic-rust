@@ -8,6 +8,16 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/command-bar/CommandTerminalContextMenu.tsx",
+    "src/renderer/components/command-bar/CommandTerminalIcon.tsx",
+    "src/renderer/components/command-bar/CommandTerminalMenuItems.tsx",
+    "src/renderer/components/command-bar/CommandTerminalNameField.tsx",
+    "src/renderer/components/command-bar/CommandTerminalRail.tsx",
+    "src/renderer/components/command-bar/CommandTerminalRowMenu.tsx",
+    "src/renderer/components/command-bar/NewTerminalButton.tsx",
+    "src/renderer/components/command-bar/StartConversationTarget.tsx",
+    "src/renderer/components/command-bar/StopButtonIcon.tsx",
+    "src/renderer/components/command-bar/command-terminal-context.tsx",
     "src/renderer/components/command-bar/command-terminal-grid-fit.ts",
     "src/renderer/components/command-bar/command-terminal-shortcuts.ts",
     "src/renderer/components/command-bar/command-window-reconcile.ts",
@@ -15,9 +25,25 @@ sources = [
     "src/renderer/components/command-bar/panel-edge-push.ts",
     "src/renderer/components/command-bar/reopen-panel.ts",
     "src/renderer/components/command-bar/stop-command-terminal.ts",
+    "src/renderer/components/command-bar/swap-drag.ts",
+    "src/renderer/components/command-bar/useCommandTerminalControl.tsx",
+    "src/renderer/components/command-bar/useCommandTerminalHistory.ts",
+    "src/renderer/components/command-bar/useCommandTerminalRail.ts",
+    "src/renderer/components/command-bar/useCommandTerminalRename.ts",
+    "src/renderer/components/command-bar/useEarlierSearch.ts",
+    "src/renderer/components/command-bar/useRailTerminalMenuActions.ts",
 ]
 partial = [
     { path = "src/renderer/components/command-bar/command-terminal-browser.ts", left = "the event that says where a window has its Browser pane" },
+]
+open = [
+    { name = "usePromptSender", from = "src/renderer/hooks/usePromptSender.ts" },
+    { name = "closeBrowserForTask", from = "src/renderer/components/browser/close-browser.ts" },
+    { name = "commandTerminalSummaryLabel", from = "src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx" },
+    { name = "useGitActions", from = "src/renderer/components/dialogs/git/useGitActions.tsx" },
+    { name = "GitMenuItems", from = "src/renderer/components/dialogs/git/GitMenuItems.tsx" },
+    { name = "changesBadgeKind", from = "src/renderer/components/dialogs/git/git-badge.tsx" },
+    { name = "useChangesFacts", from = "src/renderer/components/dialogs/git/git-badge.tsx" },
 ]
 
 [lints]
@@ -26,22 +52,51 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
+js-sys.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-board = { path = "../ui-board" }
+kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 kangentic-ui-windows = { path = "../ui-windows" }
 serde.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusOptions",
+    "HtmlElement",
+    "HtmlImageElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "MouseEvent",
+    "Node",
+    "PointerEvent",
+    "ScrollToOptions",
+    "Window",
+]
 
 [dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 kangentic-port-fixtures.workspace = true
-kangentic-ui-kit.workspace = true
 serde_json.workspace = true

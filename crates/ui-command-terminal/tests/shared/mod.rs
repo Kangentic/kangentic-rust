@@ -13,13 +13,20 @@ use kangentic_artifact_viewer::bridge::messages::Call;
 use kangentic_artifact_viewer::bridge::messages::browser::{
     GetCommandTerminalState, SetCommandTerminalState,
 };
-use kangentic_artifact_viewer::bridge::messages::sessions::WaitForCommandTerminalRestore;
-use kangentic_artifact_viewer::bridge::messages::shell::Exec;
+use kangentic_artifact_viewer::bridge::messages::sessions::{
+    ListCommandTerminalHistory, RemoveCommandTerminalHistory, RenameCommandTerminalHistory, RenameTransient,
+    SearchCommandTerminalHistory, WaitForCommandTerminalRestore,
+};
+use kangentic_artifact_viewer::bridge::messages::shell::{Exec, OpenPath};
+use kangentic_artifact_viewer::bridge::messages::window::CaptureRegion;
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_command_terminal::command_terminal_page::{
     CommandTerminalMemory, CommandTerminalPage, CommandTerminalParts,
+};
+use kangentic_ui_command_terminal::elsewhere::{
+    CommandTerminalCheckout, CommandTerminalGit, CommandTerminalOthers,
 };
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
@@ -37,7 +44,9 @@ use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::updater::{Updater, UpdaterWindow};
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
-use kangentic_ui_stores_board::sessions::{BrowserOpenOptions, SessionWindow, upsert_session};
+use kangentic_ui_stores_board::sessions::{
+    BrowserOpenOptions, CommandTerminalTone, SessionWindow, upsert_session,
+};
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Sessions, Shared, Store};
 use kangentic_ui_windows::terminal::browser::PageElement;
@@ -69,10 +78,11 @@ pub struct Ground {
     pub layers: WindowManagers,
     pub views: Rc<dyn WindowViews>,
     pub memory: CommandTerminalMemory,
+    pub others: Rc<dyn CommandTerminalOthers>,
 }
 
 /// The method of each message the Command Terminal sends itself.
-const METHODS: [(&str, &str); 4] = [
+const METHODS: [(&str, &str); 11] = [
     (
         WaitForCommandTerminalRestore::NAME,
         WaitForCommandTerminalRestore::METHOD,
@@ -80,6 +90,25 @@ const METHODS: [(&str, &str); 4] = [
     (GetCommandTerminalState::NAME, GetCommandTerminalState::METHOD),
     (SetCommandTerminalState::NAME, SetCommandTerminalState::METHOD),
     (Exec::NAME, Exec::METHOD),
+    (OpenPath::NAME, OpenPath::METHOD),
+    (CaptureRegion::NAME, CaptureRegion::METHOD),
+    (
+        ListCommandTerminalHistory::NAME,
+        ListCommandTerminalHistory::METHOD,
+    ),
+    (
+        SearchCommandTerminalHistory::NAME,
+        SearchCommandTerminalHistory::METHOD,
+    ),
+    (
+        RenameCommandTerminalHistory::NAME,
+        RenameCommandTerminalHistory::METHOD,
+    ),
+    (
+        RemoveCommandTerminalHistory::NAME,
+        RemoveCommandTerminalHistory::METHOD,
+    ),
+    (RenameTransient::NAME, RenameTransient::METHOD),
 ];
 
 struct Link(Rc<dyn Outside>);
@@ -382,6 +411,22 @@ impl WindowViews for NoViews {
     }
 }
 
+/// For an app that draws nothing of other crates.
+pub struct NoOthers;
+
+impl CommandTerminalOthers for NoOthers {
+    fn command_terminal_summary_label(&self, count: usize, tone: CommandTerminalTone) -> String {
+        format!("{count} terminals, {tone:?}")
+    }
+
+    fn send_prompt_to_command_terminal(&self, _: &str, _: &str) {}
+    fn close_browser_for_task(&self, _: &str, _: &str) {}
+
+    fn use_git_actions(&self, _: Option<CommandTerminalCheckout>) -> CommandTerminalGit {
+        panic!("there is no git here")
+    }
+}
+
 /// Makes the app.
 pub fn fake_page(ground: Ground) -> CommandTerminalPage {
     let window = Rc::new(FakeWindow {
@@ -439,6 +484,7 @@ pub fn fake_page(ground: Ground) -> CommandTerminalPage {
             pop_outs,
             close: Rc::new(|_| {}),
         },
+        others: ground.others,
         memory: ground.memory,
     });
     window.page.replace(Some(page.clone()));

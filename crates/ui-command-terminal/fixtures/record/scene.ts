@@ -119,7 +119,8 @@ export const inWorld = (hooks: Record<string, Hook>, more: (scene: Scene) => Act
       const text = JSON.stringify(value) ?? 'undefined';
       if (last.get(name) === text) return;
       last.set(name, text);
-      note(name, value ?? null);
+      // Without what a hook gives to call.
+      note(name, JSON.parse(text === 'undefined' ? 'null' : text));
     };
     return {
       state: change,

@@ -21,6 +21,8 @@ use kangentic_ui_stores_board::window::Window;
 use kangentic_ui_stores_board::{Running, Sessions, Subscription, start};
 use kangentic_ui_windows::WindowsApp;
 
+use crate::elsewhere::CommandTerminalOthers;
+
 /// What the Command Terminal remembers for as long as the page is there. A clone is the same memory.
 #[derive(Clone, Default)]
 pub struct CommandTerminalMemory(Rc<Remembered>);
@@ -62,6 +64,8 @@ pub struct CommandTerminalParts {
     pub projects: Projects,
     pub toasts: Toasts,
     pub pages: AppPages,
+    /// What other crates draw and do.
+    pub others: Rc<dyn CommandTerminalOthers>,
     /// [`command_terminal_memory`], so that a live update keeps it.
     pub memory: CommandTerminalMemory,
 }
@@ -81,6 +85,15 @@ impl Deref for CommandTerminalPage {
 
     fn deref(&self) -> &CommandTerminalParts {
         &self.0
+    }
+}
+
+/// `String(error)`, which a toast shows for an error with no text of its own.
+pub(crate) fn error_text(error: &CaughtError) -> String {
+    match error.name.as_deref() {
+        None => error.message.clone(),
+        Some(name) if error.message.is_empty() => name.to_owned(),
+        Some(name) => format!("{name}: {}", error.message),
     }
 }
 

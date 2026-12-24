@@ -11,6 +11,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_artifact_viewer::bridge::messages::browser::{OnPaneCloseRequest, OnPaneOpenRequest};
+use kangentic_artifact_viewer::bridge::messages::sessions::OnCommandTerminalHistoryChanged;
 use kangentic_core_link::Failure;
 use kangentic_shared_types::{AppConfig, BrowserCrashKind, Number, Session};
 use kangentic_ui_command_terminal::command_terminal_page::{
@@ -34,14 +35,14 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::shared::{Ground, NoViews, Outside, fake_page, project};
+use crate::shared::{Ground, NoOthers, NoViews, Outside, fake_page, project};
 
 pub type Step = Vec<Value>;
 type Outcome = Rc<RefCell<Option<Result<Value, Failure>>>>;
 type Listener = (TimerId, &'static str, Rc<dyn Fn(Value)>);
 
 /// The pushes, and their parameters in their order.
-const PUSHES: [(&str, &str, &[&str]); 2] = [
+const PUSHES: [(&str, &str, &[&str]); 3] = [
     (
         OnPaneOpenRequest::METHOD,
         OnPaneOpenRequest::CHANNEL,
@@ -51,6 +52,11 @@ const PUSHES: [(&str, &str, &[&str]); 2] = [
         OnPaneCloseRequest::METHOD,
         OnPaneCloseRequest::CHANNEL,
         &["projectId", "taskIds"],
+    ),
+    (
+        OnCommandTerminalHistoryChanged::METHOD,
+        OnCommandTerminalHistoryChanged::CHANNEL,
+        &["projectId"],
     ),
 ];
 
@@ -428,6 +434,7 @@ impl Play {
             layers: WindowManagers::default(),
             views: Rc::new(NoViews),
             memory: CommandTerminalMemory::default(),
+            others: Rc::new(NoOthers),
         });
         change(&page, serde_json::from_value(world).unwrap());
         Self {

@@ -6,6 +6,7 @@
     reason = "a test fails by panicking"
 )]
 
+mod hooks;
 mod logic;
 mod scene;
 #[path = "../shared/mod.rs"]
