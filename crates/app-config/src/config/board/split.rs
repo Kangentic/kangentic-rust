@@ -1,0 +1,313 @@
+//! Which of the two files a change of the board goes to (`split-config.ts`).
+//!
+//! A value that the local file has goes back there, and the team's file keeps its own. So what one person set up
+//! for themselves does not reach the others.
+
+use std::collections::HashMap;
+
+use indexmap::IndexSet;
+use kangentic_shared_types::Swimlane;
+use serde_json::Value;
+
+use super::columns::{
+    BoardLanes, FieldRead, assemble_board_config, column_field_default, existing_automations,
+    find_existing_column, read_column_field,
+};
+use super::format::trigger_keys;
+use super::json::{is_truthy, json_equal, keys, list, objects, text};
+use super::merge::{is_ownership_key, owns_column_automations};
+use crate::config::Values;
+
+/// The two files as they should be.
+pub(super) struct SplitBoardConfig {
+    pub team: Values,
+    /// The `columns` of the local file, or None when they stay as they are.
+    pub local_columns: Option<Vec<Value>>,
+}
+
+pub(super) fn split_board_config(
+    board: &BoardLanes,
+    existing_team: Option<&Values>,
+    existing_local: Option<&Values>,
+    fingerprint: &str,
+) -> SplitBoardConfig {
+    let local = existing_local.and_then(|local| list(local.get("columns")));
+    let Some(local) = local.filter(|columns| !columns.is_empty()) else {
+        return SplitBoardConfig {
+            team: board.team_config(existing_team, fingerprint),
+            local_columns: None,
+        };
+    };
+    let files = Files::new(board, existing_team, local);
+    let mut team_columns: Vec<Value> = Vec::new();
+    let mut local_columns = local.clone();
+    let mut new_entries: Vec<Value> = Vec::new();
+    for lane in &board.lanes {
+        let (column, entry) = files.split_lane(lane);
+        team_columns.extend(column.map(Value::Object));
+        let Some(entry) = entry.map(Value::Object) else {
+            continue;
+        };
+        let place = files.entry_by_lane.get(lane.id.as_str()).copied();
+        match place.and_then(|index| local_columns.get_mut(index)) {
+            Some(existing) => *existing = entry,
+            None => new_entries.push(entry),
+        }
+    }
+    local_columns.extend(new_entries);
+    let is_unchanged = local.len() == local_columns.len()
+        && local
+            .iter()
+            .zip(&local_columns)
+            .all(|(left, right)| json_equal(left, right));
+    SplitBoardConfig {
+        team: assemble_board_config(team_columns, existing_team, fingerprint),
+        local_columns: (!is_unchanged).then_some(local_columns),
+    }
+}
+
+/// The two files as they are, and which entries of them each column has.
+struct Files<'a> {
+    board: &'a BoardLanes,
+    team: Vec<&'a Values>,
+    local: &'a [Value],
+    /// The place in `local` of a column's entry, by the column's id.
+    entry_by_lane: HashMap<&'a str, usize>,
+}
+
+impl<'a> Files<'a> {
+    fn new(board: &'a BoardLanes, existing_team: Option<&'a Values>, local: &'a [Value]) -> Self {
+        let mut files = Self {
+            board,
+            team: objects(existing_team.and_then(|team| team.get("columns"))).collect(),
+            local,
+            entry_by_lane: HashMap::new(),
+        };
+        for lane in &board.lanes {
+            let has_id = |entry: &Value| text(entry.get("id")) == Some(&lane.id);
+            if let Some(index) = local.iter().position(has_id) {
+                files.entry_by_lane.insert(&lane.id, index);
+            }
+        }
+        for lane in &board.lanes {
+            if files.entry_by_lane.contains_key(lane.id.as_str()) || files.is_team_lane(lane) {
+                continue;
+            }
+            let index = local.iter().enumerate().position(|(index, entry)| {
+                !is_truthy(entry.get("id"))
+                    && text(entry.get("name")) == Some(&lane.name)
+                    && !files.entry_by_lane.values().any(|claimed| *claimed == index)
+            });
+            if let Some(index) = index {
+                files.entry_by_lane.insert(&lane.id, index);
+            }
+        }
+        files
+    }
+
+    fn entry(&self, lane: &Swimlane) -> Option<&'a Values> {
+        let index = self.entry_by_lane.get(lane.id.as_str())?;
+        self.local.get(*index)?.as_object()
+    }
+
+    /// The team's column with this id. The last one, if there are two.
+    fn team_column(&self, id: &str) -> Option<&'a Values> {
+        let mut columns = self.team.iter().rev().copied();
+        columns.find(|column| text(column.get("id")) == Some(id))
+    }
+
+    fn is_team_lane(&self, lane: &Swimlane) -> bool {
+        self.team.iter().any(|column| match text(column.get("id")) {
+            Some(id) => id == lane.id,
+            None => text(column.get("name")) == Some(&lane.name),
+        })
+    }
+
+    /// Whether only the local file has the column.
+    fn is_local_only(&self, lane: &Swimlane) -> bool {
+        self.entry_by_lane.contains_key(lane.id.as_str()) && !self.is_team_lane(lane)
+    }
+
+    fn local_name(&self, id: &str) -> Option<String> {
+        self.board.lane(id).map(|lane| lane.name.clone())
+    }
+
+    /// The team's name for a column, which the local file may rename.
+    fn team_name(&self, id: &str) -> Option<String> {
+        let lane = self.board.lane(id)?;
+        let is_renamed = self.entry(lane).is_some_and(|entry| entry.contains_key("name"));
+        match self.team_column(id) {
+            Some(column) if is_renamed => text(column.get("name")).map(str::to_owned),
+            _ => Some(lane.name.clone()),
+        }
+    }
+
+    /// What each file has for the column: the team's, and the local one.
+    fn split_lane(&self, lane: &Swimlane) -> (Option<Values>, Option<Values>) {
+        let local_entry = self.entry(lane);
+        if let Some(local_entry) = local_entry
+            && self.is_local_only(lane)
+        {
+            return (None, Some(self.local_only_entry(lane, local_entry)));
+        }
+
+        let existing = self
+            .team_column(&lane.id)
+            .or_else(|| find_existing_column(&self.team, lane));
+        let mut team_column = self.board.column(lane, existing, |id| self.team_name(id));
+        let rows_point_local = self.rename_row_targets(&mut team_column);
+        let plan_exit_points_local = lane
+            .plan_exit_target_id
+            .as_deref()
+            .and_then(|id| self.board.lane(id))
+            .is_some_and(|target| self.is_local_only(target));
+        if local_entry.is_none() && !rows_point_local && !plan_exit_points_local {
+            return (Some(team_column), None);
+        }
+
+        let mut local_keys: IndexSet<&str> = local_entry
+            .into_iter()
+            .flat_map(keys)
+            .map(String::as_str)
+            .filter(|key| *key != "id")
+            .collect();
+        if plan_exit_points_local {
+            local_keys.insert("planExitTarget");
+        }
+        let owns_automations = rows_point_local || local_entry.is_some_and(owns_column_automations);
+        for key in local_keys.iter().filter(|key| !is_ownership_key(key)) {
+            keep_team_value(&mut team_column, existing, key);
+        }
+        if owns_automations {
+            keep_team_value(&mut team_column, existing, "automations");
+        }
+
+        let base = local_entry
+            .cloned()
+            .unwrap_or_else(|| Values::from_iter([("id".to_owned(), lane.id.as_str().into())]));
+        let mut entry = self.merge_local_entry(base, lane, local_keys);
+        if owns_automations {
+            let automations = self
+                .board
+                .serialize_automations(lane, existing_automations(local_entry));
+            write_owned_automations(&mut entry, local_entry, automations);
+        }
+        entry.insert("id".to_owned(), lane.id.as_str().into());
+        (Some(team_column), Some(entry))
+    }
+
+    /// The local file's entry of a column that the team's file does not have.
+    fn local_only_entry(&self, lane: &Swimlane, local_entry: &Values) -> Values {
+        let mut serialized = self
+            .board
+            .column(lane, Some(local_entry), |id| self.local_name(id));
+        let automations = match serialized.shift_remove("automations") {
+            Some(Value::Object(automations)) => Some(automations),
+            _ => None,
+        };
+        let all_keys = keys(local_entry).map(String::as_str);
+        let mut entry = self.merge_local_entry(local_entry.clone(), lane, all_keys);
+        for (key, value) in serialized {
+            let is_default = column_field_default(&key).is_some_and(|default| json_equal(&default, &value));
+            if !entry.contains_key(&key) && !is_default {
+                entry.insert(key, value);
+            }
+        }
+        write_owned_automations(&mut entry, Some(local_entry), automations);
+        entry.insert("id".to_owned(), lane.id.as_str().into());
+        entry
+    }
+
+    /// Puts the column's values in the entry, under these keys only.
+    fn merge_local_entry<'key>(
+        &self,
+        mut entry: Values,
+        lane: &Swimlane,
+        keys: impl IntoIterator<Item = &'key str>,
+    ) -> Values {
+        let is_empty =
+            |value: &Value| value.is_null() || value.as_str().is_some_and(|value| value.is_empty());
+        for key in keys {
+            if key == "id" || is_ownership_key(key) {
+                continue;
+            }
+            let value = match read_column_field(lane, key, |id| self.local_name(id)) {
+                FieldRead::Unknown => continue,
+                FieldRead::Missing => {
+                    entry.shift_remove(key);
+                    continue;
+                }
+                FieldRead::Value(value) => value,
+            };
+            let is_kept = entry.get(key).is_some_and(|existing| {
+                (is_empty(existing) && is_empty(&value)) || json_equal(existing, &value)
+            });
+            if !is_kept {
+                entry.insert(key.to_owned(), value);
+            }
+        }
+        entry
+    }
+
+    /// Gives each row that moves a task the team's name of its column. Answers whether any row moves one to a
+    /// column that only the local file has, which the team's file cannot name.
+    fn rename_row_targets(&self, team_column: &mut Values) -> bool {
+        let automations = team_column.get_mut("automations").and_then(Value::as_object_mut);
+        let Some(automations) = automations else {
+            return false;
+        };
+        let mut points_local = false;
+        for key in trigger_keys() {
+            let rows = automations.get_mut(key).and_then(Value::as_array_mut);
+            for row in rows.into_iter().flatten().filter_map(Value::as_object_mut) {
+                let Some(name) = text(row.get("targetColumn")) else {
+                    continue;
+                };
+                let Some(target) = self.board.lanes.iter().rev().find(|lane| lane.name == name) else {
+                    continue;
+                };
+                if self.is_local_only(target) {
+                    points_local = true;
+                } else if let Some(team_name) = self.team_name(&target.id).filter(|name| !name.is_empty()) {
+                    row.insert("targetColumn".to_owned(), team_name.into());
+                }
+            }
+        }
+        points_local
+    }
+}
+
+/// Puts the automations in the entry, in the place of what older builds wrote.
+fn write_owned_automations(entry: &mut Values, existing: Option<&Values>, automations: Option<Values>) {
+    let previous = existing.and_then(|existing| existing.get("automations"));
+    let has_legacy_message = existing.is_some_and(|existing| existing.contains_key("autoCommand"));
+    if automations.is_none() && previous.is_none() && !has_legacy_message {
+        return;
+    }
+    let next = Value::Object(automations.unwrap_or_default());
+    if previous.is_some_and(|previous| json_equal(previous, &next)) {
+        return;
+    }
+    entry.insert("automations".to_owned(), next);
+    entry.shift_remove("autoCommand");
+    entry.shift_remove("autoCommandMode");
+}
+
+/// Leaves the team's own value under a key that the local file has.
+fn keep_team_value(team_column: &mut Values, existing: Option<&Values>, key: &str) {
+    let value = existing.and_then(|existing| existing.get(key));
+    if key == "name" {
+        if let Some(name) = value.filter(|name| name.is_string()) {
+            team_column.insert(key.to_owned(), name.clone());
+        }
+        return;
+    }
+    match value {
+        Some(value) => {
+            team_column.insert(key.to_owned(), value.clone());
+        }
+        None => {
+            team_column.shift_remove(key);
+        }
+    }
+}

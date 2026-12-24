@@ -9,6 +9,15 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
   "src/main/config/apply-runtime-config.ts",
+  "src/main/config/board-config/apply-automations.ts",
+  "src/main/config/board-config/apply-config.ts",
+  "src/main/config/board-config/atomic-write.ts",
+  "src/main/config/board-config/build-config.ts",
+  "src/main/config/board-config/column-field-defaults.ts",
+  "src/main/config/board-config/config-helpers.ts",
+  "src/main/config/board-config/priority-levels.ts",
+  "src/main/config/board-config/prune-profile-references.ts",
+  "src/main/config/board-config/split-config.ts",
   "src/main/config/config-manager.ts",
   "src/main/config/data-dir-failure.ts",
   "src/main/config/paths.ts",
@@ -30,6 +39,7 @@ sources = [
 open = [
   { name = "reportHandledError", from = "src/main/analytics/error-reporting.ts" },
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+  { name = "uniqueName", from = "src/main/automations/column-message.ts" },
   { name = "isTimingSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "recordSyncSpan", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
@@ -60,6 +70,7 @@ parking_lot = { version = "0.12", features = ["arc_lock"] }
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true

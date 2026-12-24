@@ -1,0 +1,726 @@
+//! Makes a project's columns what the board's files say (`apply-config.ts`).
+//!
+//! A text or a number of the wrong type reads as if its key were not there. The original stores what the
+//! database makes of it, or fails on it.
+
+use std::collections::{HashMap, HashSet};
+
+use kangentic_database::{Stamps, write_transaction};
+use kangentic_db_repositories::{
+    ActionRepository, AutomationRepository, FailureLog, RepositoryError, SwimlanePlacement,
+    SwimlaneRepository, delete_swimlane_row_with_references,
+};
+use kangentic_i18n::{Text, text};
+use kangentic_shared_content::automations::filter::BOARD_FILTER_SHAPE;
+use kangentic_shared_content::automations::first_message::{
+    FirstMessageConditionProblem, FirstMessageFields, read_first_message_config,
+};
+use kangentic_shared_domain::js::stringify;
+use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
+use kangentic_shared_types::{
+    ActionCreateInput, ActionUpdateInput, AutoCommandMode, Number, OrUnknown, PermissionMode, PlanApproval,
+    SessionSpawnStrategy, SessionTarget, Swimlane, SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput,
+};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+
+use super::automations::{
+    AutomationReading, UniqueName, declares_automations, is_automation_aware, plan_column_automations,
+};
+use super::check::validate_board_config;
+use super::columns::column_field_default;
+use super::format::{
+    LegacyKey, describe_version, is_newer_file_format, newer_format_reason, renamed_permission_mode,
+};
+use super::json::{is_nothing, is_truthy, list, objects, string_of, text};
+use super::priorities::PriorityLevel;
+use super::warnings::{Translate, Warnings, quoted, shown};
+use crate::config::Values;
+
+/// The fields a column gets the default of, by the column's id: each was in the local file and is there no more.
+pub(crate) type ColumnFieldResets = HashMap<String, HashSet<String>>;
+
+/// What an apply needs besides the file.
+pub(crate) struct ApplyContext<'a> {
+    pub connection: &'a Connection,
+    pub stamps: &'a dyn Stamps,
+    pub log: &'a dyn FailureLog,
+    pub priority_levels: &'a [PriorityLevel],
+    pub translate: Translate,
+    pub unique_name: &'a UniqueName,
+}
+
+pub(crate) struct Applied {
+    pub warnings: Vec<String>,
+    /// False when the file as a whole cannot be used.
+    pub is_applied: bool,
+}
+
+/// Makes the database's columns, automations, actions and transitions what the file says, all or nothing.
+pub(crate) fn apply_board_config(
+    context: &ApplyContext<'_>,
+    mut config: Values,
+    resets: &ColumnFieldResets,
+) -> Result<Applied, RepositoryError> {
+    if let Some(problem) = validate_board_config(&config, context.translate) {
+        return Ok(Applied {
+            warnings: vec![problem],
+            is_applied: false,
+        });
+    }
+    let version = config.get("version").cloned();
+    let columns = match config.shift_remove("columns") {
+        Some(Value::Array(columns)) => columns,
+        _ => Vec::new(),
+    };
+    let columns = columns.into_iter().filter_map(|column| match column {
+        Value::Object(column) => Some(column),
+        _ => None,
+    });
+    let mut apply = Apply {
+        context,
+        version: version.as_ref(),
+        resets,
+        columns: columns.collect(),
+        warnings: Warnings::new(context.translate),
+        swimlanes: SwimlaneRepository::new(context.connection, context.stamps),
+        actions: ActionRepository::new(context.connection, context.stamps),
+    };
+    apply.warn_of_format(&config);
+    let actions: Vec<&Values> = if LegacyKey::Actions.is_readable(version.as_ref()) {
+        objects(config.get("actions")).collect()
+    } else {
+        Vec::new()
+    };
+    let transitions: Vec<&Values> = if LegacyKey::Transitions.is_readable(version.as_ref()) {
+        objects(config.get("transitions")).collect()
+    } else {
+        Vec::new()
+    };
+    write_transaction(context.connection, |_| {
+        let existing = apply.swimlanes.list()?;
+        apply.normalize_columns();
+        apply.add_system_columns(&existing);
+        apply.write_columns(&existing)?;
+        apply.write_automations()?;
+        apply.remove_columns(&existing)?;
+        apply.write_actions(&actions)?;
+        apply.write_transitions(&transitions)?;
+        apply.write_plan_exit_targets()
+    })?;
+    Ok(Applied {
+        warnings: apply.warnings.lines,
+        is_applied: true,
+    })
+}
+
+struct Apply<'a> {
+    context: &'a ApplyContext<'a>,
+    version: Option<&'a Value>,
+    resets: &'a ColumnFieldResets,
+    columns: Vec<Values>,
+    warnings: Warnings,
+    swimlanes: SwimlaneRepository<'a>,
+    actions: ActionRepository<'a>,
+}
+
+impl Apply<'_> {
+    fn warn_of_format(&mut self, config: &Values) {
+        if is_newer_file_format(self.version) {
+            self.warnings.push(&newer_format_reason(self.version));
+        }
+        for (key, legacy) in [
+            ("actions", LegacyKey::Actions),
+            ("transitions", LegacyKey::Transitions),
+        ] {
+            if config.contains_key(key) && !legacy.is_readable(self.version) {
+                self.warnings.push(&text!(
+                    "kangentic.json uses {key}, which file format {version} no longer reads. Skipped.",
+                    key = key,
+                    version = describe_version(self.version),
+                ));
+            }
+        }
+        if !LegacyKey::ShortcutDisplay.is_readable(self.version)
+            && objects(config.get("shortcuts")).any(|shortcut| shortcut.contains_key("display"))
+        {
+            self.warnings.push(&text!(
+                "kangentic.json uses a shortcut display, which file format {version} no longer reads. Every shortcut shows in the header and the menu.",
+                version = describe_version(self.version),
+            ));
+        }
+    }
+
+    fn normalize_columns(&mut self) {
+        // Before 0.74.0, To Do was called Backlog.
+        for column in &mut self.columns {
+            if text(column.get("role")) == Some("backlog") {
+                column.insert("role".to_owned(), "todo".into());
+                if text(column.get("name")) == Some("Backlog") {
+                    column.insert("name".to_owned(), "To Do".into());
+                }
+            }
+        }
+        for column in &mut self.columns {
+            let Some(role) = column.get("role") else {
+                continue;
+            };
+            if SwimlaneRole::normalize(role).is_some() {
+                continue;
+            }
+            if !role.is_null() {
+                self.warnings.push(&text!(
+                    "Column \"{columnName}\" has an unknown role \"{role}\". Treated as a custom column.",
+                    columnName = shown(column.get("name")),
+                    role = string_of(role),
+                ));
+            }
+            column.shift_remove("role");
+        }
+        for column in &mut self.columns {
+            let column_name = shown(column.get("name"));
+            if column.contains_key("permissionStrategy")
+                && !LegacyKey::PermissionStrategy.is_readable(self.version)
+            {
+                self.warnings.push(&text!(
+                    "Column \"{columnName}\" uses permissionStrategy, which file format {version} no longer reads. Kept its current permission mode.",
+                    columnName = column_name.clone(),
+                    version = describe_version(self.version),
+                ));
+            }
+            if renamed_permission_mode(column.get("permissionMode")).is_some()
+                && !LegacyKey::PermissionValue.is_readable(self.version)
+            {
+                self.warnings.push(&text!(
+                    "Column \"{columnName}\" uses an old permissionMode value, which file format {version} no longer reads. Kept its current permission mode.",
+                    columnName = column_name,
+                    version = describe_version(self.version),
+                ));
+                column.shift_remove("permissionMode");
+            }
+        }
+    }
+
+    /// Every board has To Do first and Done last.
+    fn add_system_columns(&mut self, existing: &[Swimlane]) {
+        let with_role = |role: SwimlaneRole| {
+            existing
+                .iter()
+                .find(|lane| lane.role.as_ref().and_then(OrUnknown::known) == Some(role))
+        };
+        let place = |columns: &[Values], role: &str| {
+            columns
+                .iter()
+                .position(|column| text(column.get("role")) == Some(role))
+        };
+        let made = |lane: Option<&Swimlane>, value: Value| {
+            let mut column = match value {
+                Value::Object(column) => column,
+                _ => Values::new(),
+            };
+            if let Some(lane) = lane {
+                column.insert("id".to_owned(), lane.id.as_str().into());
+                column.insert("name".to_owned(), lane.name.as_str().into());
+            }
+            column
+        };
+        if place(&self.columns, "todo").is_none() {
+            let column = json!({ "name": "To Do", "role": "todo", "icon": "layers", "color": "#6b7280" });
+            self.columns
+                .insert(0, made(with_role(SwimlaneRole::Todo), column));
+            self.warnings
+                .push(&text!("kangentic.json is missing a To Do column. Added default."));
+        }
+        if place(&self.columns, "done").is_none() {
+            let column =
+                json!({ "name": "Done", "role": "done", "icon": "circle-check-big", "color": "#10b981" });
+            self.columns.push(made(with_role(SwimlaneRole::Done), column));
+            self.warnings
+                .push(&text!("kangentic.json is missing a done column. Added default."));
+        }
+        if let Some(index) = place(&self.columns, "todo").filter(|index| *index > 0) {
+            let column = self.columns.remove(index);
+            self.columns.insert(0, column);
+            self.warnings
+                .push(&text!("To Do column must be first. Position corrected."));
+        }
+        let last = self.columns.len() - 1;
+        if let Some(index) = place(&self.columns, "done").filter(|index| *index < last) {
+            let column = self.columns.remove(index);
+            self.columns.push(column);
+            self.warnings
+                .push(&text!("Done column must be last. Position corrected."));
+        }
+    }
+
+    fn write_columns(&mut self, existing: &[Swimlane]) -> Result<(), RepositoryError> {
+        for (index, column) in self.columns.iter().enumerate() {
+            let id = text(column.get("id"));
+            let lane = existing
+                .iter()
+                .find(|lane| id.is_some_and(|id| !id.is_empty() && id == lane.id));
+            let first_message =
+                first_message_of(column, lane, self.context.priority_levels, &mut self.warnings);
+            let fields = ColumnFields {
+                column,
+                lane,
+                resets: lane.and_then(|lane| self.resets.get(&lane.id)),
+            };
+            let position = Number::new(f64::from(u32::try_from(index).unwrap_or(u32::MAX)));
+            match lane {
+                Some(lane) => {
+                    self.swimlanes
+                        .update(fields.update(&lane.id, position, first_message))?;
+                }
+                None => {
+                    let placement = SwimlanePlacement {
+                        id: id.map(str::to_owned),
+                        is_ghost: Some(false),
+                        role: fields.role(),
+                        position: Some(position),
+                    };
+                    self.swimlanes.create(fields.create(first_message), placement)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn is_reset(&self, column_id: &str, key: &str) -> bool {
+        self.resets.get(column_id).is_some_and(|keys| keys.contains(key))
+    }
+
+    fn write_automations(&mut self) -> Result<(), RepositoryError> {
+        let has_reset =
+            |column: &Values| text(column.get("id")).is_some_and(|id| self.is_reset(id, "automations"));
+        if !declares_automations(&self.columns) && !self.columns.iter().any(has_reset) {
+            return Ok(());
+        }
+        let lanes = self.swimlanes.list()?;
+        let is_aware = is_automation_aware(&self.columns);
+        let automations =
+            AutomationRepository::new(self.context.connection, self.context.stamps, self.context.log);
+        let reading = AutomationReading {
+            format_version: self.version,
+            priority_levels: self.context.priority_levels,
+            translate: self.context.translate,
+            unique_name: self.context.unique_name,
+        };
+        for column in &self.columns {
+            let Some(lane) = named(&lanes, column.get("name")) else {
+                continue;
+            };
+            let says_some = column.contains_key("autoCommand") || column.contains_key("automations");
+            if !is_aware && !says_some && !self.is_reset(&lane.id, "automations") {
+                continue;
+            }
+            let plan = plan_column_automations(column, reading);
+            self.warnings.lines.extend(plan.warnings);
+            if !plan.keep_existing {
+                automations.replace_for_column(&lane.id, &plan.rows)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes the columns that the file does not have. One that still has tasks stays as a ghost.
+    fn remove_columns(&self, existing: &[Swimlane]) -> Result<(), RepositoryError> {
+        let ids: Vec<&Value> = self
+            .columns
+            .iter()
+            .filter_map(|column| column.get("id"))
+            .filter(|id| is_truthy(Some(id)))
+            .collect();
+        // A file with no ids at all was written by hand, and removes nothing.
+        let removed = existing
+            .iter()
+            .filter(|lane| !ids.is_empty() && !lane.is_ghost)
+            .filter(|lane| !ids.iter().any(|id| id.as_str() == Some(&lane.id)));
+        for lane in removed {
+            let sql = "SELECT COUNT(*) FROM tasks WHERE swimlane_id = ?";
+            let connection = self.context.connection;
+            let tasks: i64 = connection.query_row(sql, [&lane.id], |row| row.get(0))?;
+            if tasks > 0 {
+                self.swimlanes.set_ghost(&lane.id, true)?;
+            } else {
+                delete_swimlane_row_with_references(connection, &lane.id)?;
+            }
+        }
+        self.swimlanes.delete_empty_ghosts()?;
+        Ok(())
+    }
+
+    fn write_actions(&self, file_actions: &[&Values]) -> Result<(), RepositoryError> {
+        let existing = self.actions.list()?;
+        let id_of = |action: &Values| {
+            text(action.get("id"))
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned)
+        };
+        for action in file_actions {
+            let id = id_of(action);
+            let name = text(action.get("name")).map(str::to_owned);
+            let kind = text(action.get("type")).map(OrUnknown::from_text);
+            let config_json = action.get("config").map(stringify);
+            if let Some(id) = id
+                .as_ref()
+                .filter(|id| existing.iter().any(|existing| existing.id == **id))
+            {
+                self.actions.update(&ActionUpdateInput {
+                    id: id.clone(),
+                    name,
+                    r#type: kind,
+                    config_json,
+                })?;
+                continue;
+            }
+            let input = ActionCreateInput {
+                name: name.ok_or_else(|| missing("name"))?,
+                r#type: kind.ok_or_else(|| missing("type"))?,
+                config_json: config_json.ok_or_else(|| missing("config_json"))?,
+            };
+            self.actions.create(&input, id.as_deref())?;
+        }
+        let ids: Vec<String> = file_actions.iter().filter_map(|action| id_of(action)).collect();
+        for action in existing {
+            if !ids.is_empty() && !ids.contains(&action.id) {
+                self.actions.delete(&action.id)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn write_transitions(&mut self, transitions: &[&Values]) -> Result<(), RepositoryError> {
+        if transitions.is_empty() {
+            return Ok(());
+        }
+        let lanes = self.swimlanes.list()?;
+        let actions = self.actions.list()?;
+        for transition in transitions {
+            let from = transition.get("from");
+            let to_id = named(&lanes, transition.get("to")).map(|lane| lane.id.as_str());
+            let from_id = match text(from) {
+                Some("*") => Some("*"),
+                _ => named(&lanes, from).map(|lane| lane.id.as_str()),
+            };
+            let (Some(to_id), Some(from_id)) = (to_id, from_id) else {
+                let unknown = if to_id.is_none() {
+                    transition.get("to")
+                } else {
+                    from
+                };
+                self.warnings.push(&text!(
+                    "Transition references unknown column \"{columnName}\". Skipped.",
+                    columnName = shown(unknown),
+                ));
+                continue;
+            };
+            let connection = self.context.connection;
+            connection.execute(
+                "DELETE FROM swimlane_transitions WHERE from_swimlane_id = ? AND to_swimlane_id = ?",
+                [from_id, to_id],
+            )?;
+            for (order, name) in (0_i64..).zip(list(transition.get("actions")).into_iter().flatten()) {
+                let mut same_name = actions.iter().rev();
+                let Some(action) = same_name.find(|action| Some(action.name.as_str()) == name.as_str())
+                else {
+                    self.warnings.push(&text!(
+                        "Transition references unknown action \"{actionName}\". Skipped.",
+                        actionName = shown(Some(name)),
+                    ));
+                    continue;
+                };
+                connection.execute(
+                    "INSERT INTO swimlane_transitions (id, from_swimlane_id, to_swimlane_id, action_id, execution_order) VALUES (?, ?, ?, ?, ?)",
+                    (self.context.stamps.new_id(), from_id, to_id, &action.id, order),
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn write_plan_exit_targets(&mut self) -> Result<(), RepositoryError> {
+        let lanes = self.swimlanes.list()?;
+        for column in &self.columns {
+            let Some(lane) = named(&lanes, column.get("name")) else {
+                continue;
+            };
+            let target_name = column.get("planExitTarget");
+            let target = named(&lanes, target_name.filter(|name| is_truthy(Some(name))));
+            if is_truthy(target_name) {
+                if target.is_none() {
+                    self.warnings.push(&text!(
+                        "planExitTarget references unknown column \"{columnName}\". Cleared.",
+                        columnName = shown(target_name),
+                    ));
+                }
+            } else if !self.is_reset(&lane.id, "planExitTarget") {
+                continue;
+            }
+            self.swimlanes.update(SwimlaneUpdateInput {
+                plan_exit_target_id: Some(target.map(|target| target.id.clone())),
+                ..no_change(&lane.id)
+            })?;
+        }
+        Ok(())
+    }
+}
+
+/// `SQLite`'s own words for the row that the original tries to write.
+fn missing(column: &str) -> RepositoryError {
+    RepositoryError::Failed(format!("NOT NULL constraint failed: actions.{column}"))
+}
+
+/// The column with this name. The last one, if there are two.
+fn named<'lanes>(lanes: &'lanes [Swimlane], name: Option<&Value>) -> Option<&'lanes Swimlane> {
+    let name = text(name)?;
+    lanes.iter().rev().find(|lane| lane.name == name)
+}
+
+/// The column's first message. A Condition that cannot be read leaves the one the column has.
+fn first_message_of(
+    column: &Values,
+    lane: Option<&Swimlane>,
+    priority_levels: &[PriorityLevel],
+    warnings: &mut Warnings,
+) -> FirstMessageFields {
+    if column.contains_key("role") {
+        return FirstMessageFields::default();
+    }
+    let automations = column.get("automations");
+    let read = read_first_message_config(automations, priority_levels, DEFAULT_SPAWN_PROMPT_TEMPLATE);
+    let Some(problem) = read.condition_problem else {
+        return read.fields;
+    };
+    let column_name = shown(column.get("name"));
+    let warning: Text = match problem {
+        FirstMessageConditionProblem::FilterShape => text!(
+            "In \"{columnName}\", its first message has a filter that is not {shape}. Kept the column's current first message Condition.",
+            columnName = column_name,
+            shape = BOARD_FILTER_SHAPE,
+        ),
+        FirstMessageConditionProblem::UnknownPriorities { priorities } => text!(
+            "In \"{columnName}\", its first message has a filter priority {priorities} that is not one of this project's priority levels. Kept the column's current first message Condition.",
+            columnName = column_name,
+            priorities = quoted(priorities.iter()),
+        ),
+        FirstMessageConditionProblem::ConditionNotText => text!(
+            "In \"{columnName}\", its first message has a condition that is not text. Kept the column's current first message Condition.",
+            columnName = column_name,
+        ),
+    };
+    warnings.push(&warning);
+    let current = lane.map(FirstMessageFields::from).unwrap_or_default();
+    FirstMessageFields {
+        first_message_enabled: read.fields.first_message_enabled,
+        first_message: read.fields.first_message,
+        ..current
+    }
+}
+
+/// What a column's fields become: the file's value, or else what the column has. A new column, and a field that
+/// is reset, have the default in its place.
+struct ColumnFields<'a> {
+    column: &'a Values,
+    lane: Option<&'a Swimlane>,
+    resets: Option<&'a HashSet<String>>,
+}
+
+impl ColumnFields<'_> {
+    fn role(&self) -> Option<SwimlaneRole> {
+        SwimlaneRole::normalize(self.column.get("role")?)
+    }
+
+    fn kept(&self, key: &str) -> Option<&Swimlane> {
+        self.lane
+            .filter(|_| !self.resets.is_some_and(|resets| resets.contains(key)))
+    }
+
+    fn text(&self, key: &str, current: impl Fn(&Swimlane) -> Option<String>) -> Option<String> {
+        if let Some(value) = text(self.column.get(key)) {
+            return Some(value.to_owned());
+        }
+        match self.kept(key) {
+            Some(lane) => current(lane),
+            None => text(column_field_default(key).as_ref()).map(str::to_owned),
+        }
+    }
+
+    fn flag(&self, key: &str, current: impl Fn(&Swimlane) -> bool) -> bool {
+        let value = self.column.get(key);
+        if !is_nothing(value) {
+            return is_truthy(value);
+        }
+        self.kept(key)
+            .map_or_else(|| is_truthy(column_field_default(key).as_ref()), current)
+    }
+
+    fn description(&self) -> Option<String> {
+        self.text("description", |lane| lane.description.clone())
+    }
+
+    fn color(&self) -> Option<String> {
+        self.text("color", |lane| Some(lane.color.clone()))
+    }
+
+    fn icon(&self) -> Option<String> {
+        self.text("icon", |lane| lane.icon.clone())
+    }
+
+    fn is_archived(&self) -> bool {
+        match self.role() {
+            Some(role) => role == SwimlaneRole::Done,
+            None => self.flag("archived", |lane| lane.is_archived),
+        }
+    }
+
+    /// The value of a field that To Do and Done do not have.
+    fn custom(&self, key: &str, current: impl Fn(&Swimlane) -> Option<String>) -> Option<String> {
+        self.role().is_none().then(|| self.text(key, current)).flatten()
+    }
+
+    fn permission_mode(&self) -> Option<OrUnknown<PermissionMode>> {
+        let current = |lane: &Swimlane| lane.permission_mode.as_ref().map(|mode| mode.as_str().to_owned());
+        self.custom("permissionMode", current)
+            .map(|mode| OrUnknown::from_text(&mode))
+    }
+
+    fn auto_spawn(&self) -> bool {
+        self.role().is_none() && self.flag("autoSpawn", |lane| lane.auto_spawn)
+    }
+
+    fn agent_override(&self) -> Option<String> {
+        self.custom("agentOverride", |lane| lane.agent_override.clone())
+    }
+
+    fn model_override(&self) -> Option<String> {
+        self.custom("modelOverride", |lane| lane.model_override.clone())
+    }
+
+    fn effort_override(&self) -> Option<String> {
+        self.custom("effortOverride", |lane| lane.effort_override.clone())
+    }
+
+    fn handoff_context(&self) -> bool {
+        self.flag("handoffContext", |lane| lane.handoff_context)
+    }
+
+    fn session_target(&self) -> OrUnknown<SessionTarget> {
+        let current = |lane: &Swimlane| Some(lane.session_target.as_str().to_owned());
+        self.custom("sessionTarget", current)
+            .map_or(SessionTarget::Main.into(), |target| OrUnknown::from_text(&target))
+    }
+
+    fn session_spawn_strategy(&self) -> OrUnknown<SessionSpawnStrategy> {
+        let current = |lane: &Swimlane| Some(lane.session_spawn_strategy.as_str().to_owned());
+        self.custom("sessionSpawnStrategy", current)
+            .map_or(SessionSpawnStrategy::CreateOrResume.into(), |strategy| {
+                OrUnknown::from_text(&strategy)
+            })
+    }
+
+    /// A column whose file does not say `automatic` asks the user, whatever it did before.
+    fn plan_approval(&self) -> OrUnknown<PlanApproval> {
+        let is_automatic = text(self.column.get("planApproval")) == Some(PlanApproval::Automatic.as_str());
+        if is_automatic && self.role().is_none() {
+            PlanApproval::Automatic.into()
+        } else {
+            PlanApproval::Manual.into()
+        }
+    }
+
+    /// A column whose file gives no number has no limit, whatever it had before.
+    fn max_agents(&self) -> Option<Number> {
+        let max_agents = self.column.get("maxAgents")?.as_f64()?;
+        (max_agents >= 1.0 && self.role().is_none()).then(|| Number::new(max_agents.floor()))
+    }
+
+    fn name(&self) -> String {
+        text(self.column.get("name")).unwrap_or_default().to_owned()
+    }
+
+    fn update(&self, id: &str, position: Number, first_message: FirstMessageFields) -> SwimlaneUpdateInput {
+        SwimlaneUpdateInput {
+            name: Some(self.name()),
+            description: Some(self.description()),
+            color: self.color(),
+            icon: Some(self.icon()),
+            position: Some(position),
+            is_archived: Some(self.is_archived()),
+            is_ghost: Some(false),
+            permission_mode: Some(self.permission_mode()),
+            auto_spawn: Some(self.auto_spawn()),
+            agent_override: Some(self.agent_override()),
+            model_override: Some(self.model_override()),
+            effort_override: Some(self.effort_override()),
+            handoff_context: Some(self.handoff_context()),
+            session_target: Some(self.session_target()),
+            session_spawn_strategy: Some(self.session_spawn_strategy()),
+            plan_approval: Some(self.plan_approval()),
+            max_agents: Some(self.max_agents()),
+            first_message_enabled: Some(first_message.first_message_enabled),
+            first_message: Some(first_message.first_message),
+            first_message_filter: Some(first_message.first_message_filter),
+            first_message_condition: Some(first_message.first_message_condition),
+            ..no_change(id)
+        }
+    }
+
+    fn create(&self, first_message: FirstMessageFields) -> SwimlaneCreateInput {
+        SwimlaneCreateInput {
+            name: self.name(),
+            description: Some(self.description()),
+            color: self.color(),
+            icon: Some(self.icon()),
+            permission_mode: Some(self.permission_mode()),
+            auto_spawn: Some(self.auto_spawn()),
+            auto_command: Some(None),
+            auto_command_mode: Some(AutoCommandMode::Immediate.into()),
+            first_message_enabled: Some(first_message.first_message_enabled),
+            first_message: Some(first_message.first_message),
+            first_message_filter: Some(first_message.first_message_filter),
+            first_message_condition: Some(first_message.first_message_condition),
+            plan_exit_target_id: None,
+            plan_approval: Some(self.plan_approval()),
+            agent_override: Some(self.agent_override()),
+            model_override: Some(self.model_override()),
+            effort_override: Some(self.effort_override()),
+            handoff_context: Some(self.handoff_context()),
+            session_target: Some(self.session_target()),
+            session_spawn_strategy: Some(self.session_spawn_strategy()),
+            max_agents: Some(self.max_agents()),
+            is_archived: Some(self.is_archived()),
+        }
+    }
+}
+
+/// An update of the column that changes nothing.
+fn no_change(id: &str) -> SwimlaneUpdateInput {
+    SwimlaneUpdateInput {
+        id: id.to_owned(),
+        plan_exit_target_id: None,
+        name: None,
+        description: None,
+        color: None,
+        icon: None,
+        position: None,
+        is_archived: None,
+        is_ghost: None,
+        permission_mode: None,
+        auto_spawn: None,
+        auto_command: None,
+        auto_command_mode: None,
+        first_message_enabled: None,
+        first_message: None,
+        first_message_filter: None,
+        first_message_condition: None,
+        plan_approval: None,
+        agent_override: None,
+        model_override: None,
+        effort_override: None,
+        handoff_context: None,
+        session_target: None,
+        session_spawn_strategy: None,
+        max_agents: None,
+    }
+}

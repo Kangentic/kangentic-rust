@@ -17,6 +17,7 @@ use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 
+use super::board::is_truthy;
 use super::values::{self, Values, pick_overridable_subset, platform_defaults};
 use super::{AppPaths, WriteFailureNotices};
 use crate::disk::{Disk, DiskError, FileStamp, Syscall};
@@ -526,17 +527,6 @@ impl Inner {
 /// The project's settings, unless others took their place.
 fn current<'state>(state: &'state mut State, key: &Path, entry: u64) -> Option<&'state mut ProjectSettings> {
     state.projects.get_mut(key).filter(|known| known.entry == entry)
-}
-
-/// What `if (value)` asks.
-fn is_truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(on)) => *on,
-        Some(Value::Number(number)) => number.as_f64().is_some_and(|number| number != 0.0),
-        Some(Value::String(text)) => !text.is_empty(),
-        Some(Value::Array(_) | Value::Object(_)) => true,
-    }
 }
 
 #[cfg(test)]

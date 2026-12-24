@@ -1,0 +1,216 @@
+//! Repeats the lists of steps in `fixtures/record/board-database.ts`, and one column's automations.
+
+use std::cell::Cell;
+use std::collections::BTreeMap;
+
+use kangentic_database::{Stamps, project_in_memory};
+use kangentic_i18n::Text;
+use kangentic_port_fixtures::load;
+use rusqlite::Connection;
+use rusqlite::types::ValueRef;
+use serde_json::{Value, json};
+
+use super::apply::{ApplyContext, ColumnFieldResets, apply_board_config};
+use super::automations::{AutomationReading, holds_unreadable_automations, plan_column_automations};
+use super::columns::BoardLanes;
+use super::priorities::{PriorityLevel, board_priority_levels};
+use super::split::split_board_config;
+use crate::config::Values;
+use crate::databases::SoftDatabase;
+use crate::fakes::{Quitting, Reports};
+
+const CRATE: &str = env!("CARGO_MANIFEST_DIR");
+const TABLES: [&str; 4] = [
+    "swimlanes",
+    "column_automations",
+    "actions",
+    "swimlane_transitions",
+];
+
+/// `uniqueName`, which another crate ports.
+pub(crate) fn unique_name(base: &str, taken: &[String]) -> String {
+    let is_taken = |name: &String| {
+        taken
+            .iter()
+            .any(|other| other.to_lowercase() == name.to_lowercase())
+    };
+    let numbered = (2..).map(|number| format!("{base} {number}"));
+    let mut names = std::iter::once(base.to_owned()).chain(numbered);
+    names.find(|name| !is_taken(name)).unwrap()
+}
+
+/// The recording's clock, which stands still, and its ids, which count up from 1.
+#[derive(Default)]
+pub(crate) struct CountedStamps(Cell<u32>);
+
+impl Stamps for CountedStamps {
+    fn now(&self) -> String {
+        "2026-12-23T09:08:07.654Z".to_owned()
+    }
+
+    fn new_id(&self) -> String {
+        self.0.set(self.0.get() + 1);
+        format!("00000000-0000-4000-8000-{:012}", self.0.get())
+    }
+}
+
+/// The same value with every key in order. A type of the port has an order of its own for a row's fields.
+fn sorted(value: Value) -> Value {
+    match value {
+        Value::Array(items) => items.into_iter().map(sorted).collect(),
+        Value::Object(members) => {
+            let members: BTreeMap<_, _> = members
+                .into_iter()
+                .map(|(key, value)| (key, sorted(value)))
+                .collect();
+            Value::from_iter(members)
+        }
+        value => value,
+    }
+}
+
+#[test]
+fn reads_a_columns_automations() {
+    let levels = ["None", "Low", "High"].map(|level| PriorityLevel(level.to_owned()));
+    for case in load(CRATE, "board-column-automations") {
+        let version: Value = case.argument(1);
+        let reading = AutomationReading {
+            format_version: Some(&version),
+            priority_levels: &levels,
+            translate: Text::english,
+            unique_name: &unique_name,
+        };
+        let column: Value = case.argument(0);
+        let plan = plan_column_automations(column.as_object().unwrap(), reading);
+        let columns = json!([null, column]);
+        case.assert_returns(&(
+            plan.keep_existing,
+            plan.warnings,
+            sorted(json!(plan.rows)),
+            holds_unreadable_automations(Some(&columns), reading),
+        ));
+    }
+}
+
+type Tables = Vec<BTreeMap<i64, Values>>;
+
+fn tables(connection: &Connection) -> Tables {
+    TABLES.map(|table| rows(connection, table)).into()
+}
+
+fn rows(connection: &Connection, table: &str) -> BTreeMap<i64, Values> {
+    let sql = format!("SELECT rowid, * FROM {table}");
+    let mut statement = connection.prepare(&sql).unwrap();
+    let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
+    let rows = statement.query_map([], |row| {
+        let mut values = Values::new();
+        for (index, column) in columns.iter().enumerate().skip(1) {
+            let value = match row.get_ref(index)? {
+                ValueRef::Null => Value::Null,
+                ValueRef::Integer(number) => json!(number),
+                ValueRef::Real(number) => json!(number),
+                ValueRef::Text(text) => json!(std::str::from_utf8(text).unwrap()),
+                ValueRef::Blob(bytes) => json!(bytes),
+            };
+            values.insert(column.clone(), value);
+        }
+        if table == "column_automations" {
+            let config: Value = serde_json::from_str(values["config_json"].as_str().unwrap()).unwrap();
+            values.insert("config_json".to_owned(), sorted(config));
+        }
+        Ok((row.get(0)?, values))
+    });
+    rows.unwrap().map(Result::unwrap).collect()
+}
+
+/// The same as `changes` of the recording.
+fn changes(before: &Tables, after: &Tables) -> Value {
+    let mut changed = Values::new();
+    for (table, (before, after)) in TABLES.iter().zip(before.iter().zip(after)) {
+        let mut numbers: Vec<&i64> = before.keys().chain(after.keys()).collect();
+        numbers.sort_unstable();
+        numbers.dedup();
+        let mut list = Vec::new();
+        for number in numbers {
+            let was = before.get(number);
+            let Some(is) = after.get(number) else {
+                list.push(json!([number, null, []]));
+                continue;
+            };
+            if was == Some(is) {
+                continue;
+            }
+            let old = |column: &String| was.and_then(|was| was.get(column));
+            // The recording compares the JSON of a row's configuration by identity, so it always has it.
+            let is_new = |column: &String, value: &Value| {
+                !value.is_null() && (old(column) != Some(value) || value.is_object())
+            };
+            let values: Values = is
+                .iter()
+                .filter(|(column, value)| is_new(column, value))
+                .map(|(column, value)| (column.clone(), value.clone()))
+                .collect();
+            let cleared: Vec<&String> = is
+                .iter()
+                .filter(|(column, value)| value.is_null() && old(column).is_some_and(|old| !old.is_null()))
+                .map(|(column, _)| column)
+                .collect();
+            list.push(json!([number, values, cleared]));
+        }
+        if !list.is_empty() {
+            changed.insert((*table).to_owned(), list.into());
+        }
+    }
+    changed.into()
+}
+
+#[test]
+fn leaves_the_same_board_and_the_same_files() {
+    for case in load(CRATE, "board-database") {
+        let stamps = CountedStamps::default();
+        let connection = project_in_memory(&stamps).unwrap();
+        let (reports, quitting) = (Reports::default(), Quitting::default());
+        let log = SoftDatabase::new(std::sync::Arc::new(reports), std::sync::Arc::new(quitting));
+        let mut levels = board_priority_levels(None, "p");
+        let mut answers = Vec::new();
+        for step in case.argument::<Vec<Vec<Value>>>(0) {
+            let texts = || step[1..].iter().map(|value| value.as_str().unwrap().to_owned());
+            let values = |index: usize| step.get(index).and_then(Value::as_object);
+            match step[0].as_str().unwrap() {
+                "sql" => {
+                    for sql in texts() {
+                        connection.execute_batch(&sql).unwrap();
+                    }
+                }
+                "levels" => levels = texts().map(PriorityLevel).collect(),
+                "split" => {
+                    let board = BoardLanes::read(&connection, &stamps, &log, levels.clone()).unwrap();
+                    let split = split_board_config(&board, values(1), values(2), "me");
+                    answers.push(json!([split.team, split.local_columns]));
+                }
+                "apply" => {
+                    let before = tables(&connection);
+                    let context = ApplyContext {
+                        connection: &connection,
+                        stamps: &stamps,
+                        log: &log,
+                        priority_levels: &levels,
+                        translate: Text::english,
+                        unique_name: &unique_name,
+                    };
+                    let resets: ColumnFieldResets = step
+                        .get(2)
+                        .map(|resets| serde_json::from_value(resets.clone()).unwrap())
+                        .unwrap_or_default();
+                    let answer = match apply_board_config(&context, values(1).unwrap().clone(), &resets) {
+                        Ok(applied) => json!([applied.is_applied, applied.warnings]),
+                        Err(_) => json!("failed"),
+                    };
+                    answers.push(json!([answer, changes(&before, &tables(&connection))]));
+                }
+                step => panic!("no step {step}"),
+            }
+        }
+        case.assert_returns(&answers);
+    }
+}
