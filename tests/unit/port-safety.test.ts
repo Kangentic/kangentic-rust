@@ -40,6 +40,18 @@ describe('port-safety', () => {
     expect(found('// runs-here:\n#[test]\nfn own() { Command::new(exe).spawn(); }')).toEqual(['own']);
   });
 
+  it('finds a test that listens on every network address, itself or through a helper', () => {
+    expect(found('#[tokio::test]\nasync fn all() { for address in ["::", "0.0.0.0"] { Session::start(address).await; } }')).toEqual(['all']);
+    expect(found('fn open() { TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)); }\nfn both() { open(); }\n#[test]\nfn helped() { both(); }')).toEqual(['helped']);
+    expect(found('#[test]\n#[ignore = "needs the VM"]\nfn all() { bind("0.0.0.0:80"); }')).toEqual([]);
+  });
+
+  it('leaves loopback, a split path and a server that may listen everywhere alone', () => {
+    expect(found('#[test]\nfn here() { TcpListener::bind("127.0.0.1:0"); }')).toEqual([]);
+    expect(found('fn parts(name: &str) { name.split("::"); }\n#[test]\nfn splits() { parts("a::b"); }')).toEqual([]);
+    expect(found('fn listen() { bind(Ipv6Addr::UNSPECIFIED); }\nimpl Server { fn start() { listen(); } }\n#[test]\nfn serves() { Server::start("127.0.0.1"); }')).toEqual([]);
+  });
+
   it('does not read comments, strings or characters as code', () => {
     expect(found('#[test]\nfn text() { let a = "Command::new(x) {"; let b = r#"}"Command::new(y)"#; let c = \'{\'; /* Command::new(z) /* } */ */ }')).toEqual([]);
     const text = "let a: &'static str = \"\\\"{\"; // }\nlet b = '\\'';";

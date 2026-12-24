@@ -281,6 +281,7 @@ async fn close_drops_every_connection_and_stops_listening() {
 
 /// An agent on this computer dials 127.0.0.1, also when the server listens on every IPv6 address.
 #[tokio::test]
+#[ignore = "needs the VM: Windows opens a firewall prompt for a program that listens on every address"]
 async fn listening_on_every_address_includes_loopback() {
     for bind_address in ["::", "0.0.0.0", ""] {
         let session = Session::start(bind_address).await;
