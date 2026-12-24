@@ -10,7 +10,7 @@ use kangentic_shared_types::AgentCapabilities;
 use super::adapter::KimiAdapter;
 use super::config_toml::KimiCodeConfig;
 use crate::blocking;
-use crate::help::help_text;
+use crate::cli::help_text;
 
 /// `helpTextHasModelFlag(helpText)`
 #[must_use]

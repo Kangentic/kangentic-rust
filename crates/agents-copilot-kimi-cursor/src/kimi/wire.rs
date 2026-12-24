@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::config_toml::KimiModelEntry;
 use crate::SessionReading;
+use crate::events::event;
 use crate::json::{Record, filled_text, is_true, number, object, parse, parse_record, text};
 use crate::text::{first_units, lines};
 
@@ -42,28 +43,6 @@ struct UsageCapture {
     window: SessionUsagePatchContextWindow,
     model_id: Option<String>,
     model_display_name: Option<String>,
-}
-
-fn event(ts: Number, kind: EventType) -> SessionEvent {
-    SessionEvent {
-        ts,
-        r#type: kind.into(),
-        tool: None,
-        detail: None,
-        tool_id: None,
-        subagent_id: None,
-        plan_mode: None,
-        no_activity_hold: None,
-        expires_after_ms: None,
-        urls: None,
-        urls_title: None,
-        urls_missing: None,
-        launches_subagent: None,
-        wait_kind: None,
-        cost_usd: None,
-        input_tokens: None,
-        output_tokens: None,
-    }
 }
 
 fn event_with(ts: Number, kind: EventType, detail: impl Into<String>) -> SessionEvent {

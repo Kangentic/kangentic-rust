@@ -1,6 +1,9 @@
 //! Checks on text that JavaScript makes in passing.
 
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::shared::paths::quote_multiline_arg;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::utils::is_unix_like_shell;
 
 /// `text.split(/\r?\n/)`
 pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
@@ -34,6 +37,16 @@ pub(crate) fn first_units(text: &str, units: usize) -> String {
     let has_half = kept.len() < text.len() && js::length(kept) < units;
     let half = if has_half { "\u{fffd}" } else { "" };
     format!("{kept}{half}")
+}
+
+/// A prompt as one argument. A shell of Windows cannot be trusted with a double quote inside one.
+pub(crate) fn prompt_argument(prompt: &str, shell: Option<&str>, platform: Platform) -> String {
+    let swaps_quotes = filled(shell).map_or(platform.is_windows(), |shell| !is_unix_like_shell(shell));
+    if swaps_quotes {
+        quote_multiline_arg(&prompt.replace('"', "'"), shell, platform)
+    } else {
+        quote_multiline_arg(prompt, shell, platform)
+    }
 }
 
 #[cfg(test)]

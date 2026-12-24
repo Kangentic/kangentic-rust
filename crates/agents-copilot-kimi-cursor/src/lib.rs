@@ -10,9 +10,11 @@
 //! for blocking work, and the async functions here do so themselves.
 
 mod adapter;
+mod cli;
 pub mod copilot;
+pub mod cursor;
+mod events;
 mod folders;
-mod help;
 mod json;
 pub mod kimi;
 mod machine;
