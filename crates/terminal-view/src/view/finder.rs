@@ -43,6 +43,10 @@ impl Finder {
         self.marks.clear();
     }
 
+    pub(super) fn had_marks_on_dropped(&self, content: &Content, before: u64) -> bool {
+        self.marks.were_on_dropped(content, before)
+    }
+
     pub(super) fn drop_alternate_marks(&mut self, content: &Content) {
         self.marks.drop_alternate(content);
     }
@@ -100,8 +104,8 @@ impl View {
     fn find_and_select(&mut self, term: &str, is_older: bool, scrolls: bool) {
         let content = self.terminal.content();
         self.finder.is_open = true;
-        let had_marks = !self.finder.marks.is_empty();
         self.finder.marks.follow(content);
+        let had_marks = !self.finder.marks.is_empty();
         if term.is_empty() {
             self.finder.drop_results();
             self.clear_selection();

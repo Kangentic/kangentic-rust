@@ -156,6 +156,16 @@ impl Marks {
             .collect()
     }
 
+    /// Whether one of the lines dropped from the top since `before` had a mark.
+    pub(super) fn were_on_dropped(&self, content: &Content, before: u64) -> bool {
+        let dropped = before as i64..content.buffer().trimmed as i64;
+        self.placed.values().any(|placed| {
+            !placed.mark.is_stale
+                && placed.on_alternate == content.is_alternate()
+                && dropped.contains(&placed.line)
+        })
+    }
+
     /// Takes in how many lines were dropped from the top, with the marks on them.
     pub(super) fn follow(&mut self, content: &Content) {
         self.trimmed[0] = content.normal_buffer().trimmed as i64;

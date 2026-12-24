@@ -486,9 +486,14 @@ impl View {
     /// Moves the selection up with the lines that were dropped from the top.
     fn follow_trim(&mut self) {
         let trimmed = self.content().buffer().trimmed;
-        let count = trimmed.saturating_sub(self.trimmed);
+        let before = self.trimmed;
+        let count = trimmed.saturating_sub(before);
         self.trimmed = trimmed;
         if count > 0 {
+            // As in xterm, a mark that goes counts as new content, so a link is looked up again.
+            if self.finder.had_marks_on_dropped(self.terminal.content(), before) {
+                self.refresh_all();
+            }
             self.selection.trim(i32::try_from(count).unwrap_or(i32::MAX));
             self.redraw_marks();
         }

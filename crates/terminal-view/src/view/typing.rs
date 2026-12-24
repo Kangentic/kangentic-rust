@@ -161,6 +161,11 @@ impl View {
             if is_reported {
                 self.report_focus();
             }
+            if self.is_cursor_started {
+                // Only the colors change, so a link is not looked up again.
+                self.redraw_marks();
+                return;
+            }
             self.start_cursor();
         } else {
             self.effects.push(Effect::SetText(String::new()));
