@@ -5,10 +5,12 @@
 
 use std::io;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::text_decoder::Utf8Decoder;
+use kangentic_core_link::TerminalOutput;
 use kangentic_remote_link::error::RemoteError;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Instant, sleep_until};
@@ -125,8 +127,23 @@ impl LastOutput {
 pub(super) trait TerminalListener {
     fn printed(&self, text: &str);
     fn input_failed(&self, error: &io::Error);
+    /// Where windows read it. No more is read while one of them is too far behind.
+    fn windows(&self) -> Option<Arc<TerminalOutput>> {
+        None
+    }
     /// The last call.
     fn exited(&self, exit: TerminalExit);
+}
+
+/// The next output, once no window is too far behind. Dropping it unfinished loses nothing.
+async fn next_output(
+    output: &mut mpsc::Receiver<Vec<u8>>,
+    windows: Option<Arc<TerminalOutput>>,
+) -> Option<Vec<u8>> {
+    if let Some(windows) = windows {
+        windows.room().await;
+    }
+    output.recv().await
 }
 
 /// Passes a terminal's news on until it has ended.
@@ -152,6 +169,7 @@ pub(super) async fn follow_terminal(
             break exit;
         }
         let waits = *is_paused.borrow_and_update() && exit.is_none();
+        let windows = listener.windows().filter(|_| exit.is_none());
         let until = exit.map_or_else(Instant::now, |(_, until)| until);
         tokio::select! {
             biased;
@@ -167,7 +185,7 @@ pub(super) async fn follow_terminal(
                 }
             }
             changed = is_paused.changed(), if can_pause => can_pause = changed.is_ok(),
-            chunk = output.recv(), if !has_ended && !waits => match chunk {
+            chunk = next_output(&mut output, windows), if !has_ended && !waits => match chunk {
                 Some(bytes) => {
                     if let (Some((_, until)), LastOutput::Quiet(wait)) = (&mut exit, last_output) {
                         *until = Instant::now() + wait;

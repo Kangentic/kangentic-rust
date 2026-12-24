@@ -1,0 +1,113 @@
+//! What a window on this computer joins. The windows themselves are in the tests of the entry.
+
+use kangentic_core_link::{Claim, Role, TerminalOutput, claim};
+use kangentic_run_guard::RunGuard;
+use tempfile::TempDir;
+
+use super::*;
+use crate::core::windows::TerminalSnapshot;
+use crate::spawn::testing::on_local_set;
+
+/// A rig whose terminals windows can join. The claim and the folder live as long as the test.
+fn shown_rig() -> (Rig, Claim, TempDir) {
+    let folder = tempfile::tempdir().unwrap();
+    let claim = claim(&RunGuard::new(folder.path()).unwrap(), Role::Terminals).unwrap();
+    let rig = rig_with(Setup {
+        windows: Some(claim.terminals()),
+        ..Setup::default()
+    });
+    (rig, claim, folder)
+}
+
+impl Rig {
+    fn output(&self, session_id: &str) -> Arc<TerminalOutput> {
+        let session = self.core.session(session_id).unwrap();
+        Arc::clone(&session.shown.as_ref().unwrap().output)
+    }
+
+    async fn snapshot(&self) -> TerminalSnapshot {
+        self.handle.snapshot("session-1", false).await.unwrap()
+    }
+}
+
+fn print_bytes(terminal: &FakeTerminal, bytes: &[u8]) {
+    let output = terminal.output.borrow();
+    output.as_ref().unwrap().try_send(bytes.to_vec()).unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_snapshot_names_the_first_byte_it_does_not_have() {
+    on_local_set(async {
+        let (rig, _claim, _folder) = shown_rig();
+        let terminal = rig.spawn(json!({})).await;
+        assert_eq!(rig.snapshot().await.place.unwrap().offset, 0);
+
+        // Half of a character is in neither the scrollback nor the output yet.
+        print_bytes(&terminal, b"caf\xc3");
+        settle().await;
+        let first = rig.snapshot().await;
+        assert!(first.data.ends_with("caf"), "{:?}", first.data);
+        assert_eq!(first.place.unwrap().offset, 3);
+
+        print_bytes(&terminal, b"\xa9 noir");
+        settle().await;
+        let output = rig.output("session-1");
+        assert_eq!(output.held(), (0, "caf\u{e9} noir".as_bytes().to_vec()));
+        let second = rig.snapshot().await;
+        assert!(second.data.ends_with("caf\u{e9} noir"), "{:?}", second.data);
+        assert_eq!(second.place.unwrap().offset, 10);
+        assert_eq!(second.place.unwrap().terminal, first.place.unwrap().terminal);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_reaches_the_windows_also_after_the_exit() {
+    on_local_set(async {
+        let (rig, _claim, _folder) = shown_rig();
+        let terminal = rig.spawn(json!({})).await;
+        rig.feed(&terminal, "\x1b[?1049hstuck").await;
+        rig.exit(&terminal, 0).await;
+        let before = rig.output("session-1").held().1;
+        let reset =
+            json!({ "type": "resetTerminalModes", "sessionId": "session-1", "keepInputModes": false });
+        rig.command(reset).await;
+        let after = rig.output("session-1").held().1;
+        let codes = String::from_utf8(after[before.len()..].to_vec()).unwrap();
+        assert!(codes.starts_with("\x1b[?1049l"), "{codes:?}");
+        assert!(rig.raw_scrollback("session-1").await.ends_with(&codes));
+        assert_eq!(
+            rig.snapshot().await.place.unwrap().offset,
+            u64::try_from(after.len()).unwrap()
+        );
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_session_that_starts_again_has_a_terminal_of_its_own() {
+    on_local_set(async {
+        let (rig, _claim, _folder) = shown_rig();
+        assert_eq!(
+            rig.snapshot().await,
+            TerminalSnapshot {
+                data: String::new(),
+                place: None
+            }
+        );
+        let first = rig.spawn(json!({})).await;
+        rig.feed(&first, "one").await;
+        let before = rig.snapshot().await.place.unwrap();
+        rig.exit(&first, 0).await;
+        let second = rig.spawn(json!({ "ptyId": 2 })).await;
+        rig.feed(&second, "two").await;
+        let after = rig.snapshot().await.place.unwrap();
+        assert_ne!(after.terminal, before.terminal);
+        assert_eq!(rig.output("session-1").held(), (0, b"two".to_vec()));
+
+        rig.command(json!({ "type": "removeSession", "sessionId": "session-1" }))
+            .await;
+        assert_eq!(rig.snapshot().await.place, None);
+    })
+    .await;
+}

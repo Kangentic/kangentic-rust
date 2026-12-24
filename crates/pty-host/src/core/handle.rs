@@ -19,9 +19,15 @@ use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::LocalSet;
 
+use super::windows::TerminalSnapshot;
 use super::{Core, CoreParts, Mirror};
 use crate::lock;
 use crate::protocol::{HostCommand, HostRequest};
+
+/// The name of the thread, which its panics are told by.
+pub(crate) const CORE_THREAD: &str = "kangentic-pty-host";
+/// How long a count of the programs may take, on a thread that is held up.
+const COUNT_WAIT: Duration = Duration::from_secs(1);
 
 /// Takes an answer, on the thread of the core.
 pub type SendReply = Box<dyn FnOnce(Answer) + Send>;
@@ -38,6 +44,12 @@ enum Call {
         number: u64,
         input: PortInput,
     },
+    Snapshot {
+        session_id: String,
+        settle: bool,
+        reply: oneshot::Sender<TerminalSnapshot>,
+    },
+    LiveChildCount(std::sync::mpsc::Sender<usize>),
     RemoteActivity(String, ActivityState),
     RemoteSessionEnded(String),
     FinalizeTranscripts,
@@ -82,6 +94,18 @@ async fn answer_calls<G: Grid + 'static>(
                 number,
                 input,
             } => core.on_port_input(renderer_id, number, input),
+            Call::Snapshot {
+                session_id,
+                settle,
+                reply,
+            } => {
+                let core = Rc::clone(&core);
+                tokio::task::spawn_local(async move {
+                    // A window that is gone needs none.
+                    let _ = reply.send(core.snapshot(&session_id, settle).await);
+                });
+            }
+            Call::LiveChildCount(reply) => drop(reply.send(core.live_child_count())),
             Call::RemoteActivity(session_id, activity) => core.note_remote_activity(&session_id, activity),
             Call::RemoteSessionEnded(session_id) => core.note_session_gone(&session_id),
             Call::FinalizeTranscripts => core.finalize_transcripts(),
@@ -110,7 +134,7 @@ impl PtyHostCore {
         let (core, calls, queue) = Self::with_queue();
         let mirror = Arc::clone(&core.mirror);
         thread::Builder::new()
-            .name("kangentic-pty-host".to_owned())
+            .name(CORE_THREAD.to_owned())
             .spawn(move || {
                 LocalSet::new().block_on(&runtime, async move {
                     answer_calls(Core::new(build(), mirror), calls, queue).await;
@@ -152,6 +176,34 @@ impl PtyHostCore {
     /// `reply` is called on the core's thread, before anything a started terminal prints is told.
     pub fn request(&self, request: HostRequest, reply: SendReply) {
         self.call(Call::Request(request, reply));
+    }
+
+    /// A session's scrollback, and where a window goes on from it. It is asked for now, and waiting only takes the
+    /// answer. `None` once the core has ended.
+    ///
+    /// With `settle` it waits for the redraw after a resize. The resize goes through the app, so a window asks once
+    /// the app has had an answer from the host that it sent for after the resize, such as to a `ping`.
+    pub fn snapshot(
+        &self,
+        session_id: &str,
+        settle: bool,
+    ) -> impl Future<Output = Option<TerminalSnapshot>> + Send + use<> {
+        let (reply, answered) = oneshot::channel();
+        self.call(Call::Snapshot {
+            session_id: session_id.to_owned(),
+            settle,
+            reply,
+        });
+        async move { answered.await.ok() }
+    }
+
+    /// `liveChildCount`: how many terminals and programs still run. Holds its caller for the answer, so never ask on
+    /// the thread of the core. None when it has ended, or does not answer.
+    #[must_use]
+    pub fn live_child_count(&self) -> usize {
+        let (reply, answered) = std::sync::mpsc::channel();
+        self.call(Call::LiveChildCount(reply));
+        answered.recv_timeout(COUNT_WAIT).unwrap_or_default()
     }
 
     /// `noteRemoteActivity(sessionId, activity)`: a session on an SSH host works or waits.

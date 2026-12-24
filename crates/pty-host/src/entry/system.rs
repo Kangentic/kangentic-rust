@@ -1,0 +1,284 @@
+//! The host on this computer: `initialize(message)` with real terminals, programs and files.
+//!
+//! Nothing here decides anything, and no test runs it. It can start agents and end processes.
+
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::clock::{Clock, SystemClock};
+use kangentic_agent_common::process::SystemProcesses;
+use kangentic_agent_common::shared::child_env::child_process_env;
+use kangentic_agent_common::shared::process_liveness::is_process_alive;
+use kangentic_agent_common::utility_process::event_loop_watchdog::{
+    EventLoopWatchdogOptions, SpanLabels, start_event_loop_watchdog,
+};
+use kangentic_app_config::platform::{AppNapActivity, system_app_nap};
+use kangentic_core_link::LinkError;
+use kangentic_diagnostics::clock::{MeasuringClock, SystemMeasuringClock};
+use kangentic_diagnostics::event_loop_lag::{LagMonitor, SpanRelay};
+use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
+use kangentic_diagnostics::span_layer::SpanTimingLayer;
+use kangentic_pty_output::buffer::grid::Grid;
+use kangentic_pty_output::buffer::headless_frame::GridSize;
+use kangentic_pty_output::process_tag::readers::system::system_reader;
+use kangentic_pty_output::process_tag::readers::tool::SystemTools;
+use kangentic_pty_output::process_tag::reap::TaggedReaper;
+use kangentic_remote_hosts::host_router::ssh_connection;
+use kangentic_remote_link::process::{ProgramEnv, ProgramStarter as SshStarter};
+use kangentic_remote_link::system_programs::SystemPrograms;
+use kangentic_run_guard::RunGuard;
+use kangentic_shared_domain::js;
+use tokio::runtime::Handle;
+use tracing_subscriber::layer::SubscriberExt as _;
+
+use super::log::{HostLog, tell_of_crashes};
+use super::ssh_programs::stop_tree;
+use super::{CoreWiring, HostEnd, HostParts, RemoteParts, run_host};
+use crate::core::agent::TerminalAgent;
+use crate::core::{
+    CoreDeps, CoreParts, ListAll, LoadOrphanApi, PromptDrafts, ReaperSurroundings, TaggedProcesses,
+    TraceTerminal,
+};
+use crate::host_link::Outbox;
+use crate::protocol::{FromHost, HostEvent};
+use crate::spawn::cli_runs::PinRun;
+use crate::spawn::service::SpawnService;
+use crate::spawn::starter::ProgramStarter;
+use crate::spawn::worker_service::WorkerSpawnService;
+use crate::system_terminals::SystemTerminals;
+use crate::transcripts::sink::HostTranscripts;
+use crate::transcripts::store::TranscriptStoreOptions;
+use crate::worker_thread::relay_worker_span;
+
+/// `COALESCE_MS`
+const COALESCE: Duration = Duration::from_millis(250);
+
+/// `agentRegistry.get(name)`
+pub type AgentNamed = Box<dyn Fn(&str) -> Option<Rc<dyn TerminalAgent>>>;
+
+/// What the host takes from the crates of the screens and the agents. It is made on the thread of the core.
+pub struct ScreenParts<G> {
+    pub new_grid: Box<dyn Fn(GridSize) -> G + Send>,
+    pub drafts: Box<dyn PromptDrafts>,
+    pub agent_of: AgentNamed,
+}
+
+/// The host as a program runs it. Call it once in a process, which it logs for from then on. `is_development` is
+/// `__KANGENTIC_DEV__`: with it the host times its work and traces its terminals.
+///
+/// # Errors
+/// As [`run_host`].
+pub async fn run_system_host<G: Grid + 'static>(
+    guard: &RunGuard,
+    is_development: bool,
+    make_screens: impl FnOnce() -> ScreenParts<G> + Send + 'static,
+) -> Result<HostEnd, LinkError> {
+    let outbox = Arc::<Outbox>::default();
+    tell_of_crashes(Arc::clone(&outbox));
+    let timing = is_development.then(|| SpanTimingLayer::new(Arc::clone(LagMonitor::global())));
+    let subscriber = tracing_subscriber::registry()
+        .with(HostLog(Arc::clone(&outbox)))
+        .with(timing);
+    // A program that logs somewhere already keeps doing so.
+    let _ = tracing::subscriber::set_global_default(subscriber);
+    let parts = HostParts {
+        make_core: Box::new(move |wiring| core_parts(wiring, is_development, make_screens())),
+        remote: remote_parts(),
+    };
+    run_host(guard, outbox, parts).await
+}
+
+fn remote_parts() -> RemoteParts {
+    let stop = stop_tree(Arc::new(SystemProcesses), Platform::current(), Handle::current());
+    let programs: Arc<dyn SshStarter> = Arc::new(SystemPrograms::new(stop));
+    let env: ProgramEnv = Arc::new(|| child_process_env([]));
+    RemoteParts {
+        connect_to: ssh_connection(Arc::clone(&programs), Arc::clone(&env)),
+        programs,
+        env,
+    }
+}
+
+fn core_parts<G>(wiring: CoreWiring, is_development: bool, screens: ScreenParts<G>) -> CoreParts<G> {
+    let CoreWiring {
+        init,
+        guard,
+        outbox,
+        emit,
+        errors,
+        terminals,
+    } = wiring;
+    let monitor = Arc::clone(LagMonitor::global());
+    watch_the_thread(&outbox, &monitor);
+    if is_development {
+        tell_of_slow_work(&outbox, &monitor);
+    }
+    let on_slow_span =
+        is_development.then(|| relay_worker_span(Arc::clone(&monitor), slow_spans_to(Arc::clone(&outbox))));
+    let measuring: Arc<dyn MeasuringClock> = Arc::new(SystemMeasuringClock::default());
+    let transcripts = TranscriptStoreOptions {
+        guard,
+        errors: Arc::clone(&errors),
+        monitor: Arc::clone(&monitor),
+        clock: Arc::clone(&measuring),
+    };
+    let starter = ProgramStarter::system(init.main_executable, Arc::clone(&monitor));
+    let own = Arc::clone(&starter.own);
+    let (load_orphan_api, pin_run) = orphan_api();
+    let programs: Rc<dyn SpawnService> = Rc::new(WorkerSpawnService::on_a_thread(
+        Arc::clone(&emit),
+        pin_run,
+        starter,
+        on_slow_span.clone(),
+    ));
+    let agent_of = screens.agent_of;
+    let on_batch = Arc::clone(&outbox);
+    let deps = CoreDeps {
+        platform: Platform::current(),
+        clock: Arc::new(SystemClock),
+        emit,
+        errors,
+        resolve_agent: Box::new(move |_, name| agent_of(name.filter(|name| !name.is_empty())?)),
+        transcripts: Some(Rc::new(HostTranscripts::on_a_thread(transcripts, on_slow_span))),
+        coalesce: COALESCE,
+        terminals: Box::new(SystemTerminals),
+        windows: Some(terminals),
+        own,
+        load_orphan_api: Some(load_orphan_api),
+        list_processes: list_all(&programs),
+        list_before_kill: Some(list_all(&programs)),
+        programs,
+        create_reaper: Some(Box::new(|surroundings| Some(reaper(surroundings)))),
+        batch_started: Arc::new(move |method| on_batch.post(FromHost::BatchStarted(method))),
+        is_alive: Rc::new(|pid| is_process_alive(&SystemProcesses, pid)),
+        own_pids: std::iter::once(std::process::id()).chain(parent_pid()).collect(),
+        monitor,
+        probe: Arc::new(RoundTripProbe::new(Arc::clone(&measuring), is_development)),
+        probe_clock: measuring,
+        trace: is_development.then(|| traces_to(outbox)),
+    };
+    CoreParts {
+        new_grid: screens.new_grid,
+        drafts: screens.drafts,
+        create_app_nap: Some(Box::new(|reporter, on_state_change| {
+            AppNapActivity::new(system_app_nap(), reporter, Some(on_state_change))
+        })),
+        deps,
+    }
+}
+
+/// `startEventLoopWatchdog({ prefix: '[pty-host]' })`, on the thread it is called on.
+fn watch_the_thread(outbox: &Arc<Outbox>, monitor: &Arc<LagMonitor>) {
+    let outbox = Arc::clone(outbox);
+    let options = EventLoopWatchdogOptions {
+        prefix: "[pty-host]".to_owned(),
+        write: Arc::new(move |line| outbox.write_stderr(line.trim_end())),
+        ..EventLoopWatchdogOptions::default()
+    };
+    // It goes on without the value.
+    let _ = start_event_loop_watchdog(options, Arc::clone(monitor) as Arc<dyn SpanLabels>);
+}
+
+fn slow_spans_to(outbox: Arc<Outbox>) -> SpanRelay {
+    Arc::new(move |label, ms| {
+        outbox.post(FromHost::SlowSpan {
+            label: label.to_owned(),
+            ms: js::round(ms),
+        });
+    })
+}
+
+fn tell_of_slow_work(outbox: &Arc<Outbox>, monitor: &Arc<LagMonitor>) {
+    monitor.relay_slow_sync_spans(Some(slow_spans_to(Arc::clone(outbox))));
+    monitor.start();
+    let outbox = Arc::clone(outbox);
+    monitor.set_record_sink(Some(Arc::new(move |record, _| {
+        if record.is_block() {
+            outbox.post(FromHost::LagRecord(record.clone()));
+        }
+        Ok(())
+    })));
+}
+
+fn traces_to(outbox: Arc<Outbox>) -> TraceTerminal {
+    Box::new(move |session_id, event, detail| {
+        outbox.post(FromHost::Event(HostEvent::Trace {
+            session_id: session_id.to_owned(),
+            event: event.to_owned(),
+            detail: Some(detail),
+            ts: SystemClock.now_ms().into(),
+        }));
+    })
+}
+
+fn reaper(surroundings: ReaperSurroundings) -> Arc<dyn TaggedProcesses> {
+    let tools = SystemTools::new(child_process_env([]).into_iter().collect());
+    Arc::new(TaggedReaper::new(system_reader(tools), surroundings))
+}
+
+/// `loadWin32OrphanApi()`, and what holds on to a run with it once it is loaded. The core asks for neither away from
+/// Windows.
+#[cfg(windows)]
+fn orphan_api() -> (LoadOrphanApi, PinRun) {
+    use std::sync::OnceLock;
+
+    use kangentic_agent_common::shared::child_tree_stop::Unpin;
+    use kangentic_remote_link::error::RemoteError;
+
+    use crate::processes::dead_root_orphans::{OrphanApi, SystemOrphans};
+
+    let loaded = Arc::<OnceLock<SystemOrphans>>::default();
+    let for_runs = Arc::clone(&loaded);
+    let load = move || {
+        let api = SystemOrphans::load().map_err(|error| RemoteError::new(error.to_string()))?;
+        let _ = loaded.set(api.clone());
+        Ok(Rc::new(api) as Rc<dyn OrphanApi>)
+    };
+    let pin_run = move |pid| -> Option<Unpin> { for_runs.get()?.pin_run(pid) };
+    (Box::new(load), Arc::new(pin_run))
+}
+
+#[cfg(not(windows))]
+fn orphan_api() -> (LoadOrphanApi, PinRun) {
+    use kangentic_remote_link::error::RemoteError;
+
+    let load = || Err(RemoteError::new("Only Windows has it"));
+    (Box::new(load), Arc::new(|_| None))
+}
+
+/// `HostProcessTable.list()`
+#[cfg(windows)]
+fn list_all(_: &Rc<dyn SpawnService>) -> ListAll {
+    use futures_util::FutureExt;
+
+    use crate::processes::process_table::{list_windows_processes, process_info_of};
+
+    Box::new(|| {
+        let rows = list_windows_processes();
+        async move { rows.await.iter().map(process_info_of).collect() }.boxed_local()
+    })
+}
+
+#[cfg(not(windows))]
+fn list_all(programs: &Rc<dyn SpawnService>) -> ListAll {
+    let programs = Rc::clone(programs);
+    Box::new(move || programs.list_processes())
+}
+
+/// `process.ppid`
+#[cfg(windows)]
+fn parent_pid() -> Option<u32> {
+    use kangentic_pty_output::process_tag::readers::system::SystemWindows;
+    use kangentic_pty_output::process_tag::readers::windows::WindowsApi;
+
+    let own = std::process::id();
+    let rows = SystemWindows.list_processes();
+    rows.iter().find(|row| row.pid == own).map(|row| row.parent_pid)
+}
+
+#[cfg(not(windows))]
+fn parent_pid() -> Option<u32> {
+    Some(std::os::unix::process::parent_id())
+}

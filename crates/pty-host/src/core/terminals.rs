@@ -3,7 +3,9 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::io;
 use std::rc::Rc;
+use std::sync::Arc;
 
+use kangentic_core_link::TerminalOutput;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdScanner;
 use kangentic_pty_output::buffer::grid::Grid;
 use kangentic_pty_output::buffer::manager::SessionStart;
@@ -21,6 +23,7 @@ use super::terminal::{
     LastOutput, StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalListener,
     TerminalStart, follow_terminal,
 };
+use super::windows::{ShownTerminal, Typed};
 use crate::protocol::{
     HandledErrorCode, HostEvent, Outcome, RawArguments, RawSpawnAnswer, RawSpawnParams, RawSpawnRefusal,
     SpawnAnswer, SpawnParams, SpawnRefusal, Started,
@@ -43,6 +46,8 @@ pub(super) struct Session {
     /// The terminal it has now.
     pub pty: RefCell<Option<Rc<SessionPty>>>,
     pub last_user_input_report_at: Cell<Option<i64>>,
+    /// `None` for a core whose windows have ports.
+    pub shown: Option<ShownTerminal>,
 }
 
 impl Session {
@@ -95,7 +100,12 @@ pub(super) struct RawPty {
 
 /// A terminal whose start is answered. What it prints is read from here on.
 pub(super) enum Followed {
-    Session(Rc<SessionPty>, watch::Receiver<bool>, TerminalFeed),
+    Session {
+        pty: Rc<SessionPty>,
+        is_held: watch::Receiver<bool>,
+        feed: TerminalFeed,
+        typed: Option<Typed>,
+    },
     Raw(Rc<RawPty>, TerminalFeed),
 }
 
@@ -124,6 +134,17 @@ impl<G: Grid + 'static> TerminalListener for SessionListener<G> {
     fn printed(&self, text: &str) {
         let read = || self.core.on_pty_data(&self.pty, text);
         self.core.deps.monitor.time_sync_work("pty:data", read);
+    }
+
+    /// Those of the session's terminal of now. A terminal that was sent a kill waits for nobody, see
+    /// [`SessionPty::hold`].
+    fn windows(&self) -> Option<Arc<TerminalOutput>> {
+        let session = self.core.session(&self.pty.session_id)?;
+        let shown = session
+            .shown
+            .as_ref()
+            .filter(|_| !self.pty.root.is_killed.get())?;
+        Some(Arc::clone(&shown.output))
     }
 
     fn input_failed(&self, error: &io::Error) {
@@ -227,6 +248,7 @@ impl<G: Grid + 'static> Core<G> {
             is_held,
         });
         self.history_views.remove(session_id);
+        let (shown, typed) = self.deps.windows.as_ref().map(ShownTerminal::open).unzip();
         let session = Session {
             session_id: session_id.to_owned(),
             project_id: params.project_id,
@@ -240,6 +262,7 @@ impl<G: Grid + 'static> Core<G> {
             activity: Cell::default(),
             pty: RefCell::new(Some(Rc::clone(&pty))),
             last_user_input_report_at: Cell::default(),
+            shown,
         };
         self.sessions
             .borrow_mut()
@@ -259,7 +282,13 @@ impl<G: Grid + 'static> Core<G> {
         let answer = Outcome(Ok(Started {
             pid: pty.root.terminal.pid(),
         }));
-        (answer, Some(Followed::Session(pty, held, feed)))
+        let followed = Followed::Session {
+            pty,
+            is_held: held,
+            feed,
+            typed,
+        };
+        (answer, Some(followed))
     }
 
     /// `spawnRaw(params)`
@@ -301,9 +330,17 @@ impl<G: Grid + 'static> Core<G> {
         let core = Rc::clone(self);
         let last_output = LastOutput::of_system(self.on_windows());
         match followed {
-            Followed::Session(pty, held, feed) => {
+            Followed::Session {
+                pty,
+                is_held,
+                feed,
+                typed,
+            } => {
+                if let Some(typed) = typed {
+                    self.take_typing(&pty.session_id, typed);
+                }
                 let listener = SessionListener { core, pty };
-                tokio::task::spawn_local(follow_terminal(feed, held, last_output, listener));
+                tokio::task::spawn_local(follow_terminal(feed, is_held, last_output, listener));
             }
             Followed::Raw(pty, feed) => {
                 let (never, held) = watch::channel(false);

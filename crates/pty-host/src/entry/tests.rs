@@ -1,0 +1,486 @@
+//! A whole host in this process, with the real link and made-up terminals.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::io;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::utility_process::stderr_tail::{StderrSource, StderrTail};
+use kangentic_core_link::{JoinFrom, TerminalEvent, TerminalView, Window};
+use kangentic_remote_link::process::{ProgramStart, RunningProgram};
+use serde_json::json;
+use tempfile::TempDir;
+use tokio::runtime::Handle;
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
+
+use super::*;
+use crate::core::terminal::{
+    StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart, TerminalStarter,
+};
+use crate::core::tests::parts_with;
+use crate::core::windows::TerminalSnapshot;
+use crate::host_link::{LauncherParts, LinkLauncher};
+use crate::host_transport::{HostLauncher as _, HostNews, HostProcess};
+use crate::protocol::LogLevel;
+
+const PATIENCE: Duration = Duration::from_secs(30);
+const FLOOD_CHUNKS: u64 = 400;
+const FLOOD_CHUNK_BYTES: usize = 64 * 1024;
+
+async fn soon<T>(what: impl Future<Output = T>) -> T {
+    timeout(PATIENCE, what).await.expect("it took too long")
+}
+
+/// A program that prints what is typed in brackets, ends on `exit`, and prints without a pause on `flood`.
+struct Echo {
+    flooded: Arc<AtomicU64>,
+    output: RefCell<Option<mpsc::Sender<Vec<u8>>>>,
+    exited: Cell<Option<oneshot::Sender<TerminalExit>>>,
+}
+
+impl Echo {
+    fn print(&self, text: &str) {
+        if let Some(output) = &*self.output.borrow() {
+            output.try_send(text.as_bytes().to_vec()).unwrap();
+        }
+    }
+
+    fn end(&self, code: i64) {
+        self.output.borrow_mut().take();
+        if let Some(exited) = self.exited.take() {
+            let _ = exited.send(TerminalExit { code, signal: None });
+        }
+    }
+}
+
+impl Terminal for Echo {
+    fn pid(&self) -> u32 {
+        4242
+    }
+
+    fn write(&self, data: &str) -> io::Result<()> {
+        match data {
+            "exit" => self.end(3),
+            "flood" => {
+                let flooded = Arc::clone(&self.flooded);
+                let output = self.output.borrow().clone().unwrap();
+                std::thread::spawn(move || {
+                    for _ in 0..FLOOD_CHUNKS {
+                        if output.blocking_send(vec![b'x'; FLOOD_CHUNK_BYTES]).is_err() {
+                            return;
+                        }
+                        flooded.fetch_add(1, Ordering::SeqCst);
+                    }
+                });
+            }
+            _ => self.print(&format!("[{data}]")),
+        }
+        Ok(())
+    }
+
+    fn is_open(&self) -> bool {
+        true
+    }
+
+    fn resize(&self, _columns: u32, _rows: u32) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn kill(&self) -> Result<(), RemoteError> {
+        self.end(1);
+        Ok(())
+    }
+
+    fn release(&self) {}
+}
+
+/// Starts an [`Echo`]. A `hello` prints and ends at once.
+struct Programs {
+    flooded: Arc<AtomicU64>,
+}
+
+impl TerminalStarter for Programs {
+    fn start(&self, start: TerminalStart<'_>) -> Result<StartedTerminal, StartFailure> {
+        let (output, chunks) = mpsc::channel(8);
+        let (exited, exit) = oneshot::channel();
+        let (_, input_failed) = oneshot::channel();
+        let echo = Echo {
+            flooded: Arc::clone(&self.flooded),
+            output: RefCell::new(Some(output)),
+            exited: Cell::new(Some(exited)),
+        };
+        if start.file == "hello" {
+            echo.print("hello");
+            echo.end(0);
+        }
+        Ok(StartedTerminal {
+            terminal: Rc::new(echo),
+            feed: TerminalFeed {
+                output: chunks,
+                exited: exit,
+                input_failed,
+            },
+        })
+    }
+}
+
+struct NoPrograms;
+
+impl ProgramStarter for NoPrograms {
+    fn start(&self, start: ProgramStart) -> Result<RunningProgram, RemoteError> {
+        panic!("no port is forwarded: {start:?}")
+    }
+}
+
+/// A host that runs, and the app that talks with it.
+struct Rig {
+    host: Arc<dyn HostProcess>,
+    news: mpsc::UnboundedReceiver<HostNews>,
+    /// Heard while another thing was waited for.
+    heard: VecDeque<FromHost>,
+    stderr: StderrTail,
+    outbox: Arc<Outbox>,
+    guard: RunGuard,
+    flooded: Arc<AtomicU64>,
+    running: JoinHandle<Result<HostEnd, LinkError>>,
+    requests: u64,
+    _folder: TempDir,
+}
+
+fn start() -> Rig {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let outbox = Arc::<Outbox>::default();
+    let flooded = Arc::<AtomicU64>::default();
+    let programs = Programs {
+        flooded: Arc::clone(&flooded),
+    };
+    let parts = HostParts {
+        make_core: Box::new(move |wiring| parts_with(wiring.emit, wiring.terminals, Box::new(programs))),
+        remote: RemoteParts {
+            connect_to: Arc::new(|_| Arc::new(|| Box::pin(std::future::pending()))),
+            programs: Arc::new(NoPrograms),
+            env: Arc::new(Default::default),
+        },
+    };
+    let running = tokio::spawn({
+        let (guard, outbox) = (guard.clone(), Arc::clone(&outbox));
+        async move { run_host(&guard, outbox, parts).await }
+    });
+    let launcher = LinkLauncher::new(LauncherParts {
+        guard: guard.clone(),
+        runtime: Handle::current(),
+        start: Box::new(|| Ok(std::process::id())),
+        is_alive: Arc::new(|_| true),
+    });
+    let stderr = StderrTail::new("", Platform::Linux);
+    let (sender, news) = mpsc::unbounded_channel();
+    let hear = Box::new(move |news| drop(sender.send(news)));
+    let host = launcher.start(&stderr, hear).unwrap();
+    Rig {
+        host,
+        news,
+        heard: VecDeque::new(),
+        stderr,
+        outbox,
+        guard,
+        flooded,
+        running,
+        requests: 0,
+        _folder: folder,
+    }
+}
+
+async fn started() -> Rig {
+    let mut rig = start();
+    rig.init();
+    assert_eq!(rig.next().await, FromHost::Ready);
+    rig
+}
+
+impl Rig {
+    fn init(&self) {
+        let projects_dir = self.guard.data_dir().join("projects");
+        self.host
+            .post(ToHost::Init(HostInit {
+                projects_dir: projects_dir.to_str().unwrap().to_owned(),
+                main_executable: None,
+            }))
+            .unwrap();
+    }
+
+    async fn next(&mut self) -> FromHost {
+        if let Some(message) = self.heard.pop_front() {
+            return message;
+        }
+        match soon(self.news.recv()).await {
+            Some(HostNews::Message(message)) => message,
+            other => panic!("the host is gone: {other:?}"),
+        }
+    }
+
+    fn post(&mut self, method: &str, params: Value) -> u64 {
+        self.requests += 1;
+        let (id, request) = (self.requests, HostRequest::read(method, params).unwrap());
+        self.host.post(ToHost::Request { id, request }).unwrap();
+        id
+    }
+
+    fn command(&self, command: Value) {
+        let command = HostCommand::read(serde_json::from_value(command).unwrap()).unwrap();
+        self.host.post(ToHost::Command(command)).unwrap();
+    }
+
+    async fn ask(&mut self, method: &str, params: Value) -> Answer {
+        let asked = self.post(method, params);
+        let mut before = VecDeque::new();
+        loop {
+            match self.next().await {
+                FromHost::Reply { id, answer } if id == asked => {
+                    self.heard = before;
+                    return answer;
+                }
+                other => before.push_back(other),
+            }
+        }
+    }
+
+    async fn spawn(&mut self, file: &str) {
+        let answer = self.ask("spawn", spawn_params(file)).await.unwrap().unwrap();
+        assert_eq!(answer["ok"], true, "{answer}");
+    }
+
+    async fn window(&self) -> Window {
+        soon(Window::connect(&self.guard, Role::Terminals)).await.unwrap()
+    }
+
+    /// Waits for the end of the host, and gives what it said until then.
+    async fn ended(mut self) -> (HostEnd, Vec<FromHost>, String) {
+        let end = soon(&mut self.running).await.unwrap().unwrap();
+        let mut said = Vec::from(self.heard);
+        while let Some(HostNews::Message(message)) = soon(self.news.recv()).await {
+            said.push(message);
+        }
+        (end, said, StderrSource::snapshot(&self.stderr))
+    }
+}
+
+fn spawn_params(file: &str) -> Value {
+    json!({
+        "ptyId": 1, "sessionId": "session-1", "projectId": "project-1", "agentName": null,
+        "transient": false, "file": file, "args": [], "cwd": "/mock/project", "env": {},
+        "cols": 120, "rows": 30, "carryoverFromSessionId": null, "agentSessionIdKnown": false,
+    })
+}
+
+async fn snapshot(window: &Window) -> TerminalSnapshot {
+    let question = SnapshotOf {
+        session_id: "session-1".to_owned(),
+        settle: false,
+    };
+    soon(window.request(&question)).await.unwrap()
+}
+
+/// Reads until the terminal has shown this.
+async fn read_until(view: &mut TerminalView, end: &str) -> String {
+    let mut shown = String::new();
+    while !shown.ends_with(end) {
+        match soon(view.next()).await.unwrap() {
+            TerminalEvent::Output { bytes, .. } => shown.push_str(str::from_utf8(&bytes).unwrap()),
+            other => panic!("after {shown:?}: {other:?}"),
+        }
+    }
+    shown
+}
+
+fn is_exit(message: &FromHost, code: i64) -> bool {
+    matches!(message, FromHost::Event(HostEvent::Exit { exit_code, .. }) if *exit_code == code)
+}
+
+#[tokio::test]
+async fn a_window_types_into_a_terminal_the_app_started_and_reads_on_from_a_snapshot() {
+    let mut rig = started().await;
+    let window = rig.window().await;
+    assert_eq!(snapshot(&window).await.place, None);
+    rig.spawn("echo").await;
+
+    let place = snapshot(&window).await.place.unwrap();
+    let (mut view, input) = soon(window.join_terminal(place.terminal, JoinFrom::Offset(place.offset)))
+        .await
+        .unwrap();
+    input.send("caf\u{e9}".as_bytes()).await.unwrap();
+    assert_eq!(read_until(&mut view, "]").await, "[caf\u{e9}]");
+
+    // A second window has what was printed, and then only what comes after it.
+    let second = rig.window().await;
+    let taken = snapshot(&second).await;
+    assert!(taken.data.ends_with("[caf\u{e9}]"), "{:?}", taken.data);
+    let place = taken.place.unwrap();
+    let (mut second_view, _) = soon(second.join_terminal(place.terminal, JoinFrom::Offset(place.offset)))
+        .await
+        .unwrap();
+    input.send(b"two").await.unwrap();
+    assert_eq!(read_until(&mut second_view, "]").await, "[two]");
+
+    input.send(b"exit").await.unwrap();
+    loop {
+        if is_exit(&rig.next().await, 3) {
+            break;
+        }
+    }
+    rig.command(json!({ "type": "removeSession", "sessionId": "session-1" }));
+    assert_eq!(read_until(&mut view, "]").await, "[two]");
+    assert_eq!(soon(view.next()).await.unwrap(), TerminalEvent::Ended);
+}
+
+#[tokio::test]
+async fn the_answer_to_a_start_comes_before_what_the_terminal_does() {
+    let mut rig = started().await;
+    let id = rig.post("spawn", spawn_params("hello"));
+    let first = rig.next().await;
+    assert!(
+        matches!(&first, FromHost::Reply { id: answered, answer: Ok(Some(_)) } if *answered == id),
+        "{first:?}"
+    );
+    loop {
+        if is_exit(&rig.next().await, 0) {
+            break;
+        }
+    }
+    let window = rig.window().await;
+    assert!(snapshot(&window).await.data.ends_with("hello"));
+}
+
+#[tokio::test]
+async fn a_window_that_does_not_read_holds_the_program_up_and_misses_nothing() {
+    let mut rig = started().await;
+    rig.spawn("echo").await;
+    let window = rig.window().await;
+    let place = snapshot(&window).await.place.unwrap();
+    let (mut view, input) = soon(window.join_terminal(place.terminal, JoinFrom::Oldest))
+        .await
+        .unwrap();
+    input.send(b"flood").await.unwrap();
+    // The program goes on for a while, and then stops.
+    let mut printed = 0;
+    soon(async {
+        loop {
+            sleep(Duration::from_millis(300)).await;
+            let now = rig.flooded.load(Ordering::SeqCst);
+            if now > 0 && now == printed {
+                break;
+            }
+            printed = now;
+        }
+    })
+    .await;
+    assert!(printed < FLOOD_CHUNKS, "nothing held it up");
+
+    let end = FLOOD_CHUNKS * FLOOD_CHUNK_BYTES as u64;
+    while view.position() < end {
+        let event = soon(view.next()).await.unwrap();
+        assert!(matches!(event, TerminalEvent::Output { .. }), "{event:?}");
+    }
+}
+
+#[tokio::test]
+async fn nothing_but_the_app_drives_the_host() {
+    let mut rig = started().await;
+    let window = rig.window().await;
+    let told = soon(window.request(&TellHost(Vec::new()))).await;
+    assert!(matches!(told, Err(LinkError::Failed(_))), "{told:?}");
+    let news = soon(window.request(&NextNews { after: 0 })).await;
+    assert!(matches!(news, Err(LinkError::Failed(_))), "{news:?}");
+    // A window that goes ends nothing.
+    drop(window);
+    assert_eq!(rig.ask("ping", json!({})).await.unwrap(), Some("pong".into()));
+}
+
+#[tokio::test]
+async fn a_request_before_the_start_is_refused_and_a_quit_then_ends_at_once() {
+    let mut rig = start();
+    let answer = rig.ask("ping", json!({})).await;
+    assert_eq!(answer.unwrap_err().message, "The pty host is not initialized");
+    rig.command(json!({ "type": "shutdown", "exitWaitMs": 9_000 }));
+    let started = Instant::now();
+    let (end, said, _) = rig.ended().await;
+    assert_eq!((end, said), (HostEnd::Quit, Vec::new()));
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+#[tokio::test]
+async fn a_quit_waits_for_the_terminals_and_the_app_hears_them_end() {
+    let mut rig = started().await;
+    rig.spawn("echo").await;
+    rig.command(json!({ "type": "kill", "ptyId": 1 }));
+    rig.command(json!({ "type": "shutdown", "exitWaitMs": 60_000 }));
+    let (end, said, _) = rig.ended().await;
+    assert_eq!(end, HostEnd::Quit);
+    assert!(said.iter().any(|message| is_exit(message, 1)), "{said:?}");
+}
+
+#[tokio::test]
+async fn a_host_whose_app_is_gone_ends() {
+    let mut rig = started().await;
+    rig.spawn("echo").await;
+    rig.host.kill();
+    let started = Instant::now();
+    assert_eq!(rig.ended().await.0, HostEnd::Quit);
+    // The terminal runs on, so it waits as long as a quit does that names no time.
+    assert!(started.elapsed() >= DEFAULT_EXIT_WAIT);
+}
+
+#[tokio::test]
+async fn a_crash_is_told_and_ends_the_host() {
+    let rig = started().await;
+    rig.outbox
+        .crash(&RemoteError::named("TypeError", "x is not a function"));
+    let (end, said, stderr) = rig.ended().await;
+    assert_eq!((end, end.exit_code()), (HostEnd::Crashed, 1));
+    let line = "[pty-host] uncaught exception; the host exits: TypeError: x is not a function";
+    assert_eq!(stderr, line);
+    let is_line = |message: &FromHost| matches!(message, FromHost::Log { level: LogLevel::Error, text } if text == line);
+    assert!(said.iter().any(is_line), "{said:?}");
+}
+
+#[tokio::test]
+async fn a_projects_folder_of_another_data_folder_is_refused() {
+    let rig = start();
+    let other = tempfile::tempdir().unwrap();
+    rig.host
+        .post(ToHost::Init(HostInit {
+            projects_dir: other.path().to_str().unwrap().to_owned(),
+            main_executable: None,
+        }))
+        .unwrap();
+    let (end, _, stderr) = rig.ended().await;
+    assert_eq!(end, HostEnd::Crashed);
+    assert!(
+        stderr.ends_with("it is not in the data folder of this host"),
+        "{stderr}"
+    );
+}
+
+#[tokio::test]
+async fn a_host_that_never_answers_counts_as_gone_once_its_process_is() {
+    let folder = tempfile::tempdir().unwrap();
+    let launcher = LinkLauncher::new(LauncherParts {
+        guard: RunGuard::new(folder.path()).unwrap(),
+        runtime: Handle::current(),
+        start: Box::new(|| Ok(1)),
+        is_alive: Arc::new(|_| false),
+    });
+    let (sender, mut news) = mpsc::unbounded_channel();
+    let hear = Box::new(move |news| drop(sender.send(news)));
+    let host = launcher
+        .start(&StderrTail::new("", Platform::Linux), hear)
+        .unwrap();
+    assert!(matches!(soon(news.recv()).await, Some(HostNews::Exited(None))));
+    assert!(
+        host.post(ToHost::Command(HostCommand::Shutdown { exit_wait_ms: None }))
+            .is_err()
+    );
+}

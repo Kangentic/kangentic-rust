@@ -1,0 +1,154 @@
+//! What the host logs, and how it tells that it crashed.
+//!
+//! The original takes over `console.log` and its siblings. Here the crates write `tracing` events, as in the app,
+//! and `kangentic_diagnostics::log_mirror` has the table of which event is which line.
+
+use std::any::Any;
+use std::fmt::{Debug, Write as _};
+use std::panic::{PanicHookInfo, set_hook, take_hook};
+use std::sync::Arc;
+use std::thread;
+
+use kangentic_remote_link::error::RemoteError;
+use tracing::field::{Field, Visit};
+use tracing::{Event, Level, Metadata, Subscriber};
+use tracing_subscriber::Layer;
+use tracing_subscriber::layer::Context;
+
+use crate::core::handle::CORE_THREAD;
+use crate::host_link::Outbox;
+use crate::protocol::{FromHost, LogLevel};
+
+/// Sends each line to the app, which logs it as its own. An error is also written to the stderr of the host.
+pub struct HostLog(pub Arc<Outbox>);
+
+/// The link itself logs too, and a line about sending must not cause another.
+fn is_heard(metadata: &Metadata<'_>) -> bool {
+    let target = metadata.target();
+    if target.starts_with("kangentic_core_link") {
+        return false;
+    }
+    let least = if target.starts_with("kangentic_") {
+        Level::INFO
+    } else {
+        Level::WARN
+    };
+    *metadata.level() <= least
+}
+
+/// The message, and `name=value` for each other field.
+#[derive(Default)]
+struct Line {
+    message: String,
+    fields: String,
+}
+
+impl Visit for Line {
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        // Writing to a text cannot fail.
+        let _ = if field.name() == "message" {
+            write!(self.message, "{value:?}")
+        } else {
+            write!(self.fields, " {}={value:?}", field.name())
+        };
+    }
+
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.record_debug(field, &format_args!("{value}"));
+    }
+}
+
+impl<S: Subscriber> Layer<S> for HostLog {
+    fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
+        if !is_heard(event.metadata()) {
+            return;
+        }
+        let level = match *event.metadata().level() {
+            Level::ERROR => LogLevel::Error,
+            Level::WARN => LogLevel::Warn,
+            _ => LogLevel::Log,
+        };
+        let mut line = Line::default();
+        event.record(&mut line);
+        let text = line.message + &line.fields;
+        if level == LogLevel::Error {
+            self.0.write_stderr(&text);
+        }
+        self.0.post(FromHost::Log { level, text });
+    }
+}
+
+/// `process.on('uncaughtException')`: a panic on the thread of the core ends the host, because that thread has every
+/// terminal. A worker's panic does not: whoever started the worker sees it end.
+pub(super) fn tell_of_crashes(outbox: Arc<Outbox>) {
+    let previous = take_hook();
+    set_hook(Box::new(move |panic: &PanicHookInfo<'_>| {
+        if let Some(error) = crash_of(thread::current().name(), panic.payload()) {
+            outbox.crash(&error);
+            // The original writes the stack of the error here.
+            if let Some(place) = panic.location() {
+                outbox.write_stderr(&format!("    at {place}"));
+            }
+        }
+        previous(panic);
+    }));
+}
+
+fn crash_of(thread: Option<&str>, payload: &(dyn Any + Send)) -> Option<RemoteError> {
+    let text = payload.downcast_ref::<&str>().copied();
+    let text = text.or_else(|| payload.downcast_ref::<String>().map(String::as_str));
+    (thread == Some(CORE_THREAD)).then(|| RemoteError::new(text.unwrap_or("a panic without a message")))
+}
+
+#[cfg(test)]
+mod tests {
+    use tracing_subscriber::layer::SubscriberExt as _;
+
+    use super::*;
+    use crate::host_link::OutboxItem;
+
+    #[tokio::test]
+    async fn sends_the_lines_of_the_app_and_writes_the_errors_to_stderr_too() {
+        let outbox = Arc::<Outbox>::default();
+        let subscriber = tracing_subscriber::registry().with(HostLog(Arc::clone(&outbox)));
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::info!("[pty-host] {} terminals", 2);
+            tracing::debug!("not sent");
+            tracing::warn!(target: "some_library", "careful");
+            tracing::info!(target: "some_library", "not sent");
+            tracing::error!(target: "kangentic_core_link::server", "not sent");
+            tracing::error!(session = "session-1", code = 5, "[pty] it failed");
+        });
+        let line = |level, text: &str| {
+            OutboxItem::Message(FromHost::Log {
+                level,
+                text: text.to_owned(),
+            })
+        };
+        let failed = "[pty] it failed session=session-1 code=5";
+        let sent = outbox.next(0).await;
+        let sent: Vec<OutboxItem> = sent
+            .iter()
+            .map(|item| serde_json::from_str(item.get()).unwrap())
+            .collect();
+        assert_eq!(
+            sent,
+            [
+                line(LogLevel::Log, "[pty-host] 2 terminals"),
+                line(LogLevel::Warn, "careful"),
+                OutboxItem::Stderr(format!("{failed}\n")),
+                line(LogLevel::Error, failed),
+            ]
+        );
+    }
+
+    #[test]
+    fn only_a_panic_on_the_thread_of_the_core_is_a_crash() {
+        let formatted = String::from("index 3 is out of range");
+        let error = crash_of(Some(CORE_THREAD), &formatted).unwrap();
+        assert_eq!(error.message, "index 3 is out of range");
+        assert_eq!(crash_of(Some(CORE_THREAD), &"plain").unwrap().message, "plain");
+        assert!(crash_of(Some("pty-host-spawn-worker"), &formatted).is_none());
+        assert!(crash_of(None, &formatted).is_none());
+    }
+}

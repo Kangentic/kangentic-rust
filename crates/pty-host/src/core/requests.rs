@@ -226,7 +226,7 @@ impl<G: Grid + 'static> Core<G> {
         }
     }
 
-    async fn scrollback(&self, session_id: &str, settle: bool) -> String {
+    pub(super) async fn scrollback(&self, session_id: &str, settle: bool) -> String {
         if settle {
             self.wait_for_repaint(session_id).await;
         }
@@ -359,9 +359,7 @@ impl<G: Grid + 'static> Core<G> {
             HostCommand::ResetTerminalModes {
                 session_id,
                 keep_input_modes,
-            } => self.with_buffers(|buffers, now| {
-                buffers.reset_terminal_modes(&session_id, keep_input_modes, now);
-            }),
+            } => self.reset_terminal_modes(&session_id, keep_input_modes),
             HostCommand::CloseHistoryView { session_id } => self.history_views.close(&**self, &session_id),
             HostCommand::Kill { pty_id } => {
                 if !self.kill_raw(pty_id) {

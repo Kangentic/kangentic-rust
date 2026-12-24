@@ -165,7 +165,7 @@ impl<G: Grid + 'static> Core<G> {
         }
     }
 
-    fn write_user_input(&self, session_id: &str, data: &str) {
+    pub(super) fn write_user_input(&self, session_id: &str, data: &str) {
         if let Some(pty) = self.live_pty(session_id)
             && !pty.typing.is_sealed.get()
         {

@@ -4170,12 +4170,14 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-analytics-push",
  "kangentic-app-config",
+ "kangentic-core-link",
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-diagnostics",
  "kangentic-port-fixtures",
  "kangentic-pty-lifecycle",
  "kangentic-pty-output",
+ "kangentic-remote-hosts",
  "kangentic-remote-link",
  "kangentic-run-guard",
  "kangentic-shared-content",
@@ -4192,6 +4194,7 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "tracing-subscriber",
  "windows 0.101.0",
 ]
 

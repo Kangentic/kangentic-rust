@@ -14,6 +14,7 @@ mod reaps;
 mod roots;
 mod screen;
 mod terminals;
+mod windows;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -29,6 +30,7 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
+use kangentic_core_link::Terminals;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
 use kangentic_remote_link::error::RemoteError;
@@ -372,6 +374,7 @@ struct Setup {
     is_alive: Rc<dyn Fn(u32) -> bool>,
     /// Hears the events too.
     also_emit: Option<EmitEvent>,
+    windows: Option<Arc<Terminals>>,
 }
 
 fn no_processes() -> LocalBoxFuture<'static, Vec<ProcessInfo>> {
@@ -392,6 +395,7 @@ impl Default for Setup {
             create_app_nap: None,
             is_alive: Rc::new(|_| false),
             also_emit: None,
+            windows: None,
         }
     }
 }
@@ -411,10 +415,10 @@ fn rig() -> Rig {
     rig_with(Setup::default())
 }
 
-fn rig_with(setup: Setup) -> Rig {
+fn rig_with(mut setup: Setup) -> Rig {
     let events = Events::default();
     let all = Arc::clone(&events);
-    let also_emit = setup.also_emit;
+    let also_emit = setup.also_emit.take();
     let emit: EmitEvent = Arc::new(move |event| {
         lock(&all).push(serde_json::to_value(&event).unwrap());
         if let Some(emit) = &also_emit {
@@ -428,39 +432,10 @@ fn rig_with(setup: Setup) -> Rig {
     let terminals = FakeTerminals::default();
     let transcripts = Rc::<KeptTranscripts>::default();
     let batches = Arc::<Mutex<Vec<QueuedMethod>>>::default();
-    let starter = starter_over(&Arc::<FakeProcesses>::default(), setup.platform);
-    let measuring = Arc::new(SystemMeasuringClock::default());
-    let agent = setup.agent;
-    let started = Arc::clone(&batches);
-    let deps = CoreDeps {
-        platform: setup.platform,
-        clock: Arc::clone(&clock) as Arc<dyn Clock>,
-        errors: Arc::new(HostHandledErrors::new(Arc::clone(&emit))),
-        emit: Arc::clone(&emit),
-        resolve_agent: Box::new(move |_, _| agent.clone()),
-        transcripts: Some(Rc::clone(&transcripts) as Rc<dyn Transcripts>),
-        coalesce: Duration::from_millis(setup.coalesce_ms),
-        terminals: Box::new(terminals.clone()),
-        own: Arc::clone(&starter.own),
-        monitor: Arc::clone(&starter.monitor),
-        programs: Rc::new(LocalSpawnService::new(emit, Arc::new(|_| None), starter)),
-        load_orphan_api: setup.load_orphan_api,
-        list_processes: setup.list_processes,
-        list_before_kill: setup.list_before_kill,
-        create_reaper: setup.create_reaper,
-        batch_started: Arc::new(move |method| lock(&started).push(method)),
-        is_alive: setup.is_alive,
-        own_pids: vec![900, 901],
-        probe: Arc::new(RoundTripProbe::new(Arc::clone(&measuring) as Arc<_>, false)),
-        probe_clock: measuring,
-        trace: None,
-    };
-    let parts = CoreParts {
-        new_grid: Box::new(ScreenGrid::new),
-        drafts: Box::new(Drafts::default()),
-        create_app_nap: setup.create_app_nap,
-        deps,
-    };
+    let starts = Box::new(terminals.clone());
+    let kept = Rc::clone(&transcripts) as Rc<dyn Transcripts>;
+    let clock_of_day = Arc::clone(&clock) as Arc<dyn Clock>;
+    let parts = parts_of(setup, emit, clock_of_day, starts, kept, &batches);
     let (handle, core) = PtyHostCore::start_here(parts);
     let port = FakePort {
         all: Some(Arc::clone(&events)),
@@ -476,6 +451,65 @@ fn rig_with(setup: Setup) -> Rig {
         clock,
         port,
         batches,
+    }
+}
+
+/// The parts of a core with a real clock, for the tests of the host around it.
+pub(crate) fn parts_with(
+    emit: EmitEvent,
+    windows: Arc<Terminals>,
+    terminals: Box<dyn TerminalStarter>,
+) -> CoreParts<ScreenGrid> {
+    let setup = Setup {
+        windows: Some(windows),
+        ..Setup::default()
+    };
+    let clock = Arc::new(kangentic_agent_common::clock::SystemClock);
+    let transcripts = Rc::<KeptTranscripts>::default();
+    parts_of(setup, emit, clock, terminals, transcripts, &Arc::default())
+}
+
+fn parts_of(
+    setup: Setup,
+    emit: EmitEvent,
+    clock: Arc<dyn Clock>,
+    terminals: Box<dyn TerminalStarter>,
+    transcripts: Rc<dyn Transcripts>,
+    batches: &Arc<Mutex<Vec<QueuedMethod>>>,
+) -> CoreParts<ScreenGrid> {
+    let starter = starter_over(&Arc::<FakeProcesses>::default(), setup.platform);
+    let measuring = Arc::new(SystemMeasuringClock::default());
+    let agent = setup.agent;
+    let started = Arc::clone(batches);
+    let deps = CoreDeps {
+        platform: setup.platform,
+        clock,
+        errors: Arc::new(HostHandledErrors::new(Arc::clone(&emit))),
+        emit: Arc::clone(&emit),
+        resolve_agent: Box::new(move |_, _| agent.clone()),
+        transcripts: Some(transcripts),
+        coalesce: Duration::from_millis(setup.coalesce_ms),
+        terminals,
+        windows: setup.windows,
+        own: Arc::clone(&starter.own),
+        monitor: Arc::clone(&starter.monitor),
+        programs: Rc::new(LocalSpawnService::new(emit, Arc::new(|_| None), starter)),
+        load_orphan_api: setup.load_orphan_api,
+        list_processes: setup.list_processes,
+        list_before_kill: setup.list_before_kill,
+        create_reaper: setup.create_reaper,
+        batch_started: Arc::new(move |method| lock(&started).push(method)),
+        is_alive: setup.is_alive,
+        own_pids: vec![900, 901],
+        probe: Arc::new(RoundTripProbe::new(Arc::clone(&measuring) as Arc<_>, false)),
+        probe_clock: measuring,
+        trace: None,
+    };
+    CoreParts {
+        new_grid: Box::new(ScreenGrid::new),
+        drafts: Box::new(Drafts::default()),
+        create_app_nap: setup.create_app_nap,
+        deps,
     }
 }
 

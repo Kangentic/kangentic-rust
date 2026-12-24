@@ -181,11 +181,18 @@ words! {
 }
 
 /// `FromPtyHostMessage`
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    content = "body",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum FromHost {
     Event(HostEvent),
     Reply {
         id: u64,
+        #[serde(with = "answer_json")]
         answer: Answer,
     },
     Ready,
@@ -200,6 +207,38 @@ pub enum FromHost {
     },
     LagRecord(LagRecord),
     BatchStarted(QueuedMethod),
+}
+
+/// An answer between the processes. No value and `null` are two answers, as they are in the original.
+mod answer_json {
+    use std::borrow::Cow;
+
+    use super::{Answer, Deserialize, Deserializer, HostError, Serialize, Serializer, Value};
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    enum Told<'answer> {
+        Nothing,
+        Value(Cow<'answer, Value>),
+        Error(HostError),
+    }
+
+    pub fn serialize<S: Serializer>(answer: &Answer, serializer: S) -> Result<S::Ok, S::Error> {
+        match answer {
+            Ok(None) => Told::Nothing,
+            Ok(Some(value)) => Told::Value(Cow::Borrowed(value)),
+            Err(error) => Told::Error(error.clone().into()),
+        }
+        .serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Answer, D::Error> {
+        Ok(match Told::deserialize(deserializer)? {
+            Told::Nothing => Ok(None),
+            Told::Value(value) => Ok(Some(value.into_owned())),
+            Told::Error(HostError(error)) => Err(error),
+        })
+    }
 }
 
 /// The JSON object of a message. Every message of this module is a struct or a tagged enum with text keys, and
@@ -268,6 +307,21 @@ mod tests {
         keeps_shape::<HostDiagnostics>("host-diagnostics");
         keeps_shape::<Vec<HostProcessInfo>>("process-lists");
         keeps_shape::<ExecAnswer>("exec-answers");
+    }
+
+    #[test]
+    fn an_answer_is_the_same_on_the_other_side() {
+        let error = RemoteError::named("TypeError", "x").with_code("EBUSY");
+        for answer in [
+            Ok(None),
+            Ok(Some(Value::Null)),
+            Ok(Some(json!({ "a": 1 }))),
+            Err(error),
+        ] {
+            let reply = FromHost::Reply { id: 7, answer };
+            let text = serde_json::to_string(&reply).unwrap();
+            assert_eq!(serde_json::from_str::<FromHost>(&text).unwrap(), reply);
+        }
     }
 
     #[test]

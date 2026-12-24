@@ -354,6 +354,7 @@ impl<G: Grid + 'static> Core<G> {
         // The conversation an agent writes out for the find bar is nothing new.
         let is_history_view = self.history_views.is_active(session_id);
         self.with_buffers(|buffers, now| buffers.on_data(session_id, data, now));
+        self.show_in_windows(session_id, data);
         let Some(session) = self.session(session_id) else {
             return;
         };

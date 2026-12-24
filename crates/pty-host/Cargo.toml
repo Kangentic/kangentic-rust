@@ -24,6 +24,7 @@ sources = [
   "src/main/pty/host/protocol.ts",
   "src/main/pty/host/pty-host-client.ts",
   "src/main/pty/host/pty-host-core.ts",
+  "src/main/pty/host/pty-host-entry.ts",
   "src/main/pty/host/pty-host-report.ts",
   "src/main/pty/host/pty-host-request-errors.ts",
   "src/main/pty/host/root-pid-gate.ts",
@@ -44,6 +45,7 @@ open = [
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "ptyHostRequestTags", from = "src/main/pty/agent-launch-report.ts" },
   { name = "sessionManagerReporter", from = "src/main/pty/session-manager-report.ts" },
+  { name = "setTerminalTraceRelay", from = "src/main/pty/terminal-trace.ts" },
   { name = "settledPtyHostTimeoutTags", from = "src/main/pty/agent-launch-report.ts" },
   { name = "traceTerminal", from = "src/main/pty/terminal-trace.ts" },
 ]
@@ -56,11 +58,13 @@ kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-core-link.workspace = true
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-run-guard = { path = "../run-guard" }
 kangentic-shared-content = { path = "../shared-content" }
@@ -71,10 +75,11 @@ indexmap.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
 tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 
 [target."cfg(windows)".dependencies]
 windows = { version = "0.101", features = [

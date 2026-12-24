@@ -5,7 +5,8 @@
 //!
 //! - [`terminals`] starts terminals and sees them end.
 //! - [`output`] reads what they print, and has every timer.
-//! - [`input`] is what somebody or the app types, and the ports of the windows.
+//! - [`input`] is what somebody or the app types, and the ports of the windows of a helper.
+//! - [`windows`] is what the windows on this computer see and type.
 //! - [`roots`] is what runs under a terminal's shell: held on to, listed, ended.
 //! - [`requests`] takes the commands and requests of the app.
 //!
@@ -28,7 +29,8 @@ mod roots;
 pub mod terminal;
 mod terminals;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
+pub mod windows;
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -44,6 +46,7 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_app_config::platform::{
     AppNapActivity, AppNapActivityState, AppNapFailureStage, AppNapHolder, AppNapReporter, AppNapSwitch, TAIL,
 };
+use kangentic_core_link::Terminals;
 use kangentic_diagnostics::clock::MeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
@@ -147,6 +150,8 @@ pub struct CoreDeps {
     /// How long output and activity are gathered into one event. Zero tells of each.
     pub coalesce: Duration,
     pub terminals: Box<dyn TerminalStarter>,
+    /// Where the windows on this computer join the terminals. `None` for a core whose windows have ports.
+    pub windows: Option<Arc<Terminals>>,
     pub own: Arc<OwnExecutables>,
     /// Starts everything that needs no terminal.
     pub programs: Rc<dyn SpawnService>,

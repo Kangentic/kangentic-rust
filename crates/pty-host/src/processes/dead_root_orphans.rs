@@ -176,7 +176,10 @@ pub use system::SystemOrphans;
 
 #[cfg(windows)]
 mod system {
+    use std::sync::Arc;
+
     use futures_util::FutureExt;
+    use kangentic_agent_common::shared::child_tree_stop::Unpin;
     use kangentic_pty_output::process_tag::readers::system::{SystemTerminator, SystemWindows};
     use kangentic_pty_output::process_tag::readers::windows::{RootPin, WindowsOrphans};
     use kangentic_pty_output::process_tag::scan::ReaderError;
@@ -185,14 +188,22 @@ mod system {
     use crate::processes::process_table::list_windows_processes;
 
     /// The processes of this computer.
-    #[derive(Debug)]
-    pub struct SystemOrphans(WindowsOrphans<SystemWindows, SystemTerminator>);
+    #[derive(Debug, Clone)]
+    pub struct SystemOrphans(Arc<WindowsOrphans<SystemWindows, SystemTerminator>>);
 
     impl SystemOrphans {
         /// # Errors
         /// The host's own user or session could not be read.
         pub fn load() -> Result<Self, ReaderError> {
-            WindowsOrphans::new(SystemWindows, SystemTerminator).map(Self)
+            let orphans = WindowsOrphans::new(SystemWindows, SystemTerminator)?;
+            Ok(Self(Arc::new(orphans)))
+        }
+
+        /// Holds the pid of a program the host started, from any thread, until the answer is called.
+        #[must_use]
+        pub fn pin_run(&self, pid: u32) -> Option<Unpin> {
+            let pin = self.0.pin_root(pid, 0)?;
+            Some(Box::new(move || drop(pin)))
         }
     }
 
