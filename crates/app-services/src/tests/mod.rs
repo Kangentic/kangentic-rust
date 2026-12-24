@@ -9,6 +9,7 @@ mod delivery;
 mod fake_disk;
 mod files;
 mod projects;
+mod report;
 mod session_files;
 mod small;
 mod terminals;

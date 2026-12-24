@@ -11,6 +11,7 @@ use kangentic_db_repositories::{
 };
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_workflow_core::app::{Database, Databases, Projects};
+use rusqlite::Connection;
 
 use crate::app::{Failure, OpenProject};
 
@@ -80,6 +81,11 @@ impl ProjectRepos {
 }
 
 impl Repos<'_> {
+    /// For the tables that `getProjectRepos` has no repository for.
+    pub(crate) fn database(&self) -> &Connection {
+        &self.database
+    }
+
     #[must_use]
     pub fn tasks(&self) -> TaskRepository<'_> {
         TaskRepository::new(&self.database, &*self.parts.stamps)

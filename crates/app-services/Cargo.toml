@@ -42,6 +42,8 @@ sources = [
   "src/main/ipc/helpers/session-file-delivery.ts",
   "src/main/ipc/helpers/session-folders.ts",
   "src/main/ipc/helpers/spare-worktrees.ts",
+  "src/main/ipc/helpers/task-report-assemble.ts",
+  "src/main/ipc/helpers/task-report.ts",
   "src/main/ipc/helpers/task-running-work.ts",
   "src/main/ipc/helpers/task-windows.ts",
   "src/main/ipc/helpers/task-write-announce.ts",
@@ -72,6 +74,7 @@ open = [
   { name = "restartSessionForSettingsChange", from = "src/main/ipc/handlers/session-reconcile.ts" },
   { name = "forgetCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
   { name = "pauseTaskSession", from = "src/main/ipc/handlers/session-pause.ts" },
+  { name = "TaskConversationUsageRow", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
   { name = "prRefreshScheduler", from = "src/main/pr/pr-refresh-scheduler.ts" },
 ]
 

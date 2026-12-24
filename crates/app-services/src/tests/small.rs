@@ -209,6 +209,7 @@ impl Settings for FakeApp {
         self.tell::<()>("global-config", json!([]));
         let mut config = AppConfig::default();
         config.agent.cli_paths = self.quiet("cli-paths", "").unwrap_or_default();
+        config.knowledge_graph = self.quiet("knowledge-graph", "");
         Rc::new(config)
     }
 

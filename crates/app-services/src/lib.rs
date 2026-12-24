@@ -40,6 +40,8 @@ pub mod session_captures;
 pub mod session_file_delivery;
 pub mod session_folders;
 pub mod spare_worktrees;
+pub mod task_report;
+pub mod task_report_assemble;
 pub mod task_running_work;
 pub mod task_windows;
 pub mod task_write_announce;
