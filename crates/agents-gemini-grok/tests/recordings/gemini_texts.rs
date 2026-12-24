@@ -5,7 +5,6 @@ use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_launch::accounts::{HardlinkHolds, SharedEntry, SharedHow};
 use kangentic_agents_gemini_grok::gemini::*;
 use kangentic_agents_gemini_grok::{ActivityDetection, Machine, SettingsChangeSpec};
-use kangentic_port_fixtures::Case;
 use serde_json::{Map, Value, json};
 
 use crate::computer::{Computer, HOOK_PROGRAM, LINUX, WINDOWS, place_of, stored_place_of};

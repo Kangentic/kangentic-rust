@@ -129,6 +129,48 @@ fn trust_table(folder: &str) -> String {
     format!("[folders.'{folder}']\ntrusted = true\ndecided_at = 1786162868\n")
 }
 
+/// `answers false, not a throw, when the transcript existence probe throws`
+#[test]
+fn takes_a_text_as_unsent_when_the_disk_does_not_answer() {
+    let line = json!({ "type": "user", "content": [{ "type": "text", "text": "Fix it" }] }).to_string();
+    for (is_refused, expected) in [(false, true), (true, false)] {
+        let computer = computer();
+        let path = grok_chat_history_path(&computer.machine, CWD, ID, None);
+        computer.disk.put(&path, format!("{line}\n"));
+        if is_refused {
+            computer.disk.fail("stat", &path, ErrorKind::PermissionDenied);
+        }
+        let context = json!({
+            "type": "command-injection", "text": "Fix it", "agentSessionId": ID, "cwd": CWD, "sentAt": 0,
+        });
+        let context = serde_json::from_value(context).unwrap();
+        let adapter = GrokAdapter::new(computer.services());
+        assert_eq!(adapter.is_command_submitted(&context), expected);
+    }
+}
+
+/// `memoizes the result` and `forceRefresh bypasses the memo`
+#[test]
+fn remembers_what_the_cli_can_do_until_it_is_asked_again() {
+    let computer = computer();
+    let adapter = GrokAdapter::new(computer.services());
+    let offer = |model: &str| {
+        let models = json!({ "models": { model: { "info": { "id": model } } } });
+        computer
+            .disk
+            .put(&format!("{HOME}/models_cache.json"), models.to_string());
+    };
+    let models = |is_forced| {
+        let asked = adapter.discover_capabilities("/usr/bin/grok", is_forced);
+        crate::finish(asked).models.unwrap()
+    };
+    offer("grok-4.6");
+    assert_eq!(models(false), ["grok-4.6"]);
+    offer("grok-5");
+    assert_eq!(models(false), ["grok-4.6"]);
+    assert_eq!(models(true), ["grok-5"]);
+}
+
 /// `renames the encoded session directory and rewrites trust paths`, `falls back to a scan-and-decode match when the
 /// on-disk key carries a stray trailing separator`, and `skips a sessions-root sibling whose name is malformed
 /// percent-encoding, without logging a rename failure`

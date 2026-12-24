@@ -34,7 +34,7 @@ pub fn grok_home_directory(machine: &Machine, place: Option<&CliPlace>) -> Strin
         }
         None => {
             let environment = (machine.environment)();
-            // Taken as it is, spaces around it included.
+            // Kept from the original: taken as it is, spaces around it included, where that of a distro is trimmed.
             let set = variable(&environment, HOME_VARIABLE, platform);
             match set.filter(|home| !js::trim(home).is_empty()) {
                 Some(home) => home.to_owned(),

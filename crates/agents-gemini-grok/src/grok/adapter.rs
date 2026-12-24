@@ -555,6 +555,7 @@ impl GrokAdapter {
         }
         let run_directory = options.run_directory.clone();
         // A run elsewhere needs a folder of its own for the bridge to the app's server.
+        // Kept from the original: an empty folder gets one too, but the prompt still goes to the empty one.
         if place.is_some() && filled(run_directory.as_deref()).is_none() {
             let answers = &self.services.answers;
             let run = |directory: String| self.search_and_answer(prompt, start, options, directory);
