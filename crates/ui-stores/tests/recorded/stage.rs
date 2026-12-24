@@ -25,7 +25,7 @@ use kangentic_ui_stores::updater::{Updater, UpdaterState};
 use kangentic_ui_stores::usage_dashboard::{UsageDashboard, UsageDashboardState};
 use kangentic_ui_stores::workflows::{DetailWatch, Workflows, WorkflowsState};
 use kangentic_ui_stores::workflows_page::{WorkflowsPage, WorkflowsPageState};
-use kangentic_ui_stores::{BoardState, Shared, State, Store, Subscription};
+use kangentic_ui_stores::{Board, BoardState, Shared, State, Store, Subscription};
 use serde_json::{Map, Value};
 
 use crate::fake_window::FakeWindow;
@@ -137,7 +137,7 @@ stage! {
         Shown { ordered: &["scopeSnapshots"], rows: Some(graph::graph_rows), ..Shown::default() };
     sessions "sessions": SessionReplica, SessionState,
         Shown { ordered: &["_sessionByTaskId"], rows: Some(sessions::session_rows), ..Shown::default() };
-    board "board": Store<BoardState>, BoardState, ordered(&[]);
+    board "board": Board, BoardState, ordered(&[]);
 }
 
 /// Puts what a scenario starts with in the fields of a state, by their names in the original.
@@ -180,10 +180,11 @@ impl Stage {
         let sessions = SessionReplica::new(Store::default(), window.clone(), neighbors);
         window.sessions.replace(Some(sessions.clone()));
         let workflows = Workflows::new(Store::default(), window.clone(), sessions.clone());
+        let board = Board::new(Store::default(), sessions.store().clone(), window.clone());
         let stage = Self {
             sessions,
-            board: Store::default(),
-            backlog: Backlog::new(Store::default(), window.clone()),
+            board: board.clone(),
+            backlog: Backlog::new(Store::default(), window.clone(), board),
             dictation: Store::default(),
             local_artifacts: LocalArtifacts::new(Store::default(), window.clone()),
             knowledge_graph: KnowledgeGraph::new(Store::default(), window.clone()),

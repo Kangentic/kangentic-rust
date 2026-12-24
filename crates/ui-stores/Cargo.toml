@@ -39,6 +39,7 @@ open = [
     { name = "ArtifactNotesDraft", from = "src/renderer/components/artifacts/view/artifact-notes-model.ts" },
     { name = "LeftoverStopState", from = "src/renderer/lib/leftover-processes.ts" },
     { name = "asSentence", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "claimArrivalFocus", from = "src/renderer/utils/terminal-arrival-focus.ts" },
     { name = "describeAccountSwitchResult", from = "src/renderer/lib/account-toasts.ts" },
     { name = "describeIpcError", from = "src/renderer/lib/ipc-error.ts" },
     { name = "describePlanStillRefused", from = "src/renderer/lib/account-toasts.ts" },

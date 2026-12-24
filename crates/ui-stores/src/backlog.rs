@@ -14,7 +14,7 @@ use kangentic_shared_types::{
 
 use crate::handle::{handle, state};
 use crate::window::{Answer, InProject, Window};
-use crate::{Ids, Rows, Running, Shared, rows};
+use crate::{Board, Ids, Rows, Running, Shared, rows};
 
 /// What the backlog needs besides [`Window`].
 pub trait BacklogWindow: Window {
@@ -38,9 +38,6 @@ pub trait BacklogWindow: Window {
     fn rename_label(&self, old_name: &str, new_name: &str) -> Answer<Number>;
     /// `backlog.deleteLabel`
     fn delete_label(&self, name: &str) -> Answer<Number>;
-
-    /// `loadBoard` of the board store, which nobody waits for.
-    fn load_board(&self);
 }
 
 state! {
@@ -146,7 +143,7 @@ impl BacklogState {
 
 handle! {
     /// The backlog, and what can be done with it.
-    Backlog: BacklogState, BacklogField, BacklogWindow, ()
+    Backlog: BacklogState, BacklogField, BacklogWindow, (), Board
 }
 
 impl Backlog {
@@ -268,7 +265,7 @@ impl Backlog {
             };
             let created = this.window().promote_backlog_tasks(&input).await;
             match &created {
-                Ok(_) => this.window().load_board(),
+                Ok(_) => drop(this.others().load_board()),
                 Err(error) => {
                     this.set(|state| state.append(removed));
                     this.window()
@@ -293,7 +290,7 @@ impl Backlog {
         let added = self.then_append(self.window().demote_task(input, project_id.as_deref()));
         self.start(async move {
             let item = added.await?;
-            this.window().load_board();
+            drop(this.others().load_board());
             Ok(item)
         })
     }
@@ -311,7 +308,7 @@ impl Backlog {
         self.start(async move {
             change.await?;
             drop(this.load_backlog());
-            this.window().load_board();
+            drop(this.others().load_board());
             Ok(())
         })
     }

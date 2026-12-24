@@ -6,6 +6,7 @@
 )]
 
 mod artifacts;
+mod board;
 mod fake_window;
 mod graph;
 mod pages;

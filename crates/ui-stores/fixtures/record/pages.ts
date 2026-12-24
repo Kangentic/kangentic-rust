@@ -3,7 +3,6 @@ import type { Data, Part, Scenario, Step } from './stage';
 import { opened } from './projects';
 import { main } from './window';
 import { useBacklogStore } from '../../../../src/renderer/stores/backlog-store';
-import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useDictationStore } from '../../../../src/renderer/stores/dictation-store';
 import { useMonitorStore } from '../../../../src/renderer/stores/monitor-store';
 import { resolveCostKnown, useUsageDashboardStore } from '../../../../src/renderer/stores/usage-dashboard-store';
@@ -13,7 +12,6 @@ export const pageStores: Record<string, Part> = {
   backlog: {
     store: useBacklogStore,
     rows: { items: 'id' },
-    reset: () => useBoardStore.setState({ loadBoard: async () => { main.note('load board'); } }),
   },
   dictation: { store: useDictationStore },
   monitor: {

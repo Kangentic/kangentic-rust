@@ -217,10 +217,6 @@ impl BacklogWindow for FakeWindow {
     fn delete_label(&self, name: &str) -> Answer<Number> {
         self.call("backlog.deleteLabel", vec![json!(name)])
     }
-
-    fn load_board(&self) {
-        self.log.borrow_mut().push(json!(["load board"]));
-    }
 }
 
 impl FeatureWindow for FakeWindow {

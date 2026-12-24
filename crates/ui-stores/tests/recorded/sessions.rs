@@ -316,7 +316,7 @@ impl SessionReplicaWindow for FakeWindow {
 }
 
 /// What no test here asks the window for.
-fn not_asked() -> ! {
+pub fn not_asked() -> ! {
     panic!("the board stores' crate tests this")
 }
 

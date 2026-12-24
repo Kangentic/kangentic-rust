@@ -4,7 +4,7 @@ import { artifactScenarios, artifactStores } from './record/artifacts';
 import { graphScenarios, graphStores } from './record/graph';
 import { pageScenarios, pageStores } from './record/pages';
 import { projectScenarios, projectStores } from './record/projects';
-import { boardStore, sessionScenarios, sessionStores } from './record/sessions';
+import { sessionScenarios, sessionStores } from './record/sessions';
 import { settingsScenarios, settingsStores } from './record/settings';
 import { workflowScenarios, workflowStores } from './record/workflows';
 import { smallScenarios, smallStores } from './record/small-stores';
@@ -13,6 +13,6 @@ const parts: Record<string, Part> = { ...smallStores, ...settingsStores, ...proj
 const scenarios: Record<string, Scenario[]> = { ...smallScenarios, ...settingsScenarios, ...projectScenarios, ...workflowScenarios, ...pageScenarios, ...artifactScenarios, ...graphScenarios, ...sessionScenarios };
 
 export default {
-  'start-state': { call: startOf({ ...parts, ...boardStore }), inputs: [[]] },
+  'start-state': { call: startOf(parts), inputs: [[]] },
   ...Object.fromEntries(Object.entries(scenarios).map(([name, list]) => [name, { call: playOn(parts), inputs: list.map((scenario) => [scenario]) }])),
 };

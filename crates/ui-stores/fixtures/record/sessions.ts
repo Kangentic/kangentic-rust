@@ -17,9 +17,8 @@ export const sessionStores: Record<string, Part> = {
     },
     reset: cancelSync,
   },
+  board: { store: useBoardStore },
 };
-/** Only what it starts with is compared. The slices are the board crate's, which plays them itself. */
-export const boardStore: Record<string, Part> = { board: { store: useBoardStore } };
 
 const session = (id: string, taskId: string, more: Data = {}): Data => ({
   id, taskId, projectId: 'alpha', pid: 1, status: 'running', shell: 'pwsh', cwd: 'C:\\work\\alpha', startedAt: '2026-05-01T07:00:00.000Z', exitCode: null, resuming: false, agentSessionId: null, ...more,
