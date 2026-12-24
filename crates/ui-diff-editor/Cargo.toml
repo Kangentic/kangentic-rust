@@ -10,10 +10,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+fancy-regex.workspace = true
 # The same logarithm and power as V8, on every target. A tie between two scores depends on the last digit.
 libm = "0.2"
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-serde.workspace = true
-serde_json.workspace = true

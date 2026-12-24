@@ -1,4 +1,6 @@
 // What monaco-editor 0.58 answers, for the port to be tested against. scripts/port-record.mjs runs this.
+import tokens from './tokens';
+import { counter } from './samples';
 // @ts-expect-error monaco has no types for its own modules
 import { DefaultLinesDiffComputer } from '../../../node_modules/monaco-editor/esm/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js';
 // @ts-expect-error the same
@@ -28,15 +30,6 @@ function compare(algorithm: 'advanced' | 'legacy', original: string, modified: s
   } finally {
     Date.now = realNow;
   }
-}
-
-/** Numbers that look random and are the same each time. */
-function counter(seed: number) {
-  let state = seed;
-  return (below: number) => {
-    state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
-    return Math.floor((state / 0x80000000) * below);
-  };
 }
 
 const LINES = [
@@ -92,5 +85,6 @@ const outOfTime = [
 ];
 
 export default {
+  ...tokens,
   'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime] },
 };

@@ -5839,10 +5839,13 @@ dependencies = [
 name = "kangentic-ui-diff-editor"
 version = "0.74.0"
 dependencies = [
+ "fancy-regex 0.22.0",
  "kangentic-port-fixtures",
  "libm",
+ "regex",
  "serde",
  "serde_json",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

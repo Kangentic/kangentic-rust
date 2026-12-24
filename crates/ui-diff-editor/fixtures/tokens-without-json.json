@@ -1,0 +1,6 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["markdown",["```json","{ \"a\": 1 }","```","text"]],"output":[["```json","0:string.md"],["{ \"a\": 1 }","0:@json"],["```","0:string.md"],["text","0:"]]}
+  ]
+}
