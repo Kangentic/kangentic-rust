@@ -2,7 +2,6 @@
 import { mock } from 'node:test';
 import { resolveMoveTarget } from '../../../../src/main/automations/move-target';
 import { hasFinalLine } from '../../../../src/main/automations/row-guards';
-import { createLowMemoryLatch, memoryHeadroom, updateLowMemoryLatch } from '../../../../src/main/diagnostics/host-memory';
 import * as efforts from '../../../../src/main/workflows/workflow-agent-effort';
 import { workflowAgentSessionRecord } from '../../../../src/main/workflows/workflow-agent-record';
 import { MAX_WORKFLOW_TASKS } from '../../../../src/main/workflows/workflow-limits';
@@ -61,16 +60,6 @@ const mac = (level: number, percent: number | null) => sample(0, { platform: 'da
 function automationAnswers(row: ColumnAutomation, columnId: string, fields: ReturnType<typeof route> | null): unknown[] {
   const target = resolveMoveTarget(board, columnId, automationMovesTask(row.type) ? automationMoveTargetName(row.type, row.config) : null, fields);
   return [hasFinalLine(row), target.ok ? target.column.id : null, target.ok ? null : target.reason];
-}
-
-/** Each sample with its headroom, and whether memory counts as low after it. */
-function withHeadroom(events: unknown[][]): unknown[][] {
-  const latch = createLowMemoryLatch();
-  return events.map((event) => {
-    if (event[0] !== 'sample') return event;
-    const headroom = memoryHeadroom(event[1] as HostMemorySample);
-    return [...event, headroom, updateLowMemoryLatch(headroom, latch)];
-  });
 }
 
 const recoveryEntry = (taskId: string, values: object = {}) => ({
@@ -139,7 +128,7 @@ export default {
       [['sample', mac(1, null)], ['sample', mac(4, null)], ['sample', mac(2, 36)], ['sample', mac(2, 4)], ['sample', mac(2, null)], ['sample', mac(9, 4)], ['ask', 'a', 's-a']],
       [['ask', 'a', 's-a'], ['ask', 'gone', 's-g'], ['thinking', 's-a'], ['wait', 180_000], ['ask', 'b', 's-b'], ['wait', 1], ['ask', 'b', 's-b']],
       [['ask', 'a', 's-a'], ['drop', 'a'], ['ask', 'b', 's-b'], ['wait', 60_000], ['ask', 'b', 's-b']],
-    ].map((events) => [withHeadroom(events)]),
+    ].map((events) => [events]),
   },
   'agent-efforts': {
     call: (events: Array<[string, string, (string | null)?]>) => {

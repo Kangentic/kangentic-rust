@@ -29,13 +29,12 @@ const methods: Methods = {
   stall: (app: App, target?: Target) => recovery.announceWorkflowStall(app.context, { ...targetOf(target), reason: 'it stopped.', countedNudges: 2 }),
   forget: (_app: App, taskId: string) => forgetWorkflowRecovery(taskId),
   thinking: (_app: App, sessionId: string, activity: string) => recovery.noteWorkflowSessionActivity(sessionId, activity),
-  memory: (_app: App, freeGigabytes: number, isLow: boolean) => {
+  memory: (_app: App, freeGigabytes: number) => {
     const gigabyte = 1024 ** 3;
     workflowMemoryGate.onSample({
       ts: NOW, platform: 'win32', commitLimitBytes: 64 * gigabyte, commitRemainingBytes: freeGigabytes * gigabyte, physicalTotalBytes: 32 * gigabyte, physicalFreeBytes: gigabyte,
       physicalAvailableBytes: null, memAvailableBytes: null, swapTotalBytes: null, swapFreeBytes: null, macPressureLevel: null, macFreePercent: null,
     } as never);
-    if (workflowMemoryGate.reading().low !== isLow) throw new ReferenceError('The recording has the wrong memory.');
     return workflowMemoryGate.reading();
   },
   noRunner: () => recovery.setRecoveryAttemptRunner(null),
@@ -160,7 +159,7 @@ const HELD_OFF: Array<[World, Call[]]> = [
   [world({}, { blockedKeys: ['s'] }), [stopped, minutes(5), entry]],
   [world({ openWork: { s: work({ toolCalls: [{ id: 'c', tool: 'Bash', since: start - 4 * MINUTE, command: null }] }) } }, { blockedKeys: ['s'] }), [stopped, minutes(5), entry, minutes(1), entry]],
   // Memory is low, then it is not.
-  [world(), [['memory', 1, true], stopped, minutes(3), ['memory', 1, true], minutes(2), entry, ['memory', 1, true], minutes(1), ['memory', 30, false], minutes(1), entry]],
+  [world(), [['memory', 1], stopped, minutes(3), ['memory', 1], minutes(2), entry, ['memory', 1], minutes(1), ['memory', 30], minutes(1), entry]],
   // One nudge at a time.
   [world({ workSerials: { s: 3, s2: 1 } }, { sessions: [liveSession('s', 't'), liveSession('s2', 't2')], activity: { s: 'idle', s2: 'idle' } }, [task('t2', { workflow_id: 'w', swimlane_id: EXECUTING, session_id: 's2' })]),
     [stopped, ['verdict', { verdict: 'stopped', workSerial: 1 }, { target: { taskId: 't2', sessionId: 's2' } }], minutes(5), ['entry', 't2'], minutes(1), ['thinking', 's', 'idle'], minutes(1), ['thinking', 's', 'thinking'], minutes(1), ['entry', 't2']]],
@@ -181,7 +180,7 @@ const DELIVERY: Array<[World, Call[]]> = [
   [world({ moved: { t: 'Read it.' }, deliver: 'Gone.' }, { during: { deliver: [['abort']] } }), [stopped, minutes(5), entry]],
   [world({ openWork: { s: work({ backgroundShells: [shell('sh-1', start - 61 * MINUTE)] }) } }, { during: { output: [['abort']] } }), [['verdict', { verdict: 'working' }], ['tick', 1], entry]],
   [world({}, { during: { deliver: [['sql', 'a', 'DROP TABLE automation_runs']] } }), [stopped, minutes(5), entry]],
-  [world(), [['memory', 12.34, false], ['verdict', { verdict: 'stopped', reason: 'Killed.', blockers: ['resource', 'main-fails-too'] }], minutes(2), ['memory', 12.34, false], minutes(3), entry]],
+  [world(), [['memory', 12.34], ['verdict', { verdict: 'stopped', reason: 'Killed.', blockers: ['resource', 'main-fails-too'] }], minutes(2), ['memory', 12.34], minutes(3), entry]],
   // Tasks of the workflow that are merged by now.
   [world({}, {}, ["UPDATE tasks SET base_branch = 'main'", visit('2026-12-23T09:00:00.000Z'), landed('new', { title: 'A <new>\n thing' }), landed('old', { archived_at: '2026-12-23T08:00:00.000Z' }), landed('open', { pr_state: 'open' }), landed('here', { archived_at: null }), landed('base', { base_branch: 'other' })]), [stopped, minutes(5), minutes(15)]],
   [world({}, { projects: [{ id: 'a' }, { id: 'b', at: 'closed' }] }, []), [stopped, minutes(5)]],

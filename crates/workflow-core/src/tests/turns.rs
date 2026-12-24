@@ -266,7 +266,8 @@ fn sample_memory(app: &TestApp, values: &Values<'_>) -> Value {
         "physicalFreeBytes": GIGABYTE, "physicalAvailableBytes": null, "swapTotalBytes": null, "swapFreeBytes": null,
         "macPressureLevel": null, "macFreePercent": null,
     });
-    app.sample_memory(&serde_json::from_value(sample).unwrap(), values.get(1));
+    app.workflows
+        .note_memory_sample(&serde_json::from_value(sample).unwrap());
     let reading = app.workflows.memory_reading();
     json!({ "low": reading.low, "freeBytes": reading.free_bytes })
 }

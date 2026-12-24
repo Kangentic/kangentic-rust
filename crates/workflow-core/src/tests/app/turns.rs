@@ -1,6 +1,6 @@
 //! The part of the made-up app that a finished turn and its recovery ask: `fixtures/record/turns.ts` for the port.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use futures_util::FutureExt;
@@ -8,7 +8,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::OpenWork;
 use kangentic_agent_common::agent::agent_reply::AgentReply;
 use kangentic_git_core::worktree_head::WorktreeWork;
-use kangentic_shared_types::{ActivityState, HostMemorySample, SessionStatus};
+use kangentic_shared_types::{ActivityState, SessionStatus};
 use rusqlite::params;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -18,7 +18,6 @@ use super::launch::soon;
 use super::service::with_send_back;
 use super::{FakeApp, Log, TestApp};
 use crate::WorkflowError;
-use crate::app::{HostMemory, MemoryHeadroom};
 use crate::error::Result;
 use crate::turn_app::{
     Branches, ConditionAnswers, ConditionGap, EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges, Replies,
@@ -256,23 +255,6 @@ impl Nudges for FakeApp {
     }
 }
 
-/// Memory as the recording has it: how much is free, and whether that is low.
-#[derive(Default)]
-pub(super) struct WorldMemory(pub(super) Cell<bool>);
-
-impl HostMemory for WorldMemory {
-    fn headroom(&self, sample: &HostMemorySample) -> Option<MemoryHeadroom> {
-        Some(MemoryHeadroom::Bytes {
-            remaining_bytes: sample.commit_remaining_bytes?,
-            limit_bytes: sample.commit_limit_bytes?,
-        })
-    }
-
-    fn is_low(&self, _: MemoryHeadroom, _: bool) -> bool {
-        self.0.get()
-    }
-}
-
 impl TestApp {
     pub(crate) fn new_signal(&self) -> CancellationToken {
         self.fake.new_signal()
@@ -284,12 +266,6 @@ impl TestApp {
 
     pub(crate) fn fail_if_told(&self, what: &str) -> Result<()> {
         self.fake.fail_if_told(what)
-    }
-
-    /// Takes a sample of memory, which counts as low or not.
-    pub(crate) fn sample_memory(&self, sample: &HostMemorySample, is_low: bool) {
-        self.memory.0.set(is_low);
-        self.workflows.note_memory_sample(sample);
     }
 
     /// An attempt that is asked for runs at once, as in the recording.

@@ -37,7 +37,7 @@ use serde_json::{Map, Value, json};
 
 use self::engine::{EngineWorld, recorded_plans};
 use self::launch::{AgentChanges, Jobs, MemoryFolders, WorldAccount, WorldConfig, soon};
-use self::turns::{Controller, Turns, WorldMemory};
+use self::turns::{Controller, Turns};
 use super::{TestClock, cases, whole_milliseconds};
 use crate::app::{
     Agents, App, AutomationRules, BoardProfiles, Databases, Deliveries, Notices, Projects, Reports, Sessions,
@@ -816,7 +816,6 @@ pub(super) struct TestApp {
     pub(super) refresh: SessionRefresh,
     fake: Rc<FakeApp>,
     folders: Rc<MemoryFolders>,
-    memory: Rc<WorldMemory>,
     clock: Rc<TestClock>,
     timers: Rc<Timers>,
 }
@@ -861,7 +860,6 @@ impl TestApp {
         let is_ready = !world.not_ready;
         let log = Rc::new(Log::default());
         let turns = Rc::new(Turns::new(std::mem::take(&mut world.turns)));
-        let memory = Rc::new(WorldMemory::default());
         let folders = Rc::new(MemoryFolders::new(turns.clone()));
         for entry in world.projects.iter().flatten() {
             folders.0.borrow_mut().insert(project(entry).path);
@@ -908,7 +906,6 @@ impl TestApp {
             launch_rules: fake.clone(),
             spending: fake.clone(),
             messages: fake.clone(),
-            host_memory: memory.clone(),
             judge: fake.clone(),
             moves: fake.clone(),
             branches: fake.clone(),
@@ -946,7 +943,6 @@ impl TestApp {
             workflows,
             fake,
             folders,
-            memory,
             clock,
             timers,
         };

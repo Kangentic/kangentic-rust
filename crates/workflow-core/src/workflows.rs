@@ -70,7 +70,7 @@ impl Workflows {
                 })));
                 recovery
             },
-            memory_gate: RefCell::new(WorkflowMemoryGate::new(app.host_memory.clone())),
+            memory_gate: RefCell::default(),
             attempt_runner: RefCell::default(),
             hang_check: HangCheck::default(),
             efforts: AgentEfforts::default(),

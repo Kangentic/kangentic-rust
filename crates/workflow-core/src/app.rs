@@ -14,9 +14,9 @@ use kangentic_database::Stamps;
 use kangentic_db_repositories::{AutomationRunRepository, FailureLog};
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, BoardProfile, ColumnAutomation, HostMemorySample, Number, Project,
-    Session, SpawnSessionInput, StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowReopenNoticeEvent,
-    WorkflowStalledEvent, WorkflowStepPlan,
+    ActivityReason, ActivityState, BoardProfile, ColumnAutomation, Project, Session, SpawnSessionInput,
+    StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowReopenNoticeEvent, WorkflowStalledEvent,
+    WorkflowStepPlan,
 };
 use rusqlite::Connection;
 
@@ -55,7 +55,6 @@ pub struct App {
     pub launch_rules: Rc<dyn LaunchRules>,
     pub spending: Rc<dyn Spending>,
     pub messages: Rc<dyn Messages>,
-    pub host_memory: Rc<dyn HostMemory>,
     pub judge: Rc<dyn Judge>,
     pub moves: Rc<dyn TaskMoves>,
     pub branches: Rc<dyn Branches>,
@@ -441,24 +440,4 @@ pub trait Agents {
     /// The agent's display name, and whether the app can approve its plans. `None` for one the app does not
     /// have.
     fn plans(&self, agent: &str) -> Option<WorkflowStepPlan>;
-}
-
-/// How much memory the computer has left.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum MemoryHeadroom {
-    Bytes {
-        remaining_bytes: Number,
-        limit_bytes: Number,
-    },
-    /// The system says only whether it is low.
-    Level { low: bool },
-}
-
-/// `src/main/diagnostics/host-memory.ts`
-pub trait HostMemory {
-    /// `memoryHeadroom`. `None` when the sample does not say.
-    fn headroom(&self, sample: &HostMemorySample) -> Option<MemoryHeadroom>;
-
-    /// `updateLowMemoryLatch`: whether memory counts as low now, when it did (`was_low`) or did not before.
-    fn is_low(&self, headroom: MemoryHeadroom, was_low: bool) -> bool;
 }

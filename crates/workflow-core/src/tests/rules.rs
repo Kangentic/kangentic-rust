@@ -5,12 +5,12 @@ use std::time::Duration;
 use kangentic_db_repositories::AutomationRunRepository;
 use kangentic_shared_content::automations::manifest::automation_move_target_name;
 use kangentic_shared_domain::workflows::Route;
-use kangentic_shared_types::{ColumnAutomation, HostMemorySample, Number, Swimlane, TextMatchSource};
+use kangentic_shared_types::{ColumnAutomation, Number, Swimlane, TextMatchSource};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{cases, timers};
-use crate::app::{AutomationRules, HostMemory, MemoryHeadroom};
+use crate::app::AutomationRules;
 use crate::{
     AgentEfforts, GateHold, GateMemoryReading, HeldMove, HeldMoveKind, MAX_WORKFLOW_TASKS, PACE_MS,
     RecoveryEntry, RecoveryStates, StepExitConditionHold, StepExitRow, TURN_WAIT_MS,
@@ -226,20 +226,6 @@ fn a_columns_automations_become_the_exits_of_its_step() {
     }
 }
 
-/// Answers what the original's host memory answered for the sample at hand.
-#[derive(Default)]
-struct RecordedMemory(RefCell<(Option<MemoryHeadroom>, bool)>);
-
-impl HostMemory for RecordedMemory {
-    fn headroom(&self, _: &HostMemorySample) -> Option<MemoryHeadroom> {
-        self.0.borrow().0
-    }
-
-    fn is_low(&self, _: MemoryHeadroom, _: bool) -> bool {
-        self.0.borrow().1
-    }
-}
-
 fn reading_json(reading: GateMemoryReading) -> Value {
     json!({ "low": reading.low, "freeBytes": reading.free_bytes })
 }
@@ -248,8 +234,7 @@ fn reading_json(reading: GateMemoryReading) -> Value {
 fn the_memory_gate_lets_one_start_go_at_a_time() {
     for case in cases("memory-gate") {
         let mut now = 1_000_000.0;
-        let memory = Rc::new(RecordedMemory::default());
-        let mut gate = WorkflowMemoryGate::new(memory.clone());
+        let mut gate = WorkflowMemoryGate::default();
         let mut answers = Vec::new();
         for event in case.argument::<Vec<Vec<Value>>>(0) {
             let first = event[1].as_str().unwrap_or_default();
@@ -267,17 +252,6 @@ fn the_memory_gate_lets_one_start_go_at_a_time() {
                 "release" => gate.release(first),
                 "drop" => gate.drop_key(first),
                 "sample" => {
-                    let headroom = match event[2]["kind"].as_str() {
-                        Some("bytes") => Some(MemoryHeadroom::Bytes {
-                            remaining_bytes: event[2]["remainingBytes"].as_f64().unwrap().into(),
-                            limit_bytes: event[2]["limitBytes"].as_f64().unwrap().into(),
-                        }),
-                        Some(_) => Some(MemoryHeadroom::Level {
-                            low: event[2]["low"].as_bool().unwrap(),
-                        }),
-                        None => None,
-                    };
-                    *memory.0.borrow_mut() = (headroom, event[3].as_bool().unwrap());
                     gate.on_sample(&serde_json::from_value(event[1].clone()).unwrap(), now);
                 }
                 other => panic!("no event {other}"),

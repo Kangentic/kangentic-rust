@@ -48,12 +48,9 @@ sources = [
   "src/main/workflows/workflow-wait.ts",
   "src/main/workflows/workflow-wake.ts",
 ]
-# MemoryHeadroom and the shapes that the engine core plans with (CorePlace, CoreTask, CoreLink, CoreWorkflow and
-# CoreIntent) are here and public, because the crates that own them are not there yet. Their owners take them from here.
+# The shapes that the engine core plans with (CorePlace, CoreTask, CoreLink, CoreWorkflow and CoreIntent) are here and
+# public, because the crate that owns them is not there yet. It takes them from here.
 open = [
-  { name = "createLowMemoryLatch", from = "src/main/diagnostics/host-memory.ts" },
-  { name = "memoryHeadroom", from = "src/main/diagnostics/host-memory.ts" },
-  { name = "updateLowMemoryLatch", from = "src/main/diagnostics/host-memory.ts" },
   { name = "resolveMoveTarget", from = "src/main/automations/move-target.ts" },
   { name = "hasFinalLine", from = "src/main/automations/row-guards.ts" },
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
@@ -148,6 +145,7 @@ kangentic-app-config = { path = "../app-config" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }

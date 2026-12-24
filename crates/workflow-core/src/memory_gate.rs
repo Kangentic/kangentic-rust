@@ -1,11 +1,9 @@
 //! Lets one workflow agent at a time start a turn, and none while memory is low: `workflow-memory-gate.ts`.
 
 use std::fmt;
-use std::rc::Rc;
 
+use kangentic_diagnostics::host_memory::{LowMemoryLatch, MemoryHeadroom, memory_headroom};
 use kangentic_shared_types::{HostMemorySample, Number};
-
-use crate::app::{HostMemory, MemoryHeadroom};
 
 const MINUTE_MS: f64 = 60_000.0;
 /// The least time between two starts.
@@ -43,8 +41,9 @@ struct InFlight {
 }
 
 /// The line of starts. The app has one, and passes the time (`Date.now()`) with each call that reads it.
+#[derive(Default)]
 pub struct WorkflowMemoryGate {
-    host: Rc<dyn HostMemory>,
+    latch: LowMemoryLatch,
     memory_is_low: bool,
     last_sample_at: Option<f64>,
     last_free_bytes: Option<Number>,
@@ -64,27 +63,14 @@ impl fmt::Debug for WorkflowMemoryGate {
 }
 
 impl WorkflowMemoryGate {
-    #[must_use]
-    pub fn new(host: Rc<dyn HostMemory>) -> Self {
-        Self {
-            host,
-            memory_is_low: false,
-            last_sample_at: None,
-            last_free_bytes: None,
-            waiting: Vec::new(),
-            in_flight: None,
-            last_release_at: None,
-        }
-    }
-
     pub fn on_sample(&mut self, sample: &HostMemorySample, now: f64) {
-        let Some(headroom) = self.host.headroom(sample) else {
+        let Some(headroom) = memory_headroom(sample) else {
             return;
         };
-        self.memory_is_low = self.host.is_low(headroom, self.memory_is_low);
+        self.memory_is_low = self.latch.update(Some(headroom));
         self.last_sample_at = Some(now);
         self.last_free_bytes = match headroom {
-            MemoryHeadroom::Bytes { remaining_bytes, .. } => Some(remaining_bytes),
+            MemoryHeadroom::Bytes { remaining, .. } => Some(remaining.into()),
             MemoryHeadroom::Level { .. } => None,
         };
     }
