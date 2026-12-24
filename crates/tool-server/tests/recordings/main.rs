@@ -1,0 +1,5 @@
+//! Replays the recordings of the original in the same made-up app.
+#![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
+
+mod basics;
+mod world;

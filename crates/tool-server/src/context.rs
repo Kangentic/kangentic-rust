@@ -1,0 +1,58 @@
+//! What a tool can do in one project. The commands behind the tools are another crate's.
+
+use futures_util::future::BoxFuture;
+use kangentic_diagnostics::artifacts::design_roles::DesignRole;
+use kangentic_remote_hosts::host_paths::AgentPaths;
+use rusqlite::Connection;
+use serde_json::{Map, Value};
+
+use crate::error::ToolError;
+
+/// What a command answers.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CommandResponse {
+    pub success: bool,
+    /// `Null` when the command has no data to give.
+    pub data: Value,
+    pub error: Option<String>,
+    pub message: Option<String>,
+    pub picture: Option<Picture>,
+}
+
+/// A picture for the agent to look at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picture {
+    pub base64: String,
+    /// `image/png` or `image/jpeg`.
+    pub mime_type: String,
+}
+
+/// What a tool adds to a project's context for one call. The original spreads these over the context.
+#[derive(Clone, Default)]
+pub struct CallFacts {
+    /// Whether an agent makes the call, for the commands that ask.
+    pub is_agent: bool,
+    /// The task whose agent calls.
+    pub task_id: Option<String>,
+    /// The session that calls.
+    pub session_id: Option<String>,
+    pub design_role: Option<DesignRole>,
+}
+
+/// The answer to a command, once it is there.
+pub type Answering = BoxFuture<'static, Result<CommandResponse, ToolError>>;
+
+/// One project, as the tools see it.
+pub trait CommandContext: Send + Sync {
+    /// Starts `commandHandlers[command]`, or `None` when no command has that name.
+    fn run(&self, command: &str, params: Map<String, Value>, facts: CallFacts) -> Option<Answering>;
+
+    /// Runs `work` on the project's database.
+    ///
+    /// # Errors
+    /// When the database does not open.
+    fn with_database(&self, work: &mut dyn FnMut(&Connection)) -> Result<(), ToolError>;
+
+    /// `agentPathsOf(context)`: where the project's agents find its files.
+    fn agent_paths(&self) -> AgentPaths;
+}

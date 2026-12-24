@@ -4833,6 +4833,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-tool-server"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-browser-sessions",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-diagnostics",
+ "kangentic-mcp-server",
+ "kangentic-port-fixtures",
+ "kangentic-remote-hosts",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "kangentic-transitions"
 version = "0.74.0"
 dependencies = [

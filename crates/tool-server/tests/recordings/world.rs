@@ -1,0 +1,350 @@
+//! The made-up app of `fixtures/record/world.ts`, built from the same data.
+
+use std::collections::BTreeMap;
+use std::ops::Deref;
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+
+use futures_util::FutureExt;
+use kangentic_agent_common::platform::Platform;
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_database::{SystemStamps, project_in_memory};
+use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
+use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_shared_types::{AppConfig, Project};
+use kangentic_tool_server::context::{Answering, Picture};
+use kangentic_tool_server::project_resolver::ToolApp;
+use kangentic_tool_server::{
+    CallFacts, CommandContext, CommandResponse, RequestResolver, ToolError, ToolReports,
+};
+use rusqlite::Connection;
+use serde_json::{Map, Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+
+pub const OWN: &str = "aaaaaaaa-0000-4000-8000-000000000001";
+const OTHER: &str = "bbbbbbbb-0000-4000-8000-000000000002";
+
+/// Every command the original has.
+static COMMANDS: LazyLock<Vec<String>> = LazyLock::new(|| {
+    let recorded = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/command-names.json"
+    ));
+    let recorded: Value = serde_json::from_str(&recorded.unwrap()).unwrap();
+    serde_json::from_value(recorded["cases"][0]["output"].clone()).unwrap()
+});
+
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap()
+}
+
+/// What happened, in order.
+#[derive(Clone, Default)]
+pub struct Log(Arc<Mutex<Vec<Value>>>);
+
+impl Log {
+    pub fn push(&self, entry: Value) {
+        lock(&self.0).push(entry);
+    }
+
+    pub fn take(&self) -> Vec<Value> {
+        std::mem::take(&mut lock(&self.0))
+    }
+}
+
+impl ErrorReports for Log {
+    fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
+        let named = |names: &[&str]| -> Map<String, Value> {
+            let named = names
+                .iter()
+                .filter_map(|name| Some((*name, details.tags.get(*name)?)));
+            named
+                .map(|(name, value)| (name.to_owned(), json!(value)))
+                .collect()
+        };
+        self.push(json!({
+            "reporter": details.tags["source"],
+            "error": error.error().name,
+            "tags": named(&["tool", "command", "stage"]),
+            "detailTags": named(&["caller", "ran_for"]),
+        }));
+        true
+    }
+
+    fn is_shutting_down(&self) -> bool {
+        false
+    }
+}
+
+fn merge(base: &mut Value, over: &Value) {
+    match (base, over) {
+        (Value::Object(base), Value::Object(over)) => {
+            for (key, value) in over {
+                merge(base.entry(key.clone()).or_insert(Value::Null), value);
+            }
+        }
+        (base, over) => *base = over.clone(),
+    }
+}
+
+fn project_row(fields: &Value) -> Project {
+    let mut row = json!({
+        "id": "p", "name": "P", "path": "/repos/p", "github_url": null, "default_agent": "claude",
+        "default_model": null, "default_effort": null, "group_id": null, "position": 0,
+        "last_opened": "2026-01-01T00:00:00.000Z", "created_at": "2026-01-01T00:00:00.000Z",
+    });
+    merge(&mut row, fields);
+    serde_json::from_value(row).unwrap()
+}
+
+#[derive(Clone)]
+struct FakeApp(Arc<Facts>);
+
+struct Facts {
+    world: Value,
+    projects: Vec<Project>,
+    databases: BTreeMap<String, Arc<Mutex<Connection>>>,
+    log: Log,
+}
+
+impl Deref for FakeApp {
+    type Target = Facts;
+
+    fn deref(&self) -> &Facts {
+        &self.0
+    }
+}
+
+impl FakeApp {
+    fn new(world: Value) -> Self {
+        let projects: Vec<Project> = match world.get("projects").and_then(Value::as_array) {
+            Some(projects) => projects.iter().map(project_row).collect(),
+            None => vec![
+                project_row(&json!({ "id": OWN, "name": "Kangentic", "path": "/repos/kangentic" })),
+                project_row(&json!({
+                    "id": OTHER, "name": "Website", "path": "/repos/website", "default_agent": "codex",
+                })),
+            ],
+        };
+        let database = |project: &Project| {
+            let connection = project_in_memory(&SystemStamps).unwrap();
+            for statement in world["sql"][&project.id].as_array().into_iter().flatten() {
+                connection.execute_batch(statement.as_str().unwrap()).unwrap();
+            }
+            (project.id.clone(), Arc::new(Mutex::new(connection)))
+        };
+        Self(Arc::new(Facts {
+            databases: projects.iter().map(database).collect(),
+            projects,
+            world,
+            log: Log::default(),
+        }))
+    }
+
+    fn context_of(&self, project: &Project) -> Arc<dyn CommandContext> {
+        Arc::new(FakeContext {
+            app: self.clone(),
+            project: project.clone(),
+        })
+    }
+}
+
+impl ToolApp for FakeApp {
+    fn projects(&self) -> Result<Vec<Project>, ToolError> {
+        self.log.push(json!({ "read": "projects" }));
+        match self.world["projectsFail"].as_str() {
+            Some(message) => Err(ToolError::new(message)),
+            None => Ok(self.projects.clone()),
+        }
+    }
+
+    fn config(&self) -> Result<AppConfig, ToolError> {
+        let mut config = json!(AppConfig::default());
+        match self.world.get("config") {
+            Some(Value::Null) => return Err(ToolError::new("settings are broken")),
+            Some(changes) => merge(&mut config, changes),
+            None => {}
+        }
+        Ok(serde_json::from_value(config).unwrap())
+    }
+
+    fn command_context(&self, project_id: &str) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
+        let gone = self.world["gone"].as_array().into_iter().flatten();
+        if gone.into_iter().any(|gone| gone == project_id) {
+            return Ok(None);
+        }
+        let project = self.projects.iter().find(|project| project.id == project_id);
+        Ok(project.map(|project| self.context_of(project)))
+    }
+
+    fn with_project_database(
+        &self,
+        project_id: &str,
+        work: &mut dyn FnMut(&Connection),
+    ) -> Result<(), ToolError> {
+        work(&lock(&self.databases[project_id]));
+        Ok(())
+    }
+
+    fn default_base_branch(&self, _: &str) -> Result<Option<String>, ToolError> {
+        if let Some(branch) = self.world["baseBranch"].as_str() {
+            return Ok(Some(branch.to_owned()));
+        }
+        Ok(Some(self.config()?.git.default_base_branch))
+    }
+}
+
+struct FakeContext {
+    app: FakeApp,
+    project: Project,
+}
+
+fn response(answer: &Value) -> CommandResponse {
+    let text = |name: &str| answer[name].as_str().map(str::to_owned);
+    CommandResponse {
+        success: answer["success"] != false,
+        data: answer["data"].clone(),
+        error: text("error"),
+        message: text("message"),
+        picture: answer.get("picture").map(|picture| Picture {
+            base64: picture["base64"].as_str().unwrap().to_owned(),
+            mime_type: picture["mimeType"].as_str().unwrap().to_owned(),
+        }),
+    }
+}
+
+impl CommandContext for FakeContext {
+    fn run(&self, command: &str, params: Map<String, Value>, facts: CallFacts) -> Option<Answering> {
+        if !COMMANDS.iter().any(|known| known == command) {
+            return None;
+        }
+        self.app.log.push(json!({
+            "command": command,
+            "project": self.project.id,
+            "params": params,
+            "facts": {
+                "callerKind": facts.is_agent.then_some("agent"),
+                "callerTaskId": facts.task_id,
+                "callerSessionId": facts.session_id,
+                "designRole": facts.design_role,
+            },
+        }));
+        let answer = match self.app.world["answers"].get(command) {
+            Some(answer) => answer.clone(),
+            None => json!({ "message": format!("{command} done") }),
+        };
+        let answer = match answer["throws"].as_str() {
+            Some(message) => Err(ToolError::new(message)),
+            None => Ok(response(&answer)),
+        };
+        Some(async move { answer }.boxed())
+    }
+
+    fn with_database(&self, work: &mut dyn FnMut(&Connection)) -> Result<(), ToolError> {
+        self.app.with_project_database(&self.project.id, work)
+    }
+
+    fn agent_paths(&self) -> AgentPaths {
+        let remote = self.project.remote.as_ref().and_then(Option::as_ref);
+        AgentPaths::for_project(&self.project.path, remote, Platform::current())
+    }
+}
+
+/// One made-up app, and the projects of one request in it.
+pub struct World {
+    pub resolver: Arc<RequestResolver>,
+    pub reports: Arc<ToolReports>,
+    pub log: Log,
+}
+
+impl World {
+    pub fn new(world: Value) -> Self {
+        let app = FakeApp::new(world);
+        let log = app.log.clone();
+        let sink: Arc<dyn ErrorReports> = Arc::new(log.clone());
+        let reports = Arc::new(ToolReports::new(&sink));
+        let nobody = project_row(&json!({ "id": OWN, "name": "Kangentic" }));
+        let own = app.projects.iter().find(|project| project.id == OWN);
+        let own = own.or(app.projects.first()).unwrap_or(&nobody).clone();
+        let resolver = RequestResolver::new(
+            Arc::new(app.clone()),
+            Arc::clone(&reports),
+            app.context_of(&own),
+            &own.id,
+            &own.name,
+        );
+        Self {
+            resolver: Arc::new(resolver),
+            reports,
+            log,
+        }
+    }
+}
+
+type MakeTools = Box<dyn Fn() -> Tools + Send + Sync>;
+
+/// Hands out the tools of the case at hand.
+struct Host(Arc<Mutex<Option<MakeTools>>>);
+
+impl ToolHost for Host {
+    fn tools(&self, _: &Caller) -> Option<Tools> {
+        lock(&self.0).as_ref().map(|make| make())
+    }
+}
+
+/// Calls tools the way an agent does, over HTTP.
+pub struct Agent {
+    server: McpServer,
+    tools: Arc<Mutex<Option<MakeTools>>>,
+}
+
+impl Agent {
+    pub async fn start() -> Self {
+        let tools = Arc::new(Mutex::new(None));
+        let host = Arc::new(Host(Arc::clone(&tools)));
+        let server = McpServer::start(host, &NetworkConfig::default()).await.unwrap();
+        Self { server, tools }
+    }
+
+    /// From now on the agent has these tools.
+    pub fn give(&self, tools: impl Fn() -> Tools + Send + Sync + 'static) {
+        *lock(&self.tools) = Some(Box::new(tools));
+    }
+
+    async fn ask(&self, method: &str, params: Value) -> Value {
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
+        let host = self.server.base_url().strip_prefix("http://").unwrap();
+        let host = host.split_once('/').map_or(host, |(host, _)| host);
+        let head = format!(
+            "POST /mcp/project HTTP/1.1\r\nHost: {host}\r\nX-Kangentic-Token: {}\r\nConnection: close\r\nAccept: application/json, text/event-stream\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            self.server.token(),
+            body.len()
+        );
+        let mut connection = TcpStream::connect(host).await.unwrap();
+        connection.write_all((head + &body).as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        connection.read_to_string(&mut answer).await.unwrap();
+        let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+        let mut answer: Value =
+            serde_json::from_str(body).unwrap_or_else(|error| panic!("{error}: {answer}"));
+        assert_eq!(answer.get("error"), None, "{method}");
+        answer["result"].take()
+    }
+
+    /// What a tool answers.
+    pub async fn call(&self, name: &str, arguments: &Value) -> Value {
+        self.ask("tools/call", json!({ "name": name, "arguments": arguments }))
+            .await
+    }
+
+    /// The tools as the agent reads them.
+    pub async fn list(&self) -> Vec<Value> {
+        serde_json::from_value(self.ask("tools/list", json!({})).await["tools"].take()).unwrap()
+    }
+}
+
+/// What a call answers when its tool threw.
+pub fn threw(message: &str) -> Value {
+    json!({ "content": [{ "type": "text", "text": message }], "isError": true })
+}
