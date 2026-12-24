@@ -333,7 +333,7 @@ fn use_polled(session_ids: Vec<String>, panel: &Rc<Panel>) -> Polled {
     let page = use_board_page();
     let mut polled = Polled {
         snapshots: use_signal(Vec::new),
-        now: use_signal(page::now),
+        now: use_signal(|| page.others.local_time().now),
         done_for: use_signal(|| None),
     };
     let known = use_hook(|| {
@@ -374,7 +374,7 @@ fn use_polled(session_ids: Vec<String>, panel: &Rc<Panel>) -> Polled {
                         .iter()
                         .map(|snapshot| (snapshot.session_id.clone(), snapshot.clone()));
                     known.replace(by_id.collect());
-                    polled.now.set(page::now());
+                    polled.now.set(page.others.local_time().now);
                     if *polled.snapshots.peek() != results {
                         polled.snapshots.set(results);
                     }

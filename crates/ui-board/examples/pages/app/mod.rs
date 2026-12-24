@@ -6,6 +6,7 @@
     reason = "a page whose data does not read as expected shows nothing useful"
 )]
 
+mod keyboard;
 mod others;
 mod outside;
 mod popover;
@@ -15,15 +16,14 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
-use kangentic_shared_content::board::prompts::{BoardPrompt, BoardPromptTag};
+use kangentic_shared_content::board::prompts::{BoardPrompt, BoardPromptTag, resolve_board_prompts};
 use kangentic_shared_types::{
-    ActivityStatsSnapshot, AppConfig, Session, Task, TaskMoveInput, WorkflowDetail,
+    ActivityStatsSnapshot, AppConfig, BoardPromptFiles, Session, Task, TaskMoveInput, WorkflowDetail,
 };
 use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
 use kangentic_ui_board::browser_page::{BrowserFocus, BrowserMicrotasks};
 use kangentic_ui_common::outside::use_outside_provider;
-use kangentic_ui_common::page;
-use kangentic_ui_common::tab_focus::{PageTimers, tab_focus};
+use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_helpers_board::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
@@ -49,11 +49,12 @@ use kangentic_ui_stores::workflows::{Workflows, WorkflowsState};
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::board::{DoneMove, PendingDoneConfirm};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, show_store};
-use kangentic_ui_stores_board::sessions::set_sessions;
+use kangentic_ui_stores_board::sessions::{plan_transient_recovery, set_sessions};
 use kangentic_ui_stores_board::{Board, BoardState, SessionState, Sessions, Shared, Store};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use keyboard::FocusWay;
 use others::Others;
 use outside::AppOutside;
 use quiet::{AlwaysHere, Quiet};
@@ -124,6 +125,9 @@ fn session_state(data: &Value) -> SessionState {
     );
     let sessions: Vec<Shared<Session>> = sessions.as_ref().map(read).unwrap_or_default();
     set_sessions(&mut state, sessions);
+    if let Some(terminals) = plan_transient_recovery(&state.sessions, &state.transient_sessions) {
+        state.transient_sessions = Shared::new(terminals);
+    }
     state
 }
 
@@ -180,12 +184,21 @@ fn board_state(data: &Value) -> BoardState {
 /// The page, with the time held at `now` when there is one.
 fn board_page(data: &Value, now: Option<LocalTime>, core: Core) -> BoardPage {
     let part = |name: &str| data.get(name).cloned().unwrap_or(Value::Null);
-    let prompts = data.get("prompts").and_then(Value::as_array);
-    let prompts: Vec<BoardPrompt> = prompts.into_iter().flatten().map(prompt).collect();
+    // A project that saved none has the built-in ones, as the demo's has.
+    let prompts: Vec<BoardPrompt> = data.get("prompts").and_then(Value::as_array).map_or_else(
+        || {
+            let files = BoardPromptFiles {
+                team: Vec::new(),
+                local: Vec::new(),
+            };
+            resolve_board_prompts(&files, kangentic_i18n::language())
+        },
+        |prompts| prompts.iter().map(prompt).collect(),
+    );
     let details: Vec<WorkflowDetail> = data.get("workflowDetails").map(read).unwrap_or_default();
     let is_held = now.is_some();
     let quiet = Rc::new(Quiet::here(
-        now.as_ref().map_or_else(page::now, |now| now.now),
+        now.as_ref().map_or_else(|| LocalTime::now().now, |now| now.now),
         details,
     ));
     let projects_state = filled!(part("projects"), ProjectsState;
@@ -265,7 +278,7 @@ fn board_page(data: &Value, now: Option<LocalTime>, core: Core) -> BoardPage {
     page
 }
 
-struct Help;
+struct Help(FocusWay);
 
 fn place(over: Option<&Over>) -> Option<DragOver> {
     over.map(|over| match &over.place {
@@ -295,8 +308,8 @@ impl DragHelp for Help {
         }
     }
 
-    fn reached_by_keyboard(&self, _: &web_sys::Element) -> bool {
-        tab_focus().focus_came_from_tab()
+    fn reached_by_keyboard(&self, element: &web_sys::Element) -> bool {
+        self.0.was_by_keyboard(element)
     }
 }
 
@@ -317,7 +330,8 @@ fn fake_core(data: &Value) -> FakeCore {
 pub fn use_app(data: &Value, now: Option<LocalTime>) -> BoardPage {
     let core = use_core_provider(|| Core::new(fake_core(data)));
     let page = use_board_page_provider(|| board_page(data, now, core));
-    provide_drag_help(Rc::new(Help));
+    let help = use_hook(|| Rc::new(Help(FocusWay::follow())));
+    provide_drag_help(help);
     use_context_provider(|| page.drag_page());
     use_context_provider(|| Shortcuts {
         config: page.configs.store().clone(),

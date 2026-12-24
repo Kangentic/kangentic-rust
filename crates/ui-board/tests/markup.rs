@@ -472,24 +472,6 @@ fn Shows(scenario: Value) -> Element {
     whole(component, &Given(props))
 }
 
-/// The recorder loads an SVG as an empty text, so the original's marks have nothing in them there.
-/// `crates/ui-common` compares what a mark draws.
-fn without_marks(pieces: Vec<String>) -> Vec<String> {
-    let mut depth = 0_usize;
-    pieces
-        .into_iter()
-        .filter(|piece| {
-            if depth > 0 {
-                depth += usize::from(piece == "<g" || piece.starts_with("<g |"));
-                depth -= usize::from(piece == "</g");
-                return depth == 0;
-            }
-            depth = usize::from(piece == "<g | style=pointer-events:none");
-            true
-        })
-        .collect()
-}
-
 /// What the original drew in each case.
 fn originals(name: &str) -> Vec<Vec<String>> {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("fixtures/{name}.json"));
@@ -571,7 +553,7 @@ fn draws_as_the_original(name: &str) {
                 },
             );
             page.rebuild_in_place();
-            let drawn = without_drag_help(without_marks(pieces(&dioxus_ssr::render(&page))));
+            let drawn = without_drag_help(pieces(&dioxus_ssr::render(&page)));
             // A finished task's menu keeps inside the window, and a test has none.
             let drawn: Vec<String> = drawn
                 .iter()

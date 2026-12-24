@@ -23,7 +23,7 @@ use kangentic_ui_common::backlog::priority_meter::PriorityMeter;
 use kangentic_ui_common::icon_slot::IconSlot;
 use kangentic_ui_common::link_pill_classes::{CARD_REST_CLASS, CARD_SLOT_CLASS};
 use kangentic_ui_common::marks::ActivityMarkName;
-use kangentic_ui_common::page::{self, Timeout};
+use kangentic_ui_common::page::Timeout;
 use kangentic_ui_common::pill::{PillShape, PillSize};
 use kangentic_ui_common::stack_chevron::StackChevron;
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
@@ -262,14 +262,14 @@ impl BoardOthers for Others {
 
     fn use_now(&self, tick_ms: u32, is_on: bool) -> f64 {
         let held = self.time.as_ref().map(|time| time.now);
-        let mut now = use_signal(|| held.unwrap_or_else(page::now));
+        let mut now = use_signal(|| held.unwrap_or_else(|| LocalTime::now().now));
         let timer = use_hook(|| Rc::new(RefCell::new(None::<Timeout>)));
         let is_running = is_on && held.is_none();
         use_effect(use_reactive((&is_running,), move |(is_running,)| {
             // Each drawing of a new time sets the next timer.
             now();
             let delay = i32::try_from(tick_ms).unwrap_or(i32::MAX);
-            let next = is_running.then(|| Timeout::new(delay, move || now.set(page::now())));
+            let next = is_running.then(|| Timeout::new(delay, move || now.set(LocalTime::now().now)));
             timer.replace(next.flatten());
         }));
         now()
