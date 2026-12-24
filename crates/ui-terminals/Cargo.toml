@@ -8,6 +8,16 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/monitor/LazyMonitor.tsx",
+    "src/renderer/components/monitor/MonitorBody.tsx",
+    "src/renderer/components/monitor/MonitorCard.tsx",
+    "src/renderer/components/monitor/MonitorDetailLayer.tsx",
+    "src/renderer/components/monitor/MonitorPage.tsx",
+    "src/renderer/components/monitor/MonitorRowContextMenu.tsx",
+    "src/renderer/components/monitor/MonitorSummaryCards.tsx",
+    "src/renderer/components/monitor/MonitorTable.tsx",
+    "src/renderer/components/monitor/MonitorTaskDetailHost.tsx",
+    "src/renderer/components/monitor/MonitorToolbar.tsx",
     "src/renderer/components/monitor/monitor-view-model.ts",
     "src/renderer/components/monitor/monitor-workspace-restore.ts",
     "src/renderer/components/monitor/resync-board-after-monitor-write.ts",
@@ -42,6 +52,12 @@ open = [
     { name = "useTerminalRefit", from = "src/renderer/hooks/useTerminalRefit.ts" },
     { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
     { name = "useTaskDetailHost", from = "src/renderer/components/dialogs/task-detail/task-detail-host.tsx" },
+    { name = "TaskDetailHostProvider", from = "src/renderer/components/dialogs/task-detail/index.ts" },
+    { name = "TaskDetailHostValue", from = "src/renderer/components/dialogs/task-detail/index.ts" },
+    { name = "ProjectStripLabel", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
+    { name = "WorkflowGlyph", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
+    { name = "WorkflowStepTrack", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
+    { name = "WorkflowStripLabel", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
 ]
 
 [lints]
@@ -49,6 +65,7 @@ workspace = true
 
 [dependencies]
 dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
@@ -96,7 +113,6 @@ features = [
 # What an example page needs to run by itself, and what the app around the board does, which it shares.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
 js-sys.workspace = true
 kangentic-port-fixtures.workspace = true
 wasm-bindgen-futures.workspace = true

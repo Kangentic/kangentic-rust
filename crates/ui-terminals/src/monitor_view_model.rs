@@ -234,7 +234,7 @@ impl GroupLabel {
     }
 
     /// A project without a name has nothing over its group.
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         matches!(self, Self::Project(name) if name.is_empty())
     }
 }

@@ -317,6 +317,19 @@ fn tab_facts(state: &SessionState, task_id: &str, session_id: &str) -> TabFacts 
     }
 }
 
+/// `useTaskProgress` of the session a task has now. A menu acts on that one.
+pub(crate) fn task_display_state(state: &SessionState, task_id: &str) -> SessionDisplayState {
+    if let Some(session) = state.session_by_task_id.get(task_id) {
+        return tab_facts(state, task_id, &session.id).display_state;
+    }
+    get_task_progress(TaskProgressInputs {
+        session: None,
+        usage: None,
+        activity: None,
+        spawn_progress_label: state.spawn_progress.get(task_id).map(String::as_str),
+    })
+}
+
 #[component]
 fn SessionTab(session: Shared<Session>, label: String, selected: bool, shell_name: String) -> Element {
     let page = use_terminals_page();

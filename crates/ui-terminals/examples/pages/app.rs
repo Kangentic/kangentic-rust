@@ -8,6 +8,8 @@ pub mod board;
 pub mod play;
 #[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
 mod quiet_app;
+#[path = "strips.rs"]
+mod strips;
 #[path = "windows.rs"]
 mod windows;
 
@@ -42,8 +44,8 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
 use kangentic_ui_stores_board::{SessionState, Store};
 use kangentic_ui_terminals::open::{
-    FileDrop, SelectField, TaskDetailHostFields, TerminalHandle, TerminalOptions, TerminalRefit,
-    TerminalsOthers, UsedTerminal,
+    AwayTaskDetailHost, FileDrop, SelectField, TaskDetailHostFields, TerminalHandle, TerminalOptions,
+    TerminalRefit, TerminalsOthers, UsedTerminal,
 };
 use kangentic_ui_terminals::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
 use serde::de::DeserializeOwned;
@@ -56,6 +58,7 @@ use board::main_process::MainProcess;
 use board::{read, use_app_with};
 use play::{TerminalPlay, use_played_file_drop, use_played_refit, use_played_terminal};
 use quiet_app::quiet_app;
+use strips::{ProjectLabel, StepTrack, StripLabel};
 use windows::use_windows;
 
 /// The window of the board's app, and what only the terminals ask of it.
@@ -299,6 +302,36 @@ impl TerminalsOthers for Others {
         self.host.clone()
     }
 
+    fn task_detail_host(&self, host: AwayTaskDetailHost, children: Element) -> Element {
+        rsx! {
+            AwayHost { host, {children} }
+        }
+    }
+
+    fn project_strip_label(&self, name: &str, test_id: &'static str) -> Element {
+        rsx! {
+            ProjectLabel { name, test_id }
+        }
+    }
+
+    fn workflow_strip_label(
+        &self,
+        icon: Element,
+        label: &str,
+        class: &'static str,
+        test_id: &'static str,
+    ) -> Element {
+        rsx! {
+            StripLabel { icon, label, class, test_id }
+        }
+    }
+
+    fn workflow_step_track(&self, track: &MonitorRowTrack) -> Element {
+        rsx! {
+            StepTrack { track: track.clone() }
+        }
+    }
+
     fn use_terminal(&self, options: TerminalOptions) -> UsedTerminal {
         use_played_terminal(&self.play, options)
     }
@@ -349,6 +382,16 @@ impl TerminalsOthers for Others {
             .hear(json!(["may focus", session_id, site, element.is_some()]));
         self.play.may_focus()
     }
+}
+
+/// Gives the host to the task window below, as `TaskDetailHostProvider` does.
+#[component]
+fn AwayHost(host: AwayTaskDetailHost, children: Element) -> Element {
+    let mut given = use_context_provider(|| Signal::new(host.clone()));
+    if *given.peek() != host {
+        given.set(host);
+    }
+    children
 }
 
 /// Takes a field out of a part of the data, for a store the board's app does not fill.

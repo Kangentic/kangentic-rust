@@ -3,6 +3,11 @@
 import { drawn } from '../../../../scripts/port-record-page';
 import { createElement, createRef } from 'react';
 import type { ReactElement } from 'react';
+import { MonitorBody } from '../../../../src/renderer/components/monitor/MonitorBody';
+import { MonitorCard } from '../../../../src/renderer/components/monitor/MonitorCard';
+import { MonitorSummaryCards } from '../../../../src/renderer/components/monitor/MonitorSummaryCards';
+import { MonitorTable } from '../../../../src/renderer/components/monitor/MonitorTable';
+import { MonitorToolbar } from '../../../../src/renderer/components/monitor/MonitorToolbar';
 import { ByToolTable } from '../../../../src/renderer/components/shared/ByToolTable';
 import { ShellPane } from '../../../../src/renderer/components/shell-pane/ShellPane';
 import { ActivityLog } from '../../../../src/renderer/components/terminal/ActivityLog';
@@ -23,11 +28,12 @@ import { TaskDetailHostProvider } from '../../../../src/renderer/components/dial
 import { useAccountsStore } from '../../../../src/renderer/stores/accounts-store';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
+import { useMonitorStore } from '../../../../src/renderer/stores/monitor-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import { DEFAULT_CONFIG } from '../../../../src/shared/types';
-import type { Session } from '../../../../src/shared/types';
+import type { MonitorSessionRow, Session } from '../../../../src/shared/types';
 
 type Fields = Record<string, unknown>;
 export interface Scenario {
@@ -38,6 +44,7 @@ export interface Scenario {
   session?: Fields & { sessions?: Session[] };
   config?: { config?: Fields; agentList?: unknown[] };
   projects?: Fields;
+  monitor?: Fields & { rows?: MonitorSessionRow[] };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the names in a scenario pick the component and its props
@@ -59,6 +66,11 @@ const components: Record<string, (props: Any) => ReactElement> = {
     handleOverlayDragEnter: nothing, handleOverlayDragLeave: nothing, handleOverlayDragOver: nothing, handleOverlayDrop: nothing, ...props,
   }),
   ModelEffortPicker: ({ target, ...props }) => createElement(ModelEffortPicker, { ...props, target: { ...target, onInject: nothing } }),
+  MonitorBody: () => createElement(MonitorBody),
+  MonitorCard: (props) => createElement(MonitorCard, { ...props, onOpen: nothing }),
+  MonitorSummaryCards: (props) => createElement(MonitorSummaryCards, props),
+  MonitorTable: (props) => createElement(MonitorTable, { ...props, onOpen: nothing }),
+  MonitorToolbar: (props) => createElement(MonitorToolbar, { ...props, setView: nothing }),
   PreSpawnContextBar: (props) => createElement(PreSpawnContextBar, props),
   ProfilePicker: (props) => createElement(ProfilePicker, props),
   QueuedContextBar: ({ task, host }) => createElement(TaskDetailHostProvider, { value: host, children: createElement(QueuedContextBar, { task }) }),
@@ -73,11 +85,15 @@ const components: Record<string, (props: Any) => ReactElement> = {
 
 const first = {
   accounts: useAccountsStore.getState(), board: useBoardStore.getState(), projects: useProjectStore.getState(), session: useSessionStore.getState(),
+  monitor: useMonitorStore.getState(),
 };
 /** Refuses a field the store has not, which would change nothing in the original. */
 const asKept = (fields: Fields = {}, kept: object): Fields => {
   for (const name of Object.keys(fields)) if (!(name in kept)) throw new Error(`the store has no ${name}`);
-  return fields;
+  // JSON has no Map.
+  return Object.fromEntries(Object.entries(fields).map(([name, value]) => (
+    [name, (kept as Fields)[name] instanceof Map ? new Map(Object.entries(value as object)) : value]
+  )));
 };
 
 const ENTITIES: Record<string, string> = { '&quot;': '"', '&#x27;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
@@ -105,6 +121,7 @@ export function draw(scenario: Scenario): string[] {
     ...first.session, ...asKept(scenario.session, first.session),
     _sessionByTaskId: new Map((scenario.session?.sessions ?? []).map((session) => [session.taskId, session])),
   }, true);
+  useMonitorStore.setState({ ...first.monitor, ...asKept(scenario.monitor, first.monitor) }, true);
   const component = components[scenario.component];
   if (!component) throw new Error(`nothing draws ${scenario.component}`);
   return pieces(drawn(component(scenario.props ?? {})));

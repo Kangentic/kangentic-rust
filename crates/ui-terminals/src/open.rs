@@ -7,14 +7,17 @@ use std::ptr;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    Number, OrUnknown, PastedImageCapability, Swimlane, TerminalColorOverrides, TerminalCursorStyle,
+    MonitorRowTrack, Number, OrUnknown, PastedImageCapability, Swimlane, Task, TaskDetailBundle,
+    TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput, TerminalColorOverrides, TerminalCursorStyle,
 };
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_helpers_text::terminal_find::TerminalFind;
 use kangentic_ui_helpers_text::terminal_links::link_targets::TerminalLinkBrowser;
-use kangentic_ui_stores_board::Rows;
+use kangentic_ui_stores_board::{Rows, Shared};
 use web_sys::HtmlElement;
 
 /// What the bar of a queued task reads of the host its window is in: fields of `TaskDetailHostValue`.
@@ -23,6 +26,42 @@ pub struct TaskDetailHostFields {
     pub project_id: String,
     pub default_agent: Option<String>,
     pub swimlanes: Rows<Swimlane>,
+}
+
+/// What a write of [`TaskDetailWrites`] ends with.
+pub type Written<T> = LocalBoxFuture<'static, Result<T, CaughtError>>;
+
+/// What a task window does to a task whose project may not be the open one. They are the functions of
+/// `TaskDetailHostValue` that do anything there.
+pub trait TaskDetailWrites {
+    fn update_task(&self, input: TaskUpdateInput) -> Written<Task>;
+    fn delete_task(&self, task_id: &str) -> Written<()>;
+    fn move_task(&self, input: TaskMoveInput) -> Written<()>;
+    fn unarchive_task(&self, input: TaskUnarchiveInput) -> Written<()>;
+    fn send_to_backlog(&self, task_id: &str) -> Written<()>;
+    /// Reads the task again, after a write that went another way.
+    fn refresh(&self) -> LocalBoxFuture<'static, ()>;
+}
+
+/// The `TaskDetailHostValue` of a task window that is not on the board.
+///
+/// The rest of that value is the same for every such window: a move never asks first, `archiveTask` and
+/// `updateAttachmentCount` do nothing, no conversation and no Column Manager opens, and no title is newer than the
+/// bundle's.
+#[derive(Clone)]
+pub struct AwayTaskDetailHost {
+    pub bundle: Shared<TaskDetailBundle>,
+    pub writes: Rc<dyn TaskDetailWrites>,
+    /// Something in front of the window has the keyboard.
+    pub shortcuts_suppressed: bool,
+}
+
+impl PartialEq for AwayTaskDetailHost {
+    fn eq(&self, other: &Self) -> bool {
+        self.bundle == other.bundle
+            && self.shortcuts_suppressed == other.shortcuts_suppressed
+            && ptr::addr_eq(Rc::as_ptr(&self.writes), Rc::as_ptr(&other.writes))
+    }
 }
 
 /// What `useTerminalFileDrop` gives the overlay of a terminal.
@@ -150,6 +189,22 @@ pub trait TerminalsOthers {
 
     /// `useTaskDetailHost`: what the window around a task gives everything in it.
     fn use_task_detail_host(&self) -> TaskDetailHostFields;
+
+    /// `TaskDetailHostProvider`: `children` get this host from `useTaskDetailHost`.
+    fn task_detail_host(&self, host: AwayTaskDetailHost, children: Element) -> Element;
+
+    /// `ProjectStripLabel`
+    fn project_strip_label(&self, name: &str, test_id: &'static str) -> Element;
+    /// `WorkflowStripLabel`
+    fn workflow_strip_label(
+        &self,
+        icon: Element,
+        label: &str,
+        class: &'static str,
+        test_id: &'static str,
+    ) -> Element;
+    /// `WorkflowStepTrack`, whose current step is its column's marker.
+    fn workflow_step_track(&self, track: &MonitorRowTrack) -> Element;
 
     /// `useTerminal`
     fn use_terminal(&self, options: TerminalOptions) -> UsedTerminal;

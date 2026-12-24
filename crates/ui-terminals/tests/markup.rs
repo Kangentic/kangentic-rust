@@ -38,6 +38,11 @@ use kangentic_ui_terminals::context_bar_popover::{AliasPopoverOption, ContextBar
 use kangentic_ui_terminals::elapsed_time::ElapsedTime;
 use kangentic_ui_terminals::file_drop_overlay::FileDropOverlay;
 use kangentic_ui_terminals::model_effort_picker::{ModelEffortPicker, ModelEffortTarget, PickerMode};
+use kangentic_ui_terminals::monitor_body::MonitorBody;
+use kangentic_ui_terminals::monitor_card::MonitorCard;
+use kangentic_ui_terminals::monitor_summary_cards::MonitorSummaryCards;
+use kangentic_ui_terminals::monitor_table::MonitorTable;
+use kangentic_ui_terminals::monitor_toolbar::MonitorToolbar;
 use kangentic_ui_terminals::open::FileDrop;
 use kangentic_ui_terminals::pre_spawn_context_bar::PreSpawnContextBar;
 use kangentic_ui_terminals::profile_picker::ProfilePicker;
@@ -215,6 +220,31 @@ fn whole(component: &str, props: &Given) -> Element {
         },
         "FileDropOverlay" => rsx! { Drop { given: props.clone() } },
         "ModelEffortPicker" => picker(props),
+        "MonitorBody" => rsx! { MonitorBody {} },
+        "MonitorCard" => rsx! {
+            MonitorCard {
+                row: Shared::new(props.get("row")),
+                label_colors: props.get("labelColors"),
+                dense: props.or("dense", false),
+                onopen: |_| {},
+                hide_project: props.or("hideProject", false),
+            }
+        },
+        "MonitorSummaryCards" => rsx! { MonitorSummaryCards { rows: props.get::<Vec<_>>("rows") } },
+        "MonitorTable" => rsx! {
+            MonitorTable {
+                rows: props.get::<Vec<_>>("rows"),
+                onopen: |_| {},
+                hide_project_column: props.or("hideProjectColumn", false),
+            }
+        },
+        "MonitorToolbar" => rsx! {
+            MonitorToolbar {
+                view: Shared::new(props.get("view")),
+                rows: props.get::<Vec<_>>("rows"),
+                visible_count: props.get::<usize>("visibleCount"),
+            }
+        },
         "PreSpawnContextBar" => rsx! { PreSpawnContextBar { task_id: props.get::<String>("taskId") } },
         "ProfilePicker" => rsx! { ProfilePicker { task_id: props.get::<String>("taskId") } },
         "QueuedContextBar" => rsx! { QueuedContextBar { task: props.get("task") } },
@@ -303,6 +333,8 @@ fn as_shown(piece: &str) -> String {
         }
         // An attribute that is there or not. React writes no value for it.
         Some(("inert", "true")) => Some("inert=".to_owned()),
+        // HTML reads both.
+        Some(("colSpan", columns)) => Some(format!("colspan={columns}")),
         _ => Some(part.to_owned()),
     });
     parts.collect::<Vec<_>>().join(" | ")
@@ -390,6 +422,16 @@ fn an_event_has_a_line_when_it_has_one_in_the_original() {
         let r#type: OrUnknown<EventType> = case.argument(0);
         case.assert_returns(&is_renderable_event_type(&r#type));
     }
+}
+
+#[test]
+fn a_session_in_the_monitor_draws_as_in_the_original() {
+    draws_as_the_original("draw-monitor-cards");
+}
+
+#[test]
+fn the_monitor_draws_as_in_the_original() {
+    draws_as_the_original("draw-monitor");
 }
 
 #[test]
