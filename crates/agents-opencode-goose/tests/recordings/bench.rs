@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, CliTargets, WslShellSpec, WslTags};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
@@ -20,6 +21,7 @@ use kangentic_agents_opencode_goose::store::{AgentDatabases, StoreAccess, untime
 use rusqlite::Connection;
 
 use crate::fake_disk::FakeDisk;
+use crate::fake_server::FakeServer;
 
 struct NoProcesses;
 
@@ -83,6 +85,7 @@ pub struct Bench {
     pub disk: Arc<FakeDisk>,
     pub databases: Arc<SqlDatabases>,
     pub programs: Arc<Programs>,
+    pub server: Arc<FakeServer>,
     pub services: AdapterServices,
 }
 
@@ -95,6 +98,7 @@ impl Bench {
         let disk = Arc::new(FakeDisk::default());
         let databases = Arc::new(SqlDatabases::default());
         let programs = Arc::new(Programs::default());
+        let server = Arc::new(FakeServer::default());
         let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
         let asked = Arc::clone(&programs);
         off_main.set_executor(Some(Arc::new(move |request, _budget| {
@@ -133,6 +137,14 @@ impl Bench {
             detection: Arc::new(detection),
             targets,
             runs: Arc::new(runs),
+            answers: Arc::new(AnswerDirectories::new(
+                disk.clone(),
+                Arc::new(SystemClock),
+                platform,
+                None,
+                if platform.is_windows() { r"C:\Temp" } else { "/tmp" },
+            )),
+            http: server.clone(),
             hook: AgentHook::new(hook, platform),
             plugins: PluginFolders {
                 program: "/app".to_owned(),
@@ -146,6 +158,7 @@ impl Bench {
             disk,
             databases,
             programs,
+            server,
             services,
         }
     }

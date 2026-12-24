@@ -4,12 +4,14 @@ use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns};
 use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, ReadEnvironment};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::shared::paths::quote_multiline_arg;
 use kangentic_agent_launch::disk::Disk;
+use kangentic_boards_github_linear::outside::Http;
 use kangentic_shared_domain::utils::is_unix_like_shell;
 use kangentic_shared_types::{Number, OrUnknown, PermissionMode, ResolvedExecutionTarget, TranscriptEntry};
 
@@ -118,6 +120,9 @@ pub struct AdapterServices {
     pub detection: Arc<DetectionServices>,
     pub targets: Arc<CliTargets>,
     pub runs: Arc<CliRuns>,
+    pub answers: Arc<AnswerDirectories>,
+    /// For the agents that have a server.
+    pub http: Arc<dyn Http>,
     pub hook: AgentHook,
     pub plugins: PluginFolders,
     pub platform: Platform,

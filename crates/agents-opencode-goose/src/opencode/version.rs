@@ -1,10 +1,13 @@
-//! `version.ts`: OpenCode 1 and OpenCode 2 take different flags, and so do some releases of each.
+//! `version.ts` and `detector.ts`: OpenCode 1 and OpenCode 2 take different flags, and so do some releases of each.
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
+use kangentic_agent_common::agent::agent_detector::{AgentDetector, AgentDetectorConfig, DetectionServices};
 use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_agent_launch::launch::standard_unix_fallback_paths;
 
 use crate::js;
+use crate::spawn::full;
 
 pub const OPENCODE_VERSION_UNREADABLE: &str =
     "Kangentic could not read the OpenCode version, so it cannot tell OpenCode 1 from OpenCode 2.";
@@ -13,12 +16,34 @@ pub const OPENCODE_REMOTE_NEEDS_SERVER_FLAG: &str =
 pub const OPENCODE_REMOTE_SESSION_NOT_CREATED: &str =
     "The OpenCode server made no session for this task, so check its URL and password with Test connection.";
 
+/// `/^opencode\s+/i`, which some releases print before their version.
+static PROGRAM_NAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^opencode\s+", "i"));
+
+/// The detector's `parseVersion(raw)`
+#[must_use]
+pub fn parse_open_code_version(raw: &str) -> Option<String> {
+    let version = PROGRAM_NAME.replace(raw, "");
+    full(Some(js::trim(&version))).map(str::to_owned)
+}
+
+/// `new OpenCodeDetector()`
+#[must_use]
+pub fn open_code_detector(services: Arc<DetectionServices>, home: &str) -> AgentDetector {
+    let parse_version = Arc::new(|raw: &str| parse_open_code_version(raw));
+    let fallback_paths = standard_unix_fallback_paths(&*services.files, services.platform, home, "opencode");
+    let config = AgentDetectorConfig {
+        fallback_paths,
+        supports_wsl_cli: true,
+        ..AgentDetectorConfig::new("opencode", parse_version)
+    };
+    AgentDetector::new(config, services)
+}
+
 /// `openCodeVersionParts(version)`: major, minor and patch.
 fn parts(version: Option<&str>) -> Option<(u64, u64, u64)> {
-    static PREFIX: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^opencode\s+", "i"));
     static VERSION: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"^v?(\d+)(?=\.|$)(?:\.(\d+))?(?:\.(\d+))?", "i"));
-    let version = PREFIX.replace(js::trim(version?), "");
+    let version = PROGRAM_NAME.replace(js::trim(version?), "");
     let found = VERSION.captures(&version)?;
     let part = |group| {
         found

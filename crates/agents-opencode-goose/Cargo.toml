@@ -19,9 +19,17 @@ sources = [
     "src/main/agent/adapters/goose/transcript-cleanup.ts",
     "src/main/agent/adapters/goose/transcript-parser.ts",
     "src/main/agent/adapters/opencode/answer-stream.ts",
+    "src/main/agent/adapters/opencode/capability-discovery.ts",
     "src/main/agent/adapters/opencode/command-builder.ts",
+    "src/main/agent/adapters/opencode/command-injection-verifier.ts",
+    "src/main/agent/adapters/opencode/detector.ts",
+    "src/main/agent/adapters/opencode/distro-sessions.ts",
+    "src/main/agent/adapters/opencode/export-reader.ts",
     "src/main/agent/adapters/opencode/hook-manager.ts",
+    "src/main/agent/adapters/opencode/model-inventory-cache.ts",
     "src/main/agent/adapters/opencode/project-relocation.ts",
+    "src/main/agent/adapters/opencode/remote-client-v2.ts",
+    "src/main/agent/adapters/opencode/remote-client.ts",
     "src/main/agent/adapters/opencode/session-history-parser.ts",
     "src/main/agent/adapters/opencode/session-id.ts",
     "src/main/agent/adapters/opencode/startup-failure.ts",
@@ -55,12 +63,15 @@ workspace = true
 [dependencies]
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-database = { path = "../database" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
+base64.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 getrandom = "0.4"
 indexmap.workspace = true
 rusqlite.workspace = true
@@ -69,8 +80,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+url.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
