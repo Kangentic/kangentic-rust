@@ -154,4 +154,50 @@ const drags: Walk[] = [
   walk('a group is refused', grouped, [...drag('epsilon', [0, -33]), { up: true }, { wait: 100 }], { answers: { ...saved, 'projects.setGroup': { ...refused('project:setGroup', 'The disk is full.'), after: 20 } } }),
 ];
 
-export const walks: Walk[] = [...shown, ...search, ...menus, ...activity, ...drags];
+const profiles = [
+  { id: 'simple', name: 'Simple', columns: {} },
+  { id: 'long', name: 'A profile whose name is much too long for the list', columns: {} },
+];
+const small = (draw: string, name: string, props: Record<string, unknown>, steps: Step[] = [], more: Partial<Walk> = {}): Walk => ({ name: `${draw}: ${name}`, draw, props, steps, ...more });
+const actions = ['new', 'duplicate', 'rename', 'delete'].map((action) => `board-manager-profile-${action}`);
+const naming = { existingNames: ['Simple', ' Complex '], sourceName: 'Default' };
+const parts: Walk[] = [
+  small('layout', 'narrow', {}, [{ moveOn: 'board-manager-section-trigger-info' }, { wait: 500 }]),
+  small('layout', 'wide', {}, [], { width: 820 }),
+  small('marks', 'all', { marks: [{ kind: 'condition', label: 'Condition: for label "a";\nonly if b.' }, { kind: 'frequency', label: 'Frequency: at most 3 times.', count: 3 }, { kind: 'delivery', label: 'Delivery: waits.' }, { kind: 'message', label: 'Message: Go' }] },
+    [{ moveOn: 'column-automation-condition-mark' }, { wait: 500 }]),
+  small('profileBar', 'default', { profiles, activeProfileId: null }, [{ click: actions[0] }, { choose: ['board-manager-profile-select', 'simple'] }], { width: 240 }),
+  small('profileBar', 'a profile', { profiles, activeProfileId: 'long' }, [
+    ...actions.map((click) => ({ click })), { moveOn: actions[3] }, { wait: 500 }, { choose: ['board-manager-profile-select', ''] },
+  ], { width: 240 }),
+  small('profileBar', 'a profile that is gone', { profiles, activeProfileId: 'gone' }, [], { width: 240 }),
+  small('profileBar', 'not loaded', { profiles: [], activeProfileId: null, disabled: true }, [{ click: actions[0] }, { moveOn: actions[0] }, { wait: 500 }, { moveOn: 'board-manager-profile-select' }, { wait: 500 }], { width: 240 }),
+  small('profileBar', 'a profile, not loaded', { profiles, activeProfileId: 'simple', disabled: true }, [{ moveOn: actions[1] }, { wait: 500 }], { width: 240 }),
+  small('profileName', 'new', { ...naming, mode: 'new', value: '' }, [
+    { key: 'Enter' }, { type: ' simple ' }, { key: 'Enter' }, { key: 'Mod+s' }, { type: 'COMPLEX' }, { type: ' Third <b>one</b> ' }, { key: 'Enter' }, { key: 'Mod+s' }, { click: 'profile-name-confirm' }, { click: 'profile-name-cancel' },
+  ]),
+  small('profileName', 'a taken name with a tag', { existingNames: ['<b>x</b>'], sourceName: 'Default', mode: 'duplicate', value: '<b>x</b>' }),
+  small('profileName', 'duplicate', { ...naming, sourceName: 'Simple', mode: 'duplicate', value: 'Simple copy' }, [{ key: 'Escape' }, { wait: 300 }]),
+  small('profileName', 'rename', { ...naming, mode: 'rename', value: 'Other' }),
+  small('patterns', 'one line', { value: '', tip: true, name: 'Reply' }, [
+    { click: 'insert' }, { focus: 'patterns-line' }, { type: 'Ready' }, { moveOn: 'edit-automation-patterns-info' }, { wait: 500 },
+  ]),
+  small('patterns', 'splits and joins', { value: 'Ready for *\nDone' }, [
+    { focus: 'patterns-line' }, { select: [5, 6] }, { key: 'Enter' }, { click: 'insert' }, { select: [0, 0] }, { key: 'Backspace' }, { click: 'insert' },
+    { focus: 'patterns-line' }, { select: [0, 0] }, { key: 'Backspace' }, { key: 'Shift+Enter' }, { key: 'Mod+Enter' }, { key: 'Delete' }, { key: 'Delete' }, { click: 'insert' },
+  ]),
+  small('patterns', 'moves between lines', { value: 'A long pattern\nb\n\nfour' }, [
+    { focus: 'patterns-line' }, { select: [6, 6] }, { key: 'ArrowUp' }, { key: 'ArrowDown' }, { click: 'insert' }, { key: 'Shift+ArrowDown' }, { key: 'ArrowDown' }, { key: 'ArrowDown' }, { key: 'ArrowDown' }, { key: 'ArrowUp' },
+    { focus: 'patterns-line@3' }, { select: [2, 2] }, { key: 'ArrowUp' }, { click: 'insert' },
+  ]),
+  small('patterns', 'pastes', { value: 'one two' }, [
+    { focus: 'patterns-line' }, { select: [3, 4] }, { pasteText: 'no break' }, { pasteText: 'x\r\n\u{1f600}y\rz' }, { click: 'insert' }, { pasteText: '\n' },
+  ]),
+  small('patterns', 'the caret after a key', { value: 'Ready for *' }, [
+    { click: 'insert' }, { click: 'insert' }, { focus: 'patterns-line' }, { select: [5, 6] }, { key: 'Enter' }, { keyUp: 'Enter' }, { click: 'insert' }, { click: 'insert' },
+    { select: [2, 2] }, { click: 'insert' }, { key: 'ArrowUp' }, { click: 'insert' }, { focus: 'patterns-line@1' }, { key: 'ArrowUp' }, { keyUp: 'ArrowUp' }, { click: 'insert' },
+  ]),
+  small('patterns', 'off', { value: 'a\nb', disabled: true, tip: true }),
+];
+
+export const walks: Walk[] = [...parts, ...shown, ...search, ...menus, ...activity, ...drags];

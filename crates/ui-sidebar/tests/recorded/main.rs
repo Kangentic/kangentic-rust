@@ -1,6 +1,11 @@
 //! The port beside recordings of the original.
-#![expect(clippy::expect_used, clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
+mod automation_drafts;
 #[path = "../../../ui-dialogs/tests/drawn/mod.rs"]
 mod drawn;
 mod markup;

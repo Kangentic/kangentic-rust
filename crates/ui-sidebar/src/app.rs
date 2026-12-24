@@ -58,8 +58,27 @@ pub fn use_sidebar_app() -> SidebarApp {
     use_context::<SidebarApp>()
 }
 
+/// A dropdown of the settings, with its options as `option` elements. The chosen one carries `selected`.
+pub struct SelectField {
+    pub disabled: bool,
+    pub onchange: EventHandler<String>,
+    /// Of the `select` itself.
+    pub class: &'static str,
+    /// Of the element around it.
+    pub wrapper_class: &'static str,
+    pub chevron_size: f64,
+    /// Where the arrow stands.
+    pub chevron_class: &'static str,
+    /// Go on the `select`, a tip's among them.
+    pub attributes: Vec<Attribute>,
+    pub options: Element,
+}
+
 /// The components that crates which are not here yet own. `open` in `Cargo.toml` names each original.
 pub trait Elsewhere {
     /// `<CommandTerminalIcon>`
     fn command_terminal_icon(&self, tone: CommandTerminalTone, size: f64, test_id: String) -> Element;
+
+    /// `<Select>`
+    fn select(&self, field: SelectField) -> Element;
 }

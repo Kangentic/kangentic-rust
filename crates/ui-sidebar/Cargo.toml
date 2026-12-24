@@ -8,6 +8,13 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/dialogs/board-manager/PatternLinesField.tsx",
+    "src/renderer/components/dialogs/board-manager/ProfileBar.tsx",
+    "src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx",
+    "src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx",
+    "src/renderer/components/dialogs/board-manager/automation-drafts.ts",
+    "src/renderer/components/dialogs/board-manager/automation-icons.tsx",
+    "src/renderer/components/dialogs/board-manager/form-layout.tsx",
     "src/renderer/components/sidebar/ProjectSidebar.tsx",
     "src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx",
     "src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx",
@@ -30,6 +37,7 @@ sources = [
 ]
 open = [
     { name = "CommandTerminalIcon", from = "src/renderer/components/command-bar/CommandTerminalIcon.tsx" },
+    { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
 ]
 
 [lints]
@@ -54,8 +62,9 @@ kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+uuid = { workspace = true, features = ["js"] }
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "Node", "Window"] }
+web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "Node", "Window"] }
 
 [dev-dependencies]
 # What an example page needs to run by itself.

@@ -7,8 +7,10 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::shell::{OpenPath, ShowItemInFolder};
 use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
+use kangentic_ui_kit::Icon;
+use kangentic_ui_kit::icon::CHEVRON_DOWN;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
-use kangentic_ui_sidebar::app::{Elsewhere, SidebarApp, SidebarParts, use_sidebar_app_provider};
+use kangentic_ui_sidebar::app::{Elsewhere, SelectField, SidebarApp, SidebarParts, use_sidebar_app_provider};
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 use serde_json::{Value, json};
 
@@ -36,6 +38,26 @@ impl Elsewhere for FakeElsewhere {
                 "data-activity": activity,
                 "data-plus": "false",
                 "data-testid": test_id,
+            }
+        }
+    }
+
+    fn select(&self, field: SelectField) -> Element {
+        let faded = if field.disabled { " opacity-60" } else { "" };
+        rsx! {
+            div { class: "{field.wrapper_class}{faded}",
+                select {
+                    disabled: field.disabled,
+                    onchange: move |event| field.onchange.call(event.value()),
+                    class: field.class,
+                    ..field.attributes,
+                    {field.options}
+                }
+                Icon {
+                    icon: CHEVRON_DOWN,
+                    size: field.chevron_size,
+                    class: "absolute {field.chevron_class} top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none",
+                }
             }
         }
     }
