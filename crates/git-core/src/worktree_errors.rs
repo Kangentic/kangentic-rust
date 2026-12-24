@@ -9,6 +9,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_content::error_reporting::user_configuration_error::is_user_configuration_error;
 
 use crate::error::{Cause, GitDirectoryMissingError, as_a, chain, source_of};
+use crate::git_client::GitNotOnPathError;
 use crate::git_command_error::phrases;
 use crate::text_enum::text_enum;
 
@@ -78,6 +79,7 @@ pub fn is_users_to_fix(error: &(dyn Error + 'static)) -> bool {
     as_a::<ProjectFolderMissingError>(error).is_some()
         || as_a::<GitUserStateError>(error).is_some()
         || as_a::<WorktreeCopyLimitError>(error).is_some()
+        || as_a::<GitNotOnPathError>(error).is_some()
         || is_user_configuration_error(crate::error::peel(error))
 }
 

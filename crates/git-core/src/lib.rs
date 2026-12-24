@@ -4,14 +4,27 @@
 //! a [`kangentic_agent_common::Platform`].
 
 pub mod error;
+pub mod git;
+pub mod git_client;
 pub mod git_command_error;
+pub mod git_detector;
+pub mod git_object_reader;
 pub mod git_quoted_path;
+pub mod git_read_queue;
+pub mod git_spawn;
+pub mod git_version;
+pub mod git_worktree_report;
 pub mod kangentic_worktree_path;
 pub mod push_command;
+pub mod remote_git;
+pub mod spawn_with_abort;
 pub mod task_worktree_folder;
+#[cfg(test)]
+mod test_support;
 mod text_enum;
 pub mod windows_path_budget;
 pub mod worktree_errors;
 pub mod worktree_folder;
 
 pub use error::GitError;
+pub use git::{Git, GitParts};

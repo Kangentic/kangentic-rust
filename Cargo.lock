@@ -2660,6 +2660,7 @@ dependencies = [
 name = "kangentic-git-core"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "indexmap",
  "kangentic-agent-common",
  "kangentic-database",
@@ -2668,10 +2669,14 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

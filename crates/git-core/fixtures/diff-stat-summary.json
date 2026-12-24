@@ -1,0 +1,26 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/git/git-client.ts","src/main/git/git-command-error.ts","src/main/git/git-detector.ts","src/main/git/git-object-reader.ts","src/main/git/git-quoted-path.ts","src/main/git/git-version.ts","src/main/git/kangentic-worktree-path.ts","src/main/git/push-command.ts","src/main/git/remote-git.ts","src/main/git/task-worktree-folder.ts","src/main/git/windows-path-budget.ts","src/main/git/worktree-errors.ts","src/main/git/worktree-folder.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/shared/child-env.ts","src/main/shared/child-tree-stop.ts","src/main/utility-process/off-main-cli.ts","src/main/utility-process/off-main-exec.ts","src/main/utility-process/off-main-spawn.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/git/git-minimum-version.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":[""],"output":{"changed":0,"insertions":0,"deletions":0,"files":[]}},
+    {"input":[" src/a.ts        | 3 ++-\n docs/{old => new}.md | 0\n assets/logo.png | Bin 10 -> 12 bytes\n 3 files changed, 2 insertions(+), 1 deletion(-)\n"],"output":{"changed":3,"insertions":2,"deletions":1,"files":[{"file":"src/a.ts","changes":3,"insertions":2,"deletions":1,"binary":false},{"file":"docs/{old => new}.md","changes":0,"insertions":0,"deletions":0,"binary":false},{"file":"assets/logo.png","before":10,"after":12,"binary":true}]}},
+    {"input":[" a.txt | 1 +\r\n 1 file changed, 1 insertion(+)\r\n"],"output":{"changed":1,"insertions":1,"deletions":0,"files":[{"file":"a.txt","changes":1,"insertions":1,"deletions":0,"binary":false}]}},
+    {"input":[" a.txt | 2 --\n 1 file changed, 2 deletions(-)\n"],"output":{"changed":1,"insertions":0,"deletions":2,"files":[{"file":"a.txt","changes":2,"insertions":0,"deletions":2,"binary":false}]}},
+    {"input":[" 1 file changed, 0 insertions(+), 0 deletions(-)\n"],"output":{"changed":1,"insertions":0,"deletions":0,"files":[]}},
+    {"input":[" 12 files changed\n"],"output":{"changed":12,"insertions":0,"deletions":0,"files":[]}},
+    {"input":[" \"docs/\\344\\270\\255.md\" | 4 +-\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"docs/中.md","changes":4,"insertions":1,"deletions":1,"binary":false}]}},
+    {"input":[" \"assets/\\344\\270\\255.png\" | Bin 10 -> 12 bytes\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"assets/中.png","before":10,"after":12,"binary":true}]}},
+    {"input":[" \"docs/a\\\"b.txt\" => \"docs/c\\td.txt\" | 0\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"docs/a\"b.txt => docs/c\td.txt","changes":0,"insertions":0,"deletions":0,"binary":false}]}},
+    {"input":[" a | b.txt | 7 +++++--\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"a | b.txt","changes":7,"insertions":5,"deletions":2,"binary":false}]}},
+    {"input":[" é😀.txt | 1204 ++++----\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"é😀.txt","changes":1204,"insertions":4,"deletions":4,"binary":false}]}},
+    {"input":[" a.bin | Bin 0 -> 1.5 bytes\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"a.bin","before":0,"after":1,"binary":true}]}},
+    {"input":[" a.bin | Bin .5 -> 7 bytes\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"a.bin","before":0,"after":7,"binary":true}]}},
+    {"input":[" a.bin | Bin\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[]}},
+    {"input":[" a.txt | Unmerged\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[]}},
+    {"input":["a.txt|3 ++\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[]}},
+    {"input":[" a.txt | 3 +\n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"a.txt","changes":3,"insertions":1,"deletions":0,"binary":false}]}},
+    {"input":[" a.txt | 3 +-+ \n"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[]}},
+    {"input":["warning: 3 files changed, 5 insertions(+), 6 deletions(-), more\n"],"output":{"changed":3,"insertions":5,"deletions":6,"files":[]}},
+    {"input":[" 2 files changed, 9 insertions(+), 8 deletions(-)\n 1 file changed, 7 deletions(-)\n"],"output":{"changed":1,"insertions":0,"deletions":7,"files":[]}},
+    {"input":[" a.txt | 1 +\n\n b.txt | 1 -"],"output":{"changed":0,"insertions":0,"deletions":0,"files":[{"file":"a.txt","changes":1,"insertions":1,"deletions":0,"binary":false},{"file":"b.txt","changes":1,"insertions":0,"deletions":1,"binary":false}]}}
+  ]
+}

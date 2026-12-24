@@ -8,20 +8,35 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/git/git-client.ts",
     "src/main/git/git-command-error.ts",
+    "src/main/git/git-detector.ts",
+    "src/main/git/git-object-reader.ts",
     "src/main/git/git-quoted-path.ts",
+    "src/main/git/git-read-queue.ts",
+    "src/main/git/git-spawn.ts",
+    "src/main/git/git-version.ts",
+    "src/main/git/git-worktree-report.ts",
     "src/main/git/kangentic-worktree-path.ts",
     "src/main/git/push-command.ts",
+    "src/main/git/remote-git.ts",
+    "src/main/git/spawn-with-abort.ts",
     "src/main/git/task-worktree-folder.ts",
     "src/main/git/windows-path-budget.ts",
     "src/main/git/worktree-errors.ts",
     "src/main/git/worktree-folder.ts",
+]
+open = [
+    { name = "ChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+    { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+    { name = "resolveShellLaunch", from = "src/main/pty/spawn/shell-launch.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-db-repositories = { path = "../db-repositories" }
@@ -30,9 +45,16 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 serde.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
+tokio-util = "0.7"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

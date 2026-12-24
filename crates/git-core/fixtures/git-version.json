@@ -1,0 +1,13 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/git/git-client.ts","src/main/git/git-command-error.ts","src/main/git/git-detector.ts","src/main/git/git-object-reader.ts","src/main/git/git-quoted-path.ts","src/main/git/git-version.ts","src/main/git/kangentic-worktree-path.ts","src/main/git/push-command.ts","src/main/git/remote-git.ts","src/main/git/task-worktree-folder.ts","src/main/git/windows-path-budget.ts","src/main/git/worktree-errors.ts","src/main/git/worktree-folder.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/shared/child-env.ts","src/main/shared/child-tree-stop.ts","src/main/utility-process/off-main-cli.ts","src/main/utility-process/off-main-exec.ts","src/main/utility-process/off-main-spawn.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/git/git-minimum-version.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":["git version 2.51.0.windows.2\n"],"output":"2.51.0"},
+    {"input":["git version 2.39.5 (Apple Git-154)\n"],"output":"2.39.5"},
+    {"input":["git version 2.43.0\n"],"output":"2.43.0"},
+    {"input":[""],"output":null},
+    {"input":["git: command not found"],"output":null},
+    {"input":["git version 2.43"],"output":null},
+    {"input":["v10.200.3000-rc1"],"output":"10.200.3000"},
+    {"input":["1.2.3.4.5.6"],"output":"1.2.3"}
+  ]
+}

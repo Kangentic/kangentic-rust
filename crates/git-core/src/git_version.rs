@@ -1,0 +1,92 @@
+//! `git-version.ts`
+
+use std::sync::LazyLock;
+
+use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_shared_domain::js;
+
+use crate::git::Git;
+
+static VERSION: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(\d+\.\d+\.\d+)", ""));
+
+/// `parseGitVersion(versionOutput)`
+#[must_use]
+pub fn parse_git_version(version_output: &str) -> Option<String> {
+    VERSION.group(js::trim(version_output), 1).map(str::to_owned)
+}
+
+/// `isVersionAtLeast(actual, minimum)`. A part that is missing is 0, and one that is no number decides nothing.
+#[must_use]
+pub fn is_version_at_least(actual: &str, minimum: &str) -> bool {
+    let number = |part: &str| {
+        let part = js::trim(part);
+        if part.is_empty() {
+            0.0
+        } else {
+            part.parse::<f64>().unwrap_or(f64::NAN)
+        }
+    };
+    let mut actual_parts = actual.split('.').map(number);
+    for minimum_part in minimum.split('.').map(number) {
+        let actual_part = actual_parts.next().unwrap_or(0.0);
+        if actual_part > minimum_part {
+            return true;
+        }
+        if actual_part < minimum_part {
+            return false;
+        }
+    }
+    true
+}
+
+impl Git {
+    /// `getInstalledGitVersion()`: asked once. `None` is asked again the next time.
+    pub async fn get_installed_git_version(&self) -> Option<String> {
+        let git = self.clone();
+        let version = self.installed_version().get(
+            move || async move {
+                let here = std::env::current_dir().map_err(|_| ())?;
+                let client = git.git_at(&here.to_string_lossy()).await.map_err(|_| ())?;
+                let output = client.raw(&["--version"]).await.map_err(|_| ())?;
+                parse_git_version(&output).ok_or(())
+            },
+            false,
+        );
+        version.await.ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{fake_git, printed};
+    use kangentic_port_fixtures::load;
+
+    #[test]
+    fn reads_and_compares_versions() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "git-version") {
+            case.assert_returns(&parse_git_version(&case.argument::<String>(0)));
+        }
+        for case in load(env!("CARGO_MANIFEST_DIR"), "version-at-least") {
+            case.assert_returns(&is_version_at_least(
+                &case.argument::<String>(0),
+                &case.argument::<String>(1),
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn asks_once_and_again_only_after_no_answer() {
+        let fake = fake_git();
+        fake.answer(printed("nonsense"));
+        fake.answer(printed("git version 2.43.0\n"));
+        assert_eq!(fake.git.get_installed_git_version().await, None);
+        for _ in 0..2 {
+            assert_eq!(
+                fake.git.get_installed_git_version().await.as_deref(),
+                Some("2.43.0")
+            );
+        }
+        assert_eq!(fake.lines(), ["git --version", "git --version"]);
+    }
+}

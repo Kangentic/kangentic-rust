@@ -7,7 +7,10 @@ use std::sync::Arc;
 
 use kangentic_agent_common::process::NodeError;
 
+use crate::git_client::{GitNotOnPathError, GitRunError};
 use crate::git_command_error::GitCommandError;
+use crate::remote_git::RemoteGitUnavailableError;
+use crate::spawn_with_abort::SpawnFailure;
 
 /// `error.cause`
 pub type Cause = Arc<dyn Error + Send + Sync>;
@@ -26,6 +29,40 @@ pub enum GitError {
     /// The folder is not there.
     #[error(transparent)]
     DirectoryMissing(#[from] GitDirectoryMissingError),
+    /// There is no git.
+    #[error(transparent)]
+    NotOnPath(#[from] GitNotOnPathError),
+    /// Git did not run to its end.
+    #[error(transparent)]
+    Run(#[from] GitRunError),
+    /// A run with a time limit failed.
+    #[error(transparent)]
+    Spawn(Box<SpawnFailure>),
+    /// The other computer cannot be reached.
+    #[error(transparent)]
+    RemoteUnavailable(#[from] RemoteGitUnavailableError),
+    /// Anything else.
+    #[error(transparent)]
+    Plain(#[from] PlainError),
+}
+
+impl From<SpawnFailure> for GitError {
+    fn from(error: SpawnFailure) -> Self {
+        Self::Spawn(Box::new(error))
+    }
+}
+
+/// `new Error(message)`
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct PlainError(String);
+
+impl PlainError {
+    /// One that says this.
+    #[must_use]
+    pub fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
 }
 
 impl GitError {
@@ -34,6 +71,11 @@ impl GitError {
         match self {
             Self::Command(error) => error,
             Self::DirectoryMissing(error) => error,
+            Self::NotOnPath(error) => error,
+            Self::Run(error) => error,
+            Self::Spawn(error) => &**error,
+            Self::RemoteUnavailable(error) => error,
+            Self::Plain(error) => error,
         }
     }
 }
