@@ -1,0 +1,14 @@
+{
+  "sources": ["src/main/retrieval/change/change-record.ts","src/main/retrieval/code/code-record.ts","src/main/retrieval/commit/commit-record.ts","src/main/retrieval/task/task-record.ts","src/main/retrieval/token-estimate.ts"],
+  "cases": [
+    {"input":[null],"output":[]},
+    {"input":[""],"output":[]},
+    {"input":["[]"],"output":[]},
+    {"input":["[\"a\",\"b\"]"],"output":["a","b"]},
+    {"input":["[\"a\",1,null,[\"c\"],\"d\"]"],"output":["a","d"]},
+    {"input":["{\"a\":\"b\"}"],"output":[]},
+    {"input":["\"a\""],"output":[]},
+    {"input":["a,b"],"output":[]},
+    {"input":["[\" a \"]"],"output":[" a "]}
+  ]
+}

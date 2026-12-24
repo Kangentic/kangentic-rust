@@ -1,0 +1,27 @@
+{
+  "sources": ["src/main/retrieval/change/change-record.ts","src/main/retrieval/code/code-record.ts","src/main/retrieval/commit/commit-record.ts","src/main/retrieval/task/task-record.ts","src/main/retrieval/token-estimate.ts"],
+  "cases": [
+    {"input":["src/renderer/components/terminal/TerminalPane.tsx"],"output":["renderer","components","terminal","pane"]},
+    {"input":["docs/index.md"],"output":["docs","index"]},
+    {"input":["README"],"output":["readme"]},
+    {"input":[".gitignore"],"output":[]},
+    {"input":["src/a.ts"],"output":[]},
+    {"input":["src/src/src.ts"],"output":[]},
+    {"input":["a/b/c"],"output":[]},
+    {"input":[""],"output":[]},
+    {"input":["src/main/HTTPServer2Go.test.ts"],"output":["main","http","server2","go","test"]},
+    {"input":["x_y-z.w v.TXT"],"output":[]},
+    {"input":["Größe/ÉcoleÜber.rs"],"output":["größe","écoleüber"]},
+    {"input":["IPCHandler"],"output":["ipc","handler"]},
+    {"input":["aB"],"output":[]},
+    {"input":["A"],"output":[]},
+    {"input":["ABc"],"output":["bc"]},
+    {"input":["ABC"],"output":["abc"]},
+    {"input":["parseHTML5Doc"],"output":["parse","html5","doc"]},
+    {"input":["foo.bar.baz9"],"output":["foo","bar"]},
+    {"input":["trailing."],"output":["trailing"]},
+    {"input":["日本語/ファイル名.ts"],"output":["日本語","ファイル名"]},
+    {"input":["İX/emoji😀Name.ts"],"output":["i̇x","emoji😀name"]},
+    {"input":["one two﻿three"],"output":["one","two","three"]}
+  ]
+}

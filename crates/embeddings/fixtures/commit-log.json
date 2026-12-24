@@ -1,0 +1,9 @@
+{
+  "sources": ["src/main/retrieval/change/change-record.ts","src/main/retrieval/code/code-record.ts","src/main/retrieval/commit/commit-record.ts","src/main/retrieval/task/task-record.ts","src/main/retrieval/token-estimate.ts"],
+  "cases": [
+    {"input":["0123456789abcdef0123456789abcdef01234567\u001f1764000000\u001fSubject\u001fBody\nmore\n\u001e\nf123456789abcdeff123456789abcdeff1234567\u001f1764000001\u001f padded \u001f\u001e\nshort\u001f1\u001fx\u001f\u001e\n0123456789abcdef0123456789abcdef012345670123456789abcdef01234567\u001f\u001fsha256\u001fb\u001e"],"output":[{"sha":"0123456789abcdef0123456789abcdef01234567","committedMs":1764000000000,"subject":"Subject","body":"Body\nmore"},{"sha":"f123456789abcdeff123456789abcdeff1234567","committedMs":1764000001000,"subject":"padded","body":""},{"sha":"0123456789abcdef0123456789abcdef012345670123456789abcdef01234567","committedMs":0,"subject":"sha256","body":"b"}]},
+    {"input":["0123456789abcdef0123456789abcdef01234567\u001fsoon\u001fSubject\u001e\n0123456789abcdef0123456789abcdef01234567\u001e\n0123456789ABCDEF0123456789ABCDEF01234567\u001f1\u001fx\u001f\u001e\n0123456789abcdef0123456789abcdef01234567\u001f1\u001fa\u001fb\u001fc\u001e"],"output":[{"sha":"0123456789abcdef0123456789abcdef01234567","committedMs":0,"subject":"Subject","body":""},{"sha":"0123456789abcdef0123456789abcdef01234567","committedMs":0,"subject":"","body":""},{"sha":"0123456789abcdef0123456789abcdef01234567","committedMs":1000,"subject":"a","body":"b"}]},
+    {"input":[""],"output":[]},
+    {"input":["\n\u001e\n\u001e"],"output":[]}
+  ]
+}

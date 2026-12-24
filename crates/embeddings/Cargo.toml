@@ -8,6 +8,9 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/retrieval/change/change-record.ts",
+    "src/main/retrieval/code/code-record.ts",
+    "src/main/retrieval/commit/commit-record.ts",
     "src/main/retrieval/embedder/embed-client.ts",
     "src/main/retrieval/embedder/embed-engine.ts",
     "src/main/retrieval/embedder/embed-store-access.ts",
@@ -15,6 +18,7 @@ sources = [
     "src/main/retrieval/embedder/embedding-config.ts",
     "src/main/retrieval/embedder/embedding-model.ts",
     "src/main/retrieval/embedder/embedding-runtime-support.ts",
+    "src/main/retrieval/task/task-record.ts",
 ]
 
 [lints]
@@ -22,18 +26,24 @@ workspace = true
 
 [dependencies]
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-dictation = { path = "../dictation" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 # No stable 2.0 exists yet, so exactly this one. `api-30` is the library the app ships, 1.30.0, which is
 # loaded by path at run time. The default features would download another one while building.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["api-30", "directml", "load-dynamic", "std", "webgpu"] }
+regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha1 = "0.11"
 thiserror.workspace = true
 # Not 1.0: it needs ICU 2.3 and crates/i18n needs 2.4, which cargo cannot give both. No C library with these features.
 tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }

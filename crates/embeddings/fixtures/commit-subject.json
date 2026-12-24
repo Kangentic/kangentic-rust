@@ -1,0 +1,21 @@
+{
+  "sources": ["src/main/retrieval/change/change-record.ts","src/main/retrieval/code/code-record.ts","src/main/retrieval/commit/commit-record.ts","src/main/retrieval/task/task-record.ts","src/main/retrieval/token-estimate.ts"],
+  "cases": [
+    {"input":["fix(search): keep the order of the original on many threads"],"output":["fix(search): keep the order of the original on many threads","fix(search): keep the order of the original on many threads"]},
+    {"input":["one two"],"output":["one two","one two"]},
+    {"input":["one two three"],"output":["one two three","one two three"]},
+    {"input":[""],"output":["",""]},
+    {"input":["  "],"output":["","  "]},
+    {"input":["a-b_c d"],"output":["a-b_c d","a-b_c d"]},
+    {"input":["feat: \"quoted\" NEAR(x) AND *"],"output":["feat: \"quoted\" NEAR(x) AND *","feat: \"quoted\" NEAR(x) AND *"]},
+    {"input":["Größe über naïve ½ ² Ⅷ"],"output":["Größe über naïve ½ ² Ⅷ","Größe über naïve ½ ² Ⅷ"]},
+    {"input":["日本語 の テキスト です"],"output":["日本語 の テキスト です","日本語 の テキスト です"]},
+    {"input":["x́y é combining marks"],"output":["x́y é combining marks","x́y é combining marks"]},
+    {"input":["1 2 3 4 5 6 7 8 9 10"],"output":["1 2 3 4 5 6 7 8 9 10","1 2 3 4 5 6 7 8 9 10"]},
+    {"input":["emoji 😀 between words"],"output":["emoji 😀 between words","emoji 😀 between words"]},
+    {"input":["fix: pair (#812)"],"output":["fix: pair (#812)","fix: pair (PR 812)"]},
+    {"input":["(#1)(#22) and #3 (#) (#4a) (#٣)"],"output":["(#1)(#22) and #3 (#) (#4a) (#٣)","(PR 1)(PR 22) and #3 (#) (#4a) (#٣)"]},
+    {"input":["line one\nline two (#5)"],"output":["line one","line one\nline two (PR 5)"]},
+    {"input":[" padded \n second"],"output":["padded"," padded \n second"]}
+  ]
+}

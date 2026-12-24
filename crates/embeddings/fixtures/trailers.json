@@ -1,0 +1,19 @@
+{
+  "sources": ["src/main/retrieval/change/change-record.ts","src/main/retrieval/code/code-record.ts","src/main/retrieval/commit/commit-record.ts","src/main/retrieval/task/task-record.ts","src/main/retrieval/token-estimate.ts"],
+  "cases": [
+    {"input":[""],"output":""},
+    {"input":[" \n "],"output":""},
+    {"input":["Body only"],"output":"Body only"},
+    {"input":["Why it broke.\n\nCo-Authored-By: A <a@example.com>\nSigned-off-by: B <b@example.com>\n"],"output":"Why it broke."},
+    {"input":["Co-Authored-By: A <a@example.com>"],"output":""},
+    {"input":["Text\nKey: value"],"output":"Text\nKey: value"},
+    {"input":["Text\r\n\r\nKey: value\r\n\r\n"],"output":"Text"},
+    {"input":["A\n\nNote: this is prose\nand it goes on"],"output":"A\n\nNote: this is prose\nand it goes on"},
+    {"input":["A\n\n Indented-Key: x\n  \nLast: one"],"output":"A\n\n Indented-Key: x"},
+    {"input":["A\n\nKey:value"],"output":"A\n\nKey:value"},
+    {"input":["A\n\nKey: \nOther: x"],"output":"A\n\nKey: \nOther: x"},
+    {"input":["Größe\n\nÜber: x"],"output":"Größe\n\nÜber: x"},
+    {"input":["A\n\n1st: x"],"output":"A\n\n1st: x"},
+    {"input":["\n\nLead: x\n\nTail: y"],"output":"Lead: x"}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "sources": ["src/main/retrieval/change/change-record.ts","src/main/retrieval/code/code-record.ts","src/main/retrieval/commit/commit-record.ts","src/main/retrieval/task/task-record.ts","src/main/retrieval/token-estimate.ts"],
+  "cases": [
+    {"input":["fix(search): keep the order of the original on many threads"],"output":"\"fix search keep the order of the original\""},
+    {"input":["one two"],"output":null},
+    {"input":["one two three"],"output":"\"one two three\""},
+    {"input":[""],"output":null},
+    {"input":["  "],"output":null},
+    {"input":["a-b_c d"],"output":"\"a b c d\""},
+    {"input":["feat: \"quoted\" NEAR(x) AND *"],"output":"\"feat quoted NEAR x AND\""},
+    {"input":["Größe über naïve ½ ² Ⅷ"],"output":"\"Größe über naïve ½ ² Ⅷ\""},
+    {"input":["日本語 の テキスト です"],"output":"\"日本語 の テキスト です\""},
+    {"input":["x́y é combining marks"],"output":"\"x y e combining marks\""},
+    {"input":["1 2 3 4 5 6 7 8 9 10"],"output":"\"1 2 3 4 5 6 7 8\""},
+    {"input":["emoji 😀 between words"],"output":"\"emoji between words\""},
+    {"input":["fix: pair (#812)"],"output":"\"fix pair 812\""},
+    {"input":["(#1)(#22) and #3 (#) (#4a) (#٣)"],"output":"\"1 22 and 3 4a ٣\""},
+    {"input":["line one\nline two (#5)"],"output":"\"line one line two 5\""},
+    {"input":[" padded \n second"],"output":null}
+  ]
+}
