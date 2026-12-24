@@ -14,13 +14,15 @@ use kangentic_tool_server::reports::ToolCaller;
 use kangentic_tool_server::shell_pane_tools::{self, ShellPanes, shell_owner_of_caller, tail_shell_output};
 use kangentic_tool_server::{
     ToolError, Toolbox, automation_tools, diagnostics_tools, profile_tools, project_tools, prompt_tools,
-    session_tools, task_tools, usage_tools, workflow_tools,
+    search_tools, session_tools, task_tools, usage_tools, workflow_tools,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tempfile::TempDir;
 
 use crate::diagnostics::diagnostics;
 use crate::registration::registrations;
+use crate::search::search_tools_of;
 use crate::tasks::task_tools_of;
 use crate::world::{Agent, Log, OWN, World};
 
@@ -31,32 +33,45 @@ fn cases(fixture: &str) -> Vec<Case> {
 /// Who calls.
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Who {
+pub struct Who {
     task_id: Option<String>,
     session_id: Option<String>,
+}
+
+/// Adds the tools of one kind.
+pub fn add_set(tools: &mut Toolbox, set: &str, world: &World, who: &Who) {
+    let resolver = &world.resolver;
+    let (task, session) = (who.task_id.as_deref(), who.session_id.as_deref());
+    match set {
+        "automation" => automation_tools::register(tools, resolver, task),
+        "profile" => profile_tools::register(tools, resolver),
+        "prompt" => prompt_tools::register(tools, resolver),
+        "session" => session_tools::register(tools, resolver, task),
+        "task" => task_tools::register(tools, resolver, &task_tools_of(world, task, session)),
+        "usage" => usage_tools::register(tools, resolver),
+        "workflow" => workflow_tools::register(tools, resolver, task, session),
+        "background" => background_shell_tools::register(tools, Arc::new(Shells::default()), None),
+        "diagnostics" => diagnostics_tools::register(tools, resolver, &diagnostics(world, None)),
+        "project" => project_tools::register(tools, resolver, &registrations(world, None)),
+        "search" => {
+            let folder = TempDir::new().unwrap();
+            search_tools::register(
+                tools,
+                resolver,
+                &search_tools_of(world, Value::Null, None, &folder),
+            );
+        }
+        "shell" => {
+            shell_pane_tools::register(tools, Arc::new(Shells::default()), OWN, &McpCaller::default());
+        }
+        other => panic!("{other}"),
+    }
 }
 
 /// The tools of one kind.
 fn tools_of(set: &str, world: &World, who: &Who) -> Tools {
     let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
-    let (tools_, resolver) = (&mut tools, &world.resolver);
-    let (task, session) = (who.task_id.as_deref(), who.session_id.as_deref());
-    match set {
-        "automation" => automation_tools::register(tools_, resolver, task),
-        "profile" => profile_tools::register(tools_, resolver),
-        "prompt" => prompt_tools::register(tools_, resolver),
-        "session" => session_tools::register(tools_, resolver, task),
-        "task" => task_tools::register(tools_, resolver, &task_tools_of(world, task, session)),
-        "usage" => usage_tools::register(tools_, resolver),
-        "workflow" => workflow_tools::register(tools_, resolver, task, session),
-        "background" => background_shell_tools::register(tools_, Arc::new(Shells::default()), None),
-        "diagnostics" => diagnostics_tools::register(tools_, resolver, &diagnostics(world, None)),
-        "project" => project_tools::register(tools_, resolver, &registrations(world, None)),
-        "shell" => {
-            shell_pane_tools::register(tools_, Arc::new(Shells::default()), OWN, &McpCaller::default());
-        }
-        other => panic!("{other}"),
-    }
+    add_set(&mut tools, set, world, who);
     tools.finish().unwrap()
 }
 

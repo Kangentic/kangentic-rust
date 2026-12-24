@@ -296,6 +296,23 @@ fn captures(scene: &Scene, files: &Arc<MemoryFiles>, host: Option<&Arc<FakeHost>
     })
 }
 
+/// Where the agent of `task-1` gets its pictures.
+pub fn usual_captures(files: &Arc<MemoryFiles>) -> Captures {
+    captures(&Scene::default(), files, None)
+}
+
+/// The tools of an agent with no pane open.
+pub fn listed_browser_tools() -> BrowserTools {
+    let captures = usual_captures(&Arc::new(MemoryFiles::new(&BTreeMap::new())));
+    tools_at(
+        &Desk::new(),
+        &Scene::default(),
+        captures,
+        BTreeMap::new(),
+        Platform::Linux,
+    )
+}
+
 /// The tools of a scene's caller at a desk.
 fn tools_at(
     desk: &Desk,
@@ -498,12 +515,7 @@ async fn played(agent: &Agent, case: &Case, platform: Platform) {
 #[tokio::test]
 async fn lists_the_browser_tools_as_the_original_does() {
     let agent = Agent::start().await;
-    let (desk, scene) = (Desk::new(), Scene::default());
-    let captures = captures(&scene, &Arc::new(MemoryFiles::new(&BTreeMap::new())), None);
-    give(
-        &agent,
-        tools_at(&desk, &scene, captures, BTreeMap::new(), Platform::Linux),
-    );
+    give(&agent, listed_browser_tools());
     for case in cases("browser-list") {
         case.assert_returns(&agent.list().await);
     }

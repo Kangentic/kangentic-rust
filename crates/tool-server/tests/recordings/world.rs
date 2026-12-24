@@ -14,6 +14,7 @@ use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
 use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_search_index::types::Embedder;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfig, Number, OrUnknown, Project, Swimlane, SwimlaneRole, Task,
 };
@@ -27,6 +28,8 @@ use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
+
+use crate::search::Model;
 
 pub const OWN: &str = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER: &str = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -244,6 +247,13 @@ impl ToolApp for FakeApp {
         }
         Ok(self.config()?.git.default_base_branch)
     }
+
+    fn embedder(&self) -> Option<Arc<dyn Embedder>> {
+        self.log.push(json!({ "read": "embedder" }));
+        let answers = self.world["embeds"].as_str()?.to_owned();
+        let log = self.log.clone();
+        Some(Arc::new(Model { answers, log }))
+    }
 }
 
 impl AgentInventory for FakeApp {
@@ -300,17 +310,31 @@ impl CommandContext for FakeContext {
         if !COMMANDS.iter().any(|known| known == command) {
             return None;
         }
+        let mut given = json!({
+            "callerKind": facts.is_agent.then_some("agent"),
+            "callerTaskId": facts.task_id,
+            "callerSessionId": facts.session_id,
+            "designRole": facts.design_role,
+        });
+        if let Some(original) = &facts.captured_original {
+            assert!(original.captured);
+            given["original"] = json!([original.name, original.kind, original.url]);
+        }
+        if let Some(kit) = &facts.captured_kit {
+            given["kit"] = match kit {
+                Ok(kit) => json!({ "url": kit.url }),
+                Err(detail) => json!({ "detail": detail }),
+            };
+        }
+        if facts.save_picture.is_some() {
+            given["savesPictures"] = json!(true);
+        }
         self.app.log.push(json!({
-            "command": command,
-            "project": self.project.id,
-            "params": params,
-            "facts": {
-                "callerKind": facts.is_agent.then_some("agent"),
-                "callerTaskId": facts.task_id,
-                "callerSessionId": facts.session_id,
-                "designRole": facts.design_role,
-            },
+            "command": command, "project": self.project.id, "params": params, "facts": given,
         }));
+        let picture = self.app.world["savesPicture"].as_str().map(str::to_owned);
+        let saves = facts.save_picture.zip(picture);
+        let log = self.app.log.clone();
         let answer = match self.app.world["answers"].get(command) {
             Some(answer) => answer.clone(),
             None => json!({ "message": format!("{command} done") }),
@@ -319,7 +343,17 @@ impl CommandContext for FakeContext {
             Some(message) => Err(ToolError::new(message)),
             None => Ok(response(&answer)),
         };
-        Some(async move { answer }.boxed())
+        let work = async move {
+            if let Some((save, picture)) = saves {
+                let saved = save(picture.into_bytes()).await?;
+                log.push(json!({ "saved": {
+                    "filePath": saved.file_path, "fileUri": saved.file_uri, "bytes": saved.bytes,
+                    "location": saved.location,
+                } }));
+            }
+            answer
+        };
+        Some(work.boxed())
     }
 
     fn with_database(&self, work: &mut dyn FnMut(&Connection)) -> Result<(), ToolError> {

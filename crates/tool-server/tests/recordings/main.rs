@@ -4,6 +4,7 @@
 #[path = "../../../browser-sessions/tests/sessions/app_windows.rs"]
 #[expect(dead_code, reason = "these tests need less of it")]
 mod app_windows;
+mod artifacts;
 mod basics;
 mod browser;
 #[path = "../../../browser-sessions/tests/sessions/desk.rs"]
@@ -16,6 +17,8 @@ mod fakes;
 mod memory;
 mod registration;
 mod scripted_page;
+mod search;
+mod servers;
 mod steering;
 mod stores;
 mod tasks;

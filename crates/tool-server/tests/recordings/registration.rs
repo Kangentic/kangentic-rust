@@ -14,6 +14,7 @@ use kangentic_app_config::config::{BoardApplied, BoardContentApplied, Values};
 use kangentic_app_config::disk::{Disk, DiskError, FileStamp, Syscall};
 use kangentic_port_fixtures::{Case, load};
 use kangentic_remote_link::protocol::messages::ReadFileResult;
+use kangentic_search_index::types::Embedder;
 use kangentic_shared_types::{AppConfig, Project, ProjectRemote, SshHost, SshRemoteFolderProbe};
 use kangentic_tool_server::context::CommandContext;
 use kangentic_tool_server::project_resolver::ToolApp;
@@ -108,6 +109,10 @@ impl ToolApp for Registering {
 
     fn default_base_branch(&self, project_path: &str) -> Result<String, ToolError> {
         self.app.default_base_branch(project_path)
+    }
+
+    fn embedder(&self) -> Option<Arc<dyn Embedder>> {
+        self.app.embedder()
     }
 }
 

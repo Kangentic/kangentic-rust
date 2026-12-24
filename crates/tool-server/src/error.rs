@@ -1,10 +1,13 @@
 //! Why a tool could not answer.
 
-use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::caught::{Caught, Facts};
 use kangentic_database::DatabaseError;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_diagnostics::artifacts::ArtifactError;
+use kangentic_git_worktrees::search_core::SearchError;
 use kangentic_mcp_server::ToolFailure;
+use kangentic_search_index::calls::CallError;
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 
 /// Something a tool needed failed. The agent reads the text, and the first of its kind is reported.
 ///
@@ -59,6 +62,37 @@ impl From<DatabaseError> for ToolError {
     #[track_caller]
     fn from(error: DatabaseError) -> Self {
         Self::new(&error.to_string())
+    }
+}
+
+impl From<SearchError> for ToolError {
+    #[track_caller]
+    fn from(error: SearchError) -> Self {
+        match error {
+            SearchError::Open(error) => RepositoryError::from(error).into(),
+            SearchError::Read(error) => RepositoryError::from(error).into(),
+        }
+    }
+}
+
+impl From<CallError> for ToolError {
+    /// The app makes the search worker's error again, with its class and its code.
+    #[track_caller]
+    fn from(error: CallError) -> Self {
+        let CallError::Failed(failure) = error else {
+            return Self(Caught::named("RetrievalUnavailableError", &error.to_string()));
+        };
+        let error = CaughtError {
+            name: Some(failure.name.unwrap_or_else(|| "Error".to_owned())),
+            message: failure.message,
+            code: failure.code.map(ErrorCode::Text),
+            ..CaughtError::default()
+        };
+        let facts = Facts {
+            error,
+            ..Facts::default()
+        };
+        Self(Caught::new(facts, None))
     }
 }
 

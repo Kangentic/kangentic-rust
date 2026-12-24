@@ -24,7 +24,6 @@ use kangentic_tool_server::handler_helpers::{
     Annotate, TaskCounter, append_notice_line, detect_cross_project_mention, sanitize_project_name,
     with_annotated_project, with_project,
 };
-use kangentic_tool_server::label_priority_schema::label_entry;
 use kangentic_tool_server::project_mention::{
     MentionCandidate, MentionSource, MentionStrength, ProjectMention, find_project_mentions,
     is_common_word_name,
@@ -642,10 +641,4 @@ async fn binds_the_workflow_agent_to_its_workflow() {
             case.argument(1),
         ));
     }
-}
-
-#[test]
-fn a_label_is_a_name_or_a_name_with_a_color() {
-    // The pattern of the color is built the first time it is asked for. The tool list has its text.
-    let _ = label_entry();
 }

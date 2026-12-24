@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use futures_util::future::{BoxFuture, FutureExt};
+use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
     HeldMessageCaller, SentSessionMessageRepository, SessionRepository, TaskRepository,
@@ -36,21 +37,6 @@ use crate::toolbox::{Answer, Toolbox};
 
 const SEND_TOOL: &str = "kangentic_send_session_message";
 
-/// A message to hold for a task that has no agent running.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HoldMessage {
-    pub project_id: String,
-    pub task_id: String,
-    pub message: String,
-    pub caller: HeldMessageCaller,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum HoldOutcome {
-    Held { display_id: Number },
-    Refused(String),
-}
-
 /// `holdTaskMessage`
 pub trait HeldMessages: Send + Sync {
     /// Holds a message for the task's next agent. `admit` says why it may not after all, and is asked last,
@@ -60,7 +46,7 @@ pub trait HeldMessages: Send + Sync {
     /// When the board cannot be read or written.
     fn hold(
         &self,
-        message: HoldMessage,
+        message: HoldTaskMessage,
         admit: &dyn Fn() -> Option<String>,
     ) -> Result<HoldOutcome, ToolError>;
 }
@@ -530,11 +516,12 @@ impl SteeringTools {
                 )
             })
         };
-        let message = HoldMessage {
+        let message = HoldTaskMessage {
             project_id: project_id.to_owned(),
             task_id: task.id.clone(),
             message,
             caller: self.caller(),
+            ..HoldTaskMessage::default()
         };
         self.held.hold(message, &admit)
     }
@@ -655,8 +642,8 @@ impl SteeringTools {
             ));
         }
         Ok(match self.hold(&project.project_id, &task, input.message)? {
-            HoldOutcome::Held { display_id } => ToolResult::text(held_message_reply(display_id)),
-            HoldOutcome::Refused(error) => ToolResult::error(error),
+            HoldOutcome::Held { display_id, .. } => ToolResult::text(held_message_reply(display_id)),
+            HoldOutcome::Refused { error } => ToolResult::error(error),
         })
     }
 

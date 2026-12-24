@@ -1,6 +1,10 @@
 //! What a tool can do in one project. The commands behind the tools are another crate's.
 
+use std::sync::Arc;
+
 use futures_util::future::BoxFuture;
+use kangentic_artifact_store::originals::brought::OriginalInput;
+use kangentic_artifact_store::originals::pane::PaneKit;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_diagnostics::artifacts::design_roles::DesignRole;
 use kangentic_remote_hosts::host_paths::AgentPaths;
@@ -8,6 +12,7 @@ use kangentic_shared_types::{Swimlane, Task};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
+use crate::browser_capture_file::DeliveredCapture;
 use crate::error::ToolError;
 
 /// What a command answers.
@@ -29,6 +34,10 @@ pub struct Picture {
     pub mime_type: String,
 }
 
+/// Puts a PNG where the caller's agent can open it.
+pub type SavePicture =
+    Arc<dyn Fn(Vec<u8>) -> BoxFuture<'static, Result<DeliveredCapture, ToolError>> + Send + Sync>;
+
 /// What a tool adds to a project's context for one call. The original spreads these over the context.
 #[derive(Clone, Default)]
 pub struct CallFacts {
@@ -39,6 +48,12 @@ pub struct CallFacts {
     /// The session that calls.
     pub session_id: Option<String>,
     pub design_role: Option<DesignRole>,
+    /// The page of the caller's browser, for `artifact_original` with no file named.
+    pub captured_original: Option<OriginalInput>,
+    /// The design kit of that page, or why the page gave none, for `artifact_kit`.
+    pub captured_kit: Option<Result<PaneKit, String>>,
+    /// For `artifact_picture`.
+    pub save_picture: Option<SavePicture>,
 }
 
 /// The answer to a command, once it is there.

@@ -42,6 +42,8 @@ export interface World {
   /** What the commands that look at artifacts and move a task to another project answer. Only the port's app reads these, because the original's own code runs here. */
   kept?: string | { throws: string };
   moved?: Partial<CommandResponse>;
+  /** `artifact_picture` saves a picture of these bytes. */
+  savesPicture?: string;
 }
 
 export const OWN = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -94,8 +96,13 @@ export function projectRow(project: Partial<Project>): Project {
 
 /** The parts a tool adds to a context for one call. */
 function factsOf(context: CommandContext): Record<string, unknown> {
-  const { callerKind, callerTaskId, callerSessionId, designRole } = context;
-  return { callerKind: callerKind ?? null, callerTaskId: callerTaskId ?? null, callerSessionId: callerSessionId ?? null, designRole: designRole ?? null };
+  const { callerKind, callerTaskId, callerSessionId, designRole, capturedOriginal, capturedKit, savePicture } = context;
+  return {
+    callerKind: callerKind ?? null, callerTaskId: callerTaskId ?? null, callerSessionId: callerSessionId ?? null, designRole: designRole ?? null,
+    ...(capturedOriginal ? { original: [capturedOriginal.name, capturedOriginal.kind, capturedOriginal.url] } : {}),
+    ...(capturedKit ? { kit: capturedKit.ok ? { url: capturedKit.url } : { detail: capturedKit.detail } } : {}),
+    ...(savePicture ? { savesPictures: true } : {}),
+  };
 }
 
 /** Setting one up is slow, and nothing here writes to a project that has no rows of its own. */
@@ -144,6 +151,11 @@ export function open(world: World): { resolver: RequestResolver; ipcContext: Ipc
   for (const command of Object.keys(commandHandlers)) {
     commandHandlers[command] = async (params, context) => {
       log.push({ command, project: context.projectId, params: plain(params), facts: factsOf(context) });
+      if (world.savesPicture && context.savePicture) {
+        const saved = await context.savePicture(Buffer.from(world.savesPicture));
+        // Without the drive of the computer that records.
+        log.push({ saved: { ...saved, fileUri: saved.fileUri.replace(/^file:\/\/\/[A-Z]:/, 'file://') } });
+      }
       const answer = world.answers?.[command] ?? { success: true, message: `${command} done` };
       if ('throws' in answer) throw new Error(answer.throws);
       return { success: true, ...answer } as CommandResponse;

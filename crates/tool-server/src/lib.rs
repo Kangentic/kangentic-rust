@@ -9,6 +9,7 @@
 
 pub mod agent_sessions;
 pub mod answer_searches;
+pub mod artifact_tools;
 pub mod automation_tools;
 pub mod background_shell_tools;
 pub mod browser_capture_file;
@@ -29,6 +30,7 @@ pub mod project_tools;
 pub mod prompt_tools;
 pub mod register_project;
 pub mod reports;
+pub mod search_tools;
 pub mod server_instructions;
 pub mod session_send;
 pub mod session_tools;

@@ -9,6 +9,7 @@ import { registerProfileTools } from '../../../../src/main/agent/mcp-http/profil
 import type { RequestResolver } from '../../../../src/main/agent/mcp-http/project-resolver';
 import { registerProjectTools } from '../../../../src/main/agent/mcp-http/project-tools';
 import { registerPromptTools } from '../../../../src/main/agent/mcp-http/prompt-tools';
+import { registerSearchTools } from '../../../../src/main/agent/mcp-http/search-tools';
 import { registerSessionTools } from '../../../../src/main/agent/mcp-http/session-tools';
 import { registerShellPaneTools, shellOwnerOfCaller, tailShellOutput } from '../../../../src/main/agent/mcp-http/shell-pane-tools';
 import { registerTaskTools } from '../../../../src/main/agent/mcp-http/task-tools';
@@ -42,6 +43,7 @@ const LISTED: Record<string, Register> = {
   background: (server) => registerBackgroundShellTools(server, nothing()),
   diagnostics: (server, resolver) => registerDiagnosticsTools(server, resolver),
   project: (server, resolver) => registerProjectTools(server, resolver),
+  search: (server, resolver) => registerSearchTools(server, resolver),
   shell: (server) => registerShellPaneTools(server, nothing(), nothing()),
 };
 

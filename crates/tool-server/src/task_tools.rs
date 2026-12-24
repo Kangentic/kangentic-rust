@@ -346,7 +346,7 @@ impl TaskTools {
             is_agent: true,
             task_id: self.task_id.clone(),
             session_id: self.session_id.clone(),
-            design_role: None,
+            ..CallFacts::default()
         }
     }
 

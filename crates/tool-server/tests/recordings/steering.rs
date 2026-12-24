@@ -8,6 +8,7 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::clock::Clock;
+use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
 use kangentic_db_repositories::HeldMessageCaller;
 use kangentic_diagnostics::artifacts::design_agent::send::DesignSend;
 use kangentic_diagnostics::artifacts::design_roles::DesignRole;
@@ -21,9 +22,8 @@ use kangentic_tool_server::session_send::{
     DeliverWhen, MessagePaste, SendLimits, SendOutcome, SendRequest, SessionSends,
 };
 use kangentic_tool_server::steering_tools::{
-    self, DesignAgent, DesignPaste, HeldMessages, HoldMessage, HoldOutcome, PasteDesign, ResumeEnd,
-    ResumeOutcome, ResumeRefusal, ResumeRequest, SteeringTools, TaskResumes, held_message_reply,
-    resume_task_reply,
+    self, DesignAgent, DesignPaste, HeldMessages, PasteDesign, ResumeEnd, ResumeOutcome, ResumeRefusal,
+    ResumeRequest, SteeringTools, TaskResumes, held_message_reply, resume_task_reply,
 };
 use kangentic_tool_server::turn_wait::{
     TurnTarget, TurnWaitOptions, TurnWaitOutcome, TurnWaitResult, clamp_turn_wait_timeout, wait_for_turn_end,
@@ -482,7 +482,7 @@ impl MessagePaste for Parts {
 impl HeldMessages for Parts {
     fn hold(
         &self,
-        message: HoldMessage,
+        message: HoldTaskMessage,
         admit: &dyn Fn() -> Option<String>,
     ) -> Result<HoldOutcome, ToolError> {
         let HeldMessageCaller {
@@ -500,9 +500,10 @@ impl HeldMessages for Parts {
             return Err(ToolError::new(error));
         }
         Ok(match text(&hold["refused"]).or_else(admit) {
-            Some(error) => HoldOutcome::Refused(error),
+            Some(error) => HoldOutcome::Refused { error },
             None => HoldOutcome::Held {
                 display_id: Number::new(7.0),
+                row_id: "held-1".to_owned(),
             },
         })
     }
@@ -524,7 +525,7 @@ impl TaskResumes for Parts {
             }
             let display_id = Number::new(7.0);
             let hold = request.hold_message.filter(|_| resume["holds"] == true);
-            if let Some(HoldOutcome::Refused(error)) = hold.map(|hold| hold()).transpose()? {
+            if let Some(HoldOutcome::Refused { error }) = hold.map(|hold| hold()).transpose()? {
                 let end = ResumeEnd::Refused(ResumeRefusal::Hold(error));
                 return Ok(ResumeOutcome::Ended { display_id, end });
             }

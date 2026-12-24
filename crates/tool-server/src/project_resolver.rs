@@ -10,6 +10,7 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
 use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_search_index::types::Embedder;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{AppConfig, Project, Task, ValueLocation};
 use rusqlite::Connection;
@@ -55,6 +56,9 @@ pub trait ToolApp: Send + Sync {
     /// # Errors
     /// When the project's settings cannot be read.
     fn default_base_branch(&self, project_path: &str) -> Result<String, ToolError>;
+
+    /// `retrievalService.getEmbedder`, or `None` when a search goes by words alone.
+    fn embedder(&self) -> Option<Arc<dyn Embedder>>;
 }
 
 /// The project a call works on.
@@ -288,6 +292,30 @@ impl RequestResolver {
                 .knowledge_graph
                 .is_none_or(|graph| graph.indexing_enabled != Some(false))
         })
+    }
+
+    /// What turns a question into vectors, or `None` when a search goes by words alone.
+    #[must_use]
+    pub fn memory_embedder(&self) -> Option<Arc<dyn Embedder>> {
+        self.app.embedder()
+    }
+
+    /// The task with this number or id in a project of this request.
+    ///
+    /// # Errors
+    /// When the board cannot be read.
+    pub(crate) fn task_of_project(
+        &self,
+        project_id: &str,
+        reference: &str,
+    ) -> Result<Option<Task>, ToolError> {
+        if project_id == self.default_project_id {
+            return self.default_context.task(reference);
+        }
+        match self.app.command_context(project_id)? {
+            Some(context) => context.task(reference),
+            None => Ok(None),
+        }
     }
 
     /// # Errors
