@@ -378,7 +378,7 @@ impl Shared {
         let (disk, platform) = (&*self.machine.disk, self.machine.platform);
         let mut files = Listing::new();
         for folder in list_project_folders(disk, platform, projects_root)? {
-            for name in disk.names_in(&folder).unwrap_or_default() {
+            for name in self.machine.names_in(&folder).unwrap_or_default() {
                 if name.ends_with(".jsonl") {
                     let path = platform.join(&[&folder, &name]);
                     files.entry(name).or_default().push(path);

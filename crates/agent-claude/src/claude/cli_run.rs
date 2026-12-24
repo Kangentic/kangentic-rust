@@ -9,7 +9,9 @@ use kangentic_agent_common::agent::cli_target::{CliRunError, CliTargets, ExecCli
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions};
+use kangentic_agent_common::utility_process::off_main_exec::{
+    ExecError, ExecFailureKind, ExecOptions, ExecRunFailure, exec_run_failure_of,
+};
 use kangentic_shared_domain::utils::quote_cmd_executable;
 
 const OUTPUT_LIMIT_BYTES: usize = 4 * 1024 * 1024;
@@ -28,6 +30,34 @@ pub enum ClaudeCliError {
     Elsewhere(#[from] CliRunError),
     #[error(transparent)]
     Here(#[from] ExecError),
+}
+
+impl ClaudeCliError {
+    const fn of_the_run(&self) -> Option<&ExecError> {
+        match self {
+            Self::Here(error) | Self::Elsewhere(CliRunError::Exec(error)) => Some(error),
+            _ => None,
+        }
+    }
+
+    /// `execRunFailureOf(error)`
+    #[must_use]
+    pub fn run_failure(&self) -> ExecRunFailure {
+        let other = ExecRunFailure {
+            kind: ExecFailureKind::Other,
+            exit_code: None,
+        };
+        self.of_the_run().map_or(other, exec_run_failure_of)
+    }
+
+    /// What a run that failed had printed. A run that was ended for its time gave no answer, whatever it printed.
+    #[must_use]
+    pub fn printed(&self) -> &str {
+        match self.of_the_run() {
+            Some(ExecError::Failed(failure)) if !failure.killed => &failure.stdout,
+            _ => "",
+        }
+    }
 }
 
 /// Runs the Claude CLI. The app has one.

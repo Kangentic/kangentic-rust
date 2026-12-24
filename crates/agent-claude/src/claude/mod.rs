@@ -1,5 +1,6 @@
 //! `src/main/agent/adapters/claude/`, as far as this crate has it.
 
+pub mod accounts;
 pub mod artifact_publishing;
 pub mod auto_memory_folder;
 pub mod background_sessions;

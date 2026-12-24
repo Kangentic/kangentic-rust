@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/adapters/claude/accounts.ts",
     "src/main/agent/adapters/claude/artifact-publishing.ts",
     "src/main/agent/adapters/claude/auto-memory-folder.ts",
     "src/main/agent/adapters/claude/background-sessions.ts",
@@ -43,6 +44,7 @@ open = [
     { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
     { name = "TranscriptPageReadRequest", from = "src/main/agent/agent-adapter.ts" },
     { name = "TranscriptPageReadResult", from = "src/main/agent/agent-adapter.ts" },
+    { name = "readFileTracked", from = "src/main/open-reads.ts" },
     { name = "renameWithRetry", from = "src/main/fs/directory-move.ts" },
     { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
 ]

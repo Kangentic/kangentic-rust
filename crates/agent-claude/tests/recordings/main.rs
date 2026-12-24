@@ -2,6 +2,7 @@
 
 #![expect(clippy::unwrap_used, reason = "helpers of the tests below")]
 
+mod accounts;
 mod background;
 mod conversation;
 mod diff_panel;

@@ -37,7 +37,7 @@ pub fn find_transcript_in_home(
     if is_file(&expected) {
         return Some(expected);
     }
-    let folders = machine.disk.names_in(&projects).ok()?;
+    let folders = machine.names_in(&projects).ok()?;
     let mut candidates = folders
         .iter()
         .map(|folder| machine.join(&[&projects, folder, &file_name]));

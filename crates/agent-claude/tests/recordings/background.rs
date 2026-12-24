@@ -151,8 +151,7 @@ struct Stopped {
 }
 
 async fn stop_with(conversation: &str, answer: impl Fn(&str) -> Answer + Send + Sync + 'static) -> Stopped {
-    let warnings = Warnings::default();
-    let _guard = tracing::subscriber::set_default(warnings.clone());
+    let warnings = Warnings::listen();
     let (cli, runs) = claude_cli(Platform::Linux, Environment::default(), move |request| {
         answer(&line_of(request))
     });

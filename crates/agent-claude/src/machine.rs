@@ -92,6 +92,16 @@ impl Machine {
         variable(&(self.environment)(), name, self.platform).map(str::to_owned)
     }
 
+    /// `readdirSync(folder)`. Node sorts the names by their bytes on macOS and Linux. On Windows both leave them as the
+    /// disk has them.
+    pub(crate) fn names_in(&self, folder: &str) -> io::Result<Vec<String>> {
+        let mut names = self.disk.names_in(folder)?;
+        if !self.platform.is_windows() {
+            names.sort_unstable();
+        }
+        Ok(names)
+    }
+
     /// Does work that waits for the disk on a thread for that.
     pub(crate) async fn blocking<Answer: Send + 'static>(
         &self,
@@ -100,6 +110,8 @@ impl Machine {
         let machine = self.clone();
         match tokio::task::spawn_blocking(move || work(&machine)).await {
             Ok(answer) => answer,
+            // The runtime ends before the work began, and with it this wait.
+            Err(failure) if failure.is_cancelled() => std::future::pending().await,
             Err(failure) => std::panic::resume_unwind(failure.into_panic()),
         }
     }
@@ -118,6 +130,20 @@ impl fmt::Debug for Machine {
 mod tests {
     use super::*;
     use kangentic_agent_common::files::Files;
+
+    #[test]
+    fn sorts_the_names_of_a_folder_as_node_does() {
+        let folder = tempfile::tempdir().unwrap();
+        for name in ["b", "a", "_z", "C"] {
+            SystemFiles
+                .write(&folder.path().join(name).to_string_lossy(), b"")
+                .unwrap();
+        }
+        let mut machine = Machine::system("/home/dev".to_owned());
+        machine.platform = Platform::Linux;
+        let names = machine.names_in(&folder.path().to_string_lossy()).unwrap();
+        assert_eq!(names, ["C", "_z", "a", "b"]);
+    }
 
     #[test]
     fn copies_a_real_file_once_and_its_times() {

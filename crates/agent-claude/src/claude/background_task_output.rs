@@ -44,7 +44,7 @@ pub fn resolve_background_task_output_file(
     let folder = machine.join(&[&temporary_root, "claude", &claude_tasks_cwd_slug(&cwd)]);
     let file_name = format!("{shell_id}.output");
     let mut newest: Option<(i128, String)> = None;
-    for conversation in machine.disk.names_in(&folder).ok()? {
+    for conversation in machine.names_in(&folder).ok()? {
         let candidate = machine.join(&[&folder, &conversation, "tasks", &file_name]);
         let Ok(stat) = machine.disk.stat(&candidate) else {
             continue;

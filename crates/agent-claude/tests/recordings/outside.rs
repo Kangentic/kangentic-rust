@@ -1,7 +1,8 @@
 //! What the tests put in place of programs, WSL and the log. Nothing here starts a program.
 
+use std::cell::RefCell;
 use std::fmt::{Debug, Write};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
 use kangentic_agent_claude::claude::cli_run::ClaudeCli;
@@ -13,7 +14,7 @@ use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, Sig
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
-    ExecCommand, ExecError, ExecOutput, HostExecRequest,
+    ExecCommand, ExecError, ExecFailure, ExecOutput, HostExecRequest,
 };
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -34,7 +35,7 @@ impl Processes for NoProcesses {
 /// How a run ends, and after how long.
 pub struct Answer {
     pub after: Duration,
-    pub result: Result<String, String>,
+    pub result: Result<String, ExecError>,
 }
 
 impl Answer {
@@ -48,7 +49,15 @@ impl Answer {
     pub fn fails(message: &str) -> Self {
         Self {
             after: Duration::ZERO,
-            result: Err(message.to_owned()),
+            result: Err(ExecError::Other(message.to_owned())),
+        }
+    }
+
+    /// The program ran, or was started at least, and this is how it ended.
+    pub fn ends(failure: ExecFailure) -> Self {
+        Self {
+            after: Duration::ZERO,
+            result: Err(ExecError::Failed(Box::new(failure))),
         }
     }
 
@@ -99,7 +108,7 @@ pub fn claude_cli(
                 stdout,
                 stderr: String::new(),
             };
-            result.map(printed).map_err(ExecError::Other)
+            result.map(printed)
         })
     })));
     let off_main = Arc::new(off_main);
@@ -154,9 +163,18 @@ impl WslTags for NoTags {
     }
 }
 
-/// Keeps each warning.
-#[derive(Clone, Default)]
-pub struct Warnings(Arc<Mutex<Vec<String>>>);
+thread_local! {
+    static WARNINGS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The warnings of this thread, from here on.
+///
+/// Every test shares the one that listens. With one for each test, `tracing` can remember a line as unheard,
+/// because a test without any got to that line first.
+pub struct Warnings(());
+
+/// Keeps each warning for the thread it came from.
+struct Listener;
 
 struct Message<'a>(&'a mut String);
 
@@ -168,7 +186,7 @@ impl Visit for Message<'_> {
     }
 }
 
-impl Subscriber for Warnings {
+impl Subscriber for Listener {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
         metadata.target().starts_with("kangentic_agent_claude") && *metadata.level() == tracing::Level::WARN
     }
@@ -184,7 +202,7 @@ impl Subscriber for Warnings {
     fn event(&self, event: &Event<'_>) {
         let mut line = String::new();
         event.record(&mut Message(&mut line));
-        self.0.lock().unwrap().push(line);
+        WARNINGS.with_borrow_mut(|warnings| warnings.push(line));
     }
 
     fn enter(&self, _span: &Id) {}
@@ -193,8 +211,15 @@ impl Subscriber for Warnings {
 }
 
 impl Warnings {
+    pub fn listen() -> Self {
+        static LISTENS: Once = Once::new();
+        LISTENS.call_once(|| tracing::subscriber::set_global_default(Listener).unwrap());
+        WARNINGS.take();
+        Self(())
+    }
+
     /// Every warning so far.
     pub fn all(&self) -> Vec<String> {
-        self.0.lock().unwrap().clone()
+        WARNINGS.with_borrow(Clone::clone)
     }
 }

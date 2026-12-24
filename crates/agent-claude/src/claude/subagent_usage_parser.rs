@@ -92,7 +92,7 @@ pub fn locate_claude_subagent_dir(
 /// `None` when the folder is not there.
 #[must_use]
 pub fn stat_claude_subagent_dir(machine: &Machine, directory: &str) -> Option<SubagentTranscriptSignature> {
-    let names = machine.disk.names_in(directory).ok()?;
+    let names = machine.names_in(directory).ok()?;
     let files = names.iter().filter(|name| name.ends_with(".jsonl"));
     let (mut file_count, mut total_size, mut newest_ns) = (0_u32, 0_u64, 0_i128);
     for stat in files.filter_map(|name| machine.disk.stat(&machine.join(&[directory, name])).ok()) {
@@ -266,7 +266,7 @@ pub fn parse_claude_subagent_usage(
 ) -> ParsedSubagentUsage {
     let machine = locator.machine();
     let directory = directory_of(machine, &locator.resolve(query), &query.agent_session_id);
-    let names = machine.disk.names_in(&directory);
+    let names = machine.names_in(&directory);
     let mut parsed = ParsedSubagentUsage {
         directory_present: names.is_ok(),
         complete: true,

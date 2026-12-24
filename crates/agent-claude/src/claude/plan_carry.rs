@@ -82,7 +82,7 @@ pub fn carry_claude_plan_files(machine: &Machine, input: &ConversationCarryInput
     let mut newest: IndexMap<String, (i128, String)> = IndexMap::new();
     for home in input.homes.iter().filter(|home| !is_target(home)) {
         let plans = machine.join(&[home, "plans"]);
-        let names = disk.names_in(&plans).unwrap_or_default().into_iter();
+        let names = machine.names_in(&plans).unwrap_or_default().into_iter();
         for name in names.filter(|name| is_plan_file_of(&slug, name)) {
             let path = machine.join(&[&plans, &name]);
             // It can be gone since the folder was read.
