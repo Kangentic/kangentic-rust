@@ -11,8 +11,25 @@ sources = [
   "src/main/fs/directory-move.ts",
   "src/main/ipc/handlers/git-actions.ts",
   "src/main/ipc/handlers/git-diff.ts",
+  "src/main/ipc/handlers/metrics-snapshot-timer.ts",
+  "src/main/ipc/handlers/own-call-turn-wait.ts",
+  "src/main/ipc/handlers/project-paused-tasks.ts",
+  "src/main/ipc/handlers/project-relocate.ts",
+  "src/main/ipc/handlers/session-grid-persistence.ts",
+  "src/main/ipc/handlers/session-pause.ts",
+  "src/main/ipc/handlers/session-resume-controllers.ts",
+  "src/main/ipc/handlers/session-transcript-path.ts",
+  "src/main/ipc/handlers/task-move-controllers.ts",
 ]
 open = [
+  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "applySuspendDbWrites", from = "src/main/ipc/handlers/session-reconcile.ts" },
+  { name = "captureSessionMetrics", from = "src/main/ipc/handlers/session-metrics.ts" },
+  { name = "captureWorkflowAgentUsage", from = "src/main/ipc/handlers/session-metrics.ts" },
+  { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
+  { name = "reconcileTaskSessionRef", from = "src/main/ipc/handlers/session-reconcile.ts" },
+  { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+  { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
 ]
@@ -26,32 +43,35 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
+kangentic-automations = { path = "../automations" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tokio-util = "0.7"
 tracing.workspace = true
 
 [dev-dependencies]
 kangentic-agent-launch = { path = "../agent-launch" }
-kangentic-analytics-push = { path = "../analytics-push" }
-kangentic-app-config = { path = "../app-config" }
 jiff.workspace = true
-kangentic-automations = { path = "../automations" }
-kangentic-database = { path = "../database" }
-kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-port-fixtures.workspace = true
-kangentic-shared-domain = { path = "../shared-domain" }
-rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 

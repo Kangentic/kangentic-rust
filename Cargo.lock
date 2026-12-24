@@ -4054,6 +4054,7 @@ dependencies = [
  "kangentic-automations",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-diagnostics",
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-mobile-protocol",
@@ -4063,6 +4064,7 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "kangentic-transitions",
  "kangentic-workflow-core",
  "libc",
  "rusqlite",
@@ -4071,6 +4073,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
+ "tokio-util",
  "tracing",
 ]
 

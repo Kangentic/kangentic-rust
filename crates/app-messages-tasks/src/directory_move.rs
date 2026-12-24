@@ -479,7 +479,9 @@ fn refusal(refusal: Refusal, what: &str, target: &Place) -> MoveError {
 }
 
 /// Runs work that waits for the disk on a thread for that.
-async fn blocking<Answer: Send + 'static>(work: impl FnOnce() -> Answer + Send + 'static) -> Answer {
+pub(crate) async fn blocking<Answer: Send + 'static>(
+    work: impl FnOnce() -> Answer + Send + 'static,
+) -> Answer {
     match tokio::task::spawn_blocking(work).await {
         Ok(answer) => answer,
         // The runtime ends, and with it this wait.

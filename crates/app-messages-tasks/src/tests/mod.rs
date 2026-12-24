@@ -6,8 +6,9 @@ mod bench;
 mod directory_move;
 mod folders;
 mod git;
+mod relocations;
 mod sendable;
-#[expect(dead_code, reason = "other crates use more of it")]
+mod sessions;
 #[path = "../../../app-services/src/tests/world.rs"]
 mod world;
 

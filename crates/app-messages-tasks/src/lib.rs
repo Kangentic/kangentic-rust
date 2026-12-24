@@ -12,6 +12,15 @@ pub mod app;
 pub mod directory_move;
 pub mod git_actions;
 pub mod git_diff;
+pub mod metrics_snapshot_timer;
+pub mod own_call_turn_wait;
+pub mod project_paused_tasks;
+pub mod project_relocate;
+pub mod session_grid_persistence;
+pub mod session_pause;
+pub mod session_resume_controllers;
+pub mod session_transcript_path;
+pub mod task_move_controllers;
 
 // The tests share stand-ins with this crate, which look for its module here.
 #[cfg(test)]
