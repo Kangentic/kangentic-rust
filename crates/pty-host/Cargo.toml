@@ -97,6 +97,7 @@ windows = { version = "0.101", features = [
 libc = "0.2"
 
 [dev-dependencies]
+bytes = "1"
 kangentic-port-fixtures.workspace = true
 kangentic-terminal-view = { path = "../terminal-view" }
 proptest.workspace = true

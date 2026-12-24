@@ -30,7 +30,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 const FLOOD_CHUNKS: u64 = 400;
 const FLOOD_CHUNK_BYTES: usize = 64 * 1024;
 
-async fn soon<T>(what: impl Future<Output = T>) -> T {
+pub(super) async fn soon<T>(what: impl Future<Output = T>) -> T {
     timeout(PATIENCE, what).await.expect("it took too long")
 }
 
@@ -98,8 +98,8 @@ impl Terminal for Echo {
 }
 
 /// Starts an [`Echo`]. A `hello` prints and ends at once.
-struct Programs {
-    flooded: Arc<AtomicU64>,
+pub(super) struct Programs {
+    pub flooded: Arc<AtomicU64>,
 }
 
 impl TerminalStarter for Programs {
@@ -127,7 +127,7 @@ impl TerminalStarter for Programs {
     }
 }
 
-struct NoPrograms;
+pub(super) struct NoPrograms;
 
 impl ProgramStarter for NoPrograms {
     fn start(&self, start: ProgramStart) -> Result<RunningProgram, RemoteError> {
@@ -136,7 +136,7 @@ impl ProgramStarter for NoPrograms {
 }
 
 /// A host that runs, and the app that talks with it.
-struct Rig {
+pub(super) struct Rig {
     host: Arc<dyn HostProcess>,
     news: mpsc::UnboundedReceiver<HostNews>,
     /// Heard while another thing was waited for.
@@ -151,17 +151,24 @@ struct Rig {
 }
 
 fn start() -> Rig {
+    let nowhere: ConnectTo = Arc::new(|_| Arc::new(|| Box::pin(std::future::pending())));
+    start_with(nowhere, Arc::default())
+}
+
+/// `flooded` counts what an [`Echo`] on this computer or on a host has flooded.
+pub(super) fn start_with(connect_to: ConnectTo, flooded: Arc<AtomicU64>) -> Rig {
     let folder = tempfile::tempdir().unwrap();
     let guard = RunGuard::new(folder.path()).unwrap();
     let outbox = Arc::<Outbox>::default();
-    let flooded = Arc::<AtomicU64>::default();
     let programs = Programs {
         flooded: Arc::clone(&flooded),
     };
     let parts = HostParts {
-        make_core: Box::new(move |wiring| parts_with(wiring.emit, wiring.terminals, Box::new(programs))),
+        make_core: Box::new(move |wiring| {
+            parts_with(wiring.emit, Some(wiring.terminals), Box::new(programs))
+        }),
         remote: RemoteParts {
-            connect_to: Arc::new(|_| Arc::new(|| Box::pin(std::future::pending()))),
+            connect_to,
             programs: Arc::new(NoPrograms),
             env: Arc::new(Default::default),
         },
@@ -202,7 +209,7 @@ async fn started() -> Rig {
 }
 
 impl Rig {
-    fn init(&self) {
+    pub(super) fn init(&self) {
         let projects_dir = self.guard.data_dir().join("projects");
         self.host
             .post(ToHost::Init(HostInit {
@@ -212,7 +219,7 @@ impl Rig {
             .unwrap();
     }
 
-    async fn next(&mut self) -> FromHost {
+    pub(super) async fn next(&mut self) -> FromHost {
         if let Some(message) = self.heard.pop_front() {
             return message;
         }
@@ -234,7 +241,7 @@ impl Rig {
         self.host.post(ToHost::Command(command)).unwrap();
     }
 
-    async fn ask(&mut self, method: &str, params: Value) -> Answer {
+    pub(super) async fn ask(&mut self, method: &str, params: Value) -> Answer {
         let asked = self.post(method, params);
         let mut before = VecDeque::new();
         loop {
@@ -253,7 +260,7 @@ impl Rig {
         assert_eq!(answer["ok"], true, "{answer}");
     }
 
-    async fn window(&self) -> Window {
+    pub(super) async fn window(&self) -> Window {
         soon(Window::connect(&self.guard, Role::Terminals)).await.unwrap()
     }
 
@@ -268,7 +275,7 @@ impl Rig {
     }
 }
 
-fn spawn_params(file: &str) -> Value {
+pub(super) fn spawn_params(file: &str) -> Value {
     json!({
         "ptyId": 1, "sessionId": "session-1", "projectId": "project-1", "agentName": null,
         "transient": false, "file": file, "args": [], "cwd": "/mock/project", "env": {},
@@ -276,7 +283,7 @@ fn spawn_params(file: &str) -> Value {
     })
 }
 
-async fn snapshot(window: &Window) -> TerminalSnapshot {
+pub(super) async fn snapshot(window: &Window) -> TerminalSnapshot {
     let question = SnapshotOf {
         session_id: "session-1".to_owned(),
         settle: false,
@@ -303,10 +310,13 @@ fn is_exit(message: &FromHost, code: i64) -> bool {
 #[tokio::test]
 async fn a_window_types_into_a_terminal_the_app_started_and_reads_on_from_a_snapshot() {
     let mut rig = started().await;
-    let window = rig.window().await;
-    assert_eq!(snapshot(&window).await.place, None);
+    assert_eq!(snapshot(&rig.window().await).await.place, None);
     rig.spawn("echo").await;
+    two_windows_type_and_read(&mut rig).await;
+}
 
+pub(super) async fn two_windows_type_and_read(rig: &mut Rig) {
+    let window = rig.window().await;
     let place = snapshot(&window).await.place.unwrap();
     let (mut view, input) = soon(window.join_terminal(place.terminal, JoinFrom::Offset(place.offset)))
         .await
@@ -331,6 +341,8 @@ async fn a_window_types_into_a_terminal_the_app_started_and_reads_on_from_a_snap
             break;
         }
     }
+    // The program has ended, and the session still has a screen.
+    assert!(snapshot(&second).await.data.ends_with("[two]"));
     rig.command(json!({ "type": "removeSession", "sessionId": "session-1" }));
     assert_eq!(read_until(&mut view, "]").await, "[two]");
     assert_eq!(soon(view.next()).await.unwrap(), TerminalEvent::Ended);
@@ -358,6 +370,10 @@ async fn the_answer_to_a_start_comes_before_what_the_terminal_does() {
 async fn a_window_that_does_not_read_holds_the_program_up_and_misses_nothing() {
     let mut rig = started().await;
     rig.spawn("echo").await;
+    a_flood_waits_for_its_window(&rig).await;
+}
+
+pub(super) async fn a_flood_waits_for_its_window(rig: &Rig) {
     let window = rig.window().await;
     let place = snapshot(&window).await.place.unwrap();
     let (mut view, input) = soon(window.join_terminal(place.terminal, JoinFrom::Oldest))

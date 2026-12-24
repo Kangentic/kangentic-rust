@@ -4164,6 +4164,7 @@ dependencies = [
 name = "kangentic-pty-host"
 version = "0.74.0"
 dependencies = [
+ "bytes",
  "futures-util",
  "indexmap",
  "kangentic-activity-tracking",

@@ -36,18 +36,18 @@ pub struct TerminalSnapshot {
 }
 
 /// What a window types, one paste in one piece.
-pub(super) type Typed = mpsc::Receiver<Vec<u8>>;
+pub(crate) type Typed = mpsc::Receiver<Vec<u8>>;
 
 /// The terminal of one spawn, as windows join it. It ends for them when the session is dropped or started again, not
 /// when its program exits: the Reset terminal action still writes to the screen then.
-pub(super) struct ShownTerminal {
+pub(crate) struct ShownTerminal {
     id: TerminalId,
     pub output: Arc<TerminalOutput>,
     terminals: Arc<Terminals>,
 }
 
 impl ShownTerminal {
-    pub(super) fn open(terminals: &Arc<Terminals>) -> (Self, Typed) {
+    pub(crate) fn open(terminals: &Arc<Terminals>) -> (Self, Typed) {
         let opened = terminals.open(OutputLimits::default());
         let shown = Self {
             id: opened.id,
@@ -57,7 +57,7 @@ impl ShownTerminal {
         (shown, opened.input)
     }
 
-    fn place(&self) -> TerminalPlace {
+    pub(crate) fn place(&self) -> TerminalPlace {
         TerminalPlace {
             terminal: self.id,
             offset: self.output.offset(),

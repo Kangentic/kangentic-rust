@@ -7,6 +7,9 @@
 //! when the app is gone: its terminals would otherwise run on with nobody to see them.
 
 pub mod log;
+mod remote_screens;
+#[cfg(test)]
+mod remote_tests;
 mod routed;
 mod ssh_programs;
 pub mod system;
@@ -14,14 +17,16 @@ pub mod system;
 mod tests;
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 use kangentic_core_link::{Claim, Failure, LinkError, Role, Services, Terminals, WindowId, claim};
 use kangentic_pty_output::buffer::grid::Grid;
 use kangentic_remote_hosts::host_router::{ConnectTo, HostRouter, HostRouterOptions};
+use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::system_clock;
 use kangentic_remote_link::error::RemoteError;
+use kangentic_remote_link::helper::helper_server::PtyCore as _;
 use kangentic_remote_link::link::remote_link::{Answer, Reconnect};
 use kangentic_remote_link::process::{ProgramEnv, ProgramStarter};
 use kangentic_remote_link::protocol::frame_codec::FrameTooLargeError;
@@ -31,9 +36,11 @@ use serde_json::Value;
 use tokio::sync::watch;
 use tokio::time::{Instant, sleep, timeout};
 
+use self::remote_screens::RemoteScreens;
 use self::routed::LocalCore;
 use crate::core::CoreParts;
 use crate::core::handle::PtyHostCore;
+use crate::core::windows::TerminalSnapshot;
 use crate::handled_errors::{EmitEvent, HostHandledErrors};
 use crate::host_link::{HostPid, NextNews, Outbox, SnapshotOf, TellHost};
 use crate::lock;
@@ -127,7 +134,9 @@ pub async fn run_host<G: Grid + 'static>(
     let mut services = Services::new();
     answer_app(&mut services, &host)?;
     let of_host = Arc::clone(&host);
-    answer_windows(&mut services, move || of_host.core())?;
+    answer_snapshots(&mut services, move |session_id, settle| {
+        of_host.snapshot(session_id, settle)
+    })?;
     let mut end = HostEnd::Quit;
     claim
         .serve(services, async { end = host.until_over().await })
@@ -186,20 +195,42 @@ pub fn answer_windows(
     services: &mut Services,
     core: impl Fn() -> Option<PtyHostCore> + Send + Sync + 'static,
 ) -> Result<(), LinkError> {
+    answer_snapshots(services, move |session_id, settle| {
+        Some(snapshot_of(&core()?, session_id, settle))
+    })
+}
+
+/// `ask` asks in the call, so that a window's questions keep their order. It gives `None` before there is a core.
+fn answer_snapshots(
+    services: &mut Services,
+    ask: impl Fn(&str, bool) -> Option<Later<Result<TerminalSnapshot, Failure>>> + Send + Sync + 'static,
+) -> Result<(), LinkError> {
     services.answer(move |_, SnapshotOf { session_id, settle }| {
-        // Asked for in this call, so that a window's questions keep their order.
-        let snapshot = core().map(|core| core.snapshot(&session_id, settle));
+        let snapshot = ask(&session_id, settle);
         async move {
-            let snapshot = snapshot.ok_or_else(|| Failure::new("Error", NOT_INITIALIZED))?;
-            let ended = || Failure::new("Error", "The pty host core has ended");
-            snapshot.await.ok_or_else(ended)
+            snapshot
+                .ok_or_else(|| Failure::new("Error", NOT_INITIALIZED))?
+                .await
         }
+    })
+}
+
+fn snapshot_of(
+    core: &PtyHostCore,
+    session_id: &str,
+    settle: bool,
+) -> Later<Result<TerminalSnapshot, Failure>> {
+    let snapshot = core.snapshot(session_id, settle);
+    Box::pin(async move {
+        let ended = || Failure::new("Error", "The pty host core has ended");
+        snapshot.await.ok_or_else(ended)
     })
 }
 
 struct Running {
     core: PtyHostCore,
     router: HostRouter,
+    screens: Arc<RemoteScreens>,
 }
 
 struct Host<G> {
@@ -217,8 +248,10 @@ struct Host<G> {
 }
 
 impl<G: Grid + 'static> Host<G> {
-    fn core(&self) -> Option<PtyHostCore> {
-        self.running.get().map(|running| running.core.clone())
+    fn snapshot(&self, session_id: &str, settle: bool) -> Option<Later<Result<TerminalSnapshot, Failure>>> {
+        let Running { core, screens, .. } = self.running.get()?;
+        let on_a_host = screens.snapshot(session_id, settle);
+        Some(on_a_host.unwrap_or_else(|| snapshot_of(core, session_id, settle)))
     }
 
     /// The app is whoever speaks as the app first. Nobody else may drive the terminals.
@@ -241,6 +274,14 @@ impl<G: Grid + 'static> Host<G> {
             ToHost::Command(HostCommand::Shutdown { exit_wait_ms }) => {
                 let wait = exit_wait_ms.map_or(DEFAULT_EXIT_WAIT, Duration::from_millis);
                 self.end(wait.min(LONGEST_EXIT_WAIT));
+            }
+            ToHost::Command(
+                command @ (HostCommand::SetRendererFocus { .. } | HostCommand::ForgetRenderer { .. }),
+            ) => {
+                // The hosts learn what is shown from `RemoteScreens`, as soon as a window asks for it.
+                if let Some(Running { core, .. }) = self.running.get() {
+                    core.handle_command(PtyCommand::from(&command));
+                }
             }
             ToHost::Command(command) => {
                 if let Some(Running { router, .. }) = self.running.get()
@@ -282,8 +323,12 @@ impl<G: Grid + 'static> Host<G> {
             let code = format!("{:?}", error.kind());
             RemoteError::new(error.to_string()).with_code(code)
         })?;
+        let shown = Arc::<OnceLock<Weak<RemoteScreens>>>::default();
         let router = HostRouter::new(HostRouterOptions {
-            core: Arc::new(LocalCore(core.clone())),
+            core: Arc::new(LocalCore {
+                core: core.clone(),
+                screens: Arc::clone(&shown),
+            }),
             emit: Arc::new(move |event| {
                 // One of a newer helper means nothing to this app.
                 if let Some(event) = HostEvent::read(event) {
@@ -303,8 +348,14 @@ impl<G: Grid + 'static> Host<G> {
             programs: remote.programs,
             env: remote.env,
         });
+        let screens = RemoteScreens::new(router.hub().clone(), Arc::clone(&self.terminals));
+        let _ = shown.set(Arc::downgrade(&screens));
         // The parts were there until now, so nothing is running yet.
-        let _ = self.running.set(Running { core, router });
+        let _ = self.running.set(Running {
+            core,
+            router,
+            screens,
+        });
         self.outbox.post(FromHost::Ready);
         Ok(())
     }
@@ -313,7 +364,7 @@ impl<G: Grid + 'static> Host<G> {
     fn request(&self, id: u64, request: &HostRequest) {
         let outbox = Arc::clone(&self.outbox);
         let reply = move |answer: Answer| outbox.post(FromHost::Reply { id, answer });
-        let Some(Running { core, router }) = self.running.get() else {
+        let Some(Running { core, router, .. }) = self.running.get() else {
             return reply(Err(RemoteError::new(NOT_INITIALIZED)));
         };
         let (method, params) = (request.method(), request.params());
@@ -354,7 +405,7 @@ impl<G: Grid + 'static> Host<G> {
             Err(_) if self.running.get().is_none() => return,
             Err(_) => asked().await,
         };
-        let Some(Running { core, router }) = self.running.get() else {
+        let Some(Running { core, router, .. }) = self.running.get() else {
             return;
         };
         let wait = wait.unwrap_or(DEFAULT_EXIT_WAIT);

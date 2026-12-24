@@ -457,11 +457,11 @@ fn rig_with(mut setup: Setup) -> Rig {
 /// The parts of a core with a real clock, for the tests of the host around it.
 pub(crate) fn parts_with(
     emit: EmitEvent,
-    windows: Arc<Terminals>,
+    windows: Option<Arc<Terminals>>,
     terminals: Box<dyn TerminalStarter>,
 ) -> CoreParts<ScreenGrid> {
     let setup = Setup {
-        windows: Some(windows),
+        windows,
         ..Setup::default()
     };
     let clock = Arc::new(kangentic_agent_common::clock::SystemClock);
