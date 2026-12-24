@@ -4,6 +4,7 @@
 //! chunk of output, so the terminal host owns them. They hold no timer and take the time as an argument. The
 //! rest belongs to the session manager and runs on its [`Timers`](kangentic_activity_tracking::Timers).
 
+pub mod adapter_lifecycle;
 pub mod agent_output_tracker;
 pub mod deferred_kill;
 pub mod first_output_tracker;
@@ -11,3 +12,5 @@ pub mod pty_kill;
 pub mod resize_manager;
 pub mod session_file_manager;
 pub mod session_id_manager;
+pub mod session_parts;
+pub mod session_spawn_flow;

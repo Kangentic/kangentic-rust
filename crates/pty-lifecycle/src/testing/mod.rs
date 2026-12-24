@@ -8,10 +8,14 @@ use crate::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal};
 
 pub mod clock;
 pub mod disk;
+pub mod failures;
+pub mod host;
 pub mod log;
 pub mod main_thread;
 pub mod pty;
 pub mod reports;
+pub mod rows;
+pub mod spawn_flow;
 pub mod text;
 pub mod wsl_hooks;
 
@@ -40,8 +44,12 @@ pub fn steps<Step: DeserializeOwned>(case: &Case) -> Vec<Step> {
 
 /// [`steps`], for a story that is another argument.
 pub fn steps_at<Step: DeserializeOwned>(case: &Case, index: usize) -> Vec<Step> {
-    let recorded: Vec<(String, Vec<Value>)> = case
-        .argument::<Vec<Vec<Value>>>(index)
+    read_steps(case.argument(index))
+}
+
+/// The same, of steps that are part of something else.
+pub fn read_steps<Step: DeserializeOwned>(recorded: Vec<Vec<Value>>) -> Vec<Step> {
+    let recorded: Vec<(String, Vec<Value>)> = recorded
         .into_iter()
         .map(|mut step| {
             let values = step.split_off(1);

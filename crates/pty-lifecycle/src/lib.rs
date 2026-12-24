@@ -8,6 +8,8 @@
 //! - [`readers`] reads what the agent writes to its files.
 //! - [`main_thread`] is what the parts with timers and files run on.
 //! - [`pty_handle`] is a running terminal, which the terminal host provides.
+//! - [`session_row`], [`session_host`], [`remote_sessions`] and [`launch_reports`] are what a start and an end need
+//!   of the session manager, the terminal host, the SSH hosts and the launch reports.
 //! - [`virtual_screen`] reads what a program drew.
 //! - [`agent_parser`] is what this crate asks of an agent's adapter.
 //!
@@ -15,10 +17,14 @@
 //! [`Platform::current`].
 
 pub mod agent_parser;
+pub mod launch_reports;
 pub mod lifecycle;
 pub mod main_thread;
 pub mod pty_handle;
 pub mod readers;
+pub mod remote_sessions;
+pub mod session_host;
+pub mod session_row;
 pub mod spawn;
 pub mod terminal_input_content;
 pub mod terminal_submit;

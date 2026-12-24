@@ -14,6 +14,8 @@ use kangentic_shared_domain::utils::{
 };
 use serde::Serialize;
 
+pub mod failure;
+
 use super::FISH_START_ARGS;
 use crate::Platform;
 

@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/pty/lifecycle/adapter-lifecycle.ts",
   "src/main/pty/lifecycle/agent-output-tracker.ts",
   "src/main/pty/lifecycle/deferred-kill.ts",
   "src/main/pty/lifecycle/first-output-tracker.ts",
@@ -15,6 +16,7 @@ sources = [
   "src/main/pty/lifecycle/resize-manager.ts",
   "src/main/pty/lifecycle/session-file-manager.ts",
   "src/main/pty/lifecycle/session-id-manager.ts",
+  "src/main/pty/lifecycle/session-spawn-flow.ts",
   "src/main/pty/readers/file-watcher.ts",
   "src/main/pty/readers/session-history-reader.ts",
   "src/main/pty/readers/status-file-reader.ts",
@@ -26,10 +28,12 @@ sources = [
   "src/main/pty/spawn/conpty-console-list.ts",
   "src/main/pty/spawn/exited-console-input.ts",
   "src/main/pty/spawn/fish-start-args.ts",
+  "src/main/pty/spawn/pty-spawn.ts",
   "src/main/pty/spawn/remote-spawn.ts",
   "src/main/pty/spawn/script-invocation.ts",
   "src/main/pty/spawn/shell-launch.ts",
   "src/main/pty/spawn/shell-resolver.ts",
+  "src/main/pty/spawn/spawn-failure-handler.ts",
   "src/main/pty/spawn/spawn-helper-permissions.ts",
   "src/main/pty/spawn/typed-launch-input.ts",
   "src/main/pty/spawn/typed-launch.ts",
@@ -38,9 +42,6 @@ sources = [
   "src/main/pty/turn-settled.ts",
   "src/main/pty/virtual-screen.ts",
   "src/main/pty/write-queue.ts",
-]
-partial = [
-  { path = "src/main/pty/spawn/pty-spawn.ts", left = "diagnoseSpawnFailure and recordSpawnFailure, which come with the spawn flow" },
 ]
 open = [
   { name = "AgentParser", from = "src/shared/types.ts" },
@@ -57,6 +58,38 @@ open = [
   { name = "SESSION_EXITED_REASON", from = "src/main/pty/paste-engine.ts" },
   { name = "writeExitSteps", from = "src/main/pty/shutdown/exit-sequence.ts" },
   { name = "readFileTracked", from = "src/main/open-reads.ts" },
+  { name = "PtyHostClient", from = "src/main/pty/host/pty-host-client.ts" },
+  { name = "PtyHostSpawnOutcome", from = "src/main/pty/host/pty-host-client.ts" },
+  { name = "hostRequestCauseOf", from = "src/main/pty/host/pty-host-request-errors.ts" },
+  { name = "PTY_OUTPUT_NOT_CONNECTED_CODE", from = "src/main/pty/host/root-pid-gate.ts" },
+  { name = "noteSessionIdCaptureWindowOpened", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "claimLaunchReport", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "hostRequestWaitTags", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "ptyHostRequestTags", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "sendAtOutcome", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "settledPtyHostTimeoutTags", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "shellLabelOf", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "isRemoteLinkRefusal", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "placeTagOf", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "preflightTagsOf", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "SessionRegistry", from = "src/main/pty/session-registry.ts" },
+  { name = "ManagedSession", from = "src/main/pty/session-registry.ts" },
+  { name = "toSession", from = "src/main/pty/session-registry.ts" },
+  { name = "SessionQueue", from = "src/main/pty/session-queue.ts" },
+  { name = "traceTerminal", from = "src/main/pty/terminal-trace.ts" },
+  { name = "HYPERLINK_ENV_KEY", from = "src/main/pty/hyperlink-env.ts" },
+  { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
+  { name = "settleHostFiles", from = "src/main/remote/host-file-sync.ts" },
+  { name = "remoteTranscriptSource", from = "src/main/remote/remote-session-relay.ts" },
+  { name = "RemoteSessionRegistration", from = "src/main/remote/remote-session-relay.ts" },
+  { name = "liveRefusalOf", from = "src/main/remote/live-spawn-refusal.ts" },
+  { name = "LiveSpawnRefusalSettler", from = "src/main/remote/live-spawn-refusal.ts" },
+  { name = "LiveRefusalSettlement", from = "src/main/remote/live-spawn-refusal.ts" },
+  { name = "isClearedRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
+  { name = "isLiveSpawnRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
+  { name = "noteLiveRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
+  { name = "siblingHostRemoval", from = "src/main/remote/live-spawn-refusal.ts" },
+  { name = "unsettledRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
   { name = "transformHookEvent", from = "src/main/agent/event-bridge.js" },
   { name = "planApprovalAnswer", from = "src/main/agent/plan-approval-bridge.js" },
   { name = "backgroundShellHintReply", from = "src/main/agent/background-shell-hint-bridge.js" },
@@ -92,9 +125,10 @@ tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tokio-util = "0.7"
 tracing.workspace = true
 url.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }

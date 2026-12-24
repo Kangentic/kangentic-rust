@@ -2,10 +2,14 @@
 
 use std::rc::Rc;
 
+use serde_json::json;
+
+use super::log::StoryLog;
 use crate::pty_handle::{PtyHandle, PtyId, PtyKillError};
 
 pub struct FakePty {
     number: u64,
+    log: Option<StoryLog>,
     on_kill: Box<dyn Fn() -> Result<(), PtyKillError>>,
 }
 
@@ -14,6 +18,7 @@ impl FakePty {
     pub fn ending(number: u64, on_kill: impl Fn() + 'static) -> Rc<Self> {
         Rc::new(Self {
             number,
+            log: None,
             on_kill: Box::new(move || {
                 on_kill();
                 Ok(())
@@ -21,10 +26,28 @@ impl FakePty {
         })
     }
 
+    /// Logs every call.
+    pub fn logged(number: u64, log: &StoryLog) -> Rc<Self> {
+        Rc::new(Self {
+            number,
+            log: Some(log.clone()),
+            on_kill: Box::new(|| Ok(())),
+        })
+    }
+
+    fn note(&self, call: &str, values: &[serde_json::Value]) {
+        if let Some(log) = &self.log {
+            let mut entry = vec![json!(format!("pty.{call}")), json!(self.number)];
+            entry.extend_from_slice(values);
+            log.push(entry);
+        }
+    }
+
     /// Answers with this error when it is ended.
     pub fn failing(error: Option<PtyKillError>) -> Rc<Self> {
         Rc::new(Self {
             number: 1,
+            log: None,
             on_kill: Box::new(move || error.clone().map_or(Ok(()), Err)),
         })
     }
@@ -47,13 +70,18 @@ impl PtyHandle for FakePty {
         24
     }
 
-    fn write(&self, _data: &str) {}
+    fn write(&self, data: &str) {
+        self.note("write", &[json!(data)]);
+    }
 
     fn resize(&self, _columns: u32, _rows: u32) {}
 
     fn kill(&self) -> Result<(), PtyKillError> {
+        self.note("kill", &[]);
         (self.on_kill)()
     }
 
-    fn seal_user_input(&self) {}
+    fn seal_user_input(&self) {
+        self.note("sealUserInput", &[]);
+    }
 }

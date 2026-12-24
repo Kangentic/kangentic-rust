@@ -228,4 +228,8 @@ impl SessionFiles for MemoryDisk {
         entries.files.entry(key(path)).or_default().extend(contents);
         Ok(())
     }
+
+    fn write_for_owner(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        self.write(path, contents)
+    }
 }

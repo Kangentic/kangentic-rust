@@ -1,0 +1,509 @@
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::time::Duration;
+
+use futures_util::FutureExt;
+use kangentic_shared_types::{Number, SessionStatus, SessionUsagePatch, SpawnSessionInput};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::Platform;
+use crate::agent_parser::AgentParser;
+use crate::pty_handle::PtyHandle;
+use crate::session_host::PtyExit;
+use crate::session_row::{Grid, SessionRow};
+use crate::spawn::spawn_failure_handler::SpawnRequest;
+use crate::spawn::start_error::{LiveRefusal, LiveRefusalOutcome, SpawnFailure};
+use crate::testing::failures::Failure;
+use crate::testing::main_thread::FakeMain;
+use crate::testing::pty::FakePty;
+use crate::testing::read_steps;
+use crate::testing::rows::FakeRow;
+use crate::testing::spawn_flow::{FlowStory, FullAgent, Outcome, PlainAgent, model};
+use crate::testing::text::{expand, fold_all};
+
+const ID: &str = "session-0001";
+
+/// A row that is there before the start.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Seed {
+    id: String,
+    status: SessionStatus,
+    #[serde(default)]
+    started_at: String,
+    project_id: Option<String>,
+    pty: Option<u64>,
+    label: Option<String>,
+    named_by_user: Option<bool>,
+    #[serde(default)]
+    attached: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Started {
+    Terminal(u64),
+    Failed(FailedStart),
+}
+
+#[derive(Deserialize)]
+struct FailedStart {
+    #[serde(flatten)]
+    failure: Failure,
+    #[serde(rename = "previousScrollback", default)]
+    previous_scrollback: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Settled {
+    outcome: LiveRefusalOutcome,
+    ran_for_ms: i64,
+    live_session_ids: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Step {
+    Advance(u64),
+    Exit(u64, i64, Option<i64>),
+    Status(String, SessionStatus),
+    Intentional(String),
+    Override(String, i64),
+    LoosePty(String),
+    Usage,
+    Drop(String),
+}
+
+/// `Story` of the recordings.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Story {
+    input: Value,
+    agent: Option<String>,
+    #[serde(default)]
+    rows: Vec<Seed>,
+    shell: Option<String>,
+    pending_resize: Option<Grid>,
+    inherited: Option<Grid>,
+    restored: Option<Grid>,
+    cancelled_from: Option<usize>,
+    register: Option<Failure>,
+    #[serde(default)]
+    no_relay: bool,
+    starts: Option<VecDeque<Started>>,
+    settled: Option<Settled>,
+    #[serde(default)]
+    held: Vec<String>,
+    scrollback: Option<String>,
+    branch: Option<String>,
+    #[serde(default)]
+    pull_request: bool,
+    rejoin: Option<u64>,
+    #[serde(default)]
+    steps: Vec<Vec<Value>>,
+}
+
+fn input_of(given: &Value) -> SpawnSessionInput {
+    let mut input = json!({
+        "id": ID, "taskId": "task-0001", "projectId": "project-1", "cwd": "/project", "startPath": "board",
+        "command": "claude --resume abc",
+    });
+    let fields = input.as_object_mut().unwrap();
+    fields.extend(given.as_object().unwrap().clone());
+    let command = expand(fields["command"].as_str().unwrap());
+    fields.insert("command".to_owned(), json!(command));
+    serde_json::from_value(input).unwrap()
+}
+
+fn seed_rows(fakes: &FlowStory, seeds: Vec<Seed>) -> Vec<Rc<FakeRow>> {
+    let seeded: Vec<Rc<FakeRow>> = seeds
+        .into_iter()
+        .map(|seed| {
+            let log = fakes.log.clone();
+            let id = seed.id.clone();
+            let attachment = seed
+                .attached
+                .then(|| Box::new(move || log.push(json!(["agent.dispose", id]))) as Box<dyn FnOnce()>);
+            let pty = seed
+                .pty
+                .map(|number| FakePty::logged(number, &fakes.log) as Rc<dyn PtyHandle>);
+            Rc::new(FakeRow {
+                task_id: "task-0001".to_owned(),
+                project_id: seed.project_id.unwrap_or_else(|| "project-1".to_owned()),
+                started_at: seed.started_at,
+                pty: RefCell::new(pty),
+                attachment: RefCell::new(attachment),
+                label: seed.label,
+                is_named_by_user: seed.named_by_user,
+                ..FakeRow::new(&seed.id, seed.status)
+            })
+        })
+        .collect();
+    for row in &seeded {
+        fakes.rows.put(row.clone());
+    }
+    seeded
+}
+
+fn answer_of(outcome: &Outcome) -> Value {
+    match outcome {
+        Ok(row) => json!(row.id()),
+        Err(error) => {
+            let agent_name = match error {
+                SpawnError::Refused(refusal) => refusal.agent_name.clone(),
+                _ => None,
+            };
+            json!({ "name": error.name(), "message": error.to_string(), "agentName": agent_name })
+        }
+    }
+}
+
+fn take_step(fakes: &FlowStory, step: Step, agent: Option<&FullAgent>) {
+    let find = |id: &str| fakes.rows.find(id).unwrap();
+    match step {
+        Step::Advance(milliseconds) => fakes.main.advance(milliseconds),
+        Step::Exit(pty, exit_code, signal) => fakes.host.exit(pty, PtyExit { exit_code, signal }),
+        Step::Status(id, status) => find(&id).set_status(status),
+        Step::Intentional(id) => find(&id).is_intentional_exit.set(true),
+        Step::Override(id, exit_code) => find(&id).override_exit_code.set(Some(exit_code)),
+        Step::LoosePty(id) => find(&id).clear_pty(),
+        Step::Usage => {
+            for context in agent.into_iter().flat_map(|agent| agent.contexts.take()) {
+                (context.apply_usage)(SessionUsagePatch {
+                    model: Some(model("model-2", "Model 2")),
+                    ..SessionUsagePatch::default()
+                });
+                agent.unwrap().contexts.borrow_mut().push(context);
+            }
+        }
+        Step::Drop(id) => fakes.rows.rows.borrow_mut().retain(|row| row.id != id),
+    }
+    fakes.main.settle();
+    let abandoned = fakes.sessions.abandoned.take();
+    for (id, mut exited) in abandoned {
+        match (&mut exited).now_or_never() {
+            Some(()) => fakes.log.push(json!(["abandoned terminal ended", id])),
+            None => fakes.sessions.abandoned.borrow_mut().push((id, exited)),
+        }
+    }
+}
+
+/// `rows` of the recordings: every row that was there at the start or is at the end.
+fn rows_of(fakes: &FlowStory, mut all: Vec<Rc<FakeRow>>) -> Vec<Value> {
+    for row in fakes.rows.rows.borrow().iter() {
+        if !all.iter().any(|known| Rc::ptr_eq(known, row)) {
+            all.push(row.clone());
+        }
+    }
+    let described = all.iter().map(|row| {
+        let is_registered = fakes
+            .rows
+            .find(&row.id)
+            .is_some_and(|held| Rc::ptr_eq(&held, row));
+        json!([
+            row.id,
+            is_registered,
+            row.status(),
+            row.exit_code.get(),
+            row.pty().is_none(),
+            row.is_removed_at_exit.get(),
+            row.exited_at.get().map(Number::new),
+        ])
+    });
+    described.collect()
+}
+
+fn replays(fixture: &str, platform: Platform) {
+    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture) {
+        let story: Story = case.argument(0);
+        let files: Vec<(&str, &str)> = case
+            .files()
+            .iter()
+            .map(|(path, text)| (path.as_str(), text.as_str()))
+            .collect();
+        let main = FakeMain::with_files(&files);
+        let fakes = FlowStory::new(main, platform, &case.argument::<String>(1), !story.no_relay);
+        let seeded = seed_rows(&fakes, story.rows);
+        let sessions = &fakes.sessions;
+        if let Some(shell) = story.shell {
+            *sessions.shell.borrow_mut() = Ok(shell);
+        }
+        sessions.pending_resize.set(story.pending_resize);
+        sessions.inherited.set(story.inherited);
+        sessions.restored.set(story.restored);
+        sessions.cancelled_from.set(story.cancelled_from);
+        *fakes.remote.failure.borrow_mut() = story.register.map(|failure| failure.start_error());
+        *fakes.refusals.settled.borrow_mut() = story.settled.map(|settled| LiveRefusal {
+            outcome: settled.outcome,
+            ran_for_ms: settled.ran_for_ms,
+            live_session_ids: settled.live_session_ids,
+        });
+        let starts = story.starts.unwrap_or_else(|| [Started::Terminal(1)].into());
+        *fakes.host.starts.borrow_mut() = starts
+            .into_iter()
+            .map(|start| match start {
+                Started::Terminal(number) => Ok(number),
+                Started::Failed(start) => Err(SpawnFailure {
+                    error: start.failure.start_error(),
+                    previous_scrollback: start.previous_scrollback,
+                }),
+            })
+            .collect();
+        *fakes.host.held.borrow_mut() = story.held;
+        *fakes.host.scrollback.borrow_mut() = story.scrollback;
+        *fakes.parts.branch.borrow_mut() = story.branch;
+        fakes.parts.has_pull_request.set(story.pull_request);
+        let full_agent = (story.agent.as_deref() == Some("full")).then(|| {
+            Rc::new(FullAgent {
+                log: fakes.log.clone(),
+                contexts: RefCell::default(),
+            })
+        });
+        let plain = || Rc::new(PlainAgent) as Rc<dyn AgentParser>;
+        let agent = match &full_agent {
+            Some(agent) => Some(agent.clone() as Rc<dyn AgentParser>),
+            None => story.agent.map(|_| plain()),
+        };
+        let request = SpawnRequest {
+            input: input_of(&story.input),
+            agent,
+        };
+        let rejoin = story
+            .rejoin
+            .map(|number| FakePty::logged(number, &fakes.log) as Rc<dyn PtyHandle>);
+
+        let answer = fakes.log.with_warnings(|| {
+            let outcome = fakes.start(request, rejoin);
+            fakes.log.push("answered");
+            for step in read_steps(story.steps) {
+                take_step(&fakes, step, full_agent.as_deref());
+            }
+            answer_of(&outcome)
+        });
+        case.assert_returns(&fold_all(json!({
+            "answer": answer,
+            "calls": fakes.recorded_calls(),
+            "rows": rows_of(&fakes, seeded),
+        })));
+        case.assert_files(&fakes.main.disk.texts());
+    }
+}
+
+#[test]
+fn starts_and_ends_sessions_as_the_original_on_linux() {
+    replays("spawn-flow-linux", Platform::Linux);
+}
+
+#[test]
+fn starts_and_ends_sessions_as_the_original_on_windows() {
+    replays("spawn-flow-win32", Platform::Windows);
+}
+
+// What the recordings cannot hold: a quit, a disk that fails, a generated id and what only a trace shows.
+
+const STATUS: &str = "/project/.kangentic/sessions/session-0001/status.json";
+
+fn fakes() -> FlowStory {
+    let main = FakeMain::with_files(&[("/project/file", "")]);
+    let fakes = FlowStory::new(main, Platform::Linux, "bash", true);
+    fakes.host.starts.borrow_mut().push_back(Ok(1));
+    fakes
+}
+
+fn request(input: &Value) -> SpawnRequest {
+    SpawnRequest {
+        input: input_of(input),
+        agent: Some(Rc::new(PlainAgent)),
+    }
+}
+
+fn on_host() -> Value {
+    json!({
+        "statusOutputPath": STATUS,
+        "cliTarget": {
+            "kind": "ssh", "hostId": "host-a", "home": "/home/dev", "shellName": "zsh", "localHome": "/mirror",
+            "roots": [{ "local": "/project", "host": "/srv/api" }], "linuxCliPath": "agent",
+        },
+        "remote": { "hostId": "host-a", "cwd": "/srv/api", "shellName": "zsh" },
+    })
+}
+
+/// A quit that begins when the returned function is called.
+fn quit(fakes: &FlowStory) -> Box<dyn FnOnce()> {
+    let is_shutting_down = fakes.sessions.is_shutting_down.clone();
+    Box::new(move || is_shutting_down.set(true))
+}
+
+const ENDS: [&str; 3] = ["pty.kill", "relay.release", "add"];
+
+/// "refuses to start once the app is quitting" and "kills a PTY that arrived after the quit began" of the
+/// original's tests of `performSpawn`.
+#[test]
+fn starts_nothing_during_a_quit() {
+    let at_start = fakes();
+    quit(&at_start)();
+    let outcome = at_start.start(request(&json!({})), None);
+    assert_eq!(
+        outcome.err().unwrap().to_string(),
+        "Cannot spawn session during shutdown"
+    );
+    assert_eq!(at_start.log.take(), Vec::<Value>::new());
+
+    let during_start = fakes();
+    *during_start.host.during_start.borrow_mut() = Some(quit(&during_start));
+    let outcome = during_start.start(request(&on_host()), None);
+    assert!(matches!(outcome, Err(SpawnError::ShuttingDown)));
+    let ended = during_start.calls_of(&ENDS);
+    assert_eq!(ended, [json!(["relay.release", ID]), json!(["pty.kill", 1])]);
+}
+
+/// An agent on a host outlives the app, so a quit does not end the one that is being taken back.
+#[test]
+fn a_quit_leaves_a_terminal_that_is_taken_back() {
+    let fakes = fakes();
+    *fakes.remote.during_register.borrow_mut() = Some(quit(&fakes));
+    let pty = FakePty::logged(7, &fakes.log);
+    let outcome = fakes.start(request(&on_host()), Some(pty));
+    assert!(matches!(outcome, Err(SpawnError::ShuttingDown)));
+    assert_eq!(fakes.calls_of(&ENDS), [json!(["relay.release", ID])]);
+}
+
+/// A quit while the host's earlier terminal is cleared: the start is not tried again, and has failed.
+#[test]
+fn a_quit_skips_the_second_try() {
+    let fakes = fakes();
+    let refused = json!({ "name": "Error", "message": "live", "code": "SPAWN_REFUSED_LIVE" });
+    let refused: Failure = serde_json::from_value(refused).unwrap();
+    *fakes.host.starts.borrow_mut() = [Err(SpawnFailure {
+        error: refused.start_error(),
+        previous_scrollback: String::new(),
+    })]
+    .into();
+    *fakes.refusals.settled.borrow_mut() = Some(LiveRefusal {
+        outcome: LiveRefusalOutcome::Cleared,
+        ran_for_ms: 10,
+        live_session_ids: None,
+    });
+    *fakes.refusals.during_settle.borrow_mut() = Some(quit(&fakes));
+    let row = fakes.start(request(&on_host()), None).unwrap();
+    assert_eq!(row.status(), SessionStatus::Exited);
+    assert_eq!(fakes.calls_of(&["host.spawn"]).len(), 1);
+    assert_eq!(fakes.outside.last_tags()["live_refusal"], "retry_skipped");
+}
+
+/// "reports a launcher that could not be written, and types the command" of
+/// `error-reporting-pty-behavior.test.ts`.
+#[test]
+fn types_a_command_whose_launcher_cannot_be_written() {
+    let fakes = fakes();
+    let folder = "/project/.kangentic/sessions/session-0001";
+    fakes
+        .main
+        .disk
+        .set_broken(folder, Some(std::io::ErrorKind::PermissionDenied));
+    let command = "claude <x*2000>";
+    let input = json!({ "statusOutputPath": STATUS, "command": command });
+    let lines = fakes.log.with_warnings(|| {
+        fakes.start(request(&input), None).unwrap();
+        fakes.log.take()
+    });
+    let texts: Vec<&str> = lines.iter().filter_map(Value::as_str).collect();
+    assert_eq!(texts[0], "report launcher_write Error");
+    assert!(
+        texts[1].starts_with("[SPAWN] Launcher file write failed (")
+            && texts[1].ends_with(") for session=session-, typing the command"),
+        "{texts:?}"
+    );
+    let row = lines.iter().find(|entry| entry[0] == "add").unwrap();
+    assert_eq!(row[2]["launcherUsed"], Value::Null);
+
+    fakes.main.advance(100);
+    let typed = json!(["pty.write", 1, format!("clear; {}\r", expand(command))]);
+    assert_eq!(fakes.calls_of(&["pty.write"]), [typed]);
+}
+
+#[test]
+fn a_session_without_an_id_gets_one() {
+    let fakes = fakes();
+    let mut request = request(&json!({}));
+    request.input.id = None;
+    let row = fakes.start(request, None).unwrap();
+    let id = uuid::Uuid::parse_str(&row.id()).unwrap();
+    assert_eq!(id.get_version_num(), 4);
+    let started = fakes.calls_of(&["host.spawn"]);
+    assert_eq!(started[0][1]["sessionId"], row.id());
+}
+
+#[test]
+fn a_session_is_traced_in_its_folder_until_it_ends() {
+    let fakes = fakes();
+    fakes
+        .start(request(&json!({ "statusOutputPath": STATUS })), None)
+        .unwrap();
+    let folder = "/project/.kangentic/sessions/session-0001";
+    assert_eq!(
+        fakes.calls_of(&["unrecorded"]),
+        [
+            json!(["unrecorded", "trace into", ID, folder]),
+            json!(["unrecorded", "capture window", ID])
+        ]
+    );
+    let ended = PtyExit {
+        exit_code: 0,
+        signal: None,
+    };
+    fakes.host.exit(1, ended);
+    assert_eq!(
+        fakes.calls_of(&["unrecorded"]),
+        [json!(["unrecorded", "trace ended", ID])]
+    );
+}
+
+#[test]
+fn a_line_whose_terminal_is_gone_is_only_traced() {
+    let fakes = fakes();
+    let row = fakes.start(request(&json!({ "command": "é😀" })), None).unwrap();
+    row.clear_pty();
+    fakes.log.take();
+    fakes.main.advance(100);
+    // The length is counted as JavaScript does, with "clear; " and the Enter.
+    assert_eq!(fakes.log.take(), [json!(["unrecorded", "write skipped", ID, 11])]);
+}
+
+#[test]
+fn a_failed_shell_lookup_ends_the_start() {
+    let fakes = fakes();
+    *fakes.sessions.shell.borrow_mut() = Err("no shell found".to_owned());
+    let outcome = fakes.start(request(&json!({})), None);
+    assert_eq!(outcome.err().unwrap().to_string(), "no shell found");
+}
+
+/// "a spawn waits at most five seconds for node" of the original's `hook-node.test.ts`.
+#[tokio::test(start_paused = true)]
+async fn a_start_does_not_wait_longer_than_five_seconds_for_node() {
+    let never = || std::future::pending().boxed();
+    let main = FakeMain::with_files(&[("/project/file", "")]);
+    let fakes = FlowStory::searching(main, Platform::Linux, "bash", true, never);
+    fakes.host.starts.borrow_mut().push_back(Ok(1));
+    let agent = FullAgent {
+        log: fakes.log.clone(),
+        contexts: RefCell::default(),
+    };
+    let request = SpawnRequest {
+        input: input_of(&json!({})),
+        agent: Some(Rc::new(agent)),
+    };
+    let began = tokio::time::Instant::now();
+    fakes.flow.perform_spawn(request, None).await.unwrap();
+    let waited = began.elapsed();
+    assert!(
+        (Duration::from_secs(5)..Duration::from_millis(5_010)).contains(&waited),
+        "{waited:?}"
+    );
+    let row = fakes.calls_of(&["add"]);
+    assert_eq!(row[0][2]["nodeOnPathAtSpawn"], "unknown");
+}

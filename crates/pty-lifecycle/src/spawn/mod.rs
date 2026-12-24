@@ -8,6 +8,8 @@ pub mod remote_spawn;
 pub mod script_invocation;
 pub mod shell_launch;
 pub mod shell_resolver;
+pub mod spawn_failure_handler;
+pub mod start_error;
 pub mod typed_launch;
 pub mod typed_launch_input;
 

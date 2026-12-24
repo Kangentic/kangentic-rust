@@ -53,6 +53,12 @@ pub trait SessionFiles: Files {
     /// # Errors
     /// When the file cannot be opened or written.
     fn append(&self, path: &str, contents: &[u8]) -> io::Result<()>;
+
+    /// Writes the whole file. One that is new can be read by its owner alone, where the system has such modes.
+    ///
+    /// # Errors
+    /// When the file cannot be opened or written.
+    fn write_for_owner(&self, path: &str, contents: &[u8]) -> io::Result<()>;
 }
 
 impl SessionFiles for SystemFiles {
@@ -72,6 +78,16 @@ impl SessionFiles for SystemFiles {
 
         let mut file = std::fs::OpenOptions::new().append(true).create(true).open(path)?;
         file.write_all(contents)
+    }
+
+    fn write_for_owner(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        use std::io::Write;
+
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options.open(path)?.write_all(contents)
     }
 }
 
@@ -157,5 +173,26 @@ mod tests {
         }
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\ntwo\n");
         assert!(SystemFiles.append("no/such/file", b"").is_err());
+    }
+
+    /// "writes the launcher readable by its owner alone" of `session-spawn-flow.test.ts`
+    #[test]
+    fn writes_a_file_for_its_owner() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("launch.sh");
+        for text in ["a longer text", "short"] {
+            SystemFiles
+                .write_for_owner(path.to_str().unwrap(), text.as_bytes())
+                .unwrap();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
     }
 }

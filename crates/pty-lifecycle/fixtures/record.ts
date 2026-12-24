@@ -1,3 +1,5 @@
+import { recordings as failureRecordings } from './recordings/failures';
+import { recordings as flowRecordings } from './recordings/flow';
 import { recordings as inboxRecordings } from './recordings/inbox';
 import { recordings as inputRecordings } from './recordings/input';
 import { recordings as readerRecordings } from './recordings/readers';
@@ -12,4 +14,6 @@ export default {
   ...readerRecordings,
   ...submitRecordings,
   ...inboxRecordings,
+  ...failureRecordings,
+  ...flowRecordings,
 };
