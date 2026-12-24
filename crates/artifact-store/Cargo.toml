@@ -9,8 +9,12 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/main/artifacts/local/artifact-fs.ts",
+    "src/main/artifacts/local/artifact-source-files.ts",
     "src/main/artifacts/local/blank-canvas.ts",
     "src/main/artifacts/local/canvas-manifest-file.ts",
+    "src/main/artifacts/local/convert-file-reporting.ts",
+    "src/main/artifacts/local/file-originals-shared.ts",
+    "src/main/artifacts/local/file-originals.ts",
     "src/main/artifacts/local/host-artifact-fs.ts",
     "src/main/artifacts/local/kit-folders.ts",
     "src/main/artifacts/local/local-artifact-service.ts",
@@ -29,6 +33,8 @@ workspace = true
 
 [dependencies]
 async-trait = "0.1"
+base64.workspace = true
+comrak = { version = "1.4", default-features = false }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 indexmap.workspace = true
@@ -50,7 +56,6 @@ tokio.workspace = true
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
-base64.workspace = true
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

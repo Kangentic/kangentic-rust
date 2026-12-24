@@ -13,6 +13,7 @@ use kangentic_shared_types::ValueLocation;
 use super::{
     ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle, is_inside_root, outside_folder,
 };
+use crate::blocking;
 use crate::error::{Result, disk_failed, failed, rename_failed};
 use crate::outside::Machine;
 
@@ -52,15 +53,6 @@ fn unless_missing<T>(answer: io::Result<T>, call: &str, path: &str) -> Result<Op
         Ok(value) => Ok(Some(value)),
         Err(error) if is_missing(&error) => Ok(None),
         Err(error) => Err(disk_failed(&error, call, path)),
-    }
-}
-
-/// Runs work on the disk on tokio's threads for it.
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
-    match tokio::task::spawn_blocking(work).await {
-        Ok(answer) => answer,
-        Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
-        Err(error) => Err(failed(&error.to_string())),
     }
 }
 

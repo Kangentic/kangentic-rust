@@ -8,6 +8,8 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::error::{Result, failed};
+
 pub mod blank_canvas;
 pub mod canvas_manifest_file;
 pub mod error;
@@ -20,9 +22,21 @@ pub mod originals;
 pub mod outside;
 pub mod picture_size;
 pub mod service;
+pub mod source_files;
 pub mod store;
 
 /// Lock a mutex. A panic under it is the panic's own problem: nothing here leaves half a change behind.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Runs work that blocks on tokio's threads for it.
+pub(crate) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(answer) => answer,
+        Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+        Err(error) => Err(failed(&error.to_string())),
+    }
 }

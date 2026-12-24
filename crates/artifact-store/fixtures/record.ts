@@ -11,6 +11,10 @@ import {
 import { LocalArtifactStore, checkVersionFiles, type ArtifactFileInput } from '../../../src/main/artifacts/local/local-artifact-store';
 import { markupLines } from '../../../src/main/artifacts/local/markup-lines';
 import { cropOnPage, pictureSize } from '../../../src/main/artifacts/local/picture-size';
+import { micromark } from 'micromark';
+import { gfm, gfmHtml } from 'micromark-extension-gfm';
+import { files } from './files';
+import { MARKDOWN } from './markdown';
 import { office } from './office';
 import type { HostCommandRequest, HostCommandResult } from '../../../src/main/remote/protocol/messages';
 
@@ -374,6 +378,8 @@ const recordings = {
     ],
   },
   ...office,
+  ...files,
+  'markdown': { call: (source: string) => micromark(source, { extensions: [gfm()], htmlExtensions: [gfmHtml()] }), inputs: MARKDOWN.map((source) => [source]) },
   'host-folder-script': { call: () => (hostArtifactFsModule as unknown as Hidden).FOLDER_SCRIPT, inputs: [[]] },
   'host-files': {
     call: onHost,

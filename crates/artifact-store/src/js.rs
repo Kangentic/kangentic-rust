@@ -1,8 +1,9 @@
 //! JavaScript's own functions that no crate below has yet.
 
+use std::borrow::Cow;
 use std::fmt::Write;
 
-use kangentic_shared_domain::js::trim;
+use kangentic_shared_domain::js::{first_units, length, trim};
 
 /// `encodeURI(text)`
 #[must_use]
@@ -31,6 +32,16 @@ pub(crate) fn replace_units(text: &str, stays: impl Fn(char) -> bool) -> String 
         }
     }
     replaced
+}
+
+/// `text.slice(0, units)` as it is written to a file, where half of a character becomes U+FFFD.
+#[must_use]
+pub(crate) fn cut(text: &str, units: usize) -> Cow<'_, str> {
+    let kept = first_units(text, units);
+    if kept.len() < text.len() && length(kept) < units {
+        return Cow::Owned(format!("{kept}\u{FFFD}"));
+    }
+    Cow::Borrowed(kept)
 }
 
 /// `Number(text)`. `None` for `NaN`.
