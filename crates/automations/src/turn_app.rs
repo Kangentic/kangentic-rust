@@ -5,9 +5,11 @@ use std::any::Any;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_launch::board_prompts::{PromptVarsHost, prompt_template_vars_for_task};
+use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
-use kangentic_shared_types::{AutoCommandMode, Session, SessionRecord, SwimlaneRole, Task};
+use kangentic_shared_types::{AutoCommandMode, Session, SessionRecord, StoredCliTarget, SwimlaneRole, Task};
 
 use crate::abort::AbortSignal;
 use crate::app::{Failure, InjectionReport};
@@ -69,6 +71,9 @@ pub trait AgentSessions {
         &self,
         session_id: &str,
     ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>>;
+
+    /// `currentTurnAnchor`: where the turn the agent is in, or its last one, began.
+    fn current_turn_anchor(&self, session_id: &str) -> Option<TranscriptAnchor>;
 }
 
 /// How the wait for the end of a turn ended.
@@ -239,4 +244,73 @@ pub trait CommentHost {
 
     /// `crypto.randomBytes(4).toString('hex')`
     fn random_suffix(&self) -> String;
+}
+
+/// A turn in the conversation of a session.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TurnQuery {
+    /// Names the agent.
+    pub session_type: String,
+    pub agent_session_id: String,
+    pub cwd: String,
+    pub cli_target: Option<StoredCliTarget>,
+    pub transcript_path: Option<String>,
+    /// Where the turn began.
+    pub since: Option<TranscriptAnchor>,
+}
+
+/// Why a turn was not read.
+#[derive(Debug, thiserror::Error)]
+pub enum TurnTranscriptError {
+    /// `RetrievalUnavailableError`: the reader is not there now, and may be in a moment.
+    #[error("{0}")]
+    Unavailable(String),
+    #[error("{0}")]
+    Failed(String),
+}
+
+/// `retrievalClient`, for the two questions about a turn, with the project's folder on its host.
+pub trait TurnTranscripts {
+    /// `transcript.finalReply`
+    fn final_reply(
+        &self,
+        query: TurnQuery,
+        timeout_ms: f64,
+    ) -> LocalBoxFuture<'static, Result<Option<AgentReply>, TurnTranscriptError>>;
+
+    /// `transcript.turnUserMessages`. `None` when the agent cannot tell.
+    fn user_messages(
+        &self,
+        query: TurnQuery,
+        timeout_ms: f64,
+    ) -> LocalBoxFuture<'static, Result<Option<TurnUserMessages>, TurnTranscriptError>>;
+
+    /// `canReadTurnUserMessages` of the agent of that session type. `None` for a type of no agent.
+    fn reports_user_messages(&self, session_type: &str) -> Option<bool>;
+}
+
+/// A move that a row asked for. Its origin is `automation`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RowMove {
+    pub project_id: String,
+    pub project_path: Option<String>,
+    pub task_id: String,
+    pub to_swimlane_id: String,
+    pub reason: String,
+    pub from_turn_end_group: bool,
+    /// The move is refused when the task is not in this column any more.
+    pub expected_from_swimlane_id: String,
+    /// `carriesMessage`: a message follows the task.
+    pub carries_message: bool,
+}
+
+/// `handleTaskMove`, to the end of the target column.
+pub trait RowMoves {
+    fn move_task(&self, row_move: RowMove) -> LocalBoxFuture<'static, Result<(), Failure>>;
+}
+
+/// `resolveInjectionVerifier`
+pub trait InjectionVerifiers {
+    /// `None` for no agent, and for one the app does not know.
+    fn for_agent(&self, project_id: &str, agent: Option<&str>, task_id: &str) -> Option<Verifier>;
 }

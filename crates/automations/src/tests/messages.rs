@@ -89,7 +89,7 @@ impl PromptVariables for OneTitle {
 }
 
 /// Every id but `nowhere` is the one project.
-struct TestDatabases(Rc<Connection>);
+pub(super) struct TestDatabases(pub(super) Rc<Connection>);
 
 impl Databases for TestDatabases {
     fn get(&self, project_id: &str) -> Result<Rc<Connection>, WorkflowError> {
@@ -163,7 +163,7 @@ pub(super) struct App {
     pub(super) held: Rc<HeldMessages>,
     messages: Rc<AgentMessages>,
     recaps: Rc<RecapTurns>,
-    passes: Rc<TurnEndPasses>,
+    pub(super) passes: Rc<TurnEndPasses>,
     abandoned: Rc<AbandonedTurns>,
     comments: ChangesComments,
     files: Rc<RefCell<BTreeMap<String, String>>>,
@@ -263,7 +263,7 @@ impl App {
         }
     }
 
-    fn signal(&self) -> AbortSignal {
+    pub(super) fn signal(&self) -> AbortSignal {
         let controller = AbortController::new();
         let signal = controller.signal().clone();
         self.controllers.borrow_mut().push(controller);
@@ -347,7 +347,7 @@ impl App {
     }
 
     /// The terminal and its sessions, or `None` for a method of another part.
-    fn call_terminal(&self, method: &str, values: &Values<'_>) -> Option<Answer> {
+    pub(super) fn call_terminal(&self, method: &str, values: &Values<'_>) -> Option<Answer> {
         let terminal = &self.terminal;
         match method {
             "session" => terminal.change(&values.text(0), values.get(1)),

@@ -7,6 +7,8 @@ use std::rc::Rc;
 
 use futures_util::future::{Either, LocalBoxFuture, select};
 use kangentic_activity_tracking::{TimerId, Timers};
+use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
+use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{Session, SessionStatus};
 use serde::Deserialize;
@@ -14,13 +16,13 @@ use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 
 use super::bench::Bench;
-use super::runs::{Parts, Replies, whole};
+use super::runs::{Parts, ReaderGone, Replies, whole};
 use crate::abort::AbortSignal;
 use crate::app::{Failure, InjectionOutcome, InjectionReport};
 use crate::started::timer_delay;
 use crate::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, OnReport, PasteOptions, TerminalPaste,
-    TurnCompletion, TurnWait, TurnWaits,
+    TurnCompletion, TurnQuery, TurnTranscriptError, TurnTranscripts, TurnWait, TurnWaits,
 };
 
 /// What it knows of a session.
@@ -30,6 +32,8 @@ struct GivenSession {
     task: Option<String>,
     status: Option<String>,
     transient: bool,
+    design: bool,
+    anchor: Option<Value>,
     writable: Option<bool>,
     starting: bool,
     queues: bool,
@@ -208,6 +212,33 @@ impl Terminal {
         let answer = self.parts.ask(part, values, signal.cloned());
         Box::pin(async move { answer.await.is_ok_and(|answer| answer != json!(false)) })
     }
+
+    fn read_turn(
+        &self,
+        part: &str,
+        query: TurnQuery,
+        timeout_ms: f64,
+    ) -> LocalBoxFuture<'static, Result<Value, TurnTranscriptError>> {
+        let facts = json!({
+            "sessionType": query.session_type, "agentSessionId": query.agent_session_id, "cwd": query.cwd,
+            "cliTarget": query.cli_target, "transcriptPath": query.transcript_path,
+        });
+        let values = [
+            facts,
+            json!(query.since.as_ref().map(anchor_json)),
+            whole(timeout_ms),
+        ];
+        let answer = self.parts.ask(part, values, None);
+        Box::pin(async move {
+            answer.await.map_err(|error| {
+                if error.is::<ReaderGone>() {
+                    TurnTranscriptError::Unavailable(error.to_string())
+                } else {
+                    TurnTranscriptError::Failed(error.to_string())
+                }
+            })
+        })
+    }
 }
 
 impl AgentSessions for Terminal {
@@ -221,6 +252,7 @@ impl AgentSessions for Terminal {
             "id": session_id, "taskId": given.task.as_deref().unwrap_or("task"), "projectId": "project",
             "pid": null, "status": status, "shell": "", "cwd": "", "startedAt": "t", "exitCode": null,
             "resuming": false, "transient": given.transient, "agentSessionId": null,
+            "designAgentFor": given.design.then(|| given.task.as_deref().unwrap_or("task")),
         });
         Some(serde_json::from_value(session).unwrap())
     }
@@ -297,6 +329,69 @@ impl AgentSessions for Terminal {
     ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
         let answer = self.parts.ask("draft", [json!(session_id)], None);
         Box::pin(async move { Ok(answer.await?.as_str().map(str::to_owned)) })
+    }
+
+    fn current_turn_anchor(&self, session_id: &str) -> Option<TranscriptAnchor> {
+        anchor_of(&self.given(session_id)?.anchor?)
+    }
+}
+
+/// An anchor as the original writes it. `null` is none.
+pub(super) fn anchor_of(value: &Value) -> Option<TranscriptAnchor> {
+    Some(TranscriptAnchor {
+        agent_session_id: value["agentSessionId"].as_str()?.to_owned(),
+        byte_offset: value["byteOffset"].as_u64().unwrap(),
+        opens_conversation: value["opensConversation"] == json!(true),
+    })
+}
+
+fn anchor_json(anchor: &TranscriptAnchor) -> Value {
+    let mut value = json!({ "agentSessionId": anchor.agent_session_id, "byteOffset": anchor.byte_offset });
+    if anchor.opens_conversation {
+        value["opensConversation"] = json!(true);
+    }
+    value
+}
+
+/// The reader of conversations.
+impl TurnTranscripts for Terminal {
+    fn final_reply(
+        &self,
+        query: TurnQuery,
+        timeout_ms: f64,
+    ) -> LocalBoxFuture<'static, Result<Option<AgentReply>, TurnTranscriptError>> {
+        let answer = self.read_turn("reply", query, timeout_ms);
+        Box::pin(async move {
+            let reply = answer.await?;
+            Ok((!reply.is_null()).then(|| AgentReply {
+                text: reply["text"].as_str().unwrap().to_owned(),
+                uuid: reply["uuid"].as_str().unwrap().to_owned(),
+                ts: serde_json::from_value(reply["ts"].clone()).unwrap(),
+            }))
+        })
+    }
+
+    fn user_messages(
+        &self,
+        query: TurnQuery,
+        timeout_ms: f64,
+    ) -> LocalBoxFuture<'static, Result<Option<TurnUserMessages>, TurnTranscriptError>> {
+        let answer = self.read_turn("user", query, timeout_ms);
+        Box::pin(async move {
+            let said = answer.await?;
+            Ok((!said.is_null()).then(|| TurnUserMessages {
+                messages: serde_json::from_value(said["messages"].clone()).unwrap(),
+                interrupted_after: serde_json::from_value(said["interruptedAfter"].clone()).unwrap_or(None),
+            }))
+        })
+    }
+
+    fn reports_user_messages(&self, session_type: &str) -> Option<bool> {
+        match session_type {
+            "claude_agent" => Some(true),
+            "run_script" => None,
+            _ => Some(false),
+        }
     }
 }
 

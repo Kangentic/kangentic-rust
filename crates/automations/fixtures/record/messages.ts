@@ -23,6 +23,8 @@ export interface GivenSession {
   task?: string;
   status?: string;
   transient?: boolean;
+  /** It is the Design agent of its task. */
+  design?: boolean;
   /** `false`: its terminal takes no keys. */
   writable?: boolean;
   /** Its CLI has not come up. */
@@ -65,7 +67,7 @@ export function terminal(world: World, log: Log) {
   const sessionOf = (id: string) => {
     const given = sessions[id];
     if (!given || given.status === 'gone') return undefined;
-    return { id, taskId: given.task ?? 'task', projectId: 'project', pid: null, status: given.status ?? 'running', shell: '', cwd: '', startedAt: 't', exitCode: null, resuming: false, transient: given.transient ?? false };
+    return { id, taskId: given.task ?? 'task', projectId: 'project', pid: null, status: given.status ?? 'running', shell: '', cwd: '', startedAt: 't', exitCode: null, resuming: false, transient: given.transient ?? false, ...(given.design ? { designAgentFor: given.task ?? 'task' } : {}) };
   };
   const manager = Object.assign(new EventEmitter(), {
     getSession: sessionOf,

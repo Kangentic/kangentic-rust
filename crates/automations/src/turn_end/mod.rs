@@ -2,8 +2,15 @@
 
 mod abandoned;
 mod agent_messages;
+mod carried;
+mod column_stop;
+mod moves;
+mod owner;
 mod passes;
+mod reader;
 mod recap;
+mod typed_messages;
+mod workflow;
 
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_shared_domain::js;
@@ -13,8 +20,15 @@ pub use agent_messages::{
     AgentMessages, BackgroundMessage, BackgroundPaste, MessageParts, OPENING_BOOT_SCREEN_WAIT_MS,
     OPENING_INPUT_WAIT_MS, OpeningFailure, OpeningPrompt, PasteSource, WaitedMessage, needs_paste,
 };
+pub use carried::{CarriedTurns, TurnAnchored, reads_carried_turn};
+pub use column_stop::{ColumnStopJudgment, NEEDS_A_PERSON_CHECK_ID, NEEDS_A_PERSON_CONDITION, StoppedTurn};
+pub use moves::{MessageToSession, MoveFromRow, MoveParts, MovesFromRows};
+pub use owner::{OWNER_TURN_READ_TIMEOUT_MS, OwnerTurns};
 pub use passes::{MoveFollowUp, OnMoveMessage, Tracked, TurnEndPasses, is_handed_to_recovery};
+pub use reader::{AGENT_REPLY_TIMEOUT_MS, TurnOfSession, TurnReader, UnreadableReply};
 pub use recap::{RecapKind, RecapTurns};
+pub use typed_messages::{OwnersMessages, TextObserver, TypedMessages};
+pub use workflow::TurnEndWorkflow;
 
 /// A turn of a task's agent that is over: `TurnEndedPayload` of the session manager.
 #[derive(Debug, Clone, PartialEq)]

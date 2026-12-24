@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::future::{Either, LocalBoxFuture, pending, select};
 use indexmap::IndexMap;
+use kangentic_activity_tracking::local_time::InvalidTime;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::{
     Child, ChildEvent, ChildHandle, ChildStdio, CliStopMode, ExitStatus, NodeError, Processes, Signal,
@@ -60,7 +61,13 @@ pub(super) struct Reply {
     before: bool,
     detail: Option<String>,
     sender: Option<String>,
+    gone: bool,
 }
+
+/// The reader of conversations is not there now.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub(super) struct ReaderGone(String);
 
 pub(super) type Replies = HashMap<String, VecDeque<Reply>>;
 
@@ -176,6 +183,7 @@ impl Parts {
             }
             match reply.fails {
                 None => Ok(reply.value),
+                Some(message) if reply.gone => Err(ReaderGone(message).into()),
                 Some(message) => Err(match reply.r#as.as_deref() {
                     Some("retry") => AutomationError::Retryable {
                         message,
@@ -217,6 +225,8 @@ fn name_of(error: &(dyn Error + 'static)) -> &'static str {
         "PasteSubmitError"
     } else if error.is::<RepositoryError>() {
         "SqliteError"
+    } else if error.is::<InvalidTime>() {
+        "RangeError"
     } else {
         "Error"
     }

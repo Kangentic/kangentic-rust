@@ -6,6 +6,7 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use futures_util::future::{Either, LocalBoxFuture, select};
+use kangentic_activity_tracking::Timers;
 use kangentic_workflow_core::agent_app::Background;
 use tokio::sync::oneshot;
 
@@ -71,4 +72,19 @@ pub(crate) fn timer_delay(milliseconds: f64) -> Duration {
         reason = "in the range of an u32"
     )]
     Duration::from_millis(milliseconds as u64)
+}
+
+/// `setTimeout` as something to wait for. It counts from the call on.
+pub(crate) fn sleep(timers: &Timers, milliseconds: f64) -> impl Future<Output = ()> + use<> {
+    let (sender, over) = oneshot::channel();
+    timers.after(timer_delay(milliseconds), move || {
+        // Nobody has to wait any more.
+        let _ = sender.send(());
+    });
+    async move {
+        if over.await.is_err() {
+            // The timers went with the app, so the time never comes.
+            std::future::pending::<()>().await;
+        }
+    }
 }

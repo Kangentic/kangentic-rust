@@ -32,10 +32,18 @@ sources = [
   "src/main/automations/stopped-mark.ts",
   "src/main/automations/turn-end/abandoned-turns.ts",
   "src/main/automations/turn-end/agent-message-delivery.ts",
+  "src/main/automations/turn-end/carried-owner-turn.ts",
+  "src/main/automations/turn-end/column-stop.ts",
+  "src/main/automations/turn-end/deliver-message.ts",
+  "src/main/automations/turn-end/final-reply-reader.ts",
   "src/main/automations/turn-end/hold-move-message.ts",
+  "src/main/automations/turn-end/move-from-row.ts",
   "src/main/automations/turn-end/move-message-outcome.ts",
+  "src/main/automations/turn-end/owner-turn.ts",
+  "src/main/automations/turn-end/owners-call.ts",
   "src/main/automations/turn-end/recap-turns.ts",
   "src/main/automations/turn-end/turn-end-passes.ts",
+  "src/main/automations/turn-end/typed-message-ledger.ts",
   "src/main/background-calls/record-background-call.ts",
   "src/main/changes-comments/comment-payload.ts",
   "src/main/changes-comments/send-comment.ts",
@@ -91,6 +99,12 @@ open = [
   { name = "getOpenProjectDb", from = "src/main/db/database.ts" },
   { name = "destroyLanesForTask", from = "src/main/browser/browser-lane-manager.ts" },
   { name = "closeDesignBrowser", from = "src/main/browser/design-browser.ts" },
+  { name = "getProjectDb", from = "src/main/db/database.ts" },
+  { name = "handleTaskMove", from = "src/main/ipc/handlers/task-move.ts" },
+  { name = "resolveInjectionVerifier", from = "src/main/ipc/helpers/agent-spawn.ts" },
+  { name = "collectRemoteTargets", from = "src/main/retrieval/remote-targets.ts" },
+  { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
+  { name = "RetrievalUnavailableError", from = "src/main/retrieval/retrieval-client.ts" },
 ]
 
 [lints]
@@ -99,6 +113,7 @@ workspace = true
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
@@ -121,5 +136,4 @@ tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-jiff.workspace = true
 kangentic-port-fixtures.workspace = true
