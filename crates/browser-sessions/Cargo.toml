@@ -58,7 +58,6 @@ open = [
     { name = "PATHS", from = "src/main/config/paths.ts" },
     { name = "popOutWindowManager", from = "src/main/pop-out/pop-out-window-manager.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
-    { name = "suppressConditionalMediation", from = "src/preload/passkey-conditional-shim.ts" },
 ]
 
 [lints]
@@ -66,6 +65,7 @@ workspace = true
 
 [dependencies]
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-pane = { path = "../browser-pane" }
 kangentic-shared-content = { path = "../shared-content" }

@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
+use kangentic_artifact_viewer::bridge::guest::guest_page_script;
 use kangentic_browser_driver::{CommandError, Subscription, WindowState};
 use kangentic_browser_pane::{
     CdpEvents, Pane, PaneError, PaneSetup, PaneSystem, Place, PopupRequest, ProfileName, Rect, Reply,
@@ -80,16 +81,13 @@ impl PanePages {
     async fn open_as(&self, kind: GuestKind, request: PageRequest) -> Result<Arc<PanePage>, CommandError> {
         let profile = profile_of(&request.jar)?;
         let policy = Arc::clone(&self.policy);
-        let mut start_scripts = vec![policy.start_script.clone()];
-        // The browser refuses an empty one, and the page with it.
-        start_scripts.retain(|script| !script.is_empty());
         let parts = PageParts::new(kind, request.app, policy, self.runtime.clone());
         let setup = PaneSetup {
             place: request.place,
             client: parts.client(),
             // This browser's own names no Electron to take out.
             user_agent: None,
-            start_scripts,
+            start_scripts: vec![guest_page_script()],
         };
         let pane = self.panes.create(&profile, setup).await;
         let pane = pane.map_err(|error: PaneError| CommandError::new(error.to_string()))?;

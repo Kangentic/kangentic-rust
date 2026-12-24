@@ -12,6 +12,10 @@ use tokio::time::sleep;
 /// How long the browser's own name for a failure waits for the event that belongs to it. A server that wants
 /// a password ends the first page too, and only the event tells the two apart.
 const FAILURE_EVENT_WAIT: Duration = Duration::from_secs(1);
+/// How long a load that was given up waits for the one that took its place. Electron names the new address
+/// then. With no other, as for a download or an empty answer (204), it only says that the load failed.
+const NEWER_LOAD_WAIT: Duration = Duration::from_millis(250);
+const GIVEN_UP: &str = "ERR_ABORTED";
 /// Electron cuts the address in its message here.
 const MAX_MESSAGE_URL: usize = 2048;
 
@@ -110,14 +114,14 @@ fn failure(error: &str, url: &str) -> CommandError {
 }
 
 /// What Electron says when a page went away while it loaded.
-pub(super) fn page_gone() -> CommandError {
-    failure("ERR_FAILED", "")
+pub(super) fn page_gone(url: &str) -> CommandError {
+    failure("ERR_FAILED", url)
 }
 
 /// The nearest name for a failure when the browser gave none.
 const fn name_of(error: NavigationError) -> &'static str {
     match error {
-        NavigationError::Canceled => "ERR_ABORTED",
+        NavigationError::Canceled => GIVEN_UP,
         NavigationError::HostNotFound => "ERR_NAME_NOT_RESOLVED",
         NavigationError::CannotConnect => "ERR_CONNECTION_REFUSED",
         NavigationError::ConnectionLost => "ERR_CONNECTION_RESET",
@@ -147,10 +151,10 @@ pub(super) async fn follow_load(
         tokio::select! {
             biased;
             step = steps.recv() => match step {
-                None => return Err(page_gone()),
+                None => return Err(page_gone(&url)),
                 Some(LoadStep::Started { url }) => {
                     if has_started {
-                        return Err(failure("ERR_ABORTED", &url));
+                        return Err(failure(GIVEN_UP, &url));
                     }
                     has_started = true;
                 }
@@ -172,17 +176,29 @@ pub(super) async fn follow_load(
                         waited.set(sleep(FAILURE_EVENT_WAIT));
                         named = Some(name);
                     }
-                    Err(PaneError::Closed | PaneError::BrowserCrashed) => return Err(page_gone()),
+                    Err(PaneError::Closed | PaneError::BrowserCrashed) => return Err(page_gone(&url)),
+                    // The browser reads no address in it.
+                    Err(PaneError::Command { message, .. }) if message.contains("invalid URL") => {
+                        return Err(failure("ERR_INVALID_URL", &url));
+                    }
                     Err(error) => return Err(CommandError::new(error.to_string())),
                 }
             }
             () = &mut waited, if named.is_some() && !is_refused_by_server => {
-                return Err(failure(named.as_deref().unwrap_or_default(), &url));
+                let name = named.as_deref().map(|name| name.strip_prefix("net::").unwrap_or(name));
+                let name = name.filter(|name| *name != GIVEN_UP).unwrap_or("ERR_FAILED");
+                return Err(failure(name, &url));
             }
         }
-        if let Some(error) = ended.filter(|_| is_answered) {
-            let name = named.as_deref().filter(|_| !is_refused_by_server);
-            return Err(failure(name.unwrap_or_else(|| name_of(error)), &url));
+        if is_answered && let Some(error) = ended.take() {
+            let name = named.take().filter(|_| !is_refused_by_server);
+            let name = name.unwrap_or_else(|| name_of(error).to_owned());
+            if !name.ends_with(GIVEN_UP) {
+                return Err(failure(&name, &url));
+            }
+            is_refused_by_server = false;
+            named = Some(name);
+            waited.set(sleep(NEWER_LOAD_WAIT));
         }
     }
 }
