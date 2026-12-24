@@ -7,7 +7,7 @@ mod rows;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use futures_util::future::LocalBoxFuture;
+use futures_util::future::{LocalBoxFuture, ready};
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::local_time::{iso_text, parse_date};
 use kangentic_db_repositories::{
@@ -15,6 +15,7 @@ use kangentic_db_repositories::{
     StartRunInput, SwimlaneRepository, TaskMoveRepository, TaskRepository, TaskVisit,
 };
 use kangentic_i18n::Locale;
+use kangentic_pty_lifecycle::turn_settled::is_turn_settled;
 use kangentic_shared_content::automations::final_line_match::{UserMessageRead, final_match_line};
 use kangentic_shared_content::automations::manifest::{
     AutomationColumnFacts, can_column_run, can_task_run_automations,
@@ -22,7 +23,10 @@ use kangentic_shared_content::automations::manifest::{
 use kangentic_shared_types::{
     AutomationTrigger, ColumnAutomation, SessionResumer, Swimlane, Task, TaskMoveRecordOrigin,
 };
-use kangentic_workflow_core::{needs_owner_question, no_changes_reason};
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
+use kangentic_workflow_core::{
+    RecoveryTarget, StepOutcome, StepPlace, WorkflowStepResult, needs_owner_question, no_changes_reason,
+};
 use tokio::sync::OnceCell;
 
 use held::Released;
@@ -30,10 +34,10 @@ use rows::{RowsInput, RowsOutcome};
 
 use super::runner::{PassKind, PassRequest, TurnEndRunner};
 use super::runner_app::{EngineCheck, EngineSubject};
-use super::workflow::{RecoveryTarget, StepOutcome, StepPlace, TurnStep, WorkflowStepResult};
+use super::workflow::TurnStep;
 use super::{
-    AGENT_REPLY_TIMEOUT_MS, ColumnStopJudgment, EndedTurn, NEEDS_A_PERSON_CHECK_ID, NEEDS_A_PERSON_CONDITION,
-    RecapKind, StoppedTurn, TurnOfSession, short,
+    AGENT_REPLY_TIMEOUT_MS, ColumnStopJudgment, NEEDS_A_PERSON_CHECK_ID, NEEDS_A_PERSON_CONDITION, RecapKind,
+    StoppedTurn, TurnOfSession, short,
 };
 use crate::abort::{AbortController, AbortSignal};
 use crate::app::Failure;
@@ -98,7 +102,7 @@ impl TurnReads {
 /// The turn that a column stop is judged by.
 struct StopTurn {
     runner: Rc<TurnEndRunner>,
-    turn: EndedTurn,
+    turn: EndedTaskTurn,
     subject: Subject,
     reads: Rc<TurnReads>,
     signal: AbortSignal,
@@ -144,7 +148,7 @@ impl StoppedTurn for StopTurn {
         let current = self.runner.resolve_subject(&self.turn)?;
         Ok(current.is_some_and(|current| current.column.id == *column_id)
             && sessions.is_latest_turn(session_id, self.turn.work_serial)
-            && sessions.is_turn_settled(session_id, false)
+            && is_turn_settled(&**sessions, session_id, false)
             && !self.signal.is_aborted())
     }
 }
@@ -180,13 +184,13 @@ impl TurnEndRunner {
         Ok(TaskMoveRepository::new(&connection).current_visit(&subject.task.id, &subject.column.id)?)
     }
 
-    fn task(&self, turn: &EndedTurn) -> Result<Option<Task>, Failure> {
+    fn task(&self, turn: &EndedTaskTurn) -> Result<Option<Task>, Failure> {
         let parts = &self.parts.moves.parts;
         let connection = parts.databases.get(&turn.project_id)?;
         Ok(TaskRepository::new(&connection, &*parts.stamps).get_by_id(&turn.task_id)?)
     }
 
-    fn engine_subject(&self, turn: &EndedTurn, subject: &Subject) -> Result<EngineSubject, Failure> {
+    fn engine_subject(&self, turn: &EndedTaskTurn, subject: &Subject) -> Result<EngineSubject, Failure> {
         Ok(EngineSubject {
             project_id: turn.project_id.clone(),
             project_path: self.parts.host.project_path(&turn.project_id)?,
@@ -205,7 +209,7 @@ impl TurnEndRunner {
     /// `recordSkipOncePerVisit`
     fn record_skips(
         &self,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         rows: &[ColumnAutomation],
         visit_started_at: Option<&str>,
         reason: &str,
@@ -231,7 +235,7 @@ impl TurnEndRunner {
     }
 
     /// `resolveSubject`: the task, while the turn is still its own.
-    fn resolve_subject(&self, turn: &EndedTurn) -> Result<Option<Subject>, Failure> {
+    fn resolve_subject(&self, turn: &EndedTaskTurn) -> Result<Option<Subject>, Failure> {
         let parts = &self.parts.moves.parts;
         let Ok(connection) = parts.databases.get(&turn.project_id) else {
             return Ok(None);
@@ -273,7 +277,7 @@ impl TurnEndRunner {
     /// `turnSettled`
     fn settled(
         &self,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         completion: TurnCompletion,
         place: &str,
         accept_held: bool,
@@ -290,7 +294,7 @@ impl TurnEndRunner {
             return Settled::Go;
         }
         let activity = sessions.activity(session_id);
-        let is_over = sessions.is_turn_settled(session_id, accept_held);
+        let is_over = is_turn_settled(&**sessions, session_id, accept_held);
         tracing::warn!(
             "[turn-end] Gave up waiting for task {}'s turn to settle {place} (session {}, activity {}), so {}",
             short(&turn.task_id),
@@ -307,7 +311,7 @@ impl TurnEndRunner {
 
     async fn wait_until_settled(
         &self,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         controller: &AbortController,
         place: &str,
         accept_held: bool,
@@ -325,7 +329,7 @@ impl TurnEndRunner {
     /// `countsAsThisColumnsTurn`: whether the turn began before the visit, and is the column's all the same.
     fn counts_as_this_columns_turn(
         &self,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         subject: &Subject,
         visit: &TaskVisit,
     ) -> Result<bool, Failure> {
@@ -504,7 +508,7 @@ impl TurnEndRunner {
     /// `holdForOwner`: the rows without those that would only say go on to an agent that asks for its owner.
     async fn hold_for_owner(
         &self,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         column: &Swimlane,
         pending: Vec<ColumnAutomation>,
         visit_started_at: Option<&str>,
@@ -613,7 +617,10 @@ impl TurnEndRunner {
                     turn: turn.clone(),
                     column_id: column.id.clone(),
                     signal: controller.signal().clone(),
-                    agent_reply: reads.reply().await,
+                    agent_reply: {
+                        let reads = reads.clone();
+                        Box::pin(async move { reads.reply().await })
+                    },
                     accept_held: is_held,
                     released_move: None,
                     row_condition_answers: Some(outcome.condition_answers),
@@ -640,7 +647,7 @@ impl TurnEndRunner {
 
     async fn judge_stop(
         self: &Rc<Self>,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         subject: &Subject,
         rows: &[ColumnAutomation],
         visit_started_at: Option<&str>,
@@ -675,7 +682,7 @@ impl TurnEndRunner {
     /// `runCatchUp`: judges the last turn of a session that is back, for a task in a workflow.
     pub(super) async fn run_catch_up(
         self: &Rc<Self>,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         resumed_by: SessionResumer,
     ) -> Result<(), Failure> {
         if self.parts.moves.parts.databases.get(&turn.project_id).is_err() {
@@ -726,7 +733,7 @@ impl TurnEndRunner {
             turn: turn.clone(),
             column_id: column.id.clone(),
             signal: controller.signal().clone(),
-            agent_reply: Some(reply.text),
+            agent_reply: Box::pin(ready(Some(reply.text))),
             accept_held: false,
             released_move: None,
             row_condition_answers: None,
@@ -738,7 +745,7 @@ impl TurnEndRunner {
     }
 
     /// `runRecovery`
-    pub(super) async fn run_recovery(self: &Rc<Self>, turn: &EndedTurn) -> Result<(), Failure> {
+    pub(super) async fn run_recovery(self: &Rc<Self>, turn: &EndedTaskTurn) -> Result<(), Failure> {
         let controller = AbortController::new();
         let _group = self.passes().track_group(&turn.task_id, &controller);
         self.workflow()
@@ -749,7 +756,7 @@ impl TurnEndRunner {
     /// `handOnStepVerdict`
     fn hand_on_verdict(
         &self,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         subject: &Subject,
         result: &WorkflowStepResult,
         resumed_by: SessionResumer,
@@ -777,7 +784,7 @@ struct GroupInput<'a> {
 }
 
 /// `None` for a task in no workflow.
-fn recovery_target(turn: &EndedTurn, subject: &Subject) -> Option<RecoveryTarget> {
+fn recovery_target(turn: &EndedTaskTurn, subject: &Subject) -> Option<RecoveryTarget> {
     let workflow_id = filled(subject.task.workflow_id.as_deref())?;
     Some(RecoveryTarget {
         place: StepPlace {

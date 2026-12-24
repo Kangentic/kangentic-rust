@@ -10,16 +10,18 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{HeldMessageCaller, TaskRepository};
+use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{
     AutoCommandMode, ChangesCommentInput, SessionRecord, SessionRecordStatus, SwimlaneRole, Task,
 };
 use kangentic_workflow_core::WorkflowError;
-use kangentic_workflow_core::app::Databases;
+use kangentic_workflow_core::app::{Database, Databases};
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::bench::{Answer, Bench, Values, replay};
+use super::bench::{Answer, Bench, Values, hold, replay};
 use super::cases;
 use super::runs::{Replies, database, query, report_of};
 use super::terminal::{SessionMembers, Terminal};
@@ -34,12 +36,11 @@ use crate::held_messages::{
 };
 use crate::turn_app::{
     AgentMessage, AgentSessions, CommentHost, MessageRules, OnReport, PromptVariables, TaskAgentState,
-    Verifier,
 };
 use crate::turn_end::{
-    AbandonedTurn, AbandonedTurns, AgentMessages, BackgroundMessage, BackgroundPaste, EndedTurn,
-    MessageParts, MoveFollowUp, OpeningPrompt, PasteSource, RecapKind, RecapTurns, Tracked, TurnEndPasses,
-    WaitedMessage, is_handed_to_recovery,
+    AbandonedTurn, AbandonedTurns, AgentMessages, BackgroundMessage, BackgroundPaste, MessageParts,
+    MoveFollowUp, OpeningPrompt, PasteSource, RecapKind, RecapTurns, Tracked, TurnEndPasses, WaitedMessage,
+    is_handed_to_recovery,
 };
 
 #[derive(Default, Deserialize)]
@@ -57,10 +58,6 @@ impl MessageRules for TestRules {
     fn is_slash_command(&self, message: &str) -> bool {
         let head = JsRegex::new(r"^/[A-Za-z][\w:.-]*(?:\s|$)", "");
         head.is_match(kangentic_shared_domain::js::trim_start(message))
-    }
-
-    fn with_one_guide(&self, texts: Vec<String>) -> Vec<String> {
-        texts
     }
 
     fn longest_message(&self) -> usize {
@@ -92,15 +89,19 @@ impl PromptVariables for OneTitle {
 pub(super) struct TestDatabases(pub(super) Rc<Connection>);
 
 impl Databases for TestDatabases {
-    fn get(&self, project_id: &str) -> Result<Rc<Connection>, WorkflowError> {
+    fn get(&self, project_id: &str) -> Result<Database, WorkflowError> {
         if project_id == "nowhere" {
             return Err(WorkflowError::Refused("No database".to_owned()));
         }
-        Ok(self.0.clone())
+        Ok(hold(&self.0))
     }
 
-    fn existing(&self, project_id: &str) -> Result<Option<Rc<Connection>>, WorkflowError> {
+    fn existing(&self, project_id: &str) -> Result<Option<Database>, WorkflowError> {
         self.get(project_id).map(Some)
+    }
+
+    fn open(&self, project_id: &str) -> Option<Database> {
+        (project_id == "project").then(|| hold(&self.0))
     }
 
     fn peek(
@@ -123,7 +124,7 @@ impl CommentHost for TestHost {
         false
     }
 
-    fn paste_verifier(&self, _: &str) -> Option<Verifier> {
+    fn paste_verifier(&self, _: &str) -> Option<CommandVerifier> {
         None
     }
 
@@ -161,7 +162,7 @@ pub(super) struct App {
     pub(super) terminal: Rc<Terminal>,
     pub(super) database: Rc<Connection>,
     pub(super) held: Rc<HeldMessages>,
-    messages: Rc<AgentMessages>,
+    pub(super) messages: Rc<AgentMessages>,
     pub(super) recaps: Rc<RecapTurns>,
     pub(super) passes: Rc<TurnEndPasses>,
     pub(super) abandoned: Rc<AbandonedTurns>,
@@ -303,8 +304,8 @@ impl App {
         }
     }
 
-    fn turn(&self, session_id: String) -> EndedTurn {
-        EndedTurn {
+    fn turn(&self, session_id: String) -> EndedTaskTurn {
+        EndedTaskTurn {
             task_id: self.terminal.task_of(&session_id),
             session_id,
             project_id: "project".to_owned(),

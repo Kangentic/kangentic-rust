@@ -35,14 +35,15 @@ pub mod stop_script;
 mod stopped_mark;
 pub mod turn_app;
 pub mod turn_end;
+pub mod workflows;
 
 #[cfg(test)]
 mod tests;
 
 pub use abort::{AbortController, AbortListener, AbortReason, AbortSignal, Aborted};
 pub use adapter::{
-    AutomationAdapter, AutomationContext, AutomationOutcome, Call, HostScriptResult, HostScriptRun,
-    MessageDelivery, MoveRequest, OnProgress, PendingPrompt, RunContext,
+    AutomationAdapter, AutomationContext, AutomationOutcome, Call, MessageDelivery, MoveRequest, OnProgress,
+    PendingPrompt, RunContext,
 };
 pub use automation_agent::{
     AutomationAgent, AutomationAgentGap, AutomationAgentGapCause, AutomationAgentJob, NamingCall,

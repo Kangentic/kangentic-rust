@@ -5,9 +5,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use kangentic_shared_types::{Session, SessionStatus};
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
 
 use super::HeldMessages;
-use crate::turn_end::EndedTurn;
 
 const FLUSH_SETTLE: Duration = Duration::from_secs(1);
 
@@ -67,7 +67,7 @@ impl HeldMessages {
     }
 
     /// Hears `turn-ended`, and with `is_held` also `turn-ended-held`: background work goes on after it.
-    pub fn turn_ended(self: &Rc<Self>, turn: &EndedTurn, is_held: bool) {
+    pub fn turn_ended(self: &Rc<Self>, turn: &EndedTaskTurn, is_held: bool) {
         if self.deferred_to_turn_end.borrow_mut().remove(&turn.session_id) {
             self.flush(&turn.project_id, &turn.task_id, is_held);
         }

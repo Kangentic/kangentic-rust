@@ -9,6 +9,8 @@ use std::pin::Pin;
 use std::rc::{Rc, Weak};
 use std::task::{Context, Poll};
 
+use tokio_util::sync::CancellationToken;
+
 /// `signal.reason`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AbortReason {
@@ -195,6 +197,26 @@ impl Future for Aborted<'_> {
         let waker = context.waker().clone();
         self.listener = Some(self.signal.on_abort(move || waker.wake()));
         Poll::Pending
+    }
+}
+
+/// A signal as a token, for as long as this value is there.
+pub(crate) struct TokenOf {
+    pub(crate) token: CancellationToken,
+    _listener: AbortListener,
+}
+
+impl From<&AbortSignal> for TokenOf {
+    fn from(signal: &AbortSignal) -> Self {
+        let token = CancellationToken::new();
+        if signal.is_aborted() {
+            token.cancel();
+        }
+        let stopped = token.clone();
+        Self {
+            token,
+            _listener: signal.on_abort(move || stopped.cancel()),
+        }
     }
 }
 

@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_types::{
-    ActivityState, AutomationTrigger, ColumnAutomation, NotificationInput, SessionEvent, Swimlane, Task,
+    AutomationTrigger, ColumnAutomation, NotificationInput, SessionEvent, Swimlane, Task,
 };
 
 use crate::abort::AbortSignal;
@@ -20,18 +21,12 @@ use crate::runner::AutomationRunSummary;
 use crate::turn_app::AgentSessions;
 
 /// `sessionManager`, for what it knows of a session's turns.
-pub trait TurnSessions: AgentSessions {
+pub trait TurnSessions: AgentSessions + SessionTurns {
     /// `currentWorkSerial`. `None` for a session that is gone.
     fn current_work_serial(&self, session_id: &str) -> Option<f64>;
 
     /// `isLatestTurn`: no turn of the session began after this one.
     fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool;
-
-    /// `getActivityCache()[sessionId]`
-    fn activity(&self, session_id: &str) -> Option<ActivityState>;
-
-    /// `isTurnSettled`: the session is idle, or, with `accept_held`, only its background work holds its turn.
-    fn is_turn_settled(&self, session_id: &str, accept_held: bool) -> bool;
 
     /// `isInternalAgentEvent`: the event is of an agent that the session started.
     fn is_internal_event(&self, session_id: &str, event: &SessionEvent) -> bool;

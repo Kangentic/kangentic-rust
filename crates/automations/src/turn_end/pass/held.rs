@@ -3,15 +3,18 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use futures_util::future::ready;
 use kangentic_db_repositories::TaskMoveRepository;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_types::SessionResumer;
-use kangentic_workflow_core::{HeldMove, HeldMoveKind, WorkflowStepVerdict, needs_owner_question};
+use kangentic_workflow_core::{
+    HeldMove, HeldMoveKind, ReleasedMove, StepOutcome, WorkflowStepVerdict, needs_owner_question,
+};
 use tokio::sync::OnceCell;
 
 use super::super::runner::{PassKind, PassRequest, TurnEndRunner};
 use super::super::short;
-use super::super::workflow::{ReleasedMove, StepOutcome, TurnStep};
+use super::super::workflow::TurnStep;
 use super::rows::RowsInput;
 use super::{Settled, Subject, TurnReads};
 use crate::abort::AbortController;
@@ -126,7 +129,7 @@ impl TurnEndRunner {
             turn: turn.clone(),
             column_id: subject.column.id.clone(),
             signal: controller.signal().clone(),
-            agent_reply: reply,
+            agent_reply: Box::pin(ready(reply)),
             accept_held: request.kind == PassKind::Held,
             released_move: Some(released),
             row_condition_answers: None,

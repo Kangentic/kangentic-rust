@@ -15,12 +15,12 @@ use kangentic_shared_types::{
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::agent_app::Settings;
 use kangentic_workflow_core::app::Projects;
-use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::bench::{Answer, Bench, Values, replay};
+use super::messages::TestDatabases;
 use super::runs::{Parts, Replies, query, whole};
 use super::terminal::SessionMembers;
 use super::{cases, messages};
@@ -289,7 +289,6 @@ struct Host {
     script: Option<String>,
     folders: Vec<String>,
     config: Rc<AppConfig>,
-    connection: Rc<Connection>,
     scripts: RefCell<Vec<Option<ScriptEnd>>>,
     is_window_gone: Cell<bool>,
     is_list_broken: Cell<bool>,
@@ -358,10 +357,6 @@ impl AppState for Host {
     fn is_shutting_down(&self) -> bool {
         self.is_shutting_down.get()
     }
-
-    fn open_database(&self, project_id: &str) -> Option<Rc<Connection>> {
-        (project_id == "project").then(|| self.connection.clone())
-    }
 }
 
 impl Settings for Host {
@@ -371,10 +366,6 @@ impl Settings for Host {
 
     fn global(&self) -> Rc<AppConfig> {
         self.config.clone()
-    }
-
-    fn has_browser_automation(&self, _: &AppConfig) -> bool {
-        false
     }
 
     fn default_base_branch(&self, _: &str) -> String {
@@ -416,6 +407,14 @@ impl Projects for Host {
 
     fn is_hidden(&self, _: &str) -> Result<bool, WorkflowError> {
         Ok(false)
+    }
+
+    fn list_including_hidden(&self) -> Result<Vec<Project>, WorkflowError> {
+        self.list()
+    }
+
+    fn context_path(&self, project_id: &str) -> Result<Option<String>, WorkflowError> {
+        Ok(self.get(project_id)?.map(|project| project.path))
     }
 }
 
@@ -464,7 +463,6 @@ impl App {
                 stop_leftover_processes: !world.off,
                 ..AppConfig::default()
             }),
-            connection: messages.database.clone(),
             scripts: RefCell::default(),
             is_window_gone: Cell::default(),
             is_list_broken: Cell::default(),
@@ -473,6 +471,7 @@ impl App {
         let scripts = StopScripts::new(StopScriptParts {
             host: host.clone(),
             state: host.clone(),
+            databases: Rc::new(TestDatabases(messages.database.clone())),
             settings: host.clone(),
             projects: host.clone(),
             window: host.clone(),

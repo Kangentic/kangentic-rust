@@ -65,9 +65,6 @@ open = [
   { name = "BackgroundRunAccount", from = "src/main/accounts/account-service.ts" },
   { name = "defusePromptTags", from = "src/main/retrieval/prompt-tags.ts" },
   { name = "promptTagPattern", from = "src/main/retrieval/prompt-tags.ts" },
-  { name = "resolveScriptInvocation", from = "src/main/pty/spawn/script-invocation.ts" },
-  { name = "resolveShellLaunch", from = "src/main/pty/spawn/shell-launch.ts" },
-  { name = "HostScriptRunner", from = "src/main/remote/host-script.ts" },
   { name = "userFacingDetailOf", from = "src/main/pty/paste-engine.ts" },
   { name = "InjectionReport", from = "src/main/transition-engine/terminal-submit-scheduler.ts" },
   { name = "TaskStop", from = "src/main/pty/session-manager.ts" },
@@ -75,17 +72,14 @@ open = [
   { name = "getProjectRepos", from = "src/main/ipc/helpers/project-repos.ts" },
   { name = "showDesktopNotification", from = "src/main/ipc/handlers/system.ts" },
   { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
-  { name = "TurnEndedPayload", from = "src/main/pty/session-manager.ts" },
   { name = "waitForTurnCompletion", from = "src/main/transition-engine/turn-completion.ts" },
   { name = "PAINT_GIVE_UP_MS", from = "src/main/transition-engine/paint-give-up.ts" },
-  { name = "AGENT_READY_CEILING_MS", from = "src/main/pty/lifecycle/agent-output-tracker.ts" },
   { name = "deliverExitMessage", from = "src/main/ipc/helpers/exit-message-delivery.ts" },
   { name = "EXIT_BUDGET_ABORT_REASON", from = "src/main/ipc/helpers/exit-message-delivery.ts" },
   { name = "AGENT_NOT_STARTED_REASON", from = "src/main/transition-engine/terminal-submit-scheduler.ts" },
   { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
-  { name = "CommandVerifier", from = "src/main/pty/terminal-submit.ts" },
+  { name = "KeysReachedPermissionPromptError", from = "src/main/pty/automated-keys-guard.ts" },
   { name = "isSlashCommand", from = "src/main/pty/slash-command.ts" },
-  { name = "withOneGuide", from = "src/main/artifacts/design-guide-block.ts" },
   { name = "MOVE_MESSAGE_MAX_CHARS", from = "src/main/agent/commands/move-message-limit.ts" },
   { name = "agentCanRun", from = "src/main/agent/commands/task-edit-note.ts" },
   { name = "TaskAgentState", from = "src/main/agent/commands/task-edit-note.ts" },
@@ -94,13 +88,7 @@ open = [
   { name = "pathForAgent", from = "src/main/ipc/helpers/session-captures.ts" },
   { name = "sessionCaptureDir", from = "src/main/ipc/helpers/session-captures.ts" },
   { name = "resolveProjectContext", from = "src/main/ipc/helpers/project-repos.ts" },
-  { name = "remoteGitRunnerFor", from = "src/main/git/remote-git.ts" },
-  { name = "spawnWithAbort", from = "src/main/git/spawn-with-abort.ts" },
   { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
-  { name = "getOpenProjectDb", from = "src/main/db/database.ts" },
-  { name = "destroyLanesForTask", from = "src/main/browser/browser-lane-manager.ts" },
-  { name = "closeDesignBrowser", from = "src/main/browser/design-browser.ts" },
-  { name = "getProjectDb", from = "src/main/db/database.ts" },
   { name = "handleTaskMove", from = "src/main/ipc/handlers/task-move.ts" },
   { name = "resolveInjectionVerifier", from = "src/main/ipc/helpers/agent-spawn.ts" },
   { name = "collectRemoteTargets", from = "src/main/retrieval/remote-targets.ts" },
@@ -110,7 +98,6 @@ open = [
   { name = "createTransitionEngine", from = "src/main/ipc/helpers/agent-spawn.ts" },
   { name = "reportAutomationFailures", from = "src/main/ipc/helpers/automation-failures.ts" },
   { name = "planExitTargetFor", from = "src/main/ipc/helpers/plan-exit-target.ts" },
-  { name = "isTurnSettled", from = "src/main/pty/turn-settled.ts" },
   { name = "createProgressCallback", from = "src/main/transition-engine/spawn-progress.ts" },
   { name = "clearSpawnProgress", from = "src/main/transition-engine/spawn-progress.ts" },
 ]
@@ -126,10 +113,16 @@ kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
@@ -140,8 +133,10 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tokio-util = "0.7"
 tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-remote-link = { path = "../remote-link" }

@@ -1,21 +1,16 @@
 //! What the messages to a running agent, and the end of its turn, ask of the rest of the app. Like
 //! [`crate::app`], one trait for each part.
 
-use std::any::Any;
-use std::rc::Rc;
-
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_launch::board_prompts::{PromptVarsHost, prompt_template_vars_for_task};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
+use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{AutoCommandMode, Session, SessionRecord, StoredCliTarget, SwimlaneRole, Task};
 
 use crate::abort::AbortSignal;
 use crate::app::{Failure, InjectionReport};
-
-/// `CommandVerifier`: how an agent's adapter sees that a message went in. This crate only hands it on.
-pub type Verifier = Rc<dyn Any>;
 
 /// Hears what became of a message, once.
 pub type OnReport = Box<dyn FnOnce(&InjectionReport)>;
@@ -114,7 +109,7 @@ pub struct AgentMessage {
     pub session_id: String,
     pub message: String,
     pub mode: AutoCommandMode,
-    pub verifier: Option<Verifier>,
+    pub verifier: Option<CommandVerifier>,
     pub freshly_spawned: bool,
 }
 
@@ -163,7 +158,7 @@ pub struct PasteOptions {
     pub clearance_timeout_ms: Option<f64>,
     /// `retryEnter: false`
     pub without_second_enter: bool,
-    pub verifier: Option<Verifier>,
+    pub verifier: Option<CommandVerifier>,
     /// Runs when Enter was pressed.
     pub on_entered: Option<Box<dyn FnOnce()>>,
 }
@@ -183,9 +178,6 @@ pub trait TerminalPaste {
 pub trait MessageRules {
     /// `isSlashCommand`
     fn is_slash_command(&self, message: &str) -> bool;
-
-    /// `withOneGuide`: only the newest Design guide of these texts stays.
-    fn with_one_guide(&self, texts: Vec<String>) -> Vec<String>;
 
     /// `MOVE_MESSAGE_MAX_CHARS`
     fn longest_message(&self) -> usize;
@@ -225,7 +217,7 @@ pub trait CommentHost {
     fn is_remote_project(&self, project_path: &str) -> bool;
 
     /// `agentRegistry.get(agentName)?.getSubmissionVerifier?.('paste')`
-    fn paste_verifier(&self, agent_name: &str) -> Option<Verifier>;
+    fn paste_verifier(&self, agent_name: &str) -> Option<CommandVerifier>;
 
     /// `sessionCaptureDir`
     ///
@@ -312,5 +304,5 @@ pub trait RowMoves {
 /// `resolveInjectionVerifier`
 pub trait InjectionVerifiers {
     /// `None` for no agent, and for one the app does not know.
-    fn for_agent(&self, project_id: &str, agent: Option<&str>, task_id: &str) -> Option<Verifier>;
+    fn for_agent(&self, project_id: &str, agent: Option<&str>, task_id: &str) -> Option<CommandVerifier>;
 }

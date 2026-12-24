@@ -9,24 +9,27 @@ use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     CarriedOwnerTurn, SessionRepository, StoredTurnPosition, SwimlaneRepository, TaskRepository,
 };
+use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_types::{AutoCommandMode, ColumnAutomation, Swimlane, Task};
+use kangentic_workflow_core::WorkflowError;
+use kangentic_workflow_core::app::{Database, Databases};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use super::bench::{Answer, Bench, Values, replay};
+use super::bench::{Answer, Bench, Values, hold, replay};
 use super::cases;
 use super::messages::{self, TestDatabases, World};
 use super::runs::{Parts, query};
 use super::terminal::{Terminal, anchor_of};
 use super::workflow::TestWorkflow;
 use crate::MoveRequest;
-use crate::app::{AppState, Failure};
+use crate::app::Failure;
 use crate::condition_check::{
     ConditionAnswers, ConditionCheckGap, ConditionCheckGapCause, ConditionCheckOutcome,
 };
 use crate::move_message_outcome::MoveMessageOutcome;
-use crate::turn_app::{AgentMessage, AgentSessions, InjectionVerifiers, RowMove, RowMoves, Verifier};
+use crate::turn_app::{AgentMessage, AgentSessions, InjectionVerifiers, RowMove, RowMoves};
 use crate::turn_end::{
     CarriedTurns, ColumnStopJudgment, MessageToSession, MoveFromRow, MoveParts, MovesFromRows, OwnerTurns,
     StoppedTurn, TextObserver, TurnAnchored, TurnOfSession, TurnReader, TypedMessages, reads_carried_turn,
@@ -40,17 +43,29 @@ struct TestState {
     empty: Rc<Connection>,
 }
 
-impl AppState for TestState {
-    fn is_shutting_down(&self) -> bool {
-        false
+impl Databases for TestState {
+    fn get(&self, project_id: &str) -> Result<Database, WorkflowError> {
+        self.open(project_id).ok_or(WorkflowError::DatabaseClosed)
     }
 
-    fn open_database(&self, project_id: &str) -> Option<Rc<Connection>> {
+    fn existing(&self, project_id: &str) -> Result<Option<Database>, WorkflowError> {
+        self.get(project_id).map(Some)
+    }
+
+    fn open(&self, project_id: &str) -> Option<Database> {
         match project_id {
-            "project" => Some(self.project.clone()),
-            "nowhere" => Some(self.empty.clone()),
+            "project" => Some(hold(&self.project)),
+            "nowhere" => Some(hold(&self.empty)),
             _ => None,
         }
+    }
+
+    fn peek(
+        &self,
+        project_id: &str,
+        read: &mut dyn FnMut(&Connection) -> Result<(), WorkflowError>,
+    ) -> Result<(), WorkflowError> {
+        read(&*self.get(project_id)?)
     }
 }
 
@@ -88,10 +103,10 @@ impl RowMoves for TestMoves {
     }
 }
 
-struct NoVerifiers;
+pub(super) struct NoVerifiers;
 
 impl InjectionVerifiers for NoVerifiers {
-    fn for_agent(&self, _: &str, _: Option<&str>, _: &str) -> Option<Verifier> {
+    fn for_agent(&self, _: &str, _: Option<&str>, _: &str) -> Option<CommandVerifier> {
         None
     }
 }
@@ -277,7 +292,7 @@ impl App {
         self.terminal().bench.clone()
     }
 
-    fn task(&self) -> Task {
+    pub(super) fn task(&self) -> Task {
         let tasks = TaskRepository::new(&self.inner.database, &*self.terminal().bench);
         tasks.get_by_id("task").unwrap().unwrap()
     }
@@ -297,7 +312,7 @@ impl App {
             "forget-typed" => typed.forget_session(&values.text(0)),
             "owners" => {
                 let session = self.terminal().get(&values.text(0)).unwrap();
-                let database = self.state.open_database(&values.text(1));
+                let database = self.state.open(&values.text(1));
                 let owners = typed.owners_messages(&session, database.as_deref()).unwrap();
                 let messages: Vec<String> = values.get(2);
                 return Some(now(json!(owners.map(|owners| {
@@ -306,7 +321,7 @@ impl App {
                 }))));
             }
             "person" => {
-                let database = self.state.open_database(&values.text(0));
+                let database = self.state.open(&values.text(0));
                 let messages = values.get::<Option<Vec<String>>>(2);
                 let messages = messages.map(|messages| TurnUserMessages {
                     messages,

@@ -12,10 +12,10 @@ use kangentic_db_repositories::{RepositoryError, SessionTypedMessageRepository, 
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_domain::sessions::{is_command_terminal_session, is_design_agent_session};
 use kangentic_shared_types::Session;
+use kangentic_workflow_core::app::Databases;
 use rusqlite::Connection;
 
 use super::short;
-use crate::app::AppState;
 use crate::turn_app::AgentSessions;
 
 /// `KangenticTextObserver`: hears what a task's agent is given.
@@ -40,7 +40,7 @@ impl OwnersMessages {
 
 /// The texts of every session. Those of a task's session are in the project's database.
 pub struct TypedMessages {
-    state: Rc<dyn AppState>,
+    databases: Rc<dyn Databases>,
     sessions: Rc<dyn AgentSessions>,
     stamps: Rc<dyn Stamps>,
     /// The sessions of which a text is missing, so that the user's cannot be told from it.
@@ -51,9 +51,13 @@ pub struct TypedMessages {
 
 impl TypedMessages {
     #[must_use]
-    pub fn new(state: Rc<dyn AppState>, sessions: Rc<dyn AgentSessions>, stamps: Rc<dyn Stamps>) -> Rc<Self> {
+    pub fn new(
+        databases: Rc<dyn Databases>,
+        sessions: Rc<dyn AgentSessions>,
+        stamps: Rc<dyn Stamps>,
+    ) -> Rc<Self> {
         Rc::new(Self {
-            state,
+            databases,
             sessions,
             stamps,
             unreliable: RefCell::default(),
@@ -123,7 +127,7 @@ impl TypedMessages {
         }
         self.note_given(project_id, session_id, text);
         let short_id = short(session_id);
-        let recorded = match self.state.open_database(project_id) {
+        let recorded = match self.databases.open(project_id) {
             Some(connection) => {
                 SessionTypedMessageRepository::new(&connection, &*self.stamps).record(session_id, text)
             }

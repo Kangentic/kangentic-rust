@@ -11,6 +11,7 @@ mod terminal;
 mod turn_ends;
 mod workflow;
 mod workflow_turns;
+mod workflows;
 
 use std::cell::Cell;
 use std::error::Error;

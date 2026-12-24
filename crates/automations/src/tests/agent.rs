@@ -62,7 +62,7 @@ struct WorldAccount {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-struct World {
+pub(super) struct World {
     agents: Vec<FakeAgent>,
     automation: Option<AppConfigAutomation>,
     cli_paths: IndexMap<String, Option<String>>,
@@ -274,15 +274,15 @@ impl CallRecords for FakeApp {
 }
 
 /// The parts of one list of calls.
-struct TestApp {
+pub(super) struct TestApp {
     agent: Rc<AutomationAgent>,
-    checks: ConditionChecks,
-    config: Rc<AppConfig>,
+    pub(super) checks: ConditionChecks,
+    pub(super) config: Rc<AppConfig>,
     held: Rc<RefCell<Vec<Held>>>,
     signals: RefCell<HashMap<String, AbortController>>,
 }
 
-fn app(bench: &Rc<Bench>, world: World) -> TestApp {
+pub(super) fn app(bench: &Rc<Bench>, world: World) -> TestApp {
     let held = Rc::<RefCell<Vec<Held>>>::default();
     let adapters = world.agents.iter().map(|fake| {
         let capabilities = fake.capabilities.as_ref().map(|changes| {
@@ -330,6 +330,12 @@ struct Limits {
 }
 
 impl TestApp {
+    /// Ends the run that waits.
+    pub(super) fn answer(&self, reply: &str) {
+        let end = self.held.borrow_mut()[0].end.take().unwrap();
+        end.send(Ok(reply.to_owned())).unwrap();
+    }
+
     fn signal(&self, name: &str) -> AbortController {
         let mut signals = self.signals.borrow_mut();
         signals.entry(name.to_owned()).or_default().clone()

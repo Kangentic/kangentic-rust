@@ -12,6 +12,8 @@ use kangentic_shared_types::{
     AutomationTrigger, AutomationType, NotificationInput, OrUnknown, SessionEvent, SessionResumer,
     StopScriptFailedEvent, StringEnum, Task,
 };
+use kangentic_workflow_core::ResumedSession;
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
 use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
@@ -25,8 +27,7 @@ use crate::app::{AutomationNotices, Failure, StoppedTasks, TaskStop};
 use crate::condition_check::ConditionCheckOutcome;
 use crate::move_target::route_of;
 use crate::turn_end::{
-    ColumnEngine, EndedTurn, EngineCheck, EngineRun, ResumedTurn, TurnAnchored, TurnEndHost, TurnEndParts,
-    TurnEndRunner,
+    ColumnEngine, EngineCheck, EngineRun, TurnAnchored, TurnEndHost, TurnEndParts, TurnEndRunner,
 };
 use crate::*;
 
@@ -229,10 +230,10 @@ pub(super) struct App {
     pub(super) runner: Rc<TurnEndRunner>,
 }
 
-pub(super) fn turn_with(changes: &Value) -> EndedTurn {
+pub(super) fn turn_with(changes: &Value) -> EndedTaskTurn {
     let text = |name: &str| changes[name].as_str().map(str::to_owned);
     let or = |name: &str, usual: &str| text(name).unwrap_or_else(|| usual.to_owned());
-    EndedTurn {
+    EndedTaskTurn {
         session_id: or("sessionId", "session"),
         task_id: or("taskId", "task"),
         project_id: or("projectId", "project"),
@@ -244,8 +245,8 @@ pub(super) fn turn_with(changes: &Value) -> EndedTurn {
     }
 }
 
-pub(super) fn resumed(resumed_by: SessionResumer) -> ResumedTurn {
-    ResumedTurn {
+pub(super) fn resumed(resumed_by: SessionResumer) -> ResumedSession {
+    ResumedSession {
         session_id: "session".to_owned(),
         task_id: "task".to_owned(),
         project_id: "project".to_owned(),

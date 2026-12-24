@@ -97,7 +97,7 @@ impl CarriedTurns {
     /// `recordOpenTurn`: a turn began, or is over.
     pub fn record_open_turn(&self, turn: &TurnAnchored) {
         let write = || -> Result<(), Failure> {
-            let Some(connection) = self.reader.state.open_database(&turn.project_id) else {
+            let Some(connection) = self.reader.databases.open(&turn.project_id) else {
                 return Ok(());
             };
             let sessions = SessionRepository::new(&connection, &*self.reader.stamps);
@@ -135,7 +135,7 @@ impl CarriedTurns {
     }
 
     fn conversation_of(&self, turn: &TurnOfSession) -> Result<Option<String>, Failure> {
-        let Some(connection) = self.reader.state.open_database(&turn.project_id) else {
+        let Some(connection) = self.reader.databases.open(&turn.project_id) else {
             return Err("The project's database is not open.".into());
         };
         let sessions = SessionRepository::new(&connection, &*self.reader.stamps);

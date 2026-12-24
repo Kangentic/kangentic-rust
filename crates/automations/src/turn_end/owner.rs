@@ -36,7 +36,7 @@ impl OwnerTurns {
         let Some(anchor) = self.sessions.current_turn_anchor(session_id) else {
             return false;
         };
-        if self.reader.state.open_database(&session.project_id).is_none() {
+        if self.reader.databases.open(&session.project_id).is_none() {
             return false;
         }
         let turn = TurnOfSession {

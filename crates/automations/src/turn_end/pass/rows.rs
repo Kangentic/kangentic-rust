@@ -7,15 +7,17 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 use kangentic_db_repositories::SwimlaneRepository;
 use kangentic_i18n::Locale;
+use kangentic_pty_lifecycle::turn_settled::is_turn_settled;
 use kangentic_shared_content::automations::manifest::{
     automation_move_target_name, can_task_run_automations,
 };
 use kangentic_shared_types::{AutoCommandMode, AutomationTrigger, AutomationType, ColumnAutomation, Task};
+use kangentic_workflow_core::RowMove;
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
 
 use super::super::runner::TurnEndRunner;
 use super::super::runner_app::{EngineCheck, EngineRun, EngineSubject};
-use super::super::workflow::HeldRowMove;
-use super::super::{EndedTurn, MessageToSession, MoveFromRow};
+use super::super::{MessageToSession, MoveFromRow};
 use super::{AGENT_NOT_IDLE_REASON, Subject, TurnReads, recovery_target};
 use crate::abort::AbortController;
 use crate::adapter::{Call, MessageDelivery, MoveRequest};
@@ -51,7 +53,7 @@ impl TurnEndRunner {
     /// `runRows`
     pub(super) async fn run_rows(
         self: &Rc<Self>,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         input: RowsInput<'_>,
     ) -> Result<RowsOutcome, Failure> {
         let RowsInput {
@@ -137,7 +139,7 @@ impl TurnEndRunner {
                 ..RowsOutcome::default()
             });
         }
-        if !sessions.is_turn_settled(&turn.session_id, accept_held) {
+        if !is_turn_settled(&**sessions, &turn.session_id, accept_held) {
             self.record_skips(turn, &pending, visit_started_at, AGENT_NOT_IDLE_REASON)?;
             return Ok(nothing_ran(answers));
         }
@@ -193,7 +195,7 @@ impl TurnEndRunner {
 
     fn deliver_call(
         self: &Rc<Self>,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         task: &Rc<Task>,
         accept_held: bool,
         has_messaged_agent: &Rc<Cell<bool>>,
@@ -245,7 +247,7 @@ impl TurnEndRunner {
 
     fn hold_row_move(
         &self,
-        turn: &EndedTurn,
+        turn: &EndedTaskTurn,
         current: &Subject,
         row: &ColumnAutomation,
     ) -> Result<(), Failure> {
@@ -260,7 +262,7 @@ impl TurnEndRunner {
         let kind: Option<AutomationType> = row.r#type.known();
         let requested = kind.and_then(|kind| automation_move_target_name(kind, &row.config));
         let to = resolve_move_target(&columns, &current.column.id, requested, route_of(&current.task));
-        let row_move = HeldRowMove {
+        let row_move = RowMove {
             row_id: row.id.clone(),
             target_name: to.ok().map(|column| column.name.clone()),
             work_serial: turn.work_serial,

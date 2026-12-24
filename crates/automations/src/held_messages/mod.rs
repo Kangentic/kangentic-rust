@@ -15,13 +15,15 @@ use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     HeldMessageCaller, HeldSessionMessage, SentSessionMessageRepository, SwimlaneRepository, TaskRepository,
 };
+use kangentic_diagnostics::artifacts::design_guide_block::with_one_guide;
+use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, SwimlaneRole};
 use kangentic_workflow_core::app::Databases;
 
 use crate::app::{Failure, InjectionReport, Reports};
 use crate::move_message_outcome::MoveMessageOutcome;
-use crate::turn_app::{AgentSessions, MessageRules, OnReport, PromptVariables, Verifier};
+use crate::turn_app::{AgentSessions, MessageRules, OnReport, PromptVariables};
 use crate::turn_end::{AgentMessages, BackgroundPaste, PasteSource, RecapTurns, short};
 
 pub use claim::HeldClaim;
@@ -69,7 +71,7 @@ pub struct OpeningRemainder {
     pub held: Option<Rc<HeldClaim>>,
     pub is_held_in_prompt: bool,
     pub is_held_after_turn: bool,
-    pub verifier: Option<Verifier>,
+    pub verifier: Option<CommandVerifier>,
     pub on_report: Option<OnReport>,
 }
 
@@ -231,7 +233,7 @@ impl HeldMessages {
         if messages.len() == 1 {
             return messages.remove(0);
         }
-        let messages = self.rules().with_one_guide(messages);
+        let messages = with_one_guide(&messages);
         let numbered = messages.iter().enumerate();
         let numbered: Vec<String> = numbered
             .map(|(index, message)| format!("{}. {message}", index + 1))

@@ -10,9 +10,11 @@ use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::SessionRepository;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
+use kangentic_workflow_core::app::Databases;
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
 
-use super::{EndedTurn, TypedMessages, short};
-use crate::app::{AppState, Failure};
+use super::{TypedMessages, short};
+use crate::app::Failure;
 use crate::started::sleep;
 use crate::turn_app::{TurnQuery, TurnTranscriptError, TurnTranscripts};
 
@@ -31,8 +33,8 @@ pub struct TurnOfSession {
     pub transcript_anchor: Option<TranscriptAnchor>,
 }
 
-impl From<&EndedTurn> for TurnOfSession {
-    fn from(turn: &EndedTurn) -> Self {
+impl From<&EndedTaskTurn> for TurnOfSession {
+    fn from(turn: &EndedTaskTurn) -> Self {
         Self {
             project_id: turn.project_id.clone(),
             session_id: turn.session_id.clone(),
@@ -48,7 +50,7 @@ pub struct UnreadableReply;
 
 /// Reads turns. A project whose database is not open has none that can be read.
 pub struct TurnReader {
-    pub(crate) state: Rc<dyn AppState>,
+    pub(crate) databases: Rc<dyn Databases>,
     pub(crate) stamps: Rc<dyn Stamps>,
     transcripts: Rc<dyn TurnTranscripts>,
     typed: Rc<TypedMessages>,
@@ -69,14 +71,14 @@ enum Question {
 impl TurnReader {
     #[must_use]
     pub fn new(
-        state: Rc<dyn AppState>,
+        databases: Rc<dyn Databases>,
         stamps: Rc<dyn Stamps>,
         transcripts: Rc<dyn TurnTranscripts>,
         typed: Rc<TypedMessages>,
         timers: Rc<Timers>,
     ) -> Rc<Self> {
         Rc::new(Self {
-            state,
+            databases,
             stamps,
             transcripts,
             typed,
@@ -111,7 +113,7 @@ impl TurnReader {
         timeout_ms: f64,
     ) -> Result<Option<(String, Asked)>, Failure> {
         let record = {
-            let Some(connection) = self.state.open_database(&turn.project_id) else {
+            let Some(connection) = self.databases.open(&turn.project_id) else {
                 return Err("The project's database is not open.".into());
             };
             SessionRepository::new(&connection, &*self.stamps).find_by_any_id(&turn.session_id)?
@@ -176,7 +178,7 @@ impl TurnReader {
         }
         match self.call(Question::UserMessages, turn, timeout_ms).await {
             Ok(Some((record_id, Asked::UserMessages(messages)))) => {
-                let connection = self.state.open_database(&turn.project_id);
+                let connection = self.databases.open(&turn.project_id);
                 self.typed.person_messages_in_turn(
                     connection.as_deref(),
                     &record_id,
@@ -197,7 +199,7 @@ impl TurnReader {
     /// is not known.
     #[must_use]
     pub fn reports_user_messages(&self, project_id: &str, session_id: &str) -> Option<bool> {
-        let connection = self.state.open_database(project_id)?;
+        let connection = self.databases.open(project_id)?;
         let sessions = SessionRepository::new(&connection, &*self.stamps);
         let record = sessions.find_by_any_id(session_id).ok()??;
         self.transcripts.reports_user_messages(&record.session_type)

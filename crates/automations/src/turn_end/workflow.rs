@@ -1,71 +1,28 @@
-//! What an ended turn asks of the workflow its task is in: `workflow-step.ts` and `workflow-recovery.ts`. The names
-//! are those of `kangentic-workflow-core`.
+//! What an ended turn asks of the workflow its task is in. [`AppWorkflow`](crate::workflows::AppWorkflow) asks the
+//! real ones.
+
+use std::fmt;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_shared_types::{ActivityState, SessionResumer, Task};
-use kangentic_workflow_core::{HeldMove, WorkflowBlocker, WorkflowStepVerdict};
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
+use kangentic_workflow_core::{
+    HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult,
+};
 
-use super::EndedTurn;
 use crate::abort::AbortSignal;
 use crate::app::Failure;
 use crate::condition_prompt::ConditionAnswer;
 
-/// A task in a column, on a workflow.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StepPlace {
-    pub project_id: String,
-    pub task_id: String,
-    pub column_id: String,
-    pub workflow_id: String,
-}
-
-/// The same with the session of its agent.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecoveryTarget {
-    pub place: StepPlace,
-    pub session_id: String,
-}
-
-/// What came of the check of a step.
-#[derive(Debug, Clone, PartialEq)]
-pub struct WorkflowStepResult {
-    pub verdict: WorkflowStepVerdict,
-    pub reason: Option<String>,
-    pub work_serial: f64,
-    pub first_this_visit: Option<bool>,
-    pub blockers: Vec<WorkflowBlocker>,
-    /// The column that a held move goes to.
-    pub held_move_to: Option<String>,
-    pub held_no_changes: bool,
-    /// The last line of the reply that was judged.
-    pub final_line: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum StepOutcome {
-    Judged(WorkflowStepResult),
-    /// The agent works on another turn by now.
-    NewerTurn,
-    /// The turn is no step of a running workflow, or stopped being one meanwhile.
-    Dropped,
-}
-
-/// A held move whose background work has ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReleasedMove {
-    Step,
-    NoChanges,
-}
-
 /// A finished turn to judge.
-#[derive(Debug, Clone)]
 pub struct TurnStep {
-    pub turn: EndedTurn,
+    pub turn: EndedTaskTurn,
     /// The column the task was in when the turn ended.
     pub column_id: String,
     pub signal: AbortSignal,
-    pub agent_reply: Option<String>,
+    /// Read when the workflow asks for it.
+    pub agent_reply: LocalBoxFuture<'static, Option<String>>,
     /// Judge a turn that only its background work holds.
     pub accept_held: bool,
     pub released_move: Option<ReleasedMove>,
@@ -73,13 +30,16 @@ pub struct TurnStep {
     pub row_condition_answers: Option<IndexMap<String, ConditionAnswer>>,
 }
 
-/// A move that a row asked for while background work held the turn.
-#[derive(Debug, Clone, PartialEq)]
-pub struct HeldRowMove {
-    pub row_id: String,
-    /// `None` when there is no such column.
-    pub target_name: Option<String>,
-    pub work_serial: f64,
+impl fmt::Debug for TurnStep {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("TurnStep")
+            .field("turn", &self.turn)
+            .field("column_id", &self.column_id)
+            .field("accept_held", &self.accept_held)
+            .field("released_move", &self.released_move)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The app's workflows, as far as an ended turn asks them.
@@ -106,7 +66,7 @@ pub trait TurnEndWorkflow {
     );
 
     /// `holdRowMoveForBackgroundWork`
-    fn hold_row_move(&self, target: &RecoveryTarget, row_move: HeldRowMove);
+    fn hold_row_move(&self, target: &RecoveryTarget, row_move: RowMove);
 
     /// `repeatsWorkingVerdict`
     fn repeats_working_verdict(&self, task_id: &str, column_id: &str, final_line: Option<&str>) -> bool;

@@ -9,6 +9,7 @@ use futures_util::future::{Either, LocalBoxFuture, select};
 use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
+use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{ActivityState, Session, SessionEvent, SessionStatus, StringEnum};
 use serde::Deserialize;
@@ -343,6 +344,19 @@ impl AgentSessions for Terminal {
     }
 }
 
+impl SessionTurns for Terminal {
+    fn activity(&self, session_id: &str) -> Option<ActivityState> {
+        let activity = self.given(session_id)?.activity;
+        activity.map_or(Some(ActivityState::Idle), |activity| {
+            ActivityState::from_text(&activity)
+        })
+    }
+
+    fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
+        self.given(session_id).is_some_and(|session| session.background)
+    }
+}
+
 impl TurnSessions for Terminal {
     fn current_work_serial(&self, session_id: &str) -> Option<f64> {
         self.get(session_id)?;
@@ -353,18 +367,6 @@ impl TurnSessions for Terminal {
     fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool {
         let serial = self.given(session_id).and_then(|session| session.serial);
         serial.unwrap_or(1.0) == work_serial
-    }
-
-    fn activity(&self, session_id: &str) -> Option<ActivityState> {
-        let activity = self.given(session_id)?.activity;
-        activity.map_or(Some(ActivityState::Idle), |activity| {
-            ActivityState::from_text(&activity)
-        })
-    }
-
-    fn is_turn_settled(&self, session_id: &str, accept_held: bool) -> bool {
-        let session = self.given(session_id);
-        session.is_some_and(|session| session.is_idle() || (accept_held && session.background))
     }
 
     fn is_internal_event(&self, _: &str, event: &SessionEvent) -> bool {

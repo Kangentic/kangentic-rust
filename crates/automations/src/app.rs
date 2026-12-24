@@ -16,7 +16,6 @@ use kangentic_db_repositories::RecordBackgroundCallInput;
 use kangentic_shared_types::{
     AgentCallUsage, AgentCapabilities, AnswerCapabilities, NotificationInput, Secret,
 };
-use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 /// Why another part of the app failed. Its text is what the original shows.
@@ -29,9 +28,6 @@ pub type OnUsage = Box<dyn FnMut(AgentCallUsage) + Send>;
 pub trait AppState {
     /// `isShuttingDown`
     fn is_shutting_down(&self) -> bool;
-
-    /// `getOpenProjectDb`: the project's database when it is open.
-    fn open_database(&self, project_id: &str) -> Option<Rc<Connection>>;
 }
 
 /// `src/main/retrieval/prompt-tags.ts`
@@ -185,6 +181,9 @@ pub trait PasteErrors {
 
     /// Whether the paste failed before anything of it was written: `beforeWrite`, or held in the stage `writing`.
     fn wrote_nothing(&self, error: &(dyn Error + 'static)) -> bool;
+
+    /// `error instanceof KeysReachedPermissionPromptError`: the keys may have answered a prompt that nobody saw.
+    fn reached_permission_prompt(&self, error: &(dyn Error + 'static)) -> bool;
 
     /// `translatePasteSubmitError`: what the user who sent it reads. `None` for an error that is no
     /// `PasteSubmitError`.

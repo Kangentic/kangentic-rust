@@ -74,7 +74,7 @@ pub struct MoveParts {
 
 /// Moves tasks for their rows.
 pub struct MovesFromRows {
-    pub(super) parts: MoveParts,
+    pub(crate) parts: MoveParts,
 }
 
 fn refusal(reason: String) -> Failure {

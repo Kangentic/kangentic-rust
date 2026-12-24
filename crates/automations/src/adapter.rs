@@ -4,9 +4,9 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use indexmap::IndexMap;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_i18n::Locale;
+use kangentic_remote_hosts::host_script::{HostScriptResult, HostScriptRun};
 use kangentic_shared_content::automations::describe::describe_automation;
 use kangentic_shared_content::automations::manifest::{AutomationManifestEntry, automation_manifest};
 use kangentic_shared_types::{
@@ -43,25 +43,6 @@ pub struct MoveRequest {
     pub message: Option<String>,
     pub reason: String,
     pub run_id: String,
-}
-
-/// `HostScriptRun` of `src/main/remote/host-script.ts`
-#[derive(Debug, Clone, PartialEq)]
-pub struct HostScriptRun {
-    pub script: String,
-    pub environment: IndexMap<String, String>,
-    pub timeout_ms: f64,
-}
-
-/// `HostScriptResult`
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct HostScriptResult {
-    pub code: Option<i64>,
-    pub timed_out: bool,
-    /// Why the host could not run it.
-    pub error: Option<String>,
-    /// The variables that were left out for their size.
-    pub omitted_variables: Vec<String>,
 }
 
 /// What every row of a group works with.

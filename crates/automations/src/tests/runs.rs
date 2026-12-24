@@ -21,25 +21,24 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_database::project_in_memory;
 use kangentic_db_repositories::{AutomationRunRepository, RepositoryError};
+use kangentic_remote_hosts::host_script::{HostScriptResult, HostScriptRun};
+use kangentic_remote_link::protocol::messages::HostCommandResult;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_types::{
     AutomationConfig, AutomationRunFailure, AutomationRunFailureStatus, AutomationTrigger, AutomationType,
     ColumnAutomation, NotificationInput, StopScriptFailedEvent, Swimlane, Task,
 };
 use kangentic_workflow_core::WorkflowError;
-use kangentic_workflow_core::app::Databases;
+use kangentic_workflow_core::app::{Database, Databases};
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value, json};
 use tokio::sync::{mpsc, oneshot};
 
-use super::bench::{Answer, Bench, Values, replay};
+use super::bench::{Answer, Bench, Values, hold, replay};
 use super::{TestStamps, cases};
-use crate::adapters::{
-    RunScriptAdapter, ScriptInvocation, ScriptShells, WebhookAdapter, WebhookRequest, WebhookResponse,
-    Webhooks,
-};
+use crate::adapters::{RunScriptAdapter, WebhookAdapter, WebhookRequest, WebhookResponse, Webhooks};
 use crate::app::{
     AutomationNotices, ErrorFacts, Failure, FixedTags, InjectionReport, PasteErrors, Reports, StoppedTasks,
     TaskStop,
@@ -256,6 +255,11 @@ impl PasteErrors for Parts {
         error.downcast_ref::<PasteFailure>()?.detail.clone()
     }
 
+    fn reached_permission_prompt(&self, error: &(dyn Error + 'static)) -> bool {
+        let paste = error.downcast_ref::<PasteFailure>();
+        paste.is_some_and(|error| error.message == "The keys reached a prompt")
+    }
+
     fn wrote_nothing(&self, error: &(dyn Error + 'static)) -> bool {
         let paste = error.downcast_ref::<PasteFailure>();
         paste.is_some_and(|error| error.wrote_nothing)
@@ -289,20 +293,6 @@ impl Webhooks for Parts {
                 retry_after: answer["retryAfter"].as_str().map(str::to_owned),
             })
         })
-    }
-}
-
-impl ScriptShells for Parts {
-    fn invocation(&self, shell: &str, script: &str) -> ScriptInvocation {
-        ScriptInvocation {
-            exe: shell.to_owned(),
-            args: vec!["-c".to_owned(), script.to_owned()],
-            windows_verbatim_arguments: false,
-        }
-    }
-
-    fn launch(&self, file: String, args: Vec<String>) -> (String, Vec<String>) {
-        (file, args)
     }
 }
 
@@ -502,7 +492,7 @@ impl App {
         let fake = Rc::new(parts.clone());
         let script = Arc::default();
         let run_script = RunScriptAdapter {
-            shells: fake.clone(),
+            find_helper: Rc::new(|| None),
             off_main: Rc::new(fake_host(Arc::clone(&script))),
             platform: Platform::Linux,
             timers: bench.timers.clone(),
@@ -576,9 +566,13 @@ impl App {
                     Box::pin(async move {
                         let answer = answer.await?;
                         Ok(HostScriptResult {
-                            code: answer["code"].as_i64(),
-                            timed_out: answer["timedOut"].as_bool().unwrap(),
-                            error: answer["error"].as_str().map(str::to_owned),
+                            result: HostCommandResult {
+                                code: answer["code"].as_i64(),
+                                stdout: String::new(),
+                                stderr: String::new(),
+                                timed_out: answer["timedOut"].as_bool().unwrap(),
+                                error: answer["error"].as_str().map(str::to_owned),
+                            },
                             omitted_variables: serde_json::from_value(answer["omittedVariables"].clone())?,
                         })
                     }) as LocalBoxFuture<'static, _>
@@ -852,12 +846,16 @@ fn a_columns_first_message_is_sent_to_the_same_tasks() {
 struct OneDatabase(Rc<Connection>);
 
 impl Databases for OneDatabase {
-    fn get(&self, _: &str) -> Result<Rc<Connection>, WorkflowError> {
-        Ok(self.0.clone())
+    fn get(&self, _: &str) -> Result<Database, WorkflowError> {
+        Ok(hold(&self.0))
     }
 
-    fn existing(&self, project_id: &str) -> Result<Option<Rc<Connection>>, WorkflowError> {
+    fn existing(&self, project_id: &str) -> Result<Option<Database>, WorkflowError> {
         self.get(project_id).map(Some)
+    }
+
+    fn open(&self, project_id: &str) -> Option<Database> {
+        self.get(project_id).ok()
     }
 
     fn peek(

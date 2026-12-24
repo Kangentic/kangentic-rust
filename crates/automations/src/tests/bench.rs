@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,6 +16,8 @@ use kangentic_activity_tracking::{Clock, Timers};
 use kangentic_database::Stamps;
 use kangentic_shared_domain::js;
 use kangentic_workflow_core::agent_app::Background;
+use kangentic_workflow_core::app::Database;
+use rusqlite::Connection;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
@@ -43,6 +46,34 @@ impl Clock for TestClock {
     fn elapsed(&self) -> Duration {
         whole_milliseconds(self.0.get())
     }
+}
+
+thread_local! {
+    /// How many times the project's database is held right now.
+    static HELD: Cell<usize> = const { Cell::new(0) };
+}
+
+struct Held(Rc<Connection>);
+
+impl Deref for Held {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        &self.0
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        HELD.set(HELD.get() - 1);
+    }
+}
+
+/// The database as the app hands it out. [`Bench::settle`] checks that nothing keeps it while it waits.
+pub(super) fn hold(connection: &Rc<Connection>) -> Database {
+    HELD.set(HELD.get() + 1);
+    let again = connection.clone();
+    Database::new(Held(connection.clone()), move || Ok(hold(&again)))
 }
 
 struct Bell(AtomicBool);
@@ -176,6 +207,7 @@ impl Bench {
                 bell.0.store(true, Ordering::Relaxed);
             }
         }
+        assert_eq!(HELD.get(), 0, "work that waits holds the database");
     }
 
     /// Lets time pass, and runs each timer at its own time, as Node's stand-in for timers does.

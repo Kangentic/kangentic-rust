@@ -14,40 +14,26 @@ use kangentic_agent_common::shared::child_env::child_process_env;
 use kangentic_agent_common::shared::child_tree_stop::child_has_exited;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::prompt::TemplateVars;
+use kangentic_pty_lifecycle::spawn::script_invocation::{ScriptInvocation, resolve_script_invocation};
+use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
+use kangentic_remote_hosts::host_script::{HostScriptResult, HostScriptRun};
 use kangentic_shared_content::automations::manifest::DEFAULT_SCRIPT_TIMEOUT_MINUTES;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationConfig, AutomationType};
 use kangentic_workflow_core::agent_app::Background;
 use tokio::sync::oneshot;
 
-use crate::adapter::{
-    AutomationAdapter, AutomationOutcome, Call, HostScriptResult, HostScriptRun, RunContext,
-};
+use crate::adapter::{AutomationAdapter, AutomationOutcome, Call, RunContext};
 use crate::app::Failure;
 use crate::errors::AutomationError;
 use crate::started::{Started, timer_delay};
 
-/// `ScriptInvocation`: a program that runs a script and ends.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ScriptInvocation {
-    pub exe: String,
-    pub args: Vec<String>,
-    /// Windows gets the arguments as they are.
-    pub windows_verbatim_arguments: bool,
-}
-
-/// `src/main/pty/spawn/`: how a shell is started.
-pub trait ScriptShells {
-    /// `resolveScriptInvocation(shell, script)`
-    fn invocation(&self, shell: &str, script: &str) -> ScriptInvocation;
-
-    /// `resolveShellLaunch({ file, args })`: the program and arguments that start it.
-    fn launch(&self, file: String, args: Vec<String>) -> (String, Vec<String>);
-}
+/// `findExecutableSpawnHelper()`
+pub type FindSpawnHelper = Rc<dyn Fn() -> Option<String>>;
 
 #[derive(Clone)]
 pub struct RunScriptAdapter {
-    pub shells: Rc<dyn ScriptShells>,
+    pub find_helper: FindSpawnHelper,
     pub off_main: Rc<OffMain>,
     pub platform: Platform,
     pub timers: Rc<Timers>,
@@ -75,7 +61,7 @@ impl AutomationAdapter for RunScriptAdapter {
                 return adapter.run_on_host(&run, script, &context, timeout_ms).await;
             }
             let shell = (context.group.shell)(()).await?;
-            let invocation = adapter.shells.invocation(&shell, script);
+            let invocation = resolve_script_invocation(&shell, script);
             let exit_code = adapter
                 .run_to_completion(invocation, &context, timeout_ms)
                 .await?;
@@ -153,7 +139,10 @@ impl RunScriptAdapter {
         let Some(result) = started.until_aborted(&context.signal).await else {
             return Err(AutomationError::Superseded.into());
         };
-        let result = result?;
+        let HostScriptResult {
+            result,
+            omitted_variables,
+        } = result?;
         if let Some(error) = result.error.filter(|error| !error.is_empty()) {
             return Err(AutomationError::Other(error).into());
         }
@@ -165,8 +154,8 @@ impl RunScriptAdapter {
             return Err(exited_with(code.as_deref().unwrap_or("null")));
         }
         let mut detail = "exit 0 on the host".to_owned();
-        if !result.omitted_variables.is_empty() {
-            let omitted = result.omitted_variables.join(", ");
+        if !omitted_variables.is_empty() {
+            let omitted = omitted_variables.join(", ");
             detail += &format!(" (too long to pass to the host: {omitted})");
         }
         Ok(AutomationOutcome { detail })
@@ -181,7 +170,11 @@ impl RunScriptAdapter {
         if context.signal.is_aborted() {
             return Err(AutomationError::Superseded.into());
         }
-        let (file, args) = self.shells.launch(invocation.exe, invocation.args);
+        let program = ShellLaunchTarget::Program {
+            file: &invocation.shell.exe,
+            args: &invocation.shell.args,
+        };
+        let launch = resolve_shell_launch(program, self.platform, || (self.find_helper)());
         let variables = script_environment(&context.group.template_vars);
         let variables = variables
             .iter()
@@ -196,7 +189,7 @@ impl RunScriptAdapter {
             windows_verbatim_arguments: invocation.windows_verbatim_arguments,
             ..SpawnOptions::default()
         };
-        let run = self.off_main.spawn_off_main(&file, &args, &options);
+        let run = self.off_main.spawn_off_main(&launch.file, &launch.args, &options);
         let (stopper, mut events) = (Rc::new(run.stopper), run.child.events);
         let (sender, end) = oneshot::channel();
         let wait: Finish = Rc::new(RefCell::new(Some(sender)));

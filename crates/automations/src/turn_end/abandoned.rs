@@ -3,12 +3,12 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use super::EndedTurn;
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
 
 /// A finished turn that waits for the work after it to end.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AbandonedTurn {
-    pub turn: EndedTurn,
+    pub turn: EndedTaskTurn,
     pub column_id: String,
     /// The two counts of the session when the turn ended.
     pub user_work_mark: u64,

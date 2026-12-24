@@ -11,11 +11,13 @@ use kangentic_db_repositories::FailureLog;
 use kangentic_shared_domain::activity_engine::{ActivityDisposition, disposition_of};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ActivityState, EventType, PromptReason, SessionEvent, SessionResumer};
+use kangentic_workflow_core::ResumedSession;
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
 
 use super::runner_app::{ColumnEngine, TurnEndHost, TurnSessions};
 use super::{
-    AGENT_REPLY_TIMEOUT_MS, AbandonedTurn, AbandonedTurns, CarriedTurns, EndedTurn, MovesFromRows,
-    RecapTurns, TurnAnchored, TurnEndPasses, TurnEndWorkflow, TurnOfSession, TypedMessages, short,
+    AGENT_REPLY_TIMEOUT_MS, AbandonedTurn, AbandonedTurns, CarriedTurns, MovesFromRows, RecapTurns,
+    TurnAnchored, TurnEndPasses, TurnEndWorkflow, TurnOfSession, TypedMessages, short,
 };
 use crate::app::{AutomationNotices, Failure, Reports};
 use crate::registry::AutomationRegistry;
@@ -39,18 +41,6 @@ pub struct TurnEndParts {
     pub host: Rc<dyn TurnEndHost>,
     pub reports: Rc<dyn Reports>,
     pub failure_log: Rc<dyn FailureLog>,
-}
-
-/// A session that is back at an idle prompt: `SessionResumedPayload` of the session manager.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ResumedTurn {
-    pub session_id: String,
-    pub task_id: String,
-    pub project_id: String,
-    pub agent_session_id: Option<String>,
-    pub isolated_swimlane_id: Option<String>,
-    pub work_serial: f64,
-    pub resumed_by: SessionResumer,
 }
 
 /// Why a pass runs.
@@ -90,7 +80,7 @@ pub(super) struct Marks {
 
 #[derive(Debug, Clone)]
 pub(super) struct PassRequest {
-    pub(super) turn: EndedTurn,
+    pub(super) turn: EndedTaskTurn,
     pub(super) kind: PassKind,
     pub(super) marks: Marks,
     /// The turn was left for newer work, in this column.
@@ -127,7 +117,7 @@ impl TurnEndRunner {
         &*self.parts.moves.parts.workflow
     }
 
-    pub(super) fn passes(&self) -> &Rc<TurnEndPasses> {
+    pub(crate) fn passes(&self) -> &Rc<TurnEndPasses> {
         &self.parts.moves.parts.held.parts.messages.parts.passes
     }
 
@@ -155,7 +145,7 @@ impl TurnEndRunner {
     }
 
     /// `turn-ended`. `held_reported` says that [`turn_held`](Self::turn_held) told of this turn.
-    pub fn turn_ended(self: &Rc<Self>, turn: EndedTurn, held_reported: bool) {
+    pub fn turn_ended(self: &Rc<Self>, turn: EndedTaskTurn, held_reported: bool) {
         let session_id = &turn.session_id;
         self.parts.abandoned.note_turn_ended(session_id);
         if !held_reported {
@@ -167,12 +157,12 @@ impl TurnEndRunner {
     }
 
     /// `turn-ended-held`: only background work holds the turn.
-    pub fn turn_held(self: &Rc<Self>, turn: EndedTurn) {
+    pub fn turn_held(self: &Rc<Self>, turn: EndedTaskTurn) {
         self.workflow().note_recovery_turn_ended(&turn.session_id);
         self.request_soon(turn, PassKind::Held);
     }
 
-    fn request_soon(self: &Rc<Self>, turn: EndedTurn, kind: PassKind) {
+    fn request_soon(self: &Rc<Self>, turn: EndedTaskTurn, kind: PassKind) {
         let marks = self.marks(&turn.session_id);
         let request = PassRequest {
             turn,
@@ -189,7 +179,7 @@ impl TurnEndRunner {
     }
 
     /// `session-resumed`
-    pub fn session_resumed(self: &Rc<Self>, resumed: ResumedTurn) {
+    pub fn session_resumed(self: &Rc<Self>, resumed: ResumedSession) {
         self.soon(move |runner| {
             let (project_id, task_id) = (&resumed.project_id, &resumed.task_id);
             runner.parts.stopped.refresh(project_id, task_id);
@@ -198,16 +188,16 @@ impl TurnEndRunner {
     }
 
     /// What `setWorkflowCatchUp` is given.
-    pub fn catch_up_soon(self: &Rc<Self>, resumed: ResumedTurn) {
+    pub fn catch_up_soon(self: &Rc<Self>, resumed: ResumedSession) {
         self.soon(move |runner| runner.catch_up(resumed));
     }
 
     /// `catchUpAfterResume`: judges the last turn of a session that is back, if nobody did.
-    fn catch_up(self: &Rc<Self>, resumed: ResumedTurn) {
+    fn catch_up(self: &Rc<Self>, resumed: ResumedSession) {
         let marks = self.marks(&resumed.session_id);
         self.schedule(PassRequest {
             kind: PassKind::CatchUp(resumed.resumed_by),
-            turn: EndedTurn {
+            turn: EndedTaskTurn {
                 session_id: resumed.session_id,
                 task_id: resumed.task_id,
                 project_id: resumed.project_id,
@@ -225,7 +215,7 @@ impl TurnEndRunner {
     /// What `setRecoveryAttemptRunner` is given.
     pub fn attempt_recovery(self: &Rc<Self>, project_id: &str, task_id: &str, session_id: &str) {
         self.schedule(PassRequest {
-            turn: EndedTurn {
+            turn: EndedTaskTurn {
                 session_id: session_id.to_owned(),
                 task_id: task_id.to_owned(),
                 project_id: project_id.to_owned(),
@@ -285,7 +275,7 @@ impl TurnEndRunner {
     }
 
     /// `takeHeldPassServed`: whether this turn had its pass while it was held.
-    pub(super) fn take_held_pass_served(&self, turn: &EndedTurn) -> bool {
+    pub(super) fn take_held_pass_served(&self, turn: &EndedTaskTurn) -> bool {
         self.held_passes_served.borrow_mut().remove(&turn.session_id) == Some(turn.work_serial)
     }
 
@@ -383,7 +373,7 @@ impl TurnEndRunner {
             "[turn-end] Judging task {label}'s earlier turn end: the work after it ended with no turn end and wrote no reply of its own."
         );
         self.schedule(PassRequest {
-            turn: EndedTurn {
+            turn: EndedTaskTurn {
                 work_serial,
                 ..abandoned.turn
             },

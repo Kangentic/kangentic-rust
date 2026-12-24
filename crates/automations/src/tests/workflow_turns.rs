@@ -6,7 +6,9 @@
 use std::rc::Rc;
 
 use kangentic_shared_types::SessionResumer;
-use kangentic_workflow_core::{HeldMove, HeldMoveKind, WorkflowStepVerdict};
+use kangentic_workflow_core::{
+    HeldMove, HeldMoveKind, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult, WorkflowStepVerdict,
+};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
@@ -14,8 +16,7 @@ use super::bench::Bench;
 use super::messages::World;
 use super::runner::{App, resumed, turn_with};
 use super::runs::query;
-use super::workflow::TestWorkflow;
-use crate::turn_end::{HeldRowMove, ReleasedMove, StepOutcome, TurnStep, WorkflowStepResult};
+use super::workflow::{SeenStep, TestWorkflow};
 
 /// When the task came to its column.
 const VISIT: f64 = 1_798_016_400_000.0;
@@ -142,7 +143,7 @@ impl Flow {
         runs.map(|run| run[4]["ids"].clone()).collect()
     }
 
-    fn steps(&self) -> Vec<TurnStep> {
+    fn steps(&self) -> Vec<SeenStep> {
         self.workflow().steps.take()
     }
 
@@ -346,7 +347,7 @@ fn a_rows_move_waits_for_background_work() {
         (&json!(why), &json!([]))
     );
     assert!(flow.steps().is_empty());
-    let held = HeldRowMove {
+    let held = RowMove {
         row_id: "on".to_owned(),
         target_name: Some("Testing".to_owned()),
         work_serial: 1.0,

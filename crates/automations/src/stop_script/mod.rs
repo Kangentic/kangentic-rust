@@ -1,6 +1,7 @@
 //! A project's Stop script: `src/main/stop-script/`. It ends what a task left running, when its agent was paused
 //! for being idle and before the task's processes are ended for good.
 
+mod computer;
 mod held_off;
 pub(crate) mod parked;
 pub(crate) mod run;
@@ -19,9 +20,10 @@ use kangentic_db_repositories::{SessionRepository, TaskRepository};
 use kangentic_pty_output::process_tag::reap::TaskProbe;
 use kangentic_shared_types::{SessionRecordStatus, StopScriptFailedEvent, StopScriptFailure, SuspendedBy};
 use kangentic_workflow_core::agent_app::{Background, Settings};
-use kangentic_workflow_core::app::Projects;
+use kangentic_workflow_core::app::{Databases, Projects};
 use tokio::sync::oneshot;
 
+pub use self::computer::{StopScriptComputer, TaskProbes};
 use self::held_off::HeldOffStops;
 use self::parked::{ParkedStopDeps, ParkedStopResult, ParkedStopTarget, ParkedTaskFacts, stop_parked_task};
 use self::run::{RunStopScript, StopScriptOutcome, StopScriptRuns};
@@ -93,6 +95,7 @@ pub struct TerminalStopTask {
 pub struct StopScriptParts {
     pub host: Rc<dyn StopScriptHost>,
     pub state: Rc<dyn AppState>,
+    pub databases: Rc<dyn Databases>,
     pub settings: Rc<dyn Settings>,
     pub projects: Rc<dyn Projects>,
     pub window: Rc<dyn FailureWindow>,
@@ -293,7 +296,7 @@ impl ParkedStopDeps for StopScripts {
     fn parked_task(&self, target: &ParkedStopTarget) -> Result<Option<ParkedTaskFacts>, Failure> {
         let held = &self.parts.held.parts;
         let sessions = &held.messages.parts.sessions;
-        let Some(connection) = self.parts.state.open_database(&target.project_id) else {
+        let Some(connection) = self.parts.databases.open(&target.project_id) else {
             return Ok(None);
         };
         if sessions.find_live_by_task(&target.task_id).is_some() {

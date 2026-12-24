@@ -2,17 +2,32 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_shared_types::{ActivityState, SessionResumer, Task};
-use kangentic_workflow_core::HeldMove;
+use kangentic_workflow_core::turn_app::EndedTaskTurn;
+use kangentic_workflow_core::{
+    HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult,
+};
 use tokio::sync::oneshot;
 
 use crate::abort::AbortSignal;
 use crate::app::Failure;
-use crate::turn_end::{
-    HeldRowMove, RecoveryTarget, StepOutcome, TurnEndWorkflow, TurnStep, WorkflowStepResult,
-};
+use crate::condition_prompt::ConditionAnswer;
+use crate::turn_end::{TurnEndWorkflow, TurnStep};
+
+/// A step that was checked, with the reply it was given.
+#[derive(Debug)]
+pub(super) struct SeenStep {
+    pub(super) turn: EndedTaskTurn,
+    pub(super) column_id: String,
+    pub(super) agent_reply: Option<String>,
+    pub(super) accept_held: bool,
+    pub(super) released_move: Option<ReleasedMove>,
+    pub(super) row_condition_answers: Option<IndexMap<String, ConditionAnswer>>,
+}
 
 #[derive(Default)]
 pub(super) struct TestWorkflow {
@@ -26,11 +41,11 @@ pub(super) struct TestWorkflow {
     /// What happens while the next step is checked.
     pub(super) during_step: RefCell<Option<Box<dyn FnOnce()>>>,
     /// The steps that were checked.
-    pub(super) steps: RefCell<Vec<TurnStep>>,
+    pub(super) steps: Rc<RefCell<Vec<SeenStep>>>,
     /// The results that were told of, with the start of their turn.
     pub(super) results: RefCell<Vec<(WorkflowStepResult, Option<f64>, SessionResumer)>>,
     pub(super) held_moves: RefCell<HashMap<String, HeldMove>>,
-    pub(super) row_moves: RefCell<Vec<HeldRowMove>>,
+    pub(super) row_moves: RefCell<Vec<RowMove>>,
     pub(super) repeats_working: Cell<bool>,
     pub(super) has_recovery: Cell<bool>,
     /// The next attempt of recovery goes on until this is sent.
@@ -64,13 +79,24 @@ impl TurnEndWorkflow for TestWorkflow {
     }
 
     fn run_step(&self, step: TurnStep) -> LocalBoxFuture<'static, Result<StepOutcome, Failure>> {
-        self.steps.borrow_mut().push(step);
         if let Some(happens) = self.during_step.take() {
             happens();
         }
         let outcome = self.outcomes.borrow_mut().pop_front();
         let outcome = outcome.unwrap_or(Ok(StepOutcome::Dropped));
-        Box::pin(async move { outcome.map_err(Failure::from) })
+        let steps = self.steps.clone();
+        Box::pin(async move {
+            let seen = SeenStep {
+                agent_reply: step.agent_reply.await,
+                turn: step.turn,
+                column_id: step.column_id,
+                accept_held: step.accept_held,
+                released_move: step.released_move,
+                row_condition_answers: step.row_condition_answers,
+            };
+            steps.borrow_mut().push(seen);
+            outcome.map_err(Failure::from)
+        })
     }
 
     fn after_step(
@@ -84,7 +110,7 @@ impl TurnEndWorkflow for TestWorkflow {
         self.results.borrow_mut().push(told);
     }
 
-    fn hold_row_move(&self, _: &RecoveryTarget, row_move: HeldRowMove) {
+    fn hold_row_move(&self, _: &RecoveryTarget, row_move: RowMove) {
         self.row_moves.borrow_mut().push(row_move);
     }
 
