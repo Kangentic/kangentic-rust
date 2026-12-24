@@ -828,6 +828,11 @@ fn a_session_on_a_host_runs_there() {
 }
 
 #[test]
+fn a_slow_start_is_judged_by_what_it_printed() {
+    assert_all_play("manager-slow-starts", Platform::Linux);
+}
+
+#[test]
 fn sessions_on_windows_and_inside_wsl_go_as_in_the_original() {
     assert_all_play("manager-windows", Platform::Windows);
 }

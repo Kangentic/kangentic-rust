@@ -340,6 +340,23 @@ const remote: Story[] = [
   { agent: hooks, steps: [['relay', {}], spawn(ONE, { ...there, ...terminal }), host(link('host-0001', 'reconnecting')), call('endCommandTerminal', ONE, {}), wait(20_000), look()] },
 ];
 
+const typedLine = 'dev@host:~$ clear; claude --resume abc\r\n\u001b[H\u001b[2J\u001b[3J';
+/** What a start that takes long has printed so far, and what is concluded from it. */
+const slowStarts: Story[] = [
+  'sh: claude: not found\r\ndev@host:~$ ', 'Goodbye.\r\ndev@host:~$ ', 'dev@host:~$ ', 'loading', '',
+].flatMap((printed): Story[] => {
+  const answers = { getRawScrollback: [{ value: typedLine + printed }] };
+  const slow = (start: Step): Step[] => [start, host(seen(ONE), line(ONE)), wait(29_000), look(), wait(2_000), host(seen(ONE)), look(), wait(4_000), host(seen(ONE)), wait(60_000), look(), wait(200_000), look()];
+  const alone = { value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] };
+  const together = { value: [...alone.value, { pid: 5000, ppid: 4001, comm: 'claude' }] };
+  return [
+    ...[alone, together].map((processes): Story => ({ agent: hooks, answers: { ...answers, listProcesses: [processes] }, steps: slow(spawn(ONE)) })),
+    { agent: hooks, answers: { ...answers, spawn: [STARTED] }, steps: [['relay', {}], ...slow(spawn(ONE, there))] },
+    { agent: hooks, answers: { ...answers, spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE), line(ONE), link(HOST, 'reconnecting')), wait(40_000), look(), host(link(HOST, 'connected'), seen(ONE)), wait(60_000), look()] },
+    { agent: { activity: 'hooks' }, answers: { ...answers, listProcesses: [alone] }, steps: slow(spawn(ONE, terminal)) },
+  ];
+});
+
 /** What is typed, whose account it is, and what a Design agent works on. */
 const typed: Story[] = [
   {
@@ -470,4 +487,4 @@ const late: Story[] = [
   { agent: hooks, answers: { stopReportedProcess: [{ fails: 'timeout' }] }, steps: [['stops', 9, 'k'], wait(10), ['late', { ...STOPPED, outcome: 'ended' }], wait(10), call('stopProcessByCreationTime', 9, 5), wait(10), ['late', STOPPED], wait(10)] },
 ];
 
-export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, windows };
+export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, slowStarts, windows };

@@ -371,6 +371,7 @@ export const recordings = {
   'manager-programs': told(STORIES.programs),
   'manager-late': told(STORIES.late),
   'manager-remote': told(STORIES.remote),
+  'manager-slow-starts': told(STORIES.slowStarts),
   'manager-windows': { ...told(STORIES.windows), platform: 'win32' as const },
   'manager-lists': told(Array.from({ length: 40 }, (_, seed) => listOf(seed + 1, 60))),
 };

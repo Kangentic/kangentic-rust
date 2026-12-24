@@ -20,14 +20,12 @@ sources = [
   "src/main/pty/paste-engine.ts",
   "src/main/pty/prompt-draft-ledger.ts",
   "src/main/pty/session-manager-report.ts",
+  "src/main/pty/session-manager.ts",
   "src/main/pty/session-queue.ts",
   "src/main/pty/session-registry.ts",
   "src/main/pty/slash-command.ts",
   "src/main/pty/task-reap-failure-report.ts",
   "src/main/pty/terminal-trace.ts",
-]
-partial = [
-  { path = "src/main/pty/session-manager.ts", left = "the recorded stories of most of it" },
 ]
 open = [
   { name = "killAllSessions", from = "src/main/pty/shutdown/session-shutdown.ts" },
