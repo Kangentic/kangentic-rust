@@ -44,6 +44,17 @@ pub(crate) fn number_of(value: &Value) -> Option<f64> {
     }
 }
 
+/// `Boolean(value)`
+pub(crate) fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(value) => *value,
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
 /// `String(value)`, where a missing value is `undefined`.
 pub(crate) fn to_text(value: Option<&Value>) -> String {
     match value {

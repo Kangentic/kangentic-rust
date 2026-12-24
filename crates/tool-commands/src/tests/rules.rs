@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use super::world::{agent_state, knowledge_read, on_one_thread, running_work};
 use crate::app::{Knowledge, TaskKnowledgeRead};
+use crate::automations::read_condition_param;
 use crate::bounded_tail_read::{BoundedTail, read_bounded_tail};
 use crate::column_enums::{enum_words, parse_enum_param};
 use crate::column_resolver::{ColumnChoice, resolve_column};
@@ -119,6 +120,25 @@ fn a_setting_takes_only_its_own_words() {
         case.assert_returns(&match parse_enum_param(raw, words, &field) {
             Ok(word) => json!({ "value": word }),
             Err(error) => json!({ "error": error.to_string() }),
+        });
+    }
+}
+
+#[test]
+fn a_rows_condition_has_two_kinds() {
+    for case in cases("condition-param") {
+        let given = |index| {
+            case.raw_argument(index)
+                .filter(|value| value.get("$js").is_none())
+        };
+        let read = read_condition_param(given(0), given(1), case.argument(2));
+        case.assert_returns(&match read {
+            Ok(read) => json!({
+                "condition": read.condition,
+                "finalLine": read.final_line,
+                "textMatchSource": read.text_match_source,
+            }),
+            Err(error) => json!({ "error": error }),
         });
     }
 }

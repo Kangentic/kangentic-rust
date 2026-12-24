@@ -8,13 +8,14 @@ import { runProjectMigrations } from '../../../../src/main/db/migrations';
 import { RefusalError } from '../../../../src/shared/error-reporting/refusal';
 import type { OwnerApproval } from '../../../../src/main/running-work-approval/owner-approval';
 import { setTaskAccountSwitcher, type TaskAccountSwitchResult } from '../../../../src/main/accounts/account-task-switch';
+import { setBoardPriorityLevelLookup } from '../../../../src/main/config/board-config/priority-levels';
 import { agentPathsForProject } from '../../../../src/main/remote/host-paths';
 import { PortForwardPlan, setPortForwardPlan } from '../../../../src/main/remote/port-forward-plan';
 import type { PortForwardStatus } from '../../../../src/main/remote/protocol/messages';
 import { applyBoardPromptChange, normalizeBoardPromptEntries, type BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
 import { englishText } from '../../../../src/shared/i18n/english';
 import type { RunGroup } from '../../../../src/shared/sessions/column-run-order';
-import type { BoardProfile, ProjectRemote, Swimlane, Task } from '../../../../src/shared/types';
+import type { AutomationRunAgainResult, BoardProfile, ProjectRemote, Swimlane, Task } from '../../../../src/shared/types';
 
 export const NOW = '2026-12-24T09:08:07.654Z';
 export const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
@@ -43,6 +44,10 @@ export interface World {
   prompts?: { team: unknown; local: unknown };
   /** Why a board's file cannot be written. */
   fileRefusal?: string;
+  /** Why a changed column is not in the board's file. */
+  notSaved?: string;
+  /** What running an automation again gives. */
+  run?: AutomationRunAgainResult;
   account?: TaskAccountSwitchResult;
   ports?: { range?: { rangeStart?: number; rangeEnd?: number }; leases?: Lease[]; busy?: number[] };
   /** The host of the project, when it can be reached. A text is why its ports cannot be read. */
@@ -70,12 +75,15 @@ export const issueLink = (taskId: string, position: number, values: Values) =>
 export const automation = (automationId: string, columnId: string, values: Values = {}) =>
   row('column_automations', { id: automationId, swimlane_id: columnId, name: `Row ${automationId}`, type: 'move_to_column', trigger: 'turn_end', position: 0, config_json: '{"targetColumn":"Next"}', created_at: 't', updated_at: 't', ...values });
 
+/** An automation's settings go by name, so the order of their members shows nowhere. */
+const inNameOrder = (json: unknown) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(String(json)) as Values).sort(([left], [right]) => (left < right ? -1 : 1))));
+
 type Tables = Map<string, Map<number, Values>>;
 function tables(db: Database.Database): Tables {
   const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memory_chunks_fts%' ORDER BY name").all() as Array<{ name: string }>;
   return new Map(names.map(({ name }) => {
     const rows = db.prepare(`SELECT rowid AS row_number, * FROM "${name}"`).all() as Array<Values & { row_number: number }>;
-    return [name, new Map(rows.map(({ row_number, ...columns }) => [row_number, columns]))];
+    return [name, new Map(rows.map(({ row_number, ...columns }) => [row_number, name === 'column_automations' ? { ...columns, config_json: inNameOrder(columns.config_json) } : columns]))];
   }));
 }
 
@@ -138,6 +146,18 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
       return result;
     },
     getBacklogDisplayConfig: () => ({ priorities: world.priorities ?? [], labelColors: world.labelColors ?? {} }),
+    onSwimlaneUpdated: (column, previous) => {
+      note('column-updated', column, previous ? seenColumn(previous) : null);
+      return world.notSaved ?? null;
+    },
+    onSwimlaneDeleted: (column) => {
+      note('column-deleted', seenColumn(column));
+      return world.notSaved ?? null;
+    },
+    onRunAutomation: async (automationId, taskId) => {
+      note('run-automation', automationId, taskId);
+      return failsWithout(world.run, 'run');
+    },
     readTaskAgentState: (of) => world.states?.[of.id] ?? 'none',
     readRunGroups: () => (taskId: string) => world.groups?.[taskId] ?? 'parked',
     readTaskRunningWork: async (of, owner) => {
@@ -174,6 +194,7 @@ function runner(extend: Extend[]) {
       note('switch-account', taskId, account);
       return world.account ?? { ok: false, reason: 'unavailable', runnable: [], current: null };
     });
+    setBoardPriorityLevelLookup(() => world.priorities);
     setPortForwardPlan(new PortForwardPlan({
       leases: () => world.ports?.leases ?? [],
       projects: () => [{ id: 'a', remote: world.remote }, { id: 'b' }],

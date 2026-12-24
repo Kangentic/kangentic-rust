@@ -16,6 +16,20 @@ fn tasks_and_backlog_items_are_found() {
 }
 
 #[test]
+fn columns_are_changed_added_and_deleted() {
+    world::replay("columns-update");
+    world::replay("columns-create");
+    world::replay("columns-delete");
+}
+
+#[test]
+fn a_columns_automations_are_listed_set_and_run() {
+    world::replay("automations");
+    world::replay("automation-runs");
+    world::replay("run-automation");
+}
+
+#[test]
 fn board_profiles_are_listed_and_changed() {
     world::replay("profiles");
 }

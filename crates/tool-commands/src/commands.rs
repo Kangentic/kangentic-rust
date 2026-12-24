@@ -6,7 +6,10 @@ use crate::context::CommandContext;
 use crate::error::{CommandError, Result};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::{accounts, activity_intervals, dev_ports, handoffs, inventory, profiles, prompts, search};
+use crate::{
+    accounts, activity_intervals, automations, columns, dev_ports, handoffs, inventory, profiles, prompts,
+    search,
+};
 
 /// Every command, in the original's order.
 pub const COMMANDS: &[&str] = &[
@@ -15,6 +18,13 @@ pub const COMMANDS: &[&str] = &[
     "search_tasks",
     "find_task",
     "get_current_task",
+    "update_column",
+    "create_column",
+    "delete_column",
+    "list_automations",
+    "set_automations",
+    "get_automation_runs",
+    "run_automation",
     "list_board_profiles",
     "create_board_profile",
     "update_board_profile",
@@ -56,6 +66,13 @@ async fn answer(
         "search_tasks" => search::search_tasks(params, context),
         "find_task" => search::find_task(params, context).await,
         "get_current_task" => search::get_current_task(params, context).await,
+        "update_column" => columns::update_column(params, context),
+        "create_column" => columns::create_column(params, context),
+        "delete_column" => columns::delete_column(params, context),
+        "list_automations" => automations::list_automations(params, context),
+        "set_automations" => automations::set_automations(params, context),
+        "get_automation_runs" => automations::get_automation_runs(params, context),
+        "run_automation" => automations::run_automation(params, context).await,
         "list_board_profiles" => profiles::list_board_profiles(context),
         "create_board_profile" => profiles::create_board_profile(params, context),
         "update_board_profile" => profiles::update_board_profile(params, context),

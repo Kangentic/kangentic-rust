@@ -14,6 +14,9 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_analytics_push::analytics::handled_report::RanForBucket;
+use kangentic_app_config::config::{
+    PriorityLevel, PriorityLevelLookup, PrunedReferences, board_priority_levels,
+};
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::{Stamps, project_in_memory};
 use kangentic_db_repositories::{FailureLog, SoftAccess};
@@ -31,13 +34,15 @@ use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoteHostRequest, RemoveFilesResult,
 };
 use kangentic_search_index::task_knowledge::{KnownCommit, TaskKnowledge, TaskSummary};
+use kangentic_shared_content::board::profile_references::prune_profile_references;
 use kangentic_shared_content::board::prompts::{apply_board_prompt_change, normalize_board_prompt_entries};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
-    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, DevPortLease, Number, ProjectRemote,
-    SwimlaneRole, Task,
+    AppConfigBacklogPriority, AutomationRunAgainResult, BoardProfile, BoardPromptChange,
+    BoardPromptChangeResult, BoardPromptFiles, DevPortLease, Number, ProjectRemote, Swimlane, SwimlaneRole,
+    Task,
 };
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::{Database, Databases};
@@ -47,8 +52,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::app::{
-    AccountSwitchRefusal, Accounts, App, BacklogDisplay, Knowledge, ProjectSettings, Prompts,
-    RefusedAccountSwitch, RemoteProject, RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead,
+    AccountSwitchRefusal, Accounts, App, Automations, BacklogDisplay, Columns, Knowledge, ProjectSettings,
+    Prompts, RefusedAccountSwitch, RemoteProject, RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead,
     TaskRunningWork, TaskWorktreeRead,
 };
 use crate::{Caller, CommandContext, CommandError, Values, run};
@@ -363,6 +368,35 @@ impl Prompts for World {
     }
 }
 
+impl Columns for World {
+    fn updated(&self, column: &Swimlane, previous: Option<&Swimlane>) -> Option<String> {
+        self.waits("a changed column");
+        let previous = previous.map(|previous| [&previous.id, &previous.name]);
+        self.note(json!(["column-updated", column, previous]));
+        self.part("notSaved")
+    }
+
+    fn deleted(&self, column: &Swimlane) -> Option<String> {
+        self.waits("a deleted column");
+        self.note(json!(["column-deleted", [column.id, column.name]]));
+        self.part("notSaved")
+    }
+}
+
+impl Automations for World {
+    fn run_again<'a>(
+        &'a self,
+        automation_id: &'a str,
+        task_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<AutomationRunAgainResult, CommandError>> {
+        Box::pin(async move {
+            self.note_wait(json!(["run-automation", automation_id, task_id]))
+                .await;
+            Ok(serde_json::from_value(self.part("run")).unwrap())
+        })
+    }
+}
+
 impl Accounts for World {
     fn switch_task<'a>(
         &'a self,
@@ -420,6 +454,33 @@ impl ProjectSettings for World {
         Ok(())
     }
 
+    fn priority_levels(&self) -> Vec<PriorityLevel> {
+        let own: Vec<AppConfigBacklogPriority> = self.part("priorities");
+        let names: Vec<String> = own.into_iter().map(|level| level.label).collect();
+        let lookup: PriorityLevelLookup = Arc::new(move |_| Ok(Some(names.clone())));
+        board_priority_levels(Some(&lookup), "a")
+    }
+
+    fn prune_deleted_column(&self, column_id: &str, column_name: &str) -> PrunedReferences {
+        self.waits("the board's file");
+        let profiles: Vec<BoardProfile> = self.part("profiles");
+        let pruned = prune_profile_references(&profiles, column_id, column_name);
+        let Value::Array(profiles) = json!(pruned.profiles) else {
+            unreachable!()
+        };
+        let profiles = profiles
+            .iter()
+            .map(|profile| profile.as_object().unwrap().clone());
+        let counts = PrunedReferences {
+            removed_entries: pruned.removed_entries,
+            cleared_plan_exit_targets: pruned.cleared_plan_exit_targets,
+        };
+        if counts == PrunedReferences::default() || self.set_board_profiles(profiles.collect()).is_err() {
+            return PrunedReferences::default();
+        }
+        counts
+    }
+
     fn dev_port_range(&self) -> Result<DevPortRange, CommandError> {
         let range = self.entry("ports", "range").unwrap_or_default();
         let end = |name: &str| range[name].as_f64().map(Number::new);
@@ -457,6 +518,12 @@ impl TaskAgents for World {
     fn state(&self, task: &Task, _: Option<SwimlaneRole>) -> TaskAgentState {
         self.entry("states", &task.id)
             .map_or(TaskAgentState::None, |state| agent_state(state.as_str().unwrap()))
+    }
+
+    fn display_name(&self, agent: &str) -> Option<String> {
+        let names = [("claude", "Claude Code"), ("codex", "Codex CLI")];
+        let known = names.iter().find(|(id, _)| *id == agent);
+        known.map(|(_, name)| (*name).to_owned())
     }
 }
 
@@ -611,6 +678,8 @@ impl TestApp {
             paths: AgentPaths::for_project(&path, said.remote().as_ref(), Platform::Windows),
             remote: world.clone(),
             prompts: world.clone(),
+            columns: world.clone(),
+            automations: world.clone(),
             accounts: world.clone(),
             dev_ports: Rc::new(said.clone()),
             port_probe: Rc::new(said),
@@ -746,6 +815,14 @@ fn rows(connection: &Connection, table: &str) -> Rows {
                 ValueRef::Real(number) => json!(number),
                 ValueRef::Text(text) => json!(std::str::from_utf8(text).unwrap()),
                 ValueRef::Blob(bytes) => json!(bytes),
+            };
+            // An automation's settings go by name, so the order of their members shows nowhere.
+            let value = match value {
+                Value::String(json) if column == "config_json" && table == "column_automations" => {
+                    let settings: BTreeMap<String, Value> = serde_json::from_str(&json).unwrap();
+                    json!(serde_json::to_string(&settings).unwrap())
+                }
+                value => value,
             };
             values.insert(column.clone(), value);
         }

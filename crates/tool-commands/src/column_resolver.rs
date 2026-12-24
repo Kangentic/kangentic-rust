@@ -23,6 +23,13 @@ pub struct ColumnChoice<'a> {
     pub refuse_done: Option<&'a str>,
 }
 
+/// Every column of the board, Done too.
+pub(crate) const ANY_COLUMN: ColumnChoice<'static> = ColumnChoice {
+    default_role: SwimlaneRole::Todo,
+    include_archived_done: true,
+    refuse_done: None,
+};
+
 impl Default for ColumnChoice<'_> {
     fn default() -> Self {
         Self {

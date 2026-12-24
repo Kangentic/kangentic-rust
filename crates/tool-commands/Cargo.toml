@@ -11,7 +11,9 @@ sources = [
   "src/main/agent/commands/account-commands.ts",
   "src/main/agent/commands/activity-interval-commands.ts",
   "src/main/agent/commands/artifact-params.ts",
+  "src/main/agent/commands/automation-commands.ts",
   "src/main/agent/commands/bounded-tail-read.ts",
+  "src/main/agent/commands/column-commands.ts",
   "src/main/agent/commands/column-enums.ts",
   "src/main/agent/commands/column-resolver.ts",
   "src/main/agent/commands/column-task-order.ts",
@@ -30,6 +32,7 @@ sources = [
   "src/main/agent/commands/task-resolver.ts",
 ]
 open = [
+  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "switchTaskAccount", from = "src/main/accounts/account-task-switch.ts" },
 ]
 
@@ -43,6 +46,7 @@ jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-automations = { path = "../automations" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
@@ -54,6 +58,7 @@ kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 regex.workspace = true
 rusqlite.workspace = true

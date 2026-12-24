@@ -8,6 +8,7 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
+use kangentic_app_config::config::{PriorityLevel, PrunedReferences};
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::FailureLog;
@@ -19,8 +20,8 @@ use kangentic_search_index::task_knowledge::TaskKnowledge;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
-    AppConfigBacklogPriority, BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, Number,
-    SwimlaneRole, Task,
+    AppConfigBacklogPriority, AutomationRunAgainResult, BoardPromptChange, BoardPromptChangeResult,
+    BoardPromptFiles, Number, Swimlane, SwimlaneRole, Task,
 };
 use kangentic_workflow_core::app::Databases;
 
@@ -37,6 +38,8 @@ pub struct App {
     pub remote: Rc<dyn RemoteProject>,
     pub settings: Rc<dyn ProjectSettings>,
     pub prompts: Rc<dyn Prompts>,
+    pub columns: Rc<dyn Columns>,
+    pub automations: Rc<dyn Automations>,
     pub accounts: Rc<dyn Accounts>,
     /// Which task holds which port, of every project.
     pub dev_ports: Rc<dyn DevPortLedger>,
@@ -65,6 +68,9 @@ pub trait ProjectSettings {
     /// `getBacklogDisplayConfig`
     fn backlog_display(&self) -> BacklogDisplay;
 
+    /// `boardPriorityLevels`: the names of the priorities, the lowest first. The app's own when the project has none.
+    fn priority_levels(&self) -> Vec<PriorityLevel>;
+
     /// `issueLinkServers`: the user's own servers, which every project shares.
     fn issue_link_servers(&self) -> IssueLinkServers;
 
@@ -76,6 +82,10 @@ pub trait ProjectSettings {
     /// # Errors
     /// When the board's file cannot be read or written.
     fn set_board_profiles(&self, profiles: Vec<Values>) -> Result<(), CommandError>;
+
+    /// `pruneDeletedColumnFromProfiles`: takes a deleted column out of the Board Profiles. When their file cannot
+    /// be written, nothing was taken out.
+    fn prune_deleted_column(&self, column_id: &str, column_name: &str) -> PrunedReferences;
 
     /// `getDevServerPortRange`
     ///
@@ -106,6 +116,29 @@ pub trait Prompts {
     /// # Errors
     /// [`CommandError::Refused`] when a file is not one the app may write.
     fn apply(&self, change: BoardPromptChange) -> Result<BoardPromptChangeResult, CommandError>;
+}
+
+/// What follows a change of a column: the windows are told, tasks start or stop, and the board's file is written.
+/// Each answers why the file was not written, or `None` when it was.
+pub trait Columns {
+    /// `onSwimlaneUpdated`. `previous` is the column before, when its settings changed.
+    fn updated(&self, column: &Swimlane, previous: Option<&Swimlane>) -> Option<String>;
+
+    /// `onSwimlaneDeleted`
+    fn deleted(&self, column: &Swimlane) -> Option<String>;
+}
+
+/// The automations of the project's columns.
+pub trait Automations {
+    /// `onRunAutomation`: runs one against a task now.
+    ///
+    /// # Errors
+    /// When it could not be started. One that ran and failed is an answer.
+    fn run_again<'a>(
+        &'a self,
+        automation_id: &'a str,
+        task_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<AutomationRunAgainResult, CommandError>>;
 }
 
 /// Why a session stays on its account.
@@ -156,6 +189,9 @@ pub trait TaskAgents {
 
     /// `readTaskAgentState`
     fn state(&self, task: &Task, role: Option<SwimlaneRole>) -> TaskAgentState;
+
+    /// `agentRegistry.get(agent)?.displayName`: what an agent is called, such as "Claude Code".
+    fn display_name(&self, agent: &str) -> Option<String>;
 }
 
 /// `TaskWorktreeRead`
