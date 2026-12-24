@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/accounts/account-background-stop.ts",
     "src/main/accounts/account-continuation.ts",
     "src/main/accounts/account-env.ts",
     "src/main/accounts/account-folder.ts",
@@ -18,6 +19,7 @@ sources = [
     "src/main/accounts/account-order-follow.ts",
     "src/main/accounts/account-order.ts",
     "src/main/accounts/account-report.ts",
+    "src/main/accounts/account-service.ts",
     "src/main/accounts/account-session-move.ts",
     "src/main/accounts/account-task-switch.ts",
     "src/main/accounts/account-usage.ts",
@@ -33,6 +35,10 @@ open = [
     { name = "FileWatcher", from = "src/main/pty/readers/file-watcher.ts" },
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
+    { name = "HostSchedulingGap", from = "src/main/pty/host/host-scheduling-gap.ts" },
+    { name = "HostSchedulingGapMark", from = "src/main/pty/host/host-scheduling-gap.ts" },
+    { name = "HostSchedulingGapSource", from = "src/main/pty/host/host-scheduling-gap.ts" },
+    { name = "HOST_STDERR_SETTLE_MS", from = "src/main/pty/host/pty-host-request-errors.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
 ]
 
@@ -54,6 +60,8 @@ kangentic-shared-types = { path = "../shared-types" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+# A lock that the thread that holds it can take again. app-config has it for the same.
+parking_lot = "0.12"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -67,7 +75,9 @@ uuid.workspace = true
 junction = "1"
 
 [dev-dependencies]
+kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
+rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

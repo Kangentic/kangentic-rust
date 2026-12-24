@@ -13,6 +13,7 @@ mod login;
 mod order_follow;
 mod report;
 mod script;
+mod service;
 mod session_move;
 mod task_switch;
 mod usage;

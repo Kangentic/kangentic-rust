@@ -9,6 +9,8 @@
 //!   account changes, and [`continuation`] when a session meets its limit.
 //! - [`login`] runs a sign-in in a terminal, [`login_watch`] watches for one made elsewhere, and [`usage`] reads
 //!   the usage of every account.
+//! - [`service`] holds the list of accounts itself, and says which one a session starts on. [`background_stop`]
+//!   stops a session a CLI keeps in the background of an account.
 //! - [`listed_agents`] and [`config_changed`] keep the settings page in step.
 //! - [`report`] says what goes to the developers when an account does not work.
 //! - [`startup`] starts the sessions of a project that opens.
@@ -17,6 +19,7 @@
 //! one and hands it to every caller, and `None` stands for a part that is not there yet.
 
 mod background;
+pub mod background_stop;
 pub mod config_changed;
 pub mod continuation;
 pub mod env;
@@ -32,6 +35,7 @@ pub mod move_notice;
 pub mod order;
 pub mod order_follow;
 pub mod report;
+pub mod service;
 pub mod session_move;
 pub mod startup;
 pub mod task_switch;

@@ -126,6 +126,9 @@ impl FolderDisk for Disk {
     fn create_private_directories(&self, path: &str) -> io::Result<()> {
         SystemFiles.create_private_directories(path)
     }
+    fn create_new_directory(&self, path: &str) -> io::Result<()> {
+        SystemFiles.create_new_directory(path)
+    }
     fn write_private(&self, path: &str, contents: &[u8]) -> io::Result<()> {
         SystemFiles.write_private(path, contents)
     }

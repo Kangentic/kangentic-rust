@@ -34,6 +34,13 @@ impl FolderDisk for FakeDisk {
         self.create_directories(path)
     }
 
+    fn create_new_directory(&self, path: &str) -> io::Result<()> {
+        if self.exists(path) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        self.create_directories(path)
+    }
+
     fn write_private(&self, path: &str, contents: &[u8]) -> io::Result<()> {
         self.write(path, contents)
     }

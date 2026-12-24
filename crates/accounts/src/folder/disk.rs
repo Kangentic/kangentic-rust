@@ -10,6 +10,8 @@ use serde_json::Value;
 pub trait FolderDisk: Files {
     /// The folder with those above it. Each one it makes only this user can open.
     fn create_private_directories(&self, path: &str) -> io::Result<()>;
+    /// Makes one folder, which is an error when it is there already.
+    fn create_new_directory(&self, path: &str) -> io::Result<()>;
     /// Replaces the file. A new one only this user can read.
     fn write_private(&self, path: &str, contents: &[u8]) -> io::Result<()>;
     /// Writes at the end of the file. A new one only this user can read.
@@ -42,6 +44,10 @@ impl FolderDisk for SystemFiles {
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
         builder.recursive(true).create(path)
+    }
+
+    fn create_new_directory(&self, path: &str) -> io::Result<()> {
+        fs::create_dir(path)
     }
 
     fn write_private(&self, path: &str, contents: &[u8]) -> io::Result<()> {
