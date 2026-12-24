@@ -4304,6 +4304,8 @@ name = "kangentic-ui-hooks"
 version = "0.74.0"
 dependencies = [
  "base64 0.23.1",
+ "dioxus",
+ "dioxus-ssr",
  "futures-util",
  "indexmap",
  "jiff",
@@ -4320,6 +4322,8 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

@@ -9,12 +9,15 @@ use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_ui_helpers_text::page::{Microtasks, TimerId, Timers};
+use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
+use kangentic_ui_helpers_board::keybindings::{ComboEvent, PointerEventKind, PointerInput};
+use kangentic_ui_helpers_board::page::Spawn;
+use kangentic_ui_helpers_text::page::{Frames, Microtasks, TimerId, Timers};
 use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::input::{Handler, InputEvent, InputKind, InputPage, InputTarget};
 use kangentic_ui_hooks::window::{Answer, HooksWindow, WindowFocus};
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores::toasts::{NewToast, ToastStay};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use tracing::{Event, Metadata, Subscriber, span};
@@ -27,6 +30,62 @@ struct Timer {
 
 type Outcome = Rc<RefCell<Option<Result<Value, CaughtError>>>>;
 type Listeners = Rc<RefCell<Vec<(TimerId, Rc<dyn Fn()>)>>>;
+type Hear = Rc<dyn Fn(&Value)>;
+type Push = (TimerId, String, Hear);
+type Pushes = Rc<RefCell<Vec<Push>>>;
+
+/// Who listens to keys and buttons.
+struct InputListener {
+    id: TimerId,
+    target: InputTarget,
+    kind: InputKind,
+    first: bool,
+    run: Handler,
+}
+
+/// A key or a button of a scene. The fields are those of the page.
+struct SentEvent<'a> {
+    window: &'a FakeWindow,
+    input: SentInput,
+    is_repeat: bool,
+    is_stopped: Cell<bool>,
+}
+
+enum SentInput {
+    Key(ComboKeyState),
+    Pointer(PointerInput),
+}
+
+impl InputEvent for SentEvent<'_> {
+    fn input(&self) -> ComboEvent<'_> {
+        match &self.input {
+            SentInput::Key(key) => ComboEvent::Key(key),
+            SentInput::Pointer(pointer) => ComboEvent::Pointer(pointer),
+        }
+    }
+    fn is_repeat(&self) -> bool {
+        self.is_repeat
+    }
+    fn prevent_default(&self) {
+        self.window.note(json!(["prevented"]));
+    }
+    fn stop_propagation(&self) {
+        self.is_stopped.set(true);
+        self.window.note(json!(["stopped"]));
+    }
+    fn page_event(&self) -> Option<&web_sys::Event> {
+        None
+    }
+}
+
+/// What kind of event a handler was given.
+pub fn input_kind(event: &dyn InputEvent) -> InputKind {
+    match event.input() {
+        ComboEvent::Key(_) => InputKind::KeyDown,
+        ComboEvent::Pointer(pointer) if pointer.kind == PointerEventKind::Move => InputKind::PointerMove,
+        ComboEvent::Pointer(_) => InputKind::PointerDown,
+    }
+}
 
 /// The page and the main process of a scene. Nothing in it moves by itself.
 #[derive(Default)]
@@ -40,6 +99,8 @@ pub struct FakeWindow {
     work: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     calls: RefCell<Vec<(String, Outcome)>>,
     blur: Listeners,
+    pushes: Pushes,
+    inputs: Rc<RefCell<Vec<InputListener>>>,
 }
 
 /// The value with sorted keys, and without the ones that are missing.
@@ -76,6 +137,93 @@ impl Wake for Awake {
 impl FakeWindow {
     pub fn note(&self, line: Value) {
         self.lines.borrow_mut().push(plain(line));
+    }
+
+    /// What was written down in this step so far. [`Self::put_lines`] writes it again.
+    pub fn take_lines(&self) -> Vec<Value> {
+        self.lines.take()
+    }
+
+    pub fn put_lines(&self, lines: Vec<Value>) {
+        self.lines.borrow_mut().extend(lines);
+    }
+
+    /// Hears a push of the main process, by the name of the method that asks for it.
+    pub fn follow(&self, name: &str, hear: Hear) -> Subscription {
+        let (id, pushes) = (self.id(), Rc::clone(&self.pushes));
+        pushes.borrow_mut().push((id, name.to_owned(), hear));
+        Subscription::new(move || pushes.borrow_mut().retain(|(known, ..)| *known != id))
+    }
+
+    pub fn push(&self, name: &str, value: &Value) {
+        let pushes = self.pushes.borrow().clone();
+        for (_, _, hear) in pushes.iter().filter(|(_, known, _)| known == name) {
+            hear(value);
+        }
+    }
+
+    /// Sends an event down from the window to the document and up again.
+    pub fn send(&self, name: &str, fields: &Value) {
+        let kinds = [InputKind::KeyDown, InputKind::PointerDown, InputKind::PointerMove];
+        let kind = kinds.into_iter().find(|kind| kind.name() == name).unwrap();
+        let pointer = |kind| {
+            SentInput::Pointer(PointerInput {
+                kind,
+                button: read(&fields["button"]),
+                buttons: read(&fields["buttons"]),
+                is_mouse: fields["pointerType"] == "mouse",
+            })
+        };
+        let event = SentEvent {
+            window: self,
+            input: match kind {
+                InputKind::KeyDown => SentInput::Key(read(fields)),
+                InputKind::PointerDown => pointer(PointerEventKind::Down),
+                InputKind::PointerMove => pointer(PointerEventKind::Move),
+            },
+            is_repeat: fields["repeat"] == true,
+            is_stopped: Cell::new(false),
+        };
+        let (window, document) = (InputTarget::Window, InputTarget::Document);
+        for (target, first) in [
+            (window, true),
+            (document, true),
+            (document, false),
+            (window, false),
+        ] {
+            if event.is_stopped.get() {
+                return;
+            }
+            let listeners: Vec<_> = {
+                let inputs = self.inputs.borrow();
+                let hears =
+                    |known: &&InputListener| (known.target, known.kind, known.first) == (target, kind, first);
+                inputs
+                    .iter()
+                    .filter(hears)
+                    .map(|known| Rc::clone(&known.run))
+                    .collect()
+            };
+            listeners.into_iter().for_each(|run| run(&event));
+        }
+    }
+
+    pub fn note_listeners(&self) {
+        let mut names: Vec<String> = self
+            .inputs
+            .borrow()
+            .iter()
+            .map(|known| {
+                let target = match known.target {
+                    InputTarget::Window => "window",
+                    InputTarget::Document => "document",
+                };
+                let first = if known.first { " first" } else { "" };
+                format!("{target} {}{first}", known.kind.name())
+            })
+            .collect();
+        names.sort();
+        self.note(json!(["listeners", names]));
     }
 
     fn id(&self) -> TimerId {
@@ -159,6 +307,41 @@ impl Timers for FakeWindow {
 
     fn clear_timeout(&self, timer: TimerId) {
         self.timers.borrow_mut().retain(|waiting| waiting.id != timer);
+    }
+}
+
+/// A frame comes 16 ms after it was asked for.
+impl Frames for FakeWindow {
+    fn request_frame(&self, run: Box<dyn FnOnce(f64)>) {
+        let now = self.now.get() + 16.0;
+        self.set_timeout(16.0, Box::new(move || run(now)));
+    }
+}
+
+impl Spawn for FakeWindow {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        self.work.borrow_mut().push(work);
+    }
+}
+
+impl InputPage for FakeWindow {
+    fn listen(&self, target: InputTarget, kind: InputKind, first: bool, run: Handler) -> Subscription {
+        let (id, inputs) = (self.id(), Rc::clone(&self.inputs));
+        inputs.borrow_mut().push(InputListener {
+            id,
+            target,
+            kind,
+            first,
+            run,
+        });
+        Subscription::new(move || {
+            let ended = {
+                let mut inputs = inputs.borrow_mut();
+                let place = inputs.iter().position(|known| known.id == id);
+                place.map(|place| inputs.remove(place))
+            };
+            drop(ended);
+        })
     }
 }
 
@@ -246,7 +429,7 @@ impl Subscriber for Warnings {
 }
 
 /// Gives the lines written down in each step. `act` does the steps the play has of its own.
-pub fn play(window: &Rc<FakeWindow>, steps: &[Vec<Value>], act: impl Fn(&str, &[Value])) -> impl Serialize {
+pub fn play(window: &Rc<FakeWindow>, steps: &[Vec<Value>], act: impl Fn(&str, &[Value])) -> Vec<Vec<Value>> {
     WARNED.set(Some(Rc::clone(window)));
     let answers: Vec<Vec<Value>> = tracing::subscriber::with_default(Warnings, || {
         let answer = |step: &Vec<Value>| {

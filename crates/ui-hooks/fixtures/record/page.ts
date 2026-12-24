@@ -10,9 +10,16 @@ type Listener = (...values: unknown[]) => void;
 type Call = { name: string; resolve: (value: unknown) => void; reject: (error: unknown) => void };
 
 let call: (name: string, args: unknown[]) => unknown = () => undefined;
+/** Who hears what the main process pushes, by the name of the method that asks for it. */
+let pushes: Array<{ name: string; hear: Listener }> = [];
+const follow = (name: string, hear: Listener) => {
+  const known = { name, hear };
+  pushes.push(known);
+  return () => { pushes = pushes.filter((one) => one !== known); };
+};
 const group = (groupName: string) => new Proxy({}, {
   // Which window this is: the main one.
-  get: (_target, method) => (...args: unknown[]) => (method === 'getDescriptor' ? null : call(`${groupName}.${String(method)}`, args)),
+  get: (_target, method) => (...args: unknown[]) => (method === 'getDescriptor' ? null : /^on[A-Z]/.test(String(method)) ? follow(`${groupName}.${String(method)}`, args[0] as Listener) : call(`${groupName}.${String(method)}`, args)),
 });
 /** What a recording sets `platform` and `arch` to. */
 export const computer = { platform: 'win32', arch: 'x64' };
@@ -20,14 +27,26 @@ const electronAPI = new Proxy({}, {
   get: (_target, name) => (name === 'platform' || name === 'arch' ? computer[name] : group(String(name))),
 });
 
-const windowListeners = new Map<string, Set<Listener>>();
+type Target = 'window' | 'document';
+/** Who listens in the page, in the order they came. */
+let listeners: Array<{ target: Target; name: string; listener: Listener; capture: boolean }> = [];
+const eventTarget = (target: Target) => ({
+  addEventListener: (name: string, listener: Listener, capture = false) => {
+    const isKnown = listeners.some((known) => known.target === target && known.name === name && known.listener === listener && known.capture === capture);
+    if (!isKnown) listeners.push({ target, name, listener, capture });
+  },
+  removeEventListener: (name: string, listener: Listener, capture = false) => {
+    listeners = listeners.filter((known) => known.target !== target || known.name !== name || known.listener !== listener || known.capture !== capture);
+  },
+});
 Object.assign(globalThis, {
   window: globalThis,
   electronAPI,
   location: { hash: '', search: '' },
-  addEventListener: (name: string, listener: Listener) => { windowListeners.set(name, (windowListeners.get(name) ?? new Set()).add(listener)); },
-  removeEventListener: (name: string, listener: Listener) => { windowListeners.get(name)?.delete(listener); },
+  ...eventTarget('window'),
 });
+/** The document of a scene. A recording puts in it what its original reads. */
+export const page: Record<string, unknown> = { activeElement: null, querySelector: () => null };
 
 // English, read from the code as the app does when a catalog has no entry.
 i18n.setMessagesCompiler(compileMessage);
@@ -45,11 +64,20 @@ function plain(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).filter(([, member]) => member !== undefined).sort(([left], [right]) => (left < right ? -1 : 1)).map(([key, member]) => [key, plain(member)]));
 }
 
+/** What a scene has to end. What ran outside one ends when the next one starts. */
+export const endings: Array<() => void> = [];
+
 export interface Scene {
   /** Writes a line down. A step's answer is the lines written during it. */
   note: (...line: unknown[]) => void;
   /** Tells the window's own listeners of an event. */
   dispatch: (name: string) => void;
+  /** Sends an event down from the window to the document and up again, as a key or a button does. */
+  send: (name: string, fields: Record<string, unknown>) => void;
+  /** Tells who follows a push of the main process, by the name of the method. */
+  push: (name: string, ...values: unknown[]) => void;
+  /** Writes down who listens to keys and buttons. */
+  noteListeners: () => void;
 }
 /** A step: its name, then its values. Besides those a play has, every scene knows `wait`, `answer` and `fail`. */
 export type Step = [string, ...unknown[]];
@@ -66,13 +94,22 @@ export async function play(steps: Step[], start: (scene: Scene) => Record<string
   const timers = new Map<number, { at: number; run: () => void }>();
   let now = 0;
   let nextId = 0;
-  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, warn: console.warn };
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, warn: console.warn, performance: globalThis.performance };
   const note = (...line: unknown[]): void => { lines.push(plain(line)); };
-  windowListeners.clear();
+  const later = (run: () => void, delay = 0): number => { nextId += 1; timers.set(nextId, { at: now + delay, run }); return nextId; };
+  const cancel = (id: number): void => { timers.delete(id); };
+  for (const end of endings.splice(0)) end();
+  listeners = [];
+  pushes = [];
   Object.assign(globalThis, {
-    setTimeout: (run: () => void, delay = 0) => { nextId += 1; timers.set(nextId, { at: now + delay, run }); return nextId; },
-    clearTimeout: (id: number) => { timers.delete(id); },
+    setTimeout: later,
+    clearTimeout: cancel,
+    // A frame comes 16 ms after it was asked for.
+    requestAnimationFrame: (run: (time: number) => void) => later(() => run(now), 16),
+    cancelAnimationFrame: cancel,
+    document: Object.assign(page, eventTarget('document')),
   });
+  Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } });
   console.warn = () => { lines.push(['warning']); };
   call = (name, args) => {
     note('call', name, ...args);
@@ -83,8 +120,19 @@ export async function play(steps: Step[], start: (scene: Scene) => Record<string
     if (index < 0) throw new Error(`nothing waits for ${name}`);
     return waiting.splice(index, 1)[0];
   };
+  const send = (name: string, fields: Record<string, unknown>): void => {
+    let isStopped = false;
+    const event = { type: name, ...fields, preventDefault: () => note('prevented'), stopPropagation: () => { isStopped = true; note('stopped'); } };
+    for (const [target, capture] of [['window', true], ['document', true], ['document', false], ['window', false]] as const) {
+      if (isStopped) return;
+      for (const known of listeners.filter((one) => one.target === target && one.name === name && one.capture === capture)) known.listener(event);
+    }
+  };
+  const noteListeners = (): void => {
+    note('listeners', listeners.filter((known) => /^(key|pointer)/.test(known.name)).map((known) => `${known.target} ${known.name}${known.capture ? ' first' : ''}`).sort());
+  };
   try {
-    const actions = start({ note, dispatch: (name) => { for (const listener of [...windowListeners.get(name) ?? []]) listener(); } });
+    const actions = start({ note, dispatch: (name) => { for (const known of [...listeners]) if (known.target === 'window' && known.name === name) known.listener(); }, send, noteListeners, push: (name, ...values) => { for (const known of [...pushes]) if (known.name === name) known.hear(...values); } });
     const answers: unknown[] = [];
     for (const [name, ...values] of steps) {
       if (name === 'wait') {
@@ -114,7 +162,9 @@ export async function play(steps: Step[], start: (scene: Scene) => Record<string
     }
     return answers;
   } finally {
-    Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout });
+    for (const end of endings.splice(0)) end();
+    Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout, document: undefined });
+    Object.defineProperty(globalThis, 'performance', { configurable: true, value: real.performance });
     console.warn = real.warn;
     call = () => undefined;
   }
