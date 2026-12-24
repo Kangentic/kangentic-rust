@@ -9,9 +9,12 @@
 mod fakes;
 mod hooks;
 mod onboarding;
+#[path = "../../../ui-common/tests/pieces/mod.rs"]
+mod pieces;
 #[expect(dead_code, reason = "another crate's, whose tests use all of it")]
 #[path = "../../../ui-hooks/tests/recorded/play.rs"]
 mod play;
+mod popover;
 
 use kangentic_port_fixtures::Case;
 use serde::Serialize;

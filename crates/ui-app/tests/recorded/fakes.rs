@@ -6,13 +6,13 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::analytics::TrackFeatureUsed;
 use kangentic_artifact_viewer::bridge::messages::{
-    Push, board_config, config, sessions, ssh, swimlanes, task_detail_ownership, tasks,
+    Push, board_config, config, dialog, projects, sessions, ssh, swimlanes, task_detail_ownership, tasks,
 };
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
-    AppConfig, BoardProfile, ConfigPatch, ConfigSetResult, Number, OnboardingStepKey, Project, QueueSnapshot,
-    Session, Swimlane, Task,
+    AppConfig, BoardProfile, ConfigPatch, ConfigSetResult, Number, OnboardingStepKey, Project,
+    ProjectRelocateOptions, ProjectRelocateResult, QueueSnapshot, Session, Swimlane, Task,
 };
 use kangentic_ui_app::Frame;
 use kangentic_ui_app::frame::{FrameHost, FrameMemory, FramePage, FrameParts};
@@ -20,21 +20,25 @@ use kangentic_ui_helpers_board::page::{Clock, Spawn};
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_text::page::Frames;
 use kangentic_ui_hooks::input::InputKind;
+use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDragPage};
+use kangentic_ui_kit::drag::Point;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_stores::Store;
 use kangentic_ui_stores::toasts::{NewToast, Toast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::board::BoardView;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
-use kangentic_ui_stores_board::{Running, Shared, Subscription, start};
+use kangentic_ui_stores_board::{Running, SessionState, Shared, Subscription, start};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::play::{FakeWindow, read};
 
 /// What each message is called in the original, and its parameters in their order.
-const CALLS: [(&str, &str, &[&str]); 8] = [
+const CALLS: [(&str, &str, &[&str]); 10] = [
     (config::Get::NAME, "config.get", &["projectId"]),
+    (config::Set::NAME, "config.set", &["config"]),
+    (dialog::SelectFolder::NAME, "dialog.selectFolder", &[]),
     (swimlanes::List::NAME, "swimlanes.list", &["projectId"]),
     (
         board_config::GetBoardProfiles::NAME,
@@ -64,7 +68,12 @@ const CALLS: [(&str, &str, &[&str]); 8] = [
     (TrackFeatureUsed::NAME, "analytics.trackFeatureUsed", &["feature"]),
 ];
 /// The same for what the main process sends.
-const PUSHES: [(&str, &str, &[&str]); 5] = [
+const PUSHES: [(&str, &str, &[&str]); 6] = [
+    (
+        projects::OnMoveProgress::CHANNEL,
+        "projects.onMoveProgress",
+        &["progress"],
+    ),
     (
         board_config::OnPromptsChanged::CHANNEL,
         "boardConfig.onPromptsChanged",
@@ -156,7 +165,7 @@ pub fn session(fields: &Value) -> Session {
     filled(whole, &["agentSessionId"], fields)
 }
 
-fn project(fields: &Value) -> Project {
+pub fn project(fields: &Value) -> Project {
     let whole = json!({
         "id": "", "name": "", "path": "", "default_agent": "", "position": 0, "last_opened": "",
         "created_at": "",
@@ -195,7 +204,12 @@ impl CoreLink for FakeLink {
     }
 }
 
-type Listeners = Rc<RefCell<Vec<(u32, Rc<dyn Fn()>)>>>;
+type Listeners<Heard> = Rc<RefCell<Vec<(u32, Rc<dyn Fn(Heard)>)>>>;
+
+fn tell<Heard: Copy>(listeners: &Listeners<Heard>, heard: Heard) {
+    let listeners = listeners.borrow().clone();
+    listeners.iter().for_each(|(_, run)| run(heard));
+}
 
 /// The app around the hooks.
 pub struct FakeApp {
@@ -204,8 +218,11 @@ pub struct FakeApp {
     pub leaves_settings: Cell<bool>,
     toasts: Store<kangentic_ui_stores::toasts::ToastsState>,
     board: Store<kangentic_ui_stores_board::BoardState>,
+    sessions: Store<SessionState>,
     toast_number: Cell<u32>,
-    resizes: Listeners,
+    resizes: Listeners<()>,
+    moves: Listeners<Point>,
+    releases: Listeners<()>,
     last_listener: Cell<u32>,
 }
 
@@ -223,8 +240,11 @@ impl FakeApp {
             leaves_settings: Cell::default(),
             toasts: Store::default(),
             board: Store::default(),
+            sessions: Store::default(),
             toast_number: Cell::default(),
             resizes: Rc::default(),
+            moves: Rc::default(),
+            releases: Rc::default(),
             last_listener: Cell::default(),
         })
     }
@@ -238,7 +258,7 @@ impl FakeApp {
             timers: Rc::clone(&self.window) as _,
             frames: Rc::clone(&self.window) as _,
             board: self.board.clone(),
-            sessions: Store::default(),
+            sessions: self.sessions.clone(),
             configs: Store::default(),
             projects: Store::default(),
             toasts: self.toasts.clone(),
@@ -248,8 +268,23 @@ impl FakeApp {
     }
 
     pub fn resize(&self) {
-        let listeners = self.resizes.borrow().clone();
-        listeners.iter().for_each(|(_, run)| run());
+        tell(&self.resizes, ());
+    }
+
+    /// Moves the pointer anywhere in the page.
+    pub fn move_to(&self, x: f64) {
+        tell(&self.moves, Point::new(x, 0.0));
+    }
+
+    pub fn release(&self) {
+        tell(&self.releases, ());
+    }
+
+    fn listen<Heard: 'static>(&self, to: &Listeners<Heard>, run: Rc<dyn Fn(Heard)>) -> Subscription {
+        self.last_listener.set(self.last_listener.get() + 1);
+        let (id, listeners) = (self.last_listener.get(), Rc::clone(to));
+        listeners.borrow_mut().push((id, run));
+        Subscription::new(move || listeners.borrow_mut().retain(|(known, _)| *known != id))
     }
 
     /// Sends what the main process sends, to who hears it.
@@ -280,10 +315,29 @@ impl Pushes for FakeApp {
 
 impl FramePage for FakeApp {
     fn on_resize(&self, run: Box<dyn Fn()>) -> Subscription {
-        self.last_listener.set(self.last_listener.get() + 1);
-        let (id, listeners) = (self.last_listener.get(), Rc::clone(&self.resizes));
-        listeners.borrow_mut().push((id, run.into()));
-        Subscription::new(move || listeners.borrow_mut().retain(|(known, _)| *known != id))
+        self.listen(&self.resizes, Rc::new(move |()| run()))
+    }
+
+    fn set_body_cursor(&self, cursor: PanelCursor) {
+        self.set_body_style("cursor", cursor.css());
+    }
+
+    fn resize_terminals(&self) {
+        self.window.note(json!(["sends", "terminal-panel-resize"]));
+    }
+}
+
+impl PanelDragPage for FakeApp {
+    fn set_body_style(&self, name: &str, value: &str) {
+        self.window.note(json!(["style", name, value]));
+    }
+
+    fn on_mouse_move(&self, run: Box<dyn Fn(Point)>) -> Subscription {
+        self.listen(&self.moves, run.into())
+    }
+
+    fn on_mouse_up(&self, run: Box<dyn Fn()>) -> Subscription {
+        self.listen(&self.releases, Rc::new(move |()| run()))
     }
 }
 
@@ -345,6 +399,28 @@ impl FrameHost for FakeApp {
         self.window.note(json!(["loadHosts"]));
     }
 
+    fn relocate_project(
+        &self,
+        id: &str,
+        new_path: &str,
+        options: ProjectRelocateOptions,
+    ) -> Running<Result<ProjectRelocateResult, CaughtError>> {
+        let arguments = [json!(id), json!(new_path), json!(options)];
+        let moved = self.window.call::<Value>("test.relocateProject", &arguments);
+        let moved = async move {
+            moved.await.map(|result| ProjectRelocateResult {
+                project: project(&result["project"]),
+                warnings: read(&result["warnings"]),
+            })
+        };
+        start(|rest| FrameHost::spawn(self, rest), moved)
+    }
+
+    fn set_divider_ratio(&self, task_id: &str, ratio: f64) {
+        self.window.note(json!(["ratio", task_id, Number::new(ratio)]));
+        lay_ratios(&self.sessions, &json!({ task_id: ratio }));
+    }
+
     fn focus_top_board_terminal(&self) {
         let window = Rc::clone(&self.window);
         self.window.request_frame(Box::new(move |_| {
@@ -356,6 +432,11 @@ impl FrameHost for FakeApp {
 fn rows<T: PartialEq + 'static>(values: &Value, make: impl Fn(&Value) -> T) -> Vec<Shared<T>> {
     let values = values.as_array().unwrap();
     values.iter().map(|value| Shared::new(make(value))).collect()
+}
+
+fn lay_ratios(sessions: &Store<SessionState>, patch: &Value) {
+    let ratios = laid_over(&*sessions.get().divider_ratio, patch);
+    sessions.set(|state| state.divider_ratio = Shared::new(ratios));
 }
 
 /// Lays `patch` over what a store has. The names are those of the original's state.
@@ -378,6 +459,7 @@ pub fn lay(frame: &Frame, store: &str, patch: &Value) {
                     .sessions
                     .set(|state| state.session_activity = Shared::new(read(value)));
             }
+            ("sessions", "dividerRatio") => lay_ratios(&frame.sessions, value),
             ("projects", "currentProject") => {
                 frame
                     .projects

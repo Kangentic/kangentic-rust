@@ -5,35 +5,47 @@ use std::rc::Rc;
 use std::task::Poll;
 
 use dioxus::core::NoOpMutations;
+use dioxus::html::{HasKeyboardData, ModifiersInteraction};
 use dioxus::prelude::*;
-use kangentic_shared_types::Task;
+use kangentic_shared_types::{AppConfig, AppConfigSidebar, Number, Project, Task};
 use kangentic_ui_app::hooks::use_now::use_now;
 use kangentic_ui_app::hooks::use_onboarding_progress::use_onboarding_progress;
 use kangentic_ui_app::hooks::use_pr_checks::use_pr_checks;
 use kangentic_ui_app::hooks::use_project_board_prompts::{
     use_project_board_prompt_files, use_project_board_prompts,
 };
+use kangentic_ui_app::hooks::use_project_relocation::{OnRelocated, ProjectMover, use_project_relocation};
 use kangentic_ui_app::hooks::use_prompt_sender::{PromptSender, use_prompt_sender};
 use kangentic_ui_app::hooks::use_queue_place::{HeldQueuePlace, use_queue_place};
 use kangentic_ui_app::hooks::use_remote_detail_owners_sync::use_remote_detail_owners_sync;
 use kangentic_ui_app::hooks::use_search_palette::{SearchPalette, use_search_palette};
+use kangentic_ui_app::hooks::use_sidebar_resize::{SidebarResize, use_sidebar_resize};
 use kangentic_ui_app::hooks::use_spinner_wait::use_spinner_wait;
 use kangentic_ui_app::hooks::use_ssh_hosts_sync::use_ssh_hosts_sync;
+use kangentic_ui_app::hooks::use_suggestion_menu::use_suggestion_menu;
 use kangentic_ui_app::hooks::use_task_board_facts::use_task_board_facts;
+use kangentic_ui_app::hooks::use_task_split_resize::{SplitDrag, use_task_split_resize};
 use kangentic_ui_app::hooks::use_update_toasts::use_update_toasts;
 use kangentic_ui_app::hooks::use_value_pulse::{PulseLook, PulsedElement, ValuePulse};
 use kangentic_ui_app::hooks::use_view_toggle::use_view_toggle;
 use kangentic_ui_app::hooks::use_window_resizing::{RESIZE_SETTLE_MS, use_window_resizing};
 use kangentic_ui_app::hooks::use_workflow_agent_working::use_workflow_agent_working;
 use kangentic_ui_app::{Frame, use_frame};
+use kangentic_ui_common::outside::{
+    Outside, SuggestionMenuOptions, SuggestionMenuState, use_outside_provider,
+};
+use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_helpers_board::page::Spawn;
+use kangentic_ui_hooks::panel_drag::{PanelDrag, PanelDragPage, follow_panel_drag};
 use kangentic_ui_hooks::reactive::{Live, use_effect_with, use_live, use_store};
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
-use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_kit::link::use_core_provider;
+use kangentic_ui_stores_board::{Shared, Subscription};
 use serde_json::{Value, json};
 
 use crate::check;
-use crate::fakes::{FakeApp, lay, task};
+use crate::fakes::{FakeApp, lay, project, task};
+use crate::pieces::pieces;
 use crate::play::{FakeWindow, play};
 
 /// What a step does with what a hook gave.
@@ -44,6 +56,59 @@ struct Given {
     palette: RefCell<Option<SearchPalette>>,
     takes_plain_find: Cell<bool>,
     element: RefCell<Option<NotedElement>>,
+    sidebar: RefCell<Option<SidebarResize>>,
+    split: RefCell<Option<SplitDrag>>,
+    menu: RefCell<Option<SuggestionMenuState>>,
+    mover: RefCell<Option<ProjectMover>>,
+}
+
+struct Nothing;
+impl Outside for Nothing {}
+
+struct PressedKey(Key);
+
+impl ModifiersInteraction for PressedKey {
+    fn modifiers(&self) -> Modifiers {
+        Modifiers::empty()
+    }
+}
+
+impl HasKeyboardData for PressedKey {
+    fn key(&self) -> Key {
+        self.0.clone()
+    }
+    fn code(&self) -> Code {
+        Code::Unidentified
+    }
+    fn location(&self) -> Location {
+        Location::Standard
+    }
+    fn is_auto_repeating(&self) -> bool {
+        false
+    }
+    fn is_composing(&self) -> bool {
+        false
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// Hands a key to the menu, and writes down what it did with it.
+fn send_menu_key(window: &FakeWindow, menu: &SuggestionMenuState, key: &str) {
+    let data = Rc::new(KeyboardData::new(PressedKey(key.parse().unwrap())));
+    let event = KeyboardEvent::new(data, true);
+    let took = menu.handle_menu_key.call(event.clone());
+    // The original says no to the event before it does anything else.
+    let did = window.take_lines();
+    if !event.default_action_enabled() {
+        window.note(json!(["prevented"]));
+    }
+    if !event.propagates() {
+        window.note(json!(["stopped"]));
+    }
+    window.put_lines(did);
+    window.note(json!(["takes", took]));
 }
 
 #[derive(Clone)]
@@ -75,6 +140,9 @@ fn Probed() -> Element {
     let text = |name: &str| props[name].as_str().map(str::to_owned);
     let number = |name: &str| props[name].as_u64().map(|number| u32::try_from(number).unwrap());
     let frame = use_frame();
+    use_outside_provider(|| Rc::new(Nothing));
+    use_core_provider(|| frame.core.clone());
+    let mut shown = None;
     let result = match probe.name.as_str() {
         "now" => {
             let started_at = HELD_AT;
@@ -109,6 +177,13 @@ fn Probed() -> Element {
             Some(HeldQueuePlace::Global { position, total, .. }) => json!(["global", position, total]),
             None => Value::Null,
         },
+        "relocation" => {
+            let relocated = on_relocated(&probe.window);
+            let relocation = use_project_relocation(Some(relocated));
+            probe.given.mover.replace(Some(relocation.mover));
+            shown = Some(relocation.relocation_dialog);
+            Value::Null
+        }
         "remoteOwners" => {
             use_remote_detail_owners_sync();
             json!(*use_store(&frame.sessions, |state| state
@@ -125,7 +200,45 @@ fn Probed() -> Element {
             probe.given.palette.replace(Some(palette));
             json!(is_open)
         }
+        "sidebar" => {
+            let config = AppConfig {
+                sidebar_visible: props["visible"] == true,
+                sidebar: AppConfigSidebar {
+                    width: number("width").unwrap().into(),
+                },
+                ..AppConfig::default()
+            };
+            let sidebar = use_sidebar_resize(&config);
+            let width = Number::new(sidebar.width);
+            let result = json!([sidebar.open, width, sidebar.is_resizing, sidebar.ready]);
+            probe.given.sidebar.replace(Some(sidebar));
+            result
+        }
         "spinnerWait" => json!(use_spinner_wait()),
+        "split" => {
+            let split = use_task_split_resize(&text("task").unwrap(), &use_element_ref());
+            probe.given.split.replace(Some(split.drag));
+            json!([Number::new(split.ratio), split.is_resizing])
+        }
+        "suggestions" => {
+            let (chooses, dismisses, reopens) = (
+                Rc::clone(&probe.window),
+                Rc::clone(&probe.window),
+                Rc::clone(&probe.window),
+            );
+            let menu = use_suggestion_menu(SuggestionMenuOptions {
+                anchor: use_element_ref(),
+                item_count: number("items").unwrap() as usize,
+                open: props["open"] == true,
+                onchoose: use_callback(move |index: usize| chooses.note(json!(["chooses", index]))),
+                ondismiss: use_callback(move |()| dismisses.note(json!(["dismisses"]))),
+                onreopen: use_callback(move |()| reopens.note(json!(["reopens"]))),
+            });
+            // The original has -1 for none.
+            let highlight = menu.highlight.map_or(json!(-1), |index| json!(index));
+            probe.given.menu.replace(Some(menu));
+            highlight
+        }
         "sshHosts" => {
             use_ssh_hosts_sync();
             Value::Null
@@ -179,7 +292,12 @@ fn Probed() -> Element {
         other => unreachable!("no hook {other}"),
     };
     probe.result.replace(result);
-    rsx! {}
+    rsx! { {shown} }
+}
+
+fn on_relocated(window: &Rc<FakeWindow>) -> OnRelocated {
+    let window = Rc::clone(window);
+    Rc::new(move |moved: &Project| window.note(json!(["relocated", moved.id, moved.path])))
 }
 
 /// The time a scene starts at.
@@ -188,6 +306,7 @@ const HELD_AT: i64 = 1_791_115_200_000;
 /// A component on the page. Dropping it takes it away.
 struct Mounted {
     probe: Probe,
+    dom: Rc<RefCell<Option<VirtualDom>>>,
     _page: Subscription,
 }
 
@@ -223,8 +342,19 @@ fn mount(app: &Rc<FakeApp>, frame: &Frame, given: &Rc<Given>, name: &str, props:
         None => Poll::Ready(()),
     });
     Spawn::spawn(&*app.window, Box::pin(draws));
-    let page = Subscription::new(move || drop(dom.take()));
-    Mounted { probe, _page: page }
+    let leaves = Rc::clone(&dom);
+    let page = Subscription::new(move || drop(leaves.take()));
+    Mounted {
+        probe,
+        dom,
+        _page: page,
+    }
+}
+
+/// Takes a press on an edge. The press itself is the thin part, which only a browser has.
+fn drag(app: &Rc<FakeApp>, drag: PanelDrag) {
+    app.window.note(json!(["prevented"]));
+    follow_panel_drag(&(Rc::clone(app) as Rc<dyn PanelDragPage>), drag);
 }
 
 #[test]
@@ -254,6 +384,54 @@ fn hooks_do_what_the_original_did() {
                 "result" => {
                     let result = mounted.borrow().last().unwrap().probe.result.borrow().clone();
                     app.window.note(json!(["result", result]));
+                }
+                "dialog" => {
+                    let mounted = mounted.borrow();
+                    let dom = mounted.last().unwrap().dom.borrow();
+                    let html = dioxus_ssr::render(dom.as_ref().unwrap());
+                    app.window.note(json!(["dialog", pieces(&html)]));
+                }
+                "request" => {
+                    let mover = given.mover.borrow().clone().unwrap();
+                    mover.request_move(Shared::new(project(&values[0])));
+                }
+                "question" => {
+                    let mover = given.mover.borrow().clone().unwrap();
+                    if text(0) == "onConfirm" {
+                        mover.confirm(Some(on_relocated(&app.window)));
+                    } else {
+                        mover.cancel();
+                    }
+                }
+                "press" => {
+                    let sidebar = given.sidebar.borrow().clone();
+                    if let Some(sidebar) = sidebar {
+                        drag(&app, sidebar.edge.begin(values[0].as_f64().unwrap()));
+                        return;
+                    }
+                    let props = mounted.borrow().last().unwrap().probe.props.get();
+                    let place = props.0["place"].clone();
+                    if place.is_object() {
+                        let split = given.split.borrow().clone().unwrap();
+                        let at = move |name: &str| place[name].as_f64().unwrap();
+                        let measure = move || (at("left"), at("width"));
+                        drag(&app, split.begin(props.0["task"].as_str().unwrap(), measure));
+                    }
+                }
+                "move" => app.move_to(values[0].as_f64().unwrap()),
+                "up" => app.release(),
+                "toggle" => {
+                    let sidebar = given.sidebar.borrow().clone().unwrap();
+                    sidebar.toggle.call(());
+                }
+                "menuKey" => {
+                    let menu = given.menu.borrow().clone().unwrap();
+                    send_menu_key(&app.window, &menu, text(0));
+                }
+                "highlight" => {
+                    let menu = given.menu.borrow().clone().unwrap();
+                    let index = values[0].as_u64().map(|index| usize::try_from(index).unwrap());
+                    menu.set_highlight.call(index);
                 }
                 "unmount" => drop(mounted.borrow_mut().remove(0)),
                 "lay" => lay(&frame, text(0), &values[1]),

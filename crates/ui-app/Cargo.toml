@@ -10,15 +10,20 @@ publish.workspace = true
 sources = [
     "src/renderer/hooks/useNow.ts",
     "src/renderer/hooks/useOnboardingProgress.ts",
+    "src/renderer/hooks/usePopoverPosition.ts",
     "src/renderer/hooks/usePrChecks.ts",
     "src/renderer/hooks/useProjectBoardPrompts.ts",
+    "src/renderer/hooks/useProjectRelocation.tsx",
     "src/renderer/hooks/usePromptSender.ts",
     "src/renderer/hooks/useQueuePlace.ts",
     "src/renderer/hooks/useRemoteDetailOwnersSync.ts",
     "src/renderer/hooks/useSearchPalette.ts",
+    "src/renderer/hooks/useSidebarResize.ts",
     "src/renderer/hooks/useSpinnerWait.ts",
     "src/renderer/hooks/useSshHostsSync.ts",
+    "src/renderer/hooks/useSuggestionMenu.ts",
     "src/renderer/hooks/useTaskBoardFacts.ts",
+    "src/renderer/hooks/useTaskSplitResize.ts",
     "src/renderer/hooks/useUpdateToasts.ts",
     "src/renderer/hooks/useValuePulse.ts",
     "src/renderer/hooks/useViewToggle.ts",
@@ -57,5 +62,6 @@ workspace = true
 features = ["Document", "DomTokenList", "Element", "Event", "EventTarget", "HtmlElement", "Window"]
 
 [dev-dependencies]
+dioxus-ssr.workspace = true
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true

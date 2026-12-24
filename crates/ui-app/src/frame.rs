@@ -9,9 +9,10 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{ConfigPatch, ConfigSetResult};
+use kangentic_shared_types::{ConfigPatch, ConfigSetResult, ProjectRelocateOptions, ProjectRelocateResult};
 use kangentic_ui_helpers_text::page::{Frames, Timers};
 use kangentic_ui_helpers_text::spinner_wait::SpinnerWaits;
+use kangentic_ui_hooks::panel_drag::PanelCursor;
 use kangentic_ui_hooks::reactive::Live;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::config::ConfigState;
@@ -44,14 +45,27 @@ pub trait FrameHost {
     fn leave_settings(&self) -> bool;
     /// `useSshStore().loadHosts`, whose failure the store keeps.
     fn load_ssh_hosts(&self);
+    /// `useProjectStore().relocateProject`
+    fn relocate_project(
+        &self,
+        id: &str,
+        new_path: &str,
+        options: ProjectRelocateOptions,
+    ) -> Running<Result<ProjectRelocateResult, CaughtError>>;
+    /// `useSessionStore().setDividerRatio`
+    fn set_divider_ratio(&self, task_id: &str, ratio: f64);
     /// `focusTopBoardTerminal`
     fn focus_top_board_terminal(&self);
 }
 
-/// What the browser tells these hooks.
+/// The page around these hooks.
 pub trait FramePage {
     /// Calls `run` each time the window has another size, until what comes back is dropped.
     fn on_resize(&self, run: Box<dyn Fn()>) -> Subscription;
+    /// How the pointer looks everywhere. The end of a panel's drag takes it away.
+    fn set_body_cursor(&self, cursor: PanelCursor);
+    /// Sends `terminal-panel-resize` to the page: every terminal takes the size of its pane.
+    fn resize_terminals(&self);
 }
 
 /// What the original kept in variables of its modules, for as long as the window lives.
@@ -145,6 +159,13 @@ impl Frame {
             }
         }));
         ends
+    }
+
+    /// Fits every terminal to its pane once the page has drawn what changed.
+    pub(crate) fn resize_terminals_on_next_frame(&self) {
+        let page = Rc::clone(&self.page);
+        self.frames
+            .request_frame(Box::new(move |_| page.resize_terminals()));
     }
 }
 

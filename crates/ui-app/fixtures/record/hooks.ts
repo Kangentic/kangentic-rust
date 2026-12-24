@@ -2,19 +2,28 @@
 //
 // A scene starts with the name of a hook, its props and the steps. `result` writes down what the hook gave when it
 // was drawn last. What a step gives a store is laid over what the store has.
+import { i18n } from '@lingui/core';
+import { LinguiContext } from '@lingui/react';
+import { createElement, Fragment, type ReactElement } from 'react';
+import { drawn } from '../../../../scripts/port-record-page';
 import { page, play, replaceGlobals, type Scene, type Step } from '../../../ui-hooks/fixtures/record/page';
 import { mount } from '../../../ui-hooks/fixtures/record/hooks';
+import { pieces } from '../../../ui-windows/fixtures/record/pieces';
 import { useNow } from '../../../../src/renderer/hooks/useNow';
 import { useOnboardingProgress } from '../../../../src/renderer/hooks/useOnboardingProgress';
 import { usePrChecks } from '../../../../src/renderer/hooks/usePrChecks';
 import { useProjectBoardPromptFiles, useProjectBoardPrompts } from '../../../../src/renderer/hooks/useProjectBoardPrompts';
+import { useProjectRelocation } from '../../../../src/renderer/hooks/useProjectRelocation';
 import { usePromptSender } from '../../../../src/renderer/hooks/usePromptSender';
 import { useQueuePlace } from '../../../../src/renderer/hooks/useQueuePlace';
 import { useRemoteDetailOwnersSync } from '../../../../src/renderer/hooks/useRemoteDetailOwnersSync';
 import { useSearchPalette } from '../../../../src/renderer/hooks/useSearchPalette';
+import { useSidebarResize } from '../../../../src/renderer/hooks/useSidebarResize';
 import { useSpinnerWait } from '../../../../src/renderer/hooks/useSpinnerWait';
 import { useSshHostsSync } from '../../../../src/renderer/hooks/useSshHostsSync';
+import { useSuggestionMenu } from '../../../../src/renderer/hooks/useSuggestionMenu';
 import { useTaskBoardFacts } from '../../../../src/renderer/hooks/useTaskBoardFacts';
+import { useTaskSplitResize } from '../../../../src/renderer/hooks/useTaskSplitResize';
 import { useUpdateToasts } from '../../../../src/renderer/hooks/useUpdateToasts';
 import { useValuePulse } from '../../../../src/renderer/hooks/useValuePulse';
 import { useViewToggle } from '../../../../src/renderer/hooks/useViewToggle';
@@ -28,7 +37,7 @@ import { useSshStore } from '../../../../src/renderer/stores/ssh-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { useUpdaterStore } from '../../../../src/renderer/stores/updater-store';
 import { setRendererFailureSink, resetRendererFailureReports } from '../../../../src/renderer/utils/renderer-failure';
-import type { Task } from '../../../../src/shared/types';
+import type { AppConfig, Project, Task } from '../../../../src/shared/types';
 
 type Fields = Record<string, unknown>;
 type Store = { getState: () => object; setState: (state: object, replace?: boolean) => void };
@@ -64,6 +73,12 @@ let palette: ReturnType<typeof useSearchPalette> | undefined;
 let takesPlainFind = false;
 let note: Scene['note'] = () => undefined;
 let pulsed: ReturnType<typeof useValuePulse> | undefined;
+let sidebar: ReturnType<typeof useSidebarResize> | undefined;
+let split: ReturnType<typeof useTaskSplitResize> | undefined;
+let menu: ReturnType<typeof useSuggestionMenu> | undefined;
+let relocation: ReturnType<typeof useProjectRelocation> | undefined;
+const container: { current: HTMLDivElement | null } = { current: null };
+const nowhere = { current: null };
 
 // Each gives what `result` writes down.
 const hooks: Record<string, (props: Fields) => unknown> = {
@@ -80,13 +95,33 @@ const hooks: Record<string, (props: Fields) => unknown> = {
     const place = useQueuePlace(session as string | null);
     return place && [place.kind, place.position, place.total];
   },
+  relocation: () => {
+    relocation = useProjectRelocation((moved) => { note('relocated', moved.id, moved.path); });
+    return null;
+  },
   remoteOwners: () => { useRemoteDetailOwnersSync(); return useSessionStore((state) => state.remoteDetailTaskIds); },
   searchPalette: () => {
     palette = useSearchPalette({ onPlainFindKey: () => { note('plainFind'); return takesPlainFind; } });
     return palette.isOpen;
   },
+  sidebar: ({ visible, width }) => {
+    sidebar = useSidebarResize({ sidebarVisible: visible, sidebar: { width } } as AppConfig);
+    return [sidebar.open, sidebar.width, sidebar.isResizing, sidebar.ready];
+  },
   spinnerWait: () => useSpinnerWait(),
+  split: ({ task, place }) => {
+    container.current = place ? { getBoundingClientRect: () => place } as HTMLDivElement : null;
+    split = useTaskSplitResize(task as string, container);
+    return [split.ratio, split.isResizing];
+  },
   sshHosts: () => { useSshHostsSync(); return null; },
+  suggestions: ({ items, open }) => {
+    menu = useSuggestionMenu({
+      anchorRef: nowhere, itemCount: items as number, open: open as boolean,
+      onChoose: (index) => note('chooses', index), onDismiss: () => note('dismisses'), onReopen: () => note('reopens'),
+    });
+    return menu.highlight;
+  },
   taskBoardFacts: ({ project }) => {
     const facts = useTaskBoardFacts(project as string | null);
     return { ...facts, project: idOf(facts.project), todoLane: idOf(facts.todoLane), boardProfiles: facts.boardProfiles.map((profile) => profile.id) };
@@ -109,11 +144,14 @@ function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]
     const main = (window as unknown as { electronAPI: Record<string, Record<string, (...values: unknown[]) => Promise<unknown>>> }).electronAPI;
     note = scene.note;
     startedAt = Date.now();
-    replaceGlobals({ HTMLElement: FakeHtmlElement, ...intervals });
+    replaceGlobals({ HTMLElement: FakeHtmlElement, ...intervals, dispatchEvent: (event: Event) => { scene.note('sends', event.type); return true; } });
+    page.body = { style: new Proxy({}, { set: (_target, property, value) => { scene.note('style', property === 'userSelect' ? 'user-select' : property, value); return true; } }) };
+    (LinguiContext as unknown as { _currentValue: unknown })._currentValue = { i18n, _: i18n._.bind(i18n) };
     for (const [store, state] of usual) stores[store].setState(state, true);
     resetRendererFailureReports();
     setRendererFailureSink((_error, tags) => { scene.note('failure', tags.area, tags.op); });
     takesPlainFind = false;
+    [sidebar, split, menu, relocation] = [undefined, undefined, undefined, undefined];
     let leaves = false;
     let toastNumber = 0;
     const shown = new Map<string, Toast>();
@@ -121,6 +159,13 @@ function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]
     stores.config.setState({
       updateConfig: (patch: object) => main.test.updateConfig(patch),
       leaveSettings: () => { scene.note('leaveSettings'); return leaves; },
+    });
+    stores.projects.setState({ relocateProject: (...values: unknown[]) => main.test.relocateProject(...values) });
+    stores.sessions.setState({
+      setDividerRatio: (task: string, ratio: number) => {
+        scene.note('ratio', task, ratio);
+        useSessionStore.setState((state) => ({ dividerRatio: { ...state.dividerRatio, [task]: ratio } }));
+      },
     });
     stores.toasts.setState({
       addToast: (toast: Toast) => {
@@ -149,6 +194,19 @@ function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]
       mount: (props: Fields = first) => { more(props); },
       props: (props: Fields) => { last().update(props); },
       result: () => { scene.note('result', last().result()); },
+      // The dialog and the card, as they are drawn first.
+      dialog: () => { scene.note('dialog', pieces(drawn(createElement(Fragment, null, relocation?.relocationDialog)))); },
+      request: (one: Fields) => { void relocation?.requestMove(one as unknown as Project).catch(() => undefined); },
+      question: (answer: 'onConfirm' | 'onCancel') => {
+        const [question] = (relocation?.relocationDialog as ReactElement<{ children: Array<ReactElement<Record<string, (value?: boolean) => void>>> }>).props.children;
+        question.props[answer](false);
+      },
+      press: (clientX: number) => { (sidebar ?? split)?.onResizeStart({ clientX, clientY: 0, preventDefault: () => scene.note('prevented') } as never); },
+      move: (clientX: number) => { scene.send('mousemove', { clientX, clientY: 0 }); },
+      up: () => { scene.send('mouseup', {}); },
+      toggle: () => { sidebar?.toggle(); },
+      menuKey: (key: string) => { scene.note('takes', menu?.handleMenuKey({ key, preventDefault: () => scene.note('prevented'), stopPropagation: () => scene.note('stopped') } as never)); },
+      highlight: (index: number) => { menu?.setHighlight(index); },
       unmount: () => { mounted.shift()?.unmount(); },
       lay,
       push: (method: string, ...values: unknown[]) => { scene.push(method, ...values); },
@@ -180,6 +238,11 @@ const queued = (sessionId: string | null, id = `task-${sessionId}`): Fields => (
 const own = (id: string, name: string): Fields => ({ id, name, message: 'Do it' });
 const ready = (version: string, phase = 'ready'): Fields => ({ status: { phase, version, passwordRequired: false, supported: true } });
 const result: Step = ['result'];
+const dialog: Step = ['dialog'];
+/** Moves the pointer there, one after the other, with a look at each. */
+const moves = (...all: number[]): Step[] => all.flatMap((at): Step[] => [['move', at], result]);
+const moving = project('p', { name: 'Port "one"', path: 'C:\\code\\one\\' });
+const progress = (projectId: string, phase: string, copiedEntries: number, totalEntries: number): Step => ['push', 'projects.onMoveProgress', { projectId, phase, copiedEntries, totalEntries }];
 const wait = (milliseconds: number): Step => ['wait', milliseconds];
 const go: Step = ['mount'];
 
@@ -289,6 +352,38 @@ const inputs: Array<[string, Fields, Step[]]> = [
     ['landing'], ['lay', 'updater', { pageOpen: false }], wait(16), ['landing'], ['fail', 'test.updateConfig', 'disk full'], ['toasts'],
   ]],
   ['updateToasts', {}, [['lay', 'config', { loading: false }], ['lay', 'updater', { landing: true, pageOpen: false, ...ready('3.1.0', 'downloading') }], go, wait(16), ['landing'], ['lay', 'updater', ready('')], ['toasts']]],
+  // The sidebar: dragged, folded, opened again, and pressed with no drag.
+  ['sidebar', { visible: true, width: 300 }, [go, result, wait(16), result, ['press', 300], ...moves(304, 305, 260, 200, 150, 99, 60, 120, 390, 500), ['up'], result, wait(16), ['toggle'], result, ['toggle'], result]],
+  ['sidebar', { visible: true, width: 250 }, [go, ['press', 250], ['move', 253], ['up'], result, wait(16), ['press', 250], ...moves(100, 20, 10), ['up'], result, wait(16), ['toggle'], result, ['toggle'], ['toggle'], result]],
+  ['sidebar', { visible: false, width: 320 }, [go, result, ['press', 0], ...moves(3, 40, 99, 100, 180, 230), ['up'], result, wait(16)]],
+  ['sidebar', { visible: false, width: 320 }, [go, ['press', 0], ...moves(40), ['up'], result, ['toggle'], result]],
+  ['sidebar', { visible: false, width: 120 }, [go, result, ['toggle'], result, ['props', { visible: true, width: 240 }], result, ['props', { visible: false, width: 240 }], result,
+    ['props', { visible: true, width: 199 }], result, ['props', { visible: true, width: 401 }], result, ['props', { visible: true, width: 200 }], result, ['props', { visible: true, width: 400 }], result,
+    ['press', 400], ...moves(350), ['props', { visible: true, width: 400 }], result, ['props', { visible: true, width: 220 }], result, ['up'], result, ['unmount'], wait(16),
+  ]],
+  ['split', { task: 't', place: { left: 100, width: 1000 } }, [go, result, ['press', 600], result, ...moves(700, 100, 50, 1090, 2000, 812), ['up'], result, wait(16),
+    ['lay', 'sessions', { dividerRatio: { t: 0.3, u: 0.6 } }], result, ['press', 400], result, ['up'], result, ['press', 400], ['lay', 'sessions', { dividerRatio: { t: 0.4 } }], result, ...moves(650), ['up'], result,
+    ['props', { task: 'u', place: { left: 0, width: 0 } }], result, ['press', 10], ...moves(500), ['up'], result, ['props', { task: 'u', place: null }], ['press', 10], result,
+  ]],
+  ['suggestions', { items: 3, open: true }, [go, result, ['menuKey', 'Enter'], ['menuKey', 'ArrowUp'], result, ['menuKey', 'ArrowDown'], result, ['menuKey', 'ArrowDown'], ['menuKey', 'ArrowDown'], result, ['menuKey', 'ArrowUp'], result, ['menuKey', 'a'], ['menuKey', 'Tab'], result,
+    ['menuKey', 'Enter'], result, ['highlight', 2], result, ['props', { items: 2, open: true }], result, ['menuKey', 'Enter'], result, ['menuKey', 'Escape'], result,
+    ['props', { items: 2, open: false }], ['menuKey', 'Escape'], ['menuKey', 'ArrowDown'], result, ['menuKey', 'Enter'], result, ['props', { items: 0, open: true }], ['menuKey', 'ArrowDown'], ['menuKey', 'ArrowUp'], ['menuKey', 'Enter'], result, ['menuKey', 'Escape'], result,
+  ]],
+  ['relocation', {}, [go, dialog, ['request', moving], ['answer', 'dialog.selectFolder', null], dialog, ['request', moving], ['answer', 'dialog.selectFolder', ''], dialog,
+    ['request', moving], ['fail', 'dialog.selectFolder', 'no dialog'], dialog, ['request', moving], ['answer', 'dialog.selectFolder', 'D:\\'], dialog, ['question', 'onCancel'], dialog,
+    ['request', moving], ['answer', 'dialog.selectFolder', 'D:\\new'], ['lay', 'board', { tasks: [{ id: 'task-one', title: 'Write <it> down' }] }],
+    ['lay', 'sessions', { sessions: [
+      { id: '1', projectId: 'p', status: 'running', taskId: 'task-one' }, { id: '2', projectId: 'p', status: 'queued', taskId: 'task-without-a-row' }, { id: '3', projectId: 'p', status: 'exited', taskId: 'task-one' },
+      { id: '4', projectId: 'q', status: 'running', taskId: 'task-one' }, { id: '5', projectId: 'p', status: 'running', taskId: 'x', workflowId: 'w', transient: true }, { id: '6', projectId: 'p', status: 'running', taskId: 'x', transient: true },
+      { id: '7', projectId: 'p', status: 'running', taskId: 'task-one', designAgentFor: 'task-one', transient: true }, { id: '8', projectId: 'p', status: 'suspended', taskId: 'task-one' },
+      { id: '9', projectId: 'p', status: 'running', taskId: 'x', shellFor: { kind: 'command-terminal', slot: 'a' }, transient: true },
+    ] }], dialog,
+    ['question', 'onConfirm'], dialog, progress('q', 'copying', 1, 2), dialog, progress('p', 'moving', 0, 0), dialog, progress('p', 'copying', 1234, 20000), dialog,
+    ['answer', 'test.relocateProject', { project: project('p', { name: 'Port "one"', path: 'D:\\new\\one' }), warnings: [] }], dialog, progress('p', 'copying', 3, 4), dialog,
+    ['request', project('p', { name: 'one', path: '/home/dev/one' })], ['answer', 'dialog.selectFolder', '/srv/'], dialog, ['question', 'onConfirm'], ['answer', 'test.relocateProject', { project: project('p', { name: 'one', path: '/srv/one' }), warnings: ['source-delete-failed'] }], dialog,
+    ['request', project('p', { name: 'one', path: '/' })], ['answer', 'dialog.selectFolder', '/srv'], dialog, ['question', 'onConfirm'], progress('p', 'copying', 5, 9), ['fail', 'test.relocateProject', "Error invoking remote method 'project:relocate': Error: The folder is in use"], dialog,
+    ['request', moving], ['answer', 'dialog.selectFolder', 'E:/'], ['question', 'onConfirm'], ['unmount'], ['answer', 'test.relocateProject', { project: project('p', { name: 'one', path: 'E:/one' }), warnings: [] }],
+  ]],
 ];
 
 export default { hooks: { call: playHook, inputs } };
