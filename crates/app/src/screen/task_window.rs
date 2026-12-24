@@ -1,4 +1,4 @@
-//! The window of one task: its fields and its terminal. `ui-task-detail` ports the real one.
+//! The window of one task: its fields and its terminal. `ui-task-window` ports the real one.
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;

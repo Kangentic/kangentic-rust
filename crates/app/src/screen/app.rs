@@ -6,6 +6,7 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_ui_backlog::linear::LinearScreens;
 use kangentic_ui_backlog::stores::BacklogStores;
 use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
 use kangentic_ui_board::browser_page::{BrowserFocus, BrowserMicrotasks};
@@ -45,6 +46,8 @@ use kangentic_ui_stores::workflows::Workflows;
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, show_store};
 use kangentic_ui_stores_board::{Board, BoardState, Sessions, Store};
+use kangentic_ui_task_detail::linear::linear_setup_dialog::LinearSetupDialog;
+use kangentic_ui_task_detail::linear::linear_team_picker::LinearTeamPicker;
 
 use super::keyboard::FocusWay;
 use super::others::Others;
@@ -267,5 +270,9 @@ pub fn use_app_provider(connect: impl FnOnce() -> Core) -> App {
     use_context_provider(|| app.add_project.clone());
     use_dialogs_app_provider(|| app.dialogs.clone());
     use_context_provider(|| app.backlog.clone());
+    use_context_provider(|| LinearScreens {
+        setup_dialog: LinearSetupDialog,
+        team_picker: LinearTeamPicker,
+    });
     app
 }

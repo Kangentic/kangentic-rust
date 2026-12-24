@@ -76,6 +76,7 @@ kangentic-ui-kit.workspace = true
 kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-task-detail = { path = "../ui-task-detail" }
 js-sys.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true

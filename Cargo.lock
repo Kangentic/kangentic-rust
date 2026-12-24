@@ -3987,6 +3987,7 @@ dependencies = [
  "kangentic-ui-stats-accounts",
  "kangentic-ui-stores",
  "kangentic-ui-stores-board",
+ "kangentic-ui-task-detail",
  "serde",
  "serde_json",
  "sha2",
