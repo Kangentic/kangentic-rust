@@ -8,24 +8,45 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/agent-adapter.ts",
+    "src/main/agent/agent-list.ts",
+    "src/main/agent/agent-registry.ts",
     "src/main/agent/background-shell-hint-bridge.js",
     "src/main/agent/browser-policy-bridge.js",
     "src/main/agent/design-edit-bridge.js",
     "src/main/agent/event-bridge.js",
     "src/main/agent/mcp-relay-bridge.js",
+    "src/main/agent/mcp-server-start-failure.ts",
     "src/main/agent/plan-approval-bridge.js",
     "src/main/agent/status-bridge.js",
+]
+open = [
+    { name = "ResolvedAccount", from = "src/main/accounts/account-service.ts" },
+    { name = "isBootSettled", from = "src/main/boot-settle.ts" },
+    { name = "whenBootSettled", from = "src/main/boot-settle.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+kangentic-agent-claude = { path = "../agent-claude" }
+kangentic-agent-claude-sessions = { path = "../agent-claude-sessions" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
+kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
+kangentic-agents-copilot-kimi-cursor = { path = "../agents-copilot-kimi-cursor" }
+kangentic-agents-gemini-grok = { path = "../agents-gemini-grok" }
+kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-git-core = { path = "../git-core" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
 
 http-body-util = "0.1"
 # The relay posts to the app's own server on this computer. It needs no TLS, proxy or pool, and the hook program
@@ -39,9 +60,14 @@ regress = { version = "0.12", features = ["utf16"] }
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+# The adapters' own disks and network, for a computer in a test.
+kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-port-fixtures.workspace = true
+serde.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
