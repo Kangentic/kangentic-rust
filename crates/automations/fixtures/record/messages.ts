@@ -1,5 +1,6 @@
 // Messages to an agent: into its terminal, held until it can take them, and the comments on changed lines.
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 import * as abandoned from '../../../../src/main/automations/turn-end/abandoned-turns';
 import * as delivery from '../../../../src/main/automations/turn-end/agent-message-delivery';
 import { holdMoveMessage } from '../../../../src/main/automations/turn-end/hold-move-message';
@@ -9,6 +10,7 @@ import { buildChangesCommentPayload, cutDiff, type CommentPayloadOptions } from 
 import { sendChangesComment } from '../../../../src/main/changes-comments/send-comment';
 import { projectDbs } from '../../../../src/main/db/database';
 import { TaskRepository } from '../../../../src/main/db/repositories/task-repository';
+import { setRemoteGitResolver } from '../../../../src/main/git/remote-git';
 import * as held from '../../../../src/main/held-messages/held-messages';
 import { taskSendTarget } from '../../../../src/main/held-messages/send-target';
 import { deliverTaskEditNote, taskAgentState } from '../../../../src/main/held-messages/task-edit-note-delivery';
@@ -171,6 +173,7 @@ function app(world: World, log: Log): Methods {
     return controller.signal;
   };
   const taskOf = () => new TaskRepository(db).getById('task')!;
+  const writeFile = fs.promises.writeFile;
   const say = (part: string) => (outcome: unknown) => { log([part, outcome]); };
   return {
     ...made.methods,
@@ -222,6 +225,9 @@ function app(world: World, log: Log): Methods {
     // The comments on changed lines.
     comment: (input: object, taskId = 'task', projectId?: string) => sendChangesComment(context, taskId, { file: 'src/a.ts', lines: '1-2', view: 'working', commit: null, diff: '+a < b', comment: ' Why? ', ...input } as ChangesCommentInput, projectId),
     'no-project': () => { Object.assign(context, { currentProjectId: null }); },
+    'settings-break': () => { Object.assign(context.configManager, { getEffectiveConfig: () => { throw new Error('No settings'); } }); },
+    remote: () => { setRemoteGitResolver(() => ({}) as never); },
+    'disk-full': () => { fs.promises.writeFile = async () => { throw new Error('No room'); }; },
     files: () => Object.fromEntries([...(globalThis as unknown as { portRecordFiles: { files: Map<string, Buffer> } }).portRecordFiles.files].map(([file, bytes]) => [file, String(bytes)])),
     // Sessions that begin with a recap.
     recap: (sessionId: string, kind: recaps.RecapKind) => recaps.markRecapSession(sessionId, kind),
@@ -253,11 +259,11 @@ function app(world: World, log: Log): Methods {
     // Turns that nobody judged.
     'user-work': (sessionId: string) => abandoned.noteUserWork(sessionId),
     'turn-end': (sessionId: string) => abandoned.noteTurnEnded(sessionId),
-    abandon: (sessionId: string, turnEndMark: number) => abandoned.noteAbandonedTurn({ payload: { sessionId, taskId: 'task' } as never, columnId: 'column', userWorkMarkAtTurnEnd: 0, turnEndMarkAtTurnEnd: turnEndMark }),
+    abandon: (sessionId: string, turnEndMark: number, taskId = 'task') => abandoned.noteAbandonedTurn({ payload: { sessionId, taskId } as never, columnId: 'column', userWorkMarkAtTurnEnd: 0, turnEndMarkAtTurnEnd: turnEndMark }),
     abandoned: (sessionId: string) => [abandoned.hasAbandonedTurn(sessionId), abandoned.userWorkMark(sessionId), abandoned.turnEndMark(sessionId)],
     'take-abandoned': (sessionId: string) => abandoned.takeAbandonedTurn(sessionId)?.columnId,
     'forget-abandoned': (sessionId: string | null) => { if (sessionId === null) abandoned.forgetAbandonedTurnsForTask('task'); else abandoned.forgetAbandonedTurnSession(sessionId); },
-    end: () => { stop(); offEntered(); },
+    end: () => { stop(); offEntered(); setRemoteGitResolver(null); fs.promises.writeFile = writeFile; },
   };
 }
 
@@ -321,6 +327,20 @@ const heldMessages: Array<[World, Call[]]> = [
   [{ sessions: { session: { writable: false } } }, [HOLD('One'), ['claim'], ['remainder', null, 0, true, false, false], HOLD('Two'), ['claim'], ['remainder', null, 1, false, false, false], ['settled', 1], ['rows']]],
   [{ sessions: live, replies: { paste: [{ fails: 'gone', code: 'aborted', before: true }] } }, [['session', 'session', { writable: false }], HOLD('One'), ['claim'], ['session', 'session', { writable: true }], ['after-turn', 0, 'session'], ['tick', 1_500], ['tick', 1_500], ['rows']]],
   [{ sessions: live }, [['session', 'session', { writable: false }], ['hold-move', 'project', 'With the move'], ['rows']]],
+  // The app closes while a session waits for its turn.
+  [{}, [HOLD('One'), ['claim'], ['session', 'session', { status: 'queued' }], ['commit-when-runs', 0, 'session'], ['close'], ['settled', 0], ['claim'], ['changed', 'session', 'running'], ['settled', 1], ['rows']]],
+  // A session that runs again once it was gone.
+  ...['exit', 'session-removed'].map((event): [World, Call[]] => [{ sessions: { session: { status: 'queued' } } }, [
+    ['changed', 'session', 'running'], ['tick', 1_000], ['emit', event, 'session'], HOLD('One'), ['changed', 'session', 'running'], ['tick', 1_000], ['tick', 1_500], ['rows'],
+  ]]),
+  // One that runs for no task gets nothing, whatever it turns into.
+  ...[{ transient: true }, { task: '' }].map((given): [World, Call[]] => [{ sessions: { session: { status: 'queued', ...given } } }, [
+    HOLD('One'), ['changed', 'session', 'running'], ['session', 'session', { transient: false, task: 'task' }], ['tick', 1_000], ['tick', 1_500], ['rows'],
+  ]]),
+  // One that a person woke is held back again.
+  [{ sessions: live }, [['recap', 'session', 'expired'], ['hand-over', 'session'], HOLD('One'), ['tick', 1_500], HOLD('Two'), ['tick', 1_500], ['rows']]],
+  // The variables of a saved prompt cannot be read.
+  [{}, [HOLD('Fix {{title}}', { template: true }), HOLD('And {{title}}'), ['settings-break'], ['claim'], ['rows']]],
 ];
 
 const targets: Array<[World, Call[]]> = [
@@ -332,6 +352,7 @@ const targets: Array<[World, Call[]]> = [
   [{ sql: [WORKING, RECORD({})] }, [['state'], ['state', 'todo'], ['state', 'done'], ['state', 'column'], ['edit-note', 'Edited'], ['rows'], ['sql', MOVED], ['state'], ['state', 'column'], ['sql', "UPDATE tasks SET archived_at = 't'"], ['state', 'column'], ['edit-note', 'Edited']]],
   [{ sql: [WORKING, RECORD({ status: 'queued' })] }, [['state'], ['edit-note', 'Edited'], ['rows']]],
   [{ sql: [WORKING, RECORD({ agent_session_id: null })] }, [['state']]],
+  [{ sessions: { session: { starting: true, writable: false } } }, [['target'], ['state'], ['edit-note', 'Edited'], ['rows']]],
 ];
 
 const SESSION: World = { sessions: live };
@@ -376,6 +397,16 @@ const deliveries: Array<[World, Call[]]> = [
   [{ sessions: live, replies: { ready: [{ value: false }, { value: false }, { after: 5, value: false }] } }, [['opening', 'Go', true], ['opening', 'a\nb', false], ['tick', 500], ['opening', 'Go', false], ['session', 'session', { status: 'gone' }], ['tick', 5]]],
   [{ sessions: live, replies: { input: [{ value: false }, { heeds: true }, { after: 5, value: false }] } }, [['opening', 'Go', false], ['opening', 'Go', false], ['abort', 1], ['opening', 'Go', false], ['session', 'session', { status: 'gone' }], ['tick', 5]]],
   [{ sessions: { session: { bracketed: true } }, replies: { paste: [{ fails: 'It broke' }, { fails: 'It broke' }] } }, [['opening', 'Go', true], ['tick', 500], ['opening', 'a\nb', false], ['tick', 500]]],
+  [{ sessions: { session: { bracketed: true } }, replies: { paste: [{ heeds: true }] } }, [['opening', 'Go', true], ['tick', 500], ['abort', 0]]],
+  [{ sessions: { session: { bracketed: true } } }, [['opening', '/go\nnow', false], ['tick', 500], ['keys-done', 0, 'confirmed']]],
+  // Keys that wait again when the turn has ended, and one limit for all of the rounds.
+  [{ sessions: { session: { activity: 'thinking' } } }, [['send', 'a\nb', 'deferred', false], ['keys-pending', 'task', true], ['activity', 'session', 'idle'], ['tick', 1_500], ['tick', 1_500], ['keys-pending', 'task', false], ['tick', 1_500]]],
+  [SESSION, [['wait', 'a\nb', 'deferred'], ['keys-pending', 'task', true], ['tick', 599_999], ['tick', 1]]],
+  [SESSION, [['wait', 'a\nb', 'deferred'], ['keys-pending', 'task', true], ['tick', 599_000], ['keys-pending', 'task', false], ['session', 'session', { activity: 'thinking' }], ['tick', 1_000]]],
+  // A terminal that is never quiet.
+  [SESSION, [['send', 'a\nb', 'deferred', false], ...Array.from({ length: 121 }, (): Call[] => [['tick', 1_000], ['output', 'session']]).flat(), ['tick', 1_500]]],
+  // The length counts UTF-16 units.
+  [SESSION, [['wait', '\u{1f600}'.repeat(500), 'immediate'], ['keys-done', 0, 'confirmed'], ['wait', '\u{1f600}'.repeat(501), 'immediate']]],
 ];
 
 const ID = '00000000-0000-4000-8000-0000000000aa';
@@ -391,6 +422,9 @@ const comments: Array<[World, Call[]]> = [
   [{ sessions: { session: { writable: false } }, sql: [MOVED] }, [['comment', {}]]],
   [{ sql: ["UPDATE tasks SET archived_at = 't'"] }, [['comment', {}]]],
   [{}, [['comment', { comment: 'y'.repeat(20_001) }]]],
+  // On a host, which cannot read a file of this computer, and on a disk with no room.
+  [{ sessions: { [ID]: { agent: 'claude' } } }, [['remote'], ['comment', { diff: DIFF }], ['comment', { diff: '+<b>\n'.repeat(4_000) }], ['files']]],
+  [{ sessions: { [ID]: { agent: 'claude' } } }, [['disk-full'], ['comment', { diff: DIFF }], ['files']]],
 ];
 
 const recapTurns: Array<[World, Call[]]> = [
@@ -402,6 +436,7 @@ const recapTurns: Array<[World, Call[]]> = [
     ['recap', 'a', 'return'], ['recap-ended', 'a', 100], ['recap-carry', 'a', null, false], ['recap', 'a', 'return'], ['recap-ended', 'a', 100], ['recap-carry', 'a', 'b', false], ['recap', 'a', 'return'], ['recap-ended', 'a', 100], ['recap-carry', 'a', 'b', true],
     ['recap', 'a', 'return'], ['recap', 'b', 'expired'], ['recap-ended', 'a', 100], ['recap-carry', 'a', 'b', false], ['recap-kind', 'b'], ['tick', 100],
   ]],
+  [{}, [['recap', 'a', 'return'], ['recap-idle', 'a', 10], ['recap-prompt', 'a'], ['recap-carry', 'a', 'a', false], ['recap-kind', 'a'], ['recap-turn', 'a', 9], ['recap-turn', 'a', 10]]],
 ];
 
 const turnPasses: Array<[World, Call[]]> = [
@@ -409,6 +444,7 @@ const turnPasses: Array<[World, Call[]]> = [
   [{}, [['track-follow-up', 'One'], ['track-follow-up', 'Two'], ['passes'], ['release-tracked', 0], ['sending', 0], ['take'], ['passes'], ['track-follow-up', 'Three'], ['sending', 2], ['take'], ['release-tracked', 2], ['passes']]],
   [{}, [['track-group'], ['track-follow-up', 'One'], ['track-delivery'], ['track-delivery'], ['turn-end', 's'], ['abandon', 's', 1], ['supersede', true], ['abandoned', 's'], ['passes'], ['supersede', false], ['passes'], ['release-tracked', 2], ['passes'], ['supersede-deliveries'], ['passes'], ['release-tracked', 3]]],
   [{}, [['user-work', 's'], ['user-work', 's'], ['abandon', 's', 1], ['abandoned', 's'], ['turn-end', 's'], ['abandon', 's', 0], ['abandoned', 's'], ['abandon', 's', 1], ['abandoned', 's'], ['take-abandoned', 's'], ['take-abandoned', 's'], ['abandon', 's', 1], ['turn-end', 's'], ['abandoned', 's'], ['abandon', 's', 2], ['forget-abandoned', null], ['abandoned', 's'], ['abandon', 's', 2], ['forget-abandoned', 's'], ['abandoned', 's']]],
+  [{}, [['turn-end', 's'], ['turn-end', 'o'], ['abandon', 's', 1], ['abandon', 'o', 1, 'other'], ['forget-abandoned', null], ['abandoned', 's'], ['abandoned', 'o']]],
 ];
 
 /** Each world with the record of the session, which a delivered message names. */

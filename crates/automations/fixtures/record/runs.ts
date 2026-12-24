@@ -39,6 +39,8 @@ interface World {
   /** The types there are, when not all. */
   only?: AutomationType[];
   sql?: string[];
+  /** What the recording's platform is, for who replays it. */
+  windows?: boolean;
 }
 
 interface Group {
@@ -134,10 +136,10 @@ function app(world: World, log: Log): Methods {
   }) as typeof fetch;
 
   // A script runs in a made-up host.
-  let child: EventEmitter & { pid?: number; signalCode: string | null } | null = null;
-  setOffMainCliSpawner(((command: string, args: string[], options: { cwd?: string; env: Record<string, string>; stdio?: string; detached?: boolean; outlivesApp?: boolean; userCommand?: boolean }) => {
+  let child: EventEmitter & { pid?: number; exitCode: number | null; signalCode: string | null } | null = null;
+  setOffMainCliSpawner(((command: string, args: string[], options: { cwd?: string; env: Record<string, string>; stdio?: string; detached?: boolean; outlivesApp?: boolean; userCommand?: boolean; windowsVerbatimArguments?: boolean }) => {
     const env = Object.fromEntries(Object.entries(options.env).filter(([name]) => name.startsWith('KANGENTIC_') && name !== 'KANGENTIC_TASK_ID'));
-    log(['script', command, args, { cwd: options.cwd, env, stdio: options.stdio, detached: options.detached, outlivesApp: options.outlivesApp, userCommand: options.userCommand }]);
+    log(['script', command, args, { cwd: options.cwd, env, stdio: options.stdio, detached: options.detached, outlivesApp: options.outlivesApp, userCommand: options.userCommand, verbatim: options.windowsVerbatimArguments }]);
     const stream = () => Object.assign(new EventEmitter(), { resume: () => undefined });
     child = Object.assign(new EventEmitter(), {
       pid: 4242, exitCode: null, signalCode: null, stdout: stream(), stderr: stream(), stdin: stream(), kill: () => true, stopTree: (mode: string) => { log(['stop', mode]); },
@@ -212,6 +214,10 @@ function app(world: World, log: Log): Methods {
     emit: (event: string, ...values: unknown[]) => {
       if (event === 'error') child!.emit('error', new Error(String(values[0])));
       else if (event === 'gone') child!.pid = undefined;
+      else if (event === 'exit') {
+        [child!.exitCode, child!.signalCode] = values as [number | null, string | null];
+        child!.emit(event, ...values);
+      }
       else child!.emit(event, ...values);
     },
     end: () => setOffMainCliSpawner(null),
@@ -310,6 +316,16 @@ const runs: Array<[World, Call[]]> = [
   ran({ replies: { 'execute webhook': [{ after: 10, fails: 'It broke' }] } }, group([hook('a')]), ['abort', 0], ['tick', 10]),
   ran({ replies: { 'execute webhook': [{ fails: 'busy', as: 'retry' }] } }, group([hook('a')]), ['tick', 100], ['abort', 0]),
   ran({ replies: { 'execute webhook': [{ fails: 'busy', as: 'retry' }] } }, group([hook('a')]), ['tick', 100], ['abort', 0, 'superseded by a newer move']),
+  // A move that was let go counts no more runs of its row.
+  [{}, [['run', group([mover({ max_runs: 1 })], turn)], ['run', group([mover({ max_runs: 1 })], turn)], ['run', group([mover({ max_runs: 1 })], { ...turn, release: ['move_to_column'] })], ['rows']]],
+  // Whole seconds of what was left.
+  ran({ replies: { 'execute run_script': [{ after: 1_500 }, { heeds: true }] } }, group([one('run_script', {}, { trigger: 'exit' }), one('run_script', {}, { id: 'second', trigger: 'exit' })], { trigger: 'exit' }), ['tick', 1_500], ['tick', 58_500]),
+  // A reason that is empty.
+  ran({}, group([hook('a', { condition: 'x' }), message('b')], { answers: { a: { met: false, reason: '', callId: 'call' } }, ending: '' })),
+  ran({}, group([hook('a', { condition: 'x' })], { unavailable: '' })),
+  // The database refuses to write down that a run failed, or was cut off.
+  ran({ replies: { 'execute webhook': [{ fails: 'It broke' }] }, sql: ["CREATE TRIGGER no BEFORE UPDATE ON automation_runs WHEN NEW.status = 'failed' BEGIN SELECT RAISE(ABORT, 'no room'); END"] }, group([hook('a'), hook('b')])),
+  ran({ replies: { 'execute webhook': [{ heeds: true }] }, sql: ["CREATE TRIGGER no BEFORE UPDATE ON automation_runs WHEN NEW.status = 'interrupted' BEGIN SELECT RAISE(ABORT, 'no room'); END"] }, group([hook('a'), hook('b')]), ['abort', 0]),
   // The database refuses: a run that cannot be written down as a success has failed.
   ran({ sql: ["CREATE TRIGGER no BEFORE UPDATE ON automation_runs WHEN NEW.status = 'succeeded' BEGIN SELECT RAISE(ABORT, 'no room'); END"] }, group([hook('a')])),
   ran({ sql: ["CREATE TRIGGER no BEFORE INSERT ON automation_runs BEGIN SELECT RAISE(ABORT, 'no room'); END"] }, group([hook('a')])),
@@ -367,6 +383,11 @@ const adapters: Array<[World, Call[]]> = [
   single('webhook', { url }, {}, answers({ status: 404 })), single('webhook', { url }, {}, answers({ status: 302 })),
   single('webhook', { url }, {}, { fetch: [{ fails: 'fetch failed' }] }, ['tick', 500]),
   single('webhook', { url }, {}, { fetch: [{ heeds: true }] }, ['tick', 30_000]), single('webhook', { url }, {}, { fetch: [{ heeds: true }] }, ['abort', 0]),
+  single('webhook', { url }, { task: { ...working, labels: ['ui', 'a "b"'], branch_name: 'fix/it', pr_url: 'https://example.com/pull/7', pr_number: 7, pr_state: 'open', external_url: 'https://example.com/issues/3' } }),
+  single('webhook', { url }, {}, answers({ status: 299 })), single('webhook', { url }, {}, answers({ status: 300 })),
+  single('webhook', { url: 'https://me@example.com/' }, {}, {}, ['tick', 500], ['tick', 1_000]), single('webhook', { url, method: 'get' as 'GET' }, {}, {}, ['tick', 500], ['tick', 1_000]),
+  single('webhook', { url, headers: { 'X-\u0100': 'x' } }, {}, {}, ['tick', 500], ['tick', 1_000]), single('webhook', { url, method: 'P\u0100' as 'GET' }, {}, {}, ['tick', 500], ['tick', 1_000]),
+  single('webhook', { url, headers: { ok: 'caf\u00e9' } }),
 ];
 
 const script = (config: AutomationConfig, given: Partial<Group> = {}, replies: World['replies'] = {}, ...calls: Call[]) => ran({ real: ['run_script'], replies }, group([one('run_script', config)], given), ...calls);
@@ -386,21 +407,30 @@ const scripts: Array<[World, Call[]]> = [
   script({ script: 'x' }, HOST, onHost({ code: 7 })), script({ script: 'x' }, HOST, onHost({ code: null })), script({ script: 'x', timeoutMinutes: 2 }, HOST, onHost({ code: null, timedOut: true })),
   script({ script: 'x' }, HOST, onHost({ error: 'No connection' })), script({ script: 'x' }, HOST, { host: [{ fails: 'The link broke' }] }),
   script({ script: 'x' }, HOST, { host: [{ after: 100, value: { code: 0, timedOut: false, omittedVariables: [] } }] }, ['tick', 50], ['abort', 0], ['tick', 50]),
+  // The host fails once the script was told to stop, or has ended.
+  script({ script: 'x', timeoutMinutes: 1 }, {}, {}, ['tick', 60_000], ['emit', 'error', 'The host stopped']), script({ script: 'x' }, {}, {}, ['abort', 0], ['emit', 'error', 'The host stopped']),
+  script({ script: 'x' }, {}, {}, ['abort', 0], ['emit', 'exit', null, 'SIGKILL'], ['emit', 'error', 'The host stopped']), script({ script: 'x' }, {}, {}, ['emit', 'exit', 0, null], ['emit', 'error', 'The host stopped']),
+  // Two hours at the most.
+  script({ script: 'x', timeoutMinutes: 500 }, {}, {}, ['tick', 7_199_999], ['tick', 1]),
 ];
+const inShell = (shell: string) => script({ script: ' echo "%PATH%" & npm test {{title}} ' }, {}, { shell: [{ value: shell }] }, ['emit', 'close', 0, null]);
+const onWindows = ['C:\\Windows\\System32\\cmd.exe', 'powershell.exe', 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', 'C:\\Program Files\\Git\\bin\\bash.exe', 'wsl.exe -d Ubuntu'].map(inShell);
 
 /** The gate of a column's first message, and the group's check that may carry its Condition. */
 function gateApp(world: { column: Swimlane; skip?: boolean; replies?: World['replies'] }, log: Log): Methods {
   const ask = parts(world, log);
+  const controller = new AbortController();
   const gate = createFirstMessageGate({
     lane: world.column,
     task: { id: 'task-0123', priority: 2, labels: ['ui'] },
     skip: world.skip ?? false,
+    signal: controller.signal,
     checkAlone: async (rows, limits) => {
-      const checked = await ask('check', [rows, limits.timeoutMs]) as { ok: boolean; answers: Record<string, never> };
+      const checked = await ask('check', [rows, limits.timeoutMs], limits.signal) as { ok: boolean; answers: Record<string, never> };
       return checked.ok ? { ok: true, answers: mapOf(checked.answers)! } : checked as never;
     },
   });
-  return { join: () => gate.joinCondition?.row, answer: (answer: never) => gate.joinCondition?.onAnswer(answer), resolve: () => gate.resolve() };
+  return { join: () => gate.joinCondition?.row, answer: (answer: never) => gate.joinCondition?.onAnswer(answer), resolve: () => gate.resolve(), abort: () => controller.abort() };
 }
 const lines = (priority: number) => ({ priorities: { with: [priority], without: [] }, labels: { with: [], without: [] } });
 const greeting = (changes: Partial<Swimlane> = {}) => column('lane', 1, { first_message: 'Begin {{title}}', ...changes });
@@ -422,6 +452,9 @@ const gates: Array<[Parameters<typeof gateApp>[0], Call[]]> = [
   [{ column: asksFirst, replies: alone({ ok: true, answers: {} }) }, [['resolve']]],
   [{ column: asksFirst, replies: alone({ ok: false, reason: 'No agent' }) }, [['resolve']]],
   [{ column: asksFirst, replies: { check: [{ fails: 'It fell over' }] } }, [['resolve'], ['resolve']]],
+  // The move is superseded while the check runs, and before it.
+  [{ column: asksFirst, replies: { check: [{ heeds: true }] } }, [['resolve'], ['abort'], ['resolve']]],
+  [{ column: asksFirst, replies: { check: [{ after: 10, value: { ok: true, answers: { [own]: { met: true, reason: 'yes' } } } }] } }, [['resolve'], ['abort'], ['tick', 10]]],
 ];
 
 /** What the board marks a task with. */
@@ -472,6 +505,7 @@ export default {
   'run-revisions': scenarios(app, revisions),
   adapters: scenarios(app, adapters),
   scripts: { ...scenarios(app, scripts), platform: 'linux' as const },
+  'scripts-on-windows': { ...scenarios(app, onWindows.map(([world, calls]): [World, Call[]] => [{ ...world, windows: true }, calls])), platform: 'win32' as const },
   'first-message-gate': scenarios(gateApp, gates),
   'sent-run-revision': {
     call: sentRunRevision,

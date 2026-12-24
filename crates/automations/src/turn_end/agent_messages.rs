@@ -7,7 +7,7 @@ use std::pin::pin;
 use std::rc::Rc;
 
 use futures_util::FutureExt;
-use futures_util::future::{Either, LocalBoxFuture, Shared, select};
+use futures_util::future::{LocalBoxFuture, Shared, select};
 use kangentic_activity_tracking::Timers;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
@@ -63,10 +63,26 @@ pub struct BackgroundMessage {
     pub on_outcome: OnReport,
 }
 
+/// Someone who waits for a queued session to start. The first answer counts.
+#[derive(Clone)]
+struct QueuedWait(Rc<RefCell<Option<oneshot::Sender<bool>>>>);
+
+impl QueuedWait {
+    fn is_waited_for(&self) -> bool {
+        self.0.borrow().as_ref().is_some_and(|wait| !wait.is_closed())
+    }
+
+    fn settle(&self, has_started: bool) {
+        if let Some(wait) = self.0.borrow_mut().take() {
+            // Nobody has to wait any more.
+            let _ = wait.send(has_started);
+        }
+    }
+}
+
 /// Who a paste in the background is for, in the log.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PasteSource {
-    #[default]
     Automation,
     HeldMessage,
 }
@@ -125,7 +141,7 @@ pub struct AgentMessages {
     pub(crate) parts: MessageParts,
     orders: RefCell<HashMap<String, (u64, Tail)>>,
     next_order: Cell<u64>,
-    queued: RefCell<Vec<(String, oneshot::Sender<bool>)>>,
+    queued: RefCell<Vec<(String, QueuedWait)>>,
 }
 
 /// How a paste in the background ended, and why.
@@ -521,15 +537,15 @@ impl AgentMessages {
         }
         let (sender, started) = oneshot::channel();
         let mut queued = self.queued.borrow_mut();
-        queued.retain(|(_, waiter)| !waiter.is_closed());
-        queued.push((session_id.to_owned(), sender));
+        queued.retain(|(_, wait)| wait.is_waited_for());
+        let wait = QueuedWait(Rc::new(RefCell::new(Some(sender))));
+        queued.push((session_id.to_owned(), wait.clone()));
         drop(queued);
+        // It settles in that moment, so a start right after the stop is not an answer any more.
+        let listener = signal.map(|signal| signal.on_abort(move || wait.settle(false)));
         Box::pin(async move {
-            let signal = signal.unwrap_or_default();
-            match select(started, pin!(signal.aborted())).await {
-                Either::Left((has_started, _)) => has_started.unwrap_or(false),
-                Either::Right(_) => false,
-            }
+            let _listener = listener;
+            started.await.unwrap_or(false)
         })
     }
 
@@ -537,9 +553,8 @@ impl AgentMessages {
         let mut queued = self.queued.borrow_mut();
         let settled: Vec<_> = queued.extract_if(.., |(id, _)| id == session_id).collect();
         drop(queued);
-        for (_, waiter) in settled {
-            // Nobody has to wait any more.
-            let _ = waiter.send(has_started);
+        for (_, wait) in settled {
+            wait.settle(has_started);
         }
     }
 

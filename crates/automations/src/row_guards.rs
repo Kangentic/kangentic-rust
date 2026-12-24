@@ -7,6 +7,11 @@ use kangentic_shared_content::automations::manifest::automation_needs_agent;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationTrigger, ColumnAutomation, Number, Task, TextMatchSource};
 
+/// A text with something in it, as JavaScript's `||` takes it.
+pub(crate) fn filled(text: Option<&str>) -> Option<&str> {
+    text.filter(|text| !text.is_empty())
+}
+
 fn is_filled(text: Option<&str>) -> bool {
     text.is_some_and(|text| !js::trim(text).is_empty())
 }

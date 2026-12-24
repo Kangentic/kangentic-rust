@@ -13,6 +13,7 @@ use kangentic_shared_types::Number;
 
 use super::{AGENT_REPLY_TIMEOUT_MS, TurnOfSession, TurnReader, short};
 use crate::app::{Failure, Reports};
+use crate::errors::database_not_open;
 
 const SOURCE: &str = "carried_owner_turn";
 
@@ -136,7 +137,7 @@ impl CarriedTurns {
 
     fn conversation_of(&self, turn: &TurnOfSession) -> Result<Option<String>, Failure> {
         let Some(connection) = self.reader.databases.open(&turn.project_id) else {
-            return Err("The project's database is not open.".into());
+            return Err(database_not_open());
         };
         let sessions = SessionRepository::new(&connection, &*self.reader.stamps);
         let record = sessions.find_by_any_id(&turn.session_id)?;

@@ -103,23 +103,34 @@ impl RowMoves for TestMoves {
     }
 }
 
-pub(super) struct NoVerifiers;
+/// Gives a verifier when a test wants one, and writes down whom it was asked for.
+#[derive(Default)]
+pub(super) struct TestVerifiers {
+    pub(super) has_one: Cell<bool>,
+    pub(super) asked: RefCell<Vec<Value>>,
+}
 
-impl InjectionVerifiers for NoVerifiers {
-    fn for_agent(&self, _: &str, _: Option<&str>, _: &str) -> Option<CommandVerifier> {
-        None
+impl InjectionVerifiers for TestVerifiers {
+    fn for_agent(&self, project_id: &str, agent: Option<&str>, task_id: &str) -> Option<CommandVerifier> {
+        self.asked.borrow_mut().push(json!([project_id, agent, task_id]));
+        self.has_one.get().then(any_verifier)
     }
+}
+
+pub(super) fn any_verifier() -> CommandVerifier {
+    Rc::new(|_, _, _| Box::pin(async { Ok(true) }))
 }
 
 pub(super) struct App {
     pub(super) inner: messages::App,
     pub(super) typed: Rc<TypedMessages>,
-    reader: Rc<TurnReader>,
+    pub(super) reader: Rc<TurnReader>,
     owners: Rc<OwnerTurns>,
     pub(super) carried: Rc<CarriedTurns>,
     pub(super) moves: Rc<MovesFromRows>,
     pub(super) row_moves: Rc<TestMoves>,
     pub(super) workflow: Rc<TestWorkflow>,
+    pub(super) verifiers: Rc<TestVerifiers>,
     state: Rc<TestState>,
 }
 
@@ -256,6 +267,7 @@ impl App {
         let row_moves = Rc::new(TestMoves::default());
         *row_moves.database.borrow_mut() = Some(database.clone());
         let workflow = Rc::new(TestWorkflow::default());
+        let verifiers = Rc::new(TestVerifiers::default());
         Self {
             typed,
             owners: Rc::new(OwnerTurns {
@@ -273,12 +285,13 @@ impl App {
                 stamps: bench.clone(),
                 held: inner.held.clone(),
                 moves: row_moves.clone(),
-                verifiers: Rc::new(NoVerifiers),
+                verifiers: verifiers.clone(),
                 workflow: workflow.clone(),
             }),
             reader,
             row_moves,
             workflow,
+            verifiers,
             state,
             inner,
         }

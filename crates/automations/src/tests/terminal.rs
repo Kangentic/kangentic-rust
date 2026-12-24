@@ -121,6 +121,8 @@ pub(super) struct Terminal {
     pending_keys: RefCell<HashSet<String>>,
     outcomes: RefCell<Vec<Option<OnReport>>>,
     waiters: RefCell<Vec<Rc<Waiter>>>,
+    /// Whether each typed message came with a verifier.
+    pub(super) verified: RefCell<Vec<bool>>,
     /// The session moves its own task.
     pub(super) is_in_own_call: Cell<bool>,
     itself: std::rc::Weak<Self>,
@@ -139,6 +141,7 @@ impl Terminal {
             pending_keys: RefCell::default(),
             outcomes: RefCell::default(),
             waiters: RefCell::default(),
+            verified: RefCell::default(),
             is_in_own_call: Cell::new(false),
             itself: itself.clone(),
         })
@@ -491,6 +494,7 @@ impl TurnWaits for Terminal {
 impl KeyScheduler for Terminal {
     fn schedule(&self, message: AgentMessage, on_outcome: OnReport) {
         let mut outcomes = self.outcomes.borrow_mut();
+        self.verified.borrow_mut().push(message.verifier.is_some());
         self.bench.log(json!([
             "keys",
             outcomes.len(),

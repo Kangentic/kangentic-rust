@@ -186,6 +186,7 @@ impl HeldMessages {
             &input.message,
             input.template,
         )?;
+        drop(connection);
         tracing::info!(
             "[held-messages] Held a message for task {} (#{number})",
             short(&task.id)
@@ -280,12 +281,13 @@ impl HeldMessages {
         }
         let read = || -> Result<_, Failure> {
             let connection = self.parts.databases.get(project_id)?;
-            Ok(TaskRepository::new(&connection, &*self.parts.stamps).get_by_id(task_id)?)
+            let task = TaskRepository::new(&connection, &*self.parts.stamps).get_by_id(task_id)?;
+            task.map(|task| self.parts.variables.for_task(project_id, &task))
+                .transpose()
         };
         match read() {
             Ok(None) => as_written(),
-            Ok(Some(task)) => {
-                let variables = self.parts.variables.for_task(project_id, &task);
+            Ok(Some(variables)) => {
                 let texts = rows.iter().map(|row| {
                     let text = &row.message.message;
                     if row.template {

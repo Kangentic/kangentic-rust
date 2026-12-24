@@ -130,7 +130,8 @@ export default {
   },
   'interpolate-text-match': {
     call: interpolateTextMatch,
-    inputs: [['Applied {{url}}', VARIABLES], ['{{title}}\n!{{labels}}', VARIABLES], ['{{agentReply}} {{unknown}}', VARIABLES], ['*Ready*', VARIABLES], ['', {}]],
+    inputs: [['Applied {{url}}', VARIABLES], ['{{title}}\n!{{labels}}', VARIABLES], ['{{agentReply}} {{unknown}}', VARIABLES], ['*Ready*', VARIABLES], ['', {}],
+      ['{{agentReply}}|{{title}}', { agentReply: 'a\r\nb\r\n\r\nc', title: 'd\re\n' }], ['a\r\n{{title}}\r\nb', { title: ' \r\n ' }]],
   },
   'column-message': {
     now, call: writes,
@@ -167,6 +168,8 @@ export default {
       ...([['open', 'ready'], ['draft', 'failing'], ['open', 'blocked'], ['open', 'conflicting'], ['open', 'queued'], ['open', 'running'], ['open', 'unknown'], ['merged', 'ready'], ['closed', 'failing'], [null, 'ready'], ['open', null], [null, null]] as const)
         .map(([prState, prMergeReadiness]) => [asked({ task: { prUrl: 'https://example.com/pull/7', prState, prMergeReadiness } }), false]),
       [asked({ task: { prUrl: '', prState: 'open' } }), false],
+      [asked({ task: { prUrl: 'https://example.com/pull/7', prState: 'locked' as 'open', prMergeReadiness: 'later' as 'ready' } }), false],
+      [asked({ task: { prUrl: 'https://example.com/pull/7', prState: 'open', prMergeReadiness: 'later' as 'ready' } }), false],
     ],
   },
   'condition-reply': { call: parseConditionReply, inputs: REPLIES },

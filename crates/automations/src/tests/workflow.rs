@@ -11,6 +11,7 @@ use kangentic_workflow_core::turn_app::EndedTaskTurn;
 use kangentic_workflow_core::{
     HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult,
 };
+use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use crate::abort::AbortSignal;
@@ -53,6 +54,10 @@ pub(super) struct TestWorkflow {
     pub(super) attempt_fails: Cell<bool>,
     /// Everything else that it was told.
     pub(super) told: RefCell<Vec<String>>,
+    /// Whom it was told of, by the call, and who let the session go on.
+    pub(super) targets: RefCell<Vec<(&'static str, RecoveryTarget, Option<SessionResumer>)>>,
+    /// What it was asked, by the call.
+    pub(super) asked: RefCell<Vec<Value>>,
 }
 
 impl TestWorkflow {
@@ -63,18 +68,29 @@ impl TestWorkflow {
     fn tell(&self, what: String) {
         self.told.borrow_mut().push(what);
     }
+
+    fn aim(&self, call: &'static str, target: &RecoveryTarget, resumed_by: Option<SessionResumer>) {
+        self.targets.borrow_mut().push((call, target.clone(), resumed_by));
+    }
+
+    fn ask(&self, question: Value) {
+        self.asked.borrow_mut().push(question);
+    }
 }
 
 impl TurnEndWorkflow for TestWorkflow {
-    fn step_applies(&self, task: &Task, _: &str) -> bool {
+    fn step_applies(&self, task: &Task, project_id: &str) -> bool {
+        self.ask(json!(["step_applies", project_id]));
         self.running.borrow().contains(&task.id)
     }
 
-    fn is_paused(&self, _: &Task, _: &str) -> bool {
+    fn is_paused(&self, _: &Task, project_id: &str) -> bool {
+        self.ask(json!(["is_paused", project_id]));
         self.is_paused.get()
     }
 
-    fn held_move_reason(&self, _: &str) -> Option<String> {
+    fn held_move_reason(&self, session_id: &str) -> Option<String> {
+        self.ask(json!(["held_move_reason", session_id]));
         self.held_by.borrow().clone()
     }
 
@@ -101,28 +117,33 @@ impl TurnEndWorkflow for TestWorkflow {
 
     fn after_step(
         &self,
-        _: &RecoveryTarget,
+        target: &RecoveryTarget,
         result: &WorkflowStepResult,
         turn_started_at: Option<f64>,
         resumed_by: SessionResumer,
     ) {
+        self.aim("after_step", target, Some(resumed_by));
         let told = (result.clone(), turn_started_at, resumed_by);
         self.results.borrow_mut().push(told);
     }
 
-    fn hold_row_move(&self, _: &RecoveryTarget, row_move: RowMove) {
+    fn hold_row_move(&self, target: &RecoveryTarget, row_move: RowMove) {
+        self.aim("hold_row_move", target, None);
         self.row_moves.borrow_mut().push(row_move);
     }
 
-    fn repeats_working_verdict(&self, _: &str, _: &str, _: Option<&str>) -> bool {
+    fn repeats_working_verdict(&self, task_id: &str, column_id: &str, last_line: Option<&str>) -> bool {
+        self.ask(json!(["repeats_working_verdict", task_id, column_id, last_line]));
         self.repeats_working.get()
     }
 
     fn note_held_turn_drained(&self, target: &RecoveryTarget) {
+        self.aim("note_held_turn_drained", target, None);
         self.tell(format!("drained {}", target.place.task_id));
     }
 
-    fn resume_recovery(&self, target: &RecoveryTarget, _: SessionResumer) {
+    fn resume_recovery(&self, target: &RecoveryTarget, resumed_by: SessionResumer) {
+        self.aim("resume_recovery", target, Some(resumed_by));
         self.tell(format!("resumed {}", target.place.task_id));
     }
 

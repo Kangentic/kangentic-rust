@@ -167,6 +167,7 @@ const naming: Array<[World, Call[]]> = [
   [{ agents: [levels], automation: settings('m'), account }, [['name', 'Name this', NAMING], ['fail', 0, 'exit 1']]],
   [{ agents: [levels], automation: settings('m'), account }, [['name', 'Name this', NAMING], ['fail', 0, 'This operation was aborted', 'AbortError']]],
   [{}, [['name', 'Name this', { projectId: null, job: 'terminal_name', taskId: null }], ['fail', 0, 'exit 1']]],
+  [{}, [['name', 'Name this', { projectId: '', job: 'terminal_name', taskId: null }], ['reply', 0, 'A name']]],
   [{}, [['name', 'Name this', { projectId: 'project', job: 'terminal_name', taskId: null }], ['usage', 0, usage(1)], ['fail', 0, 'the agent timed out']]],
   [{}, [['name', 'Name this', NAMING], ['fail', 0, 'antigravity print run timed out']]],
   [{}, [['name', 'Name this', NAMING], ['fail', 0, 'Error: the agent timed out']]],
@@ -189,6 +190,7 @@ const checking: Array<[World, Call[]]> = [
   [{ agents: [{ name: 'fake', detect: ['hangs'] }] }, [['check', question(), { signal: 's' }], ['abort', 's']]],
   // Failures.
   [{ agents: [levels], automation: settings('m'), account }, [['check', question(), {}, { job: 'workflow_step', projectId: null }], ['fail', 0, 'CLI exited 1']]],
+  [{}, [['check', question(), {}, { projectId: '' }], ['reply', 0, BOTH]]],
   [{ recordFails: true }, [['check', question(), {}, { taskId: null, swimlaneId: null }], ['reply', 0, BOTH]]],
   // The line: two at once, one that gives up in it, and one whose run goes on without it.
   [{}, [['check', question()], ['check', question()], ['check', question(), { timeoutMs: 1_000 }], ['tick', 1_000], ['reply', 0, BOTH], ['check', question()], ['reply', 1, BOTH], ['reply', 2, BOTH]]],

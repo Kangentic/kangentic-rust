@@ -332,8 +332,11 @@ struct Limits {
 impl TestApp {
     /// Ends the run that waits.
     pub(super) fn answer(&self, reply: &str) {
-        let end = self.held.borrow_mut()[0].end.take().unwrap();
-        end.send(Ok(reply.to_owned())).unwrap();
+        self.end(0, Ok(reply.to_owned()));
+    }
+
+    pub(super) fn fail(&self, error: &str) {
+        self.end(0, Err(error.into()));
     }
 
     fn signal(&self, name: &str) -> AbortController {

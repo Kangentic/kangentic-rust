@@ -1,13 +1,15 @@
 //! What an ended turn asks of the workflow its task is in. A recording cannot replace a workflow's step or its
 //! recovery, so these have the cases of the original's own tests: `turn-end-runner-workflow-step`,
 //! `turn-end-runner-resume-catch-up`, `turn-end-runner-abandoned-turn`, `turn-end-runner-recap-turn`,
-//! `turn-end-runner-visit-guards`, `workflow-held-move` and `error-reporting-turn-end-workflow-behavior`.
+//! `turn-end-runner-visit-guards`, `workflow-held-move` and `error-reporting-turn-end-workflow-behavior`. The cases
+//! that those tests do not have are read from `turn-end-runner.ts` and `deliver-message.ts` themselves.
 
 use std::rc::Rc;
 
 use kangentic_shared_types::SessionResumer;
 use kangentic_workflow_core::{
-    HeldMove, HeldMoveKind, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult, WorkflowStepVerdict,
+    HeldMove, HeldMoveKind, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, StepPlace,
+    WorkflowStepResult, WorkflowStepVerdict,
 };
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -120,8 +122,38 @@ impl Flow {
     }
 
     fn resume(&self) {
-        self.app.runner.session_resumed(resumed(SessionResumer::User));
+        self.resume_by(SessionResumer::User);
+    }
+
+    fn resume_by(&self, resumed_by: SessionResumer) {
+        self.app.runner.session_resumed(resumed(resumed_by));
         self.settle();
+    }
+
+    /// Each call that named the task, which has to be this one in its column.
+    fn aimed(&self) -> Vec<(&'static str, Option<SessionResumer>)> {
+        let own = RecoveryTarget {
+            place: StepPlace {
+                project_id: "project".to_owned(),
+                task_id: "task".to_owned(),
+                column_id: self.column_id("Code Review"),
+                workflow_id: "flow".to_owned(),
+            },
+            session_id: "session".to_owned(),
+        };
+        let targets = self.workflow().targets.take().into_iter();
+        targets
+            .map(|(call, target, resumed_by)| {
+                assert_eq!(target, own, "{call}");
+                (call, resumed_by)
+            })
+            .collect()
+    }
+
+    /// The agent goes on by itself, which nobody hears of.
+    fn works_on(&self, serial: f64) {
+        self.begin_turn(serial);
+        self.app.terminal().set("session", "activity", "thinking");
     }
 
     fn begin_turn(&self, serial: f64) {
@@ -753,4 +785,236 @@ fn a_workflow_hears_what_its_session_does() {
         let heard: &[&str] = if is_failed { &["failed session"] } else { &[] };
         assert_eq!(flow.told(), heard, "{kind}");
     }
+}
+
+#[test]
+fn a_workflow_is_told_of_the_task_itself_and_who_let_it_go_on() {
+    let flow = Flow::new(&[], &json!({ "reply": says(&[SAID]) }));
+    flow.will([judged(WorkflowStepVerdict::Stopped)]);
+    flow.end(&json!({}));
+    assert_eq!(flow.aimed(), [("after_step", Some(SessionResumer::User))]);
+    let asked = flow.workflow().asked.take();
+    assert!(asked.contains(&json!(["step_applies", "project"])), "{asked:?}");
+
+    for resumed_by in [SessionResumer::User, SessionResumer::Recovery] {
+        let flow = Flow::new(&[], &json!({ "reply": says(&[SAID]) }));
+        flow.will([judged(WorkflowStepVerdict::Stopped)]);
+        flow.resume_by(resumed_by);
+        assert_eq!(flow.aimed(), [("after_step", Some(resumed_by))]);
+        assert_eq!(flow.workflow().results.take()[0].2, resumed_by);
+
+        let rows = [step_run("2026-12-23T09:01:00.000Z")];
+        let flow = Flow::new(&rows, &json!({ "reply": says(&[SAID]) }));
+        flow.resume_by(resumed_by);
+        assert_eq!(flow.aimed(), [("resume_recovery", Some(resumed_by))]);
+    }
+
+    let held = json!({ "activity": "thinking", "background": true });
+    let flow = Flow::with_session(
+        &[],
+        &json!({ "reply": says(&["On it.\n\nImplementation: working"]) }),
+        &held,
+    );
+    flow.will([judged(WorkflowStepVerdict::Working)]);
+    flow.end_held();
+    let repeats = json!([
+        "repeats_working_verdict",
+        "task",
+        flow.column_id("Code Review"),
+        "Implementation: working"
+    ]);
+    let asked = flow.workflow().asked.take();
+    assert!(asked.contains(&repeats), "{asked:?}");
+    flow.drain();
+    let calls: Vec<_> = flow.aimed().into_iter().map(|(call, _)| call).collect();
+    assert_eq!(calls, ["after_step", "note_held_turn_drained"]);
+
+    let flow = Flow::new(
+        &[move_on()],
+        &json!({ "run": [{ "value": { "heldMove": "on" } }] }),
+    );
+    flow.end(&json!({}));
+    assert_eq!(flow.aimed(), [("hold_row_move", None)]);
+    let asked = flow.workflow().asked.take();
+    assert!(
+        asked.contains(&json!(["held_move_reason", "session"])),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn a_turn_whose_end_was_told_as_held_is_still_so_when_it_is_taken_up_again() {
+    let flow = Flow::new(&[], &json!({}));
+    let (terminal, changes) = (
+        flow.app.terminal().clone(),
+        json!({ "serial": 2, "activity": "thinking", "background": true,
+        "anchor": { "agentSessionId": "conversation", "byteOffset": 1_200 } }),
+    );
+    *flow.workflow().during_step.borrow_mut() = Some(Box::new(move || {
+        terminal.change("session", changes.as_object().unwrap().clone());
+    }));
+    flow.will([StepOutcome::NewerTurn, judged(WorkflowStepVerdict::Working)]);
+    flow.end(&json!({ "heldReported": true }));
+    assert!(flow.app.inner.inner.abandoned.has("session"));
+
+    // The newer turn is judged while its background work holds it. Then it ends, and says nothing.
+    flow.app.runner.turn_held(turn_with(&json!({ "workSerial": 2 })));
+    flow.settle();
+    assert_eq!(flow.steps().len(), 2);
+    flow.told();
+    flow.app.activity("session", "idle");
+    flow.settle();
+    assert!(flow.steps().is_empty());
+    let told = flow.told();
+    assert!(told.contains(&"drained task".to_owned()), "{told:?}");
+}
+
+#[test]
+fn a_held_move_is_made_in_a_held_turn_too() {
+    let session = json!({ "activity": "thinking", "background": true });
+    let flow = Flow::with_session(&[], &json!({}), &session);
+    flow.hold(HeldMoveKind::Step);
+    flow.will([judged(WorkflowStepVerdict::Done)]);
+    flow.end_held();
+    let steps = flow.steps();
+    assert_eq!(steps.len(), 1);
+    assert_eq!(
+        (steps[0].released_move, steps[0].accept_held),
+        (Some(ReleasedMove::Step), true)
+    );
+    assert_eq!(flow.held(), None);
+
+    let replies = json!({ "run": [{ "value": { "deliver": "Keep\ngoing" } }] });
+    let flow = Flow::with_session(&[move_on()], &replies, &session);
+    flow.hold(HeldMoveKind::Row);
+    flow.end_held();
+    let events = flow.bench.events();
+    let asked = |part: &str| events.iter().filter(|event| event[0] == part).count();
+    assert_eq!((asked("run"), asked("paste")), (1, 1));
+    assert!(flow.steps().is_empty());
+}
+
+#[test]
+fn a_held_move_waits_on_when_its_pass_comes_to_nothing() {
+    let is_untouched = |flow: &Flow, held: HeldMove, is_abandoned: bool| {
+        assert!(flow.rows_run().is_empty() && flow.steps().is_empty());
+        assert_eq!(flow.held(), Some(held));
+        assert_eq!(flow.app.inner.inner.abandoned.has("session"), is_abandoned);
+    };
+    // Newer work begins during the wait.
+    let flow = Flow::new(&[], &json!({}));
+    let held = flow.hold(HeldMoveKind::Step);
+    flow.app.runner.turn_ended(turn_with(&json!({})), false);
+    flow.bench.settle();
+    flow.works_on(2.0);
+    flow.settle();
+    is_untouched(&flow, held, true);
+
+    // The task moves on while the reply is read.
+    let flow = Flow::new(&[], &json!({ "reply": [{ "after": 10 }] }));
+    let held = flow.hold(HeldMoveKind::Step);
+    flow.app.runner.turn_ended(turn_with(&json!({})), false);
+    flow.bench.settle();
+    flow.bench.tick(1_500.0);
+    flow.bench.settle();
+    assert_eq!(flow.asked("reply").len(), 1);
+    flow.app.inner.inner.passes.supersede("task", false);
+    flow.settle();
+    is_untouched(&flow, held, false);
+
+    // The agent works past the wait.
+    let flow = Flow::with_session(&[], &json!({}), &json!({ "activity": "thinking" }));
+    let held = flow.hold(HeldMoveKind::Step);
+    flow.end(&json!({}));
+    flow.bench.tick(120_000.0);
+    flow.settle();
+    is_untouched(&flow, held, false);
+}
+
+#[test]
+fn a_held_move_does_not_take_the_place_of_a_newer_one() {
+    let flow = Flow::new(&[], &json!({}));
+    let mut newer = flow.hold(HeldMoveKind::Step);
+    newer.target_name = Some("Merge".to_owned());
+    let (workflow, held) = (flow.workflow().clone(), newer.clone());
+    *flow.workflow().during_step.borrow_mut() = Some(Box::new(move || {
+        workflow.held_moves.borrow_mut().insert("task".to_owned(), held);
+    }));
+    flow.end(&json!({}));
+    assert_eq!(flow.steps().len(), 1);
+    assert_eq!(flow.held(), Some(newer));
+}
+
+#[test]
+fn a_message_is_verified_as_its_tasks_agent_is() {
+    let named = "UPDATE tasks SET agent = 'codex'".to_owned();
+    let replies = json!({ "run": [{ "value": { "deliver": "Go on" } }] });
+    for has_one in [true, false] {
+        let by_row = Flow::new(&[keep_going(), named.clone()], &replies);
+        by_row.app.inner.verifiers.has_one.set(has_one);
+        by_row.end(&json!({}));
+
+        let after_move = Flow::new(std::slice::from_ref(&named), &json!({}));
+        after_move.app.inner.verifiers.has_one.set(has_one);
+        let moves = &after_move.app.inner.moves;
+        moves.deliver_after_move("project", "task", "Testing", "Go on", None);
+        after_move.settle();
+
+        for flow in [by_row, after_move] {
+            let asked = flow.app.inner.verifiers.asked.take();
+            assert_eq!(asked, [json!(["project", "codex", "task"])]);
+            assert_eq!(flow.app.terminal().verified.take(), [has_one]);
+        }
+    }
+}
+
+#[test]
+fn a_task_that_moved_on_has_no_step() {
+    // While its rows run.
+    let flow = Flow::new(&[keep_going()], &json!({ "run": [{ "after": 10 }] }));
+    flow.app.runner.turn_ended(turn_with(&json!({})), false);
+    flow.bench.settle();
+    flow.bench.tick(1_500.0);
+    flow.bench.settle();
+    assert_eq!(flow.rows_run().len(), 1);
+    flow.app.inner.inner.passes.supersede("task", false);
+    flow.settle();
+    assert!(flow.steps().is_empty());
+
+    // While the reply of a session that is back is read.
+    let said = json!({ "text": SAID, "uuid": "u", "ts": VISIT + 60_000.0 });
+    let flow = Flow::new(&[], &json!({ "reply": [{ "after": 10, "value": said }] }));
+    flow.app.runner.session_resumed(resumed(SessionResumer::User));
+    flow.bench.settle();
+    flow.bench.tick(1_500.0);
+    flow.bench.settle();
+    assert_eq!(flow.asked("reply").len(), 1);
+    flow.app.inner.inner.passes.supersede("task", false);
+    flow.settle();
+    assert!(flow.steps().is_empty());
+}
+
+#[test]
+fn a_row_sends_its_message_while_background_work_goes_on() {
+    let exit = row("exit", "send_message", Some("Implementation: complete"), None);
+    let session = json!({ "activity": "thinking", "background": true });
+    let replies = json!({ "run": [{ "value": { "deliver": "Keep\ngoing" } }] });
+    let flow = Flow::with_session(&[exit], &replies, &session);
+    flow.end_held();
+    assert_eq!(flow.asked("paste").len(), 1);
+    assert!(flow.steps().is_empty());
+}
+
+#[test]
+fn a_rows_held_move_to_a_column_that_is_not_there_names_none() {
+    let nowhere = "UPDATE column_automations SET config_json = '{\"targetColumn\":\"Nowhere\"}'".to_owned();
+    let replies = json!({ "run": [{ "value": { "heldMove": "on" } }] });
+    let flow = Flow::new(&[move_on(), nowhere], &replies);
+    flow.end(&json!({}));
+    let held = RowMove {
+        row_id: "on".to_owned(),
+        target_name: None,
+        work_serial: 1.0,
+    };
+    assert_eq!(flow.workflow().row_moves.take(), [held]);
 }

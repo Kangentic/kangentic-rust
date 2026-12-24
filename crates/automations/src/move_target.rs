@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-pub use kangentic_db_repositories::column_name_key;
+use kangentic_db_repositories::column_name_key;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{Route, is_forward_of, is_on_route, next_on_route};
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task};

@@ -43,7 +43,9 @@ use crate::abort::{AbortController, AbortSignal};
 use crate::app::Failure;
 use crate::condition_check::ConditionCheckOutcome;
 use crate::condition_prompt::ConditionPromptRow;
-use crate::row_guards::{frequency_limit_reason, has_final_line, held_for_owner, row_matches_task_filter};
+use crate::row_guards::{
+    filled, frequency_limit_reason, has_final_line, held_for_owner, row_matches_task_filter,
+};
 use crate::turn_app::{TurnCompletion, TurnWait};
 
 /// `CARRIED_IN_TURN_REASON`
@@ -155,10 +157,6 @@ impl StoppedTurn for StopTurn {
 
 fn date_ms(text: &str) -> f64 {
     parse_date(text, &TimeZone::system())
-}
-
-fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
 }
 
 impl TurnEndRunner {

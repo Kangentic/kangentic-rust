@@ -265,6 +265,7 @@ struct World {
     script: Option<String>,
     off: bool,
     folders: Vec<String>,
+    projects: Option<Vec<(String, String)>>,
 }
 
 impl Default for World {
@@ -276,6 +277,7 @@ impl Default for World {
             script: Some(SCRIPT.to_owned()),
             off: false,
             folders: Vec::new(),
+            projects: None,
         }
     }
 }
@@ -292,6 +294,7 @@ struct Host {
     scripts: RefCell<Vec<Option<ScriptEnd>>>,
     is_window_gone: Cell<bool>,
     is_list_broken: Cell<bool>,
+    projects: Vec<Project>,
     is_shutting_down: Cell<bool>,
 }
 
@@ -374,8 +377,12 @@ impl Settings for Host {
 }
 
 fn project(id: &str) -> Project {
+    project_at(id, "/repo")
+}
+
+fn project_at(id: &str, path: &str) -> Project {
     serde_json::from_value(json!({
-        "id": id, "name": "", "path": "/repo", "github_url": null, "default_agent": "", "default_model": null,
+        "id": id, "name": "", "path": path, "github_url": null, "default_agent": "", "default_model": null,
         "default_effort": null, "group_id": null, "position": 0, "last_opened": "", "created_at": "",
     }))
     .unwrap()
@@ -390,7 +397,7 @@ impl Projects for Host {
         if self.is_list_broken.get() {
             return Err(closed());
         }
-        Ok(vec![project("project")])
+        Ok(self.projects.clone())
     }
 
     fn list_hidden(&self) -> Result<Vec<Project>, WorkflowError> {
@@ -466,6 +473,10 @@ impl App {
             scripts: RefCell::default(),
             is_window_gone: Cell::default(),
             is_list_broken: Cell::default(),
+            projects: match world.projects {
+                Some(projects) => projects.iter().map(|(id, path)| project_at(id, path)).collect(),
+                None => vec![project("project")],
+            },
             is_shutting_down: Cell::default(),
         });
         let scripts = StopScripts::new(StopScriptParts {

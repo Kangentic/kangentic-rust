@@ -21,7 +21,6 @@ use kangentic_pty_output::process_tag::reap::TaskProbe;
 use kangentic_shared_types::{SessionRecordStatus, StopScriptFailedEvent, StopScriptFailure, SuspendedBy};
 use kangentic_workflow_core::agent_app::{Background, Settings};
 use kangentic_workflow_core::app::{Databases, Projects};
-use tokio::sync::oneshot;
 
 pub use self::computer::{StopScriptComputer, TaskProbes};
 use self::held_off::HeldOffStops;
@@ -31,7 +30,7 @@ use crate::abort::AbortSignal;
 use crate::app::{AppState, Failure};
 use crate::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
 use crate::run_outcome::FailureWindow;
-use crate::started::{Started, timer_delay};
+use crate::started::{Started, sleep};
 use crate::turn_end::short;
 
 const STOP_SCRIPT_PAUSE_TIMEOUT_MS: f64 = 120_000.0;
@@ -398,12 +397,7 @@ impl ParkedStopDeps for StopScripts {
     }
 
     fn wait(&self, milliseconds: f64) -> LocalBoxFuture<'static, ()> {
-        let (sender, time_is_up) = oneshot::channel();
-        // The waiter may be gone by then.
-        self.parts
-            .timers
-            .after(timer_delay(milliseconds), move || _ = sender.send(()));
-        Box::pin(async move { _ = time_is_up.await })
+        Box::pin(sleep(&self.parts.timers, milliseconds))
     }
 
     fn now(&self) -> String {

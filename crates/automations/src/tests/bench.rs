@@ -135,7 +135,11 @@ impl Answer {
 /// The arguments of a call.
 pub(super) struct Values<'a>(&'a [Value]);
 
-impl Values<'_> {
+impl<'a> Values<'a> {
+    pub(super) const fn of(values: &'a [Value]) -> Self {
+        Self(values)
+    }
+
     /// An argument as the port's own type. A missing one is `null`.
     pub(super) fn get<T: DeserializeOwned>(&self, index: usize) -> T {
         let value = self.0.get(index).cloned().unwrap_or_default();

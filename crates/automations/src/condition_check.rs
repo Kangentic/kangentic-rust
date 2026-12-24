@@ -94,18 +94,31 @@ impl From<ConditionCheckJob> for BackgroundCallJob {
 struct CheckSlots {
     running: Cell<usize>,
     next_id: Cell<u64>,
-    waiting: RefCell<VecDeque<(u64, oneshot::Sender<()>)>>,
+    waiting: RefCell<VecDeque<(u64, oneshot::Sender<CheckSlot>)>>,
+}
+
+/// One of the places for a check that runs. Dropping it gives it to the next in line.
+struct CheckSlot(Rc<CheckSlots>);
+
+impl Drop for CheckSlot {
+    fn drop(&mut self) {
+        self.0.release();
+    }
 }
 
 impl CheckSlots {
-    /// `false` when the signal stopped the wait.
-    async fn acquire(self: Rc<Self>, signal: &AbortSignal) -> bool {
+    fn take(self: &Rc<Self>) -> CheckSlot {
+        self.running.set(self.running.get() + 1);
+        CheckSlot(self.clone())
+    }
+
+    /// `None` when the signal stopped the wait.
+    async fn acquire(self: Rc<Self>, signal: &AbortSignal) -> Option<CheckSlot> {
         if signal.is_aborted() {
-            return false;
+            return None;
         }
         if self.running.get() < MAX_CONCURRENT_CHECKS {
-            self.running.set(self.running.get() + 1);
-            return true;
+            return Some(self.take());
         }
         let id = self.next_id.get();
         self.next_id.set(id + 1);
@@ -118,19 +131,15 @@ impl CheckSlots {
                 slots.waiting.borrow_mut().retain(|(waiter, _)| *waiter != id);
             }
         });
-        slot.await.is_ok()
+        slot.await.ok()
     }
 
-    fn release(&self) {
+    fn release(self: &Rc<Self>) {
         self.running.set(self.running.get().saturating_sub(1));
-        loop {
-            let Some((_, slot)) = self.waiting.borrow_mut().pop_front() else {
-                return;
-            };
-            if slot.send(()).is_ok() {
-                self.running.set(self.running.get() + 1);
-                return;
-            }
+        let next = self.waiting.borrow_mut().pop_front();
+        if let Some((_, waiter)) = next {
+            // A waiter that is gone hands the slot back, and it goes to the one after it.
+            drop(waiter.send(self.take()));
         }
     }
 }
@@ -183,11 +192,6 @@ impl ConditionChecks {
             agent,
             slots: Rc::default(),
         }
-    }
-
-    #[must_use]
-    pub const fn agent(&self) -> &Rc<AutomationAgent> {
-        &self.agent
     }
 
     /// `automationAgentUnavailableReason`: why no condition can be checked with these settings.
@@ -310,9 +314,9 @@ impl ConditionChecks {
         signal: &AbortSignal,
         call: &ConditionCheckCall,
     ) -> AskResult {
-        if !self.slots.clone().acquire(signal).await {
+        let Some(slot) = self.slots.clone().acquire(signal).await else {
             return AskResult::Stopped { call_id: None };
-        }
+        };
         let meta = BackgroundCallMeta {
             project_id: call.project_id.clone(),
             job: call.job.into(),
@@ -322,7 +326,7 @@ impl ConditionChecks {
             requested_model: agent.model.clone(),
             effort: agent.effort.clone(),
         };
-        let (automation_agent, slots, agent) = (self.agent.clone(), self.slots.clone(), agent.clone());
+        let (automation_agent, agent) = (self.agent.clone(), agent.clone());
         let recorded = self.agent.calls.start(meta, |on_usage| async move {
             let account = agent.account.clone();
             let answer = async {
@@ -338,7 +342,7 @@ impl ConditionChecks {
             if let Err(error) = &answer {
                 automation_agent.note_run_failed(account.as_ref(), error);
             }
-            slots.release();
+            drop(slot);
             answer
         });
         let call_id = recorded.call_id;
@@ -413,4 +417,32 @@ fn answers_from(
         answers.insert(row.automation_id.clone(), answer);
     }
     (answers, unanswered)
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::FutureExt;
+
+    use super::*;
+
+    /// No app call can drop a waiter, so a recording cannot have this.
+    #[test]
+    fn a_slot_for_a_waiter_that_is_gone_goes_to_the_next() {
+        let (slots, stop) = (Rc::<CheckSlots>::default(), AbortController::new());
+        let ask = || Box::pin(slots.clone().acquire(stop.signal()));
+        let first = ask().now_or_never().flatten().unwrap();
+        let second = ask().now_or_never().flatten().unwrap();
+        let (mut third, mut fourth) = (ask(), ask());
+        assert!((&mut third).now_or_never().is_none());
+        assert!((&mut fourth).now_or_never().is_none());
+
+        // The slot is on its way to the third, which is dropped before it looks.
+        drop(first);
+        drop(third);
+        let fourth = fourth.now_or_never().flatten();
+        assert!(fourth.is_some());
+        assert_eq!(slots.running.get(), MAX_CONCURRENT_CHECKS);
+        drop((second, fourth));
+        assert_eq!(slots.running.get(), 0);
+    }
 }

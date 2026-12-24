@@ -299,6 +299,7 @@ impl TurnEndRunner {
         self.parts.abandoned.note(AbandonedTurn {
             turn: turn.clone(),
             column_id: column_id.to_owned(),
+            was_held: request.kind == PassKind::Ended { was_held: true },
             user_work_mark: request.marks.user_work,
             turn_end_mark: request.marks.turn_end,
         });
@@ -377,7 +378,9 @@ impl TurnEndRunner {
                 work_serial,
                 ..abandoned.turn
             },
-            kind: PassKind::Ended { was_held: false },
+            kind: PassKind::Ended {
+                was_held: abandoned.was_held,
+            },
             marks: Marks {
                 user_work: abandoned.user_work_mark,
                 turn_end: abandoned.turn_end_mark,

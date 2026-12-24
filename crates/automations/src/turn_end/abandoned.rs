@@ -10,6 +10,8 @@ use kangentic_workflow_core::turn_app::EndedTaskTurn;
 pub struct AbandonedTurn {
     pub turn: EndedTaskTurn,
     pub column_id: String,
+    /// Its background work held it before it ended, and that was told.
+    pub was_held: bool,
     /// The two counts of the session when the turn ended.
     pub user_work_mark: u64,
     pub turn_end_mark: u64,

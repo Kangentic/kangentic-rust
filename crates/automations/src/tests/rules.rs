@@ -2,7 +2,9 @@
 
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_database::project_in_memory;
-use kangentic_db_repositories::{AutomationRepository, AutomationRunRepository, StartRunInput};
+use kangentic_db_repositories::{
+    AutomationRepository, AutomationRunRepository, StartRunInput, column_name_key,
+};
 use kangentic_shared_content::automations::manifest::automation_manifest;
 use kangentic_shared_domain::workflows::{Route, RouteFields};
 use kangentic_shared_types::{
@@ -14,9 +16,9 @@ use serde_json::{Value, json};
 use super::{NoFailures, TestStamps, cases};
 use crate::interpolate::text_of;
 use crate::{
-    build_condition_prompt, column_name_key, interpolate_automation_config, interpolate_text_match,
-    parse_condition_reply, resolve_move_target, route_of, row_guards as guards, set_column_message,
-    set_column_message_mode, unique_name,
+    build_condition_prompt, interpolate_automation_config, interpolate_text_match, parse_condition_reply,
+    resolve_move_target, route_of, row_guards as guards, set_column_message, set_column_message_mode,
+    unique_name,
 };
 
 const NOW_MS: f64 = 1_798_016_887_654.0;

@@ -8,7 +8,7 @@ use kangentic_shared_types::{SessionRecordStatus, SessionStatus, SwimlaneRole, T
 use super::{HeldMessages, HoldOutcome, HoldTaskMessage};
 use crate::app::{Failure, InjectionOutcome};
 use crate::turn_app::TaskAgentState;
-use crate::turn_end::{BackgroundPaste, PasteSource};
+use crate::turn_end::{BackgroundPaste, PasteSource, short};
 
 impl HeldMessages {
     /// `readAgentState`: the state, and the session when the task has a live one. `role` is that of the task's
@@ -105,7 +105,7 @@ impl HeldMessages {
             hold(self)?;
             return Ok(state);
         };
-        let held = self.clone();
+        let (held, task_id) = (self.clone(), task.id.clone());
         self.parts.messages.paste_in_background(BackgroundPaste {
             task_id: task.id.clone(),
             session_id,
@@ -115,7 +115,10 @@ impl HeldMessages {
                     return;
                 }
                 if let Err(error) = hold(&held) {
-                    tracing::error!("[agent-message] Outcome handler failed for task #{number}: {error}");
+                    tracing::error!(
+                        "[agent-message] Outcome handler threw for task {}: {error}",
+                        short(&task_id)
+                    );
                 }
             }),
             accept_held: false,

@@ -87,6 +87,8 @@ interface World {
   off?: boolean;
   /** Folders that are there. */
   folders?: string[];
+  /** The projects and their folders, when not the one. */
+  projects?: Array<[id: string, path: string]>;
 }
 
 interface Child extends EventEmitter { pid?: number; exitCode: number | null; stdout: EventEmitter; stderr: EventEmitter }
@@ -129,7 +131,7 @@ function app(world: World, log: Log): Methods {
       },
       list: () => {
         if (isListBroken) throw new Error('database closed');
-        return [{ id: 'project', path: '/repo' }];
+        return (world.projects ?? [['project', '/repo']]).map(([id, path]) => ({ id, path }));
       },
     },
     boardConfigManager: { getStopScriptForPath: () => (world.script === undefined ? 'npm run stop' : world.script) },
@@ -212,6 +214,17 @@ const scripts: Array<[World, Call[]]> = [
   [{ replies: { probe: [{ value: [] }, {}, { fails: 'no host' }] } }, [['reap', '/repo', [task('a', null)], false], ['reap', '/repo', [task('a', null)], false], ['reap', '/repo', [task('a', null)], false], ['reap', '/repo', [], false], ['reap', null, [task('a', null)], false], ['reap', '', [task('a', null)], false]]],
   [{ script: '' }, [['reap', '/repo', [task('a', null)], false]]],
   [{ off: true }, [['reap', '/repo', [task('a', null)], false]]],
+  // Nothing starts once the time is up.
+  [{ folders: ['/a', '/b', '/c'], replies: running('a', 'b', 'c') }, [['reap', '/repo', [task('a', '/a'), task('b', '/b'), task('c', '/c')], false], ['tick', 29_999], ['tick', 1], ['tick', 30_000]]],
+  // Each project has its own pause between notices.
+  [{ projects: [['project', '/repo'], ['second', '/second']], replies: { probe: [1, 2, 3].map(() => ({ value: [found([SERVER], false, 'a')] })) } }, [
+    ['reap', '/repo', [task('a', null)], false], ['ends', 0, 1, '', ''], ['reap', '/second', [task('a', null)], false], ['ends', 1, 1, '', ''], ['reap', '/repo', [task('a', null)], false], ['ends', 2, 1, '', ''],
+  ]],
+  // Two that something is connected to, and one of them has a script that runs.
+  [{ sql: [...PAUSED, "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at) SELECT 'two', 'U', 2, swimlane_id, 1, 't', 't' FROM tasks WHERE id = 'task'", RECORD({ id: 'record-2', task_id: 'two', suspended_by: 'auto' })],
+    replies: { probe: [{ value: [found([SERVER], true)] }, { value: [found([SERVER], true, 'two')] }, { value: [found([SERVER], false, 'two')] }, { value: [found([], false, 'two')] }, { value: [found([SERVER])] }, { value: [found([])] }] } }, [
+    ['paused', 'task', 'project'], ['paused', 'two', 'project'], ['run', 'task', 20_000, false], ['look', 5], ['ends', 1, 0, '', ''], ['tick', 1_000], ['look', 5], ['ends', 0, 0, '', ''], ['look', 5], ['ends', 2, 0, '', ''], ['tick', 1_000], ['held'],
+  ]],
   // One run for each task.
   [{}, [['run', 'a', 5_000, false], ['run', 'a', 9_000, false], ['run', 'b', 9_000, false], ['running', 'a'], ['ends', 0, 3, '', 'no'], ['running', 'a'], ['run', 'a', 5_000, false], ['ends', 2, 0, '', '']]],
   [{}, [['run', 'a', 20_000, false], ['run', 'a', 200, false], ['tick', 200], ['running', 'a']]],

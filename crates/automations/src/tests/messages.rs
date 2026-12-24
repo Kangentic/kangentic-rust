@@ -1,9 +1,10 @@
 //! Messages to an agent: into its terminal, held until it can take them, and the comments on changed lines.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::js_regex::JsRegex;
@@ -12,9 +13,11 @@ use kangentic_database::Stamps;
 use kangentic_db_repositories::{HeldMessageCaller, TaskRepository};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{
-    AutoCommandMode, ChangesCommentInput, SessionRecord, SessionRecordStatus, SwimlaneRole, Task,
+    AutoCommandMode, ChangesCommentInput, SessionRecord, SessionRecordStatus, SessionStatus, SwimlaneRole,
+    Task,
 };
 use kangentic_workflow_core::WorkflowError;
+use kangentic_workflow_core::agent_app::Background;
 use kangentic_workflow_core::app::{Database, Databases};
 use kangentic_workflow_core::turn_app::EndedTaskTurn;
 use rusqlite::Connection;
@@ -77,11 +80,19 @@ impl MessageRules for TestRules {
     }
 }
 
-struct OneTitle;
+/// The variables of a task. They cannot be read once the settings broke.
+#[derive(Default)]
+struct OneTitle(Cell<bool>);
 
 impl PromptVariables for OneTitle {
-    fn for_task(&self, _: &str, _: &Task) -> TemplateVars {
-        TemplateVars::from_iter([("title".to_owned(), "Retry the sync".to_owned())])
+    fn for_task(&self, _: &str, _: &Task) -> Result<TemplateVars, Failure> {
+        if self.0.get() {
+            return Err("No settings".into());
+        }
+        Ok(TemplateVars::from_iter([(
+            "title".to_owned(),
+            "Retry the sync".to_owned(),
+        )]))
     }
 }
 
@@ -116,16 +127,21 @@ impl Databases for TestDatabases {
 /// The computer that comments are sent from. Its files are in memory.
 struct TestHost {
     bench: Rc<Bench>,
+    is_remote: Cell<bool>,
+    is_disk_full: Cell<bool>,
+    /// The agent that has a verifier for a paste. No agent of the original has one.
+    verifies: RefCell<Option<String>>,
     files: Rc<RefCell<BTreeMap<String, String>>>,
 }
 
 impl CommentHost for TestHost {
     fn is_remote_project(&self, _: &str) -> bool {
-        false
+        self.is_remote.get()
     }
 
-    fn paste_verifier(&self, _: &str) -> Option<CommandVerifier> {
-        None
+    fn paste_verifier(&self, agent: &str) -> Option<CommandVerifier> {
+        let verifies = self.verifies.borrow();
+        (verifies.as_deref() == Some(agent)).then(super::turn_ends::any_verifier)
     }
 
     fn capture_folder(&self, project_path: &str, session_id: &str) -> Result<String, Failure> {
@@ -142,6 +158,9 @@ impl CommentHost for TestHost {
     }
 
     fn write_capture(&self, file: &str, text: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        if self.is_disk_full.get() {
+            return Box::pin(async { Err("No room".into()) });
+        }
         self.files.borrow_mut().insert(file.to_owned(), text.to_owned());
         Box::pin(async { Ok(()) })
     }
@@ -167,6 +186,8 @@ pub(super) struct App {
     pub(super) passes: Rc<TurnEndPasses>,
     pub(super) abandoned: Rc<AbandonedTurns>,
     comments: ChangesComments,
+    host: Rc<TestHost>,
+    variables: Rc<OneTitle>,
     files: Rc<RefCell<BTreeMap<String, String>>>,
     has_project: RefCell<bool>,
     unhear: RefCell<Option<Box<dyn FnOnce()>>>,
@@ -225,10 +246,11 @@ impl App {
             timers: bench.timers.clone(),
             background: bench.clone(),
         });
+        let variables = Rc::<OneTitle>::default();
         let held = HeldMessages::new(HeldParts {
             databases: Rc::new(TestDatabases(database.clone())),
             stamps: bench.clone(),
-            variables: Rc::new(OneTitle),
+            variables: variables.clone(),
             reports: parts,
             messages: messages.clone(),
             recaps: recaps.clone(),
@@ -238,16 +260,21 @@ impl App {
             log.log(json!(["entered", session_id, row_ids]));
         }));
         let files = Rc::default();
-        let host = TestHost {
+        let host = Rc::new(TestHost {
             bench: bench.clone(),
+            is_remote: Cell::default(),
+            is_disk_full: Cell::default(),
+            verifies: RefCell::default(),
             files: Rc::clone(&files),
-        };
+        });
         Self {
             comments: ChangesComments {
                 held: held.clone(),
-                host: Rc::new(host),
+                host: host.clone(),
                 paths: Platform::Linux,
             },
+            host,
+            variables,
             terminal,
             database,
             held,
@@ -584,6 +611,18 @@ impl App {
                 *self.has_project.borrow_mut() = false;
                 Some(Answer::Nothing)
             }
+            "settings-break" => {
+                self.variables.0.set(true);
+                Some(Answer::Nothing)
+            }
+            "remote" => {
+                self.host.is_remote.set(true);
+                Some(Answer::Nothing)
+            }
+            "disk-full" => {
+                self.host.is_disk_full.set(true);
+                Some(Answer::Nothing)
+            }
             "files" => Some(now(json!(*self.files.borrow()))),
             _ => None,
         }
@@ -685,8 +724,14 @@ impl App {
             "user-work" => abandoned.note_user_work(&values.text(0)),
             "turn-end" => abandoned.note_turn_ended(&values.text(0)),
             "abandon" => abandoned.note(AbandonedTurn {
-                turn: self.turn(values.text(0)),
+                turn: EndedTaskTurn {
+                    task_id: values
+                        .get::<Option<String>>(2)
+                        .unwrap_or_else(|| "task".to_owned()),
+                    ..self.turn(values.text(0))
+                },
                 column_id: "column".to_owned(),
+                was_held: false,
                 user_work_mark: 0,
                 turn_end_mark: values.get(1),
             }),
@@ -816,5 +861,43 @@ fn a_comment_has_its_lines_with_it() {
     }
     for case in cases("cut-diff") {
         case.assert_returns(&cut_diff(&case.argument::<String>(0), case.argument(1)));
+    }
+}
+
+#[test]
+fn a_comment_is_verified_when_its_agent_can_be() {
+    let session = "00000000-0000-4000-8000-000000000077";
+    for (agent, is_verified) in [("one", true), ("other", false)] {
+        let bench = Bench::new();
+        let world = json!({ "sessions": { session: { "agent": agent } } });
+        let app = App::new(&bench, serde_json::from_value(world).unwrap());
+        *app.host.verifies.borrow_mut() = Some("one".to_owned());
+        let Answer::Later(sent) = app.call("comment", &Values::of(&[json!({})])) else {
+            panic!("a comment is waited for");
+        };
+        bench.spawn(Box::pin(async move { drop(sent.await.unwrap()) }));
+        bench.settle();
+        let events = bench.events();
+        let paste = events.iter().find(|event| event[0] == "paste").unwrap();
+        assert_eq!(paste[3]["verified"], json!(is_verified));
+    }
+}
+
+#[test]
+fn a_session_that_starts_after_the_wait_was_called_off_is_no_answer() {
+    let world =
+        || serde_json::from_value(json!({ "sessions": { "session": { "status": "queued" } } })).unwrap();
+    for is_called_off_before in [true, false] {
+        let bench = Bench::new();
+        let app = App::new(&bench, world());
+        let controller = AbortController::new();
+        if is_called_off_before {
+            controller.abort();
+        }
+        let signal = controller.signal().clone();
+        let started = app.messages.queued_session_started("session", Some(signal));
+        controller.abort();
+        app.messages.session_changed("session", SessionStatus::Running);
+        assert_eq!(started.now_or_never(), Some(false));
     }
 }

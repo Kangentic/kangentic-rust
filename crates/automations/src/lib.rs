@@ -62,7 +62,7 @@ pub use condition_prompt::{
     ConditionAnswer, ConditionMove, ConditionPromptInput, ConditionPromptRow, ConditionTask,
     build_condition_prompt, parse_condition_reply,
 };
-pub use errors::{AutomationError, is_abort};
+pub use errors::AutomationError;
 pub use first_message_gate::{
     FirstMessageGate, FirstMessageGateInput, FirstMessageTask, GateFailure, create_first_message_gate,
     first_message_condition_id,
@@ -71,7 +71,7 @@ pub use interpolate::{interpolate_automation_config, interpolate_text_match};
 pub use move_message_outcome::{
     MoveMessageOutcome, move_message_outcome_detail, move_message_pending_detail,
 };
-pub use move_target::{column_name_key, resolve_move_target, route_of};
+pub use move_target::{resolve_move_target, route_of};
 pub use registry::{AlreadyRegistered, AutomationRegistry};
 pub use reports::ChokepointReports;
 pub use run_outcome::{AutomationFailureNotices, FailureWindow};

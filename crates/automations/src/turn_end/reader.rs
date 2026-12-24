@@ -16,6 +16,7 @@ use kangentic_workflow_core::turn_app::EndedTaskTurn;
 
 use super::{TypedMessages, short};
 use crate::app::Failure;
+use crate::errors::database_not_open;
 use crate::started::sleep;
 use crate::turn_app::{TurnQuery, TurnTranscripts};
 
@@ -110,7 +111,7 @@ impl TurnReader {
     ) -> Result<Option<(String, Asked)>, Failure> {
         let record = {
             let Some(connection) = self.databases.open(&turn.project_id) else {
-                return Err("The project's database is not open.".into());
+                return Err(database_not_open());
             };
             SessionRepository::new(&connection, &*self.stamps).find_by_any_id(&turn.session_id)?
         };

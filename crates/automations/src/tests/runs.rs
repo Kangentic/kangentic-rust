@@ -77,6 +77,7 @@ struct World {
     real: Vec<AutomationType>,
     only: Option<Vec<AutomationType>>,
     sql: Vec<String>,
+    windows: bool,
 }
 
 /// `undefined` and `null` are two answers here.
@@ -341,15 +342,18 @@ fn host_log(event: Value) {
 }
 
 /// A script in the made-up host. Its number is there until the host says it never started.
-struct FakeScript(Mutex<Option<u32>>);
+struct FakeScript {
+    pid: Mutex<Option<u32>>,
+    exit: Mutex<ExitStatus>,
+}
 
 impl ChildHandle for FakeScript {
     fn pid(&self) -> Option<u32> {
-        *self.0.lock().unwrap()
+        *self.pid.lock().unwrap()
     }
 
     fn exit_status(&self) -> ExitStatus {
-        ExitStatus::default()
+        self.exit.lock().unwrap().clone()
     }
 
     fn write_stdin(&self, _: &[u8]) {}
@@ -388,22 +392,29 @@ impl Processes for NoProcesses {
 
 type Script = (Arc<FakeScript>, mpsc::UnboundedSender<ChildEvent>);
 
-fn fake_host(script: Arc<Mutex<Option<Script>>>) -> OffMain {
-    let off_main = OffMain::new(Arc::new(NoProcesses), Platform::Linux, None);
+fn fake_host(script: Arc<Mutex<Option<Script>>>, platform: Platform) -> OffMain {
+    let off_main = OffMain::new(Arc::new(NoProcesses), platform, None);
     off_main.set_cli_spawner(Some(Arc::new(move |command, args, options| {
         // The app that runs these tests may have set some of its own.
         let is_ours = |name: &str| name.starts_with("KANGENTIC_") && std::env::var_os(name).is_none();
         let env: IndexMap<_, _> = options.env.iter().filter(|(name, _)| is_ours(name)).collect();
-        host_log(json!(["script", command, args, {
+        let mut said = json!({
             "cwd": options.cwd,
             "env": env,
             "stdio": if options.stdio == ChildStdio::Ignore { "ignore" } else { "pipe" },
             "detached": options.detached,
             "outlivesApp": options.outlives_app,
             "userCommand": options.user_command,
-        }]));
+        });
+        if options.windows_verbatim_arguments {
+            said["verbatim"] = json!(true);
+        }
+        host_log(json!(["script", command, args, said]));
         let (sender, events) = mpsc::unbounded_channel();
-        let handle = Arc::new(FakeScript(Mutex::new(Some(4242))));
+        let handle = Arc::new(FakeScript {
+            pid: Mutex::new(Some(4242)),
+            exit: Mutex::default(),
+        });
         *script.lock().unwrap() = Some((handle.clone(), sender));
         Child { handle, events }
     })));
@@ -491,10 +502,15 @@ impl App {
         let parts = Parts::new(bench, world.replies);
         let fake = Rc::new(parts.clone());
         let script = Arc::default();
+        let platform = if world.windows {
+            Platform::Windows
+        } else {
+            Platform::Linux
+        };
         let run_script = RunScriptAdapter {
             find_helper: Rc::new(|| None),
-            off_main: Rc::new(fake_host(Arc::clone(&script))),
-            platform: Platform::Linux,
+            off_main: Rc::new(fake_host(Arc::clone(&script), platform)),
+            platform,
             timers: bench.timers.clone(),
             background: bench.clone(),
         };
@@ -699,15 +715,18 @@ impl App {
             "emit" => {
                 let script = self.script.lock().unwrap();
                 let (handle, events) = script.as_ref().unwrap();
-                // Nobody listens any more once the row has ended.
+                // Nobody listens any more once the script has closed or failed.
                 let emit = |event| _ = events.send(event);
                 match values.text(0).as_str() {
-                    "gone" => *handle.0.lock().unwrap() = None,
+                    "gone" => *handle.pid.lock().unwrap() = None,
                     "error" => emit(ChildEvent::Failed(NodeError {
                         message: values.text(1),
                         code: None,
                     })),
-                    "exit" => emit(ChildEvent::Exit(exit_status(values))),
+                    "exit" => {
+                        *handle.exit.lock().unwrap() = exit_status(values);
+                        emit(ChildEvent::Exit(exit_status(values)));
+                    }
                     "close" => emit(ChildEvent::Close(exit_status(values))),
                     other => panic!("no event {other}"),
                 }
@@ -766,6 +785,7 @@ fn each_type_does_its_work() {
 #[test]
 fn a_script_runs_in_the_host_and_is_stopped_there() {
     replay("scripts", App::new, App::call);
+    replay("scripts-on-windows", App::new, App::call);
 }
 
 #[test]
@@ -812,7 +832,9 @@ fn a_columns_first_message_is_sent_to_the_same_tasks() {
         "first-message-gate",
         |bench, world: GateWorld| {
             let parts = Parts::new(bench, world.replies);
-            Rc::new(create_first_message_gate(FirstMessageGateInput {
+            let controller = AbortController::new();
+            let signal = Some(controller.signal().clone());
+            let gate = Rc::new(create_first_message_gate(FirstMessageGateInput {
                 column: &world.column,
                 task: FirstMessageTask {
                     id: "task-0123".to_owned(),
@@ -821,11 +843,16 @@ fn a_columns_first_message_is_sent_to_the_same_tasks() {
                 },
                 skip: world.skip,
                 check_alone: checker(parts, |row| json!(row)),
-                signal: None,
+                signal,
                 now: kangentic_database::Stamps::now(&**bench),
-            }))
+            }));
+            (gate, controller)
         },
-        |gate, method, values| match (method, &gate.join_condition) {
+        |(gate, controller), method, values| match (method, &gate.join_condition) {
+            ("abort", _) => {
+                controller.abort();
+                Answer::Nothing
+            }
             ("resolve", _) => {
                 let gate = gate.clone();
                 Answer::later(async move { Ok(json!(gate.resolve().await?)) })
@@ -988,11 +1015,12 @@ fn a_notice_goes_to_the_desktop_and_then_to_the_phones() {
 }
 
 #[derive(Default)]
-struct SentReports(Mutex<Vec<String>>);
+struct SentReports(Mutex<Vec<(String, Value)>>);
 
 impl ErrorReports for SentReports {
-    fn report_handled_error(&self, error: &Caught, _: ReportDetails) -> bool {
-        self.0.lock().unwrap().push(error.to_string());
+    fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
+        let report = (error.to_string(), json!(details.tags));
+        self.0.lock().unwrap().push(report);
         true
     }
 
@@ -1026,10 +1054,17 @@ fn only_a_defect_is_reported_and_without_its_text() {
         reports.report(
             "automation_runner",
             &**error,
-            &[("automation_type", "webhook")],
-            &[],
+            &[("automation_type", "webhook"), ("automation_trigger", "enter")],
+            &[("attempts", "1")],
         );
     }
     let sent = sent.0.lock().unwrap();
-    assert_eq!(*sent, ["Handled automation_runner failure: Error"]);
+    let tags = json!({
+        "source": "automation_runner", "automation_type": "webhook", "automation_trigger": "enter",
+        "attempts": "1", "error_name": "Error",
+    });
+    assert_eq!(
+        *sent,
+        [("Handled automation_runner failure: Error".to_owned(), tags)]
+    );
 }

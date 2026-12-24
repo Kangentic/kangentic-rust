@@ -17,7 +17,7 @@ import { AutomationRunRepository } from '../../../../src/main/db/repositories/au
 import { SessionRepository, type CarriedOwnerTurn } from '../../../../src/main/db/repositories/session-repository';
 import { SwimlaneRepository } from '../../../../src/main/db/repositories/swimlane-repository';
 import { TaskRepository } from '../../../../src/main/db/repositories/task-repository';
-import { resetHeldMessagesForTests } from '../../../../src/main/held-messages/held-messages';
+import { heldMessagesReporter, onHeldPasteEntered, resetHeldMessagesForTests } from '../../../../src/main/held-messages/held-messages';
 import { retrievalClient, RetrievalUnavailableError } from '../../../../src/main/retrieval/retrieval-client';
 import type { UserMessageRead } from '../../../../src/shared/automations/final-line-match';
 import type { ColumnAutomation } from '../../../../src/shared/types';
@@ -56,6 +56,9 @@ export function transcripts(world: World, ask: (part: string, values: unknown[])
   });
 }
 
+/** Ends what the app before this one listened to. */
+let stopHearing: () => void = () => {};
+
 function app(world: World, log: Log): Methods {
   const made = terminal(world, log);
   const { ask, sessions } = made;
@@ -73,6 +76,9 @@ function app(world: World, log: Log): Methods {
   abandoned.resetAbandonedTurnsForTests();
   transcripts(world, ask);
   reports(log, ownerTurnReporter, 'owner_turn');
+  reports(log, heldMessagesReporter, 'held_messages');
+  stopHearing();
+  stopHearing = onHeldPasteEntered((sessionId, rowIds) => log(['entered', sessionId, rowIds]));
   // The original gives these reports no tags.
   Object.assign(carriedTurns.carriedOwnerTurnReporter, { report: (error: Error) => { log(['report', 'carried_owner_turn', error.name, error.message, {}, {}]); return true; } });
   const records = () => new SessionRepository(db);
@@ -160,6 +166,8 @@ const typedMessages: Array<[World, Call[]]> = [
     ['observe', true], ['typed-in-project', 'closed', 'session', 'One'], ['typed-in-project', 'nowhere', 'earlier', 'One'], ['typed-in-project', 'project', 'session', ''], ['person', 'project', 'session', ['Mine'], null, []], ['forget-typed', 'session'], ['forget-typed', 'earlier'],
     ['typed-in-project', 'project', 'session', 'One'], ['typed-in-project', 'project', 'earlier', 'Two'], ['person', 'project', 'session', ['One', 'Two', 'Mine'], null, ['earlier']], ['person', 'project', 'session', ['One', 'Two', 'Mine'], 2, ['earlier']],
   ]],
+  // What could not be written down leaves the whole session in doubt.
+  [{ sessions: { session: {} }, sql: [SESSION(), OTHER('earlier')] }, [['person', 'project', 'session', ['Mine'], null, ['earlier']], ['typed-in-project', 'nowhere', 'earlier', 'One'], ['person', 'project', 'session', ['Mine'], null, ['earlier']], ['person', 'project', 'session', ['Mine'], null, []]]],
 ];
 
 const ANCHOR: Anchor = { agentSessionId: 'conversation', byteOffset: 1_200 };
@@ -180,6 +188,7 @@ const reads: Array<[World, Call[]]> = [
     ['by-owner', 'gone'], ['by-owner', 'idle'], ['by-owner', 'session'], ['by-owner', 'session'], ['by-owner', 'session'], ['by-owner', 'session'], ['tick', 2_000], ['by-owner', 'session'], ['tick', 1_999], ['by-owner', 'late'],
     ['owners-call', null], ['owners-call', ''], ['owners-call', 'terminal'], ['owners-call', 'gone'], ['owners-call', 'idle'],
   ]],
+  [{ sessions: { session: { anchor: ANCHOR } }, sql: [SESSION()], replies: { user: [user(['Mine']), user([]), {}, user(['Go'])] } }, [['owners-call', 'session'], ['owners-call', 'session'], ['owners-call', 'session'], ['typed', 'session', 'Go'], ['owners-call', 'session']]],
 ];
 
 const T = Date.parse('2026-12-23T08:00:00.000Z');
@@ -196,6 +205,7 @@ const restarts: Array<[World, Call[]]> = [
     ['typed-in-project', 'project', 'earlier', 'Typed'], ['user-with-carried', TURN, null, null], ['user-with-carried', TURN, CARRIED, null], ['user-with-carried', TURN, CARRIED, null], ['user-with-carried', TURN, CARRIED, null], ['user-with-carried', TURN, CARRIED, '2026-12-23T08:00:00.001Z'], ['user-with-carried', TURN, { ...CARRIED, agentSessionId: 'other' }, null],
     ['user-with-carried', TURN, CARRIED, null], ['user-with-carried', TURN, { ...CARRIED, byteOffset: 0, opensConversation: true }, '2026-12-23T08:00:00.000Z'],
   ]],
+  [{ sessions: { session: {} }, sql: [SESSION(), OTHER('earlier')], replies: { user: [user(['Mine'])] } }, [['sql', 'DROP TABLE sessions'], ['user-with-carried', TURN, CARRIED, null]]],
 ];
 
 /** So many runs of the row. */
@@ -219,6 +229,8 @@ const stops: Array<[World, Call[]]> = [
   // It went on meanwhile.
   [{ sql: ran('a'), replies: { 'stop-reply': [says('Needs owner: a'), says('Needs owner: a'), says('Hm.')], 'stop-check': [answered({ [PERSON]: { met: true, reason: null } })] } }, [['stop', [move('a')], null, 0], ['stop', [move('a')], null, 1], ['stop', [move('a')], null, 2], ['stop', [], null, 3], ['runs']]],
   [{ replies: { 'stop-reply': [{ fails: 'No reply' }] } }, [['stop', [], null]]],
+  // It had stopped, and says nothing now.
+  [{ sql: ran('a'), replies: { 'stop-reply': [says('Hm.'), {}], 'stop-check': [answered({ [PERSON]: { met: true, reason: null } }), answered({ a: { met: false, reason: null } })] } }, [['stop', [], null], ['stop', [move('a', { condition: 'Is it?' })], null], ['runs']]],
 ];
 
 const run = "INSERT INTO automation_runs (id, automation_id, automation_name, type, task_id, swimlane_id, trigger, status, detail, started_at) VALUES ('run', 'row', 'Row', 'move_to_column', 'task', 'c', 'turn_end', 'succeeded', 'Moved', 't')";
@@ -248,6 +260,10 @@ const follows: Array<[World, Call[]]> = [
   [{ sql: [run, "UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role = 'done')"] }, [FOLLOW, SETTLED, ...WHAT]],
   [{ sql: [run] }, [['follow', 'Testing', 'Look', 'run', 'nowhere'], SETTLED, ...WHAT]],
   [{ sql: [run], sessions: agent() }, [FOLLOW, ['follow', 'Review', 'Look\nagain', null], SETTLED, ['tick', 1_500], ['tick', 1_500], ...WHAT]],
+  // Another agent took over while the paste failed.
+  [{ sql: [run], sessions: agent(), replies: { paste: [{ after: 10, fails: 'It broke' }] } }, [FOLLOW, SETTLED, ['tick', 1_500], ['tick', 1_500], ['session', 'session', { status: 'gone' }], ['session', 'other', {}], ['tick', 10], ...WHAT, ['tick', 1_500], ...WHAT]],
+  // A terminal that is never quiet.
+  [{ sql: [run], sessions: agent() }, [FOLLOW, SETTLED, ...Array.from({ length: 121 }, (): Call[] => [['tick', 1_000], ['output', 'session']]).flat(), ['tick', 1_500], ...WHAT]],
   // To an agent in its turn.
   [{ sessions: agent({ activity: 'thinking', background: true }) }, [['to-session', 'a\nb', { acceptHeld: true, idleWithoutQuietMs: 3_000 }], ['tick', 1_500], ['to-session', 'a\nb'], ['tick', 1_500], ['abort', 1]]],
 ];

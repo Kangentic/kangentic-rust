@@ -203,12 +203,15 @@ pub enum TaskAgentState {
 /// The variables a saved prompt is filled with.
 pub trait PromptVariables {
     /// `promptTemplateVarsForTask`
-    fn for_task(&self, project_id: &str, task: &Task) -> TemplateVars;
+    ///
+    /// # Errors
+    /// What went wrong in the app. The message goes out as it was written then.
+    fn for_task(&self, project_id: &str, task: &Task) -> Result<TemplateVars, Failure>;
 }
 
 impl<Host: PromptVarsHost> PromptVariables for Host {
-    fn for_task(&self, project_id: &str, task: &Task) -> TemplateVars {
-        prompt_template_vars_for_task(self, project_id, task)
+    fn for_task(&self, project_id: &str, task: &Task) -> Result<TemplateVars, Failure> {
+        Ok(prompt_template_vars_for_task(self, project_id, task))
     }
 }
 

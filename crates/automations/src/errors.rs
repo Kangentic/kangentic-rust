@@ -1,8 +1,6 @@
 //! `shared/automation-errors.ts`: why a row did not do its work.
 
-use std::error::Error;
-
-use kangentic_agent_common::shared::abort_utils::{AbortError, is_abort_error};
+use kangentic_agent_common::shared::abort_utils::AbortError;
 
 use crate::abort::AbortReason;
 use crate::app::Failure;
@@ -59,11 +57,9 @@ impl AutomationError {
     }
 }
 
-/// `isAbortError(error)`, for the errors of this crate as well.
-#[must_use]
-pub fn is_abort(error: &(dyn Error + 'static)) -> bool {
-    let own = error.downcast_ref::<AutomationError>();
-    is_abort_error(error) || own.is_some_and(|error| error.name() == Some("AbortError"))
+/// `getProjectDb` for a project that is not open.
+pub(crate) fn database_not_open() -> Failure {
+    "The project's database is not open.".into()
 }
 
 /// `throw signal.reason`

@@ -4,13 +4,13 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use kangentic_db_repositories::SwimlaneRepository;
-use kangentic_shared_types::AppConfig;
+use kangentic_db_repositories::{AutomationRunRepository, SwimlaneRepository};
+use kangentic_shared_types::{AppConfig, ColumnAutomation};
 use kangentic_workflow_core::agent_app::{Background, Settings};
-use kangentic_workflow_core::app::Deliveries;
+use kangentic_workflow_core::app::{AutomationRules, Deliveries};
 use kangentic_workflow_core::turn_app::{
-    ConditionAnswers, ConditionGap, ConditionGapCause, ConditionQuestion, Judge, Nudge, Nudges,
-    StepQuestions, UndeliveredNudge,
+    ConditionAnswers, ConditionGap, ConditionGapCause, ConditionQuestion, Judge, Nudge, Nudges, Replies,
+    StepQuestions, UndeliveredNudge, UnreadReply,
 };
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -19,11 +19,11 @@ use super::agent;
 use super::bench::Bench;
 use super::messages::World;
 use super::runs::query;
-use super::turn_ends::{App, NoVerifiers};
+use super::turn_ends::App;
 use crate::MoveMessageOutcome;
 use crate::abort::AbortController;
 use crate::turn_end::{MoveFollowUp, Tracked};
-use crate::workflows::{AgentDeliveries, RecoveryMessages, StepJudge};
+use crate::workflows::{AgentDeliveries, RecoveryMessages, RowRules, StepJudge};
 
 type Seen<T> = Rc<RefCell<Option<T>>>;
 
@@ -43,7 +43,7 @@ fn settle(bench: &Bench) {
 fn messages_of(app: &App) -> Rc<RecoveryMessages> {
     Rc::new(RecoveryMessages {
         moves: app.moves.clone(),
-        verifiers: Rc::new(NoVerifiers),
+        verifiers: app.verifiers.clone(),
     })
 }
 
@@ -167,6 +167,105 @@ fn a_move_stops_what_the_last_turn_left() {
     assert!(deliveries.has_turn_end_group("task"));
     deliveries.supersede_turn_end_work("task");
     assert!(controller.signal().is_aborted());
+
+    let sending = AbortController::new();
+    assert!(!deliveries.has_pending_message("task") && !deliveries.has_pending_submit("task"));
+    let delivery = app.inner.passes.track_delivery("task", &sending);
+    assert!(deliveries.has_pending_message("task") && !deliveries.has_pending_submit("task"));
+    drop(delivery);
+    app.inner.terminal.set_keys_pending("task", true);
+    assert!(!deliveries.has_pending_message("task") && deliveries.has_pending_submit("task"));
+}
+
+#[test]
+fn a_nudge_is_verified_as_its_agents_messages_are() {
+    let bench = Bench::new();
+    let app = App::new(&bench, world(&json!({})));
+    app.verifiers.has_one.set(true);
+    let messages = messages_of(&app);
+    bench.spawn(Box::pin(async move {
+        let nudge = Nudge {
+            project_id: "project",
+            task_id: "task",
+            session_id: "session",
+            message: "Carry on.",
+            agent: Some("codex"),
+            quiet_give_up_ms: 15_000.0,
+        };
+        drop(messages.deliver(nudge, &CancellationToken::new()).await);
+    }));
+    settle(&bench);
+    assert_eq!(app.verifiers.asked.take(), [json!(["project", "codex", "task"])]);
+    assert_eq!(app.inner.terminal.verified.take(), [true]);
+}
+
+fn rule(changes: &Value) -> ColumnAutomation {
+    let mut row = json!({
+        "id": "row", "swimlane_id": "column", "name": "Row", "type": "webhook", "trigger": "turn_end",
+        "position": 0, "enabled": true, "config": {}, "condition": null, "final_line": null, "text_match_source": "agent", "filter": null,
+        "max_runs": null, "created_at": "t", "updated_at": "t",
+    });
+    row.as_object_mut()
+        .unwrap()
+        .extend(changes.as_object().unwrap().clone());
+    serde_json::from_value(row).unwrap()
+}
+
+/// `rules.rs` has the rules themselves. This is that each is asked for by its own name.
+#[test]
+fn the_workflows_ask_the_rules_of_a_row() {
+    let bench = Bench::new();
+    let app = App::new(&bench, world(&json!({})));
+    let rules: &dyn AutomationRules = &RowRules;
+    let (line, condition) = (
+        rule(&json!({ "final_line": "Done" })),
+        rule(&json!({ "condition": "Is it?" })),
+    );
+    assert!(rules.has_final_line(&line) && !rules.has_final_line(&condition));
+    assert!(rules.has_condition(&condition) && !rules.has_condition(&line));
+
+    let runs = AutomationRunRepository::new(&app.inner.database, &*bench);
+    for (max_runs, is_spent) in [(json!(0), true), (json!(1), false), (Value::Null, false)] {
+        let row = rule(&json!({ "max_runs": max_runs }));
+        assert_eq!(rules.is_frequency_spent(&row, &runs, "task").unwrap(), is_spent);
+    }
+
+    let columns = SwimlaneRepository::new(&app.inner.database, &*bench)
+        .list()
+        .unwrap();
+    let from = &columns[0].id;
+    let found = rules.resolve_move_target(&columns, from, Some("Testing"), None);
+    assert_eq!(found.unwrap().name, "Testing");
+    assert!(
+        rules
+            .resolve_move_target(&columns, from, Some("Nowhere"), None)
+            .is_err()
+    );
+}
+
+#[test]
+fn a_reply_that_cannot_be_read_is_not_one_that_is_missing() {
+    let said = json!({ "text": "Done", "uuid": "u", "ts": 5 });
+    let replies = json!({ "reply": [{ "value": said }, {}, { "fails": "broken" }] });
+    let bench = Bench::new();
+    let sql =
+        "INSERT INTO sessions (id, task_id, session_type, agent_session_id, command, cwd, status, started_at)
+               VALUES ('session', 'task', 'claude_agent', 'conversation', 'c', '/', 'running', 't')";
+    let world = json!({ "sessions": { "session": {} }, "replies": replies, "sql": [sql] });
+    let app = App::new(&bench, serde_json::from_value(world).unwrap());
+    let texts = Rc::<RefCell<Vec<_>>>::default();
+    let (seen, reader) = (texts.clone(), app.reader.clone());
+    bench.spawn(Box::pin(async move {
+        for _ in 0..3 {
+            let turn = super::runner::turn_with(&json!({}));
+            let reply = Replies::final_reply(&*reader, &turn).await;
+            seen.borrow_mut()
+                .push(reply.map(|reply| reply.map(|reply| reply.text)));
+        }
+    }));
+    bench.settle();
+    let expected = [Ok(Some("Done".to_owned())), Ok(None), Err(UnreadReply)];
+    assert_eq!(texts.take(), expected);
 }
 
 struct ProjectSettings(Rc<Bench>, Rc<AppConfig>);
@@ -263,4 +362,24 @@ fn a_judge_that_is_cancelled_says_that_it_was_stopped() {
     bench.settle();
     let gap = seen.take().unwrap().unwrap_err();
     assert_eq!(gap.cause, ConditionGapCause::Stopped);
+}
+
+#[test]
+fn a_judge_says_whether_there_is_an_agent_or_it_failed() {
+    let bench = Bench::new();
+    let none: agent::World =
+        serde_json::from_value(json!({ "agents": [], "automation": { "agent": "fake" } })).unwrap();
+    let agents = agent::app(&bench, none);
+    let gap = judge(&bench, &agents, None, &CancellationToken::new());
+    let gap = gap.take().unwrap().unwrap_err();
+    assert_eq!((gap.cause, gap.call_id), (ConditionGapCause::Unavailable, None));
+
+    let bench = Bench::new();
+    let agents = agent::app(&bench, agent::World::default());
+    let gap = judge(&bench, &agents, None, &CancellationToken::new());
+    agents.fail("It fell over");
+    bench.settle();
+    let gap = gap.take().unwrap().unwrap_err();
+    assert_eq!(gap.cause, ConditionGapCause::Failed);
+    assert!(gap.reason.ends_with("It fell over") && gap.call_id.is_some());
 }

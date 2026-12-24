@@ -273,12 +273,21 @@ const recapTurns: Array<[World, Call[]]> = [
   [board([automation('a')]), [['anchored', ANCHOR, T], ['turn-row']]],
 ];
 
+/** These come last, because each row counts up the positions of the ones after it. */
+const reclaimedElsewhere: Array<[World, Call[]]> = [
+  // Its turn is not the one of the column that the task is in now, whatever rows that has.
+  [left({ reply: [{ after: 10 }] }, [automation('b', { column: 'Testing' })]), [...LEFT, ['sql', `UPDATE tasks SET swimlane_id = ${NAMED('Testing')}`], ['tick', 10], SETTLED, ['runs']]],
+];
+const heldRecaps: Array<[World, Call[]]> = (['expired', 'return'] as const).map((kind) =>
+  // Only the end of the turn answers a recap, not the wait for its background work.
+  [board([automation('a')]), [['recap', kind], IDLE, ['ended-held', { turnStartedAt: NOW_MS - 10 }], SETTLED, ['ended', { turnStartedAt: NOW_MS - 10, heldReported: true }], SETTLED, ['runs']]]);
+
 export default {
   'turn-end-guards': { ...scenarios(app, guards), platform: 'linux' },
   'turn-end-visits': { ...scenarios(app, visits), platform: 'linux' },
   'turn-end-rows': { ...scenarios(app, rows), platform: 'linux' },
   'turn-end-stops': { ...scenarios(app, owners), platform: 'linux' },
   'turn-end-waits': { ...scenarios(app, waits), platform: 'linux' },
-  'turn-end-reclaims': { ...scenarios(app, reclaims), platform: 'linux' },
-  'turn-end-recaps': { ...scenarios(app, recapTurns), platform: 'linux' },
+  'turn-end-reclaims': { ...scenarios(app, [...reclaims, ...reclaimedElsewhere]), platform: 'linux' },
+  'turn-end-recaps': { ...scenarios(app, [...recapTurns, ...heldRecaps]), platform: 'linux' },
 };

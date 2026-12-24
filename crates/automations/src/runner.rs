@@ -38,7 +38,8 @@ use crate::errors::{AutomationError, thrown};
 use crate::interpolate::{interpolate_automation_config, interpolate_text_match};
 use crate::registry::AutomationRegistry;
 use crate::row_guards::{
-    final_line_of, frequency_limit_reason, has_condition, row_matches_task_filter, text_match_source_of,
+    filled, final_line_of, frequency_limit_reason, has_condition, row_matches_task_filter,
+    text_match_source_of,
 };
 use crate::sent_message_runs::SentMessageRuns;
 use crate::started::timer_delay;
@@ -337,10 +338,6 @@ fn agent_unavailable(options: &RunAutomations) -> Option<&str> {
         return Some(AGENT_PAUSED_REASON);
     }
     filled(options.agent_ending_reason.as_deref())
-}
-
-fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
 }
 
 impl Group<'_> {
@@ -675,7 +672,8 @@ impl Group<'_> {
         Ok(Next::GoOn)
     }
 
-    /// One try. A run that cannot be written down as a success is a failure, as in the original.
+    /// One try. A run that cannot be written down as a success is a failure, as in the original. Also kept from it:
+    /// a row that ignores its time limit and succeeds late counts as succeeded.
     async fn attempt(
         &mut self,
         run: &Run<'_>,

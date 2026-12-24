@@ -1,5 +1,6 @@
 //! `adapters/webhook/`: calls a server of the user's.
 
+use std::cmp::Ordering;
 use std::error::Error as _;
 use std::fmt;
 use std::rc::Rc;
@@ -10,6 +11,7 @@ use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_shared_content::automations::describe::host_of;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationConfig, AutomationType};
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{Value, json};
 
 use crate::abort::{AbortReason, AbortSignal};
@@ -262,11 +264,11 @@ impl SystemWebhooks {
     /// # Errors
     /// When the system's certificates cannot be read.
     pub fn new() -> Result<Self, reqwest::Error> {
-        // `fetch` names itself `node`, never says where it was sent from, and gives up after 20 redirects, or
-        // after 10 seconds without a connection.
+        // `fetch` speaks HTTP/1.1, never says where it was sent from, and gives up after 20 redirects, or after
+        // 10 seconds without a connection.
         let client = reqwest::Client::builder()
             .no_proxy()
-            .user_agent("node")
+            .http1_only()
             .referer(false)
             .redirect(reqwest::redirect::Policy::limited(20))
             .connect_timeout(Duration::from_secs(10));
@@ -274,43 +276,384 @@ impl SystemWebhooks {
     }
 }
 
+/// The original's log has the cause, and its message does not.
+fn fetch_failed(cause: &dyn fmt::Debug) -> Failure {
+    tracing::debug!("[automations] a webhook got no answer: {cause:?}");
+    AutomationError::Other("fetch failed".to_owned()).into()
+}
+
+/// What an own `Content-Length` makes of the call. The one that goes out is always the body's.
+#[derive(Debug, PartialEq, Eq)]
+enum OwnLength {
+    Fits,
+    Refused,
+    /// Shorter than the body.
+    NeverAnswers,
+}
+
+impl OwnLength {
+    fn of(value: &str, request: &WebhookRequest) -> Self {
+        let Some(length) = js::parse_int(value) else {
+            return Self::Refused;
+        };
+        let Some(body) = &request.body else {
+            return Self::Fits;
+        };
+        let takes_payload = ["PATCH", "POST", "PUT"].contains(&request.method.as_str());
+        if length == 0.0 && !takes_payload {
+            return Self::Fits;
+        }
+        #[expect(clippy::cast_precision_loss, reason = "a body is far shorter than 2^53")]
+        match length.total_cmp(&(body.len() as f64)) {
+            Ordering::Equal => Self::Fits,
+            Ordering::Greater => Self::Refused,
+            Ordering::Less => Self::NeverAnswers,
+        }
+    }
+}
+
+/// The headers as Node's `fetch` sends them: the usual ones, and the row's own in their place. `None` for one that
+/// `fetch` does not send, which fails the call.
+fn sent_headers(request: &WebhookRequest) -> Option<HeaderMap> {
+    let encodings = if js::trim(&request.url).to_ascii_lowercase().starts_with("https:") {
+        "br, gzip, deflate"
+    } else {
+        "gzip, deflate"
+    };
+    let mut headers = HeaderMap::new();
+    for (name, value) in [
+        ("connection", "keep-alive"),
+        ("accept", "*/*"),
+        ("accept-language", "*"),
+        ("sec-fetch-mode", "cors"),
+        ("user-agent", "node"),
+        ("accept-encoding", encodings),
+    ] {
+        headers.insert(name, HeaderValue::from_static(value));
+    }
+    for (name, value) in &request.headers {
+        let value = match name.as_str() {
+            "expect" | "keep-alive" | "transfer-encoding" | "upgrade" => return None,
+            "connection" => {
+                let value = value.to_ascii_lowercase();
+                if value != "close" && value != "keep-alive" {
+                    return None;
+                }
+                value
+            }
+            "content-length" | "host" | "sec-fetch-mode" => continue,
+            _ => value.clone(),
+        };
+        // A header holds one byte for each character, as in Node.
+        let bytes: Option<Vec<u8>> = value.chars().map(|character| character.try_into().ok()).collect();
+        let name = HeaderName::from_bytes(name.as_bytes()).ok()?;
+        headers.insert(name, HeaderValue::from_bytes(&bytes?).ok()?);
+    }
+    Some(headers)
+}
+
+/// `response.headers.get('retry-after')`
+fn retry_after_of(headers: &HeaderMap) -> Option<String> {
+    let values = headers.get_all("retry-after").iter();
+    let values: Vec<String> = values
+        .map(|value| value.as_bytes().iter().copied().map(char::from).collect())
+        .collect();
+    (!values.is_empty()).then(|| values.join(", "))
+}
+
 impl Webhooks for SystemWebhooks {
     fn send(&self, request: WebhookRequest) -> LocalBoxFuture<'static, Result<WebhookResponse, Failure>> {
         let client = self.0.clone();
         Box::pin(async move {
-            let method = reqwest::Method::from_bytes(request.method.as_bytes())?;
-            let mut sending = client
-                .request(method, &request.url)
-                .header("accept", "*/*")
-                .header("accept-language", "*")
-                .header("accept-encoding", "gzip, deflate")
-                .header("sec-fetch-mode", "cors");
-            for (name, value) in &request.headers {
-                // A header holds one byte for each character, as in Node.
-                let bytes: Vec<u8> = value
-                    .chars()
-                    .filter_map(|character| character.try_into().ok())
-                    .collect();
-                let name = reqwest::header::HeaderName::from_bytes(name.as_bytes())?;
-                let value = reqwest::header::HeaderValue::from_bytes(&bytes)?;
-                // One of the row's own takes the place of a usual one.
-                sending = sending.headers(std::iter::once((name, value)).collect());
+            let own_length = request.headers.iter().find(|(name, _)| name == "content-length");
+            match own_length.map(|(_, value)| OwnLength::of(value, &request)) {
+                None | Some(OwnLength::Fits) => {}
+                Some(OwnLength::Refused) => return Err(fetch_failed(&"an own Content-Length")),
+                // Kept from the original: `fetch` stops halfway and tells nobody, so the row's time limit ends it.
+                Some(OwnLength::NeverAnswers) => std::future::pending().await,
             }
+            let headers = sent_headers(&request).ok_or_else(|| fetch_failed(&"a header it does not send"))?;
+            let method = reqwest::Method::from_bytes(request.method.as_bytes())?;
+            let mut sending = client.request(method, &request.url).headers(headers);
             if let Some(body) = request.body {
                 sending = sending.body(body);
             }
-            let response = sending.send().await.map_err(|error| {
-                // The original's log has the cause, and its message does not.
-                tracing::debug!("[automations] a webhook got no answer: {:?}", error.source());
-                AutomationError::Other("fetch failed".to_owned())
-            })?;
-            let retry_after = response.headers().get("retry-after");
-            let retry_after =
-                retry_after.map(|value| value.as_bytes().iter().copied().map(char::from).collect());
+            let response = sending
+                .send()
+                .await
+                .map_err(|error| fetch_failed(&error.source()))?;
+            let status = response.status().as_u16();
+            // The client gives a redirect back when it cannot follow it. `fetch` fails then.
+            if [301, 302, 303, 307, 308].contains(&status) && response.headers().contains_key("location") {
+                return Err(fetch_failed(&"a redirect to nowhere"));
+            }
             Ok(WebhookResponse {
-                status: response.status().as_u16(),
-                retry_after,
+                status,
+                retry_after: retry_after_of(response.headers()),
             })
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Every answer here was measured with the `fetch` of Node 24.15 against a server on the same computer. The
+    //! recorder lets no original reach the network.
+
+    use std::collections::BTreeMap;
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    use super::*;
+
+    const BODY: &str = "{\"\u{e9}\":1}";
+
+    #[derive(Debug, PartialEq)]
+    struct Heard {
+        line: String,
+        headers: BTreeMap<String, String>,
+        body: String,
+    }
+
+    impl Heard {
+        fn header(&self, name: &str) -> Option<&str> {
+            self.headers.get(name).map(String::as_str)
+        }
+    }
+
+    async fn hear(listener: &TcpListener, answer: &str) -> Heard {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut bytes = Vec::new();
+        loop {
+            assert_ne!(stream.read_buf(&mut bytes).await.unwrap(), 0, "it hung up");
+            let Some(end) = bytes.windows(4).position(|part| part == b"\r\n\r\n") else {
+                continue;
+            };
+            let head: String = bytes[..end].iter().copied().map(char::from).collect();
+            let mut lines = head.split("\r\n").map(str::to_owned);
+            let line = lines.next().unwrap();
+            let headers = lines.map(|line| {
+                let (name, value) = line.split_once(':').unwrap();
+                (name.to_ascii_lowercase(), value.trim_matches(' ').to_owned())
+            });
+            let headers: BTreeMap<String, String> = headers.collect();
+            let length: usize = headers
+                .get("content-length")
+                .map_or(0, |length| length.parse().unwrap());
+            let body = &bytes[end + 4..];
+            if body.len() < length {
+                continue;
+            }
+            let body = String::from_utf8(body.to_vec()).unwrap();
+            let answer = format!("HTTP/1.1 {answer}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+            stream.write_all(answer.as_bytes()).await.unwrap();
+            return Heard { line, headers, body };
+        }
+    }
+
+    fn request(method: &str, headers: &[(&str, &str)]) -> WebhookRequest {
+        let headers = headers
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
+        WebhookRequest {
+            method: method.to_owned(),
+            url: String::new(),
+            headers: headers.collect(),
+            body: (method != "GET").then(|| BODY.to_owned()),
+        }
+    }
+
+    /// What a server of its own heard, and what came of the call.
+    async fn call(
+        mut request: WebhookRequest,
+        answers: &[&str],
+    ) -> (Vec<Heard>, Result<WebhookResponse, String>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        request.url = format!("http://{address}/0");
+        let mut heard = Vec::new();
+        let answer = {
+            let serve = async {
+                for answer in answers {
+                    heard.push(hear(&listener, answer).await);
+                }
+                std::future::pending::<()>().await;
+            };
+            let sent = SystemWebhooks::new().unwrap().send(request);
+            match select(sent, std::pin::pin!(serve)).await {
+                Either::Left((answer, _)) => answer.map_err(|error| error.to_string()),
+                Either::Right(((), _)) => unreachable!(),
+            }
+        };
+        for heard in &mut heard {
+            assert_eq!(heard.headers.remove("host"), Some(address.to_string()));
+        }
+        (heard, answer)
+    }
+
+    fn members(headers: &[(&str, &str)]) -> BTreeMap<String, String> {
+        let headers = headers
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
+        headers.collect()
+    }
+
+    // runs-here: it asks a server of its own on this computer, as every test below does.
+    #[tokio::test]
+    async fn a_call_carries_the_headers_that_fetch_sends() {
+        let (heard, answer) = call(
+            request("POST", &[("content-type", "application/json")]),
+            &["200 OK"],
+        )
+        .await;
+        assert_eq!(heard[0].line, "POST /0 HTTP/1.1");
+        assert_eq!(heard[0].body, BODY);
+        let usual = [
+            ("accept", "*/*"),
+            ("accept-encoding", "gzip, deflate"),
+            ("accept-language", "*"),
+            ("connection", "keep-alive"),
+            ("sec-fetch-mode", "cors"),
+            ("user-agent", "node"),
+        ];
+        let mut sent = members(&usual);
+        sent.extend(members(&[
+            ("content-length", "8"),
+            ("content-type", "application/json"),
+        ]));
+        assert_eq!(heard[0].headers, sent);
+        assert_eq!(answer.unwrap().status, 200);
+        let (heard, _) = call(request("GET", &[]), &["200 OK"]).await;
+        assert_eq!(
+            (heard[0].headers.clone(), heard[0].body.as_str()),
+            (members(&usual), "")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_header_of_the_row_takes_the_place_of_a_usual_one() {
+        let own = [
+            ("accept", "text/plain"),
+            ("accept-encoding", "br"),
+            ("accept-language", "nl"),
+            ("connection", "Close"),
+            ("cookie", "a=1"),
+            ("user-agent", "mine"),
+            ("x-empty", ""),
+            ("x-latin", "caf\u{e9}"),
+            ("x-tab", "a\tb"),
+        ];
+        // These two stay as `fetch` makes them.
+        let kept = [("host", "other.example"), ("sec-fetch-mode", "navigate")];
+        let (heard, _) = call(request("GET", &[&own[..], &kept[..]].concat()), &["200 OK"]).await;
+        let mut sent = members(&own);
+        sent.extend(members(&[("connection", "close"), ("sec-fetch-mode", "cors")]));
+        assert_eq!(heard[0].headers, sent);
+    }
+
+    #[tokio::test]
+    async fn a_header_that_fetch_does_not_send_fails_the_call() {
+        for (name, value) in [
+            ("connection", ""),
+            ("connection", "close, te"),
+            ("connection", "upgrade"),
+            ("content-length", ""),
+            ("content-length", "9"),
+            ("content-length", "abc"),
+            ("expect", "100-continue"),
+            ("keep-alive", "chunked"),
+            ("transfer-encoding", "chunked"),
+            ("upgrade", "chunked"),
+            ("x-control", "\u{1}"),
+            ("x-control", "a\u{7f}"),
+        ] {
+            let (heard, answer) = call(request("POST", &[(name, value)]), &["200 OK"]).await;
+            assert_eq!(
+                (heard, answer),
+                (vec![], Err("fetch failed".to_owned())),
+                "{name}: {value:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_own_length_never_goes_out() {
+        for (method, value, sent) in [
+            ("POST", "8", Some("8")),
+            ("POST", "8x", Some("8")),
+            ("GET", "0", None),
+            ("GET", "5", None),
+        ] {
+            let (heard, _) = call(request(method, &[("content-length", value)]), &["200 OK"]).await;
+            assert_eq!(heard[0].header("content-length"), sent, "{method} {value}");
+        }
+        for (method, value, own) in [
+            ("GET", "abc", OwnLength::Refused),
+            ("POST", "0", OwnLength::NeverAnswers),
+            ("POST", "7", OwnLength::NeverAnswers),
+            ("DELETE", "0", OwnLength::Fits),
+        ] {
+            assert_eq!(
+                OwnLength::of(value, &request(method, &[])),
+                own,
+                "{method} {value}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_repeated_retry_after_is_one_text() {
+        for (answer, retry_after) in [
+            ("503 Busy\r\nretry-after: 5\r\nretry-after: 10", Some("5, 10")),
+            ("429 Slow\r\nretry-after: 7", Some("7")),
+            ("500 Broken", None),
+        ] {
+            let (_, response) = call(request("POST", &[]), &[answer]).await;
+            assert_eq!(response.unwrap().retry_after.as_deref(), retry_after);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_redirect_is_followed_as_fetch_does() {
+        for (status, method, body) in [
+            (301, "GET", ""),
+            (302, "GET", ""),
+            (303, "GET", ""),
+            (307, "POST", BODY),
+            (308, "POST", BODY),
+        ] {
+            let own = [("authorization", "mine"), ("content-type", "application/json")];
+            let first = format!("{status} Moved\r\nlocation: /1");
+            let (heard, answer) = call(request("POST", &own), &[&first, "200 OK"]).await;
+            assert_eq!(heard[1].line, format!("{method} /1 HTTP/1.1"));
+            assert_eq!(heard[1].body, body);
+            assert_eq!(heard[1].header("authorization"), Some("mine"));
+            let has_content = heard[1].header("content-type").is_some();
+            assert_eq!(has_content, method == "POST", "{status}");
+            assert_eq!(answer.unwrap().status, 200);
+        }
+        let (_, answer) = call(request("POST", &[]), &["302 Moved\r\nlocation: http://%"]).await;
+        assert_eq!(answer, Err("fetch failed".to_owned()));
+        let (_, answer) = call(request("POST", &[]), &["302 Moved"]).await;
+        assert_eq!(answer.unwrap().status, 302);
+    }
+
+    /// From the source of Node's `fetch`: a server with a certificate is offered one encoding more.
+    #[test]
+    fn a_safe_address_is_offered_brotli_too() {
+        for (url, encodings) in [
+            ("https://example.com/", "br, gzip, deflate"),
+            (" HTTPS://example.com/", "br, gzip, deflate"),
+            ("http://example.com/https:", "gzip, deflate"),
+        ] {
+            let url = url.to_owned();
+            let headers = sent_headers(&WebhookRequest {
+                url,
+                ..request("GET", &[])
+            })
+            .unwrap();
+            assert_eq!(headers["accept-encoding"], encodings);
+        }
     }
 }

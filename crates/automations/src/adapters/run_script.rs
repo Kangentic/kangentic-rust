@@ -12,7 +12,7 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::process::{ChildEvent, ChildStdio, CliStopMode, SpawnOptions};
 use kangentic_agent_common::shared::child_env::child_process_env;
 use kangentic_agent_common::shared::child_tree_stop::child_has_exited;
-use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::off_main_cli::{ChildStopper, OffMain};
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_pty_lifecycle::spawn::script_invocation::{ScriptInvocation, resolve_script_invocation};
 use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
@@ -21,6 +21,7 @@ use kangentic_shared_content::automations::manifest::DEFAULT_SCRIPT_TIMEOUT_MINU
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationConfig, AutomationType};
 use kangentic_workflow_core::agent_app::Background;
+use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::oneshot;
 
 use crate::adapter::{AutomationAdapter, AutomationOutcome, Call, RunContext};
@@ -78,6 +79,7 @@ fn exited_with(code: &str) -> Failure {
 }
 
 fn timed_out(timeout_ms: f64) -> Failure {
+    // Kept from the original: a limit under half a minute says "0 min".
     let minutes = js::round(timeout_ms / 60_000.0);
     AutomationError::Timeout(format!(
         "Script did not finish within {minutes} min and was stopped."
@@ -112,6 +114,37 @@ fn screaming_snake_case(name: &str) -> String {
 }
 
 type Finish = Rc<RefCell<Option<oneshot::Sender<Result<i64, Failure>>>>>;
+
+/// Hears the child until it closes or fails. `None` when its events ended without either.
+async fn watch(
+    mut events: UnboundedReceiver<ChildEvent>,
+    stopper: Rc<ChildStopper>,
+    off_main: Rc<OffMain>,
+) -> Option<Result<i64, Failure>> {
+    while let Some(event) = events.recv().await {
+        match event {
+            ChildEvent::Failed(error) => {
+                let handle = stopper.handle();
+                let lost = handle
+                    .pid()
+                    .filter(|_| stopper.is_hosted() && !child_has_exited(&**handle));
+                let Some(pid) = lost else {
+                    return Some(Err(error.into()));
+                };
+                off_main.trees().kill_child_tree_by_pid(pid);
+                let reason = "The script was stopped: the process running it ended unexpectedly.";
+                return Some(Err(AutomationError::Permanent(reason.to_owned()).into()));
+            }
+            ChildEvent::Close(status) => {
+                return Some(Ok(status
+                    .code
+                    .unwrap_or_else(|| i64::from(status.signal.is_some()))));
+            }
+            _ => {}
+        }
+    }
+    None
+}
 
 /// Ends the wait, unless something ended it before.
 fn finish(wait: &Finish, result: Result<i64, Failure>) {
@@ -190,7 +223,7 @@ impl RunScriptAdapter {
             ..SpawnOptions::default()
         };
         let run = self.off_main.spawn_off_main(&launch.file, &launch.args, &options);
-        let (stopper, mut events) = (Rc::new(run.stopper), run.child.events);
+        let (stopper, events) = (Rc::new(run.stopper), run.child.events);
         let (sender, end) = oneshot::channel();
         let wait: Finish = Rc::new(RefCell::new(Some(sender)));
         let stop = |error: Failure| {
@@ -206,34 +239,20 @@ impl RunScriptAdapter {
         let timer = self
             .timers
             .after(timer_delay(timeout_ms), stop(timed_out(timeout_ms)));
-        let watch = async {
-            while let Some(event) = events.recv().await {
-                match event {
-                    ChildEvent::Failed(error) => {
-                        let handle = stopper.handle();
-                        let lost = handle
-                            .pid()
-                            .filter(|_| stopper.is_hosted() && !child_has_exited(&**handle));
-                        let Some(pid) = lost else {
-                            return Err(error.into());
-                        };
-                        self.off_main.trees().kill_child_tree_by_pid(pid);
-                        let reason = "The script was stopped: the process running it ended unexpectedly.";
-                        return Err(AutomationError::Permanent(reason.to_owned()).into());
-                    }
-                    ChildEvent::Close(status) => {
-                        return Ok(status.code.unwrap_or_else(|| i64::from(status.signal.is_some())));
-                    }
-                    _ => {}
-                }
+        let watching = Box::pin(watch(events, stopper.clone(), self.off_main.clone()));
+        let result = match select(end, watching).await {
+            Either::Left((ended, watching)) => {
+                // The host can still fail before the child is gone, and its tree is ended by its pid then.
+                self.background
+                    .spawn(Box::pin(async move { drop(watching.await) }));
+                ended
             }
+            Either::Right((Some(result), _)) => Ok(result),
             // A child always closes. One whose events end without it waits for the time limit.
-            std::future::pending().await
+            Either::Right((None, end)) => end.await,
         };
-        let result = match select(end, std::pin::pin!(watch)).await {
-            Either::Left((Ok(result), _)) | Either::Right((result, _)) => result,
-            Either::Left((Err(_), watch)) => watch.await,
-        };
+        // The listener and the timer hold the other end for as long as this waits.
+        let result = result.unwrap_or_else(|_| Err(AutomationError::Superseded.into()));
         wait.borrow_mut().take();
         self.timers.clear(timer);
         result
