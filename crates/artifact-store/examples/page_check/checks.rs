@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use jiff::Timestamp;
+use kangentic_artifact_store::board_pick::{PickInput, ViewerPages, pick_board_element};
 use kangentic_artifact_store::browser::HiddenPages;
 use kangentic_artifact_store::live_page::{
     FileAnswer, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, StillPage, StillPages,
@@ -296,6 +297,21 @@ async fn busy(rig: &Rig, page: &dyn StillPage) -> Outcome {
         is == [rig.pages.at("/busy")] && began.elapsed() < Duration::from_secs(3),
         (is, began.elapsed()),
     );
+    let window = OneWindow(page.main_frame());
+    let elsewhere = PickInput {
+        page_id: 1.into(),
+        frame_url: rig.pages.at("/gone").into(),
+        x: 1.into(),
+        y: 1.into(),
+        ..PickInput::default()
+    };
+    let began = Instant::now();
+    let picked = pick_board_element(&window, 1, &elsewhere).await?;
+    rig.check(
+        "and ends no search that goes through it",
+        picked.is_none() && began.elapsed() < Duration::from_secs(3),
+        began.elapsed(),
+    );
     let asked = tokio::time::timeout(Duration::from_secs(1), frames[0].evaluate("1")).await;
     let title = page.title().await;
     rig.check(
@@ -304,6 +320,14 @@ async fn busy(rig: &Rig, page: &dyn StillPage) -> Outcome {
         title,
     );
     Ok(())
+}
+
+struct OneWindow(Arc<dyn PageFrame>);
+
+impl ViewerPages for OneWindow {
+    fn shown_in(&self, _window_id: u32, _page_id: i64) -> Option<Arc<dyn PageFrame>> {
+        Some(Arc::clone(&self.0))
+    }
 }
 
 struct Quiet;

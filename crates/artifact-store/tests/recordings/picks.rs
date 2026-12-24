@@ -74,7 +74,8 @@ struct Frame {
     url: &'static str,
     answer: Value,
     asked: Arc<Mutex<Vec<String>>>,
-    below: Vec<Arc<dyn PageFrame>>,
+    /// `None` is a frame stuck in a loop.
+    below: Option<Vec<Arc<dyn PageFrame>>>,
 }
 
 #[async_trait]
@@ -93,7 +94,10 @@ impl PageFrame for Frame {
     }
 
     async fn children(&self) -> Result<Vec<Arc<dyn PageFrame>>> {
-        Ok(self.below.clone())
+        match &self.below {
+            Some(below) => Ok(below.clone()),
+            None => std::future::pending().await,
+        }
     }
 }
 
@@ -101,6 +105,7 @@ impl PageFrame for Frame {
 struct Viewers {
     answer: Value,
     asked: Arc<Mutex<Vec<String>>>,
+    is_busy: bool,
 }
 
 impl Viewers {
@@ -108,6 +113,7 @@ impl Viewers {
         Self {
             answer,
             asked: Arc::default(),
+            is_busy: false,
         }
     }
 }
@@ -122,7 +128,10 @@ impl ViewerPages for Viewers {
                 below,
             })
         };
-        (window_id == 1 && page_id == 7).then(|| frame(VIEWER, vec![frame(BOARD, Vec::new()) as _]) as _)
+        (window_id == 1 && page_id == 7).then(|| {
+            let board = frame(BOARD, (!self.is_busy).then(Vec::new));
+            frame(VIEWER, Some(vec![board as _])) as _
+        })
     }
 }
 
@@ -161,4 +170,21 @@ async fn asks_only_a_board_in_a_viewer_of_the_window() {
     let nothing = Viewers::new(Value::Null);
     let answer = pick_board_element(&nothing, 1, &input(&[json!(7), json!(BOARD), json!(1), json!(1)])).await;
     assert_eq!(answer.unwrap(), None);
+}
+
+/// The original finds a board the page of which is stuck, and so does a pick, at once.
+#[tokio::test(start_paused = true)]
+async fn a_board_that_lists_no_frames_is_still_found() {
+    let mut viewers = Viewers::new(Value::Null);
+    viewers.is_busy = true;
+    let began = tokio::time::Instant::now();
+    let at = |address: &str| input(&[json!(7), json!(address), json!(1), json!(1)]);
+    pick_board_element(&viewers, 1, &at(BOARD)).await.unwrap();
+    assert_eq!(viewers.asked.lock().unwrap().len(), 1);
+    assert_eq!(began.elapsed(), std::time::Duration::ZERO);
+
+    // Another address may be inside it, and the search for that ends.
+    let elsewhere = pick_board_element(&viewers, 1, &at("http://127.0.0.1:4321/gone")).await;
+    assert_eq!(elsewhere.unwrap(), None);
+    assert_eq!(began.elapsed(), std::time::Duration::from_secs(1));
 }

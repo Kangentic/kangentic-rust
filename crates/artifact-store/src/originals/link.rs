@@ -26,7 +26,7 @@ use super::claude_canvas::original_from_claude_canvas;
 use super::file::wrapper_page;
 use crate::error::{Result, refused};
 use crate::live_page::{
-    LivePage, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, frames_below, on_snapshot_page,
+    LivePage, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, frame_below, on_snapshot_page,
 };
 use crate::page_copy::saved_frame;
 use crate::pictures::{PicturePngs, PicturePurpose};
@@ -92,10 +92,8 @@ fn is_claude_content(address: &str) -> Option<Url> {
 
 /// `findClaudeContentFrame(main)`. The page claude.ai warms up with is blank, and is never the one.
 async fn find_claude_content_frame(main: &dyn PageFrame) -> Result<Option<Arc<dyn PageFrame>>> {
-    let frames = frames_below(main).await?;
-    Ok(frames
-        .into_iter()
-        .find(|frame| is_claude_content(frame.url()).is_some_and(|url| url.path() != CLAUDE_WARM_UP_PATH)))
+    let is_it = |url: &str| is_claude_content(url).is_some_and(|url| url.path() != CLAUDE_WARM_UP_PATH);
+    frame_below(main, is_it).await
 }
 
 /// `figmaOriginal(url, picture, pageTitle)`: the picture of a Figma file, or a page that says what comes next.

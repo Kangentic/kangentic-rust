@@ -11,7 +11,7 @@ use tokio::time::{Instant, sleep, sleep_until};
 use super::{DrawError, LabeledFrame, NotDrawn, Taken};
 use crate::error::{Result, failed};
 use crate::js::to_number;
-use crate::live_page::{LivePage, PageFrame, StillPage, frame_at, frames_below, within};
+use crate::live_page::{LivePage, PageFrame, StillPage, frame_at, frame_below, within};
 use crate::motion_steps::{MotionStep, MotionStepMiss, StepMissReason, click_script, quoted, wheel_script};
 use crate::picture_size::{
     PAGE_HEIGHT, PAGE_WIDTH, PictureCrop, PictureSize, StillPurpose, crop_on_page, picture_size,
@@ -151,8 +151,7 @@ async fn selector_box(page: &dyn LivePage, selector: &str) -> Result<PictureCrop
     frames.retain(|frame| frame.shown > 0.0);
     frames.sort_by(|first, second| second.shown.total_cmp(&first.shown));
     let board = frames.first().ok_or(SelectorMiss::Missing)?;
-    let below = frames_below(&*main).await?;
-    let frame = below.iter().find(|frame| frame.url() == board.src);
+    let frame = frame_below(&*main, |url| url == board.src).await?;
     let frame = frame.ok_or(SelectorMiss::Missing)?;
     let script = SELECTOR_BOX_SCRIPT.replacen("SELECTOR", &quoted(selector), 1);
     let found = frame.evaluate(&script).await?;

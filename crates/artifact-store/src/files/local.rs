@@ -17,7 +17,8 @@ use crate::blocking;
 use crate::error::{Result, disk_failed, failed, rename_failed};
 use crate::outside::Machine;
 
-/// Moves and deletes that wait for a file another program holds open for a moment. `git-worktrees` has both.
+/// Moves and deletes that wait for a file another program holds open for a moment. `git-worktrees` ports
+/// the file both are in, and shows neither.
 #[async_trait]
 pub trait PatientDisk: Send + Sync {
     /// `retryTransient(() => fs.rename(from, to))`

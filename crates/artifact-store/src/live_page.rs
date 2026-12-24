@@ -152,27 +152,53 @@ where
     answer.ok_or_else(|| failed("The page closed before it was read"))?
 }
 
+/// How long a frame may take to list the frames in it. The original asks the browser, which knows them. Here the
+/// frame itself has to answer, and a board that is stuck in a loop never does.
+const LISTING: Duration = Duration::from_secs(1);
+
+/// The frames in each of these. One that went away, or does not answer in time, has none.
+async fn frames_in(level: &[Arc<dyn PageFrame>]) -> Vec<Arc<dyn PageFrame>> {
+    let lists = level.iter().map(|frame| within(LISTING, frame.children()));
+    join_all(lists).await.into_iter().flatten().flatten().collect()
+}
+
 /// `main.framesInSubtree` without `main` itself, each frame before those inside it.
 ///
 /// # Errors
-/// When the page is gone. A frame that went away meanwhile only has no frames of its own.
+/// When the page is gone.
 pub(crate) async fn frames_below(main: &dyn PageFrame) -> Result<Vec<Arc<dyn PageFrame>>> {
     let mut found = Vec::new();
     let mut level = main.children().await?;
     while !level.is_empty() {
-        let deeper = join_all(level.iter().map(|frame| frame.children())).await;
+        let deeper = frames_in(&level).await;
         found.append(&mut level);
-        level = deeper.into_iter().flatten().flatten().collect();
+        level = deeper;
     }
     Ok(found)
 }
 
+/// The first of [`frames_below`] whose address is the one. No frame is asked for more than the search needs, so a
+/// board that never answers is still found.
+///
+/// # Errors
+/// When the page is gone.
+pub(crate) async fn frame_below(
+    main: &dyn PageFrame,
+    is_it: impl Fn(&str) -> bool + Send,
+) -> Result<Option<Arc<dyn PageFrame>>> {
+    let mut level = main.children().await?;
+    while !level.is_empty() {
+        if let Some(index) = level.iter().position(|frame| is_it(frame.url())) {
+            return Ok(Some(level.swap_remove(index)));
+        }
+        level = frames_in(&level).await;
+    }
+    Ok(None)
+}
+
 /// `frameAt(guest, address)`: the first frame at an address. An address that is no text is nowhere.
 pub(crate) async fn frame_at(page: &dyn LivePage, address: &Value) -> Result<Option<Arc<dyn PageFrame>>> {
-    let frames = frames_below(&*page.main_frame()).await?;
-    Ok(frames
-        .into_iter()
-        .find(|frame| Some(frame.url()) == address.as_str()))
+    frame_below(&*page.main_frame(), |url| Some(url) == address.as_str()).await
 }
 
 /// `within(longestMs, ask)`: the answer, or nothing when it fails or takes longer.

@@ -8,7 +8,7 @@ use kangentic_shared_types::{ArtifactPickedElement, Number};
 use serde_json::Value;
 
 use crate::error::{Result, refused};
-use crate::live_page::{PageFrame, frames_below};
+use crate::live_page::{PageFrame, frame_below};
 
 /// The most elements one box names.
 pub const MAX_BOX_ELEMENTS: usize = 12;
@@ -133,8 +133,8 @@ pub async fn pick_board_element(
         return refused("That page is not in this window.");
     };
     // Never the viewer page itself.
-    let boards = frames_below(&*viewer).await?;
-    let Some(board) = boards.iter().find(|frame| frame.url() == request.frame_url) else {
+    let board = frame_below(&*viewer, |url| url == request.frame_url).await?;
+    let Some(board) = board else {
         return Ok(None);
     };
     let script = pick_script(request.x, request.y, request.size);

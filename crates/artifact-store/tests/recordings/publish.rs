@@ -1,6 +1,7 @@
 //! What a Publish writes: the recordings of `publish.ts`, and the cases of `drawn-boards.test.ts`.
 
 use std::collections::BTreeMap;
+use std::future::pending;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -131,6 +132,8 @@ enum Answer {
     Now(Value),
     After(Duration, Value),
     Fails,
+    /// The page of the board is stuck in a loop.
+    Never,
 }
 
 struct BoardFrame {
@@ -149,6 +152,9 @@ impl PageFrame for BoardFrame {
     }
 
     async fn evaluate(&self, script: &str) -> Result<Value> {
+        if matches!(self.answer, Answer::Never) {
+            pending::<()>().await;
+        }
         if !script.contains("kng") {
             return Ok(Value::Null);
         }
@@ -159,10 +165,14 @@ impl PageFrame for BoardFrame {
                 Ok(value.clone())
             }
             Answer::Fails => Err(plain_error("Render frame was disposed")),
+            Answer::Never => pending().await,
         }
     }
 
     async fn children(&self) -> Result<Vec<Arc<dyn PageFrame>>> {
+        if matches!(self.answer, Answer::Never) {
+            pending::<()>().await;
+        }
         Ok(Vec::new())
     }
 }
@@ -270,10 +280,7 @@ async fn a_board_whose_frame_fails_costs_the_others_nothing() {
             Some(Answer::After(Duration::from_millis(60), named("slow"))),
         ),
         (300.0, Some(Answer::Fails)),
-        (
-            300.0,
-            Some(Answer::After(Duration::from_secs(60), named("never"))),
-        ),
+        (300.0, Some(Answer::Never)),
         (300.0, Some(Answer::Now(named("fast")))),
         (300.0, None),
         (300.0, Some(Answer::Now(json!({ "html": "not a board" })))),
