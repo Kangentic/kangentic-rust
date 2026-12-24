@@ -12,7 +12,10 @@ use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
 use kangentic_agent_launch::disk::Disk;
-use kangentic_shared_types::{AgentCallUsage, OrUnknown, PermissionMode, TranscriptEntry};
+use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_shared_types::{
+    AgentCallUsage, Number, OrUnknown, PermissionMode, TranscriptEntry, TranscriptTurnUsage,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::antigravity::print::PrintError;
@@ -22,6 +25,8 @@ use crate::antigravity::print::PrintError;
 pub struct SpawnOptions<'a> {
     pub agent_path: &'a str,
     pub cwd: &'a str,
+    /// The project's own folder, when `cwd` is a worktree of it.
+    pub project_root: Option<&'a str>,
     pub permission_mode: OrUnknown<PermissionMode>,
     pub prompt: Option<&'a str>,
     /// The agent's own id of the conversation.
@@ -41,6 +46,8 @@ pub struct SpawnOptions<'a> {
     pub mcp_server_enabled: Option<bool>,
     pub mcp_server_url: Option<&'a str>,
     pub mcp_server_token: Option<&'a str>,
+    /// The event of a prompt carries its text.
+    pub capture_prompt_text: bool,
 }
 
 impl<'a> SpawnOptions<'a> {
@@ -49,6 +56,7 @@ impl<'a> SpawnOptions<'a> {
         Self {
             agent_path,
             cwd,
+            project_root: None,
             permission_mode: PermissionMode::Default.into(),
             prompt: None,
             session_id: None,
@@ -64,6 +72,7 @@ impl<'a> SpawnOptions<'a> {
             mcp_server_enabled: None,
             mcp_server_url: None,
             mcp_server_token: None,
+            capture_prompt_text: false,
         }
     }
 
@@ -93,6 +102,14 @@ pub fn system_birth_time() -> ReadBirthTime {
     })
 }
 
+/// `urlNamesTaskSessionCaller(url)`: whether an address of the app's MCP server names a task's agent or a Command
+/// Terminal as the caller.
+pub type NamesTaskSession = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// `identifyRejectedHomeSettings(finalOutput, homeSettingsPath)`: the line in which a CLI refuses the user's
+/// settings file.
+pub type IdentifyRejectedHomeSettings = Arc<dyn Fn(&str, &str) -> Option<UserSetupMatch> + Send + Sync>;
+
 /// What both adapters are made from. The app has one of each.
 #[derive(Clone)]
 pub struct AdapterServices {
@@ -110,6 +127,8 @@ pub struct AdapterServices {
     pub home: String,
     /// `os.tmpdir()`
     pub temp_directory: String,
+    pub names_task_session: NamesTaskSession,
+    pub identify_rejected_home_settings: IdentifyRejectedHomeSettings,
 }
 
 /// Why a headless run of an agent gave no answer.
@@ -162,4 +181,60 @@ pub struct SettingsChangeSpec {
 pub struct ConfiguredModel {
     pub id: String,
     pub display_name: String,
+}
+
+/// `ParsedTranscriptWindow`: one part of a conversation, with where its whole lines start and end.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParsedTranscriptWindow {
+    pub entries: Vec<TranscriptEntry>,
+    pub next_byte_offset: u64,
+    pub total_bytes: u64,
+    pub first_byte_offset: u64,
+    pub end_byte: u64,
+    pub source_path: Option<String>,
+}
+
+/// `SubagentTranscriptSignature`: what changes when a subagent of a session writes.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubagentTranscriptSignature {
+    pub file_count: Number,
+    pub total_size: Number,
+    pub max_mtime_ms: Number,
+}
+
+/// `SubagentUsageTurn`: what one answer to a subagent cost.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubagentUsageTurn {
+    pub turn_uuid: String,
+    pub subagent_id: String,
+    pub agent_type: Option<String>,
+    /// 1 for a subagent the session started itself.
+    pub spawn_depth: Option<Number>,
+    pub parent_tool_use_id: Option<String>,
+    pub ts: Option<Number>,
+    pub model: Option<String>,
+    pub usage: TranscriptTurnUsage,
+}
+
+/// `SubagentSpawnLink`: the turn in which a subagent started another one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubagentSpawnLink {
+    pub tool_use_id: String,
+    pub turn_uuid: String,
+}
+
+/// `ParsedSubagentUsage`
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParsedSubagentUsage {
+    pub directory_present: bool,
+    /// Every file was read to its end.
+    pub complete: bool,
+    pub source_path: String,
+    pub turns: Vec<SubagentUsageTurn>,
+    pub spawn_links: Vec<SubagentSpawnLink>,
 }

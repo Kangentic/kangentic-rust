@@ -79,23 +79,9 @@ pub fn extract_user_request_text(content: &str) -> String {
     js::trim(REQUEST.group(content, 1).unwrap_or(content)).to_owned()
 }
 
-fn numbered(items: impl Iterator<Item = Value>) -> Vec<(String, Value)> {
-    let keyed = items.enumerate();
-    keyed.map(|(index, item)| (index.to_string(), item)).collect()
-}
-
 /// `decodeToolArgs(args)`: agy writes each argument as JSON in a text.
 fn decode_tool_args(args: Option<&Value>) -> Value {
-    // What Object.entries reads: a list and a text have their positions as keys.
-    let members: Vec<(String, Value)> = match args {
-        Some(Value::Object(members)) => members.clone().into_iter().collect(),
-        Some(Value::Array(items)) => numbered(items.iter().cloned()),
-        Some(Value::String(text)) => numbered(
-            text.encode_utf16()
-                .map(|unit| String::from_utf16_lossy(&[unit]).into()),
-        ),
-        _ => Vec::new(),
-    };
+    let members = args.map_or_else(Vec::new, js::entries_of);
     let decode = |value: &Value| {
         value
             .as_str()

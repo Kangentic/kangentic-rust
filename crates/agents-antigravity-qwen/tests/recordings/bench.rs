@@ -28,6 +28,9 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
 
+/// What the app's program holds.
+pub const PROGRAM: &str = "// event-bridge";
+
 struct NoProcesses;
 
 impl Processes for NoProcesses {
@@ -268,7 +271,7 @@ impl Bench {
         temp_directory: &str,
     ) -> Self {
         let disk = Arc::new(FakeDisk::default());
-        disk.put(hook, "// event-bridge");
+        disk.put(hook, PROGRAM);
         let programs = Arc::new(Programs::default());
         let runs = Runs::default();
         let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
@@ -326,6 +329,8 @@ impl Bench {
             environment: Arc::new(move || environment.clone()),
             home: home.to_owned(),
             temp_directory: temp_directory.to_owned(),
+            names_task_session: Arc::new(names_task_session),
+            identify_rejected_home_settings: Arc::new(|_, _| None),
         };
         Self {
             disk,
@@ -334,6 +339,13 @@ impl Bench {
             services,
         }
     }
+}
+
+/// `urlNamesTaskSessionCaller`, for the addresses these tests use.
+fn names_task_session(url: &str) -> bool {
+    let path = url.split("/mcp/").nth(1);
+    let caller = path.and_then(|path| path.split('/').nth(1));
+    caller.is_some_and(|caller| !caller.starts_with("answer-") && !caller.starts_with("workflow-"))
 }
 
 pub fn printed(stdout: &str) -> Result<ExecOutput, ExecError> {

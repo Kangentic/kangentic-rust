@@ -6,21 +6,20 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliRunError, CliTarget, CliTargets, ExecCliOptions};
+use kangentic_agent_common::agent::cli_target::{CliRunError, CliTargets};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions, ExecOutput};
+use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput};
 use kangentic_agent_common::{Platform, SharedAnswer};
-use kangentic_shared_domain::utils::quote_cmd_executable;
 use kangentic_shared_types::{AgentCapabilities, SessionIdLoginEvidence, StoredCliTarget};
 use serde::Serialize;
 
+use crate::cli::CliQuestions;
 use crate::js;
 
 const HELP_TIMEOUT: Duration = Duration::from_secs(5);
 const MODELS_TIMEOUT: Duration = Duration::from_secs(10);
 const LOGIN_STATUS_TIMEOUT: Duration = Duration::from_secs(10);
-const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 const DOCUMENTED_EFFORT_LEVELS: [&str; 3] = ["low", "medium", "high"];
 
 /// `AntigravityHelpFeatures`: what `agy --help` lists that a launch depends on.
@@ -131,9 +130,7 @@ struct Known {
 }
 
 struct Reader {
-    off_main: Arc<OffMain>,
-    targets: Arc<CliTargets>,
-    platform: Platform,
+    cli: CliQuestions,
     known: Mutex<Known>,
 }
 
@@ -145,9 +142,11 @@ impl AntigravityCapabilities {
     #[must_use]
     pub fn new(off_main: Arc<OffMain>, targets: Arc<CliTargets>, platform: Platform) -> Self {
         Self(Arc::new(Reader {
-            off_main,
-            targets,
-            platform,
+            cli: CliQuestions {
+                off_main,
+                targets,
+                platform,
+            },
             known: Mutex::default(),
         }))
     }
@@ -215,7 +214,8 @@ impl AntigravityCapabilities {
         };
         let run = self
             .0
-            .run(cli_path, &["login", "--status"], LOGIN_STATUS_TIMEOUT, None);
+            .cli
+            .ask(cli_path, &["login", "--status"], LOGIN_STATUS_TIMEOUT, None);
         match run.await {
             Ok(_) => SessionIdLoginEvidence::SignedIn,
             Err(error) if says_signed_out(&error) => SessionIdLoginEvidence::SignedOut,
@@ -229,38 +229,6 @@ impl Reader {
         self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// `runCliStreams(cliPath, args, timeoutMs, target)`
-    async fn run(
-        &self,
-        cli_path: &str,
-        args: &[&str],
-        timeout: Duration,
-        target: Option<&CliTarget>,
-    ) -> Result<ExecOutput, CliRunError> {
-        let owned: Vec<String> = args.iter().map(|&argument| argument.to_owned()).collect();
-        if let Some(target) = target {
-            let options = ExecCliOptions {
-                timeout,
-                max_buffer: Some(MAX_OUTPUT_BYTES),
-                ..ExecCliOptions::default()
-            };
-            return self.targets.exec_cli_for_target(target, &owned, options).await;
-        }
-        let options = ExecOptions {
-            timeout: Some(timeout),
-            max_buffer: Some(MAX_OUTPUT_BYTES),
-            windows_hide: self.platform.is_windows(),
-            ..ExecOptions::default()
-        };
-        let run = if self.platform.is_windows() {
-            let command = format!("{} {}", quote_cmd_executable(cli_path), args.join(" "));
-            self.off_main.exec_async(&command, options).await
-        } else {
-            self.off_main.exec_file_async(cli_path, &owned, options).await
-        };
-        run.map_err(CliRunError::Exec)
-    }
-
     /// `readAntigravityCapabilities(cliPath)`. It never fails: an agy that cannot be asked can do nothing.
     async fn read(&self, cli_path: &str) -> AgentCapabilities {
         static MODEL_FLAG: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"--model\s", ""));
@@ -269,11 +237,12 @@ impl Reader {
             effort_levels: Some(Vec::new()),
             ..AgentCapabilities::default()
         };
-        let Ok(target) = self.targets.resolve_cli_target(Some(cli_path), true).await else {
+        let Ok(target) = self.cli.targets.resolve_cli_target(Some(cli_path), true).await else {
             return capabilities;
         };
         let help = self
-            .run(cli_path, &["--help"], HELP_TIMEOUT, target.as_ref())
+            .cli
+            .ask(cli_path, &["--help"], HELP_TIMEOUT, target.as_ref())
             .await;
         let mut supports_model_override = false;
         if let Ok(help_text) = help_text_of(help) {
@@ -285,7 +254,8 @@ impl Reader {
         }
         if supports_model_override {
             let listed = self
-                .run(cli_path, &["models"], MODELS_TIMEOUT, target.as_ref())
+                .cli
+                .ask(cli_path, &["models"], MODELS_TIMEOUT, target.as_ref())
                 .await;
             if let Ok(output) = listed {
                 let (models, display_names) = parse_models_output(&output.stdout);

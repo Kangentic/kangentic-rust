@@ -78,3 +78,36 @@ export const PROMPT = 'Fix the "broken" test\r\nit\'s 100% $HOME `x` \u00e9\u{1F
 export const SHELLS = [undefined, '', 'bash', '/usr/bin/zsh', 'fish', 'nu', 'powershell', 'pwsh.exe', 'cmd', 'C:\\Windows\\System32\\cmd.exe', 'wsl.exe -d Ubuntu'];
 export const MODES = ['plan', 'dontAsk', 'default', 'acceptEdits', 'auto', 'bypassPermissions', 'someRetiredMode'] as SpawnCommandOptions['permissionMode'][];
 export const mcp = { mcpServerUrl: 'http://127.0.0.1:4100/mcp/project/session', mcpServerToken: 'token-7d20' };
+
+interface RecordedFiles { files: Map<string, Buffer> }
+/** The recorder's files in memory have no `open`. This adds one over the same files, for reads of a part. */
+const openInMemory = async (file: string) => {
+  const { files } = (globalThis as unknown as { portRecordFiles: RecordedFiles }).portRecordFiles;
+  const bytes = files.get(file.replaceAll('\\', '/'));
+  if (!bytes) throw Object.assign(new Error(`ENOENT: no such file or directory, open '${file}'`), { code: 'ENOENT' });
+  return {
+    stat: async () => ({ size: bytes.length }),
+    read: async (buffer: Buffer, offset: number, length: number, position: number) => ({ bytesRead: bytes.copy(buffer, offset, position, position + length) }),
+    close: async () => undefined,
+  };
+};
+export async function withOpenFiles<Answer>(work: () => Promise<Answer>): Promise<Answer> {
+  Object.defineProperty(Object.prototype, 'open', { configurable: true, value: openInMemory });
+  Object.defineProperty(Object.prototype, 'ino', { configurable: true, value: 1 });
+  try {
+    return await work();
+  } finally {
+    Reflect.deleteProperty(Object.prototype, 'open');
+    Reflect.deleteProperty(Object.prototype, 'ino');
+  }
+}
+
+/** Runs the work with these variables set. */
+export async function withVariables<Answer>(variables: Record<string, string>, work: () => Answer | Promise<Answer>): Promise<Answer> {
+  Object.assign(process.env, variables);
+  try {
+    return await work();
+  } finally {
+    for (const name of Object.keys(variables)) delete process.env[name];
+  }
+}

@@ -25,14 +25,40 @@ sources = [
     "src/main/agent/adapters/antigravity/transcript-cleanup.ts",
     "src/main/agent/adapters/antigravity/transcript-parser.ts",
     "src/main/agent/adapters/antigravity/trust-manager.ts",
+    "src/main/agent/adapters/qwen-code/accounts.ts",
+    "src/main/agent/adapters/qwen-code/capability-discovery.ts",
+    "src/main/agent/adapters/qwen-code/command-builder.ts",
+    "src/main/agent/adapters/qwen-code/command-injection-verifier.ts",
+    "src/main/agent/adapters/qwen-code/conversation-gone.ts",
+    "src/main/agent/adapters/qwen-code/detector.ts",
+    "src/main/agent/adapters/qwen-code/hook-manager.ts",
+    "src/main/agent/adapters/qwen-code/index.ts",
+    "src/main/agent/adapters/qwen-code/project-relocation.ts",
+    "src/main/agent/adapters/qwen-code/qwen-adapter.ts",
+    "src/main/agent/adapters/qwen-code/qwen-home.ts",
+    "src/main/agent/adapters/qwen-code/session-history-parser.ts",
+    "src/main/agent/adapters/qwen-code/startup-failure.ts",
+    "src/main/agent/adapters/qwen-code/status-parser.ts",
+    "src/main/agent/adapters/qwen-code/subagent-usage.ts",
+    "src/main/agent/adapters/qwen-code/transcript-cleanup.ts",
+    "src/main/agent/adapters/qwen-code/transcript-metrics.ts",
+    "src/main/agent/adapters/qwen-code/transcript-parser.ts",
+    "src/main/agent/adapters/qwen-code/trust-manager.ts",
 ]
 open = [
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
+    { name = "ParsedSubagentUsage", from = "src/main/agent/agent-adapter.ts" },
+    { name = "ParsedTranscriptWindow", from = "src/main/agent/agent-adapter.ts" },
     { name = "SettingsChangeSpec", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
     { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
+    { name = "identifyRejectedHomeSettings", from = "src/main/agent/adapters/gemini/startup-failure.ts" },
+    { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
 ]
 
 [lints]
@@ -52,6 +78,7 @@ indexmap.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true

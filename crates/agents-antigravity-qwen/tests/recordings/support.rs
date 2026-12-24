@@ -48,6 +48,7 @@ impl HandoffText for Cleanup {
 pub struct Launch {
     pub agent_path: String,
     cwd: String,
+    project_root: Option<String>,
     permission_mode: Option<OrUnknown<PermissionMode>>,
     prompt: Option<String>,
     session_id: Option<String>,
@@ -63,6 +64,8 @@ pub struct Launch {
     mcp_server_enabled: Option<bool>,
     mcp_server_url: Option<String>,
     mcp_server_token: Option<String>,
+    #[serde(default)]
+    capture_prompt_text: bool,
 }
 
 impl Launch {
@@ -72,6 +75,7 @@ impl Launch {
             options.permission_mode = mode.clone();
         }
         SpawnOptions {
+            project_root: self.project_root.as_deref(),
             prompt: self.prompt.as_deref(),
             session_id: self.session_id.as_deref(),
             resume: self.resume,
@@ -85,6 +89,7 @@ impl Launch {
             mcp_server_enabled: self.mcp_server_enabled,
             mcp_server_url: self.mcp_server_url.as_deref(),
             mcp_server_token: self.mcp_server_token.as_deref(),
+            capture_prompt_text: self.capture_prompt_text,
             ..options
         }
     }

@@ -7,6 +7,7 @@ use kangentic_shared_domain::js::capitalize;
 
 use crate::js;
 use crate::spawn::{ConfiguredModel, full};
+use crate::terminal_text::{model_flag_value, without_control_codes};
 
 const CONVERSATION_UUID: &str = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
@@ -38,26 +39,14 @@ pub fn conversation_id_from_output(data: &str) -> Option<String> {
 /// The detector of `runtime.activity`: whether the terminal shows agy waiting at its prompt.
 #[must_use]
 pub fn shows_idle_prompt(data: &str) -> bool {
-    static CONTROL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", "g"));
-    static SYSTEM_COMMAND: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(r"\x1b\][^\x07\x1b]*[\x07\x1b]", "g"));
     static PROMPT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\?\s+for shortcuts", ""));
-    let clean = CONTROL.replace_all(data, "");
-    PROMPT.is_match(&SYSTEM_COMMAND.replace_all(&clean, ""))
+    PROMPT.is_match(&without_control_codes(data))
 }
 
 /// `configuredModelFromCommand(command)`: the model a command was built with, never one its prompt mentions.
 #[must_use]
 pub fn configured_model_from_command(command: &str) -> Option<ConfiguredModel> {
-    static PROMPT_FLAG: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s-(?:i|p)\s", ""));
-    static MODEL_FLAG: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(r#"--model\s+(?:"([^"]+)"|'([^']+)'|(\S+))"#, ""));
-    let prompt_flag = PROMPT_FLAG
-        .captures(command)
-        .and_then(|found| Some(found.get(0)?.start()));
-    let flags = &command[..prompt_flag.unwrap_or(command.len())];
-    let found = MODEL_FLAG.captures(flags)?;
-    let id = (1..=3).find_map(|group| found.get(group))?.as_str();
+    let id = model_flag_value(command)?;
     Some(ConfiguredModel {
         id: id.to_owned(),
         display_name: model_display_name(id),

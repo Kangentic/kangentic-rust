@@ -8,7 +8,7 @@ use kangentic_shared_types::Number;
 use serde_json::{Map, Value};
 
 pub(crate) use kangentic_shared_domain::js::{
-    in_property_order, last_units, stringify, stringify_pretty, trim,
+    in_property_order, last_units, stringify, stringify_pretty, trim, trim_end,
 };
 
 /// `JSON.parse(text)`, or `None` where it throws.
@@ -44,6 +44,42 @@ pub(crate) fn in_order(value: Value) -> Value {
             Value::Object(ordered.collect())
         }
         value => value,
+    }
+}
+
+/// `Object.entries(value)`: a list and a text have their positions as keys.
+pub(crate) fn entries_of(value: &Value) -> Vec<(String, Value)> {
+    let numbered = |items: Vec<Value>| {
+        let keyed = items.into_iter().enumerate();
+        keyed.map(|(index, item)| (index.to_string(), item)).collect()
+    };
+    match value {
+        Value::Object(members) => {
+            let ordered = in_property_order(members).into_iter();
+            ordered
+                .map(|(key, member)| (key.clone(), member.clone()))
+                .collect()
+        }
+        Value::Array(items) => numbered(items.clone()),
+        Value::String(text) => {
+            let units = text.encode_utf16();
+            numbered(
+                units
+                    .map(|unit| String::from_utf16_lossy(&[unit]).into())
+                    .collect(),
+            )
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Whether JavaScript takes a value for true.
+pub(crate) fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null | Value::Bool(false) => false,
+        Value::String(text) => !text.is_empty(),
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        _ => true,
     }
 }
 

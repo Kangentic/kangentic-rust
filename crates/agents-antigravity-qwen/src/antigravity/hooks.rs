@@ -326,7 +326,7 @@ pub fn hook_load_evidence(
     let Some(root) = js::parse_object(&hooks) else {
         return Unknown;
     };
-    let Some(entry) = root.get(KANGENTIC_HOOK_NAME).filter(|entry| is_truthy(entry)) else {
+    let Some(entry) = root.get(KANGENTIC_HOOK_NAME).filter(|entry| js::is_truthy(entry)) else {
         return NoHooks;
     };
     // A hook of 0.74.0 can name the events file itself.
@@ -344,15 +344,6 @@ pub fn hook_load_evidence(
 
 fn is_js_space(character: char) -> bool {
     js::trim(character.encode_utf8(&mut [0; 4])).is_empty()
-}
-
-fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Bool(false) => false,
-        Value::String(text) => !text.is_empty(),
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        _ => true,
-    }
 }
 
 /// `kangenticHandlerCommands(entry)`
