@@ -8,17 +8,30 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use futures_util::FutureExt;
+use kangentic_agent_common::SharedAnswer;
+
 pub mod connect_retry;
 pub mod disk;
 pub mod error;
+pub mod host_agent_probe;
+pub mod host_assets;
+pub mod host_attachments;
+pub mod host_paths;
 pub mod host_routes;
+pub mod host_script;
 pub mod host_status;
+pub mod host_transfer;
 pub mod install_identity;
 pub mod program_update_scripts;
 pub mod record_host;
+pub mod remote_board_config;
+pub mod remote_host_service;
 pub mod report;
 pub mod ssh_client;
 pub mod ssh_config_hosts;
+#[cfg(test)]
+mod testing;
 mod timers;
 pub mod workflow_engine_core;
 
@@ -30,4 +43,43 @@ pub type Log = Arc<dyn Fn(&str) + Send + Sync>;
 /// Lock a mutex. A panic under it is the panic's own problem: nothing here leaves half a change behind.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Starts the work, which goes on when nobody waits for it. Everyone who asks gets the one answer.
+pub(crate) fn share<T: Clone + Send + Sync + 'static>(
+    work: impl Future<Output = T> + Send + 'static,
+) -> SharedAnswer<T> {
+    let answer = work.boxed().shared();
+    tokio::spawn(answer.clone());
+    answer
+}
+
+/// Runs the work up to its first wait now, as a JavaScript async function does. The rest runs once it is
+/// waited for.
+pub(crate) fn begin<T: Send + 'static>(
+    work: impl Future<Output = T> + Send + 'static,
+) -> impl Future<Output = T> + Send + 'static {
+    let mut work = work.boxed();
+    let done = (&mut work).now_or_never();
+    async move {
+        match done {
+            Some(answer) => answer,
+            None => work.await,
+        }
+    }
+}
+
+/// Runs work that blocks, such as a look at the disk, on tokio's threads for it. It starts at once.
+pub(crate) fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> impl Future<Output = T> + Send + 'static {
+    let running = tokio::task::spawn_blocking(work);
+    async move {
+        match running.await {
+            Ok(value) => value,
+            // Only a runtime that is shutting down cancels it, and then nothing waits here for long.
+            Err(error) if error.is_cancelled() => std::future::pending().await,
+            Err(error) => std::panic::resume_unwind(error.into_panic()),
+        }
+    }
 }

@@ -49,6 +49,19 @@ impl HostError {
         RemoteError::new(message).into()
     }
 
+    /// A subclass of `Error`.
+    #[must_use]
+    pub fn named(name: &str, message: impl Into<String>) -> Self {
+        RemoteError::named(name, message).into()
+    }
+
+    /// `new Error(message, { cause })`
+    #[must_use]
+    pub fn with_cause(mut self, cause: Self) -> Self {
+        self.error.cause = Some(cause.error);
+        self
+    }
+
     /// `new RefusalError(message)`
     #[must_use]
     pub fn refusal(message: impl Into<String>) -> Self {

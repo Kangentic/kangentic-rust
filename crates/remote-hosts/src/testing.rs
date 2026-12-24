@@ -1,0 +1,231 @@
+//! What the tests of several modules share: the words of an error, and a host that answers from a list, as
+//! `fixtures/host-access.ts` has them.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use kangentic_remote_link::Later;
+use kangentic_remote_link::protocol::messages::{
+    HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+
+use crate::error::{HostError, Result};
+use crate::host_transfer::{HostAccess, HostCommandAccess};
+use crate::lock;
+
+pub fn sum(bytes: &[u8]) -> u64 {
+    bytes
+        .iter()
+        .fold(0, |total, byte| (total * 31 + u64::from(*byte)) % 1_000_000_007)
+}
+
+pub fn describe_error(error: &HostError) -> Value {
+    let mut told = json!({ "name": error.name(), "message": error.message() });
+    if let Some(code) = error.code() {
+        told["code"] = code.into();
+    }
+    if error.is_refusal() {
+        told["refusal"] = true.into();
+    }
+    if let Some(cause) = &error.error.cause {
+        told["cause"] = json!({ "name": cause.name, "message": cause.message });
+    }
+    told
+}
+
+pub fn outcome_of<T: Serialize>(outcome: &Result<T>) -> Map<String, Value> {
+    let (key, value) = match outcome {
+        Ok(returned) => ("returned", json!(returned)),
+        Err(error) => ("threw", describe_error(error)),
+    };
+    Map::from_iter([(key.to_owned(), value)])
+}
+
+/// Everything that can go on now has gone on.
+pub async fn settle() {
+    for _ in 0..60 {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// A millisecond at a time, so each timer goes off at its own.
+pub async fn advance(ms: u64) {
+    for _ in 0..ms {
+        tokio::time::advance(Duration::from_millis(1)).await;
+        for _ in 0..4 {
+            tokio::task::yield_now().await;
+        }
+    }
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Reply {
+    pub throws: Option<String>,
+    pub holds: Option<u64>,
+    pub at_most: Option<u64>,
+    /// Missing is 0, and `null` is no code.
+    #[serde(deserialize_with = "present")]
+    pub code: Option<Option<i64>>,
+    pub stdout: Option<String>,
+    pub stderr: String,
+    pub timed_out: bool,
+    pub error: Option<String>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<Option<i64>>, D::Error> {
+    Option::deserialize(deserializer).map(Some)
+}
+
+impl Reply {
+    pub fn result(&self, stdout: String) -> Result<HostCommandResult> {
+        if let Some(message) = &self.throws {
+            return Err(HostError::new(message));
+        }
+        Ok(HostCommandResult {
+            code: self.code.unwrap_or(Some(0)),
+            stdout,
+            stderr: self.stderr.clone(),
+            timed_out: self.timed_out,
+            error: self.error.clone(),
+        })
+    }
+}
+
+pub fn byte_at(index: u64) -> u8 {
+    ((index * 31 + (index >> 8)) % 256) as u8
+}
+
+fn is_transfer_id(arg: &str) -> bool {
+    let is_plain = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
+    arg.len() >= 10 && arg.bytes().all(is_plain) && arg.bytes().any(|byte| byte.is_ascii_lowercase())
+}
+
+type OnAsked = Box<dyn Fn(usize) + Send + Sync>;
+
+/// A host that gives one answer after the other, and the last one again and again.
+#[derive(Default)]
+pub struct FakeHost {
+    pub replies: Vec<Reply>,
+    pub asked: Mutex<Vec<Value>>,
+    pub requests: Mutex<Vec<HostCommandRequest>>,
+    ids: Mutex<Vec<String>>,
+    pub on_asked: Option<OnAsked>,
+    /// How long it takes to answer.
+    pub takes: Duration,
+    pub at_once: Mutex<(usize, usize)>,
+}
+
+impl FakeHost {
+    pub fn new(replies: Vec<Reply>) -> Self {
+        Self {
+            replies,
+            ..Self::default()
+        }
+    }
+
+    pub fn asked(&self) -> Vec<Value> {
+        lock(&self.asked).clone()
+    }
+
+    /// With its script and what it sends summed up, and a transfer's random name as `ID<n>`.
+    fn summary(&self, request: &HostCommandRequest) -> Value {
+        let mut ids = lock(&self.ids);
+        let mut request = request.clone();
+        let is_transfer = request
+            .args
+            .get(2)
+            .is_some_and(|name| name == "kangentic-transfer");
+        for (index, arg) in request.args.iter_mut().enumerate() {
+            if index == 1 && is_transfer {
+                *arg = format!("script {}", sum(arg.as_bytes()));
+            } else if is_transfer_id(arg) {
+                if !ids.contains(arg) {
+                    ids.push(arg.clone());
+                }
+                let place = ids.iter().position(|id| id == arg).unwrap();
+                *arg = format!("ID{}", place + 1);
+            }
+        }
+        if let Some(stdin) = &mut request.stdin {
+            *stdin = format!("{}:{}", stdin.len(), sum(stdin.as_bytes()));
+        }
+        json!(request)
+    }
+
+    fn answer(&self, request: &HostCommandRequest) -> Result<HostCommandResult> {
+        let count = {
+            let summary = self.summary(request);
+            let mut asked = lock(&self.asked);
+            asked.push(summary);
+            asked.len()
+        };
+        lock(&self.requests).push(request.clone());
+        let reply = self.replies[(count - 1).min(self.replies.len() - 1)].clone();
+        if let Some(on_asked) = &self.on_asked {
+            on_asked(count);
+        }
+        let stdout = match reply.holds {
+            None => reply.stdout.clone().unwrap_or_else(|| "KG:ok\n".to_owned()),
+            Some(size) => {
+                let number = |index: usize| request.args[index].parse::<u64>().unwrap();
+                let (offset, length) = (number(4), number(5));
+                let count = length
+                    .min(reply.at_most.unwrap_or(length))
+                    .min(size.saturating_sub(offset));
+                let bytes: Vec<u8> = (offset..offset + count).map(byte_at).collect();
+                format!("welcome\nKG:size:{size}\nKG:out:{}\n", STANDARD.encode(bytes))
+            }
+        };
+        reply.result(stdout)
+    }
+}
+
+/// [`FakeHost`] as the code sees it.
+#[derive(Clone)]
+pub struct FakeAccess(pub Arc<FakeHost>);
+
+impl HostCommandAccess for FakeAccess {
+    fn run_command(&self, request: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+        let host = self.0.clone();
+        Box::pin(async move {
+            let answer = host.answer(&request);
+            {
+                let mut at_once = lock(&host.at_once);
+                at_once.0 += 1;
+                at_once.1 = at_once.1.max(at_once.0);
+            }
+            if host.takes.is_zero() {
+                tokio::task::yield_now().await;
+            } else {
+                tokio::time::sleep(host.takes).await;
+            }
+            lock(&host.at_once).0 -= 1;
+            answer
+        })
+    }
+}
+
+impl HostAccess for FakeAccess {
+    fn host_id(&self) -> &str {
+        "host-1"
+    }
+
+    fn path_presence(&self, _paths: Vec<String>) -> Later<Result<Vec<PathPresence>>> {
+        panic!("no test asks this")
+    }
+
+    fn remove_files(&self, _paths: Vec<String>) -> Later<Result<RemoveFilesResult>> {
+        panic!("no test asks this")
+    }
+
+    fn listening_ports(&self) -> Later<Result<Vec<u16>>> {
+        panic!("no test asks this")
+    }
+}

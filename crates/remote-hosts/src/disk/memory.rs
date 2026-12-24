@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 
-use super::Disk;
+use super::{Disk, DiskFile};
 use crate::lock;
 
 #[derive(Default)]
@@ -213,5 +213,21 @@ impl Disk for MemoryDisk {
         self.write(path, contents)?;
         lock(&self.entries).modes.entry(key(path)).or_insert(mode);
         Ok(())
+    }
+
+    fn open_to_read(&self, path: &str) -> io::Result<Box<dyn DiskFile>> {
+        Ok(Box::new(self.read(path)?))
+    }
+}
+
+/// The file as it was when it was opened.
+impl DiskFile for Vec<u8> {
+    fn size(&mut self) -> io::Result<u64> {
+        Ok(self.len() as u64)
+    }
+
+    fn read_at(&mut self, offset: u64, length: u64) -> io::Result<Vec<u8>> {
+        let bytes = self.iter().skip(usize::try_from(offset).unwrap());
+        Ok(bytes.take(usize::try_from(length).unwrap()).copied().collect())
     }
 }

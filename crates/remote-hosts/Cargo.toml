@@ -9,11 +9,19 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
   "src/main/remote/connect-retry.ts",
+  "src/main/remote/host-agent-probe.ts",
+  "src/main/remote/host-assets.ts",
+  "src/main/remote/host-attachments.ts",
+  "src/main/remote/host-paths.ts",
   "src/main/remote/host-routes.ts",
+  "src/main/remote/host-script.ts",
   "src/main/remote/host-status.ts",
+  "src/main/remote/host-transfer.ts",
   "src/main/remote/install-identity.ts",
   "src/main/remote/program-update-scripts.ts",
   "src/main/remote/record-host.ts",
+  "src/main/remote/remote-board-config.ts",
+  "src/main/remote/remote-host-service.ts",
   "src/main/remote/remote-report.ts",
   "src/main/remote/ssh-client.ts",
   "src/main/remote/ssh-config-hosts.ts",
@@ -21,12 +29,15 @@ sources = [
 ]
 open = [
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+  { name = "TEAM_FILE", from = "src/main/config/board-config/config-helpers.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+base64.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
@@ -37,9 +48,12 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
