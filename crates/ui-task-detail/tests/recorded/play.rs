@@ -158,6 +158,21 @@ impl TaskDetailPage for Scene {
     fn refit_terminals(&self) {
         self.note(json!(["sent", "terminal-panel-resize"]));
     }
+
+    /// A frame comes 16 ms after it was asked for. Nothing here calls one off once another step began.
+    fn next_frame(&self, run: Box<dyn FnOnce()>) -> Subscription {
+        let is_off = Rc::new(Cell::new(false));
+        let off = Rc::clone(&is_off);
+        self.set_timeout(
+            16.0,
+            Box::new(move || {
+                if !is_off.get() {
+                    run();
+                }
+            }),
+        );
+        Subscription::new(move || off.set(true))
+    }
 }
 
 /// Writes a call down, and answers when a step says so.
@@ -270,9 +285,11 @@ impl TaskDetailActions for SceneActions {
     fn is_move_confirm_pending(&self) -> bool {
         false
     }
-    fn open_column_manager(&self, _: &str) {}
-    fn use_live_task_title(&self, _: &str) -> Option<String> {
-        None
+    fn open_column_manager(&self, swimlane_id: &str) {
+        self.0.note(json!(["column manager", swimlane_id]));
+    }
+    fn use_live_task_title(&self, task_id: &str) -> Option<String> {
+        (task_id == "renamed").then(|| "The new title".to_owned())
     }
 }
 
@@ -352,6 +369,8 @@ fn root(given: RootProps) -> Element {
     use_context_provider(|| GitWorkStates::new(fake.window.clone(), given.stage.scene.clone()));
     use_context_provider(|| BaseRefs::new(fake.window.clone()));
     use_context_provider(|| given.stage.scene.clone());
+    use_context_provider(|| fake.veil.clone());
+    use_context_provider(|| fake.elsewhere.panes());
     let host = use_signal(|| host(&given.stage.scene));
     let props = use_signal(|| None::<Value>);
     given.signals.set(Some(Signals { props, host }));
@@ -377,6 +396,11 @@ fn Draws(with: Value) -> Element {
         }
         Subject::Component(shown) => (shown.view)(&with),
     }
+}
+
+/// The window's host of a scene, for a component that gives its own.
+pub fn scene_host() -> TaskDetailHost {
+    host(&use_context::<Rc<Scene>>())
 }
 
 pub fn host(scene: &Rc<Scene>) -> TaskDetailHost {
@@ -517,6 +541,20 @@ impl Stand {
                 let (name, text) = (values[0].as_str().unwrap(), values[1].as_str().unwrap());
                 drawn::type_text(&self.dom, name, text);
             }
+            "press" => drawn::press(&self.dom, values[0].as_str().unwrap()),
+            "enter" => {
+                let at = values.get(1).and_then(Value::as_u64).unwrap_or_default();
+                drawn::enter(&self.dom, values[0].as_str().unwrap(), at);
+            }
+            "key" => {
+                let (name, key) = (values[0].as_str().unwrap(), values[1].as_str().unwrap());
+                let did = drawn::press_key(&self.dom, name, key);
+                // The originals say so to the event before they do anything else.
+                let then = scene.take_lines();
+                for line in did.into_iter().map(|did| json!([did])).chain(then) {
+                    scene.note(line);
+                }
+            }
             "ended" => drawn::end_animation(&self.dom, values[0].as_str().unwrap()),
             other => match self.subject {
                 Subject::Hook(played) => (played.step)(&self.stage, other, values),
@@ -587,6 +625,9 @@ pub fn check_drawn(fixture: &str, shown: Shown) {
         elsewhere
             .note
             .replace(Some(Rc::new(move |line| hears.note(line))));
+        let hears = Rc::clone(&scene);
+        let opened = move |project: &str, task: &str| hears.note(json!(["opened task", project, task]));
+        stand.stage.fake.window.opened.replace(Some(Rc::new(opened)));
         let log = Log(Arc::clone(&scene.lines));
         let mut original = Vec::new();
         tracing::subscriber::with_default(log, || {

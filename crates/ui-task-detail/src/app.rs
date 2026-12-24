@@ -11,7 +11,7 @@ use indexmap::IndexMap;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::GitActionStep;
-use kangentic_ui_common::page;
+use kangentic_ui_common::page::{self, Frame};
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
 use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
@@ -127,6 +127,8 @@ pub trait TaskDetailPage {
     fn copy_text(&self, text: &str) -> LocalBoxFuture<'static, Result<(), CaughtError>>;
     /// Sends `terminal-panel-resize` to the page: every terminal takes the size of its pane.
     fn refit_terminals(&self);
+    /// Runs `run` just before the next frame, unless what comes back is dropped before.
+    fn next_frame(&self, run: Box<dyn FnOnce()>) -> Subscription;
 }
 
 /// The browser's own page.
@@ -163,5 +165,10 @@ impl TaskDetailPage for BrowserPage {
             // Fails only for an event that is being sent already.
             let _ = window.dispatch_event(&event);
         }
+    }
+
+    fn next_frame(&self, run: Box<dyn FnOnce()>) -> Subscription {
+        let frame = Frame::new(run);
+        Subscription::new(move || drop(frame))
     }
 }

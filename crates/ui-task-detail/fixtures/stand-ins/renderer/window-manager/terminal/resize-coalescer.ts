@@ -1,0 +1,1 @@
+export { scheduleWindowTerminalResize } from '../../../parts';

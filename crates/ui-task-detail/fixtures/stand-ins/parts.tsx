@@ -3,7 +3,7 @@
  *
  * A component is an `other-part` with its name and what it was given. `tests/shared/` draws the same.
  */
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 
 let note: (...line: unknown[]) => void = () => undefined;
 /** What the stand-ins of a scene write down. */
@@ -47,8 +47,36 @@ export const BranchPicker = ({ value, defaultBranch, onChange, variant, projectI
 
 export const useConversationState = (asked: object) => asked;
 export const ConversationBody = ({ state, isFocused }: { state: object; isFocused: boolean }) => part('ConversationBody', { ...state, isFocused });
-interface Panel { entityId: string; isFocused: boolean; scrollKey: string; projectPath: string; worktreePath?: string; baseBranch: string; task: { id: string }; popOutParams?: object; completedChanges?: { branchName: string | null } }
-export const ChangesPanel = ({ task, completedChanges, entityId, isFocused, scrollKey, projectPath, worktreePath, baseBranch, popOutParams }: Panel) => part('ChangesPanel', {
-  task: task.id, completed: completedChanges?.branchName, entityId, isFocused, scrollKey, projectPath, worktreePath, baseBranch, popOutParams,
-});
+interface Split { panelMode?: 'split' | 'expanded'; onExpand?: () => void; onCollapse?: () => void }
+/** A click on a panel does what its own button does. */
+const toggle = ({ panelMode, onExpand, onCollapse }: Split) => (panelMode === 'expanded' ? onCollapse : onExpand);
+interface Panel extends Split { entityId: string; isFocused: boolean; scrollKey: string; projectPath: string; worktreePath?: string; baseBranch: string; task: { id: string }; popOutParams?: object; completedChanges?: { branchName: string | null }; paneSettleCount?: number; showing?: boolean }
+export const ChangesPanel = ({ task, completedChanges, entityId, isFocused, scrollKey, projectPath, worktreePath, baseBranch, popOutParams, paneSettleCount, showing, ...split }: Panel) => part('ChangesPanel', {
+  task: task.id, completed: completedChanges?.branchName, entityId, isFocused, scrollKey, projectPath, worktreePath, baseBranch, popOutParams, paneSettleCount, showing, panelMode: split.panelMode,
+}, toggle(split));
+export const ShellPane = ({ sessionId, popOutParams, ...split }: Split & { sessionId: string; popOutParams?: object }) => part('ShellPane', { sessionId, popOutParams, panelMode: split.panelMode }, toggle(split));
+
+interface Terminal { sessionId: string; taskId: string; active: boolean; releaseEscapeWhenPointerOutside: boolean; immediatePanelResize: boolean; linkBrowser: { open: (url: string) => void } | null }
+/** A click opens a link. */
+export const TerminalTab = ({ linkBrowser, ...given }: Terminal) => part('TerminalTab', { ...given, hasBrowser: linkBrowser !== null }, () => linkBrowser?.open('https://example.com'));
+export const ContextBar = (given: { sessionId: string; agentFallback: string | null }) => part('ContextBar', given);
+export const PreSpawnContextBar = (given: { taskId: string }) => part('PreSpawnContextBar', given);
+export const QueuedContextBar = ({ task }: { task: { id: string } }) => part('QueuedContextBar', { task: task.id });
+let panes = 0;
+/** Says which one it is: one that was taken away and drawn again has lost its page, and has another number. */
+export const BrowserPane = (given: { sessionId: string; taskId: string; cwd: string; projectId: string | null; visibility: string }) => {
+  const [pane] = useState(() => { panes += 1; return panes; });
+  return part('BrowserPane', { ...given, pane });
+};
+/** A scene counts its own. */
+export const forgetPanes = (): void => { panes = 0; };
+/** Its edge stands where a percentage is no round number. A press starts the drag, and the next one ends it. */
+export const useTaskSplitResize = (taskId: string) => {
+  const [isResizing, setIsResizing] = useState(false);
+  return { ratio: 0.58, isResizing, onResizeStart: () => { note('resizes', taskId); setIsResizing(!isResizing); } };
+};
+export const scheduleWindowTerminalResize = () => note('terminals resize');
+export const useDesignerState = (projectId: string, taskId: string) => (projectId === 'p1' && taskId === 'task-1' ? 'working' : null);
+export const agentActivityMark = (activity: string | undefined, reason: { kind: string } | undefined) => (activity === 'thinking' ? 'agent-working' : reason?.kind === 'permission' ? 'agent-approval' : 'agent-idle');
+export const openTaskFromNotification = (projectId: string, taskId: string) => note('opened task', projectId, taskId);
 export const ChangesPanelSkeleton = () => part('ChangesPanelSkeleton', {});

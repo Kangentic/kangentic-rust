@@ -3,12 +3,14 @@
 use dioxus::prelude::*;
 use kangentic_i18n::Message;
 use kangentic_shared_types::{
-    AnswerSetupGap, ConversationTabRequest, GitDiffStatus, GitTaskChangesResult, PerToolStat,
-    PopOutTaskParams, SerializedWorkspaceWindowKind, Task,
+    ActivityReason, ActivityState, AnswerSetupGap, BrowserPaneVisibility, ConversationTabRequest,
+    GitDiffStatus, GitTaskChangesResult, PerToolStat, PopOutTaskParams, SerializedWorkspaceWindowKind, Task,
 };
+use kangentic_ui_common::activity_mark::ActivityMarkName;
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_kit::icon::IconData;
 use kangentic_ui_stores::Shared;
+use kangentic_ui_stores_board::sessions::PaneViewMode;
 
 /// A window inside this one, as `useWindowStore` lists it.
 #[derive(Debug, Clone, PartialEq)]
@@ -79,6 +81,75 @@ pub struct TaskChangesPanel {
     /// For `popOutParams` and `filePopOutParams` alike.
     pub pop_out_params: Option<PopOutTaskParams>,
     pub completed_changes: Option<Shared<GitTaskChangesResult>>,
+    /// How it stands beside the agent's terminal. `None` where it has the whole place.
+    pub split: Option<ChangesSplit>,
+}
+
+/// How the changes stand beside the agent's terminal.
+///
+/// Never give a component `if expanded { oncollapse } else { onexpand }` as one property. When a property goes from one
+/// callback to another, dioxus makes the first handle point to the second, for everyone who holds it: `onexpand` would
+/// collapse from then on. Call the right one inside a closure.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChangesSplit {
+    pub mode: PaneViewMode,
+    pub onexpand: Callback<()>,
+    pub oncollapse: Callback<()>,
+    /// `paneSettleCount`: goes up each time the window has finished moving the panel's edge.
+    pub settle_count: u32,
+    /// Whether the panel is on screen. A window that is kept but not shown watches no git.
+    pub showing: bool,
+}
+
+/// What a task's Designer does. There is none for a task without one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesignerState {
+    Working,
+    Waiting,
+}
+
+/// The properties of a `TerminalTab` in a task's window: the active one, which lets Escape go to the window while
+/// the pointer is outside it, and takes a new size at once.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskTerminal {
+    pub session_id: String,
+    pub task_id: String,
+    /// Opens a link in the browser beside the terminal, where the window has one.
+    pub link_browser: Option<Callback<String>>,
+}
+
+/// The properties of a `BrowserPane`.
+///
+/// It is drawn at one place for as long as the window keeps it, shown or hidden. Its page is lost when its element
+/// is taken away or moved, so give one component whose outer element never changes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskBrowserPane {
+    pub session_id: String,
+    pub task_id: String,
+    /// The folder the agent works in.
+    pub cwd: String,
+    /// The task's own project, which need not be the open one.
+    pub project_id: Option<String>,
+    pub visibility: BrowserPaneVisibility,
+}
+
+/// The properties of a `ShellPane`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskShellPane {
+    pub session_id: String,
+    pub mode: PaneViewMode,
+    pub onexpand: Callback<()>,
+    pub oncollapse: Callback<()>,
+    pub pop_out_params: Option<PopOutTaskParams>,
+}
+
+/// What `useTaskSplitResize` gives: where the edge between the terminal and the panel beside it is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TaskSplitResize {
+    /// The terminal's part of the width.
+    pub ratio: f64,
+    pub is_resizing: bool,
+    pub onresizestart: Callback<MouseEvent>,
 }
 
 /// The properties of a `ToggleSwitch`.
@@ -101,7 +172,7 @@ pub struct SubtitleBranchPicker {
 }
 
 /// A function that gives an `Element` draws a component of its own. It calls no hook itself, because a window
-/// calls it only while it shows that part.
+/// calls it only while it shows that part. A function whose name starts with `use_` is a hook.
 pub trait Elsewhere {
     /// `useWindowStore.getState().windows`, in the order they were opened.
     fn open_windows(&self) -> Vec<OpenWindow>;
@@ -129,4 +200,28 @@ pub trait Elsewhere {
     fn subtitle_branch_picker(&self, picker: SubtitleBranchPicker) -> Element;
     /// `ChangesPanelSkeleton`
     fn changes_panel_skeleton(&self) -> Element;
+    /// `agentActivityMark`: the mark an agent wears.
+    fn agent_activity_mark(
+        &self,
+        activity: Option<ActivityState>,
+        reason: Option<&ActivityReason>,
+    ) -> ActivityMarkName;
+    /// `useDesignerState`. The project is empty while none is open.
+    fn use_designer_state(&self, project_id: &str, task_id: &str) -> Option<DesignerState>;
+    /// `useTaskSplitResize`
+    fn use_task_split_resize(&self, task_id: &str, container: &ElementRef) -> TaskSplitResize;
+    /// `scheduleWindowTerminalResize`: every terminal takes the size of its pane once what is drawn now is there.
+    fn schedule_window_terminal_resize(&self);
+    /// `TerminalTab`
+    fn terminal(&self, terminal: TaskTerminal) -> Element;
+    /// `ContextBar`
+    fn context_bar(&self, session_id: &str, agent_fallback: Option<&str>) -> Element;
+    /// `PreSpawnContextBar`
+    fn pre_spawn_context_bar(&self, task_id: &str) -> Element;
+    /// `QueuedContextBar`
+    fn queued_context_bar(&self, task: &Shared<Task>) -> Element;
+    /// `BrowserPane`
+    fn browser_pane(&self, pane: TaskBrowserPane) -> Element;
+    /// `ShellPane`
+    fn shell_pane(&self, pane: TaskShellPane) -> Element;
 }

@@ -5,7 +5,8 @@
  * `gone` lines after the first `from` are now `lines`. A line is a tag or a text. Every scene knows these steps besides
  * those of `play`: `['show', props]` draws, `['gone']` takes it away, and `['click', name, options]` clicks what has this
  * test id or label. `options` can hold `at`, for one of several, and the keys that are held. `['type', name, text]`
- * leaves a field with this text, and `['ended', name]` ends an element's own animation.
+ * leaves a field with this text, `['ended', name]` ends an element's own animation, `['press', name]` presses the button
+ * of the mouse on an element, `['enter', name, at]` moves the mouse over one, and `['key', name, key]` presses a key in one.
  *
  * What a portal draws comes after everything else.
  */
@@ -24,7 +25,7 @@ import { useProjectStore } from '../../../../src/renderer/stores/project-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { HOST } from './scene';
-import { listen } from '../stand-ins/parts';
+import { forgetPanes, listen } from '../stand-ins/parts';
 
 /** The moment every scene starts at. */
 const NOW = Date.parse('2026-10-20T18:00:00.000Z');
@@ -63,11 +64,23 @@ function lines(node: PageElement, found: string[] = []): string[] {
   return found;
 }
 
-/** Calls what React gave the element with this test id or label. */
-function tell(handler: string, name: string, event: object, at = 0): void {
-  const named = all(body).filter(({ attributes }) => attributes.get('data-testid') === name || attributes.get('aria-label') === name)[at];
-  if (!named) throw new Error(`nothing is called ${name}`);
-  (given(named)[handler] as (event: object) => void)({ target: named, currentTarget: named, stopPropagation: () => undefined, preventDefault: () => undefined, ...event });
+/**
+ * Tells the element with this name of an event, and what is around it until one stops it. A name is a test id, a
+ * label, a `data-` attribute, or a tag as `<button`.
+ */
+function tell(handler: string, name: string, { stopPropagation, ...event }: { stopPropagation?: () => void } & object, at = 0): void {
+  const target = all(body).filter(({ tagName, attributes }) => attributes.get('data-testid') === name || attributes.get('aria-label') === name || (name.startsWith('data-') && attributes.has(name)) || `<${tagName}` === name)[at];
+  if (!target) throw new Error(`nothing is called ${name}`);
+  let isStopped = false;
+  let hasHeard = false;
+  const stop = () => { isStopped = true; stopPropagation?.(); };
+  const isAlone = handler === 'onMouseEnter';
+  for (let element: PageElement | null = target; element && !isStopped && given(element) !== undefined; element = isAlone ? null : element.parentNode) {
+    const listener = given(element)[handler] as ((event: object) => void) | undefined;
+    hasHeard ||= listener !== undefined;
+    listener?.({ target, currentTarget: element, preventDefault: () => undefined, ...event, stopPropagation: stop });
+  }
+  if (!hasHeard) throw new Error(`${name} has no ${handler}`);
 }
 
 const all = (element: PageElement): PageElement[] => element.elements.flatMap((child) => [child, ...all(child)]);
@@ -96,6 +109,7 @@ export function playDrawn<Props>({ view, steps }: Drawn<Props>): (played: Step[]
       console.error = () => note('error');
       replaceGlobals({ navigator: { clipboard: { writeText: (text: string) => { note('copied', text); return Promise.resolve(); } } } });
       listen(note);
+      forgetPanes();
       useProjectStore.setState({ currentProject: { id: 'p1', path: '/mock/project' } } as never);
       useToastStore.setState({ toasts: [] });
       useSessionStore.setState({ ...useSessionStore.getInitialState() });
@@ -136,6 +150,15 @@ export function playDrawn<Props>({ view, steps }: Drawn<Props>): (played: Step[]
         },
         ended: (name: string) => {
           tell('onAnimationEnd', name, {});
+        },
+        press: (name: string) => {
+          tell('onMouseDown', name, { button: 0 });
+        },
+        enter: (name: string, at = 0) => {
+          tell('onMouseEnter', name, {}, at);
+        },
+        key: (name: string, key: string) => {
+          tell('onKeyDown', name, { key, preventDefault: () => note('prevented'), stopPropagation: () => note('stopped') });
         },
         popOuts: (keys: string[]) => usePopOutStore.setState({ openInstanceKeys: Object.fromEntries(keys.map((key) => [key, true])) } as never),
         ...steps?.(scene),

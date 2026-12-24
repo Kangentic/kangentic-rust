@@ -86,6 +86,7 @@ pub fn CompletedChangesTab(
         task,
         pop_out_params: Some(params),
         completed_changes: Some(changes),
+        split: None,
     });
     rsx! {
         PanelErrorBoundary { panel: "Changes panel", message: t!("Failed to load the Changes panel"), {panel} }

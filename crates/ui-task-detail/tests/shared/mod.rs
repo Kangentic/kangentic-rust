@@ -21,6 +21,7 @@ use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
+use kangentic_ui_hooks::use_agent_drive_veil::AgentDriveVeilPage;
 use kangentic_ui_hooks::use_base_ref_kind::BaseRefWindow;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_hooks::use_git_work_state::GitWorkWindow;
@@ -77,6 +78,9 @@ impl CoreLink for LaterCore {
     }
 }
 
+/// Is told the project and the task.
+pub type HearsOpened = Rc<dyn Fn(&str, &str)>;
+
 pub struct FakeWindow {
     core: Core,
     host: Rc<dyn Host>,
@@ -85,6 +89,8 @@ pub struct FakeWindow {
     replica: RefCell<Option<SessionReplica>>,
     next_id: Cell<u64>,
     pub now: Cell<i64>,
+    /// Hears which task was opened.
+    pub opened: RefCell<Option<HearsOpened>>,
     /// The area and the operation of every failure that was reported.
     pub reported: RefCell<Vec<(String, String)>>,
 }
@@ -177,7 +183,11 @@ impl HooksWindow for FakeWindow {
         toasts.add_toast(toast);
     }
 
-    fn open_task(&self, _: &str, _: &str) {}
+    fn open_task(&self, project_id: &str, task_id: &str) {
+        if let Some(opened) = &*self.opened.borrow() {
+            opened(project_id, task_id);
+        }
+    }
 
     /// The same on every computer.
     fn local_time(&self) -> LocalTime {
@@ -559,6 +569,10 @@ impl TaskDetailPage for StillPage {
     }
 
     fn refit_terminals(&self) {}
+
+    fn next_frame(&self, _: Box<dyn FnOnce()>) -> Subscription {
+        Subscription::new(|| {})
+    }
 }
 
 pub struct FakeApp {
@@ -568,6 +582,8 @@ pub struct FakeApp {
     pub configs: Configs,
     pub toasts: Toasts,
     pub app: TaskDetailApp,
+    /// The Browser panes agents work in. The root gives it as a context.
+    pub veil: AgentDriveVeilPage,
 }
 
 impl FakeApp {
@@ -596,6 +612,7 @@ impl FakeApp {
             next_id: Cell::default(),
             // 2026-11-02T09:00:00.000Z
             now: Cell::new(1_793_610_000_000),
+            opened: RefCell::default(),
             reported: RefCell::default(),
         });
         let configs = Configs::new(Store::new(ConfigState::default()), window.clone());
@@ -611,6 +628,11 @@ impl FakeApp {
         window.replica.replace(Some(replica.clone()));
         let board = Board::new(Store::default(), replica.store().clone(), window.clone());
         let elsewhere = Rc::new(FakeElsewhere::default());
+        let veil = AgentDriveVeilPage {
+            timers: page.clone(),
+            sessions: replica.store().clone(),
+            drives: Store::default(),
+        };
         let app = TaskDetailApp::new(TaskDetailParts {
             core: window.core.clone(),
             window: window.clone(),
@@ -646,6 +668,7 @@ impl FakeApp {
             configs,
             toasts,
             app,
+            veil,
         }
     }
 }
@@ -714,6 +737,8 @@ fn methods() -> Vec<(&'static str, &'static str)> {
         of::<messages::git::StageFiles>(),
         of::<messages::git::FileSnapshot>(),
         of::<messages::git::DiscardFile>(),
+        of::<messages::agent::ListCommands>(),
+        of::<messages::handoffs::List>(),
         of::<messages::config::Set>(),
         of::<messages::shell::OpenExternal>(),
     ]

@@ -4,6 +4,7 @@
 #[path = "../shared/mod.rs"]
 mod shared;
 
+mod body;
 mod completed;
 mod drawn;
 mod git;

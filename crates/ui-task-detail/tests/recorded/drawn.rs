@@ -7,13 +7,15 @@ use dioxus::core::{AttributeValue, DynamicNode, ElementId, TemplateAttribute, Te
 use dioxus::prelude::*;
 use dioxus_html::{
     PlatformEventData, SerializedAnimationData, SerializedFormData, SerializedHtmlEventConverter,
-    SerializedMouseData, set_event_converter,
+    SerializedKeyboardData, SerializedMouseData, set_event_converter,
 };
 use serde_json::{Value, json};
 
-/// An element that is found by its test id or its label.
+/// An element, found by its test id, its label, a `data-` attribute or its tag, as in `<button`.
 struct Named {
     names: Vec<String>,
+    /// The element around it, by its place in the list.
+    parent: Option<usize>,
     /// What it listens to, such as `onclick`.
     listeners: Vec<(&'static str, ElementId)>,
 }
@@ -24,6 +26,8 @@ pub struct Page {
     pub lines: Vec<String>,
     ends_in_text: bool,
     named: Vec<Named>,
+    /// The element that is drawn now, by its place in `named`.
+    inside: Option<usize>,
     /// What each portal drew. It comes after everything else.
     portals: Vec<Page>,
 }
@@ -62,6 +66,10 @@ impl Page {
                 portal.lines.pop();
             }
             self.lines.append(&mut portal.lines);
+            let before = self.named.len();
+            for named in &mut portal.named {
+                named.parent = named.parent.map(|parent| parent + before);
+            }
             self.named.append(&mut portal.named);
         }
         self
@@ -157,11 +165,19 @@ impl Page {
         if !styles.is_empty() {
             attributes.push(("style".to_owned(), styles.join(";")));
         }
-        let names = attributes
-            .iter()
-            .filter(|(name, _)| name == "data-testid" || name == "aria-label");
+        let mut names = vec![format!("<{tag}")];
+        for (name, value) in &attributes {
+            if name == "data-testid" || name == "aria-label" {
+                names.push(value.clone());
+            }
+            if name.starts_with("data-") {
+                names.push(name.clone());
+            }
+        }
+        let around = self.inside.replace(self.named.len());
         self.named.push(Named {
-            names: names.map(|(_, value)| value.clone()).collect(),
+            names,
+            parent: around,
             listeners,
         });
         let mut written: Vec<String> = attributes
@@ -180,26 +196,60 @@ impl Page {
         }
         self.lines.push(format!("</{tag}"));
         self.ends_in_text = false;
+        self.inside = around;
     }
 }
 
-/// Sends an event to an element with this test id or label. `at` says which of several.
-fn tell<Data: Any>(dom: &VirtualDom, event: &str, (name, at): (&str, u64), data: Data) {
+/// Sends an event to an element with this name, and to what is around it. `at` says which of several.
+fn tell<Data: Any>(dom: &VirtualDom, event: &str, (name, at): (&str, u64), data: Data) -> Event<dyn Any> {
     let page = Page::of(dom);
     let mut named = page
         .named
         .iter()
         .filter(|one| one.names.iter().any(|known| known == name));
-    let listeners = named.nth(usize::try_from(at).unwrap()).map(|one| &one.listeners);
-    let mut listeners = listeners.into_iter().flatten();
-    let element = listeners.find(|(listens, _)| listens.strip_prefix("on") == Some(event));
+    let target = named.nth(usize::try_from(at).unwrap());
+    // The first that listens. The event goes on from there by itself.
+    let around = |one: &&Named| one.parent.map(|parent| &page.named[parent]);
+    let element = std::iter::successors(target, around).find_map(|one| {
+        let mut listeners = one.listeners.iter();
+        listeners.find(|(listens, _)| listens.strip_prefix("on") == Some(event))
+    });
     let (_, element) = element
         .ok_or_else(|| format!("nothing with a {event} is called {name}"))
         .unwrap();
     set_event_converter(Box::new(SerializedHtmlEventConverter));
     let data = PlatformEventData::new(Box::new(data));
-    let data = Event::new(Rc::new(data) as Rc<dyn Any>, true);
-    dom.runtime().handle_event(event, data, *element);
+    let data = Event::new(Rc::new(data) as Rc<dyn Any>, event != "mouseenter");
+    dom.runtime().handle_event(event, data.clone(), *element);
+    data
+}
+
+/// Presses the button of the mouse on an element.
+pub fn press(dom: &VirtualDom, name: &str) {
+    tell(dom, "mousedown", (name, 0), SerializedMouseData::default());
+}
+
+/// Moves the mouse over an element.
+pub fn enter(dom: &VirtualDom, name: &str, at: u64) {
+    tell(dom, "mouseenter", (name, at), SerializedMouseData::default());
+}
+
+/// Presses a key in an element. What comes back says what the page did to the event.
+pub fn press_key(dom: &VirtualDom, name: &str, key: &str) -> Vec<&'static str> {
+    let data = json!({
+        "char_code": 0, "is_composing": false, "key": key, "key_code": 0, "code": "Unidentified", "alt_key": false,
+        "ctrl_key": false, "meta_key": false, "shift_key": false, "location": 0, "repeat": false, "which": 0,
+    });
+    let data: SerializedKeyboardData = serde_json::from_value(data).unwrap();
+    let event = tell(dom, "keydown", (name, 0), data);
+    let did = [
+        (!event.default_action_enabled(), "prevented"),
+        (!event.propagates(), "stopped"),
+    ];
+    did.into_iter()
+        .filter(|(is_so, _)| *is_so)
+        .map(|(_, did)| did)
+        .collect()
 }
 
 /// Leaves a field with this text.
