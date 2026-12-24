@@ -24,11 +24,12 @@ use kangentic_analytics_push::outside;
 use kangentic_db_repositories::{FailureLog, SoftAccess, WorkflowRepository};
 use kangentic_git_core::GitError;
 use kangentic_git_core::error::GitDirectoryMissingError;
+use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{LeftoverProcessOutcome, LeftoverProcessPlace, Session, Task, Workflow};
 use kangentic_transitions::cleanup_outside::{
     CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask, LateEntries,
-    LeftRunning, LeftoverSweep, SessionEnds, SetAsideKind, TaskLock,
+    LeftRunning, LeftoverSweep, SessionEnds, TaskLock,
 };
 use kangentic_transitions::project_rows::ProjectRows;
 use kangentic_transitions::resource_cleanup::{CleanupMemory, ResourceCleanup, Uploads};

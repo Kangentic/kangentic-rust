@@ -12,18 +12,11 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::uploads::sweep::VerifiedOwnership;
 use kangentic_git_core::git_spawn::GitSpawnOptions;
 use kangentic_git_core::{Git, GitError};
+use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{Session, Task};
 
 const WORKTREE_LIST_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// The folder a set-aside folder came from. These hold work that has no other copy, so they are not deleted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SetAsideKind {
-    Worktrees,
-    Tasks,
-    Artifacts,
-}
 
 /// The worktrees of the projects, and the folders beside them.
 pub trait CleanupWorktrees {

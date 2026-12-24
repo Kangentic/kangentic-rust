@@ -7,6 +7,7 @@ pub mod agent;
 pub mod agent_cwd;
 pub mod agent_resolver;
 pub mod cleanup_outside;
+pub mod cleanup_worktrees;
 pub mod column_capacity;
 pub mod column_strategy;
 pub mod early_agent;

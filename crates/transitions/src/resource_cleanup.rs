@@ -26,6 +26,7 @@ use kangentic_db_repositories::{
 };
 use kangentic_git_core::task_worktree_folder::{candidate_worktree_paths_for, legacy_auto_branch_name_for};
 use kangentic_git_core::worktree_folder::worktree_folder_from_path;
+use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{
     LeftoverProcessOutcome, Swimlane, SwimlaneRole, TaskMoveRecordOrigin, TaskUpdateInput, Workflow,
@@ -35,7 +36,7 @@ use serde_json::json;
 
 use crate::cleanup_outside::{
     CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask, LateEntries,
-    LeftRunning, LeftoverSweep, SetAsideKind,
+    LeftRunning, LeftoverSweep,
 };
 use crate::main_thread::MainThread;
 use crate::orphan_worktree_facts::OrphanWorktreeFacts;

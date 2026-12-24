@@ -4390,6 +4390,7 @@ dependencies = [
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-git-core",
+ "kangentic-git-worktrees",
  "kangentic-port-fixtures",
  "kangentic-pty-lifecycle",
  "kangentic-pty-output",

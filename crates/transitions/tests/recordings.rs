@@ -27,6 +27,8 @@ mod pruning;
 mod resumes;
 #[path = "recordings/starts.rs"]
 mod starts;
+#[path = "recordings/worktrees.rs"]
+mod worktrees;
 
 use kangentic_port_fixtures::Case;
 

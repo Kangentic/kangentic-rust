@@ -51,18 +51,6 @@ open = [
     { name = "GatedInput", from = "src/main/pty/session-queue.ts" },
     { name = "QueueGate", from = "src/main/pty/session-queue.ts" },
     { name = "QueuedInput", from = "src/main/pty/session-queue.ts" },
-    { name = "WorktreeManager", from = "src/main/git/worktree-manager.ts" },
-    { name = "readTaskMark", from = "src/main/git/worktree-task-mark.ts" },
-    { name = "isMarkedForAnotherTask", from = "src/main/git/worktree-task-mark.ts" },
-    { name = "isWorktreeCreationInFlight", from = "src/main/git/worktree-creation-registry.ts" },
-    { name = "isSpareWorktreeFolder", from = "src/main/git/spare-worktree.ts" },
-    { name = "clearWorktreeLinks", from = "src/main/git/worktree-links.ts" },
-    { name = "removeWithRetry", from = "src/main/git/rm-with-retry.ts" },
-    { name = "worktreeOwnerOf", from = "src/main/git/remote-worktree.ts" },
-    { name = "scheduleRemovedWorktreeDeletion", from = "src/main/git/removed-worktrees.ts" },
-    { name = "moveIntoSetAside", from = "src/main/project-ownership/set-aside.ts" },
-    { name = "purgeExpiredSetAside", from = "src/main/project-ownership/set-aside.ts" },
-    { name = "VerifiedOwnership", from = "src/main/project-ownership/project-ownership.ts" },
     { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
     { name = "waitForChurnRead", from = "src/main/ipc/handlers/git-stats-capture.ts" },
     { name = "removeSessionFolders", from = "src/main/ipc/helpers/session-folders.ts" },
@@ -100,6 +88,7 @@ kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
