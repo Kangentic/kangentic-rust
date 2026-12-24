@@ -3,6 +3,7 @@
 //! - [`protocol`] is what the app and the terminal host say to each other.
 //! - [`request_errors`], [`scheduling_gap`] and [`report`] are what the app makes of a host that does not answer.
 //! - [`handled_errors`], [`processes`] and [`shutdown_wait`] run in the host.
+//! - [`core`](mod@core) has the terminals of every session, and reads what they print.
 //! - [`spawn`] starts the programs that need no terminal.
 //! - [`transcripts`] writes what each session prints to the database of its project.
 //! - [`dev_ports`] gives each task a port of its own for its development server.
@@ -10,6 +11,7 @@
 //! The host is a process of its own, so a busy app never holds up a terminal, and a terminal that prints a lot
 //! never holds up the app.
 
+pub mod core;
 pub mod dev_ports;
 pub mod handled_errors;
 pub mod processes;

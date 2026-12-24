@@ -327,7 +327,8 @@ host_requests! {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         own_output_only: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        tail_chars: Option<u64>,
+        /// Anything but a whole number from zero on asks for the whole ring.
+        tail_chars: Option<Number>,
     },
     /// Answers a list of lines.
     GetOutputPeek = "getOutputPeek" { session_id: String },

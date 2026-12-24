@@ -88,7 +88,6 @@ impl ProcessTable {
         self.0.lists.get()
     }
 
-    #[expect(dead_code, reason = "the tests of the host's core pin a shell")]
     pub(crate) fn set_root(&self, pid: u32, started_at_ms: i64, exited_at_ms: Option<i64>) {
         self.0
             .roots
@@ -97,7 +96,6 @@ impl ProcessTable {
     }
 
     /// Every shell that was pinned, and whether it still is.
-    #[expect(dead_code, reason = "the tests of the host's core pin a shell")]
     pub(crate) fn pins(&self) -> Vec<(u32, bool)> {
         let pins = self.0.pins.borrow();
         pins.iter().map(|(pid, held)| (*pid, held.get())).collect()

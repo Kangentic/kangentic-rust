@@ -24,7 +24,8 @@ pub use events::{CliStream, HookFolder, HostEvent, RemoteLinkState};
 pub use requests::{
     ArmedProbe, DimensionStats, ExecAnswer, ExecPrinted, ExecRequest, ExecRequestOptions, HostDiagnostics,
     HostExecFailure, HostMethod, HostProcessInfo, HostRequest, PipelineStats, ProcessIdentity, RawArguments,
-    RawSpawnAnswer, RawSpawnParams, SeedFrame, SpawnAnswer, SpawnParams, SpawnRefusal, Started,
+    RawSpawnAnswer, RawSpawnParams, RawSpawnRefusal, SeedFrame, SpawnAnswer, SpawnParams, SpawnRefusal,
+    Started,
 };
 
 use crate::words::words;
@@ -203,7 +204,7 @@ pub enum FromHost {
 
 /// The JSON object of a message. Every message of this module is a struct or a tagged enum with text keys, and
 /// JSON has a form for all of those.
-fn object_of(message: &impl Serialize) -> Map<String, Value> {
+pub(crate) fn object_of(message: &impl Serialize) -> Map<String, Value> {
     match serde_json::to_value(message) {
         Ok(Value::Object(members)) => members,
         _ => Map::new(),

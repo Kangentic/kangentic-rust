@@ -12,6 +12,7 @@ sources = [
   "src/main/pty/host/agent-process-presence.ts",
   "src/main/pty/host/dead-root-orphans.ts",
   "src/main/pty/host/exited-root-wait.ts",
+  "src/main/pty/host/history-view.ts",
   "src/main/pty/host/host-cli-processes.ts",
   "src/main/pty/host/host-exec.ts",
   "src/main/pty/host/host-handled-error.ts",
@@ -21,8 +22,10 @@ sources = [
   "src/main/pty/host/host-spawn-service.ts",
   "src/main/pty/host/host-transcript-sink.ts",
   "src/main/pty/host/protocol.ts",
+  "src/main/pty/host/pty-host-core.ts",
   "src/main/pty/host/pty-host-report.ts",
   "src/main/pty/host/pty-host-request-errors.ts",
+  "src/main/pty/host/root-pid-gate.ts",
   "src/main/pty/host/shutdown-wait.ts",
   "src/main/pty/host/spawn-worker/protocol.ts",
   "src/main/pty/host/spawn-worker/spawn-worker-entry.ts",
@@ -48,6 +51,7 @@ kangentic-app-config = { path = "../app-config" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-run-guard = { path = "../run-guard" }
@@ -69,6 +73,7 @@ windows = { version = "0.101", features = ["Win32_Networking_WinSock", "Win32_Sy
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-terminal-view = { path = "../terminal-view" }
 proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
