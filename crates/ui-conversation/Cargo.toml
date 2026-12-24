@@ -68,6 +68,8 @@ features = [
 ]
 
 [dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 jiff.workspace = true
 # For the player of recorded steps, which is that of ui-hooks.

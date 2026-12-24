@@ -1,5 +1,9 @@
 //! The logic of the conversation view beside recordings of the original: `fixtures/record.ts`.
-#![expect(clippy::unwrap_used, clippy::expect_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test fails by panicking"
+)]
 
 mod conversation_markup;
 mod pager;
