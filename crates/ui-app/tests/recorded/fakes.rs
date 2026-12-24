@@ -6,6 +6,7 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::analytics::TrackFeatureUsed;
 use kangentic_artifact_viewer::bridge::messages::clipboard::SaveImage;
+use kangentic_artifact_viewer::bridge::messages::shell::OpenExternal;
 use kangentic_artifact_viewer::bridge::messages::{
     Push, board_config, config, dialog, projects, sessions, ssh, swimlanes, task_detail_ownership, tasks,
 };
@@ -36,7 +37,7 @@ use serde_json::{Value, json};
 use crate::play::{FakeWindow, read};
 
 /// What each message is called in the original, and its parameters in their order.
-const CALLS: [(&str, &str, &[&str]); 12] = [
+const CALLS: [(&str, &str, &[&str]); 17] = [
     (config::Get::NAME, "config.get", &["projectId"]),
     (config::Set::NAME, "config.set", &["config"]),
     (dialog::SelectFolder::NAME, "dialog.selectFolder", &[]),
@@ -73,9 +74,35 @@ const CALLS: [(&str, &str, &[&str]); 12] = [
         &["sessionId", "localPath"],
     ),
     (SaveImage::NAME, "clipboard.saveImage", &["pngBytes"]),
+    (
+        sessions::Resize::NAME,
+        "sessions.resize",
+        &["sessionId", "cols", "rows"],
+    ),
+    (
+        sessions::ResetTerminal::NAME,
+        "sessions.resetTerminal",
+        &["sessionId"],
+    ),
+    (
+        sessions::OpenHistoryView::NAME,
+        "sessions.openHistoryView",
+        &["sessionId"],
+    ),
+    (
+        sessions::CloseHistoryView::NAME,
+        "sessions.closeHistoryView",
+        &["sessionId"],
+    ),
+    (OpenExternal::NAME, "shell.openExternal", &["url"]),
 ];
 /// The same for what the main process sends.
-const PUSHES: [(&str, &str, &[&str]); 6] = [
+const PUSHES: [(&str, &str, &[&str]); 7] = [
+    (
+        sessions::OnPtyResized::CHANNEL,
+        "sessions.onPtyResized",
+        &["sessionId", "cols", "rows", "origin"],
+    ),
     (
         projects::OnMoveProgress::CHANNEL,
         "projects.onMoveProgress",

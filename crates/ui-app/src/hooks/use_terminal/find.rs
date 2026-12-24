@@ -1,0 +1,200 @@
+//! What the find bar does in a pane's terminal, and an agent's whole conversation, which the agent writes out
+//! for the time of a search.
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use futures_util::future::{LocalBoxFuture, ready};
+use kangentic_artifact_viewer::bridge::messages::sessions::{CloseHistoryView, OpenHistoryView};
+use kangentic_shared_types::HistoryViewOpenResult;
+use kangentic_ui_helpers_board::Registration;
+use kangentic_ui_helpers_text::terminal_find::{
+    FindDirection, FindResults, TerminalBufferReach, TerminalFind, TerminalSearch, clear_terminal_find,
+    run_terminal_find,
+};
+
+use super::TerminalPane;
+use super::page_terminal::PageTerminal;
+
+/// How many lines a terminal keeps.
+pub const TERMINAL_SCROLLBACK_LINES: usize = 5000;
+/// The same while it shows a whole conversation.
+pub const HISTORY_VIEW_SCROLLBACK_LINES: usize = 50_000;
+
+type Hear<Told> = Rc<dyn Fn(Told)>;
+
+/// Who hears of something, in the order they came.
+struct Hearers<Told>(Rc<RefCell<BTreeMap<u64, Hear<Told>>>>);
+
+impl<Told> Default for Hearers<Told> {
+    fn default() -> Self {
+        Self(Rc::default())
+    }
+}
+
+impl<Told: Copy + 'static> Hearers<Told> {
+    fn add(&self, hear: Hear<Told>) -> Registration {
+        let mut hearers = self.0.borrow_mut();
+        let key = hearers.last_key_value().map_or(0, |(key, _)| key + 1);
+        hearers.insert(key, hear);
+        let hearers = Rc::clone(&self.0);
+        Registration::new(move || {
+            let left = hearers.borrow_mut().remove(&key);
+            drop(left);
+        })
+    }
+
+    fn tell(&self, told: Told) {
+        let hearers: Vec<_> = self.0.borrow().values().cloned().collect();
+        hearers.into_iter().for_each(|hear| hear(told));
+    }
+}
+
+#[derive(Default)]
+pub(super) struct FindState {
+    search: RefCell<Option<Box<dyn TerminalSearch>>>,
+    results: Hearers<FindResults>,
+    buffer_changes: Hearers<()>,
+    /// Whether the agent was asked for its whole conversation, and is not back on its own screen.
+    is_history_open: Cell<bool>,
+}
+
+/// Drops the lines that a program's own screen was drawn over, and keeps this many from now on.
+fn drop_hidden_lines(terminal: &dyn PageTerminal, lines: usize) {
+    terminal.set_scrollback(0);
+    terminal.set_scrollback(lines);
+}
+
+impl TerminalPane {
+    pub(super) fn new_search(&self, terminal: &dyn PageTerminal) {
+        self.find.search.replace(Some(terminal.new_search()));
+    }
+
+    /// How many lines the terminal keeps now.
+    pub(super) fn scrollback_lines(&self) -> usize {
+        if self.find.is_history_open.get() {
+            HISTORY_VIEW_SCROLLBACK_LINES
+        } else {
+            TERMINAL_SCROLLBACK_LINES
+        }
+    }
+
+    /// The matches of the running search are others now.
+    pub fn found(&self, results: FindResults) {
+        self.find.results.tell(results);
+    }
+
+    /// A program took the whole screen, or gave it back.
+    pub fn buffer_changed(&self) {
+        // Until the terminal is the pane's own nobody can have asked for a conversation.
+        if let Some(terminal) = self.terminal()
+            && self.find.is_history_open.get()
+        {
+            if terminal.place().is_alternate {
+                self.find.is_history_open.set(false);
+                drop_hidden_lines(&*terminal, TERMINAL_SCROLLBACK_LINES);
+            } else {
+                drop_hidden_lines(&*terminal, HISTORY_VIEW_SCROLLBACK_LINES);
+            }
+        }
+        self.find.buffer_changes.tell(());
+    }
+
+    async fn open_conversation(self: Rc<Self>, terminal: Rc<dyn PageTerminal>, session_id: String) -> bool {
+        self.find.is_history_open.set(true);
+        let opened = self.frame.ask(OpenHistoryView { session_id }).await;
+        // A question that failed is one that did not open it.
+        if matches!(opened, Ok(HistoryViewOpenResult::Opened)) {
+            return true;
+        }
+        if self.find.is_history_open.replace(false) {
+            let is_same = self.terminal().is_some_and(|now| Rc::ptr_eq(&now, &terminal));
+            if is_same {
+                terminal.set_scrollback(TERMINAL_SCROLLBACK_LINES);
+            }
+        }
+        false
+    }
+
+    /// Puts the agent back on its own screen. A failure is nobody's concern.
+    fn close_conversation(&self, session_id: String) {
+        drop(self.frame.ask(CloseHistoryView { session_id }));
+    }
+
+    /// Ends the search with the terminal.
+    pub(super) fn leave_find(&self, session_id: Option<String>) {
+        if let Some(session_id) = session_id
+            && self.find.is_history_open.replace(false)
+        {
+            self.close_conversation(session_id);
+        }
+    }
+
+    pub(super) fn forget_search(&self) {
+        drop(self.find.search.take());
+    }
+}
+
+impl TerminalFind for TerminalPane {
+    fn find(&self, query: &str, direction: FindDirection) {
+        let search = self.find.search.borrow();
+        if let (Some(terminal), Some(search)) = (self.terminal(), &*search) {
+            let background = self.background.borrow().clone();
+            let warning_color = terminal.warning_color();
+            run_terminal_find(&**search, query, direction, &warning_color, Some(&background));
+        }
+    }
+
+    fn clear(&self) {
+        let terminal = self.terminal();
+        let search = self.find.search.take();
+        clear_terminal_find(
+            terminal.as_ref().map(|terminal| || terminal.clear_selection()),
+            search,
+        );
+        if let Some(terminal) = terminal {
+            self.new_search(&*terminal);
+        }
+    }
+
+    fn focus_terminal(&self) {
+        self.focus();
+    }
+
+    fn read_reach(&self) -> TerminalBufferReach {
+        self.terminal()
+            .map_or_else(TerminalBufferReach::default, |terminal| {
+                let place = terminal.place();
+                TerminalBufferReach::new(place.is_alternate, place.base_y, place.cursor_y)
+            })
+    }
+
+    fn open_history(&self) -> LocalBoxFuture<'static, bool> {
+        let terminal = self.terminal().filter(|terminal| terminal.place().is_alternate);
+        let (Some(pane), Some(terminal), Some(session_id)) =
+            (self.itself.upgrade(), terminal, self.session_id())
+        else {
+            return Box::pin(ready(false));
+        };
+        let opened = self.start(pane.open_conversation(terminal, session_id));
+        Box::pin(opened)
+    }
+
+    fn close_history(&self) {
+        // The agent gives its screen back in its own time, and only then the conversation is closed.
+        if let Some(session_id) = self.session_id()
+            && self.find.is_history_open.get()
+        {
+            self.close_conversation(session_id);
+        }
+    }
+
+    fn on_results(&self, listener: Box<dyn Fn(FindResults)>) -> Registration {
+        self.find.results.add(listener.into())
+    }
+
+    fn on_buffer_change(&self, listener: Box<dyn Fn()>) -> Registration {
+        self.find.buffer_changes.add(Rc::new(move |()| listener()))
+    }
+}

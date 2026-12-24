@@ -5,5 +5,6 @@ import hooks from './record/hooks';
 import onboarding from './record/onboarding';
 import popover from './record/popover';
 import terminal from './record/terminal';
+import terminalPane from './record/terminal-pane';
 
-export default { ...errors, ...hooks, ...onboarding, ...popover, ...terminal };
+export default { ...errors, ...hooks, ...onboarding, ...popover, ...terminal, ...terminalPane };

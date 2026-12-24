@@ -17,6 +17,7 @@ mod pieces;
 mod play;
 mod popover;
 mod terminal;
+mod terminal_pane;
 
 use kangentic_port_fixtures::Case;
 use serde::Serialize;

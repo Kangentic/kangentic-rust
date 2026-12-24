@@ -43,6 +43,7 @@ workspace = true
 
 [dependencies]
 dioxus.workspace = true
+futures-channel = "0.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
