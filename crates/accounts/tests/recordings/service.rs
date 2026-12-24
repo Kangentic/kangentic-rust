@@ -452,6 +452,7 @@ struct Host {
     disk: Arc<FakeDisk>,
     /// Folder refreshes under way, which run on threads of their own.
     refreshing: Arc<AtomicUsize>,
+    refreshes_started: AtomicUsize,
     time: Time,
 }
 
@@ -477,13 +478,16 @@ impl Host {
     }
 
     async fn settled(&self) {
-        settle().await;
-        while self.refreshing.load(Ordering::SeqCst) > 0 {
-            std::thread::sleep(Duration::from_micros(100));
+        loop {
+            let started = self.refreshes_started.load(Ordering::SeqCst);
+            let is_quiet = self.refreshing.load(Ordering::SeqCst) == 0;
             settle().await;
+            // What follows a refresh may start another one.
+            if is_quiet && started == self.refreshes_started.load(Ordering::SeqCst) {
+                return;
+            }
+            std::thread::sleep(Duration::from_micros(100));
         }
-        // The last refresh may have ended in the last round.
-        settle().await;
     }
 
     /// Every row with what the list does not say of it, by id in the order of the list.
@@ -544,6 +548,7 @@ impl AccountServiceHost for Host {
     fn refresh_folder(&self, input: ProvisionInput) -> Later<Result<AccountFolderReport, FolderError>> {
         let refreshing = Arc::clone(&self.refreshing);
         refreshing.fetch_add(1, Ordering::SeqCst);
+        self.refreshes_started.fetch_add(1, Ordering::SeqCst);
         let refreshed = self.folders.provision(input);
         let is_private = self.fact("historyPrivate").as_bool();
         Box::pin(async move {
@@ -868,6 +873,7 @@ fn host(disk: Arc<FakeDisk>, sql: &str, start: &Value) -> Host {
         folders: AccountFolders::new(folder_host, Handle::current()),
         disk,
         refreshing: Arc::default(),
+        refreshes_started: AtomicUsize::default(),
         time,
     }
 }
