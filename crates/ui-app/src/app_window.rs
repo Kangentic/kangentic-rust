@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
+use jiff::tz::TimeZone;
 use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
@@ -53,6 +54,10 @@ pub trait StorePage {
     fn turn_motion(&self, on: bool);
     /// `crypto.randomUUID()`
     fn new_id(&self) -> String;
+    /// Where the user is, for the times in a text.
+    fn time_zone(&self) -> TimeZone {
+        TimeZone::system()
+    }
 }
 
 /// `readNotesDraft` in `src/renderer/components/artifacts/view/artifact-notes-model.ts`.
@@ -150,7 +155,7 @@ impl AppWindow {
     }
 
     /// Asks with fields as they are.
-    fn ask_json<Message: Request>(&self, fields: Value) -> Answer<Message::Answer> {
+    pub(crate) fn ask_json<Message: Request>(&self, fields: Value) -> Answer<Message::Answer> {
         let message = PhantomData::<fn() -> Message>;
         self.ask(Loose { fields, message })
     }

@@ -6,10 +6,12 @@
     reason = "a recording that does not read as expected fails its test"
 )]
 
+mod app;
 mod app_stores;
 mod errors;
 mod fakes;
 mod hooks;
+mod index;
 mod onboarding;
 #[path = "../../../ui-common/tests/pieces/mod.rs"]
 mod pieces;

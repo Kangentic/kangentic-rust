@@ -6,7 +6,6 @@ use std::cell::RefCell;
 use futures_util::FutureExt as _;
 use futures_util::future::try_join3;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{Number, OrUnknown, Project, SerializedWorkspaceWindowKind, SessionStatus};
 use kangentic_ui_hooks::conversation_expired_toast::show_conversation_expired_notices;
 use kangentic_ui_hooks::reactive::use_store;
@@ -171,7 +170,8 @@ fn open_what_waits(app: &MainWindow, project_id: &str) {
                 && session.transient != Some(true)
         });
         if let Some(session) = shows {
-            replica.select_active_session(Some(&session.id));
+            // Not `select_active_session`: that also claims the focus for the session's terminal.
+            replica.set(|state| state.active_session_id = Some(session.id.clone()));
         }
     }
 
@@ -235,7 +235,7 @@ fn load(app: &MainWindow, project_id: &str, is_switch: bool) {
         let replica = &app.stores.replica;
         if !synced.await {
             replica.set(|state| state.pending_open_task_id = None);
-            log_failure(&app, loads);
+            app.run_unhandled(loads);
             return;
         }
         open_what_waits(&app, &project_id);
@@ -262,16 +262,6 @@ fn load(app: &MainWindow, project_id: &str, is_switch: bool) {
         end_wait_for_windows(&app);
     };
     drop(start(|rest| window.spawn(rest), work));
-}
-
-/// Logs a failure that nobody waits for, as the window does for what a promise rejects with.
-fn log_failure<T: 'static>(app: &MainWindow, work: impl Future<Output = Result<T, CaughtError>> + 'static) {
-    let log = async move {
-        if let Err(error) = work.await {
-            tracing::error!(error = error.message, "the settings could not be read");
-        }
-    };
-    app.stores.window.spawn(log.boxed_local());
 }
 
 /// Opens a project, or closes the one that is open.
@@ -301,7 +291,7 @@ fn switch(app: &MainWindow, project: Option<&Project>) {
             state.pending_detail_windows_project_id = None;
         });
         // Back to the person's own settings.
-        log_failure(app, stores.configs.load_config());
+        app.run_unhandled(stores.configs.load_config());
         drop(stores.configs.load_agent_list(None));
         return;
     };

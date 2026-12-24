@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/App.tsx",
     "src/renderer/error-reporting.ts",
     "src/renderer/hooks/useNow.ts",
     "src/renderer/hooks/useOnboardingProgress.ts",
@@ -33,13 +34,23 @@ sources = [
     "src/renderer/hooks/useViewToggle.ts",
     "src/renderer/hooks/useWindowResizing.ts",
     "src/renderer/hooks/useWorkflowAgentWorking.ts",
+    "src/renderer/index.tsx",
     "src/renderer/monaco-diff-view-model.ts",
     "src/renderer/monaco-error-funnel.ts",
     "src/renderer/monacoConfig.ts",
 ]
 open = [
+    { name = "DevtoolsBootstrap", from = "src/devtools/renderer/install.tsx" },
+    { name = "TestHarness", from = "src/devtools/renderer/TestHarness.tsx" },
+    { name = "handleArtifactsChanged", from = "src/renderer/components/artifacts/artifacts-first-save.ts" },
+    { name = "receiveDesignGuideChanged", from = "src/renderer/components/artifacts/design-guide-toast.ts" },
+    { name = "toastPublishEnded", from = "src/renderer/components/artifacts/publish-toasts.ts" },
     { name = "readNotesDraft", from = "src/renderer/components/artifacts/view/artifact-notes-model.ts" },
     { name = "reopenCommandTerminalPanelAfterRestart", from = "src/renderer/components/command-bar/reopen-panel.ts" },
+    { name = "agentWaitKind", from = "src/renderer/components/board/agent-wait.ts" },
+    { name = "ActivityDebugOverlay", from = "src/renderer/components/debug/ActivityDebugOverlay.tsx" },
+    { name = "AppLayout", from = "src/renderer/components/layout/AppLayout.tsx" },
+    { name = "activateLocale", from = "src/renderer/i18n/index.ts" },
 ]
 
 [lints]
@@ -50,6 +61,7 @@ dioxus.workspace = true
 futures-channel = "0.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 js-sys.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link.workspace = true
@@ -75,6 +87,7 @@ wasm-bindgen-futures.workspace = true
 [dependencies.web-sys]
 workspace = true
 features = [
+    "Blob",
     "Clipboard",
     "CssStyleDeclaration",
     "CustomEvent",
@@ -90,9 +103,12 @@ features = [
     "File",
     "FileList",
     "FontFaceSet",
+    "HtmlAudioElement",
     "HtmlDocument",
     "HtmlElement",
+    "HtmlHeadElement",
     "HtmlInputElement",
+    "HtmlMediaElement",
     "HtmlTextAreaElement",
     "KeyboardEvent",
     "KeyboardEventInit",
@@ -101,6 +117,7 @@ features = [
     "Navigator",
     "Node",
     "Selection",
+    "Url",
     "VisibilityState",
     "Window",
     "css",
@@ -108,5 +125,4 @@ features = [
 
 [dev-dependencies]
 dioxus-ssr.workspace = true
-jiff.workspace = true
 kangentic-port-fixtures.workspace = true

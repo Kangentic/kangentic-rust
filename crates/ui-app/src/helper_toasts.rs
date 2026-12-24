@@ -4,7 +4,7 @@ use kangentic_ui_helpers_board::open::{self as helpers, PersistentToastInput, Ti
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastAction, ToastStay};
 use kangentic_ui_stores::window::ToastVariant;
 
-const fn variant(variant: helpers::ToastVariant) -> ToastVariant {
+pub(crate) const fn variant(variant: helpers::ToastVariant) -> ToastVariant {
     match variant {
         helpers::ToastVariant::Info => ToastVariant::Info,
         helpers::ToastVariant::Warning => ToastVariant::Warning,

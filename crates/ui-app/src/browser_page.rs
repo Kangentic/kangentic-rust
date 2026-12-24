@@ -258,11 +258,18 @@ impl StyledElement for BrowserElement {
     }
 }
 
+/// `String(value)`
+fn text_of(value: &JsValue) -> String {
+    let text = Reflect::get(&js_sys::global(), &"String".into()).and_then(JsValue::dyn_into::<Function>);
+    let text = text.and_then(|text| text.call1(&JsValue::UNDEFINED, value));
+    text.ok().and_then(|text| text.as_string()).unwrap_or_default()
+}
+
 /// What JavaScript threw.
 pub(crate) fn thrown(thrown: &JsValue) -> CaughtError {
     let Some(error) = thrown.dyn_ref::<js_sys::Error>() else {
         return CaughtError {
-            message: thrown.as_string().unwrap_or_default(),
+            message: text_of(thrown),
             ..CaughtError::default()
         };
     };
@@ -453,6 +460,16 @@ pub struct ScreenWork(pub Screens);
 impl Spawn for ScreenWork {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
         self.0.spawn(work);
+    }
+}
+
+/// Runs work with no screen around it. Such work shows nothing.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PageWork;
+
+impl Spawn for PageWork {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        wasm_bindgen_futures::spawn_local(work);
     }
 }
 

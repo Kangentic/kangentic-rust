@@ -8,6 +8,14 @@
 import { play, type Scene, type Step } from '../../../ui-hooks/fixtures/record/page';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import { DEFAULT_CONFIG } from '../../../../src/shared/types';
+import * as archivedTasks from '../../../../src/renderer/stores/board-store/archived-tasks-slice';
+import * as config from '../../../../src/renderer/stores/config-store';
+import * as monitor from '../../../../src/renderer/stores/monitor-store';
+import * as projects from '../../../../src/renderer/stores/project-store';
+import * as taskPanels from '../../../../src/renderer/stores/session-store/task-changes-panel-slice';
+import * as transientSessions from '../../../../src/renderer/stores/session-store/transient-session-slice';
+import * as usageDashboard from '../../../../src/renderer/stores/usage-dashboard-store';
+import * as workflows from '../../../../src/renderer/stores/workflow-store';
 import { useAccountsStore } from '../../../../src/renderer/stores/accounts-store';
 import { useAnnouncementsStore } from '../../../../src/renderer/stores/announcements-store';
 import { useBacklogStore } from '../../../../src/renderer/stores/backlog-store';
@@ -25,6 +33,7 @@ import { useUpdaterStore } from '../../../../src/renderer/stores/updater-store';
 import { useUsageDashboardStore } from '../../../../src/renderer/stores/usage-dashboard-store';
 import { useWorkflowStore } from '../../../../src/renderer/stores/workflow-store';
 import { useWorkflowsPageStore } from '../../../../src/renderer/stores/workflows-page-store';
+import { setTerminalGraphicsSupport } from '../../../../src/renderer/utils/terminal-webgl';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
 import { pruneRetainedTasks } from '../../../../src/renderer/window-manager/bridge/retained-task-snapshots';
 import { boardWindowManager, useWindowStore } from '../../../../src/renderer/window-manager/store/window-store';
@@ -124,11 +133,37 @@ function lay(name: string, patch: Data): void {
   })) as never);
 }
 
+/** What the stores keep outside their state, as each of them starts. Reads and saves of the last scene stand there. */
+function forgetModules(): void {
+  const { archivedTasksModuleState } = archivedTasks as unknown as { archivedTasksModuleState: Data };
+  const { configModuleState } = config as unknown as { configModuleState: Data };
+  const { monitorModuleState } = monitor as unknown as { monitorModuleState: Data };
+  const { projectModuleState } = projects as unknown as { projectModuleState: Data & { deletingProjectIds: Set<string> } };
+  const { taskChangesPanelModuleState } = taskPanels as unknown as { taskChangesPanelModuleState: Data & Record<'detailViewPendingSaves' | 'detailViewSaveTimers' | 'detailViewSavesInFlight', Map<string, unknown>> };
+  const { transientSessionModuleState } = transientSessions as unknown as { transientSessionModuleState: { headRefreshRerun: Map<string, boolean> } };
+  const { usageDashboardModuleState } = usageDashboard as unknown as { usageDashboardModuleState: Data & { inFlightFetches: Map<string, unknown> } };
+  const { workflowModuleState } = workflows as unknown as { workflowModuleState: Data & { watchedGenerations: Map<string, number> } };
+  Object.assign(archivedTasksModuleState, { archivedFullLoad: null });
+  Object.assign(configModuleState, { lastSettingsTab: null, onboardingStepsCompleted: {}, modelRescanInFlight: false, modelRescanLastAtMs: 0, projectOverrideWrites: Promise.resolve() });
+  Object.assign(monitorModuleState, { inFlight: null, persistTimer: null });
+  Object.assign(projectModuleState, { projectsReady: false, currentReady: false });
+  projectModuleState.deletingProjectIds.clear();
+  Object.assign(taskChangesPanelModuleState, { lastBrowserNavigateRequestId: 0, saveProjectId: null });
+  for (const kept of ['detailViewPendingSaves', 'detailViewSaveTimers', 'detailViewSavesInFlight'] as const) taskChangesPanelModuleState[kept].clear();
+  transientSessionModuleState.headRefreshRerun.clear();
+  Object.assign(usageDashboardModuleState, { lastPrefetchAtMs: 0 });
+  usageDashboardModuleState.inFlightFetches.clear();
+  Object.assign(workflowModuleState, { entriesLoad: null, entriesRerun: false, pendingLinks: null });
+  workflowModuleState.watchedGenerations.clear();
+  setTerminalGraphicsSupport({ softwareRendering: false, webglAvailable: true, webglFeatureStatus: 'unknown' });
+}
+
 /** Every store and all the app remembers besides them, as they are when a window opens. */
 function reset(): void {
   cancelSync();
   for (const id of ['alpha', 'beta', 'gamma']) dropProject(id);
   pruneRetainedTasks(new Set());
+  forgetModules();
   resetRendererFailureReports();
   Object.assign(boardWindowManager.sequences, { window: 0, tile: 0 });
   for (const store of [...Object.values(stores), useToastStore, useWindowStore]) store.setState(store.getInitialState() as never, true as never);
@@ -163,6 +198,8 @@ export async function playStores(steps: Step[], begin: (scene: Scene) => Record<
     };
   });
   setRendererFailureSink(null);
+  // The scenes of the other files run in the same process, and read some of this.
+  reset();
   const lines = answers as unknown[][][];
   // What a call leaves out at its end is no argument.
   const call = (line: unknown[]): unknown[] => {

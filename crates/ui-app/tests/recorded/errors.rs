@@ -29,13 +29,13 @@ use crate::check;
 
 const STACK_HERE: &str = "Error: x\n    at here (own.ts:1:1)";
 
-struct Window {
+pub struct Window {
     start: RefCell<WindowStart>,
     hash: String,
 }
 
 impl Window {
-    fn new(descriptor: &Value, warm_kind: Option<String>, hash: &str) -> Self {
+    pub fn new(descriptor: &Value, warm_kind: Option<String>, hash: &str) -> Self {
         let mut start = WindowStart::read::<&str>(&[]);
         start.pop_out = serde_json::from_value(descriptor.clone()).unwrap();
         start.warm_kind = warm_kind;

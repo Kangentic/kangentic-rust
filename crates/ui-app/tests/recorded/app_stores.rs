@@ -1,28 +1,40 @@
 //! The app's real stores in a scene, and what a step changed in them. `fixtures/record/app-stores.ts` says what the
 //! lines mean.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
+use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use jiff::tz::TimeZone;
 use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_core_link::Failure;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::config::deep_merge_config;
-use kangentic_shared_types::{AppConfig, PopOutAdoption, ipc};
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, AppConfig, ArtifactPublishEndedEvent, DesignGuideChangedEvent,
+    LocalArtifactsChangedEvent, OrUnknown, PermissionWaitKind, PopOutAdoption, ipc,
+};
 use kangentic_ui_app::app_window::{AppStores, AppWindowParts, StorePage};
+use kangentic_ui_app::frame::FramePage;
 use kangentic_ui_app::hooks::use_project_switch_effect::ShownProject;
-use kangentic_ui_app::main_window::MainWindowOutside;
-use kangentic_ui_app::{MainWindow, MainWindowParts};
+use kangentic_ui_app::main_window::{MainPage, MainWindowOutside};
+use kangentic_ui_app::{Frame, MainWindow, MainWindowParts};
+use kangentic_ui_helpers_board::event_sound_player::{OpenSound, SoundSource};
+use kangentic_ui_helpers_board::focus_top_board_terminal::BoardCover;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocus;
 use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_helpers_text::icon_registry::{IconCatalogSource, IconRegistry};
+use kangentic_ui_helpers_text::open::{AgentWaitKind, AgentWaitKindOf};
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_helpers_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_hooks::panel_drag::PanelCursor;
+use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_stores::toasts::Toast;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
@@ -111,7 +123,7 @@ fn settings_of(patch: &Value) -> Value {
 }
 
 /// The page, the main process and the rest of the app.
-struct Around(Rc<FakeWindow>);
+struct Around(Rc<FakeWindow>, Cell<u32>);
 
 impl CoreLink for Around {
     fn request(&self, name: &'static str, params: Value) -> Answer {
@@ -149,7 +161,11 @@ impl StorePage for Around {
     fn paint_theme(&self, _theme: &str) {}
     fn turn_motion(&self, _on: bool) {}
     fn new_id(&self) -> String {
-        "an-id".to_owned()
+        self.1.set(self.1.get() + 1);
+        format!("00000000-0000-4000-8000-{:012}", self.1.get())
+    }
+    fn time_zone(&self) -> TimeZone {
+        TimeZone::UTC
     }
 }
 
@@ -192,14 +208,10 @@ impl WindowViews for Around {
     fn use_conversation(&self, _of: ConversationInput) -> ConversationView {
         unreachable!("nothing is drawn here")
     }
-    fn command_terminal(
-        &self,
-        _window: Shared<ManagedWindow>,
-        _is_maximized: bool,
-    ) -> dioxus::prelude::Element {
+    fn command_terminal(&self, _window: Shared<ManagedWindow>, _is_maximized: bool) -> Element {
         unreachable!("nothing is drawn here")
     }
-    fn task_detail(&self, _of: BoardTaskDetail) -> dioxus::prelude::Element {
+    fn task_detail(&self, _of: BoardTaskDetail) -> Element {
         unreachable!("nothing is drawn here")
     }
 }
@@ -208,6 +220,90 @@ impl MainWindowOutside for Around {
     fn reopen_command_terminal_panel(&self, project_id: &str) {
         self.0
             .note(json!(["reopenCommandTerminalPanelAfterRestart", project_id]));
+    }
+    fn pop_outs_changed(&self, open_instance_keys: Vec<String>) {
+        self.0.note(json!(["receivePopOutOpenSet", open_instance_keys]));
+    }
+    fn artifacts_changed(&self, event: &LocalArtifactsChangedEvent) {
+        self.0.note(plain(json!(["handleArtifactsChanged", event])));
+    }
+    fn publish_ended(&self, event: &ArtifactPublishEndedEvent) {
+        self.0.note(plain(json!(["toastPublishEnded", event])));
+    }
+    fn design_guide_changed(&self, event: &DesignGuideChangedEvent) {
+        self.0.note(plain(json!(["receiveDesignGuideChanged", event])));
+    }
+    fn agent_wait_kind(&self) -> AgentWaitKindOf {
+        wait_kind
+    }
+    fn app_layout(&self) -> Element {
+        rsx! {}
+    }
+    fn activity_debug_overlay(&self) -> Element {
+        rsx! {}
+    }
+    fn devtools_bootstrap(&self) -> Element {
+        rsx! {}
+    }
+    fn test_harness(&self) -> Element {
+        rsx! {}
+    }
+}
+
+/// `agentWaitKind`, which another crate ports.
+fn wait_kind(state: Option<ActivityState>, reason: Option<&ActivityReason>) -> Option<AgentWaitKind> {
+    if state != Some(ActivityState::Permission) {
+        return None;
+    }
+    let Some(ActivityReason::Permission { wait_kind, .. }) = reason else {
+        return Some(AgentWaitKind::Unknown);
+    };
+    Some(match wait_kind.as_ref().and_then(OrUnknown::known) {
+        Some(PermissionWaitKind::Question) => AgentWaitKind::Question,
+        Some(PermissionWaitKind::Approval) => AgentWaitKind::Approval,
+        None => AgentWaitKind::Unknown,
+    })
+}
+
+/// A sound that plays until it is stopped.
+struct QuietSound;
+
+impl OpenSound for QuietSound {
+    fn play(&self) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        std::future::ready(Ok(())).boxed_local()
+    }
+    fn stop(&self) {}
+}
+
+impl MainPage for Around {
+    fn on_online(&self, listener: Box<dyn Fn()>) -> Subscription {
+        self.0.follow("online", Rc::new(move |_| listener()))
+    }
+    fn on_before_unload(&self, listener: Box<dyn Fn()>) -> Subscription {
+        self.0.follow("beforeunload", Rc::new(move |_| listener()))
+    }
+    fn open_sound(&self, source: SoundSource, _on_over: Rc<dyn Fn()>) -> Rc<dyn OpenSound> {
+        let name = match source {
+            SoundSource::BuiltIn(sound) => json!(sound),
+            SoundSource::Custom(_) => json!("custom"),
+        };
+        self.0.note(json!(["sound", name]));
+        Rc::new(QuietSound)
+    }
+    fn focus_board_terminal(&self, _cover: &BoardCover<'_>) {
+        unreachable!("no page covers the board here")
+    }
+}
+
+impl FramePage for Around {
+    fn on_resize(&self, _run: Box<dyn Fn()>) -> Subscription {
+        unreachable!("no panel is drawn here")
+    }
+    fn set_body_cursor(&self, _cursor: PanelCursor) {
+        unreachable!("no panel is drawn here")
+    }
+    fn resize_terminals(&self) {
+        unreachable!("no panel is drawn here")
     }
 }
 
@@ -224,7 +320,7 @@ pub struct Scene {
 impl Scene {
     fn new() -> Self {
         let window = Rc::<FakeWindow>::default();
-        let around = Rc::new(Around(Rc::clone(&window)));
+        let around = Rc::new(Around(Rc::clone(&window), Cell::default()));
         let failures = Rc::new(RendererFailures::new(String::new));
         let notes = Rc::clone(&window);
         failures.set_sink(Some(Rc::new(move |failure| {
@@ -236,12 +332,12 @@ impl Scene {
             AppWindowParts {
                 spawn: Rc::clone(&window) as _,
                 clock: Rc::clone(&window) as _,
-                core: Core::new(Around(Rc::clone(&window))),
+                core: Core::new(Around(Rc::clone(&window), Cell::default())),
                 pushes: Rc::clone(&around) as _,
                 timers: Rc::clone(&window) as _,
                 page: Rc::clone(&around) as _,
                 pop_out: Rc::clone(&around) as _,
-                failures,
+                failures: Rc::clone(&failures),
                 icons: IconRegistry::new(Rc::clone(&around) as _, Rc::clone(&window) as _),
                 arrival: Rc::new(ArrivalFocus::new(Rc::clone(&window) as _, Rc::clone(&trace))),
                 windows: layers.clone(),
@@ -268,7 +364,7 @@ impl Scene {
             layers,
             host: Rc::new(host),
             views: Rc::clone(&around) as _,
-            core: Core::new(Around(Rc::clone(&window))),
+            core: Core::new(Around(Rc::clone(&window), Cell::default())),
             pushes: Rc::clone(&around) as _,
             timers: Rc::clone(&window) as _,
             closing: Rc::default(),
@@ -276,7 +372,7 @@ impl Scene {
             layouts: TerminalLayouts::new(
                 Rc::clone(&window) as _,
                 Rc::new(BrowserWindow),
-                trace,
+                Rc::clone(&trace),
                 Box::new(|| false),
             ),
             overlays: kangentic_ui_helpers_board::overlay_gate::OverlayGate::default(),
@@ -287,13 +383,36 @@ impl Scene {
             pop_outs: stores.pop_outs.store().clone(),
         });
         let app = MainWindow::new(MainWindowParts {
+            updates: SessionUpdates::new(
+                Rc::new(stores.replica.clone()),
+                Rc::clone(&window) as _,
+                Rc::clone(&window) as _,
+                Rc::clone(&window) as _,
+            ),
+            webgl: WebglAttachments::new(Rc::clone(&window) as _, trace, failures),
             stores,
             windows,
+            page: Rc::clone(&around) as _,
             outside: around,
             shown_project: ShownProject::default(),
+            is_ephemeral_preview: false,
         });
         let before = RefCell::new(seen(&app));
         Self { window, app, before }
+    }
+
+    /// What the hooks of the window work with.
+    pub fn frame(&self) -> Frame {
+        let page = Rc::new(Around(Rc::clone(&self.window), Cell::default()));
+        self.app.frame(page, Rc::clone(&self.window) as _)
+    }
+
+    /// Sends what the main process sends, with its values in their order.
+    pub fn push(&self, method: &str, values: &[Value]) {
+        let message = MESSAGES.values().find(|message| message.method == method);
+        let names = message.unwrap().parameters.iter().cloned();
+        let push: Map<String, Value> = names.zip(values.iter().cloned()).collect();
+        self.window.push(method, &push.into());
     }
 
     /// Lays fields over what a store holds. The names are those of the original's state.
@@ -306,6 +425,15 @@ impl Scene {
                 ("project", "currentProject") => {
                     stores.projects.set(|state| state.current_project = read(&value));
                 }
+                ("project", "projects") => {
+                    stores.projects.set(|state| state.projects = read(&value));
+                }
+                ("board", "tasks") => {
+                    stores.board.set(|state| state.tasks = read(&value));
+                }
+                ("board", "swimlanes") => {
+                    stores.board.set(|state| state.swimlanes = read(&value));
+                }
                 ("board", "boardManagerOpen") => {
                     stores.board.set(|state| state.board_manager_open = read(&value));
                 }
@@ -315,6 +443,8 @@ impl Scene {
                     stores.configs.set(|state| state.config = read(&config));
                 }
                 ("session", field) => drop(stores.replica.set(|state| match field {
+                    "sessions" => state.sessions = read(&value),
+                    "sessionActivity" => state.session_activity = read(&value),
                     "browserOpenTasks" => state.browser_open_tasks = read(&value),
                     "browserHeldTasks" => state.browser_held_tasks = read(&value),
                     "_pendingOpenTaskId" => state.pending_open_task_id = read(&value),
@@ -455,6 +585,7 @@ fn seen(app: &MainWindow) -> Seen {
     let stores = &app.stores;
     let board = app.windows.layers.board.get();
     let toasts = stores.toasts.get();
+    let pop_outs = stores.pop_outs.get();
     let states = [
         ("accounts", json!(*stores.accounts.get())),
         ("announcements", json!(*stores.announcements.get())),
@@ -464,7 +595,12 @@ fn seen(app: &MainWindow) -> Seen {
         ("leftoverProcesses", json!(*stores.leftover_processes.get())),
         ("localArtifacts", json!(*stores.local_artifacts.get())),
         ("monitor", json!(*stores.monitor.get())),
-        ("popOut", json!(*stores.pop_outs.get())),
+        (
+            "popOut",
+            json!({
+                "openInstanceKeys": pop_outs.open_instance_keys.iter().map(|key| (key, true)).collect::<BTreeMap<_, _>>(),
+            }),
+        ),
         ("project", json!(*stores.projects.get())),
         ("session", json!(*stores.replica.get())),
         (

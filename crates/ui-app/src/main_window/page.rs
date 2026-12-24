@@ -1,0 +1,144 @@
+//! The page the main window really runs in. Nothing here decides anything.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use futures_util::FutureExt as _;
+use futures_util::future::{LocalBoxFuture, ready};
+use js_sys::{Array, Promise, Uint8Array};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::NotificationSound;
+use kangentic_ui_common::page::{self, Listener};
+use kangentic_ui_helpers_board::event_sound_player::{OpenSound, SoundSource};
+use kangentic_ui_helpers_board::focus_top_board_terminal::{BoardCover, top_board_terminal};
+use kangentic_ui_helpers_board::page::Element as _;
+use kangentic_ui_hooks::panel_drag::PanelCursor;
+use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_windows::terminal::browser::BrowserWindow;
+use kangentic_ui_windows::terminal::manager_resize_gate::GatePage as _;
+use wasm_bindgen::JsValue;
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{Blob, HtmlAudioElement, Url};
+
+use super::MainPage;
+use crate::browser_page::{BrowserPage, on_window, thrown};
+use crate::frame::FramePage;
+
+/// The document and its window.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BrowserMainPage;
+
+/// The app's own sounds, as they are in `src/renderer/assets/sounds/`.
+fn built_in(sound: NotificationSound) -> &'static [u8] {
+    match sound {
+        NotificationSound::Chime => include_bytes!("../../assets/sounds/chime.wav"),
+        NotificationSound::Rise => include_bytes!("../../assets/sounds/rise.wav"),
+        NotificationSound::Fall => include_bytes!("../../assets/sounds/fall.wav"),
+        NotificationSound::Tick => include_bytes!("../../assets/sounds/tick.wav"),
+        // These have no file of the app's, and nobody opens them.
+        NotificationSound::System | NotificationSound::Off | NotificationSound::Custom => &[],
+    }
+}
+
+/// An `Audio` over bytes the page holds under an address of their own.
+struct Sound {
+    audio: HtmlAudioElement,
+    address: String,
+    listeners: Cell<Vec<Listener>>,
+}
+
+impl Sound {
+    fn open(bytes: &[u8], on_over: &Rc<dyn Fn()>) -> Result<Self, JsValue> {
+        let parts = Array::of1(&Uint8Array::from(bytes));
+        let address = Url::create_object_url_with_blob(&Blob::new_with_u8_array_sequence(&parts)?)?;
+        let audio = HtmlAudioElement::new_with_src(&address)?;
+        let listeners = ["ended", "error"].map(|name| {
+            let on_over = Rc::clone(on_over);
+            Listener::bubble(&audio, name, move |_| on_over())
+        });
+        Ok(Self {
+            audio,
+            address,
+            listeners: Cell::new(listeners.into()),
+        })
+    }
+}
+
+impl OpenSound for Sound {
+    fn play(&self) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        let playing: Result<Promise, JsValue> = self.audio.play();
+        async move {
+            let played = JsFuture::from(playing.map_err(|error| thrown(&error))?).await;
+            played.map(drop).map_err(|error| thrown(&error))
+        }
+        .boxed_local()
+    }
+
+    fn stop(&self) {
+        self.listeners.take();
+        // Fails for no audio.
+        let _ = self.audio.pause();
+    }
+}
+
+impl Drop for Sound {
+    fn drop(&mut self) {
+        // Fails only for text that is no address.
+        let _ = Url::revoke_object_url(&self.address);
+    }
+}
+
+/// A sound the page could not even open.
+struct Unopened(CaughtError);
+
+impl OpenSound for Unopened {
+    fn play(&self) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        ready(Err(self.0.clone())).boxed_local()
+    }
+
+    fn stop(&self) {}
+}
+
+impl MainPage for BrowserMainPage {
+    fn on_online(&self, listener: Box<dyn Fn()>) -> Subscription {
+        on_window("online", listener)
+    }
+
+    fn on_before_unload(&self, listener: Box<dyn Fn()>) -> Subscription {
+        on_window("beforeunload", listener)
+    }
+
+    fn open_sound(&self, source: SoundSource, on_over: Rc<dyn Fn()>) -> Rc<dyn OpenSound> {
+        let opened = match source {
+            SoundSource::BuiltIn(sound) => Sound::open(built_in(sound), &on_over),
+            SoundSource::Custom(bytes) => Sound::open(&bytes, &on_over),
+        };
+        match opened {
+            Ok(sound) => Rc::new(sound),
+            Err(error) => Rc::new(Unopened(thrown(&error))),
+        }
+    }
+
+    fn focus_board_terminal(&self, cover: &BoardCover<'_>) {
+        if let Some(terminal) = top_board_terminal(&BrowserPage, cover) {
+            terminal.focus();
+        }
+    }
+}
+
+impl FramePage for BrowserMainPage {
+    fn on_resize(&self, run: Box<dyn Fn()>) -> Subscription {
+        on_window("resize", run)
+    }
+
+    fn set_body_cursor(&self, cursor: PanelCursor) {
+        if let Some(body) = page::document().and_then(|document| document.body()) {
+            // Every page knows this name and these values.
+            let _ = body.style().set_property("cursor", cursor.css());
+        }
+    }
+
+    fn resize_terminals(&self) {
+        BrowserWindow.resize_terminals();
+    }
+}
