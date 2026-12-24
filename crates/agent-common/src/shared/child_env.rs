@@ -5,6 +5,8 @@
 
 use indexmap::IndexMap;
 
+use crate::Platform;
+
 /// Environment variables in the order they were set. Two names that differ only in case can both be here,
 /// as they can in the original.
 pub type Environment = IndexMap<String, String>;
@@ -58,6 +60,21 @@ pub fn process_environment() -> Environment {
         })
         .filter(|(key, _)| !key.starts_with('='))
         .collect()
+}
+
+/// `process.env[name]`, which on Windows finds a name in any case.
+#[must_use]
+pub fn variable<'a>(environment: &'a Environment, name: &str, platform: Platform) -> Option<&'a str> {
+    let exact = environment.get(name).map(String::as_str);
+    if !platform.is_windows() {
+        return exact;
+    }
+    let in_any_case = || {
+        let mut entries = environment.iter();
+        let found = entries.find(|(key, _)| key.eq_ignore_ascii_case(name));
+        found.map(|(_, value)| value.as_str())
+    };
+    exact.or_else(in_any_case)
 }
 
 #[cfg(test)]

@@ -13,10 +13,12 @@ pub mod files;
 pub mod js;
 pub mod js_regex;
 pub mod node_path;
+mod pending;
 pub mod platform;
 pub mod process;
 pub mod shared;
 pub mod telemetry;
+pub mod terminal_links;
 pub mod text_decoder;
 mod text_enum;
 pub mod utility_process;
@@ -24,6 +26,9 @@ pub mod utility_process;
 pub use platform::Platform;
 
 use std::sync::{Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+
+use futures_util::FutureExt;
+use futures_util::future::{BoxFuture, Shared};
 
 /// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -38,6 +43,33 @@ pub(crate) fn read<T>(value: &RwLock<T>) -> RwLockReadGuard<'_, T> {
 /// [`lock`] for a value many read, to change it.
 pub(crate) fn write<T>(value: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
     value.write().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// An answer every caller can wait for, as a promise that is kept.
+pub type SharedAnswer<T> = Shared<BoxFuture<'static, T>>;
+
+/// Starts the work, which goes on when nobody waits for it. Has to be called inside a tokio runtime.
+pub(crate) fn share<T: Clone + Send + Sync + 'static>(
+    work: impl Future<Output = T> + Send + 'static,
+) -> SharedAnswer<T> {
+    let answer = work.boxed().shared();
+    tokio::spawn(answer.clone());
+    answer
+}
+
+/// Runs work that blocks, such as a look at the disk, on tokio's threads for it. It starts at once.
+pub(crate) fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> impl Future<Output = T> + Send + 'static {
+    let running = tokio::task::spawn_blocking(work);
+    async move {
+        match running.await {
+            Ok(value) => value,
+            // Only a runtime that is shutting down cancels it, and then nothing waits here for long.
+            Err(error) if error.is_cancelled() => std::future::pending().await,
+            Err(error) => std::panic::resume_unwind(error.into_panic()),
+        }
+    }
 }
 
 /// A pattern of the original, which is a constant.

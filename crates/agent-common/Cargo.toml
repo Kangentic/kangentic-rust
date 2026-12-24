@@ -8,7 +8,9 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/shared/cli-target.ts",
     "src/main/agent/shared/npm-shim-target.ts",
+    "src/main/agent/shared/wsl-distro.ts",
     "src/main/shared/abort-utils.ts",
     "src/main/shared/cached-singleton.ts",
     "src/main/shared/child-env.ts",
@@ -22,6 +24,8 @@ sources = [
     "src/main/shared/process-liveness.ts",
     "src/main/shared/project-roots.ts",
     "src/main/shared/temp-text-file.ts",
+    "src/main/terminal-links/link-path-service.ts",
+    "src/main/terminal-links/resolve-link-path.ts",
     "src/main/utility-process/commit-ceiling.ts",
     "src/main/utility-process/event-loop-watchdog.ts",
     "src/main/utility-process/late-timer.ts",
@@ -52,6 +56,15 @@ open = [
     { name = "PtyHostExitedError", from = "src/main/pty/host/pty-host-request-errors.ts" },
     { name = "PtyHostTimeoutError", from = "src/main/pty/host/pty-host-request-errors.ts" },
     { name = "guardConsoleInput", from = "src/main/pty/spawn/exited-console-input.ts" },
+    { name = "listInWslEnv", from = "src/main/pty/process-tag/task-process-tag.ts" },
+    { name = "parseWslShellSpec", from = "src/main/pty/process-tag/task-process-tag.ts" },
+    { name = "parseDefaultDistro", from = "src/main/pty/process-tag/wsl-reap.ts" },
+    { name = "isHostCommandNotStarted", from = "src/main/remote/protocol/messages.ts" },
+    { name = "HostCommandRequest", from = "src/main/remote/protocol/messages.ts" },
+    { name = "HostCommandResult", from = "src/main/remote/protocol/messages.ts" },
+    { name = "HostFileWrite", from = "src/main/remote/protocol/messages.ts" },
+    { name = "JsonPatchRequest", from = "src/main/remote/protocol/messages.ts" },
+    { name = "JsonPatchResult", from = "src/main/remote/protocol/messages.ts" },
 ]
 
 [lints]
