@@ -1,0 +1,24 @@
+{
+  "sources": ["src/main/accounts/account-env.ts","src/main/accounts/account-identity.ts","src/main/accounts/account-move-notice.ts","src/main/accounts/account-order.ts","src/main/accounts/account-task-switch.ts","src/main/accounts/key-file.ts","src/main/accounts/listed-agents-file.ts","src/main/analytics/crash-notice.ts","src/main/analytics/error-reporting.ts","src/main/analytics/focus-clock.ts","src/main/analytics/native-crash-event.ts","src/main/analytics/redact-event-paths.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/config/write-failure-notice.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/main/quit-cause.ts","src/main/safe-write.ts","src/main/shared/git-file-pointer.ts","src/main/shared/project-roots.ts","src/main/shutdown-deadline.ts","src/main/shutdown-state.ts","src/main/utility-process/stderr-tail.ts","src/shared/agent/agent-accounts.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":["",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":[],"values":{}}},
+    {"input":["ANTHROPIC_API_KEY=sk-1",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"sk-1"}}},
+    {"input":["ANTHROPIC_API_KEY=\"sk-1\" # the work key",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"sk-1"}}},
+    {"input":["ANTHROPIC_API_KEY='a#b' # note",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"a#b"}}},
+    {"input":["ANTHROPIC_API_KEY=\"open # note",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"\"open"}}},
+    {"input":["ANTHROPIC_API_KEY=\"\"",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":[],"values":{}}},
+    {"input":["ANTHROPIC_API_KEY=\" \"",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":" "}}},
+    {"input":["ANTHROPIC_API_KEY=sk-1 # note # more",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"sk-1"}}},
+    {"input":["ANTHROPIC_API_KEY=sk#1",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"sk#1"}}},
+    {"input":["ANTHROPIC_API_KEY=#only a comment",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"#only a comment"}}},
+    {"input":["ANTHROPIC_API_KEY= # only a comment",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"# only a comment"}}},
+    {"input":["﻿ANTHROPIC_API_KEY=one\r\nAWS_REGION=eu\r\n\r\n# AWS_NO=1\r\nOTHER=x\r\n",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY","AWS_REGION"],"values":{"ANTHROPIC_API_KEY":"one","AWS_REGION":"eu"}}},
+    {"input":["export ANTHROPIC_API_KEY = spaced \nexport\tAWS_B=2\nexportAWS_C=3\nAWS_B=3\nAWS_A=1",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY","AWS_B","AWS_A"],"values":{"ANTHROPIC_API_KEY":"spaced","AWS_B":"3","AWS_A":"1"}}},
+    {"input":["ANTHROPIC_API_KEY=first\nANTHROPIC_API_KEY=\nANTHROPIC_API_KEY=last",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["ANTHROPIC_API_KEY"],"values":{"ANTHROPIC_API_KEY":"last"}}},
+    {"input":["ANTHROPIC_API_KEY=café 🔑 key more",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":[],"values":{}}},
+    {"input":["ANTHROPIC_API_KEY=a # b",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":[],"values":{}}},
+    {"input":["ANTHROPIC_API_KEY=a\rb",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":[],"values":{}}},
+    {"input":["1AWS=1\nAWS-X=1\nAWS_=1\nAWS=1\nAPI=v=w=\n=x\nAPI",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["AWS_","API"],"values":{"AWS_":"1","API":"v=w="}}},
+    {"input":["AWS_é=1\nAPI=x",["ANTHROPIC_API_KEY","AWS_*","*","API"]],"output":{"names":["API"],"values":{"API":"x"}}}
+  ]
+}
