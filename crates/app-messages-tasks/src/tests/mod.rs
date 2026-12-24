@@ -9,6 +9,7 @@ mod folders;
 mod git;
 mod leftovers;
 mod relocations;
+mod resumes;
 mod search;
 mod sendable;
 mod sessions;

@@ -25,6 +25,10 @@ sources = [
   "src/main/ipc/handlers/session-grid-persistence.ts",
   "src/main/ipc/handlers/session-pause.ts",
   "src/main/ipc/handlers/session-resume-controllers.ts",
+  "src/main/ipc/handlers/session-resume-for-agent.ts",
+  "src/main/ipc/handlers/session-resume-on-open.ts",
+  "src/main/ipc/handlers/session-resume.ts",
+  "src/main/ipc/handlers/session-start.ts",
   "src/main/ipc/handlers/session-transcript-path.ts",
   "src/main/ipc/handlers/task-move-controllers.ts",
 ]
@@ -49,6 +53,16 @@ open = [
   { name = "ANSWER_CALLER_PREFIX", from = "src/main/agent/mcp-http/caller-url.ts" },
   { name = "PreparedAnswer", from = "src/main/retrieval/worker/answer-prepare.ts" },
   { name = "RetrievalMethods", from = "src/main/retrieval/worker/methods.ts" },
+  { name = "ensureTaskWorktree", from = "src/main/ipc/helpers/task-git.ts" },
+  { name = "notifySpawnBlocked", from = "src/main/ipc/helpers/task-git.ts" },
+  { name = "loadTaskProfile", from = "src/main/ipc/helpers/task-profile.ts" },
+  { name = "resolveSpawnOverrides", from = "src/main/ipc/helpers/agent-spawn.ts" },
+  { name = "createTransitionEngine", from = "src/main/ipc/helpers/agent-spawn.ts" },
+  { name = "spawnAgent", from = "src/main/ipc/helpers/agent-spawn.ts" },
+  { name = "autoSpawnForTask", from = "src/main/ipc/helpers/agent-spawn.ts" },
+  { name = "deliverOwedMessages", from = "src/main/ipc/helpers/owed-message-delivery.ts" },
+  { name = "oweMessagesWhileQueued", from = "src/main/ipc/helpers/owed-message-delivery.ts" },
+  { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
 ]
 
 [lints]
@@ -77,6 +91,7 @@ kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
