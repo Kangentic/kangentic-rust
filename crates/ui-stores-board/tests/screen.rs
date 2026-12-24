@@ -1,0 +1,110 @@
+//! What stands between the stores and the screens, in a page with no browser.
+
+use std::cell::{Cell, RefCell};
+
+use dioxus::prelude::*;
+use kangentic_ui_stores_board::screen::{Life, SESSIONS, show_store, use_effect_on, use_shown};
+use kangentic_ui_stores_board::{SessionState, Store, Subscription};
+
+thread_local! {
+    static DRAWN: Cell<u32> = const { Cell::new(0) };
+    static HEARD: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    static NAME: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+fn heard() -> Vec<String> {
+    HEARD.take()
+}
+
+fn hear(text: String) {
+    HEARD.with_borrow_mut(|heard| heard.push(text));
+}
+
+/// Draws until nothing is left to do.
+fn settle(dom: &mut VirtualDom) {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    while std::pin::pin!(dom.wait_for_work()).poll(&mut context).is_ready() {
+        dom.render_immediate(&mut dioxus::core::NoOpMutations);
+    }
+}
+
+#[component]
+fn Count() -> Element {
+    DRAWN.set(DRAWN.get() + 1);
+    let count = use_shown(&SESSIONS, 0_usize, |state, more| {
+        state.mounted_shell_panes.len() + more
+    });
+    rsx! { "{count}" }
+}
+
+#[test]
+fn a_screen_is_drawn_again_only_when_its_part_changed() {
+    let mut dom = VirtualDom::new(Count);
+    let store = Store::<SessionState>::default();
+    let shows = dom.in_scope(ScopeId::ROOT, || show_store(&store, &SESSIONS));
+    dom.rebuild_in_place();
+    assert_eq!((dioxus_ssr::render(&dom), DRAWN.get()), ("0".to_owned(), 1));
+
+    // Another field: nothing is drawn.
+    store.set(|state| state.command_bar_visible = true);
+    settle(&mut dom);
+    assert_eq!(DRAWN.get(), 1);
+
+    // From outside the page's runtime, as a timer or a message does it.
+    store.set(|state| state.register_shell_pane_mount("shell"));
+    settle(&mut dom);
+    assert_eq!((dioxus_ssr::render(&dom), DRAWN.get()), ("1".to_owned(), 2));
+
+    drop(shows);
+    store.set(|state| state.release_shell_pane_mount("shell"));
+    settle(&mut dom);
+    assert_eq!(dioxus_ssr::render(&dom), "1");
+}
+
+#[component]
+fn Effect() -> Element {
+    let name = NAME.with_borrow(Clone::clone);
+    if name.is_empty() {
+        return rsx! {};
+    }
+    rsx! { Inner { name } }
+}
+
+#[component]
+fn Inner(name: String) -> Element {
+    use_effect_on(name, |name| {
+        hear(format!("start {name}"));
+        let life = Life::default();
+        let name = name.clone();
+        life.keep(Subscription::new(move || hear(format!("end {name}"))));
+        life.end_on_drop()
+    });
+    rsx! {}
+}
+
+#[test]
+fn an_effect_runs_again_only_for_another_value() {
+    let mut dom = VirtualDom::new(Effect);
+    dom.rebuild_in_place();
+    let mut show = |name: &str| {
+        NAME.set(name.to_owned());
+        dom.mark_dirty(ScopeId::APP);
+        settle(&mut dom);
+        heard()
+    };
+    assert_eq!(show("a"), ["start a"]);
+    assert_eq!(show("a"), [""; 0]);
+    assert_eq!(show("b"), ["end a", "start b"]);
+    assert_eq!(show(""), ["end b"]);
+}
+
+#[test]
+fn a_life_that_is_over_keeps_nothing() {
+    let life = Life::default();
+    let end = life.clone().end_on_drop();
+    assert!(!life.is_over());
+    drop(end);
+    assert!(life.is_over());
+    life.keep(Subscription::new(|| hear("ended".to_owned())));
+    assert_eq!(heard(), ["ended"]);
+}

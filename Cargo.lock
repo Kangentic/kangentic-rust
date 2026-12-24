@@ -4375,9 +4375,13 @@ dependencies = [
 name = "kangentic-ui-stores-board"
 version = "0.74.0"
 dependencies = [
+ "dioxus",
+ "dioxus-ssr",
  "futures-util",
  "indexmap",
  "jiff",
+ "kangentic-artifact-viewer",
+ "kangentic-core-link",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
@@ -4385,9 +4389,11 @@ dependencies = [
  "kangentic-shared-types",
  "kangentic-ui-helpers-board",
  "kangentic-ui-helpers-text",
+ "kangentic-ui-kit",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
+ "tracing",
 ]
 
 [[package]]

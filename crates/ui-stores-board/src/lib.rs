@@ -10,12 +10,14 @@
 //!   window for what they need through a trait: [`sessions::SessionWindow`] and [`board::BoardWindow`].
 //! - **An action that waits for the main process** gives back a [`Running`]. It has done everything up to its
 //!   first wait when the call returns, and goes on when nobody awaits it.
+//! - **The screens read [`screen::BOARD`] and [`screen::SESSIONS`]**, which show the two stores.
 //!
-//! No screen library, files, threads or clock are in here, and it builds for `wasm32-unknown-unknown`.
+//! No files, threads or clock are in here, and it builds for `wasm32-unknown-unknown`.
 
 pub mod board;
 mod flow;
 pub mod open;
+pub mod screen;
 pub mod sessions;
 mod shared;
 mod store;
