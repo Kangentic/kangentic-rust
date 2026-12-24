@@ -1,7 +1,8 @@
 //! What the imports reach outside the process for, as traits.
 //!
-//! The tests answer them from memory. [`SystemHttp`] and [`SystemClock`] are the real ones. Programs, saved
-//! files and the operating system's secret store belong to other parts of the app, which hand theirs in.
+//! The tests answer them from memory. [`SystemHttp`] and [`SystemClock`] are the real ones. So is
+//! `windows_secret_store` on Windows. Programs and saved files belong to other parts of the app, which hand
+//! theirs in, and nothing keeps secrets on macOS or Linux yet.
 
 use std::fmt;
 use std::path::Path;

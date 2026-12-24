@@ -23,3 +23,5 @@ pub mod sign_in_keep_alive;
 #[cfg(test)]
 mod testing;
 pub mod trello;
+#[cfg(windows)]
+pub mod windows_secret_store;
