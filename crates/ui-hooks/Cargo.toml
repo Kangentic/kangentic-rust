@@ -20,6 +20,8 @@ open = [
     { name = "commandWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
 ]
 sources = [
+    "src/renderer/audio/audio-capture.ts",
+    "src/renderer/audio/pcm-worklet.js",
     "src/renderer/hooks/git-work-state-key.ts",
     "src/renderer/hooks/panel-drag.ts",
     "src/renderer/hooks/task-split-ratio.ts",
@@ -39,6 +41,8 @@ sources = [
     "src/renderer/hooks/useDeferredTerminalInit.ts",
     "src/renderer/hooks/useDescriptionMentions.ts",
     "src/renderer/hooks/useDevicePixelRatio.ts",
+    "src/renderer/hooks/useDictation.ts",
+    "src/renderer/hooks/useDictationChipPosition.ts",
     "src/renderer/hooks/useFocusedSessionsSync.ts",
     "src/renderer/hooks/useGitWorkState.ts",
     "src/renderer/hooks/useKeybinding.ts",
@@ -79,6 +83,7 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 indexmap.workspace = true
 # js: in the page, the clock and the time zone come from the browser. It changes nothing elsewhere.
 jiff = { workspace = true, features = ["js"] }
+js-sys.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -93,11 +98,21 @@ serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
 features = [
     "AddEventListenerOptions",
+    "AudioContext",
+    "AudioContextOptions",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioWorklet",
+    "AudioWorkletNode",
+    "BaseAudioContext",
+    "Blob",
+    "BlobPropertyBag",
     "CssStyleDeclaration",
     "Document",
     "DomRect",
@@ -107,12 +122,23 @@ features = [
     "EventTarget",
     "HtmlElement",
     "KeyboardEvent",
+    "MediaDevices",
     "MediaQueryList",
+    "MediaStream",
+    "MediaStreamAudioSourceNode",
+    "MediaStreamConstraints",
+    "MediaStreamTrack",
+    "MediaTrackConstraints",
+    "MessageEvent",
+    "MessagePort",
     "MouseEvent",
+    "Navigator",
     "PointerEvent",
     "ResizeObserver",
     "ResizeObserverEntry",
+    "Url",
     "Window",
+    "Worklet",
 ]
 
 [dev-dependencies]

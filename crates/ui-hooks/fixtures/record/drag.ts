@@ -1,9 +1,9 @@
 /** Dragging: a panel's edge, the rows of the backlog, and the cards and columns of the board. */
-import { endings, page, play, type Step } from './page';
+import { endings, openPage, page, play, type Step } from './page';
 import { mount } from './hooks';
 import { project, reset } from './panels';
 import { session } from './sessions';
-import { onPage, type FakeNode, type FakePage } from '../../../ui-helpers-board/fixtures/record/fake-page';
+import type { FakeNode, FakePage } from '../../../ui-helpers-board/fixtures/record/fake-page';
 import { task as taskSample } from '../../../ui-helpers-board/fixtures/record/samples';
 import * as coalescer from '../../../../src/renderer/lib/session-update-coalescer';
 import { startPanelDrag } from '../../../../src/renderer/hooks/panel-drag';
@@ -84,11 +84,7 @@ const groupMaps = (groups: BoardStart['groups']) => new Map(Object.entries(group
 const playBoard = (start: BoardStart, steps: Step[]) => play(steps.flatMap((step): Step[] => [step, ['look']]), ({ note }) => {
   reset();
   coalescer.resetCoalescerForHmr();
-  const globals = globalThis as unknown as Record<string, unknown>;
-  const names = ['Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'KeyboardEvent', 'innerWidth', 'innerHeight', 'getSelection', 'CSS', 'getComputedStyle'];
-  const before = names.map((name) => globals[name]);
-  endings.push(() => { names.forEach((name, index) => { globals[name] = before[index]; }); });
-  const open = onPage(start.page, (opened) => opened);
+  const open = openPage(start.page);
   // The shared page takes a class away and gives none, so a given one is written down as an attribute.
   for (const element of open.elements) {
     const own = element.classList;

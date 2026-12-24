@@ -9,6 +9,7 @@
 //! - **A time is shown through [`datetime::LocalTime`].** `LocalTime::now().format_time_ago(&task.updated_at)`.
 
 pub mod account_toasts;
+pub mod audio_capture;
 pub mod auto_name_scheduler;
 pub mod baked_release_notes;
 pub mod commit_graph_layout;
@@ -48,6 +49,8 @@ pub mod use_cycle_shortcuts;
 pub mod use_deferred_terminal_init;
 pub mod use_description_mentions;
 pub mod use_device_pixel_ratio;
+pub mod use_dictation;
+pub mod use_dictation_chip_position;
 pub mod use_focused_sessions_sync;
 pub mod use_git_work_state;
 pub mod use_keybinding;

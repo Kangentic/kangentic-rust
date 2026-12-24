@@ -7,6 +7,7 @@
 
 mod branches;
 mod data;
+mod dictation;
 mod drag;
 #[expect(dead_code, reason = "another crate's, whose tests use all of it")]
 #[path = "../../../ui-helpers-board/tests/recorded/fake_page.rs"]

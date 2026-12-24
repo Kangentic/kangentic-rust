@@ -21,8 +21,14 @@ pub enum InputTarget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputKind {
     KeyDown,
+    KeyUp,
     PointerDown,
     PointerMove,
+    PointerUp,
+    PointerCancel,
+    /// What the page sends after `PointerDown`, for what it hit to act on.
+    MouseDown,
+    MouseUp,
 }
 
 impl InputKind {
@@ -31,8 +37,13 @@ impl InputKind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::KeyDown => "keydown",
+            Self::KeyUp => "keyup",
             Self::PointerDown => "pointerdown",
             Self::PointerMove => "pointermove",
+            Self::PointerUp => "pointerup",
+            Self::PointerCancel => "pointercancel",
+            Self::MouseDown => "mousedown",
+            Self::MouseUp => "mouseup",
         }
     }
 }
@@ -42,6 +53,8 @@ pub trait InputEvent {
     fn input(&self) -> ComboEvent<'_>;
     /// Whether the key is held and repeats. False for a button.
     fn is_repeat(&self) -> bool;
+    /// When the page made the event, in milliseconds. Only the time between two of them means something.
+    fn time_stamp(&self) -> f64;
     fn prevent_default(&self);
     fn stop_propagation(&self);
     /// The event of the page, for what it hit. `None` in a test.
@@ -83,8 +96,17 @@ impl BrowserEvent {
                 is_mouse: event.pointer_type() == "mouse",
             }))
         };
+        let mouse = |kind: PointerEventKind| {
+            let event = event.dyn_ref::<web_sys::MouseEvent>()?;
+            Some(Input::Pointer(PointerInput {
+                kind,
+                button: event.button().into(),
+                buttons: event.buttons().into(),
+                is_mouse: true,
+            }))
+        };
         let input = match kind {
-            InputKind::KeyDown => {
+            InputKind::KeyDown | InputKind::KeyUp => {
                 let event = event.dyn_ref::<web_sys::KeyboardEvent>()?;
                 let state = ComboKeyState {
                     key: event.key(),
@@ -98,6 +120,10 @@ impl BrowserEvent {
             }
             InputKind::PointerDown => pointer(PointerEventKind::Down)?,
             InputKind::PointerMove => pointer(PointerEventKind::Move)?,
+            InputKind::PointerUp => pointer(PointerEventKind::Up)?,
+            InputKind::PointerCancel => pointer(PointerEventKind::Cancel)?,
+            InputKind::MouseDown => mouse(PointerEventKind::Down)?,
+            InputKind::MouseUp => mouse(PointerEventKind::Up)?,
         };
         Some(Self { event, input })
     }
@@ -113,6 +139,10 @@ impl InputEvent for BrowserEvent {
 
     fn is_repeat(&self) -> bool {
         matches!(self.input, Input::Key(_, true))
+    }
+
+    fn time_stamp(&self) -> f64 {
+        self.event.time_stamp()
     }
 
     fn prevent_default(&self) {

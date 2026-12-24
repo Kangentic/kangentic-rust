@@ -5,6 +5,7 @@
  */
 import { i18n } from '@lingui/core';
 import { compileMessage } from '@lingui/message-utils/compileMessage';
+import { onPage, type FakePage, type OpenPage } from '../../../ui-helpers-board/fixtures/record/fake-page';
 
 type Listener = (...values: unknown[]) => void;
 type Call = { name: string; resolve: (value: unknown) => void; reject: (error: unknown) => void };
@@ -66,6 +67,26 @@ function plain(value: unknown): unknown {
 
 /** What a scene has to end. What ran outside one ends when the next one starts. */
 export const endings: Array<() => void> = [];
+
+/** Puts something in the place of globals until the scene ends. */
+export function replaceGlobals(values: Record<string, unknown>): void {
+  const before = Object.keys(values).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  endings.push(() => {
+    for (const [name, known] of before) {
+      if (known) Object.defineProperty(globalThis, name, known);
+      else delete (globalThis as unknown as Record<string, unknown>)[name];
+    }
+  });
+  for (const [name, value] of Object.entries(values)) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+}
+
+/** Opens the fake page of `ui-helpers-board` for the rest of the scene. */
+export function openPage(data: FakePage): OpenPage {
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const names = ['Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'KeyboardEvent', 'innerWidth', 'innerHeight', 'getSelection', 'CSS', 'getComputedStyle'];
+  replaceGlobals(Object.fromEntries(names.map((name) => [name, globals[name]])));
+  return onPage(data, (opened) => opened);
+}
 
 export interface Scene {
   /** Writes a line down. A step's answer is the lines written during it. */

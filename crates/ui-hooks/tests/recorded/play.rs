@@ -66,6 +66,9 @@ impl InputEvent for SentEvent<'_> {
     fn is_repeat(&self) -> bool {
         self.is_repeat
     }
+    fn time_stamp(&self) -> f64 {
+        self.window.now.get()
+    }
     fn prevent_default(&self) {
         self.window.note(json!(["prevented"]));
     }
@@ -165,7 +168,16 @@ impl FakeWindow {
 
     /// Sends an event down from the window to the document and up again.
     pub fn send(&self, name: &str, fields: &Value) {
-        let kinds = [InputKind::KeyDown, InputKind::PointerDown, InputKind::PointerMove];
+        let kinds = [
+            InputKind::KeyDown,
+            InputKind::KeyUp,
+            InputKind::PointerDown,
+            InputKind::PointerMove,
+            InputKind::PointerUp,
+            InputKind::PointerCancel,
+            InputKind::MouseDown,
+            InputKind::MouseUp,
+        ];
         let kind = kinds.into_iter().find(|kind| kind.name() == name).unwrap();
         let pointer = |kind| {
             SentInput::Pointer(PointerInput {
@@ -178,9 +190,11 @@ impl FakeWindow {
         let event = SentEvent {
             window: self,
             input: match kind {
-                InputKind::KeyDown => SentInput::Key(read(fields)),
-                InputKind::PointerDown => pointer(PointerEventKind::Down),
+                InputKind::KeyDown | InputKind::KeyUp => SentInput::Key(read(fields)),
+                InputKind::PointerDown | InputKind::MouseDown => pointer(PointerEventKind::Down),
                 InputKind::PointerMove => pointer(PointerEventKind::Move),
+                InputKind::PointerUp | InputKind::MouseUp => pointer(PointerEventKind::Up),
+                InputKind::PointerCancel => pointer(PointerEventKind::Cancel),
             },
             is_repeat: fields["repeat"] == true,
             is_stopped: Cell::new(false),
@@ -209,11 +223,13 @@ impl FakeWindow {
         }
     }
 
+    /// Writes down who listens to keys and pointers. The recorder leaves the mouse events out too.
     pub fn note_listeners(&self) {
         let mut names: Vec<String> = self
             .inputs
             .borrow()
             .iter()
+            .filter(|known| !matches!(known.kind, InputKind::MouseDown | InputKind::MouseUp))
             .map(|known| {
                 let target = match known.target {
                     InputTarget::Window => "window",

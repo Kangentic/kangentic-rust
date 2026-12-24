@@ -1,9 +1,10 @@
-/** The Command Terminal panel and the Branch row. Both hooks import components, so `record.mjs` beside this file runs them. */
+/** The Command Terminal panel, the Branch row and dictation. The hooks import components, so `record.mjs` beside this file runs them. */
 import { endings, play, type Step } from '../record/page';
 import { mount } from '../record/hooks';
 import { key } from '../record/keys';
 import { agent, popOut, project, reset, terminal } from '../record/panels';
 import { looked } from '../record/data';
+import dictation from './dictation';
 import { useBranchSettings, type UseBranchSettingsOptions } from '../../../../src/renderer/hooks/useBranchSettings';
 import { invalidateGitBranchesCache } from '../../../../src/renderer/utils/git-branches';
 import { invalidateProjectProbeCache } from '../../../../src/renderer/utils/project-probe';
@@ -203,6 +204,7 @@ const branchRows: Step[][] = [
 ];
 
 export default {
+  ...dictation,
   'branch-settings': { call: playBranches, inputs: branchRows.map((steps) => [looked(steps)]), now: '2026-10-04T12:00:00.000Z' },
   'command-bar': { call: playBar, inputs: bars.map((steps) => [steps]) },
 };

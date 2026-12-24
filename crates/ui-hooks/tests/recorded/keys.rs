@@ -176,10 +176,11 @@ fn the_pages_over_the_board() {
     });
 }
 
-struct Pane {
-    window: Rc<FakeWindow>,
-    name: Value,
-    says: Value,
+/// A Browser pane that says what a step says.
+pub struct Pane {
+    pub window: Rc<FakeWindow>,
+    pub name: Value,
+    pub says: Value,
 }
 impl BrowserNavigationTarget for Pane {
     fn is_active(&self) -> bool {
