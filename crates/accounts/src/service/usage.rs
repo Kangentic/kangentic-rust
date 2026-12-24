@@ -5,17 +5,18 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_launch::accounts::{
-    AgentAccountSupport, AnyError, EmptyUsageReadError, EmptyUsageReadReason, IdleUsageReading,
-    UsageReadError,
+    AgentAccountSupport, EmptyUsageReadError, EmptyUsageReadReason, IdleUsageReading, UsageReadError,
 };
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_db_repositories::AccountUsageSource;
 use kangentic_shared_domain::agent::is_hidden_account;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus, Number, RateLimitWindow};
 use serde_json::json;
 
 use super::plan::{DoubtCause, DoubtCheckOutcome};
 use super::{HostGapStreak, Inner, REPORTED_REPEATS, SchedulingGap, facts};
+use crate::error::AccountError;
 use crate::identity::{filled, login_of, same_login};
 use crate::order::keep_full_windows;
 use crate::report::{AccountProblem, AccountProblemCountReason, caught_of};
@@ -26,6 +27,8 @@ const STALE_READ_CHECK_WAIT: Duration = Duration::from_secs(10);
 /// Reads in a row that gave no windows for one reason.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct EmptyUsageStreak {
+    /// Another one for each read.
+    serial: u64,
     reason: EmptyUsageReadReason,
     streak: HostGapStreak,
 }
@@ -58,7 +61,7 @@ fn merge_usage(previous: &[RateLimitWindow], reported: &[RateLimitWindow]) -> Ve
 
 /// Whether nobody would see a difference.
 fn same_usage(first: &[RateLimitWindow], second: &[RateLimitWindow]) -> bool {
-    let rounded = |used: Number| (used.get() + 0.5).floor();
+    let rounded = |used: Number| js::round(used.get());
     let is_full = |used: Number| used.get() >= 100.0;
     #[expect(clippy::float_cmp, reason = "whole numbers")]
     let is_same = |(first, second): (&RateLimitWindow, &RateLimitWindow)| {
@@ -78,10 +81,12 @@ impl Inner {
         reason: EmptyUsageReadReason,
         failure: Option<&EmptyUsageReadError>,
         host_gap: Option<SchedulingGap>,
-    ) -> Result<(), AnyError> {
+    ) -> Result<(), AccountError> {
         let (problem, agent, id) = (AccountProblem::UsageReadEmpty, &account.agent, &account.id);
-        let mut streak = {
+        let (serial, mut streak) = {
             let mut state = self.state();
+            state.last_serial += 1;
+            let serial = state.last_serial;
             let previous = state
                 .empty_usage
                 .get(id)
@@ -89,17 +94,19 @@ impl Inner {
             let mut streak = previous.map(|previous| previous.streak).unwrap_or_default();
             streak.reads += 1;
             streak.host_gap_reads += u32::from(host_gap == Some(SchedulingGap::Yes));
-            state
-                .empty_usage
-                .insert(id.clone(), EmptyUsageStreak { reason, streak });
-            streak
+            let kept = EmptyUsageStreak {
+                serial,
+                reason,
+                streak,
+            };
+            state.empty_usage.insert(id.clone(), kept);
+            (serial, streak)
         };
-        // Not when a later read went on with the streak meanwhile.
-        let reads = streak.reads;
+        // Not when a later read went on with the streak meanwhile, or began another.
         let keep_counted = || {
             let mut state = self.state();
             let kept = state.empty_usage.get_mut(id);
-            if let Some(kept) = kept.filter(|kept| kept.reason == reason && kept.streak.reads == reads) {
+            if let Some(kept) = kept.filter(|kept| kept.serial == serial) {
                 kept.streak.counted = true;
             }
         };
@@ -164,7 +171,7 @@ impl Inner {
         failure: Option<&EmptyUsageReadError>,
         host_gap: Option<SchedulingGap>,
         plan_check: Option<DoubtCheckOutcome>,
-    ) -> Result<Tags, AnyError> {
+    ) -> Result<Tags, AccountError> {
         let mut tags = Tags::new();
         match reason {
             EmptyUsageReadReason::RunFailed => {
@@ -194,7 +201,7 @@ impl Inner {
         Ok(tags)
     }
 
-    pub(super) async fn refresh_usage(self: &Arc<Self>, account_id: &str) -> Result<bool, AnyError> {
+    pub(super) async fn refresh_usage(self: &Arc<Self>, account_id: &str) -> Result<bool, AccountError> {
         let account = self.account(account_id)?;
         let Some(account) = account
             .filter(|account| account.kind != AgentAccountKind::KeyFile && !is_hidden_account(account))
@@ -231,7 +238,7 @@ impl Inner {
         let host_gap = self.host.scheduling_gap().mark();
         let reading = match read_idle_usage(&cli_path, account.folder_path.as_deref()).await {
             Ok(reading) => reading,
-            Err(UsageReadError::Other(error)) => return Err(error),
+            Err(UsageReadError::Other(error)) => return Err(error.into()),
             Err(UsageReadError::Empty(error)) => {
                 let host_gap = self
                     .host_gap_of_timeout(host_gap, error.run_failure.as_ref())
@@ -283,7 +290,7 @@ impl Inner {
         Ok(true)
     }
 
-    pub(super) fn record_usage(&self, windows: &[RateLimitWindow]) -> Result<Vec<String>, AnyError> {
+    pub(super) fn record_usage(&self, windows: &[RateLimitWindow]) -> Result<Vec<String>, AccountError> {
         let mut by_account: IndexMap<&str, Vec<RateLimitWindow>> = IndexMap::new();
         for window in windows {
             if let Some(account_id) = filled(window.account_id.as_deref()) {
@@ -322,7 +329,7 @@ impl Inner {
     }
 
     /// Lets the readings that are too old be read before they say who comes first.
-    pub(super) async fn read_before_ranking(&self, agent: &str) -> Result<(), AnyError> {
+    pub(super) async fn read_before_ranking(&self, agent: &str) -> Result<(), AccountError> {
         let support = self.support(agent);
         let reads_usage = matches!(
             support.as_deref(),
@@ -335,6 +342,6 @@ impl Inner {
         if accounts.len() < 2 {
             return Ok(());
         }
-        self.host.read_before_ranking(accounts).await
+        Ok(self.host.read_before_ranking(accounts).await?)
     }
 }

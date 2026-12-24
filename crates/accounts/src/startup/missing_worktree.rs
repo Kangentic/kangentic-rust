@@ -1,14 +1,16 @@
 //! A task whose worktree is gone, or belongs to another task by now.
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_agent_common::files::Files;
 use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_db_repositories::TaskRepository;
+use kangentic_db_repositories::{RepositoryError, TaskRepository};
 use kangentic_shared_types::{
     AgentProjectExecutionMode, AppConfig, DEFAULT_AGENT, Swimlane, Task, TaskUpdateInput, WorktreeSkipReason,
 };
+use kangentic_transitions::project_rows::ProjectRows;
 
 use super::error::StartupError;
-use super::outside::StartupParts;
+use super::outside::{StartupParts, StartupProject};
 use super::task_update::no_change;
 
 /// The worktrees, as far as a start asks for them.
@@ -33,36 +35,63 @@ pub trait StartupWorktrees {
     ) -> LocalBoxFuture<'a, Option<String>>;
 }
 
-impl StartupParts {
-    /// `isWorktreeMissing`
-    pub(super) fn is_worktree_missing(&self, task: &Task) -> bool {
-        worktree_of(task).is_some_and(|worktree| !self.exists(worktree))
-    }
+/// `isWorktreeMissing`
+#[must_use]
+pub fn is_worktree_missing(files: &dyn Files, task: &Task) -> bool {
+    worktree_of(task).is_some_and(|worktree| !files.exists(worktree))
+}
 
-    /// `demoteMissingWorktree`: from now on the task works in the project's folder. It keeps the commit its branch was at.
-    pub(super) async fn demote_missing_worktree(
+/// `demoteMissingWorktree`: from now on the task works in the project's folder. It keeps the commit its branch was at.
+///
+/// # Errors
+/// When the task cannot be written.
+pub async fn demote_missing_worktree(
+    worktrees: &dyn StartupWorktrees,
+    rows: &(dyn ProjectRows + 'static),
+    task: &Task,
+    project_path: &str,
+) -> Result<(), RepositoryError> {
+    let branch = task.branch_name.as_deref().filter(|branch| !branch.is_empty());
+    let sha = match branch {
+        Some(branch) => worktrees.local_branch_sha(project_path, branch).await,
+        None => None,
+    };
+    let update = TaskUpdateInput {
+        worktree_path: Some(None),
+        branch_name: Some(None),
+        resolved_base_branch: Some(None),
+        head_sha: sha.filter(|sha| !sha.is_empty()).map(Some),
+        ..no_change(&task.id)
+    };
+    rows.read(|connection, stamps| {
+        let tasks = TaskRepository::new(connection, stamps);
+        tasks.update(update)?;
+        tasks.set_worktree_skip_reason(&task.id, Some(WorktreeSkipReason::WorktreeMissing))
+    })
+}
+
+impl StartupParts {
+    /// [`can_recreate_worktree`]. The original has the answer at once, and here a move or a resume can come in while it
+    /// is waited for. `None` says that one did, and then the task is left to it.
+    pub(super) async fn can_recreate_unless_changed(
         &self,
+        project: &StartupProject,
         task: &Task,
-        project_path: &str,
-    ) -> Result<(), StartupError> {
-        let branch = task.branch_name.as_deref().filter(|branch| !branch.is_empty());
-        let sha = match branch {
-            Some(branch) => self.worktrees.local_branch_sha(project_path, branch).await,
-            None => None,
+        lane: Option<&Swimlane>,
+        config: &AppConfig,
+    ) -> Result<Option<bool>, StartupError> {
+        let state = || -> Result<_, StartupError> {
+            let row = self
+                .rows
+                .read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(&task.id))?;
+            let row = row.map(|task| (task.swimlane_id, task.session_id, task.worktree_path));
+            let has_session = self.sessions.has_session_for_task(&task.id);
+            Ok((row, has_session, self.app.is_board_spawn_in_flight(&task.id)))
         };
-        let update = TaskUpdateInput {
-            worktree_path: Some(None),
-            branch_name: Some(None),
-            resolved_base_branch: Some(None),
-            head_sha: sha.filter(|sha| !sha.is_empty()).map(Some),
-            ..no_change(&task.id)
-        };
-        self.rows.read(|connection, stamps| {
-            let tasks = TaskRepository::new(connection, stamps);
-            tasks.update(update)?;
-            tasks.set_worktree_skip_reason(&task.id, Some(WorktreeSkipReason::WorktreeMissing))
-        })?;
-        Ok(())
+        let before = state()?;
+        let (worktrees, default_agent) = (&*self.worktrees, project.defaults.default_agent.as_deref());
+        let can = can_recreate_worktree(worktrees, task, lane, default_agent, &project.path, config).await;
+        Ok((state()? == before).then_some(can))
     }
 }
 

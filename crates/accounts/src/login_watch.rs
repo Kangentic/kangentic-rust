@@ -9,6 +9,7 @@ use indexmap::IndexMap;
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatcher, FileWatcherOptions};
+use parking_lot::ReentrantMutex;
 use tokio::sync::mpsc;
 
 use crate::report::caught_of;
@@ -126,6 +127,8 @@ pub struct AccountLoginWatch {
     /// Told the account whose file changed.
     on_change: Arc<dyn Fn(&str) + Send + Sync>,
     watch: WatchLoginFile,
+    /// Held for a whole change of what is watched. A watch may ask for another change on the same thread.
+    change: ReentrantMutex<()>,
     watched: Mutex<IndexMap<String, Watched>>,
 }
 
@@ -144,6 +147,7 @@ impl AccountLoginWatch {
         Self {
             on_change,
             watch,
+            change: ReentrantMutex::default(),
             watched: Mutex::default(),
         }
     }
@@ -154,6 +158,7 @@ impl AccountLoginWatch {
 
     /// Watches these files and no others. One that cannot be watched is left out, and tried again the next time.
     pub fn sync(&self, files: &[WatchedLoginFile]) {
+        let _change = self.change.lock();
         let wanted: IndexMap<&str, &str> = files
             .iter()
             .map(|file| (file.file_path.as_str(), file.account_id.as_str()))
@@ -164,7 +169,7 @@ impl AccountLoginWatch {
                 wanted.get(file_path.as_str()) != Some(&watched.account_id.as_str())
             })
             .collect();
-        // With no lock held, because closing can wait for a change that is being told.
+        // With `watched` not locked, because the end of a watch runs code of its own.
         drop(unwanted);
         for (file_path, account_id) in wanted {
             if self.watched().contains_key(file_path) {
@@ -194,7 +199,9 @@ impl AccountLoginWatch {
     }
 
     pub fn dispose(&self) {
-        let _closed = std::mem::take(&mut *self.watched());
+        let _change = self.change.lock();
+        let closed = std::mem::take(&mut *self.watched());
+        drop(closed);
     }
 }
 

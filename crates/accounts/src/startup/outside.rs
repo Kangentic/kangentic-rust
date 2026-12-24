@@ -15,6 +15,7 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::UsageEvents;
 use kangentic_database::Stamps;
+use kangentic_db_repositories::SessionRepository;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_shared_types::{
@@ -141,6 +142,12 @@ pub trait StartupApp {
 
     fn report_preflight_failure(&self, failure: PreflightFailure);
 
+    /// `appendCallerSession`: the MCP server's address, with the session that calls it.
+    fn caller_url(&self, server_url: Option<&str>, session_id: &str) -> Option<String>;
+}
+
+/// What the automations have to know of a turn of a new session. The app has [`TurnRecords`](super::TurnRecords).
+pub trait StartupTurns {
     /// `recordKangenticTypedInProject`: what the agent gets as input came from the app, and not from the user.
     fn note_typed(&self, project_id: &str, session_id: &str, text: &str);
 
@@ -148,10 +155,12 @@ pub trait StartupApp {
     fn mark_recap(&self, session_id: &str);
 
     /// `carryInterruptedTurn`: the turn a restart cut off goes on in the new session. A failure is reported.
-    fn carry_interrupted_turn(&self, rows: &Rc<dyn ProjectRows>, from_record_id: &str, to_record_id: &str);
-
-    /// `appendCallerSession`: the MCP server's address, with the session that calls it.
-    fn caller_url(&self, server_url: Option<&str>, session_id: &str) -> Option<String>;
+    fn carry_interrupted_turn(
+        &self,
+        sessions: &SessionRepository<'_>,
+        from_record_id: &str,
+        to_record_id: &str,
+    );
 }
 
 /// The workflows (`workflow-home.ts`).
@@ -203,6 +212,7 @@ pub struct StartupParts {
     pub hosts: Rc<dyn StartHosts>,
     pub worktrees: Rc<dyn StartupWorktrees>,
     pub workflows: Rc<dyn StartupWorkflows>,
+    pub turns: Rc<dyn StartupTurns>,
     pub app: Rc<dyn StartupApp>,
     /// `createExpiredRecapSources(projectId)`, made again for each pass.
     pub recap_of_project: Rc<dyn Fn(&str) -> Recap>,

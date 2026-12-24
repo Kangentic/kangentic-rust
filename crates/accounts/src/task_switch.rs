@@ -14,6 +14,7 @@ use kangentic_shared_types::{AgentAccount, AgentAccountStatus, Number};
 use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
 
+use crate::error::AccountError;
 use crate::identity::{filled, login_of, same_login};
 use crate::order::{frees_at, has_room};
 
@@ -253,7 +254,11 @@ impl Inner {
         }
     }
 
-    fn switch(self: &Arc<Self>, task_id: &str, requested: &str) -> Result<TaskAccountSwitchResult, AnyError> {
+    fn switch(
+        self: &Arc<Self>,
+        task_id: &str,
+        requested: &str,
+    ) -> Result<TaskAccountSwitchResult, AccountError> {
         let refuse_early = |reason| {
             Ok(TaskAccountSwitchResult::Refused {
                 reason,
@@ -374,7 +379,11 @@ impl TaskAccountSwitcher {
     ///
     /// # Errors
     /// When the accounts cannot be read.
-    pub fn switch_account(&self, task_id: &str, account: &str) -> Result<TaskAccountSwitchResult, AnyError> {
+    pub fn switch_account(
+        &self,
+        task_id: &str,
+        account: &str,
+    ) -> Result<TaskAccountSwitchResult, AccountError> {
         self.0.switch(task_id, account)
     }
 
@@ -398,7 +407,7 @@ pub fn switch_task_account(
     switcher: Option<&TaskAccountSwitcher>,
     task_id: &str,
     account: &str,
-) -> Result<TaskAccountSwitchResult, AnyError> {
+) -> Result<TaskAccountSwitchResult, AccountError> {
     switcher.map_or_else(
         || {
             Ok(TaskAccountSwitchResult::Refused {

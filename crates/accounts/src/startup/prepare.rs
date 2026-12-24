@@ -39,6 +39,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::error::StartupError;
 use super::outside::{Recap, StartedSession, StartupParts, StartupProject};
+use crate::identity::filled;
 
 /// The conversation a start goes on with, from the record that names it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -144,10 +145,6 @@ impl PrepareRefusal {
     }
 }
 
-pub(super) fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
-}
-
 pub(super) fn short(id: &str) -> &str {
     first_units(id, 8)
 }
@@ -155,7 +152,7 @@ pub(super) fn short(id: &str) -> &str {
 /// `prepareAgentSpawn`. What it copied from a host is let go when it fails.
 ///
 /// # Errors
-/// When a step of it fails. The command's hooks are let go then too, unless the command itself or the login failed.
+/// When a step of it fails. From the moment the command is there, its hooks are let go then too.
 pub async fn prepare_agent_spawn(
     parts: &StartupParts,
     input: PrepareInput<'_>,
@@ -604,7 +601,7 @@ fn resume_for_agent(
         other.session_type.as_deref().unwrap_or_default()
     );
     let own = own.map(|own| StartupResume {
-        owed_prompt: other.owed_prompt.clone(),
+        owed_prompt: filled(other.owed_prompt.as_deref()).map(str::to_owned),
         ..own
     });
     let record_id = own.as_ref().and_then(|own| own.record_id.clone());

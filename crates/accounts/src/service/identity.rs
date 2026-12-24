@@ -6,7 +6,7 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use kangentic_agent_common::SharedAnswer;
 use kangentic_agent_launch::accounts::{
-    AccountIdentity, AgentAccountSupport, AnyError, IdentifyError, IdentityReadError, IdentityReadReason,
+    AccountIdentity, AgentAccountSupport, IdentifyError, IdentityReadError, IdentityReadReason,
 };
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::run_state::Tags;
@@ -15,8 +15,8 @@ use kangentic_shared_domain::agent::is_hidden_account;
 use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus, Number};
 use serde_json::json;
 
-use super::plan::is_refused;
 use super::{HostGapStreak, Inner, REPORTED_REPEATS, SchedulingGap, after_caller, facts, new_row};
+use crate::error::AccountError;
 use crate::identity::{
     IdentityDecision, LoginIdentity, NO_LOGIN, decide_identity, duplicate_login_rows, filled,
     login_from_read, login_of, same_login,
@@ -106,7 +106,10 @@ fn note_status_drop(account: &AgentAccount, status: AgentAccountStatus) {
 const NEW_LOGIN: &str = "took another login";
 
 impl Inner {
-    pub(super) async fn refresh_identity(&self, account_id: &str) -> Result<Option<AgentAccount>, AnyError> {
+    pub(super) async fn refresh_identity(
+        &self,
+        account_id: &str,
+    ) -> Result<Option<AgentAccount>, AccountError> {
         let Some(account) = self.account(account_id)? else {
             return Ok(None);
         };
@@ -121,7 +124,7 @@ impl Inner {
         self.account(account_id)
     }
 
-    pub(super) async fn read_identity(&self, account: &AgentAccount) -> Result<IdentityRead, AnyError> {
+    pub(super) async fn read_identity(&self, account: &AgentAccount) -> Result<IdentityRead, AccountError> {
         let support = self.support(&account.agent);
         let Some(AgentAccountSupport::Folder(support)) = support.as_deref() else {
             return Ok(IdentityRead::Skipped);
@@ -147,7 +150,7 @@ impl Inner {
                 self.state().identity_failures.remove(&account.id);
                 Ok(IdentityRead::Answer { identity, is_linked })
             }
-            Err(IdentifyError::Other(error)) => Err(error),
+            Err(IdentifyError::Other(error)) => Err(error.into()),
             Err(IdentifyError::NoAnswer(error)) => {
                 let (kind, reason) = (account.kind.as_str(), error.reason);
                 tracing::warn!(
@@ -216,7 +219,7 @@ impl Inner {
         found: &LoginIdentity,
         plan: Option<&String>,
         status: AgentAccountStatus,
-    ) -> Result<(), AnyError> {
+    ) -> Result<(), AccountError> {
         let update = AgentAccountIdentityUpdate {
             email: found.email.clone(),
             org_id: found.org_id.clone(),
@@ -232,7 +235,7 @@ impl Inner {
         account_id: &str,
         identity: &AccountIdentity,
         is_linked: bool,
-    ) -> Result<(), AnyError> {
+    ) -> Result<(), AccountError> {
         // Read again, because it may have changed while the CLI ran.
         let Some(account) = self.account(account_id)? else {
             return Ok(());
@@ -366,7 +369,7 @@ impl Inner {
     }
 
     /// The refusal goes where the login goes.
-    pub(super) fn copy_refusal(&self, from: &AgentAccount, to_id: &str) -> Result<(), AnyError> {
+    pub(super) fn copy_refusal(&self, from: &AgentAccount, to_id: &str) -> Result<(), AccountError> {
         if let Some(refused_at) = filled(from.refused_at.as_deref()) {
             let text = from.refusal_text.as_deref();
             self.rows(|rows| rows.set_refusal(to_id, refused_at, text))?;
@@ -375,7 +378,7 @@ impl Inner {
     }
 
     /// Lists the login a home no longer holds under a folder of its own, to sign in again there.
-    async fn keep_replaced_login(&self, previous: &AgentAccount) -> Result<(), AnyError> {
+    async fn keep_replaced_login(&self, previous: &AgentAccount) -> Result<(), AccountError> {
         let support = self.support(&previous.agent);
         if !matches!(support.as_deref(), Some(AgentAccountSupport::Folder(_))) {
             return Ok(());
@@ -400,7 +403,7 @@ impl Inner {
         row_id: &str,
         plan: Option<&String>,
         login: &LoginIdentity,
-    ) -> Result<(), AnyError> {
+    ) -> Result<(), AccountError> {
         self.take_found(row_id, login, plan, AgentAccountStatus::Replaced)?;
         self.rows(|rows| rows.clear_usage(row_id))?;
         self.rows(|rows| rows.clear_refusal(row_id))
@@ -441,7 +444,7 @@ impl Inner {
         found: &LoginIdentity,
         moved: Option<usize>,
         listed_id: Option<&str>,
-    ) -> Result<AccountProblemFacts, AnyError> {
+    ) -> Result<AccountProblemFacts, AccountError> {
         let own_read = self.own_login_read(&account.id);
         let signed_in_here =
             self.sign_ins_ended(&account.agent) > own_read.map_or(0, |read| read.sign_ins_ended);
@@ -493,12 +496,14 @@ impl Inner {
         &self,
         home_account_id: &str,
         to_account_id: &str,
-    ) -> Result<Option<usize>, AnyError> {
+    ) -> Result<Option<usize>, AccountError> {
         let error = match self.host.repoint_sessions(home_account_id, to_account_id) {
             Ok(moved) => return Ok(Some(moved)),
             Err(error) => error,
         };
-        tracing::warn!("[ACCOUNTS] Could not move sessions to the login their home holds");
+        let caught = caught_of(&*error);
+        let name = caught.error().name.as_deref().unwrap_or("unknown");
+        tracing::warn!("[ACCOUNTS] Could not move sessions to the login their home holds: {name}");
         let account = self.account(home_account_id)?;
         let agent = account.map_or_else(|| "unknown".to_owned(), |account| account.agent);
         let known = facts([
@@ -506,11 +511,11 @@ impl Inner {
             ("reason", json!("repoint")),
             ("default_home", json!(self.default_home_origin(&agent))),
         ]);
-        self.report_error(AccountProblem::IdentityChanged, &agent, known, &error);
+        self.report_error(AccountProblem::IdentityChanged, &agent, known, &*error);
         Ok(None)
     }
 
-    pub(super) fn reconcile_duplicate_logins(&self, agent: &str) -> Result<bool, AnyError> {
+    pub(super) fn reconcile_duplicate_logins(&self, agent: &str) -> Result<bool, AccountError> {
         let accounts = self.accounts_of(agent)?;
         let yielding = duplicate_login_rows(&accounts);
         for account in &yielding {
@@ -531,7 +536,7 @@ impl Inner {
         Ok(!yielding.is_empty())
     }
 
-    pub(super) async fn check_home_identity(self: &Arc<Self>, account_id: &str) -> Result<(), AnyError> {
+    pub(super) async fn check_home_identity(self: &Arc<Self>, account_id: &str) -> Result<(), AccountError> {
         let account = self.account(account_id)?;
         let Some(account) = account.filter(|account| account.kind != AgentAccountKind::KeyFile) else {
             return Ok(());
@@ -587,7 +592,7 @@ impl Inner {
                 let after = inner.refresh_identity(&id).await;
                 after_caller().await;
                 inner.end_set_aside_check(&id, serial, &after);
-                after.map(drop).map_err(|error| caught_of(&*error))
+                after.map(drop).map_err(|error| caught_of(&error))
             })
             .shared();
         let check = SetAsideCheck {
@@ -605,7 +610,7 @@ impl Inner {
         &self,
         account_id: &str,
         serial: u64,
-        after: &Result<Option<AgentAccount>, AnyError>,
+        after: &Result<Option<AgentAccount>, AccountError>,
     ) {
         let now = self.host.now_ms();
         let is_still_replaced = matches!(
@@ -643,10 +648,11 @@ impl Inner {
         })
     }
 
-    pub(super) fn is_marked_refused(&self, account_id: &str) -> Result<bool, AnyError> {
+    pub(super) fn is_marked_refused(&self, account_id: &str) -> Result<bool, AccountError> {
         let account = self.account(account_id)?;
+        // As in the original, an empty time counts as a mark here, and nowhere else.
         Ok(account.is_some_and(|account| {
-            is_refused(&account) || account.status == AgentAccountStatus::NoSubscription
+            account.refused_at.is_some() || account.status == AgentAccountStatus::NoSubscription
         }))
     }
 }

@@ -36,9 +36,14 @@ export class Outside {
     this.failing.add(name);
   }
 
+  /** Fails when the call of this name was to fail. */
+  check(name: string): void {
+    if (this.failing.delete(name)) throw new Error(`${name} failed`);
+  }
+
   now<Answer>(name: string, values: unknown[], answer: () => Answer): Answer {
     this.told.push([name, ...values]);
-    if (this.failing.delete(name)) throw new Error(`${name} failed`);
+    this.check(name);
     return answer();
   }
 
@@ -46,7 +51,7 @@ export class Outside {
     this.told.push([name, ...values]);
     const held = this.held.get(name);
     if (held) await new Promise<void>((resolve) => { held.push(resolve); });
-    if (this.failing.delete(name)) throw new Error(`${name} failed`);
+    this.check(name);
     return answer();
   }
 

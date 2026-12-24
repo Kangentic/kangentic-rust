@@ -23,6 +23,7 @@ type Step =
   /** In seconds. */
   | { wait: number }
   | { account: string; is: Partial<AgentAccount> }
+  | { removeAll: true }
   | { hold: string }
   | { release: string }
   | { fail: string };
@@ -63,6 +64,7 @@ async function runRefresher(rows: AgentAccount[], steps: Step[]): Promise<unknow
       else if ('checkHome' in step) outside.answer(() => refresher.checkHome(step.checkHome));
       else if ('rank' in step) outside.answer(() => refresher.readBeforeRanking(accounts.filter((row) => step.rank.includes(row.id)), step.timeoutMs));
       else if ('account' in step) Object.assign(accounts.find((row) => row.id === step.account) ?? {}, step.is);
+      else if ('removeAll' in step) accounts.length = 0;
       else if ('hold' in step) outside.hold(step.hold);
       else if ('release' in step) outside.release(step.release);
       else if ('fail' in step) outside.fail(step.fail);
@@ -133,6 +135,8 @@ const byHand: Array<[AgentAccount[], Step[]]> = [
   [PAIR, [{ fail: 'refreshUsage' }, { rank: ['one'] }, { wait: 55 }, { rank: ['one'] }, { wait: 5 }, { rank: ['one'] }, { hold: 'refreshUsage' }, { refresh: 'two' }, { account: 'one', is: { lastUsageAt: null } }, { rank: ['one'] }]],
   [[], [{ refreshAll: 'startup' }, { refresh: 'one' }]],
   [PAIR, [{ hold: 'refreshUsage' }, { refresh: 'one' }, { refresh: 'two' }, { dispose: true }, { release: 'refreshUsage' }, { refresh: 'one' }, { checkHome: 'one' }, { refreshAll: 'requested' }, { rank: ['one'] }]],
+  // The accounts cannot be read when the pass ends, which is when the read after a window's start is set.
+  [[read('one', null, { lastUsage: [weekly(10, 60)] })], [{ hold: 'refreshUsage' }, { refreshAll: 'requested' }, { removeAll: true }, { release: 'refreshUsage' }, { wait: 100 }]],
 ];
 
 const CALLS = ['refreshUsage', 'refreshIdentity', 'checkHomeIdentity', 'checkPlan', 'startupGate'] as const;

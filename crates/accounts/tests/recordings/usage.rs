@@ -118,13 +118,13 @@ async fn run(accounts: Vec<Value>, steps: &[Value]) -> Vec<Value> {
             outside.answer(Ok(async move { asked.await.map(|()| Value::Null) }));
         } else if let Some(account_id) = step["refresh"].as_str() {
             let asked = refresher.refresh_account(account_id, step["force"] == json!(true));
-            outside.answer(Ok(async move {
+            outside.answer(Ok::<_, AnyError>(async move {
                 asked.await;
                 Ok(Value::Null)
             }));
         } else if let Some(account_id) = step["checkHome"].as_str() {
             let asked = refresher.check_home(account_id);
-            outside.answer(Ok(async move {
+            outside.answer(Ok::<_, AnyError>(async move {
                 asked.await;
                 Ok(Value::Null)
             }));
@@ -134,7 +134,7 @@ async fn run(accounts: Vec<Value>, steps: &[Value]) -> Vec<Value> {
             let timeout = step["timeoutMs"].as_u64();
             let timeout = timeout.map_or(READ_BEFORE_RANKING_TIMEOUT, Duration::from_millis);
             let asked = refresher.read_before_ranking(&ranked, timeout);
-            outside.answer(Ok(async move {
+            outside.answer(Ok::<_, AnyError>(async move {
                 asked.await;
                 Ok(Value::Null)
             }));
@@ -142,6 +142,8 @@ async fn run(accounts: Vec<Value>, steps: &[Value]) -> Vec<Value> {
             let mut facts = lock(&facts);
             let row = facts.accounts.iter_mut().find(|row| row["id"] == account_id);
             assign(row.unwrap(), &step["is"]);
+        } else if step.get("removeAll").is_some() {
+            lock(&facts).accounts.clear();
         } else if let Some(total) = step["wait"].as_u64() {
             let pass = || lock(&facts).now_ms += 5000;
             wait(Duration::from_secs(total), Duration::from_secs(5), pass).await;

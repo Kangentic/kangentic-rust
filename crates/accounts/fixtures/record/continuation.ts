@@ -1,4 +1,6 @@
+import { mock } from 'node:test';
 import { AccountContinuation, CONTINUE_PROMPT, type LimitedSession } from '../../../../src/main/accounts/account-continuation';
+import { accountsReporter } from '../../../../src/main/accounts/account-report';
 import type { AgentAccount } from '../../../../src/shared/agent/agent-accounts';
 import { account, NOW_SECONDS, undated, weekly } from './samples';
 import { Outside, scripts, settle, type Choices } from './script';
@@ -12,6 +14,7 @@ type Step =
   /** What the next read of each account finds, in percent. */
   | { fresh: Record<string, number> }
   | { account: string; is: Partial<AgentAccount> }
+  | { removed: string }
   | { autoSwitch: boolean }
   | { continues: boolean }
   | { hold: string }
@@ -60,6 +63,8 @@ async function runContinuation(setup: Setup, steps: Step[]): Promise<unknown[]> 
     now: () => NOW_SECONDS * 1000 + 999,
   });
   const steady: unknown[] = [];
+  const stages: unknown[] = [];
+  const reported = mock.method(accountsReporter, 'report', (_error: unknown, options?: { tags?: Record<string, string> }) => { stages.push(options?.tags?.stage); return true; });
   for (const step of steps) {
     if ('failed' in step) outside.answer(() => continuation.onTurnFailure(step.failed, step.detail));
     else if ('started' in step) outside.answer(() => continuation.onSessionStarted(step.started));
@@ -68,6 +73,7 @@ async function runContinuation(setup: Setup, steps: Step[]): Promise<unknown[]> 
     else if ('live' in step) Object.assign(live, step.live);
     else if ('fresh' in step) fresh = step.fresh;
     else if ('account' in step) Object.assign(accounts.find((row) => row.id === step.account) ?? {}, step.is);
+    else if ('removed' in step) accounts.splice(accounts.findIndex((row) => row.id === step.removed), 1);
     else if ('autoSwitch' in step) autoSwitchAtLimit = step.autoSwitch;
     else if ('continues' in step) continues = step.continues;
     else if ('hold' in step) outside.hold(step.hold);
@@ -78,6 +84,9 @@ async function runContinuation(setup: Setup, steps: Step[]): Promise<unknown[]> 
     await settle();
     steady.push({ ...outside.take(), handling, handlingAfter: Object.keys(live).filter((sessionId) => continuation.isHandling(sessionId)) });
   }
+  reported.mock.restore();
+  // Each once, because the port keeps what is sent, and a run sends the same failure once.
+  steady.push({ reported: [...new Set(stages)] });
   return steady;
 }
 
@@ -137,6 +146,11 @@ const byHand: Array<[Setup, Step[]]> = [
   [{ accounts: [at('one', 100), at('two', 40)], live: on('one') }, [{ fail: 'continueOn' }, LIMIT, { fail: 'ordered' }, LIMIT, { fail: 'markRefused' }, REFUSED, { fail: 'ordered' }, REFUSED]],
   [{ accounts: [at('one', 100), at('two', 100)], live: on('one', { resuming: true }) }, [{ fail: 'ordered' }, { started: 's' }, LIMIT, { fail: 'ordered' }, { recheck: true }]],
   [{ accounts: [at('one', 100), at('two', 40)], live: on('one') }, [{ continues: false }, LIMIT, REFUSED]],
+  // The next account is removed while it is read.
+  ...[LIMIT, REFUSED].map((failure): [Setup, Step[]] => [
+    { accounts: [at('one', 100, failure === REFUSED ? { status: 'no-subscription' } : {}), at('two', 40), at('three', 10)], live: on('one') },
+    [{ hold: 'readUsageNow' }, failure, ...(failure === LIMIT ? [{ release: 'readUsageNow' }] : []), { removed: 'two' }, { release: 'readUsageNow' }, { release: 'readUsageNow' }],
+  ]),
 ];
 
 const CALLS = ['readUsageNow', 'continueOn'] as const;

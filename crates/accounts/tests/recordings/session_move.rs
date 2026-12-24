@@ -55,6 +55,7 @@ impl SessionAccountMoverHost for World {
     }
 
     fn accounts_of(&self, agent: &str) -> Result<Vec<AgentAccount>, AnyError> {
+        self.outside.outcome("accountsOf")?;
         let of_agent = self.accounts.iter().filter(|account| account.agent == agent);
         Ok(of_agent.cloned().collect())
     }

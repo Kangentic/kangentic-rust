@@ -64,7 +64,13 @@ impl FolderDisk for SystemFiles {
 
     #[cfg(windows)]
     fn link_directory(&self, target: &str, link: &str) -> io::Result<()> {
-        junction::create(target, link)
+        let was_there = fs::symlink_metadata(link).is_ok();
+        junction::create(target, link).inspect_err(|_| {
+            // It makes a folder first, and leaves it when that cannot become a link.
+            if !was_there {
+                let _none = fs::remove_dir(link);
+            }
+        })
     }
 
     #[cfg(unix)]

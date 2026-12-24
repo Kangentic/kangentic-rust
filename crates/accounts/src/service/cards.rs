@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use futures_util::future::join_all;
 use kangentic_agent_common::shared::child_env::{Environment, variable};
-use kangentic_agent_launch::accounts::{AgentAccountSupport, AnyError, sessions_can_move};
+use kangentic_agent_launch::accounts::{AgentAccountSupport, sessions_can_move};
 use kangentic_shared_domain::agent::ListedAgent;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -12,7 +12,8 @@ use kangentic_shared_types::{
     AgentAccountsList,
 };
 
-use super::{AccountAdapter, Inner, after_caller};
+use super::{AccountAdapter, Inner, after_caller, host_answer};
+use crate::error::AccountError;
 use crate::order::top_account_with_room;
 use crate::report::caught_of;
 
@@ -23,7 +24,7 @@ impl Inner {
         support: &AgentAccountSupport,
         unsupported_target: bool,
         environment: &Environment,
-    ) -> Result<AgentAccountsCard, AnyError> {
+    ) -> Result<AgentAccountsCard, AccountError> {
         let accounts = self.ordered(&adapter.name)?;
         let active = top_account_with_room(&accounts, self.now_seconds());
         let (base, kind, sign_in_is_interactive) = match support {
@@ -81,7 +82,7 @@ impl Inner {
         }
     }
 
-    pub(super) async fn list_for_tab(self: &Arc<Self>) -> Result<AgentAccountsList, AnyError> {
+    pub(super) async fn list_for_tab(self: &Arc<Self>) -> Result<AgentAccountsList, AccountError> {
         let removed_names = self.rows(|rows| rows.removed_names())?;
         if self.state().tab_checked {
             return Ok(AgentAccountsList {
@@ -112,12 +113,12 @@ impl Inner {
         }
         match checked {
             Ok(_) => self.changed(),
-            Err(error) => self.report_failure(&caught_of(&*error), "tab_list_check"),
+            Err(error) => self.report_failure(&caught_of(&error), "tab_list_check"),
         }
     }
 
     /// The cards of the agents the list showed last time.
-    fn saved_cards(&self) -> Result<Vec<AgentAccountsCard>, AnyError> {
+    fn saved_cards(&self) -> Result<Vec<AgentAccountsCard>, AccountError> {
         let environment = self.host.environment();
         let mut cards = Vec::new();
         for listed in self.saved_listed_agents().unwrap_or_default() {
@@ -134,13 +135,16 @@ impl Inner {
         Ok(cards)
     }
 
-    pub(super) async fn cards(&self) -> Result<Vec<AgentAccountsCard>, AnyError> {
+    pub(super) async fn cards(&self) -> Result<Vec<AgentAccountsCard>, AccountError> {
         let environment = self.host.environment();
         let mut adapters = self.host.adapters();
         adapters.retain(|adapter| adapter.support.is_some());
         // For each agent whose CLI is there, whether that runs where the account folders do not reach.
         let targets = join_all(adapters.iter().map(|adapter| async {
-            let cli_path = self.host.listed_cli_path(&adapter.name).await.ok().flatten();
+            let cli_path = host_answer(self.host.listed_cli_path(&adapter.name))
+                .await
+                .ok()
+                .flatten();
             let cli_path = cli_path.filter(|path| !path.is_empty())?;
             Some(self.uses_remote_target(&adapter.name, Some(&cli_path)).await)
         }))

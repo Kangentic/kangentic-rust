@@ -9,6 +9,7 @@ use kangentic_app_config::outside::Later;
 use kangentic_shared_types::{AgentAccount, AgentAccountOrderMode, AgentAccountsConfig, Number};
 use tokio::runtime::Handle;
 
+use crate::error::AccountError;
 use crate::order::top_account_with_room;
 use crate::session_move::MoveRequestOutcome;
 
@@ -89,7 +90,7 @@ impl AutomaticOrderFollower {
     ///
     /// # Errors
     /// When the accounts cannot be read. The agents after that one are not looked at.
-    pub fn evaluate(&self) -> Result<(), AnyError> {
+    pub fn evaluate(&self) -> Result<(), AccountError> {
         let automatic = self.is_automatic();
         for agent in self.host.agents()? {
             if !automatic || !self.host.follows_order_mode(&agent) || !self.host.sessions_can_move(&agent) {

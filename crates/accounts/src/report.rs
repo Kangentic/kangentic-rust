@@ -30,6 +30,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::{
 use kangentic_shared_domain::js;
 use serde_json::{Value, json};
 
+use crate::error::AccountError;
+use crate::folder::FolderError;
 use crate::words::words;
 
 words! {
@@ -319,6 +321,14 @@ pub fn caught_of(error: &(dyn Error + 'static)) -> Caught {
     if let Some(caught) = error.downcast_ref::<Caught>() {
         return caught.clone();
     }
+    match error.downcast_ref::<AccountError>() {
+        Some(AccountError::Rows(error)) => return caught_of(error),
+        Some(AccountError::Folder(error)) => return caught_of(error),
+        Some(AccountError::Disk(error)) => return caught_of(error),
+        Some(AccountError::PlanCheck(error)) => return error.clone(),
+        Some(AccountError::Outside(error)) => return caught_of(&**error),
+        Some(AccountError::NoRows) | None => {}
+    }
     match error.downcast_ref::<UsageReadError>() {
         Some(UsageReadError::Unreadable(error)) => return caught_of(error),
         Some(UsageReadError::Empty(error)) => return caught_of(error),
@@ -334,6 +344,11 @@ pub fn caught_of(error: &(dyn Error + 'static)) -> Caught {
         Some(PlanCheckFailure::NoAnswer(error)) => return caught_of(error),
         Some(PlanCheckFailure::Other(error)) => return caught_of(&**error),
         None => {}
+    }
+    match error.downcast_ref::<FolderError>() {
+        Some(FolderError::Disk(error)) => return caught_of(error),
+        Some(FolderError::Entry(error)) => return caught_of(&**error),
+        Some(FolderError::RealHomeUnderTest(_) | FolderError::Overlap(_)) | None => {}
     }
     if error.is::<UnreadableUsageError>() {
         return named("UnreadableUsageError", error, None);

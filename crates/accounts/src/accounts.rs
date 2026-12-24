@@ -140,7 +140,7 @@ impl StartAccounts for SpawnAccounts {
             };
             stop_background_session_on_account(accounts.service.as_ref(), &asked.agent, None, &stop)
                 .await
-                .map_err(|error| caught_of(&*error))
+                .map_err(|error| caught_of(&error))
         })
     }
 }

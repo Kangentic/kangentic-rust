@@ -12,7 +12,7 @@
 //! - [`service`] holds the list of accounts itself, and says which one a session starts on. [`background_stop`]
 //!   stops a session a CLI keeps in the background of an account, and [`accounts`] is what a start asks of both.
 //! - [`listed_agents`] and [`config_changed`] keep the settings page in step.
-//! - [`report`] says what goes to the developers when an account does not work.
+//! - [`error`] is why any of it failed. [`report`] says what goes to the developers when an account does not work.
 //! - [`startup`] starts the sessions of a project that opens.
 //!
 //! The original keeps some of these once for the whole app, in a variable of the module. Here the app makes
@@ -24,10 +24,12 @@ pub mod background_stop;
 pub mod config_changed;
 pub mod continuation;
 pub mod env;
+pub mod error;
 pub mod folder;
 pub mod home_record;
 pub mod identity;
 pub mod inherited_home;
+mod json;
 pub mod key_file;
 pub mod listed_agents;
 pub mod login;

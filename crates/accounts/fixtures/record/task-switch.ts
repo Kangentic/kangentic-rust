@@ -13,6 +13,10 @@ type Step =
   | { wait: number }
   | { live: SwitchableSession | null }
   | { failNext: string }
+  /** The next restart answers that it did not happen. */
+  | { refuseNext: true }
+  /** The next read of this kind fails. */
+  | { unread: 'ordered' | 'accountById' }
   | { dispose: true };
 
 interface Setup {
@@ -32,6 +36,13 @@ async function runSwitcher(setup: Setup, steps: Step[]): Promise<unknown[]> {
   const told: unknown[] = [];
   let live = setup.live === undefined ? { id: 'session-1', projectId: 'project-1', accountId: 'alice' } : setup.live;
   let failure: string | null = null;
+  let isRefused = false;
+  let unread: string | null = null;
+  const reading = (name: string): void => {
+    if (unread !== name) return;
+    unread = null;
+    throw new Error(`${name} failed`);
+  };
   const listeners = new Set<(sessionId: string) => void>();
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
@@ -39,14 +50,18 @@ async function runSwitcher(setup: Setup, steps: Step[]): Promise<unknown[]> {
       liveSession: () => live,
       agentOf: () => (setup.agent === undefined ? 'claude' : setup.agent ?? undefined),
       sessionsCanMove: () => (setup.canMove === undefined ? true : setup.canMove),
-      ordered: () => setup.accounts ?? [],
-      accountById: (accountId) => (setup.hidden ?? []).find((hidden) => hidden.id === accountId) ?? null,
+      ordered: () => { reading('ordered'); return setup.accounts ?? []; },
+      accountById: (accountId) => { reading('accountById'); return (setup.hidden ?? []).find((hidden) => hidden.id === accountId) ?? null; },
       onTurnEnded: (listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
       restartOn: async (session, accountId, prompt) => {
         told.push({ restart: { ...session, accountId, prompt } });
+        if (isRefused) {
+          isRefused = false;
+          return false;
+        }
         if (failure === null) return true;
         const message = failure;
         failure = null;
@@ -57,11 +72,15 @@ async function runSwitcher(setup: Setup, steps: Step[]): Promise<unknown[]> {
       nowSeconds: () => NOW_SECONDS,
     });
     for (const step of steps) {
-      if ('switch' in step) told.push(await switcher.switchAccount(step.task ?? 'task-1', step.switch));
+      if ('switch' in step) {
+        told.push(await switcher.switchAccount(step.task ?? 'task-1', step.switch).catch((error: unknown) => ({ failed: (error as Error).message })));
+      }
       else if ('turnEnded' in step) for (const listener of [...listeners]) listener(step.turnEnded);
       else if ('wait' in step) mock.timers.tick(step.wait);
       else if ('live' in step) live = step.live;
       else if ('failNext' in step) failure = step.failNext;
+      else if ('refuseNext' in step) isRefused = true;
+      else if ('unread' in step) unread = step.unread;
       else switcher.dispose();
       await settle();
       told.push({ listeners: listeners.size });
@@ -123,6 +142,11 @@ const inputs: Array<[Setup, Step[]]> = [
   [{}, [{ switch: 'bob@example.com' }, { live: { id: 'session-2', projectId: 'project-1', accountId: 'alice' } }, { wait: 60_000 }]],
   [{}, [{ switch: 'bob@example.com' }, { failNext: 'no restart' }, { turnEnded: 'session-1' }]],
   [{}, [{ switch: 'bob@example.com' }, { dispose: true }, { turnEnded: 'session-1' }, { wait: 60_000 }, { switch: 'carol@example.com' }, { wait: 60_000 }]],
+  // A request that is refused leaves the switch that waits as it is.
+  ...['full@example.com', 'dave@example.com', 'erin@example.com'].map((name): [Setup, Step[]] => [{}, [{ switch: 'bob@example.com' }, { switch: name }, { turnEnded: 'session-1' }]]),
+  [{}, [{ switch: 'bob@example.com' }, { refuseNext: true }, { turnEnded: 'session-1' }, { wait: 60_000 }]],
+  [{}, [{ switch: 'bob@example.com' }, { unread: 'ordered' }, { switch: 'carol@example.com' }, { wait: 60_000 }]],
+  [{ live: on('gone') }, [{ unread: 'accountById' }, { switch: 'bob@example.com' }, { switch: 'bob@example.com' }]],
 ];
 
 export default {

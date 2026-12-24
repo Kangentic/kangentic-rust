@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::folder::WritePrivateJson;
+use crate::json::parse;
 
 /// The record's name in an account folder.
 pub const HOME_RECORD_FILE: &str = ".kangentic-home-record.json";
@@ -72,9 +73,9 @@ pub fn hash_parts(parts: &JsonRecord) -> PartHashes {
 #[must_use]
 pub fn file_parts(text: &str) -> JsonRecord {
     let content = without_byte_order_mark(text);
-    let part = match serde_json::from_str::<Value>(content) {
-        Ok(value) => json!({ "json": value }),
-        Err(_) => json!({ "text": content.replace("\r\n", "\n") }),
+    let part = match parse::<Value>(content) {
+        Some(value) => json!({ "json": value }),
+        None => json!({ "text": content.replace("\r\n", "\n") }),
     };
     JsonRecord::from_iter([(WHOLE_FILE_PART.to_owned(), part)])
 }
@@ -160,7 +161,7 @@ impl HomeRecord {
         let parsed = files
             .read_text(&record.file_path)
             .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|text| parse::<Value>(&text))
             .filter(|parsed| parsed["version"].as_f64() == Some(f64::from(RECORD_VERSION)));
         if let Some(parsed) = parsed {
             record.linked_home = parsed["linkedHome"]

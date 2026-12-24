@@ -13,6 +13,7 @@ use tokio::runtime::Handle;
 use tokio::time::Instant;
 
 use crate::background::{SerialQueue, Timer};
+use crate::error::AccountError;
 use crate::identity::{login_of, same_login};
 use crate::words::words;
 
@@ -182,7 +183,7 @@ impl Inner {
         agent: &str,
         target: &str,
         origin: MoveOrigin,
-    ) -> Result<Later<Result<MoveRequestOutcome, AnyError>>, AnyError> {
+    ) -> Result<Later<Result<MoveRequestOutcome, AccountError>>, AccountError> {
         let accounts = self.host.accounts_of(agent)?;
         let running = self.host.list_running(agent);
         let mut named = Vec::new();
@@ -237,7 +238,7 @@ impl Inner {
         drop(self.queue.run(async move {
             inner.state().queued.remove(&session_id);
             if let Err(error) = inner.attempt(&session_id).await {
-                inner.host.report_failure(error);
+                inner.host.report_failure(error.into());
             }
         }));
     }
@@ -272,7 +273,7 @@ impl Inner {
         state.rechecks.insert(session_id.to_owned(), (serial, timer));
     }
 
-    async fn attempt(self: &Arc<Self>, session_id: &str) -> Result<Attempt, AnyError> {
+    async fn attempt(self: &Arc<Self>, session_id: &str) -> Result<Attempt, AccountError> {
         let target = {
             let state = self.state();
             match state.target_of(session_id) {
@@ -337,24 +338,23 @@ impl Inner {
             }
         };
         if let Some(newer) = newer {
-            self.request_again(&newer);
+            self.request_again(&newer)?;
         }
         Ok(attempt)
     }
 
     /// Never waited for: it runs after the work that asks for it, on the same queue.
-    fn request_again(self: &Arc<Self>, newer: &PendingMove) {
-        match self.request(&newer.agent, &newer.target, newer.origin) {
-            Ok(asked) => {
-                let host = Arc::clone(&self.host);
-                self.runtime.spawn(async move {
-                    if let Err(error) = asked.await {
-                        host.report_failure(error);
-                    }
-                });
+    ///
+    /// As in the original, accounts that cannot be read end the work that asks.
+    fn request_again(self: &Arc<Self>, newer: &PendingMove) -> Result<(), AccountError> {
+        let asked = self.request(&newer.agent, &newer.target, newer.origin)?;
+        let host = Arc::clone(&self.host);
+        self.runtime.spawn(async move {
+            if let Err(error) = asked.await {
+                host.report_failure(error.into());
             }
-            Err(error) => self.host.report_failure(error),
-        }
+        });
+        Ok(())
     }
 }
 
@@ -392,7 +392,7 @@ impl SessionAccountMover {
         agent: &str,
         target_account_id: &str,
         origin: MoveOrigin,
-    ) -> Result<Later<Result<MoveRequestOutcome, AnyError>>, AnyError> {
+    ) -> Result<Later<Result<MoveRequestOutcome, AccountError>>, AccountError> {
         self.0.request(agent, target_account_id, origin)
     }
 

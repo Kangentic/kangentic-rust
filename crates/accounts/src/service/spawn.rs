@@ -4,16 +4,17 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::shared::child_env::Environment;
-use kangentic_agent_launch::accounts::{AgentAccountSupport, AnyError, ConversationCarryInput};
+use kangentic_agent_launch::accounts::{AgentAccountSupport, ConversationCarryInput};
 use kangentic_shared_types::{
     AgentAccount, AgentAccountKind, AgentAccountStatus, OrUnknown, ResumeAccountMatch,
 };
 use serde_json::json;
 
 use super::{AccountService, Inner, facts};
+use crate::error::AccountError;
 use crate::identity::filled;
 use crate::order::top_account_with_room;
-use crate::report::{ALL_SIGNED_OUT, AccountProblem, AccountProblemFacts};
+use crate::report::{ALL_SIGNED_OUT, AccountProblem, AccountProblemFacts, caught_of};
 
 /// The conversation a start goes on with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,7 +82,7 @@ impl Inner {
     pub(super) async fn resolve_for_spawn(
         self: &Arc<Self>,
         request: &SpawnRequest,
-    ) -> Result<Option<ResolvedAccount>, AnyError> {
+    ) -> Result<Option<ResolvedAccount>, AccountError> {
         let agent = &request.agent;
         let Some(support) = self.support(agent) else {
             return Ok(None);
@@ -126,7 +127,7 @@ impl Inner {
         support: &AgentAccountSupport,
         ordered: &[AgentAccount],
         request: &SpawnRequest,
-    ) -> Result<Option<ResolvedAccount>, AnyError> {
+    ) -> Result<Option<ResolvedAccount>, AccountError> {
         let agent = &request.agent;
         let is_ok = |account: &&AgentAccount| account.status == AgentAccountStatus::Ok;
         let stays =
@@ -184,7 +185,7 @@ impl Inner {
     }
 
     /// Looks again at an own login that was set aside. True when it can run now.
-    async fn recover_own_row(self: &Arc<Self>, agent: &str) -> Result<bool, AnyError> {
+    async fn recover_own_row(self: &Arc<Self>, agent: &str) -> Result<bool, AccountError> {
         let own = self.own_login_row(agent)?;
         let Some(own) = own.filter(|own| own.status == AgentAccountStatus::Replaced) else {
             return Ok(false);
@@ -288,7 +289,7 @@ pub fn note_launch_not_signed_in(
     service: Option<&AccountService>,
     output_class: Option<&str>,
     account_id: Option<&str>,
-) -> Result<(), AnyError> {
+) -> Result<(), AccountError> {
     match (service, filled(account_id)) {
         (Some(service), Some(account_id)) if output_class == Some("login_required") => {
             service.note_session_not_signed_in(account_id)
@@ -297,7 +298,7 @@ pub fn note_launch_not_signed_in(
     }
 }
 
-fn report_resolve_failure(service: &AccountService, agent: &str, error: &AnyError) {
+fn report_resolve_failure(service: &AccountService, agent: &str, error: &AccountError) {
     let known = facts([("threw", json!(true)), ("reason", json!("resolve-threw"))]);
     let problem = AccountProblem::SpawnAccountUnresolved;
     service.0.report_error(problem, agent, known, error);
@@ -354,7 +355,9 @@ pub async fn resolve_background_run_account(
             env: account.env,
         }),
         Err(error) => {
-            tracing::warn!("[ACCOUNTS] Could not pick an account for a background run");
+            let caught = caught_of(&error);
+            let name = caught.error().name.as_deref().unwrap_or("unknown");
+            tracing::warn!("[ACCOUNTS] Could not pick an account for a background run: {name}");
             report_resolve_failure(service, agent, &error);
             None
         }

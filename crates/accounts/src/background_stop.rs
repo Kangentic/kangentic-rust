@@ -4,6 +4,7 @@ use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_app_config::outside::Later;
 
+use crate::error::AccountError;
 use crate::service::AccountService;
 
 /// An adapter's `stopBackgroundSession` for one session, in the environment of an account. `None` is the app's own.
@@ -21,7 +22,7 @@ pub async fn stop_background_session_on_account(
     agent: &str,
     account_id: Option<&str>,
     stop: StopBackgroundSession<'_>,
-) -> Result<bool, AnyError> {
+) -> Result<bool, AccountError> {
     let envs = service.map(|service| service.envs_for_background_stop(agent, account_id));
     let envs = envs.unwrap_or_else(|| Ok(vec![None])).unwrap_or_else(|error| {
         tracing::warn!("[ACCOUNTS] Could not list the accounts to stop a background session on: {error}");

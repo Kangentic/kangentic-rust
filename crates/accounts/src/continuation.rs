@@ -12,6 +12,7 @@ use kangentic_shared_types::{AgentAccount, AgentAccountContinuationReason, Agent
 use tokio::runtime::Handle;
 
 use crate::background::begin_at_once;
+use crate::error::AccountError;
 use crate::identity::filled;
 use crate::order::{first_reset, has_room, is_near_full, next_account_with_room, top_account_with_room};
 use crate::report::{AccountReports, caught_of};
@@ -85,6 +86,7 @@ pub trait AccountContinuationHost: Send + Sync + 'static {
     /// `first_free` is the account that frees first, with the second it does.
     fn notify_all_full(&self, agent: &str, first_free: Option<(&AgentAccount, Number)>);
     fn on_waiting(&self, session: &LimitedSession);
+    /// Whole seconds since 1970.
     fn now_seconds(&self) -> Number;
 }
 
@@ -133,13 +135,13 @@ impl Inner {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn report(&self, what: &str, error: &AnyError) -> ContinuationOutcome {
+    fn report(&self, what: &str, error: &AccountError) -> ContinuationOutcome {
         tracing::warn!("[ACCOUNTS] {what}: {error}");
         let details = ChokepointDetails {
             tags: [("stage".to_owned(), "continuation".to_owned())].into(),
             ..ChokepointDetails::default()
         };
-        self.reports.failures.report(&caught_of(&**error), details);
+        self.reports.failures.report(&caught_of(error), details);
         ContinuationOutcome::Ignored
     }
 
@@ -149,25 +151,25 @@ impl Inner {
         is_first.then(|| InFlight(Arc::clone(self), session.session_id.clone()))
     }
 
-    fn account_of(&self, session: &LimitedSession) -> Result<Option<AgentAccount>, AnyError> {
+    fn account_of(&self, session: &LimitedSession) -> Result<Option<AgentAccount>, AccountError> {
         let ordered = self.host.ordered(&session.agent)?;
         let listed = ordered
             .into_iter()
             .find(|account| account.id == session.account_id);
         match listed {
             Some(account) => Ok(Some(account)),
-            None => self.host.account_by_id(&session.account_id),
+            None => Ok(self.host.account_by_id(&session.account_id)?),
         }
     }
 
-    fn waiting_prompt(&self, session_id: &str) -> Option<String> {
+    fn waiting_prompt(&self, session_id: &str) -> String {
         let waiting = self.state().waiting.get(session_id).cloned();
         // One that waits with no prompt goes on with the plain one.
         let prompt = waiting.and_then(|waiting| waiting.prompt);
-        Some(prompt.unwrap_or_else(|| CONTINUE_PROMPT.to_owned()))
+        prompt.unwrap_or_else(|| CONTINUE_PROMPT.to_owned())
     }
 
-    fn after_turn_failure(&self, session_id: &str, detail: &str) -> Result<Next, AnyError> {
+    fn after_turn_failure(&self, session_id: &str, detail: &str) -> Result<Next, AccountError> {
         let session = self.host.find_task_session(session_id);
         if let Some(session) = &session
             && self.host.is_plan_refusal(&session.agent, detail)
@@ -178,7 +180,7 @@ impl Inner {
             }
             return Ok(Next::DecideRefused(
                 session.clone(),
-                self.waiting_prompt(session_id),
+                Some(self.waiting_prompt(session_id)),
             ));
         }
         if !self.host.read_config().auto_switch_at_limit {
@@ -188,18 +190,20 @@ impl Inner {
             self.host.can_continue(&session.agent) && self.host.is_usage_limit_failure(&session.agent, detail)
         });
         Ok(limited.map_or(Next::Ignore, |session| {
-            Next::Decide(session, self.waiting_prompt(session_id))
+            Next::Decide(session, Some(self.waiting_prompt(session_id)))
         }))
     }
 
-    fn after_start(&self, session_id: &str) -> Result<Next, AnyError> {
+    fn after_start(&self, session_id: &str) -> Result<Next, AccountError> {
         if self.state().start_checked.contains(session_id) {
             return Ok(Next::Ignore);
         }
         let Some(session) = self.host.find_task_session(session_id) else {
             return Ok(Next::Ignore);
         };
-        if !self.state().start_checked.insert(session_id.to_owned())
+        // On its own, so that the state is not locked while the host is asked.
+        let is_first = self.state().start_checked.insert(session_id.to_owned());
+        if !is_first
             || !self.host.read_config().auto_switch_at_limit
             || !session.resuming
             || !self.host.can_continue(&session.agent)
@@ -222,7 +226,7 @@ impl Inner {
     }
 
     /// Starts what an event asks for. It goes on whether or not the answer is waited for.
-    fn go_on(self: &Arc<Self>, next: Result<Next, AnyError>) -> Later<ContinuationOutcome> {
+    fn go_on(self: &Arc<Self>, next: Result<Next, AccountError>) -> Later<ContinuationOutcome> {
         let next = next.unwrap_or_else(|error| {
             self.report(
                 "Could not check a session for its usage limit or a refused account",
@@ -276,7 +280,7 @@ impl Inner {
         session: &LimitedSession,
         account: &AgentAccount,
         prompt: Option<&str>,
-    ) -> Result<bool, AnyError> {
+    ) -> Result<bool, AccountError> {
         let prompt = prompt.map(str::to_owned);
         let continued = self
             .host
@@ -293,7 +297,7 @@ impl Inner {
         &self,
         session: &LimitedSession,
         account_id: &str,
-    ) -> Result<Option<AgentAccount>, AnyError> {
+    ) -> Result<Option<AgentAccount>, AccountError> {
         self.host.read_usage_now(account_id).await?;
         let ordered = self.host.ordered(&session.agent)?;
         let fresh = ordered.into_iter().find(|account| account.id == account_id);
@@ -305,7 +309,7 @@ impl Inner {
         &self,
         session: &LimitedSession,
         prompt: Option<String>,
-    ) -> Result<ContinuationOutcome, AnyError> {
+    ) -> Result<ContinuationOutcome, AccountError> {
         let own = self.account_of(session)?;
         if let Some(own) = &own
             && self.is_waiting(session)
@@ -363,7 +367,7 @@ impl Inner {
         &self,
         session: &LimitedSession,
         prompt: Option<String>,
-    ) -> Result<ContinuationOutcome, AnyError> {
+    ) -> Result<ContinuationOutcome, AccountError> {
         let others = self.host.ordered(&session.agent)?;
         if others.iter().all(|account| account.id == session.account_id) {
             return Ok(ContinuationOutcome::Ignored);
@@ -414,7 +418,7 @@ impl Inner {
         Ok(ContinuationOutcome::Waiting)
     }
 
-    async fn recheck(self: &Arc<Self>) -> Result<(), AnyError> {
+    async fn recheck(self: &Arc<Self>) -> Result<(), AccountError> {
         let waiting: Vec<Waiting> = self.state().waiting.values().cloned().collect();
         for Waiting {
             session,
@@ -488,7 +492,7 @@ impl AccountContinuation {
 
     /// Goes on with the sessions that wait, when an account has room again. That goes on whether or not the
     /// answer is waited for, which is an error when the accounts cannot be read.
-    pub fn recheck(&self) -> Later<Result<(), AnyError>> {
+    pub fn recheck(&self) -> Later<Result<(), AccountError>> {
         let inner = Arc::clone(&self.0);
         begin_at_once(&self.0.runtime, async move { inner.recheck().await })
     }

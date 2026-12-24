@@ -31,7 +31,7 @@ async function runFollower(steps: Step[]): Promise<unknown[]> {
     followsOrderMode: (agent) => !ownOrder.includes(agent),
     sessionsCanMove: (agent) => !stays.includes(agent),
     ordered: (agent) => outside.now('ordered', [agent], () => ordered[agent] ?? []),
-    request: (agent, accountId) => outside.later('request', [agent, accountId], () => ({ ...moves })),
+    request: (agent, accountId) => { outside.check('requestAtOnce'); return outside.later('request', [agent, accountId], () => ({ ...moves })); },
     cancelFollowing: (agent) => { outside.told.push(['cancelFollowing', agent]); },
     notifyFollowing: (agent, row) => { outside.told.push(['following', agent, row.id]); },
     reportFailure: (error) => { outside.told.push(['reported', (error as Error).message]); },
@@ -74,6 +74,8 @@ const byHand: Step[][] = [
   [FIRST, { moves: { moved: 0, pending: 0, failed: 2 } }, EVALUATE],
   [FIRST, { moves: { moved: 0, pending: 1, failed: 0 } }, { fail: 'request' }, EVALUATE, EVALUATE, SECOND, EVALUATE],
   [{ fail: 'agents' }, EVALUATE, FIRST, { fail: 'ordered' }, EVALUATE, EVALUATE],
+  // The mover cannot read the accounts, and says so before it answers.
+  [FIRST, { fail: 'requestAtOnce' }, EVALUATE, EVALUATE, SECOND, EVALUATE],
 ];
 
 function makeUp(choices: Choices): [Step[]] {

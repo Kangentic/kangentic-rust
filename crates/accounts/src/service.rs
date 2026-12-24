@@ -2,8 +2,12 @@
 //! session starts on.
 //!
 //! The original runs on one thread, so nothing changes between two waits of a method. Here each such stretch is
-//! one turn, and a method of the service takes its turn before it runs. A turn is held while the host is called,
-//! and the host may call back on the same thread. So whoever calls the service holds no lock the host takes.
+//! one turn, and a method that reads or changes the accounts takes its turn before it runs. Those that only ask an
+//! adapter or the disk take none. A turn is held while the host is called, and the host may call back on the same
+//! thread. So whoever calls the service holds no lock the host takes.
+//!
+//! The rows and the small files of a home are read in place, on the thread that has the turn. The original does the
+//! same, and a turn that went to another thread for each would let others in where the original lets nobody.
 
 mod cards;
 mod identity;
@@ -13,6 +17,7 @@ mod spawn;
 mod usage;
 
 use std::collections::{HashMap, HashSet};
+use std::error::Error;
 use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -41,6 +46,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
 use crate::background::begin_at_once;
+use crate::error::AccountError;
 use crate::folder::{
     AccountFolderProblemCode, AccountFolderReport, FolderDisk, FolderError, KnownHomes, ProvisionInput,
     accounts_root_of,
@@ -214,6 +220,21 @@ async fn after_caller() {
     tokio::task::yield_now().await;
 }
 
+/// Waits for an answer of the host, and lets the caller go on first when it is there at once.
+async fn host_answer<Answer>(mut answer: Later<Answer>) -> Answer {
+    let mut has_waited = false;
+    let answer = std::future::poll_fn(|context| {
+        let polled = answer.as_mut().poll(context);
+        has_waited |= polled.is_pending();
+        polled
+    })
+    .await;
+    if !has_waited {
+        after_caller().await;
+    }
+    answer
+}
+
 impl Inner {
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -236,21 +257,21 @@ impl Inner {
     fn rows<Answer>(
         &self,
         work: impl FnOnce(&AgentAccountRepository<'_>) -> Result<Answer, RepositoryError>,
-    ) -> Result<Answer, AnyError> {
+    ) -> Result<Answer, AccountError> {
         let (mut work, mut answer) = (Some(work), None);
         self.host.with_accounts(&mut |rows| {
             if let Some(work) = work.take() {
                 answer = Some(work(rows));
             }
         });
-        Ok(answer.ok_or("The accounts were not handed over")??)
+        Ok(answer.ok_or(AccountError::NoRows)??)
     }
 
-    fn account(&self, account_id: &str) -> Result<Option<AgentAccount>, AnyError> {
+    fn account(&self, account_id: &str) -> Result<Option<AgentAccount>, AccountError> {
         self.rows(|rows| rows.get_by_id(account_id))
     }
 
-    fn accounts_of(&self, agent: &str) -> Result<Vec<AgentAccount>, AnyError> {
+    fn accounts_of(&self, agent: &str) -> Result<Vec<AgentAccount>, AccountError> {
         self.rows(|rows| rows.list_for_agent(agent))
     }
 
@@ -273,7 +294,7 @@ impl Inner {
         self.host.config().order_mode == AgentAccountOrderMode::Automatic
     }
 
-    fn ordered(&self, agent: &str) -> Result<Vec<AgentAccount>, AnyError> {
+    fn ordered(&self, agent: &str) -> Result<Vec<AgentAccount>, AccountError> {
         let accounts = self.listed_for(agent)?;
         if !self.is_automatic() || !self.follows_order_mode(agent) {
             return Ok(accounts);
@@ -300,19 +321,19 @@ impl Inner {
         Ok(sorted)
     }
 
-    fn listed_for(&self, agent: &str) -> Result<Vec<AgentAccount>, AnyError> {
+    fn listed_for(&self, agent: &str) -> Result<Vec<AgentAccount>, AccountError> {
         let mut accounts = self.accounts_of(agent)?;
         accounts.retain(|account| !is_hidden_account(account));
         Ok(accounts)
     }
 
     /// The row of the login the user's own terminal has.
-    fn own_login_row(&self, agent: &str) -> Result<Option<AgentAccount>, AnyError> {
+    fn own_login_row(&self, agent: &str) -> Result<Option<AgentAccount>, AccountError> {
         let mut accounts = self.accounts_of(agent)?.into_iter();
         Ok(accounts.find(|account| account.kind == AgentAccountKind::Default))
     }
 
-    fn reveal_if_hidden(&self, account: &AgentAccount, why: &str) -> Result<(), AnyError> {
+    fn reveal_if_hidden(&self, account: &AgentAccount, why: &str) -> Result<(), AccountError> {
         if is_hidden_account(account) {
             self.rows(|rows| rows.reveal(&account.id))?;
             let agent = &account.agent;
@@ -321,7 +342,7 @@ impl Inner {
         Ok(())
     }
 
-    fn reveal_own_login_when_alone(&self, agent: &str) -> Result<(), AnyError> {
+    fn reveal_own_login_when_alone(&self, agent: &str) -> Result<(), AccountError> {
         if self.listed_for(agent)?.is_empty()
             && let Some(own) = self.own_login_row(agent)?
         {
@@ -336,7 +357,7 @@ impl Inner {
     }
 
     /// Makes the first free numbered folder.
-    fn reserve_folder(&self, agent: &str) -> Result<String, AnyError> {
+    fn reserve_folder(&self, agent: &str) -> Result<String, AccountError> {
         let base = self.folders_of(agent);
         self.host.disk().create_directories(&base)?;
         let mut index = 2;
@@ -350,7 +371,7 @@ impl Inner {
         }
     }
 
-    fn ensure_default_account(&self, agent: &str) -> Result<Option<AgentAccount>, AnyError> {
+    fn ensure_default_account(&self, agent: &str) -> Result<Option<AgentAccount>, AccountError> {
         if self.support(agent).is_none() {
             return Ok(None);
         }
@@ -362,7 +383,7 @@ impl Inner {
     }
 
     /// Brings the account's folder in step with the home. False when no session may run in it.
-    async fn refresh_folder(&self, account: &AgentAccount) -> Result<bool, AnyError> {
+    async fn refresh_folder(&self, account: &AgentAccount) -> Result<bool, AccountError> {
         let support = self.support(&account.agent);
         let (Some(AgentAccountSupport::Folder(support)), Some(folder)) =
             (support.as_deref(), filled(account.folder_path.as_deref()))
@@ -451,9 +472,9 @@ impl Inner {
         problem: AccountProblem,
         agent: &str,
         facts: AccountProblemFacts,
-        error: &AnyError,
+        error: &(dyn Error + 'static),
     ) {
-        let caught = caught_of(&**error);
+        let caught = caught_of(error);
         self.reports
             .problem(problem, agent, facts, Some(&caught), &Tags::new());
     }
@@ -475,14 +496,13 @@ impl Inner {
 
     /// False when nothing says.
     async fn uses_remote_target(&self, agent: &str, known_cli_path: Option<&str>) -> bool {
-        self.host
-            .uses_remote_target(agent, known_cli_path)
+        host_answer(self.host.uses_remote_target(agent, known_cli_path))
             .await
             .unwrap_or(false)
     }
 
-    async fn cli_path(&self, agent: &str) -> Result<Option<String>, AnyError> {
-        let path = self.host.cli_path(agent).await?;
+    async fn cli_path(&self, agent: &str) -> Result<Option<String>, AccountError> {
+        let path = host_answer(self.host.cli_path(agent)).await?;
         Ok(path.filter(|path| !path.is_empty()))
     }
 
@@ -545,17 +565,17 @@ impl Inner {
     }
 
     async fn add_cli_version(&self, tags: &mut Tags, agent: &str) {
-        let version = self.host.cli_version(agent).await.unwrap_or(None);
+        let version = host_answer(self.host.cli_version(agent)).await.unwrap_or(None);
         let version = cli_version_tag(version.as_deref()).to_owned();
         tags.insert("agent_cli_version".to_owned(), version);
     }
 
-    fn remove(&self, account_id: &str) -> Result<bool, AnyError> {
+    fn remove(&self, account_id: &str) -> Result<bool, AccountError> {
         let Some(account) = self.account(account_id)? else {
             return Ok(false);
         };
         if account.kind == AgentAccountKind::Default {
-            let is_alone = || -> Result<bool, AnyError> {
+            let is_alone = || -> Result<bool, AccountError> {
                 let listed = self.listed_for(&account.agent)?;
                 Ok(!listed.iter().any(|other| other.id != account_id))
             };
@@ -578,7 +598,7 @@ impl Inner {
         Ok(true)
     }
 
-    fn reorder(&self, agent: &str, ordered_ids: &[String]) -> Result<(), AnyError> {
+    fn reorder(&self, agent: &str, ordered_ids: &[String]) -> Result<(), AccountError> {
         self.rows(|rows| rows.reorder(agent, ordered_ids))?;
         let config = self.host.config();
         if self.follows_order_mode(agent) && config.order_mode != AgentAccountOrderMode::Manual {
@@ -593,7 +613,7 @@ impl Inner {
         Ok(())
     }
 
-    fn switch_to(&self, account_id: &str) -> Result<bool, AnyError> {
+    fn switch_to(&self, account_id: &str) -> Result<bool, AccountError> {
         let account = self.account(account_id)?;
         let Some(account) =
             account.filter(|account| !is_hidden_account(account) && has_room(account, self.now_seconds()))
@@ -614,7 +634,7 @@ impl Inner {
         Ok(true)
     }
 
-    fn note_session_not_signed_in(&self, account_id: &str) -> Result<(), AnyError> {
+    fn note_session_not_signed_in(&self, account_id: &str) -> Result<(), AccountError> {
         let account = self.account(account_id)?.filter(|account| {
             account.kind == AgentAccountKind::Folder && account.status == AgentAccountStatus::Ok
         });
@@ -638,7 +658,7 @@ impl Inner {
         &self,
         agent: &str,
         account_id: Option<&str>,
-    ) -> Result<Vec<Option<Environment>>, AnyError> {
+    ) -> Result<Vec<Option<Environment>>, AccountError> {
         let Some(support) = self.support(agent) else {
             return Ok(vec![None]);
         };
@@ -716,7 +736,7 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails. That holds for every method here that can fail and says no more.
-    pub fn ordered(&self, agent: &str) -> Result<Vec<AgentAccount>, AnyError> {
+    pub fn ordered(&self, agent: &str) -> Result<Vec<AgentAccount>, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.ordered(agent)
     }
@@ -739,14 +759,14 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn ensure_default_account(&self, agent: &str) -> Result<Option<AgentAccount>, AnyError> {
+    pub fn ensure_default_account(&self, agent: &str) -> Result<Option<AgentAccount>, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.ensure_default_account(agent)
     }
 
     /// Brings the account's folder in step with the home. False when no session may run in it.
     #[must_use]
-    pub fn refresh_folder(&self, account: AgentAccount) -> Later<Result<bool, AnyError>> {
+    pub fn refresh_folder(&self, account: AgentAccount) -> Later<Result<bool, AccountError>> {
         self.start(|inner| async move { inner.refresh_folder(&account).await })
     }
 
@@ -766,7 +786,7 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn note_session_not_signed_in(&self, account_id: &str) -> Result<(), AnyError> {
+    pub fn note_session_not_signed_in(&self, account_id: &str) -> Result<(), AccountError> {
         let _turn = self.0.turn.lock();
         self.0.note_session_not_signed_in(account_id)
     }
@@ -776,14 +796,14 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn note_plan_refused(&self, account_id: &str, raw_code: &str) -> Result<(), AnyError> {
+    pub fn note_plan_refused(&self, account_id: &str, raw_code: &str) -> Result<(), AccountError> {
         let _turn = self.0.turn.lock();
         self.0.note_plan_refused(account_id, raw_code)
     }
 
     /// Asks the provider whether it takes the account. Callers that ask meanwhile get the same answer.
     #[must_use]
-    pub fn check_plan(&self, account_id: &str) -> Later<Result<PlanOutcome, AnyError>> {
+    pub fn check_plan(&self, account_id: &str) -> Later<Result<PlanOutcome, AccountError>> {
         let account_id = account_id.to_owned();
         self.start(|inner| async move { Ok(inner.check_plan(&account_id).await?) })
     }
@@ -795,7 +815,7 @@ impl AccountService {
         &self,
         account_id: &str,
         cause: DoubtCause,
-    ) -> Later<Result<(), AnyError>> {
+    ) -> Later<Result<(), AccountError>> {
         let account_id = account_id.to_owned();
         self.start(|inner| async move { inner.doubt_check(&account_id, cause).await.map(drop) })
     }
@@ -821,19 +841,19 @@ impl AccountService {
     /// What the settings page lists. The first time in a run it has the cards of the last one, and a change follows
     /// once this run looked for each CLI.
     #[must_use]
-    pub fn list_for_tab(&self) -> Later<Result<AgentAccountsList, AnyError>> {
+    pub fn list_for_tab(&self) -> Later<Result<AgentAccountsList, AccountError>> {
         self.start(|inner| async move { inner.list_for_tab().await })
     }
 
     /// One card for each agent whose CLI is there.
     #[must_use]
-    pub fn cards(&self) -> Later<Result<Vec<kangentic_shared_types::AgentAccountsCard>, AnyError>> {
+    pub fn cards(&self) -> Later<Result<Vec<kangentic_shared_types::AgentAccountsCard>, AccountError>> {
         self.start(|inner| async move { inner.cards().await })
     }
 
     /// Asks the CLI who is signed in to the account, and keeps the list in step with the answer.
     #[must_use]
-    pub fn refresh_identity(&self, account_id: &str) -> Later<Result<Option<AgentAccount>, AnyError>> {
+    pub fn refresh_identity(&self, account_id: &str) -> Later<Result<Option<AgentAccount>, AccountError>> {
         let account_id = account_id.to_owned();
         self.start(|inner| async move { inner.refresh_identity(&account_id).await })
     }
@@ -841,7 +861,7 @@ impl AccountService {
     /// Reads from its files who is signed in to the account's home. The CLI runs only when that is somebody else
     /// than the list has.
     #[must_use]
-    pub fn check_home_identity(&self, account_id: &str) -> Later<Result<(), AnyError>> {
+    pub fn check_home_identity(&self, account_id: &str) -> Later<Result<(), AccountError>> {
         let account_id = account_id.to_owned();
         self.start(|inner| async move { inner.check_home_identity(&account_id).await })
     }
@@ -850,14 +870,14 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn reconcile_duplicate_logins(&self, agent: &str) -> Result<bool, AnyError> {
+    pub fn reconcile_duplicate_logins(&self, agent: &str) -> Result<bool, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.reconcile_duplicate_logins(agent)
     }
 
     /// Reads the usage of an account no session runs on. False when nothing was read.
     #[must_use]
-    pub fn refresh_usage(&self, account_id: &str) -> Later<Result<bool, AnyError>> {
+    pub fn refresh_usage(&self, account_id: &str) -> Later<Result<bool, AccountError>> {
         let account_id = account_id.to_owned();
         self.start(|inner| async move { inner.refresh_usage(&account_id).await })
     }
@@ -866,14 +886,17 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn record_usage(&self, windows: &[RateLimitWindow]) -> Result<Vec<String>, AnyError> {
+    pub fn record_usage(&self, windows: &[RateLimitWindow]) -> Result<Vec<String>, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.record_usage(windows)
     }
 
     /// What signs in to the account. `None` when nothing can.
     #[must_use]
-    pub fn login_command(&self, account_id: &str) -> Later<Result<Option<AccountLoginCommand>, AnyError>> {
+    pub fn login_command(
+        &self,
+        account_id: &str,
+    ) -> Later<Result<Option<AccountLoginCommand>, AccountError>> {
         let account_id = account_id.to_owned();
         self.start(|inner| async move { inner.login_command(&account_id).await })
     }
@@ -881,14 +904,14 @@ impl AccountService {
     /// Adds an account with a folder of its own, which waits for its sign-in. `None` for an agent whose accounts
     /// are not folders.
     #[must_use]
-    pub fn create_folder_account(&self, agent: &str) -> Later<Result<Option<AgentAccount>, AnyError>> {
+    pub fn create_folder_account(&self, agent: &str) -> Later<Result<Option<AgentAccount>, AccountError>> {
         let agent = agent.to_owned();
         self.start(|inner| async move { inner.create_folder_account(&agent).await })
     }
 
     /// Says what a sign-in that ended means for the list.
     #[must_use]
-    pub fn complete_login(&self, account_id: &str) -> Later<Result<SignInEnd, AnyError>> {
+    pub fn complete_login(&self, account_id: &str) -> Later<Result<SignInEnd, AccountError>> {
         let account_id = account_id.to_owned();
         self.start(|inner| async move { inner.complete_login(&account_id).await })
     }
@@ -901,7 +924,7 @@ impl AccountService {
         &self,
         agent: &str,
         key_file_path: &str,
-    ) -> Result<Result<AgentAccount, AddKeyFileRefusal>, AnyError> {
+    ) -> Result<Result<AgentAccount, AddKeyFileRefusal>, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.add_key_file_account(agent, key_file_path)
     }
@@ -911,16 +934,17 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn remove(&self, account_id: &str) -> Result<bool, AnyError> {
+    pub fn remove(&self, account_id: &str) -> Result<bool, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.remove(account_id)
     }
 
-    /// Keeps the order the user dragged. From then on Order is Manual.
+    /// Keeps the order the user dragged. From then on Order is Manual, unless the agent's usage is not read and so
+    /// Automatic order never placed its accounts.
     ///
     /// # Errors
     /// When the database fails.
-    pub fn reorder(&self, agent: &str, ordered_ids: &[String]) -> Result<(), AnyError> {
+    pub fn reorder(&self, agent: &str, ordered_ids: &[String]) -> Result<(), AccountError> {
         let _turn = self.0.turn.lock();
         self.0.reorder(agent, ordered_ids)
     }
@@ -929,7 +953,7 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn clear_picks(&self) -> Result<bool, AnyError> {
+    pub fn clear_picks(&self) -> Result<bool, AccountError> {
         let _turn = self.0.turn.lock();
         let dropped = self.0.rows(|rows| rows.clear_all_picks())?;
         if dropped {
@@ -942,7 +966,7 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn switch_to(&self, account_id: &str) -> Result<bool, AnyError> {
+    pub fn switch_to(&self, account_id: &str) -> Result<bool, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.switch_to(account_id)
     }
@@ -955,7 +979,7 @@ impl AccountService {
         &self,
         agent: &str,
         account_id: Option<&str>,
-    ) -> Result<Vec<Option<IndexMap<String, String>>>, AnyError> {
+    ) -> Result<Vec<Option<IndexMap<String, String>>>, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.envs_for_background_stop(agent, account_id)
     }
@@ -965,7 +989,7 @@ impl AccountService {
     pub fn resolve_for_spawn(
         &self,
         request: SpawnRequest,
-    ) -> Later<Result<Option<ResolvedAccount>, AnyError>> {
+    ) -> Later<Result<Option<ResolvedAccount>, AccountError>> {
         self.start(|inner| async move { inner.resolve_for_spawn(&request).await })
     }
 }

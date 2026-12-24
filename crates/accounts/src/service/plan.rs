@@ -6,7 +6,7 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use jiff::Timestamp;
 use kangentic_agent_common::SharedAnswer;
-use kangentic_agent_launch::accounts::{AgentAccountSupport, AnyError, PlanCheck};
+use kangentic_agent_launch::accounts::{AgentAccountSupport, PlanCheck};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_shared_domain::agent::is_hidden_account;
@@ -15,6 +15,7 @@ use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus}
 use serde_json::json;
 
 use super::{Inner, after_caller, facts};
+use crate::error::AccountError;
 use crate::identity::filled;
 use crate::report::{AccountProblem, caught_of};
 use crate::words::words;
@@ -58,7 +59,7 @@ impl Inner {
         self: &Arc<Self>,
         account_id: &str,
         raw_code: &str,
-    ) -> Result<(), AnyError> {
+    ) -> Result<(), AccountError> {
         let code = js::trim(raw_code);
         let account = self.account(account_id)?;
         let Some(account) = account.filter(|account| account.kind != AgentAccountKind::KeyFile) else {
@@ -97,7 +98,7 @@ impl Inner {
                 let outcome = inner.run_plan_check(&id).await;
                 after_caller().await;
                 inner.state().plan_checks.remove(&id);
-                outcome.map_err(|error| caught_of(&*error))
+                outcome.map_err(|error| caught_of(&error))
             })
             .shared();
         let mut state = self.state();
@@ -105,7 +106,7 @@ impl Inner {
         check
     }
 
-    async fn run_plan_check(&self, account_id: &str) -> Result<PlanOutcome, AnyError> {
+    async fn run_plan_check(&self, account_id: &str) -> Result<PlanOutcome, AccountError> {
         let Some(account) = self.account(account_id)? else {
             return Ok(PlanOutcome::Refused);
         };
@@ -138,7 +139,8 @@ impl Inner {
             });
         };
 
-        if let PlanCheck::Refused { text } = check_plan(&cli_path, account.folder_path.as_deref()).await? {
+        let checked = check_plan(&cli_path, account.folder_path.as_deref()).await;
+        if let PlanCheck::Refused { text } = checked.map_err(|error| AccountError::Outside(error.into()))? {
             if self.apply_refusal(account_id, text.as_deref())? {
                 tracing::warn!(
                     "[ACCOUNTS] A check turn found account {account_id} refused; it takes no session until one is answered"
@@ -168,13 +170,14 @@ impl Inner {
     }
 
     /// Marks the account. True when it was not marked before.
-    fn apply_refusal(&self, account_id: &str, text: Option<&str>) -> Result<bool, AnyError> {
+    fn apply_refusal(&self, account_id: &str, text: Option<&str>) -> Result<bool, AccountError> {
         let is_new = !self.account(account_id)?.as_ref().is_some_and(is_refused);
         #[expect(
             clippy::cast_possible_truncation,
             reason = "whole milliseconds, as a Date keeps them"
         )]
-        let now = Timestamp::from_millisecond(self.host.now_ms().get() as i64)?;
+        let now = Timestamp::from_millisecond(self.host.now_ms().get() as i64);
+        let now = now.map_err(|error| AccountError::Outside(error.into()))?;
         self.rows(|rows| rows.set_refusal(account_id, &js::to_iso_string(now), text))?;
         self.changed();
         if is_new && let Err(error) = self.host.on_refused(account_id) {
@@ -190,7 +193,7 @@ impl Inner {
         self: &Arc<Self>,
         account_id: &str,
         cause: DoubtCause,
-    ) -> Result<DoubtCheckOutcome, AnyError> {
+    ) -> Result<DoubtCheckOutcome, AccountError> {
         let account = self.account(account_id)?;
         if account.is_none_or(|account| is_refused(&account) || account.kind == AgentAccountKind::KeyFile) {
             return Ok(DoubtCheckOutcome::SkippedMarked);

@@ -24,7 +24,7 @@ type Step =
   | { hold: string }
   | { release: string }
   | { fail: string }
-  | { session: string; is: Partial<{ point: SafePoint; draft: boolean; handled: boolean; restarts: RestartOutcome; running: boolean }> };
+  | { session: string; is: Partial<{ point: SafePoint; draft: boolean; handled: boolean; restarts: RestartOutcome; running: boolean; accountId: string }> };
 
 interface Sample extends RunningSession {
   point?: SafePoint;
@@ -54,7 +54,7 @@ async function runMover(accounts: AgentAccount[], samples: Sample[], steps: Step
     const mover = new SessionAccountMover({
       listRunning: (agent) => [...sessions.values()].filter((sample) => sample.agent === agent && sample.running !== false).map(running),
       findRunning: (sessionId) => { const sample = found(sessionId); return sample ? running(sample) : null; },
-      accountsOf: (agent) => accounts.filter((row) => row.agent === agent),
+      accountsOf: (agent) => { outside.check('accountsOf'); return accounts.filter((row) => row.agent === agent); },
       isHandledElsewhere: (sessionId) => sessions.get(sessionId)?.handled ?? false,
       safePoint: (sessionId) => outside.later('safePoint', [sessionId], () => { const point = sessions.get(sessionId)?.point; return point === undefined ? 'idle' : point; }),
       hasDraft: (sessionId) => outside.later('hasDraft', [sessionId], () => sessions.get(sessionId)?.draft ?? false),
@@ -136,6 +136,12 @@ const byHand: Array<[Sample[], Step[]]> = [
   [[sample('a', 'one', { point: null })], [{ request: 'two' }, { fail: 'safePoint' }, { check: 'a' }]],
   [[sample('a', 'one'), sample('b', 'one', { restarts: 'failed' }), sample('c', 'one', { kind: 'workflow' })], [{ fail: 'restartOn' }, { request: 'two' }]],
   [[sample('a', 'one', { point: null })], [{ request: 'two' }, { hold: 'safePoint' }, { check: 'a' }, { check: 'a' }, { check: 'a' }, { release: 'safePoint' }, { release: 'safePoint' }, { release: 'safePoint' }]],
+  // The accounts cannot be read: when it is asked, when a session is looked at, and when it asks again after a restart.
+  [[sample('a', 'one')], [{ fail: 'accountsOf' }, { request: 'two' }]],
+  [[sample('a', 'one', { point: null })], [{ request: 'two' }, { fail: 'accountsOf' }, { check: 'a' }, { check: 'a' }]],
+  [[sample('a', 'one')], [{ hold: 'restartOn' }, { request: 'two' }, { request: 'three' }, { fail: 'accountsOf' }, { release: 'restartOn' }, { release: 'restartOn' }]],
+  // It got to its account another way before it was looked at.
+  [[sample('a', 'one', { point: null })], [{ request: 'two' }, { session: 'a', is: { accountId: 'two', point: 'idle' } }, { check: 'a' }]],
 ];
 
 const CALLS = ['safePoint', 'hasDraft', 'restartOn'] as const;

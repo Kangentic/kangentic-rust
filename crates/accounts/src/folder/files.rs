@@ -17,6 +17,7 @@ use crate::home_record::{
     EntryRecord, account_own_parts, count_replaced, file_parts, hash_parts, whole_file_hash,
     whole_file_json_hash,
 };
+use crate::json;
 
 /// The source a derived file is written under when its entry names none.
 const STATE_WRITE_SOURCE: &str = "agent_account_state";
@@ -30,10 +31,6 @@ struct JsonFile {
     /// It holds an object with something in it. An empty file may be one that is being written.
     answered: bool,
     missing: bool,
-}
-
-fn parse_object(text: &str) -> Option<JsonRecord> {
-    serde_json::from_str(text).ok()
 }
 
 impl FolderHost {
@@ -69,7 +66,7 @@ impl FolderHost {
         if js::trim(&text).is_empty() {
             return JsonFile::default();
         }
-        let parsed = parse.map_or_else(|| parse_object(&text), |parse| parse(&text));
+        let parsed = parse.map_or_else(|| json::parse(&text), |parse| parse(&text));
         match parsed {
             Some(value) => JsonFile {
                 answered: !value.is_empty(),

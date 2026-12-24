@@ -20,6 +20,7 @@ import { registerMoveController, releaseMoveController } from '../../../../src/m
 import { registerResumeController, releaseResumeController } from '../../../../src/main/ipc/handlers/session-resume-controllers';
 import { forgetPlanApprovalSpawn, setPlanApprovalModeResolver, spawnedSessionFor } from '../../../../src/main/plan-approval/plan-approval-spawns';
 import type { SessionManager } from '../../../../src/main/pty/session-manager';
+import { retrievalClient } from '../../../../src/main/retrieval/retrieval-client';
 import { resetHostFileSyncState } from '../../../../src/main/remote/host-file-sync';
 import { createRemoteLaunchResolver, setRemoteLaunchResolver, type RemoteLaunchResolverDeps } from '../../../../src/main/remote/remote-launch';
 import { setShuttingDown } from '../../../../src/main/shutdown-state';
@@ -91,6 +92,8 @@ type Step =
   | { hold: string }
   | { release: string }
   | { fail: string }
+  /** No folder can be made from now on. */
+  | { noFolders: true }
   | { shutdown: true };
 
 type Plain = Record<string, unknown>;
@@ -156,12 +159,14 @@ function sorted(value: unknown): unknown {
 
 /**
  * A failed start gives the host its files back in the background and reports the failure, and nothing waits for one
- * of the two before the other. So the report comes first here, whichever the engine of the day ran first.
+ * of the two before the other. So the report comes first here, whichever the engine of the day ran first. A pass asks
+ * git for a recap in steps, and the first that names the base comes after the end of the conversation was asked for.
  */
 function lined(told: unknown[]): unknown[] {
   const list = [...told] as unknown[][];
   for (let index = 1; index < list.length; index += 1) {
-    if (list[index][0] === 'preflight' && list[index - 1][0] === 'readHostFile' && list[index - 2]?.[0] === 'release') [list[index - 1], list[index]] = [list[index], list[index - 1]];
+    if (list[index][0] === 'gitState' && list[index - 1][0] === 'tail') [list[index - 1], list[index]] = [list[index], list[index - 1]];
+    if (list[index][0] === 'preflight' && list[index - 1][0] === 'readHostFile' && ['release', 'abandon'].includes(String(list[index - 2]?.[0]))) [list[index - 1], list[index]] = [list[index], list[index - 1]];
   }
   return list;
 }
@@ -188,8 +193,8 @@ function adapterOf(agent: Agent, facts: () => World, outside: Outside): AgentAda
     }),
     ensureTrust: (folder: string) => outside.later('trust', [name, folder], () => undefined),
     ...(agent.createsId ? {
-      createSessionId: (cliPath: string, folder: string, _place?: unknown, target?: { url: string }, launch?: unknown) =>
-        outside.later('createId', [name, cliPath, folder, target?.url ?? null, launch === undefined ? null : sorted(launch)], () => ({ agentSessionId: `new-${name}-talk`, outcome: 'ok' })),
+      createSessionId: (cliPath: string, folder: string, place?: { kind: string } | null, target?: { url: string }, launch?: unknown) =>
+        outside.later('createId', [name, cliPath, folder, place?.kind ?? null, target?.url ?? null, launch === undefined ? null : sorted(launch)], () => ({ agentSessionId: `new-${name}-talk`, outcome: 'ok' })),
     } : {}),
     abandonFreshSession: (id: string, target: { url: string }) => { outside.now('abandon', [name, id, target.url], () => undefined); },
     locateSessionHistoryFile: (id: string, folder: string) => outside.later('locate', [name, id, folder], () => `/home/dev/${id}.jsonl`),
@@ -235,7 +240,7 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
   const adapters = facts.agents.map((agent) => adapterOf(agent, known, outside));
   const real = {
     Proxy: globalThis.Proxy, get: agentRegistry.get, bySessionType: agentRegistry.getBySessionType, projectDb: PATHS.projectDb,
-    warn: console.warn, track: UmamiClient.prototype.track, telemetry: process.env.KANGENTIC_TELEMETRY, homedir: os.homedir,
+    warn: console.warn, track: UmamiClient.prototype.track, telemetry: process.env.KANGENTIC_TELEMETRY, homedir: os.homedir, retrieval: retrievalClient.call,
   };
   os.homedir = () => '/home/dev';
   // Whether the app is packaged is all that is asked of Electron. A packaged app logs no times.
@@ -251,8 +256,9 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
     if (['unknown_agent', 'cli_not_found'].includes(String((props as { reason?: string } | undefined)?.reason))) outside.told.push(['count', name, props]);
   };
   console.warn = (...parts: unknown[]) => {
-    const failure = /^\[AGENT-LAUNCH\] stage=preflight cause=(\S+) agent=(\S+) agent_cli_version=(\S+)/.exec(String(parts[0]));
-    if (failure) outside.told.push(['preflight', ...failure.slice(1)]);
+    const line = String(parts[0]);
+    const failure = /^\[AGENT-LAUNCH\] stage=preflight cause=(\S+) agent=(\S+) agent_cli_version=(\S+)/.exec(line);
+    if (failure) outside.told.push(['preflight', ...failure.slice(1), / error_type=(\S+)/.exec(line)?.[1] ?? null, / errno=(\S+)/.exec(line)?.[1] ?? null]);
   };
   Object.assign(agentRegistry, {
     get: (name: string) => adapters.find((adapter) => adapter.name === name),
@@ -283,11 +289,29 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
     setRemoteWorktreeResolver((path) => (facts.host === null ? null : {
       worktreeOwnership: (worktree: string, owner: unknown) => outside.later('ownership', [path, worktree, owner], () => facts.hostOwner),
     } as unknown as RemoteWorktreeBackend));
-    // The commit of a branch is all that is asked of git.
+    // A pass makes the sources of its recaps itself, over the worker that reads conversations and over git.
+    retrievalClient.call = ((method: string, asked: { taskId: string; agentSessionId: string; maxChars: number }) => (method === 'summary.forTask'
+      ? outside.later('summary', [asked.taskId], () => facts.recap.summary)
+      : outside.later('tail', [asked.agentSessionId, asked.maxChars], () => facts.recap.tail))) as unknown as typeof retrievalClient.call;
+    const gitOfRecap = (directory: string, args: readonly string[]): string[] | null => {
+      const { git } = facts.recap;
+      if (git && args.includes('--abbrev-ref')) return [git.branch ?? ''];
+      if (git && args.includes('log')) return git.commits;
+      if (git && args.includes('status')) return git.changes;
+      const base = String(args.at(-1));
+      if (!git || !base.startsWith('origin/')) return null;
+      outside.told.push(['gitState', directory, base.slice('origin/'.length)]);
+      return ['c'.repeat(40)];
+    };
+    // Else the commit of a branch is all that is asked of git.
     setRemoteGitResolver((directory) => ({
-      run: (args: readonly string[]) => outside.later('branchSha', [directory, String(args.at(-1)).replace('refs/heads/', '')], () => (
-        facts.branchSha === null ? { code: 1, stdout: Buffer.from(''), stderr: '' } : { code: 0, stdout: Buffer.from(`${facts.branchSha}\n`), stderr: '' })),
+      run: async (args: readonly string[]) => {
+        const lines = gitOfRecap(directory, args);
+        return lines ? { code: 0, stdout: Buffer.from(lines.join('\n')), stderr: '' } : branchSha(directory, args);
+      },
     } as unknown as RemoteGitRunner));
+    const branchSha = (directory: string, args: readonly string[]) => outside.later('branchSha', [directory, String(args.at(-1)).replace('refs/heads/', '')], () => (
+        facts.branchSha === null ? { code: 1, stdout: Buffer.from(''), stderr: '' } : { code: 0, stdout: Buffer.from(`${facts.branchSha}\n`), stderr: '' }));
     setAccountService({
       resolveForSpawn: (...values: unknown[]) => outside.later('account', values.map((value) => (value === undefined ? 'none' : value)), () => facts.account),
       // A lookup that fails is reported and the session starts without an account. The service's own recordings cover the report.
@@ -368,6 +392,7 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
       else if ('hold' in step) outside.hold(step.hold);
       else if ('release' in step) outside.release(step.release);
       else if ('fail' in step) outside.fail(step.fail);
+      else if ('noFolders' in step) memory.folders.add = () => { throw Object.assign(new Error('EACCES: permission denied, mkdir'), { code: 'EACCES' }); };
       else setShuttingDown();
       await settle();
       const taken = outside.take();
@@ -401,6 +426,7 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
     Object.defineProperty(PATHS, 'projectDb', { value: real.projectDb, configurable: true });
     console.warn = real.warn;
     os.homedir = real.homedir;
+    retrievalClient.call = real.retrieval;
     UmamiClient.prototype.track = real.track;
     if (real.telemetry === undefined) delete process.env.KANGENTIC_TELEMETRY;
     else process.env.KANGENTIC_TELEMETRY = real.telemetry;
@@ -451,6 +477,9 @@ const crashed = { status: 'running' };
 const TREE = `${TREES}/tree`;
 const LOST = `${TREES}/lost`;
 const SSH = { kind: 'ssh', hostId: 'host-1' };
+const refused = (name: string, change: string): string => `CREATE TRIGGER ${name} BEFORE ${change} ON sessions BEGIN SELECT RAISE(ABORT, '${name}'); END;`;
+const NO_ROW = refused('no_row', 'INSERT');
+const NO_CHANGE = refused('no_change', 'UPDATE');
 const base = world();
 const agentsWith = (name: string, more: Partial<Agent>): Partial<World> => ({ agents: base.agents.map((agent) => (agent.name === name ? { ...agent, ...more } : agent)) });
 const oneTask = (more: Plain = {}, old: Plain | null = {}, laneMore: Plain = {}): string => board(lane('doing', laneMore), task('a', 'doing', more), ...(old ? [record('old', 'a', old)] : []));
@@ -541,12 +570,29 @@ const autoCases: Case[] = [
   [board(lane('doing'), task('a', 'doing'), task('b', 'doing', { position: 1 }), record('old-a', 'a', ended), record('old-b', 'b', ended)), {}, [{ hold: 'detect' }, AUTO, { set: { sessions: [{ id: 's', taskId: 'b', status: 'exited' }] } }, { release: 'detect' }]],
   [line(ended), {}, [{ fail: 'spawn' }, AUTO]],
   [line(ended), {}, [{ hold: 'spawn' }, AUTO, { release: 'spawn' }, { fail: 'spawn' }, { release: 'spawn' }, { release: 'spawn' }, { release: 'spawn' }]],
-  [line(ended).replace("'z', 'Task z', 'free', 0", "'z', 'Task z', 'free', 0"), { spawned: 'aborted' }, [AUTO]],
+  [line(ended), { spawned: 'aborted' }, [AUTO]],
   // The free task goes first, though the board lists it last, and its agent is another one.
   [board(lane('capped', { max_agents: 2 }), lane('free', { position: 1 }), task('a', 'capped'), task('z', 'free', { agent_override: 'codex' }), record('old-a', 'a', ended), record('old-z', 'z', ended)), {}, [{ fail: 'spawn' }, AUTO]],
+  // What the database and the disk refuse.
+  ...['task_moves', 'automation_runs'].map((table): Case => [[oneTask({}, null), `DROP TABLE ${table};`].join('\n'), {}, [AUTO]]),
+  [[oneTask({ workflow_id: 'flow' }, ended), 'DROP TABLE workflows;'].join('\n'), {}, [AUTO]],
+  [[oneTask({}, ended), NO_ROW].join('\n'), {}, [AUTO]],
+  [oneTask({}, ended), {}, [{ noFolders: true }, AUTO]],
+  [oneTask({}, ended), {}, [{ remove: REPO }, AUTO]],
+  [oneTask({}, { suspended_by: 'user' }), {}, [{ fail: 'placeholder' }, AUTO, AUTO]],
+  [oneTask({ worktree_path: LOST }, ended), {}, [{ fail: 'placeholder' }, AUTO]],
+  // The task no longer points at the session, or a record of it came, before its first agent.
+  ...["UPDATE tasks SET session_id = NULL WHERE id = 'b';", record('late', 'b')].map((sql): Case => [
+    board(lane('doing'), task('a', 'doing', { session_id: 'stale' }), task('b', 'doing', { position: 1, session_id: 'stale' })), {}, [{ hold: 'firstAgent' }, AUTO, { sql }, { release: 'firstAgent' }, { release: 'firstAgent' }],
+  ]),
+  [[oneTask({ worktree_path: TREE }, ended), lane('next', { position: 1 })].join('\n'), { host: 'host-1', hostOwner: 'not-ours' }, [{ hold: 'ownership' }, AUTO, { sql: "UPDATE tasks SET swimlane_id = 'next';" }, { release: 'ownership' }]],
+  [oneTask({ effort_override: 'low' }, ended, { effort_override: 'high' }), {}, [AUTO]],
 ];
 
 const turns = { total_input_tokens: 50, total_output_tokens: 5, total_cost_usd: 0.1 };
+const gone = { transcript_path: '/home/dev/gone.jsonl', ...turns, suspended_at: '2026-02-02T00:00:00.000Z' };
+const recap = { summary: 'It was half done.', tail: 'User: go on', git: { branch: 'x', commits: ['abc One'], changes: ['M a.ts'] } };
+const provesGone = agentsWith('claude', { gone: true });
 const resumeCases: Case[] = [
   [oneTask({}), {}, [RESUME]],
   [oneTask({ session_id: 'old' }, crashed), {}, [RESUME]],
@@ -628,6 +674,19 @@ const resumeCases: Case[] = [
     [oneTask({}, { ...crashed, session_type: 'codex_agent', transcript_path: '/home/dev/gone.jsonl', ...turns, suspended_at: '2026-02-02T00:00:00.000Z', owed_messages: { swimlaneId: 'doing', messages: [{ message: 'One', mode: 'immediate' }] } }, { agent_override: 'codex' }), { spawned }, [RESUME]],
   ]),
   [oneTask({}, { ...crashed, prompt: 'Go on.', prompt_owed_swimlane_id: 'doing' }), {}, [{ fail: 'spawn' }, RESUME]],
+  // What the database refuses.
+  [[oneTask({ workflow_id: 'flow' }, { suspended_by: 'low_memory' }), 'DROP TABLE workflows;'].join('\n'), {}, [RESUME]],
+  [[oneTask({ session_id: 'old' }, crashed), NO_ROW].join('\n'), {}, [RESUME]],
+  ...['detect', 'spawn'].flatMap((name) => ['talk-old', null].map((agent_session_id): Case => [
+    oneTask({ session_id: 'old' }, { ...crashed, agent_session_id }), {}, [{ hold: name }, RESUME, { sql: NO_CHANGE }, { fail: name }, { release: name }],
+  ])),
+  // The task is deleted meanwhile.
+  [oneTask({}, crashed), {}, [{ hold: 'account' }, RESUME, { sql: 'DELETE FROM sessions; DELETE FROM tasks;' }, { release: 'account' }]],
+  [oneTask({ worktree_path: TREE }, { ...crashed, cwd: TREE }), { host: 'host-1', hostOwner: 'not-ours' }, [{ hold: 'ownership' }, RESUME, { sql: 'DELETE FROM sessions; DELETE FROM tasks;' }, { release: 'ownership' }]],
+  // Two passes at once.
+  ...['detect', 'spawn'].map((name): Case => [oneTask({ session_id: 'old' }, crashed), {}, [{ hold: name }, RESUME, RESUME, { release: name }, { release: name }]]),
+  // The conversation is gone, and a recap goes on the command line.
+  [oneTask({}, { ...crashed, ...gone }), { ...provesGone, recap }, [resumeWith({ base: 'dev' })]],
 ];
 
 const onHost = { cli_target: SSH, status: 'running' };
@@ -652,13 +711,11 @@ const hostCases: Case[] = [
   [oneTask({ archived_at: NOW }, onHost), { host: 'host-1', alive: ['old'] }, [resumeWith({ rejoins: true })]],
   [oneTask({}, onHost), { host: 'host-1', alive: ['old'] }, [{ hold: 'snapshot' }, resumeWith({ rejoins: true }), { sql: "UPDATE tasks SET archived_at = '2026-02-02T00:00:00.000Z';" }, { release: 'snapshot' }]],
   [oneTask({}, onHost), { alive: ['old'] }, [resumeWith({ rejoins: true })]],
+  [oneTask({}, ended), { host: 'host-1', config: remoteServer('http://server'), ...agentsWith('claude', { hostFile: '.claude.json' }) }, [{ fail: 'writeHostFiles' }, AUTO]],
   [board(lane('doing'), task('a', 'doing'), task('b', 'doing', { position: 1 }), record('one', 'a', onHost), record('two', 'b', { ...onHost, cli_target: { kind: 'ssh', hostId: 'host-2' } }), record('three', 'b', { started_at: '2026-01-01T00:00:00.000Z' })), { host: 'host-1', alive: ['one', 'two'] }, [{ fail: 'snapshot' }, resumeWith({ rejoins: true })]],
 ];
 
 const old = (more: Plain = {}): Plain => ({ agentSessionId: 'talk-old', recordId: 'old', recordCwd: REPO, recordPermissionMode: 'default', sessionType: 'claude_agent', isolatedSwimlaneId: null, ...more });
-const gone = { transcript_path: '/home/dev/gone.jsonl', ...turns, suspended_at: '2026-02-02T00:00:00.000Z' };
-const recap = { summary: 'It was half done.', tail: 'User: go on', git: { branch: 'x', commits: ['abc One'], changes: ['M a.ts'] } };
-const provesGone = agentsWith('claude', { gone: true });
 const prepareCases: Case[] = [
   [oneTask(), {}, [prepare(null), prepare(old()), prepare(old(), { cwd: TREE, base: 'dev' })]],
   [oneTask(), {}, [prepare({ agentSessionId: 'talk-old' }), prepare(old({ recordCwd: '/other' })), prepare(null, {}, 'a', null), prepare(old({ sessionType: undefined }))]],
@@ -690,7 +747,7 @@ const prepareCases: Case[] = [
   // The record of another agent.
   [oneTask({}, {}, { agent_override: 'codex' }), {}, [prepare(old())]],
   [[oneTask({}, {}, { agent_override: 'codex' }), record('own', 'a', { session_type: 'codex_agent', ...ended }), record('side', 'a', { session_type: 'codex_agent', isolated_swimlane_id: 'doing' })].join('\n'), {}, [
-    prepare(old()), prepare(old({ owedPrompt: 'Go on.' })), prepare(old({ isolatedSwimlaneId: 'doing' })), prepare(old({ isolatedSwimlaneId: 'other' })),
+    prepare(old()), prepare(old({ owedPrompt: 'Go on.' })), prepare(old({ isolatedSwimlaneId: 'doing' })), prepare(old({ isolatedSwimlaneId: 'other' })), prepare(old({ owedPrompt: '' })),
   ]],
   [[oneTask({}, {}, { agent_override: 'codex' }), record('own', 'a', { session_type: 'codex_agent', agent_session_id: null })].join('\n'), {}, [prepare(old())]],
   // The account.
@@ -709,6 +766,7 @@ const prepareCases: Case[] = [
   [oneTask({ agent_override: 'nobody' }), {}, [prepare(null)]],
   [oneTask(), { host: 'host-1' }, [prepare(null), prepare(old()), prepare(null, { cwd: '/elsewhere' })]],
   [oneTask({}, { cli_target: SSH, ...gone }), { host: 'host-1' }, [prepare(old())]],
+  [oneTask({ pr_url: 'https://example.test/pull/7', pr_number: 7 }, gone), { ...provesGone, recap }, [prepare(old())]],
 ];
 
 /** A made-up board, with settings, failures and waits on it. */
@@ -789,6 +847,8 @@ export default {
         { call: 'recreate', values: [{ worktree_path: LOST, use_worktree: null, agent_override: own }, column === null ? null : { agent_override: column }, REPO] },
       ]])),
       ...['/plain', TREE].map((project): Case => [oneTask(), {}, [{ call: 'recreate', values: [{ worktree_path: LOST, use_worktree: null, agent_override: null }, null, project] }]]),
+      // No agent is named anywhere.
+      [oneTask(), { config: remoteServer(null) }, [{ call: 'recreate', values: [{ worktree_path: LOST, use_worktree: null, agent_override: null }, null, REPO] }]],
     ],
   },
 };

@@ -196,6 +196,9 @@ const byHand: Step[][] = [
   [{ write: '/home/dev/.agent.json', text: '{"a":1}' }, go({ ...STATE, derive: 'merge', beside: true, lock: 'pass' })],
   [inHome('settings.json', '{"theme":"dark"}'), inHome('state.json', '{"a":1}'), go(SETTINGS, { ...STATE, lock: 'fail' }, NOTES), go(SETTINGS)],
   [inHome('state.json', '{"theme":"dark","a":1}'), go({ ...STATE, derive: 'discard', parts: 'all' }), inAccount('state.json', '{"theme":"light","a":1}'), go({ ...STATE, derive: 'discard', parts: 'all' }), inAccount('state.json', '{"theme":"light","a":2}'), go({ ...STATE, derive: 'discard', parts: 'all' })],
+  // Half a pair, which a CLI writes when it cuts a text in the middle of a character. The file stays as it is.
+  [inHome('state.json', '{"a":1}'), inAccount('state.json', '{"a":1,"login":"me","t":"\\ud83d"}'), go({ name: 'state.json', how: 'derive', derive: 'merge' })],
+  [inHome('state.json', '{"t":"cut \\ud83d"}'), inAccount('state.json', '{"t":"cut \\ud83d"}'), go({ name: 'state.json', how: 'derive', derive: 'merge', required: true })],
 ];
 
 /** The three files change by hand between the refreshes, which are of the same entries each time. */

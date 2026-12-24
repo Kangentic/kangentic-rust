@@ -14,8 +14,9 @@ pub enum StartupError {
     Rows(#[from] RepositoryError),
     #[error(transparent)]
     Configuration(#[from] UserConfigurationError),
-    #[error("could not make the folder of the session")]
-    SessionFolder(#[source] io::Error),
+    /// The folder of the session cannot be made.
+    #[error(transparent)]
+    SessionFolder(io::Error),
     /// Something the app was asked for failed.
     #[error(transparent)]
     Outside(#[from] Caught),

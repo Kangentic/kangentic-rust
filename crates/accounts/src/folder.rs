@@ -358,7 +358,6 @@ impl Refresh<'_> {
 }
 
 async fn refresh(host: &FolderHost, input: &ProvisionInput) -> Result<AccountFolderReport, FolderError> {
-    host.check(input)?;
     let account_root = match input.account_data_subfolder.as_deref() {
         Some(subfolder) if !subfolder.is_empty() => host.platform.join(&[&input.account_folder, subfolder]),
         _ => input.account_folder.clone(),
@@ -421,6 +420,9 @@ impl AccountFolders {
     /// The answer is an error when the two overlap, or when the disk or the lock of an entry fails in a way the
     /// report has no word for.
     pub fn provision(&self, input: ProvisionInput) -> Later<Result<AccountFolderReport, FolderError>> {
+        if let Err(error) = self.host.check(&input) {
+            return Box::pin(std::future::ready(Err(error)));
+        }
         let (host, runtime) = (Arc::clone(&self.host), self.runtime.clone());
         self.queue_of(&input.account_folder).run(async move {
             let waiting = runtime.clone();

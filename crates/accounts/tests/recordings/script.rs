@@ -105,7 +105,8 @@ impl Outside {
         lock(&self.0).told.push(told);
     }
 
-    fn outcome(&self, name: &str) -> Result<(), AnyError> {
+    /// Fails when the call of this name was to fail.
+    pub fn outcome(&self, name: &str) -> Result<(), AnyError> {
         let fails = lock(&self.0).failing.remove(name);
         if fails {
             Err(format!("{name} failed").into())
@@ -148,9 +149,9 @@ impl Outside {
     }
 
     /// Keeps what a call of the part itself answers, whenever that comes.
-    pub fn answer(
+    pub fn answer<Failure: Into<AnyError> + Send + 'static>(
         self: &Arc<Self>,
-        asked: Result<impl Future<Output = Result<Value, AnyError>> + Send + 'static, AnyError>,
+        asked: Result<impl Future<Output = Result<Value, Failure>> + Send + 'static, Failure>,
     ) {
         let number = {
             let mut state = lock(&self.0);
@@ -158,8 +159,8 @@ impl Outside {
             state.asked - 1
         };
         let outside = Arc::clone(self);
-        let keep = move |answer: Result<Value, AnyError>| {
-            let value = answer.unwrap_or_else(|error| json!({ "failed": error.to_string() }));
+        let keep = move |answer: Result<Value, Failure>| {
+            let value = answer.unwrap_or_else(|error| json!({ "failed": error.into().to_string() }));
             lock(&outside.0).answers.push((number, value));
         };
         match asked {

@@ -41,15 +41,16 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::auto_spawn::never_auto_spawns;
 use super::error::StartupError;
-use super::missing_worktree::can_recreate_worktree;
+use super::missing_worktree::{demote_missing_worktree, is_worktree_missing};
 use super::outside::{
     PreflightCause, PreflightFailure, Recap, StartupParts, StartupProject, SuspendedPlaceholder,
 };
 use super::prepare::{
-    PrepareInput, PrepareRefusal, PreparedSpawn, StartupResume, filled, prepare_agent_spawn, short,
+    PrepareInput, PrepareRefusal, PreparedSpawn, StartupResume, prepare_agent_spawn, short,
 };
 use super::task_update::no_change;
 use super::timing::StartupTimer;
+use crate::identity::filled;
 
 /// A message of the column that went out with the command line of a resume.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,7 +85,8 @@ pub struct ResumeSuspendedOptions<'a> {
     pub on_conversation_expired: Option<&'a dyn Fn(ConversationExpiredNotice)>,
     pub board_default_base_branch: Option<&'a str>,
     pub rejoin_remote: Option<&'a RemoteRejoin>,
-    /// Resumes [`only_session_ids`](Self::only_session_ids) whatever their column and the settings say.
+    /// Resumes [`only_session_ids`](Self::only_session_ids) whatever the settings say, and also in a column that starts
+    /// no agent by itself. To Do and Done never run one.
     pub resume_regardless: bool,
     pub on_owed_prompt_replayed: Option<&'a dyn Fn(OwedPromptReplay)>,
     pub on_messages_owed: Option<&'a dyn Fn(MessagesOwed)>,
@@ -119,8 +121,8 @@ struct TakenBack {
 /// `resumeSuspendedSessions`. It does nothing until it is awaited, which every caller of the original does at once.
 ///
 /// # Errors
-/// When the board, the settings or the shell cannot be read. A session that fails on its own is reported, and the rest
-/// go on.
+/// When the board, the settings or the shell cannot be read, or a session that stays paused cannot be shown. One whose
+/// start fails is reported, and the rest go on.
 pub async fn resume_suspended_sessions(
     parts: &StartupParts,
     project: &StartupProject,
@@ -277,7 +279,7 @@ async fn take_back(
                 Either::Left((outcomes, _)) => break outcomes,
                 Either::Right((Some((record, answer)), _)) => {
                     let allowed = may_adopt(&record).map_err(|error| HostError::new(error.to_string()));
-                    // The record is dropped when nobody waits for the answer any more.
+                    // The answer is dropped when nobody waits for it any more.
                     let _ = answer.send(allowed);
                 }
                 Either::Right((None, _)) => break rejoining.await,
@@ -410,7 +412,7 @@ impl Pass<'_> {
         reason: Option<StartBlockedReason>,
     ) -> Result<(), StartupError> {
         let missing = || {
-            let is_missing = self.parts.is_worktree_missing(task);
+            let is_missing = is_worktree_missing(&*self.parts.disk.files, task);
             is_missing.then_some(OrUnknown::Known(StartBlockedReason::WorktreeMissing))
         };
         let reason = reason.map(OrUnknown::Known);
@@ -766,21 +768,13 @@ impl Pass<'_> {
         config: &AppConfig,
     ) -> Result<(), StartupError> {
         let (parts, project) = (self.parts, self.project);
-        if parts.is_worktree_missing(task) {
+        if is_worktree_missing(&*parts.disk.files, task) {
             let lane = self.lane_for(task);
-            let default_agent = project.defaults.default_agent.as_deref();
-            let worktrees = &*parts.worktrees;
-            if can_recreate_worktree(
-                worktrees,
-                task,
-                lane.as_deref(),
-                default_agent,
-                &project.path,
-                config,
-            )
-            .await
-            {
-                let left = if self.keep_in_turn(record, task, None).await? {
+            let can_recreate = parts.can_recreate_unless_changed(project, task, lane.as_deref(), config);
+            let can_recreate = can_recreate.await?;
+            if can_recreate != Some(false) {
+                let is_left = can_recreate.is_some() && self.keep_in_turn(record, task, None).await?;
+                let left = if is_left {
                     "left not running for Resume to recreate"
                 } else {
                     "left as it is: it changed meanwhile"
@@ -791,7 +785,7 @@ impl Pass<'_> {
                 );
                 return Ok(());
             }
-            parts.demote_missing_worktree(task, &project.path).await?;
+            demote_missing_worktree(&*parts.worktrees, &*parts.rows, task, &project.path).await?;
         }
         tracing::info!("[SESSION_RECOVERY] CWD {} missing -- marking exited", record.cwd);
         retire(parts, &record.id)?;
@@ -975,7 +969,7 @@ impl Pass<'_> {
             Ok(())
         })?;
         if let Some(prompt) = prompt {
-            parts.app.note_typed(project_id, &started.id, prompt);
+            parts.turns.note_typed(project_id, &started.id, prompt);
         }
         let owed_messages = if has_expired {
             Vec::new()
@@ -991,9 +985,12 @@ impl Pass<'_> {
             }
             Ok(())
         })?;
-        parts
-            .app
-            .carry_interrupted_turn(&parts.rows, &record.id, &started.id);
+        parts.rows.sessions(|sessions| {
+            parts
+                .turns
+                .carry_interrupted_turn(sessions, &record.id, &started.id);
+            Ok(())
+        })?;
         parts.sessions.reannounce_open_turn(&started.id)?;
         parts.rows.sessions(|sessions| {
             let applied = AppliedSettings {
@@ -1028,7 +1025,7 @@ impl Pass<'_> {
             });
         }
         if has_expired {
-            parts.app.mark_recap(&started.id);
+            parts.turns.mark_recap(&started.id);
             if let Some(tell) = self.options.on_conversation_expired {
                 tell(ConversationExpiredNotice {
                     project_id: project_id.clone(),

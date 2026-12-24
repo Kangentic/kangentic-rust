@@ -136,9 +136,11 @@ impl FolderDisk for Disk {
         SystemFiles.append_private(path, contents)
     }
     fn link_directory(&self, target: &str, link: &str) -> io::Result<()> {
+        self.ask("link", link)?;
         SystemFiles.link_directory(target, link)
     }
     fn hard_link(&self, file: &str, link: &str) -> io::Result<()> {
+        self.ask("link", link)?;
         SystemFiles.hard_link(file, link)
     }
     fn read_link(&self, link: &str) -> io::Result<String> {
@@ -653,6 +655,55 @@ async fn reports_what_the_disk_refuses() {
         (&failed[..], ".")
     );
     assert!(report.conversation_link_failed);
+}
+
+#[tokio::test]
+async fn reports_a_link_the_disk_does_not_make() {
+    let bench = bench();
+    let links = ["projects", "skills", "history.jsonl"].map(|name| format!("{ACCOUNT}/{name}"));
+    for link in &links {
+        bench.disk.refuse("link", &bench.path(link));
+    }
+    for (entry, blocks) in [(projects(), true), (linked("skills", false), false)] {
+        let report = bench.provision(&[entry]).await;
+        assert_eq!(codes(&report), [AccountFolderProblemCode::LinkFailed]);
+        assert!(report.problems[0].detail.starts_with("Could not link "));
+        assert_eq!(report.conversation_link_failed, blocks);
+    }
+    bench.write(&links[2], "of the account\n");
+    let report = bench.provision(&[history()]).await;
+    assert_eq!(codes(&report), [AccountFolderProblemCode::HistoryPrivate]);
+    assert!(report.history_private && !report.conversation_link_failed);
+    // Its lines are in the home by then.
+    assert_eq!(bench.read("home/history.jsonl"), "of the account\n");
+    assert!(links.iter().all(|link| !bench.exists(link)));
+    bench.disk.refuse_nothing();
+    let entries = [projects(), linked("skills", false), history()];
+    assert_eq!(bench.provision(&entries).await, CLEAN);
+    assert!(bench.leads_to(&links[0], "home/projects"));
+    assert_eq!(bench.read(&links[2]), "of the account\n");
+}
+
+#[tokio::test]
+async fn links_the_folder_inside_the_account_that_holds_its_data() {
+    let bench = bench();
+    let link = format!("{ACCOUNT}/data/projects");
+    let provision = async |home: &str| {
+        let known_homes = bench.known(Some("home"));
+        let input = ProvisionInput {
+            account_data_subfolder: Some("data".to_owned()),
+            ..bench.input(home, &[projects()], known_homes)
+        };
+        bench.folders.provision(input).await.unwrap()
+    };
+    // The same entry of another account counts as a link of the app.
+    bench.link("accounts/claude/3/data/projects", &link);
+    assert_eq!(provision("home").await, CLEAN);
+    assert!(bench.leads_to(&link, "home/projects"));
+    assert!(!bench.exists(&format!("{ACCOUNT}/projects")));
+    assert_eq!(bench.recorded_home(), json!(bench.path("home")));
+    assert_eq!(provision("inherited").await, CLEAN);
+    assert!(bench.leads_to(&link, "inherited/projects"));
 }
 
 #[tokio::test]

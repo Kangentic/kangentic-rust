@@ -26,6 +26,9 @@ struct World {
     can_move: Option<bool>,
     live: Mutex<Option<SwitchableSession>>,
     failure: Mutex<Option<String>>,
+    is_refused: Mutex<bool>,
+    /// The kind of read that fails next.
+    unread: Mutex<Option<String>>,
     told: Mutex<Vec<Value>>,
     listeners: Arc<Mutex<Vec<(usize, Listener)>>>,
 }
@@ -35,6 +38,13 @@ struct Listens(usize, Arc<Mutex<Vec<(usize, Listener)>>>);
 impl Drop for Listens {
     fn drop(&mut self) {
         lock(&self.1).retain(|(id, _)| *id != self.0);
+    }
+}
+
+impl World {
+    fn reading(&self, name: &str) -> Result<(), AnyError> {
+        let failed = lock(&self.unread).take_if(|unread| unread == name);
+        failed.map_or(Ok(()), |name| Err(format!("{name} failed").into()))
     }
 }
 
@@ -52,10 +62,12 @@ impl TaskAccountSwitchHost for World {
     }
 
     fn ordered(&self, _: &str) -> Result<Vec<AgentAccount>, AnyError> {
+        self.reading("ordered")?;
         Ok(self.accounts.clone())
     }
 
     fn account_by_id(&self, account_id: &str) -> Result<Option<AgentAccount>, AnyError> {
+        self.reading("accountById")?;
         let mut hidden = self.hidden.iter();
         Ok(hidden.find(|account| account.id == account_id).cloned())
     }
@@ -80,6 +92,9 @@ impl TaskAccountSwitchHost for World {
             "accountId": account_id,
             "prompt": prompt,
         } }));
+        if std::mem::take(&mut *lock(&self.is_refused)) {
+            return Box::pin(async { Ok(false) });
+        }
         let failure = lock(&self.failure).take();
         Box::pin(async move { failure.map_or(Ok(true), |message| Err(message.into())) })
     }
@@ -148,8 +163,11 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
     for step in steps {
         if let Some(name) = step["switch"].as_str() {
             let task_id = step["task"].as_str().unwrap_or("task-1");
-            let result = switch_task_account(Some(&switcher), task_id, name).unwrap();
-            lock(&world.told).push(answer(&result));
+            let result = switch_task_account(Some(&switcher), task_id, name);
+            lock(&world.told).push(match result {
+                Ok(result) => answer(&result),
+                Err(error) => json!({ "failed": error.to_string() }),
+            });
         } else if let Some(session_id) = step["turnEnded"].as_str() {
             let listeners: Vec<Listener> = lock(&world.listeners)
                 .iter()
@@ -164,6 +182,10 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
             *lock(&world.live) = session_of(live);
         } else if let Some(message) = step["failNext"].as_str() {
             *lock(&world.failure) = Some(message.to_owned());
+        } else if step["refuseNext"] == json!(true) {
+            *lock(&world.is_refused) = true;
+        } else if let Some(name) = step["unread"].as_str() {
+            *lock(&world.unread) = Some(name.to_owned());
         } else {
             switcher.dispose();
         }

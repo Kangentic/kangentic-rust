@@ -5,7 +5,7 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::error::Error;
-use std::io;
+use std::io::{self, ErrorKind};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -17,18 +17,20 @@ use kangentic_accounts::report::caught_of;
 use kangentic_accounts::startup::{
     AutoSpawnOptions, FirstAgent, FirstAgentStarter, ListedSession, LostSessionScope, McpEndpoint,
     PreflightFailure, PrepareInput, PreparedSpawn, RemoteRejoin, ResumeSuspendedOptions, StartedSession,
-    StartupApp, StartupParts, StartupProject, StartupResume, StartupSessions, StartupSettings,
-    StartupWorkflows, SuspendedPlaceholder, auto_spawn_tasks, prepare_agent_spawn, recap_from,
-    resume_suspended_sessions,
+    StartupApp, StartupParts, StartupProject, StartupResume, StartupSessions, StartupSettings, StartupTurns,
+    StartupWorkflows, StartupWorktrees, SuspendedPlaceholder, auto_spawn_tasks, prepare_agent_spawn,
+    recap_from, resume_suspended_sessions,
 };
 use kangentic_activity_tracking::IntervalSweep;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::clock::Clock;
+use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::accounts::AnyError;
+use kangentic_agent_launch::disk::Disk as _;
 use kangentic_agent_launch::launch::{
     CreateSessionRequest, FreshAgentSessionId, FreshLaunch, FreshSessionAgent, RemoteFileDeclaration,
     SessionIdRead, ShimLauncher, cli_version_tag, resolve_fresh_agent_session_id,
@@ -67,6 +69,7 @@ use kangentic_remote_link::protocol::messages::{
     HelperSessionRecord, HelperSnapshot, HostCommandRequest, HostCommandResult, HostFileWrite, HostInfo,
     HostWriteResult, JsonPatchRequest, JsonPatchResult, PathPresence, ReadFileResult, RemoveFilesResult,
 };
+use kangentic_shared_content::error_reporting::handled_error_copy::{error_code_of, error_name_of};
 use kangentic_shared_types::{
     AgentLaunchOptionInfo, AppConfig, ExitSequenceStep, ProjectRemote, ResolvedExecutionTarget,
     ResumeAccountMatch, Secret, Session, SessionRecord, SessionUsage, Task, Workflow, WorkflowState,
@@ -132,7 +135,7 @@ fn starts_nothing_while_the_app_quits_as_the_original() {
     each_case("startup-shutdown", compare);
 }
 
-fn compare(case: &Case) {
+fn on_one_thread<Answer>(work: impl Future<Output = Answer>) -> Answer {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .start_paused(true)
@@ -140,7 +143,88 @@ fn compare(case: &Case) {
         .max_blocking_threads(1)
         .build()
         .unwrap();
-    let answered = tokio::task::LocalSet::new().block_on(&runtime, run_startup(case));
+    tokio::task::LocalSet::new().block_on(&runtime, work)
+}
+
+/// Another part of the app starts the task's agent while a start asks whether its worktree can be made again.
+struct StartedMeanwhile {
+    worktrees: Rc<dyn StartupWorktrees>,
+    rows: Rc<Rows>,
+    asked: Rc<Cell<bool>>,
+}
+
+impl StartupWorktrees for StartedMeanwhile {
+    fn is_taken<'a>(&'a self, cwd: &'a str, task: &'a Task) -> LocalBoxFuture<'a, Result<bool, Caught>> {
+        self.worktrees.is_taken(cwd, task)
+    }
+
+    fn may_have_worktree<'a>(
+        &'a self,
+        task: &'a Task,
+        project_path: &'a str,
+        worktrees_enabled: bool,
+    ) -> LocalBoxFuture<'a, bool> {
+        Box::pin(async move {
+            let started = "UPDATE tasks SET session_id = 'other' WHERE id = ?1";
+            self.rows.connection.execute(started, [&task.id]).unwrap();
+            self.asked.set(true);
+            self.worktrees
+                .may_have_worktree(task, project_path, worktrees_enabled)
+                .await
+        })
+    }
+
+    fn local_branch_sha<'a>(
+        &'a self,
+        project_path: &'a str,
+        branch_name: &'a str,
+    ) -> LocalBoxFuture<'a, Option<String>> {
+        self.worktrees.local_branch_sha(project_path, branch_name)
+    }
+}
+
+/// The original asks and acts in one turn, so no recording can have this.
+#[test]
+fn leaves_a_task_with_a_lost_worktree_that_was_started_meanwhile() {
+    for fixture in ["startup-auto-spawn", "startup-resume"] {
+        let met = Cell::new(0);
+        each_case(fixture, |case| {
+            let steps: Vec<Value> = case.argument(2);
+            let sql: String = case.argument(0);
+            if steps.len() != 1 || !sql.contains("worktrees/lost") {
+                return;
+            }
+            let asked = Rc::new(Cell::new(false));
+            let (done, worktree) = on_one_thread(async {
+                let mut startup = Startup::new(case);
+                startup.parts.worktrees = Rc::new(StartedMeanwhile {
+                    worktrees: Rc::clone(&startup.parts.worktrees),
+                    rows: Rc::clone(&startup.rows),
+                    asked: Rc::clone(&asked),
+                });
+                let startup = Rc::new(startup);
+                let done = run_startup(Rc::clone(&startup), case).await.0;
+                let worktree = "SELECT worktree_path FROM tasks WHERE id = 'a'";
+                let worktree = startup.rows.connection.query_row(worktree, [], |row| row.get(0));
+                (done, worktree.unwrap())
+            });
+            if !asked.get() {
+                return;
+            }
+            met.set(met.get() + 1);
+            let worktree: Option<String> = worktree;
+            assert_eq!(worktree.as_deref(), Some("/repo/.kangentic/worktrees/lost"));
+            for told in done[0]["told"].as_array().unwrap() {
+                let name = told[0].as_str().unwrap();
+                assert!(!["placeholder", "branchSha", "spawn"].contains(&name), "{done}");
+            }
+        });
+        assert!(met.get() >= 2, "{fixture} has {} such cases", met.get());
+    }
+}
+
+fn compare(case: &Case) {
+    let answered = on_one_thread(async { run_startup(Rc::new(Startup::new(case)), case).await });
     case.assert_returns(&answered.0);
     case.assert_files(&answered.1);
 }
@@ -157,6 +241,11 @@ async fn settle() {
 
 fn caught(error: &AnyError) -> Caught {
     caught_of(&**error)
+}
+
+/// As the hosts of a start give it.
+fn host_failed(error: &HostError) -> Caught {
+    Caught::named(error.name(), error.message())
 }
 
 fn of_host(error: &AnyError) -> HostError {
@@ -374,6 +463,11 @@ impl FreshSessionAgent for AgentCore {
         let asked = [
             json!(request.cli_path),
             json!(request.working_directory),
+            json!(
+                request
+                    .place
+                    .map(|place| if place.is_ssh() { "ssh" } else { "wsl" })
+            ),
             server,
             launch,
         ];
@@ -845,7 +939,7 @@ impl PulledFiles for Pulled {
     fn push<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, Result<(), Caught>> {
         Box::pin(async move {
             let pushed = self.syncs.push_for_spawn(Some(&self.sync), session_id, || ());
-            pushed.await.map_err(|error| caught_of(&error))
+            pushed.await.map_err(|error| host_failed(&error))
         })
     }
 
@@ -884,7 +978,7 @@ impl StartHosts for FakeHosts {
                 require_remote: false,
             };
             let found = resolve_spawn_cli(Some(&self.resolver), &local, input).await;
-            let found = found.map_err(|error| caught_of(&error))?;
+            let found = found.map_err(|error| host_failed(&error))?;
             Ok(found.map(|cli| StartCli {
                 cli_path: cli.cli_path,
                 cli_target: cli.cli_target,
@@ -921,7 +1015,7 @@ impl StartHosts for FakeHosts {
     ) -> LocalBoxFuture<'a, Result<Option<Rc<dyn PulledFiles>>, Caught>> {
         Box::pin(async move {
             let sync = self.syncs.pull_for(files, cwd, place).await;
-            let sync = sync.map_err(|error| caught_of(&error))?;
+            let sync = sync.map_err(|error| host_failed(&error))?;
             let syncs = self.syncs.clone();
             Ok(sync.map(|sync| Rc::new(Pulled { syncs, sync }) as Rc<dyn PulledFiles>))
         })
@@ -1057,7 +1151,6 @@ impl StartupSettings for FakeSettings {
 struct FakeApp {
     world: Arc<World>,
     is_shutting_down: Rc<Cell<bool>>,
-    recaps: Rc<RefCell<HashSet<String>>>,
     task_locks: RefCell<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
@@ -1083,10 +1176,24 @@ impl StartupApp for FakeApp {
     fn report_preflight_failure(&self, failure: PreflightFailure) {
         let agent = failure.agent.as_deref().unwrap_or("none");
         let version = cli_version_tag(failure.agent_cli_version.as_deref());
-        let told = json!(["preflight", failure.cause.as_str(), agent, version]);
+        let error = failure.error.as_ref().map(Caught::error);
+        let (name, code) = (error.map(error_name_of), error.and_then(error_code_of));
+        let told = json!(["preflight", failure.cause.as_str(), agent, version, name, code]);
         self.world.outside.tell(told);
     }
 
+    fn caller_url(&self, server_url: Option<&str>, session_id: &str) -> Option<String> {
+        let server_url = server_url.filter(|url| !url.is_empty())?;
+        Some(format!("{server_url}/{session_id}"))
+    }
+}
+
+struct FakeTurns {
+    world: Arc<World>,
+    recaps: Rc<RefCell<HashSet<String>>>,
+}
+
+impl StartupTurns for FakeTurns {
     fn note_typed(&self, project_id: &str, session_id: &str, text: &str) {
         let told = json!(["typed", project_id, session_id, text]);
         self.world.outside.tell(told);
@@ -1096,17 +1203,8 @@ impl StartupApp for FakeApp {
         self.recaps.borrow_mut().insert(session_id.to_owned());
     }
 
-    fn carry_interrupted_turn(&self, rows: &Rc<dyn ProjectRows>, from_record_id: &str, to_record_id: &str) {
-        rows.read(|connection, stamps| {
-            let sessions = SessionRepository::new(connection, stamps);
-            sessions.carry_open_turn(from_record_id, to_record_id)
-        })
-        .unwrap();
-    }
-
-    fn caller_url(&self, server_url: Option<&str>, session_id: &str) -> Option<String> {
-        let server_url = server_url.filter(|url| !url.is_empty())?;
-        Some(format!("{server_url}/{session_id}"))
+    fn carry_interrupted_turn(&self, sessions: &SessionRepository<'_>, from_id: &str, to_id: &str) {
+        sessions.carry_open_turn(from_id, to_id).unwrap();
     }
 }
 
@@ -1127,7 +1225,8 @@ struct FakeWorkflows(Rc<Rows>);
 
 impl StartupWorkflows for FakeWorkflows {
     fn is_task_held_by_pause(&self, task: &Task, project_id: &str) -> bool {
-        let workflow = self.workflow_of_task(task, project_id).unwrap();
+        // A workflow that cannot be read holds nothing.
+        let workflow = self.workflow_of_task(task, project_id).ok().flatten();
         workflow.is_some_and(|workflow| {
             let mut reopened = workflow.reopened_tasks.iter().flatten();
             workflow.state == WorkflowState::Paused && !reopened.any(|entry| entry.task_id == task.id)
@@ -1139,7 +1238,7 @@ impl StartupWorkflows for FakeWorkflows {
             return Ok(None);
         };
         let workflows = WorkflowRepository::new(&self.0.connection, &*self.0.stamps, &NoFailures);
-        Ok(workflows.get_by_id(id).unwrap())
+        workflows.get_by_id(id).map_err(|error| caught_of(&error))
     }
 }
 
@@ -1348,8 +1447,11 @@ impl Startup {
             app: Rc::new(FakeApp {
                 world: Arc::clone(&world),
                 is_shutting_down: Rc::clone(&is_shutting_down),
-                recaps: Rc::clone(&recaps),
                 task_locks: RefCell::default(),
+            }),
+            turns: Rc::new(FakeTurns {
+                world: Arc::clone(&world),
+                recaps: Rc::clone(&recaps),
             }),
             recap_of_project: Rc::new(move |_| recap_from(RecapOfWorld(Arc::clone(&of_recaps)))),
             holds: Rc::new(holds),
@@ -1498,11 +1600,30 @@ impl Startup {
         }
     }
 
-    /// The folders of sessions there are.
-    fn session_folders(&self) -> BTreeSet<String> {
-        let names = kangentic_agent_common::files::Files::names_in(&*self.world.disk, SESSIONS);
-        let names = names.unwrap_or_default().into_iter();
-        names.map(|name| format!("{SESSIONS}/{name}")).collect()
+    /// Every folder of the project.
+    fn folders(&self) -> BTreeSet<String> {
+        let mut folders = BTreeSet::new();
+        let mut unread = vec![REPO.to_owned()];
+        while let Some(folder) = unread.pop() {
+            for (name, kind) in self.world.disk.entries_in(&folder).unwrap_or_default() {
+                if kind == EntryKind::Directory {
+                    unread.push(format!("{folder}/{name}"));
+                }
+            }
+            folders.insert(folder);
+        }
+        folders
+    }
+
+    /// Lets no folder of a session be made from now on.
+    fn refuse_folders(&self) {
+        let next = self.rows.stamps.0.load(Ordering::Relaxed) + 1;
+        for number in next..next + 10 {
+            let folder = format!("{SESSIONS}/00000000-0000-4000-8000-{number:012}");
+            self.world
+                .disk
+                .fail("write", &folder, ErrorKind::PermissionDenied);
+        }
     }
 
     /// The sessions of the rows whose first turn answers a recap.
@@ -1593,12 +1714,11 @@ fn shown_start(prepared: &PreparedSpawn) -> Value {
 }
 
 /// Drives the start of an app with the steps, and gives what each did.
-async fn run_startup(case: &Case) -> (Value, BTreeMap<String, String>) {
-    let startup = Rc::new(Startup::new(case));
+async fn run_startup(startup: Rc<Startup>, case: &Case) -> (Value, BTreeMap<String, String>) {
     let world = &startup.world;
     let connection = &startup.rows.connection;
     let mut rows = rows_of(connection);
-    let mut folders = startup.session_folders();
+    let mut folders = startup.folders();
     let mut recaps = Vec::new();
     let mut noted = Map::new();
     let mut commands: Vec<String> = Vec::new();
@@ -1622,6 +1742,8 @@ async fn run_startup(case: &Case) -> (Value, BTreeMap<String, String>) {
                     world.disk.remove(&file);
                 }
             }
+        } else if step["noFolders"] == true {
+            startup.refuse_folders();
         } else if step["shutdown"] == true {
             startup.is_shutting_down.set(true);
         } else {
@@ -1637,8 +1759,11 @@ async fn run_startup(case: &Case) -> (Value, BTreeMap<String, String>) {
             }
         }
         let rows_now = rows_of(connection);
-        let folders_now = startup.session_folders();
-        let made: Vec<&String> = folders_now.difference(&folders).collect();
+        let folders_now = startup.folders();
+        let new: Vec<&String> = folders_now.difference(&folders).collect();
+        // The original makes a folder with the ones above it in one call.
+        let is_last = |folder: &String| !new.iter().any(|other| other.starts_with(&format!("{folder}/")));
+        let made: Vec<&&String> = new.iter().filter(|folder| is_last(folder)).collect();
         let recaps_now = startup.recapped(&rows_now);
         let noted_now = startup.noted(&commands);
         taken.insert("rows".to_owned(), json!(changes(&rows, &rows_now)));

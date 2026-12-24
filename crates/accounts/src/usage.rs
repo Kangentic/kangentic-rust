@@ -1,6 +1,7 @@
 //! Reads the usage and the sign-in of every account, one at a time: at the start, on a schedule, and when asked.
 
 use std::collections::{HashMap, HashSet};
+use std::error::Error;
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -19,6 +20,7 @@ use tokio::runtime::Handle;
 use tokio::time::{Instant, MissedTickBehavior};
 
 use crate::background::{SerialQueue, Timer, begin};
+use crate::error::AccountError;
 use crate::identity::filled;
 use crate::order::multi_account_agents;
 use crate::report::{AccountReports, caught_of};
@@ -42,7 +44,8 @@ fn ms(duration: Duration) -> f64 {
 
 /// Whether the reading is young enough, and none of its windows started again since.
 fn reading_is_current(account: &AgentAccount, now_ms: Number, max_age: Duration) -> bool {
-    let read_at = filled(account.last_usage_at.as_deref()).and_then(|time| parse_date(time, &TimeZone::UTC));
+    let read_at =
+        filled(account.last_usage_at.as_deref()).and_then(|time| parse_date(time, &TimeZone::system()));
     let now_ms = now_ms.get();
     #[expect(
         clippy::cast_precision_loss,
@@ -131,8 +134,6 @@ struct Inner {
     host: Arc<dyn AccountUsageHost>,
     reports: Option<Arc<AccountReports>>,
     runtime: Handle,
-    interval: Duration,
-    startup_delay: Duration,
     queue: SerialQueue,
     state: Mutex<State>,
 }
@@ -142,8 +143,8 @@ impl Inner {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn report(&self, what: &str, stage: &str, error: &AnyError) {
-        let caught = caught_of(&**error);
+    fn report(&self, what: &str, stage: &str, error: &(dyn Error + 'static)) {
+        let caught = caught_of(error);
         let name = caught.error().name.as_deref().unwrap_or("unknown");
         tracing::warn!("[ACCOUNTS] {what}: {name}");
         if let Some(reports) = &self.reports {
@@ -170,7 +171,7 @@ impl Inner {
             self.report(
                 "Could not re-place running sessions after a usage read",
                 "follow_order",
-                &error,
+                &*error,
             );
         }
     }
@@ -213,11 +214,11 @@ impl Inner {
             return;
         };
         if read != Read::Plan {
-            self.report("A sign-in read failed", "sign_in_read", &error);
+            self.report("A sign-in read failed", "sign_in_read", &*error);
         } else if caught_of(&*error).error().name.as_deref() == Some("PlanCheckError") {
             tracing::warn!("[ACCOUNTS] A check turn gave no answer; the account stays marked");
         } else {
-            self.report("A check turn failed", "plan_check", &error);
+            self.report("A check turn failed", "plan_check", &*error);
         }
     }
 
@@ -271,7 +272,7 @@ impl Inner {
         self.announce_read_settled();
     }
 
-    async fn read_usage_if_old(&self, account_id: &str, is_forced: bool) -> Result<(), AnyError> {
+    async fn read_usage_if_old(&self, account_id: &str, is_forced: bool) -> Result<(), AccountError> {
         let accounts = self.host.list_accounts()?;
         let Some(account) = accounts.iter().find(|account| account.id == account_id) else {
             return Ok(());
@@ -279,11 +280,11 @@ impl Inner {
         if !is_forced && reading_is_current(account, self.host.now_ms(), USAGE_FRESH) {
             return Ok(());
         }
-        self.host.refresh_usage(account_id).await
+        Ok(self.host.refresh_usage(account_id).await?)
     }
 
     /// Queues the reads of one pass.
-    fn queue_pass(self: &Arc<Self>, scope: UsageRefreshScope) -> Result<(), AnyError> {
+    fn queue_pass(self: &Arc<Self>, scope: UsageRefreshScope) -> Result<(), AccountError> {
         let is_requested = scope == UsageRefreshScope::Requested;
         let accounts = self.host.list_accounts()?;
         let multi_account = multi_account_agents(&accounts);
@@ -315,7 +316,7 @@ impl Inner {
         Ok(())
     }
 
-    fn refresh_all(self: &Arc<Self>, scope: UsageRefreshScope) -> Later<Result<(), AnyError>> {
+    fn refresh_all(self: &Arc<Self>, scope: UsageRefreshScope) -> Later<Result<(), AccountError>> {
         if self.state().disposed {
             return Box::pin(std::future::ready(Ok(())));
         }
@@ -346,7 +347,7 @@ impl Inner {
     }
 
     /// Reads again shortly after the first window starts again, when that is before the next pass.
-    fn arm_reset_timer(self: &Arc<Self>) -> Result<(), AnyError> {
+    fn arm_reset_timer(self: &Arc<Self>) -> Result<(), AccountError> {
         let is_disposed = {
             let mut state = self.state();
             state.reset = None;
@@ -371,7 +372,7 @@ impl Inner {
         let delay = Duration::try_from_secs_f64((soonest_ms - now_ms) / 1000.0)
             .unwrap_or(Duration::MAX)
             .saturating_add(AFTER_RESET);
-        if delay > self.interval {
+        if delay > USAGE_REFRESH_INTERVAL {
             return Ok(());
         }
         let mut state = self.state();
@@ -413,8 +414,6 @@ impl AccountUsageRefresher {
             reports,
             queue: SerialQueue::new(runtime.clone()),
             runtime,
-            interval: USAGE_REFRESH_INTERVAL,
-            startup_delay: STARTUP_DELAY,
             state: Mutex::default(),
         }))
     }
@@ -425,9 +424,9 @@ impl AccountUsageRefresher {
         if state.interval.is_some() || state.disposed {
             return;
         }
-        let (inner, delay) = (Arc::downgrade(&self.0), self.0.startup_delay);
+        let inner = Arc::downgrade(&self.0);
         state.startup = Some(Timer::start(&self.0.runtime, async move {
-            tokio::time::sleep(delay).await;
+            tokio::time::sleep(STARTUP_DELAY).await;
             let Some(inner) = inner.upgrade() else {
                 return;
             };
@@ -440,10 +439,10 @@ impl AccountUsageRefresher {
                 pass.pass(UsageRefreshScope::Startup);
             });
         }));
-        let (inner, period) = (Arc::downgrade(&self.0), self.0.interval);
-        let first = Instant::now() + period;
+        let inner = Arc::downgrade(&self.0);
+        let first = Instant::now() + USAGE_REFRESH_INTERVAL;
         state.interval = Some(Timer::start(&self.0.runtime, async move {
-            let mut ticks = tokio::time::interval_at(first, period);
+            let mut ticks = tokio::time::interval_at(first, USAGE_REFRESH_INTERVAL);
             ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
             loop {
                 ticks.tick().await;
@@ -475,7 +474,7 @@ impl AccountUsageRefresher {
 
     /// Runs a pass over every account, whether or not the answer is waited for. It is an error when the accounts
     /// cannot be read.
-    pub fn refresh_all(&self, scope: UsageRefreshScope) -> Later<Result<(), AnyError>> {
+    pub fn refresh_all(&self, scope: UsageRefreshScope) -> Later<Result<(), AccountError>> {
         self.0.refresh_all(scope)
     }
 

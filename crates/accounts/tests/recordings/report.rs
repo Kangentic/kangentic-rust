@@ -1,9 +1,12 @@
 //! The recordings of `fixtures/record/report.ts`, and the cases of `tests/unit/account-report-scrub.test.ts` and
 //! `tests/unit/account-count-problem.test.ts` for what a recording cannot hold: the report itself.
 
+use std::io;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
+use kangentic_accounts::error::AccountError;
+use kangentic_accounts::folder::FolderError;
 use kangentic_accounts::report::{
     ALL_SIGNED_OUT, AccountProblem, AccountProblemCountReason, AccountProblemFacts, AccountReports,
     caught_of, classify_failure_detail, scrub_failure_detail,
@@ -244,6 +247,40 @@ fn reports_a_problem_of_an_agent_once_until_a_reset() {
     reports.reset();
     report("test-agent", json!({}), None);
     assert_eq!(count(), 3);
+}
+
+/// The original throws what the disk or the lock threw.
+#[test]
+fn reads_the_failure_of_a_folder_as_what_failed() {
+    let refused = io::Error::from(io::ErrorKind::PermissionDenied);
+    let caught = caught_of(&*AnyError::from(FolderError::Disk(refused)));
+    assert_eq!(caught.error().name.as_deref(), Some("Error"));
+    assert_eq!(caught.error().code, Some(ErrorCode::Text("EACCES".to_owned())));
+    let marked = Caught::named("TypeError", "a defect");
+    let again = caught_of(&*AnyError::from(FolderError::Entry(marked.clone().into())));
+    assert!(again.is_same(&marked));
+}
+
+/// The crate's own error stands around what the original throws as it is.
+#[test]
+fn reads_an_error_of_the_accounts_as_what_failed() {
+    let refused = || io::Error::from(io::ErrorKind::PermissionDenied);
+    for error in [
+        AccountError::Disk(refused()),
+        AccountError::Folder(FolderError::Disk(refused())),
+        AccountError::Outside(AccountError::Disk(refused()).into()),
+    ] {
+        assert_eq!(error.to_string(), refused().to_string());
+        let caught = caught_of(&error);
+        assert_eq!(caught.error().code, Some(ErrorCode::Text("EACCES".to_owned())));
+    }
+    let marked = Caught::named("PlanCheckError", "no answer");
+    for error in [
+        AccountError::PlanCheck(marked.clone()),
+        AccountError::Outside(marked.clone().into()),
+    ] {
+        assert!(caught_of(&error).is_same(&marked));
+    }
 }
 
 #[test]

@@ -1,10 +1,11 @@
 //! Adding an account, and what a sign-in that ended means for the list.
 
-use kangentic_agent_launch::accounts::{AgentAccountSupport, AnyError};
+use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus};
 
 use super::identity::{IdentityRead, status_for};
 use super::{Inner, new_row};
+use crate::error::AccountError;
 use crate::identity::{
     LoginIdentity, NO_LOGIN, filled, is_signed_in, login_from_read, login_of, prefer_signed_in, same_login,
 };
@@ -35,7 +36,7 @@ impl Inner {
     pub(super) async fn login_command(
         &self,
         account_id: &str,
-    ) -> Result<Option<AccountLoginCommand>, AnyError> {
+    ) -> Result<Option<AccountLoginCommand>, AccountError> {
         let Some(account) = self.account(account_id)? else {
             return Ok(None);
         };
@@ -74,7 +75,10 @@ impl Inner {
         }))
     }
 
-    pub(super) async fn create_folder_account(&self, agent: &str) -> Result<Option<AgentAccount>, AnyError> {
+    pub(super) async fn create_folder_account(
+        &self,
+        agent: &str,
+    ) -> Result<Option<AgentAccount>, AccountError> {
         if !matches!(
             self.support(agent).as_deref(),
             Some(AgentAccountSupport::Folder(_))
@@ -94,14 +98,18 @@ impl Inner {
         self.account(&account.id)
     }
 
-    pub(super) async fn complete_login(&self, account_id: &str) -> Result<SignInEnd, AnyError> {
+    pub(super) async fn complete_login(&self, account_id: &str) -> Result<SignInEnd, AccountError> {
         let is_new_row = self.state().being_signed_in.contains(account_id);
         let end = self.complete_login_read(account_id, is_new_row).await;
         self.state().being_signed_in.remove(account_id);
         end
     }
 
-    async fn complete_login_read(&self, account_id: &str, is_new_row: bool) -> Result<SignInEnd, AnyError> {
+    async fn complete_login_read(
+        &self,
+        account_id: &str,
+        is_new_row: bool,
+    ) -> Result<SignInEnd, AccountError> {
         let Some(before) = self.account(account_id)? else {
             return Ok(SignInEnd::default());
         };
@@ -134,8 +142,8 @@ impl Inner {
     }
 
     /// Ends the first sign-in of a new row. A login another row has goes to that row, and the new one goes away.
-    async fn complete_new_row_login(&self, before: AgentAccount) -> Result<SignInEnd, AnyError> {
-        let signed_in_as = |row_id: &str| -> Result<SignInEnd, AnyError> {
+    async fn complete_new_row_login(&self, before: AgentAccount) -> Result<SignInEnd, AccountError> {
+        let signed_in_as = |row_id: &str| -> Result<SignInEnd, AccountError> {
             Ok(SignInEnd {
                 account: self.account(row_id)?,
                 duplicate_of: None,
@@ -205,7 +213,11 @@ impl Inner {
     }
 
     /// Takes the new row away, because `named` has its login.
-    fn end_as_duplicate(&self, new_row: &AgentAccount, named: AgentAccount) -> Result<SignInEnd, AnyError> {
+    fn end_as_duplicate(
+        &self,
+        new_row: &AgentAccount,
+        named: AgentAccount,
+    ) -> Result<SignInEnd, AccountError> {
         self.rows(|rows| rows.delete(&new_row.id))?;
         self.reveal_if_hidden(&named, "was signed in through Add account")?;
         self.changed();
@@ -220,7 +232,7 @@ impl Inner {
         &self,
         row: &AgentAccount,
         login: &LoginIdentity,
-    ) -> Result<Option<AgentAccount>, AnyError> {
+    ) -> Result<Option<AgentAccount>, AccountError> {
         let accounts = self.accounts_of(&row.agent)?;
         let others = accounts
             .iter()
@@ -233,7 +245,7 @@ impl Inner {
         &self,
         agent: &str,
         login: &LoginIdentity,
-    ) -> Result<Option<AgentAccount>, AnyError> {
+    ) -> Result<Option<AgentAccount>, AccountError> {
         let own = self.own_login_row(agent)?.filter(|own| {
             filled(own.email.as_deref()).is_none() && own.status != AgentAccountStatus::Replaced
         });
@@ -248,7 +260,7 @@ impl Inner {
         &self,
         agent: &str,
         key_file_path: &str,
-    ) -> Result<Result<AgentAccount, AddKeyFileRefusal>, AnyError> {
+    ) -> Result<Result<AgentAccount, AddKeyFileRefusal>, AccountError> {
         let support = self.support(agent);
         let Some(AgentAccountSupport::KeyFile(support)) = support.as_deref() else {
             return Ok(Err(AddKeyFileRefusal::Unsupported));

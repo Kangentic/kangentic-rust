@@ -360,6 +360,11 @@ const signInScripts: Script[] = [
   [PAIR, {}, [{ remove: '/home/dev/.claude/settings.json' }, { write: '/home/dev/.claude/settings.json/a', text: '' }, call('refreshFolder', 'two'), says('identify claude two', signedIn('two')), refresh('two'), spawn(), spawn('claude', 'two'), { remove: '/home/dev/.claude/settings.json/a' }, refresh('two'), call('refreshFolder', 'two')]],
   [list(['own', OWN], ['two', { status: 'replaced' }]), {}, [{ remove: '/home/dev/.claude/settings.json' }, { write: '/home/dev/.claude/settings.json/a', text: '' }, call('refreshFolder', 'two')]],
   [PAIR, { lockFails: true }, [call('refreshFolder', 'two'), refresh('two'), spawn('claude', 'two'), spawn(), call('createFolderAccount', 'claude')]],
+  // A folder that overlaps the home is refused, and only that account loses its turn.
+  [list(['own', OWN], ['two', { folder_path: '/home/dev/.claude' }], ['three']), {}, [call('refreshFolder', 'two'), refresh('two'), spawn(), spawn('claude', 'two'), call('reorder', 'claude', ['two', 'three', 'own']), spawn()]],
+  [list(['own', { ...OWN, status: 'signed-out' }], ['two', { folder_path: '/home/dev/.claude' }]), {}, [spawn(), call('resolveBackgroundRunAccount', 'claude', '/bin/claude')]],
+  // A row that goes while its home is read.
+  ...[signedIn('two'), signedIn('new'), signedIn('own'), SIGNED_OUT, { error: 'identity-run-failed' }].map((answer): Script => [THREE, {}, [says('identify claude two', answer), { hold: 'identify' }, refresh('two'), call('remove', 'two'), { release: 'identify' }]]),
 ];
 
 /** A home that took a login another row lists. */
@@ -405,6 +410,11 @@ const changeScripts: Script[] = [
   [list(['own', HIDDEN], ['two'], ['three', { email: null }]), {}, [both('two', 'own'), refresh('two'), both('three', 'own'), refresh('three')]],
   // A list that names one login twice.
   [list(['own', OWN], ['two', { email: 'OWN@example.com' }], ['three', { email: 'own@example.com', status: 'signed-out' }]), {}, [call('reconcileDuplicateLogins', 'claude'), call('reconcileDuplicateLogins', 'claude'), call('reconcileDuplicateLogins', 'codex')]],
+  // Two questions about one set-aside row, the second asked before the first is answered.
+  ...['two', 'new', 'own'].map((login): Script => [list(['own', { ...OWN, email: null, status: 'replaced' }], ['two', { status: 'signed-out' }], ['three', { status: 'signed-out' }]), {}, [
+    { hold: 'identify' }, says('home claude own', holds('two')), call('checkHomeIdentity', 'own'), says('home claude own', holds('three')), call('checkHomeIdentity', 'own'), says('identify claude own', login === 'own' ? { error: 'identity-run-failed' } : signedIn(login)),
+    { release: 'identify' }, call('checkHomeIdentity', 'own'), { release: 'identify' }, { release: 'identify' }, call('checkHomeIdentity', 'own'), { release: 'identify' },
+  ]]),
 ];
 
 const addAccount = call('createFolderAccount', 'claude');
@@ -440,6 +450,12 @@ const loginScripts: Script[] = [
     call('addKeyFileAccount', 'claude', '/keys/a.env'), call('addKeyFileAccount', 'keys', '/keys/a.env'), { write: '/keys/a.env', text: 'API_ONE=1\nNOT=2\nOTHER_KEY=x\n' }, call('addKeyFileAccount', 'keys', '/keys'), call('addKeyFileAccount', 'keys', '/keys/../keys/a.env'), call('addKeyFileAccount', 'keys', '/keys/a.env'),
     { write: '/keys/b.env', text: 'NOT=2\n' }, call('addKeyFileAccount', 'keys', '/keys/b.env'), spawn('keys', id(1)), spawn('keys'), call('remove', id(2)), spawn('keys'), call('envsForBackgroundStop', 'keys', null), { remove: '/keys/a.env' }, spawn('keys'), call('envsForBackgroundStop', 'keys', id(1)), refresh(id(1)), call('checkHomeIdentity', id(1)), usage(id(1)), call('completeLogin', id(1)),
   ]],
+  // A sign-in whose read is skipped, and one whose row goes while it is read.
+  [PAIR, {}, [addAccount, { set: { cliPaths: { claude: null } } }, call('completeLogin', id(1)), call('completeLogin', 'two')]],
+  [PAIR, {}, [addAccount, { set: { remote: ['claude'] } }, call('completeLogin', id(1))]],
+  ...['new', 'two'].map((login): Script => [PAIR, {}, [addAccount, both('2', login), { hold: 'identify' }, call('completeLogin', id(1)), call('remove', id(1)), { release: 'identify' }]]),
+  // A sign-in that is typed starts in the home it signs in.
+  [list(['own', { ...OWN, agent: 'codex' }], ['six', { agent: 'codex' }]), {}, [call('loginCommand', 'own'), call('loginCommand', 'six')]],
 ];
 
 const planOf = (answer: unknown): Step => says('plan claude two', answer);
@@ -490,6 +506,7 @@ const usageScripts: Script[] = inStep([
 ]);
 
 const LIMITED = list(['own', { ...OWN, ...usageOf(weekly(100, 5000)) }], ['two', usageOf(weekly(10, 9000))], ['three', usageOf(weekly(10, 4000))]);
+const NO_NEW_ROW = `${list()}\nCREATE TRIGGER no_new_row BEFORE INSERT ON agent_accounts BEGIN SELECT RAISE(ABORT, 'no new row'); END;`;
 const spawnScripts: Script[] = [
   [list(), {}, [spawn(), spawn('plain'), spawn('gone'), spawn('keys'), spawn('claude', null, null, RESUME), call('ensureDefaultAccount', 'claude'), call('ensureDefaultAccount', 'plain')]],
   ...(['automatic', 'manual'] as const).map((orderMode): Script => [LIMITED, { config: { orderMode, autoSwitchAtLimit: false } }, [
@@ -518,6 +535,8 @@ const spawnScripts: Script[] = [
   [list(['two']), {}, [call('envsForBackgroundStop', 'claude', null)]],
   // A run in the background.
   [PAIR, { remote: ['codex'] }, [call('resolveBackgroundRunAccount', 'codex', '/bin/codex'), call('resolveBackgroundRunAccount', 'keys', '/bin/keys'), call('resolveBackgroundRunAccount', 'plain', '/bin/plain'), { fail: 'remote' }, call('resolveBackgroundRunAccount', 'claude', '/bin/claude'), call('runsWhereHomesDoNotReach', 'codex', '/bin/x'), call('stopService'), call('resolveBackgroundRunAccount', 'claude', '/bin/claude'), call('resolveSpawnAccount', 'claude')]],
+  // A database that takes no new row.
+  [NO_NEW_ROW, {}, [spawn(), call('resolveSpawnAccount', 'claude'), call('resolveBackgroundRunAccount', 'claude', '/bin/claude'), addAccount, call('ensureDefaultAccount', 'claude')]],
 ];
 
 const cardScripts: Script[] = [
@@ -525,6 +544,7 @@ const cardScripts: Script[] = [
   [list(['own', OWN], ['two']), { listed: [{ agent: 'claude', unsupportedTarget: true }, { agent: 'codex', unsupportedTarget: false }, { agent: 'plain', unsupportedTarget: false }, { agent: 'gone', unsupportedTarget: false }], cliPaths: { claude: '/bin/claude' } }, [{ hold: 'listedCliPath' }, call('listForTab'), call('listForTab'), call('remove', 'two'), ...Array.from({ length: 4 }, (): Step => ({ release: 'listedCliPath' })), call('listForTab')]],
   [PAIR, { listed: [{ agent: 'claude', unsupportedTarget: false }], cliPaths: { claude: '/bin/claude' }, saves: false }, [call('listForTab'), call('listForTab'), { set: { saves: true, remote: ['claude'] } }, call('listForTab'), call('cards'), call('cards')]],
   [list(['own', OWN]), {}, [call('listForTab'), call('listForTab')]],
+  [NO_NEW_ROW, {}, [call('listForTab'), call('listForTab'), call('cards')]],
 ];
 
 const NAMES = ['own', 'two', 'three', 'six', id(1), id(2)] as const;

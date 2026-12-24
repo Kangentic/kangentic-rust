@@ -191,8 +191,8 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
         stays: setup["stays"] == json!(true),
         opening_prompt: opening_prompt.map(str::to_owned),
     };
-    let reports = Arc::new(Sent::default()).reports_into();
-    let continuation = AccountContinuation::new(Arc::new(world), reports, Handle::current());
+    let sent = Arc::new(Sent::default());
+    let continuation = AccountContinuation::new(Arc::new(world), sent.reports_into(), Handle::current());
     let handling = || {
         let live = lock(&facts).live.keys().cloned().collect::<Vec<String>>();
         let handled = live.into_iter().filter(|id| continuation.is_handling(id));
@@ -202,10 +202,10 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
     for step in steps {
         if let Some(session_id) = step["failed"].as_str() {
             let asked = continuation.on_turn_failure(session_id, &text(step, "detail"));
-            outside.answer(Ok(async move { Ok(json!(asked.await)) }));
+            outside.answer(Ok::<_, AnyError>(async move { Ok(json!(asked.await)) }));
         } else if let Some(session_id) = step["started"].as_str() {
             let asked = continuation.on_session_started(session_id);
-            outside.answer(Ok(async move { Ok(json!(asked.await)) }));
+            outside.answer(Ok::<_, AnyError>(async move { Ok(json!(asked.await)) }));
         } else if step.get("recheck").is_some() {
             let asked = continuation.recheck();
             outside.answer(Ok(async move { asked.await.map(|()| Value::Null) }));
@@ -219,6 +219,8 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
             let mut facts = lock(&facts);
             let row = facts.accounts.iter_mut().find(|row| row["id"] == account_id);
             assign(row.unwrap(), &step["is"]);
+        } else if let Some(account_id) = step["removed"].as_str() {
+            lock(&facts).accounts.retain(|row| row["id"] != account_id);
         } else if let Some(auto_switch) = step["autoSwitch"].as_bool() {
             lock(&facts).auto_switch = auto_switch;
         } else if let Some(continues) = step["continues"].as_bool() {
@@ -233,6 +235,7 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
         taken.insert("handlingAfter".to_owned(), handling());
         steady.push(Value::Object(taken));
     }
+    steady.push(json!({ "reported": sent.stages() }));
     steady
 }
 

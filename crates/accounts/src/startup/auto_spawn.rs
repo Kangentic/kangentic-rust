@@ -16,13 +16,14 @@ use kangentic_transitions::column_strategy::{apply_profile_to_lane, find_task_pr
 use kangentic_transitions::session_isolation::resolve_isolated_swimlane_id;
 
 use super::error::StartupError;
-use super::missing_worktree::{can_recreate_worktree, folder_of};
+use super::missing_worktree::{demote_missing_worktree, folder_of, is_worktree_missing};
 use super::outside::{
     PreflightCause, PreflightFailure, Recap, StartupParts, StartupProject, SuspendedPlaceholder,
 };
-use super::prepare::{PrepareInput, PrepareRefusal, PreparedSpawn, filled, prepare_agent_spawn, short};
+use super::prepare::{PrepareInput, PrepareRefusal, PreparedSpawn, prepare_agent_spawn, short};
 use super::task_update::no_change;
 use super::timing::StartupTimer;
+use crate::identity::filled;
 
 /// The sessions that ended with the process that ran them, and their tasks.
 #[derive(Debug, Clone, Default)]
@@ -81,8 +82,8 @@ struct FirstAgentCandidate {
 /// `autoSpawnTasks`. It does nothing until it is awaited, which every caller of the original does at once.
 ///
 /// # Errors
-/// When the board, the settings or the shell cannot be read. A task that fails on its own is reported, and the rest go
-/// on.
+/// When the board, the settings or the shell cannot be read, or a task that stays paused cannot be shown. One whose
+/// start fails is reported, and the rest go on.
 pub async fn auto_spawn_tasks(
     parts: &StartupParts,
     project: &StartupProject,
@@ -340,11 +341,16 @@ impl Pass<'_> {
     ) -> Result<Option<Box<PreparedSpawn>>, StartupError> {
         let (parts, project) = (self.parts, self.project);
         let mut cwd = folder_of(task, &project.path).to_owned();
-        if parts.is_worktree_missing(task) {
-            let default_agent = project.defaults.default_agent.as_deref();
-            let worktrees = &*parts.worktrees;
-            if can_recreate_worktree(worktrees, task, Some(lane), default_agent, &project.path, config).await
-            {
+        if is_worktree_missing(&*parts.disk.files, task) {
+            let can_recreate = parts.can_recreate_unless_changed(project, task, Some(lane), config);
+            let Some(can_recreate) = can_recreate.await? else {
+                tracing::info!(
+                    "[AUTO_SPAWN] Worktree missing for task {}, which changed meanwhile -- leaving it as it is",
+                    task.id
+                );
+                return Ok(None);
+            };
+            if can_recreate {
                 tracing::info!(
                     "[AUTO_SPAWN] Worktree missing for task {} -- leaving it not running for Resume to recreate",
                     task.id
@@ -356,7 +362,7 @@ impl Pass<'_> {
                 "[AUTO_SPAWN] Worktree missing for task {} -- falling back to project path",
                 task.id
             );
-            parts.demote_missing_worktree(task, &project.path).await?;
+            demote_missing_worktree(&*parts.worktrees, &*parts.rows, task, &project.path).await?;
             cwd.clone_from(&project.path);
         }
         if !parts.exists(&cwd) {

@@ -58,6 +58,7 @@ impl AutomaticOrderFollowerHost for World {
         agent: &str,
         account_id: &str,
     ) -> Result<Later<Result<MoveRequestOutcome, AnyError>>, AnyError> {
+        self.outside.outcome("requestAtOnce")?;
         let facts = Arc::clone(&self.facts);
         Ok(self
             .outside

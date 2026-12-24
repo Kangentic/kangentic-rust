@@ -8,6 +8,7 @@ use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_accounts::accounts::SpawnAccounts;
 use kangentic_accounts::background_stop::stop_background_session_on_account;
+use kangentic_accounts::error::AccountError;
 use kangentic_accounts::folder::{
     AccountFolderReport, AccountFolders, FolderDisk, FolderError, FolderHost, ProvisionInput,
 };
@@ -472,6 +473,10 @@ impl Host {
         answer: impl FnOnce(&Value) -> Answer + Send + 'static,
     ) -> Later<Result<Answer, AnyError>> {
         let facts = Arc::clone(&self.facts);
+        if self.fact("answersAtOnce") == json!(true) {
+            self.outside.tell(told);
+            return Box::pin(std::future::ready(Ok(answer(&lock(&facts)))));
+        }
         self.outside.later(told, move || answer(&lock(&facts)))
     }
 
@@ -698,11 +703,12 @@ impl Values {
 
 type Answer = Later<Result<Value, AnyError>>;
 
-fn now<Given: Serialize>(answer: Result<Given, AnyError>) -> Answer {
-    Box::pin(std::future::ready(answer.map(|answer| json!(answer))))
+fn now<Given: Serialize>(answer: Result<Given, AccountError>) -> Answer {
+    let answer = answer.map(|answer| json!(answer));
+    Box::pin(std::future::ready(answer.map_err(AnyError::from)))
 }
 
-fn later<Given: Serialize + 'static>(answer: Later<Result<Given, AnyError>>) -> Answer {
+fn later<Given: Serialize + 'static>(answer: Later<Result<Given, AccountError>>) -> Answer {
     Box::pin(async move { Ok(json!(answer.await?)) })
 }
 
@@ -1049,6 +1055,78 @@ fn keeps_whether_the_history_of_a_folder_is_private() {
         [kept(0), kept(2), kept(3), kept(5)],
         [Value::Null, json!(true), Value::Null, json!(false)]
     );
+}
+
+/// A promise that is settled still answers after its caller went on. An answer of the host can be there at once here.
+#[test]
+fn lists_what_was_saved_before_an_answer_that_is_there_at_once() {
+    let sql = "DELETE FROM agent_accounts;";
+    let steps = vec![
+        json!({ "call": "listForTab", "values": [] }),
+        json!({ "call": "listForTab", "values": [] }),
+    ];
+    let start = json!({ "answersAtOnce": true });
+    let steady = replay(run(Arc::new(FakeDisk::default()), sql, &start, steps));
+    let answer = |step: usize| &steady[step]["answers"][0][1];
+    assert_eq!(
+        (&answer(0)["cards"], &answer(0)["checked"]),
+        (&json!([]), &json!(false))
+    );
+    assert_eq!(answer(1)["checked"], json!(true));
+    assert!(!answer(1)["cards"].as_array().unwrap().is_empty());
+}
+
+/// The recorder has no links.
+#[test]
+fn reports_where_a_link_of_the_user_leads() {
+    let sql = "INSERT INTO agent_accounts (id, agent, kind, folder_path, status, position, created_at) \
+               VALUES ('two', 'claude', 'folder', '/config/accounts/claude/two', 'ok', 1, 't');";
+    let disk = Arc::new(FakeDisk::default());
+    disk.put_folder("/elsewhere");
+    disk.put_link("/config/accounts/claude/two/projects", "/elsewhere");
+    let steps = vec![json!({ "call": "refreshFolder", "values": ["two"] })];
+    let steady = replay(run(disk, sql, &json!({}), steps));
+    let reports = steady[0]["reports"].as_array().unwrap();
+    let report = reports
+        .iter()
+        .find(|report| report[2]["entry"] == "projects")
+        .unwrap();
+    assert_eq!(report[0], "folder-entry-user-owned");
+    let known = ["reason", "shape", "link_target"].map(|name| report[2][name].as_str().unwrap());
+    assert_eq!(known, ["link-elsewhere", "link-elsewhere", "other"]);
+}
+
+/// The recorder reads the same table after each step, so it cannot take it away.
+#[test]
+fn stops_a_background_session_without_a_list_of_accounts() {
+    let asked = replay(async {
+        let host = host(
+            Arc::new(FakeDisk::default()),
+            "DROP TABLE agent_accounts;",
+            &json!({}),
+        );
+        let shown = Arc::new(Shown::default());
+        let service = AccountService::new(
+            Arc::new(host),
+            Arc::new(AccountReports::new(shown.clone(), shown, Platform::Linux)),
+            Platform::Linux,
+            "/config".to_owned(),
+            Handle::current(),
+        );
+        assert!(service.envs_for_background_stop("claude", None).is_err());
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let stop = {
+            let asked = Arc::clone(&asked);
+            move |env: Option<&Environment>| -> Later<Result<bool, AnyError>> {
+                lock(&asked).push(env.cloned());
+                Box::pin(std::future::ready(Ok(true)))
+            }
+        };
+        let stopped = stop_background_session_on_account(Some(&service), "claude", None, &stop);
+        assert!(stopped.await.unwrap());
+        std::mem::take(&mut *lock(&asked))
+    });
+    assert_eq!(asked, [None]);
 }
 
 #[test]
