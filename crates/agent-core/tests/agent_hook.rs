@@ -1,0 +1,438 @@
+//! The built hook program, started as a CLI starts it: arguments, stdin, stdout and an exit code. The relay talks
+//! to a listener on this computer that stands in for Kangentic's server, with the cases of
+//! `tests/unit/mcp-relay-bridge.test.ts`.
+
+#![expect(clippy::expect_used, clippy::panic, reason = "a test fails by panicking")]
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::process::{Child, ChildStdin, Command, Output, Stdio};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+const TOKEN: &str = "relay-test-token-5c1e";
+const PATIENCE: Duration = Duration::from_secs(20);
+
+fn hook(script: &str) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_agent-hook"));
+    command
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env_remove("KANGENTIC_MCP_URL")
+        .env("KANGENTIC_MCP_TOKEN", TOKEN);
+    command
+}
+
+fn run(script: &str, arguments: &[&str], input: &str) -> Output {
+    let mut child = hook(script).args(arguments).spawn().expect("the hook starts");
+    // A hook that has read enough may close its stdin first.
+    let _ = child.stdin.take().expect("a stdin").write_all(input.as_bytes());
+    child.wait_with_output().expect("the hook ends")
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn an_event_lands_in_its_file_and_its_reply_on_stdout() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let events = folder.path().join("events.jsonl");
+    let reply = "replyJson:eyJyZXBseSI6eyJkZWNpc2lvbiI6ImFsbG93In19";
+    let output = run(
+        "event-bridge",
+        &[&events.to_string_lossy(), "tool_end", reply],
+        "{}",
+    );
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(output.stdout, br#"{"decision":"allow"}"#);
+    let line: Value = serde_json::from_slice(&std::fs::read(&events).expect("the events")).expect("one line");
+    assert_eq!(line["type"], "tool_end");
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn a_status_lands_whole_and_prints_nothing() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let status = folder.path().join("status.json");
+    let output = run(
+        "status-bridge",
+        &[&status.to_string_lossy()],
+        "{\"model\":\"\u{e9}\"}",
+    );
+    assert_eq!((output.status.code(), output.stdout.len()), (Some(0), 0));
+    assert_eq!(
+        std::fs::read(&status).expect("the status"),
+        "{\"model\":\"\u{e9}\"}".as_bytes()
+    );
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn a_design_edit_that_cannot_be_checked_is_refused() {
+    let output = run("design-edit-bridge", &[], "{}");
+    assert_eq!((output.status.code(), output.stderr.len()), (Some(0), 0));
+    let reply: Value = serde_json::from_slice(&output.stdout).expect("a refusal");
+    assert!(reply.is_object(), "{reply}");
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn an_unknown_hook_says_so() {
+    let output = run("no-such-bridge", &[], "");
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.stderr, b"agent-hook: unknown hook \"no-such-bridge\"\n");
+}
+
+struct Received {
+    path: String,
+    token: Option<String>,
+    body: String,
+}
+
+struct Server {
+    origin: String,
+    received: Arc<Mutex<Vec<Received>>>,
+}
+
+fn read_request(stream: &TcpStream) -> Option<Received> {
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).ok()?;
+    let path = line.split(' ').nth(1)?.to_owned();
+    let (mut length, mut token) = (0, None);
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header).ok()?;
+        let Some((name, value)) = header.trim_end().split_once(':') else {
+            break;
+        };
+        match name.to_ascii_lowercase().as_str() {
+            "content-length" => length = value.trim().parse().ok()?,
+            "x-kangentic-token" => token = Some(value.trim().to_owned()),
+            _ => {}
+        }
+    }
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).ok()?;
+    let body = String::from_utf8(body).ok()?;
+    Some(Received { path, token, body })
+}
+
+fn respond(mut stream: &TcpStream, status: u16, body: &str) {
+    let answer = format!(
+        "HTTP/1.1 {status} X\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(answer.as_bytes());
+}
+
+/// A server on this computer that gives each request, each on a thread of its own, to `answer`.
+fn start_server(answer: impl Fn(&Received, &TcpStream) + Send + Sync + 'static) -> Server {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let origin = format!("http://{}", listener.local_addr().expect("an address"));
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let (kept, answer) = (Arc::clone(&received), Arc::new(answer));
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let (kept, answer) = (Arc::clone(&kept), Arc::clone(&answer));
+            std::thread::spawn(move || {
+                if let Some(request) = read_request(&stream) {
+                    answer(&request, &stream);
+                    kept.lock().expect("the list").push(request);
+                }
+            });
+        }
+    });
+    Server { origin, received }
+}
+
+fn id_of(received: &Received) -> Value {
+    let message: Value = serde_json::from_str(&received.body).expect("a message");
+    message["id"].clone()
+}
+
+/// Answers a call with the path it came to.
+fn echo(received: &Received, stream: &TcpStream) {
+    let answer = json!({ "jsonrpc": "2.0", "id": id_of(received), "result": { "url": received.path } });
+    respond(stream, 200, &answer.to_string());
+}
+
+struct Relay {
+    child: Child,
+    input: Option<ChildStdin>,
+    lines: Receiver<String>,
+}
+
+impl Relay {
+    fn start(url: Option<&str>) -> Self {
+        let mut command = hook("mcp-relay-bridge");
+        if let Some(url) = url {
+            command.env("KANGENTIC_MCP_URL", url);
+        }
+        let mut child = command.spawn().expect("the relay starts");
+        let output = child.stdout.take().expect("a stdout");
+        let (sender, lines): (Sender<String>, _) = channel();
+        std::thread::spawn(move || {
+            for line in BufReader::new(output).lines().map_while(Result::ok) {
+                let _ = sender.send(line);
+            }
+        });
+        let input = child.stdin.take();
+        Self { child, input, lines }
+    }
+
+    fn send_text(&mut self, text: &str) {
+        let input = self.input.as_mut().expect("an open stdin");
+        input.write_all(text.as_bytes()).expect("the relay reads");
+        input.flush().expect("the relay reads");
+    }
+
+    fn send(&mut self, message: &Value) {
+        self.send_text(&format!("{message}\n"));
+    }
+
+    fn line(&self) -> String {
+        self.lines.recv_timeout(PATIENCE).expect("an answer in time")
+    }
+
+    fn answer(&self) -> Value {
+        serde_json::from_str(&self.line()).expect("a line of JSON")
+    }
+
+    /// Closes stdin and gives the exit code and what was still printed.
+    fn end(mut self) -> (Option<i32>, Vec<String>) {
+        drop(self.input.take());
+        let mut rest = Vec::new();
+        loop {
+            match self.lines.recv_timeout(PATIENCE) {
+                Ok(line) => rest.push(line),
+                Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => panic!("the relay outlived its stdin"),
+            }
+        }
+        (self.child.wait().expect("an exit code").code(), rest)
+    }
+}
+
+fn call(id: impl Into<Value>, method: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id.into(), "method": method })
+}
+
+fn error_message(answer: &Value, id: impl Into<Value>) -> String {
+    assert_eq!(answer["id"], id.into(), "{answer}");
+    assert_eq!(answer["error"]["code"], -32603, "{answer}");
+    answer["error"]["message"].as_str().expect("a message").to_owned()
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_posts_a_line_as_it_came_with_the_token_in_a_header() {
+    let server = start_server(echo);
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project/session", server.origin)));
+    let line = r#"{"method":"tools/call","params":{"text":"cost $HOME \\\\ café \"quoted\""},"jsonrpc":"2.0","id":1}"#;
+    relay.send_text(&format!("{line}\n"));
+    assert_eq!(
+        relay.line(),
+        r#"{"jsonrpc":"2.0","id":1,"result":{"url":"/mcp/project/session"}}"#
+    );
+    let (code, rest) = relay.end();
+    assert_eq!((code, rest.len()), (Some(0), 0));
+    let received = server.received.lock().expect("the list");
+    assert_eq!(received.len(), 1);
+    assert_eq!(received[0].token.as_deref(), Some(TOKEN));
+    assert_eq!(received[0].body, line);
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_reads_a_line_in_pieces_and_prints_nothing_for_a_notification() {
+    let server = start_server(|received, stream| {
+        if id_of(received).is_null() {
+            respond(stream, 202, "");
+        } else {
+            echo(received, stream);
+        }
+    });
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
+    relay.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    relay.send_text("{\"jsonrpc\":\"2.0\",\"id\":");
+    std::thread::sleep(Duration::from_millis(50));
+    relay.send_text("2,\"method\":\"ping\"}\r\n\r\n");
+    assert_eq!(relay.answer()["id"], 2);
+    assert_eq!(relay.end(), (Some(0), Vec::new()));
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_answers_a_fast_call_while_a_slow_one_runs() {
+    let (finish, wait) = channel::<()>();
+    let wait = Mutex::new(wait);
+    let server = start_server(move |received, stream| {
+        if id_of(received) == 1 {
+            let _ = wait.lock().expect("the gate").recv_timeout(PATIENCE);
+        }
+        echo(received, stream);
+    });
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
+    relay.send(&call(1, "tools/call"));
+    relay.send(&call(2, "tools/list"));
+    assert_eq!(relay.answer()["id"], 2);
+    finish.send(()).expect("the server waits");
+    assert_eq!(relay.answer()["id"], 1);
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_answers_a_failed_call_with_an_error_and_goes_on() {
+    let statuses = Mutex::new(vec![500, 404, 401]);
+    let server = start_server(
+        move |received, stream| match statuses.lock().expect("the list").pop() {
+            Some(status) => respond(stream, status, &format!("refused {TOKEN}")),
+            None => echo(received, stream),
+        },
+    );
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
+    let mut printed = String::new();
+    for (id, status) in [(1, "HTTP 401"), (2, "HTTP 404"), (3, "HTTP 500")] {
+        relay.send(&call(id, "tools/list"));
+        let answer = relay.answer();
+        assert!(error_message(&answer, id).contains(status), "{answer}");
+        printed.push_str(&answer.to_string());
+    }
+    relay.send(&call(4, "tools/list"));
+    assert_eq!(relay.answer()["id"], 4);
+    for secret in [TOKEN, "127.0.0.1", "/mcp/"] {
+        assert!(!printed.contains(secret), "{printed}");
+    }
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_answers_a_call_to_a_server_that_is_gone() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let address = listener.local_addr().expect("an address");
+    drop(listener);
+    let mut relay = Relay::start(Some(&format!("http://{address}/mcp/project")));
+    relay.send(&call("five", "tools/list"));
+    let answer = relay.answer();
+    error_message(&answer, "five");
+    assert!(!answer.to_string().contains(&address.to_string()), "{answer}");
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_sends_the_token_only_to_kangentic() {
+    let server = start_server(echo);
+    let port = server.origin.rsplit(':').next().expect("a port").to_owned();
+    for url in [
+        format!("{}/other", server.origin),
+        format!("http://localhost:{port}/mcp/project"),
+        format!("https://127.0.0.1:{port}/mcp/project"),
+        format!("http://127.0.0.1.example.com:{port}/mcp/project"),
+        "not a url".to_owned(),
+    ] {
+        let mut relay = Relay::start(Some(&url));
+        relay.send(&call(1, "tools/list"));
+        error_message(&relay.answer(), 1);
+    }
+    assert!(server.received.lock().expect("the list").is_empty());
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_without_an_address_lists_no_tools() {
+    let mut relay = Relay::start(None);
+    relay.send(&call(0, "server/discover"));
+    let mut initialize = call(1, "initialize");
+    initialize["params"] = json!({ "protocolVersion": "2025-11-25" });
+    relay.send(&initialize);
+    relay.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    relay.send(&call("two", "tools/list"));
+    relay.send(&call(3, "ping"));
+    relay.send(&call(4, "initialize"));
+
+    assert_eq!(relay.answer()["error"]["code"], -32601);
+    let server_info = json!({ "name": "kangentic", "version": "0.0.0" });
+    let connected = |version: &str| json!({ "protocolVersion": version, "capabilities": { "tools": {} }, "serverInfo": server_info });
+    assert_eq!(relay.answer()["result"], connected("2025-11-25"));
+    assert_eq!(
+        relay.answer(),
+        json!({ "jsonrpc": "2.0", "id": "two", "result": { "tools": [] } })
+    );
+    assert_eq!(relay.answer(), json!({ "jsonrpc": "2.0", "id": 3, "result": {} }));
+    assert_eq!(relay.answer()["result"], connected("2025-06-18"));
+    assert_eq!(relay.end(), (Some(0), Vec::new()));
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_reports_an_empty_answer_to_a_call_and_not_to_a_notification() {
+    let server = start_server(|received, stream| {
+        if id_of(received) == 2 {
+            echo(received, stream);
+        } else {
+            respond(stream, 200, "");
+        }
+    });
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
+    relay.send(&call(1, "tools/call"));
+    error_message(&relay.answer(), 1);
+    relay.send(&json!({ "jsonrpc": "2.0", "method": "notifications/empty" }));
+    relay.send(&call(2, "tools/list"));
+    assert_eq!(relay.answer()["id"], 2);
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_prints_a_response_as_one_line_and_answers_a_batch_call_by_call() {
+    let server = start_server(|received, stream| {
+        if received.body.starts_with('[') {
+            respond(stream, 500, "");
+        } else {
+            respond(
+                stream,
+                200,
+                "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"result\": {}\n}\n",
+            );
+        }
+    });
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
+    relay.send(&call(1, "tools/list"));
+    assert_eq!(relay.line(), r#"{"jsonrpc":"2.0","id":1,"result":{}}"#);
+    let notification = json!({ "jsonrpc": "2.0", "method": "notifications/x" });
+    relay.send(&json!([call(1, "a"), notification, call("b", "a")]));
+    let answers = relay.answer();
+    assert_eq!(answers.as_array().map(Vec::len), Some(2), "{answers}");
+    assert!(error_message(&answers[0], 1).contains("HTTP 500"));
+    assert!(error_message(&answers[1], "b").contains("HTTP 500"));
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_says_when_an_answer_did_not_arrive_whole() {
+    let server = start_server(|_, mut stream| {
+        let _ =
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,");
+        let _ = stream.shutdown(std::net::Shutdown::Both);
+    });
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
+    relay.send(&call(1, "tools/call"));
+    assert!(error_message(&relay.answer(), 1).contains("did not arrive whole"));
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_ends_with_its_stdin_while_a_call_runs() {
+    let (arrived, seen) = channel::<()>();
+    let server = start_server(move |_, _| {
+        let _ = arrived.send(());
+        std::thread::sleep(PATIENCE * 2);
+    });
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
+    relay.send(&call(1, "tools/call"));
+    seen.recv_timeout(PATIENCE).expect("the call arrives");
+    assert_eq!(relay.end(), (Some(0), Vec::new()));
+}

@@ -3705,6 +3705,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-core"
+version = "0.74.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "indexmap",
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-port-fixtures",
+ "kangentic-pty-lifecycle",
+ "kangentic-remote-link",
+ "kangentic-shared-domain",
+ "proptest",
+ "regress",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "kangentic-agent-launch"
 version = "0.74.0"
 dependencies = [

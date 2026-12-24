@@ -1,0 +1,47 @@
+[package]
+name = "kangentic-agent-core"
+description = "The agent registry, conversations, the server agents connect to, and the hook program"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/agent/background-shell-hint-bridge.js",
+    "src/main/agent/browser-policy-bridge.js",
+    "src/main/agent/design-edit-bridge.js",
+    "src/main/agent/event-bridge.js",
+    "src/main/agent/mcp-relay-bridge.js",
+    "src/main/agent/plan-approval-bridge.js",
+    "src/main/agent/status-bridge.js",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-remote-link = { path = "../remote-link" }
+kangentic-shared-domain = { path = "../shared-domain" }
+
+http-body-util = "0.1"
+# The relay posts to the app's own server on this computer. It needs no TLS, proxy or pool, and the hook program
+# stays small without them.
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+indexmap.workspace = true
+jiff.workspace = true
+# JavaScript's own regular expressions: a directive carries a pattern for them.
+regress = { version = "0.12", features = ["utf16"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
