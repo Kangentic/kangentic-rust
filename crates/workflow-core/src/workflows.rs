@@ -18,6 +18,9 @@ use crate::app::App;
 use crate::catch_up::CatchUp;
 use crate::changed::ChangedPushes;
 use crate::error::{Result, WorkflowError};
+use crate::hang_check::HangCheck;
+use crate::memory_gate::WorkflowMemoryGate;
+use crate::recovery::{AttemptRunner, gate_key};
 use crate::recovery_state::RecoveryStates;
 
 /// Asks the engine for another look, and to try one workflow's failed starts again.
@@ -29,6 +32,10 @@ pub struct Workflows {
     pub(crate) app: App,
     pub(crate) changed: ChangedPushes,
     recovery: RecoveryStates,
+    /// Nothing in it calls out of the crate but [`HostMemory`](crate::app::HostMemory), which only calculates.
+    pub(crate) memory_gate: RefCell<WorkflowMemoryGate>,
+    pub(crate) attempt_runner: RefCell<Option<AttemptRunner>>,
+    pub(crate) hang_check: HangCheck,
     efforts: AgentEfforts,
     pub(crate) agent: AgentState,
     wake: RefCell<Option<Wake>>,
@@ -51,7 +58,19 @@ impl Workflows {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             changed: ChangedPushes::default(),
-            recovery: RecoveryStates::new(app.timers.clone()),
+            recovery: {
+                let recovery = RecoveryStates::new(app.timers.clone());
+                let this = this.clone();
+                recovery.set_forget_listener(Some(Rc::new(move |task_id| {
+                    if let Some(workflows) = this.upgrade() {
+                        workflows.memory_gate.borrow_mut().drop_key(&gate_key(task_id));
+                    }
+                })));
+                recovery
+            },
+            memory_gate: RefCell::new(WorkflowMemoryGate::new(app.host_memory.clone())),
+            attempt_runner: RefCell::default(),
+            hang_check: HangCheck::default(),
             efforts: AgentEfforts::default(),
             agent: AgentState::default(),
             wake: RefCell::default(),

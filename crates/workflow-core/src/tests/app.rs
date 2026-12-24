@@ -2,6 +2,7 @@
 //! the calls asked of everything else. `fixtures/record/app.ts` has the same for the original.
 
 mod launch;
+mod turns;
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, HashMap};
@@ -11,17 +12,18 @@ use std::rc::{Rc, Weak};
 use std::task::Poll;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_activity_tracking::{Clock, Timers};
+use kangentic_activity_tracking::{Clock, OpenWork, Timers};
 use kangentic_agent_common::Platform;
+use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::plan_approval::AgentChoice;
 use kangentic_database::{Stamps, project_in_memory};
-use kangentic_db_repositories::{FailureLog, RepositoryError, SoftAccess};
+use kangentic_db_repositories::{AutomationRunRepository, FailureLog, RepositoryError, SoftAccess};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{Route, is_forward_of, is_on_route, next_on_route};
 use kangentic_shared_types::{
-    ActivityState, AutomationTrigger, BoardProfile, ColumnAutomation, Project, Session, SessionStatus,
-    SessionTarget, SpawnSessionInput, StoredCliTarget, Swimlane, SwimlaneRole, Task, WorkflowChangedEvent,
-    WorkflowCompletedEvent, WorkflowStepPlan,
+    ActivityReason, ActivityState, AutomationTrigger, BoardProfile, ColumnAutomation, Project, Session,
+    SessionStatus, SessionTarget, SpawnSessionInput, StoredCliTarget, Swimlane, SwimlaneRole, Task,
+    WorkflowChangedEvent, WorkflowCompletedEvent, WorkflowStalledEvent, WorkflowStepPlan,
 };
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
@@ -30,11 +32,13 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use self::launch::{AgentChanges, Jobs, MemoryFolders, WorldAccount, WorldConfig, soon};
+use self::turns::{Controller, Turns, WorldMemory};
 use super::{TestClock, cases, whole_milliseconds};
 use crate::app::{
     Agents, App, AutomationRules, BoardProfiles, Databases, Deliveries, Notices, Projects, Reports, Sessions,
 };
 use crate::error::Result;
+use crate::turn_app::{PhoneTaskNotice, TaskNotice};
 use crate::{SessionRefresh, WorkflowError, Workflows};
 
 const NOW: &str = "2026-12-23T09:08:07.654Z";
@@ -87,6 +91,7 @@ struct World {
     fails: Vec<String>,
     /// Calls made while the app waits for something. Each once.
     during: HashMap<String, Vec<Vec<Value>>>,
+    turns: Map<String, Value>,
 }
 
 /// The time of the test's clock, and ids that count up from 1.
@@ -167,6 +172,8 @@ struct FakeApp {
     session_agents: RefCell<HashMap<String, String>>,
     during: RefCell<HashMap<String, Vec<Vec<Value>>>>,
     jobs: Jobs,
+    turns: Rc<Turns>,
+    controller: Controller,
     workflows: OnceCell<Weak<Workflows>>,
 }
 
@@ -211,9 +218,20 @@ impl FakeApp {
         for call in calls.into_iter().flatten() {
             let values = Values(&call[1..]);
             let method = call[0].as_str().unwrap();
-            if method == "sql" {
-                self.run_sql(&values);
-                continue;
+            match method {
+                "sql" => {
+                    self.run_sql(&values);
+                    continue;
+                }
+                "set" => {
+                    self.set(&call[1]);
+                    continue;
+                }
+                "abort" => {
+                    self.abort();
+                    continue;
+                }
+                _ => {}
             }
             let workflows = self.workflows.get().and_then(Weak::upgrade).unwrap();
             let (caller, id, method) = (workflows.clone(), values.text(0), method.to_owned());
@@ -222,6 +240,7 @@ impl FakeApp {
                     "pause" => drop(caller.pause_agent(&id).await),
                     "end" => caller.end_agent(&id).await,
                     "endProject" => caller.end_agents_of_project(&id).await,
+                    "forget" => caller.recovery().forget(&id),
                     _ => panic!("no method {method}"),
                 }
             });
@@ -290,7 +309,12 @@ impl Sessions for FakeApp {
     }
 
     fn current_work_serial(&self, session_id: &str) -> Option<f64> {
-        self.world.work_serials.get(session_id).copied()
+        let changed = self.turns.get::<HashMap<String, f64>>("workSerials");
+        changed
+            .as_ref()
+            .unwrap_or(&self.world.work_serials)
+            .get(session_id)
+            .copied()
     }
 
     fn find_live_by_task(&self, task_id: &str) -> Option<Session> {
@@ -398,6 +422,68 @@ impl Sessions for FakeApp {
             .borrow_mut()
             .insert(session_id.to_owned(), ActivityState::Idle);
     }
+
+    fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool {
+        Sessions::current_work_serial(self, session_id) == Some(work_serial)
+    }
+
+    fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
+        self.turns.lists("held", session_id)
+    }
+
+    fn open_work(&self, session_id: &str) -> OpenWork {
+        self.open_work_of(session_id)
+    }
+
+    fn held_background_shell_ids(&self, session_id: &str) -> Vec<String> {
+        self.turns.of("heldShells", session_id).unwrap_or_default()
+    }
+
+    fn current_turn_anchor(&self, _: &str) -> Option<TranscriptAnchor> {
+        None
+    }
+
+    fn pending_draft(&self, session_id: &str) -> Option<String> {
+        self.turns.of("drafts", session_id)
+    }
+
+    fn last_user_input_at(&self, session_id: &str) -> Option<f64> {
+        self.turns.of("typedAt", session_id)
+    }
+
+    fn reports_background_commands(&self, session_id: &str) -> bool {
+        self.turns.lists("marksServices", session_id)
+    }
+
+    fn background_shell_output_bytes<'a>(
+        &'a self,
+        session_id: &'a str,
+        shell_id: &'a str,
+    ) -> LocalBoxFuture<'a, Option<f64>> {
+        self.log.push(json!(["output", session_id, shell_id]));
+        self.meanwhile("output");
+        soon(self.turns.of("output", shell_id))
+    }
+
+    fn activity_reason(&self, session_id: &str) -> Option<ActivityReason> {
+        self.turns.of("reasons", session_id)
+    }
+
+    fn write(&self, session_id: &str, keys: &str) {
+        self.log.push(json!(["write", session_id, keys]));
+    }
+
+    fn signal_user_interrupt(&self, session_id: &str) {
+        self.log.push(json!(["interrupt", session_id]));
+    }
+
+    fn is_in_own_call(&self, session_id: &str) -> bool {
+        self.turns.lists("ownCalls", session_id)
+    }
+
+    fn refuses_automated_keys(&self, session_id: &str, _: &str) -> bool {
+        self.is_blocked_for_automated_keys(session_id)
+    }
 }
 
 impl Deliveries for FakeApp {
@@ -441,6 +527,24 @@ impl Notices for FakeApp {
         self.log.push(json!(["window", "workflow:completed", event]));
         self.log.push(json!(["phone", event]));
     }
+
+    fn stopped_mark_changed(&self, project_id: &str, task_id: &str) {
+        self.log.push(json!(["mark", project_id, task_id]));
+    }
+
+    fn workflow_stalled(&self, event: &WorkflowStalledEvent) {
+        self.log.push(json!(["window", "workflow:stalled", event]));
+    }
+
+    fn task_on_desktop(&self, notice: &TaskNotice) -> Result<()> {
+        self.log.push(json!(["desktop", notice]));
+        self.fail_if_told("desktop")
+    }
+
+    fn task_on_phones(&self, notice: &PhoneTaskNotice) -> Result<()> {
+        self.log.push(json!(["phone", notice]));
+        self.fail_if_told("phone")
+    }
 }
 
 /// `columnNameKey`
@@ -453,6 +557,23 @@ impl AutomationRules for FakeApp {
     fn has_final_line(&self, row: &ColumnAutomation) -> bool {
         let line = row.final_line.as_deref().map(js::trim);
         row.trigger == AutomationTrigger::TurnEnd && line.is_some_and(|line| !line.is_empty())
+    }
+
+    fn has_condition(&self, row: &ColumnAutomation) -> bool {
+        let condition = row.condition.as_deref().map(js::trim);
+        condition.is_some_and(|condition| !condition.is_empty())
+    }
+
+    fn is_frequency_spent(
+        &self,
+        row: &ColumnAutomation,
+        runs: &AutomationRunRepository<'_>,
+        task_id: &str,
+    ) -> Result<bool> {
+        let Some(limit) = row.max_runs else {
+            return Ok(false);
+        };
+        Ok(runs.count_runs(&row.id, task_id)?.get() >= limit.get())
     }
 
     fn resolve_move_target(
@@ -581,6 +702,7 @@ pub(super) struct TestApp {
     pub(super) refresh: SessionRefresh,
     fake: Rc<FakeApp>,
     folders: Rc<MemoryFolders>,
+    memory: Rc<WorldMemory>,
     clock: Rc<TestClock>,
     timers: Rc<Timers>,
 }
@@ -623,7 +745,9 @@ impl TestApp {
         }
         let is_ready = !world.not_ready;
         let log = Rc::new(Log::default());
-        let folders = Rc::new(MemoryFolders::default());
+        let turns = Rc::new(Turns::new(std::mem::take(&mut world.turns)));
+        let memory = Rc::new(WorldMemory::default());
+        let folders = Rc::new(MemoryFolders::new(turns.clone()));
         for entry in world.projects.iter().flatten() {
             folders.0.borrow_mut().insert(project(entry).path);
         }
@@ -637,6 +761,8 @@ impl TestApp {
             session_agents: RefCell::new(world.session_agents.clone()),
             during: RefCell::new(std::mem::take(&mut world.during)),
             jobs: Jobs::default(),
+            turns,
+            controller: Controller::default(),
             workflows: OnceCell::new(),
             world,
             databases,
@@ -666,6 +792,12 @@ impl TestApp {
             launch_rules: fake.clone(),
             spending: fake.clone(),
             messages: fake.clone(),
+            host_memory: memory.clone(),
+            judge: fake.clone(),
+            moves: fake.clone(),
+            branches: fake.clone(),
+            replies: fake.clone(),
+            nudges: fake.clone(),
         });
         assert!(fake.workflows.set(Rc::downgrade(&workflows)).is_ok());
         workflows.set_ready(is_ready);
@@ -681,9 +813,7 @@ impl TestApp {
                 "agentSessionId": resumed.agent_session_id,
                 "isolatedSwimlaneId": resumed.isolated_swimlane_id,
                 "workSerial": kangentic_shared_types::Number::from(resumed.work_serial),
-                "resumedBy": match resumed.resumed_by {
-                    crate::ResumedBy::User => "user",
-                },
+                "resumedBy": resumed.resumed_by,
             }]));
         })));
         let app = Self {
@@ -691,10 +821,12 @@ impl TestApp {
             workflows,
             fake,
             folders,
+            memory,
             clock,
             timers,
         };
         app.show_window(true);
+        app.run_attempts();
         app
     }
 
@@ -770,11 +902,15 @@ impl TestApp {
     fn tick(&self, milliseconds: f64) {
         let end = self.clock.0.get() + milliseconds;
         let last = whole_milliseconds(end);
-        while let Some(deadline) = self.timers.next_deadline().filter(|deadline| *deadline <= last) {
-            self.clock.0.set((deadline.as_secs_f64() * 1000.0).round());
+        // Node's mocked clock is at the end of the tick before the first timer runs.
+        self.clock.0.set(end);
+        while self
+            .timers
+            .next_deadline()
+            .is_some_and(|deadline| deadline <= last)
+        {
             self.timers.run_due();
         }
-        self.clock.0.set(end);
     }
 
     fn tables(&self) -> BTreeMap<String, Tables> {
@@ -840,6 +976,10 @@ pub(super) fn replay(
             if method == "sql" {
                 app.fake.run_sql(&values);
                 before = app.tables();
+                continue;
+            }
+            if method == "set" {
+                app.fake.set(&step[1]);
                 continue;
             }
             let mut entry = Map::new();

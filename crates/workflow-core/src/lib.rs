@@ -4,7 +4,7 @@
 //! there is an `await` between them. So nothing here is `Send`. One thread owns it all, with one
 //! [`Timers`](kangentic_activity_tracking::Timers), and a caller on another thread sends it a message.
 //!
-//! **What another part of the app does** is a trait in [`app`] or [`agent_app`], one for each part, so that they can be
+//! **What another part of the app does** is a trait in [`app`], [`agent_app`] or [`turn_app`], one for each part, so that they can be
 //! connected one at a time. A database is handed out as an `Rc<Connection>`, and the repositories of
 //! `kangentic-db-repositories` run on it.
 //!
@@ -30,21 +30,26 @@ mod catch_up;
 mod changed;
 mod error;
 mod format;
+mod hang_check;
 mod home;
 mod lock_check;
 mod memory_gate;
 mod needs_owner;
 mod no_changes;
+mod nudge;
 mod paused_tasks;
 mod project_probe;
 mod prompt_facts;
+mod recovery;
 mod recovery_state;
 mod requests;
 mod service;
 mod session_refresh;
+mod step;
 mod step_condition;
 mod task_plan_approval;
 mod tasks;
+pub mod turn_app;
 mod view;
 mod wait;
 mod workflows;
@@ -56,23 +61,33 @@ pub use agent::{AgentGrid, ProjectAccess, ProjectAccessWhen, ReadableProject, Re
 pub use agent_effort::AgentEfforts;
 pub use agent_prompt::{WORKFLOW_AGENT_VARIABLE_NAMES, WorkflowAgentContinueReason};
 pub use agent_record::{AgentRecordInput, workflow_agent_session_record};
-pub use catch_up::{CatchUp, ResumedBy, ResumedSession};
+pub use catch_up::{CatchUp, ResumedSession};
 pub use changed::{ChangedListener, ChangedWindow, ListenerId};
 pub use error::WorkflowError;
 pub use format::{
     board_task_label, describe_plan_approval_for_reply, describe_routes_for_reply, describe_state,
     describe_waits_for_reply, format_workflow, list_of,
 };
+pub use hang_check::INTERRUPT_LANDING_MS;
 pub use lock_check::WorkflowMove;
 pub use memory_gate::{GateDecision, GateHold, GateMemoryReading, PACE_MS, TURN_WAIT_MS, WorkflowMemoryGate};
 pub use needs_owner::{WORKFLOW_NEEDS_OWNER_LINE, needs_owner_question};
 pub use no_changes::{WORKFLOW_NO_CHANGES_LINE, no_changes_reason};
+pub use nudge::{LandedSibling, NudgeInput, OpenShellFact, nudge_message};
 pub use project_probe::ProjectProbe;
+pub use recovery::{
+    AttemptRunner, HOLD_RECHECK_MS, OUTAGE_RETRY_MS, PRESENCE_WINDOW_MS, RECOVERY_DELAYS_MS, RecoveryTarget,
+    RowMove, StepPlace,
+};
 pub use recovery_state::{
     ForgetListener, HeldMove, HeldMoveKind, PendingNudge, RecoveryEntry, RecoveryStates, RecoveryVerdict,
     SharedRecovery, WORKING_WAIT_MS, WorkflowStepVerdict,
 };
 pub use session_refresh::SessionRefresh;
+pub use step::{
+    HELD_MOVE_RELEASED_REASON, ReleasedMove, RowConditionAnswer, StepInput, StepOutcome,
+    WORKFLOW_STEP_CHECK_ID, WorkflowStepResult,
+};
 pub use step_condition::{
     StepExitConditionHold, StepExitRow, StepExitVerdict, StepRoute, WorkflowBlocker, column_exit_rows,
     describe_step_route, forward_move_row_names, is_send_back_only, step_exit_verdict,

@@ -5,5 +5,8 @@ import rules from './record/rules';
 import small from './record/small';
 // Last, so that the others keep the numbers of their tasks.
 import agent from './record/agent';
+import step from './record/step';
+import recovery from './record/recovery';
+import hang from './record/hang';
 
-export default { ...rules, ...format, ...small, ...agent };
+export default { ...rules, ...format, ...small, ...agent, ...step, ...recovery, ...hang };

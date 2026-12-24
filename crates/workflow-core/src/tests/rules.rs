@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use kangentic_db_repositories::AutomationRunRepository;
 use kangentic_shared_content::automations::manifest::automation_move_target_name;
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{ColumnAutomation, HostMemorySample, Number, Swimlane, TextMatchSource};
@@ -140,6 +141,19 @@ struct RecordedRules {
 
 /// Finds the target through the row's configuration, because `resolve_move_target` is not told the row.
 impl AutomationRules for RecordedRules {
+    fn has_condition(&self, _: &ColumnAutomation) -> bool {
+        panic!("no exit row asks this")
+    }
+
+    fn is_frequency_spent(
+        &self,
+        _: &ColumnAutomation,
+        _: &AutomationRunRepository<'_>,
+        _: &str,
+    ) -> crate::error::Result<bool> {
+        panic!("no exit row asks this")
+    }
+
     fn has_final_line(&self, row: &ColumnAutomation) -> bool {
         self.rows
             .iter()

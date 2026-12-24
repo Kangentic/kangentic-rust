@@ -24,6 +24,7 @@ import { workflowEngineReporter } from '../../../../src/main/workflows/workflow-
 import { setWorkflowRuntimeContext } from '../../../../src/main/workflows/workflow-runtime';
 import { setWorkflowWake } from '../../../../src/main/workflows/workflow-wake';
 import type { BoardProfile, Project, Session, Swimlane, Task } from '../../../../src/shared/types';
+import { endTurns, hangFacts, prepareTurns, sessionFacts, taskNotices, type Turns } from './turns';
 
 export const NOW = '2026-12-23T09:08:07.654Z';
 
@@ -102,13 +103,20 @@ export interface World {
   accounts?: Record<string, { id: string; kind: string; env: Record<string, string> }>;
   /** The host cannot start an agent. */
   hostFails?: string;
-  /** What throws: shell, spawn, suspend, index, usage or conversation. */
+  /** What throws: shell, spawn, suspend, index, usage, conversation, desktop, phone or locate. */
   fails?: string[];
-  /** Calls made while the app waits for something: shell, trust, spawn or suspend. Each once. */
+  /**
+   * Calls made while the app waits for something: shell, trust, spawn, suspend, or a neighbor of `turns.ts`. Each
+   * once.
+   */
   during?: Record<string, Call[]>;
+  turns?: Turns;
 }
 
-/** A method and its arguments. `sql` and `tick` prepare what follows, and record only what they caused. */
+/**
+ * A method and its arguments. `sql` and `tick` prepare what follows, and record only what they caused. `set` changes
+ * members of `turns`, and `abort` stops the check or the attempt that runs.
+ */
 export type Call = [method: string, ...values: unknown[]];
 
 export interface App {
@@ -120,6 +128,13 @@ export interface App {
   session(sessionId: string): Session;
   sessions: Session[];
   activity: Record<string, string>;
+  turns: Turns;
+  /** Stops the check or the attempt that runs. */
+  controller: AbortController;
+  missing?: string;
+  at(point: string): void;
+  fails(what: string): void;
+  set(changes: Turns): void;
   /** Tells the listeners of the session manager. */
   emit(event: string, ...values: unknown[]): void;
 }
@@ -130,13 +145,14 @@ const AGENTS: Record<string, { displayName: string; supportsPlanAutoApproval: bo
   writer: { displayName: 'Writer', supportsPlanAutoApproval: false, sessionType: 'codex_agent' },
 };
 
-function adapterOf(name: string, world: World, log: unknown[], at: (point: string) => void) {
+function adapterOf(name: string, world: World, log: unknown[], at: (point: string) => void, turns: Turns) {
   const changes = world.agents?.[name] ?? {};
   if (!AGENTS[name] || changes.gone) return undefined;
   const { creates } = changes;
   const kindOf = (target: { kind: string } | null | undefined) => target?.kind ?? null;
   return {
     ...AGENTS[name],
+    ...hangFacts(name, turns),
     name,
     runtime: {},
     permissions: [],
@@ -267,6 +283,8 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     delete during[point];
     for (const [method, ...values] of calls) {
       if (method === 'sql') for (const statement of values.slice(1)) app.db(String(values[0])).exec(String(statement));
+      else if (method === 'set') app.set(values[0] as Turns);
+      else if (method === 'abort') app.controller.abort();
       else void Promise.resolve(methods[method](app, ...(values as never[]))).catch(() => undefined);
     }
   };
@@ -277,6 +295,8 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     browserAutomation: { enabled: !config.browserOff },
     git: { defaultBaseBranch: 'main' },
   };
+  const turns: Turns = { workSerials: world.workSerials, ...world.turns };
+  const notices = taskNotices(() => app);
   const db = (projectId: string) => {
     const open = projectDbs.get(projectId);
     if (!open) throw new Error(`No database for ${projectId}`);
@@ -341,7 +361,8 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
       awaitAgentLaunched: async () => true,
       awaitInputReady: async () => true,
       getActivityCache: () => activity,
-      currentWorkSerial: (sessionId: string) => world.workSerials?.[sessionId],
+      currentWorkSerial: (sessionId: string) => turns.workSerials?.[sessionId],
+      ...sessionFacts(() => app),
       findLiveSessionByTaskId: (taskId: string) => sessions.find((entry) => entry.taskId === taskId && ['running', 'queued'].includes(entry.status)),
       hasLiveOrStartingSession: (taskId: string) => (world.starting ?? []).includes(taskId),
       automatedKeysBlocker: (sessionId: string) => ((world.blockedKeys ?? []).includes(sessionId) ? 'permission-prompt' : null),
@@ -355,13 +376,14 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     },
     boardConfigManager: { getBoardProfiles: () => world.profiles ?? [], getDefaultBaseBranchForPath: () => config.baseBranch ?? null },
     mainWindow: window,
-    mobileBridgeService: { notifyWorkflowComplete: (event: unknown) => log.push(['phone', event]) },
+    mobileBridgeService: { notifyWorkflowComplete: (event: unknown) => log.push(['phone', event]), notifyWorkflowTask: notices.phone },
+    desktopNotifier: { notifyWorkflowTask: notices.desktop },
   } as unknown as IpcContext;
   const found = <Item>(item: Item | null | undefined, what: string): Item => {
     if (!item) throw new Error(`The recording has no ${what}.`);
     return item;
   };
-  agentRegistry.get = (name) => adapterOf(name, world, log, at) as never;
+  agentRegistry.get = (name) => adapterOf(name, world, log, at, turns) as never;
   agentRegistry.getOrThrow = (name) => agentRegistry.get(name) as never;
   agentRegistry.list = () => Object.keys(AGENTS).filter((name) => !world.agents?.[name]?.gone);
   retrievalClient.call = (async (method: string, request: unknown) => {
@@ -393,6 +415,15 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     db,
     sessions,
     activity,
+    turns,
+    controller: new AbortController(),
+    at,
+    fails,
+    set: ({ activity: states = {}, status = {}, ...changes }) => {
+      Object.assign(turns, changes);
+      Object.assign(activity, states);
+      for (const entry of sessions) entry.status = (status[entry.id] ?? entry.status) as Session['status'];
+    },
     emit: (event, ...values) => { (context.sessionManager as unknown as EventEmitter).emit(event, ...values); },
     task: (projectId, taskId) => found(new TaskRepository(db(projectId)).getById(taskId), `task ${taskId}`),
     columns: (projectId) => new SwimlaneRepository(db(projectId)).list(),
@@ -433,6 +464,7 @@ function prepare(world: World, app: App): void {
   note(dbReporter);
   for (const name of AGENT_STATE) (agentState as unknown as Record<string, { clear(): void }>)[name].clear();
   agentListCaches.clear();
+  prepareTurns(app);
 }
 
 const openTables = () => new Map([...projectDbs].filter(([, db]) => db !== closedDatabase && db !== shutDatabase).map(([projectId, db]) => [projectId, tables(db)]));
@@ -443,7 +475,9 @@ const settle = async () => {
 };
 
 function runner(methods: Methods) {
-  return async (world: World, calls: Call[]) => {
+  return async (asked: World, calls: Call[]) => {
+    // A world changes as it goes, and its input is what the recording keeps.
+    const world = structuredClone(asked);
     mock.timers.reset();
     mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: Date.parse(NOW) });
     const log: unknown[] = [];
@@ -457,6 +491,10 @@ function runner(methods: Methods) {
       if (method === 'sql') {
         for (const statement of values.slice(1)) app.db(String(values[0])).exec(String(statement));
         before = openTables();
+        continue;
+      }
+      if (method === 'set') {
+        app.set(values[0] as Turns);
         continue;
       }
       try {
@@ -482,6 +520,8 @@ function runner(methods: Methods) {
     }
     // A timer that outlives the clock it was made on would break the next list.
     setWorkflowChangedWindow(null);
+    endTurns();
+    if (app.missing) throw new Error(app.missing + JSON.stringify(calls));
     projectDbs.clear();
     return recorded;
   };

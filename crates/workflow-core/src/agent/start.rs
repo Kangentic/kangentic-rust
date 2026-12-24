@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::{
     CliPlace, CliTarget, serialize_cli_target, shell_for_target, to_stored_cli_target,
 };
-use kangentic_agent_launch::launch::can_be_workflow_agent;
+use kangentic_agent_launch::launch::{ShimLaunchStrategy, can_be_workflow_agent};
 use kangentic_db_repositories::{RepositoryError, WorkflowAgentConversation};
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::resolve_project_root;
@@ -242,7 +242,7 @@ impl Workflows {
         let shim = app
             .launch_rules
             .shim(&plan.cli.cli_path, &shell, prompt.as_deref())
-            .await?;
+            .await;
         let session_id = app.stamps.new_id();
         let account = if plan.target().is_some() {
             None
@@ -285,7 +285,7 @@ impl Workflows {
                 .clone()
                 .filter(|context| !context.is_empty()),
         };
-        let mut command = self.build_agent_command(&plan, options, prompt, &shim.strategy)?;
+        let mut command = self.build_agent_command(&plan, options, prompt, shim.strategy)?;
         let release = || app.adapters.release_command_hold(agent, root, &session_id);
         let replaced = match self.finish_agent_command(request, &plan, &mut command) {
             Ok(replaced) => replaced,
@@ -458,7 +458,7 @@ impl Workflows {
         plan: &Plan,
         mut options: AgentCommand,
         prompt: Option<String>,
-        strategy: &str,
+        strategy: ShimLaunchStrategy,
     ) -> Result<ReadyCommand> {
         let adapters = &self.app.adapters;
         let may_be_typed = adapters.first_prompt_may_be_typed(&plan.agent, &options);

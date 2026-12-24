@@ -13,7 +13,9 @@ use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, poll_fn};
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot};
-use kangentic_agent_launch::launch::{ConversationResume, WorkflowAgentFacts, can_be_workflow_agent};
+use kangentic_agent_launch::launch::{
+    ConversationResume, ShimLaunch, ShimLaunchStrategy, WorkflowAgentFacts, can_be_workflow_agent,
+};
 use kangentic_shared_types::{
     AgentAccountKind, AgentDetectionInfo, AppConfig, AppConfigWorkflows, ExitSequenceStep, OrUnknown,
     Project, ProjectRemote, Secret, Session, SessionIdCreationOutcome, SpawnRemote,
@@ -22,13 +24,15 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::FakeApp;
+use super::turns::Turns;
 use crate::WorkflowError;
 use crate::agent_app::{
     AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage, Background,
-    BuiltCommand, Folders, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages,
-    OffTaskAgentTurns, PromptLaunch, SessionIdCreation, Settings, ShimLaunch, SpawnCli, Spending,
+    BuiltCommand, Folders, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages,
+    OffTaskAgentTurns, PromptLaunch, SessionIdCreation, Settings, SpawnCli, Spending,
 };
 use crate::error::Result;
+use crate::turn_app::HungTurn;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -193,7 +197,13 @@ impl Settings for FakeApp {
 
 /// The folders there are, with `/` between them.
 #[derive(Default)]
-pub(super) struct MemoryFolders(pub(super) RefCell<BTreeSet<String>>);
+pub(super) struct MemoryFolders(pub(super) RefCell<BTreeSet<String>>, Rc<Turns>);
+
+impl MemoryFolders {
+    pub(super) fn new(turns: Rc<Turns>) -> Self {
+        Self(RefCell::default(), turns)
+    }
+}
 
 impl Folders for MemoryFolders {
     fn exists(&self, path: &str) -> bool {
@@ -220,6 +230,10 @@ impl Folders for MemoryFolders {
             folders.insert(above.to_owned());
         }
         Ok(())
+    }
+
+    fn modified_at(&self, path: &str) -> Option<f64> {
+        self.1.of("writes", path)
     }
 }
 
@@ -387,6 +401,33 @@ impl AgentAdapters for FakeApp {
     fn release_command_hold(&self, agent: &str, folder: &str, session_id: &str) {
         self.log.push(json!(["release", agent, folder, session_id]));
     }
+
+    fn hung_turn(&self, agent: &str) -> Option<HungTurn> {
+        self.changes_of(agent)?;
+        self.turns.get("hung")
+    }
+
+    fn locate_history_file<'a>(
+        &'a self,
+        agent: &'a str,
+        history: HistoryOf<'a>,
+    ) -> LocalBoxFuture<'a, Result<Option<String>>> {
+        let HistoryOf {
+            agent_session_id,
+            cwd,
+            reported_path,
+            ..
+        } = history;
+        self.log
+            .push(json!(["locate", agent, agent_session_id, cwd, reported_path]));
+        self.meanwhile("locate");
+        let failure = self.fail_if_told("locate");
+        soon(failure.map(|()| self.turns.of("histories", agent_session_id)))
+    }
+
+    fn newest_subagent_write(&self, _: &str, history: HistoryOf<'_>) -> Option<f64> {
+        self.turns.of("subagentWrites", history.agent_session_id)
+    }
 }
 
 impl Accounts for FakeApp {
@@ -512,12 +553,12 @@ impl LaunchRules for FakeApp {
         agent_path: &'a str,
         _: &'a str,
         prompt: Option<&'a str>,
-    ) -> LocalBoxFuture<'a, Result<ShimLaunch>> {
-        soon(Ok(ShimLaunch {
+    ) -> LocalBoxFuture<'a, ShimLaunch> {
+        soon(ShimLaunch {
             agent_path: agent_path.to_owned(),
             prompt: prompt.map(str::to_owned),
-            strategy: "direct".to_owned(),
-        }))
+            strategy: ShimLaunchStrategy::Unchanged,
+        })
     }
 
     fn rides_command_line(&self, launch: PromptLaunch<'_>) -> bool {

@@ -4,15 +4,17 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_activity_tracking::Timers;
+use kangentic_activity_tracking::{OpenWork, Timers};
 use kangentic_agent_common::Platform;
+use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::plan_approval::AgentChoice;
 use kangentic_database::Stamps;
-use kangentic_db_repositories::FailureLog;
+use kangentic_db_repositories::{AutomationRunRepository, FailureLog};
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
-    ActivityState, BoardProfile, ColumnAutomation, HostMemorySample, Number, Project, Session,
-    SpawnSessionInput, StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowStepPlan,
+    ActivityReason, ActivityState, BoardProfile, ColumnAutomation, HostMemorySample, Number, Project,
+    Session, SpawnSessionInput, StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowStalledEvent,
+    WorkflowStepPlan,
 };
 use rusqlite::Connection;
 
@@ -20,6 +22,7 @@ use crate::agent_app::{
     Accounts, AgentAdapters, Background, Folders, Hosts, LaunchRules, McpServer, Messages, Settings, Spending,
 };
 use crate::error::Result;
+use crate::turn_app::{Branches, Judge, Nudges, PhoneTaskNotice, Replies, TaskMoves, TaskNotice};
 
 /// Every part of the app that workflows use.
 #[derive(Clone)]
@@ -48,6 +51,12 @@ pub struct App {
     pub launch_rules: Rc<dyn LaunchRules>,
     pub spending: Rc<dyn Spending>,
     pub messages: Rc<dyn Messages>,
+    pub host_memory: Rc<dyn HostMemory>,
+    pub judge: Rc<dyn Judge>,
+    pub moves: Rc<dyn TaskMoves>,
+    pub branches: Rc<dyn Branches>,
+    pub replies: Rc<dyn Replies>,
+    pub nudges: Rc<dyn Nudges>,
 }
 
 impl fmt::Debug for App {
@@ -169,6 +178,54 @@ pub trait Sessions {
 
     /// `markIdleAuthoritative`
     fn mark_idle(&self, session_id: &str);
+
+    /// `isLatestTurn`: no turn of the session began after this one.
+    fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool;
+
+    /// `isTurnHeldByBackgroundWork`: the turn is over, and only what it left running keeps the session busy.
+    fn is_turn_held_by_background_work(&self, session_id: &str) -> bool;
+
+    /// `getOpenWork`
+    fn open_work(&self, session_id: &str) -> OpenWork;
+
+    /// `getHeldBackgroundShellIds`: the background commands that hold the session's turn.
+    fn held_background_shell_ids(&self, session_id: &str) -> Vec<String>;
+
+    /// `currentTurnAnchor`
+    fn current_turn_anchor(&self, session_id: &str) -> Option<TranscriptAnchor>;
+
+    /// `getPendingDraft`: what the user typed and did not send.
+    fn pending_draft(&self, session_id: &str) -> Option<String>;
+
+    /// `getLastUserInputAt`
+    fn last_user_input_at(&self, session_id: &str) -> Option<f64>;
+
+    /// `reportsBackgroundCommands`
+    fn reports_background_commands(&self, session_id: &str) -> bool;
+
+    /// `getBackgroundShellOutputBytes`: `None` also when the output cannot be read.
+    fn background_shell_output_bytes<'a>(
+        &'a self,
+        session_id: &'a str,
+        shell_id: &'a str,
+    ) -> LocalBoxFuture<'a, Option<f64>>;
+
+    /// `getActivityReason`
+    fn activity_reason(&self, session_id: &str) -> Option<ActivityReason>;
+
+    /// `write`
+    fn write(&self, session_id: &str, keys: &str);
+
+    /// `signalUserInterrupt`: what was written interrupts the turn, as the user's own key does.
+    fn signal_user_interrupt(&self, session_id: &str);
+
+    /// `isSessionInOwnCall`: the session moves its own task, or pauses its own workflow, right now.
+    fn is_in_own_call(&self, session_id: &str) -> bool;
+
+    /// `automatedKeysRefusal(sessionId, source) !== null`: the same as
+    /// [`is_blocked_for_automated_keys`](Self::is_blocked_for_automated_keys), and it writes a refusal to the
+    /// log. `source` is who asks.
+    fn refuses_automated_keys(&self, session_id: &str, source: &str) -> bool;
 }
 
 /// What is about to reach a task's agent.
@@ -203,12 +260,44 @@ pub trait Notices {
     /// Sends `workflow:completed` to the main window, then tells the paired phones
     /// (`mobileBridgeService.notifyWorkflowComplete`).
     fn workflow_completed(&self, event: &WorkflowCompletedEvent);
+
+    /// `refreshStoppedMark`: the board shows anew whether the task waits for a person.
+    fn stopped_mark_changed(&self, project_id: &str, task_id: &str);
+
+    /// Sends `workflow:stalled` to the main window.
+    fn workflow_stalled(&self, event: &WorkflowStalledEvent);
+
+    /// `desktopNotifier.notifyWorkflowTask`
+    ///
+    /// # Errors
+    /// When the system does not show it.
+    fn task_on_desktop(&self, notice: &TaskNotice) -> Result<()>;
+
+    /// `mobileBridgeService.notifyWorkflowTask`
+    ///
+    /// # Errors
+    /// When it cannot be sent.
+    fn task_on_phones(&self, notice: &PhoneTaskNotice) -> Result<()>;
 }
 
 /// The rules of a column's automations: `src/main/automations/`.
 pub trait AutomationRules {
     /// `hasFinalLine`: whether the row runs at a turn end and has a Text match with text in it.
     fn has_final_line(&self, row: &ColumnAutomation) -> bool;
+
+    /// `hasCondition`: whether the Automation agent judges the row before it runs.
+    fn has_condition(&self, row: &ColumnAutomation) -> bool;
+
+    /// `frequencyLimitReason(...) !== null`: the row ran as often as it may for the task.
+    ///
+    /// # Errors
+    /// When the runs cannot be read.
+    fn is_frequency_spent(
+        &self,
+        row: &ColumnAutomation,
+        runs: &AutomationRunRepository<'_>,
+        task_id: &str,
+    ) -> Result<bool>;
 
     /// `resolveMoveTarget`: the column a row moves the task to. `requested` is `None` for the next column.
     ///

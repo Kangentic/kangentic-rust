@@ -202,7 +202,7 @@ impl Workflows {
             return !sessions.has_live_or_starting(&task.id);
         };
         session.status != SessionStatus::Queued
-            && self.is_turn_settled(&session.id)
+            && self.is_turn_settled(&session.id, false)
             && !sessions.is_blocked_for_automated_keys(&session.id)
     }
 
@@ -215,8 +215,11 @@ impl Workflows {
             || deliveries.is_starting(task_id)
     }
 
-    /// `isTurnSettled` of `src/main/pty/turn-settled.ts`, without `acceptHeld`.
-    fn is_turn_settled(&self, session_id: &str) -> bool {
-        self.app.sessions.activity(session_id) == Some(ActivityState::Idle)
+    /// `isTurnSettled` of `src/main/pty/turn-settled.ts`. With `accept_held`, a turn that only its background
+    /// work holds is settled too.
+    pub(crate) fn is_turn_settled(&self, session_id: &str, accept_held: bool) -> bool {
+        let sessions = &self.app.sessions;
+        sessions.activity(session_id) == Some(ActivityState::Idle)
+            || (accept_held && sessions.is_turn_held_by_background_work(session_id))
     }
 }

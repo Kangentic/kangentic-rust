@@ -2,15 +2,9 @@
 
 use std::rc::Rc;
 
-use kangentic_shared_types::{ActivityState, Session};
+use kangentic_shared_types::{ActivityState, Session, SessionResumer};
 
 use crate::workflows::Workflows;
-
-/// Who resumed a session: `SessionResumedPayload.resumedBy`, as far as workflows send it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ResumedBy {
-    User,
-}
 
 /// A session that is back at an idle prompt: `SessionResumedPayload` of the session manager.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,7 +15,7 @@ pub struct ResumedSession {
     pub agent_session_id: Option<String>,
     pub isolated_swimlane_id: Option<String>,
     pub work_serial: f64,
-    pub resumed_by: ResumedBy,
+    pub resumed_by: SessionResumer,
 }
 
 /// Runs the pass for a session.
@@ -50,7 +44,7 @@ impl Workflows {
                 agent_session_id: session.agent_session_id.clone(),
                 isolated_swimlane_id: session.isolated_swimlane_id.clone().flatten(),
                 work_serial,
-                resumed_by: ResumedBy::User,
+                resumed_by: SessionResumer::User,
             });
         }
     }

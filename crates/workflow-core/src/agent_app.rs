@@ -7,15 +7,16 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::files::Files;
-use kangentic_agent_launch::launch::WorkflowAgentFacts;
+use kangentic_agent_launch::launch::{ShimLaunch, ShimLaunchStrategy, WorkflowAgentFacts};
 use kangentic_shared_types::{
     AgentAccountKind, AgentDetectionInfo, AppConfig, ExitSequenceStep, OrUnknown, PermissionMode, Project,
     Secret, Session, SessionIdCreationOutcome, SpawnRemote, StoredCliTarget,
 };
 
 use crate::error::Result;
+use crate::turn_app::HungTurn;
 
 /// Runs work that nobody waits for, on the thread that owns the workflows.
 pub trait Background {
@@ -54,6 +55,9 @@ pub trait Folders {
     /// # Errors
     /// When something in it cannot be removed.
     fn remove(&self, path: &str) -> std::io::Result<()>;
+
+    /// `fs.stat(path).mtimeMs`: when the file changed last. `None` when that cannot be read.
+    fn modified_at(&self, path: &str) -> Option<f64>;
 }
 
 impl<Disk: Files> Folders for Disk {
@@ -67,6 +71,14 @@ impl<Disk: Files> Folders for Disk {
 
     fn remove(&self, path: &str) -> std::io::Result<()> {
         self.remove_tree(path)
+    }
+
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a file's time in milliseconds has a fraction to spare"
+    )]
+    fn modified_at(&self, path: &str) -> Option<f64> {
+        Some(self.stat(path).ok()?.modified_ns as f64 / 1e6)
     }
 }
 
@@ -145,6 +157,16 @@ pub struct AgentCommand {
     pub session_start_context: Option<String>,
 }
 
+/// Whose history an adapter looks for.
+#[derive(Debug, Clone, Copy)]
+pub struct HistoryOf<'a> {
+    pub agent_session_id: &'a str,
+    pub cwd: &'a str,
+    pub place: Option<&'a CliPlace>,
+    /// The path the agent itself named.
+    pub reported_path: Option<&'a str>,
+}
+
 /// `agentRegistry` and the adapters in it, as far as a workflow's agent needs them.
 pub trait AgentAdapters {
     /// `None` for an agent the app does not have.
@@ -199,6 +221,19 @@ pub trait AgentAdapters {
 
     /// `releaseCommandHold`: takes back what a command that will not run wrote for its session.
     fn release_command_hold(&self, agent: &str, folder: &str, session_id: &str);
+
+    /// `hungTurn`: `None` for an agent that says nothing about it.
+    fn hung_turn(&self, agent: &str) -> Option<HungTurn>;
+
+    /// `locateSessionHistoryFile`
+    fn locate_history_file<'a>(
+        &'a self,
+        agent: &'a str,
+        history: HistoryOf<'a>,
+    ) -> LocalBoxFuture<'a, Result<Option<String>>>;
+
+    /// `statSubagentTranscripts(...).maxMtimeMs`: when a subagent of the conversation wrote last.
+    fn newest_subagent_write(&self, agent: &str, history: HistoryOf<'_>) -> Option<f64>;
 }
 
 /// The conversation that an account has to be able to go on with.
@@ -261,22 +296,13 @@ pub trait Hosts {
     fn local_folder(&self, project: &Project, folder: &str) -> String;
 }
 
-/// `ShimLaunch`: how the CLI's file is started, read past a shim of npm.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ShimLaunch {
-    pub agent_path: String,
-    pub prompt: Option<String>,
-    /// `ShimLaunchStrategy`, for [`LaunchRules::rides_command_line`].
-    pub strategy: String,
-}
-
 /// A prompt, and the command it may ride.
 #[derive(Debug, Clone, Copy)]
 pub struct PromptLaunch<'a> {
     pub prompt: &'a str,
     pub is_resuming: bool,
     pub agent: &'a str,
-    pub strategy: &'a str,
+    pub strategy: ShimLaunchStrategy,
     pub agent_path: &'a str,
     pub shell: &'a str,
     /// This start has an input box to type into.
@@ -298,13 +324,13 @@ pub struct BuiltCommand<'a> {
 
 /// How a prompt reaches an agent that starts.
 pub trait LaunchRules {
-    /// `resolveShimLaunch`
+    /// The app's [`ShimLauncher`](kangentic_agent_launch::launch::ShimLauncher), asked for this shell.
     fn shim<'a>(
         &'a self,
         agent_path: &'a str,
         shell: &'a str,
         prompt: Option<&'a str>,
-    ) -> LocalBoxFuture<'a, Result<ShimLaunch>>;
+    ) -> LocalBoxFuture<'a, ShimLaunch>;
 
     /// `promptRidesCommandLine`
     fn rides_command_line(&self, launch: PromptLaunch<'_>) -> bool;
