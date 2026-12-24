@@ -4221,6 +4221,7 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-mobile-protocol",
  "kangentic-port-fixtures",
+ "kangentic-pty-host",
  "kangentic-pty-output",
  "kangentic-remote-hosts",
  "kangentic-run-guard",

@@ -9,10 +9,9 @@ use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
-use kangentic_devtools::preview::stop::{
-    PreviewProcessRow, PreviewStopBounds, PreviewStopResult, PreviewStops, ProcessListing,
-};
+use kangentic_devtools::preview::stop::{PreviewStopBounds, PreviewStopResult, PreviewStops, ProcessListing};
 use kangentic_devtools::scroll_latency::HostError;
+use kangentic_pty_host::protocol::HostProcessInfo;
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
@@ -72,7 +71,7 @@ enum Mode {
     Exits(u64),
 }
 
-type Listing = dyn Fn(bool, i64) -> Vec<PreviewProcessRow> + Send + Sync;
+type Listing = dyn Fn(bool, i64) -> Vec<HostProcessInfo> + Send + Sync;
 
 /// A list of processes made from whether the launcher lives and how long it has been gone.
 struct Scripted {
@@ -85,7 +84,7 @@ struct Scripted {
 
 #[async_trait]
 impl ProcessListing for Scripted {
-    async fn list(&self) -> Result<Vec<PreviewProcessRow>, HostError> {
+    async fn list(&self) -> Result<Vec<HostProcessInfo>, HostError> {
         *self.calls.lock().unwrap() += 1;
         if self.alive.has(DEV) {
             return Ok((self.rows)(true, 0));
@@ -168,7 +167,7 @@ impl Rig {
         self
     }
 
-    fn listing(mut self, rows: impl Fn(bool, i64) -> Vec<PreviewProcessRow> + Send + Sync + 'static) -> Self {
+    fn listing(mut self, rows: impl Fn(bool, i64) -> Vec<HostProcessInfo> + Send + Sync + 'static) -> Self {
         let listing = Arc::new(Scripted {
             alive: Arc::clone(&self.alive),
             clock: self.clock,
@@ -206,16 +205,17 @@ impl Rig {
     }
 }
 
-fn row(pid: u32, ppid: u32, comm: &str) -> PreviewProcessRow {
-    PreviewProcessRow {
+fn row(pid: u32, ppid: u32, comm: &str) -> HostProcessInfo {
+    HostProcessInfo {
         pid,
         ppid,
         comm: comm.to_owned(),
+        started_by_shell: None,
     }
 }
 
 /// This process, and the launcher while it lives.
-fn usual(launcher_lives: bool) -> Vec<PreviewProcessRow> {
+fn usual(launcher_lives: bool) -> Vec<HostProcessInfo> {
     let mut rows = vec![row(OWN, PARENT, "node")];
     if launcher_lives {
         rows.push(row(DEV, SHELL, "node"));

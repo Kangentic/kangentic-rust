@@ -16,6 +16,7 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::Processes;
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
+use kangentic_pty_host::protocol::HostProcessInfo;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use regex::Regex;
@@ -38,20 +39,12 @@ const TREE_POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// The shell the launcher runs in on Windows.
 const LAUNCHER_SHELL_NAME: &str = "cmd";
 
-/// `HostProcessInfo` of `src/main/pty/host/protocol.ts`: a process of this computer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PreviewProcessRow {
-    pub pid: u32,
-    pub ppid: u32,
-    /// In lower case, without `.exe`.
-    pub comm: String,
-}
-
-/// The processes of this computer, as the process that holds the terminals lists them.
+/// The processes of this computer, as the process that holds the terminals lists them: `comm` is in lower case,
+/// without `.exe`.
 #[async_trait]
 pub trait ProcessListing: Send + Sync {
     /// Empty, or an error, when there is no list to give. It never means that nothing runs.
-    async fn list(&self) -> Result<Vec<PreviewProcessRow>, HostError>;
+    async fn list(&self) -> Result<Vec<HostProcessInfo>, HostError>;
 }
 
 fn preview_file(worktree: &str, port: Number, ending: &str, platform: Platform) -> String {
@@ -164,7 +157,7 @@ type Tree = IndexMap<u32, String>;
 
 /// Adds the children of every process in the tree, and theirs. A process that is gone still has children on
 /// Windows.
-fn adopt_children(tree: &mut Tree, rows: &[PreviewProcessRow]) {
+fn adopt_children(tree: &mut Tree, rows: &[HostProcessInfo]) {
     let names: IndexMap<u32, &str> = rows.iter().map(|row| (row.pid, row.comm.as_str())).collect();
     loop {
         let before = tree.len();
@@ -299,13 +292,13 @@ impl PreviewStops {
         }
     }
 
-    async fn list(&self) -> Option<Vec<PreviewProcessRow>> {
+    async fn list(&self) -> Option<Vec<HostProcessInfo>> {
         let rows = self.listing.as_ref()?.list().await.ok()?;
         (!rows.is_empty()).then_some(rows)
     }
 
     /// The launcher, all below it, and its shell.
-    fn tree_of(&self, launcher: u32, rows: &[PreviewProcessRow]) -> Tree {
+    fn tree_of(&self, launcher: u32, rows: &[HostProcessInfo]) -> Tree {
         let mut tree = Tree::new();
         let find = |pid: u32| rows.iter().find(|row| row.pid == pid);
         let Some(launcher) = find(launcher) else {

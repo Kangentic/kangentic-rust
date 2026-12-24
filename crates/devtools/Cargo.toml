@@ -59,7 +59,6 @@ open = [
     { name = "NativeContextMenuRecord", from = "src/main/native-context-menu.ts" },
     { name = "closeNativeContextMenu", from = "src/main/native-context-menu.ts" },
     { name = "currentNativeContextMenu", from = "src/main/native-context-menu.ts" },
-    { name = "HostProcessInfo", from = "src/main/pty/host/protocol.ts" },
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "SessionPipelineStats", from = "src/main/pty/session-manager.ts" },
     { name = "SessionTerminalDimensions", from = "src/main/pty/session-manager.ts" },
@@ -103,6 +102,7 @@ kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-run-guard.workspace = true
