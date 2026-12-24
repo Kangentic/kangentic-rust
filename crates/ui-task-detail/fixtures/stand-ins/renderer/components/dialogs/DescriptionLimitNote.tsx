@@ -1,0 +1,1 @@
+export { DescriptionLimitNote } from '../../../parts';

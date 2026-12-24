@@ -17,6 +17,13 @@ pub struct BranchConfigState {
     pub offers_worktree_past_todo: bool,
 }
 
+/// Each drawing of the window has a row of its own.
+impl PartialEq for BranchConfigState {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self, other)
+    }
+}
+
 impl Deref for BranchConfigState {
     type Target = BranchSettingsState;
 

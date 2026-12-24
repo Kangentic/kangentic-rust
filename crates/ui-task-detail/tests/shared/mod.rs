@@ -15,9 +15,12 @@ use kangentic_artifact_viewer::bridge::messages::{self, Call};
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
-use kangentic_ui_helpers_board::page::Spawn;
+use kangentic_ui_helpers_board::git_branches::{BranchSource, BranchesAnswer};
+use kangentic_ui_helpers_board::page::{Clock, Spawn};
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
+use kangentic_ui_helpers_text::project_probe::ProjectPaths;
+use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
@@ -251,6 +254,32 @@ impl BaseRefWindow for FakeWindow {
     }
 }
 
+impl BranchSource for FakeWindow {
+    fn current_project_id(&self) -> Option<String> {
+        HooksWindow::current_project_id(self)
+    }
+
+    fn list_branches(&self, project_id: Option<&str>) -> LocalBoxFuture<'static, BranchesAnswer> {
+        self.ask(messages::git::ListBranches {
+            project_id: owned(project_id),
+        })
+    }
+}
+
+impl ProjectPaths for FakeWindow {
+    fn probe_path(&self, path: &str) -> LocalBoxFuture<'static, Result<ProjectPathProbe, CaughtError>> {
+        self.ask(messages::projects::ProbePath {
+            path: path.to_owned(),
+        })
+    }
+}
+
+impl Clock for FakeWindow {
+    fn now(&self) -> i64 {
+        self.now.get()
+    }
+}
+
 impl IdWindow for FakeWindow {
     fn new_id(&self) -> String {
         self.next_id.set(self.next_id.get() + 1);
@@ -430,7 +459,12 @@ impl SessionReplicaWindow for FakeWindow {
         fn session_message_trails() -> IndexMap<String, Vec<AssistantMessageTrailEntry>>;
         fn session_queue() -> QueueSnapshot;
         fn spawn_session(&Value, Option<&str>) -> Session;
-        fn kill_session(&str) -> ();
+    }
+
+    fn kill_session(&self, session_id: &str) -> Answer<()> {
+        self.ask(messages::sessions::Kill {
+            session_id: session_id.to_owned(),
+        })
     }
 
     fn report_sync_failure(&self, _: &'static str, _: &CaughtError) {}
@@ -653,6 +687,7 @@ impl FakeApp {
                 close: Rc::new(|_| {}),
             },
             captures: Rc::new(TerminalCaptures::default()),
+            finds: TerminalFindRegistry::default(),
             timers: page.clone(),
             computer: Computer {
                 platform: "win32".to_owned(),
@@ -741,6 +776,29 @@ fn methods() -> Vec<(&'static str, &'static str)> {
         of::<messages::handoffs::List>(),
         of::<messages::config::Set>(),
         of::<messages::shell::OpenExternal>(),
+        of::<messages::shell::OpenPath>(),
+        of::<messages::tasks::Update>(),
+        of::<messages::tasks::Delete>(),
+        of::<messages::tasks::Move>(),
+        of::<messages::tasks::Unarchive>(),
+        of::<messages::tasks::SwitchBranch>(),
+        of::<messages::tasks::ResolvePr>(),
+        of::<messages::tasks::UpdateFromBase>(),
+        of::<messages::sessions::Reset>(),
+        of::<messages::sessions::Suspend>(),
+        of::<messages::sessions::Resume>(),
+        of::<messages::sessions::Kill>(),
+        of::<messages::backlog::Demote>(),
+        of::<messages::git::ListBranches>(),
+        of::<messages::projects::ProbePath>(),
+        of::<messages::backlog_linear::AuthStatus>(),
+        of::<messages::backlog_linear::SignIn>(),
+        of::<messages::backlog_linear::ReopenSignIn>(),
+        of::<messages::backlog_linear::CancelSignIn>(),
+        of::<messages::window::Minimize>(),
+        of::<messages::window::Maximize>(),
+        of::<messages::backlog_linear::SetApiKey>(),
+        of::<messages::backlog_linear::ListTeams>(),
     ]
 }
 

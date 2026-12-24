@@ -3,11 +3,14 @@
 use dioxus::prelude::*;
 use kangentic_i18n::Message;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AnswerSetupGap, BrowserPaneVisibility, ConversationTabRequest,
-    GitDiffStatus, GitTaskChangesResult, PerToolStat, PopOutTaskParams, SerializedWorkspaceWindowKind, Task,
+    ActivityReason, ActivityState, AnswerSetupGap, BrowserCrashKind, BrowserPaneVisibility,
+    ConversationTabRequest, GitDiffStatus, GitTaskChangesResult, OrUnknown, PerToolStat, PermissionMode,
+    PopOutTaskParams, SerializedWorkspaceWindowKind, Task, TaskArtifact, TaskArtifactChanges, TaskRunMode,
 };
 use kangentic_ui_common::activity_mark::ActivityMarkName;
+use kangentic_ui_common::icon_badge::IconBadgeKind;
 use kangentic_ui_common::page::ElementRef;
+use kangentic_ui_helpers_text::worktree_placement::{HintPart, WorktreeBlocker};
 use kangentic_ui_kit::icon::IconData;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::sessions::PaneViewMode;
@@ -171,6 +174,93 @@ pub struct SubtitleBranchPicker {
     pub project_id: Option<String>,
 }
 
+/// The properties of a `PromptsPopover`.
+#[derive(Clone)]
+pub struct PromptsPopover {
+    pub open: bool,
+    /// Hears whether the trigger takes the focus back.
+    pub onclose: Callback<bool>,
+    pub trigger: ElementRef,
+    pub menu_id: String,
+    pub project_path: Option<String>,
+    /// Hears the id of a prompt.
+    pub onpick: Callback<String>,
+    pub test_id: &'static str,
+    pub option_test_id_prefix: &'static str,
+}
+
+/// The properties of a `PromptsFlyout`, an item of a menu.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PromptsFlyout {
+    pub project_path: Option<String>,
+    /// Hears the id of a prompt.
+    pub onpick: Callback<String>,
+    /// Closes the menu it is in.
+    pub onclose: Callback<()>,
+    pub test_id_prefix: &'static str,
+}
+
+/// The properties of an `ArtifactsField`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ArtifactsField {
+    pub task_id: String,
+    pub artifacts: Vec<TaskArtifact>,
+    pub changes: TaskArtifactChanges,
+    pub onchange: Callback<TaskArtifactChanges>,
+}
+
+/// What a task says instead of its column. `None` is what the column says.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskOverrides {
+    pub run_mode: OrUnknown<TaskRunMode>,
+    pub profile_id: Option<String>,
+    pub agent_override: Option<String>,
+    pub model_override: Option<String>,
+    pub effort_override: Option<String>,
+    pub permission_mode: Option<OrUnknown<PermissionMode>>,
+}
+
+/// The properties of an `AdvancedOverridesSection` in a task's form.
+///
+/// The original gives a setter for each field. Here `onchange` hears all of them, so a change of the agent that also
+/// clears the model is one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AdvancedOverrides {
+    pub swimlane_id: String,
+    pub overrides: TaskOverrides,
+    pub onchange: Callback<TaskOverrides>,
+}
+
+/// The first part of a `TaskBranchRow`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BranchName {
+    /// A task that has not started, whose branch can still get any name.
+    Typed {
+        name: String,
+        onchange: Callback<String>,
+        /// The name it gets when none is typed.
+        placeholder: String,
+        error: Option<String>,
+        hint: Vec<HintPart>,
+    },
+    /// A task that has. `None` when it runs in the project's folder.
+    Fixed(Option<String>),
+}
+
+/// The properties of a `TaskBranchRow`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskBranchRow {
+    pub name: BranchName,
+    pub base_branch: String,
+    pub onbasebranch: Callback<String>,
+    /// Can be empty.
+    pub default_base_branch: String,
+    pub effective_worktree: bool,
+    pub onuseworktree: Callback<bool>,
+    pub show_worktree: bool,
+    pub worktree_blocker: Option<WorktreeBlocker>,
+}
+
 /// A function that gives an `Element` draws a component of its own. It calls no hook itself, because a window
 /// calls it only while it shows that part. A function whose name starts with `use_` is a hook.
 pub trait Elsewhere {
@@ -224,4 +314,22 @@ pub trait Elsewhere {
     fn browser_pane(&self, pane: TaskBrowserPane) -> Element;
     /// `ShellPane`
     fn shell_pane(&self, pane: TaskShellPane) -> Element;
+    /// `prFixCount` over `usePrChecks`: what an agent could fix on the task's pull request.
+    fn use_pr_fix_count(&self, task: &Shared<Task>, project_id: Option<&str>) -> usize;
+    /// `usePromptSender().toTask`. It tells of a failure itself.
+    fn send_prompt_to_task(&self, task_id: &str, prompt_id: &str, project_id: Option<&str>);
+    /// `PromptsPopover`
+    fn prompts_popover(&self, popover: PromptsPopover) -> Element;
+    /// `PromptsFlyout`
+    fn prompts_flyout(&self, flyout: PromptsFlyout) -> Element;
+    /// `browserBadgeKind`
+    fn browser_badge_kind(&self, crash: Option<BrowserCrashKind>, driving: bool) -> IconBadgeKind;
+    /// `ArtifactsField`
+    fn artifacts_field(&self, field: ArtifactsField) -> Element;
+    /// `AdvancedOverridesSection`
+    fn advanced_overrides(&self, overrides: AdvancedOverrides) -> Element;
+    /// `TaskBranchRow`
+    fn task_branch_row(&self, row: TaskBranchRow) -> Element;
+    /// `DescriptionLimitNote`: by how many characters a description is too long, and nothing for zero.
+    fn description_limit_note(&self, overage: usize) -> Element;
 }

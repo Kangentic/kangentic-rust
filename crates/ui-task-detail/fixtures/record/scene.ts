@@ -20,6 +20,10 @@ export interface Played<Props, Result> {
   acts?: (result: () => Result, scene: Scene) => Record<string, (...values: never[]) => unknown>;
   /** Steps that only this hook knows. */
   steps?: (scene: Scene) => Record<string, (...values: never[]) => unknown>;
+  /** What the host of the window is before a step changes it. */
+  host?: (scene: Scene) => object;
+  /** What a change of the host in a step stands for. */
+  change?: (change: object) => object;
 }
 
 export const HOST = {
@@ -36,10 +40,10 @@ function provide(value: object): void {
 
 export const toasts = () => useToastStore.getState().toasts.map(({ title, message, variant }) => ({ title, message, variant }));
 
-export function playHook<Props, Result>({ hook, view, acts, steps }: Played<Props, Result>): (played: Step[]) => Promise<unknown[]> {
+export function playHook<Props, Result>({ hook, view, acts, steps, host: gives, change: reads = (change) => change }: Played<Props, Result>): (played: Step[]) => Promise<unknown[]> {
   return (played) => play(played, (scene) => {
     const { note } = scene;
-    let host: object = { ...HOST, updateAttachmentCount: (taskId: string, delta: number) => note('count', taskId, delta) };
+    let host: object = { ...(gives?.(scene) ?? HOST), updateAttachmentCount: (taskId: string, delta: number) => note('count', taskId, delta) };
     let drawn: Mounted<Props, Result> | null = null;
     const result = (): Result => {
       if (!drawn) throw new Error('nothing is drawn');
@@ -60,7 +64,7 @@ export function playHook<Props, Result>({ hook, view, acts, steps }: Played<Prop
       draw: (props: Props) => { if (drawn) drawn.update(props); else drawn = mount(hook, props); },
       gone: () => { drawn?.unmount(); console.error = error; },
       read: () => note(view(result())),
-      host: (change: object) => { host = { ...host, ...change }; provide(host); },
+      host: (change: object) => { host = { ...host, ...reads(change) }; provide(host); },
       do: (name: string, ...values: never[]) => { void called[name](...values); },
       ...steps?.(scene),
     };

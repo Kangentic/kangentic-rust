@@ -5,15 +5,20 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::msg;
-use kangentic_shared_types::{ActivityReason, ActivityState, GitDiffStatus, Task};
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, BrowserCrashKind, GitDiffStatus, OrUnknown, PermissionMode, Task,
+    TaskArtifactChanges, TaskRunMode,
+};
 use kangentic_ui_common::activity_mark::ActivityMarkName;
+use kangentic_ui_common::icon_badge::IconBadgeKind;
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, MINUS, PENCIL, PLUS};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::sessions::PaneViewMode;
 use kangentic_ui_task_detail::elsewhere::{
-    ChangesSplit, CompletedConversation, DesignerState, Elsewhere, FileStatusLook, OpenWindow,
-    SourceRequirementsInput, SubtitleBranchPicker, TaskBrowserPane, TaskChangesPanel, TaskShellPane,
+    AdvancedOverrides, ArtifactsField, BranchName, ChangesSplit, CompletedConversation, DesignerState,
+    Elsewhere, FileStatusLook, OpenWindow, PromptsFlyout, PromptsPopover, SourceRequirementsInput,
+    SubtitleBranchPicker, TaskBranchRow, TaskBrowserPane, TaskChangesPanel, TaskOverrides, TaskShellPane,
     TaskSplitResize, TaskTerminal, ToggleSwitch, ToolBreakdown,
 };
 use serde_json::{Value, json};
@@ -334,5 +339,131 @@ impl Elsewhere for FakeElsewhere {
             with,
             Some(toggle(pane.mode, pane.onexpand, pane.oncollapse)),
         )
+    }
+
+    fn use_pr_fix_count(&self, task: &Shared<Task>, project_id: Option<&str>) -> usize {
+        let is_known = project_id == Some("p1") && task.pr_number.is_some_and(|number| number.get() == 45.0);
+        if is_known { 2 } else { 0 }
+    }
+
+    fn send_prompt_to_task(&self, task_id: &str, prompt_id: &str, project_id: Option<&str>) {
+        self.write(json!(["sends prompt", task_id, prompt_id, project_id]));
+    }
+
+    fn prompts_popover(&self, popover: PromptsPopover) -> Element {
+        if !popover.open {
+            return rsx! {};
+        }
+        let with = json!({
+            "projectPath": popover.project_path,
+            "testId": popover.test_id,
+            "optionTestIdPrefix": popover.option_test_id_prefix,
+        });
+        let (onpick, onclose) = (popover.onpick, popover.onclose);
+        let pick = Callback::new(move |()| onpick.call("prompt-1".to_owned()));
+        let close = Callback::new(move |()| onclose.call(false));
+        rsx! {
+            {part("PromptsPopover", with, Some(pick))}
+            {part("PromptsPopoverClose", json!({}), Some(close))}
+        }
+    }
+
+    fn prompts_flyout(&self, flyout: PromptsFlyout) -> Element {
+        let with = json!({ "projectPath": flyout.project_path, "testIdPrefix": flyout.test_id_prefix });
+        let onpick = flyout.onpick;
+        let pick = Callback::new(move |()| onpick.call("prompt-1".to_owned()));
+        rsx! {
+            {part("PromptsFlyout", with, Some(pick))}
+            {part("PromptsFlyoutClose", json!({}), Some(flyout.onclose))}
+        }
+    }
+
+    fn browser_badge_kind(&self, crash: Option<BrowserCrashKind>, driving: bool) -> IconBadgeKind {
+        match crash {
+            Some(_) => IconBadgeKind::Problems,
+            None if driving => IconBadgeKind::Running,
+            None => IconBadgeKind::Idle,
+        }
+    }
+
+    fn artifacts_field(&self, field: ArtifactsField) -> Element {
+        let with = json!({
+            "taskId": field.task_id,
+            "artifacts": field.artifacts.len(),
+            "changes": field.changes,
+        });
+        let click = Callback::new(move |()| {
+            field.onchange.call(TaskArtifactChanges {
+                remove: Some(vec!["https://example.com/old".to_owned()]),
+                ..TaskArtifactChanges::default()
+            });
+        });
+        part("ArtifactsField", with, Some(click))
+    }
+
+    fn advanced_overrides(&self, advanced: AdvancedOverrides) -> Element {
+        let shown = advanced.overrides;
+        let with = json!({
+            "swimlaneId": advanced.swimlane_id,
+            "agentOverride": shown.agent_override.unwrap_or_default(),
+            "modelOverride": shown.model_override.unwrap_or_default(),
+            "effortOverride": shown.effort_override.unwrap_or_default(),
+            "permissionOverride": shown.permission_mode.map_or_else(|| json!(""), |mode| json!(mode)),
+            "profileId": shown.profile_id,
+            "runMode": shown.run_mode,
+        });
+        let click = Callback::new(move |()| {
+            advanced.onchange.call(TaskOverrides {
+                run_mode: OrUnknown::<TaskRunMode>::from_text("manual"),
+                profile_id: Some("fast".to_owned()),
+                agent_override: Some("codex".to_owned()),
+                model_override: Some("large".to_owned()),
+                effort_override: Some("high".to_owned()),
+                permission_mode: Some(OrUnknown::<PermissionMode>::from_text("plan")),
+            });
+        });
+        part("AdvancedOverridesSection", with, Some(click))
+    }
+
+    fn task_branch_row(&self, row: TaskBranchRow) -> Element {
+        let mut with = json!({
+            "baseBranch": row.base_branch,
+            "defaultBaseBranch": row.default_base_branch,
+            "effectiveWorktree": row.effective_worktree,
+            "showWorktree": row.show_worktree,
+            "worktreeBlocker": row.worktree_blocker,
+        });
+        let mut onname = None;
+        match row.name {
+            BranchName::Fixed(name) => with["fixedBranchName"] = json!(name),
+            BranchName::Typed {
+                name,
+                onchange,
+                placeholder,
+                error,
+                hint,
+            } => {
+                onname = Some(onchange);
+                with["customBranchName"] = json!(name);
+                with["branchPlaceholder"] = json!(placeholder);
+                with["branchNameError"] = json!(error.unwrap_or_default());
+                with["hasHint"] = json!(!hint.is_empty());
+            }
+        }
+        let click = Callback::new(move |()| {
+            if let Some(onname) = onname {
+                onname.call("fix-login".to_owned());
+            }
+            row.onbasebranch.call("develop".to_owned());
+            row.onuseworktree.call(false);
+        });
+        part("TaskBranchRow", with, Some(click))
+    }
+
+    fn description_limit_note(&self, overage: usize) -> Element {
+        if overage == 0 {
+            return rsx! {};
+        }
+        part("DescriptionLimitNote", json!({ "overage": overage }), None)
     }
 }

@@ -104,18 +104,17 @@ const messages: Step[][] = [
 // The session of a task.
 
 interface Shows { task: object; isEditing: boolean; isArchived: boolean; isInTodo: boolean; currentSwimlaneRole: SwimlaneRole | null; dormant?: boolean }
-const session = (id: string, status: Session['status'], change: Partial<Session> = {}): Session => ({
+export const session = (id: string, status: Session['status'], change: Partial<Session> = {}): Session => ({
   id, taskId: 'task-1', projectId: 'p1', pid: null, status, shell: 'bash', cwd: '/mock/project', startedAt: '2026-10-20T17:00:00.000Z', exitCode: null, resuming: false, agentSessionId: null, ...change,
 } as Session);
 const RECONCILE = 'sessions.reconcile';
+export const putSessions = (sessions: Session[], known: { activity?: object; progress?: object } = {}) => useSessionStore.setState({
+  sessions, _sessionByTaskId: buildSessionByTaskId(sessions), sessionActivity: known.activity ?? {}, spawnProgress: known.progress ?? {},
+} as never);
 const showSession = playHook({
   hook: (shows: Shows) => useTaskSessionState(shows as Parameters<typeof useTaskSessionState>[0]),
   view: ({ session: shown, ...state }) => ({ session: shown?.id ?? null, ...state, claimed: useSessionStore.getState().dialogSessionIds }),
-  steps: () => ({
-    sessions: (sessions: Session[], known: { activity?: object; progress?: object } = {}) => useSessionStore.setState({
-      sessions, _sessionByTaskId: buildSessionByTaskId(sessions), sessionActivity: known.activity ?? {}, spawnProgress: known.progress ?? {},
-    } as never),
-  }),
+  steps: () => ({ sessions: putSessions }),
 });
 const shows = (change: Partial<Shows> = {}): Shows => ({ task: task(), isEditing: false, isArchived: false, isInTodo: false, currentSwimlaneRole: null, ...change });
 const everywhere: Step[] = [

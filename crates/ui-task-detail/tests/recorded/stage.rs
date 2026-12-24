@@ -10,23 +10,30 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
-    Project, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
+    Project, Swimlane, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
 use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_helpers_board::git_branches::GitBranches;
 use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use kangentic_ui_helpers_board::open::{self, TimedToastInput};
+use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
+use kangentic_ui_helpers_text::project_probe::ProjectProbes;
+use kangentic_ui_helpers_text::registration::Registration;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
+use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_hooks::use_git_work_state::GitWorkStates;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores::{Rows, Running, Shared, Subscription, start};
+use kangentic_ui_stores::{Rows, Running, Shared, Subscription, rows, start};
+use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
+use kangentic_ui_stores_board::screen::caught;
 use kangentic_ui_task_detail::app::{TaskDetailPage, use_task_detail_app_provider};
 use kangentic_ui_task_detail::task_detail_host::TaskDetailActions;
 use kangentic_ui_task_detail::{TaskDetailHost, TaskDetailHostProvider};
@@ -34,6 +41,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::shared::{FakeApp, Host, call_line, sorted};
+
+/// The app of a task's own window. Only its buttons ask for it here.
+#[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
+mod quiet_app;
 
 type Outcome = Rc<RefCell<Option<Result<Value, Failure>>>>;
 
@@ -53,7 +64,15 @@ pub struct Scene {
     timers: RefCell<Vec<Timer>>,
     work: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     calls: RefCell<Vec<(Value, Outcome)>>,
+    /// Whether the board asks something before a move.
+    asks_before_move: Cell<bool>,
+    /// Sends the reports of the scenes that write them down.
+    reports: RefCell<Option<RendererFailures>>,
+    /// The find bar of a terminal, while the scene has one.
+    pub find: RefCell<Option<Registration>>,
 }
+
+type CallAnswer = LocalBoxFuture<'static, Result<Value, Failure>>;
 
 impl Scene {
     pub fn note(&self, line: Value) {
@@ -69,6 +88,31 @@ impl Scene {
         let waits = calls.iter().position(|(waits, _)| waits == name);
         let (_, call) = calls.remove(waits.unwrap());
         call.replace(Some(outcome));
+    }
+
+    /// Writes a call down. A step answers it.
+    pub fn call(&self, line: Vec<Value>) -> CallAnswer {
+        let outcome = Outcome::default();
+        let call = (line[1].clone(), Rc::clone(&outcome));
+        self.calls.borrow_mut().push(call);
+        self.note(line.into());
+        Box::pin(std::future::poll_fn(move |_| {
+            outcome
+                .take()
+                .map_or(std::task::Poll::Pending, std::task::Poll::Ready)
+        }))
+    }
+
+    /// Writes down what is reported from here on.
+    pub fn listen_to_reports(self: &Rc<Self>) {
+        let reports = RendererFailures::new(String::new);
+        let scene = Rc::downgrade(self);
+        reports.set_sink(Some(Rc::new(move |failure| {
+            if let Some(scene) = scene.upgrade() {
+                scene.note(json!(["reported", failure.tags.area, failure.tags.op]));
+            }
+        })));
+        self.reports.replace(Some(reports));
     }
 
     pub fn work(&self) {
@@ -154,18 +198,7 @@ pub struct SceneCore(pub Rc<Scene>);
 
 impl CoreLink for SceneCore {
     fn request(&self, name: &'static str, params: Value) -> Answer {
-        let line = call_line(name, &params);
-        let outcome = Outcome::default();
-        self.0
-            .calls
-            .borrow_mut()
-            .push((line[1].clone(), Rc::clone(&outcome)));
-        self.0.note(line.into());
-        Box::pin(std::future::poll_fn(move |_| {
-            outcome
-                .take()
-                .map_or(std::task::Poll::Pending, std::task::Poll::Ready)
-        }))
+        self.0.call(call_line(name, &params))
     }
 
     fn follow(&self, _: &'static str, _: Box<dyn FnMut(RawUpdate)>) -> Following {
@@ -206,6 +239,12 @@ impl Outside for SceneOutside {
         ipc_error::as_sentence(reason)
     }
 
+    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+        if let Some(reports) = &*self.1.reports.borrow() {
+            reports.report_renderer_failure(area, operation, error, HandledErrorContexts::default());
+        }
+    }
+
     fn use_link_opener(&self, task_id: Option<&str>) -> LinkOpener {
         let (scene, task_id) = (Rc::clone(&self.1), task_id.map(str::to_owned));
         LinkOpener {
@@ -222,42 +261,62 @@ impl Outside for SceneOutside {
     }
 }
 
-/// The functions of the host. A scene uses only the count of the files.
+/// The functions of the host. What asks the core in the app is a call to `host.<name>` here.
 struct SceneActions(Rc<Scene>);
 
-fn done<Outcome: 'static>(outcome: Outcome) -> Running<Outcome> {
-    start(|_| (), std::future::ready(outcome))
+impl SceneActions {
+    fn ask<Answer: 'static>(
+        &self,
+        name: &str,
+        values: &[Value],
+        read: impl FnOnce(Value) -> Answer + 'static,
+    ) -> Running<Result<Answer, CaughtError>> {
+        let mut line = vec!["call".into(), format!("host.{name}").into()];
+        line.extend_from_slice(values);
+        let answer = self.0.call(line);
+        let scene = Rc::clone(&self.0);
+        start(move |work| Host::spawn(&*scene, work), async {
+            answer.await.map(read).map_err(caught)
+        })
+    }
 }
 
-fn unused<Outcome: 'static>() -> Running<Result<Outcome, CaughtError>> {
-    done(Err(CaughtError::default()))
+/// The answer of the functions that say whether the board took it.
+fn is_ok(answer: Value) -> bool {
+    answer["ok"] == true
 }
 
 impl TaskDetailActions for SceneActions {
-    fn update_task(&self, _: TaskUpdateInput) -> Running<Result<Shared<Task>, CaughtError>> {
-        unused()
+    fn update_task(&self, input: TaskUpdateInput) -> Running<Result<Shared<Task>, CaughtError>> {
+        self.ask("updateTask", &[json!(input)], |task| Shared::new(read(&task)))
     }
-    fn delete_task(&self, _: &str) -> Running<Result<(), CaughtError>> {
-        unused()
+    fn delete_task(&self, task_id: &str) -> Running<Result<(), CaughtError>> {
+        self.ask("deleteTask", &[json!(task_id)], |_| ())
     }
-    fn move_task(&self, _: TaskMoveInput, _: bool) -> Running<Result<bool, CaughtError>> {
-        unused()
+    fn move_task(&self, input: TaskMoveInput, skips_confirm: bool) -> Running<Result<bool, CaughtError>> {
+        self.ask("moveTask", &[json!(input), json!(skips_confirm)], is_ok)
     }
-    fn unarchive_task(&self, _: TaskUnarchiveInput) -> Running<Result<bool, CaughtError>> {
-        unused()
+    fn unarchive_task(&self, input: TaskUnarchiveInput) -> Running<Result<bool, CaughtError>> {
+        self.ask("unarchiveTask", &[json!(input)], is_ok)
     }
-    fn send_to_backlog(&self, _: &str) -> Running<Result<(), CaughtError>> {
-        unused()
+    fn send_to_backlog(&self, task_id: &str) -> Running<Result<(), CaughtError>> {
+        self.ask("sendToBacklog", &[json!(task_id)], |_| ())
     }
-    fn archive_task(&self, _: &str) {}
+    fn archive_task(&self, task_id: &str) {
+        self.0.note(json!(["archived", task_id]));
+    }
     fn update_attachment_count(&self, task_id: &str, delta: i32) {
         self.0.note(json!(["count", task_id, delta]));
     }
     fn refresh(&self) -> Running<()> {
-        done(())
+        let refreshed = self.ask("refresh", &[], |_| ());
+        let scene = Rc::clone(&self.0);
+        start(move |work| Host::spawn(&*scene, work), async {
+            drop(refreshed.await)
+        })
     }
     fn is_move_confirm_pending(&self) -> bool {
-        false
+        self.0.asks_before_move.get()
     }
     fn open_column_manager(&self, swimlane_id: &str) {
         self.0.note(json!(["column manager", swimlane_id]));
@@ -287,6 +346,8 @@ pub struct Played {
     pub hook: fn(&Value, &Stage) -> Drawing,
     /// Steps that only this hook knows.
     pub step: fn(&Stage, &str, &[Value]),
+    /// The window it is in.
+    pub host: fn(&Stage) -> TaskDetailHost,
 }
 
 /// A component of a scene.
@@ -336,7 +397,11 @@ impl Stage {
         elsewhere
             .note
             .replace(Some(Rc::new(move |line| hears.note(line))));
-        let hears = Rc::clone(scene);
+        self.listen_to_opened_tasks();
+    }
+
+    pub fn listen_to_opened_tasks(&self) {
+        let hears = Rc::clone(&self.scene);
         let opened = move |project: &str, task: &str| hears.note(json!(["opened task", project, task]));
         self.fake.window.opened.replace(Some(Rc::new(opened)));
     }
@@ -347,6 +412,21 @@ impl Stage {
         let toasts = toasts.toasts.iter();
         let toasts = toasts
             .map(|toast| json!({ "message": toast.message, "title": toast.title, "variant": toast.variant }));
+        toasts.collect()
+    }
+
+    /// The same, with what a click on one does and whether its failure was reported.
+    pub fn toasts_in_full(&self) -> Value {
+        let shown = self.fake.toasts.get();
+        let toasts = shown.toasts.iter().map(|toast| {
+            json!({
+                "message": toast.message,
+                "opens": toast.on_open.is_some(),
+                "reported": toast.reported,
+                "title": toast.title,
+                "variant": toast.variant,
+            })
+        });
         toasts.collect()
     }
 }
@@ -374,11 +454,25 @@ pub fn root(given: RootProps) -> Element {
     use_outside_provider(|| given.outside.clone());
     use_core_provider(|| fake.app.core.clone());
     use_context_provider(|| GitWorkStates::new(fake.window.clone(), given.stage.scene.clone()));
-    use_context_provider(|| BaseRefs::new(fake.window.clone()));
+    let base_refs = use_context_provider(|| BaseRefs::new(fake.window.clone()));
+    use_context_provider(|| BranchSettingsPage {
+        window: fake.window.clone(),
+        branches: Rc::new(GitBranches::new(
+            fake.window.clone(),
+            fake.window.clone(),
+            fake.window.clone(),
+        )),
+        probes: ProjectProbes::new(fake.window.clone(), fake.window.clone(), fake.window.clone()),
+        base_refs,
+    });
+    use_pop_out_app_provider(quiet_app::quiet_app);
     use_context_provider(|| given.stage.scene.clone());
     use_context_provider(|| fake.veil.clone());
     use_context_provider(|| fake.elsewhere.panes());
-    let host = use_signal(|| host(&given.stage.scene));
+    let host = use_signal(|| match given.subject {
+        Subject::Hook(played) => (played.host)(&given.stage),
+        Subject::Component(_) => host(&given.stage.scene),
+    });
     let props = use_signal(|| None::<Value>);
     given.signals.set(Some(Signals { props, host }));
     use_context_provider(|| given.clone());
@@ -431,10 +525,12 @@ pub fn host(scene: &Rc<Scene>) -> TaskDetailHost {
     }
 }
 
-pub fn change_host(host: &mut TaskDetailHost, change: &Value) {
+pub fn change_host(scene: &Scene, host: &mut TaskDetailHost, change: &Value) {
     for (name, value) in change.as_object().unwrap() {
         match name.as_str() {
             "projectId" => host.project_id = read(value),
+            "swimlanes" => host.swimlanes = rows(read::<Vec<Swimlane>>(value)).into(),
+            "asksBeforeMove" => scene.asks_before_move.set(read(value)),
             other => unreachable!("{other}"),
         }
     }

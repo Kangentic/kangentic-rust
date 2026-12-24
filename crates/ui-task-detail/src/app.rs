@@ -14,6 +14,7 @@ use kangentic_shared_types::GitActionStep;
 use kangentic_ui_common::page::{self, Frame};
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
 use kangentic_ui_helpers_text::page::Timers;
+use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_hooks::reactive::Live;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
@@ -45,6 +46,8 @@ pub struct TaskDetailParts {
     pub pages: AppPages,
     /// The terminals this window shows, for whoever copies what one of them has on screen.
     pub captures: Rc<TerminalCaptures>,
+    /// The find bars of those terminals.
+    pub finds: TerminalFindRegistry,
     pub timers: Rc<dyn Timers>,
     /// The computer the app runs on.
     pub computer: Computer,

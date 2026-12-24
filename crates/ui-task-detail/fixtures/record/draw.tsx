@@ -8,7 +8,7 @@
  * leaves a field with this text, `['ended', name]` ends an element's own animation, `['press', name]` presses the button
  * of the mouse on an element, `['enter', name, at]` moves the mouse over one, and `['key', name, key]` presses a key in one.
  *
- * What a portal draws comes after everything else.
+ * What a portal draws stays in its place: `scripts/port-record.mjs` sees to that.
  */
 import { elements } from './first';
 import { endings, page, play, replaceGlobals, type Scene, type Step } from '../../../ui-hooks/fixtures/record/page';
@@ -66,10 +66,11 @@ function lines(node: PageElement, found: string[] = []): string[] {
 
 /**
  * Tells the element with this name of an event, and what is around it until one stops it. A name is a test id, a
- * label, a `data-` attribute, or a tag as `<button`.
+ * label, a `data-` attribute, a tag as `<button`, or a text of its own as `"Edit`.
  */
 function tell(handler: string, name: string, { stopPropagation, ...event }: { stopPropagation?: () => void } & object, at = 0): void {
-  const target = all(body).filter(({ tagName, attributes }) => attributes.get('data-testid') === name || attributes.get('aria-label') === name || (name.startsWith('data-') && attributes.has(name)) || `<${tagName}` === name)[at];
+  const hasText = ({ childNodes }: PageElement) => name.startsWith('"') && childNodes.some((child) => (child as unknown as { nodeValue?: string }).nodeValue === name.slice(1));
+  const target = all(body).filter((element) => hasText(element) || isCalled(element, name))[at];
   if (!target) throw new Error(`nothing is called ${name}`);
   let isStopped = false;
   let hasHeard = false;
@@ -83,6 +84,7 @@ function tell(handler: string, name: string, { stopPropagation, ...event }: { st
   if (!hasHeard) throw new Error(`${name} has no ${handler}`);
 }
 
+const isCalled = ({ tagName, attributes }: PageElement, name: string) => attributes.get('data-testid') === name || attributes.get('aria-label') === name || (name.startsWith('data-') && attributes.has(name)) || `<${tagName}` === name;
 const all = (element: PageElement): PageElement[] => element.elements.flatMap((child) => [child, ...all(child)]);
 
 /** Shows what a component threw, as the window around it does. */
@@ -132,8 +134,7 @@ export function playDrawn<Props>({ view, steps }: Drawn<Props>): (played: Step[]
         },
         gone: leave,
         look: () => {
-          const beside = body.childNodes.filter((child) => child !== container);
-          const now = lines({ childNodes: beside } as unknown as PageElement, lines(container));
+          const now = lines(container);
           if (now.join('\n') === shown.join('\n')) return;
           let from = 0;
           while (from < now.length && now[from] === shown[from]) from += 1;

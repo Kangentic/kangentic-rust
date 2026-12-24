@@ -34,6 +34,8 @@ Object.assign(PageElement.prototype, {
   focus: () => undefined,
   offsetHeight: 0,
   scrollHeight: 0,
+  // With no button measured, the header keeps them all.
+  children: [],
 });
 
 /** What React finds in the page when it loads. A scene has the same. */

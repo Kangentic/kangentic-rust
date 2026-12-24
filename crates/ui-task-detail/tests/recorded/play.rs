@@ -114,15 +114,16 @@ impl Stand {
             "answer" => scene.settle_call(&values[0], Ok(values.get(1).cloned().unwrap_or_default())),
             "fail" => scene.settle_call(
                 &values[0],
-                Err(Failure::new("Error", values[1].as_str().unwrap())),
+                // A rejection with no words has none here either.
+                Err(Failure::new("Error", values[1].as_str().unwrap_or_default())),
             ),
             "draw" | "show" => self
                 .dom
                 .in_scope(ScopeId::ROOT, || props.set(Some(values[0].clone()))),
             "gone" => self.dom.in_scope(ScopeId::ROOT, || props.set(None)),
-            "host" => self
-                .dom
-                .in_scope(ScopeId::ROOT, || change_host(&mut host.write(), &values[0])),
+            "host" => self.dom.in_scope(ScopeId::ROOT, || {
+                change_host(&scene, &mut host.write(), &values[0])
+            }),
             "read" => {
                 let (view, _) = self.drawn.borrow().clone().unwrap();
                 let view = self.dom.in_scope(ScopeId::ROOT, || view());
@@ -155,7 +156,9 @@ impl Stand {
             "ended" => drawn::end_animation(&self.dom, values[0].as_str().unwrap()),
             other => match self.subject {
                 Subject::Hook(played) => (played.step)(&self.stage, other, values),
-                Subject::Component(shown) => (shown.step)(&self.stage, other, values),
+                Subject::Component(shown) => self
+                    .dom
+                    .in_scope(ScopeId::ROOT, || (shown.step)(&self.stage, other, values)),
             },
         }
         self.settle();
@@ -170,9 +173,14 @@ pub fn check(fixture: &str, played: Played) {
         let mut stand = Stand::new(Subject::Hook(played));
         let log = Log(Arc::clone(&stand.stage.scene.lines));
         let answers: Vec<Value> = tracing::subscriber::with_default(log, || {
+            let mut is_gone = false;
             let answers = steps.iter().map(|step| {
                 stand.step(step);
-                stand.stage.scene.take_lines().into()
+                let mut lines = stand.stage.scene.take_lines();
+                // The recorder hears no `console.error` from there on.
+                is_gone |= step[0] == "gone";
+                lines.retain(|line| !is_gone || *line != json!(["error"]));
+                lines.into()
             });
             answers.collect()
         });

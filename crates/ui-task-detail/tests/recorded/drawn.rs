@@ -11,7 +11,8 @@ use dioxus_html::{
 };
 use serde_json::{Value, json};
 
-/// An element, found by its test id, its label, a `data-` attribute or its tag, as in `<button`.
+/// An element, found by its test id, its label, a `data-` attribute, its tag as in `<button`, or a text of its own as in
+/// `"Edit`.
 struct Named {
     names: Vec<String>,
     /// The element around it, by its place in the list.
@@ -28,8 +29,6 @@ pub struct Page {
     named: Vec<Named>,
     /// The element that is drawn now, by its place in `named`.
     inside: Option<usize>,
-    /// What each portal drew. It comes after everything else.
-    portals: Vec<Page>,
 }
 
 /// An attribute's value as the page has it, or `None` for one that is not there.
@@ -50,29 +49,23 @@ impl Page {
     pub fn of(dom: &VirtualDom) -> Self {
         let mut page = Self::default();
         page.node(dom, dom.base_scope().root_node());
-        page.with_portals()
+        page
     }
 
-    fn with_portals(mut self) -> Self {
-        for portal in std::mem::take(&mut self.portals) {
-            let mut portal = portal.with_portals();
-            // The element `AtPageEnd` has around a dialog, which has no box of its own.
-            if portal
-                .lines
-                .first()
-                .is_some_and(|line| line == "<div | class=contents")
-            {
-                portal.lines.remove(0);
-                portal.lines.pop();
-            }
-            self.lines.append(&mut portal.lines);
-            let before = self.named.len();
-            for named in &mut portal.named {
-                named.parent = named.parent.map(|parent| parent + before);
-            }
-            self.named.append(&mut portal.named);
+    /// What a portal draws stays in its place, as in `scripts/port-record.mjs`. `ui-common` moves it to the page's end.
+    fn portal(&mut self, dom: &VirtualDom, node: &VNode) {
+        let first = self.lines.len();
+        self.ends_in_text = false;
+        self.node(dom, node);
+        // The element `AtPageEnd` has around a dialog, which has no box of its own.
+        if self
+            .lines
+            .get(first)
+            .is_some_and(|line| line == "<div | class=contents")
+        {
+            self.lines.remove(first);
+            self.lines.pop();
         }
-        self
     }
 
     fn node(&mut self, dom: &VirtualDom, node: &VNode) {
@@ -84,6 +77,9 @@ impl Page {
     fn text(&mut self, text: &str) {
         if text.is_empty() {
             return;
+        }
+        if let Some(inside) = self.inside {
+            self.named[inside].names.push(format!("\"{text}"));
         }
         match self.lines.last_mut().filter(|_| self.ends_in_text) {
             Some(line) => line.push_str(text),
@@ -99,9 +95,7 @@ impl Page {
                 DynamicNode::Component(component) => {
                     let scope = component.mounted_scope(*id, node, dom).unwrap();
                     if component.name.ends_with("::Portal") {
-                        let mut portal = Self::default();
-                        portal.node(dom, scope.root_node());
-                        self.portals.push(portal);
+                        self.portal(dom, scope.root_node());
                     } else {
                         self.node(dom, scope.root_node());
                     }

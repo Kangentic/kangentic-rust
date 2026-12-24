@@ -55,6 +55,7 @@ fn the_number_of_a_task_is_copied() {
                 (Rc::new(view), Rc::new(move |_, _| number.copy.call(())))
             },
             step: no_step,
+            host: |stage| host(&stage.scene),
         },
     );
 }
@@ -71,6 +72,7 @@ fn a_report_is_read_once_for_each_task() {
                 (Rc::new(move || view.clone()), no_act())
             },
             step: no_step,
+            host: |stage| host(&stage.scene),
         },
     );
 }
@@ -87,6 +89,7 @@ fn the_changes_are_read_again_when_asked() {
                 (Rc::new(move || view.clone()), Rc::new(move |_, _| retry.call(())))
             },
             step: no_step,
+            host: |stage| host(&stage.scene),
         },
     );
 }
@@ -104,8 +107,24 @@ fn the_last_message_is_read_once_it_is_wanted() {
                 (Rc::new(move || view.clone()), no_act())
             },
             step: no_step,
+            host: |stage| host(&stage.scene),
         },
     );
+}
+
+/// The step that says which sessions there are, and with a second value what they do.
+pub fn put_sessions(stage: &Stage, values: &[Value]) {
+    let sessions: Vec<Session> = read(&values[0]);
+    let sessions: Vec<_> = sessions.into_iter().map(Shared::new).collect();
+    let known = |name: &str| values.get(1).and_then(|known| known.get(name)).cloned();
+    let activity = known("activity").unwrap_or_else(|| json!({}));
+    let progress = known("progress").unwrap_or_else(|| json!({}));
+    stage.fake.app.replica.set(|state| {
+        state.session_by_task_id = build_session_by_task_id(&sessions);
+        state.sessions = Shared::new(sessions);
+        state.session_activity = Shared::new(read(&activity));
+        state.spawn_progress = Shared::new(read(&progress));
+    });
 }
 
 #[derive(Deserialize)]
@@ -157,18 +176,9 @@ fn a_window_knows_the_session_of_its_task() {
             },
             step: |stage, name, values| {
                 assert_eq!(name, "sessions");
-                let sessions: Vec<Session> = read(&values[0]);
-                let sessions: Vec<_> = sessions.into_iter().map(Shared::new).collect();
-                let known = |name: &str| values.get(1).and_then(|known| known.get(name)).cloned();
-                let activity = known("activity").unwrap_or_else(|| json!({}));
-                let progress = known("progress").unwrap_or_else(|| json!({}));
-                stage.fake.app.replica.set(|state| {
-                    state.session_by_task_id = build_session_by_task_id(&sessions);
-                    state.sessions = Shared::new(sessions);
-                    state.session_activity = Shared::new(read(&activity));
-                    state.spawn_progress = Shared::new(read(&progress));
-                });
+                put_sessions(stage, values);
             },
+            host: |stage| host(&stage.scene),
         },
     );
 }
@@ -317,6 +327,7 @@ fn the_files_of_a_task_come_and_go() {
                 (Rc::new(view), Rc::new(act))
             },
             step: no_step,
+            host: |stage| host(&stage.scene),
         },
     );
 }
