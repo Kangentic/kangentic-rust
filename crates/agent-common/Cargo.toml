@@ -11,17 +11,23 @@ sources = [
     "src/main/shared/abort-utils.ts",
     "src/main/shared/cached-singleton.ts",
     "src/main/shared/child-env.ts",
+    "src/main/shared/child-tree-stop.ts",
     "src/main/shared/cli-output-shape.ts",
     "src/main/shared/escape-html.ts",
     "src/main/shared/git-file-pointer.ts",
     "src/main/shared/map-with-concurrency.ts",
     "src/main/shared/path-containment.ts",
     "src/main/shared/priority-scale.ts",
+    "src/main/shared/process-liveness.ts",
     "src/main/shared/project-roots.ts",
     "src/main/shared/temp-text-file.ts",
     "src/main/utility-process/commit-ceiling.ts",
     "src/main/utility-process/event-loop-watchdog.ts",
     "src/main/utility-process/late-timer.ts",
+    "src/main/utility-process/off-main-cli.ts",
+    "src/main/utility-process/off-main-exec.ts",
+    "src/main/utility-process/off-main-pty.ts",
+    "src/main/utility-process/off-main-spawn.ts",
     "src/main/utility-process/paths.ts",
     "src/main/utility-process/restart-policy.ts",
     "src/main/utility-process/stderr-tail.ts",
@@ -36,6 +42,15 @@ open = [
     { name = "redactEventText", from = "src/main/analytics/redact-event-paths.ts" },
     { name = "setSyncSpanLabelSink", from = "src/main/diagnostics/event-loop-lag.ts" },
     { name = "ProcessAppNapState", from = "src/main/platform/app-nap-activity.ts" },
+    { name = "describeSpawnCaller", from = "src/main/diagnostics/spawn-caller.ts" },
+    { name = "CliStopMode", from = "src/main/pty/host/protocol.ts" },
+    { name = "HostExecFailure", from = "src/main/pty/host/protocol.ts" },
+    { name = "HostExecOptions", from = "src/main/pty/host/protocol.ts" },
+    { name = "HostExecRequest", from = "src/main/pty/host/protocol.ts" },
+    { name = "HostExecResult", from = "src/main/pty/host/protocol.ts" },
+    { name = "PtyHostExitedError", from = "src/main/pty/host/pty-host-request-errors.ts" },
+    { name = "PtyHostTimeoutError", from = "src/main/pty/host/pty-host-request-errors.ts" },
+    { name = "guardConsoleInput", from = "src/main/pty/spawn/exited-console-input.ts" },
 ]
 
 [lints]
@@ -53,6 +68,19 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

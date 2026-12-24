@@ -12,6 +12,7 @@ pub mod files;
 pub mod js;
 pub mod node_path;
 pub mod platform;
+pub mod process;
 pub mod shared;
 pub mod telemetry;
 pub mod text_decoder;
@@ -20,11 +21,21 @@ pub mod utility_process;
 
 pub use platform::Platform;
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 /// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// [`lock`] for a value many read.
+pub(crate) fn read<T>(value: &RwLock<T>) -> RwLockReadGuard<'_, T> {
+    value.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// [`lock`] for a value many read, to change it.
+pub(crate) fn write<T>(value: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
+    value.write().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A pattern of the original, which is a constant.

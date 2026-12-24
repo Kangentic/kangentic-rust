@@ -2245,6 +2245,7 @@ dependencies = [
  "indexmap",
  "kangentic-port-fixtures",
  "kangentic-shared-types",
+ "libc",
  "regex",
  "serde",
  "serde_json",
@@ -2253,6 +2254,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
