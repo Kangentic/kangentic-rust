@@ -8,7 +8,9 @@
 //! back what to do, so a test drives them without a network, a process or a clock.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
+pub mod connection;
 pub mod error;
 pub mod helper;
 pub mod host_path;
@@ -29,4 +31,11 @@ pub type Millis = u64;
 /// Lock a mutex. A panic under it is the panic's own problem: nothing here leaves half a change behind.
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// How long `setTimeout(work, Math.max(1, ms))` waits: Node takes a time past 32 bits as one millisecond.
+pub(crate) fn timer_delay(ms: f64) -> Duration {
+    const LONGEST_MS: f64 = 2_147_483_647.0;
+    let ms = if (1.0..=LONGEST_MS).contains(&ms) { ms } else { 1.0 };
+    Duration::from_secs_f64(ms / 1000.0)
 }

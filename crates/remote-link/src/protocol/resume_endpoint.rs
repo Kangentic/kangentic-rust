@@ -324,6 +324,12 @@ impl ResumeEndpoint {
         self.active.is_some()
     }
 
+    /// Whether this connection is still in use.
+    #[must_use]
+    pub fn holds(&self, id: ConnectionId) -> bool {
+        self.is_live(id)
+    }
+
     #[must_use]
     pub const fn limits(&self) -> &EndpointLimits {
         &self.options.limits

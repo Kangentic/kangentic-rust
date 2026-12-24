@@ -32,6 +32,7 @@ import {
 import { isRepeatSafeRequest } from '../../../src/main/remote/link/repeat-safe-request';
 import { HOOK_SCRIPTS, PATCH_SCRIPTS, TAIL_SCRIPTS, runDiskScript } from './disk-script';
 import { ENDPOINT_SCRIPTS, runEndpointScript } from './endpoint-script';
+import { HUB_SCRIPTS, LINK_SCRIPTS, runLinkScript } from './link-script';
 
 const bytes = (hex: string): Buffer => Buffer.from(hex, 'hex');
 const hexOf = (text: string): string => Buffer.from(text, 'utf8').toString('hex');
@@ -463,4 +464,6 @@ export default {
   'hook-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: HOOK_SCRIPTS },
   'patch-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: PATCH_SCRIPTS },
   'endpoint-script': { call: runEndpointScript, inputs: ENDPOINT_SCRIPTS },
+  'link-script': { call: runLinkScript, inputs: LINK_SCRIPTS },
+  'hub-script': { call: runLinkScript, inputs: HUB_SCRIPTS },
 };

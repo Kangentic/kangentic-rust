@@ -16,6 +16,7 @@ use crate::process::{
 use crate::protocol::messages::{HostCommandRequest, HostCommandResult, host_command_reply_of};
 use crate::rules::SharedRules;
 use crate::text::{TextPieces, units};
+use crate::timer_delay;
 
 const BEGIN_MARKER_LINE: &str = "__KANGENTIC_BEGIN__\n";
 const END_MARKER_START: &str = "__KANGENTIC_END__ ";
@@ -261,13 +262,6 @@ pub async fn run_host_command(
     }
     let time_limit = timer_delay(request.timeout_ms.get());
     follow(program, input.as_ref(), printed, time_limit, &plan.file, file).await
-}
-
-/// How long `setTimeout(work, Math.max(1, ms))` waits: Node takes a time past 32 bits as one millisecond.
-fn timer_delay(ms: f64) -> Duration {
-    const LONGEST_MS: f64 = 2_147_483_647.0;
-    let ms = if (1.0..=LONGEST_MS).contains(&ms) { ms } else { 1.0 };
-    Duration::from_secs_f64(ms / 1000.0)
 }
 
 fn end(input: Option<&ProgramWriter>) {
