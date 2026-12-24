@@ -8,7 +8,7 @@ use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, ready};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ProjectPathProbe;
-use kangentic_ui_helpers_board::page::Clock;
+use kangentic_ui_helpers_board::page::{Clock, Spawn};
 
 const PROBE_CACHE_TTL_MS: i64 = 15_000;
 
@@ -31,18 +31,21 @@ struct CachedProbe {
 pub struct ProjectProbes {
     paths: Rc<dyn ProjectPaths>,
     clock: Rc<dyn Clock>,
+    spawn: Rc<dyn Spawn>,
     last_ask: Cell<u64>,
     in_flight: RefCell<HashMap<String, (u64, ProbeAnswer)>>,
     cached: RefCell<HashMap<String, CachedProbe>>,
 }
 
 impl ProjectProbes {
-    /// The page has one of these.
+    /// The page has one of these. `spawn` ends an ask that nobody waits for any more, so its answer is kept and
+    /// the next one asks again after a failure.
     #[must_use]
-    pub fn new(paths: Rc<dyn ProjectPaths>, clock: Rc<dyn Clock>) -> Rc<Self> {
+    pub fn new(paths: Rc<dyn ProjectPaths>, clock: Rc<dyn Clock>, spawn: Rc<dyn Spawn>) -> Rc<Self> {
         Rc::new(Self {
             paths,
             clock,
+            spawn,
             last_ask: Cell::new(0),
             in_flight: RefCell::default(),
             cached: RefCell::default(),
@@ -73,6 +76,7 @@ impl ProjectProbes {
         self.in_flight
             .borrow_mut()
             .insert(project_path.to_owned(), (ask, answer.clone()));
+        self.spawn.spawn(answer.clone().map(drop).boxed_local());
         answer
     }
 

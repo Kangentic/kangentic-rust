@@ -76,6 +76,7 @@ const initScripts: InitStep[][] = [
   [['key', { key: 'a' }], ['enqueue', 'held'], ...typed(110, 30)],
   [['key', { key: 'a' }], ['enqueue', 'held'], ...typed(330, 20)],
   [['key', { key: 'a' }], ['enqueue', 'one'], ['frame'], ['pointer'], ['wait', 500], ['frame']],
+  ...['Control', 'Alt', 'Meta', 'CapsLock'].map((key): InitStep[] => [['key', { key: 'a' }], ['enqueue', 'one'], ['wait', 400], ['key', { key }], ['wait', 100], ['frame'], ['wait', 500], ['frame']]),
 ];
 
 type LayoutStep = ['change', string | null, number] | ['move', string, number] | ['fit', string | null] | ['frame', number] | ['wait', number] | ['hidden', boolean];
@@ -490,14 +491,14 @@ export default {
   },
   'terminal-find-registry': {
     call: driveFind,
-    inputs: scripts<FindStep>(80, 16, ({ below, pick }) => {
+    inputs: [[['register', ''], ['toggle', '']] as FindStep[], ...scripts<FindStep>(80, 16, ({ below, pick }) => {
       const kind = below(12);
       if (kind < 3) return ['register', pick(['a', 'b'])];
       if (kind < 5) return ['leave', below(4)];
       if (kind < 8) return ['open', pick(['a', 'b']), below(2) === 0];
       if (kind < 10) return ['toggle', pick(['a', 'b', null])];
       return below(3) > 0 ? ['subscribe'] : ['unsubscribe', below(3)];
-    }).map((steps) => [steps]),
+    })].map((steps) => [steps]),
   },
   'incoming-write-queue': {
     call: driveQueue,

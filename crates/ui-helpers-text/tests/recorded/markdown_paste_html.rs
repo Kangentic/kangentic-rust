@@ -21,6 +21,19 @@ fn the_heading_row_is_the_first_of_the_head() {
     );
 }
 
+/// Chromium 156 gives these elements a `type` property and no `checked` one. The recording's parser gives them
+/// neither.
+#[test]
+fn any_element_with_a_checkbox_type_is_a_box() {
+    let converted = |item: &str| convert_html_to_markdown(&format!("<ul><li>{item}x</li></ul>")).unwrap();
+    for name in ["a", "object", "ul"] {
+        let element = |value: &str| format!("<{name} type=\"{value}\" checked>l</{name}>");
+        assert_eq!(converted(&element("checkbox")), "*   [ ] x");
+        assert!(!converted(&element("CheckBox")).contains("[ ]"));
+    }
+    assert_eq!(converted("<b type=\"checkbox\">l</b>"), "*   **l**x");
+}
+
 #[test]
 fn refuses_html_that_nests_too_deep() {
     let html = "<div>".repeat(3_000);

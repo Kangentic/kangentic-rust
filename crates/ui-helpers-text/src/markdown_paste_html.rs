@@ -31,11 +31,12 @@ use regex::Regex;
 use crate::html_tree::{DOCUMENT, Kind, Sink, Slot};
 use crate::js::{is_line_break, is_space, number, pattern};
 
-/// How deep pasted HTML may nest. The original runs out of stack on HTML this deep.
+/// How deep pasted HTML may nest. The original has no such limit: its browser puts everything past 511 levels
+/// beside the deepest element, and converts that.
 const MAX_DEPTH: usize = 2_000;
 
-/// Why pasted HTML stays plain text. The original fails in the same places, and its caller then pastes the
-/// clipboard's plain text.
+/// Why pasted HTML stays plain text. The original fails in the same places, apart from [`Self::TooDeep`], and
+/// its caller then pastes the clipboard's plain text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PasteError {
     #[error("The pasted HTML has a table with no rows")]
@@ -431,15 +432,13 @@ impl Page {
             return Ok(if is_block { "\n\n" } else { "" }.to_owned());
         }
         let parent = self.html_name(facts.parent);
-        if html_name == "input"
-            && parent == "li"
-            && self.attribute(id, "type").eq_ignore_ascii_case("checkbox")
-        {
-            let is_checked = self
-                .nodes
-                .get(id)
-                .and_then(|node| attribute(node, "checked"))
-                .is_some();
+        if parent == "li" && self.has_checkbox_type(id) {
+            let is_checked = html_name == "input"
+                && self
+                    .nodes
+                    .get(id)
+                    .and_then(|node| attribute(node, "checked"))
+                    .is_some();
             return Ok(if is_checked { "[x] " } else { "[ ] " }.to_owned());
         }
         let apart = |content: &str| format!("\n\n{content}\n\n");
@@ -460,7 +459,7 @@ impl Page {
             }
             "th" | "td" => self.cell(id, &content),
             "del" | "s" | "strike" => format!("~{content}~"),
-            "div" if self.highlighted_code(id).is_some() => self.highlighted_code(id).unwrap_or_default(),
+            "div" => self.highlighted_code(id).unwrap_or_else(|| apart(&content)),
             "p" => apart(&content),
             "br" => "  \n".to_owned(),
             heading @ ("h1" | "h2" | "h3" | "h4" | "h5" | "h6") => {
@@ -503,6 +502,19 @@ impl Page {
             _ if is_block => apart(&content),
             _ => content,
         })
+    }
+
+    /// Kept from the original: it asks only for the `type` property, which a browser also gives other elements,
+    /// so `<a type="checkbox">` in a list item turns into a box and its text goes.
+    fn has_checkbox_type(&self, id: usize) -> bool {
+        let value = self.attribute(id, "type");
+        match self.html_name(id) {
+            "input" => value.eq_ignore_ascii_case("checkbox"),
+            "a" | "embed" | "link" | "object" | "ol" | "param" | "script" | "source" | "style" | "ul" => {
+                value == "checkbox"
+            }
+            _ => false,
+        }
     }
 
     fn first_child_is(&self, id: usize, name: &str) -> bool {

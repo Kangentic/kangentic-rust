@@ -39,6 +39,7 @@ interface KeyPress { type: string; key: string; ctrlKey: boolean; metaKey: boole
 /** A terminal's keys and the sequence a program copies with. */
 async function driveClipboard(setup: Copying, presses: KeyPress[], sequences: string[]) {
   const log: string[] = [];
+  let reads = 0;
   let onKey: (event: unknown) => boolean = () => true;
   let onSequence: (data: string) => boolean = () => false;
   const terminal = {
@@ -58,7 +59,7 @@ async function driveClipboard(setup: Copying, presses: KeyPress[], sequences: st
     copyFileToHost: async () => setup.copy,
     notifyUserInterrupt: async (id: string) => { log.push(`notify ${id}`); },
   };
-  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => { if (setup.text === null) throw new Error('not allowed'); return setup.text; } } });
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => { reads += 1; if (setup.text === null) throw new Error('not allowed'); return setup.text; } } });
   useAgentDriveStore.setState({ noteUserInterrupt: (id: string) => { log.push(`note ${id}`); } });
   useToastStore.setState({ toasts: [] });
   clipboard.enableTerminalClipboard(
@@ -69,8 +70,10 @@ async function driveClipboard(setup: Copying, presses: KeyPress[], sequences: st
   for (const press of presses) {
     let stopped = false;
     const toTerminal = onKey({ ...press, stopPropagation: () => { stopped = true; } });
+    // Before anything it waits for goes on.
+    const readsSoFar = reads;
     await settle();
-    answers.push({ toTerminal, stopPropagation: stopped, log: log.splice(0) });
+    answers.push({ toTerminal, stopPropagation: stopped, readsSoFar, log: log.splice(0) });
   }
   sequences.forEach(onSequence);
   await settle();

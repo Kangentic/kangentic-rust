@@ -182,6 +182,7 @@ pub type LoadedIconCatalog = Shared<LocalBoxFuture<'static, Result<Rc<IconCatalo
 pub struct IconRegistry {
     core: IconCatalog,
     source: Rc<dyn IconCatalogSource>,
+    spawn: Rc<dyn Spawn>,
     catalog: RefCell<Option<Rc<IconCatalog>>>,
     loading: RefCell<Option<LoadedIconCatalog>>,
     version: Cell<u32>,
@@ -189,12 +190,13 @@ pub struct IconRegistry {
 }
 
 impl IconRegistry {
-    /// The page has one of these.
+    /// The page has one of these. `spawn` ends a load that nobody waits for.
     #[must_use]
-    pub fn new(source: Rc<dyn IconCatalogSource>) -> Rc<Self> {
+    pub fn new(source: Rc<dyn IconCatalogSource>, spawn: Rc<dyn Spawn>) -> Rc<Self> {
         Rc::new(Self {
             core: IconCatalog::read(CORE_ICONS_TEXT),
             source,
+            spawn,
             catalog: RefCell::default(),
             loading: RefCell::default(),
             version: Cell::new(0),
@@ -250,12 +252,13 @@ impl IconRegistry {
         };
         let loading = load.boxed_local().shared();
         self.loading.replace(Some(loading.clone()));
+        self.spawn.spawn(loading.clone().map(drop).boxed_local());
         loading
     }
 
     /// Loads the catalog for whoever listens. A failure shows as an icon that stays out.
-    pub fn warm_catalog(self: &Rc<Self>, spawn: &dyn Spawn) {
-        spawn.spawn(self.load_catalog().map(|_| ()).boxed_local());
+    pub fn warm_catalog(self: &Rc<Self>) {
+        drop(self.load_catalog());
     }
 
     /// What to wait for before these names can be drawn, or `None` when they all can be now. It ends when the

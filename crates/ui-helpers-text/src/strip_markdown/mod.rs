@@ -367,6 +367,13 @@ fn is_word_at(text: &str, at: usize) -> bool {
         .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_')
 }
 
+/// Past the character at `at`. The original counts in UTF-16, so of an emoji it takes only the first half,
+/// and what follows the emoji is not used up.
+fn past_one_unit(text: &str, at: usize) -> usize {
+    let is_one_unit = char_at(text, at).is_some_and(|character| character.len_utf16() == 1);
+    if is_one_unit { after(text, at) } else { at + 1 }
+}
+
 /// Drops pairs of delimiters around text on one line: `*a*`, `_a_` and ` ```a``` `.
 ///
 /// With `at_word_edge` a pair counts only where a word does not go on past it, so `snake_case_name` stays.
@@ -451,7 +458,7 @@ fn without_delimiters(text: &str, delimiter: u8, shortest: usize, at_word_edge: 
                 index = closing + 1;
                 if at_word_edge {
                     if run.end < text.len() {
-                        used_to = run.end + 1;
+                        used_to = past_one_unit(text, run.end);
                     }
                 } else if copied < run.end {
                     run.start = copied;
@@ -463,7 +470,7 @@ fn without_delimiters(text: &str, delimiter: u8, shortest: usize, at_word_edge: 
                     output.push_str(&text[start + alone..end - alone]);
                     copied = end;
                     if end < text.len() {
-                        used_to = end + 1;
+                        used_to = past_one_unit(text, end);
                     }
                     index += 1;
                     continue;

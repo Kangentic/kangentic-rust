@@ -74,6 +74,14 @@ const written = [
   '<?xml version="1.0"?>\n\ntext', '<div', '<a href="x', 'a <b', '</p>', '</br>', '<image src="a.png">', '<p/>x', '<br/><hr/>',
   '<a href="1">a<a href="2">b</a>', '<ruby>a<rt>b<rp>c</ruby>', '<button><button>x</button>', '<h1>a<h2>b</h1>', '<li>a<li>b',
   '<form><form><input></form>', '<b><p>x</b>y</p>', '<nobr>a<nobr>b', '<a><table><a>x</table>', '<frameset><frame></frameset>', '', '\n',
+  '<div><p.note#top class="wide">x</p.note></div>', '<div>\n<template.x><b>hi</b></template.x>\n</div>', '<div><template#x>a</template#x></div>',
+  '<div><svg><template.x><desc>hi</desc></template.x></svg></div>', '<pre><!doctype html>\nx</pre>', '<ol start="0x200000000000011"><li>a</ol>',
+];
+
+/** Nodes no markdown becomes, but a plugin could make. */
+const handMade = [
+  [{ type: 'raw', value: '<textarea>' }, { type: 'text', value: 'a' }, { type: 'comment', value: 'c' }, { type: 'text', value: 'b' }, { type: 'raw', value: '</textarea>' }],
+  [{ type: 'element', tagName: 'p', properties: { accept: ['a', ''] }, children: [] }],
 ];
 
 const tags = ['a', 'b', 'i', 'em', 'code', 'strong', 'p', 'div', 'span', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'table', 'tbody', 'tr', 'td', 'th',
@@ -99,7 +107,7 @@ const kinds = [...MARKDOWN_ALERT_KINDS, 'NOTE', '', 'other'];
 export default {
   'markdown-tables': { call: (table: string) => table === 'slug' ? droppedFromSlugs() : propertyTable(table as 'html'), inputs: [['html'], ['svg'], ['slug']] },
   'markdown-alert-kinds': { call: isMarkdownAlertKind, inputs: kinds.map((kind) => [kind]) },
-  'markdown-document-nodes': { call: documentNodes, inputs: written.map((markdown) => [toNodes(markdown)]) },
+  'markdown-document-nodes': { call: documentNodes, inputs: [...written.map(toNodes), ...handMade].map((nodes) => [nodes]) },
   'markdown-document-nodes-random': {
     call: documentNodes,
     inputs: randomTexts(21, 250, 14, piece).map((markdown) => [toNodes(markdown)]),

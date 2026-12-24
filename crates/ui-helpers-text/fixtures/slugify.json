@@ -6,6 +6,7 @@
     {"input":["ÀÉ!"],"output":""},
     {"input":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"output":"aaaaaaaaaaaaaaaaaa"},
     {"input":["exactly eighteen c"],"output":"exactly-eighteen-c"},
-    {"input":["  Trim -- me  "],"output":"trim-me"}
+    {"input":["  Trim -- me  "],"output":"trim-me"},
+    {"input":["aaaaaaaaaaaaaaaaa b"],"output":"aaaaaaaaaaaaaaaaa"}
   ]
 }

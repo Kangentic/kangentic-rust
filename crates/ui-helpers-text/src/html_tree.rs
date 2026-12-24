@@ -103,14 +103,6 @@ impl Sink {
             .is_some_and(|created| created.id >= nodes && created.name.ns == ns!(html))
     }
 
-    fn children_of(&self, id: usize) -> Vec<usize> {
-        self.nodes
-            .borrow()
-            .get(id)
-            .map(|node| node.children.clone())
-            .unwrap_or_default()
-    }
-
     fn parent_of(&self, id: usize) -> Option<usize> {
         self.nodes.borrow().get(id)?.parent
     }
@@ -185,7 +177,12 @@ impl TreeSink for Sink {
     }
 
     fn append(&self, parent: &Handle, child: NodeOrText<Handle>) {
-        self.insert(parent.id, self.children_of(parent.id).len(), child);
+        let end = self
+            .nodes
+            .borrow()
+            .get(parent.id)
+            .map_or(0, |node| node.children.len());
+        self.insert(parent.id, end, child);
     }
 
     fn append_based_on_parent_node(&self, element: &Handle, previous: &Handle, child: NodeOrText<Handle>) {
@@ -225,9 +222,13 @@ impl TreeSink for Sink {
         let Some(parent) = self.parent_of(sibling.id) else {
             return;
         };
-        let children = self.children_of(parent);
-        let index = children.iter().position(|&child| child == sibling.id);
-        self.insert(parent, index.unwrap_or(children.len()), child);
+        // `insert` puts it last when the place is past the end.
+        let index = self
+            .nodes
+            .borrow()
+            .get(parent)
+            .and_then(|node| node.children.iter().position(|&child| child == sibling.id));
+        self.insert(parent, index.unwrap_or(usize::MAX), child);
     }
 
     fn add_attrs_if_missing(&self, target: &Handle, added: Vec<Attribute>) {

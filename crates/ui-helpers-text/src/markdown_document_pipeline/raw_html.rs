@@ -17,11 +17,11 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use html5ever::buffer_queue::BufferQueue;
-use html5ever::interface::tree_builder::{ElementFlags, NodeOrText, Tracer, TreeSink};
+use html5ever::interface::tree_builder::{ElementFlags, Tracer, TreeSink};
 use html5ever::tokenizer::states::{RawKind, State};
 use html5ever::tokenizer::{
-    CharacterTokens, CommentToken, EOFToken, EndTag, StartTag, Tag, TagKind, TagToken, Token, TokenSink,
-    TokenSinkResult, Tokenizer, TokenizerOpts,
+    CharacterTokens, CommentToken, DoctypeToken, EOFToken, EndTag, StartTag, Tag, TagKind, TagToken, Token,
+    TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
 };
 use html5ever::tree_builder::{TreeBuilder, TreeBuilderOpts};
 use html5ever::{Attribute, LocalName, QualName, TokenizerResult, local_name, ns};
@@ -217,8 +217,6 @@ struct Builder {
     content: Cell<Content>,
     /// Whether `content` changed with the last token, which the tokenizer has to hear.
     has_just_opened: Cell<bool>,
-    /// The element raw text goes into.
-    raw_text_target: RefCell<Option<Handle>>,
     drops_line_break: Cell<DropsLineBreak>,
     /// See [`Self::read_by_parse5`].
     waits_for_end_tag: Cell<bool>,
@@ -239,7 +237,6 @@ impl Builder {
             tree: TreeBuilder::new_for_fragment(sink, context, None, options),
             content: Cell::new(Content::Markup),
             has_just_opened: Cell::new(false),
-            raw_text_target: RefCell::default(),
             drops_line_break: Cell::default(),
             waits_for_end_tag: Cell::default(),
             last_start_tag: RefCell::new(local_name!("")),
@@ -247,7 +244,9 @@ impl Builder {
     }
 
     fn process(&self, token: Token) {
-        if matches!(&token, CommentToken(_)) || matches!(&token, TagToken(tag) if tag.kind == EndTag) {
+        if matches!(&token, CommentToken(_) | DoctypeToken(_))
+            || matches!(&token, TagToken(tag) if tag.kind == EndTag)
+        {
             self.drops_line_break.set(DropsLineBreak::No);
         }
         match (self.content.get(), &token) {
@@ -264,13 +263,8 @@ impl Builder {
                 self.content.set(Content::Markup);
                 self.send(token);
             }
-            (Content::RawText(_) | Content::Plaintext, TagToken(_)) => {}
-            (Content::RawText(_), CommentToken(text)) => {
-                let comment = self.tree.sink.create_comment(text.clone());
-                if let Some(target) = self.raw_text_target.borrow().as_ref() {
-                    self.tree.sink.append(target, NodeOrText::AppendNode(comment));
-                }
-            }
+            (Content::RawText(_) | Content::Plaintext, TagToken(_))
+            | (Content::RawText(_), CommentToken(_)) => {}
             (_, CharacterTokens(text)) => {
                 // html5ever drops the line break itself when nothing came between.
                 let drops = self.drops_line_break.take() == DropsLineBreak::Later && text.starts_with('\n');
@@ -326,7 +320,6 @@ impl Builder {
         };
         self.content.set(content);
         self.has_just_opened.set(true);
-        *self.raw_text_target.borrow_mut() = self.tree.sink.last_created.borrow().clone();
     }
 
     fn close_select(&self) {
@@ -461,7 +454,7 @@ fn to_nodes(nodes: &[Slot], children: &[usize], depth: usize) -> Result<Vec<Node
             Kind::Comment(value) => Node::Comment { value: value.clone() },
             Kind::Element { name, attributes, .. } => {
                 let children = to_nodes(nodes, &child.children, depth + 1)?;
-                to_element(name, attributes, children)
+                to_element(name, attributes, children)?
             }
             Kind::Document => continue,
         });
@@ -472,13 +465,16 @@ fn to_nodes(nodes: &[Slot], children: &[usize], depth: usize) -> Result<Vec<Node
 /// What `hastscript` makes of a parsed element.
 ///
 /// A `template` keeps its contents to itself. Nothing after this step looks there, so they are gone.
-fn to_element(name: &QualName, attributes: &[Attribute], children: Vec<Node>) -> Node {
+fn to_element(name: &QualName, attributes: &[Attribute], children: Vec<Node>) -> Result<Node, PipelineError> {
     let space = if name.ns == ns!(svg) {
         Space::Svg
     } else {
         Space::Html
     };
     let (tag_name, mut properties) = parse_selector(&name.local);
+    if tag_name == "template" && name.ns == ns!(html) && name.local != local_name!("template") {
+        return Err(PipelineError::TemplateWithSelector);
+    }
     for attribute in attributes {
         let local = &attribute.name.local;
         let name = match &attribute.name.prefix {
@@ -487,11 +483,11 @@ fn to_element(name: &QualName, attributes: &[Attribute], children: Vec<Node>) ->
         };
         add_attribute(space, &mut properties, &name, &attribute.value);
     }
-    Node::Element(Element {
+    Ok(Node::Element(Element {
         tag_name: tag_name.to_lowercase(),
         properties,
         children,
-    })
+    }))
 }
 
 /// `hastscript` reads a tag's name as a selector, so `<p.note#top>` is a paragraph with a class and an id.

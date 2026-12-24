@@ -37,10 +37,22 @@ pub(crate) fn number(text: &str) -> Option<f64> {
     }
     for (prefixes, radix) in [(["0x", "0X"], 16_u32), (["0o", "0O"], 8), (["0b", "0B"], 2)] {
         if let Some(digits) = prefixes.iter().find_map(|prefix| text.strip_prefix(prefix)) {
-            let value = digits.chars().try_fold(0.0_f64, |value, digit| {
-                Some(value.mul_add(f64::from(radix), f64::from(digit.to_digit(radix)?)))
-            });
-            return value.filter(|_| !digits.is_empty());
+            if digits.is_empty() || !digits.chars().all(|digit| digit.is_digit(radix)) {
+                return None;
+            }
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "JavaScript rounds the whole number once too"
+            )]
+            let exact = u128::from_str_radix(digits, radix).map(|value| value as f64);
+            // Past 128 bits each digit rounds, which can be one step off.
+            let rounded = || {
+                let digits = digits.chars().filter_map(|digit| digit.to_digit(radix));
+                digits.fold(0.0_f64, |value, digit| {
+                    value.mul_add(f64::from(radix), f64::from(digit))
+                })
+            };
+            return Some(exact.unwrap_or_else(|_| rounded()));
         }
     }
     match text.strip_prefix(['+', '-']).unwrap_or(text) {
@@ -72,6 +84,7 @@ mod tests {
             (".5", Some(0.5)),
             ("+1e3", Some(1000.0)),
             ("0x1F", Some(31.0)),
+            ("0x200000000000011", Some(144_115_188_075_855_904.0)),
             ("0b101", Some(5.0)),
             ("-Infinity", Some(f64::NEG_INFINITY)),
             ("inf", None),

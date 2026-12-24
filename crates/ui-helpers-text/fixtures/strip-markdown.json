@@ -104,6 +104,12 @@
     {"input":["😀 **日本** _é_é_"],"output":"😀 日本 éé_"},
     {"input":["é_a_"],"output":"éa"},
     {"input":["a\r\n- b\r\n# c\r\n"],"output":"a\r\nb\r\nc\r\n"},
-    {"input":[" - a > b"],"output":" a b"}
+    {"input":[" - a > b"],"output":" a b"},
+    {"input":["_a_é_b_"],"output":"aé_b_"},
+    {"input":["_a_、_b_"],"output":"a、_b_"},
+    {"input":["_a_ _b_"],"output":"a _b_"},
+    {"input":["_a_😀_b_"],"output":"a😀b"},
+    {"input":["___é_x_"],"output":"_é_x_"},
+    {"input":["___😀_x_"],"output":"_😀x"}
   ]
 }

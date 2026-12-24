@@ -93,6 +93,14 @@
     {"input":[[{"type":"element","tagName":"p","properties":{},"children":[{"type":"raw","value":"<a>"},{"type":"raw","value":"<table>"},{"type":"raw","value":"<a>"},{"type":"text","value":"x"},{"type":"raw","value":"</table>"}]}]],"output":[{"type":"element","tagName":"p","properties":{},"children":[{"type":"element","tagName":"a","properties":{},"children":[]}]},{"type":"element","tagName":"a","properties":{},"children":[{"type":"text","value":"x"}]},{"type":"element","tagName":"table","properties":{},"children":[]},{"type":"element","tagName":"p","properties":{},"children":[]}]},
     {"input":[[{"type":"raw","value":"<frameset><frame></frameset>"}]],"output":[]},
     {"input":[[]],"output":[]},
-    {"input":[[]],"output":[]}
+    {"input":[[]],"output":[]},
+    {"input":[[{"type":"raw","value":"<div><p.note#top class=\"wide\">x</p.note></div>"}]],"output":[{"type":"element","tagName":"div","properties":{},"children":[{"type":"element","tagName":"p","properties":{"id":"user-content-top"},"children":[{"type":"text","value":"x"}]}]}]},
+    {"input":[[{"type":"raw","value":"<div>\n<template.x><b>hi</b></template.x>\n</div>"}]],"threw":"Cannot read properties of undefined (reading 'nodeName')"},
+    {"input":[[{"type":"raw","value":"<div><template#x>a</template#x></div>"}]],"threw":"Cannot read properties of undefined (reading 'nodeName')"},
+    {"input":[[{"type":"raw","value":"<div><svg><template.x><desc>hi</desc></template.x></svg></div>"}]],"output":[{"type":"element","tagName":"div","properties":{},"children":[{"type":"text","value":"hi"}]}]},
+    {"input":[[{"type":"raw","value":"<pre><!doctype html>\nx</pre>"}]],"output":[{"type":"element","tagName":"pre","properties":{},"children":[{"type":"text","value":"\nx"}]}]},
+    {"input":[[{"type":"raw","value":"<ol start=\"0x200000000000011\"><li>a</ol>"}]],"output":[{"type":"element","tagName":"ol","properties":{"start":144115188075855900},"children":[{"type":"element","tagName":"li","properties":{},"children":[{"type":"text","value":"a"}]}]}]},
+    {"input":[[{"type":"raw","value":"<textarea>"},{"type":"text","value":"a"},{"type":"comment","value":"c"},{"type":"text","value":"b"},{"type":"raw","value":"</textarea>"}]],"output":[{"type":"text","value":"ab"}]},
+    {"input":[[{"type":"element","tagName":"p","properties":{"accept":["a",""]},"children":[]}]],"output":[{"type":"element","tagName":"p","properties":{"accept":["a",""]},"children":[]}]}
   ]
 }

@@ -59,14 +59,6 @@ impl Node {
         Self::Text { value: value.into() }
     }
 
-    #[must_use]
-    pub const fn as_element(&self) -> Option<&Element> {
-        match self {
-            Self::Element(element) => Some(element),
-            _ => None,
-        }
-    }
-
     /// Text that is only spaces.
     pub(super) fn is_blank_text(&self) -> bool {
         matches!(self, Self::Text { value } if crate::js::trim(value).is_empty())

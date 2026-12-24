@@ -618,7 +618,7 @@ fn asks_about_a_folder_once() {
     for case in cases("project-probes") {
         let (log, spawn, clock) = (
             Log::default(),
-            FakeSpawn::default(),
+            Rc::new(FakeSpawn::default()),
             Rc::new(FakeClock::default()),
         );
         clock.0.set(1000);
@@ -629,6 +629,7 @@ fn asks_about_a_folder_once() {
         let probes = ProjectProbes::new(
             Rc::clone(&paths) as Rc<dyn ProjectPaths>,
             Rc::clone(&clock) as Rc<dyn Clock>,
+            Rc::clone(&spawn) as Rc<dyn Spawn>,
         );
         let mut fetches = 0;
         let steps: Vec<Value> = case.argument(0);
@@ -649,6 +650,7 @@ fn asks_about_a_folder_once() {
                     };
                     spawn.spawn(probes.fetch(text(&step[1])).map(say).boxed_local());
                 }
+                "ask" => drop(probes.fetch(text(&step[1]))),
                 "answer" => {
                     let ask = index(&step[1]);
                     let waiting = paths.asks.borrow_mut().get_mut(ask).and_then(Option::take);

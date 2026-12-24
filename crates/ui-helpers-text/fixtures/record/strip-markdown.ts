@@ -17,6 +17,8 @@ const written = [
   '<https://a.example/\u017f_x_y>', `---\n${link}\n---\n    ${link}`, `a\r    ${link}\r\r${link}`, `\`x\r\n\r\n${link}\r\n`,
   `<a\n    b="${link}">\n\n${link}`, `\`a\n    b\` ${link}`, `\`\`\`\`\n\`\`\`\n${link}\n\`\`\`\`\n${link}`, `\`\`\` \`\n${link}`,
   '\u00a0# a\ufeff\n\u0085# b', '😀 **日本** _é_é_', 'é_a_', 'a\r\n- b\r\n# c\r\n', '\u2028- a\u2029> b',
+  // What comes right after a pair, by its width in UTF-16.
+  '_a_é_b_', '_a_、_b_', '_a_\u2028_b_', '_a_😀_b_', '___é_x_', '___😀_x_',
 ];
 
 const pieces = ['*', '**', '_', '__', '`', '``', '```', '~', '~~', '~~~', '#', '## ', '# ', '- ', '+ ', '1. ', '12.', '> ', '>', '\n', '\n', '\n\n', '\r\n', '\r',

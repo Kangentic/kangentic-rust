@@ -100,10 +100,20 @@ pub struct FindDecorations {
     pub active_match_color_overview_ruler: String,
 }
 
-/// Works out the colors of a search from the theme's `--kng-warning` and the terminal's background. Read
-/// both at each search, so a changed theme shows at the next one.
-#[must_use]
-pub fn build_decorations(warning_color: &str, terminal_background: Option<&str>) -> FindDecorations {
+/// Goes to the next match. `warning_color` is the theme's `--kng-warning`. Read it and the terminal's
+/// background at each search, so a changed theme shows at the next one.
+pub fn run_terminal_find(
+    search: &dyn TerminalSearch,
+    query: &str,
+    direction: FindDirection,
+    warning_color: &str,
+    terminal_background: Option<&str>,
+) {
+    let decorations = build_decorations(warning_color, terminal_background);
+    search.find(query, direction, &decorations);
+}
+
+fn build_decorations(warning_color: &str, terminal_background: Option<&str>) -> FindDecorations {
     let known = |color: &str, fallback: &str| {
         let is_known = parse_hex_color(color).is_some();
         if is_known { color } else { fallback }.to_owned()

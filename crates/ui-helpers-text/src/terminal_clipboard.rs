@@ -273,8 +273,10 @@ impl TerminalClipboard {
         let (session_id, shell_name) = (self.session_id.clone(), self.shell_name.clone());
         let capability = Rc::clone(&self.pasted_image_capability);
         let can_write = self.on_write.is_some();
+        // Asked for at once, so a copy right after the key does not change what is pasted.
+        let text = clipboard.read_text();
         async move {
-            if let Some(text) = clipboard.read_text().await.filter(|text| !text.is_empty()) {
+            if let Some(text) = text.await.filter(|text| !text.is_empty()) {
                 terminal.paste(&text);
                 return;
             }

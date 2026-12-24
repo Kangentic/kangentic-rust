@@ -35,12 +35,15 @@ pub(crate) const MAX_DEPTH: usize = 500;
 pub enum PipelineError {
     #[error("The document nests more than {MAX_DEPTH} elements deep")]
     TooDeep,
+    /// Kept from the original: a tag such as `<template.x>` stops the document, with this text.
+    #[error("Cannot read properties of undefined (reading 'nodeName')")]
+    TemplateWithSelector,
 }
 
 /// The safe nodes to draw for a document's `nodes`.
 ///
 /// # Errors
-/// When the document nests too deep to draw.
+/// When the document nests too deep to draw, or holds a `template` tag with a class or an id in its name.
 pub fn document_nodes(nodes: &[Node]) -> Result<Vec<Node>, PipelineError> {
     let mut nodes = raw_html::parse_raw_nodes(nodes)?;
     slug::add_heading_ids(&mut nodes);

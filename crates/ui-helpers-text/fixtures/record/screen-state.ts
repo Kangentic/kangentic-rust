@@ -371,7 +371,8 @@ async function folderLeft(left: { path: string; reported: boolean }) {
   return takeToasts();
 }
 
-type ProbeStep = ['fetch', string] | ['answer', number, boolean] | ['wait', number] | ['forget'];
+/** `ask` is a fetch whose answer nobody waits for. */
+type ProbeStep = ['fetch', string] | ['ask', string] | ['answer', number, boolean] | ['wait', number] | ['forget'];
 function driveProbes(steps: ProbeStep[]) {
   return withClock(async (clock) => {
     const { now } = Date;
@@ -390,7 +391,8 @@ function driveProbes(steps: ProbeStep[]) {
         const index = fetches;
         fetches += 1;
         fetchProjectProbe(step[1]).then((probe) => { lines.push(`${index} has ${probe.suggestedName}`); }, (error: Error) => { lines.push(`${index} failed: ${error.message}`); });
-      } else if (step[0] === 'answer') {
+      } else if (step[0] === 'ask') fetchProjectProbe(step[1]).catch(() => {});
+      else if (step[0] === 'answer') {
         if (step[2]) asks[step[1]]?.resolve({ suggestedName: `answer ${step[1]}` });
         else asks[step[1]]?.reject(new Error(`no answer ${step[1]}`));
       } else if (step[0] === 'wait') clock.advance(step[1]);
@@ -634,6 +636,8 @@ export default {
     inputs: [
       // An answer on its way when everything is forgotten is kept.
       [[['fetch', '/a'], ['forget'], ['fetch', '/a'], ['answer', 0, true], ['fetch', '/a'], ['answer', 1, true], ['fetch', '/a']]],
+      [[['ask', '/a'], ['answer', 0, true], ['wait', 14_999], ['fetch', '/a'], ['wait', 1], ['fetch', '/a'], ['answer', 1, true]]],
+      [[['ask', '/a'], ['answer', 0, false], ['fetch', '/a'], ['answer', 1, true]]],
       ...scripts(80, 14, (): ProbeStep => {
         const kind = below(12);
         if (kind < 5) return ['fetch', pick(['/a', '/a', '/b'])];

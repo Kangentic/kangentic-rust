@@ -135,7 +135,8 @@ impl ScrollLatencyProbe {
     /// The time, while the probe records.
     fn recording_now(&self) -> Option<f64> {
         let now = self.timers.now();
-        (self.is_dev && now < self.armed_until.get()).then_some(now)
+        let is_over = now >= self.armed_until.get();
+        (self.is_dev && !is_over).then_some(now)
     }
 
     fn record(&self, event: RendererRoundTripEvent) {

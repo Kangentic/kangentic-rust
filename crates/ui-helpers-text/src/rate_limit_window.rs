@@ -204,11 +204,12 @@ fn merge_window(window: &mut RateLimitWindow, news: &RateLimitWindow) -> bool {
         window.generation = news.generation;
         return true;
     }
-    if generation_delta < 0.0 || news.used_percentage.get() <= window.used_percentage.get() {
-        return false;
+    let is_older = generation_delta < 0.0;
+    let is_news = !is_older && news.used_percentage.get() > window.used_percentage.get();
+    if is_news {
+        window.used_percentage = news.used_percentage;
     }
-    window.used_percentage = news.used_percentage;
-    true
+    is_news
 }
 
 /// How much of a window's time has gone, from 0 to 100. `None` when its times are unknown.

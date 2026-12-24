@@ -5,6 +5,7 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_text::icon_registry::{
     CatalogIcon, ICON_CATALOG_TEXT, IconCatalog, IconCatalogSource, IconRegistry, canonical_icon_name,
     to_display_label, to_kebab_case,
@@ -82,7 +83,9 @@ fn loads_the_catalog_once_for_all_who_need_it() {
     for case in cases("icon-registry") {
         let names: Vec<Option<String>> = case.argument(0);
         let (loads, heard) = (Log::default(), Log::default());
-        let icons = IconRegistry::new(Rc::new(WholeCatalog(loads.clone())));
+        let spawn = Rc::new(FakeSpawn::default());
+        let source = Rc::new(WholeCatalog(loads.clone()));
+        let icons = IconRegistry::new(source, Rc::clone(&spawn) as Rc<dyn Spawn>);
         let (listener, version_of) = (heard.clone(), Rc::downgrade(&icons));
         let _one = icons.subscribe(move || {
             listener.add(format!("one {}", version_of.upgrade().unwrap().version()));
@@ -93,8 +96,7 @@ fn loads_the_catalog_once_for_all_who_need_it() {
         let waits_for = |name: &Option<String>| icons.ensure([Some("zap"), None, name.as_deref()]).is_some();
         let waits: Vec<bool> = names.iter().map(waits_for).collect();
         let is_loaded = icons.loaded_catalog().is_some();
-        let spawn = FakeSpawn::default();
-        icons.warm_catalog(&spawn);
+        // Nobody waits for the load any more, and it ends all the same.
         spawn.run();
         let waits_after = |name: &Option<String>| icons.ensure([name.as_deref()]).is_some();
         case.assert_returns(&json!({

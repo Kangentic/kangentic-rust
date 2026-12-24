@@ -17,10 +17,17 @@ struct TerminalFindEntry {
     toggle: Rc<dyn Fn()>,
 }
 
+type Entries = HashMap<String, TerminalFindEntry>;
+
+/// The entry of a session. An empty id is no session.
+fn entry_of<'a>(entries: &'a Entries, session_id: Option<&str>) -> Option<&'a TerminalFindEntry> {
+    entries.get(session_id.filter(|session_id| !session_id.is_empty())?)
+}
+
 /// The find bars of one window. A clone is the same list.
 #[derive(Clone, Default)]
 pub struct TerminalFindRegistry {
-    entries: Rc<RefCell<HashMap<String, TerminalFindEntry>>>,
+    entries: Rc<RefCell<Entries>>,
     last_key: Rc<std::cell::Cell<u64>>,
     listeners: Listeners,
 }
@@ -79,8 +86,7 @@ impl TerminalFindRegistry {
     #[must_use]
     pub fn state(&self, session_id: Option<&str>) -> TerminalFindState {
         let entries = self.entries.borrow();
-        let entry = session_id.and_then(|session_id| entries.get(session_id));
-        entry.map_or_else(TerminalFindState::default, |entry| TerminalFindState {
+        entry_of(&entries, session_id).map_or_else(TerminalFindState::default, |entry| TerminalFindState {
             available: true,
             open: entry.open,
         })
@@ -90,8 +96,7 @@ impl TerminalFindRegistry {
     pub fn toggle(&self, session_id: Option<&str>) {
         let toggle = {
             let entries = self.entries.borrow();
-            let entry = session_id.and_then(|session_id| entries.get(session_id));
-            entry.map(|entry| Rc::clone(&entry.toggle))
+            entry_of(&entries, session_id).map(|entry| Rc::clone(&entry.toggle))
         };
         if let Some(toggle) = toggle {
             toggle();

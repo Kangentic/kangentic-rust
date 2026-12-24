@@ -141,8 +141,13 @@ pub(super) fn to_attributes(space: Space, properties: &Properties) -> Vec<(Strin
             PropertyValue::Text(text) if info.kinds.boolean() && text.is_empty() => continue,
             PropertyValue::Text(text) => text.clone(),
             PropertyValue::List(items) => {
-                let items: Vec<String> = items.iter().map(item_text).collect();
-                let separator = if info.kinds.comma_separated() { ", " } else { " " };
+                let mut items: Vec<String> = items.iter().map(item_text).collect();
+                let has_commas = info.kinds.comma_separated();
+                // The parser drops an empty item at the end, so one more goes after it.
+                if has_commas && items.last().is_some_and(String::is_empty) {
+                    items.push(String::new());
+                }
+                let separator = if has_commas { ", " } else { " " };
                 js::trim(&items.join(separator)).to_owned()
             }
         };

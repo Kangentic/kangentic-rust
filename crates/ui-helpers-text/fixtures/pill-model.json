@@ -108,6 +108,9 @@
     {"input":["x","x","x",null,false],"output":{"value":"x","isLive":false}},
     {"input":["x","x","x",null,true],"output":{"value":"x","isLive":true}},
     {"input":["x","x","x","",false],"output":{"value":"x","isLive":false}},
-    {"input":["x","x","x","",true],"output":{"value":"x","isLive":true}}
+    {"input":["x","x","x","",true],"output":{"value":"x","isLive":true}},
+    {"input":[null,null,null,"opus",false],"output":{"value":"opus","isLive":false}},
+    {"input":[null,"a","b",null,false],"output":{"value":"a","isLive":false}},
+    {"input":[null,null,"b","opus",false],"output":{"value":"b","isLive":false}}
   ]
 }

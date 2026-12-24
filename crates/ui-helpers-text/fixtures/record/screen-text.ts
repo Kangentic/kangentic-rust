@@ -155,7 +155,7 @@ export default {
     call: (live: string | null, task: string | null, lane: string | null, project: string | null, landed: boolean) => resolveModelDisplay({
       liveModelName: live, telemetryLanded: landed, taskModelOverride: task, swimlaneModelOverride: lane, projectDefaultModel: project,
     }),
-    inputs: everyWay(optional, optional, optional, [null, ''], [false, true]),
+    inputs: [...everyWay(optional, optional, optional, [null, ''], [false, true]), [null, null, null, 'opus', false], [null, 'a', 'b', null, false], [null, null, 'b', 'opus', false]],
   },
   'progress-color': { call: getProgressColor, inputs: [-1, 0, 69.9, 70, 89.99, 90, 100, 250].map((percentage) => [percentage]) },
   'push-to-talk-buttons': {
@@ -210,7 +210,7 @@ export default {
     inputs: everyWay(['none', 'preparing', 'initializing', 'queued', 'running', 'suspended', 'exited'], [null, 'todo', 'done'], [null, '2026-01-01T00:00:00.000Z']),
   },
   'shell-display-name': { call: shellName, inputs: everyWay(shells, [false, true], ['win32', 'linux']) },
-  slugify: { call: slugify, inputs: [['Fix the login button on Safari'], [''], ['ÀÉ!'], ['a'.repeat(40)], ['exactly eighteen c'], ['  Trim -- me  ']] },
+  slugify: { call: slugify, inputs: [['Fix the login button on Safari'], [''], ['ÀÉ!'], ['a'.repeat(40)], ['exactly eighteen c'], ['  Trim -- me  '], [`${'a'.repeat(17)} b`]] },
   'offers-automations-switch': { call: (automations_disabled: boolean, open: boolean) => offersAutomationsSwitch({ automations_disabled }, open), inputs: everyWay([false, true], [false, true]) },
   'template-variables': {
     call: () => SHORTCUT_TEMPLATE_VARS.map(({ name, chip, description, availability }) => ({ name, chip, description: i18n._(description), hasAvailability: availability !== undefined })),
