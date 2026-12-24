@@ -50,6 +50,15 @@ pub struct WindowStart {
     ///
     /// Text that is not base64 is `None` here, where the original's window does not start.
     pub preview_task_title: Option<String>,
+    /// Whether this window keeps a
+    /// [`browser::OnNavigateRequest`](super::messages::browser::OnNavigateRequest) until a screen listens.
+    ///
+    /// This and the next are settled as the window starts. An adoption changes neither.
+    pub holds_navigate_requests: bool,
+    /// Whether this window keeps a
+    /// [`pop_out::OnCommandTerminalReveal`](super::messages::pop_out::OnCommandTerminalReveal) until a screen
+    /// listens. A warm one does too, because the reveal can come right after the adoption.
+    pub holds_command_terminal_reveals: bool,
 }
 
 impl WindowStart {
@@ -61,11 +70,18 @@ impl WindowStart {
                 .find_map(|argument| argument.as_ref().strip_prefix(prefix))
         };
         let has = |flag: &str| command_line.iter().any(|argument| argument.as_ref() == flag);
+        let pop_out: Option<PopOutDescriptor> = after(POPOUT_ARG_PREFIX)
+            .and_then(decode_text)
+            .and_then(|text| serde_json::from_str(&text).ok());
+        let warm_kind = after(POPOUT_WARM_ARG_PREFIX).map(str::to_owned);
+        let opened_as = pop_out.as_ref().map(PopOutDescriptor::kind);
+        let terminal = PopOutKind::CommandTerminal;
         Self {
-            pop_out: after(POPOUT_ARG_PREFIX)
-                .and_then(decode_text)
-                .and_then(|text| serde_json::from_str(&text).ok()),
-            warm_kind: after(POPOUT_WARM_ARG_PREFIX).map(str::to_owned),
+            holds_navigate_requests: opened_as == Some(PopOutKind::Browser),
+            holds_command_terminal_reveals: opened_as == Some(terminal)
+                || warm_kind.as_deref() == Some(terminal.as_str()),
+            pop_out,
+            warm_kind,
             locale: read_locale_argument(command_line),
             error_reporting: has(ERROR_REPORTING_ARGUMENT),
             is_ephemeral_preview: cfg!(debug_assertions) && has(EPHEMERAL_ARGUMENT),
@@ -78,28 +94,6 @@ impl WindowStart {
     /// An open took this warm window, so it is that pop-out from now on.
     pub fn adopt(&mut self, adoption: &PopOutAdoption) {
         self.pop_out = Some(adoption.descriptor.clone());
-    }
-
-    /// Whether this window keeps a
-    /// [`browser::OnNavigateRequest`](super::messages::browser::OnNavigateRequest) until a screen listens.
-    #[must_use]
-    pub fn holds_navigate_requests(&self) -> bool {
-        self.opened_as(PopOutKind::Browser)
-    }
-
-    /// Whether this window keeps a
-    /// [`pop_out::OnCommandTerminalReveal`](super::messages::pop_out::OnCommandTerminalReveal) until a screen
-    /// listens. A warm one does too, because the reveal can come right after the adoption.
-    #[must_use]
-    pub fn holds_command_terminal_reveals(&self) -> bool {
-        let kind = PopOutKind::CommandTerminal;
-        self.opened_as(kind) || self.warm_kind.as_deref() == Some(kind.as_str())
-    }
-
-    fn opened_as(&self, kind: PopOutKind) -> bool {
-        self.pop_out
-            .as_ref()
-            .is_some_and(|descriptor| descriptor.kind() == kind)
     }
 }
 
@@ -131,8 +125,8 @@ mod tests {
                 "errorReporting": start.error_reporting,
                 "isEphemeralPreview": start.is_ephemeral_preview,
                 "previewTaskTitle": start.preview_task_title,
-                "holdsNavigateRequests": start.holds_navigate_requests(),
-                "holdsCommandTerminalReveals": start.holds_command_terminal_reveals(),
+                "holdsNavigateRequests": start.holds_navigate_requests,
+                "holdsCommandTerminalReveals": start.holds_command_terminal_reveals,
             }));
         }
     }
@@ -140,12 +134,18 @@ mod tests {
     #[test]
     fn becomes_the_pop_out_that_took_it() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "preload-adoption") {
-            let mut start = WindowStart::read(&["--kangentic-popout-warm=browser"]);
-            let adoption: Option<PopOutAdoption> = case.argument(0);
+            let warm_kind: String = case.argument(0);
+            let mut start = WindowStart::read(&[format!("--kangentic-popout-warm={warm_kind}")]);
+            let adoption: Option<PopOutAdoption> = case.argument(1);
             if let Some(adoption) = &adoption {
                 start.adopt(adoption);
             }
-            case.assert_returns(&json!({ "answer": adoption, "popOut": start.pop_out }));
+            case.assert_returns(&json!({
+                "answer": adoption,
+                "popOut": start.pop_out,
+                "holdsNavigateRequests": start.holds_navigate_requests,
+                "holdsCommandTerminalReveals": start.holds_command_terminal_reveals,
+            }));
         }
     }
 

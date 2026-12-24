@@ -9,7 +9,8 @@
 //! These have no message:
 //!
 //! - `sessions.write`, `ackData` and `onData` go through the [`pty_port`](super::pty_port), and
-//!   `font.getAvailable` through [`local_fonts`](super::local_fonts).
+//!   `font.getAvailable` through [`local_fonts`](super::local_fonts). A listener of `onData` is guarded like
+//!   one of a push, under [`SESSION_DATA_METHOD`](super::pty_port::SESSION_DATA_METHOD).
 //! - `popOut.getDescriptor` and `warmKind`, `language.getBootLocale`, `analytics.errorReportingEnabled`, and
 //!   `dev.isEphemeralPreview` and `previewTaskTitle` are facts a window starts with
 //!   ([`window_start`](super::window_start)).

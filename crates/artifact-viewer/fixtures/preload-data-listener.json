@@ -1,0 +1,6 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/diagnostics/renderer-crash-capture.ts","src/preload/local-fonts.ts","src/preload/preload.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts","src/shared/i18n/locales.ts","src/shared/ipc-channels.ts","src/shared/pop-out/pop-out-arg.ts"],
+  "cases": [
+    {"input":[{"error":"TypeError","message":"no terminal","stack":"TypeError: no terminal\n    at screen"}],"output":{"record":{"ts":"2026-01-02T03:04:05.678Z","kind":"renderer-window-error","source":"preload","message":"no terminal","stack":"TypeError: no terminal\n    at screen","origin":"app://window","context":{"pushCallback":"sessions.onData","errorName":"TypeError"},"versions":{"kangentic":"unknown","electron":"45.0.0","node":"24.0.0","chrome":"148.0.0"}},"logged":["[preload] a sessions.onData callback threw:"],"others":[["session-1","text"]]}}
+  ]
+}

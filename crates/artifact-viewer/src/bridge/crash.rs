@@ -140,9 +140,14 @@ pub fn unhandled_rejection(reason: &Thrown, now: WindowNow) -> CrashRecord {
     }
 }
 
-/// A screen's listener that failed on a push. `method` is the one it was registered through.
-///
-/// The original also writes `[preload] a <method> callback threw:` and the error to the window's console.
+/// What the window's console says of a listener that failed on a push, before the error itself.
+#[must_use]
+pub fn push_listener_log(method: &str) -> String {
+    format!("[preload] a {method} callback threw:")
+}
+
+/// A screen's listener that failed on a push. `method` is the one it was registered through. The window's
+/// console gets [`push_listener_log`] as well.
 #[must_use]
 pub fn push_listener_failure(method: &str, error: &Thrown, now: WindowNow) -> CrashRecord {
     let (name, message) = match error {
@@ -229,6 +234,58 @@ mod tests {
                 _ => push_listener_failure(&case.argument::<String>(1), &error, now),
             };
             case.assert_returns(&record);
+        }
+    }
+
+    #[test]
+    fn reports_a_terminals_listener_and_leaves_the_others_their_output() {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        use crate::bridge::pty_port::{PtyPort, PtyPortClient, SESSION_DATA_METHOD};
+        use crate::bridge::push_guard::guard;
+
+        struct NoPort;
+        impl PtyPort for NoPort {
+            fn send(&self, _: &kangentic_shared_domain::pty::ToPtyHostPortMessage) {}
+            fn close(&self) {}
+        }
+
+        for case in load(env!("CARGO_MANIFEST_DIR"), "preload-data-listener") {
+            let logged = Rc::new(RefCell::new(Vec::new()));
+            let record = Rc::new(RefCell::new(None));
+            let others = Rc::new(RefCell::new(Vec::new()));
+
+            let log = Rc::clone(&logged);
+            let client = PtyPortClient::new(|_, _| {}, move |text| log.borrow_mut().push(text.to_owned()));
+            let (error, reported, log) = (thrown(&case, 0), Rc::clone(&record), Rc::clone(&logged));
+            let _failing = client.on_data(move |_, _| {
+                guard(
+                    SESSION_DATA_METHOD,
+                    || Err::<(), _>(error.clone()),
+                    |method, error| {
+                        log.borrow_mut().push(push_listener_log(method));
+                        let versions = window_versions(Some("45.0.0"), Some("24.0.0"), Some("148.0.0"));
+                        let now = now("app://window", versions);
+                        *reported.borrow_mut() = Some(push_listener_failure(method, &error, now));
+                    },
+                );
+                Ok(())
+            });
+            let heard = Rc::clone(&others);
+            let _other = client.on_data(move |session_id, data| {
+                heard.borrow_mut().push([session_id.to_owned(), data.to_owned()]);
+                Ok(())
+            });
+            client
+                .attach(NoPort)
+                .hear(&serde_json::json!({ "type": "data", "sessionId": "session-1", "data": "text" }));
+
+            case.assert_returns(&serde_json::json!({
+                "record": *record.borrow(),
+                "logged": *logged.borrow(),
+                "others": *others.borrow(),
+            }));
         }
     }
 

@@ -56,6 +56,7 @@ function plain(value: unknown): unknown {
 function start(options: { commandLine?: string[]; versions?: Record<string, string>; answers?: unknown; href?: string } = {}) {
   const sent: Sent[] = [];
   const steps: string[] = [];
+  const logged: unknown[] = [];
   const listeners = new Map<string, Set<AnyFunction>>();
   const windowListeners = new Map<string, AnyFunction>();
   const note = (kind: string) => (channel: string, ...given: unknown[]) => {
@@ -95,11 +96,18 @@ function start(options: { commandLine?: string[]; versions?: Record<string, stri
   run((name: string) => {
     if (name !== 'electron') throw new Error(`the preload asked for ${name}`);
     return electron;
-  }, { exports: {} }, {}, window, process, { error: () => undefined }, HeldDate);
+  }, { exports: {} }, {}, window, process, { error: (...values: unknown[]) => logged.push(values[0]) }, HeldDate);
   const push = (channel: string, ...values: unknown[]) => {
     for (const listener of [...(listeners.get(channel) ?? [])]) listener({ ports: [] }, ...values);
   };
-  return { api, sent, steps, listeners, windowListeners, push };
+  /** Hands over a line to the terminals and gives back how the host speaks on it. */
+  const connect = () => {
+    let hear: AnyFunction = () => undefined;
+    const port = { addEventListener: (_type: string, listener: AnyFunction) => { hear = listener; }, start: () => undefined };
+    for (const listener of listeners.get('pty:port') ?? []) listener({ ports: [port] });
+    return (data: unknown) => hear({ data });
+  };
+  return { api, sent, steps, logged, listeners, windowListeners, push, connect };
 }
 
 function methods(owner: Record<string, unknown>, prefix = ''): Array<[string, unknown]> {
@@ -223,10 +231,23 @@ for (const commandLine of [
 
 // The first pages of a window built ahead of its use.
 const adoption: Case[] = [];
-for (const adopted of [null, { descriptor: { kind: 'browser', params: taskParams }, seed: { a: 1 } }]) {
-  const { api } = start({ commandLine: ['--kangentic-popout-warm=browser'], answers: adopted });
+for (const [warmKind, adopted] of [
+  ['browser', null],
+  ['browser', { descriptor: { kind: 'browser', params: taskParams }, seed: { a: 1 } }],
+  ['command-terminal', { descriptor: { kind: 'command-terminal', params: { projectId: 'project-1', projectName: 'Project' } } }],
+  ['stats', { descriptor: { kind: 'command-terminal', params: { projectId: 'project-1', projectName: 'Project' } } }],
+]) {
+  const { api, listeners } = start({ commandLine: [`--kangentic-popout-warm=${warmKind}`], answers: adopted });
   const answer = await at(api, 'popOut.awaitAdoption')();
-  adoption.push({ input: [adopted], output: { answer, popOut: at(api, 'popOut.getDescriptor')() } });
+  adoption.push({
+    input: [warmKind, adopted],
+    output: {
+      answer,
+      popOut: at(api, 'popOut.getDescriptor')(),
+      holdsNavigateRequests: listeners.has('browser:navigateRequest'),
+      holdsCommandTerminalReveals: listeners.has('popOut:commandTerminalReveal'),
+    },
+  });
 }
 
 /** An error whose stack is the same on every computer. */
@@ -258,6 +279,17 @@ for (const error of thrown) {
   pushed.push('config:changed');
   crashRecords.push({ input: ['push', 'config.onChanged', describe(error)], output: record(pushed.sent) });
 }
+// A terminal's output comes on its own line, and its listener is guarded like any other.
+const terminal = start();
+const others: unknown[] = [];
+const terminalError = failure(TypeError, 'no terminal');
+at(terminal.api, 'sessions.onData')(() => { throw terminalError; });
+at(terminal.api, 'sessions.onData')((...values: unknown[]) => { others.push(values); });
+terminal.connect()({ type: 'data', sessionId: 'session-1', data: 'text' });
+const dataListener: Case[] = [{
+  input: [describe(terminalError)],
+  output: { record: record(terminal.sent), logged: terminal.logged, others },
+}];
 const bareWindow = start({ versions: {}, href: '' });
 bareWindow.windowListeners.get('unhandledrejection')?.({ reason: 'no versions' });
 const bareWindowCase: Case[] = [{ input: [describe('no versions')], output: record(bareWindow.sent) }];
@@ -319,6 +351,7 @@ for (const [name, cases] of Object.entries({
   'preload-adoption': adoption,
   'preload-crash-records': crashRecords,
   'preload-crash-record-bare': bareWindowCase,
+  'preload-data-listener': dataListener,
   'preload-start-order': [{ input: [], output: start().steps }],
   'preload-signatures': signatures,
 })) {

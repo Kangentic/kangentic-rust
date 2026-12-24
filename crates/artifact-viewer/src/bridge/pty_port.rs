@@ -19,6 +19,9 @@ use serde_json::Value;
 
 use super::Subscription;
 
+/// The original's method for [`PtyPortClient::on_data`], which a listener that fails is reported by.
+pub const SESSION_DATA_METHOD: &str = "sessions.onData";
+
 /// The line itself.
 pub trait PtyPort {
     fn send(&self, message: &ToPtyHostPortMessage);
@@ -169,6 +172,10 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
     }
 
     /// Hears every session's output, as the session's id and the text.
+    ///
+    /// A screen's listener goes through [`guard`](super::push_guard::guard) under [`SESSION_DATA_METHOD`], as
+    /// every listener of a push does. Its failure is then a crash record, and nothing is left for `log`, which
+    /// hears only of a listener that was not guarded.
     pub fn on_data(&self, listener: impl Fn(&str, &str) -> Result<(), String> + 'static) -> Subscription {
         let id = {
             let mut state = self.shared.state.borrow_mut();
