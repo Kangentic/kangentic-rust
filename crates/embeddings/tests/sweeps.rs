@@ -413,7 +413,7 @@ async fn settle() {
 #[tokio::test]
 async fn answers_with_the_last_size_and_reads_an_old_one_again() {
     let (git, clock) = (Arc::new(ScriptedGit::default()), Arc::new(HandClock::default()));
-    let status = BranchCodeStatus::new(Arc::clone(&git), clock.clone());
+    let status = BranchCodeStatus::new(Arc::clone(&git), clock.clone(), tokio::runtime::Handle::current());
     let ask = || status.branch_size("p", "/mock/repo", "main");
     let reads = || git.calls.lock().unwrap().len();
     git.change(

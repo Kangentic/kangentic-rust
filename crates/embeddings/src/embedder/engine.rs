@@ -182,6 +182,8 @@ impl Inner {
             }
             active.client.dispose();
         }
+        // A client takes the runtime it is made in, and this can run on a thread outside of it.
+        let _runtime = self.runtime.enter();
         let client = (self.parts.create_client)(model, acceleration);
         state.active = Some(ActiveClient {
             client: Arc::clone(&client),

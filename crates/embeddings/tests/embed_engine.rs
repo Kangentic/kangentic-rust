@@ -329,6 +329,8 @@ fn setup(options: Options) -> Setup {
         models: part(),
         store: part(),
         create_client: Box::new(move |model, _| {
+            // The real one takes the runtime it is made in.
+            tokio::runtime::Handle::current();
             let client = Arc::new(make(model));
             clients.clients.lock().unwrap().push(Arc::clone(&client));
             client
@@ -410,6 +412,23 @@ fn rests_in_proportion_to_the_batch() {
     for (batch_ms, duty_cycle, expected) in cases {
         assert!((compute_embed_sleep_ms(batch_ms, duty_cycle) - expected).abs() < 1e-9);
     }
+}
+
+/// The app may change a setting or ask a question on any thread of its own.
+#[tokio::test]
+async fn a_thread_outside_the_runtime_may_ask() {
+    let setup = setup(Options::default());
+    let engine = setup.engine.clone();
+    std::thread::spawn(move || {
+        engine.attach();
+        engine.reconcile();
+        engine.prewarm();
+        assert!(engine.embedder().is_some());
+        engine.dispose();
+    })
+    .join()
+    .unwrap();
+    assert_eq!(setup.clients(), 1);
 }
 
 #[tokio::test(start_paused = true)]

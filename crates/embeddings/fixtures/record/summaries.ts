@@ -15,6 +15,7 @@ import {
   changedFilesOf, createTaskChangeTextsReader, lastAssistantMessage, rankChangedFiles, readSummaryFingerprint, type SummaryCandidate,
 } from '../../../../src/main/retrieval/summary/summary-sources';
 import { SummaryStore } from '../../../../src/main/retrieval/summary/summary-store';
+import { readTaskKnowledge } from '../../../../src/main/retrieval/task-knowledge';
 
 type Json = unknown;
 type Step = [string, ...Json[]];
@@ -118,6 +119,8 @@ async function runTable(steps: Step[]): Promise<Json> {
     counts: () => [store.count(), store.awaitingRewrite(), store.fingerprint()],
     orphans: () => store.removeOrphans(),
     fingerprint: () => readSummaryFingerprint(db),
+    // What the search tells an agent of a task, which it reads from these summaries and changed files.
+    knowledge: (ids: string[]) => readTaskKnowledge(db, ids),
     texts: (id: string) => createTaskChangeTextsReader(db)(id),
   };
   const answers: Json[] = [];
@@ -143,7 +146,7 @@ const FULL = [
 ];
 const tables: Step[][] = [
   [['counts'], ['fingerprint'], CANDIDATES, ['writtenWith'], ['all'], ['orphans'], ['save', 'p', []], ['candidates', 'gone', []], ['save', 'gone', [row('t1')]], ['for', []]],
-  [sql(...FULL), CANDIDATES, ['candidates', 'p', ['t1', 'nobody']], ['fingerprint'], ['texts', 't1'], ['texts', 't2'], ['texts', 't4'], ['texts', 'nobody']],
+  [sql(...FULL), CANDIDATES, ['candidates', 'p', ['t1', 'nobody']], ['fingerprint'], ['texts', 't1'], ['texts', 't2'], ['texts', 't4'], ['texts', 'nobody'], ['save', 'p', [row('t1')]], ['knowledge', ['t1', 't2', 't4', 'nobody']]],
   // Kept summaries: current, old, of a task that is gone, and of one that is not finished.
   [sql(BOARD, task('t1'), task('t2'), task('t3', 'todo'), task('t4')), CANDIDATES, ['save', 'p', [row('t1'), row('t2', { model: null, effort: null }), row('t3', { agent: 'codex' }), row('gone'), row('t4', { model: null, effort: null, createdAt: '2026-12-02T00:00:00.000Z' })]], ['hashes'], ['counts'], ['all'], ['writtenWith'], ['for', ['t2', 'nobody', 't1', 't2']], ['entries', ['t2', 'nobody', 't1']],
     ['mark', choice('claude', null, null)], ['counts'], ['mark', choice('claude', null, null)], ['mark', choice('claude', 'sonnet', 'low')], ['mark', choice('claude', 'sonnet', null)], ['hashes'], ['counts'],

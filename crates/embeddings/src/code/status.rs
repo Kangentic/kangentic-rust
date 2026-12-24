@@ -9,6 +9,7 @@ use kangentic_search_index::branch_git::TreeEntry;
 use kangentic_search_index::retrieval_service::{BranchReading, BranchSize, CodeStatus, CodeStatusInput};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphCodeStatus, KnowledgeGraphCodeStatusState, Number};
+use tokio::runtime::Handle;
 
 use super::indexer::indexable_entries;
 use crate::branch::DefaultBranch;
@@ -44,15 +45,18 @@ struct Sizes {
 pub struct BranchCodeStatus<Git> {
     git: Arc<Git>,
     clock: Arc<dyn Clock>,
+    runtime: Handle,
     sizes: Arc<Mutex<Sizes>>,
 }
 
 impl<Git: DefaultBranch + 'static> BranchCodeStatus<Git> {
+    /// The branches are read on `runtime`.
     #[must_use]
-    pub fn new(git: Arc<Git>, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(git: Arc<Git>, clock: Arc<dyn Clock>, runtime: Handle) -> Self {
         Self {
             git,
             clock,
+            runtime,
             sizes: Arc::default(),
         }
     }
@@ -70,7 +74,6 @@ async fn read_size(git: &impl DefaultBranch, project_path: &str, base_branch: &s
 }
 
 impl<Git: DefaultBranch + 'static> CodeStatus for BranchCodeStatus<Git> {
-    /// It has to be called on a tokio runtime.
     fn branch_size(&self, project_id: &str, project_path: &str, base_branch: &str) -> BranchReading {
         let key = (project_id.to_owned(), base_branch.to_owned());
         let mut sizes = lock(&self.sizes);
@@ -85,7 +88,7 @@ impl<Git: DefaultBranch + 'static> CodeStatus for BranchCodeStatus<Git> {
                 Arc::clone(&self.sizes),
             );
             let project_path = project_path.to_owned();
-            tokio::spawn(async move {
+            self.runtime.spawn(async move {
                 let size = read_size(&*git, &project_path, &key.1).await;
                 let mut sizes = lock(&sizes);
                 sizes.reading.remove(&key);

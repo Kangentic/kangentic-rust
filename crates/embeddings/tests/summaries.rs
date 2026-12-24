@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{RecordedStamps, Shared, StillClock, no_timer, query};
+use common::{RecordedStamps, Shared, StillClock, no_timer};
 use jiff::tz::TimeZone;
 use kangentic_agent_common::clock::Clock;
 use kangentic_app_config::outside::Later;
@@ -49,6 +49,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use tokio::runtime::Handle;
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt as _};
 
 fn load(name: &str) -> Vec<Case> {
@@ -175,6 +176,15 @@ async fn table_step(database: &Shared, step: &[Value]) -> Value {
         }),
         "orphans" => on(&|connection| Ok(json!(SummaryStore::new(connection).remove_orphans()?))),
         "fingerprint" => on(&|connection| Ok(json!(read_summary_fingerprint(connection)?))),
+        "knowledge" => on(&|connection| {
+            let (ids, limits) = (read::<Vec<_>>(&step[1]), TaskKnowledgeLimits::default());
+            Ok(json!(read_task_knowledge(
+                connection,
+                &ids,
+                limits,
+                &IndexedTaskRecords
+            )?))
+        }),
         "texts" => on(&|connection| Ok(json!(task_change_texts(connection, text(1))?))),
         name => panic!("no step {name}"),
     }
@@ -191,61 +201,6 @@ async fn keeps_and_finds_summaries_as_the_original_does() {
         }
         case.assert_returns(&answers);
     }
-}
-
-// The commits, files and summary of one task, as the case of the original's `task-knowledge-store.test.ts`.
-#[test]
-fn tells_what_the_index_knows_of_a_task() {
-    let database = Shared::project();
-    database.on(|connection| {
-        connection
-            .execute_batch(
-                "PRAGMA foreign_keys = OFF;
-                 INSERT INTO sessions (id, task_id, session_type, command, cwd, agent_session_id, started_at)
-                   VALUES ('s1', 't1', 'claude_agent', 'c', '/w', 'c1', '2026-12-01T00:00:00.000Z');
-                 INSERT INTO memory_chunks (corpus, doc_id, seq, task_id, role, text, content_hash, token_estimate, ts_start, created_at) VALUES
-                   ('change', 'c1', 0, NULL, 'record', 'Files changed:\nsrc/a (b).ts (a (b))\nREADME', 'h1', 1, NULL, 't'),
-                   ('commit', 'sha1', 0, 't1', 'commit', 'fix: it (#812)\n\nBody', 'h2', 1, 0, 't')",
-            )
-            .unwrap();
-        let store = SummaryStore::new(connection);
-        store
-            .write(&SummaryRow {
-                task_id: "t1".to_owned(),
-                summary: "Fixed it.".to_owned(),
-                input_hash: "h".to_owned(),
-                agent: "claude".to_owned(),
-                model: None,
-                effort: None,
-                created_at: common::NOW.to_owned(),
-            })
-            .unwrap();
-        let known = read_task_knowledge(
-            connection,
-            &["t1".to_owned(), "t2".to_owned()],
-            TaskKnowledgeLimits::default(),
-            &IndexedTaskRecords,
-        )
-        .unwrap();
-        let nothing = json!({ "summary": null, "commits": [], "commitCount": 0, "changedFiles": [], "changedFileCount": 0 });
-        assert_eq!(
-            json!(known),
-            json!({
-                "t1": {
-                    "summary": { "text": "Fixed it.", "writtenAt": common::NOW },
-                    "commits": [{ "sha": "sha1", "subject": "fix: it (PR 812)", "committedAt": "1970-01-01T00:00:00.000Z" }],
-                    "commitCount": 1,
-                    "changedFiles": ["src/a (b).ts", "README"],
-                    "changedFileCount": 2,
-                },
-                "t2": nothing,
-            })
-        );
-        assert_eq!(
-            query(connection, "SELECT model, effort FROM memory_task_summaries").unwrap(),
-            json!([{ "model": null, "effort": null }])
-        );
-    });
 }
 
 thread_local! {
@@ -707,6 +662,7 @@ impl Stage {
             }),
             timers: Arc::new(timers.clone()),
             clock: clock.clone(),
+            runtime: Handle::current(),
         };
         Self {
             scheduler: create_summary_scheduler(parts)(work.clone()),
@@ -831,8 +787,9 @@ async fn the_timers_of_the_runtime_fire_once_and_can_be_ended() {
             fired.fetch_add(1, Ordering::Relaxed);
         })
     };
-    let _kept = RuntimeTimers.after(Duration::from_secs(1), count());
-    RuntimeTimers.after(Duration::from_secs(1), count())();
+    let timers = RuntimeTimers(Handle::current());
+    let _kept = timers.after(Duration::from_secs(1), count());
+    timers.after(Duration::from_secs(1), count())();
     tokio::time::sleep(Duration::from_millis(999)).await;
     assert_eq!(fired.load(Ordering::Relaxed), 0);
     tokio::time::sleep(Duration::from_secs(5)).await;
@@ -865,6 +822,7 @@ async fn runs_one_pass_at_a_time_on_many_threads() {
         }),
         timers: Arc::new(HandTimers::default()),
         clock: Arc::new(HandClock::default()),
+        runtime: Handle::current(),
     };
     let work = Arc::new(ScriptedWork::default());
     let scheduler = create_summary_scheduler(parts)(work);
@@ -901,4 +859,35 @@ async fn runs_one_pass_at_a_time_on_many_threads() {
     .unwrap();
     assert_eq!(most.load(Ordering::SeqCst), 1);
     assert!(passes.load(Ordering::SeqCst) > 10);
+}
+
+/// The app may change a setting on any thread of its own, and the service asks for a pass right there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_thread_outside_the_runtime_may_ask() {
+    let passes = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&passes);
+    let parts = SummarySchedulerParts {
+        run_pass: Arc::new(move |_| {
+            let remaining = usize::from(counted.fetch_add(1, Ordering::SeqCst) == 0);
+            Box::pin(std::future::ready(SummaryPassResult {
+                remaining,
+                ..SummaryPassResult::default()
+            }))
+        }),
+        timers: Arc::new(RuntimeTimers(Handle::current())),
+        clock: Arc::new(HandClock::default()),
+        runtime: Handle::current(),
+    };
+    std::thread::spawn(move || {
+        let scheduler = create_summary_scheduler(parts)(Arc::new(ScriptedWork::default()));
+        scheduler.request("a");
+        // The second pass is the one the timer starts.
+        while passes.load(Ordering::SeqCst) < 2 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        scheduler.invalidate("a");
+        scheduler.dispose();
+    })
+    .join()
+    .unwrap();
 }

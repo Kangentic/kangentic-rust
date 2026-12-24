@@ -18,6 +18,7 @@ use kangentic_search_index::retrieval_service::{
     CreateSummaryScheduler, SummaryScheduler, SummarySchedulerStatus, SummaryWork,
 };
 use kangentic_shared_types::{KnowledgeGraphSummaryCountsState, Number};
+use tokio::runtime::Handle;
 
 use super::pass::{RunSummaryPass, SummaryPass, SummaryPassResult};
 use crate::lock;
@@ -36,13 +37,13 @@ pub trait Timers: Send + Sync {
     fn after(&self, delay: Duration, fire: Box<dyn FnOnce() + Send>) -> CancelTimer;
 }
 
-/// Those of the runtime. It has to be made and used on one.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RuntimeTimers;
+/// Those of this runtime. Any thread may set one.
+#[derive(Debug, Clone)]
+pub struct RuntimeTimers(pub Handle);
 
 impl Timers for RuntimeTimers {
     fn after(&self, delay: Duration, fire: Box<dyn FnOnce() + Send>) -> CancelTimer {
-        let waiting = tokio::spawn(async move {
+        let waiting = self.0.spawn(async move {
             tokio::time::sleep(delay).await;
             fire();
         });
@@ -55,6 +56,8 @@ pub struct SummarySchedulerParts {
     pub run_pass: RunSummaryPass,
     pub timers: Arc<dyn Timers>,
     pub clock: Arc<dyn Clock>,
+    /// Where the passes run. The search service may ask for one on a thread outside of it.
+    pub runtime: Handle,
 }
 
 /// The scheduler, as the search service takes it.
@@ -383,7 +386,7 @@ impl Inner {
 
     fn start(self: &Arc<Self>, project_id: String, now: i64) {
         let inner = Arc::clone(self);
-        tokio::spawn(async move {
+        self.parts.runtime.spawn(async move {
             let result = inner.run(&project_id, now).await;
             let result = result.unwrap_or_else(|error| {
                 lock(&inner.state).caught_up_at.shift_remove(&project_id);

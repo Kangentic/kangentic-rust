@@ -34,6 +34,8 @@ sources = [
 ]
 open = [
     { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+    # Behind `SearchSettings` and `KnownProjects` of crates/search-index.
+    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
 ]
 
 [lints]
