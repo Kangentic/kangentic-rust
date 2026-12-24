@@ -561,7 +561,9 @@ const TYPED: Array<[World, Call[]]> = [
   [given(long(), { ...boxed, spawns: 'queued' }), [hold(), spawn(), ['gone', made(9)], look]],
   [given(long(), { ...boxed, spawns: 'queued', input: { $each: [false, true] } }), [spawn(), ['changed', made(8), 'running'], look]],
   [given(long(), { ...boxed, spawns: 'queued', input: after(20) }), [spawn(), ['changed', made(8), 'running'], ['changed', made(8), 'suspended'], ['tick', 20], look]],
-  // A held message is part of what is typed.
+  // A held message is part of what is typed. Left out: the first of these with a row in place of the task's command.
+  // The original then waits for the agent (`launched`) before it says that the row runs, and the port after, because
+  // paste_in_background of kangentic-automations starts its work once the caller has returned. All else is the same.
   [given([card({ auto_command: 'Look' }), ...long().slice(1)], { ...boxed, paste: throws('It is busy') }), [hold(), spawn(), look]],
   [given([...long(), says('sent', 'Look')], { ...boxed, input: { $each: [false, after(50), true] } }), [hold(), spawn(), look, ['tick', 50], look]],
   [given([...long(), says('sent', 'Look')], { ...boxed, input: { $each: [false, after(50), true] }, paste: throws('It is busy') }), [hold(), spawn(), ['tick', 50], look]],
