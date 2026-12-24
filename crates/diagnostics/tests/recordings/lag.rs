@@ -15,7 +15,7 @@ use tracing_subscriber::layer::SubscriberExt as _;
 use crate::load;
 
 /// 2026-11-24T04:00:00.000Z
-const START_MS: i64 = 1_795_492_800_000;
+pub const START_MS: i64 = 1_795_492_800_000;
 
 pub struct HandClock {
     now_ms: Mutex<i64>,
@@ -23,11 +23,15 @@ pub struct HandClock {
 }
 
 impl HandClock {
-    fn new() -> Arc<Self> {
+    pub fn new() -> Arc<Self> {
         Arc::new(Self {
             now_ms: Mutex::new(START_MS),
             elapsed_ms: Mutex::new(1000.0),
         })
+    }
+
+    pub fn set_now(&self, now_ms: i64) {
+        *self.now_ms.lock().unwrap() = now_ms;
     }
 
     fn forward(&self, milliseconds: f64) {

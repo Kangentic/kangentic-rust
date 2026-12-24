@@ -10,37 +10,56 @@ publish.workspace = true
 sources = [
     "src/main/diagnostics/async-file-queue.ts",
     "src/main/diagnostics/benign-stream-error.ts",
+    "src/main/diagnostics/crash-capture.ts",
     "src/main/diagnostics/debug-dump-resolver.ts",
     "src/main/diagnostics/descriptor-table.ts",
     "src/main/diagnostics/event-loop-lag.ts",
+    "src/main/diagnostics/gpu-health.ts",
+    "src/main/diagnostics/host-memory-census.ts",
+    "src/main/diagnostics/host-memory.ts",
+    "src/main/diagnostics/install.ts",
     "src/main/diagnostics/ipc-recorder.ts",
     "src/main/diagnostics/linux-gpu-zygote.ts",
     "src/main/diagnostics/log-mirror.ts",
+    "src/main/diagnostics/process-metrics.ts",
     "src/main/diagnostics/project-log-context.ts",
     "src/main/diagnostics/pty-round-trip-probe.ts",
+    "src/main/diagnostics/push-callback-report.ts",
     "src/main/diagnostics/renderer-recovery.ts",
     "src/main/diagnostics/source-map-resolver.ts",
     "src/main/diagnostics/spawn-caller.ts",
     "src/main/diagnostics/sqlite-busy-holders.ts",
     "src/main/diagnostics/thread-cpu-profile.ts",
 ]
+open = [
+    { name = "app.getAppMetrics", from = "src/main/index.ts" },
+]
 
 [lints]
 workspace = true
 
 [dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-pty-output = { path = "../pty-output" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 libc = "0.2"
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Win32_System_SystemInformation"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

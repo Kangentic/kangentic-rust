@@ -7,7 +7,9 @@
 )]
 
 mod append_queue;
+mod crashes;
 mod facts;
+mod health;
 mod lag;
 mod logs;
 mod memory;

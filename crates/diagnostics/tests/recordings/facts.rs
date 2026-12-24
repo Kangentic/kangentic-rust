@@ -34,7 +34,7 @@ fn reading(recorded: &Value) -> TableReading {
 }
 
 /// A table that answers what a step of a case says.
-struct FakeTable {
+pub struct FakeTable {
     platform: Platform,
     reading: Mutex<TableReading>,
     uptime: Mutex<f64>,
@@ -43,7 +43,7 @@ struct FakeTable {
 }
 
 impl FakeTable {
-    fn new(platform: Platform) -> Arc<Self> {
+    pub fn new(platform: Platform) -> Arc<Self> {
         Arc::new(Self {
             platform,
             reading: Mutex::default(),

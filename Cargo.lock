@@ -2755,20 +2755,27 @@ dependencies = [
 name = "kangentic-diagnostics"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "indexmap",
  "jiff",
  "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-database",
+ "kangentic-db-repositories",
  "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-pty-output",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "libc",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "windows 0.101.0",
 ]
 
 [[package]]
