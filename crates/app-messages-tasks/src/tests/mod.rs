@@ -7,6 +7,7 @@ mod bench;
 mod directory_move;
 mod folders;
 mod git;
+mod leftovers;
 mod relocations;
 mod search;
 mod sendable;

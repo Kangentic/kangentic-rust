@@ -12,6 +12,7 @@ pub mod app;
 pub mod directory_move;
 pub mod git_actions;
 pub mod git_diff;
+pub mod leftover_processes;
 pub mod local_artifacts;
 pub mod mcp_server;
 pub mod metrics_snapshot_timer;

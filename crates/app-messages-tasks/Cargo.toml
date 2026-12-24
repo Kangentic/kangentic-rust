@@ -11,6 +11,7 @@ sources = [
   "src/main/fs/directory-move.ts",
   "src/main/ipc/handlers/git-actions.ts",
   "src/main/ipc/handlers/git-diff.ts",
+  "src/main/ipc/handlers/leftover-processes.ts",
   "src/main/ipc/handlers/local-artifacts.ts",
   "src/main/ipc/handlers/mcp-server.ts",
   "src/main/ipc/handlers/metrics-snapshot-timer.ts",
@@ -37,6 +38,7 @@ open = [
   { name = "reconcileTaskSessionRef", from = "src/main/ipc/handlers/session-reconcile.ts" },
   { name = "mcpServerStartFailure", from = "src/main/agent/mcp-server-start-failure.ts" },
   { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
+  { name = "retryDoneWorktreeRemoval", from = "src/main/ipc/helpers/task-cleanup.ts" },
   { name = "previewStaysInBackground", from = "src/main/background-preview.ts" },
   { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
   { name = "wslDistrosOfCliPaths", from = "src/main/agent/mcp-connection-check.ts" },
@@ -75,6 +77,7 @@ kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-output = { path = "../pty-output" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-search-index = { path = "../search-index" }

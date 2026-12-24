@@ -4064,6 +4064,7 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-mobile-protocol",
  "kangentic-port-fixtures",
+ "kangentic-pty-output",
  "kangentic-pull-requests",
  "kangentic-remote-hosts",
  "kangentic-search-index",
