@@ -23,13 +23,16 @@ use kangentic_mobile_protocol::events::payloads::{
 };
 use kangentic_mobile_protocol::wire::PayloadError;
 use kangentic_mobile_protocol::wire::payloads::{
-    PRIORITY_FALLBACK_COLOR, PULL_REQUEST_CHECKS_POLL_MS, PULL_REQUEST_CHECKS_SHARED_READ_MS,
-    PULL_REQUEST_CHECKS_TIMEOUT_MS, PULL_REQUEST_PROBLEMS_TIMEOUT_MS, PullRequestCheckStatus,
+    AlwaysTrue, AnswerPermissionPromptResponse, BoardToolResponse, CommandTerminalResponse,
+    CommandTerminalStopResponse, InteractiveTerminalResponse, MoveTaskResponse, PRIORITY_FALLBACK_COLOR,
+    PULL_REQUEST_CHECKS_POLL_MS, PULL_REQUEST_CHECKS_SHARED_READ_MS, PULL_REQUEST_CHECKS_TIMEOUT_MS,
+    PULL_REQUEST_PROBLEMS_TIMEOUT_MS, PullRequestCheckStatus, RegisterPushResponse, SendUserMessageResponse,
     UPLOAD_ATTACHMENT_MAX_BYTES, UPLOAD_IDS_PER_REQUEST_MAX, UPLOAD_PIECE_MAX_BYTES,
-    parse_capability_request_payload, parse_command_terminal_earlier_response,
-    parse_command_terminal_start_response, parse_pause_session_response, parse_pull_request_checks_response,
-    parse_read_board_response, parse_read_diff_response, parse_read_stream_response,
-    parse_register_push_request, parse_send_pull_request_problems_response, parse_start_session_response,
+    UploadAttachmentResponse, UploadDiscardResponse, UploadPasteResponse, parse_capability_request_payload,
+    parse_command_terminal_earlier_response, parse_command_terminal_start_response,
+    parse_pause_session_response, parse_pull_request_checks_response, parse_read_board_response,
+    parse_read_diff_response, parse_read_stream_response, parse_register_push_request,
+    parse_send_pull_request_problems_response, parse_start_session_response,
     parse_transcript_window_response, parse_unsaved_work_refusal, parse_upload_begin_response,
     parse_upload_finish_response, parse_upload_piece_response, parse_upload_status_response,
 };
@@ -161,13 +164,28 @@ fn same(left: &Value, right: &Value) -> bool {
     }
 }
 
-/// What the recorder's own `outcome` gives: the error, or only what is not as before, sorted by name.
+/// The recorder's own `sorted`: only an object with a `kind` has its members put in the order of their names.
+fn sorted(value: Value) -> Value {
+    match value {
+        Value::Array(items) => items.into_iter().map(sorted).collect(),
+        Value::Object(members) => {
+            let mut members: Map<String, Value> = members
+                .into_iter()
+                .map(|(key, member)| (key, sorted(member)))
+                .collect();
+            if members.contains_key("kind") {
+                members.sort_keys();
+            }
+            Value::Object(members)
+        }
+        _ => value,
+    }
+}
+
+/// What the recorder's own `outcome` gives: the error, or only what is not as before.
 fn outcome(result: Parsed, before: &Value) -> Value {
     let result = match result {
-        Ok(mut result) => {
-            result.sort_all_objects();
-            result
-        }
+        Ok(result) => sorted(result),
         Err(error) => return json!({ "error": error }),
     };
     let (Value::Object(members), Value::Object(before_members)) = (&result, before) else {
@@ -200,8 +218,7 @@ fn samples_and_every_change_to_them() {
         let name: String = case.argument(0);
         let sample: Value = case.argument(1);
         let parsed = parse(&name, &sample).unwrap();
-        let mut before = parsed.clone();
-        before.sort_all_objects();
+        let before = sorted(parsed.clone());
         let changes: Vec<Value> = case
             .argument::<Vec<Change>>(2)
             .into_iter()
@@ -232,6 +249,41 @@ fn a_missing_refusal_payload_reads_as_a_bad_one() {
         parse_unsaved_work_refusal(None),
         parse_unsaved_work_refusal(Some(&Value::Null))
     );
+}
+
+/// The desktop's answers the phone reads with no parser. The members are those of the original's types.
+#[test]
+fn answers_without_a_parser() {
+    let written = json!([
+        SendUserMessageResponse { delivered: true },
+        MoveTaskResponse { ok: true },
+        AnswerPermissionPromptResponse { answered: true },
+        InteractiveTerminalResponse::Write { written: true },
+        InteractiveTerminalResponse::Resize {
+            resized: true,
+            cols_changed: false
+        },
+        InteractiveTerminalResponse::ReleaseSize { released: true },
+        BoardToolResponse { result: json!([1]) },
+        RegisterPushResponse { registered: false },
+        CommandTerminalResponse::Stop(CommandTerminalStopResponse { ok: AlwaysTrue }),
+        UploadAttachmentResponse::Discard(UploadDiscardResponse { discarded: true }),
+        UploadAttachmentResponse::Paste(UploadPasteResponse { pasted: true }),
+    ]);
+    let original = json!([
+        { "delivered": true },
+        { "ok": true },
+        { "answered": true },
+        { "written": true },
+        { "resized": true, "colsChanged": false },
+        { "released": true },
+        { "result": [1] },
+        { "registered": false },
+        { "ok": true },
+        { "discarded": true },
+        { "pasted": true },
+    ]);
+    assert_eq!(written.to_string(), original.to_string());
 }
 
 #[test]

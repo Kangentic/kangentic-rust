@@ -35,17 +35,19 @@ function changed(sample: JsonValue, [path, ...value]: Change): JsonValue {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-/** The value with the members of every object in the order of their names. */
+/**
+ * The value with the members of each object that has a `kind` in the order of their names. Those are the
+ * transcript entries and the activity reasons, where the port writes a member it does not know last.
+ */
 const sorted = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sorted);
-  return isObject(value) ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value;
+  if (!isObject(value)) return value;
+  const keys = 'kind' in value ? Object.keys(value).sort() : Object.keys(value);
+  return Object.fromEntries(keys.map((key) => [key, sorted(value[key])]));
 };
 const same = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
 
-/**
- * What a parser made of a changed sample, short: its error, or only the members that are not as before.
- * The order of members is left out here, because the port writes a member it does not know last.
- */
+/** What a parser made of a changed sample, short: its error, or only the members that are not as before. */
 function outcome(parse: Parser, value: JsonValue, before: unknown): unknown {
   let result: unknown;
   try {
@@ -272,6 +274,8 @@ const singles: [parser: string, ...values: unknown[]][] = [
   ['parseUploadAttachmentBeginResponsePayload', ...[262143, 262144, 262145, 9007199254740991].map((pieceBytes) => ({ uploadId: 'up-1', pieceBytes }))],
   ['parsePushClearEntries', [clearEntry, { ...clearEntry, category: 'later' }, null, { ...clearEntry, sessionKind: 'later' }]],
   ['parsePushEnvelopePlaintext', ...PUSH_CATEGORIES.map((category) => ({ ...envelope, category }))],
+  ['parseTranscriptEntriesWire', ...['compaction', 'command', 'command_output', 'session_boundary', 'later'].map((subtype) => [{ ...entries.system, subtype }])],
+  ['parseTaskReportWire', ...['no-commits', 'indexing-off', 'not-in-clone', 'later'].map((emptyReason) => ({ taskId: 't-1', route: [], changes: { files: [], emptyReason } }))],
   ['parseTaskReportWire', ...['pending', 'off', 'indexing-off', 'written', 'later'].map((kind) => ({ taskId: 't-1', route: [], summaryState: { kind } })), { taskId: 't-1', route: [], changes: { files: [] }, commits: [] }],
   ['isBridgeEvent', { kind: 'diff', taskId: 't-1', projectId: 'p-1', payload: null }, { kind: 'later', payload: null }],
   ['read-diff', { projectId: 'p-1' }, { projectId: 'p-1', action: 'pull-request-checks' }],
