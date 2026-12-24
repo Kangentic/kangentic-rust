@@ -1,0 +1,156 @@
+//! What the hooks of this crate need of the rest of the app.
+
+use std::cell::{Cell, RefCell};
+use std::ops::Deref;
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
+use kangentic_artifact_viewer::bridge::messages::Push;
+use kangentic_core_link::Request;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{ConfigPatch, ConfigSetResult};
+use kangentic_ui_helpers_text::page::{Frames, Timers};
+use kangentic_ui_helpers_text::spinner_wait::SpinnerWaits;
+use kangentic_ui_hooks::reactive::Live;
+use kangentic_ui_kit::link::Core;
+use kangentic_ui_stores::config::ConfigState;
+use kangentic_ui_stores::projects::ProjectsState;
+use kangentic_ui_stores::toasts::{NewToast, ToastsState};
+use kangentic_ui_stores::updater::UpdaterState;
+use kangentic_ui_stores_board::board::BoardView;
+use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_stores_board::screen::ask;
+use kangentic_ui_stores_board::{BoardState, Running, SessionState, Store, Subscription};
+use serde_json::Value;
+
+use crate::hooks::use_pr_checks::PrChecksReads;
+
+/// What the hooks do to the rest of the app. A function has the name of its action in the original.
+pub trait FrameHost {
+    /// Milliseconds since 1970, UTC.
+    fn now(&self) -> i64;
+    /// Runs work that nobody waits for. It must go on when the screen that started it goes away.
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>);
+    /// Shows a toast, and gives back its id.
+    fn add_toast(&self, toast: NewToast) -> String;
+    /// `reportRendererFailure`
+    fn report_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError);
+    /// `useBoardStore().setActiveView`
+    fn set_active_view(&self, view: BoardView);
+    /// `useConfigStore().updateConfig`
+    fn update_config(&self, patch: ConfigPatch) -> Running<Result<ConfigSetResult, CaughtError>>;
+    /// `useConfigStore().leaveSettings`: whether the settings were open, and close now.
+    fn leave_settings(&self) -> bool;
+    /// `useSshStore().loadHosts`, whose failure the store keeps.
+    fn load_ssh_hosts(&self);
+    /// `focusTopBoardTerminal`
+    fn focus_top_board_terminal(&self);
+}
+
+/// What the browser tells these hooks.
+pub trait FramePage {
+    /// Calls `run` each time the window has another size, until what comes back is dropped.
+    fn on_resize(&self, run: Box<dyn Fn()>) -> Subscription;
+}
+
+/// What the original kept in variables of its modules, for as long as the window lives.
+#[derive(Default)]
+pub struct FrameMemory {
+    pub(crate) pr_checks: PrChecksReads,
+    /// The version the last toast about an update named.
+    pub(crate) told_pending_version: RefCell<Option<String>>,
+    pub(crate) search_palette_is_open: Live<bool>,
+    pub(crate) spinner_waits: SpinnerWaits,
+}
+
+/// The parts of a [`Frame`].
+pub struct FrameParts {
+    pub host: Rc<dyn FrameHost>,
+    pub page: Rc<dyn FramePage>,
+    pub core: Core,
+    pub pushes: Rc<dyn Pushes>,
+    pub timers: Rc<dyn Timers>,
+    pub frames: Rc<dyn Frames>,
+    pub board: Store<BoardState>,
+    pub sessions: Store<SessionState>,
+    pub configs: Store<ConfigState>,
+    pub projects: Store<ProjectsState>,
+    pub toasts: Store<ToastsState>,
+    pub updater: Store<UpdaterState>,
+    pub memory: FrameMemory,
+}
+
+/// The app, as the hooks see it. A clone is the same one.
+#[derive(Clone)]
+pub struct Frame(Rc<FrameParts>);
+
+impl PartialEq for Frame {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Deref for Frame {
+    type Target = FrameParts;
+
+    fn deref(&self) -> &FrameParts {
+        &self.0
+    }
+}
+
+/// Gives the app to every component below.
+pub fn use_frame_provider(frame: impl FnOnce() -> Frame) -> Frame {
+    use_context_provider(frame)
+}
+
+#[must_use]
+pub fn use_frame() -> Frame {
+    use_context::<Frame>()
+}
+
+impl Frame {
+    #[must_use]
+    pub fn new(parts: FrameParts) -> Self {
+        Self(Rc::new(parts))
+    }
+
+    /// Asks the core at once. Drop what comes back when no answer is needed.
+    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+        ask(&self.core, |rest| self.host.spawn(rest), message)
+    }
+
+    /// Hears what the main process tells this window, until what comes back is dropped.
+    pub fn hear<Message: Push>(&self, listener: impl Fn(Message) + 'static) -> Subscription {
+        let hear = move |push: Value| match serde_json::from_value(push) {
+            Ok(push) => listener(push),
+            Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),
+        };
+        self.pushes.hear(Message::CHANNEL, Box::new(hear))
+    }
+
+    /// Runs `run` later, unless what comes back is dropped first.
+    pub fn later(&self, delay_ms: f64, run: impl FnOnce() + 'static) -> Subscription {
+        let timer = self.timers.set_timeout(delay_ms, Box::new(run));
+        let timers = Rc::clone(&self.timers);
+        Subscription::new(move || timers.clear_timeout(timer))
+    }
+
+    /// Runs `run` on the next frame, unless what comes back is dropped first.
+    pub fn next_frame(&self, run: impl FnOnce() + 'static) -> Subscription {
+        let (is_over, ends) = until_dropped();
+        self.frames.request_frame(Box::new(move |_| {
+            if !is_over.get() {
+                run();
+            }
+        }));
+        ends
+    }
+}
+
+/// Says that something is over once the second one is dropped.
+pub(crate) fn until_dropped() -> (Rc<Cell<bool>>, Subscription) {
+    let is_over = Rc::new(Cell::new(false));
+    let ends = Rc::clone(&is_over);
+    (is_over, Subscription::new(move || ends.set(true)))
+}

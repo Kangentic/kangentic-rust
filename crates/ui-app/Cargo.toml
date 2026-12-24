@@ -1,0 +1,61 @@
+[package]
+name = "kangentic-ui-app"
+description = "The app's root, its error handling, and the hooks around terminals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/hooks/useNow.ts",
+    "src/renderer/hooks/useOnboardingProgress.ts",
+    "src/renderer/hooks/usePrChecks.ts",
+    "src/renderer/hooks/useProjectBoardPrompts.ts",
+    "src/renderer/hooks/usePromptSender.ts",
+    "src/renderer/hooks/useQueuePlace.ts",
+    "src/renderer/hooks/useRemoteDetailOwnersSync.ts",
+    "src/renderer/hooks/useSearchPalette.ts",
+    "src/renderer/hooks/useSpinnerWait.ts",
+    "src/renderer/hooks/useSshHostsSync.ts",
+    "src/renderer/hooks/useTaskBoardFacts.ts",
+    "src/renderer/hooks/useUpdateToasts.ts",
+    "src/renderer/hooks/useValuePulse.ts",
+    "src/renderer/hooks/useViewToggle.ts",
+    "src/renderer/hooks/useWindowResizing.ts",
+    "src/renderer/hooks/useWorkflowAgentWorking.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+indexmap.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = ["Document", "DomTokenList", "Element", "Event", "EventTarget", "HtmlElement", "Window"]
+
+[dev-dependencies]
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
