@@ -29,6 +29,9 @@ const merges: [object, object][] = [
   [{ workspaceByProject: { p1: { layout: { a: 1 } } } }, { workspaceByProject: { p2: { layout: { b: 1 } } } }],
   [{ boardPrompts: { one: { a: 1 }, two: { b: 1 } }, x: { boardPrompts: { one: { a: 1 } } } }, { boardPrompts: { one: { c: 1 } }, x: { boardPrompts: { two: { b: 1 } } } }],
   [{ 'a.b': 1, é: { '🚀': 1 } }, { é: { '🚀': { x: 2 } } }],
+  [{ a: { list: [1], keep: 1 } }, { a: { keep: 2 } }],
+  [{}, JSON.parse('{"__proto__":{"a":1},"b":{"__proto__":{"c":1}}}')],
+  [{ b: { d: 1 } }, JSON.parse('{"b":{"__proto__":{"c":1},"e":{"f":1}}}')],
   [DEFAULT_CONFIG, { theme: 'moon', terminal: { fontSize: 11 }, agent: { cliPaths: { claude: '/bin/claude' }, accounts: { orderMode: 'manual' } }, unknownKey: { kept: [1] } }],
 ];
 
@@ -44,11 +47,12 @@ export default {
     call: (object: object, path: string) => {
       const copy = structuredClone(object);
       objects.removeNestedKey(copy, path);
-      return copy;
+      // A hole in a list is `null` in JSON.
+      return JSON.parse(JSON.stringify(copy));
     },
-    // Not through a list, which leaves a hole in it.
     inputs: [
-      ...paths.filter((path) => !path.startsWith('a.list.')).map((path): [object, string] => [nested, path]),
+      ...paths.map((path): [object, string] => [nested, path]),
+      ...['a.list.0', 'a.list.1', 'a.list.x', 'a.list.0.b', 'a.list.0.b.c'].flatMap((path) => [[], [1], [1, 2], [{ b: 1 }], [{ b: 1 }, 2]].map((list): [object, string] => [{ a: { list } }, path])),
       [{ a: { b: { c: { d: 1 } } } }, 'a.b.c.d'],
       [{ a: { b: { c: { d: 1 } }, keep: 1 } }, 'a.b.c.d'],
       [{ a: { b: { c: {} } } }, 'a.b.c.d'],

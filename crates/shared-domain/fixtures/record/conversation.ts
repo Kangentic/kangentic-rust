@@ -17,7 +17,8 @@ const say = (text: string): TranscriptBlock => ({ type: 'text', text });
 const inputs: unknown[] = [
   null, 1, 'plan', [], ['a'], {}, { file_path: '/a.ts', old_string: 'x', new_string: 'y' }, { old_string: '', new_string: '' }, { file_path: 1, old_string: 'x', new_string: 'y' }, { file_path: '/a.ts', old_string: 'x' }, { file_path: '/a.ts', old_string: 'x', content: 'y' },
   { file_path: '/a.ts', edits: [{ old_string: 'x', new_string: 'y' }, { old_string: 1, new_string: 'z' }, null, [], { other: true }, { old_string: 'p', new_string: 'q' }] }, { file_path: '/a.ts', edits: [], content: 'x' }, { edits: [{ old_string: 'x', new_string: 'y' }] }, { edits: 'x', file_path: 'a', content: 'b' },
-  { file_path: '/a.ts', content: 'hello' }, { file_path: '', content: 'hello' }, { content: 'hello' }, { file_path: '/a.ts', content: '' }, { pattern: 'x' }, { plan: '## Context\nShip it.', planFilePath: 'p.md' }, { plan: '  \n' }, { plan: '\uFEFF' }, { plan: 42 }, { plan: 'x', file_path: 'a.md', content: 'y' },
+  { file_path: '/a.ts', content: 'hello' }, { file_path: '', content: 'hello' }, { content: 'hello' }, { file_path: '/a.ts', content: '' }, { pattern: 'x' }, { plan: '## Context\nShip it.', planFilePath: 'p.md' }, { plan: '  \n' }, { plan: '\uFEFF' }, { plan: 42 }, { plan: 'x', file_path: 'a.md', content: 'y' }, { plan: ' x\n' },
+  { file_path: '/a.ts', old_string: 'a', new_string: 'b', edits: [{ old_string: 'c', new_string: 'd' }] },
 ];
 
 const texts: [string, string][] = [
@@ -43,7 +44,10 @@ const conversation: TranscriptEntry[] = [
 ];
 const twice = [assistant('a', [call('t', 'Bash', 'ls')]), result('r1', 't', 'first'), result('r2', 't', 'second', { approval: '', plan: 'A plan' })];
 const callsOnly = [assistant('a', [say('the summary')]), assistant('b', [call('t', 'Bash', {})]), assistant('a', [say('twin')])];
-const transcriptsToRead: TranscriptEntry[][] = [[], [user('u', '')], conversation, twice, callsOnly, [result('r', 't', 'alone')], [user('u', '  '), user('v', 'x')]];
+const odd = [
+  result('r1', 't1', 'early'), assistant('a', [call('t1', 'Bash', {}), say('\uFEFF'), say('\u0085'), { type: 'thinking', text: '' }, call('t2', 'ExitPlanMode', { plan: 'Plan A' })]), result('r2', 't2', 'approved', { plan: 'Plan B' }),
+];
+const transcriptsToRead: TranscriptEntry[][] = [[], [user('u', '')], conversation, twice, callsOnly, [result('r', 't', 'alone')], [user('u', '  '), user('v', 'x')], odd];
 
 const long = (letter: string, count = 40) => letter.repeat(count);
 const paragraphs = [user('u', `${long('a')}\n\n${long('b')}\n\n${long('c')}`)];
@@ -76,6 +80,7 @@ export default {
       ...pairs([emoji], [1, 21, 41, 61, 63, 65, 101, 105, 109]).map(([entries, budget]): [TranscriptEntry[], undefined, number] => [entries, undefined, budget]),
       ...pairs([conversation, owned, paragraphs], [0, 1, 20, 41, 60, 88, 90, 100, 130, 133, 300, 440, 500, 700, 1000]).map(([entries, budget]): [TranscriptEntry[], undefined, number] => [entries, undefined, budget]),
       ...[0, 1, 2, 3, 100].flatMap((tail): [TranscriptEntry[], number, number?][] => [[owned, tail], [owned, tail, 250], [conversation, tail]]),
+      [[user('a', 'x'), user('b', '🚀'.repeat(10))], undefined, 60],
     ],
   },
 };

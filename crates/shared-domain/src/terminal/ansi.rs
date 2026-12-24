@@ -1,5 +1,6 @@
 //! Terminal output without its escape sequences, also when a chunk ends in the middle of one.
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
@@ -89,7 +90,8 @@ pub fn expose_hyperlink_targets(text: &str) -> String {
     OPEN.replace_all(text, "${1} ").into_owned()
 }
 
-/// Takes out every escape sequence and control character. Line ends and the spaces before them stay.
+/// Takes out every escape sequence and control character but tabs and line ends. The spaces before a line end
+/// stay.
 #[must_use]
 pub fn strip_ansi_control_codes(text: &str) -> String {
     /// In this order: titles, links and other strings, then colors and moves, then short sequences, then
@@ -104,9 +106,16 @@ pub fn strip_ansi_control_codes(text: &str) -> String {
         ]
         .map(js::pattern)
     });
-    CODES.iter().fold(text.to_owned(), |text, codes| {
-        codes.replace_all(&text, "").into_owned()
-    })
+    let mut text = Cow::Borrowed(text);
+    for codes in CODES.iter() {
+        // Most text has none of them, and is not copied again for each.
+        let stripped = match codes.replace_all(&text, "") {
+            Cow::Owned(stripped) => stripped,
+            Cow::Borrowed(_) => continue,
+        };
+        text = Cow::Owned(stripped);
+    }
+    text.into_owned()
 }
 
 /// The text a person reads: no sequences, `\n` line ends, at most one empty line in a row, and no spaces at

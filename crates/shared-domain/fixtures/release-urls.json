@@ -4,6 +4,7 @@
     {"input":[],"output":"https://github.com/Kangentic/kangentic/releases"},
     {"input":[""],"output":"https://github.com/Kangentic/kangentic/releases"},
     {"input":["0.74.0"],"output":"https://github.com/Kangentic/kangentic/releases/tag/v0.74.0"},
-    {"input":["1.0.0-beta.1+é /x"],"output":"https://github.com/Kangentic/kangentic/releases/tag/v1.0.0-beta.1%2B%C3%A9%20%2Fx"}
+    {"input":["1.0.0-beta.1+é /x"],"output":"https://github.com/Kangentic/kangentic/releases/tag/v1.0.0-beta.1%2B%C3%A9%20%2Fx"},
+    {"input":["1.0.0_!~*'()"],"output":"https://github.com/Kangentic/kangentic/releases/tag/v1.0.0_!~*'()"}
   ]
 }

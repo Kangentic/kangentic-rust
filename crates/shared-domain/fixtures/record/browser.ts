@@ -32,6 +32,7 @@ const keyInputs = [
   key({ type: 'char', control: true, shift: true }),
   key({ control: true, shift: true, isComposing: true }),
   key({ control: true, shift: true, isComposing: false }),
+  key({ key: 'C', code: 'KeyC', control: true, meta: true, shift: true }),
 ];
 
 export default {

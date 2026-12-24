@@ -89,7 +89,7 @@ fn knows_how_full_a_context_is() {
             is_context_occupancy_known(size, tokens, percentage),
         ));
     });
-    // A recording cannot hold these: JSON has no such numbers.
+    // A recording cannot hold these, because JSON has no such numbers.
     for percentage in [f64::NAN, f64::INFINITY] {
         assert!(!is_context_occupancy_known(0.0, 0.0, percentage));
     }

@@ -57,6 +57,9 @@
     {"input":["$1 ${1} \u001b]8;;$1\u0007x"],"output":{"codes":"$1 ${1} x","escapes":"$1 ${1} x","transcript":"$1 ${1} x","readable":"$1 ${1} x","links":"$1 ${1} $1 x","partial":""}},
     {"input":["\u001b[1;2"],"output":{"codes":"1;2","escapes":"1;2","transcript":"1;2","readable":"1;2","links":"\u001b[1;2","partial":"\u001b[1;2"}},
     {"input":["\u001bé"],"output":{"codes":"é","escapes":"é","transcript":"é","readable":"é","links":"\u001bé","partial":""}},
-    {"input":["\u001b]é🚀"],"output":{"codes":"é🚀","escapes":"é🚀","transcript":"é🚀","readable":"é🚀","links":"\u001b]é🚀","partial":"\u001b]é🚀"}}
+    {"input":["\u001b]é🚀"],"output":{"codes":"é🚀","escapes":"é🚀","transcript":"é🚀","readable":"é🚀","links":"\u001b]é🚀","partial":"\u001b]é🚀"}},
+    {"input":["a\u001bXab"],"output":{"codes":"aab","escapes":"aab","transcript":"aab","readable":"aab","links":"a\u001bXab","partial":"\u001bXab"}},
+    {"input":["a\u001b^ab"],"output":{"codes":"aab","escapes":"aab","transcript":"aab","readable":"aab","links":"a\u001b^ab","partial":"\u001b^ab"}},
+    {"input":["a\u001b_ab"],"output":{"codes":"aab","escapes":"aab","transcript":"aab","readable":"aab","links":"a\u001b_ab","partial":"\u001b_ab"}}
   ]
 }

@@ -1,3 +1,4 @@
+use jiff::tz::TimeZone;
 use kangentic_shared_domain::js;
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -10,12 +11,18 @@ fn writes_numbers_with_fixed_digits() {
         let value = case.argument::<kangentic_shared_types::Number>(0).get();
         case.assert_returns(&[0, 1, 2, 3].map(|digits| js::to_fixed(value, digits)));
     });
+    // A recording cannot hold -0.
+    assert_eq!(js::to_fixed(-0.0, 1), "0.0");
 }
 
 #[test]
 fn reads_and_writes_dates() {
     each_case("date-parse", |case| {
-        case.assert_returns(&js::parse_date(&case.argument::<String>(0)));
+        case.assert_returns(&js::parse_date(&case.argument::<String>(0), &TimeZone::UTC));
+    });
+    let new_york = TimeZone::get("America/New_York").unwrap();
+    each_case("date-parse-local", |case| {
+        case.assert_returns(&js::parse_date(&case.argument::<String>(0), &new_york));
     });
     let time = "2026-08-04T12:00:00.0019Z".parse().unwrap();
     assert_eq!(js::to_iso_string(time), "2026-08-04T12:00:00.001Z");

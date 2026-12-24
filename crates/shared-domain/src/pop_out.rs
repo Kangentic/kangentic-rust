@@ -222,7 +222,7 @@ const fn surface(
 /// What every window with a microphone button hears.
 pub const DICTATION_CHANNELS: [&str; 1] = [ipc::TRANSCRIBE_MODEL_PROGRESS];
 
-/// `ipc` constants by name, with [`DICTATION_CHANNELS`] where the original has them.
+/// `ipc` constants by name. `TRANSCRIBE_MODEL_PROGRESS` stands where the original has [`DICTATION_CHANNELS`].
 macro_rules! channels {
     ($($name:ident)+) => { &[$(ipc::$name),+] };
 }

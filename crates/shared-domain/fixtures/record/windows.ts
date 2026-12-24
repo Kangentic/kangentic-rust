@@ -39,19 +39,30 @@ const rawAnnouncements: unknown[] = [
 const dates = [
   '2026-08-04T12:00:00Z', '2026-08-04T12:00:00.000Z', '2026-08-04T12:00:00.0009Z', '2026-08-04T12:00:00.001Z', '2026-08-04T12:00:00.1Z', '2026-08-04T12:00Z', '2026-08-04T14:00:00+02:00', '2026-08-04T06:29:59.999-05:30', '2026-08-04', '2026-08-05', '2026-08', '2026', '2027',
   'not-a-date', '', '2026-13-01', '2026-02-29', '2026-00-10', '2026-08-04T23:60:00Z', '2026-08-04T11:59:60Z', '1969-12-31T23:59:59.999Z', '0001-01-01', '9999-12-31T23:59:59.999Z', '2026-02-30T01:00:00Z', '2026-04-31',
-  '2026-08-32', '2026-08-00', '2026-08-04T24:00:00Z', '2026-08-04T24:00:00.000+01:00', '2026-08-04T24:00:01Z', '2026-08-04T24:01Z', '2026-08-04T24:00:00.001Z', '2026-08-04T25:00:00Z', '2026-08-04T12:00:00+24:00', '2026-12-31T24:00Z', '2024-02-29',
+  '2026-08-32', '2026-08-00', '2026-08-04T24:00:00Z', '2026-08-04T24:00:00.000+01:00', '2026-08-04T24:00:01Z', '2026-08-04T24:01Z', '2026-08-04T24:00:00.001Z', '2026-08-04T25:00:00Z', '2026-08-04T12:00:00+24:00', '2026-12-31T24:00Z', '2024-02-29', '2026-08-04T12:00:00', '2026-08-04T12:00:01',
 ];
 const versions = ['', '1', '1.2', '1.2.0', '1.2.3', 'v1.2.3', 'V1.2.3', 'vv1.2.3', '1.10.0', '1.2.3-beta.1', '1.2.3-beta.2', '1.2.3-beta.10', '1.2.3-beta', '1.2.3-1', '1.2.3-01', '1.2.3-alpha', '1.2.3-', '1.2.3+build.7', '1.2.3-beta+5', '0.4.0', ' 1.2', '1.x.3', '1.2rc.3', '1.2.3-🚀', '1.2.3-\uFFFD'];
+const hugeVersion = '9'.repeat(400);
 
 const settings = (changes: Partial<NotificationConfig>): NotificationConfig => ({ ...DEFAULT_CONFIG.notifications, ...changes });
 const customSounds = { ...DEFAULT_CONFIG.notifications.sounds, onAgentIdle: 'custom', onAgentCrash: 'gong' } as NotificationConfig['sounds'];
 const notificationSettings = [
   settings({}), settings({ muted: true }), settings({ sounds: customSounds }), settings({ sounds: customSounds, customSounds: { onAgentIdle: 'ding.wav' } as NotificationConfig['customSounds'] }),
   settings({ sounds: customSounds, customSounds: { onAgentIdle: '' } as NotificationConfig['customSounds'] }), settings({ sounds: {} as NotificationConfig['sounds'] }), settings({ muted: true, sounds: {} as NotificationConfig['sounds'] }),
+  settings({ muted: true, appBadge: !DEFAULT_CONFIG.notifications.appBadge, cooldownSeconds: 7, toasts: { ...DEFAULT_CONFIG.notifications.toasts, durationSeconds: 9, maxCount: 1 } }),
 ];
 
 export default {
   'date-parse': { call: (text: string) => Date.parse(text), inputs: each(dates) },
+  'date-parse-local': {
+    call: (text: string) => Date.parse(text),
+    timeZone: 'America/New_York',
+    // The clock skips 02:30 on 8 March and shows 01:30 twice on 1 November.
+    inputs: each([
+      '2026-08-04T12:00:00', '2026-01-04T12:00', '2026-08-04', '2026', '2026-08-04T12:00:00Z', '2026-08-04T12:00:00.123', '2026-03-08T01:59:59.999', '2026-03-08T02:30:00', '2026-03-08T03:00:00', '2026-11-01T00:59:59', '2026-11-01T01:30:00',
+      '2026-11-01T02:00:00', '2026-02-30T01:00:00', '2026-03-07T24:00:00', '2026-08T12:00', '2026T12:00', '9999-12-31T23:59:59', '9999-12-31T24:00:00', '2026-08-04T12', '2026-08-04 12:00Z x',
+    ]),
+  },
   'pop-out-constants': constant([popOut.POPOUT_ARG_PREFIX, popOut.POPOUT_WARM_ARG_PREFIX, popOut.CHANGES_FILE_SEED_MAX_CHARS, popOut.DICTATION_CHANNELS]),
   'pop-out-surfaces': constant(
     popOut.POPOUT_KINDS.map((kind) => {
@@ -97,8 +108,8 @@ export default {
   },
   'desktop-sound-plan': { call: notifications.desktopSoundPlan, inputs: pairs([undefined, 'off', 'system', 'chime', 'custom', 'gong' as NotificationSound], [true, false]) },
 
-  'release-urls': { call: releaseUrls.releasePageUrl, inputs: [[], [''], ['0.74.0'], ['1.0.0-beta.1+é /x']] },
-  'compare-versions': { call: (left: string, right: string) => [Math.sign(compareVersions(left, right)), feeds.compareVersions(left, right)], inputs: pairs(versions, versions) },
+  'release-urls': { call: releaseUrls.releasePageUrl, inputs: [[], [''], ['0.74.0'], ['1.0.0-beta.1+é /x'], ['1.0.0_!~*\'()']] },
+  'compare-versions': { call: (left: string, right: string) => [Math.sign(compareVersions(left, right)), feeds.compareVersions(left, right)], inputs: [...pairs(versions, versions), [hugeVersion, '1'], ['1', hugeVersion]] },
   'announcement-constants': constant([feeds.ANNOUNCEMENTS_URL, feeds.ANNOUNCEMENT_ARCHIVE_CAP]),
   'parse-announcement': { call: feeds.parseAnnouncement, inputs: each(rawAnnouncements) },
   'parse-announcements-feed': { call: feeds.parseAnnouncementsFeed, inputs: each<unknown>([null, 'x', [], {}, { announcements: 'x' }, { announcements: rawAnnouncements }, { schemaVersion: 9, announcements: [] }, liveFeed]) },

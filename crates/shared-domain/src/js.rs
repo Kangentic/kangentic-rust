@@ -3,7 +3,9 @@
 use std::cmp::Ordering;
 use std::sync::LazyLock;
 
-use jiff::Timestamp;
+use jiff::civil::DateTime;
+use jiff::tz::{AmbiguousOffset, TimeZone};
+use jiff::{Timestamp, ToSpan};
 use kangentic_shared_types::Number;
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -123,6 +125,8 @@ pub fn round(value: f64) -> f64 {
 /// digit.
 #[must_use]
 pub fn to_fixed(value: f64, digits: u8) -> String {
+    // Makes -0 a 0, which JavaScript writes with no sign.
+    let value = value + 0.0;
     let doubled_step = 2_f64.powi(i32::from(digits) + 1);
     let longer = format!("{value:.*}", usize::from(digits) + 1);
     // Only a value with this few binary digits can lie exactly between two results.
@@ -189,17 +193,18 @@ pub fn decode_uri_component(text: &str) -> Option<String> {
 }
 
 /// `Date.parse(text)` for the ISO 8601 texts JavaScript itself writes, and for the same with fewer digits, a
-/// date alone or an offset, as milliseconds since 1970. `None` for `NaN`.
+/// date alone or an offset, as milliseconds since 1970. `None` for `NaN`. A time with no offset is one in
+/// `zone`, the computer's own, and a date alone is in UTC.
 ///
-/// JavaScript also reads other forms, such as `Aug 1 2026`, and a time with no offset as the computer's own.
-/// Nothing the app reads is written that way, so they are `None` here.
+/// JavaScript also reads other forms, such as `Aug 1 2026`. Nothing the app reads is written that way, so they
+/// are `None` here.
 #[must_use]
-pub fn parse_date(text: &str) -> Option<i64> {
+pub fn parse_date(text: &str, zone: &TimeZone) -> Option<i64> {
     static ISO: LazyLock<Regex> = LazyLock::new(|| {
         pattern(concat!(
             r"^([0-9]{4})(?:-([0-9]{2})(?:-(0[1-9]|[12][0-9]|3[01]))?)?",
             r"(?:T([01][0-9]|2[0-4]):([0-5][0-9])(?::([0-5][0-9])(?:\.([0-9]+))?)?",
-            r"(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))?$",
+            r"(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?)?$",
         ))
     });
     let parts = ISO.captures(text)?;
@@ -217,12 +222,27 @@ pub fn parse_date(text: &str) -> Option<i64> {
     }
     // Milliseconds are the most JavaScript keeps.
     let fraction = &fraction[..fraction.len().min(3)];
-    let (year, month, zone) = (&parts[1], part(2, "01"), part(8, "Z"));
-    let time: Timestamp = format!("{year}-{month}-01T{hour}:{minute}:{second}.{fraction}{zone}")
-        .parse()
-        .ok()?;
+    let (year, month, offset) = (&parts[1], part(2, "01"), part(8, "Z"));
+    let start = format!("{year}-{month}-01T{hour}:{minute}:{second}.{fraction}");
+    let time: Timestamp = format!("{start}{offset}").parse().ok()?;
     // Not a `Timestamp`, which ends a day before the year 9999 does.
-    Some(time.as_millisecond() + days * 24 * 60 * 60 * 1000)
+    let time = time.as_millisecond() + days * 24 * 60 * 60 * 1000;
+    let is_local = parts.get(4).is_some() && parts.get(8).is_none();
+    if !is_local {
+        return Some(time);
+    }
+    let start: DateTime = start.parse().ok()?;
+    let wall_clock = start.checked_add(days.days()).unwrap_or(DateTime::MAX);
+    Some(time - offset_at(wall_clock, zone))
+}
+
+/// How far `zone` is ahead of UTC, in milliseconds. For a time the clock skips or shows twice, JavaScript
+/// takes the offset from before the change.
+fn offset_at(wall_clock: DateTime, zone: &TimeZone) -> i64 {
+    let (AmbiguousOffset::Unambiguous { offset }
+    | AmbiguousOffset::Gap { before: offset, .. }
+    | AmbiguousOffset::Fold { before: offset, .. }) = zone.to_ambiguous_timestamp(wall_clock).offset();
+    i64::from(offset.seconds()) * 1000
 }
 
 /// `date.toISOString()`: `2026-08-04T12:00:00.000Z`

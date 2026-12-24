@@ -88,6 +88,8 @@ const lists = [
   ['gpt-5.5', 'gpt-5-mini', 'gpt-5', 'GPT-5', 'gpt-4', 'o3', 'o4-mini', 'gemini-2.5-pro', 'gemini-2.5-flash', 'Gemini-3', 'éclair-1', 'eclair-2', 'eclair-1', 'z_a', 'z.a', 'z-a', 'z/a', 'za'],
   ['4-8', '4-7', '', '5'],
   ['haiku[1m]', 'haiku', 'haiku-3', 'haiku-4', 'claude-haiku-4'],
+  ['claude-x-1-20260401[1m]', 'claude-x-1-20260301'],
+  ['claude-a-1[1m]', 'claude-a-1-20260101'],
 ];
 
 const spec: BackgroundCommandSpec = {
@@ -174,7 +176,7 @@ export default {
   },
   'background-command-spec': {
     call: (value: BackgroundCommandSpec) => JSON.stringify(value),
-    inputs: each([spec, { launch: { ...spec.launch, idSources: [] } }]),
+    inputs: each([spec, { launch: { ...spec.launch, idSources: [] } }, { ...spec, hintReply: null }]),
   },
   'effort-levels-for-model': { call: effortLevelsForModel, inputs: pairs(capabilities, capabilityModels) },
   'session-effort-levels': { call: sessionEffortLevels, inputs: pairs(capabilities, capabilityModels) },

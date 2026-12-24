@@ -7,6 +7,7 @@
     {"input":[[{"kind":"assistant","uuid":"a","ts":2,"blocks":[{"type":"tool_use","id":"t","name":"Bash","input":"ls"}]},{"kind":"tool_result","uuid":"r1","ts":3,"toolUseId":"t","content":"first"},{"kind":"tool_result","uuid":"r2","ts":3,"toolUseId":"t","content":"second","approval":"","plan":"A plan"}]],"output":{"t":{"content":"second","isError":false,"ts":3,"plan":"A plan"}}},
     {"input":[[{"kind":"assistant","uuid":"a","ts":2,"blocks":[{"type":"text","text":"the summary"}]},{"kind":"assistant","uuid":"b","ts":2,"blocks":[{"type":"tool_use","id":"t","name":"Bash","input":{}}]},{"kind":"assistant","uuid":"a","ts":2,"blocks":[{"type":"text","text":"twin"}]}]],"output":{}},
     {"input":[[{"kind":"tool_result","uuid":"r","ts":3,"toolUseId":"t","content":"alone"}]],"output":{"t":{"content":"alone","isError":false,"ts":3}}},
-    {"input":[[{"kind":"user","uuid":"u","ts":1,"text":"  "},{"kind":"user","uuid":"v","ts":1,"text":"x"}]],"output":{}}
+    {"input":[[{"kind":"user","uuid":"u","ts":1,"text":"  "},{"kind":"user","uuid":"v","ts":1,"text":"x"}]],"output":{}},
+    {"input":[[{"kind":"tool_result","uuid":"r1","ts":3,"toolUseId":"t1","content":"early"},{"kind":"assistant","uuid":"a","ts":2,"blocks":[{"type":"tool_use","id":"t1","name":"Bash","input":{}},{"type":"text","text":"﻿"},{"type":"text","text":""},{"type":"thinking","text":""},{"type":"tool_use","id":"t2","name":"ExitPlanMode","input":{"plan":"Plan A"}}]},{"kind":"tool_result","uuid":"r2","ts":3,"toolUseId":"t2","content":"approved","plan":"Plan B"}]],"output":{"t1":{"content":"early","isError":false,"ts":3},"t2":{"content":"approved","isError":false,"ts":3,"plan":"Plan B"}}}
   ]
 }

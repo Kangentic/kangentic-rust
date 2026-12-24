@@ -482,7 +482,7 @@ pub fn github_issue_from_remote(remote: GithubRemote<'_>, number: &str) -> Parse
         IssueTracker::Github,
         number,
         format!("{owner}/{repo}"),
-        // Kept from the original: the names are not encoded here.
+        // The original does not encode the names here either.
         format!("https://{host}/{owner}/{repo}/issues/{number}"),
         false,
     )

@@ -24,7 +24,7 @@ pub const AUTO_FETCH_INTERVAL_MS: u64 = 5 * 60_000;
 /// How often the app looks at the linked pull requests.
 pub const PR_REFRESH_INTERVAL_MS: u64 = 2 * 60_000;
 
-/// Whether git takes the name for a branch.
+/// The original's check of a branch name. It lets through a few that git refuses, such as `@`.
 #[must_use]
 pub fn is_valid_git_branch_name(name: &str) -> bool {
     let forbidden = |character: char| {

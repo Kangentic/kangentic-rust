@@ -33,32 +33,48 @@ pub fn has_nested_key(object: &Map<String, Value>, key_path: &str) -> bool {
     get_nested_value(object, key_path).is_some()
 }
 
-/// Removes the key at the path, and then every object above it that is left empty.
+/// Removes the key at the path, and then every object or list above it that is left empty.
 ///
-/// Only objects are walked. The original also takes a hole out of a list, which no caller does.
+/// As in the original, a list keeps the place it lost. JSON has `null` there.
 pub fn remove_nested_key(object: &mut Map<String, Value>, key_path: &str) {
     let parts: Vec<&str> = key_path.split('.').collect();
     remove_at(object, &parts);
 }
 
-/// Returns whether the walk got to the end, so an object left empty can go.
+/// Returns whether the object is left empty, so it can go too.
 fn remove_at(object: &mut Map<String, Value>, parts: &[&str]) -> bool {
     let [key, rest @ ..] = parts else {
         return false;
     };
-    if rest.is_empty() {
-        // Not `remove`, which moves the last key into the gap.
-        object.shift_remove(*key);
-        return true;
+    let is_removed = rest.is_empty() || object.get_mut(*key).is_some_and(|child| remove_in(child, rest));
+    if !is_removed {
+        return false;
     }
-    let Some(Value::Object(child)) = object.get_mut(*key) else {
+    // Not `remove`, which moves the last key into the gap.
+    object.shift_remove(*key);
+    object.is_empty()
+}
+
+fn remove_in(value: &mut Value, parts: &[&str]) -> bool {
+    match value {
+        Value::Object(members) => remove_at(members, parts),
+        Value::Array(items) => remove_in_list(items, parts),
+        _ => false,
+    }
+}
+
+fn remove_in_list(items: &mut [Value], parts: &[&str]) -> bool {
+    let [key, rest @ ..] = parts else {
         return false;
     };
-    let emptied = remove_at(child, rest) && child.is_empty();
-    if emptied {
-        object.shift_remove(*key);
+    let Some(item) = list_place(key).and_then(|place| items.get_mut(place)) else {
+        return rest.is_empty() && items.is_empty();
+    };
+    let is_removed = rest.is_empty() || remove_in(item, rest);
+    if is_removed {
+        *item = Value::Null;
     }
-    emptied
+    is_removed && items.len() == 1
 }
 
 /// An object with no object or list in it, such as the CLI path of each agent.
@@ -108,6 +124,10 @@ fn merge_at(
 ) -> Map<String, Value> {
     let mut result = target;
     for (key, value) in source {
+        // JavaScript sets the object's prototype here, which JSON does not show.
+        if key == "__proto__" && !result.contains_key(key) {
+            continue;
+        }
         let path = if current_path.is_empty() {
             key.clone()
         } else {
@@ -170,8 +190,8 @@ pub fn deep_merge_config(base: Map<String, Value>, overrides: &Map<String, Value
 
 /// Whether two values hold the same, whatever the order of their keys.
 ///
-/// A kept quirk of the original: the left side decides whether both are lists. So an object equals a list
-/// that has the same values under the same places, and an empty object an empty list, but not the other
+/// The left side decides whether both are lists, which is a kept quirk of the original. So an object equals a
+/// list that has the same values under the same places, and an empty object an empty list, but not the other
 /// way round.
 #[must_use]
 pub fn deep_equal(left: &Value, right: &Value) -> bool {

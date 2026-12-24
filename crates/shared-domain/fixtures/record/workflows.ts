@@ -38,7 +38,7 @@ const planColumns: WorkflowPlanColumn[][] = [
 const planInputs = planColumns.flatMap((columns) => [null, ...APPROVALS].flatMap((set) => BOOLEANS.map((passed): [PlanApproval | null, WorkflowPlanColumn[], string, boolean] => [set, columns, 'Sample', passed])));
 
 const agent = (name: string, more: Partial<AgentDetectionInfo>): AgentDetectionInfo => ({ name, displayName: name, found: true, path: null, version: null, permissions: [], defaultPermission: 'default', ...more });
-const agents = [agent('claude', { supportsWorkflowAgent: true, capabilities: { supportsModelOverride: true } }), agent('codex', { supportsWorkflowAgent: true }), agent('aider', { supportsWorkflowAgent: false }), agent('gemini', {}), agent('', { supportsWorkflowAgent: true })];
+const agents = [agent('claude', { supportsWorkflowAgent: true, capabilities: { supportsModelOverride: true } }), agent('codex', { supportsWorkflowAgent: true }), agent('aider', { supportsWorkflowAgent: false }), agent('gemini', {}), agent('', { supportsWorkflowAgent: true }), agent('plain', { supportsWorkflowAgent: true, capabilities: { supportsModelOverride: false } })];
 
 const column = (id: string, position: number, more: Partial<Swimlane> = {}): Swimlane => ({
   id, name: `Column ${id}`, description: null, role: null, position, color: '#3b82f6', icon: null, is_archived: false, is_ghost: false, permission_mode: null, auto_spawn: true, auto_command: null, auto_command_mode: 'immediate',
@@ -46,7 +46,7 @@ const column = (id: string, position: number, more: Partial<Swimlane> = {}): Swi
   session_target: 'main', session_spawn_strategy: 'create_or_resume', max_agents: null, created_at: '2026-08-01T00:00:00.000Z', ...more,
 });
 const board = [column('todo', 0, { role: 'todo' }), column('review', 3, { icon: 'eye' }), column('plan', 1), column('work', 2), column('test', 4), column('old', 5, { is_archived: true }), column('ghost', 6, { is_ghost: true }), column('done', 7, { role: 'done', icon: 'check' })];
-const odd = [column('ghost-done', 0, { role: 'done', is_ghost: true }), column('b', 2), column('a', 2), column('done', 1, { role: 'done', is_archived: true })];
+const odd = [column('ghost-todo', 0, { role: 'todo', is_ghost: true }), column('ghost-done', 0, { role: 'done', is_ghost: true }), column('b', 2), column('a', 2), column('done', 1, { role: 'done', is_archived: true })];
 const boards: Swimlane[][] = [board, odd, [column('only', 0)], [column('todo', 0, { role: 'todo' }), column('done', 1, { role: 'done' })], []];
 const route = (start: string | null, last: string | null, skipped: string[] = []): RouteFields => ({ route_start_swimlane_id: start, route_last_swimlane_id: last, skipped_swimlane_ids: skipped });
 const routeList: RouteFields[] = [route(null, null), route('work', null), route(null, 'work'), route('work', 'review', ['review']), route('test', 'plan'), route('gone', 'gone'), route('', ''), route('a', null), route(null, null, ['plan', 'work', 'review', 'test', 'a', 'b', 'only']), route('test', 'test'), route('done', 'old')];
@@ -95,14 +95,14 @@ export default {
   'workflow-agent-choice': { call: workflowAgentChoice, inputs: each<AppConfig['workflows']>([undefined, {}, { agent: 'claude' }, { agent: null, model: 'opus', effort: '' }, { agent: 'codex', model: null, effort: 'high' }]) },
   'workflow-agent-setup-gap': {
     call: (choice: WorkflowAgentChoice, list: AgentDetectionInfo[]) => workflowAgentSetupGap({ agents: list, choice }),
-    inputs: pairs([null, '', 'claude', 'codex', 'aider', 'gemini', 'gone'], [null, '', 'opus']).map(([name, model]): [WorkflowAgentChoice, AgentDetectionInfo[]] => [{ agent: name, model, effort: null }, agents]),
+    inputs: pairs([null, '', 'claude', 'codex', 'aider', 'gemini', 'gone', 'plain'], [null, '', 'opus']).map(([name, model]): [WorkflowAgentChoice, AgentDetectionInfo[]] => [{ agent: name, model, effort: null }, agents]),
   },
   'awaits-first-agent': { call: awaitsFirstAgent, inputs: pairs([...STATES.map((state) => workflow(state)), workflow('draft', 'claude'), workflow('draft', '')], [0, 1]) },
   'workflow-prompts': constant([DEFAULT_WORKFLOW_AGENT_PROMPT, WORKFLOW_ROUTE_RULE, WORKFLOW_ROUTE_RULE_FOR_TOOLS]),
   'workflow-prompt-template': { call: workflowAgentPromptTemplate, inputs: each([null, undefined, '', ' \n\uFEFF', 'Plan it.', ' x ']) },
   'workflow-move-refusal': {
     call: (move: (typeof moves)[number], toSwimlaneId: string) => workflowMoveRefusal({ displayId: 12, workflowTitle: 'Two boards', workflowState: move.state, origin: move.origin, fromSwimlaneId: 'a', fromRole: move.fromRole, toSwimlaneId, toRole: move.toRole, moverIsTaskAgent: move.moverIsTaskAgent, taskStopped: move.taskStopped }),
-    inputs: [...moves.map((move): [(typeof moves)[number], string] => [move, 'b']), [moves[36], 'a']] as [(typeof moves)[number], string][],
+    inputs: [...moves.map((move): [(typeof moves)[number], string] => [move, 'b']), [moves.find((move) => move.state === 'running' && move.origin === 'agent' && move.fromRole === 'todo' && move.toRole === 'todo'), 'a']] as [(typeof moves)[number], string][],
   },
   'stopped-on-board': {
     call: (columnRole: SwimlaneRole | null, sessionStatus: SessionStatus | null, activity: ActivityState | null, starting: boolean) => isStoppedOnBoard({ columnRole, sessionStatus, activity: activity ?? undefined, starting }),
@@ -133,7 +133,7 @@ export default {
     call: (columns: Swimlane[], row: Task) => ({ place: routes.taskPlace(columns, row), bare: routes.routeSteps(columns, row), steps: routes.routeSteps(columns, row, new Map(Object.entries(finishedAt)), stepWaits) }),
     inputs: [
       ...['todo', 'plan', 'work', 'test', 'old', 'done', 'gone'].flatMap((id) => [routeList[0], routeList[1], routeList[3], routeList[8]].map((fields): [Swimlane[], Task] => [board, placed(id, fields)])),
-      [board, placed('work', routeList[0], '2026-08-02T00:00:00.000Z')], [board, placed('work', routeList[0], '')], [odd, placed('a', routeList[0])], [odd, placed('b', routeList[0])], [[], placed('a', routeList[0])],
+      [board, placed('work', routeList[0], '2026-08-02T00:00:00.000Z')], [board, placed('work', routeList[0], '')], [board, placed('todo', routeList[0], '2026-08-02T00:00:00.000Z')], [odd, placed('a', routeList[0])], [odd, placed('b', routeList[0])], [[], placed('a', routeList[0])],
     ] as [Swimlane[], Task][],
   },
   'route-from-columns': { call: routes.routeFromColumns, inputs: pairs([board, odd, []], [[], ['plan'], ['test', 'plan'], ['work', 'test'], ['plan', 'work', 'review', 'test'], ['done', 'old', 'todo'], ['b'], ['a', 'work', 'work']]) },
@@ -146,6 +146,7 @@ export default {
     inputs: each([
       {}, { base_branch: ' ', profile_id: '\uFEFF', agent_override: '', model_override: 3, effort_override: null }, { base_branch: ' main ', profile_id: 'p', agent_override: 'claude', model_override: 'opus', effort_override: 'high', permission_mode: 'plan', run_mode: 'agent_override', use_worktree: 1 },
       { use_worktree: 0 }, { use_worktree: true }, { use_worktree: 2 }, { use_worktree: '1' }, { run_mode: 'later' }, { run_mode: 'column_settings' }, { permission_mode: 'later' }, { permission_mode: 'dontAsk' }, { base_branch: 'x' },
+      { run_mode: 'agent_override' }, { profile_id: 'p' }, { agent_override: 'claude' }, { model_override: 'opus' }, { effort_override: 'high' },
     ] as Record<string, unknown>[]),
   },
   'workflow-shown-state': {

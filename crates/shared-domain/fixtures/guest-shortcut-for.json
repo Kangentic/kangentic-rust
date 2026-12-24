@@ -84,6 +84,9 @@
     {"input":[{"type":"keyDown","key":"M","code":"KeyM","control":true,"meta":false,"shift":true,"alt":false,"isComposing":true},"linux","Mod+Shift+C",false],"output":null},
     {"input":[{"type":"keyDown","key":"M","code":"KeyM","control":true,"meta":false,"shift":true,"alt":false,"isComposing":false},"darwin","Mod+Shift+C",false],"output":null},
     {"input":[{"type":"keyDown","key":"M","code":"KeyM","control":true,"meta":false,"shift":true,"alt":false,"isComposing":false},"win32","Mod+Shift+C",false],"output":null},
-    {"input":[{"type":"keyDown","key":"M","code":"KeyM","control":true,"meta":false,"shift":true,"alt":false,"isComposing":false},"linux","Mod+Shift+C",false],"output":null}
+    {"input":[{"type":"keyDown","key":"M","code":"KeyM","control":true,"meta":false,"shift":true,"alt":false,"isComposing":false},"linux","Mod+Shift+C",false],"output":null},
+    {"input":[{"type":"keyDown","key":"C","code":"KeyC","control":true,"meta":true,"shift":true,"alt":false},"darwin","Mod+Shift+C",true],"output":null},
+    {"input":[{"type":"keyDown","key":"C","code":"KeyC","control":true,"meta":true,"shift":true,"alt":false},"win32","Mod+Shift+C",true],"output":null},
+    {"input":[{"type":"keyDown","key":"C","code":"KeyC","control":true,"meta":true,"shift":true,"alt":false},"linux","Mod+Shift+C",true],"output":null}
   ]
 }

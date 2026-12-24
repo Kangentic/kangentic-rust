@@ -25,6 +25,8 @@
     {"input":[{"plan":"  \n"}],"output":[null,null]},
     {"input":[{"plan":"﻿"}],"output":[null,null]},
     {"input":[{"plan":42}],"output":[null,null]},
-    {"input":[{"plan":"x","file_path":"a.md","content":"y"}],"output":[{"filePath":"a.md","hunks":[{"oldText":"","newText":"y"}]},null]}
+    {"input":[{"plan":"x","file_path":"a.md","content":"y"}],"output":[{"filePath":"a.md","hunks":[{"oldText":"","newText":"y"}]},null]},
+    {"input":[{"plan":" x\n"}],"output":[null," x\n"]},
+    {"input":[{"file_path":"/a.ts","old_string":"a","new_string":"b","edits":[{"old_string":"c","new_string":"d"}]}],"output":[{"filePath":"/a.ts","hunks":[{"oldText":"a","newText":"b"}]},null]}
   ]
 }

@@ -120,6 +120,11 @@ fn a_cut_leaves_no_half_emoji() {
     let entries: [TranscriptEntry; 1] = [entry.unwrap()];
     let markdown = render_transcript_budgeted(&entries, None, 6).markdown;
     assert!(markdown.ends_with("\n\n🚀🚀\n"), "{markdown}");
+    // The original's half stands before the space, so it is not at the start and stays.
+    let entry = serde_json::from_value(json!({ "kind": "user", "uuid": "u", "ts": 1, "text": "x🚀 abc" }));
+    let entries: [TranscriptEntry; 1] = [entry.unwrap()];
+    let markdown = render_transcript_budgeted(&entries, None, 6).markdown;
+    assert!(markdown.ends_with("\n\n abc\n"), "{markdown}");
 }
 
 /// A later version's entry must not stop this one.

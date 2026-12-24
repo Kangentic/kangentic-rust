@@ -14,7 +14,7 @@ const issueLinks = [
   'https://github.com/acme/web/issues/1089', 'http://github.com/acme/web/issues/7/', 'https://www.github.com/acme/web/issues/7?foo=bar#issuecomment-1', 'https://www.www.github.com/acme/web/issues/7', '<https://github.com/acme/web/issues/7>', '< https://github.com/acme/web/issues/7 >',
   'HTTPS://GitHub.COM/Acme/Web/pull/12/files', 'https://github.com:8443/acme/web/issues/7', 'https://github.com/acme/web', 'https://github.com/acme/web/issues', 'https://github.com/acme/web/issues/abc', 'https://github.com/acme/web/issues/1a', 'https://github.com//acme//web/issues/1',
   'https://github.com/a%23b/c/issues/1', 'https://github.com/a%2Fb/c/issues/1', 'https://github.com/a%zz/%E0%A4%A/issues/1', 'https://github.com/%ff/%+1/issues/1', 'https://github.com/é/🚀 x/issues/1', 'https://github.com/é/🚀/issues/1', "https://github.com/a'(b)*!~/c/issues/1", 'https://github.com/a/../b/c/issues/1',
-  'https://github.com/a/b/issues/0012', 'https://github.example.com/acme/web/issues/3', 'https://mygithubs.example.com:444/acme/web/pull/3', 'https://github.atlassian.net/browse/PROJ-4', 'https://user:secret@github.com/acme/web/issues/1', 'https://github.com./acme/web/issues/1', 'https://github.com/acme/web/issues/1\u00A0',
+  'https://github.com/a/b/issues/0012', 'https://github.example.com/acme/web/issues/3', 'https://mygithubs.example.com:444/acme/web/pull/3', 'https://github.atlassian.net/browse/PROJ-4', 'https://user:secret@github.com/acme/web/issues/1', 'https://github.com./acme/web/issues/1', 'https://github.com/acme/web/issues/1\u00A0', 'https://github.com/a/b/commit/1',
   'https://dev.azure.com/contoso/Platform/_workitems/edit/55', 'https://dev.azure.com/contoso/My%20Project/_workitems/edit/55/?view=x', 'https://dev.azure.com/contoso/web/_git/web app/pullrequest/5', 'https://dev.azure.com/contoso/web/_git/web%20app/pullrequest/5?_a=files', 'https://dev.azure.com/contoso/web/_git/r/pullrequest',
   'https://dev.azure.com/contoso/web/_git/r/pullrequest/x', 'https://dev.azure.com/contoso/web/_git/r/commit/5', 'https://dev.azure.com/contoso', 'https://dev.azure.com/', 'https://dev.azure.com/contoso/web/_workitems/edit', 'https://dev.azure.com/contoso/web/_workitems/create/5',
   'https://contoso.visualstudio.com/Platform/_workitems/edit/55', 'https://www.contoso.visualstudio.com/Platform/_git/r/pullrequest/5', 'https://a.b.visualstudio.com/Platform/_workitems/edit/55', 'https://visualstudio.com/Platform/_workitems/edit/55', 'https://contoso.visualstudio.com/Platform/_git/r/pullrequest/5',
@@ -28,7 +28,7 @@ const issueLinks = [
   'https://example.com/acme/web/issues/1', 'https://git.example.com/group/sub/project/-/issues/12', 'https://git.example.com/group/project/issues/12', 'https://code.example.com:8443/group/project/-/work_items/4', 'https://code.example.com/group/project/-/issues/4', 'http://CORP.example.com/GitLab/group/project/-/merge_requests/3',
   'https://corp.example.com/gitlab/deep/group/project/-/issues/3', 'https://corp.example.com/git/group/project/-/issues/3', 'https://corp.example.com', 'https://github-mirror.example.com/group/project/-/issues/5', 'https://github-mirror.example.com/group/project/issues/5',
 ];
-const connected = [[], ['https://git.example.com', ' https://corp.example.com/gitlab/// ', 'not a url', 'https://code.example.com:8443/', 'https://github-mirror.example.com', 'https://corp.example.com/gitlab/deep', 'https://corp.example.com/other', 'https://corp.example.com'], ['http://git.example.com:80/', 'mailto:x', 'https://code.example.com:443']];
+const connected = [[], ['https://git.example.com', ' https://corp.example.com/gitlab/// ', 'not a url', 'https://code.example.com:8443/', 'https://github-mirror.example.com', 'https://corp.example.com/gitlab/deep', 'https://corp.example.com/other', 'https://corp.example.com'], ['http://git.example.com:80/', 'mailto:x', 'https://code.example.com:443'], ['https://git.example.com', 'http://git.example.com']];
 
 const longest = 'a'.repeat(63);
 const relayAddresses = [
@@ -80,7 +80,7 @@ export default {
   },
 
   'relay-constants': constant([relay.KANGENTIC_HOSTED_RELAY_URL, relay.LOCAL_DEV_RELAY_URL, MAX_RELAY_ADDRESS_LENGTH]),
-  // The second value is what the phone link's own rule says of the address, for the test's stand-in to be held to.
+  // The second value is what the phone link's own rule says of the address. The Rust takes that rule from mobile-protocol.
   'validate-relay-url': {
     call: (raw: string) => {
       const validation = relay.validateRelayUrl(raw);

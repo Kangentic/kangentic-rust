@@ -46,6 +46,7 @@ const sessionLists: Session[][] = [
   [paused('a', 't1'), paused('b', 't2'), paused('c', 't1'), session({ id: 'd', taskId: 't3' })],
   [paused('a', 't1', { transient: true }), paused('b', ''), session({ id: 'c', taskId: 't2', status: 'exited' })],
   [paused('z', 't2'), paused('a', 't1'), session({ id: 'c', taskId: 't2', transient: true })],
+  [paused('a', 't1', { transient: false })],
 ];
 
 const queued = (taskId: string, sessionId: string | null = `s-${taskId}`): QueueTask => ({ sessionId, taskId, projectId: 'p1', projectName: 'Sample', title: `Task ${taskId}`, displayId: 7 });

@@ -865,6 +865,6 @@
     {"input":[{"state":"done","origin":"workflow","fromRole":null,"toRole":null,"moverIsTaskAgent":true,"taskStopped":false},"b"],"output":null},
     {"input":[{"state":"done","origin":"workflow","fromRole":null,"toRole":null,"moverIsTaskAgent":false,"taskStopped":true},"b"],"output":null},
     {"input":[{"state":"done","origin":"workflow","fromRole":null,"toRole":null,"moverIsTaskAgent":false,"taskStopped":false},"b"],"output":null},
-    {"input":[{"state":"draft","origin":"agent","fromRole":"todo","toRole":"todo","moverIsTaskAgent":true,"taskStopped":true},"a"],"output":null}
+    {"input":[{"state":"running","origin":"agent","fromRole":"todo","toRole":"todo","moverIsTaskAgent":true,"taskStopped":true},"a"],"output":null}
   ]
 }

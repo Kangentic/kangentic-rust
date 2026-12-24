@@ -96,7 +96,7 @@ pub fn awaits_first_agent(workflow: &Workflow, task_count: usize) -> bool {
     workflow.state != WorkflowState::Done && workflow.agent_name.is_none() && task_count > 0
 }
 
-/// The state the screens show: a running workflow is paused when all tasks in progress are.
+/// The state the screens show. A running workflow is paused when all tasks in progress are.
 #[must_use]
 pub fn workflow_shown_state(summary: &WorkflowSummary) -> OrUnknown<WorkflowState> {
     if is_shown_paused_by_tasks(summary) {

@@ -41,7 +41,7 @@ const outputs = [
   '\x9b31mred\x9b0m', '\x1b[?25l\x1b[2J\x1b[1;1H\x1b[38;2;1;2;3mx', '\x1b(B\x1b=\x1b>\x1bM\x1b7y', '\x1b', 'x\x1b', '\x1b[', '\x1b[31', '\x1b[1;', '\x1b[?25 ', '\x1b]', '\x1b]8', '\x1b]8;', '\x1b]8;;http', 'text\x1b]8;;http\x1b', '\x1b]0;t', '\x1bP1',
   '\x1b(', '\x1b #', 'a\x1b[31mb\x1b[3', '\x1b\x1b[', '\x1b\x1b', '\x1b]a\x1b[', '\x00\x01\x08\x0b\x0c\x0e\x1f\x7f\t\n\r', '\x80\x85\x9f', '\x1b]8;;https://example.com/a\x07label\x1b]8;;\x07', '\x1b]8;;\x1b\\', 'Worked\x1b[1Cfor\x1b[C11s',
   'a\x1b[3Cb', 'a\x1b[0Cb\x1b[007Cc', 'a\x1b[9999Cb', 'a\x1b[99999999999999999999999Cb', '\x1b[HThe command line is too long.\x1b[3;1HC:\\project>\x1b[?25h', 'No conversation \x1b[3;17H\x1b[Kfound', 'a\x1b[;1Hb\x1b[1Hc\x1b[2;1;1Hd', '日本\x1b[1m🚀\x1b[0m é',
-  '\x1b[31\u0000m', '\x1b]multi\nline\x07x', '\x1b\x1b]x\x07y', '$1 ${1} \x1b]8;;$1\x07x', '\x1b[1;2', '\x1bé', '\x1b]é🚀',
+  '\x1b[31\u0000m', '\x1b]multi\nline\x07x', '\x1b\x1b]x\x07y', '$1 ${1} \x1b]8;;$1\x07x', '\x1b[1;2', '\x1bé', '\x1b]é🚀', 'a\x1bXab', 'a\x1b^ab', 'a\x1b_ab',
 ];
 const oversize = [`\x1b]${'a'.repeat(4094)}`, `\x1b]${'a'.repeat(4095)}`, `\x1b]8;id=1;${'a'.repeat(5000)}`, `\x1b[${'1;'.repeat(3000)}`, `\x1b]8;id=1;${'a'.repeat(5000)}\x1b`, `\x1b]${'🚀'.repeat(2047)}`, `\x1b]${'🚀'.repeat(2047)}a`];
 
@@ -131,7 +131,7 @@ export default {
     call: stripAll,
     inputs: each([
       ...cuts, ['plain \x1b[31mred\x1b[0m'], ['a \x1b]8;;https://example.com\x07b\x1b]8;;\x07 c'], ['\x1b[31mred\x1b[0m\x1b]0;title\x07'], ['text\x1b', '[31mred'], ['x\x1b', '', ']', '8', ';;u', '\x1b', '\\label'],
-      [`\x1b]8;;${'a'.repeat(4091)}`, '\x07b'], [`\x1b]8;;${'a'.repeat(4092)}`, '\x07b'], ['\x1b]8', '0;x\x07y'], ['x\x1b]', '0;t\x07'], ['\x1b]8;;a\x1b', 'b\x07c'],
+      [`\x1b]8;;${'a'.repeat(4091)}`, '\x07b'], [`\x1b]8;;${'a'.repeat(4092)}`, '\x07b'], ['\x1b]8', '0;x\x07y'], ['x\x1b]', '0;t\x07'], ['\x1b]8;;a\x1b', 'b\x07c'], [`\x1b]8;;${'é'.repeat(3000)}`, '\x07b'],
     ]),
   },
 

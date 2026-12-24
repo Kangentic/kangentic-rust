@@ -1,6 +1,6 @@
 //! A transcript as Markdown, for an agent to read or the user to copy.
 //!
-//! An entry or a block this version does not know is passed over everywhere here.
+//! An entry or a block this version does not know is not rendered and not searched.
 
 use std::borrow::{Borrow, Cow};
 use std::collections::HashSet;
@@ -224,7 +224,17 @@ pub fn transcript_to_markdown<Entry: Borrow<TranscriptEntry>>(entries: &[Entry])
 
 /// The entry with only what the agent said, when it said anything.
 fn only_text(entry: &TranscriptEntry) -> Option<TranscriptEntry> {
-    let TranscriptEntry::Assistant { blocks, .. } = entry else {
+    let TranscriptEntry::Assistant {
+        uuid,
+        ts,
+        ts_precision,
+        model,
+        agent_name,
+        usage,
+        blocks,
+        origin,
+    } = entry
+    else {
         return None;
     };
     let said: Vec<TranscriptBlock> = blocks
@@ -232,14 +242,17 @@ fn only_text(entry: &TranscriptEntry) -> Option<TranscriptEntry> {
         .filter(|block| matches!(block, TranscriptBlock::Text { .. }))
         .cloned()
         .collect();
-    if said.is_empty() {
-        return None;
-    }
-    let mut entry = entry.clone();
-    if let TranscriptEntry::Assistant { blocks, .. } = &mut entry {
-        *blocks = said;
-    }
-    Some(entry)
+    // Not a clone of the entry, which copies every tool call's input.
+    (!said.is_empty()).then(|| TranscriptEntry::Assistant {
+        uuid: uuid.clone(),
+        ts: *ts,
+        ts_precision: *ts_precision,
+        model: model.clone(),
+        agent_name: agent_name.clone(),
+        usage: *usage,
+        blocks: said,
+        origin: origin.clone(),
+    })
 }
 
 #[must_use]
@@ -447,9 +460,13 @@ fn hard_truncate_to_budget(markdown: &str, budget: usize) -> Option<String> {
         .map(|index| &tail[index..])
         // Its place in UTF-16 units, counted from the end.
         .filter(|rest| 2 * (budget - js::length(rest)) < budget);
-    let body = paragraph.unwrap_or(tail);
+    let body = match paragraph {
+        Some(paragraph) => js::trim_start(paragraph),
+        // The half emoji of the original stands before these spaces, so it keeps them.
+        None if js::length(tail) < budget => tail,
+        None => js::trim_start(tail),
+    };
     Some(format!(
-        "[...earlier output hard-truncated at the size cap...]\n\n{}",
-        js::trim_start(body)
+        "[...earlier output hard-truncated at the size cap...]\n\n{body}"
     ))
 }

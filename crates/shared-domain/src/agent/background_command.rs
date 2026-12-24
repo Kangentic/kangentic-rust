@@ -2,7 +2,7 @@
 //!
 //! Each adapter writes one [`BackgroundCommandSpec`], and it reaches the hook scripts as JSON.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::text_enum::text_enum;
@@ -79,9 +79,18 @@ pub struct BackgroundCommandSpec {
     pub launch: BackgroundLaunchMatch,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop: Option<BackgroundCallMatch>,
-    /// The answer to a launch hook that carries the hint text. Any JSON.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// The answer to a launch hook that carries the hint text. Any JSON, and `null` is an answer too.
+    #[serde(
+        default,
+        deserialize_with = "present_value",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub hint_reply: Option<Value>,
+}
+
+/// Keeps a `null` that is there apart from a missing key.
+fn present_value<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
 }
 
 text_enum! {

@@ -27,7 +27,7 @@ pub enum QueuePlace<'a> {
 #[must_use]
 pub fn queue_places_of(snapshot: &QueueSnapshot) -> IndexMap<&str, QueuePlace<'_>> {
     let mut places = IndexMap::new();
-    // Holds `None` too, once a column holds a task that has no session: the original does the same.
+    // Holds `None` too, once a column holds a task that has no session. The original does the same.
     let mut held_by_column = HashSet::new();
     for line in &snapshot.columns {
         let room = line.max_agents.get() - line.holders.len() as f64;

@@ -1,6 +1,7 @@
 //! Windows of their own, notifications, hosts, versions and announcements.
 
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_shared_domain::notifications::*;
 use kangentic_shared_domain::pop_out::*;
@@ -174,6 +175,7 @@ fn picks_the_announcements_to_show() {
             app_version: &case.argument::<String>(1),
             platform: &case.argument::<String>(2),
             now: now(),
+            time_zone: &TimeZone::UTC,
         };
         let active = select_active_announcements(&case.argument::<Vec<Announcement>>(0), context);
         let ids: Vec<&str> = active

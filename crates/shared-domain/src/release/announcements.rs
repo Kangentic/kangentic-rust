@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use kangentic_i18n::compare_text;
 use kangentic_shared_types::{
     Announcement, AnnouncementArchiveEntry, AnnouncementLink, AnnouncementPlatform, AnnouncementSection,
@@ -97,7 +98,13 @@ pub fn parse_announcements_feed(raw: &Value) -> Option<Vec<Announcement>> {
 /// [`compare_versions`](super::compare_versions).
 #[must_use]
 pub fn compare_core_versions(left: &str, right: &str) -> Ordering {
-    let core = |version: &str| numbers(version.split(['-', '+']).next().unwrap_or_default());
+    let core = |version: &str| -> Vec<f64> {
+        numbers(version.split(['-', '+']).next().unwrap_or_default())
+            .into_iter()
+            // A part too large for a number is 0 here, and not in `compare_versions`.
+            .map(|part| if part.is_finite() { part } else { 0.0 })
+            .collect()
+    };
     compare_numbers(&core(left), &core(right))
 }
 
@@ -108,6 +115,8 @@ pub struct AnnouncementTargetContext<'a> {
     /// `win32`, `darwin`, `linux`, or another that no announcement names.
     pub platform: &'a str,
     pub now: Timestamp,
+    /// The computer's, for a time that names none.
+    pub time_zone: &'a TimeZone,
 }
 
 fn is_active(announcement: &Announcement, context: AnnouncementTargetContext<'_>) -> bool {
@@ -119,7 +128,8 @@ fn is_active(announcement: &Announcement, context: AnnouncementTargetContext<'_>
     // A time nobody can read hides the announcement.
     let time = |text: &Option<String>, is_in: fn(i64, i64) -> bool| {
         text.as_deref().is_none_or(|text| {
-            js::parse_date(text).is_some_and(|time| is_in(time, context.now.as_millisecond()))
+            js::parse_date(text, context.time_zone)
+                .is_some_and(|time| is_in(time, context.now.as_millisecond()))
         })
     };
     let platforms = announcement.platforms.as_ref();
@@ -143,7 +153,9 @@ pub fn select_active_announcements(
     let priority = |announcement: &Announcement| announcement.priority.map_or(0.0, Number::get);
     let published = |announcement: &Announcement| {
         let published_at = announcement.published_at.as_deref();
-        published_at.and_then(js::parse_date).unwrap_or(0)
+        published_at
+            .and_then(|text| js::parse_date(text, context.time_zone))
+            .unwrap_or(0)
     };
     let mut active: Vec<Announcement> = feed
         .iter()
