@@ -4629,6 +4629,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-pty-sessions"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-port-fixtures",
+ "kangentic-pty-host",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-output",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "proptest",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-pull-requests"
 version = "0.74.0"
 dependencies = [

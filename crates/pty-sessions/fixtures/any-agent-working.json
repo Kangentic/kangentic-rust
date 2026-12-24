@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/slash-command.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[[],{}],"output":false},
+    {"input":[[["one","running"]],{}],"output":false},
+    {"input":[[["one","running"]],{"one":"idle"}],"output":false},
+    {"input":[[["one","running"]],{"one":"thinking"}],"output":true},
+    {"input":[[["one","suspended"],["two","running"]],{"one":"thinking","two":"permission"}],"output":false},
+    {"input":[[["one","queued"],["two","running"]],{"two":"thinking"}],"output":true}
+  ]
+}

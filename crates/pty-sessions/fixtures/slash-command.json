@@ -1,0 +1,18 @@
+{
+  "sources": ["src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/slash-command.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":["/usage"],"output":true},
+    {"input":["  \n/model opus"],"output":true},
+    {"input":["/a:b.c-d_e\tx"],"output":true},
+    {"input":["/usr/bin"],"output":false},
+    {"input":["/"],"output":false},
+    {"input":["/1"],"output":false},
+    {"input":["x /usage"],"output":false},
+    {"input":[""],"output":false},
+    {"input":["/café"],"output":false},
+    {"input":["/go now"],"output":true},
+    {"input":["﻿/go"],"output":true},
+    {"input":["/go"],"output":false},
+    {"input":["/go\n"],"output":true}
+  ]
+}

@@ -1,0 +1,46 @@
+[package]
+name = "kangentic-pty-sessions"
+description = "The session manager: every terminal the app has, and what runs in it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/pty/agent-safe-point.ts",
+  "src/main/pty/automated-keys-guard.ts",
+  "src/main/pty/hyperlink-env.ts",
+  "src/main/pty/output-settle.ts",
+  "src/main/pty/paste-engine.ts",
+  "src/main/pty/prompt-draft-ledger.ts",
+  "src/main/pty/session-manager-report.ts",
+  "src/main/pty/slash-command.ts",
+  "src/main/pty/terminal-trace.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-pty-host = { path = "../pty-host" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-pty-output = { path = "../pty-output" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tokio-util = "0.7"
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true

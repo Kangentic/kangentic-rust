@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/slash-command.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[""],"output":""},
+    {"input":["a\rb"],"output":"a\nb"},
+    {"input":["a\r\nb\r\r\n"],"output":"a\nb\n\n"},
+    {"input":["\ta\n"],"output":"\ta\n"},
+    {"input":["\u0000\b\u000b\f\u000e\u001b[31m\u001f"],"output":"[31m"},
+    {"input":["café 😀"],"output":"café 😀"}
+  ]
+}

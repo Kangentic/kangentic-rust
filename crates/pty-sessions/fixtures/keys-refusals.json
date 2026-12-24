@@ -1,0 +1,7 @@
+{
+  "sources": ["src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/slash-command.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[[["ask","one-long-id","open"],["ask","one-long-id","open"],["ask","one-long-id","other"],["reason","one-long-id"],["reason","one-long-id","now"],["ask","one-long-id"],["reason","one-long-id"],["ask","one-long-id","other"]]],"output":["[automated-keys] test: holding keys for session one-long: open",["open"],["open"],"[automated-keys] test: holding keys for session one-long: other",["other"],["other"],["now"],[null],[null],"[automated-keys] test: holding keys for session one-long: other",["other"]]},
+    {"input":[[["ask","one","open"],["ask","two","open"],["forget","one"],["ask","one","open"],["ask","two","open"],["ask","one",""],["reason","one",""]]],"output":["[automated-keys] test: holding keys for session one: open",["open"],"[automated-keys] test: holding keys for session two: open",["open"],"[automated-keys] test: holding keys for session one: open",["open"],["open"],[""],[""]]}
+  ]
+}

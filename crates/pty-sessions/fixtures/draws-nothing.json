@@ -1,0 +1,13 @@
+{
+  "sources": ["src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/slash-command.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[""],"output":true},
+    {"input":["\u001b[?2026h"],"output":true},
+    {"input":["\u001b[?2026h\u001b[?25l\u001b[?25h\u001b[?2026l"],"output":true},
+    {"input":["\u001b[?2026"],"output":false},
+    {"input":["\u001b[?2026h "],"output":false},
+    {"input":["\u001b[?2027h"],"output":false},
+    {"input":["\u001b[?2\u001b[?25h5h"],"output":false},
+    {"input":["a"],"output":false}
+  ]
+}

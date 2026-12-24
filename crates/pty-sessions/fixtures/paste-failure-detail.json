@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/slash-command.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[{"code":"aborted"}],"output":"The paste was stopped before it finished."},
+    {"input":[{"code":"timeout"}],"output":"The paste did not finish in time."},
+    {"input":[{"code":"held"}],"output":"The message was not pasted: the session could not take keys."},
+    {"input":[{"code":"held","heldStage":"writing","heldReason":"the session exited"}],"output":"The message was not pasted: the session exited."},
+    {"input":[{"code":"held","heldStage":"enter","heldReason":"the session exited"}],"output":"The message was pasted, but Enter was not pressed: the session exited."},
+    {"input":[{"code":"held","heldStage":"retry-enter","heldReason":"the session exited"}],"output":"The message was pasted and Enter was pressed, but the agent showed no sign of taking it and Enter was not pressed again: the session exited."}
+  ]
+}

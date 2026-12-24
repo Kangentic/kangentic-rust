@@ -1,0 +1,17 @@
+{
+  "sources": ["src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/slash-command.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[{}],"output":"mid-turn"},
+    {"input":[{"activity":"thinking"}],"output":"mid-turn"},
+    {"input":[{"activity":"idle"}],"output":"idle"},
+    {"input":[{"activity":"permission"}],"output":"idle"},
+    {"input":[{"activity":"idle","blocker":"open"}],"output":null},
+    {"input":[{"activity":"idle","shells":1}],"output":null},
+    {"input":[{"activity":"idle","subagents":1}],"output":null},
+    {"input":[{"activity":"idle","depth":1}],"output":null},
+    {"input":[{"activity":"idle","depth":0}],"output":"idle"},
+    {"input":[{"activity":"idle","draft":"a"}],"output":null},
+    {"input":[{"activity":"idle","draft":" \n﻿"}],"output":"idle"},
+    {"input":[{"activity":"thinking","draft":""}],"output":null}
+  ]
+}

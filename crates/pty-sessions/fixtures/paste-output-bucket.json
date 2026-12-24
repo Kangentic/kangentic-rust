@@ -1,0 +1,13 @@
+{
+  "sources": ["src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/slash-command.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[0],"output":"0"},
+    {"input":[1],"output":"1-9"},
+    {"input":[9],"output":"1-9"},
+    {"input":[10],"output":"10-49"},
+    {"input":[49],"output":"10-49"},
+    {"input":[50],"output":"50+"},
+    {"input":[51],"output":"50+"},
+    {"input":[9999],"output":"50+"}
+  ]
+}
