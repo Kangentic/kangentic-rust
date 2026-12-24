@@ -2,7 +2,8 @@
 //!
 //! For each logic edit `dx` compiles every crate that changed since it started, whether the last edit
 //! touched it or not. That is 2.5 s for a large screen crate. This passes every call on, and skips a
-//! repeat whose sources, libraries and arguments are the ones of the last time.
+//! repeat whose sources, libraries and arguments are the ones of the last time. It also writes down what
+//! `left_out` says.
 
 use std::env;
 use std::ffi::OsString;
@@ -10,6 +11,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::left_out;
 
 /// Holds the path of the real compiler.
 pub const REAL: &str = "KANGENTIC_LIVE_RUSTC";
@@ -24,6 +27,9 @@ pub fn is_called_as_compiler() -> bool {
 pub fn run() -> ExitCode {
     let started = SystemTime::now();
     let arguments: Vec<OsString> = env::args_os().skip(1).collect();
+    if let Err(error) = write_left_out(&arguments) {
+        eprintln!("some logic edits will not show, because a file could not be written: {error}");
+    }
     // Cargo hands every compiler it starts a job server, and decides itself what is out of date.
     let from_cargo = env::var_os("CARGO_MAKEFLAGS").is_some();
     let repeat = Repeat::from_arguments(&arguments).filter(|_| !from_cargo);
@@ -43,6 +49,15 @@ pub fn run() -> ExitCode {
             eprintln!("{} did not start: {error}", Path::new(&real).display());
             ExitCode::FAILURE
         }
+    }
+}
+
+/// This program is in `<live folder>/bin`.
+fn write_left_out(arguments: &[OsString]) -> std::io::Result<()> {
+    let program = env::current_exe()?;
+    match program.parent().and_then(Path::parent) {
+        Some(live_folder) => left_out::write_down(arguments, live_folder),
+        None => Ok(()),
     }
 }
 
