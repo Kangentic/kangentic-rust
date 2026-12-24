@@ -7,12 +7,17 @@
 //!   list.
 //!
 //! - [`memory_search`] and [`related_work`] are the searches themselves.
+//! - [`answer_run`] finds the agent that answers a question, [`answer_session_pool`] keeps it ready, and
+//!   [`answer_prompt`] and [`answer_tasks`] write what it is told.
 //!
 //! The search worker reads and writes the index. The app only asks it, through [`calls`] and
 //! [`retrieval_queries`].
 
 pub mod answer_prompt;
+pub mod answer_run;
+pub mod answer_session_pool;
 pub mod answer_tasks;
+pub mod app;
 pub mod board_task_facts;
 pub mod calls;
 pub mod connection;

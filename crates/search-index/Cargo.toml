@@ -9,6 +9,8 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
   "src/main/retrieval/answer-prompt.ts",
+  "src/main/retrieval/answer-run.ts",
+  "src/main/retrieval/answer-session-pool.ts",
   "src/main/retrieval/answer-tasks.ts",
   "src/main/retrieval/board-task-facts.ts",
   "src/main/retrieval/corpora.ts",
@@ -35,10 +37,13 @@ sources = [
   "src/main/retrieval/write-budget.ts",
 ]
 open = [
+  { name = "BackgroundRunAccount", from = "src/main/accounts/account-service.ts" },
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "appendAnswerCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
   { name = "ANSWER_SEARCH_BUDGET", from = "src/main/agent/mcp-http/answer-search-trace.ts" },
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "namesCodeIdentifier", from = "src/main/retrieval/code/code-record.ts" },
   { name = "commitSubjectOf", from = "src/main/retrieval/commit/commit-record.ts" },
   { name = "subjectForAgents", from = "src/main/retrieval/commit/commit-record.ts" },
@@ -72,6 +77,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

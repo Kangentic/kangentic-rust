@@ -4137,6 +4137,7 @@ dependencies = [
 name = "kangentic-search-index"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "indexmap",
  "jiff",
  "kangentic-agent-common",
