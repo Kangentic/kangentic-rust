@@ -15,16 +15,16 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{
-    Number, PlanApproval, Session, Workflow, WorkflowAgentFailure, WorkflowAgentStatus,
-    WorkflowCanvasPosition, WorkflowChangedEvent, WorkflowDeleteFailure, WorkflowDeleteOptions,
-    WorkflowDeleteReport, WorkflowDetail, WorkflowFinishedTakeIn, WorkflowJoinCandidate, WorkflowListEntry,
-    WorkflowPauseReport, WorkflowResumeReport, WorkflowStartReport, WorkflowSummary, WorkflowSupersession,
-    WorkflowTaskInput,
+    Number, PlanApproval, Workflow, WorkflowAgentFailure, WorkflowAgentStatus, WorkflowCanvasPosition,
+    WorkflowChangedEvent, WorkflowDeleteFailure, WorkflowDeleteOptions, WorkflowDeleteReport, WorkflowDetail,
+    WorkflowFinishedTakeIn, WorkflowJoinCandidate, WorkflowListEntry, WorkflowPauseReport,
+    WorkflowResumeReport, WorkflowStartReport, WorkflowSummary, WorkflowSupersession, WorkflowTaskInput,
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::handle::{Latest, handle, state};
+use crate::sessions::SessionReplica;
 use crate::window::{Answer, Toast, ToastTask, ToastVariant, Window};
 use crate::{ById, Rows, Running, Shared};
 
@@ -152,8 +152,6 @@ pub trait WorkflowWindow: Window {
     ) -> Answer<WorkflowAgentStatus>;
     /// `agentPause`
     fn pause_workflow_agent(&self, project_id: &str, workflow_id: &str) -> Answer<()>;
-    /// `upsertSession` of the session store.
-    fn upsert_session(&self, session: Session);
 }
 
 /// The size of a terminal's pane, in cells.
@@ -390,7 +388,7 @@ pub(crate) struct Memory {
 
 handle! {
     /// The workflows, and what can be done with them.
-    Workflows: WorkflowsState, WorkflowsField, WorkflowWindow, Memory
+    Workflows: WorkflowsState, WorkflowsField, WorkflowWindow, Memory, SessionReplica
 }
 
 /// A window's hold on a workflow in `watched_details`. It ends when it is dropped.
@@ -534,7 +532,7 @@ impl Workflows {
 
     fn receive_agent(&self, workflow_id: &str, mut status: WorkflowAgentStatus) {
         if let Some(session) = status.session.take() {
-            self.window().upsert_session(session);
+            self.others().upsert_session(&Shared::new(session));
         }
         self.set(|state| state.apply_agent_status(workflow_id, &status));
     }

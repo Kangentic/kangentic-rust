@@ -134,7 +134,7 @@ export function playOn(parts: Record<string, Part>) {
       if (name in replies) return Promise.resolve(structuredClone(replies[name]));
       return new Promise((resolve, reject) => { waiting.push({ name, resolve, reject }); });
     };
-    setRendererFailureSink((_error, tags) => { log.push(['report', tags.area, tags.op]); });
+    setRendererFailureSink((_error, tags, contexts) => { log.push(['report', tags.area, tags.op, ...Object.values(contexts.session_sync ?? {})]); });
     main.note = (...entry) => { log.push(entry); };
     for (const [name, part] of Object.entries(parts)) {
       part.reset?.();

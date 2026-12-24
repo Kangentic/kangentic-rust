@@ -12,6 +12,7 @@ mod pages;
 mod play;
 mod project_cache;
 mod projects;
+mod sessions;
 mod settings;
 mod small_stores;
 mod stage;

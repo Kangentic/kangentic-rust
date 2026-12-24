@@ -1,6 +1,7 @@
-//! The state behind the screens besides the board and the sessions: `src/renderer/stores/` in the original.
+//! The state behind the screens: `src/renderer/stores/` in the original.
 //!
-//! It has the shape of `ui-stores-board`. A [`Store`] holds a state and tells who listens which fields
+//! `ui-stores-board` has the board, the panels of a task's window and the Command Terminal. This crate has the
+//! rest, in the same shape. A [`Store`] holds a state and tells who listens which fields
 //! changed. A change that touches nothing else is a function of the state, such as
 //! [`agent_drive::AgentDriveState::set_agent_driving`]. An action that calls the main process is a function of
 //! a handle, such as [`mobile::Mobile`], which asks the window through a trait and gives back a [`Running`].
@@ -17,7 +18,6 @@ pub mod accounts;
 pub mod agent_drive;
 pub mod announcements;
 pub mod backlog;
-mod base;
 pub mod config;
 pub mod dictation;
 pub mod features;
@@ -35,6 +35,7 @@ pub mod pr_sign_in;
 pub mod project_cache;
 pub mod projects;
 pub mod session_lifecycle_hooks;
+pub mod sessions;
 pub mod ssh;
 pub mod toasts;
 pub mod updater;
@@ -42,4 +43,8 @@ pub mod usage_dashboard;
 pub mod workflows;
 pub mod workflows_page;
 
-pub use base::{ById, Ids, Rows, Running, Shared, State, Store, Subscription, rows, start, window};
+/// The board. `board-store.ts` only puts its parts together, and [`Board`] has them all.
+pub use kangentic_ui_stores_board::board::{Board, BoardField, BoardState};
+pub use kangentic_ui_stores_board::{
+    ById, Ids, Rows, Running, Shared, State, Store, Subscription, rows, start, window,
+};

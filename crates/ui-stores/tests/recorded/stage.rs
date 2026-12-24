@@ -18,18 +18,19 @@ use kangentic_ui_stores::monitor::{Monitor, MonitorState};
 use kangentic_ui_stores::pop_out::{PopOutState, PopOuts};
 use kangentic_ui_stores::pr_sign_in::{PrSignInState, PrSignIns};
 use kangentic_ui_stores::projects::{Projects, ProjectsState};
+use kangentic_ui_stores::sessions::{SessionNeighbors, SessionReplica, SessionState};
 use kangentic_ui_stores::ssh::{SshHosts, SshState};
 use kangentic_ui_stores::toasts::{Toasts, ToastsState};
 use kangentic_ui_stores::updater::{Updater, UpdaterState};
 use kangentic_ui_stores::usage_dashboard::{UsageDashboard, UsageDashboardState};
 use kangentic_ui_stores::workflows::{DetailWatch, Workflows, WorkflowsState};
 use kangentic_ui_stores::workflows_page::{WorkflowsPage, WorkflowsPageState};
-use kangentic_ui_stores::{Shared, State, Store, Subscription};
+use kangentic_ui_stores::{BoardState, Shared, State, Store, Subscription};
 use serde_json::{Map, Value};
 
 use crate::fake_window::FakeWindow;
 use crate::play::{Arguments, Gave, Shown, fields, read, settings_of};
-use crate::{artifacts, graph, pages, projects, settings, small_stores, workflows};
+use crate::{artifacts, graph, pages, projects, sessions, settings, small_stores, workflows};
 
 /// Lists the stores once: how the stage holds each, and how its changes are written.
 macro_rules! stage {
@@ -134,6 +135,9 @@ stage! {
     local_artifacts "localArtifacts": LocalArtifacts, LocalArtifactsState, ordered(&["byKey", "publishing"]);
     knowledge_graph "knowledgeGraph": KnowledgeGraph, KnowledgeGraphState,
         Shown { ordered: &["scopeSnapshots"], rows: Some(graph::graph_rows), ..Shown::default() };
+    sessions "sessions": SessionReplica, SessionState,
+        Shown { ordered: &["_sessionByTaskId"], rows: Some(sessions::session_rows), ..Shown::default() };
+    board "board": Store<BoardState>, BoardState, ordered(&[]);
 }
 
 /// Puts what a scenario starts with in the fields of a state, by their names in the original.
@@ -165,10 +169,20 @@ impl Stage {
         let projects = Projects::new(Store::default(), window.clone(), config.clone());
         window.projects.replace(Some(projects.clone()));
         let pop_out = PopOuts::new(Store::default(), window.clone());
-        let workflows = Workflows::new(Store::default(), window.clone());
         let reasons = Rc::new(ReasonStarts::default());
         let usage_dashboard = UsageDashboard::new(Store::default(), window.clone(), config.clone());
+        let updater = Updater::new(Store::default(), window.clone());
+        let neighbors = SessionNeighbors {
+            configs: config.clone(),
+            updater: updater.clone(),
+            reasons: reasons.clone(),
+        };
+        let sessions = SessionReplica::new(Store::default(), window.clone(), neighbors);
+        window.sessions.replace(Some(sessions.clone()));
+        let workflows = Workflows::new(Store::default(), window.clone(), sessions.clone());
         let stage = Self {
+            sessions,
+            board: Store::default(),
             backlog: Backlog::new(Store::default(), window.clone()),
             dictation: Store::default(),
             local_artifacts: LocalArtifacts::new(Store::default(), window.clone()),
@@ -193,7 +207,7 @@ impl Stage {
                 started!(start["prSignIn"], PrSignInState; missing_by_url "missingByUrl"),
                 window.clone(),
             ),
-            updater: Updater::new(Store::default(), window.clone()),
+            updater,
             _appearance: config.follow_appearance(),
             config,
             toasts,
@@ -214,6 +228,7 @@ impl Stage {
             .or_else(|| pages::act(self, name, arguments))
             .or_else(|| artifacts::act(self, name, arguments))
             .or_else(|| graph::act(self, name, arguments))
+            .or_else(|| sessions::act(self, name, arguments))
             .unwrap_or_else(|| panic!("no action {name}"))
     }
 }

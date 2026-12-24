@@ -9,6 +9,7 @@ use futures_util::future::{LocalBoxFuture, poll_fn};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
 use kangentic_ui_stores::projects::Projects;
+use kangentic_ui_stores::sessions::{DetailOptions, SessionReplica};
 use kangentic_ui_stores::toasts::{Callback, NewToast, Toasts};
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
 use serde::de::DeserializeOwned;
@@ -35,6 +36,9 @@ pub struct FakeWindow {
     /// Where the toasts of the other stores go, as in the app.
     pub toasts: RefCell<Option<Toasts>>,
     pub projects: RefCell<Option<Projects>>,
+    pub sessions: RefCell<Option<SessionReplica>>,
+    /// The terminals the person chose, or none.
+    pub focus_claims: RefCell<Vec<Option<String>>>,
 }
 
 impl FakeWindow {
@@ -51,6 +55,8 @@ impl FakeWindow {
             next_id: Cell::new(0),
             toasts: RefCell::default(),
             projects: RefCell::default(),
+            sessions: RefCell::default(),
+            focus_claims: RefCell::default(),
         }
     }
 
@@ -210,10 +216,13 @@ impl Window for FakeWindow {
     fn add_toast(&self, toast: Toast) {
         let toasts = self.toasts.borrow().clone().unwrap();
         let on_open = toast.opens.map(|task| {
-            let log = Rc::clone(&self.log);
+            let sessions = self.sessions.borrow().clone().unwrap();
+            let open = self.current_project().unwrap();
             Callback::new(move || {
-                log.borrow_mut()
-                    .push(json!(["open task", task.project_id, task.task_id]));
+                // `openTaskFromNotification` for a task of the open project. Another crate has it.
+                assert_eq!(open.id, task.project_id);
+                sessions.set(|state| state.command_bar_hide_nonce += 1);
+                sessions.set_detail_task_id(Some(&task.task_id), DetailOptions::default());
             })
         });
         toasts.add_toast(NewToast {

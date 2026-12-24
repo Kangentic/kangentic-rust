@@ -5,7 +5,7 @@
 use kangentic_shared_types::LeftoverStopOutcome;
 use serde::{Deserialize, Serialize};
 
-pub use crate::base::open::*;
+pub use kangentic_ui_stores_board::open::*;
 
 /// What the person's Stop, or a check that found the process gone, changed a row to
 /// (`src/renderer/lib/leftover-processes.ts`).

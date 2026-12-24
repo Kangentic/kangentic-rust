@@ -12,6 +12,7 @@ sources = [
     "src/renderer/stores/agent-drive-store.ts",
     "src/renderer/stores/announcements-store.ts",
     "src/renderer/stores/backlog-store.ts",
+    "src/renderer/stores/board-store.ts",
     "src/renderer/stores/config-store.ts",
     "src/renderer/stores/dictation-store.ts",
     "src/renderer/stores/hmr-store-pin.ts",
@@ -26,6 +27,7 @@ sources = [
     "src/renderer/stores/project-cache.ts",
     "src/renderer/stores/project-store.ts",
     "src/renderer/stores/session-lifecycle-hooks.ts",
+    "src/renderer/stores/session-store.ts",
     "src/renderer/stores/ssh-store.ts",
     "src/renderer/stores/toast-store.ts",
     "src/renderer/stores/updater-store.ts",
@@ -41,6 +43,7 @@ open = [
     { name = "describeIpcError", from = "src/renderer/lib/ipc-error.ts" },
     { name = "describePlanStillRefused", from = "src/renderer/lib/account-toasts.ts" },
     { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "mergeRateLimitSnapshot", from = "src/renderer/utils/rate-limit-window.ts" },
     { name = "nextProjectToOpen", from = "src/renderer/utils/next-project.ts" },
     { name = "openTaskFromNotification", from = "src/renderer/utils/open-task-from-notification.ts" },
     { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
@@ -59,6 +62,7 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -2,8 +2,6 @@
 import type { Data, Part, Scenario, Step } from './stage';
 import { opened } from './projects';
 import { main } from './window';
-import { useProjectStore } from '../../../../src/renderer/stores/project-store';
-import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { summaryOf, useWorkflowStore } from '../../../../src/renderer/stores/workflow-store';
 import { useWorkflowsPageStore } from '../../../../src/renderer/stores/workflows-page-store';
 import { workflowsWindowManager } from '../../../../src/renderer/window-manager/store/window-store';
@@ -21,15 +19,7 @@ export const workflowStores: Record<string, Part> = {
       endWatch: (() => { watches.shift()?.(); }) as never,
       summaryOf: ((workflowId: string | null) => summaryOf(useWorkflowStore.getState().entries, workflowId)?.workflow.title ?? null) as never,
     },
-    reset: () => {
-      watches.length = 0;
-      // What the workflows ask of the session store, in the log.
-      useSessionStore.setState({
-        upsertSession: (session) => { main.note('session', session.id); },
-        requestHideCommandBar: () => undefined,
-        setDetailTaskId: (taskId) => { main.note('open task', useProjectStore.getState().currentProject?.id, taskId); },
-      });
-    },
+    reset: () => { watches.length = 0; },
   },
   workflowsPage: {
     store: useWorkflowsPageStore,
@@ -278,7 +268,7 @@ const workflows: Scenario[] = [
       {
         answer: 'workflows.agentResume',
         value: {
-          session: { id: 's1', taskId: 'w1', projectId: 'alpha', pid: null, status: 'running', shell: 'pwsh', cwd: 'C:\\work\\alpha', startedAt: '2026-05-01T08:00:00.000Z', exitCode: null, resuming: false, agentSessionId: null, accountId: null },
+          session: { id: 's1', taskId: 'w1', projectId: 'alpha', pid: null, status: 'running', shell: 'pwsh', cwd: 'C:\\work\\alpha', startedAt: '2026-05-01T08:00:00.000Z', exitCode: null, resuming: false, agentSessionId: null },
           unavailable: '', setupNeeded: true, startsOnRequest: false,
         },
       },

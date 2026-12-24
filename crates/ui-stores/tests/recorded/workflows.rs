@@ -1,7 +1,7 @@
 //! The workflows and the page that lists them.
 
 use kangentic_shared_types::{
-    PlanApproval, Session, Workflow, WorkflowAgentStatus, WorkflowCanvasPosition, WorkflowDeleteOptions,
+    PlanApproval, Workflow, WorkflowAgentStatus, WorkflowCanvasPosition, WorkflowDeleteOptions,
     WorkflowDeleteReport, WorkflowDetail, WorkflowJoinCandidate, WorkflowListEntry, WorkflowPauseReport,
     WorkflowResumeReport, WorkflowStartReport, WorkflowSummary, WorkflowSupersession, WorkflowTaskInput,
 };
@@ -370,10 +370,6 @@ impl WorkflowWindow for FakeWindow {
             "workflows.agentPause",
             vec![json!(project_id), json!(workflow_id)],
         )
-    }
-
-    fn upsert_session(&self, session: Session) {
-        self.log.borrow_mut().push(json!(["session", session.id]));
     }
 }
 

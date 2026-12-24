@@ -2803,6 +2803,7 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-ui-helpers-board",
+ "kangentic-ui-stores-board",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
