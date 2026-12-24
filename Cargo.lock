@@ -4176,6 +4176,7 @@ dependencies = [
  "kangentic-port-fixtures",
  "kangentic-pty-output",
  "kangentic-remote-link",
+ "kangentic-run-guard",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",

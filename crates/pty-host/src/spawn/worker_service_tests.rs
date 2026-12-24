@@ -401,10 +401,8 @@ async fn a_dead_worker_takes_its_work_along_and_a_new_one_starts() {
         assert_eq!(bench.service.live_cli_count(), 0);
 
         drop(bench.service.exec(git()));
-        assert_eq!(
-            (lock(&bench.workers).len(), bench.sent()),
-            (2, vec!["exec".to_owned()])
-        );
+        let workers = lock(&bench.workers).len();
+        assert_eq!((workers, bench.sent()), (2, vec!["exec".to_owned()]));
     })
     .await;
 }

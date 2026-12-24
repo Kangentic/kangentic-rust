@@ -19,6 +19,7 @@ sources = [
   "src/main/pty/host/host-process-tree-probe.ts",
   "src/main/pty/host/host-scheduling-gap.ts",
   "src/main/pty/host/host-spawn-service.ts",
+  "src/main/pty/host/host-transcript-sink.ts",
   "src/main/pty/host/protocol.ts",
   "src/main/pty/host/pty-host-report.ts",
   "src/main/pty/host/pty-host-request-errors.ts",
@@ -26,6 +27,9 @@ sources = [
   "src/main/pty/host/spawn-worker/protocol.ts",
   "src/main/pty/host/spawn-worker/spawn-worker-entry.ts",
   "src/main/pty/host/spawn-worker/spawn-worker-handler.ts",
+  "src/main/pty/host/transcript-worker/protocol.ts",
+  "src/main/pty/host/transcript-worker/transcript-store.ts",
+  "src/main/pty/host/transcript-worker/transcript-worker-entry.ts",
   "src/main/pty/host/worker-spawn-service.ts",
 ]
 open = [
@@ -41,16 +45,19 @@ kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-link = { path = "../remote-link" }
+kangentic-run-guard = { path = "../run-guard" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 regex.workspace = true
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -61,9 +68,7 @@ tracing.workspace = true
 windows = { version = "0.101", features = ["Win32_Networking_WinSock", "Win32_System_IO"] }
 
 [dev-dependencies]
-kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
-rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }

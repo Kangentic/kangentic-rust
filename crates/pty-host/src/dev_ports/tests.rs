@@ -88,20 +88,15 @@ fn listen(address: impl Into<IpAddr>) -> std::io::Result<(TcpListener, u16)> {
     Ok((listener, port))
 }
 
-/// Every address a server may listen on. A computer with no IPv6 has only the first two.
-fn listeners() -> Vec<(TcpListener, u16)> {
-    let mut all = vec![
-        listen(Ipv4Addr::LOCALHOST).unwrap(),
-        listen(Ipv4Addr::UNSPECIFIED).unwrap(),
-    ];
+/// Both loopback addresses. A computer with no IPv6 has only the first.
+fn loopback_listeners() -> Vec<(TcpListener, u16)> {
+    let mut all = vec![listen(Ipv4Addr::LOCALHOST).unwrap()];
     all.extend(listen(Ipv6Addr::LOCALHOST));
-    all.extend(listen(Ipv6Addr::UNSPECIFIED));
     all
 }
 
-#[tokio::test]
-async fn a_port_is_used_whatever_address_its_server_listens_on_and_free_once_it_stops() {
-    for (listener, port) in listeners() {
+async fn assert_used_until_it_stops(listeners: Vec<(TcpListener, u16)>) {
+    for (listener, port) in listeners {
         let address = listener.local_addr().unwrap();
         assert!(!LoopbackProbe.is_free(port).await, "{address} is listening");
         drop(listener);
@@ -110,9 +105,22 @@ async fn a_port_is_used_whatever_address_its_server_listens_on_and_free_once_it_
 }
 
 #[tokio::test]
+async fn a_port_is_used_on_either_loopback_address_and_free_once_its_server_stops() {
+    assert_used_until_it_stops(loopback_listeners()).await;
+}
+
+#[tokio::test]
+#[ignore = "needs the VM: Windows opens a firewall prompt for a program that listens on every address"]
+async fn a_port_is_used_by_a_server_that_listens_on_every_address() {
+    let mut all = vec![listen(Ipv4Addr::UNSPECIFIED).unwrap()];
+    all.extend(listen(Ipv6Addr::UNSPECIFIED));
+    assert_used_until_it_stops(all).await;
+}
+
+#[tokio::test]
 async fn a_port_another_program_holds_is_never_handed_out() {
     let ledger = Ledger::new();
-    for (_listener, port) in listeners() {
+    for (_listener, port) in loopback_listeners() {
         let request = DevPortRequest {
             project_id: "proj-1",
             task_id: "task-1",

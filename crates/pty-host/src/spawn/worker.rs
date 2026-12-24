@@ -4,21 +4,19 @@
 
 use std::io;
 use std::sync::Arc;
-use std::thread;
 
 use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_agent_common::process::CliStopMode;
 use kangentic_agent_common::shared::child_tree_stop::Unpin;
-use tokio::runtime::{Builder, Runtime};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
-use tokio::task::LocalSet;
 
 use super::cli_runs::{CliRuns, PinRun};
 use super::exec::run_host_exec;
 use super::starter::ProgramStarter;
 use crate::handled_errors::EmitEvent;
 use crate::protocol::{CliSpawnParams, ExecAnswer, ExecRequest, HostEvent};
+use crate::worker_thread::start_thread;
 
 /// `ToSpawnWorkerMessage`. A request whose worker is gone loses its answer, and whoever asked sees that.
 pub enum ToWorker {
@@ -127,17 +125,6 @@ impl WorkerHandler {
     }
 }
 
-/// Lets go of the runtime without a wait. A read of the output of a program that still runs would hold it.
-struct Ending(Option<Runtime>);
-
-impl Drop for Ending {
-    fn drop(&mut self) {
-        if let Some(runtime) = self.0.take() {
-            runtime.shutdown_background();
-        }
-    }
-}
-
 /// `spawn-worker-entry.ts`: a worker on a thread of its own. `news` closes when the thread ends, however it
 /// ends.
 ///
@@ -157,27 +144,12 @@ pub fn start_worker(
     }
 
     let (messages, mut waiting) = unbounded_channel();
-    let run = move || {
-        let runtime = match Builder::new_current_thread().enable_all().build() {
-            Ok(runtime) => Ending(Some(runtime)),
-            Err(error) => {
-                tracing::warn!("[pty-host] the spawn worker failed: {error}");
-                return;
-            }
-        };
-        let tasks = LocalSet::new();
-        if let Some(runtime) = &runtime.0 {
-            tasks.block_on(runtime, async {
-                let handler = WorkerHandler::new(news, starter);
-                while let Some(message) = waiting.recv().await {
-                    handler.handle(message);
-                }
-            });
+    start_thread("spawn worker", move || async move {
+        let handler = WorkerHandler::new(news, starter);
+        while let Some(message) = waiting.recv().await {
+            handler.handle(message);
         }
-    };
-    thread::Builder::new()
-        .name("pty-host-spawn-worker".to_owned())
-        .spawn(run)?;
+    })?;
     Ok(Box::new(ThreadWorker(messages)))
 }
 

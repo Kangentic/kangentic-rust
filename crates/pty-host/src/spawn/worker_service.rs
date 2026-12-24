@@ -16,7 +16,6 @@ use kangentic_agent_common::shared::child_tree_stop::{ChildTrees, Unpin};
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::{LagMonitor, SpanRelay};
 use kangentic_remote_link::error::RemoteError;
-use kangentic_shared_domain::js;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::{oneshot, watch};
 use tokio::task::AbortHandle;
@@ -28,6 +27,7 @@ use super::starter::ProgramStarter;
 use super::worker::{FromWorker, SpawnWorker, ToWorker, start_worker};
 use crate::handled_errors::{EmitEvent, HostHandledErrors};
 use crate::protocol::{CliSpawnParams, ExecAnswer, ExecRequest, HandledErrorCode, HostEvent};
+use crate::worker_thread::named_spans;
 
 /// After this many deaths of the worker, programs start on the terminal thread.
 pub const MAX_WORKER_CRASHES: u32 = 3;
@@ -123,7 +123,11 @@ impl WorkerSpawnService {
             pin_run,
             start_worker: Box::new(move |news| {
                 let monitor = Arc::new(LagMonitor::new(Arc::new(SystemMeasuringClock::default())));
-                monitor.relay_slow_sync_spans(on_slow_span.clone().map(named_for_the_worker));
+                monitor.relay_slow_sync_spans(
+                    on_slow_span
+                        .clone()
+                        .map(|relay| named_spans("spawn-worker", relay)),
+                );
                 start_worker(
                     ProgramStarter {
                         monitor,
@@ -164,19 +168,6 @@ impl WorkerSpawnService {
 }
 
 type Answered<T> = LocalBoxFuture<'static, Option<T>>;
-
-fn named_for_the_worker(relay: SpanRelay) -> SpanRelay {
-    Arc::new(move |label, ms| relay(&format!("spawn-worker:{label}"), js::round(ms)))
-}
-
-/// `relayWorkerSpan(relay)`: also counts the span in the host's own report, as one of another thread.
-#[must_use]
-pub fn relay_worker_span(monitor: Arc<LagMonitor>, relay: SpanRelay) -> SpanRelay {
-    Arc::new(move |label, ms| {
-        monitor.record_relayed_sync_span(label, ms);
-        relay(label, ms);
-    })
-}
 
 impl SpawnService for WorkerSpawnService {
     fn exec(&self, request: ExecRequest) -> LocalBoxFuture<'static, ExecAnswer> {
