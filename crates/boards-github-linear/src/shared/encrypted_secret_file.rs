@@ -157,6 +157,17 @@ impl EncryptedSecretFile {
         .map_err(|error| BoardError::Other(error.to_string()))
     }
 
+    /// Deletes the file.
+    pub(crate) async fn remove(&self) -> Result<(), BoardError> {
+        let file = self.clone();
+        blocking(move || {
+            let _writing = lock(&file.writing);
+            file.files.remove(&file.names.path)
+        })
+        .await?
+        .map_err(|error| BoardError::Other(error.to_string()))
+    }
+
     fn stored_ciphertext(&self) -> Result<Option<String>, BoardError> {
         if !self.files.exists(&self.names.path) {
             return Ok(None);

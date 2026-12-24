@@ -16,6 +16,7 @@ pub mod rate_limit;
 pub mod reports;
 pub mod sealed_token;
 pub mod secrets;
+pub mod service_parts;
 pub mod sign_in_renewal;
 pub mod site_credential_store;
 pub mod source_store;

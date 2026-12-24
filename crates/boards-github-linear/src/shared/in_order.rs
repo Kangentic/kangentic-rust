@@ -52,7 +52,7 @@ pub(crate) async fn blocking<T: Send + 'static>(
         .map_err(|error| unfinished(&error))
 }
 
-fn unfinished(error: &tokio::task::JoinError) -> BoardError {
+pub(crate) fn unfinished(error: &tokio::task::JoinError) -> BoardError {
     BoardError::Other(format!("the work did not finish: {error}"))
 }
 

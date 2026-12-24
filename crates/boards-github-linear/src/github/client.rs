@@ -12,6 +12,7 @@ use tokio::sync::OnceCell;
 use url::form_urlencoded;
 
 use super::failures::{self, NOT_INSTALLED, OUTPUT_UNREADABLE};
+use crate::answer::{parse_json, text};
 use crate::error::BoardError;
 use crate::js::{parse_date, to_iso_string, trim};
 use crate::outside::{Clock, CommandOutput, CommandRequest, Commands, Http};
@@ -176,10 +177,6 @@ pub(super) struct GitHubProjectItem {
     assignee: Option<String>,
     created_at: Option<String>,
     updated_at: Option<String>,
-}
-
-fn text(value: &Value) -> String {
-    value.as_str().unwrap_or_default().to_owned()
 }
 
 fn texts(value: &Value) -> Vec<String> {
@@ -581,8 +578,4 @@ impl GitHubClient {
 
 fn not_installed() -> String {
     text!("gh CLI not found. Install it from https://cli.github.com").show()
-}
-
-pub(super) fn parse_json(output: &str) -> Result<Value, BoardError> {
-    serde_json::from_str(output).map_err(|error| BoardError::unreadable_json(&error))
 }

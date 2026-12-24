@@ -9,8 +9,9 @@ use indexmap::IndexSet;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::client::{COMMAND_TIMEOUT, GhPlace, GhRun, GitHubClient, PR_MAX_BUFFER, parse_json};
+use super::client::{COMMAND_TIMEOUT, GhPlace, GhRun, GitHubClient, PR_MAX_BUFFER};
 use super::failures;
+use crate::answer::parse_json;
 use crate::error::BoardError;
 use crate::js::{encode_uri_component, trim};
 use crate::shared::unclassified_defect::{PrLookupCaller, PrReadRun, start_pr_read_run};
