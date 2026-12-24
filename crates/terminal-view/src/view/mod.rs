@@ -23,6 +23,7 @@ use crate::find::Mark;
 use crate::input::Platform;
 use crate::input::compose::{Composition, Later};
 use crate::input::mouse::{Reporter, WheelLines};
+use crate::input::touch::Touches;
 use crate::links::{Ask, Hover, Link};
 use crate::model::color_code::ColorRequest;
 use crate::model::{Content, CursorStyle, Dirty, Event, MouseProtocol, Terminal};
@@ -97,6 +98,8 @@ pub enum Effect {
     Stop(Timer),
     /// Call [`View::frame`] with the next frame.
     Draw,
+    /// Call [`View::glide`] with the next frame.
+    Glide,
 }
 
 /// What the browser may still do with an event.
@@ -174,6 +177,8 @@ pub struct View {
 
     reporter: Reporter,
     wheel: WheelLines,
+    touches: Touches,
+    /// Pixels a finger moved that make no whole line yet.
     touch: f64,
     reports_up: bool,
     reports_drag: bool,
@@ -229,6 +234,7 @@ impl View {
             is_box_cursor: false,
             reporter: Reporter::default(),
             wheel: WheelLines::default(),
+            touches: Touches::default(),
             touch: 0.0,
             reports_up: false,
             reports_drag: false,

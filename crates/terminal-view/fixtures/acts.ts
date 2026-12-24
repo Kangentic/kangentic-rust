@@ -121,6 +121,25 @@ export function randomView(seed: number, length: number): ViewCase {
     for (let turns = 1 + random(3); turns > 0; turns -= 1) acts.push({ wheel: pick([-100, -100, 100, 100, -4, 7, 0]), mode: pick([0, 0, 0, 0, 1]), at: place(), held });
   };
 
+  const swipe = (): void => {
+    const isOutside = random(8) === 0;
+    const finger = (fingers: 'touchstart' | 'touchmove' | 'touchend', ...at: [number, number, number][]): void => { acts.push({ fingers, at, outside: isOutside }); };
+    const [x, start] = place();
+    let y = start;
+    const second = random(4) === 0;
+    finger('touchstart', [0, x, y]);
+    if (second) finger('touchstart', [0, x, y], [1, x + 5, y]);
+    for (let moves = 1 + random(6); moves > 0; moves -= 1) {
+      acts.push({ wait: pick([8, 16, 16, 60]) });
+      y += pick([-45, -20, 12, 30, 30]);
+      finger('touchmove', [0, x, y]);
+    }
+    if (second) finger('touchend', [1, x + 5, start]);
+    if (random(6) === 0) acts.push({ wait: 700 });
+    finger('touchend', [0, x, y]);
+    acts.push({ wait: pick([16, 50, 400]) });
+  };
+
   acts.push({ write: text() });
   while (acts.length < length) {
     time += 40;
@@ -143,7 +162,7 @@ export function randomView(seed: number, length: number): ViewCase {
       case 21: acts.push(pick<Act>([{ call: 'selectAll' }, { call: 'clearSelection' }, { call: 'scrollToBottom' }, { call: 'reset' }, { scroll: random(9) - 5 }, { scroll: -2 }, { select: [random(size[0]), random(6), random(30)] }])); break;
       case 22: for (let times = 1 + random(3), term = pick(TERMS), older = random(2) === 0; times > 0; times -= 1) acts.push({ find: term, older }); break;
       case 23: case 24: hover(); break;
-      default: if (random(2) === 0) bar(); else acts.push({ touch: 0, at: place() }, { touch: pick([-45, 30, 12]), at: place() }, { touch: pick([-45, 30, 12]), at: place() });
+      default: if (random(2) === 0) bar(); else swipe();
     }
   }
   return [size, scrollback, acts];
@@ -156,6 +175,7 @@ const move = (x: number, y: number, more: object = {}): Act => ({ ...down(x, y),
 const hoverAt = (x: number, y: number): Act => move(x, y, { buttons: 0 });
 const up = (x: number, y: number, more: object = {}): Act => ({ ...down(x, y), mouse: 'mouseup', buttons: 0, time: 900, ...more }) as Act;
 const press = (name: string, number: number, held = '', code = name): Act => ({ key: 'keydown', name, code, number, held });
+const finger = (fingers: 'touchstart' | 'touchmove' | 'touchend', y: number): Act => ({ fingers, at: [[0, 5, y]], outside: false }) as Act;
 const FIVE = '1\r\n2\r\n3\r\n4\r\n5';
 
 export const VIEW_HABITS: Record<string, ViewCase> = {
@@ -187,7 +207,10 @@ export const VIEW_HABITS: Record<string, ViewCase> = {
   'reading up while output comes': [[6, 3], 4, [{ write: FIVE }, { scroll: -1 }, { write: '\r\n6' }, { wait: 20 }, { write: '\r\n7\r\n8\r\n9' }, { wait: 20 }]],
   'the scrollbar jumps and drags': [[6, 4], 40, [{ write: Array.from({ length: 30 }, (_, line) => line).join('\r\n') }, { over: true }, { wait: 5 }, { bar: 'pointerdown', at: [5, 10], button: 0 }, { bar: 'pointermove', at: [5, 40], button: 0 }, { bar: 'pointermove', at: [200, 45], button: 0 }, { over: false }, { bar: 'pointerup', at: [5, 40], button: 0 }]],
   'the scrollbar goes away': [[6, 3], 20, [{ write: FIVE }, { wait: 20 }, { wait: 490 }, { over: true }, { wait: 5 }, { wait: 900 }, { over: false }]],
-  'touch scrolls': [[6, 3], 20, [{ write: `${FIVE}\r\n6\r\n7` }, { touch: 0, at: [5, 5] }, { touch: 45, at: [5, 50] }, { write: `${CSI}?1049h` }, { touch: 25, at: [5, 50] }, { touch: 20, at: [5, 50] }]],
+  'touch scrolls': [[6, 3], 20, [{ write: `${FIVE}\r\n6\r\n7` }, finger('touchstart', 5), { wait: 20 }, finger('touchmove', 25), finger('touchend', 25), { write: `${CSI}?1049h` }, finger('touchstart', 5), { wait: 20 }, finger('touchmove', 30), { wait: 20 }, finger('touchmove', 50), finger('touchend', 50)]],
+  'a flick glides until it is slow': [[6, 3], 400, [{ write: Array.from({ length: 300 }, (_, line) => line).join('\r\n') }, finger('touchstart', 5), ...[25, 45, 65, 85, 105].flatMap((y) => [{ wait: 16 }, finger('touchmove', y)]), finger('touchend', 105), { wait: 16 }, { wait: 16 }, { wait: 100 }, { wait: 1000 }]],
+  'a finger stops a glide': [[6, 3], 400, [{ write: Array.from({ length: 300 }, (_, line) => line).join('\r\n') }, finger('touchstart', 5), { wait: 16 }, finger('touchmove', 65), finger('touchend', 65), { wait: 16 }, { ...finger('touchstart', 65), outside: true }, { wait: 100 }, { ...finger('touchend', 65), outside: true }]],
+  'a glide tells a program nothing': [[6, 3], 20, [{ write: `${CSI}?1000h${CSI}?1006h` }, finger('touchstart', 5), { wait: 16 }, finger('touchmove', 65), finger('touchend', 65), { wait: 200 }]],
   'paste': [[12, 3], 5, [{ paste: 'a\r\nb\nc' }, { write: `${CSI}?2004h` }, { paste: `a${ESC}[201~b` }]],
   'focus reports': [[12, 3], 5, [{ focus: true }, { write: `${CSI}?1004h` }, { focus: false }, { focus: true }]],
   'an input method': [[12, 3], 5, [press('Process', 229, '', 'KeyA'), { compose: 'compositionstart', text: '' }, { compose: 'compositionupdate', text: 'か' }, { box: ['か', 1, 1] }, { wait: 5 }, { compose: 'compositionupdate', text: '会' }, { box: ['会', 1, 1] }, { wait: 5 }, { compose: 'compositionend', text: '会' }, { insert: '会', composed: true }, { wait: 5 }]],

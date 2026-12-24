@@ -12,6 +12,7 @@ use kangentic_port_fixtures::{Case, load};
 use kangentic_terminal_view::input::compose::TextBox;
 use kangentic_terminal_view::input::keys::{Action, Key, press};
 use kangentic_terminal_view::input::mouse::{Wheel, WheelUnit};
+use kangentic_terminal_view::input::touch::Touch;
 use kangentic_terminal_view::input::{Held, Platform};
 use kangentic_terminal_view::links::Link;
 use kangentic_terminal_view::model::{Options, Terminal};
@@ -41,6 +42,7 @@ enum Job {
     Timer(Timer, Option<u64>),
     Write(String),
     Frame,
+    Glide,
 }
 
 /// From column and line to column and line, and the text.
@@ -157,6 +159,7 @@ impl Page {
                     self.view.run(&timer, &self.text_box);
                 }
                 Job::Write(text) => self.view.write(&text),
+                Job::Glide => self.view.glide(self.now as f64),
                 Job::Frame => {
                     self.view.frame();
                 }
@@ -228,6 +231,11 @@ impl Page {
                 }
                 Effect::Stop(timer) => self.stop(&timer),
                 Effect::Draw => self.queue(FRAME - self.now % FRAME, Job::Frame),
+                Effect::Glide => {
+                    if !self.jobs.iter().any(|(_, _, job)| matches!(job, Job::Glide)) {
+                        self.queue(FRAME - self.now % FRAME, Job::Glide);
+                    }
+                }
                 Effect::Bell
                 | Effect::Title(_)
                 | Effect::Clipboard(_)
@@ -345,10 +353,26 @@ impl Page {
                     _ => self.view.release_bar(),
                 }
             }
-            "touch" if value == 0 => self.view.touch_start(),
-            "touch" => {
-                let (x, y) = place(&step["at"]);
-                self.view.touch_move(number(value), x, y);
+            "fingers" => {
+                let touches: Vec<Touch> = step["at"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|at| Touch {
+                        id: whole(&at[0]),
+                        x: number(&at[1]),
+                        y: number(&at[2]),
+                    })
+                    .collect();
+                let time = self.now as f64;
+                return match value.as_str().unwrap() {
+                    "touchstart" => self.view.touch_start(&touches, time, step["outside"] == false),
+                    "touchmove" => self.view.touch_move(&touches, time),
+                    _ => {
+                        let ids: Vec<i32> = touches.iter().map(|touch| touch.id).collect();
+                        self.view.touch_end(&ids, time)
+                    }
+                };
             }
             "paste" => {
                 self.view.paste(value.as_str().unwrap());

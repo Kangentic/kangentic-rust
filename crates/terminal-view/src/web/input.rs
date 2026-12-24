@@ -6,18 +6,19 @@
 
 use std::rc::Rc;
 
-use js_sys::Reflect;
+use js_sys::{Date, Reflect};
 use wasm_bindgen::JsCast;
 use web_sys::{
     ClipboardEvent, CompositionEvent, EventTarget, HtmlElement, InputEvent, KeyboardEvent, Node,
-    PointerEvent, WheelEvent,
+    PointerEvent, TouchEvent, TouchList, WheelEvent,
 };
 
 use super::Error;
 use super::listen::{Listener, Order};
-use super::terminal::{Clock, Inner};
+use super::terminal::{Clock, Inner, window_of};
 use crate::input::keys::Key;
 use crate::input::mouse::{Wheel, WheelUnit};
+use crate::input::touch::Touch;
 use crate::input::{Held, Platform};
 use crate::view::{MouseEvent, Outcome};
 
@@ -457,7 +458,60 @@ impl Inner {
         Ok(vec![down, moved, up])
     }
 
+    /// The whole page's, because a finger anywhere stops a glide.
     fn touch_listeners(&self) -> Result<Vec<Listener>, Error> {
-        Ok(Vec::new())
+        let window = window_of(&self.document)?;
+        let has_touch = Reflect::has(&window, &"ontouchstart".into()).unwrap_or(false);
+        if !has_touch && window.navigator().max_touch_points() <= 0 {
+            return Ok(Vec::new());
+        }
+        let start = self.on(
+            &self.document,
+            "touchstart",
+            Order::Holding,
+            |inner, event: &TouchEvent| {
+                let touches = inner.touches(&event.target_touches());
+                let is_on_text = is_inside(&inner.elements.screen, event);
+                let outcome = inner.act(|view| view.touch_start(&touches, Date::now(), is_on_text));
+                apply(event, outcome);
+            },
+        )?;
+        let moved = self.on(
+            &self.document,
+            "touchmove",
+            Order::Holding,
+            |inner, event: &TouchEvent| {
+                let touches = inner.touches(&event.changed_touches());
+                let outcome = inner.act(|view| view.touch_move(&touches, Date::now()));
+                apply(event, outcome);
+            },
+        )?;
+        let end = self.on(
+            &self.document,
+            "touchend",
+            Order::Usual,
+            |inner, event: &TouchEvent| {
+                let ids: Vec<i32> = inner
+                    .touches(&event.changed_touches())
+                    .iter()
+                    .map(|touch| touch.id)
+                    .collect();
+                let outcome = inner.act(|view| view.touch_end(&ids, Date::now()));
+                apply(event, outcome);
+            },
+        )?;
+        Ok(vec![start, moved, end])
+    }
+
+    fn touches(&self, list: &TouchList) -> Vec<Touch> {
+        let bounds = self.elements.screen.get_bounding_client_rect();
+        (0..list.length())
+            .filter_map(|index| list.item(index))
+            .map(|touch| Touch {
+                id: touch.identifier(),
+                x: f64::from(touch.client_x()) - bounds.left(),
+                y: f64::from(touch.client_y()) - bounds.top(),
+            })
+            .collect()
     }
 }

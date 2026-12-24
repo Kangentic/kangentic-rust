@@ -4,6 +4,7 @@ pub mod compose;
 pub mod keys;
 pub mod mouse;
 pub mod move_cursor;
+pub mod touch;
 
 /// The system the page runs on. A few keys and clicks differ between them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

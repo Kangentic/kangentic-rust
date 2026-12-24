@@ -2,6 +2,7 @@
 
 use super::{Effect, Outcome, Timer, View};
 use crate::input::mouse::{Button, Encoded, FAST_SCROLL, MouseAction, Report, Wheel};
+use crate::input::touch::Touch;
 use crate::input::{Held, Platform, move_cursor};
 use crate::scroll::round;
 use crate::select::Point;
@@ -379,12 +380,55 @@ impl View {
         true
     }
 
-    pub const fn touch_start(&mut self) {
+    /// Fingers went down together. `time` is in milliseconds, and the same clock for every call.
+    pub fn touch_start(&mut self, touches: &[Touch], time: f64, is_on_text: bool) -> Outcome {
+        self.touches.stop_glide();
+        for touch in touches {
+            self.touches.start(*touch, time, is_on_text);
+        }
+        if !is_on_text || touches.is_empty() {
+            return Outcome::LEFT;
+        }
         self.touch = 0.0;
+        Outcome::TAKEN
     }
 
-    /// A finger moved over the terminal by `distance` pixels down.
-    pub fn touch_move(&mut self, distance: f64, x: f64, y: f64) {
+    pub fn touch_move(&mut self, touches: &[Touch], time: f64) -> Outcome {
+        let mut outcome = Outcome::LEFT;
+        for touch in touches {
+            if let Some(distance) = self.touches.follow(*touch, time) {
+                self.scroll_by_touch(distance, Some((touch.x, touch.y)));
+                outcome = Outcome::TAKEN;
+            }
+        }
+        outcome
+    }
+
+    /// Fingers went up together. After a flick the content glides on.
+    pub fn touch_end(&mut self, ids: &[i32], time: f64) -> Outcome {
+        let was_on_text = self.touches.end(ids, time);
+        if self.touches.is_gliding() {
+            self.effects.push(Effect::Glide);
+        }
+        if was_on_text {
+            Outcome::TAKEN
+        } else {
+            Outcome::LEFT
+        }
+    }
+
+    /// Moves the content on after a flick.
+    pub fn glide(&mut self, time: f64) {
+        if let Some(distance) = self.touches.glide(time) {
+            self.scroll_by_touch(distance, None);
+            if self.touches.is_gliding() {
+                self.effects.push(Effect::Glide);
+            }
+        }
+    }
+
+    /// `at` is none in a glide. A program that reads the wheel then hears nothing, as in xterm.
+    fn scroll_by_touch(&mut self, distance: f64, at: Option<(f64, f64)>) {
         let is_wheel = self.content().mouse().0.wants_wheel();
         if !is_wheel && self.content().buffer().has_scrollback() {
             self.move_to(self.position.top - distance);
@@ -398,12 +442,12 @@ impl View {
         self.touch -= lines * self.cell_height;
         let is_up = lines < 0.0;
         for _ in 0..lines.abs() as u32 {
-            if is_wheel {
-                let action = if is_up { MouseAction::Up } else { MouseAction::Down };
-                self.report(x, y, Button::Wheel, action, Held::default());
-            } else {
+            if !is_wheel {
                 let key = self.arrow_key(is_up);
                 self.send(key);
+            } else if let Some((x, y)) = at {
+                let action = if is_up { MouseAction::Up } else { MouseAction::Down };
+                self.report(x, y, Button::Wheel, action, Held::default());
             }
         }
     }

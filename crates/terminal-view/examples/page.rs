@@ -7,7 +7,8 @@
 use std::sync::LazyLock;
 
 use js_sys::Function;
-use kangentic_terminal_view::draw::scene::CursorShape;
+use kangentic_terminal_view::draw::color::Color;
+use kangentic_terminal_view::draw::scene::{CursorShape, FindColors};
 use kangentic_terminal_view::input::Platform;
 use kangentic_terminal_view::web::{Error, Event, Options, Terminal};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -55,6 +56,11 @@ impl Shown {
             cursor_blink: true,
             unfocused_cursor: CursorShape::None,
             scrollback: 5000,
+            find_colors: Some(FindColors {
+                found: Color(0x5A4F_1DFF),
+                current: Color(0x8C7A_2BFF),
+                current_edge: Color(0xD9B8_3FFF),
+            }),
             ..Options::default()
         };
         let handler = move |terminal: &Terminal, event: Event| match event {
@@ -104,6 +110,13 @@ impl Shown {
         Ok(self.0.configure(|options| {
             options.font_family = family;
             options.font_size = size;
+        })?)
+    }
+
+    pub fn set_spacing(&self, line_height: f64, letter_spacing: f64) -> Result<(), JsError> {
+        Ok(self.0.configure(|options| {
+            options.line_height = line_height;
+            options.letter_spacing = letter_spacing;
         })?)
     }
 

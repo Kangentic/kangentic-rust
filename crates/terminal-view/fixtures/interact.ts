@@ -23,7 +23,7 @@ export type Act =
   | { menu: [number, number] }
   | { over: boolean }
   | { bar: 'pointerdown' | 'pointermove' | 'pointerup'; at: [number, number]; button: number }
-  | { touch: number; at: [number, number] }
+  | { fingers: 'touchstart' | 'touchmove' | 'touchend'; at: [id: number, x: number, y: number][]; outside: boolean }
   | { paste: string }
   | { focus: boolean }
   | { call: 'selectAll' | 'clearSelection' | 'scrollToBottom' | 'reset' }
@@ -67,6 +67,7 @@ export function interact(size: [number, number], scrollback: number, acts: Act[]
   const core = (terminal as unknown as { _core: OriginalCore })._core;
   const search = new SearchAddon({ highlightLimit: 20 });
   terminal.loadAddon(search);
+  const outside = page.createElement('div');
   let log: string[] = [];
   let hasMovedLines = false;
   terminal.onData((data) => { log.push(`data ${data}`); });
@@ -125,9 +126,11 @@ export function interact(size: [number, number], scrollback: number, acts: Act[]
       const [top, height] = [slider.domNode.style.top, slider.domNode.style.height].map((side) => Number.parseInt(String(side), 10));
       const target = step.bar !== 'pointerdown' ? page : pageY >= top && pageY <= top + height ? slider.domNode : track.domNode;
       return outcome(dispatch(target, step.bar, { pageX, pageY, offsetX: pageX, offsetY: pageY, button: step.button, buttons: 1, pointerId: 1 }));
-    } else if ('touch' in step) {
-      const [clientX, clientY] = step.at;
-      dispatch(core.screenElement, `-xterm-gesture${step.touch === 0 ? 'start' : 'change'}`, { clientX, clientY, translationY: step.touch });
+    } else if ('fingers' in step) {
+      const target = step.outside ? outside : core.screenElement;
+      const touches = step.at.map(([identifier, x, y]) => ({ identifier, target, clientX: x, clientY: y, pageX: x, pageY: y }));
+      const list = { length: touches.length, item: (index: number) => touches[index] };
+      return outcome(dispatch(target, step.fingers, { touches: list, targetTouches: list, changedTouches: list }));
     } else if ('paste' in step) return outcome(dispatch(core.textarea, 'paste', { clipboardData: { getData: () => step.paste } }));
     else if ('focus' in step) core.textarea[step.focus ? 'focus' : 'blur']();
     else if ('call' in step) terminal[step.call]();

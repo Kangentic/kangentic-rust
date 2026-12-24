@@ -43,6 +43,9 @@ impl Inner {
         if self.is_closed.get() {
             return;
         }
+        if self.glides.take() {
+            self.act(|view| view.glide(js_sys::Date::now()));
+        }
         let mut rows = self.view.borrow_mut().frame();
         self.follow_effects();
         if !self.is_hidden.get() && self.draws_cursor.take() {

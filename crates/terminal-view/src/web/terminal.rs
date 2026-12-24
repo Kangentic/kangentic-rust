@@ -244,6 +244,7 @@ pub(super) struct Inner {
     pub clocks: RefCell<Vec<Running>>,
     pub is_frame_asked: Cell<bool>,
     pub draws_cursor: Cell<bool>,
+    pub glides: Cell<bool>,
     pub moves_text_box: Cell<bool>,
     pub on_frame: OnceCell<Closure<dyn FnMut()>>,
     pub listeners: RefCell<Vec<Listener>>,
@@ -341,6 +342,7 @@ impl Terminal {
             clocks: RefCell::default(),
             is_frame_asked: Cell::new(false),
             draws_cursor: Cell::new(false),
+            glides: Cell::new(false),
             moves_text_box: Cell::new(true),
             on_frame: OnceCell::new(),
             listeners: RefCell::default(),
@@ -740,6 +742,10 @@ impl Inner {
             } => self.start(Clock::View(timer), milliseconds as i32, repeats),
             Effect::Stop(timer) => self.stop(&Clock::View(timer)),
             Effect::Draw => self.ask_frame(),
+            Effect::Glide => {
+                self.glides.set(true);
+                self.ask_frame();
+            }
         }
     }
 

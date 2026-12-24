@@ -79,6 +79,11 @@ export class PageElement extends EventSource {
   }
   setAttribute(): void {}
   removeAttribute(): void {}
+  contains(other: PageElement): boolean {
+    for (let at: PageElement | null = other; at; at = at.parentNode) if (at === this) return true;
+    return false;
+  }
+  dispatchEvent(event: { type: string }): void { dispatch(this, event.type, event); }
   getAttribute(): null { return null; }
   getBoundingClientRect(): object { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
   select(): void { this.selectionStart = 0; this.selectionEnd = this.value.length; }
@@ -162,6 +167,7 @@ export function wait(milliseconds: number): void {
 const FRAME = 16;
 const pageWindow = Object.assign(new EventSource(), {
   devicePixelRatio: 1,
+  ontouchstart: null,
   ResizeObserver: class { observe(): void {} disconnect(): void {} },
   setTimeout: (run: () => void, delay?: number) => start(run, delay),
   clearTimeout: stop,
@@ -179,14 +185,21 @@ export const page = Object.assign(new EventSource(), {
   createElement: (tag: string) => new PageElement(tag),
   createDocumentFragment: () => new PageElement('#fragment'),
   hasFocus: () => true,
+  createEvent: () => {
+    const event = { type: '', initEvent: (type: string) => { event.type = type; } };
+    return event;
+  },
 });
 
 /** Forgets the timers and the focus of the case before. */
 export function clearPage(): void {
+  // A glide that is cut off would leave the original waiting for a frame that never comes.
+  wait(3000);
   timers = [];
   now = 0;
   page.activeElement = null;
-  page.listeners = [];
+  // The original listens for fingers once for every terminal there will be.
+  page.listeners = page.listeners.filter(({ type }) => type.startsWith('touch'));
   pageWindow.listeners = [];
 }
 
@@ -196,6 +209,7 @@ Object.assign(globalThis, {
   ...pageWindow,
   window: pageWindow,
   document: page,
+  Node: PageElement,
   Element: PageElement,
   HTMLElement: PageElement,
   Document: class {},
@@ -206,3 +220,4 @@ Object.defineProperty(globalThis, 'navigator', {
   value: { userAgent: 'Mozilla/5.0 (Page) AppleWebKit/537.36 Chrome/144.0.0.0 Safari/537.36', platform: SYSTEMS[process.platform], language: 'en-US' },
   configurable: true,
 });
+Date.now = clock;
