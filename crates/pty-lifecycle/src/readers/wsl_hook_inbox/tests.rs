@@ -172,6 +172,41 @@ fn an_event_is_taken_in_once() {
     assert_eq!(appended.filter(|entry| *entry == json!(["appended"])).count(), 1);
 }
 
+#[test]
+fn an_event_read_when_the_inbox_closes_is_left_there() {
+    let story = Story::new();
+    story.publish(PUBLISHED, "K1\nsession_end\n\n{}");
+    story.inbox.start();
+    story.main.tasks.run_tasks();
+    assert!(story.main.tasks.run_job());
+    assert!(story.main.tasks.run_job_only());
+    story.inbox.close();
+    story.main.settle();
+    assert!(!story.log.take().contains(&json!(["appended"])));
+    let texts = story.texts();
+    assert_eq!(texts[EVENTS], "");
+    assert!(texts.contains_key(&format!("{SESSION}/{PUBLISHED}")));
+}
+
+/// The removal tells the bridge that its call was taken. Without it the bridge gives up on the call, which
+/// must not run then.
+#[test]
+fn a_call_that_cannot_be_taken_is_not_relayed() {
+    let story = Story::new();
+    let request = format!("{SESSION}/{REQUEST}");
+    story.publish(REQUEST, "K1\nmcp\ntoken http://127.0.0.1:1/mcp/project\n{}");
+    story.main.disk.set_kept(&request, true);
+    story.inbox.start();
+    story.main.settle();
+    assert!(story.log.take().is_empty());
+    assert!(story.texts().contains_key(&request));
+
+    story.main.disk.set_kept(&request, false);
+    story.inbox.schedule_drain();
+    story.main.settle();
+    assert_eq!(story.log.take()[0][0], "relay");
+}
+
 /// A change while a drain runs makes it run once more.
 #[test]
 fn a_file_published_during_a_drain_waits_for_no_poll() {

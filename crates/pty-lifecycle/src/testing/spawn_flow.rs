@@ -509,7 +509,6 @@ impl FlowStory {
             reporter,
             remote: relay,
             refusals: refusals.clone(),
-            environment: hook_node.read_environment(),
             hook_node,
             home: "/home/dev".to_owned(),
         };

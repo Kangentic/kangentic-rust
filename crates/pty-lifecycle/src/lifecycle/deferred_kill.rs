@@ -18,7 +18,8 @@ use super::pty_kill::safe_kill_pty;
 use crate::pty_handle::{PtyDisposable, PtyHandle, PtyId};
 
 /// How long after its exit keys an agent is ended.
-pub const KILL_GRACE_MS: f64 = 1_500.0;
+pub const KILL_GRACE_MS: f64 = KILL_GRACE.as_secs_f64() * 1_000.0;
+const KILL_GRACE: Duration = Duration::from_millis(1_500);
 
 /// How long after its first full-screen frame a session is still young.
 pub const YOUNG_AFTER_ALT_SCREEN_MS: f64 = 12_000.0;
@@ -28,8 +29,6 @@ pub const YOUNG_SINCE_SPAWN_MS: f64 = 60_000.0;
 
 /// How long a terminal that was ended is still listed when nobody reports its exit.
 pub const AWAITING_EXIT_LISTING_MS: u64 = 10_000;
-
-const KILL_GRACE: Duration = Duration::from_millis(1_500);
 
 /// Whether an agent may still be starting, so that its end has to wait for its exit keys. A `started_at` that
 /// is no date counts as young, because the wait costs less than a wrong end.

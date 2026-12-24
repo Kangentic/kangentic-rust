@@ -5,7 +5,7 @@ use std::rc::Rc;
 use serde_json::json;
 
 use super::log::StoryLog;
-use crate::pty_handle::{PtyHandle, PtyId, PtyKillError};
+use crate::pty_handle::{PtyExitedError, PtyHandle, PtyId, PtyKillError};
 
 pub struct FakePty {
     number: u64,
@@ -74,7 +74,9 @@ impl PtyHandle for FakePty {
         self.note("write", &[json!(data)]);
     }
 
-    fn resize(&self, _columns: u32, _rows: u32) {}
+    fn resize(&self, _columns: u32, _rows: u32) -> Result<(), PtyExitedError> {
+        Ok(())
+    }
 
     fn kill(&self) -> Result<(), PtyKillError> {
         self.note("kill", &[]);

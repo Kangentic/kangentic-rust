@@ -203,6 +203,25 @@ async fn a_real_post_has_the_headers_of_the_original() {
     }
 }
 
+/// Node's text for such a URL, which it never sends.
+#[tokio::test]
+async fn a_url_with_credentials_is_refused_as_by_node() {
+    let http = SystemRelayHttp::new().unwrap();
+    for credentials in ["name:word", "name", ":word"] {
+        let url = format!("http://{credentials}@127.0.0.1:9/mcp/project");
+        let post = RelayPost {
+            url: url.clone(),
+            token: String::new(),
+            body: String::new(),
+            timeout: LONG,
+        };
+        let refused = http.post(post).await.err().unwrap();
+        assert_eq!(refused.error().name.as_deref(), Some("TypeError"));
+        let expected = format!("Request cannot be constructed from a URL that includes credentials: {url}");
+        assert_eq!(describe_failure(&refused), expected);
+    }
+}
+
 #[tokio::test]
 async fn a_real_failure_reads_as_the_one_of_node() {
     let http = SystemRelayHttp::new().unwrap();

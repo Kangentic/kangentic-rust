@@ -114,7 +114,10 @@ const screenInputs: Array<[number, number, string[]]> = [
   [10, 2, ['e\u0301x', '\u0301']], [10, 2, ['\u0301a']], [10, 2, ['\u{1F600}!\u{1F468}\u200D\u{1F469}']], [10, 2, ['\u00A0a\u00A0\u3000\u2028']], [10, 2, ['a\uFEFF b\uFEFF']],
   [1, 2, ['ab\u65E5c']], [10, 4, [page, csi('H'), 'X']], [10, 4, [page, csi('2;3H'), 'X']], [10, 4, [page, csi('2;3f'), 'X']], [10, 4, [page, csi('99;99H'), 'X']],
   [10, 4, [page, csi('0;0H'), 'X']], [10, 4, [page, csi(';3H'), 'X']], [10, 4, [page, csi('2H'), 'X']], [10, 4, [page, csi('2;H'), 'X']], [10, 4, [page, csi('-1;-1H'), 'X']], [10, 4, [page, csi('+2; 3H'), 'X']],
-  [10, 4, [page, csi('2:9;3xH'), 'X']], [10, 4, [page, csi('99999999999999999999999;2H'), 'X']], [10, 4, [page, csi('A'), 'X']], [10, 4, [page, csi('2A'), 'X']], [10, 4, [page, csi('0A'), 'X']], [10, 4, [page, csi('-3A'), 'X']], [10, 4, [page, csi('99A'), 'X']],
+  [10, 4, [page, csi('2:9;3xH'), 'X']], [10, 4, [page, csi('99999999999999999999999;2H'), 'X']],
+  // Past the range of a number.
+  ...['H', 'A', 'J', 'X'].map((last): [number, number, string[]] => [10, 4, [page, csi('2;3H'), csi(`${'9'.repeat(400)}${last}`), 'X']]),
+  [10, 4, [page, csi('A'), 'X']], [10, 4, [page, csi('2A'), 'X']], [10, 4, [page, csi('0A'), 'X']], [10, 4, [page, csi('-3A'), 'X']], [10, 4, [page, csi('99A'), 'X']],
   [10, 4, [csi('B'), 'X', csi('9B'), 'Y']], [10, 4, [csi('C'), 'X', csi('2C'), 'Y', csi('99C'), 'Z']], [10, 4, ['abcdef', csi('D'), 'X', csi('3D'), 'Y', csi('99D'), 'Z']],
   [10, 4, ['abcdef', csi('G'), 'X', csi('4G'), 'Y', csi('0G'), 'Z']], [10, 4, [page, csi('d'), 'X', csi('3d'), 'Y', csi('99d'), 'Z']],
   [10, 4, [page, csi('2;3H'), csi('J')]], [10, 4, [page, csi('2;3H'), csi('0J')]], [10, 4, [page, csi('2;3H'), csi('1J')]], [10, 4, [page, csi('2;3H'), csi('2J'), 'X']], [10, 4, [page, csi('3J')]], [10, 4, [page, csi('4J')]], [10, 4, [page, csi('?2J')]],

@@ -49,6 +49,7 @@ pub trait SessionHost {
     fn spawn(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>>;
 
     /// Calls `listener` once when the terminal ends. The last one set for a terminal is the only one.
+    /// What it returns takes back this `listener`, and leaves one that was set after it alone.
     fn on_pty_exit(&self, pty_id: PtyId, listener: Box<dyn FnOnce(PtyExit)>) -> PtyDisposable;
 
     /// `post({ type: 'initSession', sessionId, scrollback, cols })`

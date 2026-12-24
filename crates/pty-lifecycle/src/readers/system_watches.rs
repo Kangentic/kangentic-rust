@@ -7,7 +7,7 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
 use notify::{Config, Event, EventKindMask, RecommendedWatcher, RecursiveMode, WatchPathConfig, Watcher};
@@ -27,7 +27,8 @@ struct Watches {
     this: Weak<Self>,
     tasks: Rc<dyn Tasks>,
     watcher: RefCell<Option<RecommendedWatcher>>,
-    paths: RefCell<BTreeMap<String, WatchedPath>>,
+    /// By path and not by its text, because `notify` takes `C:\a` and `C:/a` for one as well.
+    paths: RefCell<BTreeMap<PathBuf, WatchedPath>>,
     numbers_so_far: Cell<u64>,
 }
 
@@ -49,14 +50,14 @@ impl SystemWatches {
 
 impl FileWatches for SystemWatches {
     fn watch(&self, path: &str, listener: Box<dyn Fn(WatchEvent)>) -> io::Result<Box<dyn Any>> {
-        self.0.watch(path, listener.into())
+        self.0.watch(Path::new(path), listener.into())
     }
 }
 
 /// One listener on one path. Dropping it ends the watch.
 struct Listening {
     watches: Weak<Watches>,
-    path: String,
+    path: PathBuf,
     listener: u64,
 }
 
@@ -74,6 +75,11 @@ fn io_error(error: notify::Error) -> io::Error {
         notify::ErrorKind::PathNotFound => io::ErrorKind::NotFound.into(),
         _ => io::Error::other(error),
     }
+}
+
+fn watch_path(watcher: &mut RecommendedWatcher, path: &Path, number: u64) -> notify::Result<()> {
+    let config = WatchPathConfig::new(RecursiveMode::NonRecursive).with_user_data(number);
+    watcher.watch_with(path, config)
 }
 
 impl Watches {
@@ -98,7 +104,7 @@ impl Watches {
         Ok(watcher)
     }
 
-    fn watch(&self, path: &str, listener: Rc<dyn Fn(WatchEvent)>) -> io::Result<Box<dyn Any>> {
+    fn watch(&self, path: &Path, listener: Rc<dyn Fn(WatchEvent)>) -> io::Result<Box<dyn Any>> {
         let mut watcher = self.watcher.borrow_mut();
         if watcher.is_none() {
             *watcher = Some(self.start().map_err(io_error)?);
@@ -109,15 +115,14 @@ impl Watches {
         let known = self.paths.borrow().get(path).map(|watched| watched.number);
         let number = known.unwrap_or_else(|| self.next_number());
         // Also when the path is watched: that watch can be on a file that was deleted meanwhile.
-        let config = WatchPathConfig::new(RecursiveMode::NonRecursive).with_user_data(number);
-        watcher.watch_with(Path::new(path), config).map_err(io_error)?;
+        watch_path(watcher, path, number).map_err(io_error)?;
         let listening = Listening {
             watches: self.this.clone(),
-            path: path.to_owned(),
+            path: path.to_path_buf(),
             listener: self.next_number(),
         };
         let mut paths = self.paths.borrow_mut();
-        let watched = paths.entry(path.to_owned()).or_insert_with(|| WatchedPath {
+        let watched = paths.entry(path.to_path_buf()).or_insert_with(|| WatchedPath {
             number,
             listeners: BTreeMap::new(),
         });
@@ -125,7 +130,7 @@ impl Watches {
         Ok(Box::new(listening))
     }
 
-    fn stop(&self, path: &str, listener: u64) {
+    fn stop(&self, path: &Path, listener: u64) {
         let mut paths = self.paths.borrow_mut();
         let Some(watched) = paths.get_mut(path) else {
             return;
@@ -140,12 +145,12 @@ impl Watches {
         drop(removed);
         if is_last && let Some(watcher) = self.watcher.borrow_mut().as_mut() {
             // It fails when the path was deleted, and the watch with it.
-            let _ = watcher.unwatch(Path::new(path));
+            let _ = watcher.unwatch(path);
         }
     }
 
     /// The listeners an event is for: those of one path, or all when it names none.
-    fn listeners(&self, number: Option<u64>) -> Vec<(String, u64)> {
+    fn listeners(&self, number: Option<u64>) -> Vec<(PathBuf, u64)> {
         let paths = self.paths.borrow();
         let concerned = paths
             .iter()
@@ -169,13 +174,27 @@ impl Watches {
         }
     }
 
-    /// Whether an event is about the watched path, and not about an entry of a watched folder.
-    fn is_watched_itself(&self, event: &Event) -> bool {
+    /// The watched path and its number, when an event is about that path and not about an entry of a watched
+    /// folder.
+    fn watched_itself(&self, event: &Event) -> Option<(PathBuf, u64)> {
         let paths = self.paths.borrow();
         let mut watched = paths
             .iter()
             .filter(|(_, watched)| event.user_data() == Some(watched.number));
-        watched.any(|(path, _)| event.paths.iter().any(|about| about == Path::new(path)))
+        let (path, watched) = watched.find(|(path, _)| event.paths.contains(path))?;
+        Some((path.clone(), watched.number))
+    }
+
+    /// Goes on with the watch of a file that another one took the place of. Whether it does.
+    ///
+    /// Only on Windows, where the original watches the name. Elsewhere it watches the file, which is gone.
+    fn go_on_with(&self, path: &Path, number: u64) -> bool {
+        let mut watcher = self.watcher.borrow_mut();
+        cfg!(windows)
+            && path.is_file()
+            && watcher
+                .as_mut()
+                .is_some_and(|watcher| watch_path(watcher, path, number).is_ok())
     }
 
     fn on_event(&self, event: notify::Result<Event>) {
@@ -189,9 +208,12 @@ impl Watches {
                     let entry = path.file_name().map(|name| name.to_string_lossy().into_owned());
                     self.tell(event.user_data(), &WatchEvent::Changed(entry));
                 }
-                if event.kind.is_remove() && self.is_watched_itself(&event) {
+                if event.kind.is_remove()
+                    && let Some((path, number)) = self.watched_itself(&event)
+                    && !self.go_on_with(&path, number)
+                {
                     // Most systems say nothing more after this, also when the path is back.
-                    self.tell(event.user_data(), &WatchEvent::Failed);
+                    self.tell(Some(number), &WatchEvent::Failed);
                 }
             }
             Err(error) => self.tell(error.user_data(), &WatchEvent::Failed),

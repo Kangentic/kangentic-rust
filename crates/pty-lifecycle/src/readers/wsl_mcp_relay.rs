@@ -338,6 +338,15 @@ impl SystemRelayHttp {
 
 impl RelayHttp for SystemRelayHttp {
     fn post(&self, post: RelayPost) -> LocalBoxFuture<'static, Result<RelayAnswer, Caught>> {
+        // Node's `fetch` sends none of these, and `reqwest` would send what stands before the `@`.
+        let has_credentials = |url: Url| !url.username().is_empty() || url.password().is_some();
+        if Url::parse(&post.url).is_ok_and(has_credentials) {
+            let message = format!(
+                "Request cannot be constructed from a URL that includes credentials: {}",
+                post.url
+            );
+            return Box::pin(std::future::ready(Err(Caught::named("TypeError", &message))));
+        }
         let sending = self
             .0
             .post(&post.url)

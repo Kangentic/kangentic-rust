@@ -26,6 +26,7 @@ use super::agent_output_tracker::AGENT_START_CEILING_MS;
 use super::deferred_kill::KILL_GRACE_MS;
 use crate::Platform;
 use crate::agent_parser::AgentParser;
+use crate::readers::short;
 
 /// Twice what Windows sends in one chunk, in UTF-16 units, so that an id cut between two chunks is whole.
 const BUFFER_MAX: usize = 8192;
@@ -331,11 +332,6 @@ pub struct SessionIdStart<'a> {
     /// The app chose the id itself, so a miss needs no warning.
     pub has_known_agent_session_id: bool,
     pub cli_target: Option<StoredCliTarget>,
-}
-
-/// The first eight characters of an id, for a log line.
-fn short(id: &str) -> &str {
-    js::first_units(id, 8)
 }
 
 /// Collects the agent's session id of every session.

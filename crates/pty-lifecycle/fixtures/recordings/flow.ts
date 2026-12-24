@@ -20,6 +20,8 @@ type Step =
   | ['intentional', string]
   | ['override', string, number]
   | ['loosePty', string]
+  | ['otherPty', string, number]
+  | ['removeAtExit', string]
   | ['usage']
   | ['drop', string];
 
@@ -43,6 +45,8 @@ interface Story {
   branch?: string;
   pullRequest?: boolean;
   rejoin?: number;
+  /** The row is paused by whoever hears first that its terminal ended. */
+  pausedAtEnd?: boolean;
   steps?: Step[];
 }
 
@@ -152,7 +156,7 @@ const story = async (told: Story, _shellLabel: string): Promise<unknown> => {
     isSpawnCancelled: () => { questions += 1; return told.cancelledFrom !== undefined && questions >= told.cancelledFrom; },
     onSpawnAbandoned: (id: string, exited: Promise<void>) => { calls.push(['abandoned', id]); void exited.then(() => { calls.push(['abandoned terminal ended', id]); }); },
     onPtyExited: note('ptyExited'),
-    onLaunchEnded: (row: ManagedSession, ending: unknown) => { calls.push(['launchEnded', row.id, row.status, ending]); },
+    onLaunchEnded: (row: ManagedSession, ending: unknown) => { calls.push(['launchEnded', row.id, row.status, ending]); if (told.pausedAtEnd) row.status = 'suspended'; },
     ...(told.noRelay ? {} : {
       remoteSessions: {
         register: async ({ place, transcripts, transcriptFiles, launcher, reattach, ...registration }: Record<string, unknown>) => {
@@ -187,6 +191,8 @@ const story = async (told: Story, _shellLabel: string): Promise<unknown> => {
         case 'intentional': rows.get(step[1])!.intentionalExit = true; break;
         case 'override': rows.get(step[1])!.overrideExitCode = step[2]; break;
         case 'loosePty': rows.get(step[1])!.pty = null; break;
+        case 'otherPty': rows.get(step[1])!.pty = ptyOf(step[2]) as never; break;
+        case 'removeAtExit': rows.get(step[1])!.removeFromHostAtExit = true; break;
         case 'usage': for (const attached of contexts) attached.applyUsage({ model: { id: 'model-2', displayName: 'Model 2' } } as never); break;
         case 'drop': rows.delete(step[1]); break;
       }
@@ -316,6 +322,11 @@ const posix: Story[] = [
   { input: remote, agent: 'full', starts: [refusedLive], rows: [older], cancelledFrom: 4, settled: { outcome: 'cleared', ranForMs: 10 } },
   // A launcher that cannot be written, because a file is where its folder should be.
   { input: { command: LONG, statusOutputPath: '/project/file/status.json' }, agent: 'full', steps: ended },
+  // Removed from the host at its end, unless the session is still listed.
+  ...([[], [['drop', 'session-0001']]] as Step[][]).map((dropped): Story => ({ input: {}, agent: 'full', steps: [['removeAtExit', 'session-0001'], ...dropped, ...ended] })),
+  { input: {}, agent: 'full', pausedAtEnd: true, steps: ended },
+  // Another terminal took the place of the one the line was for.
+  { input: {}, steps: [['otherPty', 'session-0001', 9], ['advance', 100]] },
 ];
 
 const SHIM = 'C:\\tools\\claude.cmd';

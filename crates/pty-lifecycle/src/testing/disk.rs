@@ -16,6 +16,8 @@ struct Entries {
     modified_ns: BTreeMap<String, i128>,
     /// Every call on these paths fails with this.
     broken: BTreeMap<String, io::ErrorKind>,
+    /// These cannot be removed.
+    kept: BTreeSet<String>,
 }
 
 impl Entries {
@@ -65,6 +67,16 @@ impl MemoryDisk {
             Some(kind) => entries.broken.insert(key(path), kind),
             None => entries.broken.remove(&key(path)),
         };
+    }
+
+    /// Makes every removal of the file `path` fail, or work again.
+    pub fn set_kept(&self, path: &str, is_kept: bool) {
+        let mut entries = self.0.lock().unwrap();
+        if is_kept {
+            entries.kept.insert(key(path));
+        } else {
+            entries.kept.remove(&key(path));
+        }
     }
 
     pub fn append(&self, path: &str, text: &str) {
@@ -175,6 +187,9 @@ impl Files for MemoryDisk {
         let mut entries = self.0.lock().unwrap();
         if let Some(kind) = entries.broken.get(&key(path)) {
             return Err((*kind).into());
+        }
+        if entries.kept.contains(&key(path)) {
+            return Err(io::ErrorKind::PermissionDenied.into());
         }
         let removed = entries.files.remove(&key(path));
         removed.map(|_| ()).ok_or(io::ErrorKind::NotFound.into())

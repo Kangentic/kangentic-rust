@@ -2,14 +2,14 @@
 
 use std::collections::HashSet;
 
+use kangentic_agent_common::agent::hook_utils::EVENTS_PATH_ENVIRONMENT_VARIABLE as EVENTS_PATH_ENV;
 use kangentic_agent_common::agent::wsl_hook_transport::{WSL_HOOK_DIRECTORY_ENV, wsl_hook_paths};
-use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_common::shared::child_env::{Environment, variable};
 use kangentic_pty_output::process_tag::tag::{TASK_PROCESS_TAG_ENV, add_task_process_tag, list_in_wslenv};
 
 use crate::Platform;
 use crate::spawn::pty_spawn::{SPAWN_SETTABLE_KEYS, build_spawn_env};
 
-const EVENTS_PATH_ENV: &str = "KANGENTIC_EVENTS_PATH";
 /// `HYPERLINK_ENV_KEY`
 const HYPERLINK_ENV_KEY: &str = "FORCE_HYPERLINK";
 const WSLENV: &str = "WSLENV";
@@ -67,7 +67,7 @@ pub(super) fn local_environment(start: &LocalEnvironment<'_>) -> Environment {
     if let Some(events_path) = start.events_path {
         environment.insert(EVENTS_PATH_ENV.to_owned(), events_path.to_owned());
     }
-    let inherited_wslenv = start.inherited.get(WSLENV).map(String::as_str);
+    let inherited_wslenv = variable(start.inherited, WSLENV, start.platform);
     add_task_process_tag(
         &mut environment,
         start.process_tag,
@@ -112,5 +112,32 @@ fn share_with_distro(
         // Paths, which the distro reads in its own form.
         let paths = [EVENTS_PATH_ENV, WSL_HOOK_DIRECTORY_ENV];
         list_in_wslenv(environment, &paths, inherited_wslenv, "up");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Windows reads a variable in any case, and a recording cannot hold one: it depends on the computer it is
+    /// made on.
+    #[test]
+    fn what_the_app_shares_with_a_distro_is_found_in_any_case() {
+        for (platform, expected) in [(Platform::Windows, "OUTER/u:"), (Platform::Linux, "")] {
+            let inherited = Environment::from([("WslEnv".to_owned(), "OUTER/u".to_owned())]);
+            let environment = local_environment(&LocalEnvironment {
+                inherited: &inherited,
+                own: None,
+                shim: None,
+                shim_unset: None,
+                events_path: None,
+                process_tag: "task-1",
+                is_wsl_shell: true,
+                is_cli_in_distro: false,
+                platform,
+            });
+            let shared = format!("{expected}{TASK_PROCESS_TAG_ENV}/u");
+            assert_eq!(environment[WSLENV], shared, "{platform:?}");
+        }
     }
 }

@@ -220,6 +220,10 @@ const stories: Step[][] = [
   [start('b'), ['prompt', 'b'], wait(1), ...close('b'), wait(302), start('a'), wait(1), ['remove', 'a'], ['exit', 'b'], ['exit', 'nobody']],
 ];
 
+/** One folder that Windows spells two ways, and two folders. */
+const windowsFolders = [['C:\\Project', 'c:/project/'], ['C:\\Project\\sub\\..', 'C:\\project'], ['\\\\server\\Share\\p', '//server/share/P/'], ['C:\\project', 'D:\\project']]
+  .map(([folder, other]): Step[] => [start('other', ['held'], 'codex', other), start('s1', ['held'], 'codex', folder), ['answer', 1, 'found']]);
+
 /** Stories nobody thought of, the same ones on every run. */
 function randomStories(count: number, length: number): Step[][] {
   let seed = 20_261_224;
@@ -251,7 +255,7 @@ const inputs = (all: Step[][]) => all.map((steps) => [steps] as [Step[]]);
 
 export const recordings = {
   'session-id-scanner': { call: scannerStory, inputs: scannerInputs },
-  'session-ids-win32': { call: sessionIdStory, inputs: inputs(stories), platform: 'win32' },
+  'session-ids-win32': { call: sessionIdStory, inputs: inputs([...stories, ...windowsFolders]), platform: 'win32' },
   'session-ids-darwin': { call: sessionIdStory, inputs: inputs(stories.filter((steps) => steps[0][0] === 'spawn' && steps[0][1] === 'other')), platform: 'darwin' },
   'session-ids-linux': { call: sessionIdStory, inputs: inputs(stories.filter((steps) => steps[0][0] === 'spawn' && steps[0][1] === 'other')), platform: 'linux' },
   'session-ids-random': { call: sessionIdStory, inputs: inputs(randomStories(60, 24)), platform: 'linux' },

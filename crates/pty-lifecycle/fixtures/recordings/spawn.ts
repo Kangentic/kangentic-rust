@@ -98,6 +98,7 @@ const launchInputs = (): LaunchCase[] => [
   windowsCase(POWERSHELL, ofCharacters(POWERSHELL, 7000, ' 50%')),
   // The account's variables, set again before the command.
   ...posixShells.map((shell): LaunchCase => ({ command: 'claude', shell, platform: 'linux', sessionDirectory: null, reassertEnv: { CLAUDE_CONFIG_DIR: '/accounts/account two' } })),
+  { command: 'agent <x*2000>', shell: '/bin/zsh', platform: 'linux', sessionDirectory: POSIX_SESSION, reassertEnv: { CLAUDE_CONFIG_DIR: '/a' } },
   // Too long for the shell.
   windowsCase(CMD, 'agent <x*8200>'), windowsCase(POWERSHELL, `"${SHIM}" <x*8200>`), windowsCase(POWERSHELL, 'agent <x*32800>'), { command: 'agent <x*131072>', shell: '/bin/bash', platform: 'linux', sessionDirectory: POSIX_SESSION },
 ];

@@ -74,6 +74,8 @@ enum Step {
     Intentional(String),
     Override(String, i64),
     LoosePty(String),
+    OtherPty(String, u64),
+    RemoveAtExit(String),
     Usage,
     Drop(String),
 }
@@ -103,6 +105,8 @@ struct Story {
     #[serde(default)]
     pull_request: bool,
     rejoin: Option<u64>,
+    #[serde(default)]
+    paused_at_end: bool,
     #[serde(default)]
     steps: Vec<Vec<Value>>,
 }
@@ -171,6 +175,10 @@ fn take_step(fakes: &FlowStory, step: Step, agent: Option<&FullAgent>) {
         Step::Intentional(id) => find(&id).is_intentional_exit.set(true),
         Step::Override(id, exit_code) => find(&id).override_exit_code.set(Some(exit_code)),
         Step::LoosePty(id) => find(&id).clear_pty(),
+        Step::OtherPty(id, number) => {
+            *find(&id).pty.borrow_mut() = Some(FakePty::logged(number, &fakes.log));
+        }
+        Step::RemoveAtExit(id) => find(&id).remove_from_host_at_exit(),
         Step::Usage => {
             for context in agent.into_iter().flat_map(|agent| agent.contexts.take()) {
                 (context.apply_usage)(SessionUsagePatch {
@@ -236,6 +244,7 @@ fn replays(fixture: &str, platform: Platform) {
         sessions.inherited.set(story.inherited);
         sessions.restored.set(story.restored);
         sessions.cancelled_from.set(story.cancelled_from);
+        sessions.pauses_at_end.set(story.paused_at_end);
         *fakes.remote.failure.borrow_mut() = story.register.map(|failure| failure.start_error());
         *fakes.refusals.settled.borrow_mut() = story.settled.map(|settled| LiveRefusal {
             outcome: settled.outcome,
@@ -461,6 +470,33 @@ fn a_session_is_traced_in_its_folder_until_it_ends() {
         fakes.calls_of(&["unrecorded"]),
         [json!(["unrecorded", "trace ended", ID])]
     );
+}
+
+#[test]
+fn the_subscription_to_the_end_is_kept_on_the_row() {
+    let fakes = fakes();
+    fakes.start(request(&json!({})), None).unwrap();
+    assert_eq!(fakes.rows.find(ID).unwrap().disposables.get(), 1);
+}
+
+/// The recordings leave out what the transcripts of a host are asked for with.
+#[test]
+fn a_host_is_asked_for_the_transcripts_of_the_agent() {
+    for (agent, name) in [(true, Some("named")), (false, None)] {
+        let fakes = fakes();
+        let mut input = on_host();
+        input["agentName"] = json!("named");
+        let mut request = request(&input);
+        if !agent {
+            request.agent = None;
+        }
+        fakes.start(request, None).unwrap();
+        let registration = fakes.remote.last.take().unwrap();
+        let transcripts = registration.transcripts;
+        assert_eq!(transcripts.agent_name.as_deref(), name);
+        assert_eq!(transcripts.cwd, "/project");
+        assert_eq!(json!(transcripts.cli_target)["hostId"], "host-a");
+    }
 }
 
 #[test]

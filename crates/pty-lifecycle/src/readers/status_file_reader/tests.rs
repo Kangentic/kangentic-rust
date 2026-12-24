@@ -360,6 +360,24 @@ fn a_status_read_of_an_earlier_attachment_is_dropped() {
 }
 
 #[test]
+fn an_events_read_of_an_earlier_attachment_is_dropped() {
+    // The read under way has the file's size, or has its text.
+    for jobs_done in 1..=2 {
+        let story = Story::attached();
+        story.main.disk.append(EVENTS, "one\n");
+        story.reader.on_events_change(SESSION);
+        for _ in 0..jobs_done {
+            story.main.tasks.run_tasks();
+            assert!(story.main.tasks.run_job_only());
+        }
+        story.reader.detach_without_cleanup(SESSION);
+        story.attach_with(|options| options.status_output_path = None);
+        assert!(story.during(|| story.main.settle()).is_empty(), "{jobs_done}");
+        assert_eq!(story.after_flush(), [json!(["events", ["one"], ["one"]])]);
+    }
+}
+
+#[test]
 fn only_what_was_appended_is_read() {
     let story = Story::attached();
     assert_eq!(
@@ -498,8 +516,12 @@ fn a_poll_makes_a_folder_that_vanished_again() {
     );
     assert!(story.main.disk.exists(FOLDER));
     // The agent's hooks write again, and the new file is read from its start.
-    story.write(EVENTS, "back\n");
-    assert_eq!(story.after_flush(), [json!(["events", ["back"], ["back"]])]);
+    // It is longer than the old one, so its size alone does not say that it is new.
+    story.write(EVENTS, "back again\n");
+    assert_eq!(
+        story.after_flush(),
+        [json!(["events", ["back again"], ["back again"]])]
+    );
 }
 
 #[test]

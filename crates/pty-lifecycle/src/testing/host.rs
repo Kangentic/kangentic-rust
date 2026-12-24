@@ -6,7 +6,7 @@ use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{Number, SessionStatus};
 use serde_json::json;
 
 use super::log::StoryLog;
@@ -104,6 +104,8 @@ pub struct FakeSessions {
     pub cancelled_from: Cell<Option<usize>>,
     cancel_questions: Cell<usize>,
     pub is_shutting_down: Rc<Cell<bool>>,
+    /// Pauses the row when it hears that its terminal ended.
+    pub pauses_at_end: Cell<bool>,
     /// The ends of cancelled terminals that somebody waits for.
     pub abandoned: RefCell<Vec<(String, LocalBoxFuture<'static, ()>)>>,
 }
@@ -119,6 +121,7 @@ impl FakeSessions {
             cancelled_from: Cell::default(),
             cancel_questions: Cell::default(),
             is_shutting_down: Rc::default(),
+            pauses_at_end: Cell::default(),
             abandoned: RefCell::default(),
         }
     }
@@ -207,6 +210,9 @@ impl SpawnSessions for FakeSessions {
         let ending = json!({ "exitCode": exit.exit_code, "signal": exit.signal, "intentional": intentional });
         self.log
             .push(json!(["launchEnded", row.id(), row.status(), ending]));
+        if self.pauses_at_end.get() {
+            row.set_status(SessionStatus::Suspended);
+        }
     }
 
     fn on_pty_exited(&self, session_id: &str) {

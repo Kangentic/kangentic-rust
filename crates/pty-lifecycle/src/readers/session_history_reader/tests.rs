@@ -527,6 +527,45 @@ fn a_read_of_an_earlier_attachment_leaves_the_new_one_alone() {
     assert!(!told.iter().any(Value::is_string), "{told:?}");
 }
 
+/// Tells of a change, and lets the debounce pass without any work of the disk.
+fn change_without_disk(story: &Story) {
+    story.main.watches.fire_at(FILE);
+    for _ in 0..50 {
+        story.main.tick_without_disk();
+    }
+}
+
+/// Two reads side by side would both start at the old end of the file.
+#[test]
+fn a_change_during_a_read_waits_for_its_end() {
+    let story = Story::new("a");
+    story.attach([found(FILE)]);
+    story.settled();
+    story.main.disk.append(FILE, "b");
+    let told = story.during(|| {
+        change_without_disk(&story);
+        change_without_disk(&story);
+        story.main.settle();
+    });
+    assert_eq!(told, [json!(["parse", 2, "b", "Append"])]);
+}
+
+#[test]
+fn a_read_that_ends_after_the_detach_is_dropped() {
+    let story = Story::new("a");
+    story.attach([found(FILE)]);
+    story.settled();
+    story.main.disk.append(FILE, "b");
+    let told = story.during(|| {
+        change_without_disk(&story);
+        // The size, and the text, which this thread has not seen yet.
+        assert!(story.main.tasks.run_job() && story.main.tasks.run_job_only());
+        story.reader.detach(SESSION);
+        story.main.settle();
+    });
+    assert!(told.is_empty(), "{told:?}");
+}
+
 #[test]
 fn a_search_that_fails_is_reported_when_the_app_is_at_fault() {
     for (name, reported) in [("TypeError", true), ("Error", false)] {

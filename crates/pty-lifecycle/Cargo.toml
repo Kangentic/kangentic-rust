@@ -49,6 +49,7 @@ open = [
   { name = "PtyHandle", from = "src/main/pty/host/pty-host-client.ts" },
   { name = "PtyDisposable", from = "src/main/pty/host/pty-host-client.ts" },
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+  # Left out here. The trace of slow work on the main thread belongs to that file.
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "sessionManagerReporter", from = "src/main/pty/session-manager-report.ts" },
   { name = "PasteEngine", from = "src/main/pty/paste-engine.ts" },
@@ -91,6 +92,7 @@ open = [
   { name = "liveRefusalOf", from = "src/main/remote/live-spawn-refusal.ts" },
   { name = "LiveSpawnRefusalSettler", from = "src/main/remote/live-spawn-refusal.ts" },
   { name = "LiveRefusalSettlement", from = "src/main/remote/live-spawn-refusal.ts" },
+  # Both defined here, as `LiveRefusalOutcome::is_cleared` and `StartError::is_live_refusal`.
   { name = "isClearedRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
   { name = "isLiveSpawnRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
   { name = "noteLiveRefusal", from = "src/main/remote/live-spawn-refusal.ts" },

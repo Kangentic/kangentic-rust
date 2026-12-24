@@ -128,6 +128,12 @@ impl FakeWatches {
         self.tell(last, event);
     }
 
+    /// An event of a watch that is not the last one, counted from 0.
+    pub fn fire_earlier(&self, index: usize, event: WatchEvent) {
+        let earlier = self.listeners.borrow()[index].clone();
+        self.tell(Some(earlier), event);
+    }
+
     pub fn fire_changed(&self, entry: &str, times: usize) {
         for _ in 0..times {
             self.fire(WatchEvent::Changed(Some(entry.to_owned())));

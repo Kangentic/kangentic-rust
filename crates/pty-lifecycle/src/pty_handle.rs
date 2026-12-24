@@ -16,6 +16,11 @@ pub struct PtyKillError {
     pub message: String,
 }
 
+/// The terminal has ended, so it keeps the size it had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("Cannot resize a pty that has already exited")]
+pub struct PtyExitedError;
+
 /// A terminal in the host. Each call sends a command and does not wait for it.
 pub trait PtyHandle {
     fn pty_id(&self) -> PtyId;
@@ -28,15 +33,19 @@ pub trait PtyHandle {
 
     fn rows(&self) -> u32;
 
+    /// Does nothing once the terminal has ended.
     fn write(&self, data: &str);
 
-    fn resize(&self, columns: u32, rows: u32);
+    /// # Errors
+    /// When the terminal has ended. [`columns`](Self::columns) and [`rows`](Self::rows) then stay as they were.
+    fn resize(&self, columns: u32, rows: u32) -> Result<(), PtyExitedError>;
 
     /// # Errors
-    /// When the terminal could not be ended, such as one that is gone.
+    /// When the terminal could not be ended. One that has ended already answers `kill ESRCH`, with that code.
     fn kill(&self) -> Result<(), PtyKillError>;
 
     /// From here on, what somebody types into this terminal is dropped. What the app writes still arrives.
+    /// Does nothing once the terminal has ended.
     fn seal_user_input(&self);
 }
 

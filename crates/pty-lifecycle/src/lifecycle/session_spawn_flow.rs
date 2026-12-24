@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::agent::cli_target::{
-    CliPlace, ReadEnvironment, SshCliPlace, local_path_to_host, place_from_stored, root_path_to_host,
+    CliPlace, SshCliPlace, local_path_to_host, place_from_stored, root_path_to_host,
 };
 use kangentic_agent_common::agent::npm_shim_target::{NpmShims, batch_shim_environment_of};
 use kangentic_agent_common::agent::wsl_hook_transport::{WSL_HOOK_DIRECTORY_ENV, wsl_hook_paths};
@@ -113,8 +113,6 @@ pub struct SpawnFlow {
     pub remote: Option<Rc<dyn RemoteSessions>>,
     pub refusals: Rc<dyn LiveRefusals>,
     pub hook_node: Arc<HookNode>,
-    /// The app's own environment, which is [`HookNode::read_environment`].
-    pub environment: ReadEnvironment,
     /// `os.homedir()`
     pub home: String,
 }
@@ -365,7 +363,7 @@ impl SpawnFlow {
         let env = match &remote {
             Some(remote) => remote.plan.env.clone(),
             None => local_environment(&LocalEnvironment {
-                inherited: &(self.environment)(),
+                inherited: &(self.hook_node.read_environment())(),
                 own: own_env.as_ref(),
                 shim: typed_launch
                     .as_ref()

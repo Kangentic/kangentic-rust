@@ -154,6 +154,63 @@ fn a_watch_fails_when_there_is_nothing_or_no_longer() {
     });
 }
 
+/// Waits until nothing more is told, and gives how much was.
+async fn quiet_count(told: &Told) -> usize {
+    loop {
+        let count = told.borrow().len();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        if told.borrow().len() == count {
+            return count;
+        }
+    }
+}
+
+/// On Windows the original watches the name, so a file that takes the place of another is watched on.
+#[cfg(windows)]
+#[test]
+fn a_file_that_was_replaced_is_still_watched() {
+    on_main_thread(async |main, folder| {
+        let (file, next) = (folder.join("status.json"), folder.join("next.json"));
+        fs::write(&file, "1").unwrap();
+        let (told, _handle) = listen(&main, &file).unwrap();
+        for round in ["2", "3"] {
+            fs::write(&next, round).unwrap();
+            fs::rename(&next, &file).unwrap();
+            wait_for(&main, "the new file", || !told.borrow().is_empty()).await;
+            quiet_count(&told).await;
+            assert!(!told.borrow().contains(&WatchEvent::Failed), "{round}");
+            told.borrow_mut().clear();
+            fs::write(&file, "a later write").unwrap();
+            wait_for(&main, "the later write", || !told.borrow().is_empty()).await;
+            quiet_count(&told).await;
+            told.borrow_mut().clear();
+        }
+    });
+}
+
+/// `notify` takes both for one path, and keeps one watch for it.
+#[cfg(windows)]
+#[test]
+fn one_path_spelled_two_ways_is_told_to_both() {
+    on_main_thread(async |main, folder| {
+        let file = folder.join("status.json");
+        fs::write(&file, "").unwrap();
+        let slashes = PathBuf::from(text(&file).replace('\\', "/"));
+        let (first, _first) = listen(&main, &file).unwrap();
+        let (second, second_handle) = listen(&main, &slashes).unwrap();
+        fs::write(&file, "1").unwrap();
+        wait_for(&main, "both spellings", || {
+            !first.borrow().is_empty() && !second.borrow().is_empty()
+        })
+        .await;
+        drop(second_handle);
+        quiet_count(&first).await;
+        first.borrow_mut().clear();
+        fs::write(&file, "12").unwrap();
+        wait_for(&main, "the one that is left", || !first.borrow().is_empty()).await;
+    });
+}
+
 #[test]
 fn reading_a_file_is_no_change() {
     on_main_thread(async |main, folder| {
@@ -166,12 +223,10 @@ fn reading_a_file_is_no_change() {
         // The write comes after the reads, so their events would be here before its own.
         fs::write(&file, "12").unwrap();
         wait_for(&main, "the write", || !told.borrow().is_empty()).await;
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        let count = told.borrow().len();
+        let count = quiet_count(&told).await;
         for _ in 0..5 {
             assert_eq!(fs::read(&file).unwrap(), b"12");
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert_eq!(told.borrow().len(), count);
+        assert_eq!(quiet_count(&told).await, count);
     });
 }

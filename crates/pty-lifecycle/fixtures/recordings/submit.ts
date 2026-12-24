@@ -14,6 +14,7 @@ interface Script {
   /** The session draws this long after each write. */
   draws?: number[];
   drainMs?: number;
+  drainFails?: string;
   /** At these times. */
   at?: Array<[number, Action]>;
   /** So long after the nth write of a text, and in the write itself when that is 0. */
@@ -23,6 +24,8 @@ interface Script {
   /** The conversation shows a command so long after its first Enter. `null` for never. */
   shownAfter?: number | null;
   verifierFails?: string;
+  /** How long the conversation takes to answer. */
+  verifierMs?: number;
   recorderFails?: boolean;
 }
 type Options = Omit<SubmitKeystrokesOptions, 'verifier' | 'signal'>;
@@ -49,7 +52,9 @@ class Session extends EventEmitter {
   automatedKeysScreenBlocker(): Promise<null> { return Promise.resolve(null); }
   drain(): Promise<void> {
     this.log('drain');
-    return new Promise((resolve) => { setTimeout(resolve, this.script.drainMs ?? 3); });
+    return new Promise((resolve, reject) => {
+      setTimeout(() => (this.script.drainFails ? reject(new Error(this.script.drainFails)) : resolve()), this.script.drainMs ?? 3);
+    });
   }
 
   subscribeDataTap(sessionId: string): () => void {
@@ -121,6 +126,7 @@ const keystrokes = (commands: Array<string | InjectionCommand>, options: Options
     const question = `asks for ${command} as ${mode} since ${sentAt - START}`;
     if (!asked.has(question)) log(question);
     asked.add(question);
+    if (script.verifierMs) await new Promise((resolve) => { setTimeout(resolve, script.verifierMs); });
     if (script.verifierFails) throw new Error(script.verifierFails);
     return script.shownAfter !== null && Date.now() >= sentAt + (script.shownAfter ?? 0);
   };
@@ -178,6 +184,11 @@ const stories: Array<[Array<string | InjectionCommand>, Options, Script]> = [
   [['first', 'second'], {}, { writeFails: [1, 'pty gone'] }], [['first', 'second'], { pendingDraft: 'draft' }, { writeFails: [3, 'pty gone'] }], [['first'], { origin: 'person' }, { writeFails: [2, 'pty gone'] }], [['first'], {}, { writeFails: [2, 'the write was aborted'] }],
   [carryOn, {}, { verifierFails: 'no such file' }], [carryOn, {}, { verifierFails: 'The operation was aborted' }], [carryOn, {}, { verifierFails: 'Aborted' }],
   [['go'], {}, { recorderFails: true }], [['go'], {}, { recorderFails: true, writeFails: [1, 'pty gone'] }],
+  [['go', 'more'], {}, { drainFails: 'host lost' }], [['go'], {}, { drainFails: 'the wait was aborted' }],
+  // A conversation that is slow to answer.
+  [carryOn, {}, { shownAfter: 0, verifierMs: 300 }], [carryOn, {}, { ...never, verifierMs: 300, onWrite: [['\r', 1, 100, ['abort']]] }], [carryOn, {}, { ...never, verifierMs: 300, onWrite: [['\r', 1, 100, hook('prompt')]] }],
+  // Held between the text and its Enter during a turn.
+  ...([['block', null], ['exit']] as Action[]).map((ending): (typeof stories)[number] => [['/go'], { interruptingTurn: true }, { onWrite: [['/go', 1, 10, open]], at: [[5_000, ending]] }]),
 ];
 
 const contents: Array<[string, TypedOrigin | null, Script]> = [

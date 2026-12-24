@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::collections::BTreeMap;
 
 use kangentic_activity_tracking::TimerId;
 use kangentic_port_fixtures::load;
@@ -22,12 +23,14 @@ struct Action(Vec<Value>);
 struct Script {
     draws: Option<Vec<u64>>,
     drain_ms: Option<u64>,
+    drain_fails: Option<String>,
     at: Vec<(u64, Action)>,
     on_write: Vec<(String, usize, u64, Action)>,
     write_fails: Option<(usize, String)>,
     #[serde(with = "serde_with_missing")]
     shown_after: Option<Option<f64>>,
     verifier_fails: Option<String>,
+    verifier_ms: Option<u64>,
     recorder_fails: bool,
 }
 
@@ -81,7 +84,9 @@ struct Session {
     signal: CancellationToken,
     written: RefCell<Vec<String>>,
     is_blocked: Cell<bool>,
-    listeners: Rc<RefCell<Vec<EventListener>>>,
+    /// By the order they came in.
+    listeners: Rc<RefCell<BTreeMap<usize, EventListener>>>,
+    listeners_so_far: Cell<usize>,
     settling: RefCell<Vec<Rc<Settling>>>,
     held: RefCell<Vec<oneshot::Sender<KeysClearance>>>,
     this: std::rc::Weak<Self>,
@@ -110,7 +115,7 @@ impl Session {
                     event["detail"] = json!(detail);
                 }
                 let event: SessionEvent = serde_json::from_value(event).unwrap();
-                for listener in self.listeners.borrow().iter() {
+                for listener in self.listeners.borrow().values() {
                     listener(&text(1).unwrap(), &event);
                 }
             }
@@ -203,9 +208,11 @@ impl SubmitSessions for Session {
         self.log("drain");
         let main = self.main.clone();
         let delay = Duration::from_millis(self.script.drain_ms.unwrap_or(3));
+        let failure = self.script.drain_fails.as_ref();
+        let failure = failure.map(|message| Caught::named("Error", message));
         Box::pin(async move {
             main.sleep(delay).await;
-            Ok(())
+            failure.map_or(Ok(()), Err)
         })
     }
 
@@ -216,9 +223,11 @@ impl SubmitSessions for Session {
     }
 
     fn on_event(&self, listener: EventListener) -> Box<dyn Any> {
-        self.listeners.borrow_mut().push(listener);
+        let number = self.listeners_so_far.get() + 1;
+        self.listeners_so_far.set(number);
+        self.listeners.borrow_mut().insert(number, listener);
         let listeners = self.listeners.clone();
-        Box::new(OnDrop(move || listeners.borrow_mut().clear()))
+        Box::new(OnDrop(move || drop(listeners.borrow_mut().remove(&number))))
     }
 
     fn wait_for_output_settle(&self, _session_id: &str, settle: OutputSettle) -> LocalBoxFuture<'static, ()> {
@@ -294,6 +303,7 @@ where
         written: RefCell::default(),
         is_blocked: Cell::default(),
         listeners: Rc::default(),
+        listeners_so_far: Cell::default(),
         settling: RefCell::default(),
         held: RefCell::default(),
         this: this.clone(),
@@ -367,12 +377,18 @@ fn verifier_of(session: &Rc<Session>) -> Option<CommandVerifier> {
         if asked.borrow_mut().insert(question.clone()) {
             session.log(question);
         }
-        let now = session.main.timers.now_ms();
         let shown_after = shown_after.unwrap_or(Some(0.0));
-        Box::pin(std::future::ready(match &fails {
-            Some(message) => Err(Caught::named("Error", message)),
-            None => Ok(shown_after.is_some_and(|after| now >= sent_at + after)),
-        }))
+        let (main, fails) = (session.main.clone(), fails.clone());
+        let delay = session.script.verifier_ms.map(Duration::from_millis);
+        Box::pin(async move {
+            if let Some(delay) = delay {
+                main.sleep(delay).await;
+            }
+            match &fails {
+                Some(message) => Err(Caught::named("Error", message)),
+                None => Ok(shown_after.is_some_and(|after| main.timers.now_ms() >= sent_at + after)),
+            }
+        })
     }))
 }
 

@@ -82,6 +82,19 @@ impl Watched {
     }
 }
 
+/// The end of a watch can still be under way when a poll has set the next one.
+#[test]
+fn the_end_of_a_replaced_watch_leaves_the_new_one_alone() {
+    let watched = Watched::new(SETUP);
+    watched.create_file();
+    watched.main.watches.fire(WatchEvent::Failed);
+    watched.main.advance(1000);
+    assert_eq!((watched.paths().len(), watched.closed()), (2, 1));
+    watched.main.watches.fire_earlier(0, WatchEvent::Failed);
+    watched.main.advance(1000);
+    assert_eq!((watched.paths().len(), watched.closed()), (2, 1));
+}
+
 #[test]
 fn a_change_is_told_after_the_debounce() {
     let watched = Watched::new(SETUP);

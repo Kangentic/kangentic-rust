@@ -209,7 +209,8 @@ impl VirtualScreen {
     }
 
     fn control(&mut self, parameters: &str, last: u8) {
-        let mut numbers = parameters.split(';').map(js::parse_int);
+        let number = |text: &str| js::parse_int(text).filter(|number| number.is_finite());
+        let mut numbers = parameters.split(';').map(number);
         let first = numbers.next().flatten();
         let second = numbers.next().flatten();
         let count = first.filter(|first| *first > 0.0).unwrap_or(1.0);
