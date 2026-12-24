@@ -204,6 +204,20 @@ impl Window {
         name: &str,
         params: Box<RawValue>,
     ) -> Result<Box<RawValue>, LinkError> {
+        self.ask_by_name(name, params).await?.await
+    }
+
+    /// [`Window::request_by_name`] in two steps: the message is on its way when this returns, and what it
+    /// returns waits for the answer. So one caller can send many messages in their order and wait for all
+    /// the answers at once.
+    ///
+    /// # Errors
+    /// As [`Window::request`], in either step.
+    pub async fn ask_by_name(
+        &self,
+        name: &str,
+        params: Box<RawValue>,
+    ) -> Result<impl Future<Output = Result<Box<RawValue>, LinkError>> + Send + use<>, LinkError> {
         let id = self.waiting.new_id();
         let name = name.to_owned();
         let message = encode_json(
@@ -220,19 +234,22 @@ impl Window {
             .ok_or(LinkError::ConnectionLost)?
             .insert(id, asker);
         // A caller that stops waiting leaves nothing behind.
-        let _forget = Forget {
-            waiting: &self.waiting,
+        let forget = Forget {
+            waiting: Arc::clone(&self.waiting),
             id,
         };
         self.queue
             .send(message)
             .await
             .map_err(|_| LinkError::ConnectionLost)?;
-        match answer.await.map_err(|_| LinkError::ConnectionLost)? {
-            ToWindow::Answer { value, .. } => Ok(value),
-            ToWindow::Failed { failure, .. } => Err(failure.into()),
-            _ => Err(LinkError::UnknownName { name }),
-        }
+        Ok(async move {
+            let _forget = forget;
+            match answer.await.map_err(|_| LinkError::ConnectionLost)? {
+                ToWindow::Answer { value, .. } => Ok(value),
+                ToWindow::Failed { failure, .. } => Err(failure.into()),
+                _ => Err(LinkError::UnknownName { name }),
+            }
+        })
     }
 
     /// Follow a state: whole first, then every change to it.
@@ -352,12 +369,12 @@ async fn write_typed(mut writer: Writer, mut typed: mpsc::Receiver<Vec<u8>>, mut
     }
 }
 
-struct Forget<'window> {
-    waiting: &'window Waiting,
+struct Forget {
+    waiting: Arc<Waiting>,
     id: u64,
 }
 
-impl Drop for Forget<'_> {
+impl Drop for Forget {
     fn drop(&mut self) {
         if let Some(answers) = lock(&self.waiting.answers).as_mut() {
             answers.remove(&self.id);

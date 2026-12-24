@@ -10,6 +10,7 @@
 //! what the followed state says, and never reads it right after an answer.
 
 mod fake;
+mod terminal;
 #[cfg(target_family = "wasm")]
 mod window;
 
@@ -19,11 +20,12 @@ use std::pin::Pin;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_core_link::{Failure, Request, Topic, Update};
+use kangentic_core_link::{Failure, Request, TerminalId, Topic, Update};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub use fake::FakeCore;
+pub use terminal::{Joined, TerminalEnds, TerminalUpdate};
 #[cfg(target_family = "wasm")]
 pub use window::WindowLink;
 
@@ -42,6 +44,8 @@ pub enum RawUpdate {
 pub trait CoreLink {
     fn request(&self, name: &'static str, params: Value) -> Answer;
     fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following;
+    /// It never calls `hear` before it returns, because what hears it needs the [`Joined`].
+    fn join(&self, terminal: TerminalId, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined;
 }
 
 /// Follows a state until it is dropped.
@@ -99,6 +103,11 @@ impl Core {
             }
         };
         self.0.follow(T::NAME, Box::new(hear))
+    }
+
+    /// Hears a terminal from the oldest output the core holds.
+    pub fn join(&self, terminal: TerminalId, hear: impl FnMut(TerminalUpdate) + 'static) -> Joined {
+        self.0.join(terminal, Box::new(hear))
     }
 }
 

@@ -4,13 +4,14 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
-use kangentic_core_link::{Failure, Request, Topic};
+use kangentic_core_link::{Failure, Request, TerminalId, Topic};
 use serde_json::Value;
 
-use super::{Answer, CoreLink, Following, RawUpdate};
+use super::{Answer, CoreLink, Following, Joined, RawUpdate, TerminalEnds, TerminalUpdate};
 
 type Answers = HashMap<&'static str, Box<dyn FnMut(Value) -> Result<Value, Failure>>>;
 type Hear = Rc<RefCell<Box<dyn FnMut(RawUpdate)>>>;
+type HearTerminal = Rc<RefCell<Box<dyn FnMut(TerminalUpdate)>>>;
 
 #[derive(Default)]
 struct State {
@@ -22,6 +23,9 @@ struct State {
     /// Updates on their way, each with the number of the follower it is for.
     waiting: VecDeque<(u64, RawUpdate)>,
     is_telling: bool,
+    /// The terminals a page has joined, and what it typed into each.
+    joined: Vec<(u64, TerminalId, HearTerminal)>,
+    typed: Vec<(TerminalId, String)>,
 }
 
 /// What a state's followers were told: the last whole state, and the changes since.
@@ -76,6 +80,24 @@ impl FakeCore {
             RawUpdate::Change { revision, change }
         });
         Ok(())
+    }
+
+    /// Sends one update to everything that has joined this terminal.
+    pub fn tell_terminal(&self, terminal: TerminalId, update: &TerminalUpdate) {
+        let hearing: Vec<HearTerminal> = {
+            let joined = &self.0.borrow().joined;
+            let of_it = joined.iter().filter(|(_, joined, _)| *joined == terminal);
+            of_it.map(|(_, _, hear)| hear.clone()).collect()
+        };
+        for hear in hearing {
+            hear.borrow_mut()(update.clone());
+        }
+    }
+
+    /// Everything a page has typed so far, and into which terminal.
+    #[must_use]
+    pub fn typed(&self) -> Vec<(TerminalId, String)> {
+        self.0.borrow().typed.clone()
     }
 
     fn tell(&self, topic: &'static str, update: impl FnOnce(&mut Told) -> RawUpdate) {
@@ -163,6 +185,43 @@ impl CoreLink for FakeCore {
             drop(stopped);
         })
     }
+
+    /// Says nothing by itself. A test or an example page calls [`FakeCore::tell_terminal`].
+    fn join(&self, terminal: TerminalId, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+        let mut fake = self.0.borrow_mut();
+        fake.last_follower += 1;
+        let number = fake.last_follower;
+        fake.joined.push((number, terminal, Rc::new(RefCell::new(hear))));
+        Joined::new(FakeEnds {
+            fake: self.0.clone(),
+            number,
+            terminal,
+        })
+    }
+}
+
+struct FakeEnds {
+    fake: Rc<RefCell<State>>,
+    number: u64,
+    terminal: TerminalId,
+}
+
+impl TerminalEnds for FakeEnds {
+    fn drawn(&self) {}
+
+    fn type_text(&self, text: &str) {
+        let typed = (self.terminal, text.to_owned());
+        self.fake.borrow_mut().typed.push(typed);
+    }
+
+    fn leave(&self) {
+        let left = {
+            let joined = &mut self.fake.borrow_mut().joined;
+            let place = joined.iter().position(|(number, ..)| *number == self.number);
+            place.map(|place| joined.remove(place))
+        };
+        drop(left);
+    }
 }
 
 #[cfg(test)]
@@ -236,6 +295,24 @@ mod tests {
         drop(following);
         fake.change::<Titles>(&"c".to_owned()).unwrap();
         assert_eq!(*heard.borrow(), [r#"1 ["a"]"#, "2 +b"]);
+    }
+
+    #[test]
+    fn a_terminal_is_heard_and_typed_into_until_it_is_left() {
+        let fake = FakeCore::default();
+        let terminal: TerminalId = serde_json::from_str("7").unwrap();
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let joined = Core::new(fake.clone()).join(terminal, {
+            let heard = heard.clone();
+            move |update| heard.borrow_mut().push(update)
+        });
+        let output = TerminalUpdate::Output("a".to_owned());
+        fake.tell_terminal(terminal, &output);
+        joined.type_text("b");
+        drop(joined);
+        fake.tell_terminal(terminal, &TerminalUpdate::Ended);
+        assert_eq!(*heard.borrow(), [output]);
+        assert_eq!(fake.typed(), [(terminal, "b".to_owned())]);
     }
 
     fn revision(update: &Update<Titles>) -> u64 {

@@ -1,15 +1,16 @@
 //! The core through the app's window. `crates/app` has the other end.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use js_sys::{Object, Promise, Reflect};
-use kangentic_core_link::Failure;
+use js_sys::{ArrayBuffer, Object, Promise, Reflect, Uint8Array};
+use kangentic_core_link::{Failure, TerminalId};
 use serde_json::Value;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
-use super::{Answer, CoreLink, Following, RawUpdate};
+use super::terminal::Utf8;
+use super::{Answer, CoreLink, Following, Joined, RawUpdate, TerminalEnds, TerminalUpdate};
 
 #[wasm_bindgen]
 extern "C" {
@@ -118,6 +119,108 @@ impl CoreLink for WindowLink {
             // what the screen gave it is let go.
             heard.forget();
         })
+    }
+
+    fn join(&self, terminal: TerminalId, mut hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+        let channel = Channel::new();
+        let ends = Rc::new(Ends::default());
+        let has_left = ends.clone();
+        let mut decoder = Utf8::default();
+        let heard = Closure::<dyn FnMut(JsValue)>::new(move |update: JsValue| {
+            if has_left.has_left.get() {
+                return;
+            }
+            let update = match update.dyn_ref::<ArrayBuffer>() {
+                Some(bytes) => TerminalUpdate::Output(decoder.decode(&Uint8Array::new(bytes).to_vec())),
+                None => match update.as_string().as_deref() {
+                    Some("gap") => {
+                        decoder.forget();
+                        TerminalUpdate::Gap
+                    }
+                    Some("ended") => TerminalUpdate::Ended,
+                    _ => TerminalUpdate::Lost,
+                },
+            };
+            hear(update);
+        });
+        channel.set_on_message(&heard);
+        // The closure can be running when the page leaves, so it stays, and hears nothing more.
+        heard.forget();
+        let joining = ends.clone();
+        spawn_local(async move {
+            let terminal = serde_json::to_string(&terminal).ok();
+            let number = terminal.and_then(|number| number.parse::<f64>().ok());
+            let members = [("terminal", number.into()), ("updates", channel.into())];
+            match call("terminal_join", &members).await {
+                Ok(number) => {
+                    *joining.number.borrow_mut() = Some(number);
+                    joining.send();
+                }
+                Err(error) => tracing::error!(%error, "a terminal could not be joined"),
+            }
+        });
+        Joined::new(ends)
+    }
+}
+
+/// A page's end of one terminal. Calls to the window can overtake each other, so there is one at a time, and
+/// what is typed meanwhile goes together in the next.
+#[derive(Default)]
+struct Ends {
+    /// The window's number for it, once it is known.
+    number: RefCell<Option<JsValue>>,
+    typed: RefCell<String>,
+    is_drawn: Cell<bool>,
+    has_left: Cell<bool>,
+    is_sending: Cell<bool>,
+}
+
+impl Ends {
+    fn send(self: &Rc<Self>) {
+        let number = self.number.borrow().clone();
+        let Some(number) = number.filter(|_| !self.is_sending.replace(true)) else {
+            return;
+        };
+        let ends = self.clone();
+        spawn_local(async move {
+            while let Some((command, text)) = ends.next() {
+                let mut members = vec![("number", number.clone())];
+                members.extend(text.map(|text| ("text", text.into())));
+                if let Err(error) = call(command, &members).await {
+                    tracing::error!(command, %error, "the window refused a call about a terminal");
+                }
+            }
+            ends.is_sending.set(false);
+        });
+    }
+
+    fn next(&self) -> Option<(&'static str, Option<String>)> {
+        let typed = std::mem::take(&mut *self.typed.borrow_mut());
+        if !typed.is_empty() {
+            return Some(("terminal_type", Some(typed)));
+        }
+        if self.has_left.get() {
+            // There is nothing to send after this.
+            return self.number.take().map(|_| ("terminal_leave", None));
+        }
+        self.is_drawn.replace(false).then_some(("terminal_drawn", None))
+    }
+}
+
+impl TerminalEnds for Rc<Ends> {
+    fn drawn(&self) {
+        self.is_drawn.set(true);
+        self.send();
+    }
+
+    fn type_text(&self, text: &str) {
+        self.typed.borrow_mut().push_str(text);
+        self.send();
+    }
+
+    fn leave(&self) {
+        self.has_left.set(true);
+        self.send();
     }
 }
 
