@@ -4,6 +4,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use kangentic_shared_types::Number;
+pub use kangentic_ui_helpers_board::open::ToastActionIcon;
 use serde::{Serialize, Serializer};
 
 use crate::config::Configs;
@@ -37,15 +38,6 @@ impl Serialize for Callback {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str("a function")
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ToastActionIcon {
-    Review,
-    Settings,
-    Retry,
-    Update,
 }
 
 /// The button of a toast.

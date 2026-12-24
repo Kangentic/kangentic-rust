@@ -212,8 +212,14 @@ fn what_is_read_from_the_sessions() {
             slot: "slot-1".to_owned(),
         };
 
+        let reasons: serde_json::Map<String, Value> = sessions
+            .iter()
+            .enumerate()
+            .map(|(since, session)| (session.id.clone(), json!({ "kind": "idle", "since": since })))
+            .collect();
         let mut state = SessionState {
             session_activity: Shared::new(activity.clone()),
+            session_activity_reason: serde_json::from_value(reasons.into()).unwrap(),
             shell_open_entities: Shared::new(IndexSet::from(["t1".to_owned()])),
             mounted_shell_panes: Shared::new(IndexMap::from([
                 ("b".to_owned(), 1),
@@ -224,8 +230,9 @@ fn what_is_read_from_the_sessions() {
         };
         set_sessions(&mut state, sessions.clone());
         let toast = |now: ActivityState| {
-            idle_toast_subject(&state, &session_id, now, None)
-                .map(|subject| json!([subject.session.id, subject.state]))
+            let reason = serde_json::from_value(json!({ "kind": "idle", "since": 1000 })).unwrap();
+            idle_toast_subject(&state, &session_id, now, Some(reason))
+                .map(|subject| json!([subject.session.id, subject.state, subject.reason]))
         };
         case.assert_returns(&json!({
             "forTask": id_of(find_session_for_task(&sessions, &task_id)),
@@ -264,6 +271,7 @@ fn what_is_read_from_the_sessions() {
 #[test]
 fn sessions_that_come_and_go() {
     for case in cases("session-lists") {
+        let next: Shared<Session> = serde_json::from_value(grow(case.argument(1))).unwrap();
         let after = |change: &dyn Fn(&mut SessionState)| {
             let mut state = SessionState::default();
             set_sessions(&mut state, grown(&case, 0));
@@ -274,9 +282,10 @@ fn sessions_that_come_and_go() {
                 .iter()
                 .map(|(task_id, session)| (task_id, &session.id))
                 .collect();
-            json!([ids, by_task])
+            let rows = state.sessions.iter().chain(state.session_by_task_id.values());
+            let is_next: Vec<bool> = rows.map(|row| *row == next).collect();
+            json!([ids, by_task, is_next])
         };
-        let next: Shared<Session> = serde_json::from_value(grow(case.argument(1))).unwrap();
         let task_ids: HashSet<String> = case.argument(2);
         case.assert_returns(&json!({
             "upserted": after(&|state| upsert_session(state, &next)),

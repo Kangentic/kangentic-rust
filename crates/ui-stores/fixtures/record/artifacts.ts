@@ -147,6 +147,10 @@ const scenarios: Scenario[] = [
       ];
     })(),
   },
+  {
+    about: 'a new canvas is made while a first list is read',
+    steps: [on('fetchTask'), on('newCanvas'), answer('newCanvas', artifact('early')), ...listed(), ...listed(artifact('early'))],
+  },
 ];
 
 export const artifactScenarios = { 'local-artifacts': scenarios };

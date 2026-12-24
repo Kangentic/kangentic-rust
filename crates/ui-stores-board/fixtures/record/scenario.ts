@@ -7,7 +7,7 @@
  * - `settled`: the actions that finished, with what they gave back;
  * - `claim`: the terminal that may take the focus when it arrives, when the step chose another one.
  *
- * `tests/scenarios.rs` plays the same steps on the port.
+ * `tests/recorded/play.rs` plays the same steps on the port.
  */
 import { main, settle, timers } from './window';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
@@ -45,6 +45,8 @@ export interface Scenario {
   workflow?: 'running' | 'paused';
   /** The board has an icon the app does not hold yet. */
   pendingIcons?: true;
+  /** The project that opens at the moment the icons of an answer are looked up. */
+  opensAtIcons?: { id: string; path: string };
   steps: Step[];
 }
 
@@ -161,6 +163,14 @@ export async function play(actions: Actions, scenario: Scenario): Promise<unknow
   };
   const project = scenario.project === undefined ? { id: 'project-1', path: '/repo' } : scenario.project;
   setProject(project);
+  /** An answer whose icons open the other project when the original reads them. */
+  const withIcons = (value: unknown): unknown => {
+    if (!scenario.opensAtIcons || !Array.isArray(value)) return value;
+    return value.map((row: Data) => {
+      const { icon } = row;
+      return typeof icon === 'string' ? Object.defineProperty({ ...row }, 'icon', { enumerable: true, get: () => { setProject(scenario.opensAtIcons); return icon; } }) : row;
+    });
+  };
   useProjectStore.setState({
     openProject: ((id: string) => {
       log.push(['openProject', id]);
@@ -253,7 +263,7 @@ export async function play(actions: Actions, scenario: Scenario): Promise<unknow
         }
         if (index < 0) throw new Error(`nothing waits for ${name} in "${scenario.about}"`);
         const [call] = waiting.splice(index, 1);
-        if ('answer' in step) call.resolve(revive(step.value));
+        if ('answer' in step) call.resolve(withIcons(revive(step.value)));
         else call.reject(new Error(step.fail === 'projects.open' ? step.message : `Error invoking remote method '${name}': ${step.message}`));
       }
       await settle();

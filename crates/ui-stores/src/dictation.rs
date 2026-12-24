@@ -209,6 +209,10 @@ impl DictationState {
         self.refusal = None;
     }
 
+    pub fn set_model_progress(&mut self, progress: DictationModelProgress) {
+        self.model_progress = Some(progress.into());
+    }
+
     pub fn reset(&mut self) {
         *self = Self::default();
     }

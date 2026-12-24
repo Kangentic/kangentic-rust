@@ -1,6 +1,7 @@
 //! A value many places hold and nobody changes in place, as every value in the original's stores is.
 
 use std::fmt;
+use std::hash::Hash;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -112,4 +113,29 @@ pub type Ids = Shared<IndexSet<String>>;
 /// The rows as the main process sent them.
 pub fn rows<T>(items: Vec<T>) -> Vec<Shared<T>> {
     items.into_iter().map(Shared::new).collect()
+}
+
+/// Puts a value in the place of this id.
+pub fn put<T: Clone>(map: &mut ById<T>, id: &str, value: T) {
+    map.change(|map| {
+        map.insert(id.to_owned(), value);
+    });
+}
+
+/// Takes an id out. Without it, the map stays the same map.
+pub fn take_out<T: Clone>(map: &mut ById<T>, id: &str) {
+    if map.contains_key(id) {
+        map.change(|map| {
+            map.shift_remove(id);
+        });
+    }
+}
+
+/// Takes a value out of a set, or puts it in when it is not there.
+pub fn toggle<T: Clone + Eq + Hash>(set: &mut Shared<IndexSet<T>>, value: T) {
+    set.change(|set| {
+        if !set.shift_remove(&value) {
+            set.insert(value);
+        }
+    });
 }

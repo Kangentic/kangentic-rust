@@ -24,5 +24,5 @@ pub mod window;
 pub use board::{Board, BoardField, BoardState};
 pub use flow::{Running, start};
 pub use sessions::{SessionField, SessionState, Sessions};
-pub use shared::{ById, Ids, Rows, Shared, rows};
+pub use shared::{ById, Ids, Rows, Shared, put, rows, take_out, toggle};
 pub use store::{State, Store, Subscription};

@@ -26,7 +26,8 @@ use super::state::{
 use super::{Inner, Sessions};
 use crate::flow::Running;
 use crate::open::ArtifactNotesDraft;
-use crate::{ById, Ids, Shared};
+use crate::window::parse_error;
+use crate::{ById, Ids, Shared, put, take_out};
 
 const SAVE_DELAY_MS: u32 = 500;
 
@@ -72,20 +73,6 @@ pub(super) struct PanelSaves {
     project_id: RefCell<Option<String>>,
 }
 
-fn put<T: Clone>(record: &mut ById<T>, id: &str, value: T) {
-    record.change(|record| {
-        record.insert(id.to_owned(), value);
-    });
-}
-
-fn omit<T: Clone>(record: &mut ById<T>, id: &str) {
-    if record.contains_key(id) {
-        record.change(|record| {
-            record.shift_remove(id);
-        });
-    }
-}
-
 /// Adds or removes an id. `ids` stays the same value when that changes nothing.
 fn hold(ids: &mut Ids, id: &str, held: bool) {
     if ids.contains(id) != held {
@@ -114,7 +101,11 @@ fn detail_view_state(state: &SessionState, task_id: &str) -> TaskDetailViewState
         changes_open: is_open(&state.changes_open_tasks),
         browser_open: is_open(&state.browser_open_tasks),
         artifacts_open: is_open(&state.artifacts_open_tasks),
-        artifacts_selected: state.artifacts_selected.get(task_id).cloned(),
+        artifacts_selected: state
+            .artifacts_selected
+            .get(task_id)
+            .filter(|artifact_id| !artifact_id.is_empty())
+            .cloned(),
         artifacts_place: state
             .artifacts_place
             .get(task_id)
@@ -213,7 +204,7 @@ impl SessionState {
     pub fn set_artifacts_picked(&mut self, task_id: &str, picked: Option<ArtifactsVersion>) {
         match picked {
             Some(picked) => put(&mut self.artifacts_picked, task_id, Shared::new(picked)),
-            None => omit(&mut self.artifacts_picked, task_id),
+            None => take_out(&mut self.artifacts_picked, task_id),
         }
     }
 
@@ -223,14 +214,14 @@ impl SessionState {
         }
         match url {
             Some(url) => put(&mut self.artifacts_link, task_id, url.to_owned()),
-            None => omit(&mut self.artifacts_link, task_id),
+            None => take_out(&mut self.artifacts_link, task_id),
         }
     }
 
     pub fn set_artifacts_show_version(&mut self, task_id: &str, request: Option<ArtifactsVersion>) {
         match request {
             Some(request) => put(&mut self.artifacts_show_version, task_id, Shared::new(request)),
-            None => omit(&mut self.artifacts_show_version, task_id),
+            None => take_out(&mut self.artifacts_show_version, task_id),
         }
     }
 
@@ -247,7 +238,7 @@ impl SessionState {
     /// Forgets a pane's guest, unless another one took its place.
     pub fn clear_browser_guest(&mut self, task_id: &str, web_contents_id: i64) {
         if self.browser_guest_tasks.get(task_id) == Some(&web_contents_id) {
-            omit(&mut self.browser_guest_tasks, task_id);
+            take_out(&mut self.browser_guest_tasks, task_id);
         }
     }
 
@@ -279,7 +270,7 @@ impl SessionState {
             .get(owner_key)
             .is_some_and(|request| request.id == request_id)
         {
-            omit(&mut self.browser_navigate_requests, owner_key);
+            take_out(&mut self.browser_navigate_requests, owner_key);
         }
     }
 
@@ -307,12 +298,12 @@ impl SessionState {
         macro_rules! forget {
             ($state:ident; $($ids:ident),+; $($record:ident),+) => {
                 $(hold(&mut $state.$ids, task_id, false);)+
-                $(omit(&mut $state.$record, task_id);)+
+                $(take_out(&mut $state.$record, task_id);)+
             };
         }
         let state = self;
         hold(&mut state.hydrated_detail_view_tasks, task_id, false);
-        omit(&mut state.artifacts_link, task_id);
+        take_out(&mut state.artifacts_link, task_id);
         saved_panels!(forget, state);
     }
 
@@ -845,13 +836,8 @@ impl Sessions {
                 Ok(Value::Object(fields)) => readable.push((*task_id, fields)),
                 Ok(_) => {}
                 Err(error) => {
-                    let error = CaughtError {
-                        name: Some("SyntaxError".to_owned()),
-                        message: error.to_string(),
-                        ..CaughtError::default()
-                    };
                     self.window()
-                        .report_failure("task_detail", "view_state_parse", &error);
+                        .report_failure("task_detail", "view_state_parse", &parse_error(&error));
                 }
             }
         }

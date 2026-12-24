@@ -14,7 +14,7 @@ use kangentic_shared_types::{
 
 use crate::handle::{handle, state};
 use crate::window::{Answer, InProject, Window};
-use crate::{Board, Ids, Rows, Running, Shared, rows};
+use crate::{Board, Ids, Rows, Running, Shared, rows, toggle};
 
 /// What the backlog needs besides [`Window`].
 pub trait BacklogWindow: Window {
@@ -63,15 +63,6 @@ state! {
         priority_filters: Shared<IndexSet<i64>> = PriorityFilters "backlogPriorityFilters",
         label_filters: Ids = LabelFilters "backlogLabelFilters",
     }
-}
-
-/// Takes a value out of a set, or puts it in when it is not there.
-fn toggle<T: std::hash::Hash + Eq + Clone>(set: &mut Shared<IndexSet<T>>, value: T) {
-    set.change(|set| {
-        if !set.shift_remove(&value) {
-            set.insert(value);
-        }
-    });
 }
 
 impl BacklogState {

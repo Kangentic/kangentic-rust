@@ -32,10 +32,10 @@ impl<T> Future for Running<T> {
     }
 }
 
+#[cfg(test)]
 impl<T> Running<T> {
     /// The result, when the work is over already.
-    #[must_use]
-    pub fn finished(&self) -> Option<T> {
+    fn finished(&self) -> Option<T> {
         self.0.borrow_mut().value.take()
     }
 }

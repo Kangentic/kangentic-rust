@@ -1,7 +1,7 @@
 /**
  * Tasks, columns, sessions and automations have up to 60 fields, so a recording writes only what differs
- * from the plain row here: `{ "$row": "task", "id": "t1", "position": 2 }`. The Rust tests read these from
- * the recording `bases`, and their keys come in the order the Rust types write them.
+ * from the plain row here: `{ "$row": "task", "id": "t1", "position": 2 }`. `$missing` lists the
+ * fields the plain row has and this one does not. The Rust tests read the plain rows from the recording `bases`, and their keys come in the order the Rust types write them.
  */
 import type { ColumnAutomation, Session, Swimlane, Task } from '../../../../src/shared/types';
 
@@ -152,13 +152,16 @@ export function isRow(value: unknown): boolean {
 }
 
 export function grow(written: Data): Data {
-  const { $row, ...fields } = written;
-  return { ...BASES[$row as string], ...fields };
+  const { $row, $missing, ...fields } = written;
+  const row = { ...BASES[$row as string], ...fields };
+  for (const key of ($missing ?? []) as string[]) delete row[key];
+  return row;
 }
 
 export function shrink(row: Data): Data {
   const kind = kindOf(row) as string;
   const base = BASES[kind];
   const different = Object.entries(row).filter(([key, value]) => key !== 'id' && JSON.stringify(value) !== JSON.stringify(base[key]));
-  return { $row: kind, id: row.id, ...Object.fromEntries(different) };
+  const missing = Object.keys(base).filter((key) => row[key] === undefined);
+  return { $row: kind, id: row.id, ...(missing.length > 0 ? { $missing: missing } : {}), ...Object.fromEntries(different) };
 }

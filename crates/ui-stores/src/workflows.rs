@@ -417,9 +417,10 @@ impl Workflows {
 
     fn selected(&self) -> Option<Selected> {
         let state = self.get();
+        let named = |id: &Option<String>| id.clone().filter(|id| !id.is_empty());
         Some(Selected {
-            project_id: state.view_project_id.clone()?,
-            workflow_id: state.selected_workflow_id.clone()?,
+            project_id: named(&state.view_project_id)?,
+            workflow_id: named(&state.selected_workflow_id)?,
         })
     }
 
@@ -692,20 +693,20 @@ impl Workflows {
         task_key: Option<&str>,
     ) {
         let before = self.get();
+        // The original keeps an empty id, and opens nothing for it.
+        let opens = workflow_id.is_some_and(|id| !id.is_empty());
         let same = workflow_id.is_some()
             && workflow_id == before.selected_workflow_id.as_deref()
             && home_project_id == before.view_project_id.as_deref();
         self.set(|state| {
             state.select_task(task_key);
             if !same {
-                state.view_project_id = home_project_id
-                    .filter(|_| workflow_id.is_some())
-                    .map(str::to_owned);
+                state.view_project_id = home_project_id.filter(|_| opens).map(str::to_owned);
                 state.selected_workflow_id = workflow_id.map(str::to_owned);
                 state.detail = None;
             }
         });
-        if workflow_id.is_some() && !(same && before.detail.is_some()) {
+        if opens && !(same && before.detail.is_some()) {
             drop(self.load_detail());
         }
     }

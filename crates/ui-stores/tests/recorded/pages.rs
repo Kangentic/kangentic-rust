@@ -64,8 +64,15 @@ pub fn backlog_rows(now: &BacklogState, before: &BacklogState, field: &str) -> O
     (field == "items").then(|| rows_since(&now.items, &before.items, |item| &item.id))
 }
 
+thread_local! {
+    /// The one element of the scenarios. An element is only ever the same as itself.
+    static ELEMENT: Element = Element::new("an element");
+}
+
 fn element(given: &Value) -> Option<Element> {
-    given.as_str().map(|text| Element::new(text.to_owned()))
+    let text = given.as_str()?;
+    assert_eq!(text, "an element");
+    Some(ELEMENT.with(Clone::clone))
 }
 
 fn target_of(given: &Value) -> DictationTarget {
@@ -97,7 +104,7 @@ fn act_on_dictation(Stage { dictation, .. }: &Stage, name: &str, given: &Argumen
         "dictation.setError" => nothing(dictation.set(|state| state.set_error(given.text(0)))),
         "dictation.setBusy" => nothing(dictation.set(|state| state.set_busy(given.text(0)))),
         "dictation.setBusyInOtherWindow" => nothing(dictation.set(DictationState::set_busy_in_other_window)),
-        "dictation.setModelProgress" => nothing(dictation.set(|state| state.model_progress = given.at(0))),
+        "dictation.setModelProgress" => nothing(dictation.set(|state| state.set_model_progress(given.at(0)))),
         "dictation.reset" => nothing(dictation.set(DictationState::reset)),
         _ => return None,
     })

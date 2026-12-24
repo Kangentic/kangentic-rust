@@ -395,6 +395,17 @@ const written: Scenario[] = [
       { answer: 'browser.getOffscreenSurfaces', value: [] },
     ],
   },
+  {
+    about: 'an artifact with no id',
+    steps: [{ do: 'hydrateDetailViewStateForTasks', with: [[taskRow({ id: 't1' })]] }, { do: 'openArtifacts', with: ['t1', '', 'project-1'] }, { wait: 500 }, { answer: save }],
+  },
+  {
+    about: 'panes of dialogs, which are never saved',
+    steps: [
+      ...['new-backlog-task-dialog', 'board-manager-dialog', 'dialog-t1'].map((id) => ({ do: 'setDividerRatio', with: [id, 0.25] })),
+      { wait: 500 },
+    ],
+  },
 ];
 
 export const sessionScenarios: Scenario[] = [
@@ -442,10 +453,11 @@ export const sessionReadings = {
   inputs: readings,
   call: (sessionRows: unknown, sessionActivity: never, entries: never, projectId: string | null, taskId: string, sessionId: string) => {
     const sessions = grown(sessionRows);
-    const held = { ...useSessionStore.getInitialState(), sessions: sessions as never, sessionActivity };
+    const sessionActivityReason = Object.fromEntries(sessions.map((session, since) => [(session as { id: string }).id, { kind: 'idle' as const, since }]));
+    const held = { ...useSessionStore.getInitialState(), sessions: sessions as never, sessionActivity, sessionActivityReason };
     const subject = (activityNow: never) => {
-      const found = design.idleToastSubject(held, sessionId, activityNow, undefined);
-      return found && [found.session.id, found.state];
+      const found = design.idleToastSubject(held, sessionId, activityNow, { kind: 'idle', since: 1000 });
+      return found && [found.session.id, found.state, found.reason ?? null];
     };
     return {
       forTask: idOf(index.findSessionForTask(sessions, taskId)),
@@ -476,10 +488,14 @@ export const sessionLists = {
   inputs: readings.slice(0, 60).map(([sessions], position) => [sessions, sessionRow({ id: `s${position % 8}`, taskId: position % 3 === 0 ? 't1' : 't2' }), ['t1', 'own-1']]),
   call: (sessionRows: unknown, next: never, taskIds: string[]) => {
     const sessions = grown(sessionRows) as never;
-    const ids = (list: { sessions: { id: string }[]; _sessionByTaskId: Map<string, { id: string }> }) =>
-      [list.sessions.map((session) => session.id), [...list._sessionByTaskId].map(([taskId, session]) => [taskId, session.id])];
+    const session = grow(next) as never;
+    /** The ids, and at the end which places hold the new session itself. */
+    const ids = (list: { sessions: { id: string }[]; _sessionByTaskId: Map<string, { id: string }> }) => [
+      list.sessions.map((row) => row.id), [...list._sessionByTaskId].map(([taskId, row]) => [taskId, row.id]),
+      [...list.sessions, ...list._sessionByTaskId.values()].map((row) => row === session),
+    ];
     return {
-      upserted: ids(index.withSessionUpserted(sessions, grow(next) as never)),
+      upserted: ids(index.withSessionUpserted(sessions, session)),
       withoutTasks: ids(index.withoutSessionsForTasks(sessions, new Set(taskIds))),
       withoutTask: ids(index.withoutSessionsForTasks(sessions, 't1')),
     };

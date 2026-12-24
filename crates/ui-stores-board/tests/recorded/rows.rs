@@ -4,7 +4,7 @@
 use std::sync::LazyLock;
 
 use kangentic_port_fixtures::load;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 static BASES: LazyLock<Map<String, Value>> =
     LazyLock::new(|| load(env!("CARGO_MANIFEST_DIR"), "bases")[0].argument(0));
@@ -41,6 +41,10 @@ pub fn grow(value: Value) -> Value {
                     .collect();
             };
             let mut row = BASES[kind.as_str().unwrap()].as_object().unwrap().clone();
+            let missing = members.shift_remove("$missing").unwrap_or_default();
+            for key in missing.as_array().into_iter().flatten() {
+                row.shift_remove(key.as_str().unwrap());
+            }
             row.extend(members);
             Value::Object(row)
         }
@@ -64,6 +68,15 @@ pub fn shrink(value: Value) -> Value {
                 ("$row".to_owned(), Value::from(kind)),
                 ("id".to_owned(), members["id"].clone()),
             ]);
+            let missing: Vec<&String> = base
+                .as_object()
+                .unwrap()
+                .keys()
+                .filter(|key| !members.contains_key(*key))
+                .collect();
+            if !missing.is_empty() {
+                row.insert("$missing".to_owned(), json!(missing));
+            }
             row.extend(
                 members
                     .into_iter()

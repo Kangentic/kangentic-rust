@@ -27,7 +27,7 @@ use crate::handle::{Latest, handle};
 use crate::session_lifecycle_hooks::SessionLifecycleHooks;
 use crate::updater::{Updater, UpdaterState};
 use crate::window::{Answer, Window};
-use crate::{ById, Rows, Running, Shared, rows};
+use crate::{ById, Rows, Running, Shared, put, rows};
 pub use kangentic_ui_stores_board::{SessionField, SessionState, Sessions};
 
 /// The most events kept for one session. The oldest go first.
@@ -770,12 +770,6 @@ struct Fetched {
     first_output: Option<IndexMap<String, bool>>,
     spawn_progress: Option<IndexMap<String, String>>,
     trails: Option<IndexMap<String, Vec<AssistantMessageTrailEntry>>>,
-}
-
-fn put<T: Clone>(map: &mut ById<T>, id: &str, value: T) {
-    map.change(|map| {
-        map.insert(id.to_owned(), value);
-    });
 }
 
 fn forget<T: Clone>(map: &mut ById<T>, id: &str) {

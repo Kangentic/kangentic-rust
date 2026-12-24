@@ -914,6 +914,24 @@ const ANSWER_NAMES = [
   ...['tasks.move', 'tasks.list', 'tasks.listArchivedPreview', 'swimlanes.list'].flatMap((name) => Array(4).fill(name) as string[]),
 ];
 
+written.push(
+  {
+    about: 'another project opens while the icons of the columns load',
+    pendingIcons: true,
+    opensAtIcons: other,
+    steps: [
+      { do: 'loadBoard' }, { answer: 'tasks.list', value: tasks }, { answer: 'swimlanes.list', value: change('plan', { icon: 'rocket' }, lanes) },
+      { answer: 'tasks.listArchivedPreview', value: preview },
+    ],
+  },
+  {
+    about: 'another project opens while the icons of the shortcuts load',
+    pendingIcons: true,
+    opensAtIcons: other,
+    steps: [{ do: 'loadShortcuts' }, { answer: 'boardConfig.getShortcuts', value: [{ ...shortcut, icon: 'rocket' }] }],
+  },
+);
+
 function randomScenario(seed: number): Scenario {
   const random = dice(seed);
   const steps: Step[] = [];
@@ -986,6 +1004,7 @@ const listPairs: [string, unknown[], unknown[]][] = [
   ...Object.entries({ url: 'x', title: 'x', display_id: 'x', tracker: 'jira', issue_id: '2', repository: 'x' }).map(([key, value]): [string, unknown[], unknown[]] => ['issue_links', [issue], [{ ...issue, [key]: value }]]),
   ['labels', ['a', 'b'], ['b', 'a']],
   ['labels', ['a', 'b'], ['a', 'b']],
+  ...Object.entries({ kind: 'x', originalKind: 'web' }).map(([key, value]): [string, unknown[], unknown[]] => ['local_artifacts', [localArtifact], [{ ...localArtifact, [key]: value }]]),
 ];
 
 /** Which rows of `next` stay the row `previous` had. */

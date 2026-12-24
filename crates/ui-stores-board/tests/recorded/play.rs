@@ -191,7 +191,7 @@ fn kind_first(value: Value) -> Value {
     }
 }
 
-fn project(value: &Value) -> Option<OpenProject> {
+pub fn project(value: &Value) -> Option<OpenProject> {
     let text = |key: &str| Some(value.get(key)?.as_str()?.to_owned());
     Some(OpenProject {
         id: text("id")?,

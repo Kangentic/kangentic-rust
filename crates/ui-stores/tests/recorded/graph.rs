@@ -1,5 +1,7 @@
 //! The Knowledge Graph.
 
+use std::rc::Rc;
+
 use kangentic_shared_types::{
     KnowledgeGraphAnswerContext, KnowledgeGraphAnswerPrewarm, KnowledgeGraphAnswerResult,
     KnowledgeGraphBuildProgress, KnowledgeGraphProjectSummary, KnowledgeGraphSnapshotWire,
@@ -15,6 +17,29 @@ use crate::stage::Stage;
 
 recorded! {
     knowledge_graph "knowledge-graph",
+}
+
+/// A recording runs all work between two steps, so it never asks while an answer is here and not yet taken.
+#[test]
+fn a_read_asked_for_when_the_answer_has_just_come() {
+    let window = Rc::new(FakeWindow::new(Value::Null));
+    let graph = Stage::new(&window, &json!({})).knowledge_graph;
+    let reads = || window.log.borrow().len();
+
+    drop(graph.load_snapshot(Some("alpha")));
+    window.settle_call("knowledgeGraph.graphSnapshot", 0, Ok(Value::Null));
+    drop(graph.load_snapshot(Some("beta")));
+    assert_eq!(reads(), 2);
+    assert_eq!(
+        window.log.borrow()[1],
+        json!(["call", "knowledgeGraph.graphSnapshot", "beta", null])
+    );
+
+    window.settle_call("knowledgeGraph.graphSnapshot", 0, Ok(Value::Null));
+    window.run();
+    assert_eq!(reads(), 2);
+    drop(graph.load_snapshot(Some("gamma")));
+    assert_eq!(reads(), 3);
 }
 
 fn options_of(given: &Value) -> AskOptions {

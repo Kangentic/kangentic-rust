@@ -23,7 +23,7 @@ use serde::Serialize;
 
 use crate::handle::{Latest, handle, state};
 use crate::ids::IdWindow;
-use crate::window::Answer;
+use crate::window::{Answer, parse_error};
 use crate::{ById, Rows, Running, Shared};
 
 /// What the graph needs besides [`IdWindow`]. Each is `knowledgeGraph.<name>` of the main process.
@@ -219,15 +219,6 @@ fn snapshot_from_wire(
         semantic_available: wire.semantic_available,
         projection_key: wire.projection_key,
     }))))
-}
-
-/// What `JSON.parse` throws.
-fn unreadable(error: &serde_json::Error) -> CaughtError {
-    CaughtError {
-        name: Some("SyntaxError".to_owned()),
-        message: error.to_string(),
-        ..CaughtError::default()
-    }
 }
 
 /// The further of two figures of a first build. A newer pass wins even when it is not as far.
@@ -690,14 +681,18 @@ impl KnowledgeGraph {
         let memory = &self.0.memory;
         let under_way = memory.in_flight.borrow().clone();
         if let Some(fetch) = under_way {
-            let mut pending = memory.pending_read.borrow_mut();
-            // What a person asked for is not lost to a push.
-            if !from_push || pending.as_ref().is_none_or(|pending| pending.from_push) {
-                *pending = Some(PendingRead {
-                    project_id,
-                    from_push,
-                });
+            {
+                let mut pending = memory.pending_read.borrow_mut();
+                // What a person asked for is not lost to a push.
+                if !from_push || pending.as_ref().is_none_or(|pending| pending.from_push) {
+                    *pending = Some(PendingRead {
+                        project_id,
+                        from_push,
+                    });
+                }
             }
+            // The read under way can end inside `start`, when its answer is here already. It takes what is
+            // pending then, so nothing is borrowed any more.
             let this = self.clone();
             return self.start(async move {
                 fetch.await;
@@ -802,13 +797,13 @@ impl KnowledgeGraph {
             .and_then(|held| held.projection_key.clone().flatten());
         let wire = self.window().graph_snapshot(project_id, key.as_deref()).await?;
         if let FromWire::Snapshot(snapshot) =
-            snapshot_from_wire(wire, held.as_ref()).map_err(|error| unreadable(&error))?
+            snapshot_from_wire(wire, held.as_ref()).map_err(|error| parse_error(&error))?
         {
             return Ok(snapshot);
         }
         let wire = self.window().graph_snapshot(project_id, None).await?;
         Ok(
-            match snapshot_from_wire(wire, None).map_err(|error| unreadable(&error))? {
+            match snapshot_from_wire(wire, None).map_err(|error| parse_error(&error))? {
                 FromWire::Snapshot(snapshot) => snapshot,
                 FromWire::NotHeld => None,
             },

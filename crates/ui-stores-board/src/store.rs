@@ -56,6 +56,10 @@ impl<S: State> Store<S> {
 
     /// Makes a change, tells who listens, and gives back which fields are new. Nothing is borrowed while the
     /// listeners run, so they can read the store and change it.
+    ///
+    /// As in zustand, a listener gets the state as it is when its turn comes, which is newer than this change
+    /// when an earlier listener made one. Its fields are all that changed since before this change. A listener
+    /// that is removed meanwhile is not told, and one that is added is.
     pub fn set(&self, change: impl FnOnce(&mut S)) -> Vec<S::Field> {
         let before = self.get();
         let mut next = S::clone(&before);
@@ -64,19 +68,21 @@ impl<S: State> Store<S> {
         if changed.is_empty() {
             return changed;
         }
-        let next = Rc::new(next);
-        self.0.now.replace(Rc::clone(&next));
-        let listeners: Vec<Listener<S>> = self
-            .0
-            .listeners
-            .borrow()
-            .iter()
-            .map(|(_, listener)| Rc::clone(listener))
-            .collect();
-        for listener in listeners {
-            listener(&next, &changed);
+        self.0.now.replace(Rc::new(next));
+        let mut told = None;
+        while let Some((id, listener)) = self.listener_after(told) {
+            let now = self.get();
+            listener(&now, &now.changes_since(&before));
+            told = Some(id);
         }
         changed
+    }
+
+    /// The listener that comes after the one with this id. They are kept in the order they came.
+    fn listener_after(&self, told: Option<u64>) -> Option<(u64, Listener<S>)> {
+        let listeners = self.0.listeners.borrow();
+        let next = listeners.partition_point(|(id, _)| told.is_some_and(|told| *id <= told));
+        listeners.get(next).cloned()
     }
 
     /// Calls `listener` after every change with the new state and the fields that changed, until what comes
@@ -89,7 +95,13 @@ impl<S: State> Store<S> {
         let store: Weak<Inner<S>> = Rc::downgrade(&self.0);
         Subscription::new(move || {
             if let Some(store) = store.upgrade() {
-                store.listeners.borrow_mut().retain(|(known, _)| *known != id);
+                let ended = {
+                    let mut listeners = store.listeners.borrow_mut();
+                    let place = listeners.iter().position(|(known, _)| *known == id);
+                    place.map(|place| listeners.remove(place))
+                };
+                // It can hold a subscription of its own, which borrows the list again when it goes.
+                drop(ended);
             }
         })
     }
@@ -117,7 +129,9 @@ impl Drop for Subscription {
 /// Writes a state's struct, the list of its fields, and the comparison between two of them.
 ///
 /// The text after a field is its name in the original, which the recordings use. A field starts at its default,
-/// or at what follows `or`.
+/// or at what follows `or`. `ui-stores` writes its states with it too.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! state {
     (
         $(#[$state_meta:meta])*
@@ -134,7 +148,7 @@ macro_rules! state {
         impl Default for $state {
             fn default() -> Self {
                 Self {
-                    $($name: $crate::store::initial!($($initial)?),)+
+                    $($name: $crate::initial!($($initial)?),)+
                 }
             }
         }
@@ -155,7 +169,7 @@ macro_rules! state {
             }
         }
 
-        impl $crate::store::State for $state {
+        impl $crate::State for $state {
             type Field = $fields;
 
             fn changes_since(&self, before: &Self) -> Vec<$fields> {
@@ -168,6 +182,8 @@ macro_rules! state {
         }
     };
 }
+#[doc(hidden)]
+#[macro_export]
 macro_rules! initial {
     () => {
         Default::default()
@@ -176,7 +192,7 @@ macro_rules! initial {
         $initial
     };
 }
-pub(crate) use {initial, state};
+pub(crate) use state;
 
 #[cfg(test)]
 mod tests {
@@ -225,8 +241,55 @@ mod tests {
                 inner.set(|state| state.names.change(|names| names.push("a".to_owned())));
             }
         });
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let hears = Rc::clone(&heard);
+        let _later = store.subscribe(move |state, changed| {
+            hears.borrow_mut().push((state.names.len(), changed.to_vec()));
+        });
         store.set(|state| state.open = true);
         assert_eq!(*store.get().names, ["a"]);
         assert!(store.get().open);
+        // Who comes later hears of the change in the listener first, and never gets the state before it.
+        assert_eq!(
+            *heard.borrow(),
+            [
+                (1, vec![SampleField::Names]),
+                (1, vec![SampleField::Names, SampleField::Open])
+            ]
+        );
+    }
+
+    #[test]
+    fn listeners_come_and_go_while_others_are_told() {
+        let store = Store::<Sample>::default();
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let hear = |name: &'static str| {
+            let hears = Rc::clone(&heard);
+            move |_: &Sample, _: &[SampleField]| hears.borrow_mut().push(name)
+        };
+        let removed: Rc<RefCell<Option<Subscription>>> = Rc::default();
+        let added: Rc<RefCell<Option<Subscription>>> = Rc::default();
+        let (removes, adds, inner) = (Rc::clone(&removed), Rc::clone(&added), store.clone());
+        let new = hear("added");
+        let _first = store.subscribe(move |_, _| {
+            drop(removes.take());
+            if adds.borrow().is_none() {
+                adds.replace(Some(inner.subscribe(new.clone())));
+            }
+        });
+        removed.replace(Some(store.subscribe(hear("removed"))));
+        store.set(|state| state.open = true);
+        assert_eq!(*heard.borrow(), ["added"]);
+    }
+
+    #[test]
+    fn a_listener_can_hold_a_subscription() {
+        let store = Store::<Sample>::default();
+        let held = store.subscribe(|_, _| ());
+        let holder = store.subscribe(move |_, _| {
+            let _ = &held;
+        });
+        drop(holder);
+        assert!(store.0.listeners.borrow().is_empty());
     }
 }

@@ -668,11 +668,41 @@ struct AskedOverride {
     overrides: Option<Shared<ConfigPatch>>,
 }
 
-/// The settings with a project's over them. `None` when a value in them does not fit its setting, which the
-/// original holds all the same. Then the settings on screen stay as they are until the next load.
+/// The settings with a project's over them. A value of the wrong kind, from a file somebody wrote by hand, is
+/// left out. The original holds it all the same, and shows every other value too.
 fn with_overrides(global: &AppConfig, overrides: &ConfigPatch) -> Option<AppConfig> {
     let Ok(Value::Object(global)) = serde_json::to_value(global) else {
         return None;
     };
-    serde_json::from_value(deep_merge_config(global, &overrides.0).into()).ok()
+    let over_global = |overrides: &Map<String, Value>| -> Option<AppConfig> {
+        serde_json::from_value(deep_merge_config(global.clone(), overrides).into()).ok()
+    };
+    over_global(&overrides.0)
+        .or_else(|| over_global(&fitting_part(&overrides.0, &|part| over_global(part).is_some())))
+}
+
+/// The values that fit, each tried with those before it. Of an object that does not fit, the part that does.
+fn fitting_part(
+    values: &Map<String, Value>,
+    fits: &dyn Fn(&Map<String, Value>) -> bool,
+) -> Map<String, Value> {
+    let mut kept = Map::new();
+    for (key, value) in values {
+        let with = |value: Value| {
+            let mut kept = kept.clone();
+            kept.insert(key.clone(), value);
+            kept
+        };
+        let mut next = with(value.clone());
+        if !fits(&next)
+            && let Value::Object(members) = value
+        {
+            let part = fitting_part(members, &|part| fits(&with(part.clone().into())));
+            next = with(part.into());
+        }
+        if fits(&next) {
+            kept = next;
+        }
+    }
+    kept
 }

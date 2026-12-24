@@ -10,69 +10,6 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 
 use crate::{Running, State, Store};
 
-/// Writes a state's struct, the list of its fields, and the comparison between two of them.
-///
-/// The text after a field is its name in the original, which the recordings use. A field starts at its default,
-/// or at what follows `or`.
-macro_rules! state {
-    (
-        $(#[$state_meta:meta])*
-        $state:ident, $(#[$field_meta:meta])* $fields:ident {
-            $($(#[$meta:meta])* $name:ident: $kind:ty = $variant:ident $text:literal $(or $initial:expr)?,)+
-        }
-    ) => {
-        $(#[$state_meta])*
-        #[derive(Debug, Clone, serde::Serialize)]
-        pub struct $state {
-            $($(#[$meta])* #[serde(rename = $text)] pub $name: $kind,)+
-        }
-
-        impl Default for $state {
-            fn default() -> Self {
-                Self {
-                    $($name: $crate::handle::initial!($($initial)?),)+
-                }
-            }
-        }
-
-        $(#[$field_meta])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub enum $fields {
-            $($variant,)+
-        }
-
-        impl $fields {
-            /// The field's name in the original.
-            #[must_use]
-            pub fn as_str(self) -> &'static str {
-                match self {
-                    $(Self::$variant => $text,)+
-                }
-            }
-        }
-
-        impl $crate::State for $state {
-            type Field = $fields;
-
-            fn changes_since(&self, before: &Self) -> Vec<$fields> {
-                let mut changed = Vec::new();
-                $(if self.$name != before.$name {
-                    changed.push($fields::$variant);
-                })+
-                changed
-            }
-        }
-    };
-}
-macro_rules! initial {
-    () => {
-        Default::default()
-    };
-    ($initial:expr) => {
-        $initial
-    };
-}
-
 /// Writes the handle of a store: its state, the window it asks, what it remembers besides the state, and the
 /// other stores it calls.
 macro_rules! handle {
@@ -145,7 +82,8 @@ macro_rules! handle {
         }
     };
 }
-pub(crate) use {handle, initial, state};
+pub(crate) use handle;
+pub(crate) use kangentic_ui_stores_board::state;
 
 pub(crate) struct Parts<S: State, W: ?Sized, M, O> {
     pub store: Store<S>,

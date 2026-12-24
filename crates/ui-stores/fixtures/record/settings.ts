@@ -299,6 +299,47 @@ const config: Scenario[] = [
       { do: 'config.setThemePreview', with: [null] },
     ],
   },
+  {
+    about: 'a setting of a project that is not on screen',
+    steps: [
+      { do: 'config.openProjectSettings', with: ['/work/one', 'One'] },
+      { answer: 'config.getProjectOverridesByPath', value: { theme: 'sand' } },
+      { do: 'config.updateProjectOverride', with: [{ theme: 'mint' }, '/work/four'] },
+      { answer: 'config.getProjectOverridesByPath', value: { git: { defaultBaseBranch: 'develop' } } },
+      { answer: 'config.setProjectOverridesByPath', value: saved },
+    ],
+  },
+  {
+    about: 'another project comes on screen while two changes wait',
+    steps: [
+      { do: 'config.openProjectSettings', with: ['/work/one', 'One'] },
+      { answer: 'config.getProjectOverridesByPath', value: { theme: 'sand' } },
+      { do: 'config.updateProjectOverride', with: [{ theme: 'mint' }] },
+      { do: 'config.updateProjectOverride', with: [{ git: { defaultBaseBranch: 'develop' } }] },
+      { do: 'config.openProjectSettings', with: ['/work/two', 'Two'] },
+      { answer: 'config.setProjectOverridesByPath', value: saved },
+      { answer: 'config.setProjectOverridesByPath', value: saved },
+      { answer: 'config.getProjectOverridesByPath', value: { theme: 'moon' } },
+    ],
+  },
+  {
+    about: 'the project leaves the screen while its settings are read',
+    steps: [
+      { do: 'config.openProjectSettings', with: ['/work/one', 'One'] },
+      { do: 'config.clearProjectSettingsTarget' },
+      { answer: 'config.getProjectOverridesByPath', value: { theme: 'sand' } },
+    ],
+  },
+  {
+    about: 'a setting changes by path while the settings of that project are read',
+    steps: [
+      { do: 'config.openProjectSettings', with: ['/work/one', 'One'] },
+      { do: 'config.updateProjectOverride', with: [{ theme: 'mint' }, '/work/one'] },
+      { answer: 'config.getProjectOverridesByPath', value: { theme: 'sand', git: { defaultBaseBranch: 'develop' } } },
+      { answer: 'config.getProjectOverridesByPath', value: { theme: 'sand', git: { defaultBaseBranch: 'develop' } } },
+      { answer: 'config.setProjectOverridesByPath', value: saved },
+    ],
+  },
 ];
 
 const toastTexts = (title: string) => ({ title, message: `${title} happened.` });

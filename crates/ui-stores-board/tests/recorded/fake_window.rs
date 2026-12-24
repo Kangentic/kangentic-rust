@@ -23,6 +23,7 @@ use kangentic_ui_stores_board::{SessionState, Shared, Store, Subscription};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::play::project;
 use crate::rows::{grow, shrink};
 
 type Settled = Rc<RefCell<Option<Result<Value, String>>>>;
@@ -46,6 +47,8 @@ pub struct FakeWindow {
     /// The state of the workflow `w1`.
     workflow: Option<OrUnknown<WorkflowState>>,
     has_pending_icons: bool,
+    /// The project that opens at the moment the icons are asked for.
+    opens_at_icons: Option<OpenProject>,
     bulk_progress: RefCell<Option<ProgressListener>>,
     replies: Value,
     waiting: RefCell<Vec<(String, Settled)>>,
@@ -67,6 +70,7 @@ impl FakeWindow {
             is_first_run_over: scenario["firstRunDone"] != false,
             workflow: serde_json::from_value(scenario["workflow"].clone()).unwrap(),
             has_pending_icons: scenario["pendingIcons"] == true,
+            opens_at_icons: project(&scenario["opensAtIcons"]),
             bulk_progress: RefCell::default(),
             replies: scenario["replies"].clone(),
             waiting: RefCell::default(),
@@ -564,6 +568,9 @@ impl BoardWindow for FakeWindow {
             .flatten()
             .any(|name| !CORE_ICONS.contains(&name.as_str()));
         assert!(!is_missing || self.has_pending_icons, "{names:?}");
+        if let Some(opens) = &self.opens_at_icons {
+            self.project.replace(Some(opens.clone()));
+        }
         let mut asked = false;
         is_missing.then(|| {
             poll_fn(move |_| {

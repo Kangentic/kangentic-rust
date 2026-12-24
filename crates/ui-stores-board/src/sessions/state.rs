@@ -9,6 +9,7 @@ use kangentic_shared_types::{
     ChangesFileGroup, ConversationTabRequest, GitDiffScope, Number, OrUnknown, QueueSnapshot, Session,
     SessionEvent, SessionUsage, TaskDetailViewStateChangesViewMode, ViewerVersionRef,
 };
+pub use kangentic_ui_helpers_board::open::TransientSessionEntry;
 use kangentic_ui_helpers_text::rate_limit_window::RateLimitSnapshot;
 use serde::{Deserialize, Serialize};
 
@@ -93,16 +94,6 @@ impl ArtifactsTypedText {
     pub fn is_empty(&self) -> bool {
         self.message.is_empty() && self.mark_text.is_empty() && self.editing.is_none()
     }
-}
-
-/// The session in one slot of a project's Command Terminal.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TransientSessionEntry {
-    pub project_id: String,
-    pub slot: String,
-    pub session_id: String,
-    pub branch: Option<String>,
 }
 
 /// An ended conversation that one slot should take up again.

@@ -45,11 +45,13 @@ class Field {
   closest(): this { return this; }
   blur(): void { main.note('blur'); }
 }
-/** What the settings do to the document: `paint` names the theme it was given, dark when no class was put on. */
+/** The classes of the document. A scenario starts with none. */
+export const painted = new Set<string>();
+/** What the settings do to the document: `paint` names the theme it was given, and `unpaint` the one it lost. Dark has no class. */
 const classList = {
-  forEach: () => undefined,
-  add: (name: string) => { main.note('paint', name.slice('theme-'.length)); },
-  remove: () => undefined,
+  forEach: (each: (name: string) => void) => { [...painted].forEach(each); },
+  add: (name: string) => { painted.add(name); main.note('paint', name.slice('theme-'.length)); },
+  remove: (name: string) => { painted.delete(name); main.note('unpaint', name.slice('theme-'.length)); },
   toggle: (_name: string, off: boolean) => { main.note('motion', !off); },
 };
 Object.assign(globalThis, {

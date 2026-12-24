@@ -50,11 +50,7 @@ pub struct HeldArchive {
     pub archived_fully_loaded: bool,
 }
 
-/// One less, and never below zero.
-fn one_less(count: Number) -> Number {
-    fewer(count, 1)
-}
-
+/// So many less, and never below zero.
 fn fewer(count: Number, by: usize) -> Number {
     Number::new((count - Number::from(by)).get().max(0.0))
 }
@@ -109,13 +105,13 @@ impl BoardState {
     fn restore_from_archive(&mut self, task_id: &str) {
         self.archived_tasks
             .change(|tasks| tasks.retain(|task| task.id != task_id));
-        self.archived_total_count = one_less(self.archived_total_count);
+        self.archived_total_count = fewer(self.archived_total_count, 1);
     }
 
     /// Takes one task out. The count goes down only when the task is loaded.
     pub(super) fn delete_from_archive(&mut self, task_id: &str) {
         if self.archived_tasks.iter().any(|task| task.id == task_id) {
-            self.archived_total_count = one_less(self.archived_total_count);
+            self.archived_total_count = fewer(self.archived_total_count, 1);
         }
         self.archived_tasks
             .change(|tasks| tasks.retain(|task| task.id != task_id));

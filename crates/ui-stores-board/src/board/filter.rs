@@ -2,23 +2,15 @@
 
 use super::Board;
 use super::state::{BoardState, BoardView};
-use crate::Shared;
+use crate::{Shared, toggle};
 
 impl BoardState {
     pub fn toggle_priority_filter(&mut self, priority: i64) {
-        self.priority_filters.change(|filters| {
-            if !filters.shift_remove(&priority) {
-                filters.insert(priority);
-            }
-        });
+        toggle(&mut self.priority_filters, priority);
     }
 
     pub fn toggle_label_filter(&mut self, label: &str) {
-        self.label_filters.change(|filters| {
-            if !filters.shift_remove(label) {
-                filters.insert(label.to_owned());
-            }
-        });
+        toggle(&mut self.label_filters, label.to_owned());
     }
 
     pub fn clear_board_filters(&mut self) {

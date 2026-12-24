@@ -240,6 +240,34 @@ recorded! {
     accounts "accounts",
 }
 
+/// The original shows the value of the wrong kind too, so this cannot be compared with a recording.
+#[test]
+fn a_value_of_the_wrong_kind_does_not_hold_up_the_others() {
+    let window = Rc::new(FakeWindow::new(Value::Null));
+    let config = Stage::new(&window, &json!({})).config;
+    config.open_project_settings("/work/one", "One", None);
+    let saved =
+        json!({ "animationsEnabled": "often", "agent": { "maxConcurrentSessions": 3, "cliPaths": 7 } });
+    window.settle_call("config.getProjectOverridesByPath", 0, Ok(saved));
+    window.run();
+
+    drop(config.update_project_override(OverrideEdit::Patch(read(json!({ "theme": "mint" }))), None));
+    window.run();
+    window.settle_call(
+        "config.setProjectOverridesByPath",
+        0,
+        Ok(json!({ "persisted": true })),
+    );
+    window.run();
+
+    let shown = json!(config.get().config);
+    let defaults = json!(AppConfig::default());
+    assert_eq!(shown["theme"], "mint");
+    assert_eq!(shown["agent"]["maxConcurrentSessions"], 3);
+    assert_eq!(shown["agent"]["cliPaths"], defaults["agent"]["cliPaths"]);
+    assert_eq!(shown["animationsEnabled"], defaults["animationsEnabled"]);
+}
+
 impl FakeWindow {
     fn note(&self, entry: Value) {
         self.log.borrow_mut().push(entry);
@@ -300,8 +328,12 @@ impl ConfigWindow for FakeWindow {
 
     fn paint_theme(&self, theme: &OrUnknown<ThemeMode>) {
         // The original puts no class on for the dark theme, and a class is what the recording has.
-        if *theme != ThemeMode::Dark {
-            self.note(json!(["paint", theme]));
+        let class = (*theme != ThemeMode::Dark).then(|| json!(theme));
+        if let Some(before) = self.painted.replace(class.clone()) {
+            self.note(json!(["unpaint", before]));
+        }
+        if let Some(class) = class {
+            self.note(json!(["paint", class]));
         }
     }
 

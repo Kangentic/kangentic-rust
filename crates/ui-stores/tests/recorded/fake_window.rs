@@ -33,6 +33,8 @@ pub struct FakeWindow {
     next_timer: Cell<u64>,
     now: Cell<i64>,
     pub next_id: Cell<u64>,
+    /// The theme whose class the document has. Dark has none.
+    pub painted: RefCell<Option<Value>>,
     /// Where the toasts of the other stores go, as in the app.
     pub toasts: RefCell<Option<Toasts>>,
     pub projects: RefCell<Option<Projects>>,
@@ -53,6 +55,7 @@ impl FakeWindow {
             // 2026-05-01T08:00:00.000Z, the time every scenario starts at.
             now: Cell::new(1_777_622_400_000),
             next_id: Cell::new(0),
+            painted: RefCell::default(),
             toasts: RefCell::default(),
             projects: RefCell::default(),
             sessions: RefCell::default(),

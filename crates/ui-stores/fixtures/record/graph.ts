@@ -182,6 +182,24 @@ const graph: Scenario[] = [
     replies,
     steps: [act('setScope', ['alpha', 'beta']), read(drawn('beta')), reaches('alpha', at(10)), act('loadSnapshot'), reaches('alpha', at(20)), read(building('alpha', at(15))), act('loadScopeSnapshot', 'alpha'), read(building('alpha', at(12))), built('alpha'), read(drawn('alpha'))],
   },
+  {
+    about: 'the first map of a project that was only looked at is asked for when the graph closes',
+    before: opened('alpha', drawn('alpha')),
+    replies,
+    steps: [act('loadSnapshot', 'gamma'), read(blank('gamma')), close, act('open', 'beta'), answer('refreshGraph', at(1)), read(drawn('beta'))],
+  },
+  {
+    about: 'a map gets on after the graph closed',
+    before: opened('alpha', blank('alpha')),
+    replies,
+    steps: [answer('refreshGraph', null), close, reaches('alpha', at(10))],
+  },
+  {
+    about: 'an answer is written after the graph closed',
+    before: opened('alpha', drawn('alpha')),
+    replies,
+    steps: [ask('Q?'), close, streams('id-2', 'text', { text: 'The ' }), answer('answerFromGraph', answered('The tests.'))],
+  },
 ];
 
 export const graphScenarios = { 'knowledge-graph': graph };

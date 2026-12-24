@@ -10,6 +10,16 @@ use serde::Serialize;
 /// the answer, so a caller that wants no answer drops it.
 pub type Answer<T> = LocalBoxFuture<'static, Result<T, CaughtError>>;
 
+/// What `JSON.parse` throws.
+#[must_use]
+pub fn parse_error(error: &serde_json::Error) -> CaughtError {
+    CaughtError {
+        name: Some("SyntaxError".to_owned()),
+        message: error.to_string(),
+        ..CaughtError::default()
+    }
+}
+
 /// The project whose board shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenProject {

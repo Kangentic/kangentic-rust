@@ -144,6 +144,15 @@ const dictation: Scenario[] = [
       dictating('beginRecording', 'd3', { sessionId: null, kind: null }), dictating('setBusyInOtherWindow'), dictating('setError', ''), dictating('reset'),
     ],
   },
+  {
+    about: 'a hidden dictation ends, and one that would send cannot go on',
+    steps: [
+      dictating('beginRecording', 'd1', { sessionId: 's1', kind: 'terminal', concealed: true }), dictating('setFinalizing'),
+      dictating('beginRecording', 'd2', { sessionId: null, kind: 'input', element, refusal: 'password', willSubmit: true }), dictating('setError', 'x'),
+      dictating('beginRecording', 'd3', { sessionId: null, kind: 'input', element, refusal: 'password', willSubmit: true }), dictating('setBusy', 's2'),
+      dictating('beginRecording', 'd4', { sessionId: null, kind: 'input', element, refusal: 'password', willSubmit: true }), dictating('setBusyInOtherWindow'),
+    ],
+  },
 ];
 
 const row = (sessionId: string, more: Data = {}): Data => ({
@@ -229,6 +238,10 @@ const monitor: Scenario[] = [
       onMonitor('hydrateView', { projectFilter: 'a', liveOnly: true }),
     ],
   },
+  {
+    about: 'the older of two first reads is answered first',
+    steps: [onMonitor('attach'), onMonitor('loadSnapshot'), { answer: 'monitor.subscribe', value: snapshot(row('old')) }, { answer: 'monitor.getSnapshot', value: snapshot(row('new')) }],
+  },
 ];
 
 const kpis = (costKnown: boolean): Data => ({
@@ -309,6 +322,14 @@ const usage: Scenario[] = [
       onUsage('open'), figures(stats(0)),
       ...Array.from({ length: 21 }, (_, index) => [onUsage('setDrill', { dayStartMs: index + 1 }), figures(stats(index + 1)), ...(index === 5 ? [onUsage('setDrill', { dayStartMs: 1 }), load({ force: true }), figures(stats(99))] : [])]).flat(),
       onUsage('setDrill', null), figures(stats(100)), close,
+    ],
+  },
+  { about: 'whether the cost is known when nothing was ever read', steps: [costKnown, onUsage('open'), costKnown, noFigures('Error: busy'), costKnown, close] },
+  {
+    about: 'whether the cost is known goes by the numbers read last',
+    steps: [
+      onUsage('open'), figures(stats(1, false)), week, figures(stats(2)), costKnown, live, costKnown, load({ force: true }), figures(stats(3, false)),
+      onUsage('setPeriod', 'month'), costKnown, figures(stats(4)), costKnown, close,
     ],
   },
 ];

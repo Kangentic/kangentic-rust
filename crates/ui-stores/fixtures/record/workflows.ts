@@ -441,6 +441,48 @@ const workflows: Scenario[] = [
       { answer: 'workflows.removeTask' },
     ],
   },
+  {
+    about: 'the project closes after its workflows were read',
+    before: [...opened(), run('loadWorkflows'), list([summary('w1')]), superseded([supersession('t1', 'One')])],
+    steps: [{ do: 'projects.loadCurrent' }, { answer: 'projects.getCurrent', value: null }, run('loadWorkflows')],
+  },
+  {
+    about: 'an older read fails after a newer one was answered',
+    before: opened(),
+    steps: [
+      run('loadWorkflows'), run('loadWorkflows'), list([summary('w1')], 1), superseded([supersession('t1', 'One')], 1),
+      { fail: 'workflows.list', message: 'Error: locked' }, { fail: 'workflows.listSupersessions', message: 'Error: locked' },
+      run('watch', 'alpha', 'w1'), got(detail('w1')), run('loadWatchedDetails'), run('loadWatchedDetails'), got(detail('w1', { links: [] }), 1),
+      { fail: 'workflows.get', message: 'Error: No workflow "w1" in this project.' }, run('endWatch'),
+    ],
+  },
+  {
+    about: 'the page lets go of a workflow while it is read',
+    before: onWorkflow,
+    steps: [run('loadDetail'), run('selectWorkflow', null, null), got(detail('w1'))],
+  },
+  {
+    about: 'a change of another workflow leaves the open one alone',
+    before: [...onWorkflow, run('loadWorkflows'), superseded([]), list([summary('w1')])],
+    steps: [
+      run('handleChanged', { projectId: 'alpha', workflowId: 'w2' }), every([]), superseded([]), list([summary('w1')]),
+      run('handleChanged', { projectId: 'beta', workflowId: 'w1' }), every([]),
+    ],
+  },
+  {
+    about: 'links that are kept while they are read change',
+    steps: [
+      run('previewLinks', 't1', 'alpha', 'w1'), got(detail('w1')), run('showLinks', 't1', 'alpha', 'w1'), run('handleChanged', { projectId: 'alpha', workflowId: 'w1' }),
+      every([]), got(detail('w1')), got(detail('w1', { links: [] })),
+    ],
+  },
+  {
+    about: 'an empty id opens no workflow',
+    before: onWorkflow,
+    steps: [
+      run('selectWorkflow', 'alpha', '', 'a'), run('loadDetail'), run('renameWorkflow', 'x'), run('selectWorkflow', '', 'w1'), run('loadDetail'), run('renameWorkflow', 'x'),
+    ],
+  },
 ];
 
 const page = (action: string, ...given: unknown[]): Step => ({ do: `workflowsPage.${action}`, with: given });

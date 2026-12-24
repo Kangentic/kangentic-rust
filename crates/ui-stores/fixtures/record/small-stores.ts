@@ -397,6 +397,15 @@ const updater: Scenario[] = [
       { do: 'updater.setNewUpdateToastId', with: [null] },
     ],
   },
+  {
+    about: 'the releases cannot be loaded for a version that is told again',
+    steps: [
+      { do: 'updater.receiveStatus', with: [ready('0.67.0')] },
+      { do: 'updater.loadHistory' },
+      { fail: 'updater.getReleaseHistory' },
+      { do: 'updater.receiveStatus', with: [ready('0.67.0')] },
+    ],
+  },
 ];
 
 export const smallScenarios = { 'agent-drive': agentDrive, announcements, 'leftover-processes': leftoverProcesses, mobile, 'pop-out': popOut, 'pr-sign-in': prSignIn, updater };

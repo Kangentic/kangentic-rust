@@ -15,7 +15,7 @@ use crate::handle::{handle, state};
 use crate::ids::IdWindow;
 use crate::open::ArtifactNotesDraft;
 use crate::window::Answer;
-use crate::{ById, Running, Shared};
+use crate::{ById, Running, Shared, put, take_out};
 
 /// What the artifacts need besides [`IdWindow`]. Each is `localArtifacts.<name>` of the main process.
 pub trait LocalArtifactsWindow: IdWindow {
@@ -262,21 +262,6 @@ state! {
     }
 }
 
-/// Takes a key out. Without it, the map stays the same map.
-fn take_out<T: Clone>(map: &mut ById<T>, key: &str) {
-    if map.contains_key(key) {
-        map.change(|map| {
-            map.shift_remove(key);
-        });
-    }
-}
-
-fn put_in<T: Clone>(map: &mut ById<T>, key: &str, value: T) {
-    map.change(|map| {
-        map.insert(key.to_owned(), value);
-    });
-}
-
 impl LocalArtifactsState {
     /// Forgets a task nobody shows any more.
     pub fn forget_task(&mut self, project_id: &str, task_id: &str) {
@@ -319,7 +304,7 @@ impl LocalArtifactsState {
     pub fn apply_build_ended(&mut self, event: &ArtifactBuildEndedEvent) {
         let key = local_artifacts_key(&event.project_id, &event.task_id);
         match self.building.get(&key) {
-            None => put_in(&mut self.build_ends_ahead, &key, event.clone()),
+            None => put(&mut self.build_ends_ahead, &key, event.clone()),
             Some(current)
                 if current.session_id == event.session_id && current.artifact_id == event.artifact_id =>
             {
@@ -363,7 +348,7 @@ impl LocalArtifactsState {
         let mut artifacts: Vec<LocalArtifact> = others.chain([artifact]).cloned().collect();
         newest_first(&mut artifacts);
         let held = held.with(|held| held.artifacts = Some(artifacts));
-        put_in(&mut self.by_key, key, held);
+        put(&mut self.by_key, key, held);
         self.request_numbers
             .change(|numbers| *numbers.entry(key.to_owned()).or_default() += 1);
     }
@@ -395,7 +380,7 @@ impl LocalArtifacts {
         let key = local_artifacts_key(project_id, task_id);
         let request = self.get().request_numbers.get(&key).copied().unwrap_or_default() + 1;
         self.set(|state| {
-            put_in(&mut state.request_numbers, &key, request);
+            put(&mut state.request_numbers, &key, request);
             if !state.by_key.contains_key(&key) {
                 let empty = TaskLocalArtifacts {
                     project_id: project_id.to_owned(),
@@ -403,7 +388,7 @@ impl LocalArtifacts {
                     artifacts: None,
                     failed: false,
                 };
-                put_in(&mut state.by_key, &key, empty.into());
+                put(&mut state.by_key, &key, empty.into());
             }
         });
         let publishing = self.window().publishing_artifacts(task_id, project_id);
@@ -442,7 +427,7 @@ impl LocalArtifacts {
                         task.artifacts = artifacts;
                     }
                 });
-                put_in(&mut state.by_key, &key, task);
+                put(&mut state.by_key, &key, task);
                 if let Some(running) = running {
                     state.publishing = with_task_publishing(&state.publishing, &key, running);
                 }
@@ -553,7 +538,7 @@ impl LocalArtifacts {
             let Some(asked) = asked else { return };
             // A picture that cannot be drawn is kept as none, so that it is not asked for again.
             let data_url = asked.await.ok().flatten();
-            this.set(|state| put_in(&mut state.stills, &key, ArtifactStill { saved_at, data_url }));
+            this.set(|state| put(&mut state.stills, &key, ArtifactStill { saved_at, data_url }));
         })
     }
 
@@ -587,7 +572,7 @@ impl LocalArtifacts {
                     latest_at_send,
                     started_at,
                 };
-                put_in(&mut state.building, &key, building);
+                put(&mut state.building, &key, building);
             });
             // A short turn can end before the answer says that it began.
             let ended = this.get().build_ends_ahead.get(&key).cloned();
@@ -626,7 +611,7 @@ impl LocalArtifacts {
                     total_bytes: None,
                     canceled: false,
                 };
-                self.set(|state| put_in(&mut state.imports, &key, import));
+                self.set(|state| put(&mut state.imports, &key, import));
                 let input = ArtifactImportFileInput::SourcePath {
                     file_name,
                     source_path,
@@ -669,7 +654,7 @@ impl LocalArtifacts {
                 canceled: true,
                 ..running
             };
-            self.set(|state| put_in(&mut state.imports, &key, canceled));
+            self.set(|state| put(&mut state.imports, &key, canceled));
             self.window().cancel_artifact_import(&import_id, project_id)
         });
         self.start(async move {
@@ -692,7 +677,7 @@ impl LocalArtifacts {
         let running = self.get().link_copies.get(&key).cloned();
         let copying = |shows_live| {
             self.set(|state| {
-                put_in(
+                put(
                     &mut state.link_copies,
                     &key,
                     ArtifactLinkCopyState::Copying { shows_live },
@@ -731,7 +716,7 @@ impl LocalArtifacts {
                 if let Some(saved) = &saved {
                     state.put_artifact(&local_artifacts_key(&project_id, &task_id), saved);
                 }
-                put_in(&mut state.link_copies, &key, ended.clone());
+                put(&mut state.link_copies, &key, ended.clone());
             });
             if saved.is_some() {
                 this.list_again(&project_id, &task_id);
@@ -749,7 +734,7 @@ impl LocalArtifacts {
         version: Number,
     ) -> Running<Result<(), CaughtError>> {
         let key = artifact_send_key(project_id, task_id, artifact_id);
-        self.set(|state| put_in(&mut state.publishing, &key, version));
+        self.set(|state| put(&mut state.publishing, &key, version));
         let asked = self
             .window()
             .publish_artifact(task_id, artifact_id, version, project_id);
@@ -770,10 +755,10 @@ impl LocalArtifacts {
         let (task_id, artifact_id) = (task_id.to_owned(), artifact_id.to_owned());
         self.start(async move {
             if this.get().retaking.contains_key(&key) {
-                this.set(|state| put_in(&mut state.retake_again, &key, true));
+                this.set(|state| put(&mut state.retake_again, &key, true));
                 return;
             }
-            this.set(|state| put_in(&mut state.retaking, &key, true));
+            this.set(|state| put(&mut state.retaking, &key, true));
             loop {
                 let taken = this
                     .window()

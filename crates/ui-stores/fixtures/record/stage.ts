@@ -11,7 +11,7 @@
  * store lists the field under `ordered`, and it is written as pairs. In a field under `rows`, an item that
  * is still the same object as before shows as `=<its key>`.
  */
-import { listeners, main, settle, timers } from './window';
+import { listeners, main, painted, settle, timers } from './window';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import { DEFAULT_CONFIG } from '../../../../src/shared/types';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
@@ -142,6 +142,7 @@ export function playOn(parts: Record<string, Part>) {
       part.store.setState({ ...part.store.getInitialState(), ...settings, ...scenario.start?.[name] } as never, true as never);
     }
     log = [];
+    painted.clear();
 
     const outcome: unknown[] = [];
     try {
