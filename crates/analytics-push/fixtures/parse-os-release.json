@@ -1,0 +1,22 @@
+{
+  "sources": ["src/main/analytics/analytics.ts","src/main/analytics/client-id.ts","src/main/analytics/crash-notice.ts","src/main/analytics/focus-clock.ts","src/main/analytics/machine-id.ts","src/main/analytics/os-props.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/analytics/umami.ts","src/main/analytics/usage.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/quit-cause.ts","src/main/shared/child-env.ts","src/main/utility-process/off-main-exec.ts"],
+  "cases": [
+    {"input":["PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.1 LTS\"\n"],"output":{"name":"Ubuntu","versionId":"24.04"}},
+    {"input":["PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\r\nNAME=\"Ubuntu\"\r\nVERSION_ID=\"24.04\"\r\n"],"output":{"name":"Ubuntu","versionId":"24.04"}},
+    {"input":["NAME=\"Arch Linux\"\nID=arch\nBUILD_ID=rolling\n"],"output":{"name":"Arch Linux","versionId":null}},
+    {"input":[""],"output":{"name":null,"versionId":null}},
+    {"input":["NAME=\nVERSION_ID=\"1\"\n"],"output":{"name":null,"versionId":"1"}},
+    {"input":["NAME='Alpine Linux'\n"],"output":{"name":"Alpine Linux","versionId":null}},
+    {"input":["NAME=\"Mismatched'\n"],"output":{"name":"\"Mismatched'","versionId":null}},
+    {"input":["NAME=\"a\"b\"\n"],"output":{"name":"a\"b","versionId":null}},
+    {"input":["NAME=\"\n"],"output":{"name":"\"","versionId":null}},
+    {"input":["NAME=\"\"\nVERSION_ID=''"],"output":{"name":null,"versionId":null}},
+    {"input":["NAME=\" padded \"\n"],"output":{"name":"padded","versionId":null}},
+    {"input":[" NAME=indented\nXNAME=x"],"output":{"name":null,"versionId":null}},
+    {"input":["NAME=first\nNAME=second"],"output":{"name":"first","versionId":null}},
+    {"input":["NAME=a VERSION_ID=9"],"output":{"name":"a","versionId":"9"}},
+    {"input":["NAME=a\rVERSION_ID=9"],"output":{"name":"a","versionId":"9"}},
+    {"input":["NAME=﻿é😀\n"],"output":{"name":"é😀","versionId":null}},
+    {"input":["NAME=\"a b\""],"output":{"name":"\"a","versionId":null}}
+  ]
+}

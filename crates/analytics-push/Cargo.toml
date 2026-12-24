@@ -1,0 +1,58 @@
+[package]
+name = "kangentic-analytics-push"
+description = "What the app would report about its use and its errors, and how it reaches a paired phone"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/analytics/analytics.ts",
+    "src/main/analytics/client-id.ts",
+    "src/main/analytics/crash-notice.ts",
+    "src/main/analytics/focus-clock.ts",
+    "src/main/analytics/machine-id.ts",
+    "src/main/analytics/os-props.ts",
+    "src/main/analytics/renderer-classification.ts",
+    "src/main/analytics/reportable-module-name.ts",
+    "src/main/analytics/run-state-tags.ts",
+    "src/main/analytics/run-uptime.ts",
+    "src/main/analytics/umami.ts",
+    "src/main/analytics/usage.ts",
+]
+open = [
+    { name = "atomicWriteJson", from = "src/main/config/board-config/atomic-write.ts" },
+    { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
+    { name = "quitByNoted", from = "src/main/quit-cause.ts" },
+    { name = "sinceWakeBucket", from = "src/main/browser/wake-clock.ts" },
+    { name = "cpuSpeedLimitBucket", from = "src/main/browser/cpu-speed-limit.ts" },
+    # Defined here, because what is read back from a file or sent needs them. The files they come from
+    # belong to app-core and app-config, which use these instead of a second copy.
+    { name = "QuitBy", from = "src/main/quit-cause.ts" },
+    { name = "AppNapActivityState", from = "src/main/platform/app-nap-activity.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+hmac = "0.13"
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-version = "0.101"
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

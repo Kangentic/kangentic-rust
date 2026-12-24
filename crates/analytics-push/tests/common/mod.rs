@@ -1,0 +1,136 @@
+//! Fakes for what the crate reaches outside for.
+#![allow(dead_code, reason = "each test file uses some of them")]
+
+use std::collections::BTreeMap;
+use std::io;
+use std::path::Path;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use kangentic_analytics_push::analytics::run_uptime::{AtomicWriteJson, QuitBy, RunUptime};
+use kangentic_analytics_push::outside::{Clock, Files};
+use kangentic_port_fixtures::Case;
+use serde_json::Value;
+
+pub const CRATE: &str = env!("CARGO_MANIFEST_DIR");
+
+pub fn cases(fixture: &str) -> Vec<Case> {
+    kangentic_port_fixtures::load(CRATE, fixture)
+}
+
+/// 2026-01-01T23:30:00.000Z, the start of every recorded state machine.
+pub const START: i64 = 1_767_310_200_000;
+
+/// A clock a test moves.
+pub struct FakeClock(AtomicI64);
+
+impl FakeClock {
+    pub fn at(now: i64) -> Arc<Self> {
+        Arc::new(Self(AtomicI64::new(now)))
+    }
+
+    pub fn wait(&self, milliseconds: i64) {
+        self.0.fetch_add(milliseconds, Ordering::SeqCst);
+    }
+}
+
+impl Clock for FakeClock {
+    fn now(&self) -> i64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// Files in memory, as the recorder keeps them: a folder is there while a file is in it.
+#[derive(Default)]
+pub struct MemoryFiles(Mutex<BTreeMap<String, String>>);
+
+impl MemoryFiles {
+    pub fn with(files: &BTreeMap<String, String>) -> Arc<Self> {
+        Arc::new(Self(Mutex::new(files.clone())))
+    }
+
+    pub fn all(&self) -> BTreeMap<String, String> {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn key(path: &Path) -> String {
+        path.to_str().unwrap().replace('\\', "/")
+    }
+}
+
+impl Files for MemoryFiles {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        let files = self.0.lock().unwrap();
+        let text = files.get(&Self::key(path));
+        text.map(|text| text.clone().into_bytes())
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
+    }
+
+    fn write(&self, path: &Path, text: &str) -> io::Result<()> {
+        let key = Self::key(path);
+        let folder = &key[..=key.rfind('/').unwrap()];
+        let mut files = self.0.lock().unwrap();
+        if !files.keys().any(|file| file.starts_with(folder)) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        files.insert(key, text.to_owned());
+        Ok(())
+    }
+
+    fn create_folder(&self, path: &Path) -> io::Result<()> {
+        let keep = format!("{}/.folder", Self::key(path));
+        self.0.lock().unwrap().insert(keep, String::new());
+        Ok(())
+    }
+}
+
+/// Stands in for app-config's `atomicWriteJson`: the same text, in one step.
+pub fn atomic_write(files: &Arc<MemoryFiles>) -> AtomicWriteJson {
+    let files = Arc::clone(files);
+    Box::new(move |path, value: &Value| {
+        let text = serde_json::to_string_pretty(value).unwrap();
+        files.write(path, &format!("{text}\n"))
+    })
+}
+
+pub fn run_uptime(files: &Arc<MemoryFiles>, quit_by: Arc<Mutex<QuitBy>>) -> Arc<RunUptime> {
+    let noted = Box::new(move || *quit_by.lock().unwrap());
+    Arc::new(RunUptime::new(
+        Arc::clone(files) as Arc<dyn Files>,
+        atomic_write(files),
+        noted,
+    ))
+}
+
+/// One step of a recorded state machine: `[name, first, second]`.
+pub struct Step(Vec<Value>);
+
+impl Step {
+    pub fn new(step: Value) -> Self {
+        Self(serde_json::from_value(step).unwrap())
+    }
+
+    pub fn name(&self) -> &str {
+        self.0[0].as_str().unwrap()
+    }
+
+    pub fn value(&self, index: usize) -> &Value {
+        self.0.get(index).unwrap_or(&Value::Null)
+    }
+
+    pub fn text(&self, index: usize) -> &str {
+        self.value(index).as_str().unwrap()
+    }
+
+    pub fn number(&self, index: usize) -> i64 {
+        #[expect(clippy::cast_possible_truncation, reason = "recorded times are whole")]
+        self.value(index).as_f64().map(|number| number as i64).unwrap()
+    }
+}
+
+pub fn steps(case: &Case, index: usize) -> Vec<Step> {
+    case.argument::<Vec<Vec<Value>>>(index)
+        .into_iter()
+        .map(Step)
+        .collect()
+}

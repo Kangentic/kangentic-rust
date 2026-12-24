@@ -1,0 +1,14 @@
+{
+  "sources": ["src/main/analytics/analytics.ts","src/main/analytics/client-id.ts","src/main/analytics/crash-notice.ts","src/main/analytics/focus-clock.ts","src/main/analytics/machine-id.ts","src/main/analytics/os-props.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/analytics/umami.ts","src/main/analytics/usage.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/quit-cause.ts","src/main/shared/child-env.ts","src/main/utility-process/off-main-exec.ts"],
+  "cases": [
+    {"input":["15.1"],"output":"15.1"},
+    {"input":["15.1.0"],"output":"15.1"},
+    {"input":["15.1.1"],"output":"15.1.1"},
+    {"input":["15.0.0"],"output":"15.0"},
+    {"input":["15.0"],"output":"15.0"},
+    {"input":["1.15.1.0"],"output":"1.15.1.0"},
+    {"input":["15.1.0\n"],"output":"15.1.0\n"},
+    {"input":["١.١.0"],"output":"١.١.0"},
+    {"input":[""],"output":""}
+  ]
+}

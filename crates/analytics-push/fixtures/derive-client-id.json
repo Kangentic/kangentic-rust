@@ -1,0 +1,10 @@
+{
+  "sources": ["src/main/analytics/analytics.ts","src/main/analytics/client-id.ts","src/main/analytics/crash-notice.ts","src/main/analytics/focus-clock.ts","src/main/analytics/machine-id.ts","src/main/analytics/os-props.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/analytics/umami.ts","src/main/analytics/usage.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/quit-cause.ts","src/main/shared/child-env.ts","src/main/utility-process/off-main-exec.ts"],
+  "cases": [
+    {"input":["machine-a","/home/alice"],"output":"0133df7c11cd26e62fceabbb7f01eb23257225f98ca908101537fb923a6b7461"},
+    {"input":["machine-a","/home/bob"],"output":"499f9ad220ffb228f23e544013f03816104f474b31fcbdb3bebcb5d0484c2736"},
+    {"input":["machine-b","/home/alice"],"output":"898a57a89ec736ca829ffbf44b88e28612c1154bd30ea46e1c38db5523e2dfe8"},
+    {"input":["",""],"output":"174a69b6c32bafe4412c0cd13868645f5965697e96e6ce9ff44daa9377abe50e"},
+    {"input":["é","C:\\Users\\é😀"],"output":"891e868b49a970ceb08d65ccaba64c3cef0b7fd544d78aa3c20f260abec60ef5"}
+  ]
+}
