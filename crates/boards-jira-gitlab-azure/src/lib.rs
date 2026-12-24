@@ -1,4 +1,4 @@
-//! Importing issues from Asana, Azure DevOps, GitLab and Jira.
+//! Importing issues from Asana, Azure DevOps, Bitbucket, GitLab and Jira.
 //!
 //! Each module is one board: its adapter, its `URL_PARSER`, and the connection its dialog asks. What every
 //! board shares, and what the app hands in, is `kangentic-boards-github-linear`.
@@ -6,6 +6,7 @@
 mod answer;
 pub mod asana;
 pub mod azure_devops;
+pub mod bitbucket;
 mod downloads;
 pub mod gitlab;
 pub mod jira;

@@ -12,7 +12,7 @@ use kangentic_boards_github_linear::shared::adapter::{
 use kangentic_boards_github_linear::shared::connect_messages::{
     not_connected_message, rejected_token_message,
 };
-use kangentic_boards_github_linear::shared::download_file::{download_file, media_type_from_filename};
+use kangentic_boards_github_linear::shared::download_file::download_file;
 use kangentic_boards_github_linear::shared::mapping::extract_inline_image_urls;
 use kangentic_boards_github_linear::shared::network_error::{is_no_answer_status, network_code};
 use kangentic_boards_github_linear::shared::site_credential_store::Sites;
@@ -274,15 +274,13 @@ impl GitLabAdapter {
         static UPLOAD: LazyLock<Regex> =
             LazyLock::new(|| pattern(&format!("^/({ANY}+)/uploads/([0-9a-f]{{16,}})/([^/?#]+)$")));
         let http = &*self.accounts.http;
-        let media_type = media_type_from_filename(&filename).to_owned();
         let credential = credential_for_url(credentials, &url);
         let upload = credential.and_then(|credential| {
             let found = UPLOAD.captures(url.get(credential.site.len()..)?)?;
             Some((credential, found))
         });
         let Some((credential, upload)) = upload else {
-            let file = download_file(http, &url, &filename, &[]).await?;
-            return Ok(file.map(|file| DownloadedAttachment { media_type, ..file }));
+            return download_file(http, &url, &filename, &[]).await;
         };
         let project = async {
             let client = self.client_for(credential).await?;
@@ -304,7 +302,6 @@ impl GitLabAdapter {
         let api_url = format!("{base}/api/v4/projects/{project_id}/uploads/{secret}/{file}");
         let file = download_file(http, &api_url, &filename, &client.authorization_headers()).await?;
         Ok(file.map(|file| DownloadedAttachment {
-            media_type,
             source_url: url.clone(),
             ..file
         }))
