@@ -29,6 +29,7 @@ pub struct FakeWindow {
     waiting: RefCell<Vec<(String, Settled)>>,
     work: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     timers: RefCell<BTreeMap<u64, Timer>>,
+    next_timer: Cell<u64>,
     now: Cell<i64>,
     pub next_id: Cell<u64>,
     /// Where the toasts of the other stores go, as in the app.
@@ -44,6 +45,7 @@ impl FakeWindow {
             waiting: RefCell::default(),
             work: RefCell::default(),
             timers: RefCell::default(),
+            next_timer: Cell::default(),
             // 2026-05-01T08:00:00.000Z, the time every scenario starts at.
             now: Cell::new(1_777_622_400_000),
             next_id: Cell::new(0),
@@ -126,6 +128,18 @@ impl FakeWindow {
                 .collect();
             self.work.borrow_mut().splice(0..0, unfinished);
         }
+    }
+
+    pub fn start_timer(&self, delay_ms: u32, ring: Box<dyn FnOnce()>) -> u64 {
+        let id = self.next_timer.get() + 1;
+        self.next_timer.set(id);
+        let due = self.now.get() + i64::from(delay_ms);
+        self.timers.borrow_mut().insert(id, Timer { due, ring });
+        id
+    }
+
+    pub fn stop_timer(&self, timer: u64) {
+        self.timers.borrow_mut().remove(&timer);
     }
 
     pub fn wait(&self, milliseconds: i64) {

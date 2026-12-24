@@ -16,11 +16,16 @@
 pub mod accounts;
 pub mod agent_drive;
 pub mod announcements;
+pub mod backlog;
 mod base;
 pub mod config;
+pub mod dictation;
+pub mod features;
 mod handle;
 pub mod leftover_processes;
 pub mod mobile;
+pub mod monitor;
+pub mod monitor_rows;
 pub mod open;
 pub mod pop_out;
 pub mod pr_sign_in;
@@ -30,6 +35,7 @@ pub mod session_lifecycle_hooks;
 pub mod ssh;
 pub mod toasts;
 pub mod updater;
+pub mod usage_dashboard;
 pub mod workflows;
 pub mod workflows_page;
 

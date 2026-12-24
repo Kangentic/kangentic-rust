@@ -6,6 +6,7 @@
 )]
 
 mod fake_window;
+mod pages;
 mod play;
 mod project_cache;
 mod projects;

@@ -3,18 +3,23 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_stores::accounts::{Accounts, AccountsState};
 use kangentic_ui_stores::agent_drive::AgentDriveState;
 use kangentic_ui_stores::announcements::{Announcements, AnnouncementsState};
+use kangentic_ui_stores::backlog::{Backlog, BacklogState};
 use kangentic_ui_stores::config::{ConfigState, Configs};
+use kangentic_ui_stores::dictation::DictationState;
 use kangentic_ui_stores::leftover_processes::{LeftoverProcesses, LeftoverProcessesState};
 use kangentic_ui_stores::mobile::{Mobile, MobileState};
+use kangentic_ui_stores::monitor::{Monitor, MonitorState};
 use kangentic_ui_stores::pop_out::{PopOutState, PopOuts};
 use kangentic_ui_stores::pr_sign_in::{PrSignInState, PrSignIns};
 use kangentic_ui_stores::projects::{Projects, ProjectsState};
 use kangentic_ui_stores::ssh::{SshHosts, SshState};
 use kangentic_ui_stores::toasts::{Toasts, ToastsState};
 use kangentic_ui_stores::updater::{Updater, UpdaterState};
+use kangentic_ui_stores::usage_dashboard::{UsageDashboard, UsageDashboardState};
 use kangentic_ui_stores::workflows::{DetailWatch, Workflows, WorkflowsState};
 use kangentic_ui_stores::workflows_page::{WorkflowsPage, WorkflowsPageState};
 use kangentic_ui_stores::{Shared, State, Store, Subscription};
@@ -22,7 +27,7 @@ use serde_json::{Map, Value};
 
 use crate::fake_window::FakeWindow;
 use crate::play::{Arguments, Gave, Shown, fields, read, settings_of};
-use crate::{projects, settings, small_stores, workflows};
+use crate::{pages, projects, settings, small_stores, workflows};
 
 /// Lists the stores once: how the stage holds each, and how its changes are written.
 macro_rules! stage {
@@ -31,6 +36,8 @@ macro_rules! stage {
             $(pub $name: $kind,)+
             pub window: Rc<FakeWindow>,
             _appearance: Subscription,
+            _usage_settings: Subscription,
+            pub reasons: Rc<ReasonStarts>,
             /// The windows that watch a workflow, the oldest first.
             pub watches: RefCell<Vec<DetailWatch>>,
         }
@@ -118,6 +125,10 @@ stage! {
         ..Shown::default()
     };
     workflows_page "workflowsPage": WorkflowsPage, WorkflowsPageState, ordered(&[]);
+    backlog "backlog": Backlog, BacklogState, Shown { rows: Some(pages::backlog_rows), ..Shown::default() };
+    dictation "dictation": Store<DictationState>, DictationState, ordered(&[]);
+    monitor "monitor": Monitor, MonitorState, Shown { rows: Some(pages::monitor_rows), ..Shown::default() };
+    usage_dashboard "usageDashboard": UsageDashboard, UsageDashboardState, ordered(&["cache"]);
 }
 
 /// Puts what a scenario starts with in the fields of a state, by their names in the original.
@@ -150,7 +161,15 @@ impl Stage {
         window.projects.replace(Some(projects.clone()));
         let pop_out = PopOuts::new(Store::default(), window.clone());
         let workflows = Workflows::new(Store::default(), window.clone());
+        let reasons = Rc::new(ReasonStarts::default());
+        let usage_dashboard = UsageDashboard::new(Store::default(), window.clone(), config.clone());
         let stage = Self {
+            backlog: Backlog::new(Store::default(), window.clone()),
+            dictation: Store::default(),
+            monitor: Monitor::new(Store::default(), window.clone(), reasons.clone()),
+            reasons,
+            _usage_settings: usage_dashboard.follow_settings(),
+            usage_dashboard,
             agent_drive: Store::default(),
             announcements: Announcements::new(Store::default(), window.clone()),
             leftover_processes: LeftoverProcesses::new(Store::default(), window.clone()),
@@ -185,6 +204,7 @@ impl Stage {
             .or_else(|| settings::act(self, name, arguments))
             .or_else(|| projects::act(self, name, arguments))
             .or_else(|| workflows::act(self, name, arguments))
+            .or_else(|| pages::act(self, name, arguments))
             .unwrap_or_else(|| panic!("no action {name}"))
     }
 }
