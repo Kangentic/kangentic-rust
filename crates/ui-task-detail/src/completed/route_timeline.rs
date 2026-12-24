@@ -6,7 +6,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{Number, TaskReport, TaskReportActivityKind};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::page::use_element_ref;
+use kangentic_ui_common::page::{WebEvent, use_element_ref};
 use kangentic_ui_helpers_board::format_session::format_span;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
@@ -155,6 +155,15 @@ fn tip_for(segment: &TimelineSegment, report: &TaskReport, time: &LocalTime) -> 
     }
 }
 
+/// `clientX` with its fraction, which Dioxus and `web-sys` cut off. Without it the pointer is still in the band before
+/// on the first pixel of one that starts between two.
+fn client_x(event: &PointerEvent) -> f64 {
+    let exact = event
+        .web()
+        .and_then(|event| js_sys::Reflect::get(&event, &"clientX".into()).ok()?.as_f64());
+    exact.unwrap_or_else(|| event.client_coordinates().x)
+}
+
 /// Draws nothing for a report without activity, or one whose times say nothing.
 #[component]
 pub fn RouteTimeline(report: Shared<TaskReport>, aria_label: String) -> Element {
@@ -194,7 +203,7 @@ pub fn RouteTimeline(report: Shared<TaskReport>, aria_label: String) -> Element 
             if bounds.width() <= 0.0 {
                 return;
             }
-            let percent = (event.client_coordinates().x - bounds.left()) / bounds.width() * 100.0;
+            let percent = (client_x(&event) - bounds.left()) / bounds.width() * 100.0;
             let segment = segment_at_percent(&layout.segments, percent);
             if segment != hovered.peek().as_ref() {
                 hovered.set(segment.cloned());

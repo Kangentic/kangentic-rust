@@ -119,6 +119,10 @@ const scenes: Step[][] = [
     { activity: 'idle', reason: { kind: 'permission' }, status: 'suspended' }, { status: 'exited' },
   ].map((agent): Step[] => [['agent', agent], ...known(state({ ...ahead, ...fork, pullRequestAhead: true }))]),
   [['agent', { activity: 'thinking', status: 'running' }], ...known(files, { checkout: checkout({ sessionId: null }) })],
+  // Its turn is the first reason, before a missing sign-in and before conflicts.
+  ...[{ createPullRequestBlocked: { kind: 'sign-in-missing', provider: 'GitLab' } }, { uncommittedFileCount: 1, conflictedFileCount: 1 }].map((change): Step[] => [
+    ['agent', { activity: 'idle', status: 'running' }], ...known(state({ ...ahead, ...change })), ['agent', { activity: 'idle', reason: { kind: 'permission', since: 1 }, status: 'running' }], ['agent', { activity: 'idle', reason: { kind: 'background-shell', count: 1 }, status: 'running' }],
+  ]),
   // A host's folder is not watched. A project says with null that it is on this computer.
   [['projects', [project({ remote: { hostId: 'h1', path: '/srv/project' } })]], ...known(files), ['gone']],
   [['projects', [project({ remote: null }), project({ id: 'p2', remote: { hostId: 'h1', path: '/srv/other' } })]], ...known(files), ['gone']],
