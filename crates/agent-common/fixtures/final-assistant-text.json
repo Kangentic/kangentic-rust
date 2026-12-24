@@ -1,0 +1,28 @@
+{
+  "sources": ["src/main/agent/shared/agent-cli-not-found.ts","src/main/agent/shared/agent-probe-store.ts","src/main/agent/shared/agent-reply.ts","src/main/agent/shared/answer-run-directory.ts","src/main/agent/shared/auto-name.ts","src/main/agent/shared/cli-print.ts","src/main/agent/shared/cli-target.ts","src/main/agent/shared/npm-shim-target.ts","src/main/agent/shared/wsl-distro.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/remote/protocol/messages.ts","src/main/shared/child-env.ts","src/main/shared/child-tree-stop.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/main/terminal-links/resolve-link-path.ts","src/main/utility-process/event-loop-watchdog.ts","src/main/utility-process/late-timer.ts","src/main/utility-process/off-main-cli.ts","src/main/utility-process/off-main-exec.ts","src/main/utility-process/stderr-tail.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/terminal/terminal-link-limits.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["{\"type\":\"init\",\"text\":\"Initializing\"}\n{\"type\":\"tool_call\",\"name\":\"shell\",\"text\":\"ls\"}\n{\"type\":\"assistant\",\"text\":\"Fix Login Race Condition\"}"],"output":"Fix Login Race Condition"},
+    {"input":["{\"type\":\"message\",\"text\":\"first\"}\n{\"type\":\"message\",\"text\":\"final message\"}"],"output":"final message"},
+    {"input":["{\"type\":\"completion\",\"text\":\"A\"}"],"output":"A"},
+    {"input":["{\"type\":\"result\",\"text\":\"B\"}"],"output":"B"},
+    {"input":["{\"type\":\"final\",\"text\":\"C\"}"],"output":"C"},
+    {"input":["{\"text\":\"untagged\"}"],"output":"untagged"},
+    {"input":["plain text response\n"],"output":"plain text response\n"},
+    {"input":["{\"type\":\"assistant\",\"message\":{\"content\":\"Nested Title\"}}"],"output":"Nested Title"},
+    {"input":["not json\n{this is broken\n{\"type\":\"assistant\",\"text\":\"Real Title\"}"],"output":"Real Title"},
+    {"input":["{\"type\":\"tool_call\",\"text\":\"ls -la\"}"],"output":"ls -la"},
+    {"input":["{\"type\":\"assistant\",\"text\":\"Refactor\"}\n{\"type\":\"tool_call\",\"text\":\"cat auth.ts\"}"],"output":"Refactor"},
+    {"input":["{\"type\":\"assistant\",\"text\":\"Kept\"}\n{\"type\":\"assistant\",\"text\":\" \"}\n{\"type\":\"result\"}"],"output":"Kept"},
+    {"input":["{\"type\":\"assistant\",\"finalText\":\"f\",\"content\":\"c\"}"],"output":"f"},
+    {"input":["{\"type\":\"assistant\",\"content\":\"c\",\"delta\":\"d\"}"],"output":"c"},
+    {"input":["{\"type\":\"assistant\",\"delta\":\"d\",\"message\":\"m\"}"],"output":"d"},
+    {"input":["{\"type\":\"assistant\",\"message\":\"m\"}"],"output":"m"},
+    {"input":["{\"type\":\"assistant\",\"message\":{\"content\":\" \",\"text\":\"t\"}}"],"output":"t"},
+    {"input":["{\"type\":\"assistant\",\"message\":{\"content\":[{\"text\":\"no\"}]}}"],"output":"{\"type\":\"assistant\",\"message\":{\"content\":[{\"text\":\"no\"}]}}"},
+    {"input":["{\"type\":\"assistant\",\"message\":null}"],"output":"{\"type\":\"assistant\",\"message\":null}"},
+    {"input":["{\"type\":5,\"text\":\"number\"}"],"output":"number"},
+    {"input":[""],"output":""},
+    {"input":["\r\n{\"type\":\"result\",\"text\":\"crlf\"}\r\n"],"output":"crlf"},
+    {"input":["[{\"type\":\"result\",\"text\":\"list\"}]"],"output":"[{\"type\":\"result\",\"text\":\"list\"}]"}
+  ]
+}

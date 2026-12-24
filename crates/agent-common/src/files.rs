@@ -39,6 +39,18 @@ pub struct FileStat {
     pub inode: u64,
     /// The number of the user who owns it. Windows has none.
     pub owner: Option<u32>,
+    /// Who may do what with it: `mode`. Windows has none.
+    pub mode: Option<u32>,
+}
+
+/// `process.getuid()`: the user this process runs as. Windows has none.
+#[must_use]
+pub fn current_user_id() -> Option<u32> {
+    #[cfg(unix)]
+    let user = Some(unix::user());
+    #[cfg(not(unix))]
+    let user = None;
+    user
 }
 
 /// What tells a file from another that takes its place.

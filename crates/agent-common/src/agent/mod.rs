@@ -3,7 +3,12 @@
 pub mod agent_cli_not_found;
 pub mod agent_detector;
 pub mod agent_probe_store;
+pub mod agent_reply;
+pub mod answer_run_directory;
+pub mod answer_session;
+pub mod auto_name;
 pub mod cli_identity;
+pub mod cli_print;
 pub mod cli_target;
 pub mod exec_version;
 #[cfg(test)]

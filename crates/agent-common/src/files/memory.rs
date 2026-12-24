@@ -17,6 +17,11 @@ struct Entries {
     unreadable: BTreeSet<String>,
     asked: Vec<String>,
     made: u32,
+    /// The user who makes the folders.
+    user: Option<u32>,
+    /// The owner and the mode of a path.
+    owners: BTreeMap<String, (u32, u32)>,
+    refused_temp_directories: u32,
 }
 
 impl Entries {
@@ -36,13 +41,15 @@ impl Entries {
     }
 
     fn stat(&self, path: &str) -> io::Result<FileStat> {
+        let owner = self.owners.get(path);
         Ok(FileStat {
             kind: self.kind(path)?,
             size: self.files.get(path).map_or(0, |contents| contents.len() as u64),
             // The time the recorder gives every file.
             modified_ns: 1_767_225_600_000_000_000,
             inode: 0,
-            owner: None,
+            owner: owner.map(|(user, _)| *user),
+            mode: owner.map(|(_, mode)| *mode),
         })
     }
 
@@ -104,6 +111,20 @@ impl MemoryFiles {
         lock(&self.entries).links.insert(key(path), key(target));
     }
 
+    /// From here on, this user makes the folders.
+    pub fn act_as(&self, user: u32) {
+        lock(&self.entries).user = Some(user);
+    }
+
+    pub fn set_owner(&self, path: &str, user: u32, mode: u32) {
+        lock(&self.entries).owners.insert(key(path), (user, mode));
+    }
+
+    /// The next few times.
+    pub fn refuse_temp_directories(&self, times: u32) {
+        lock(&self.entries).refused_temp_directories = times;
+    }
+
     fn follow(&self, path: &str) -> String {
         let path = key(path);
         lock(&self.entries).links.get(&path).cloned().unwrap_or(path)
@@ -125,7 +146,8 @@ impl Files for MemoryFiles {
                 size: 0,
                 modified_ns: 0,
                 inode: 0,
-                owner: None,
+                owner: entries.user,
+                mode: Some(0o777),
             });
         }
         entries.stat(&key(path))
@@ -178,7 +200,11 @@ impl Files for MemoryFiles {
         let entries = lock(&self.entries);
         let start = format!("{}/", key(directory));
         entries.kind(&key(directory))?;
-        let paths = entries.files.keys().chain(&entries.directories);
+        let paths = entries
+            .files
+            .keys()
+            .chain(&entries.directories)
+            .chain(entries.links.keys());
         let names: BTreeSet<String> = paths
             .filter_map(|path| path.strip_prefix(&start)?.split('/').next().map(str::to_owned))
             .collect();
@@ -231,19 +257,35 @@ impl Files for MemoryFiles {
     }
 
     fn create_private_directory(&self, path: &str) -> io::Result<()> {
-        if lock(&self.entries).kind(&key(path)).is_ok() {
-            return Err(io::ErrorKind::AlreadyExists.into());
+        let user = {
+            let entries = lock(&self.entries);
+            if entries.kind(&key(path)).is_ok() || entries.links.contains_key(&key(path)) {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            entries.user
+        };
+        if let Some(user) = user {
+            self.set_owner(path, user, 0o700);
         }
         self.create_directories(path)
     }
 
     fn make_private(&self, directory: &str) -> io::Result<()> {
-        lock(&self.entries).kind(&key(directory)).map(|_| ())
+        let mut entries = lock(&self.entries);
+        entries.kind(&key(directory))?;
+        if let Some((_, mode)) = entries.owners.get_mut(&key(directory)) {
+            *mode = 0o700;
+        }
+        Ok(())
     }
 
     fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
         let made = {
             let mut entries = lock(&self.entries);
+            if let Some(left) = entries.refused_temp_directories.checked_sub(1) {
+                entries.refused_temp_directories = left;
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
             entries.made += 1;
             entries.made
         };

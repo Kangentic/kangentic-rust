@@ -31,18 +31,19 @@ fn stat_of(metadata: &Metadata) -> FileStat {
             Err(before) => -i128::try_from(before.duration().as_nanos()).unwrap_or(i128::MAX),
         });
     #[cfg(unix)]
-    let (inode, owner) = {
+    let (inode, owner, mode) = {
         use std::os::unix::fs::MetadataExt;
-        (metadata.ino(), Some(metadata.uid()))
+        (metadata.ino(), Some(metadata.uid()), Some(metadata.mode()))
     };
     #[cfg(not(unix))]
-    let (inode, owner) = (0, None);
+    let (inode, owner, mode) = (0, None, None);
     FileStat {
         kind: kind_of(metadata.file_type()),
         size: metadata.len(),
         modified_ns,
         inode,
         owner,
+        mode,
     }
 }
 

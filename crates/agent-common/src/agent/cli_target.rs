@@ -717,6 +717,11 @@ impl CliTargets {
         self
     }
 
+    /// The environment every run starts from.
+    pub(super) fn environment(&self) -> Environment {
+        (self.environment)()
+    }
+
     /// The path, when the adapter runs from WSL and the path leads into a distro.
     fn wsl_path(&self, cli_path: Option<&str>, adapter_supports_wsl: bool) -> Option<WslCliPath> {
         parse_wsl_cli_path(cli_path.filter(|_| adapter_supports_wsl), self.platform)

@@ -131,6 +131,12 @@ pub struct ChildStopper {
 }
 
 impl ChildStopper {
+    /// The program it ends.
+    #[must_use]
+    pub fn handle(&self) -> &Arc<dyn ChildHandle> {
+        &self.handle
+    }
+
     /// Whether the host runs it.
     #[must_use]
     pub fn is_hosted(&self) -> bool {

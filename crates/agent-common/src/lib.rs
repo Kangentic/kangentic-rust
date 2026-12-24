@@ -11,6 +11,7 @@ pub mod agent;
 pub mod clock;
 pub mod files;
 pub mod js_regex;
+mod json;
 pub mod node_path;
 pub mod platform;
 pub mod process;
