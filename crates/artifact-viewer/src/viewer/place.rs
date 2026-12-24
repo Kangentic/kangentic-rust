@@ -235,7 +235,7 @@ impl<P: Page> Viewer<P> {
         }
     }
 
-    /// The size the view is fitted to: the version before, until the new boards are drawn.
+    /// The size the view is fitted to. It is the version before's until the new boards are drawn.
     fn shown_size(&self) -> Size {
         if self.leaving.is_empty() {
             self.content

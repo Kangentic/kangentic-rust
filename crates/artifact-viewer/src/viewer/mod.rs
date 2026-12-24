@@ -24,7 +24,7 @@ mod show;
 mod still;
 mod tip;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use kangentic_shared_content::artifacts::local_artifacts::VersionDigest;
@@ -39,8 +39,8 @@ use boards::{BoardFrame, Drawing, MountedBoard, ShownVersion};
 pub use browser::start;
 use mark_gestures::{BoxGesture, ClickPick, MarkGesture};
 pub use page::{
-    Answer, Bounds, ButtonEvent, Command, Fetch, Fetched, KeyEvent, MESSAGE_KEYS, Message, Page, Part,
-    PointerEvent, Reply, Timer, Verdict, WheelEvent,
+    Answer, Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent, MESSAGE_KEYS,
+    Message, Page, Part, PointerEvent, Reply, Timer, Verdict, WheelEvent,
 };
 use place::{BeforeMarks, BoardAnchor, Glide};
 use requests::{Labels, ToolKeys};
@@ -115,6 +115,8 @@ pub struct Viewer<P: Page> {
     labels: Labels,
     insets: ViewerInsets,
     still: Still,
+    /// The board whose load makes the still ready. Only the show the address asked for sets it.
+    still_board: Option<Rc<MountedBoard<P::Node>>>,
     /// A PDF is on screen, in place of the canvas.
     page_showing: bool,
 
@@ -156,7 +158,8 @@ pub struct Viewer<P: Page> {
 
     // Shows.
     show_generation: u32,
-    shows: HashMap<u32, PendingShow>,
+    /// By number, because shows that one digest releases finish in the order they were asked for.
+    shows: BTreeMap<u32, PendingShow>,
     digests: HashMap<u32, DigestRead>,
     next_digest: u32,
 
@@ -214,6 +217,7 @@ impl<P: Page> Viewer<P> {
             labels: Labels::default(),
             insets: no_insets(),
             still: Still::default(),
+            still_board: None,
             page_showing: false,
             view: view_at(0.0, 0.0, 1.0),
             glide: None,
@@ -243,7 +247,7 @@ impl<P: Page> Viewer<P> {
             picture_request: 0,
             picture_generation: 0,
             show_generation: 0,
-            shows: HashMap::new(),
+            shows: BTreeMap::new(),
             digests: HashMap::new(),
             next_digest: 0,
             queue: Vec::new(),

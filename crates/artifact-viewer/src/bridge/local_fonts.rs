@@ -116,6 +116,7 @@ impl<Fonts: LocalFonts + 'static> LocalFontList<Fonts> {
     }
 
     /// The families, or none when they could not be listed. Those who ask at the same time share one ask.
+    /// Nothing is asked of the browser until the answer is awaited.
     pub fn list(&self) -> impl Future<Output = Vec<String>> + use<Fonts> {
         self.kept
             .borrow_mut()

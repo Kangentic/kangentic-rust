@@ -60,6 +60,16 @@ const LOADS: (() => Promise<unknown>)[] = [
   () => import('../../../../src/artifact-viewer/viewer.ts?53'),
   () => import('../../../../src/artifact-viewer/viewer.ts?54'),
   () => import('../../../../src/artifact-viewer/viewer.ts?55'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?56'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?57'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?58'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?59'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?60'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?61'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?62'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?63'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?64'),
+  () => import('../../../../src/artifact-viewer/viewer.ts?65'),
 ];
 
 const QUERY = `?a=${TOKEN}&keep=1&theme=light&background=%23102030&dot=nocolor`;
@@ -155,6 +165,49 @@ const written: Scenario[] = [
   { query: `?a=${TOKEN}`, steps: [pump, show({ version: 1 }), answer('canvas.json', 200, TWO), load(0), load(1), height(0, 400), height(1, 400), show({ version: 2 }), answer('canvas.json', 200, TWO), page, advance(2000), page] },
   // The zoom shortcuts.
   { query: QUERY, steps: [...opened, call('setToolKeys', KEYS), press('!', { shiftKey: true }), press('+', { ctrlKey: true }), press('+', { ctrlKey: true, repeat: true }), call('setToolKeys', { combos: { draw: 'x'.repeat(41), select: 7 }, zoom: 'no', isMac: true }), press('=', { ctrlKey: true }), call('setMarking', false), call('setToolKeys', { combos: { select: 'Mod+V' }, zoom: { reset: 'Mod+K' }, isMac: true }), press('v', { metaKey: true }), press('k', { metaKey: true })] },
+  // Many shows that wait for the digest of the version on screen, which lands last.
+  { query: QUERY, steps: [
+    pump, { do: 'resize', width: 1000, height: 700 }, show({ version: 1, kind: 'canvas' }), answer('/v1/canvas.json', 200, TWO), load(0), height(0, 500), load(1), height(1, 900), painted(0), painted(1), advance(500),
+    ...[2, 3, 4, 5, 6, 7].flatMap((version) => [show({ version }), answer(`/v${version}/canvas.json`, 200, THREE), answer(`/v${version}`, 200, SAME)]), answer('/v1', 200, SAME), page,
+  ] },
+  // A page in a window with no room, and in a very wide one.
+  { query: QUERY, steps: [pump, ...[2500, 0, 96, 97].flatMap((width) => [{ do: 'resize', width, height: 700 }, show({ version: 1, kind: 'page' }), page])] },
+  // What a board posts that is not what the viewer asked for, and colors from the boards that leave.
+  { query: QUERY, steps: [
+    ...opened, post(0, { kngBoardColor: '#fff' }), page, post(0, { kngBoardColor: null }), page, post(0, { kngBoardColor: undefined, kngBoardHeight: 333 }), post(0, { kngBoardColor: 7, kngBoardHeight: 334 }), post(0, { kngBoardColor: `#${'f'.repeat(80)}` }), post(0, { kngBoardColor: `#${'f'.repeat(79)}` }), page,
+    post(0, 'x'), post(0, null), post(0, [{ kngBoardHeight: 335 }]), post(0, { kngBoardPainted: 1, kngBoardHeight: 600 }), post(0, { kngGesture: 'pan', kngBoardHeight: 700 }), post(0, { kngGesture: [1], kngBoardHeight: 710 }), post(0, { kngGesture: {}, kngBoardHeight: 720 }), post(0, { kngBoardHeight: 730, kngOwnChange: 1 }), page,
+    show({ version: 2, reduceMotion: true }), answer('/v2/canvas.json', 200, THREE), answer('/v2', 404), post(0, { kngBoardColor: '#abc' }), post(1, { kngBoardColor: 'no color' }), page, advance(2000), call('fitWidth'), call('getView'), page,
+    call('showPicture', 'data:image/jpeg;base64,AAAA'), { do: 'picture', ok: true }, page, call('showPicture', 'data:image/gif;base64,AAAA'), { do: 'picture', ok: true }, page,
+  ] },
+  // Lists and texts at their limits. A text is as long as its UTF-16 units.
+  { query: QUERY, steps: [
+    ...opened,
+    call('setMarks', [
+      { number: 1, board: 0, rects: ['no', ...Array.from({ length: 21 }, (_, index) => ({ x: 30 * index, y: 5, width: 10, height: 10 }))] },
+      { number: 2, board: 1, strokes: ['no', ...Array.from({ length: 41 }, (_, index) => [{ x: 30 + index, y: 5 }])] },
+      { number: 3, board: 1, strokes: [['no', ...Array.from({ length: 601 }, (_, index) => ({ x: index, y: 300 }))]] },
+      ...Array.from({ length: 195 }, () => null), { number: 199, board: 0, rects: [{ x: 40, y: 300, width: 10, height: 10 }] }, null, { number: 201, board: 0, rects: [{ x: 80, y: 300, width: 10, height: 10 }] },
+    ]), page,
+    call('setToolKeys', { combos: { draw: '\u{1f3a8}'.repeat(21), select: 'v' } }), press('v'),
+    show({ version: 2, revision: 'a1b2c3d4e5f6', labels: { play: '\u{1f3a8}'.repeat(30), copy: '\u{1f3a8}'.repeat(31) } }), answer('/v2', 200, TWO), answer('/d/', 'cut'), advance(2000), page, show({ version: 3, revision: 'a1b2c3d4e5f67' }),
+  ] },
+  // Keys and buttons that do nothing here, and a second pointer while the first one drags.
+  { query: QUERY, steps: [
+    ...opened, press(' ', { on: 'board-action' }), ...drag('board-shield', [[300, 200], [360, 160]]), press(' ', {}, 'keyup'), press('Enter', { altKey: true }), ...drag('board-shield', [[300, 200], [360, 260]], { button: 2 }), page,
+    ...['draw', 'select'].flatMap((tool) => [call('setTool', tool), pointer('pointerdown', 'board-shield', 300, 200), pointer('pointermove', 'canvas', 340, 230), pointer('pointerdown', 'board-shield', 500, 300, { pointerId: 2 }), pointer('pointerup', 'canvas', 500, 300, { pointerId: 2 }), pointer('pointercancel', 'canvas', 500, 300, { pointerId: 2 }), pointer('pointermove', 'canvas', 390, 260), page, pointer('pointerup', 'canvas', 390, 260)]),
+    pointer('pointerdown', 'canvas', 10, 10, { button: 1 }), pointer('pointermove', 'canvas', 60, 40, { button: 1 }), pointer('pointerdown', 'canvas', 90, 60, { button: 1, pointerId: 2 }), pointer('pointerup', 'canvas', 90, 60, { button: 1, pointerId: 2 }), pointer('pointermove', 'canvas', 70, 50, { button: 1 }), pointer('pointerup', 'canvas', 70, 50, { button: 1 }), page,
+  ] },
+  // A picture of the first of two boards, which never says its height, and what a picture leaves out.
+  { query: `${QUERY}&v=1&still=1&b=12345`, steps: [
+    { do: 'resize', width: 600, height: 400 }, answer('canvas.json', 200, TWO), load(1), height(1, 700), post(1, { kngBoardColor: '#222' }), page, pointer('pointerenter', 'board-action', 500, 80), advance(400), { do: 'focus', on: 'board-action', visible: true }, pointer('contextmenu', 'canvas', 5, 5),
+    call('setMarks', MARKS), call('showMarks'), call('returnFromMarks'), call('markPlaces'), load(0), page, advance(699), advance(1), page,
+  ] },
+  // A picture that failed stays so, whatever is shown after it.
+  { query: `${QUERY}&v=1&still=1`, steps: [answer('canvas.json', 500), page, show({ version: 2 }), answer('canvas.json', 200, TWO), load(0), height(0, 300), advance(800), page] },
+  { query: `${QUERY}&v=1&still=1`, steps: [answer('canvas.json', 200, TWO), show({ version: 2 }), load(0), height(0, 300), advance(800), page] },
+  { query: `?a=${TOKEN.toUpperCase()}`, steps: [pump, show({ version: 1 }), page] },
+  // A browser that cannot move a frame without loading it again.
+  { query: QUERY, cannotMove: true, steps: [...opened, show({ version: 2, kind: 'canvas' }), answer('/v2/canvas.json', 200, THREE), answer('/v2', 200, SAME), load(2), painted(2), advance(2000), page] },
 ];
 
 /** Steps picked at random, the same ones on every run. */
@@ -215,6 +268,6 @@ export const viewerRecordings = {
   },
   'number-of': {
     call: (text: string): string => String(Number(text)),
-    inputs: ['', ' ', '7', ' 12 ', '-3.5', '+4', '.5', '5.', '1e3', '1e400', '-0', '0x1F', '0X1f', '-0x1', '0b101', '0o17', '0x', '0b2', 'Infinity', '-Infinity', 'infinity', 'inf', 'NaN', 'nan', '1_000', '1,5', '12px', '1e', '--1', '+-1', '1 2', '99999999999999999999'].map((text): [string] => [text]),
+    inputs: ['', ' ', '7', ' 12 ', '-3.5', '+4', '.5', '5.', '1e3', '1e400', '-0', '0x1F', '0X1f', '-0x1', '0b101', '0o17', '0x', '0b2', 'Infinity', '-Infinity', 'infinity', 'inf', 'NaN', 'nan', '1_000', '1,5', '12px', '1e', '--1', '+-1', '1 2', '99999999999999999999', '0x20000000000001', '0x20000000000003', '0x200000000000011', '0b1' + '0'.repeat(52) + '1' + '0'.repeat(200), '0b1' + '0'.repeat(52) + '1' + '0'.repeat(200) + '1', '0x' + 'f'.repeat(300)].map((text): [string] => [text]),
   },
 };

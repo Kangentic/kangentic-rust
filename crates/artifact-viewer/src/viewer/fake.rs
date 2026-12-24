@@ -44,6 +44,7 @@ enum Frame {
 struct Browser {
     query: BTreeMap<String, String>,
     reduced_motion: bool,
+    can_move: bool,
     elements: Vec<Element>,
     width: f64,
     height: f64,
@@ -110,7 +111,8 @@ impl Browser {
             return;
         };
         if self.contains(node, self.active) {
-            self.active = BODY;
+            let last = std::mem::replace(&mut self.active, BODY);
+            self.tell(last, ButtonEvent::Blur);
         }
         self.elements[parent].nodes.retain(|other| *other != node);
         self.elements[node].parent = None;
@@ -128,10 +130,13 @@ impl Browser {
             return;
         }
         let last = std::mem::replace(&mut self.active, node);
-        for (node, event) in [(last, ButtonEvent::Blur), (node, ButtonEvent::Focus)] {
-            if self.buttons.contains(&node) {
-                self.held.push_back((node, event));
-            }
+        self.tell(last, ButtonEvent::Blur);
+        self.tell(node, ButtonEvent::Focus);
+    }
+
+    fn tell(&mut self, node: Node, event: ButtonEvent) {
+        if self.buttons.contains(&node) {
+            self.held.push_back((node, event));
         }
     }
 
@@ -251,7 +256,7 @@ impl Browser {
 }
 
 impl FakePage {
-    fn new(query: &str, reduced_motion: bool) -> Self {
+    fn new(query: &str, reduced_motion: bool, can_move: bool) -> Self {
         let pairs = query.trim_start_matches('?').split('&');
         let query = pairs
             .filter_map(|pair| pair.split_once('='))
@@ -261,6 +266,7 @@ impl FakePage {
             browser: Rc::new(RefCell::new(Browser {
                 query,
                 reduced_motion,
+                can_move,
                 elements: Vec::new(),
                 width: 1000.0,
                 height: 700.0,
@@ -388,7 +394,7 @@ impl Page for FakePage {
     }
 
     fn can_move(&self) -> bool {
-        true
+        self.browser().can_move
     }
 
     fn move_before(&self, parent: &Node, node: &Node, before: Option<&Node>) {
@@ -801,10 +807,13 @@ impl Player {
             "message" => {
                 let from = step["from"].as_u64();
                 let from = from.and_then(|nth| self.target(&json!({ "on": "iframe", "nth": nth })));
-                let message = Message {
-                    source: from,
-                    data: loose(&step["data"]),
-                };
+                let mut data = loose(&step["data"]);
+                if let Loose::Record(entries) = &mut data {
+                    // A key that is there without a value, as the browser's `posted` reads it.
+                    let without = entries.iter_mut().filter(|(_, value)| value.is_missing());
+                    without.for_each(|(_, value)| *value = Loose::UNREADABLE);
+                }
+                let message = Message { source: from, data };
                 self.act(|viewer| viewer.on_message(&message));
             }
             "focus" => {
@@ -832,8 +841,9 @@ impl Player {
 }
 
 fn play(scenario: &Value) -> Vec<Value> {
-    let reduced_motion = scenario.get("reducedMotion") == Some(&json!(true));
-    let page = FakePage::new(scenario["query"].as_str().unwrap(), reduced_motion);
+    let is_set = |key: &str| scenario.get(key) == Some(&json!(true));
+    let query = scenario["query"].as_str().unwrap();
+    let page = FakePage::new(query, is_set("reducedMotion"), !is_set("cannotMove"));
     let mut player = Player {
         viewer: Viewer::new(page.clone()),
         page,

@@ -1,9 +1,12 @@
 //! The page as a picture is taken of it: one board that fills the window, and attributes on `<html>` that
 //! say when it is ready.
 
+use std::rc::Rc;
+
 use kangentic_shared_content::artifacts::canvas_manifest::PAGE_ENTRY_FILE;
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerShowResult;
 
+use super::boards::MountedBoard;
 use super::{Page, Timer, Viewer, written};
 use crate::view_math::Origin;
 
@@ -41,6 +44,7 @@ impl<P: Page> Viewer<P> {
             ViewerShowResult::Failed { reason, .. } => reason.as_str(),
             ViewerShowResult::Shown { .. } if self.mounted.is_empty() => "no_board",
             ViewerShowResult::Shown { .. } => {
+                self.still_board = self.mounted.first().cloned();
                 self.place_still();
                 return;
             }
@@ -50,14 +54,13 @@ impl<P: Page> Viewer<P> {
     }
 
     pub(super) fn on_still_loaded(&mut self, frame: &P::Node) {
-        let first = self.mounted.first().filter(|entry| entry.page.frame == *frame);
-        let Some(heard) = first.map(|entry| entry.page.heard.get()) else {
+        let is_it = |board: &&Rc<MountedBoard<P::Node>>| board.page.frame == *frame;
+        let Some(board) = self.still_board.as_ref().filter(is_it) else {
             return;
         };
-        if self.still.on {
-            self.still.loaded = true;
-            self.report_still(heard);
-            self.page.start_timer(Timer::StillHeight, STILL_HEIGHT_WAIT_MS);
-        }
+        let heard = board.page.heard.get();
+        self.still.loaded = true;
+        self.report_still(heard);
+        self.page.start_timer(Timer::StillHeight, STILL_HEIGHT_WAIT_MS);
     }
 }

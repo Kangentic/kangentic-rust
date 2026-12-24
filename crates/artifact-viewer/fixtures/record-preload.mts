@@ -203,6 +203,10 @@ for (const commandLine of [
   ['--kangentic-popout=%%%'],
   [`--kangentic-popout=${base64('{"kind":')}`],
   [popOut({ kind: 'stats', params: {} }).replace(/=+$/, '')],
+  // Padding that is not whole, or too much. The first is the one before with one of its two signs.
+  [popOut({ kind: 'stats', params: {} }).replace(/=+$/, '=')],
+  [popOut({ kind: 'stats', params: {} }).replace(/=*$/, '====')],
+  [popOut({ kind: 'stats', params: {} }).replace(/(.{8})$/, ' \n\t$1')],
   ['--kangentic-popout-warm=changes-file'],
   ['--kangentic-popout-warm=command-terminal'],
   ['--kangentic-popout-warm='],

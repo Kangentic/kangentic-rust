@@ -17,6 +17,9 @@ pub enum Loose {
 }
 
 impl Loose {
+    /// For a value that is there and that nothing here can read.
+    pub const UNREADABLE: Self = Self::List(Vec::new());
+
     /// The value under a key. A value that is no record has none.
     #[must_use]
     pub fn get(&self, key: &str) -> &Self {
@@ -109,20 +112,32 @@ impl From<String> for Loose {
     }
 }
 
+/// The number these digits write, rounded once however many there are.
+#[expect(clippy::cast_precision_loss, reason = "this is where it is rounded")]
+fn rounded_once(digits: &[u32], radix: u32) -> f64 {
+    let (mut leading, mut scale) = (0_u128, 1.0);
+    for digit in digits {
+        if leading >> 120 == 0 {
+            leading = leading * u128::from(radix) + u128::from(*digit);
+        } else {
+            // Too far down to change anything but which way a tie goes.
+            leading |= u128::from(*digit != 0);
+            scale *= f64::from(radix);
+        }
+    }
+    leading as f64 * scale
+}
+
 /// `Number(text)`.
 #[must_use]
 pub(crate) fn number_of(text: &str) -> f64 {
     let text = kangentic_shared_domain::js::trim(text);
     let whole = |radix| {
         let digits = text.get(2..).unwrap_or_default();
-        let is_number = !digits.is_empty() && digits.chars().all(|digit| digit.is_digit(radix));
-        let add =
-            |sum: f64, digit: char| sum * f64::from(radix) + f64::from(digit.to_digit(radix).unwrap_or(0));
-        if is_number {
-            digits.chars().fold(0.0, add)
-        } else {
-            f64::NAN
-        }
+        let digits: Option<Vec<u32>> = digits.chars().map(|digit| digit.to_digit(radix)).collect();
+        digits
+            .filter(|digits| !digits.is_empty())
+            .map_or(f64::NAN, |digits| rounded_once(&digits, radix))
     };
     match text.get(..2) {
         Some("0x" | "0X") => return whole(16),

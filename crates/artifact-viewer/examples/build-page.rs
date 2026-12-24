@@ -21,11 +21,15 @@ const PAGE: &str = "artifact-viewer-page";
 /// Compiles the page's program, and returns where it is.
 fn compile(crate_folder: &Path) -> Result<PathBuf, Box<dyn Error>> {
     let workspace = crate_folder.join("../..");
+    // Named to cargo too, so what it builds and what is read below are one file wherever this runs.
     let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| workspace.join("target"), PathBuf::from);
+    let target = std::path::absolute(target)?;
     let status = Command::new(env!("CARGO"))
         .current_dir(&workspace)
         .args(["build", "--release", "--target", "wasm32-unknown-unknown"])
         .args(["-p", env!("CARGO_PKG_NAME"), "--bin", PAGE])
+        .arg("--target-dir")
+        .arg(&target)
         // Small before fast: the page does little arithmetic, and is read on every open.
         .args(["--config", "profile.release.opt-level=\"s\""])
         .args(["--config", "profile.release.lto=true"])

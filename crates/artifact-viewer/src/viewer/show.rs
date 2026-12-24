@@ -383,7 +383,8 @@ impl<P: Page> Viewer<P> {
         self.finish(generation, &result, answer);
     }
 
-    /// Where the next version stands: where this one does, or did before it moved to show its marks.
+    /// The place the next version takes over. It is this one's, or the one this had before it moved to show its
+    /// marks.
     fn place_to_keep(&mut self) -> KeptPlace {
         let (place, restore_target) = match &self.before_marks {
             Some(before) => {

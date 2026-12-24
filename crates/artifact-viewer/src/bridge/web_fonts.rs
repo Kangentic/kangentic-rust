@@ -8,14 +8,15 @@ use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, window};
 
 use super::local_fonts::{FontError, LocalFonts, MEASURE_FONT_SIZE_PX};
+use super::web_crash::text_of;
 
 #[derive(Default)]
 pub struct WebFonts {
-    context: OnceCell<Option<CanvasRenderingContext2d>>,
+    context: OnceCell<CanvasRenderingContext2d>,
 }
 
 fn failed(error: JsValue) -> FontError {
-    FontError(js_sys::Object::from(error).to_string().into())
+    FontError(text_of(&error).unwrap_or_default())
 }
 
 fn canvas_context() -> Option<CanvasRenderingContext2d> {
@@ -31,20 +32,29 @@ impl LocalFonts for WebFonts {
             .ok()
             .and_then(|query| query.dyn_into::<Function>().ok())
             .ok_or_else(|| FontError("This window cannot list local fonts".to_owned()))?;
-        let asked: Promise = query.call0(&window).map_err(failed)?.unchecked_into();
+        let asked = Promise::resolve(&query.call0(&window).map_err(failed)?);
         let faces = JsFuture::from(asked).await.map_err(failed)?;
-        Ok(Array::from(&faces)
-            .iter()
-            .filter_map(|face| Reflect::get(&face, &"family".into()).ok()?.as_string())
-            .collect())
+        let faces: Array = faces.dyn_into().map_err(failed)?;
+        let family = |face: JsValue| {
+            let family = Reflect::get(&face, &"family".into()).map_err(failed)?;
+            family
+                .as_string()
+                .ok_or_else(|| FontError("A font has no family".to_owned()))
+        };
+        faces.iter().map(family).collect()
     }
 
     fn text_width(&self, text: &str, font_family: &str) -> Result<f64, FontError> {
-        let context = self
-            .context
-            .get_or_init(canvas_context)
-            .as_ref()
-            .ok_or_else(|| FontError("This window has no 2D canvas to measure text with".to_owned()))?;
+        let context = match self.context.get() {
+            Some(context) => context,
+            // One that is not there is not kept, so the next text tries again.
+            None => {
+                let context = canvas_context().ok_or_else(|| {
+                    FontError("This window has no 2D canvas to measure text with".to_owned())
+                })?;
+                self.context.get_or_init(|| context)
+            }
+        };
         context.set_font(&format!("{MEASURE_FONT_SIZE_PX}px {font_family}"));
         Ok(context.measure_text(text).map_err(failed)?.width())
     }

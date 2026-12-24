@@ -305,14 +305,20 @@ pub type Reply = Option<serde_json::Value>;
 /// Takes an answer that may come later.
 pub type Answer = Box<dyn FnOnce(serde_json::Value)>;
 
-/// A message a board's page posted, with the keys the viewer reads.
+/// The keys the viewer reads in a message a board's page posted.
 pub const MESSAGE_KEYS: [&str; 5] = [
     "kngBoardPainted",
     "kngBoardColor",
     "kngBoardHeight",
     "kngOwnChange",
-    "kngGesture",
+    GESTURE_KEY,
 ];
+
+/// The key whose value holds others.
+pub const GESTURE_KEY: &str = "kngGesture";
+
+/// The keys the viewer reads in a gesture.
+pub const GESTURE_KEYS: [&str; 6] = ["kind", "dx", "dy", "deltaY", "x", "y"];
 
 /// What a page posted, and the window that did.
 #[derive(Debug)]

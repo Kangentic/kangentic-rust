@@ -12,11 +12,11 @@ const ERROR_REPORTING_ARGUMENT: &str = "--kangentic-error-reporting";
 const EPHEMERAL_ARGUMENT: &str = "--kangentic-ephemeral";
 const PREVIEW_TASK_TITLE_PREFIX: &str = "--kangentic-preview-task-title=";
 
-/// As a browser's `atob` reads base64: the padding may be missing, and the bits left over may be anything.
+/// As a browser's `atob` reads base64 whose padding is off: the bits left over may be anything.
 const FORGIVING: GeneralPurpose = GeneralPurpose::new(
     &STANDARD,
     GeneralPurposeConfig::new()
-        .with_decode_padding_mode(DecodePaddingMode::Indifferent)
+        .with_decode_padding_mode(DecodePaddingMode::RequireNone)
         .with_decode_allow_trailing_bits(true),
 );
 
@@ -26,7 +26,12 @@ fn decode_text(encoded: &str) -> Option<String> {
         .bytes()
         .filter(|byte| !byte.is_ascii_whitespace())
         .collect();
-    let bytes = FORGIVING.decode(encoded).ok()?;
+    // `atob` takes padding off only where it fills up the last four. Any other is a wrong character.
+    let unpadded = match encoded.as_slice() {
+        [rest @ .., b'=', b'='] | [rest @ .., b'='] if encoded.len().is_multiple_of(4) => rest,
+        all => all,
+    };
+    let bytes = FORGIVING.decode(unpadded).ok()?;
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
     Some(String::from_utf8_lossy(bytes).into_owned())
 }

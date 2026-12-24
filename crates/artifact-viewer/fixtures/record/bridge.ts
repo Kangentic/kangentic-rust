@@ -157,6 +157,8 @@ export const bridgeRecordings = {
       [['attach', 'P'], ['listen', 'one', [['ack', 's', 1], ['stop', 'two'], ['stop', 'one']]], ['listen', 'two'], ['listen', 'three'], ['hear', 'P', data('x')]],
       [['attach', 'P'], ['listen', 'one', [['listen', 'late'], ['stop', 'one']]], ['listen', 'two'], ['hear', 'P', data('x')], ['hear', 'P', data('y')]],
       [['attach', 'P'], ['listen', 'one', [], 'disposed terminal'], ['listen', 'two'], ['hear', 'P', data('x')]],
+      // A listener that takes a new port, writes and asks on it, and then fails.
+      [['attach', 'P'], ['listen', 'one', [['attach', 'Q'], ['write', 's', 'k'], ['ask', 't']], 'late'], ['listen', 'two'], ['hear', 'P', data('x')], ['stop', 'one'], ['hear', 'P', data('dead')], ['hear', 'Q', data('y')]],
       // Earlier output: through the port in either order, from main, as plain text, and failed.
       [['attach', 'P'], ['ask', 's'], ['answer', 1, { sentToPort: true }], ['hear', 'P', { type: 'scrollback', requestId: 1, data: 'x' }], ['hear', 'P', { type: 'scrollback', requestId: 1, data: 'twice' }]],
       [['attach', 'P'], ['ask', 's'], ['hear', 'P', { type: 'scrollback', requestId: 1, data: 'x' }], ['answer', 1, { sentToPort: true }]],
@@ -168,6 +170,7 @@ export const bridgeRecordings = {
         'garbage', null, 7, [], {}, { type: 'other' }, { type: 'data', sessionId: 's' }, { type: 'data', sessionId: 1, data: 'x' },
         { type: 'scrollback', requestId: '1', data: 'x' }, { type: 'scrollback', requestId: 101, data: 'x' }, { type: 'scrollback', requestId: 1 },
         { type: 'scrollbackFailed', requestId: 1 }, { type: 'data', sessionId: 's', data: 'extra', more: 1 },
+        ['data', 's', 'x'], ['scrollback', 1, 'x'], { type: 0, sessionId: 's', data: 'x' },
       ].map((message): Step => ['hear', 'P', message])],
       // A new port after the host restarted.
       [['attach', 'P'], ['listen', 'one'], ['ask', 's'], ['ask', 't'], ['answer', 1, { sentToPort: true }], ['attach', 'Q'], ['hear', 'P', data('dead')], ['hear', 'Q', data('new')],

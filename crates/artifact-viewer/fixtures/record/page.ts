@@ -2,7 +2,7 @@
 // stand-in for the port, and both have to place an element, focus it and time a frame the same way.
 
 export type Step = { do: string; [key: string]: unknown };
-export type Scenario = { query: string; reducedMotion?: boolean; steps: Step[] };
+export type Scenario = { query: string; reducedMotion?: boolean; cannotMove?: boolean; steps: Step[] };
 
 export const TOKEN = 'ab12'.repeat(12);
 const ORIGIN = 'http://127.0.0.1:7000/';
@@ -213,8 +213,12 @@ class FakePage {
 
   detach(node: FakeNode): void {
     if (!node.parent) return;
-    // Focus is lost without an event, as when Chromium takes a focused element out.
-    if (node instanceof FakeElement && node.contains(this.active)) this.active = this.body;
+    // Chromium tells a focused element that it loses the focus just before it takes it out.
+    if (node instanceof FakeElement && node.contains(this.active)) {
+      const last = this.active;
+      this.active = this.body;
+      this.dispatch(new FakeEvent('blur', last, false));
+    }
     node.parent.nodes.splice(node.parent.nodes.indexOf(node), 1);
     node.parent = null;
   }
@@ -418,6 +422,7 @@ function glance(page: FakePage): string {
 
 export async function play(load: () => Promise<unknown>, scenario: Scenario): Promise<unknown[]> {
   const page = new FakePage();
+  if (scenario.cannotMove) Object.defineProperty(page.layer, 'moveBefore', { value: undefined });
   const globals = page.globals(scenario);
   const before = Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
   for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });

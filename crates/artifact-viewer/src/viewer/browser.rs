@@ -18,14 +18,14 @@ use web_sys::{
 };
 
 use super::{
-    Bounds, ButtonEvent, Command, Fetch, Fetched, KeyEvent, MESSAGE_KEYS, Message, Page, Part, PointerEvent,
-    Timer, Verdict, Viewer, WheelEvent,
+    Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent, MESSAGE_KEYS, Message,
+    Page, Part, PointerEvent, Timer, Verdict, Viewer, WheelEvent,
 };
 use crate::loose::Loose;
 use crate::view_math::Size;
 
 const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
-/// How deep a value is read. What the viewer reads is four deep, and a posted value may hold itself.
+/// How deep a command's argument is read. The deepest the viewer needs is a number of a point in a mark's stroke.
 const DEEPEST_VALUE: u32 = 8;
 
 type Held = Box<dyn FnOnce(&mut Viewer<Browser>)>;
@@ -97,17 +97,26 @@ fn reads(value: &JsValue, key: &str) -> JsValue {
     Reflect::get(value, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
 }
 
-fn loose(value: &JsValue, depth: u32) -> Loose {
-    if value.is_undefined() || depth == 0 {
-        Loose::Missing
+/// A value that holds no other. `None` for an object, and for what [`Loose`] has no name for.
+fn single(value: &JsValue) -> Option<Loose> {
+    if value.is_undefined() {
+        Some(Loose::Missing)
     } else if value.is_null() {
-        Loose::Null
+        Some(Loose::Null)
     } else if let Some(value) = value.as_bool() {
-        Loose::Bool(value)
+        Some(Loose::Bool(value))
     } else if let Some(value) = value.as_f64() {
-        Loose::Number(value)
-    } else if let Some(value) = value.as_string() {
-        Loose::Text(value)
+        Some(Loose::Number(value))
+    } else {
+        value.as_string().map(Loose::Text)
+    }
+}
+
+fn loose(value: &JsValue, depth: u32) -> Loose {
+    if depth == 0 {
+        Loose::Missing
+    } else if let Some(value) = single(value) {
+        value
     } else if let Some(items) = value.dyn_ref::<Array>() {
         Loose::List(items.iter().map(|item| loose(&item, depth - 1)).collect())
     } else if value.is_object() {
@@ -123,12 +132,30 @@ fn loose(value: &JsValue, depth: u32) -> Loose {
     }
 }
 
-/// What a page posted. Only the keys the viewer knows are read, however much there is.
+fn is_record(value: &JsValue) -> bool {
+    value.is_object() && !Array::is_array(value)
+}
+
+/// What a page posted. An agent wrote that page, and what it posts can be huge or hold itself. So only the
+/// keys the viewer knows are read, and nothing inside them but a gesture's own.
 fn posted(value: &JsValue) -> Loose {
-    if !value.is_object() || Array::is_array(value) {
+    if !is_record(value) {
         return Loose::Missing;
     }
-    let read = |key: &str| (key.to_owned(), loose(&reads(value, key), DEEPEST_VALUE));
+    let read = |key: &str| {
+        let own = reads(value, key);
+        let read = if key == GESTURE_KEY && is_record(&own) {
+            let read = |key: &str| (key.to_owned(), single(&reads(&own, key)).unwrap_or_default());
+            Loose::Record(GESTURE_KEYS.map(read).into())
+        } else {
+            let is_there = || Reflect::has(value, &key.into()).unwrap_or(false);
+            match single(&own).unwrap_or_default() {
+                Loose::Missing if is_there() => Loose::UNREADABLE,
+                read => read,
+            }
+        };
+        (key.to_owned(), read)
+    };
     Loose::Record(MESSAGE_KEYS.map(read).into())
 }
 

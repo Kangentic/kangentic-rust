@@ -18,7 +18,8 @@ pub enum Thrown {
         message: String,
         stack: Option<String>,
     },
-    /// Any other value: `String(value)`, and its `stack` when it has one that is text.
+    /// Any other value: `String(value)`, and an object's `stack` when it has one that is text. A function's is
+    /// left out.
     Other {
         text: String,
         stack: Option<String>,
@@ -279,7 +280,7 @@ mod tests {
             });
             client
                 .attach(NoPort)
-                .hear(&serde_json::json!({ "type": "data", "sessionId": "session-1", "data": "text" }));
+                .hear(serde_json::json!({ "type": "data", "sessionId": "session-1", "data": "text" }));
 
             case.assert_returns(&serde_json::json!({
                 "record": *record.borrow(),

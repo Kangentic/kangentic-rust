@@ -51,7 +51,8 @@ pub trait Push: Serialize + DeserializeOwned + Send + 'static {
 }
 
 impl browser::OnAgentInput {
-    /// What the window answers once the listener has run, even when it failed: the pane has the focus.
+    /// What the window answers once the listener has run, even when it failed. It says that the pane has the
+    /// focus.
     #[must_use]
     pub fn armed(&self) -> Option<own::AgentInputArmed> {
         let web_contents_id: Number = self.web_contents_id;

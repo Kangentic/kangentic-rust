@@ -36,8 +36,18 @@ pub enum ScrollbackReply {
     Result(ScrollbackInvokeResult),
 }
 
+/// Why a request for earlier output has no answer.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ScrollbackError {
+    #[error("The pty host restarted before it answered")]
+    HostRestarted,
+    /// What the app or the host said.
+    #[error("{0}")]
+    Refused(String),
+}
+
 /// Earlier output, or why there is none.
-pub type Scrollback = Result<String, String>;
+pub type Scrollback = Result<String, ScrollbackError>;
 
 /// Asks the app for a session's earlier output, under a number.
 type Ask = Box<dyn Fn(&str, u32)>;
@@ -88,11 +98,15 @@ pub struct PortMessages<Port> {
 
 impl<Port: PtyPort + 'static> PortMessages<Port> {
     /// One message from the host. Anything that is not one of its messages is dropped.
-    pub fn hear(&self, message: &Value) {
+    pub fn hear(&self, message: Value) {
         if self.client.shared.generation.get() != self.generation {
             return;
         }
-        if let Ok(message) = FromPtyHostPortMessage::deserialize(message) {
+        // Serde would also take a list for a message, and a number for its type.
+        if !message.get("type").is_some_and(Value::is_string) {
+            return;
+        }
+        if let Ok(message) = serde_json::from_value(message) {
             self.client.on_message(message);
         }
     }
@@ -139,7 +153,7 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
             failed
         };
         for (_, pending) in failed {
-            (pending.answer)(Err("The pty host restarted before it answered".to_owned()));
+            (pending.answer)(Err(ScrollbackError::HostRestarted));
         }
         PortMessages {
             client: self.clone(),
@@ -224,7 +238,7 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
                 ScrollbackReply::Text(data)
                 | ScrollbackReply::Result(ScrollbackInvokeResult::Returned { data, .. }),
             ) => Ok(data),
-            Err(message) => Err(message),
+            Err(message) => Err(ScrollbackError::Refused(message)),
         };
         self.settle(request, answer);
     }
@@ -248,7 +262,7 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
             }
             FromPtyHostPortMessage::ScrollbackFailed { request_id, message } => {
                 if let Some(request) = number(request_id) {
-                    self.settle(request, Err(message));
+                    self.settle(request, Err(ScrollbackError::Refused(message)));
                 }
             }
         }
@@ -303,7 +317,7 @@ mod tests {
 
     struct Script {
         client: PtyPortClient<FakePort>,
-        ports: RefCell<HashMap<String, PortMessages<FakePort>>>,
+        ports: RefCell<HashMap<String, Rc<PortMessages<FakePort>>>>,
         stops: RefCell<HashMap<String, Subscription>>,
         asked: Cell<u32>,
         log: Log,
@@ -322,11 +336,15 @@ mod tests {
                     log: Rc::clone(&script.log),
                 };
                 let messages = script.client.attach(port);
-                script.ports.borrow_mut().insert(name, messages);
+                script.ports.borrow_mut().insert(name, Rc::new(messages));
             }
             "write" => script.client.write(&name, text(2)),
             "ack" => script.client.ack(&name, Number::new(step[2].as_f64().unwrap())),
-            "hear" => script.ports.borrow()[&name].hear(&step[2]),
+            "hear" => {
+                // A listener can take a new port while this one's message is heard.
+                let port = Rc::clone(&script.ports.borrow()[&name]);
+                port.hear(step[2].clone());
+            }
             "stop" => {
                 let stopped = script.stops.borrow_mut().remove(&name);
                 drop(stopped);
@@ -337,7 +355,7 @@ mod tests {
                 script.client.get_scrollback(&name, move |answer| {
                     log.borrow_mut().push(match answer {
                         Ok(data) => format!("{number} answered {data}"),
-                        Err(message) => format!("{number} failed {message}"),
+                        Err(error) => format!("{number} failed {error}"),
                     });
                 });
             }
