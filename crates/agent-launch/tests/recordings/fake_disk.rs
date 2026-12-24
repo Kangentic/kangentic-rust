@@ -26,6 +26,7 @@ struct State {
     links: BTreeMap<String, String>,
     /// What a call about a path fails with.
     failing: BTreeMap<(&'static str, String), ErrorKind>,
+    lists_backwards: bool,
     calls: Vec<String>,
 }
 
@@ -122,7 +123,13 @@ impl FakeDisk {
         self.state.lock().unwrap().files.remove(&key(path));
     }
 
-    /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename` or `remove`.
+    /// Lists every folder in an order that is not the one of its names, as a disk of Linux may.
+    pub fn list_backwards(&self) {
+        self.state.lock().unwrap().lists_backwards = true;
+    }
+
+    /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename`, `remove` or
+    /// `replace`, which is a rename onto the path.
     pub fn fail(&self, call: &'static str, path: &str, kind: ErrorKind) {
         self.state.lock().unwrap().failing.insert((call, key(path)), kind);
     }
@@ -260,12 +267,18 @@ impl Files for FakeDisk {
         if !state.has(&from) {
             return error(ErrorKind::NotFound);
         }
+        if let Some(kind) = state.failing.get(&("replace", to.clone())) {
+            return error(*kind);
+        }
+        if from != to {
+            state.files.remove(&to);
+        }
         let moved = |path: &String| {
             let rest = path.strip_prefix(&from)?;
             (rest.is_empty() || rest.starts_with('/')).then(|| format!("{to}{rest}"))
         };
-        // What kept the file from being written goes with it.
-        state.failing.remove(&("write", from.clone()));
+        // What kept the file from being replaced goes with it.
+        state.failing.remove(&("replace", from.clone()));
         let parent = State::parent_of(&from).to_owned();
         let files = std::mem::take(&mut state.files).into_iter();
         state.files = files
@@ -359,7 +372,11 @@ impl Disk for FakeDisk {
                 None => entries.entry(rest.to_owned()).or_insert(kind),
             };
         }
-        Ok(entries.into_iter().collect())
+        let mut entries: Vec<_> = entries.into_iter().collect();
+        if state.lists_backwards {
+            entries.reverse();
+        }
+        Ok(entries)
     }
 
     fn append(&self, path: &str, contents: &[u8]) -> io::Result<()> {

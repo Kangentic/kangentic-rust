@@ -9,8 +9,8 @@ mod xml;
 
 pub use budget::{INLINE_PROMPT_BUDGET, KeptPart, command_line_length, fit_command_line};
 pub use recap::{
-    ExpiredConversationRecapInput, ExpiredConversationRecapSources, NoRecapSources, RecapGitState, RecapMode,
-    RecapTask, build_expired_conversation_recap,
+    ExpiredConversationRecapInput, ExpiredConversationRecapSources, RecapGitState, RecapMode, RecapTask,
+    build_expired_conversation_recap,
 };
 pub use task_vars::{
     RemoteAgentPaths, TaskVarsHost, TaskVarsInput, TemplateMove, resolve_task_template_vars,

@@ -33,6 +33,8 @@ struct App {
     writes: Mutex<Vec<String>>,
     /// The boards whose workflows were told.
     told: Mutex<Vec<String>>,
+    /// Runs in the middle of the next write.
+    during_write: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl App {
@@ -174,6 +176,10 @@ impl PlanApprovalHost for App {
 
     fn write_decision(&self, path: &str, decision: &PlanApprovalDecision) -> bool {
         self.writes.lock().unwrap().push(path.to_owned());
+        let during_write = self.during_write.lock().unwrap().take();
+        if let Some(during_write) = during_write {
+            during_write();
+        }
         let text = serde_json::to_string(decision).unwrap();
         !self.writes_fail.load(Ordering::Relaxed) && self.disk.write(path, text.as_bytes()).is_ok()
     }
@@ -209,6 +215,7 @@ fn without_folders() -> Running {
         writes_fail: AtomicBool::new(false),
         writes: Mutex::default(),
         told: Mutex::default(),
+        during_write: Mutex::default(),
     });
     let spawns = Arc::new(PlanApprovalSpawns::new());
     let writer = PlanApprovalWriter::start(
@@ -370,6 +377,36 @@ async fn writes_again_when_the_board_changes() {
     running.set_mode(PermissionMode::Auto);
     running.change_board().await;
     assert_eq!(running.writes("s1"), 3);
+}
+
+/// A pass reads the board once for all its sessions. One that is written beside it has read a newer board.
+#[tokio::test(start_paused = true)]
+async fn never_writes_an_older_decision_over_a_newer_one() {
+    let running = Arc::new(running());
+    running.set_able("s2", false);
+    running.note("s1");
+    running.note("s2");
+    running.set_mode(PermissionMode::Auto);
+    let (send_beside, beside) = std::sync::mpsc::channel();
+    let app = Arc::clone(&running);
+    *running.app.during_write.lock().unwrap() = Some(Box::new(move || {
+        app.set_approval(PlanApproval::Manual);
+        app.set_able("s2", true);
+        let (written, is_written) = std::sync::mpsc::channel();
+        let app = Arc::clone(&app);
+        send_beside
+            .send(std::thread::spawn(move || {
+                app.note("s2");
+                let _ = written.send(());
+            }))
+            .unwrap();
+        // Time enough for a write that does not wait for the pass. One that waits comes after it.
+        let _ = is_written.recv_timeout(Duration::from_millis(300));
+    }));
+    running.change_board().await;
+    beside.recv().unwrap().join().unwrap();
+    let declining = DECLINING.replace("acceptEdits", "auto");
+    running.assert_file("s2", Some(&declining));
 }
 
 #[tokio::test(start_paused = true)]

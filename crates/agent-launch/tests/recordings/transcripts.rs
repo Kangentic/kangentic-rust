@@ -4,6 +4,7 @@ use std::ops::ControlFlow;
 use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
+use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_launch::conversation::*;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_types::{SubmissionContext, TranscriptEntry, TranscriptPageDirection};
@@ -433,6 +434,36 @@ fn reads_on_from_the_last_tool_call() {
         }
         case.assert_returns(&answers);
     });
+}
+
+/// Two files with one size, time and end are told apart by their number, on Windows too.
+#[test]
+fn notices_that_another_file_took_the_place() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = |name: &str| folder.path().join(name).to_string_lossy().into_owned();
+    let time = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_767_225_600);
+    for (name, tool) in [("a", "Read"), ("b", "Bash")] {
+        let mut text = format!("{}\n", json!({ "id": "1", "name": tool }));
+        text += &format!("{}\n", json!({ "id": "2", "name": "x".repeat(100) }));
+        std::fs::write(path(name), text).unwrap();
+        let file = std::fs::File::options().write(true).open(path(name)).unwrap();
+        file.set_modified(time).unwrap();
+    }
+    let cursors = ToolCallCursors::new(apply_line);
+    let first_tool = || {
+        cursors.read(&SystemFiles, &path("a"), |cursor| {
+            Some(cursor.calls()[0].tool_name.clone())
+        })
+    };
+    assert_eq!(first_tool().as_deref(), Some("Read"));
+    std::fs::rename(path("b"), path("a")).unwrap();
+    assert_eq!(first_tool().as_deref(), Some("Bash"));
+}
+
+#[test]
+fn numbers_no_line_past_the_largest_number() {
+    let lines = split_jsonl_lines("a\nb", 0, Some(i64::MAX));
+    assert_eq!(lines[1].line, Some(i64::MAX));
 }
 
 /// From the original's own rule: a line may be longer than what is read at once.

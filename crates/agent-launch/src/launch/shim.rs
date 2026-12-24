@@ -11,9 +11,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::cli_target::ReadEnvironment;
 use kangentic_agent_common::agent::npm_shim_target::is_windows_batch_shim;
 use kangentic_agent_common::files::Files;
-use kangentic_agent_common::shared::child_env::process_environment;
+use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_shared_domain::utils::{is_powershell_shell, is_unix_like_shell, sanitize_for_pty};
@@ -79,12 +80,15 @@ pub fn execution_policy_allows_scripts(policy: Option<&str>) -> bool {
     })
 }
 
-/// Asks a PowerShell for its policy, or gives `None` when it does not say.
+/// Asks a PowerShell for its policy, or gives `None` when it does not say. `environment` is the app's own.
 ///
 /// It is asked without `PSModulePath`. With the one PowerShell 7 hands on, Windows PowerShell loads a module
 /// that is not its own and fails.
-pub async fn probe_execution_policy(off_main: &OffMain, shell: &str) -> Option<String> {
-    let mut environment = process_environment();
+pub async fn probe_execution_policy(
+    off_main: &OffMain,
+    shell: &str,
+    mut environment: Environment,
+) -> Option<String> {
     environment.retain(|name, _| !name.eq_ignore_ascii_case("PSModulePath"));
     let arguments = ["-NoProfile", "-NonInteractive", "-Command", "Get-ExecutionPolicy"].map(str::to_owned);
     let options = ExecOptions {
@@ -124,6 +128,7 @@ pub struct ShimLaunch {
 pub struct ShimLauncher {
     off_main: Arc<OffMain>,
     files: Arc<dyn Files>,
+    environment: ReadEnvironment,
     platform: Platform,
     /// By shell. A shell that did not say is not asked again.
     policies: Mutex<HashMap<String, Arc<OnceCell<Option<String>>>>>,
@@ -141,11 +146,18 @@ impl fmt::Debug for ShimLauncher {
 }
 
 impl ShimLauncher {
+    /// `environment` is [`HookNode::read_environment`](crate::hooks::HookNode::read_environment).
     #[must_use]
-    pub fn new(off_main: Arc<OffMain>, files: Arc<dyn Files>, platform: Platform) -> Self {
+    pub fn new(
+        off_main: Arc<OffMain>,
+        files: Arc<dyn Files>,
+        environment: ReadEnvironment,
+        platform: Platform,
+    ) -> Self {
         Self {
             off_main,
             files,
+            environment,
             platform,
             policies: Mutex::default(),
             warned: Mutex::default(),
@@ -213,7 +225,7 @@ impl ShimLauncher {
             Arc::clone(policies.entry(shell.to_owned()).or_default())
         };
         policy
-            .get_or_init(|| probe_execution_policy(&self.off_main, shell))
+            .get_or_init(|| probe_execution_policy(&self.off_main, shell, (self.environment)()))
             .await
             .clone()
     }

@@ -286,31 +286,38 @@ fn issue(number: usize) -> String {
 impl IssueLinkTitles for Links {
     type Failure = String;
 
-    fn is_open(&self) -> bool {
-        self.is_open.load(Ordering::SeqCst)
-    }
-
-    fn list_untitled(&self, limit: usize, except: &HashSet<String>) -> Result<Vec<String>, String> {
+    async fn list_untitled(
+        &self,
+        limit: usize,
+        except: HashSet<String>,
+    ) -> Result<Option<Vec<String>>, String> {
+        if !self.is_open.load(Ordering::SeqCst) {
+            return Ok(None);
+        }
         let mut seen = HashSet::new();
         let rows = self.rows.lock().unwrap();
         let untitled = rows
             .iter()
             .filter(|(_, url, title)| title.is_none() && !except.contains(url) && seen.insert(url.clone()));
-        Ok(untitled.map(|(_, url, _)| url.clone()).take(limit).collect())
+        Ok(Some(
+            untitled.map(|(_, url, _)| url.clone()).take(limit).collect(),
+        ))
     }
 
-    fn set_title(&self, url: &str, title: &str) -> Result<Vec<String>, String> {
+    async fn set_title(&self, url: &str, title: &str) -> Result<Option<Vec<String>>, String> {
+        if !self.is_open.load(Ordering::SeqCst) {
+            return Ok(None);
+        }
         if title == "refused" {
             return Err("disk full".to_owned());
         }
         let mut rows = self.rows.lock().unwrap();
         let held = rows.iter_mut().filter(|(_, held, _)| held == url);
-        Ok(held
-            .map(|(task, _, row_title)| {
-                *row_title = Some(title.to_owned());
-                task.clone()
-            })
-            .collect())
+        let titled = held.map(|(task, _, row_title)| {
+            *row_title = Some(title.to_owned());
+            task.clone()
+        });
+        Ok(Some(titled.collect()))
     }
 }
 

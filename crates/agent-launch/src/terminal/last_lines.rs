@@ -10,7 +10,7 @@ pub const FINAL_OUTPUT_TAIL_CHARACTERS: usize = 20_000;
 /// How many lines most agents look at.
 pub const FINAL_LINES: usize = 12;
 
-/// The last lines with any text, the newest first.
+/// The last lines with any text, the newest first. A count of 0 gives all of them, as `slice(-0)` does.
 #[must_use]
 pub fn final_lines_of(final_output: &str, line_count: usize) -> Vec<String> {
     static LINE_END: Pattern = Pattern::new(r"\r?\n|\r");
@@ -21,7 +21,7 @@ pub fn final_lines_of(final_output: &str, line_count: usize) -> Vec<String> {
         .map(js::trim)
         .filter(|line| !line.is_empty())
         .rev()
-        .take(line_count)
+        .take(if line_count == 0 { usize::MAX } else { line_count })
         .map(str::to_owned)
         .collect()
 }

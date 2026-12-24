@@ -131,6 +131,7 @@ pub async fn resolve_fresh_agent_session_id<Agent: FreshSessionAgent>(
         // Nobody waits for it any more, so nobody else can drop it.
         if let Err(late) = made.send(result)
             && let (Some(session_id), Some(server)) = (late.agent_session_id, server)
+            && !session_id.is_empty()
         {
             agent.abandon_fresh_session(&session_id, &server);
         }

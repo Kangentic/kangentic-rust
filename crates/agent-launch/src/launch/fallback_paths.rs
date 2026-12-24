@@ -1,6 +1,8 @@
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 
+use crate::disk::names_in_order;
+
 /// Where the CLI of an agent may be on macOS and Linux when PATH does not say, most likely first. An app that
 /// was started from the desktop may have a short PATH. Windows gives every app the whole one.
 pub fn standard_unix_fallback_paths(
@@ -29,7 +31,7 @@ pub fn standard_unix_fallback_paths(
     let in_home = of_user.map(|folder| platform.join(&[home, folder, program]));
     // nvm has a folder for each version of Node.
     let versions = platform.join(&[home, ".nvm", "versions", "node"]);
-    let of_nvm = files.names_in(&versions).unwrap_or_default();
+    let of_nvm = names_in_order(files, platform, &versions).unwrap_or_default();
     let in_nvm = of_nvm
         .iter()
         .map(|version| platform.join(&[&versions, version, "bin", program]));

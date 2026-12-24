@@ -3,7 +3,7 @@
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 
-use crate::disk::{Disk, is_confirmed_missing};
+use crate::disk::{Disk, entries_in_order, is_confirmed_missing};
 
 /// Every folder that could hold a conversation, links that may lead to one included. `None` when
 /// `projects_root` is no folder this user can read.
@@ -20,7 +20,7 @@ pub fn list_project_folders(
         disk.stat(path)
             .map_or(true, |stat| stat.kind == EntryKind::Directory)
     };
-    let entries = disk.entries_in(projects_root).ok()?.into_iter();
+    let entries = entries_in_order(disk, platform, projects_root).ok()?.into_iter();
     let folders = entries.filter_map(|(name, kind)| {
         let path = platform.join(&[projects_root, &name]);
         let is_folder = match kind {

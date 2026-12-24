@@ -1,5 +1,5 @@
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+use std::sync::{Barrier, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::agent::agent_reply::OwnerReply;
@@ -57,6 +57,8 @@ struct Host {
     read_count: AtomicUsize,
     markers: AtomicU8,
     reported: AtomicUsize,
+    /// Where calls on several threads meet once they have read the conversation.
+    meeting: Option<Barrier>,
 }
 
 impl Host {
@@ -75,6 +77,7 @@ impl Host {
             read_count: AtomicUsize::new(0),
             markers: AtomicU8::new(0),
             reported: AtomicUsize::new(0),
+            meeting: None,
         }
     }
 }
@@ -130,12 +133,15 @@ impl ApprovalHost for Host {
         }
     }
 
-    fn are_owners(&self, _session: &Session, texts: &[&str]) -> Result<Option<Vec<bool>>, String> {
+    async fn are_owners(&self, _session: &Session, texts: Vec<String>) -> Result<Option<Vec<bool>>, String> {
+        if let Some(meeting) = &self.meeting {
+            meeting.wait();
+        }
         let Some(typed) = &self.typed else {
             return Ok(None);
         };
         let typed = typed.lock().unwrap();
-        let is_owners = |text: &&str| !typed.iter().any(|typed| typed == text);
+        let is_owners = |text: &String| !typed.contains(text);
         Ok(Some(texts.iter().map(is_owners).collect()))
     }
 
@@ -313,6 +319,27 @@ fn never_takes_a_yes_it_may_have_typed_itself() {
             OwnerApproval::Approved
         );
     });
+}
+
+/// The original looks at the question and uses its answer in one step. Here calls run on several threads.
+#[test]
+fn takes_one_yes_for_one_call() {
+    for _ in 0..200 {
+        let approvals = OwnerApprovals::new();
+        let mut host = Host::new(json!({}));
+        finish_at_once(approvals.resolve(&host, "s1", &asked()));
+        host.reads = Mutex::new(vec![yes()]);
+        host.meeting = Some(Barrier::new(2));
+        let resolve = || finish_at_once(approvals.resolve(&host, "s1", &asked()));
+        let answers = std::thread::scope(|scope| {
+            let beside = scope.spawn(resolve);
+            [resolve(), beside.join().unwrap()]
+        });
+        let approved = answers
+            .iter()
+            .filter(|answer| **answer == OwnerApproval::Approved);
+        assert_eq!(approved.count(), 1);
+    }
 }
 
 #[test]

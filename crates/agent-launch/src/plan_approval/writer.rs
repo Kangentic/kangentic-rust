@@ -89,7 +89,8 @@ pub struct PlanApprovalWriter<Host> {
     platform: Platform,
     runtime: Handle,
     state: Mutex<State>,
-    /// Held for a whole write, so that an older decision never replaces a newer one.
+    /// Held for a whole write, and for a whole pass over the sessions, which reads each board once. So an older
+    /// decision never replaces a newer one.
     writing: Mutex<()>,
 }
 
@@ -204,7 +205,7 @@ impl<Host: PlanApprovalHost> PlanApprovalWriter<Host> {
             }
         }
         self.state().retries_left = WRITE_RETRY_LIMIT;
-        self.write(session_id, &mut DecisionReadCache::new(), true);
+        self.write(session_id, true);
     }
 
     /// A session as it is first seen. `None` when nobody knows its folder.
@@ -257,10 +258,13 @@ impl<Host: PlanApprovalHost> PlanApprovalWriter<Host> {
     }
 
     fn refresh(self: &Arc<Self>) {
-        let mut cache = DecisionReadCache::new();
-        let session_ids: Vec<String> = self.state().sessions.keys().cloned().collect();
-        for session_id in session_ids {
-            self.write(&session_id, &mut cache, true);
+        {
+            let _writing = self.writing();
+            let mut cache = DecisionReadCache::new();
+            let session_ids: Vec<String> = self.state().sessions.keys().cloned().collect();
+            for session_id in session_ids {
+                self.write_in_turn(&session_id, &mut cache, true);
+            }
         }
         let boards = std::mem::take(&mut self.state().boards_to_notify);
         for board in boards {
@@ -268,10 +272,24 @@ impl<Host: PlanApprovalHost> PlanApprovalWriter<Host> {
         }
     }
 
-    /// Writes the decision of one session when the file holds another. `waits_for_read` is false after such a
-    /// wait, so a read that never ends delays a write only once.
-    fn write(self: &Arc<Self>, session_id: &str, cache: &mut DecisionReadCache, waits_for_read: bool) {
-        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+    fn writing(&self) -> MutexGuard<'_, ()> {
+        self.writing.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Writes the decision of one session, from a board read now.
+    fn write(self: &Arc<Self>, session_id: &str, waits_for_read: bool) {
+        let _writing = self.writing();
+        self.write_in_turn(session_id, &mut DecisionReadCache::new(), waits_for_read);
+    }
+
+    /// Writes the decision of one session when the file holds another. The caller holds `writing`.
+    /// `waits_for_read` is false after such a wait, so a read that never ends delays a write only once.
+    fn write_in_turn(
+        self: &Arc<Self>,
+        session_id: &str,
+        cache: &mut DecisionReadCache,
+        waits_for_read: bool,
+    ) {
         let Some(mut tracked) = self.state().sessions.get(session_id).cloned() else {
             return;
         };
@@ -336,9 +354,7 @@ impl<Host: PlanApprovalHost> PlanApprovalWriter<Host> {
         let (writer, session_id) = (Arc::clone(self), session_id.to_owned());
         self.runtime.spawn(async move {
             open_read.await;
-            tokio::task::spawn_blocking(move || {
-                writer.write(&session_id, &mut DecisionReadCache::new(), false);
-            });
+            tokio::task::spawn_blocking(move || writer.write(&session_id, false));
         });
     }
 

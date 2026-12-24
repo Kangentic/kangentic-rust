@@ -81,7 +81,7 @@ pub fn split_jsonl_lines(text: &str, start_byte: u64, first_line: Option<i64>) -
                 line,
             };
             byte += segment.len() as u64;
-            line = line.map(|line| line + 1);
+            line = line.map(|line| line.saturating_add(1));
             split
         })
         .collect()
@@ -395,7 +395,7 @@ impl PageReader<'_> {
                 line_at_next = Some(self.lines_before(window.start_byte));
             }
             let first_line = line_at_next;
-            line_at_next = line_at_next.map(|line| line + lines_in(&window.text));
+            line_at_next = line_at_next.map(|line| line.saturating_add(lines_in(&window.text)));
             end = window.end_byte;
             let has_entries = self.collect(window, first_line);
             if has_entries {
@@ -423,7 +423,7 @@ impl PageReader<'_> {
             if self.has_skipped {
                 self.lines_before(end_position)
             } else {
-                start_line + self.collected_lines()
+                start_line.saturating_add(self.collected_lines())
             }
         });
         // The original keeps the number a cursor came with, even for a page that counts no lines.
@@ -520,7 +520,7 @@ impl PageReader<'_> {
         for window in collected {
             let lines = split_jsonl_lines(&window.text, window.start_byte, Some(line));
             entries.extend((self.parse_lines)(&lines));
-            line += lines_in(&window.text);
+            line = line.saturating_add(lines_in(&window.text));
         }
         entries
     }

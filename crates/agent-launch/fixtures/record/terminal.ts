@@ -87,7 +87,7 @@ const barInputs: string[][] = [
 export default {
   'program-status-records': { call: programStatusRecords, inputs: records.map((text) => [text]) },
   'program-status-parser': { call: parse, inputs: parserInputs, now: '2026-12-24T03:00:00.000Z' },
-  'final-lines-of': { call: finalLinesOf, inputs: [...outputs.map((output) => [output, FINAL_LINES]), [outputs[4], 1], [outputs[4], 1e9]] },
+  'final-lines-of': { call: finalLinesOf, inputs: [...outputs.map((output) => [output, FINAL_LINES]), [outputs[4], 1], [outputs[4], 1e9], [outputs[4], 0]] },
   'identify-login-failure': { call: (output: string) => identifyLoginFailure(output, [/log(?:ged)? in/i, /run login$/]), inputs: outputs.map((output) => [output]) },
   'named-startup-screen': { call: namedStartupScreen, inputs: [...shown.map((output) => [output, screens]), [shown[1], []]] },
   'screen-ends-with-prompt': { call: screenEndsWithPrompt, inputs: [...shown, 'a a a', 'a a', 'x'].flatMap((screen) => prompts.map((words) => [screen, words])) },

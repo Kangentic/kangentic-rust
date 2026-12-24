@@ -29,19 +29,31 @@ fn string_end(css: &[char], start: usize) -> usize {
 
 fn unescape_css(text: &str) -> String {
     static ESCAPE: Pattern = Pattern::with_flags(r"\\(?:([0-9a-f]{1,6})\s?|(\r\n|[\s\S]))", "i");
-    ESCAPE.replace_all(text, |found| {
+    if !text.contains('\\') {
+        return text.to_owned();
+    }
+    // In UTF-16, because two escapes may each stand for half of one character.
+    let mut units: Vec<u16> = Vec::with_capacity(text.len());
+    let mut start = 0;
+    for found in ESCAPE.find_all(text) {
+        units.extend(text[start..found.start()].encode_utf16());
+        start = found.end();
         if let Some(code) = found.group(1) {
             let point = u32::from_str_radix(&text[code], 16).unwrap_or(0);
-            let character = char::from_u32(point).filter(|character| *character != '\0');
-            return character.unwrap_or('\u{fffd}').to_string();
+            match (u16::try_from(point), char::from_u32(point)) {
+                (Ok(0), _) | (Err(_), None) => units.push(0xfffd),
+                (Ok(unit), _) => units.push(unit),
+                (Err(_), Some(character)) => units.extend(character.encode_utf16(&mut [0; 2]).iter()),
+            }
+            continue;
         }
         let character = found.group(2).map_or("", |range| &text[range]);
-        if character.starts_with(['\r', '\n']) {
-            String::new()
-        } else {
-            character.to_owned()
+        if !character.starts_with(['\r', '\n']) {
+            units.extend(character.encode_utf16());
         }
-    })
+    }
+    units.extend(text[start..].encode_utf16());
+    String::from_utf16_lossy(&units)
 }
 
 fn opens_url(css: &[char], index: usize) -> bool {

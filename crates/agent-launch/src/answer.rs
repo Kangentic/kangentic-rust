@@ -94,8 +94,10 @@ pub struct StreamLines {
 impl StreamLines {
     /// Hands every line that is whole now to `on_line`.
     pub fn push(&mut self, chunk: &str, mut on_line: impl FnMut(&str)) {
+        // What waits here has no line end, so only the chunk is searched.
+        let end = chunk.rfind('\n').map(|end| self.pending.len() + end);
         self.pending.push_str(chunk);
-        let Some(end) = self.pending.rfind('\n') else {
+        let Some(end) = end else {
             return;
         };
         for line in self.pending[..end].split('\n') {
@@ -205,7 +207,19 @@ pub fn usage_from_result_record(record: &Record) -> Option<AgentCallUsage> {
 }
 
 fn usage_by_model(record: &Record, reported_cost: Option<f64>) -> Option<AgentCallUsage> {
-    let models = record.get("modelUsage")?.as_object()?;
+    let by_index: Record;
+    let models = match record.get("modelUsage")? {
+        Value::Object(models) => models,
+        // `Object.entries` names the parts of an array by their index.
+        Value::Array(models) => {
+            let named = models.iter().enumerate();
+            by_index = named
+                .map(|(index, usage)| (index.to_string(), usage.clone()))
+                .collect();
+            &by_index
+        }
+        _ => return None,
+    };
     let [mut input, mut created, mut read, mut output] = [0.0; 4];
     let mut most: Option<(f64, &String)> = None;
     let mut summed_cost: Option<f64> = None;

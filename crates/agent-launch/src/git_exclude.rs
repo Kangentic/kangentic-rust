@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
@@ -196,6 +196,13 @@ impl SettingsTrackingLedger {
     }
 }
 
+/// Held from the read of an exclude file to its write. All worktrees of a repository share the file, and two
+/// sessions that start at once would both add the same lines.
+fn editing() -> MutexGuard<'static, ()> {
+    static EDITING: Mutex<()> = Mutex::new(());
+    EDITING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 struct ExcludeFile {
     path: String,
     /// Empty when there is no file yet.
@@ -241,6 +248,7 @@ pub fn ensure_local_git_excludes(
     patterns: &[&str],
 ) {
     let seed = || {
+        let _editing = editing();
         let Some(file) = read_exclude_file(disk, platform, directory)? else {
             return Ok(());
         };
@@ -275,6 +283,7 @@ pub fn seed_local_git_excludes_once(
     marker: &str,
     patterns: &[&str],
 ) -> io::Result<()> {
+    let _editing = editing();
     let Some(file) = read_exclude_file(disk, platform, directory)? else {
         return Ok(());
     };
@@ -296,6 +305,7 @@ pub fn remove_local_git_exclude_block(
     marker: &str,
     patterns: &[&str],
 ) -> io::Result<()> {
+    let _editing = editing();
     let Some(file) = read_exclude_file(files, platform, directory)? else {
         return Ok(());
     };

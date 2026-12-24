@@ -57,6 +57,8 @@ const usages: Record<string, unknown>[] = [
   { usage: 'x' },
   { usage: null },
   { usage: {}, total_cost_usd: -1 },
+  { modelUsage: [model({}), 'x', model({ outputTokens: 9 })] },
+  { modelUsage: [], usage: { input_tokens: 9 } },
 ];
 
 const outputs: string[] = [

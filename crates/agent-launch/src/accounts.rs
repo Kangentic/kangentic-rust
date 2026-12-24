@@ -454,15 +454,16 @@ pub enum PlanCheckFailure {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct IdleUsageReading {
     pub windows: Vec<RateLimitWindow>,
-    /// The ids of the windows its plan does not have. One that was only not opened yet is not here.
-    pub absent_window_ids: Vec<String>,
+    /// The ids of the windows its plan does not have. One that was only not opened yet is not here. `None` when
+    /// the read says nothing about them, which leaves what is stored as it is.
+    pub absent_window_ids: Option<Vec<String>>,
 }
 
 impl From<Vec<RateLimitWindow>> for IdleUsageReading {
     fn from(windows: Vec<RateLimitWindow>) -> Self {
         Self {
             windows,
-            absent_window_ids: Vec::new(),
+            absent_window_ids: None,
         }
     }
 }

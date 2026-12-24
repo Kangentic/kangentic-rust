@@ -12,6 +12,7 @@ use kangentic_agent_common::agent::hook_utils::{AgentHook, HookCommandError, Hoo
 use kangentic_agent_common::agent::wsl_hook_transport::{
     WslHookPaths, WslHookReplyKind, wsl_hook_reply_command,
 };
+use kangentic_agent_common::js_regex::escape;
 use kangentic_shared_domain::activity_engine::NO_ACTIVITY_HOLD_FLAG;
 use kangentic_shared_domain::agent::BackgroundCommandSpec;
 use serde::Serialize;
@@ -53,17 +54,8 @@ pub fn background_shell_hint_spec_of(spec: &BackgroundCommandSpec) -> Option<Bac
 /// pattern.
 #[must_use]
 pub fn background_tool_matcher(tools: &[impl AsRef<str>]) -> String {
-    let escaped = tools.iter().map(|tool| {
-        let mut escaped = String::new();
-        for character in tool.as_ref().chars() {
-            if r".*+?^${}()|[]\".contains(character) {
-                escaped.push('\\');
-            }
-            escaped.push(character);
-        }
-        escaped
-    });
-    escaped.collect::<Vec<_>>().join("|")
+    let escaped: Vec<String> = tools.iter().map(|tool| escape(tool.as_ref())).collect();
+    escaped.join("|")
 }
 
 /// The app's MCP server, as the options of a launch have it.

@@ -15,6 +15,8 @@
     {"input":[{"modelUsage":"x","usage":[1]}],"output":{"model":null,"inputTokens":0,"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"outputTokens":0,"costUsd":null}},
     {"input":[{"usage":"x"}],"output":null},
     {"input":[{"usage":null}],"output":null},
-    {"input":[{"usage":{},"total_cost_usd":-1}],"output":{"model":null,"inputTokens":0,"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"outputTokens":0,"costUsd":-1}}
+    {"input":[{"usage":{},"total_cost_usd":-1}],"output":{"model":null,"inputTokens":0,"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"outputTokens":0,"costUsd":-1}},
+    {"input":[{"modelUsage":[{"inputTokens":40,"outputTokens":3,"cacheReadInputTokens":1,"cacheCreationInputTokens":2,"costUSD":0.0002},"x",{"inputTokens":40,"outputTokens":9,"cacheReadInputTokens":1,"cacheCreationInputTokens":2,"costUSD":0.0002}]}],"output":{"model":"2","inputTokens":80,"cacheCreationInputTokens":4,"cacheReadInputTokens":2,"outputTokens":12,"costUsd":0.0004}},
+    {"input":[{"modelUsage":[],"usage":{"input_tokens":9}}],"output":{"model":null,"inputTokens":9,"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"outputTokens":0,"costUsd":null}}
   ]
 }

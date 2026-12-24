@@ -9,7 +9,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_common::shared::paths::{replace_path_prefix, to_forward_slash};
 
-use crate::disk::Disk;
+use crate::disk::{Disk, entries_in_order, names_in_order};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,7 +48,7 @@ pub fn collect_relocation_pairs(
     let worktrees = [".kangentic", "worktrees"];
     let worktrees_of = |root: &str, name: &str| platform.join(&[root, worktrees[0], worktrees[1], name]);
     // Without that folder there is no worktree to add.
-    let entries = disk.entries_in(&worktrees_of(&new_root, "")).unwrap_or_default();
+    let entries = entries_in_order(disk, platform, &worktrees_of(&new_root, "")).unwrap_or_default();
     for (name, _) in entries.iter().filter(|(_, kind)| *kind == EntryKind::Directory) {
         add(&worktrees_of(&old_root, name), &worktrees_of(&new_root, name));
     }
@@ -78,7 +78,7 @@ pub fn rename_or_merge_directory(
     if !files.exists(target) {
         return files.rename(source, target);
     }
-    for name in files.names_in(source)? {
+    for name in names_in_order(files, platform, source)? {
         let target_entry = platform.join(&[target, &name]);
         if !files.exists(&target_entry) {
             files.rename(&platform.join(&[source, &name]), &target_entry)?;
@@ -135,6 +135,9 @@ pub fn atomic_write_file_with_backup(
 }
 
 /// Lets one piece of work on a shared file go at a time, in the order they came.
+///
+/// Work has come once the future of [`Self::run`] is polled, not when it is made. In the original the call alone
+/// takes the place, so a caller that starts work and waits for it later spawns it or polls it first.
 #[derive(Debug, Default)]
 pub struct SerialLock(tokio::sync::Mutex<()>);
 

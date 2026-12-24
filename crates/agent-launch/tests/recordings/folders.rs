@@ -50,6 +50,42 @@ fn finds_the_made_folders_that_are_gone() {
     });
 }
 
+/// Node sorts the names of a folder on macOS and Linux. The disk there has them in any order.
+#[test]
+fn lists_a_folder_in_the_order_of_its_names() {
+    let disk = FakeDisk::default();
+    for name in ["B", "a", "é"] {
+        disk.put(&format!("/p/{name}/x"), "");
+        disk.put(&format!("/new/.kangentic/worktrees/{name}/x"), "");
+        disk.put(&format!("/home/.nvm/versions/node/{name}/x"), "");
+        disk.put(&format!("/files/{name}"), "");
+    }
+    disk.list_backwards();
+    let paths = |folder: &str| ["B", "a", "é"].map(|name| format!("{folder}/{name}"));
+    assert_eq!(list_project_folders(&disk, LINUX, "/p").unwrap(), paths("/p"));
+    let full_path = |entry: RankedEntry| entry.full_path;
+    let options = MostRecentDirs::default();
+    let folders = list_most_recent_dirs(&disk, LINUX, "/p", 9, options);
+    assert_eq!(
+        folders.into_iter().map(full_path).collect::<Vec<_>>(),
+        paths("/p")
+    );
+    let files = list_most_recent_files(&disk, LINUX, "/files", |_| true, 9);
+    assert_eq!(
+        files.into_iter().map(full_path).collect::<Vec<_>>(),
+        paths("/files")
+    );
+    let pairs = collect_relocation_pairs(&disk, LINUX, "/old", "/new", &[]);
+    let moved: Vec<String> = pairs.into_iter().skip(1).map(|pair| pair.new_absolute).collect();
+    assert_eq!(moved, paths("/new/.kangentic/worktrees"));
+    let fallbacks = standard_unix_fallback_paths(&disk, LINUX, "/home", "cli");
+    let of_nvm = paths("/home/.nvm/versions/node").map(|version| format!("{version}/bin/cli"));
+    assert_eq!(fallbacks[fallbacks.len() - 3..], of_nvm);
+    // Windows lists by name itself, without regard to case.
+    let on_windows = list_project_folders(&disk, WINDOWS, "/p").unwrap();
+    assert!(on_windows[0].ends_with('é'));
+}
+
 #[test]
 fn takes_a_folder_it_cannot_ask_about_for_there() {
     let disk = FakeDisk::default();

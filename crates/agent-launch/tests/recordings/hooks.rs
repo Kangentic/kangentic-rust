@@ -295,18 +295,33 @@ fn copies_the_hook_program_when_it_changed() {
     assert_eq!(disk.files()[COPY], "two");
 }
 
-/// Windows does not write over a program that runs, and lets it move.
+/// Linux does not write into a program that runs, and lets another take its name.
+#[test]
+fn replaces_a_copy_that_runs() {
+    let disk = FakeDisk::default();
+    disk.put(PROGRAM, "new");
+    disk.put(COPY, "old");
+    disk.fail("write", COPY, ErrorKind::ExecutableFileBusy);
+    assert_eq!(copied(&disk, Platform::Linux).unwrap().0, COPY);
+    assert_eq!(disk.files()[COPY], "new");
+    assert_eq!(disk.files().len(), 2);
+}
+
+/// Windows does not replace a program that runs, and lets it move.
 #[test]
 fn moves_a_copy_that_runs_out_of_the_way_on_windows() {
     let disk = FakeDisk::default();
     disk.put(PROGRAM, "new");
     disk.put(COPY, "old");
-    disk.fail("write", COPY, ErrorKind::PermissionDenied);
+    disk.put(&format!("{COPY}.old"), "older");
+    disk.fail("replace", COPY, ErrorKind::PermissionDenied);
     assert!(copied(&disk, Platform::Linux).is_err());
+    // The copy that got no place is gone.
+    assert_eq!(disk.files().len(), 3);
     assert_eq!(copied(&disk, WINDOWS).unwrap().0, COPY);
     let files = disk.files();
     assert_eq!(
-        (&*files[COPY], &*files["/w/.kangentic/x-hook.old"]),
-        ("new", "old")
+        (files.len(), &*files[COPY], &*files["/w/.kangentic/x-hook.old"]),
+        (3, "new", "old")
     );
 }

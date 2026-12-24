@@ -34,7 +34,7 @@ pub trait Disk: Files {
     /// When the file cannot be opened for reading.
     fn open(&self, path: &str) -> io::Result<Box<dyn OpenFile>>;
 
-    /// The names in a folder, each with what it is. A link is not followed.
+    /// The names in a folder, each with what it is, in any order. A link is not followed.
     ///
     /// # Errors
     /// When the folder cannot be read.
@@ -125,8 +125,43 @@ where
     let host = Arc::clone(host);
     match tokio::task::spawn_blocking(move || work(&host)).await {
         Ok(answer) => answer,
+        // The runtime ends before the work began, and with it this wait.
+        Err(failure) if failure.is_cancelled() => std::future::pending().await,
         Err(failure) => std::panic::resume_unwind(failure.into_panic()),
     }
+}
+
+/// Puts the names of a folder in the order `readdir` of Node has them: by their bytes on macOS and Linux, where
+/// Rust leaves them as the disk has them. On Windows both leave them so.
+fn in_node_order<Entry>(
+    platform: Platform,
+    mut entries: Vec<Entry>,
+    name: impl Fn(&Entry) -> &str,
+) -> Vec<Entry> {
+    if !platform.is_windows() {
+        entries.sort_by(|left, right| name(left).as_bytes().cmp(name(right).as_bytes()));
+    }
+    entries
+}
+
+/// `readdirSync(folder)`
+pub(crate) fn names_in_order(
+    files: &(impl Files + ?Sized),
+    platform: Platform,
+    folder: &str,
+) -> io::Result<Vec<String>> {
+    let names = files.names_in(folder)?;
+    Ok(in_node_order(platform, names, String::as_str))
+}
+
+/// `readdirSync(folder, { withFileTypes: true })`
+pub(crate) fn entries_in_order(
+    disk: &(impl Disk + ?Sized),
+    platform: Platform,
+    folder: &str,
+) -> io::Result<Vec<(String, EntryKind)>> {
+    let entries = disk.entries_in(folder)?;
+    Ok(in_node_order(platform, entries, |(name, _)| name))
 }
 
 /// What an answer of the disk proves about a path.

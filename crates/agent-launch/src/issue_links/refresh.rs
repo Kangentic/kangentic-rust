@@ -11,24 +11,25 @@ use super::{IssueLinkHost, look_up_issue, ready_issue_link_servers};
 /// How many titles one refresh asks for.
 pub const ISSUE_TITLE_REFRESH_LIMIT: usize = 20;
 
-/// The issue links of one project, as its database has them.
+/// The issue links of one project, as its database has them. Each call does its work on a thread for blocking
+/// work, and answers `None` when the database is closed by then: one that looks first and works later could find
+/// it closed in between.
 pub trait IssueLinkTitles: Sync {
     type Failure;
 
-    /// Whether the database is still open.
-    fn is_open(&self) -> bool;
-
     /// The addresses of links with no title, without the ones in `except`.
-    ///
-    /// # Errors
-    /// When the database cannot be read.
-    fn list_untitled(&self, limit: usize, except: &HashSet<String>) -> Result<Vec<String>, Self::Failure>;
+    fn list_untitled(
+        &self,
+        limit: usize,
+        except: HashSet<String>,
+    ) -> impl Future<Output = Result<Option<Vec<String>>, Self::Failure>> + Send;
 
     /// Gives every link to this address its title. Returns the tasks that have one.
-    ///
-    /// # Errors
-    /// When the database cannot be written.
-    fn set_title(&self, url: &str, title: &str) -> Result<Vec<String>, Self::Failure>;
+    fn set_title(
+        &self,
+        url: &str,
+        title: &str,
+    ) -> impl Future<Output = Result<Option<Vec<String>>, Self::Failure>> + Send;
 }
 
 /// Looks up the titles of links that have none. The app has one.
@@ -74,15 +75,13 @@ impl IssueTitleRefresher {
         }
         let _refreshing = Refreshing(self, project_id);
         let servers = ready_issue_link_servers(host).await;
-        if !titles.is_open() {
-            return Ok(Vec::new());
-        }
         let unanswered = locked(&self.unanswered)
             .entry(project_id.to_owned())
             .or_default()
             .clone();
+        let untitled = titles.list_untitled(ISSUE_TITLE_REFRESH_LIMIT, unanswered);
         let mut touched = IndexSet::new();
-        for url in titles.list_untitled(ISSUE_TITLE_REFRESH_LIMIT, &unanswered)? {
+        for url in untitled.await?.unwrap_or_default() {
             let lookup = match parse_issue_or_pull_request_link(&url, &servers, parse_artifact_url) {
                 Some(parsed) => look_up_issue(host, &parsed).await,
                 None => IssueLookupResult::Unavailable,
@@ -94,10 +93,10 @@ impl IssueTitleRefresher {
                     .insert(url);
                 continue;
             };
-            if !titles.is_open() {
+            let Some(tasks) = titles.set_title(&url, &title).await? else {
                 break;
-            }
-            touched.extend(titles.set_title(&url, &title)?);
+            };
+            touched.extend(tasks);
         }
         Ok(touched.into_iter().collect())
     }

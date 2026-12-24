@@ -6,10 +6,11 @@ use std::io;
 use std::ops::ControlFlow;
 
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_agent_common::files::EntryKind;
 use serde_json::{Map, Value};
 
-use crate::disk::{Disk, text_of};
+use crate::disk::{Disk, entries_in_order, names_in_order, text_of};
 use crate::js;
 
 /// How much of a conversation's start or end is read to find its model.
@@ -44,7 +45,8 @@ pub fn list_most_recent_dirs(
     max_entries: usize,
     options: MostRecentDirs<'_>,
 ) -> Vec<RankedEntry> {
-    let entries = disk.entries_in(parent).unwrap_or_default().into_iter();
+    let entries = entries_in_order(disk, platform, parent);
+    let entries = entries.unwrap_or_default().into_iter();
     let folders = entries.filter(|(_, kind)| *kind == EntryKind::Directory);
     let ranked = folders.map(|(name, _)| {
         let full_path = platform.join(&[parent, &name]);
@@ -73,7 +75,8 @@ pub fn list_most_recent_files(
     is_wanted: impl Fn(&str) -> bool,
     max_entries: usize,
 ) -> Vec<RankedEntry> {
-    let names = disk.names_in(folder).unwrap_or_default().into_iter();
+    let names = names_in_order(disk, platform, folder);
+    let names = names.unwrap_or_default().into_iter();
     let ranked = names.filter(|name| is_wanted(name)).map(|name| {
         let full_path = platform.join(&[folder, &name]);
         let modified_ns = modified_ns(disk, &full_path);
@@ -341,11 +344,7 @@ pub fn parse_jsonl_records(text: &str, drop_last_partial_line: bool) -> Vec<Map<
     } else {
         text
     };
-    let record = |line: &str| match js::parse_json(js::trim(line)) {
-        Some(Value::Object(record)) => Some(record),
-        _ => None,
-    };
-    whole_lines.split('\n').filter_map(record).collect()
+    whole_lines.split('\n').filter_map(parse_json_line).collect()
 }
 
 /// A length that is at most one read, as the memory it takes.

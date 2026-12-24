@@ -3,6 +3,8 @@
 //! The original also reads the prompts that versions before 0.74.0 kept in the project's settings. The port
 //! takes no older data, so a Personal file without prompts has none.
 
+use std::sync::{Mutex, PoisonError};
+
 use kangentic_i18n::Locale;
 use kangentic_shared_content::board::prompts::{apply_board_prompt_change, normalize_board_prompt_entries};
 use kangentic_shared_types::{
@@ -62,6 +64,9 @@ pub fn apply_project_board_prompt_change<Host: PromptFilesHost>(
     change: &BoardPromptChange,
     locale: Locale,
 ) -> Result<BoardPromptChangeResult, Host::Failure> {
+    /// Held from the read of the files to their last write, so that no change is made to an older list.
+    static CHANGING: Mutex<()> = Mutex::new(());
+    let changing = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
     let files = read_project_prompt_files(host, project_path);
     let result = apply_board_prompt_change(&files, change, locale);
     let BoardPromptChangeResult::Ok { files: changed, .. } = &result else {
@@ -83,6 +88,7 @@ pub fn apply_project_board_prompt_change<Host: PromptFilesHost>(
             has_written = true;
         }
     }
+    drop(changing);
     if has_written {
         host.notify_prompts_changed(project_path);
     }

@@ -77,11 +77,13 @@ pub trait ApprovalHost: ConversationSessions + Sync {
     ) -> impl Future<Output = Result<Option<Vec<OwnerReply>>, Self::Failure>> + Send;
 
     /// `ownersMessageCheck`: for each text, whether the owner wrote it and not the app. `None` when that
-    /// cannot be told for this session.
-    ///
-    /// # Errors
-    /// When the database of the project cannot be read.
-    fn are_owners(&self, session: &Session, texts: &[&str]) -> Result<Option<Vec<bool>>, Self::Failure>;
+    /// cannot be told for this session. An error when the database of the project cannot be read, which happens on
+    /// a thread for blocking work.
+    fn are_owners(
+        &self,
+        session: &Session,
+        texts: Vec<String>,
+    ) -> impl Future<Output = Result<Option<Vec<bool>>, Self::Failure>> + Send;
 
     /// Reports to the chokepoint `owner_approval`.
     fn report(&self, failure: Self::Failure);
@@ -139,17 +141,14 @@ async fn read_replies<Host: ApprovalHost>(
         OwnerReply::Message { text, .. } | OwnerReply::Answer { text, .. } => Some(text.clone()),
         OwnerReply::Interrupt { .. } => None,
     };
-    let texts: Vec<Option<String>> = replies.iter().map(text_of).collect();
-    let written: Vec<&str> = texts.iter().flatten().map(String::as_str).collect();
-    let Some(are_owners) = host.are_owners(&session, &written)? else {
+    let written: Vec<String> = replies.iter().filter_map(text_of).collect();
+    let Some(are_owners) = host.are_owners(&session, written).await? else {
         return Ok(None);
     };
     let mut are_owners = are_owners.into_iter();
     let owners = replies
         .into_iter()
-        .zip(&texts)
-        .filter(|(_, text)| text.is_none() || are_owners.next().unwrap_or(false))
-        .map(|(reply, _)| reply);
+        .filter(|reply| matches!(reply, OwnerReply::Interrupt { .. }) || are_owners.next().unwrap_or(false));
     Ok(Some(owners.collect()))
 }
 
@@ -208,42 +207,49 @@ impl OwnerApprovals {
                 ask.marker,
             ),
         };
-        let find = || {
-            let asks = self.asks();
-            asks.find(caller_session_id, conversation, tasks).cloned()
-        };
-        let add_to_ask = || {
+        let find = |asks: &PendingAsks| asks.find(caller_session_id, conversation, tasks).cloned();
+        let add_to_ask = |asks: &mut PendingAsks| {
             let new_marker = || new_marker(host.random_bytes());
-            let now_ms = host.now_ms();
-            self.asks()
-                .add(caller_session_id, conversation, tasks, now_ms, new_marker)
+            asks.add(caller_session_id, conversation, tasks, host.now_ms(), new_marker)
         };
 
-        self.asks()
-            .retain(|session_id| host.session(session_id).is_some());
-        let Some(found) = find() else {
-            return reply(&add_to_ask(), ASK_FIRST);
+        let found = {
+            let mut asks = self.asks();
+            asks.retain(|session_id| host.session(session_id).is_some());
+            find(&asks).ok_or_else(|| add_to_ask(&mut asks))
+        };
+        let found = match found {
+            Ok(found) => found,
+            Err(asked) => return reply(&asked, ASK_FIRST),
         };
         let verdict = self
             .read_verdict(host, caller_session_id, &facts, &found, tasks)
             .await;
-        // A call beside this one may have used the answer, or moved the tasks to another question.
-        let Some(ask) = find().filter(|ask| ask.marker == found.marker) else {
-            return reply(&add_to_ask(), ASK_FIRST);
+        let (ask, opening) = {
+            // Held from the look at the question to the use of its answer, so one yes approves one call.
+            let mut asks = self.asks();
+            // A call beside this one may have used the answer, or moved the tasks to another question.
+            let current = find(&asks).filter(|ask| ask.marker == found.marker);
+            match (current, verdict) {
+                (None, _) => (add_to_ask(&mut asks), ASK_FIRST),
+                (Some(ask), Some(ReplyVerdict::None)) => (ask, NO_ANSWER),
+                (Some(ask), verdict) => {
+                    asks.use_answer(&ask.marker, tasks);
+                    match verdict {
+                        Some(ReplyVerdict::Approved) => return OwnerApproval::Approved,
+                        Some(ReplyVerdict::Declined) => {
+                            return OwnerApproval::Unapproved {
+                                reply: SAID_NO.to_owned(),
+                            };
+                        }
+                        // A new question, so that nothing said until now answers it.
+                        Some(_) => (add_to_ask(&mut asks), ASK_AGAIN),
+                        None => (add_to_ask(&mut asks), ASK_FIRST),
+                    }
+                }
+            }
         };
-        if verdict == Some(ReplyVerdict::None) {
-            return reply(&ask, NO_ANSWER);
-        }
-        self.asks().use_answer(&ask.marker, tasks);
-        match verdict {
-            Some(ReplyVerdict::Approved) => OwnerApproval::Approved,
-            Some(ReplyVerdict::Declined) => OwnerApproval::Unapproved {
-                reply: SAID_NO.to_owned(),
-            },
-            // A new question, so that nothing said until now answers it.
-            Some(_) => reply(&add_to_ask(), ASK_AGAIN),
-            None => reply(&add_to_ask(), ASK_FIRST),
-        }
+        reply(&ask, opening)
     }
 
     /// The owner's verdict, after a short wait for one. `None` when the conversation cannot be read.

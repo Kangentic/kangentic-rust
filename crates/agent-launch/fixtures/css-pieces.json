@@ -62,6 +62,8 @@
     {"input":["a{\"}\"}"],"output":{"pieces":[{"kind":"text","text":"a{"},{"kind":"string","text":"\"}\""},{"kind":"text","text":"}"}],"text":"a{\"}\"}","closed":"a{\"}\"}"}},
     {"input":["a{b{url(})"],"output":{"pieces":[{"kind":"text","text":"a{b{"},{"kind":"url","address":"}"}],"text":"a{b{url(\"}\")","closed":"a{b{url(\"}\")}}"}},
     {"input":["@import \"a.css\";b{}"],"output":{"pieces":[{"kind":"text","text":"@import "},{"kind":"string","text":"\"a.css\""},{"kind":"text","text":";b{}"}],"text":"@import \"a.css\";b{}","closed":"@import \"a.css\";b{}"}},
-    {"input":["@import url(a.css) screen;b{}"],"output":{"pieces":[{"kind":"text","text":"@import "},{"kind":"url","address":"a.css"},{"kind":"text","text":" screen;b{}"}],"text":"@import url(\"a.css\") screen;b{}","closed":"@import url(\"a.css\") screen;b{}"}}
+    {"input":["@import url(a.css) screen;b{}"],"output":{"pieces":[{"kind":"text","text":"@import "},{"kind":"url","address":"a.css"},{"kind":"text","text":" screen;b{}"}],"text":"@import url(\"a.css\") screen;b{}","closed":"@import url(\"a.css\") screen;b{}"}},
+    {"input":["url(\\d83d\\de00)"],"output":{"pieces":[{"kind":"url","address":"😀"}],"text":"url(\"😀\")","closed":"url(\"😀\")"}},
+    {"input":["url(\"a\\d83d \\de00 b\\de00\\d83d\")"],"output":{"pieces":[{"kind":"url","address":{"$js":"utf16","value":[97,55357,56832,98,56832,55357]}}],"text":{"$js":"utf16","value":[117,114,108,40,34,97,55357,56832,98,56832,55357,34,41]},"closed":{"$js":"utf16","value":[117,114,108,40,34,97,55357,56832,98,56832,55357,34,41]}}}
   ]
 }

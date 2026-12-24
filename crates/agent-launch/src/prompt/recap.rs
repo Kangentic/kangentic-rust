@@ -56,14 +56,6 @@ pub trait ExpiredConversationRecapSources {
     }
 }
 
-/// No source at all, which leaves the task and the pointer to the old conversation.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoRecapSources;
-
-impl ExpiredConversationRecapSources for NoRecapSources {
-    type Failure = std::convert::Infallible;
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecapMode {
     /// The recap is all the agent is told.

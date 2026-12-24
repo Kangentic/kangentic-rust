@@ -13,6 +13,7 @@
     {"input":["Not Logged In",12],"output":["Not Logged In"]},
     {"input":["login\nplease log in\nPlease run login again",12],"output":["Please run login again","please log in","login"]},
     {"input":["line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19",1],"output":["line 19"]},
-    {"input":["line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19",1000000000],"output":["line 19","line 18","line 17","line 16","line 15","line 14","line 13","line 12","line 11","line 10","line 9","line 8","line 7","line 6","line 5","line 4","line 3","line 2","line 1","line 0"]}
+    {"input":["line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19",1000000000],"output":["line 19","line 18","line 17","line 16","line 15","line 14","line 13","line 12","line 11","line 10","line 9","line 8","line 7","line 6","line 5","line 4","line 3","line 2","line 1","line 0"]},
+    {"input":["line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19",0],"output":["line 19","line 18","line 17","line 16","line 15","line 14","line 13","line 12","line 11","line 10","line 9","line 8","line 7","line 6","line 5","line 4","line 3","line 2","line 1","line 0"]}
   ]
 }

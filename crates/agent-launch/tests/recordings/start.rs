@@ -84,7 +84,11 @@ fn starts_a_cli_that_npm_installed() {
                 Some(policy) => printed(policy),
                 None => failed("not-started"),
             });
-            let launcher = ShimLauncher::new(off_main, disk, platform);
+            let environment = || {
+                let names = ["PSModulePath", "OF_APP"].map(str::to_owned);
+                Environment::from_iter(names.map(|name| (name, "x".to_owned())))
+            };
+            let launcher = ShimLauncher::new(off_main, disk, Arc::new(environment), platform);
             let steps: Vec<Launch> = case.argument(0);
             let (launches, warnings) = logged(|| {
                 finish(async {
@@ -99,7 +103,9 @@ fn starts_a_cli_that_npm_installed() {
             });
             let asked = runs.asked(|file, args, request| {
                 let options = &request.options;
-                let mut names = options.env.as_ref().unwrap().keys();
+                let environment = options.env.as_ref().unwrap();
+                assert!(environment.contains_key("OF_APP"));
+                let mut names = environment.keys();
                 let has_module_path = names.any(|name| name.eq_ignore_ascii_case("PSModulePath"));
                 let timeout = options.timeout.unwrap().as_millis() as u64;
                 json!([file, args, timeout, options.windows_hide, has_module_path])
@@ -439,7 +445,11 @@ async fn stops_waiting_for_a_launch_that_was_called_off() {
     assert!(called_off.asked.lock().unwrap().is_empty());
 
     // The CLI answers late. Only a conversation on a server has a turn running.
-    for (target, abandoned) in [(Some(server()), 1), (None, 0)] {
+    for (target, late, abandoned) in [
+        (Some(server()), "ses_late", 1),
+        (Some(server()), "", 0),
+        (None, "ses_late", 0),
+    ] {
         let (answer, receiver) = oneshot::channel();
         let agent = Arc::new(Agent {
             answer: Mutex::new(Some(receiver)),
@@ -450,7 +460,7 @@ async fn stops_waiting_for_a_launch_that_was_called_off() {
         let asked = agent.asked.lock().unwrap().remove(0);
         assert_eq!(asked.server, target.map(|target| (target, launch())));
         assert!(agent.abandoned.lock().unwrap().is_empty());
-        answer.send(created("ses_late")).unwrap();
+        answer.send(created(late)).unwrap();
         for _ in 0..5 {
             tokio::task::yield_now().await;
         }

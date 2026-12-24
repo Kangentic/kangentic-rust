@@ -222,7 +222,8 @@ impl<Extra> ToolCallCursors<Extra> {
         path: &str,
         cursor: Option<ToolCallCursor<Extra>>,
     ) -> io::Result<ToolCallCursor<Extra>> {
-        let stat = disk.stat(path)?;
+        // A plain `stat` has no file number on Windows.
+        let stat = disk.identity(path)?;
         let is_unchanged = |cursor: &ToolCallCursor<Extra>| {
             stat.size == cursor.offset && stat.modified_ns == cursor.modified_ns && stat.inode == cursor.inode
         };
