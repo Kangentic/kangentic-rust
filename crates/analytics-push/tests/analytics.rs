@@ -637,6 +637,67 @@ fn counting_is_off_unless_the_environment_or_the_build_turns_it_on() {
 
 /// An id that is known before the counting is on starts nothing, now or later.
 #[test]
+fn settings_snapshot() {
+    use kangentic_analytics_push::analytics::settings_snapshot::{
+        MAX_ANALYTICS_PROPERTY_KEY_LENGTH, SETTINGS_SNAPSHOT_ALLOWLIST, SNAPSHOT_OTHER, SettingKind,
+        bucket_concurrent_sessions, bucket_deviation_count, bucket_idle_timeout_minutes,
+        build_settings_snapshot, track_settings_snapshot,
+    };
+
+    let entries: Vec<Value> = SETTINGS_SNAPSHOT_ALLOWLIST
+        .iter()
+        .map(|setting| {
+            assert!(setting.key.len() <= MAX_ANALYTICS_PROPERTY_KEY_LENGTH);
+            let (kind, choices) = match setting.kind {
+                SettingKind::Boolean => ("boolean", None),
+                SettingKind::Choice(choices) => ("enum", Some(choices)),
+                SettingKind::Number(_) => ("number", None),
+                SettingKind::Language => ("pattern", None),
+            };
+            json!([setting.id, setting.key, kind, setting.default, choices])
+        })
+        .collect();
+    cases("settings-snapshot-allowlist")[0].assert_returns(&json!({
+        "other": SNAPSHOT_OTHER,
+        "longest": MAX_ANALYTICS_PROPERTY_KEY_LENGTH,
+        "entries": entries,
+    }));
+    for case in cases("settings-snapshot-buckets") {
+        let value: u32 = case.argument(0);
+        case.assert_returns(&[
+            bucket_concurrent_sessions(f64::from(value)),
+            bucket_idle_timeout_minutes(f64::from(value)),
+            bucket_deviation_count(value as usize),
+        ]);
+    }
+    for case in cases("build-settings-snapshot") {
+        case.assert_returns(&build_settings_snapshot(&case.argument(0), false));
+    }
+
+    let (analytics, transport) = analytics(telemetry(None, true));
+    analytics.init();
+    analytics.set_client_id("client");
+    analytics.app_ready(app_facts("en-US"));
+    let changed = json!({ "autoUpdate": false, "agent": { "maxConcurrentSessions": "many" } });
+    track_settings_snapshot(&analytics, Ok(&changed), false);
+    track_settings_snapshot(&analytics, Ok(&json!({})), false);
+    track_settings_snapshot(&analytics, Err(&"unreadable".into()), false);
+    let sent = transport.events();
+    let changed = json!({ "agent.maxConcurrentSessions": "other", "autoUpdate": "false", "deviations": "2" });
+    let snapshots: Vec<&Value> = sent
+        .iter()
+        .filter(|event| event[0] == "settings_snapshot")
+        .collect();
+    assert_eq!(
+        snapshots,
+        [
+            &json!(["settings_snapshot", changed]),
+            &json!(["settings_snapshot", { "deviations": "0" }]),
+        ]
+    );
+}
+
+#[test]
 fn an_id_before_init_starts_nothing() {
     let (analytics, transport) = analytics(telemetry(None, true));
     analytics.set_client_id("id");

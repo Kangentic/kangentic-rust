@@ -9,6 +9,9 @@
 //! - [`analytics::client::Analytics`] counts use. [`analytics::usage::UsageAnalytics`] sits on top.
 //! - [`analytics::run_state::RunState`] says what the machine and the window were doing.
 //! - [`analytics::run_uptime::RunUptime`] keeps the record of how the last run ended.
+//! - [`analytics::error_reporting::ErrorReporting`] reports errors, and takes the user's folders out of each
+//!   report. The code that catches an error makes a [`analytics::caught::Caught`] of it, and hands that to a
+//!   [`analytics::handled_report::ChokepointReporter`].
 
 pub mod analytics;
 mod js;

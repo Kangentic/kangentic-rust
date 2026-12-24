@@ -8,10 +8,13 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use kangentic_analytics_push::analytics::redact::ReplaceFolder;
+use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_analytics_push::analytics::run_uptime::{AtomicWriteJson, QuitBy, RunUptime};
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports};
 use kangentic_analytics_push::outside::{Clock, Files};
 use kangentic_port_fixtures::Case;
+use regex::Regex;
 use serde_json::{Value, json};
 
 pub const CRATE: &str = env!("CARGO_MANIFEST_DIR");
@@ -22,6 +25,62 @@ pub fn cases(fixture: &str) -> Vec<Case> {
 
 /// 2026-01-01T23:30:00.000Z, the start of every recorded state machine.
 pub const START: i64 = 1_767_310_200_000;
+
+/// The original's value, which a recording checks.
+pub const SQLITE_BUSY_REPORT_DELAY_MS: i64 = 10_000;
+
+pub fn tags<const COUNT: usize>(tags: [(&str, &str); COUNT]) -> Tags {
+    tags.into_iter()
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect()
+}
+
+/// Every way to write one character of a folder's name: as it is, encoded, or a space as a plus sign.
+fn spellings(character: char) -> String {
+    let plain = regex::escape(&character.to_string());
+    if character.is_ascii_alphanumeric() || "_.-".contains(character) {
+        return plain;
+    }
+    let mut bytes = [0; 4];
+    let encoded: String = character
+        .encode_utf8(&mut bytes)
+        .bytes()
+        .map(|byte| format!("%(?i:{byte:02X})"))
+        .collect();
+    let plus = if character == ' ' { r"|\+" } else { "" };
+    format!("(?:{plain}|{encoded}{plus})")
+}
+
+/// Stands in for `pathPattern` of `stderr-tail.ts`, which another crate ports.
+pub fn path_patterns(folder: &str, case_insensitive: bool) -> Option<ReplaceFolder> {
+    let folder = folder.trim_end_matches(['\\', '/']);
+    if folder.is_empty() {
+        return None;
+    }
+    let separator = r"(?:[\\/]|%2[Ff]|%5[Cc])+";
+    let one_separator = Regex::new(r"[\\/]+").unwrap();
+    let segments: Vec<String> = one_separator
+        .split(folder)
+        .map(|segment| segment.chars().map(spellings).collect())
+        .collect();
+    let flags = if case_insensitive { "(?i)" } else { "" };
+    let pattern = Regex::new(&format!("{flags}{}", segments.join(separator))).unwrap();
+    Some(Box::new(move |text, replacement| {
+        let (mut redacted, mut done, mut from) = (String::new(), 0, 0);
+        while let Some(found) = pattern.find_at(text, from) {
+            let next = text[found.end()..].chars().next();
+            // `(?![\w-])`: a longer name is another folder.
+            if next.is_some_and(|next| next.is_ascii_alphanumeric() || "_-".contains(next)) {
+                from = found.start() + text[found.start()..].chars().next().unwrap().len_utf8();
+                continue;
+            }
+            redacted.push_str(&text[done..found.start()]);
+            redacted.push_str(replacement);
+            (done, from) = (found.end(), found.end());
+        }
+        redacted + &text[done..]
+    }))
+}
 
 /// A clock a test moves.
 pub struct FakeClock(AtomicI64);
