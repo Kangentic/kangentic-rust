@@ -12,21 +12,30 @@ use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
-use kangentic_ui_dialogs::app::{DialogsApp, DialogsParts, Elsewhere};
+use kangentic_ui_dialogs::app::{
+    DialogPieces, DialogsApp, DialogsParts, Elsewhere, Pieces, SelectField, use_dialogs_app_provider,
+};
+use kangentic_ui_helpers_board::git_branches::{BranchSource, BranchesAnswer, GitBranches};
 use kangentic_ui_helpers_board::page::{Clock, Spawn};
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
+use kangentic_ui_helpers_text::project_probe::{ProjectPaths, ProjectProbes};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::use_add_project::AddProjectWindow;
+use kangentic_ui_hooks::use_base_ref_kind::{BaseRefWindow, BaseRefs};
+use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_hooks::use_leftover_recheck::LeftoverRecheckPage;
 use kangentic_ui_hooks::window::HooksWindow;
+use kangentic_ui_kit::Icon;
+use kangentic_ui_kit::icon::{CHEVRON_DOWN, GIT_BRANCH, GIT_COMMIT_HORIZONTAL, MILESTONE};
 use kangentic_ui_stores::config::{ConfigState, ConfigWindow, Configs};
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::leftover_processes::{LeftoverProcesses, LeftoverProcessesWindow};
 use kangentic_ui_stores::projects::{ProjectWindow, Projects, ProjectsState};
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
-use kangentic_ui_stores::{Shared, Store};
+use kangentic_ui_stores::{Board, Shared, Store, Subscription};
+use kangentic_ui_stores_board::board::BoardWindow;
 use kangentic_ui_stores_board::pop_out::app::ChangesPanel;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -244,6 +253,138 @@ impl LeftoverProcessesWindow for FakeWindow {
     }
 }
 
+impl BranchSource for FakeWindow {
+    fn current_project_id(&self) -> Option<String> {
+        HooksWindow::current_project_id(self)
+    }
+
+    fn list_branches(&self, project_id: Option<&str>) -> LocalBoxFuture<'static, BranchesAnswer> {
+        self.call("git.listBranches", json!([project_id]))
+    }
+}
+
+impl BaseRefWindow for FakeWindow {
+    asks! {
+        fn resolve_ref(reference: &str, project_id: Option<&str>, fetch_tag: bool) -> GitResolveRefResult = "git.resolveRef";
+    }
+}
+
+impl ProjectPaths for FakeWindow {
+    fn probe_path(
+        &self,
+        project_path: &str,
+    ) -> LocalBoxFuture<'static, Result<ProjectPathProbe, CaughtError>> {
+        self.call("projects.probePath", json!([project_path]))
+    }
+}
+
+impl BoardWindow for FakeWindow {
+    asks! {
+        fn list_tasks() -> Vec<Task> = "tasks.list";
+        fn list_archived_tasks() -> Vec<Task> = "tasks.listArchived";
+        fn list_archived_preview(limit: u32) -> BoardArchivedPreview = "tasks.listArchivedPreview";
+        fn create_task(input: &TaskCreateInput, project_id: Option<&str>) -> Task = "tasks.create";
+        fn update_task(input: &TaskUpdateInput, project_id: Option<&str>) -> Task = "tasks.update";
+        fn delete_task(id: &str, project_id: Option<&str>) -> () = "tasks.delete";
+        fn move_task(input: &TaskMoveInput, project_id: Option<&str>) -> () = "tasks.move";
+        fn set_runtime_override(input: &TaskSetRuntimeOverrideInput, project_id: Option<&str>) -> TaskSetRuntimeOverrideResult = "tasks.setRuntimeOverride";
+        fn unarchive_task(input: &TaskUnarchiveInput, project_id: Option<&str>) -> Task = "tasks.unarchive";
+        fn bulk_delete_tasks(ids: &[String], project_id: Option<&str>) -> TaskBulkDeleteResult = "tasks.bulkDelete";
+        fn bulk_unarchive_tasks(ids: &[String], swimlane_id: &str, project_id: Option<&str>) -> () = "tasks.bulkUnarchive";
+        fn list_swimlanes() -> Vec<Swimlane> = "swimlanes.list";
+        fn create_swimlane(input: &SwimlaneCreateInput, project_id: Option<&str>) -> Swimlane = "swimlanes.create";
+        fn update_swimlane(input: &SwimlaneUpdateInput, project_id: Option<&str>) -> Swimlane = "swimlanes.update";
+        fn delete_swimlane(id: &str, project_id: Option<&str>) -> () = "swimlanes.delete";
+        fn reorder_swimlanes(ids: &[String], project_id: Option<&str>) -> () = "swimlanes.reorder";
+        fn list_automations(project_id: Option<&str>) -> Vec<ColumnAutomation> = "automations.list";
+        fn replace_automations_for_column(swimlane_id: &str, automations: &[AutomationWriteInput], project_id: Option<&str>) -> () = "automations.replaceForColumn";
+        fn run_automation_again(id: &str, task_id: &str, project_id: Option<&str>) -> AutomationRunAgainResult = "automations.runAgain";
+        fn board_profiles(project_id: Option<&str>) -> Vec<BoardProfile> = "boardConfig.getBoardProfiles";
+        fn set_board_profiles(profiles: &[BoardProfile], project_id: Option<&str>) -> () = "boardConfig.setBoardProfiles";
+        fn shortcuts() -> Vec<BoardConfigGetShortcutsResultItem> = "boardConfig.getShortcuts";
+        fn last_config_warnings(project_id: &str) -> Vec<String> = "boardConfig.getLastWarnings";
+        fn apply_board_config(project_id: &str) -> Vec<String> = "boardConfig.apply";
+        fn check_pending_changes(input: &GitPendingChangesInput) -> GitPendingChangesResult = "git.checkPendingChanges";
+    }
+
+    fn on_bulk_delete_progress(&self, _: Box<dyn Fn(TaskBulkDeleteProgress)>) -> Subscription {
+        Subscription::new(|| {})
+    }
+
+    fn open_project(&self, _: &str) -> LocalBoxFuture<'static, bool> {
+        Box::pin(ready(false))
+    }
+
+    fn is_first_run_over(&self) -> bool {
+        true
+    }
+
+    fn ensure_icons(&self, _: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {
+        None
+    }
+
+    fn sync_sessions(&self) -> LocalBoxFuture<'static, ()> {
+        Box::pin(ready(()))
+    }
+
+    fn refused_board_move(&self, _: &Task, _: &str, _: &[Shared<Swimlane>]) -> Option<String> {
+        None
+    }
+
+    fn refuse_restore_if_locked(&self, _: &Task, _: Option<&Swimlane>) -> bool {
+        false
+    }
+
+    fn is_workflow_lock_message(&self, _: &str, _: &Task) -> bool {
+        false
+    }
+
+    fn set_spawn_progress(&self, _: &str, _: Option<&str>) {}
+    fn set_pending_command_label(&self, _: &str, _: &str) {}
+    fn clear_pending_command_label(&self, _: &str) {}
+    fn track_feature_used(&self, _: &'static str) {}
+    fn invalidate_project(&self, _: &str) {}
+    fn end_first_run(&self) {}
+    fn show_workflow_refusal(&self, _: &Task, _: &str) {}
+}
+
+/// The components of other crates, drawn as the originals draw them.
+pub struct FakePieces;
+
+impl Pieces for FakePieces {
+    fn base_kind_icon(&self, kind: GitResolveRefResultOkKind, size: f64, shows_branch: bool) -> Element {
+        let icon = match kind {
+            GitResolveRefResultOkKind::Tag => MILESTONE,
+            GitResolveRefResultOkKind::Commit => GIT_COMMIT_HORIZONTAL,
+            GitResolveRefResultOkKind::Branch if shows_branch => GIT_BRANCH,
+            GitResolveRefResultOkKind::Branch => return VNode::empty(),
+        };
+        rsx! {
+            Icon { icon, size, class: "shrink-0" }
+        }
+    }
+
+    fn select(&self, field: SelectField) -> Element {
+        let faded = if field.disabled { " opacity-60" } else { "" };
+        rsx! {
+            div { class: "{field.wrapper_class}{faded}",
+                select {
+                    disabled: field.disabled,
+                    onchange: move |event| field.onchange.call(event.value()),
+                    class: field.class,
+                    ..field.attributes,
+                    {field.options}
+                }
+                Icon {
+                    icon: CHEVRON_DOWN,
+                    size: 16.0,
+                    class: "absolute right-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none",
+                }
+            }
+        }
+    }
+}
+
 /// A page where no time passes.
 pub struct StillPage;
 
@@ -359,6 +500,8 @@ pub struct FakeApp {
     pub elsewhere: Rc<FakeElsewhere>,
     pub toasts: Toasts,
     pub recheck: LeftoverRecheckPage,
+    pub branches: BranchSettingsPage,
+    pub pieces: DialogPieces,
     pub app: DialogsApp,
 }
 
@@ -387,8 +530,16 @@ impl FakeApp {
             clock: page,
             spawn: window.clone(),
         };
+        let still = Rc::new(StillPage);
+        let branches = BranchSettingsPage {
+            window: window.clone(),
+            branches: Rc::new(GitBranches::new(window.clone(), still.clone(), window.clone())),
+            probes: ProjectProbes::new(window.clone(), still, window.clone()),
+            base_refs: BaseRefs::new(window.clone()),
+        };
         let app = DialogsApp::new(DialogsParts {
             window: window.clone(),
+            board: Board::new(Store::default(), Store::default(), window.clone()),
             configs,
             projects,
             leftovers,
@@ -399,8 +550,19 @@ impl FakeApp {
             elsewhere,
             toasts,
             recheck,
+            branches,
+            pieces: DialogPieces(Rc::new(FakePieces)),
             app,
         }
+    }
+
+    /// Gives a page all it asks for.
+    pub fn provide(&self) {
+        use_context_provider(|| self.recheck.clone());
+        use_context_provider(|| self.branches.clone());
+        use_context_provider(|| self.branches.base_refs.clone());
+        use_context_provider(|| self.pieces.clone());
+        use_dialogs_app_provider(|| self.app.clone());
     }
 
     /// The titles and bodies of the toasts, by variant.

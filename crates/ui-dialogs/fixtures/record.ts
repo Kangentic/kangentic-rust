@@ -1,5 +1,6 @@
 // What the components draw first, and what the plain functions beside them answer. What a click and a key do is
 // compared in the browser: examples/original draws the originals, examples/pages the port.
+import { branchMenu, branchPicker, branchRow, howItRuns, menuInputs, pickerInputs, rowInputs, runInputs } from './record/branch';
 import { markup, names } from './record/markup';
 import { field, fieldNames, fontMenu, modelMenu, optionMenu } from './record/menus';
 import { breadcrumbOf, chooseFolder, matchingFolders, splitTypedDirectory } from '../../../src/renderer/components/dialogs/remote-directory';
@@ -29,6 +30,10 @@ export default {
       .flatMap((value) => [[value, '', false, true], [value, '', true, true], [value, '', false, false], [value, '', true, false]] as [string, string, boolean, boolean][])
       .concat(['OPUS', 'Sonnet 5.5', 'sonnet 5', '20250901', '2025', 'haiku', 'gemini', 'best', 'claude ', 'no "such"'].flatMap((typed) => [[typed, typed, false, true], ['claude-sonnet-5', typed, false, false], ['', typed, true, true]] as [string, string, boolean, boolean][])),
   },
+  'branch-picker': { call: branchPicker, inputs: pickerInputs },
+  'branch-menu': { call: branchMenu, inputs: menuInputs },
+  'branch-row': { call: branchRow, inputs: rowInputs },
+  'how-it-runs': { call: howItRuns, inputs: runInputs },
   'split-typed-directory': {
     call: splitTypedDirectory,
     inputs: ['', '  ', '~', ' ~ ', '~/', 'src', ' src ', '~/src', '~/src/', '~/src/app', '/', '/srv', '/srv//www', 'a/b', '~x', '\u{feff}~/été/日本', '~/a b/c d', 'C:\\work'].map((text): [string] => [text]),

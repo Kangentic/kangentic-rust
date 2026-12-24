@@ -8,10 +8,14 @@ publish.workspace = true
 
 [package.metadata.port]
 open = [
+    { name = "BaseKindIcon", from = "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx" },
     { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
     { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
+    { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
 ]
 sources = [
+    "src/renderer/components/dialogs/AdvancedOverridesSection.tsx",
+    "src/renderer/components/dialogs/BranchPicker.tsx",
     "src/renderer/components/dialogs/Combobox.tsx",
     "src/renderer/components/dialogs/DescriptionLimitNote.tsx",
     "src/renderer/components/dialogs/FontCombobox.tsx",
@@ -19,6 +23,7 @@ sources = [
     "src/renderer/components/dialogs/LeftoverProcessesDialog.tsx",
     "src/renderer/components/dialogs/ModelCombobox.tsx",
     "src/renderer/components/dialogs/ProjectPathMissingDialog.tsx",
+    "src/renderer/components/dialogs/TaskBranchRow.tsx",
     "src/renderer/components/dialogs/TaskChangesDialog.tsx",
     "src/renderer/components/dialogs/WorktreePlacementControl.tsx",
     "src/renderer/components/dialogs/remote-directory.ts",

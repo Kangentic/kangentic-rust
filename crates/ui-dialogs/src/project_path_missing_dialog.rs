@@ -9,6 +9,7 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 
 use crate::app::{DialogsApp, use_dialogs_app};
+use crate::rich_text::text_inside;
 
 /// A text whose elements are all `<strong>`.
 fn with_strong(text: &str) -> Element {
@@ -16,16 +17,9 @@ fn with_strong(text: &str) -> Element {
         Piece::Text(text) => rsx! {
             {text}
         },
-        Piece::Element { inside, .. } => {
-            let inside = inside.into_iter().filter_map(|piece| match piece {
-                Piece::Text(text) => Some(text),
-                Piece::Element { .. } => None,
-            });
-            let inside: String = inside.collect();
-            rsx! {
-                strong { {inside} }
-            }
-        }
+        Piece::Element { inside, .. } => rsx! {
+            strong { {text_inside(inside)} }
+        },
     });
     rsx! {
         {drawn}

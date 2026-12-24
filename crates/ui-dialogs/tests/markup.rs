@@ -16,7 +16,6 @@ use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{LeftoverProcess, LeftoverProcessReport, Task};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
-use kangentic_ui_dialogs::app::use_dialogs_app_provider;
 use kangentic_ui_dialogs::description_limit_note::DescriptionLimitNote;
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
 use kangentic_ui_dialogs::leftover_processes_dialog::LeftoverProcessesDialog;
@@ -205,8 +204,7 @@ fn Shows(name: String) -> Element {
         app.elsewhere.now.set(1_793_610_600_000.0);
         app
     });
-    use_context_provider(|| app.recheck.clone());
-    use_dialogs_app_provider(|| app.app.clone());
+    app.provide();
     // The stores are filled once. A second drawing reads them again.
     let drawn = use_hook(|| component(&name, &app));
     rsx! {

@@ -10,7 +10,7 @@ import { pieces } from './pieces';
 const nothing = () => {};
 
 /** Draws a component whose first states are these, in the order it asks for them. */
-function opened<Props extends object>(component: (props: Props) => ReactElement, states: unknown[], props: Props): string {
+export function opened<Props extends object>(component: (props: Props) => ReactElement, states: unknown[], props: Props): string {
   const Opened = () => {
     const { useState } = React;
     const given = [...states];
