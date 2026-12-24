@@ -8,7 +8,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use js_sys::{Date, Object, Reflect};
+use js_sys::{Date, Object, Promise, Reflect};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation, TaskRunMode};
 use kangentic_ui_common::Tooltip;
@@ -27,7 +27,7 @@ use kangentic_ui_dialogs::font_combobox::FontCombobox;
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
 use kangentic_ui_dialogs::leftover_processes_dialog::LeftoverProcessesDialog;
 use kangentic_ui_dialogs::model_combobox::ModelCombobox;
-use kangentic_ui_dialogs::new_task_dialog::{NewTaskDialog, NewTaskWorkflow};
+use kangentic_ui_dialogs::new_task_dialog::{NewTaskDialog, NewTaskWorkflow, use_close_form};
 use kangentic_ui_dialogs::project_path_missing_dialog::ProjectPathMissingDialog;
 use kangentic_ui_dialogs::task_branch_row::TaskBranchRow;
 use kangentic_ui_dialogs::task_changes_dialog::TaskChangesDialog;
@@ -49,6 +49,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
+use wasm_bindgen_futures::JsFuture;
 
 use crate::outside::Example;
 use shared::FakeApp;
@@ -63,8 +64,16 @@ use shared::FakeApp;
 mod shared;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
+struct Given {
+    /// Comes this many milliseconds after it was asked for.
+    after: Option<i32>,
+    #[serde(flatten)]
+    says: Says,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(untagged)]
-enum Given {
+enum Says {
     Ok { ok: Value },
     Error { error: String },
 }
@@ -98,6 +107,8 @@ impl PartialEq for Shown {
 
 static SHOWN: GlobalSignal<Option<Shown>> = Signal::global(|| None);
 static TURN: GlobalSignal<usize> = Signal::global(|| 0);
+/// Whether the form of a new task is open.
+static IS_OPEN: GlobalSignal<bool> = Signal::global(|| true);
 
 /// A property of the original, or its default when the walk leaves it out.
 fn given<T: DeserializeOwned + Default>(props: &Value, name: &str) -> T {
@@ -176,6 +187,9 @@ fn fill(app: &FakeApp, state: &Value) {
             None => {}
         }
     });
+    if has("open") {
+        *IS_OPEN.write() = given(state, "open");
+    }
     if has("working") {
         app.elsewhere.is_agent_working.set(given(state, "working"));
     }
@@ -190,11 +204,26 @@ fn fill(app: &FakeApp, state: &Value) {
     });
 }
 
+/// By the page's own timer, which `walk.ts` runs.
+async fn after(milliseconds: i32) {
+    let waited = Promise::new(&mut |resolve, _| {
+        if let Some(window) = page::window() {
+            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+        }
+    });
+    let _ = JsFuture::from(waited).await;
+}
+
 fn answer(app: &FakeApp, answers: Answers) {
     for (name, given) in answers {
-        match given {
-            Given::Ok { ok } => app.window.answer(name, ok),
-            Given::Error { error } => app.window.fail(name, &error),
+        app.window.waits.borrow_mut().remove(&name);
+        if let Some(milliseconds) = given.after {
+            let wait: shared::Wait = Rc::new(move || Box::pin(after(milliseconds)));
+            app.window.waits.borrow_mut().insert(name.clone(), wait);
+        }
+        match given.says {
+            Says::Ok { ok } => app.window.answer(name, ok),
+            Says::Error { error } => app.window.fail(name, &error),
         }
     }
 }
@@ -212,6 +241,7 @@ fn show(walk: Option<Walk>) {
     });
     answer(&app, walk.answers.clone());
     fill(&app, &walk.state);
+    *IS_OPEN.write() = true;
     let turn = *TURN.peek() + 1;
     *TURN.write() = turn;
     *SHOWN.write() = Some(Shown { walk, app, turn });
@@ -706,13 +736,16 @@ fn initial(planned: &Value) -> Option<WorkflowTaskInitial> {
 #[component]
 fn ShownNewTask(walked: Value) -> Element {
     let told = use_context::<Told>().0;
-    let mut is_open = use_signal(|| true);
+    let onclose = use_close_form(move || {
+        told.call(("close", Value::Null));
+        *IS_OPEN.write() = false;
+    });
     let saves = walked["workflow"]["saves"] == json!(true);
     let onsubmit = use_callback(move |input| -> LocalBoxFuture<'static, bool> {
         told.call(("submit", json!(input)));
         Box::pin(ready(saves))
     });
-    if !is_open() {
+    if !IS_OPEN() {
         return VNode::empty();
     }
     let workflow = walked.get("workflow").map(|planned| NewTaskWorkflow {
@@ -725,10 +758,7 @@ fn ShownNewTask(walked: Value) -> Element {
     rsx! {
         NewTaskDialog {
             swimlane_id: "lane",
-            onclose: move |()| {
-                told.call(("close", Value::Null));
-                is_open.set(false);
-            },
+            onclose,
             workflow,
         }
     }

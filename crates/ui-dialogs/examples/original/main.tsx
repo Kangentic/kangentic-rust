@@ -45,6 +45,7 @@ Date.now = () => NOW;
 
 let heard: unknown[] = [];
 let answers: Answers = {};
+let setOpen: (isOpen: boolean) => void = () => {};
 const tell = (name: string) => (value: unknown = null) => { heard.push(['told', [name, value]]); };
 
 /** Main says only what a walk makes it say, and what it is asked is written down. */
@@ -59,7 +60,8 @@ function holdMain() {
         heard.push([name, given]);
         const answer = answers[name];
         if (!answer) return new Promise(() => {});
-        return 'error' in answer ? Promise.reject(new Error(answer.error)) : Promise.resolve(structuredClone(answer.ok));
+        const says = () => ('error' in answer ? Promise.reject(new Error(answer.error)) : Promise.resolve(structuredClone(answer.ok)));
+        return answer.after ? new Promise((resolve) => { setTimeout(resolve, answer.after); }).then(says) : says();
       };
     }
   }
@@ -92,6 +94,7 @@ function fill(state: State) {
       sessions: state.working ? [{ id: 's', workflowId: 'w', status: 'running' } as never] : [], sessionActivity: state.working ? { s: 'thinking' } : {},
     });
   }
+  if (state.open !== undefined) setOpen(state.open);
   if (state.report) useLeftoverProcessesStore.getState().addReport(state.report as LeftoverProcessReport);
   if (state.openReport) useLeftoverProcessesStore.getState().openReport(state.openReport);
 }
@@ -205,6 +208,7 @@ const DRAWS: Record<string, (given: { props: Props }) => ReactNode> = {
   changes: ({ props }) => <TaskChangesDialog task={props.task as never} onClose={() => tell('close')()} />,
   'new-task': function Shown({ props }) {
     const [isOpen, setIsOpen] = useState(true);
+    setOpen = setIsOpen;
     if (!isOpen) return null;
     const workflow = props.workflow as { saves: boolean } | undefined;
     const planned = workflow && { ...workflow, onSubmit: async (input: unknown) => { tell('submit')(input); return workflow.saves; } };

@@ -46,6 +46,9 @@ use serde_json::{Value, json};
 /// Runs work that nobody waits for.
 pub type SpawnWork = Box<dyn Fn(LocalBoxFuture<'static, ()>)>;
 
+/// Is over when an answer may come.
+pub type Wait = Rc<dyn Fn() -> LocalBoxFuture<'static, ()>>;
+
 /// The window, and the main process. What is asked of it is written down. A question with no answer in
 /// `answers` never gets one.
 pub struct FakeWindow {
@@ -55,6 +58,8 @@ pub struct FakeWindow {
     next_id: Cell<u32>,
     /// By the name of the method in `window.electronAPI`.
     pub answers: RefCell<HashMap<String, Result<Value, String>>>,
+    /// Waits before an answer, for one that comes late.
+    pub waits: RefCell<HashMap<String, Wait>>,
     pub asked: RefCell<Vec<(&'static str, Value)>>,
 }
 
@@ -62,6 +67,7 @@ impl FakeWindow {
     fn call<T: DeserializeOwned + 'static>(&self, name: &'static str, given: Value) -> Answer<T> {
         self.asked.borrow_mut().push((name, given));
         let answer = self.answers.borrow().get(name).cloned();
+        let wait = self.waits.borrow().get(name).map(|wait| wait());
         Box::pin(async move {
             // The answer comes after the code that asked has gone on, as the real one does.
             let mut has_waited = false;
@@ -73,6 +79,9 @@ impl FakeWindow {
                 Poll::Pending
             })
             .await;
+            if let Some(wait) = wait {
+                wait.await;
+            }
             match answer {
                 Some(Ok(value)) => Ok(serde_json::from_value(value).unwrap()),
                 Some(Err(message)) => Err(CaughtError {
@@ -597,6 +606,7 @@ impl FakeApp {
             toasts: RefCell::default(),
             next_id: Cell::default(),
             answers: RefCell::default(),
+            waits: RefCell::default(),
             asked: RefCell::default(),
         });
         let configs = Configs::new(Store::new(ConfigState::default()), window.clone());

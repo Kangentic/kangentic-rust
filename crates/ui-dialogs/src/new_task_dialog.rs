@@ -43,7 +43,7 @@ use kangentic_ui_kit::icon::{FOLDER_OPEN, PENCIL, PLUS, X};
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
-use kangentic_ui_stores_board::screen::{EndOfLife, Life, use_effect_on};
+use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
@@ -374,7 +374,6 @@ pub struct NewTaskForm {
     next_id: Rc<Cell<u32>>,
     /// The highest number given to a pasted file, by the start of its name. Its file may not be read yet.
     issued: Rc<RefCell<HashMap<&'static str, u64>>>,
-    life: Life,
 }
 
 impl NewTaskForm {
@@ -386,7 +385,6 @@ impl NewTaskForm {
             draft: Live::new(Whole(draft)),
             next_id: Rc::default(),
             issued: Rc::default(),
-            life: Life::default(),
         }
     }
 
@@ -439,10 +437,7 @@ impl NewTaskForm {
                 return;
             }
         };
-        // Nobody would let go of its picture any more.
-        if self.life.is_over() {
-            return;
-        }
+        // As in the original, nobody lets go of the picture of a file that is read after the form is gone.
         let data_url = read_as_data_url(&bytes, &file.browser_type);
         let number = self.next_id.replace(self.next_id.get() + 1);
         let attachment = PendingAttachment {
@@ -560,19 +555,6 @@ impl NewTaskForm {
         !is_dirty
     }
 
-    /// Closes the dialog, unless it is gone already. The original calls `onClose` once more then, which closes a
-    /// second form when one was opened meanwhile.
-    fn close(&self, onclose: impl FnOnce()) {
-        if !self.life.is_over() {
-            onclose();
-        }
-    }
-
-    /// Dropped with the dialog.
-    pub fn ends_with(&self) -> EndOfLife {
-        self.life.clone().end_on_drop()
-    }
-
     fn tell_created(&self, title: &str, project_id: Option<String>, task: &Task, lane_name: Option<&str>) {
         let message = match lane_name {
             Some(lane) => t!(
@@ -624,7 +606,7 @@ impl NewTaskForm {
                 Ok(task) => {
                     revoke(&draft.attachments);
                     form.tell_created(&title, project_id, &task, lane_name.as_deref());
-                    form.close(onclose);
+                    onclose();
                 }
                 Err(error) => form.tell_not_created(&error),
             }
@@ -642,7 +624,7 @@ impl NewTaskForm {
         self.app.start(async move {
             form.change(|draft| draft.is_submitting = true);
             if saving.await {
-                form.close(onclose);
+                onclose();
             }
             form.change(|draft| draft.is_submitting = false);
         })
@@ -714,12 +696,50 @@ fn AttachmentPreview(attachment: PendingAttachment, onclose: EventHandler<()>) -
     }
 }
 
+/// Closes the form for whoever opened it. [`use_close_form`] makes one.
+///
+/// It belongs to the component that opened the form, where an `EventHandler` is gone with the form itself. A task that
+/// is saved after its form was closed still calls it, as in the original: that closes a second form opened meanwhile.
+#[derive(Clone)]
+pub struct CloseForm {
+    owner: Life,
+    close: Rc<RefCell<Box<dyn FnMut()>>>,
+}
+
+impl PartialEq for CloseForm {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.close, &other.close)
+    }
+}
+
+impl CloseForm {
+    /// Does nothing once the component that opened the form is gone.
+    pub fn call(&self) {
+        if !self.owner.is_over() {
+            (self.close.borrow_mut())();
+        }
+    }
+}
+
+/// What closes a [`NewTaskDialog`] of the component that calls this.
+pub fn use_close_form(close: impl FnMut() + 'static) -> CloseForm {
+    let (form, _end) = use_hook(|| {
+        let owner = Life::default();
+        let end = Rc::new(owner.clone().end_on_drop());
+        let close: Box<dyn FnMut()> = Box::new(|| {});
+        let close = Rc::new(RefCell::new(close));
+        (CloseForm { owner, close }, end)
+    });
+    *form.close.borrow_mut() = Box::new(close);
+    form
+}
+
 /// Makes a task in a column of the open board, or with `workflow` one that a workflow plans.
 #[component]
 pub fn NewTaskDialog(
     /// The column a new task goes to.
     swimlane_id: String,
-    onclose: EventHandler<()>,
+    onclose: CloseForm,
     workflow: Option<NewTaskWorkflow>,
     /// Only for a page that shows a form in use.
     start: Option<NewTaskStart>,
@@ -885,7 +905,6 @@ pub fn NewTaskDialog(
         },
         use_callback(move |_: web_sys::Event| close_animated.call(())),
     );
-    use_hook(|| Rc::new(form.ends_with()));
     use_drop({
         let form = form.clone();
         move || revoke(&form.draft().attachments)
@@ -902,7 +921,7 @@ pub fn NewTaskDialog(
 
     let submit = {
         let (form, workflow, choice) = (form.clone(), workflow.clone(), choice.clone());
-        let swimlane_id = swimlane_id.clone();
+        let (swimlane_id, onclose) = (swimlane_id.clone(), onclose.clone());
         move |event: FormEvent| {
             event.prevent_default();
             let draft = form.draft();
@@ -916,12 +935,14 @@ pub fn NewTaskDialog(
             if is_held {
                 return;
             }
+            let onclose = onclose.clone();
+            let close = move || onclose.call();
             drop(match &workflow {
                 Some(workflow) => {
                     let saving = workflow.onsubmit.call(planned_task(&draft, &choice, shows_rows));
-                    form.plan(saving, move || onclose.call(()))
+                    form.plan(saving, close)
                 }
-                None => form.create(&choice, &swimlane_id, move || onclose.call(())),
+                None => form.create(&choice, &swimlane_id, close),
             });
         }
     };
@@ -1023,7 +1044,10 @@ pub fn NewTaskDialog(
             onmounted: move |event| form_element.keep(&event),
             onsubmit: submit,
             BaseDialog {
-                onclose,
+                onclose: {
+                    let onclose = onclose.clone();
+                    move |()| onclose.call()
+                },
                 close_ref,
                 save: DialogSaveAction {
                     onsave: save,
@@ -1173,7 +1197,7 @@ pub fn NewTaskDialog(
                 },
                 onconfirm: move |_| {
                     discards.change(|draft| draft.confirms_discard = false);
-                    onclose.call(());
+                    onclose.call();
                 },
                 oncancel: move |()| keeps.change(|draft| draft.confirms_discard = false),
             }

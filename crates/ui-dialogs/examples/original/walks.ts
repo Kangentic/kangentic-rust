@@ -3,6 +3,7 @@
 import type { Answers, State, Walk } from './walk';
 
 const ok = (value: unknown) => ({ ok: value });
+const late = (after: number, value: unknown) => ({ ok: value, after });
 const refused = (channel: string, reason: string) => ({ error: `Error invoking remote method '${channel}': RefusalError: ${reason}` });
 
 const languages = [
@@ -54,6 +55,18 @@ const sha = '0123456789abcdef0123456789abcdef01234567';
 const probe = { exists: true, isDirectory: true, isGitRepo: true, isInsideWorktree: false, hasCommits: true, currentBranch: 'main', suggestedName: 'p', alreadyRegisteredProjectId: 'p' };
 const known: Answers = { ...listed, 'projects.probePath': ok(probe) };
 
+/** Longer than any menu is high. The names are letters, because a model whose name has digits reads as a version. */
+const many = [...'abcdefghijklmnopqrstuvwxyzabcdefghijklmn'].map((letter, index) => `sample-${index < 26 ? 'a' : 'b'}${letter}`);
+const lists: Walk[] = [
+  { name: 'many options', draw: 'combobox', props: { value: 'sample-ac', options: many.map((name) => ({ value: name, label: name })) }, steps: [
+    { click: 'combobox-toggle' }, { key: 'ArrowDown' }, { key: 'Escape' }, { click: 'combobox-toggle' },
+  ] },
+  { name: 'many fonts', draw: 'font', props: { value: 'sample-ac', fonts: many }, steps: [{ focus: 'font-combobox' }, { key: 'ArrowDown' }, { key: 'Escape' }, { focus: 'font-combobox' }] },
+  { name: 'many models', draw: 'model', props: { value: '', availableModels: many }, steps: [{ focus: 'model-combobox' }, { key: 'ArrowDown' }, { key: 'Escape' }] },
+  { name: 'many branches', draw: 'branch', props: { value: '', defaultBranch: 'main', variant: 'input' }, answers: { 'git.listBranches': ok(many.map((name) => ({ name, local: false }))) }, steps: [
+    { click: 'branch-picker-input' }, { key: 'Escape' }, { click: 'branch-picker-input' },
+  ] },
+];
 const combobox: Walk[] = [
   { name: 'combobox keys', draw: 'combobox', props: { value: 'de', options: languages }, steps: [
     { focus: 'combobox' }, { type: 'en' }, { key: 'ArrowDown' }, { key: 'ArrowDown' }, { key: 'ArrowUp' }, { key: 'ArrowUp' }, { key: 'ArrowDown' }, { key: 'Enter' },
@@ -96,6 +109,7 @@ const icons: Walk[] = [
     { wait: 600 }, { type: 'rock' }, { click: 'css:[aria-label="None"]' }, { click: 'css:[aria-label="Rocket"]' }, { focus: 'css:[data-base-dialog] input' }, { type: 'anchor' }, { click: 'css:[aria-label="Anchor"]' },
     { focus: 'css:[data-base-dialog] input' }, { type: 'no such icon' }, { key: 'Escape' }, { wait: 300 },
   ] },
+  { name: 'icons renamed', draw: 'icons', props: { selectedIcon: 'triangle-alert', usedIcons: [] }, steps: [{ wait: 600 }, { type: 'triangle' }] },
   { name: 'icons required', draw: 'icons', props: { selectedIcon: null, hideNone: true, usedIcons: [] }, steps: [{ wait: 600 }, { type: 'arrow up' }] },
 ];
 
@@ -113,6 +127,13 @@ const branch: Walk[] = [
   ] },
   { name: 'branch subtitle', draw: 'branch', props: { ...picker, variant: 'subtitle' }, answers: listed, steps: [{ click: 'branch-picker-chip' }] },
   { name: 'branch slow', draw: 'branch', props: { ...picker, acceptsTypedRef: true }, steps: [{ click: 'branch-picker-chip' }, { focus: 'branch-picker-search' }, { type: 'v1' }, { key: 'Enter' }] },
+  { name: 'branch late', draw: 'branch', props: picker, answers: { 'git.listBranches': late(600, branches) }, steps: [
+    { click: 'branch-picker-chip' }, { key: 'Escape' }, { wait: 800 }, { click: 'branch-picker-chip' }, { wait: 800 },
+  ] },
+  { name: 'branch late check', draw: 'branch', props: { ...picker, variant: 'segment', acceptsTypedRef: true }, answers: { ...listed, 'git.resolveRef': late(600, { ok: true, kind: 'tag', sha }) }, steps: [
+    { click: 'branch-picker-chip' }, { focus: 'branch-picker-search' }, { type: 'v4.0' }, { key: 'Enter' }, { key: 'Escape' }, { wait: 800 },
+    { click: 'branch-picker-chip' }, { focus: 'branch-picker-search' }, { type: 'v4.1' }, { key: 'Enter' }, { type: 'v4' }, { wait: 800 },
+  ] },
   { name: 'branch refused', draw: 'branch', props: picker, answers: { 'git.listBranches': refused('git:list-branches', 'fatal: detected dubious ownership\n  in repository') }, steps: [
     { click: 'branch-picker-chip' }, { focus: 'branch-picker-search' }, { type: 'x' },
   ] },
@@ -145,6 +166,13 @@ const rows: Walk[] = [
     { focus: 'task-model-override' }, { type: 'opus' }, { key: 'ArrowDown' }, { key: 'Enter' }, { click: 'task-agent-edit' },
   ] },
   { name: 'run edit profiles', draw: 'run', width: 780, props: { runMode: 'column_settings' }, state: board, steps: [{ click: 'task-profile-edit' }] },
+  { name: 'run agent resets', draw: 'run', width: 780, props: { runMode: 'agent_override' }, state: board, answers: { 'agents.list': ok(agentList) }, steps: [
+    { focus: 'task-model-override' }, { type: 'opus' }, { key: 'ArrowDown' }, { key: 'Enter' }, { choose: ['task-effort-override', 'high'] }, { focus: 'task-model-override' }, { key: 'Escape' },
+    { click: 'task-agent-override-toggle' }, { click: 'task-agent-override-option-codex' },
+  ] },
+  { name: 'run project defaults', draw: 'run', width: 780, props: { runMode: 'agent_override' },
+    state: { ...board, project: project('p', 'Sample', { default_model: 'claude-opus-5-5', default_effort: 'high' }), swimlanes: [lane, { ...lane, id: 'other', position: 1, model_override: 'claude-sonnet-5' }] } },
+  { name: 'run no agent', draw: 'run', width: 780, props: { runMode: 'agent_override' }, state: { ...board, agentList: [] } },
   { name: 'run no profiles', draw: 'run', width: 780, props: { runMode: 'column_settings' }, state: { ...board, boardProfiles: [], agentList: [] } },
   { name: 'limit', draw: 'limit', props: { overage: 1234 } },
 ];
@@ -157,6 +185,13 @@ const leftover: Walk[] = [
     answers: { 'leftoverProcesses.stop': ok('stopped'), 'leftoverProcesses.check': ok([]) }, steps: [
       { click: 'leftover-process-stop' }, { answers: { 'leftoverProcesses.stop': { error: 'access denied' } } }, { click: 'leftover-process-stop' }, { click: 'leftover-processes-close' }, { wait: 300 },
     ] },
+  { name: 'leftover late stop', draw: 'leftover', state: { report: report([left('1', kept), left('2', kept)]), openReport: 'r' },
+    answers: { 'leftoverProcesses.stop': late(900, 'stopped'), 'leftoverProcesses.check': ok([]) }, steps: [
+      { click: 'leftover-process-stop' }, { wait: 1000 }, { click: 'leftover-process-stop' }, { key: 'Escape' }, { wait: 300 }, { wait: 1000 }, { set: { openReport: 'r' } },
+    ] },
+  { name: 'leftover reasons', draw: 'leftover', state: { report: report(['window', 'multiplexer', 'shared', 'outside'].map((reason) => left(reason, { outcome: 'kept', reason }))), openReport: 'r' },
+    answers: { 'leftoverProcesses.stop': ok('stopped'), 'leftoverProcesses.check': ok([]) }, steps: [{ click: 'leftover-process-stop' }] },
+  { name: 'leftover ended', draw: 'leftover', state: { report: report([left('1', kept)]), openReport: 'r' }, answers: { 'leftoverProcesses.stop': ok('ended'), 'leftoverProcesses.check': ok([]) }, steps: [{ click: 'leftover-process-stop' }] },
   { name: 'leftover checked', draw: 'leftover', state: { report: report([left('1', kept), left('2', kept)]), openReport: 'r' }, answers: { 'leftoverProcesses.check': ok(['1']) } },
   { name: 'leftover off', draw: 'leftover', state: { report: report([left('1', kept)], false), openReport: 'r' }, steps: [{ click: 'css:[data-testid="leftover-processes-stopping-off"] button' }, { wait: 300 }] },
   { name: 'leftover opens later', draw: 'leftover', state: { report: report([left('1')]) }, steps: [{ set: { openReport: 'r' } }, { key: 'Escape' }, { wait: 300 }] },
@@ -167,6 +202,9 @@ const missing: Walk[] = [
   { name: 'missing found', draw: 'missing', state: { ...board, project: null, missingPathProject: gone },
     answers: { 'dialog.selectFolder': ok('/found'), 'projects.relocate': ok({ project: { ...gone, path: '/found' }, warnings: [] }) },
     steps: [{ click: 'text:Locate Folder...' }, { wait: 300 }] },
+  { name: 'missing late', draw: 'missing', state: { ...board, project: null, missingPathProject: gone },
+    answers: { 'dialog.selectFolder': late(900, '/found'), 'projects.relocate': ok({ project: { ...gone, path: '/found' }, warnings: [] }) },
+    steps: [{ click: 'text:Locate Folder...' }, { key: 'Escape' }, { wait: 300 }, { wait: 1000 }] },
   { name: 'missing not chosen', draw: 'missing', state: { missingPathProject: gone }, answers: { 'dialog.selectFolder': ok(null) }, steps: [{ click: 'text:Locate Folder...' }, { click: 'text:Cancel' }, { wait: 300 }] },
   { name: 'missing refused', draw: 'missing', state: { missingPathProject: gone }, answers: { 'dialog.selectFolder': ok('/found'), 'projects.relocate': refused('project:relocate', 'the folder is another project') },
     steps: [{ click: 'text:Locate Folder...' }, { key: 'Escape' }, { wait: 300 }] },
@@ -196,6 +234,11 @@ const addProject: Walk[] = [
   { name: 'add missing folder', draw: 'add-project', state: remote, answers: { ...home, 'ssh.probeRemoteFolder': ok({ exists: false, path: '/home/dev/nope', isGitRepo: false }) }, steps: [
     { wait: 300 }, { type: '~/nope' }, { key: 'Enter' }, { answers: { 'ssh.probeRemoteFolder': { error: 'connection lost' } } }, { click: 'add-remote-project-submit' },
   ] },
+  { name: 'add late folders', draw: 'add-project', state: remote, answers: { 'ssh.listDirectories': late(900, folders('/home/dev')) }, steps: [
+    { wait: 300 }, { answers: { 'ssh.listDirectories': ok(folders('/home/dev/api', ['src'])) } }, { type: '~/api/' }, { wait: 300 }, { wait: 1000 }, { type: '~/api/s' },
+  ] },
+  { name: 'add gone meanwhile', draw: 'add-project', state: remote, steps: [{ wait: 300 }, { type: '~/api' }, { key: 'Enter' }, { key: 'Escape' }, { wait: 300 }, { wait: 1000 }],
+    answers: { ...home, 'ssh.probeRemoteFolder': late(900, { exists: true, path: '/home/dev/api', isGitRepo: true }), 'projects.create': ok(project('new', 'api')) } },
   { name: 'add done', draw: 'add-project', state: remote, steps: [
     { type: '~/code/api' }, { answers: { 'ssh.probeRemoteFolder': ok({ exists: true, path: '/home/dev/code/api', isGitRepo: true }) } }, { click: 'add-remote-project-submit' }, { wait: 300 },
   ], answers: { 'projects.create': ok(project('new', 'api')) } },
@@ -230,6 +273,30 @@ const newTask: Walk[] = [
   ] },
   { name: 'task create enter', draw: 'new-task', state: board, answers: { ...known, 'tasks.create': { error: 'disk I/O error' } }, steps: [{ type: 'Fix login' }, { key: 'Enter' }, { click: 'text:Create' }] },
   { name: 'task held key', draw: 'new-task', state: board, answers: known, steps: [{ type: 'Fix login' }, { key: 'Mod+s', repeats: true }, { key: 'Mod+s' }, { key: 'Mod+s' }] },
+  { name: 'task saved after close', draw: 'new-task', state: board, answers: { ...known, 'tasks.create': late(1500, { ...task, id: 'new' }) }, steps: [
+    { type: 'Fix login' }, { key: 'Mod+s' }, { key: 'Escape' }, { click: 'text:Discard' }, { wait: 300 }, { set: { open: true } }, { type: 'Second' }, { wait: 1700 },
+  ] },
+  { name: 'task keys that save nothing', draw: 'new-task', state: board, answers: known, steps: [
+    { focus: 'task-description' }, { key: 'Mod+s' }, { drop: [image] }, { wait: 200 }, { type: 'x' }, { click: 'attachment-open' }, { key: 'Mod+s' }, { key: 'Escape' },
+    { focus: 'custom-branch-name-input' }, { type: 'bad name' }, { key: 'Mod+s' }, { focus: 'custom-branch-name-input' }, { type: '' }, { key: 'Escape' }, { key: 'Mod+s' }, { click: 'text:Keep editing' },
+  ] },
+  { name: 'task menu escape', draw: 'new-task', state: board, answers: known, steps: [
+    { type: 'x' }, { click: 'branch-picker-chip' }, { key: 'Escape' }, { click: 'task-advanced-toggle' }, { click: 'task-agent-override-toggle' }, { key: 'Escape' }, { key: 'Escape' },
+  ] },
+  { name: 'task agent edit', draw: 'new-task', state: board, answers: known, steps: [{ type: 'x' }, { click: 'task-advanced-toggle' }, { click: 'task-agent-edit' }, { key: 'Escape' }, { key: 'Mod+Shift+W' }] },
+  { name: 'task closing', draw: 'new-task', state: board, answers: known, steps: [{ focus: title }, { keys: ['Escape', 'Mod+s'] }, { wait: 300 }] },
+  { name: 'task label typed', draw: 'new-task', state: board, answers: created, steps: [{ type: 'Fix login' }, { focus: 'task-labels' }, { type: 'ui' }, { key: 'Mod+s' }, { wait: 300 }] },
+  { name: 'task same placement', draw: 'new-task', state: board, answers: created, steps: [{ type: 'Fix login' }, { click: 'worktree-option-worktree' }, { key: 'Mod+s' }, { wait: 300 }] },
+  { name: 'task in a worktree', draw: 'new-task', state: board, answers: { ...created, 'projects.probePath': ok({ ...probe, isInsideWorktree: true }) }, steps: [
+    { wait: 100 }, { type: 'Fix login' }, { focus: 'worktree-option-project' }, { key: 'ArrowLeft' }, { key: 'Mod+s' }, { wait: 300 },
+  ] },
+  { name: 'task no worktrees', draw: 'new-task', state: { ...board, worktreesEnabled: false }, answers: known },
+  { name: 'task pinned', draw: 'new-task', state: board, answers: { ...created, 'agents.list': ok(agentList) }, steps: [
+    { type: 'Fix login' }, { click: 'task-advanced-toggle' }, { focus: 'task-model-override' }, { key: 'Escape' }, { type: 'opus' }, { key: 'ArrowDown' }, { key: 'Enter' }, { choose: ['task-effort-override', 'high'] },
+    { choose: ['task-permission-override', 'plan'] }, { key: 'Mod+s' }, { wait: 300 },
+  ] },
+  { name: 'task profile', draw: 'new-task', state: board, answers: created, steps: [{ type: 'Fix login' }, { choose: ['task-profile-select', 'deep'] }, { key: 'Mod+s' }, { wait: 300 }] },
+  { name: 'task other mode', draw: 'new-task', state: board, answers: known, steps: [{ click: 'task-advanced-toggle' }, { key: 'Escape' }] },
   { name: 'task discard', draw: 'new-task', state: board, answers: known, steps: [
     { type: 'x' }, { key: 'Escape' }, { key: 'Escape' }, { wait: 300 }, { key: 'Escape' }, { click: 'text:Discard' }, { wait: 300 },
   ] },
@@ -247,13 +314,20 @@ const newTask: Walk[] = [
   { name: 'task no commits', draw: 'new-task', state: board, answers: { ...listed, 'projects.probePath': ok({ ...probe, hasCommits: false, currentBranch: null }) }, steps: [{ wait: 100 }] },
   { name: 'task remote agent', draw: 'new-task', state: { ...board, execution: { claude: { mode: 'remote', workingDirectory: '/srv/app' } } }, answers: known },
   { name: 'task too long', draw: 'new-task', state: board, answers: known, steps: [{ type: 'x' }, { focus: 'task-description' }, { type: 'a '.repeat(14_000) }, { key: 'Mod+s' }] },
-  { name: 'task settings open', draw: 'new-task', state: board, answers: known, steps: [{ set: { boardManagerOpen: true } }, { key: 'Escape' }, { set: { boardManagerOpen: false } }, { key: 'Escape' }, { wait: 300 }] },
+  { name: 'task settings open', draw: 'new-task', state: board, answers: known, steps: [{ set: { boardManagerOpen: true } }, { key: 'Escape' }, { key: 'Mod+Shift+W' }, { set: { boardManagerOpen: false } }, { key: 'Escape' }, { wait: 300 }] },
   { name: 'plan new', draw: 'new-task', props: { workflow: { homeProjectId: 'p', saves: true } }, state: board, answers: known, steps: [{ type: 'Plan it' }, { drop: [note] }, { key: 'Mod+s' }, { wait: 300 }] },
   { name: 'plan edit', draw: 'new-task', props: { workflow: { title: 'Edit Task', submitLabel: 'Save', initial: planned, homeProjectId: 'p', saves: false } }, state: board, answers: known, steps: [
     { click: 'workflow-task-project-toggle' }, { click: 'workflow-task-project-option-p' }, { focus: title }, { type: 'Planned twice' }, { click: 'text:Save' }, { click: 'text:Cancel' },
   ] },
+  { name: 'plan other board', draw: 'new-task', props: { workflow: { homeProjectId: 'p', saves: true } }, state: board, answers: known, steps: [
+    { type: 'Plan it' }, { choose: ['task-profile-select', 'deep'] }, { click: 'workflow-task-project-toggle' }, { click: 'workflow-task-project-option-q' }, { click: 'branch-picker-chip' }, { focus: 'branch-picker-search' },
+    { type: 'release' }, { key: 'Enter' }, { key: 'Mod+s' }, { wait: 300 },
+  ] },
+  { name: 'plan pinned', draw: 'new-task', props: { workflow: { title: 'Edit Task', submitLabel: 'Save', initial: { ...planned, profile_id: 'gone' }, homeProjectId: 'p', saves: true } }, state: board, answers: known, steps: [
+    { choose: ['task-profile-select', 'deep'] }, { click: 'task-advanced-toggle' }, { choose: ['task-effort-override', 'high'] }, { click: 'text:Save' }, { wait: 300 },
+  ] },
   { name: 'plan held', draw: 'new-task', props: { workflow: { homeProjectId: 'p', saves: true } }, state: { ...board, working: true }, answers: known, steps: [{ type: 'x' }, { key: 'Mod+s' }, { set: { working: false } }, { key: 'Mod+s' }, { wait: 300 }] },
 ];
 
-const all: Walk[] = [...combobox, ...fonts, ...model, ...icons, ...branch, ...rows, ...leftover, ...missing, ...addProject, ...changes, ...newTask];
+const all: Walk[] = [...lists, ...combobox, ...fonts, ...model, ...icons, ...branch, ...rows, ...leftover, ...missing, ...addProject, ...changes, ...newTask];
 export const walks = all;

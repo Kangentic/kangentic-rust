@@ -6,20 +6,22 @@
     reason = "a case that does not read as expected fails its test"
 )]
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::future::ready;
 use std::rc::Rc;
 
 use compare::{Around, compare, each_case, given, text};
+use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{Project, ProjectGroup, Swimlane};
 use kangentic_ui_dialogs::new_task_dialog::{
-    LocalFile, NewTaskDialog, NewTaskDraft, NewTaskForm, NewTaskStart, NewTaskWorkflow, PastedFile,
-    PendingAttachment, branch_from, is_dirty, planned_task, projects_in_sidebar_order,
+    CloseForm, LocalFile, NewTaskDialog, NewTaskDraft, NewTaskForm, NewTaskStart, NewTaskWorkflow,
+    PastedFile, PendingAttachment, branch_from, is_dirty, planned_task, projects_in_sidebar_order,
+    use_close_form,
 };
 use kangentic_ui_dialogs::workflow_task_form::{
     WorkflowTaskInitial, run_settings_from, shows_planned_task_rows,
@@ -188,7 +190,7 @@ fn the_form_draws_what_the_original_draws() {
             rsx! {
                 NewTaskDialog {
                     swimlane_id: "lane",
-                    onclose: |()| {},
+                    onclose: use_close_form(|| {}),
                     workflow,
                     start,
                 }
@@ -330,19 +332,47 @@ fn the_toast_opens_the_task_in_the_project_it_was_made_in() {
     assert_eq!(app.asked(), [json!(["openTask", ["p", "new"]])]);
 }
 
+/// What `Opener` below is given: what it hands out, how often its form was closed, and whether it is there.
+#[derive(Clone, Default)]
+struct Opened {
+    close: Rc<RefCell<Option<CloseForm>>>,
+    closed: Rc<Cell<u32>>,
+    is_gone: Rc<Cell<bool>>,
+}
+
+/// Opens a form and closes it at once, so only `Opened` holds on to what closes it.
+#[component]
+fn Opener() -> Element {
+    let opened = use_context::<Opened>();
+    let closed = Rc::clone(&opened.closed);
+    let close = use_close_form(move || closed.set(closed.get() + 1));
+    opened.close.replace(Some(close));
+    VNode::empty()
+}
+
+/// The walk `task saved after close` of the example pages shows that the original does this.
 #[test]
-fn a_dialog_that_is_gone_is_not_closed_again() {
-    let queue = Queue::default();
-    let app = queue.app();
-    app.window.answer("tasks.create", created());
-    let form = form(&app, NewTaskDraft::default());
-    let (closed, onclose) = counter();
-    let end = form.ends_with();
-    drop(form.create(&branch_from(&run_settings_from(None)), "lane", onclose));
-    drop(end);
-    queue.run();
-    assert_eq!(closed.get(), 0);
-    assert_eq!(app.shown_toasts().len(), 1);
+fn a_form_is_closed_by_its_owner_for_as_long_as_that_is_there() {
+    let opened = Opened::default();
+    let mut page = VirtualDom::new(|| {
+        let opened = use_context::<Opened>();
+        rsx! {
+            if !opened.is_gone.get() {
+                Opener {}
+            }
+        }
+    });
+    page.insert_any_root_context(Box::new(opened.clone()));
+    page.rebuild_in_place();
+    let close = opened.close.take().unwrap();
+    close.call();
+    assert_eq!(opened.closed.get(), 1);
+
+    opened.is_gone.set(true);
+    page.mark_dirty(ScopeId::APP);
+    page.render_immediate(&mut NoOpMutations);
+    close.call();
+    assert_eq!(opened.closed.get(), 1);
 }
 
 fn local_file(row: &Value) -> LocalFile {

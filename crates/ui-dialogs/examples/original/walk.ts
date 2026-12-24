@@ -18,6 +18,8 @@ export type Step =
   | { type: string }
   /** On what has the focus, such as `Mod+s`. A key that is held down repeats. */
   | { key: string; repeats?: true }
+  /** One key right after the other, while what the first one started still moves. */
+  | { keys: string[] }
   | { focus: string }
   | { choose: [select: string, value: string] }
   | { paste: File[] }
@@ -30,14 +32,16 @@ export type Step =
 
 interface File { name: string; type: string; base64: string }
 
-/** By the name of the method in `window.electronAPI`. One with no answer waits for good. */
-export type Answers = Record<string, { ok: unknown } | { error: string }>;
+/** By the name of the method in `window.electronAPI`, `after` milliseconds. One with no answer waits for good. */
+export type Answers = Record<string, ({ ok: unknown } | { error: string }) & { after?: number }>;
 
 /** What the stores hold. */
 export interface State {
   project?: object | null; projects?: object[]; groups?: object[]; missingPathProject?: object | null; swimlanes?: object[]; boardProfiles?: object[]; tasks?: object[];
   agentList?: object[]; worktreesEnabled?: boolean; defaultBaseBranch?: string; permissionMode?: string; execution?: object; working?: boolean;
   hosts?: object[]; addProject?: 'closed' | 'chooser' | { hostId: string }; report?: object; openReport?: string | null; boardManagerOpen?: boolean;
+  /** The form of a new task, which a walk can open again. */
+  open?: boolean;
 }
 
 export interface Walk {
@@ -187,7 +191,21 @@ const press = (target: HTMLElement) => {
 
 const focused = () => (document.activeElement ?? document.body) as HTMLElement;
 
-const act = (stage: Stage, step: Step) => {
+const pressKey = (combo: string, repeat: boolean) => {
+  const names = combo.split('+');
+  const key = names.pop() ?? '';
+  const target = focused();
+  const goesOn = target.dispatchEvent(new KeyboardEvent('keydown', {
+    key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, bubbles: true, cancelable: true, repeat, ctrlKey: names.includes('Mod'), shiftKey: names.includes('Shift'),
+  }));
+  // What a browser does with a key nothing kept from it.
+  if (goesOn && key === 'Enter' && names.length === 0) {
+    if (target instanceof HTMLButtonElement) target.click();
+    else if (target instanceof HTMLInputElement) target.form?.querySelector<HTMLButtonElement>('button:not([type="button"])')?.click();
+  }
+};
+
+const act = async (stage: Stage, step: Step) => {
   if ('click' in step) {
     const target = find(step.click);
     press(target);
@@ -201,18 +219,11 @@ const act = (stage: Stage, step: Step) => {
     const kind = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
     Object.getOwnPropertyDescriptor(kind.prototype, 'value')?.set?.call(field, step.type);
     field.dispatchEvent(new InputEvent('input', { bubbles: true }));
-  } else if ('key' in step) {
-    const names = step.key.split('+');
-    const key = names.pop() ?? '';
-    const target = focused();
-    const goesOn = target.dispatchEvent(new KeyboardEvent('keydown', {
-      key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, bubbles: true, cancelable: true, repeat: step.repeats ?? false,
-      ctrlKey: names.includes('Mod'), shiftKey: names.includes('Shift'),
-    }));
-    // What a browser does with a key nothing kept from it.
-    if (goesOn && key === 'Enter' && names.length === 0) {
-      if (target instanceof HTMLButtonElement) target.click();
-      else if (target instanceof HTMLInputElement) target.form?.querySelector<HTMLButtonElement>('button:not([type="button"])')?.click();
+  } else if ('key' in step) pressKey(step.key, step.repeats ?? false);
+  else if ('keys' in step) {
+    for (const key of step.keys) {
+      pressKey(key, false);
+      await settle(20);
     }
   } else if ('focus' in step) find(step.focus).focus();
   else if ('choose' in step) {
@@ -309,7 +320,7 @@ export async function record(named = '') {
       stage.show(JSON.stringify(walk));
       await see(60);
       for (const step of walk.steps ?? []) {
-        act(stage, step);
+        await act(stage, step);
         await see('wait' in step ? step.wait : 60);
       }
     } catch (error) {
@@ -332,7 +343,7 @@ export async function pose(name: string, steps = Infinity) {
   stage.show(JSON.stringify(walk));
   await settle(60);
   for (const step of (walk.steps ?? []).slice(0, steps)) {
-    act(stage, step);
+    await act(stage, step);
     await settle('wait' in step ? step.wait : 60);
   }
   still();
