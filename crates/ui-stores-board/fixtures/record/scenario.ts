@@ -20,6 +20,7 @@ import * as arrivalFocus from '../../../../src/renderer/utils/terminal-arrival-f
 import { buildSessionByTaskId } from '../../../../src/renderer/stores/session-store/session-index';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
+import { useWorkflowStore } from '../../../../src/renderer/stores/workflow-store';
 import * as projectCache from '../../../../src/renderer/stores/project-cache';
 import * as taskSliceModule from '../../../../src/renderer/stores/board-store/task-slice';
 import * as archivedModule from '../../../../src/renderer/stores/board-store/archived-tasks-slice';
@@ -40,6 +41,10 @@ export interface Scenario {
   poppedOut?: [string, string];
   /** Answers that come at once. A call that is not here waits for an `answer` or a `fail` step. */
   replies?: Data;
+  /** The state of the workflow `w1`, which tasks with that `workflow_id` are in. */
+  workflow?: 'running' | 'paused';
+  /** The board has an icon the app does not hold yet. */
+  pendingIcons?: true;
   steps: Step[];
 }
 
@@ -47,7 +52,7 @@ export type Step =
   | { do: string; with?: unknown[] }
   /** `maybe` lets the step do nothing when no such call waits. */
   | { answer: string; value?: unknown; maybe?: true }
-  | { fail: string; message: string }
+  | { fail: string; message: string; maybe?: true }
   | { project: { id: string; path: string } | null }
   | { wait: number };
 
@@ -169,6 +174,10 @@ export async function play(actions: Actions, scenario: Scenario): Promise<unknow
   useToastStore.setState({
     addToast: ((input: { onOpen?: () => void }) => {
       const { onOpen, ...fields } = input;
+      if ((fields as { title?: string }).title === 'Workflow running') {
+        log.push(['refused', (fields as { message?: string }).message]);
+        return 'toast';
+      }
       log.push(['toast', { ...fields, ...(onOpen ? { opens: opened(onOpen) } : {}) }]);
       return 'toast';
     }) as never,
@@ -190,6 +199,10 @@ export async function play(actions: Actions, scenario: Scenario): Promise<unknow
     useSessionStore.setState({ setPendingOpenTaskId: held.sessions.setPendingOpenTaskId, requestHideCommandBar: held.sessions.requestHideCommandBar });
     return [projectId, taskId];
   };
+  useWorkflowStore.setState({
+    summaries: (scenario.workflow ? [{ workflow: { id: 'w1', title: 'The plan', state: scenario.workflow, color_slot: 1 }, boardTasks: {} }] : []) as never,
+    showLinks: () => Promise.resolve(),
+  });
   setRendererFailureSink((_error, tags) => { log.push(['report', tags.area, tags.op]); });
 
   useBoardStore.setState({ ...emptyBoard, ...(revive(scenario.board ?? {}) as Data) } as never);

@@ -31,7 +31,7 @@ pub struct CardRect {
 }
 
 /// A card on its way into Done: it left the board, and flies.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CompletingTask {
     pub task_id: String,
@@ -77,7 +77,7 @@ pub struct PendingDoneConfirm {
 }
 
 /// A move to To Do that asks first, because work would be lost.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingMoveConfirm {
     pub input: TaskMoveInput,

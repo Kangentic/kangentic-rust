@@ -87,16 +87,24 @@ impl<S: State> Store<S> {
         self.0.next_listener.set(id + 1);
         self.0.listeners.borrow_mut().push((id, Rc::new(listener)));
         let store: Weak<Inner<S>> = Rc::downgrade(&self.0);
-        Subscription(Some(Box::new(move || {
+        Subscription::new(move || {
             if let Some(store) = store.upgrade() {
                 store.listeners.borrow_mut().retain(|(known, _)| *known != id);
             }
-        })))
+        })
     }
 }
 
 /// Ends the subscription when it is dropped.
 pub struct Subscription(Option<Box<dyn FnOnce()>>);
+
+impl Subscription {
+    /// `end` runs once, when this is dropped.
+    #[must_use = "dropping it ends the subscription"]
+    pub fn new(end: impl FnOnce() + 'static) -> Self {
+        Self(Some(Box::new(end)))
+    }
+}
 
 impl Drop for Subscription {
     fn drop(&mut self) {

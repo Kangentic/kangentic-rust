@@ -6,8 +6,8 @@
 //! - **Every list, map and row is a [`Shared`]**, equal only to itself. A row that did not change stays the
 //!   same row when a fresh list arrives, so a card can compare its task without looking into it.
 //! - **A change that touches nothing else** is a function of the state, such as
-//!   [`board::BoardState::clear_lane_pins`]. The rest are functions of [`Sessions`] and of the board, and ask
-//!   the window for what they need through a trait, such as [`sessions::SessionWindow`].
+//!   [`board::BoardState::clear_lane_pins`]. The rest are functions of [`Sessions`] and [`Board`], and ask the
+//!   window for what they need through a trait: [`sessions::SessionWindow`] and [`board::BoardWindow`].
 //! - **An action that waits for the main process** gives back a [`Running`]. It has done everything up to its
 //!   first wait when the call returns, and goes on when nobody awaits it.
 //!
@@ -21,7 +21,7 @@ mod shared;
 mod store;
 pub mod window;
 
-pub use board::{BoardField, BoardState};
+pub use board::{Board, BoardField, BoardState};
 pub use flow::{Running, start};
 pub use sessions::{SessionField, SessionState, Sessions};
 pub use shared::{ById, Ids, Rows, Shared, rows};

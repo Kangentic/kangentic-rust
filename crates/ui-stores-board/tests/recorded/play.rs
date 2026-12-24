@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_port_fixtures::Case;
+use kangentic_ui_stores_board::board::{Board, BoardField, BoardState};
 use kangentic_ui_stores_board::sessions::set_sessions;
 use kangentic_ui_stores_board::window::{OpenProject, Window as _};
 use kangentic_ui_stores_board::{Rows, SessionField, SessionState, Sessions, State, Store};
@@ -113,6 +114,19 @@ fn start_sessions(start: &Value) -> SessionState {
     state
 }
 
+fn start_board(start: &Value) -> BoardState {
+    let mut state = BoardState::default();
+    fill!(state, members(start);
+        tasks "tasks",
+        swimlanes "swimlanes",
+        archived_tasks "archivedTasks",
+        archived_total_count "archivedTotalCount",
+        older_label_counts "olderLabelCounts",
+        hydrated "hydrated",
+    );
+    state
+}
+
 /// A list of rows as a recording shows it: a row the list had before is only its id.
 fn rows_since<T: Serialize>(now: &Rows<T>, before: &Rows<T>) -> Value {
     let known: HashSet<*const T> = before.iter().map(|row| std::ptr::from_ref::<T>(row)).collect();
@@ -147,6 +161,36 @@ fn session_changes(now: &SessionState, before: &SessionState) -> Map<String, Val
         .collect()
 }
 
+fn board_changes(now: &BoardState, before: &BoardState) -> Map<String, Value> {
+    let mut written = json!(now);
+    now.changes_since(before)
+        .into_iter()
+        .map(|field| {
+            let shown = match field {
+                BoardField::Tasks => rows_since(&now.tasks, &before.tasks),
+                BoardField::Swimlanes => rows_since(&now.swimlanes, &before.swimlanes),
+                BoardField::ArchivedTasks => rows_since(&now.archived_tasks, &before.archived_tasks),
+                _ => kind_first(shrink(written[field.as_str()].take())),
+            };
+            (field.as_str().to_owned(), shown)
+        })
+        .collect()
+}
+
+/// A question about Done says its kind first in the original. Nothing reads that order.
+fn kind_first(value: Value) -> Value {
+    match value {
+        Value::Array(items) => items.into_iter().map(kind_first).collect(),
+        Value::Object(mut members) => {
+            if let Some(kind) = members.shift_remove("kind") {
+                members.shift_insert(0, "kind".to_owned(), kind);
+            }
+            Value::Object(members)
+        }
+        other => other,
+    }
+}
+
 fn project(value: &Value) -> Option<OpenProject> {
     let text = |key: &str| Some(value.get(key)?.as_str()?.to_owned());
     Some(OpenProject {
@@ -157,6 +201,7 @@ fn project(value: &Value) -> Option<OpenProject> {
 
 /// The stores a scenario acts on.
 pub struct Stage {
+    pub board: Board,
     pub sessions: Sessions,
 }
 
@@ -171,24 +216,25 @@ pub fn play_all(cases: &[Case], act: impl Fn(&Stage, &str, &Arguments) -> Gave) 
 
 fn play(case: &Case, act: impl Fn(&Stage, &str, &Arguments) -> Gave) {
     let scenario: Value = case.argument(0);
-    let text_pair = |value: &Value| serde_json::from_value(value.clone()).ok();
     let session_store = Store::new(start_sessions(&scenario["sessions"]));
-    let window = Rc::new(FakeWindow::new(
-        session_store.clone(),
-        scenario["replies"].clone(),
-        text_pair(&scenario["poppedOut"]),
-    ));
+    let window = Rc::new(FakeWindow::new(session_store.clone(), &scenario));
     let first_project = json!({ "id": "project-1", "path": "/repo" });
     window
         .project
         .replace(project(scenario.get("project").unwrap_or(&first_project)));
     let stage = Stage {
+        board: Board::new(
+            Store::new(start_board(&scenario["board"])),
+            session_store.clone(),
+            window.clone(),
+        ),
         sessions: Sessions::new(session_store, window.clone()),
     };
 
     let settled: Rc<RefCell<Vec<Value>>> = Rc::default();
     let mut parts = Vec::new();
     for step in scenario["steps"].as_array().unwrap() {
+        let board_before = stage.board.get();
         let sessions_before = stage.sessions.get();
         if let Some(name) = step["do"].as_str() {
             let arguments = Arguments(step["with"].as_array().cloned().unwrap_or_default());
@@ -207,13 +253,18 @@ fn play(case: &Case, act: impl Fn(&Stage, &str, &Arguments) -> Gave) {
             window.project.replace(project(next));
         } else if let Some(milliseconds) = step["wait"].as_i64() {
             window.wait(milliseconds);
+        } else if step["answer"] == "bulk progress" {
+            window.tell_bulk_progress(&step["value"]);
         } else {
             let (name, outcome) = match step["answer"].as_str() {
                 Some(name) => (name, Ok(step.get("value").cloned().unwrap_or_default())),
                 None => {
                     let name = step["fail"].as_str().unwrap();
                     let message = step["message"].as_str().unwrap();
-                    let message = format!("Error invoking remote method '{name}': {message}");
+                    let message = match name {
+                        "projects.open" => message.to_owned(),
+                        _ => format!("Error invoking remote method '{name}': {message}"),
+                    };
                     (name, Err(message))
                 }
             };
@@ -230,6 +281,14 @@ fn play(case: &Case, act: impl Fn(&Stage, &str, &Arguments) -> Gave) {
         let log = window.log.take();
         if !log.is_empty() {
             part.insert("log".to_owned(), log.into());
+        }
+        let stale = window.stale.take();
+        if !stale.is_empty() {
+            part.insert("stale".to_owned(), stale.into());
+        }
+        let board = board_changes(&stage.board.get(), &board_before);
+        if !board.is_empty() {
+            part.insert("board".to_owned(), board.into());
         }
         let sessions = session_changes(&stage.sessions.get(), &sessions_before);
         if !sessions.is_empty() {

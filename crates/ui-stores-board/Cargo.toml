@@ -8,6 +8,24 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/stores/board-store/active-view-slice.ts",
+    "src/renderer/stores/board-store/archived-tasks-slice.ts",
+    "src/renderer/stores/board-store/automations-slice.ts",
+    "src/renderer/stores/board-store/board-config-slice.ts",
+    "src/renderer/stores/board-store/board-filter-slice.ts",
+    "src/renderer/stores/board-store/board-hydration-slice.ts",
+    "src/renderer/stores/board-store/board-manager-slice.ts",
+    "src/renderer/stores/board-store/completion-gate.ts",
+    "src/renderer/stores/board-store/current-project-id.ts",
+    "src/renderer/stores/board-store/done-drop-confirm-slice.ts",
+    "src/renderer/stores/board-store/lane-pin-slice.ts",
+    "src/renderer/stores/board-store/lane-pins.ts",
+    "src/renderer/stores/board-store/structural-sharing.ts",
+    "src/renderer/stores/board-store/swimlane-slice.ts",
+    "src/renderer/stores/board-store/task-completion-slice.ts",
+    "src/renderer/stores/board-store/task-move-confirm-slice.ts",
+    "src/renderer/stores/board-store/task-slice.ts",
+    "src/renderer/stores/board-store/types.ts",
     "src/renderer/stores/session-store/design-agent-session.ts",
     "src/renderer/stores/session-store/session-index.ts",
     "src/renderer/stores/session-store/shell-pane-slice.ts",
@@ -18,14 +36,20 @@ sources = [
 ]
 open = [
     { name = "ArtifactNotesDraft, EMPTY_NOTES_DRAFT, isNotesDraftEmpty, readNotesDraft", from = "src/renderer/components/artifacts/view/artifact-notes-model.ts" },
-    { name = "describeIpcError, ipcFailureToastFields, asSentence", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "runnableAutomationCounts, toDraft", from = "src/renderer/components/dialogs/board-manager/automation-drafts.ts" },
+    { name = "describeIpcError, ipcErrorWasReported, ipcFailureToastFields, asSentence", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "useConfigStore", from = "src/renderer/stores/config-store.ts" },
+    { name = "invalidateProject", from = "src/renderer/stores/project-cache.ts" },
     { name = "useProjectStore", from = "src/renderer/stores/project-store.ts" },
     { name = "useSessionStore", from = "src/renderer/stores/session-store.ts" },
     { name = "useToastStore", from = "src/renderer/stores/toast-store.ts" },
+    { name = "isWorkflowLockMessage", from = "src/renderer/utils/board-workflow.ts" },
+    { name = "ensureIcons", from = "src/renderer/utils/icon-registry.ts" },
     { name = "openTaskFromNotification", from = "src/renderer/utils/open-task-from-notification.ts" },
     { name = "RateLimitSnapshot", from = "src/renderer/utils/rate-limit-window.ts" },
     { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
     { name = "claimArrivalFocus", from = "src/renderer/utils/terminal-arrival-focus.ts" },
+    { name = "boardWorkflowNow, refuseRestoreIfLocked, refusedBoardMove, showWorkflowRefusal", from = "src/renderer/utils/workflow-refusal.ts" },
 ]
 
 [lints]
@@ -35,6 +59,7 @@ workspace = true
 # Already in the workspace through other libraries. For work that waits for two answers at once.
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }

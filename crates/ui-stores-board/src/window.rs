@@ -50,6 +50,17 @@ pub struct ToastTask {
     pub task_id: String,
 }
 
+impl ToastTask {
+    /// The task of a project, or nothing to open when no project was open.
+    #[must_use]
+    pub fn new(project_id: Option<String>, task_id: &str) -> Option<Self> {
+        project_id.map(|project_id| Self {
+            project_id,
+            task_id: task_id.to_owned(),
+        })
+    }
+}
+
 /// A toast that goes away by itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Toast {
