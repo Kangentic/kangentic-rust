@@ -9,21 +9,15 @@ use std::collections::HashMap;
 use kangentic_shared_domain::js::stringify_pretty;
 use kangentic_shared_types::{Number, TranscriptBlock, TranscriptEntry, TranscriptTurnUsage};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-use crate::js;
-
-type Record = Map<String, Value>;
+use crate::js::{self, Record, text_of};
 
 /// `OpenCodeRemoteMessageEntry`: a message and its parts, as OpenCode 1's server answers them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct OpenCodeRemoteMessageEntry {
     pub info: Record,
     pub parts: Vec<Value>,
-}
-
-fn text_of<'record>(record: &'record Record, name: &str) -> Option<&'record str> {
-    record.get(name).and_then(Value::as_str)
 }
 
 /// `openCodeV2MessageEntry(id, type, createdMs, data)`. `None` for a record that is no part of the conversation.
@@ -125,8 +119,8 @@ pub struct OpenCodeV2PartRow {
     pub data: String,
 }
 
-fn in_ordinal_order(rows: &mut [OpenCodeV2PartRow]) {
-    rows.sort_by(|left, right| left.ordinal.get().total_cmp(&right.ordinal.get()));
+fn by_ordinal(left: &OpenCodeV2PartRow, right: &OpenCodeV2PartRow) -> std::cmp::Ordering {
+    left.ordinal.get().total_cmp(&right.ordinal.get())
 }
 
 /// `foldOpenCodeV2Parts(type, data, partRows)`: an answer's own parts come before the ones still in its record.
@@ -135,11 +129,11 @@ pub fn fold_open_code_v2_parts(kind: &str, mut data: Record, part_rows: &[OpenCo
     if kind != "assistant" || part_rows.is_empty() {
         return data;
     }
-    let mut part_rows = part_rows.to_vec();
-    in_ordinal_order(&mut part_rows);
+    let mut part_rows: Vec<&OpenCodeV2PartRow> = part_rows.iter().collect();
+    part_rows.sort_by(|left, right| by_ordinal(left, right));
     let folded = part_rows.into_iter().filter_map(|row| {
         let mut part = parse_json_record(&row.data)?;
-        part.insert("type".to_owned(), row.kind.into());
+        part.insert("type".to_owned(), row.kind.as_str().into());
         Some(Value::Object(part))
     });
     let mut content: Vec<Value> = folded.collect();
@@ -160,7 +154,9 @@ pub fn group_open_code_v2_parts(rows: impl IntoIterator<Item = OpenCodeV2PartRow
     for row in rows {
         by_message.entry(row.message_id.clone()).or_default().push(row);
     }
-    by_message.values_mut().for_each(|group| in_ordinal_order(group));
+    by_message
+        .values_mut()
+        .for_each(|group| group.sort_by(by_ordinal));
     by_message
 }
 

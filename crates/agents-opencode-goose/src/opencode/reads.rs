@@ -221,9 +221,11 @@ impl OpenCodeAdapter {
                 return ParsedTranscript::default();
             };
             let messages = self.distros.export(&target, agent_session_id, cwd).await;
+            let now = self.now();
+            let entries = spawn_blocking(move || capped(map_open_code_remote_entries(&messages, now)));
             let program = target.linux_cli_path();
             return ParsedTranscript {
-                entries: capped(map_open_code_remote_entries(&messages, self.now())),
+                entries: entries.await.unwrap_or_default(),
                 source_path: Some(format!(
                     "{program} export {agent_session_id} (WSL: {})",
                     distro.distro
@@ -423,17 +425,19 @@ impl OpenCodeAdapter {
         let Some(agent_session_id) = full(agent_session_id.as_deref()) else {
             return Some(false);
         };
-        let sent_at = sent_at.unwrap_or_else(|| self.now());
         if let Some(stored) = cli_target.as_ref().and_then(Option::as_ref) {
             let target = place_from_stored(stored).as_ref().and_then(target_of_place);
             let (Some(target), Some(cwd)) = (target, full(cwd.as_deref())) else {
                 return Some(false);
             };
             let messages = self.distros.export(&target, agent_session_id, cwd).await;
+            // As in the original, a text without a time counts as sent once the export is here.
+            let sent_at = sent_at.unwrap_or_else(|| self.now());
             return Some(find_open_code_submitted_text_in_messages(
                 &messages, text, sent_at,
             ));
         }
+        let sent_at = sent_at.unwrap_or_else(|| self.now());
         let (store, database) = (Arc::clone(&self.store), self.database_path());
         let (agent_session_id, text) = (agent_session_id.to_owned(), text.clone());
         let found =

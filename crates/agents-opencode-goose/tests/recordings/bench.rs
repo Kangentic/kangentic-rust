@@ -1,6 +1,7 @@
 //! What an adapter is made from, with a disk, databases and programs only a test has.
 
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -126,7 +127,14 @@ impl WslTags for NoTags {
 
 /// Every path opens a new database that these statements made.
 #[derive(Default)]
-pub struct SqlDatabases(pub Mutex<Vec<String>>);
+pub struct SqlDatabases(pub Mutex<Vec<String>>, Mutex<Vec<String>>);
+
+impl SqlDatabases {
+    /// The databases that were opened to write to.
+    pub fn opened(&self) -> Vec<String> {
+        self.1.lock().unwrap().clone()
+    }
+}
 
 impl AgentDatabases for SqlDatabases {
     fn open_read_only(&self, _path: &str) -> rusqlite::Result<Connection> {
@@ -138,6 +146,7 @@ impl AgentDatabases for SqlDatabases {
     }
 
     fn open_writable(&self, path: &str) -> rusqlite::Result<Connection> {
+        self.1.lock().unwrap().push(path.to_owned());
         self.open_read_only(path)
     }
 }
@@ -147,6 +156,8 @@ impl AgentDatabases for SqlDatabases {
 pub struct Programs {
     /// What `wsl.exe` prints when the app asks a distro about itself.
     pub distro: Mutex<VecDeque<String>>,
+    /// `wsl.exe` fails each time.
+    pub no_distro: AtomicBool,
     pub answers: Mutex<VecDeque<Result<ExecOutput, ExecError>>>,
     pub asked: Mutex<Vec<HostExecRequest>>,
 }
@@ -180,6 +191,9 @@ impl Bench {
         })));
         let answers = Arc::clone(&programs);
         let run: WslExec = Arc::new(move |_, _: Duration| {
+            if answers.no_distro.load(Ordering::Relaxed) {
+                return Box::pin(async { Err(ExecError::Other("no such distro".to_owned())) });
+            }
             let Some(text) = answers.distro.lock().unwrap().pop_front() else {
                 unreachable!("a test asked a distro")
             };
@@ -245,6 +259,10 @@ impl Bench {
 }
 
 impl Programs {
+    pub fn have_no_distro(&self) {
+        self.no_distro.store(true, Ordering::Relaxed);
+    }
+
     /// A distro named Ubuntu on a network of its own, whose shell sets these variables too.
     pub fn have_a_distro(&self, variables: &str) {
         let shell = format!(

@@ -21,7 +21,8 @@ import {
   isOpenCodeV2, openCodeHasArchivedRun, openCodeHasServerFlag, openCodeMajorVersion, openCodeSpawnWiresV2, openCodeSupportsAutoApprove, openCodeTakesNewSessionId,
 } from '../../../../src/main/agent/adapters/opencode/version';
 import { resolvePluginScript } from '../../../../src/main/agent/shared/bridge-utils';
-import type { TranscriptEntry } from '../../../../src/shared/types';
+import { placeFromStored, targetOfPlace } from '../../../../src/main/agent/shared/cli-target';
+import type { StoredCliTarget, TranscriptEntry } from '../../../../src/shared/types';
 
 const ones = <Value>(values: Value[]): [Value][] => values.map((value) => [value]);
 const lines = (...records: unknown[]) => records.map((record) => (typeof record === 'string' ? record : JSON.stringify(record))).join('\n');
@@ -40,7 +41,7 @@ const tool = (name: unknown) => ({ type: 'tool_use', sessionID: SESSION, part: {
 const error = (value: unknown) => ({ type: 'error', sessionID: SESSION, error: value });
 const start = { type: 'step_start', sessionID: SESSION, part: { type: 'step-start' } };
 const answerLines = [start, text('I\'ll run it.'), text(''), text(5), { type: 'text' }, { type: 'text', part: null }, { type: 'text', part: 'x' }, tool('kangentic_search'), tool(''), tool(7), error('x'), {}, { type: 5 }, { sessionID: 7 }].map((record) => JSON.stringify(record))
-  .concat('', 'not json', '{bad', '[]', ' {"type":"text","part":{"text":"indented"}}', '{"sessionID":"\\ud83d"}', 'sessionID');
+  .concat('{"session\\u0049D":"ses_x"}', '', 'not json', '{bad', '[]', ' {"type":"text","part":{"text":"indented"}}', '{"sessionID":"\\ud83d"}', 'sessionID');
 const answers = [
   lines(start, text('I\'ll run the search now.'), tool('kangentic_search'), start, text('Found 12.\n\nSELECTED: none')), lines(text('one'), text(''), text('two \uFEFF')), '', 'not json\n{bad', lines(tool('x')),
   lines(text('part'), error({ name: 'APIError', data: { message: ' Rate limited ' } })), lines(error('first'), error({})), lines(error({ message: ' ' })), lines(error({ message: ' ', data: { message: 'from data' } })), lines(error(' ')), lines(error(null)),
@@ -82,6 +83,7 @@ const oddBlocks = [
   { type: 'text', text: ' \uFEFF ' }, { type: 'text', text: ' kept ' }, { type: 'text' }, { type: 'reasoning', text: 'Weigh.' }, { type: 'reasoning', text: '' }, { type: 'image' }, 'x', null, [],
   block({ status: 'completed', input: { b: 1, 2: 'x', 1: 'y' }, content: [{ type: 'text', text: 'first' }, { type: 'text', text: 'second' }, { type: 'image' }, 5] }), block({ status: 'error', input: null, error: { message: 'boom' }, output: 'not this' }),
   block({ status: 5, output: { deep: [1, 2.5, 1e21, 'é'], 10: null, 9: {} } }), block({ content: [], output: null }), block({ content: 'text', output: 0 }), block({ content: [{ type: 'text', text: '' }], output: 'x' }), block('x', { id: 5, name: 7 }), { type: 'tool' }, block({ error: { message: 5 }, output: [] }), block({ output: false }),
+  block({ content: [{ type: 'text', text: 'c' }], error: { message: 'e' } }),
 ];
 const odd: OpenCodeV2MessageRow[] = [
   row('u1', 'user', { text: ' hello ' }), row('u2', 'user', { text: '' }), row('u3', 'user', {}), row('u4', 'user', 'not json {'), row('u5', 'user', '[]'), row('u6', 'user', 'null'), row('s', 'synthetic', { text: 'reminder' }),
@@ -94,13 +96,13 @@ const remote = [
   { info: null, parts: [] }, { info: { id: 5, role: 'user' }, parts: [] }, { info: { id: 's', role: 'system' }, parts: [{ type: 'text', text: 'no' }] }, { info: { id: 'n', role: 'assistant' }, parts: [] }, { info: { id: 't', role: 'user', time: { created: '5' } }, parts: [{ type: 'text', text: 'now' }] },
 ] as unknown as OpenCodeRemoteMessageEntry[];
 
-const versions = [null, '', ' ', 'dev build', '2beta', '1beta', '0.9.0', '1', 'v1', '1.17', '1.17.11', '1.17.12', '1.18.0', '1.19.5', '2', 'V2', 'v2.', '2.0.0', '2.1.9', '2.2', '2.2.4', 'v2.2.5', '2.2.6', '2.2.5-beta.1', '2.3', '2.4.0', '3', '3.0.0', 'opencode v2.2.5', ' OpenCode\uFEFF 1.18.31\n', 'opencode2.2.5', 'update available\nopencode v9', '1.17.x', '2..5'];
+const versions = [null, '', ' ', 'dev build', '2beta', '1beta', '0.9.0', '1', 'v1', '1.16.20', '1.17', '1.17.11', '1.17.12', '1.18.0', '1.19.5', '2', 'V2', 'v2.', '2.0.0', '2.1.9', '2.2', '2.2.4', 'v2.2.5', '2.2.6', '2.2.5-beta.1', '2.3', '2.4.0', '3', '3.0.0', 'opencode v2.2.5', ' OpenCode\uFEFF 1.18.31\n', 'opencode2.2.5', 'update available\nopencode v9', '1.17.x', '2..5'];
 
-type Options = Omit<Partial<OpenCodeCommandOptions>, 'cliTarget'>;
-const launch = (options: Options) => {
+type Options = Omit<Partial<OpenCodeCommandOptions>, 'cliTarget'> & { stored?: StoredCliTarget };
+const launch = ({ stored, ...options }: Options) => {
   const builder = new OpenCodeCommandBuilder();
   const script = resolvePluginScript('opencode', 'kangentic-activity');
-  const whole = { taskId: 'task-1', permissionMode: 'default', ...options } as OpenCodeCommandOptions;
+  const whole = { taskId: 'task-1', permissionMode: 'default', ...options, cliTarget: stored && targetOfPlace(placeFromStored(stored)) } as OpenCodeCommandOptions;
   const answered = <Value>(run: () => Value) => { try { return run(); } catch (thrown) { return { error: (thrown as Error).message }; } };
   // With an events file the command also installs the plugin, and then the disk holds this checkout's path.
   const command = answered(() => builder.buildOpenCodeCommand({ ...whole, eventsOutputPath: undefined }));
@@ -117,13 +119,19 @@ const mcp = { mcpServerEnabled: true, mcpServerUrl: 'http://127.0.0.1:4100/mcp/p
 const MODES = ['plan', 'dontAsk', 'default', 'acceptEdits', 'auto', 'bypassPermissions', 'someRetiredMode'] as OpenCodeCommandOptions['permissionMode'][];
 const basic = { url: 'http://10.0.0.5:4096', auth: { kind: 'basic', username: 'open code', password: 'hunter 2' }, workingDirectory: '/srv/my project' };
 const targets = [basic, { ...basic, auth: { kind: 'none' }, workingDirectory: null }, { ...basic, auth: { kind: 'basic', username: 'u', password: '' }, workingDirectory: '' }, { ...basic, auth: { kind: 'bearer-env', envVarName: 'TOKEN' } }] as unknown as OpenCodeCommandOptions['executionTarget'][];
+const basicTarget = targets[0];
+const elsewhere: StoredCliTarget[] = [
+  { kind: 'wsl', distro: 'Ubuntu', homeLinux: '/home/dev', homeUnc: '\\\\wsl.localhost\\Ubuntu\\home\\dev', uncRoot: '\\\\wsl.localhost\\Ubuntu', linuxCliPath: '/home/dev/my bin/opencode' },
+  { kind: 'ssh', hostId: 'host-a', home: '/home/dev', shellName: 'bash', localHome: '/mirror', roots: [], linuxCliPath: 'opencode' },
+];
 const launches = (opencodePath: string): [Options][] => {
   const base = { opencodePath, cwd: '/projects/my-app', eventsOutputPath: '/sessions/s1/events.jsonl' };
   const cases: Options[] = ['1.17.11', '1.18.31', 'v2.1.0', 'v2.2.5', null].flatMap((cliVersion) => {
     const on = (options: Options): Options => ({ ...base, shell: 'bash', cliVersion, ...options });
     return [
       ...MODES.map((permissionMode) => on({ permissionMode, prompt: 'go', model: ' anthropic/claude-sonnet ', effort: 'high' })), on({ sessionId: 'ses_new', prompt: 'go', permissionMode: 'plan' }), on({ sessionId: 'ses_old', resume: true, prompt: 'dropped', model: 'p/m', permissionMode: 'bypassPermissions', ...mcp }),
-      on({ sessionId: '', resume: true, prompt: '', model: '  ' }), on({ ...mcp }), on({ ...mcp, mcpServerEnabled: undefined }), on({ ...mcp, mcpServerUrl: '' }), on({ ...mcp, mcpServerToken: undefined }), on({ eventsOutputPath: undefined }), on({ eventsOutputPath: '', ...mcp }),
+      on({ sessionId: '', resume: true, prompt: '', model: '  ' }), on({ resume: true, prompt: 'go', model: 'p/m', permissionMode: 'plan' }),
+      ...elsewhere.flatMap((stored) => [undefined, basicTarget].map((executionTarget) => on({ stored, executionTarget, sessionId: 'ses_x', prompt: 'go', eventsOutputPath: undefined }))), on({ ...mcp }), on({ ...mcp, mcpServerEnabled: undefined }), on({ ...mcp, mcpServerUrl: '' }), on({ ...mcp, mcpServerToken: undefined }), on({ eventsOutputPath: undefined }), on({ eventsOutputPath: '', ...mcp }),
       ...targets.flatMap((executionTarget) => [on({ executionTarget, permissionMode: 'bypassPermissions', prompt: 'go', model: 'p/m', ...mcp }), on({ executionTarget, permissionMode: 'plan', prompt: 'go', sessionId: 'ses_x' }), on({ executionTarget, sessionId: 'ses_x', resume: true, prompt: 'dropped' })]),
     ];
   });

@@ -14,7 +14,7 @@ use kangentic_shared_types::{
     AgentExecutionServer, AgentExecutionServerAuth, Number, RemoteServerStatus, ResolvedExecutionTarget,
     TranscriptBlock, TranscriptEntry,
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::remote::{
@@ -22,7 +22,7 @@ use super::remote::{
     open_code_auth_headers, open_code_server_major_version, open_code_v2_auth_headers, password_of,
     reachable, trim_trailing_slash,
 };
-use crate::js;
+use crate::js::{self, Record, text_of};
 use crate::spawn::full;
 
 const MESSAGE_PAGE_LIMIT: u32 = 100;
@@ -211,12 +211,6 @@ async fn messages_page(
         Value::Array(messages) => Some((messages, next)),
         _ => None,
     }
-}
-
-type Record = Map<String, Value>;
-
-fn text_of<'record>(record: &'record Record, name: &str) -> Option<&'record str> {
-    record.get(name).and_then(Value::as_str)
 }
 
 /// `mapOpenCodeV2Messages(messages)`. `now_ms` is the time of a message that has none.

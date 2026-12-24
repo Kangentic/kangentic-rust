@@ -10,7 +10,7 @@ use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agents_opencode_goose::opencode::*;
 use kangentic_port_fixtures::Case;
 use rusqlite::Connection;
-use rusqlite::types::Value as SqlValue;
+use rusqlite::types::ValueRef;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -307,9 +307,9 @@ fn rows_of(database: &Connection, table: &str) -> Vec<Vec<Value>> {
     let columns = statement.column_count();
     let rows = statement.query_map([], |row| {
         let cells = (0..columns).map(|column| {
-            Ok(match row.get(column)? {
-                SqlValue::Text(text) => json!(text),
-                SqlValue::Integer(number) => json!(number),
+            Ok(match row.get_ref(column)? {
+                ValueRef::Text(text) => json!(String::from_utf8_lossy(text)),
+                ValueRef::Integer(number) => json!(number),
                 _ => Value::Null,
             })
         });

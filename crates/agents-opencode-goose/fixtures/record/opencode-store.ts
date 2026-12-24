@@ -84,13 +84,19 @@ const v2Inline = [...V2, session2(S, null, 1000), ...v2Rows];
 /** The same database, used by OpenCode 1 and then 2, or the other way round. */
 const both = (newest1: number) => [...v1, ...V2, V2_PARTS, ...v2Rows, ...v2PartRows, message('msg_newest', newest1, { role: 'user' }), part('prt_newest', 'msg_newest', newest1, text('newest'))];
 
+/** Its order is neither the order of the ids nor of the times, and a call beside a message comes before one of the same id in a later message. */
+const v2Order = [
+  ...V2, V2_PARTS, session2(S, null, 1), message2('msg_z', 'user', 1, 9000, { text: 'first' }), message2('msg_b', 'assistant', 2, 100, { content: [text('second')] }), message2('msg_a', 'user', 2, 50, { text: 'tie' }),
+  message2('msg_c', 'assistant', 3, 60, { content: [tool2('call_same', 'shell', { output: 'x'.repeat(400) })] }), part2('msg_b', 0, 'tool', 100, tool2('call_same', 'shell', { output: 'x' }), 'call_same'),
+];
+
 const real = Object.values(rows245.sessions as Record<string, string>);
 type Table = 'session_v2' | 'session_message' | 'session_part';
 const realRows = (table: Table) => (rows245[table] as Record<string, unknown>[]).map((row) => insert(table, Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value !== null && typeof value === 'object' ? JSON.stringify(value) : value as SqlValue]))));
 const captured = [...V2, V2_PARTS, ...realRows('session_v2'), ...realRows('session_message'), ...realRows('session_part')];
 
 const stores: [string[], string][] = [
-  [v1, S], [v2, S], [v2Inline, S], [both(9999), S], [both(4000), S], [both(5000), S], [[...v1, ...V2], S], [[...V1, ...v2], S], [v1, 'missing'], [V1, S], [[], S],
+  [v1, S], [v2, S], [v2Inline, S], [v2Order, S], [both(9999), S], [both(4000), S], [both(5000), S], [[...v1, ...V2], S], [[...V1, ...v2], S], [v1, 'missing'], [V1, S], [[], S],
   [V1.slice(0, 2).concat(v1Rows.filter((row) => row.startsWith('INSERT INTO message'))), S], [['CREATE TABLE message (id TEXT)'], S], ...real.map((id): [string[], string] => [captured, id]),
 ];
 
@@ -125,14 +131,20 @@ const subagents2 = (withParts: boolean) => [
 ];
 const chain = [...V1, session(S, null, 0), ...Array.from({ length: 10 }, (_, index) => [session(`c${index + 1}`, index === 0 ? S : `c${index}`, index + 1), message(`m${index + 1}`, 100 + index, { role: 'assistant', tokens: tokens(1, 1) }, `c${index + 1}`)]).flat()];
 const circle = [...V1, session(S, 'child', 0), session('child', S, 1), message('m', 1, { role: 'assistant', tokens: tokens(1, 1) }, 'child')];
+const siblings = [
+  ...V1, session(S, null, 0), session('zz', S, 10), session('aa', S, 20), message('m_zz', 11, { role: 'assistant', tokens: tokens(1, 1) }, 'zz'), message('m_aa', 21, { role: 'assistant', tokens: tokens(2, 2) }, 'aa'),
+  message('m_root', 5, { role: 'assistant' }), part('p_1', 'm_root', 6, spawned('call_first', 'explore', 'zz')), part('p_2', 'm_root', 7, spawned('call_retry', 'general', 'zz')),
+];
+const inBothTables = [...V1, ...V2, session(S, null, 0), session('dup', S, 1), session2('dup', S, 1), message('m_dup', 2, { role: 'assistant', tokens: tokens(1, 1) }, 'dup')];
 const families: [string[], string][] = [
+  [siblings, S], [inBothTables, S],
   [subagents1, S], [subagents1, 'child'], [subagents1, 'alone'], [subagents2(true), S], [subagents2(false), S], [chain, S], [circle, S], [[], S], [['CREATE TABLE session (id TEXT)'], S], [[...subagents1, ...V2, session2('v2_child', S, 1), message2('m_v2', 'assistant', 1, 1, { tokens: tokens(6, 6) }, 'v2_child')], S],
   [[...V1, session(S, null, 0), session('child', S, 1), message('m', 1, { role: 'assistant', tokens: tokens(1, 1) }, 'child'), part('p', 'm', 1, '{bad', 'child')], S], ...real.map((id): [string[], string] => [captured, id]),
 ];
 
 const AT = Date.parse('2026-12-24T03:00:00.000Z');
 const sessionTable = 'CREATE TABLE session (id TEXT, directory TEXT, time_created INTEGER)';
-const plain = (id: string, at: number, directory = '/repo') => insert('session', { id, directory, time_created: AT + at });
+const plain = (id: string, at: number, directory: string | null = '/repo') => insert('session', { id, directory, time_created: AT + at });
 type Capture = { sql: string[]; cwd?: string; maxAttempts?: number; stopAfter?: number; later?: [number, string][] };
 const captures: Capture[] = [
   { sql: [sessionTable, plain('found', 100)] }, { sql: [sessionTable, plain('old', -5001), plain('early', -5000)] }, { sql: [sessionTable, plain('late', 30_001)], maxAttempts: 2 }, { sql: [sessionTable, plain('last', 30_000)] },
@@ -140,6 +152,7 @@ const captures: Capture[] = [
   { sql: [...V1, session('child', 'root', AT + 5), session('root', null, AT + 1)] }, { sql: [...V1, ...V2, session('one', null, AT + 5), session2('two', null, AT + 5)] }, { sql: [...V1, ...V2, session('one', null, AT + 6), session2('two', null, AT + 5)] },
   { sql: ['CREATE TABLE session_v2 (id TEXT)', sessionTable, plain('beside', 1)] },
   { sql: [sessionTable], later: [[700, plain('soon', 700)]] }, { sql: [sessionTable], later: [[19_500, plain('slow', 19_500)]] }, { sql: [sessionTable], later: [[29_900, plain('edge', 29_900)]] }, { sql: [sessionTable], later: [[31_500, plain('row_late', 29_000)]] }, { sql: [sessionTable], later: [[32_100, plain('too_late', 29_000)]] },
+  { sql: [sessionTable, plain('older', 1, null), plain('newer', 100.5)] }, { sql: [sessionTable, plain('older', 1), plain('newer', 100, null)], maxAttempts: 1 },
   { sql: [sessionTable] }, { sql: [sessionTable], stopAfter: 3 }, { sql: [], maxAttempts: 2 }, { sql: [], maxAttempts: 2, later: [[400, sessionTable], [450, plain('made', 450)]] },
 ];
 
@@ -154,13 +167,14 @@ const evidence: Evidence[] = [
   [[sessionTable, plain('a', 0)], '/repo', null, []], [[sessionTable, plain('a', 0)], '/repo', AT, []], [[sessionTable, plain('a', -1000)], '/repo', AT, []], [[sessionTable, plain('a', -1001)], '/repo', AT, []], [[sessionTable, plain('a', 9_000_000)], '/repo/', AT, []],
   [[sessionTable, plain('a', 0)], '/repo', AT, ['a']], [[sessionTable, plain('a', 0), plain('b', 1)], '/repo', AT, ['a']], [[sessionTable, plain('a', 0, '/other')], '/repo', AT, []], [[sessionTable], '/repo', AT, []], [[], '/repo', AT, []],
   [[...V1, session('child', 'root', AT)], '/repo', AT, []], [['CREATE TABLE session_v2 (id TEXT)', sessionTable], '/repo', AT, []], [['CREATE TABLE session_v2 (id TEXT)', sessionTable, plain('a', 0)], '/repo', AT, []], [['CREATE TABLE session (id TEXT)'], '/repo', AT, []],
+  [[sessionTable, plain('nowhere', 1, null), plain('a', 100)], '/repo', AT, []], [[sessionTable, plain('nowhere', 100, null), plain('a', 1.5)], '/repo', AT, ['nowhere']],
 ];
 
 const presence: [string[], string][] = [[V1, 'a'], [[], 'a'], [[...V1, session('a', null, 1)], 'a'], [[...V1, session('b', null, 1)], 'a'], [[...V1, ...V2, session2('a', null, 1)], 'a'], [[...V1, ...V2, session('a', null, 1), session2('b', null, 1)], 'a'], [['CREATE TABLE session (name TEXT)'], 'a'], [['CREATE TABLE session_v2 (name TEXT)', ...V1, session('a', null, 1)], 'a']];
 
 const relocated = (old: string, separator: string) => {
   const inside = [old, '.kangentic', 'worktrees', 'feat-x'].join(separator);
-  const values = [old, inside, `${old}2`, old.replaceAll('\\', '/'), inside.replaceAll('\\', '/'), old.toUpperCase(), '', 'relative', '/elsewhere', `${old}${separator}`];
+  const values = [old, inside, `${old}2`, old.replaceAll('\\', '/'), inside.replaceAll('\\', '/'), old.toUpperCase(), '', 'relative', '/elsewhere', `${old}${separator}`, `${old}/sub\\deeper`];
   const table = (name: string, columns: string[], unique = '') => [`CREATE TABLE ${name} (id TEXT PRIMARY KEY, ${columns.map((column) => `${column} TEXT${unique}`).join(', ')})`, ...values.map((value, index) => insert(name, { id: `${name}${index}`, ...Object.fromEntries(columns.map((column) => [column, value])) }))];
   return { values, all: [...table('session', ['directory', 'path']), ...table('session_v2', ['directory', 'path']), ...table('project', ['worktree']), ...table('project_directory', ['directory']), ...table('worktree', ['directory']), ...table('unrelated', ['directory'])], some: [...table('session', ['directory']), insert('session', { id: 'null', directory: null }), ...table('project', ['name'])] };
 };
@@ -177,7 +191,8 @@ async function relocate(db: string, sql: string[], from: string, to: string) {
 const moves = (old: string, next: string, separator: string): [string[], string, string][] => {
   const { all, some } = relocated(old, separator);
   const taken = ['CREATE TABLE worktree (id TEXT PRIMARY KEY, directory TEXT UNIQUE)', insert('worktree', { id: 'a', directory: old }), insert('worktree', { id: 'b', directory: next }), insert('worktree', { id: 'c', directory: `${old}${separator}sub` })];
-  return [[all, old, next], [some, old, next], [taken, old, next], [[], old, next], [all, old, old], [some, `${old}${separator}`, next], [['CREATE TABLE session (id TEXT, directory)', insert('session', { id: 'a', directory: old }), insert('session', { id: 'b', directory: 5 })], old, next]];
+  return [[all, old, next], [some, old, next], [taken, old, next], [[], old, next], [all, old, old], [some, `${old}${separator}`, next],
+    [['CREATE TABLE session (id TEXT, directory TEXT)', insert('session', { id: 'a', directory: old }), "INSERT INTO session VALUES ('b', CAST(X'2F656C73652FFF' AS TEXT))"], old, next], [['CREATE TABLE session (id TEXT, directory)', insert('session', { id: 'a', directory: old }), insert('session', { id: 'b', directory: 5 })], old, next]];
 };
 
 export default {
@@ -198,7 +213,7 @@ export default {
   'opencode-windows': {
     files,
     call: (sql: string[], id: string, spans: [number, number][]) => withStore(sql, () => spans.map(([start, size]) => { const read = readOpenCodeTranscriptWindowAtPath(DB, id, start, size); return { ...read, entries: shown(read.entries) }; })),
-    inputs: [[v1, S], [v2, S], [v1, 'missing'], [[], S]].map(([sql, id]) => [sql, id, [0, 1, 60, 700, 99_999].flatMap((start) => [0, 1, 600, 1_000_000].map((size) => [start, size]))]) as [string[], string, [number, number][]][],
+    inputs: [[v1, S], [v2, S], [v2Order, S], [v1, 'missing'], [[], S]].map(([sql, id]) => [sql, id, [0, 1, 60, 700, 99_999].flatMap((start) => [0, 1, 600, 1_000_000].map((size) => [start, size]))]) as [string[], string, [number, number][]][],
   },
   'opencode-pages': {
     files,
@@ -206,7 +221,7 @@ export default {
       const read = readOpenCodeTranscriptPage(DB, id, request);
       return read.status === 'ok' ? { ...read, page: { ...read.page, entries: shown(read.page.entries) } } : read;
     })),
-    inputs: [[v1, S, pages], [v2, S, pages], [v1, 'missing', pages.slice(0, 1)], [[], S, pages.slice(0, 1)], [['CREATE TABLE message (id TEXT)'], S, pages.slice(0, 1)],
+    inputs: [[v1, S, pages], [v2, S, pages], [v2Order, S, pages], [v1, 'missing', pages.slice(0, 1)], [[], S, pages.slice(0, 1)], [['CREATE TABLE message (id TEXT)'], S, pages.slice(0, 1)],
       [oddId, S, ['o:1:msg%3A%20a%2F%25%C3%A9', 'o:2:msg_b'].flatMap((cursor) => ['before', 'after'].map((direction) => ({ direction, cursor, maxBytes: 1 })))]] as [string[], string, PageRequest[]][],
   },
   'opencode-usage': { files, call: (sql: string[], id: string) => withStore(sql, () => readOpenCodeTranscriptUsageAtPath(DB, id)), inputs: stores },

@@ -10,36 +10,15 @@ use kangentic_agent_common::agent::bridge_utils::resolve_plugin_script;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;
-use kangentic_shared_types::{EventType, SessionIdHookLoadEvidence};
+use kangentic_shared_types::SessionIdHookLoadEvidence;
 
 use crate::js;
 use crate::spawn::PluginFolders;
 
-/// A plugin that stays JavaScript, because OpenCode loads it.
-#[derive(Debug, Clone, Copy)]
-pub struct PluginFile {
-    /// The file is `<name>.mjs`, and an installed app has it in `plugins/opencode` beside its program.
-    pub name: &'static str,
-    pub contents: &'static str,
-}
-
-pub const OPENCODE_1_PLUGIN: PluginFile = PluginFile {
-    name: "kangentic-activity",
-    contents: include_str!("../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity.mjs"),
-};
-pub const OPENCODE_2_PLUGIN: PluginFile = PluginFile {
-    name: "kangentic-activity-v2",
-    contents: include_str!("../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity-v2.mjs"),
-};
-
-/// `OPENCODE_HOOK_EVENTS`: what OpenCode 1's plugin hears, and the event it writes for it.
-pub const OPENCODE_HOOK_EVENTS: [(&str, EventType); 5] = [
-    ("event:session.created", EventType::SessionStart),
-    ("event:session.idle", EventType::Idle),
-    ("event:session.error", EventType::Idle),
-    ("tool.execute.before", EventType::ToolStart),
-    ("tool.execute.after", EventType::ToolEnd),
-];
+/// The plugins stay JavaScript, because OpenCode loads them. The file is `<name>.mjs`, and an installed app has it in
+/// `plugins/opencode` beside its program.
+pub const OPENCODE_1_PLUGIN: &str = "kangentic-activity";
+pub const OPENCODE_2_PLUGIN: &str = "kangentic-activity-v2";
 
 const PLUGIN_FILENAME: &str = "kangentic-activity.js";
 /// OpenCode never loaded a file of this name. Earlier builds of the app wrote it.
@@ -110,7 +89,7 @@ pub fn packaged_plugin_script(
         &folders.program,
         &folders.working,
         "opencode",
-        plugin.name,
+        plugin,
     );
     if files.exists(&script) {
         return Some(script);

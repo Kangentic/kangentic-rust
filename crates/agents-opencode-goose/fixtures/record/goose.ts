@@ -116,7 +116,7 @@ const exportsOf = (document: unknown) => JSON.stringify(document);
 const small = { conversation: [{ role: 'user', content: [text('hi')], created: 5 }, 'x', { role: 7 }, { role: 'assistant', content: [text('yes'), call('a', 'shell', { n: 1.5 })], created: 'no', metadata: { userVisible: true } }, { role: 'user', created: 6 }, { role: 'assistant', content: [text('hidden')], metadata: { userVisible: false } }, { role: 'user', content: [result('a', 'done')], created: 7, metadata: 'text' }] };
 const exported = ['', 'not json', '[]', 'null', '{"id":"20261105_1"}', '{"conversation":{}}', '{"conversation":[]}', exportsOf(realExport), exportsOf(small),
   exportsOf({ ...small, model_config: { model_name: '' }, usage: { input_tokens: 4, output_tokens: 'x' } }), exportsOf({ ...small, model_config: { model_name: 'm' }, accumulated_usage: { input_tokens: null, output_tokens: 8 }, usage: { input_tokens: 3 } }),
-  exportsOf({ ...small, model_config: 'x', accumulated_usage: [1] })];
+  exportsOf({ ...small, model_config: 'x', accumulated_usage: [1] }), exportsOf({ conversation: [[], { role: 'user' }], model_config: { model_name: 7 } })];
 
 const environments: [Record<string, string>, NodeJS.Platform, string][] = [
   [{ GOOSE_PATH_ROOT: '/opt/goose' }, 'linux', '/home/dev'], [{ GOOSE_PATH_ROOT: ' /opt/goose ' }, 'darwin', '/Users/dev'], [{ GOOSE_PATH_ROOT: 'relative' }, 'linux', '/home/dev'], [{ GOOSE_PATH_ROOT: ' ' }, 'linux', '/home/dev'],
@@ -192,7 +192,7 @@ export default {
         return { rows: parsed.rows.map(({ id, role, created_timestamp }) => [id, role, created_timestamp]), model: parsed.model, usage: parsed.usage, entries: entriesInOrder(gooseExportEntries(parsed)), counts: gooseExportToolCounts(parsed, since, until), tokens: gooseExportToolResultTokens(parsed, since, until) };
       } finally { setParseWindowBytesForTests(); }
     },
-    inputs: exported.flatMap((document) => [[document, 100_000, null, null], [document, 400, 6000, null]]) as [string, number, number | null, number | null][],
+    inputs: exported.flatMap((document) => [[document, 100_000, null, null], [document, 400, 6000, null], [document, 100_000, null, 6000]]) as [string, number, number | null, number | null][],
   },
   'goose-program-status': {
     now: '2026-12-24T03:00:00.000Z',

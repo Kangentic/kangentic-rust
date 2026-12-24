@@ -15,6 +15,7 @@
     {"input":["{}"],"output":[[],null]},
     {"input":["{\"type\":5}"],"output":[[],null]},
     {"input":["{\"sessionID\":7}"],"output":[[],null]},
+    {"input":["{\"session\\u0049D\":\"ses_x\"}"],"output":[[],null]},
     {"input":[""],"output":[[],null]},
     {"input":["not json"],"output":[[],null]},
     {"input":["{bad"],"output":[[],null]},

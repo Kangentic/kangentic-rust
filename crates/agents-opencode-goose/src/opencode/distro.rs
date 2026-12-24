@@ -267,6 +267,9 @@ impl DistroSessions {
         };
         let args = distro_session_export_args(session_id, is_version_2);
         let printed = self.output(target, &args, cwd, (EXPORT_TIMEOUT, EXPORT_MAX_BUFFER));
-        parse_open_code_export(&printed.await.unwrap_or_default())
+        let printed = printed.await.unwrap_or_default();
+        // A long conversation takes a while to parse.
+        let parsed = tokio::task::spawn_blocking(move || parse_open_code_export(&printed));
+        parsed.await.unwrap_or_default()
     }
 }

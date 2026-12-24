@@ -73,14 +73,22 @@ pub(crate) fn file_url(path: &str, platform: Platform) -> String {
     format!("file://{server}{root}{}", escaped.collect::<String>())
 }
 
+/// An object of read JSON.
+pub(crate) type Record = Map<String, Value>;
+
+/// A member that is a text.
+pub(crate) fn text_of<'record>(record: &'record Record, name: &str) -> Option<&'record str> {
+    record.get(name).and_then(Value::as_str)
+}
+
 /// A text that is not empty.
 pub(crate) fn full_text(value: Option<&Value>) -> Option<&str> {
     value.and_then(Value::as_str).filter(|text| !text.is_empty())
 }
 
 /// A member that is an object, or an empty one: `isRecord(value) ? value : {}`.
-pub(crate) fn record<'value>(members: &'value Map<String, Value>, name: &str) -> &'value Map<String, Value> {
-    static EMPTY: LazyLock<Map<String, Value>> = LazyLock::new(Map::new);
+pub(crate) fn record<'value>(members: &'value Record, name: &str) -> &'value Record {
+    static EMPTY: LazyLock<Record> = LazyLock::new(Record::new);
     members.get(name).and_then(Value::as_object).unwrap_or(&EMPTY)
 }
 

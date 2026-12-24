@@ -10,6 +10,7 @@
     {"input":["0.9.0"],"output":[0,false,false,false,false,false,false]},
     {"input":["1"],"output":[1,false,false,false,false,false,false]},
     {"input":["v1"],"output":[1,false,false,false,false,false,false]},
+    {"input":["1.16.20"],"output":[1,false,false,false,false,false,false]},
     {"input":["1.17"],"output":[1,false,false,false,false,false,false]},
     {"input":["1.17.11"],"output":[1,false,false,false,false,false,false]},
     {"input":["1.17.12"],"output":[1,false,false,true,false,false,false]},

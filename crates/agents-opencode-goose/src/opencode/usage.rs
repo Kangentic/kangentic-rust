@@ -133,8 +133,8 @@ fn v1_tool_calls(
     Ok(calls.into_iter().flatten().collect())
 }
 
-/// The length of what [`tool_result_text`] reads, for a part. `SQLite` counts characters where the original counts
-/// UTF-16 units for a call that is inside its message.
+/// The length of what [`tool_result_text`] reads, for a part. As in the original, `SQLite` counts an emoji here as one
+/// character, and a call inside its message counts it as two.
 const PART_RESULT_CHARACTERS: &str = "CASE
   WHEN json_type(part.data, '$.state.output') = 'text' THEN length(json_extract(part.data, '$.state.output'))
   WHEN json_type(part.data, '$.state.content') = 'array' THEN (

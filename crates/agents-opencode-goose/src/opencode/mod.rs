@@ -60,8 +60,7 @@ pub use messages::{
 };
 pub use plugin::{
     LOAD_MARKER_CLOCK_SLACK_MS, LOAD_MARKER_DISTRO_CLOCK_SLACK_MS, OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN,
-    OPENCODE_HOOK_EVENTS, PluginFile, build_hooks, packaged_plugin_script, read_plugin_load_evidence,
-    remove_hooks, remove_leftover_plugin,
+    build_hooks, packaged_plugin_script, read_plugin_load_evidence, remove_hooks, remove_leftover_plugin,
 };
 pub use reads::{OpenCodeParsedWindow, OpenCodeTranscriptInput};
 pub use relocation::migrate_open_code_project_data;

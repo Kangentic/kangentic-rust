@@ -9,7 +9,7 @@ use kangentic_shared_types::{
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::js;
+use crate::js::{self, text_of};
 use crate::store::{TimeWindow, tool_stat};
 
 const MILLISECOND_TIMESTAMP_THRESHOLD: f64 = 10_000_000_000.0;
@@ -51,10 +51,6 @@ fn content_blocks(content_json: &str) -> Vec<Map<String, Value>> {
         _ => None,
     });
     records.collect()
-}
-
-fn text_of<'block>(block: &'block Map<String, Value>, name: &str) -> Option<&'block str> {
-    block.get(name).and_then(Value::as_str)
 }
 
 fn tool_name(block: &Map<String, Value>) -> &str {

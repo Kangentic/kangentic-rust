@@ -131,7 +131,7 @@ export default {
     call: (messages: OpenCodeRemoteMessageEntry[], starts: number[]) => starts.map((start) => { const part = openCodeExportFrom(messages, start); return [part.messages.length, part.firstPosition, part.totalPosition]; }),
     inputs: [[conversation, [0, 1, 104, 105, 500, 99_999]], [[], [0, 5]]] as [OpenCodeRemoteMessageEntry[], number[]][],
   },
-  'opencode-server-versions': { call: openCodeMajorVersion, inputs: ones(['', '1', '1.', 'v2.0', ' V12.3 ', 'opencode 2.1', 'x1.2', '2.x', '١.٢', '99999999999999999999.1'].slice(0, 9)) },
+  'opencode-server-versions': { call: openCodeMajorVersion, inputs: ones(['', '1', '1.', 'v2.0', ' V12.3 ', 'opencode 2.1', 'x1.2', '2.x', '١.٢']) },
   'opencode-auth-headers': { call: (auth: AgentExecutionServerAuth) => [authHeaders(auth), openCodeV2AuthHeaders(auth)], inputs: ones(auths) },
   'opencode-server-urls': { call: trimTrailingSlash, inputs: ones(['', '/', 'http://a', 'http://a/', 'http://a//']) },
   'opencode-v2-server-messages': { now: '2026-12-24T03:00:00.000Z', call: (messages: OpenCodeV2Message[]) => withInputs(mapOpenCodeV2Messages(messages)), inputs: ones(messages2) },

@@ -241,12 +241,17 @@ impl GooseStore {
             database
                 .and_then(|database| read(&database))
                 .unwrap_or_else(|error| {
-                    if self.logged.is_new(format!("{db_path}\n{error}")) {
-                        tracing::warn!("[goose] Session database read failed: {error}");
-                    }
+                    self.log_failure(db_path, &error.to_string());
                     fallback
                 })
         })
+    }
+
+    /// Says each failure of a database once.
+    fn log_failure(&self, db_path: &str, message: &str) {
+        if self.logged.is_new(format!("{db_path}\n{message}")) {
+            tracing::warn!("[goose] Session database read failed: {message}");
+        }
     }
 
     /// `readGooseSession(dbPath, sessionName)`
@@ -265,7 +270,11 @@ impl GooseStore {
             let data = statement.query_row([session_name], |row| text_column(row, "extension_data"));
             Ok(data.optional()?.flatten())
         });
-        parse_saved_extensions(&extension_data?)
+        let extension_data = extension_data?;
+        if js::parse_json(&extension_data).is_none() {
+            self.log_failure(db_path, "the extensions of the session are not JSON");
+        }
+        parse_saved_extensions(&extension_data)
     }
 
     /// `gooseDatabaseStamp(dbPath)`

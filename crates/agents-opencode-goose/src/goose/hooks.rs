@@ -159,11 +159,8 @@ fn try_write(
     directory: &str,
     transport: Option<GooseHookTransport<'_>>,
 ) -> Result<(), GooseHookError> {
-    let hooks = match transport {
-        None => build_goose_hooks(|event, directives| {
-            let events_path = format!("env:{GOOSE_EVENTS_PATH_ENV}");
-            Ok(hook.event_command(GOOSE_HOOK_SHELL, &events_path, event.as_str(), directives)?)
-        })?,
+    let distro_hook = match transport {
+        None => None,
         Some(GooseHookTransport {
             place,
             session_directory,
@@ -171,15 +168,7 @@ fn try_write(
             // The hooks run the folder's copy, because the folder's sessions share one hooks file.
             let mut paths = prepare_wsl_hook_transport(files, session_directory, platform)?;
             paths.script = copy_wsl_hook_script_into(files, directory, GOOSE_WSL_HOOK_COPY_NAME, platform)?;
-            build_goose_hooks(|event, directives| {
-                Ok(wsl_hook_event_command(
-                    &paths,
-                    place,
-                    event.as_str(),
-                    directives,
-                    platform,
-                ))
-            })?
+            Some((paths, place))
         }
     };
     let manifest = PluginManifest {
@@ -194,6 +183,16 @@ fn try_write(
         &platform.join(&[&plugin, "plugin.json"]),
         serde_json::to_string_pretty(&manifest)?.as_bytes(),
     )?;
+    let hooks = build_goose_hooks(|event, directives| match &distro_hook {
+        None => {
+            let events_path = format!("env:{GOOSE_EVENTS_PATH_ENV}");
+            Ok(hook.event_command(GOOSE_HOOK_SHELL, &events_path, event.as_str(), directives)?)
+        }
+        Some((paths, place)) => {
+            let event = event.as_str();
+            Ok(wsl_hook_event_command(paths, place, event, directives, platform))
+        }
+    })?;
     files.write(
         &platform.join(&[&hooks_directory, "hooks.json"]),
         serde_json::to_string_pretty(&hooks)?.as_bytes(),

@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 use kangentic_agent_common::files::Files;
 use kangentic_shared_domain::js::stringify;
 use kangentic_shared_types::{Number, TranscriptToolCounts, TranscriptUsage};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::distro::parse_open_code_export;
 use super::messages::OpenCodeRemoteMessageEntry;
@@ -30,6 +30,18 @@ pub struct OpenCodeExportPart<'messages> {
     pub total_position: u64,
 }
 
+/// `JSON.stringify({ info, parts }).length`, without a copy of the message.
+fn json_length(info: &js::Record, parts: &[Value]) -> u64 {
+    let length = |value: &Value| js::length(&stringify(value)) as u64;
+    let commas = |count: usize| count.saturating_sub(1) as u64;
+    let members = info
+        .iter()
+        .map(|(name, value)| length(&Value::from(name.as_str())) + 1 + length(value));
+    let parts_length = commas(parts.len()) + parts.iter().map(length).sum::<u64>();
+    let empty = r#"{"info":{},"parts":[]}"#.len() as u64;
+    empty + commas(info.len()) + members.sum::<u64>() + parts_length
+}
+
 /// `openCodeExportFrom(messages, startPosition)`
 #[must_use]
 pub fn open_code_export_from(
@@ -42,8 +54,7 @@ pub fn open_code_export_from(
         if first.is_none() && position >= start_position {
             first = Some((index, position));
         }
-        let message = json!({ "info": info, "parts": parts });
-        position += js::length(&stringify(&message)) as u64;
+        position += json_length(info, parts);
     }
     let (index, first_position) = first.unwrap_or((messages.len(), start_position));
     OpenCodeExportPart {

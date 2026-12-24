@@ -94,6 +94,9 @@ pub fn extract_open_code_answer(stdout: &str) -> Result<String, OpenCodeRunFailu
 /// `openCodeSessionId(line)`: the conversation every record of a run names.
 #[must_use]
 pub fn open_code_session_id(line: &str) -> Option<String> {
+    if !line.contains("sessionID") {
+        return None;
+    }
     let record = parse(line)?;
     let session_id = record.get("sessionID")?.as_str()?;
     Some(session_id.to_owned())

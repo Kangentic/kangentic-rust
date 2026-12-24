@@ -5,8 +5,10 @@ use std::collections::HashSet;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::paths::{replace_path_prefix, to_forward_slash};
 use kangentic_database::write_transaction;
-use rusqlite::Connection;
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection, Row};
 
+use super::history::columns_of;
 use crate::store::StoreAccess;
 
 const PATH_COLUMNS: [(&str, &str); 7] = [
@@ -49,6 +51,15 @@ pub fn migrate_open_code_project_data(
     }
 }
 
+/// A path as JavaScript gets it, with U+FFFD for what is no UTF-8. Anything but a text fails, and then no path moves,
+/// as in the original.
+fn path_of(row: &Row<'_>) -> rusqlite::Result<String> {
+    match row.get_ref(1)? {
+        ValueRef::Text(bytes) => Ok(String::from_utf8_lossy(bytes).into_owned()),
+        _ => row.get(1),
+    }
+}
+
 fn rewrite_paths(database: &Connection, moved: &dyn Fn(&str) -> Option<String>) -> rusqlite::Result<()> {
     let mut tables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'")?;
     let tables: HashSet<String> = tables
@@ -59,10 +70,7 @@ fn rewrite_paths(database: &Connection, moved: &dyn Fn(&str) -> Option<String>) 
         if !tables.contains(table) {
             continue;
         }
-        let mut columns = database.prepare(&format!("PRAGMA table_info({table})"))?;
-        let columns = columns.query_map([], |row| row.get::<_, String>("name"))?;
-        let columns: HashSet<String> = columns.collect::<rusqlite::Result<_>>()?;
-        if columns.contains(column) {
+        if columns_of(database, table)?.contains(column) {
             applicable.push((table, column));
         }
     }
@@ -71,7 +79,7 @@ fn rewrite_paths(database: &Connection, moved: &dyn Fn(&str) -> Option<String>) 
             let mut rows = database.prepare(&format!(
                 "SELECT rowid AS rowid, \"{column}\" AS value FROM \"{table}\" WHERE \"{column}\" IS NOT NULL"
             ))?;
-            let rows = rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            let rows = rows.query_map([], |row| Ok((row.get(0)?, path_of(row)?)))?;
             let rows: Vec<(i64, String)> = rows.collect::<rusqlite::Result<_>>()?;
             let mut update = database.prepare(&format!(
                 "UPDATE \"{table}\" SET \"{column}\" = ? WHERE rowid = ?"

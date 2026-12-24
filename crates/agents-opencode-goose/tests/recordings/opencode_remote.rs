@@ -258,8 +258,8 @@ async fn probe_2(http: &FakeServer, server: &AgentExecutionServer) -> Value {
 async fn tests_the_connection_to_an_open_code_1() {
     let http = FakeServer::default();
     http.answers(200, &health_1());
-    let answer = json!({ "reachable": true, "version": "1.18.31" });
-    assert_eq!(probe_1(&http, &alice()).await, answer);
+    let answer_1 = json!({ "reachable": true, "version": "1.18.31" });
+    assert_eq!(probe_1(&http, &alice()).await, answer_1);
     let asked = http.asked();
     assert_eq!(asked[0].url, "http://10.0.0.5:4096/global/health");
     assert_eq!(sign_in(&asked[0]), Some(AS_ALICE));
@@ -302,6 +302,8 @@ async fn tests_the_connection_to_an_open_code_1() {
     http.answers_after(Duration::from_secs(11), 200, "{}");
     let late = "The operation was aborted due to timeout";
     assert_eq!(probe_1(&http, &alice()).await, unreachable_because(late));
+    http.answers_after(Duration::from_secs(9), 200, health_1().to_string());
+    assert_eq!(probe_1(&http, &alice()).await, answer_1);
     http.asked();
 
     // An OpenCode 2 knows only its own user, and answers other routes with its web page.
@@ -583,6 +585,40 @@ async fn reads_the_messages_of_an_open_code_2_server_page_by_page() {
     let part = read(hurried(5)).await;
     assert_eq!((ids(&part.messages), part.complete), (vec!["msg_1"], false));
     assert_eq!(http.asked().len(), 2);
+
+    // Without limits of the caller's: 20 pages, 10 seconds for each, 30 for all.
+    let more = one(json!("c1")).to_string();
+    let answers_each_after = |seconds, pages| {
+        for _ in 0..pages {
+            http.answers_after(Duration::from_secs(seconds), 200, more.clone());
+        }
+    };
+    for (seconds, pages, messages) in [(0, 20, 20), (9, 4, 3), (11, 1, 0)] {
+        answers_each_after(seconds, pages);
+        let part = read(whole).await;
+        assert_eq!((part.messages.len(), part.complete), (messages, false));
+        assert_eq!(http.asked().len(), pages);
+    }
+}
+
+#[tokio::test]
+async fn stops_at_the_page_that_fills_the_budget() {
+    let http = FakeServer::default();
+    // Two UTF-16 units, and four bytes.
+    let message = json!({ "id": "\u{1f680}" });
+    let length = message.to_string().encode_utf16().count() as u64;
+    let page = json!({ "data": [message], "cursor": { "next": "c1" } });
+    for (budget, pages) in [(length, 1), (length + 1, 2), (2 * length, 2)] {
+        for _ in 0..pages {
+            http.answers(200, &page);
+        }
+        let paging = OpenCodeV2Paging {
+            budget,
+            ..OpenCodeV2Paging::default()
+        };
+        let read = fetch_open_code_v2_session_messages(&http, &target(None), SESSION, paging).await;
+        assert_eq!((read.messages.len(), http.asked().len()), (pages, pages));
+    }
 }
 
 /// The command lines a bench ran, as text.
@@ -678,6 +714,55 @@ async fn asks_a_cli_whether_it_takes_a_model() {
     assert!(command_lines(&bench).is_empty());
 }
 
+/// The distro's own OpenCode is asked, and gets no plugin and no catalog.
+#[tokio::test]
+async fn asks_the_cli_of_a_distro_for_its_models() {
+    let cli = r"\\wsl.localhost\Ubuntu\usr\bin\opencode";
+    let bench = Bench::new(Platform::Windows, variables([]));
+    bench
+        .disk
+        .put("/app/plugins/opencode/kangentic-activity-v2.mjs", "// the plugin");
+    bench.programs.have_a_distro("");
+    let discovery = OpenCodeDiscovery::new(bench.services.clone());
+    let answers = [
+        printed("a/one\nb/two\n"),
+        printed("stub/a\n"),
+        printed("  --model <id>\n"),
+    ];
+    bench.programs.answers.lock().unwrap().extend(answers);
+    let before = bench.disk.files();
+    let models = discovery.models(cli, Some("1.18.31")).await;
+    assert_eq!(models.unwrap().models, ["a/one", "b/two"]);
+    let models = discovery.models(cli, Some("v2.4.5")).await;
+    assert_eq!(models.unwrap().models, ["stub/a"]);
+    let found = discovery.capabilities(cli, Some("1.18.31")).await;
+    assert_eq!(found.supports_model_override, Some(true));
+    assert_eq!(bench.disk.files(), before);
+    let asked = command_lines(&bench);
+    for (line, args) in asked
+        .iter()
+        .zip(["models --verbose", "models --standalone", "--help"])
+    {
+        assert!(line.contains(" -d Ubuntu "), "{line}");
+        assert!(line.ends_with(&format!("/usr/bin/opencode {args}")), "{line}");
+    }
+    assert_eq!(asked.len(), 3);
+}
+
+#[tokio::test]
+async fn lists_no_models_for_a_distro_it_cannot_read() {
+    let cli = r"\\wsl.localhost\Ubuntu\usr\bin\opencode";
+    let bench = Bench::new(Platform::Windows, variables([]));
+    bench.programs.have_no_distro();
+    let discovery = OpenCodeDiscovery::new(bench.services.clone());
+    for version in ["1.18.31", "v2.4.5"] {
+        assert_eq!(discovery.models(cli, Some(version)).await, None);
+    }
+    let found = discovery.capabilities(cli, Some("1.18.31")).await;
+    assert_eq!(found.supports_model_override, Some(false));
+    assert!(command_lines(&bench).is_empty());
+}
+
 fn inventory(models: &[&str]) -> OpenCodeModelInventory {
     OpenCodeModelInventory {
         models: models.iter().map(|&model| model.to_owned()).collect(),
@@ -721,8 +806,15 @@ async fn keeps_the_models_of_a_cli() {
     assert_eq!(cache.display_name("a/missing"), None);
 
     // A list that is here and fresh is not read again.
-    let kept = cache.inventory_for(CLI, false, || async { unreachable!("read again") });
+    let reads = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&reads);
+    let kept = cache.inventory_for(CLI, false, move || async move {
+        counted.fetch_add(1, Ordering::Relaxed);
+        None
+    });
     assert_eq!(kept.await.as_deref(), Some(&inventory(&["a/one"])));
+    settle().await;
+    assert_eq!(reads.load(Ordering::Relaxed), 0);
     // The same list is no change.
     cache.mark_stale();
     let same = cache.inventory_for(CLI, false, || async { Some(inventory(&["a/one"])) });
@@ -746,7 +838,12 @@ async fn reads_the_models_once_for_everyone_who_waits() {
     let cache = OpenCodeModelInventoryCache::default();
     let (send, receive) = oneshot::channel();
     let first = cache.inventory_for(CLI, true, || async { receive.await.unwrap() });
-    let second = cache.inventory_for(CLI, true, || async { unreachable!("read twice") });
+    let reads = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&reads);
+    let second = cache.inventory_for(CLI, true, move || async move {
+        counted.fetch_add(1, Ordering::Relaxed);
+        None
+    });
     let answer = async {
         settle().await;
         send.send(Some(inventory(&["a/one"]))).unwrap();
@@ -754,6 +851,7 @@ async fn reads_the_models_once_for_everyone_who_waits() {
     let (first, second, ()) = tokio::join!(first, second, answer);
     assert_eq!(first, second);
     assert_eq!(first.as_deref(), Some(&inventory(&["a/one"])));
+    assert_eq!(reads.load(Ordering::Relaxed), 0);
 
     // A read somebody overtook answers whoever waits for it, and is not kept.
     let cache = OpenCodeModelInventoryCache::default();
@@ -882,6 +980,10 @@ async fn waits_for_the_session_a_distro_terminal_makes() {
     ])
     .await;
     assert_eq!(first.as_deref(), Some(SESSION));
+    for created in [spawned - 5_000, spawned + 30_000] {
+        let edge = run(vec![listed(&[("ses_edge", own, created)])]).await;
+        assert_eq!(edge.as_deref(), Some("ses_edge"));
+    }
 
     let started = tokio::time::Instant::now();
     let later = run(vec![
@@ -897,4 +999,15 @@ async fn waits_for_the_session_a_distro_terminal_makes() {
     let started = tokio::time::Instant::now();
     assert_eq!(run((0..10).map(|_| listed(&[])).collect()).await, None);
     assert_eq!(started.elapsed(), Duration::from_secs(9));
+
+    // Only a drive of Windows has no case.
+    let in_linux = |directory| {
+        let listing = (0..10).map(|_| listed(&[("ses_linux", directory, spawned)]));
+        bench.programs.answers.lock().unwrap().extend(listing);
+        let project = r"\\wsl.localhost\Ubuntu\home\dev\Project";
+        sessions.capture_session_id(&target, project, spawned)
+    };
+    assert_eq!(in_linux("/home/dev/project").await, None);
+    let same = in_linux("/home/dev/Project/").await;
+    assert_eq!(same.as_deref(), Some("ses_linux"));
 }

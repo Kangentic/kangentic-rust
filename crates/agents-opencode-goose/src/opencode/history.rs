@@ -4,7 +4,7 @@
 //! used holds both. Kilo's has the first one alone.
 
 use std::collections::HashSet;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
@@ -16,7 +16,7 @@ use kangentic_shared_types::SessionIdStoreEvidence;
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::spawn::full;
-use crate::store::{LoggedOnce, StoreAccess};
+use crate::store::{LoggedOnce, StoreAccess, number_column, text_column};
 
 const CREATED_WINDOW_MS: i64 = 30_000;
 /// How far before the spawn a session may have been made. The two clocks are not the same one.
@@ -52,8 +52,10 @@ pub fn open_code_data_home(environment: &Environment, platform: Platform, home: 
 /// A path that names its drive or its server. One that starts with a single slash depends on the drive the program
 /// was started on.
 fn is_rooted_path(path: &str, platform: Platform) -> bool {
+    static WINDOWS_ROOT: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^(?:[a-zA-Z]:[\\/]|[\\/]{2}[^\\/])", ""));
     if platform.is_windows() {
-        JsRegex::new(r"^(?:[a-zA-Z]:[\\/]|[\\/]{2}[^\\/])", "").is_match(path)
+        WINDOWS_ROOT.is_match(path)
     } else {
         platform.is_absolute(path)
     }
@@ -149,7 +151,7 @@ fn find_schema_problems(database: &Connection, warn: &mut dyn FnMut(String, &str
 }
 
 /// Empty for a table that is not there.
-fn columns_of(database: &Connection, table: &str) -> rusqlite::Result<HashSet<String>> {
+pub(super) fn columns_of(database: &Connection, table: &str) -> rusqlite::Result<HashSet<String>> {
     let mut statement = database.prepare(&format!("PRAGMA table_info(\"{table}\")"))?;
     let names = statement.query_map([], |row| row.get("name"))?;
     names.collect()
@@ -157,8 +159,9 @@ fn columns_of(database: &Connection, table: &str) -> rusqlite::Result<HashSet<St
 
 struct SessionRow {
     id: String,
-    directory: String,
-    time_created: i64,
+    /// `None` for one that is not a text, which the original throws on once it gets to that row.
+    directory: Option<String>,
+    time_created: f64,
 }
 
 /// Every session made since `floor_ms` that no other one started, the newest first, and whether every table there is
@@ -180,8 +183,8 @@ fn root_session_rows(database: &Connection, floor_ms: i64, ceil_ms: i64) -> (Vec
         let rows = statement.query_map([floor_ms, ceil_ms], |row| {
             Ok(SessionRow {
                 id: row.get(0)?,
-                directory: row.get(1)?,
-                time_created: row.get(2)?,
+                directory: text_column(row, "directory")?,
+                time_created: number_column(row, "time_created")?.unwrap_or_default().get(),
             })
         })?;
         rows.collect::<rusqlite::Result<_>>().map(Some)
@@ -189,8 +192,18 @@ fn root_session_rows(database: &Connection, floor_ms: i64, ceil_ms: i64) -> (Vec
     let tables = SESSION_TABLES.map(read);
     let complete = tables.iter().all(Result::is_ok) && tables.iter().flatten().any(Option::is_some);
     let mut rows: Vec<SessionRow> = tables.into_iter().flatten().flatten().flatten().collect();
-    rows.sort_by_key(|row| std::cmp::Reverse(row.time_created));
+    rows.sort_by(|left, right| right.time_created.total_cmp(&left.time_created));
     (rows, complete)
+}
+
+/// The first row in the folder, if there is one. The outer `None` is a row before it without a folder to compare.
+fn first_in(rows: &[SessionRow], is_in: impl Fn(&str) -> bool) -> Option<Option<&SessionRow>> {
+    for row in rows {
+        if is_in(row.directory.as_deref()?) {
+            return Some(Some(row));
+        }
+    }
+    Some(None)
 }
 
 /// Whether a session is in the database: `openCodeSessionRowPresence`.
@@ -298,10 +311,8 @@ impl OpenCodeStore {
                 capture.spawned_at_ms - CREATED_SLACK_MS,
                 capture.spawned_at_ms + CREATED_WINDOW_MS,
             );
-            let own = rows
-                .into_iter()
-                .find(|row| cwd_keys.contains(&self.cwd_key(&row.directory)));
-            Ok(own.map(|row| row.id))
+            let own = first_in(&rows, |directory| cwd_keys.contains(&self.cwd_key(directory)));
+            Ok(own.flatten().map(|row| row.id.clone()))
         })?
     }
 
@@ -337,19 +348,15 @@ impl OpenCodeStore {
                 i64::MAX,
             ))
         });
-        let Some((rows, complete)) = rows else {
+        let Some((mut rows, complete)) = rows else {
             return SessionIdStoreEvidence::Unknown;
         };
         let cwd_keys = self.cwd_keys(cwd);
-        let is_own = |row: &SessionRow| {
-            !claimed_session_ids.contains(&row.id) && cwd_keys.contains(&self.cwd_key(&row.directory))
-        };
-        if rows.iter().any(is_own) {
-            SessionIdStoreEvidence::Present
-        } else if complete {
-            SessionIdStoreEvidence::Absent
-        } else {
-            SessionIdStoreEvidence::Unknown
+        rows.retain(|row| !claimed_session_ids.contains(&row.id));
+        match first_in(&rows, |directory| cwd_keys.contains(&self.cwd_key(directory))) {
+            Some(Some(_)) => SessionIdStoreEvidence::Present,
+            Some(None) if complete => SessionIdStoreEvidence::Absent,
+            _ => SessionIdStoreEvidence::Unknown,
         }
     }
 

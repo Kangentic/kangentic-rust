@@ -22,14 +22,25 @@ const EXCLUDE: &str = "/projects/my-app/.git/info/exclude";
 const EARLIER_BUILD: &str = "// kangentic-activity\n// earlier build\n";
 const USERS_OWN: &str = "// the user's own plugin\nexport const Mine = async () => ({});\n";
 
+const PLUGINS: [(&str, &str); 2] = [
+    (
+        OPENCODE_1_PLUGIN,
+        include_str!("../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity.mjs"),
+    ),
+    (
+        OPENCODE_2_PLUGIN,
+        include_str!("../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity-v2.mjs"),
+    ),
+];
+
 struct Project(Bench);
 
 impl Project {
     fn new() -> Self {
         let bench = Bench::new(Platform::Linux, Environment::new());
-        for plugin in [OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN] {
-            let packaged = format!("/app/plugins/opencode/{}.mjs", plugin.name);
-            bench.disk.put(&packaged, plugin.contents);
+        for (name, contents) in PLUGINS {
+            let packaged = format!("/app/plugins/opencode/{name}.mjs");
+            bench.disk.put(&packaged, contents);
         }
         bench.disk.put_folder(PROJECT);
         Self(bench)
@@ -72,18 +83,18 @@ impl Project {
 
 #[test]
 fn both_plugins_name_themselves_on_their_first_line() {
-    for plugin in [OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN] {
-        let first_line = plugin.contents.lines().next().unwrap();
-        assert!(first_line.contains("// kangentic-activity"), "{}", plugin.name);
+    for (name, contents) in PLUGINS {
+        let first_line = contents.lines().next().unwrap();
+        assert!(first_line.contains("// kangentic-activity"), "{name}");
     }
 }
 
 #[test]
 fn installs_a_copy_and_takes_it_out_again() {
-    for (open_code_2, file, plugin) in [(false, V1, OPENCODE_1_PLUGIN), (true, V2, OPENCODE_2_PLUGIN)] {
+    for (open_code_2, file, (_, contents)) in [(false, V1, PLUGINS[0]), (true, V2, PLUGINS[1])] {
         let project = Project::new();
         project.build(open_code_2);
-        assert_eq!(project.text(file), plugin.contents);
+        assert_eq!(project.text(file), contents);
         assert_ne!(project.holds(V1), project.holds(V2));
         // Not a repository, so there is no list of ignored files to write.
         assert!(!project.holds(EXCLUDE));
@@ -93,7 +104,7 @@ fn installs_a_copy_and_takes_it_out_again() {
         assert_eq!(project.0.disk.count("write"), writes + 1);
         project.0.disk.put(file, EARLIER_BUILD);
         project.build(open_code_2);
-        assert_eq!(project.text(file), plugin.contents);
+        assert_eq!(project.text(file), contents);
         project.remove();
         assert!(!project.has_plugin_folder());
     }
@@ -121,9 +132,14 @@ fn removes_the_copy_an_earlier_build_left_and_no_file_of_the_users() {
     assert!(!project.has_plugin_folder());
 
     for file in [V1, V2] {
-        project.0.disk.put(file, "// not ours\nexport default {};\n");
-        project.remove();
-        assert!(project.holds(file));
+        for text in [
+            "// not ours\nexport default {};\n",
+            "// mine\n// kangentic-activity\n",
+        ] {
+            project.0.disk.put(file, text);
+            project.remove();
+            assert!(project.holds(file));
+        }
     }
 }
 
@@ -256,6 +272,9 @@ fn says_whether_the_plugin_was_loaded() {
         );
         assert_ne!(read(None, LOAD_MARKER_CLOCK_SLACK_MS), Missing);
     }
+    let text = json!({ "setupAt": SPAWNED, "firstEventAt": "5" }).to_string();
+    disk.put(marker, text);
+    assert_eq!(here(), Setup);
     for text in ["", "null", "[]", "{}", "{bad", r#"{"setupAt":"5"}"#] {
         disk.put(marker, text);
         assert_eq!(here(), Unknown, "{text}");

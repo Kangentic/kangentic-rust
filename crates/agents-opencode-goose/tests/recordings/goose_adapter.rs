@@ -528,6 +528,37 @@ fn reads_only_a_goose_on_this_computer_from_its_database() {
         adapter.parse_transcript("name-1", Some(target.place())),
         ParsedTranscript::default()
     );
+    let asked = serde_json::from_value::<crate::support::PageRequest>(json!({ "maxBytes": 200 })).unwrap();
+    let asked = asked.into();
+    let page = |place| crate::support::page_answer(adapter.read_transcript_page("name-1", &asked, place));
+    assert_eq!(
+        page(Some(target.place())),
+        json!({ "status": "unavailable", "reason": "unsupported_agent" })
+    );
+    assert_ne!(page(None)["reason"], "unsupported_agent");
+}
+
+#[tokio::test]
+async fn answers_and_names_a_task() {
+    let bench = Bench::new(Platform::Linux, variables([("PATH", "/usr/bin")]));
+    let prints = ["Four.\n", "\"Fix the login\"\n"].map(|text| (text.to_owned(), 0));
+    bench.replays.prints.lock().unwrap().extend(prints);
+    let adapter = GooseAdapter::new(bench.services);
+    let run = adapter.answer_from_context("2 + 2?".to_owned(), "/usr/bin/goose", "/work", Some("gpt-4o"));
+    assert_eq!(run.await.unwrap(), "Four.");
+    let title = adapter.summarize("The login fails", "/usr/bin/goose", "/work", None);
+    assert_eq!(title.await.unwrap(), "Fix the login");
+    let started = bench.replays.started.lock().unwrap();
+    let [answer, title] = &**started else {
+        unreachable!("{} programs", started.len())
+    };
+    assert_eq!(answer.command, "/usr/bin/goose");
+    assert_eq!(answer.args.join(" "), "run -i - --no-session -q --model gpt-4o");
+    assert_eq!(answer.stdin(), "2 + 2?");
+    assert_eq!(answer.options.cwd.as_deref(), Some("/work"));
+    assert_eq!(answer.options.env["GOOSE_MODE"], "chat");
+    assert_eq!(title.args.join(" "), "run -i - --no-session -q");
+    assert!(title.stdin().contains("The login fails"));
 }
 
 /// The next usage a poll reports, or `None` once a few of them reported none.
@@ -586,7 +617,16 @@ async fn reports_the_usage_when_it_changes() {
     adapter.remove_hooks(FOLDER, Some("pty-2"));
     let (_attachment, reported) = attach("pty-2");
     assert_eq!(next(&reported).await, None);
-    start("pty-3", "name-2", Some(&distro_target("goose")));
+    let elsewhere = distro_target("goose");
+    start("pty-3", "name-2", Some(&elsewhere));
     let (_attachment, reported) = attach("pty-3");
     assert_eq!(next(&reported).await, None);
+
+    // A session that is not in the database yet is looked for again, though the file did not change.
+    start("pty-4", "name-4", None);
+    let (_attachment, reported) = attach("pty-4");
+    assert_eq!(next(&reported).await, None);
+    let row = "INSERT INTO sessions VALUES ('4', 'name-4', 70)".to_owned();
+    bench.databases.0.lock().unwrap().push(row);
+    assert_eq!(next(&reported).await, Some(json!(70)));
 }

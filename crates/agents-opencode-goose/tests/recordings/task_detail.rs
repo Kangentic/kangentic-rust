@@ -122,6 +122,30 @@ fn keeps_the_last_200_events_for_a_development_build() {
 }
 
 #[test]
+fn logs_what_a_window_took_over_and_what_it_closed() {
+    let mut registry = DetailOwnerRegistry::with_log(Arc::new(Noon));
+    let (first, second) = (OwnedDetail::new("p", "a"), OwnedDetail::new("p", "b"));
+    let board = owner(Number::new(1.0), TaskDetailHost::Board);
+    let monitor = owner(Number::new(2.0), TaskDetailHost::Monitor);
+    registry.sync_owned(board, &[first.clone(), second]);
+    registry.sync_owned(monitor, &[first.clone(), first]);
+    registry.sync_owned(board, &[]);
+    let details = registry
+        .snapshot()
+        .recent
+        .into_iter()
+        .map(|event| json!(event.detail));
+    assert_eq!(
+        details.collect::<Vec<_>>(),
+        [
+            json!({ "added": ["p:a", "p:b"], "removed": [], "displaced": [], "reported": ["p:a", "p:b"] }),
+            json!({ "added": ["p:a"], "removed": [], "displaced": ["p:a"], "reported": ["p:a"] }),
+            json!({ "added": [], "removed": ["p:b"], "displaced": [], "reported": [] }),
+        ]
+    );
+}
+
+#[test]
 fn finds_a_task_window_left_open_in_a_background_project() {
     for case in load("task-left-open") {
         let layouts: Option<Map<String, Value>> = case.argument(0);

@@ -1,9 +1,9 @@
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, place_from_stored};
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, place_from_stored, target_of_place};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agents_opencode_goose::opencode::*;
 use kangentic_agents_opencode_goose::spawn::SpawnOptions;
-use kangentic_shared_types::{Number, OrUnknown, PermissionMode, ResolvedExecutionTarget};
+use kangentic_shared_types::{Number, OrUnknown, PermissionMode, ResolvedExecutionTarget, StoredCliTarget};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -167,6 +167,8 @@ struct Launch {
     mcp_server_enabled: Option<bool>,
     mcp_server_url: Option<String>,
     mcp_server_token: Option<String>,
+    /// Where the CLI is, when that is not this computer.
+    stored: Option<StoredCliTarget>,
 }
 
 impl Launch {
@@ -209,7 +211,12 @@ fn starts_as_the_original_on(platform: Platform, recording: &str) {
     for case in load(recording) {
         let launch: Launch = case.argument(0);
         let version = launch.cli_version.as_deref();
-        let whole = launch.options();
+        let place = launch.stored.as_ref().and_then(place_from_stored);
+        let target = place.as_ref().and_then(target_of_place);
+        let whole = SpawnOptions {
+            cli_target: target.as_ref(),
+            ..launch.options()
+        };
         let command = builder.command(
             &SpawnOptions {
                 events_output_path: None,

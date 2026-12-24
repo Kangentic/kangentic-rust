@@ -185,9 +185,9 @@ impl Drop for Inbox {
     }
 }
 
-/// A distro on a network of its own reaches the tools through a folder, which the run gets when the caller has none.
-#[tokio::test]
-async fn gives_a_run_in_a_distro_a_folder_for_its_tool_calls() {
+/// Runs an answer that may search, in a distro on a network of its own. Its tools are reached through a folder, whose
+/// path comes back.
+async fn run_in_a_distro(run_directory: Option<&str>) -> (Bench, String) {
     let mut bench = Bench::new(Platform::Windows, variables([]));
     bench.programs.have_a_distro("");
     let folders: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
@@ -208,6 +208,7 @@ async fn gives_a_run_in_a_distro_a_folder_for_its_tool_calls() {
             url: "http://127.0.0.1:4100/mcp/p",
             token: "token-7d20",
         }),
+        run_directory,
         ..AnswerOptions::default()
     };
     let cli = r"\\wsl.localhost\Ubuntu\usr\bin\opencode";
@@ -217,11 +218,8 @@ async fn gives_a_run_in_a_distro_a_folder_for_its_tool_calls() {
     let [(folder, events)] = &*folders else {
         unreachable!("{} inboxes", folders.len())
     };
-    assert!(folder.starts_with("C:/Temp/"), "{folder}");
     assert_eq!(*events, Platform::Windows.join(&[folder, "events.jsonl"]));
     assert_eq!(open.load(Ordering::Relaxed), 0);
-    // The folder went with the run.
-    assert!(!bench.disk.files().keys().any(|path| path.starts_with(folder)));
     let started = started(&bench);
     assert_eq!(started.len(), 2);
     let command = |run: &Started| format!("{} {}", run.command, run.args.join(" "));
@@ -231,4 +229,20 @@ async fn gives_a_run_in_a_distro_a_folder_for_its_tool_calls() {
         command(&started[0])
     );
     assert!(command(&started[1]).contains(SESSION), "{}", command(&started[1]));
+    (bench, folder.clone())
+}
+
+#[tokio::test]
+async fn gives_a_run_in_a_distro_a_folder_for_its_tool_calls() {
+    let holds = |bench: &Bench, folder: &str| {
+        let files = bench.disk.files();
+        files.keys().any(|path| path.starts_with(folder))
+    };
+    // The app's own folder goes with the run, and the caller's stays.
+    let (bench, folder) = run_in_a_distro(None).await;
+    assert!(folder.starts_with("C:/Temp/"), "{folder}");
+    assert!(!holds(&bench, &folder));
+    let (bench, folder) = run_in_a_distro(Some("C:/runs/run-1")).await;
+    assert_eq!(folder, "C:/runs/run-1");
+    assert!(holds(&bench, &folder));
 }

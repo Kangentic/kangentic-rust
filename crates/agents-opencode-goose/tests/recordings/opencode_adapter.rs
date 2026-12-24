@@ -507,16 +507,131 @@ async fn reads_a_session_of_this_computer_from_its_database() {
     }
     for case in load("opencode-windows") {
         let session = with_database(&bench, &case);
-        for (start, size) in case.argument::<Vec<(u64, u64)>>(2) {
-            let read = adapter.parse_transcript_window(&session, FOLDER, (start, size), None);
+        let spans = case.argument::<Vec<(u64, u64)>>(2).into_iter();
+        let answers = spans.map(|span| {
+            let read = adapter.parse_transcript_window(&session, FOLDER, span, None);
             assert_eq!(read.source_path.as_deref(), Some(DATABASE));
-            assert!(read.window.next_byte_offset >= start.min(read.window.total_bytes));
-        }
+            json!({
+                "entries": read.window.entries,
+                "nextByteOffset": read.window.next_byte_offset,
+                "totalBytes": read.window.total_bytes,
+                "firstByteOffset": read.window.first_byte_offset,
+                "endByte": read.window.end_byte,
+            })
+        });
+        case.assert_returns(&answers.collect::<Vec<_>>());
         let whole = adapter.parse_transcript(&session, FOLDER, None).await;
         assert_eq!(whole.source_path.as_deref(), Some(DATABASE));
         assert!(whole.total_position.is_some());
+    }
+    for case in load("opencode-presence") {
+        let session = with_database(&bench, &case);
+        let store = OpenCodeStore::new(bench.services.store.clone(), Platform::Linux);
+        let presence = store.session_row_presence(DATABASE, &session);
+        let presence = presence.map(|presence| match presence {
+            SessionRowPresence::Present => "present",
+            SessionRowPresence::Absent => "absent",
+        });
         let file = adapter.locate_session_history_file(&session, FOLDER, None);
-        assert!(file.is_none_or(|file| file == DATABASE));
+        case.assert_returns(&(presence, file.as_deref() == Some(DATABASE)));
+    }
+}
+
+/// The waits the recording has and the adapter can make: nothing is written while it waits, and it is never stopped.
+#[tokio::test(start_paused = true)]
+async fn finds_the_session_of_a_terminal_in_the_database() {
+    let mut found = 0;
+    for case in load("opencode-capture") {
+        let capture: Value = case.argument(0);
+        let is_plain = ["maxAttempts", "stopAfter", "later"]
+            .iter()
+            .all(|option| capture.get(option).is_none());
+        if !is_plain {
+            continue;
+        }
+        let (bench, adapter) = not_installed(Platform::Linux);
+        *bench.databases.0.lock().unwrap() = serde_json::from_value(capture["sql"].clone()).unwrap();
+        bench.disk.put(DATABASE, "");
+        let started = tokio::time::Instant::now();
+        let cwd = capture["cwd"].as_str().unwrap_or("/repo");
+        let id = adapter.session_id_from_filesystem(1_798_081_200_000, cwd, None, Arc::new(|| true));
+        let id = id.await;
+        found += usize::from(id.is_some());
+        let waited = u64::try_from(started.elapsed().as_millis()).unwrap();
+        case.assert_returns(&json!({ "id": id, "waited": waited }));
+    }
+    assert!(found > 0);
+}
+
+#[test]
+fn a_projects_move_reaches_its_database() {
+    for case in load("opencode-relocation-linux") {
+        let (old, new): (String, String) = (case.argument(1), case.argument(2));
+        let (bench, adapter) = not_installed(Platform::Linux);
+        *bench.databases.0.lock().unwrap() = case.argument(0);
+        // Without a database there is nothing to open.
+        adapter.on_project_relocated(&old, &new);
+        assert_eq!(bench.databases.opened(), Vec::<String>::new());
+        bench.disk.put(DATABASE, "");
+        adapter.on_project_relocated(&old, &new);
+        assert_eq!(bench.databases.opened(), [DATABASE]);
+    }
+}
+
+/// A clock that goes on by a second with each program that is asked.
+struct AfterEachProgram(Arc<crate::bench::Programs>);
+
+impl kangentic_agent_common::clock::Clock for AfterEachProgram {
+    fn now_ms(&self) -> i64 {
+        let asked = self.0.asked.lock().unwrap().len();
+        1000 * i64::try_from(asked).unwrap()
+    }
+}
+
+/// The original asks for the time once the messages are here.
+#[tokio::test]
+async fn a_text_without_a_time_counts_as_sent_after_the_export() {
+    let mut bench = Bench::new(Platform::Windows, variables([]));
+    let clock = Arc::new(AfterEachProgram(Arc::clone(&bench.programs)));
+    Arc::get_mut(&mut bench.services.detection).unwrap().clock = clock;
+    let adapter = OpenCodeAdapter::new(bench.services.clone());
+    let typed: SubmissionContext = serde_json::from_value(json!({
+        "type": "command-injection", "text": "/compact", "agentSessionId": SESSION, "cwd": FOLDER,
+        "mode": "submitted", "cliTarget": stored_distro(),
+    }))
+    .unwrap();
+    let verify = async |created: i64| {
+        bench.programs.asked.lock().unwrap().clear();
+        adapter.invalidate_detection_cache();
+        prints(&bench, "1.19.5");
+        let message = json!({
+            "info": { "id": "m1", "role": "user", "time": { "created": created } },
+            "parts": [{ "type": "text", "text": "/compact" }],
+        });
+        prints(&bench, &json!({ "info": {}, "messages": [message] }).to_string());
+        adapter.verify_submission(&typed).await
+    };
+    assert_eq!(verify(2000).await, Some(true));
+    // The export is the second program, so a second ago is too long ago.
+    assert_eq!(verify(1000).await, Some(false));
+}
+
+#[tokio::test]
+async fn looks_for_a_typed_text_in_the_database_here() {
+    for case in load("opencode-submitted-stored") {
+        let (bench, adapter) = not_installed(Platform::Linux);
+        *bench.databases.0.lock().unwrap() = case.argument(0);
+        bench.disk.put(DATABASE, "");
+        let mut typed = json!({
+            "type": "command-injection", "text": case.argument::<String>(1), "agentSessionId": SESSION,
+            "cwd": "/repo", "sentAt": 2000, "mode": "submitted",
+        });
+        let context = serde_json::from_value(typed.clone()).unwrap();
+        case.assert_returns(&adapter.verify_submission(&context).await);
+        // Sent now, long after every message here.
+        typed.as_object_mut().unwrap().remove("sentAt");
+        let context = serde_json::from_value(typed).unwrap();
+        assert_eq!(adapter.verify_submission(&context).await, Some(false));
     }
 }
 
@@ -686,8 +801,11 @@ async fn starts_the_version_a_host_has() {
 async fn says_why_the_version_of_a_host_cannot_be_read() {
     let (_bench, adapter) = installed("v2.4.5").await;
     let execution_target = server(None);
-    let long = "x".repeat(200);
-    let (_host, target) = host(&[(127, ""), (0, "welcome to opencode\n"), (0, "v2.2.5"), (0, &long)]);
+    let (host, target) = host(&[(127, ""), (0, "welcome to opencode\n"), (0, "v2.2.5")]);
+    host.answers.lock().unwrap().push_back(HostCommandResult {
+        error: Some("x".repeat(200)),
+        ..HostCommandResult::default()
+    });
     let refusal = || {
         let options = SpawnOptions {
             execution_target: Some(&execution_target),
@@ -714,6 +832,9 @@ async fn says_why_the_version_of_a_host_cannot_be_read() {
     assert_eq!(refusal(), None);
     adapter.invalidate_detection_cache();
     assert_eq!(refusal(), seen("gave no answer."));
+    adapter.ensure_trust(Some(target.place())).await;
+    // A host's own words are cut at 160 characters.
+    assert_eq!(refusal(), seen(&format!("failed: {}...", "x".repeat(157))));
 }
 
 #[tokio::test]
@@ -937,12 +1058,14 @@ async fn finds_the_session_a_terminal_made() {
     assert_eq!(*asked.lock().unwrap(), 1);
     // A host is not asked without a way to its files, and a server never.
     let host = stored_host();
+    let before = tokio::time::Instant::now();
     let id = adapter.session_id_from_filesystem(1000, FOLDER, Some(&host), ask(true));
     assert_eq!(id.await, None);
     adapter.adopt_targets([(FOLDER.to_owned(), server(None))]);
     let id = adapter.session_id_from_filesystem(1000, FOLDER, None, ask(true));
     assert_eq!(id.await, None);
     assert_eq!(*asked.lock().unwrap(), 1);
+    assert_eq!(before.elapsed(), std::time::Duration::ZERO);
 
     let claimed = HashSet::new();
     let store = |cwd, target| json!(adapter.session_id_store_evidence(cwd, target, Some(1000), &claimed));
