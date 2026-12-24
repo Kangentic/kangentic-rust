@@ -78,6 +78,13 @@ async fn wait() {
     pass(Duration::from_millis(1)).await;
 }
 
+/// The worker is let go of at the last moment of this. The warm that follows looks at the disk on another
+/// thread, which only `wait` waits for.
+async fn idle_for_half_an_hour() {
+    pass(HALF_AN_HOUR).await;
+    wait().await;
+}
+
 fn options(mode: Option<DictationMode>) -> DictationStartOptions {
     DictationStartOptions {
         engine_mode: DictationEngineMode::Auto.into(),
@@ -398,7 +405,7 @@ async fn an_idle_worker_is_replaced_by_a_warm_one_while_dictation_is_on() {
     // Nothing named any settings to warm yet.
     let session = app.press().await;
     app.stop_with(&session, "one").await;
-    pass(HALF_AN_HOUR).await;
+    idle_for_half_an_hour().await;
     assert_eq!(app.world.worker().kills(), 1);
     assert_eq!(app.world.started(), 1);
 
@@ -406,7 +413,7 @@ async fn an_idle_worker_is_replaced_by_a_warm_one_while_dictation_is_on() {
     let session = app.press().await;
     app.stop_with(&session, "two").await;
     assert_eq!(app.world.started(), 2);
-    pass(HALF_AN_HOUR).await;
+    idle_for_half_an_hour().await;
     assert_eq!(app.world.started(), 3);
     assert_eq!(app.warmed().len(), 1);
 }
@@ -420,7 +427,7 @@ async fn a_warm_nobody_asked_for_fails_in_silence() {
     app.disk.lose_everything();
     app.host.fail(ZIPFORMER, None, "network unreachable");
 
-    pass(HALF_AN_HOUR).await;
+    idle_for_half_an_hour().await;
     assert_eq!(app.host.requests_for(ZIPFORMER), 1);
     assert_eq!(app.progress(), []);
     assert_eq!(app.reported(), []);
@@ -501,7 +508,7 @@ async fn quitting_ends_the_sessions_and_the_worker_for_good() {
     app.service.dispose();
     assert!(app.was_cancelled(&session));
     assert_eq!(app.world.worker().kills(), 1);
-    pass(HALF_AN_HOUR).await;
+    idle_for_half_an_hour().await;
     assert_eq!(app.world.started(), 1);
 }
 
