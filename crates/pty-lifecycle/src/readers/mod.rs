@@ -4,10 +4,15 @@ pub mod file_watcher;
 pub mod session_history_reader;
 pub mod status_file_reader;
 pub mod system_watches;
+pub mod wsl_hook_inbox;
 pub mod wsl_mcp_relay;
 
-use kangentic_analytics_push::analytics::caught::Caught;
+use std::io;
+
+use kangentic_analytics_push::analytics::caught::{Caught, Facts};
 use kangentic_analytics_push::analytics::handled_report::ChokepointDetails;
+use kangentic_analytics_push::mobile_bridge::report::system_code;
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_domain::js;
 
 /// Where the last segment of a path starts, and the separator before it.
@@ -39,6 +44,21 @@ pub(crate) fn logged(error: &Caught) -> String {
         Some(name) => format!("{name}: {error}"),
         None => error.to_string(),
     }
+}
+
+/// A failure of the disk as a report reads it.
+pub(crate) fn io_failure(error: &io::Error) -> Caught {
+    let error = CaughtError {
+        name: Some("Error".to_owned()),
+        message: error.to_string(),
+        code: system_code(error).map(|code| ErrorCode::Text(code.to_owned())),
+        ..CaughtError::default()
+    };
+    let facts = Facts {
+        error,
+        ..Facts::default()
+    };
+    Caught::new(facts, None)
 }
 
 /// A report that names only the step it failed in.

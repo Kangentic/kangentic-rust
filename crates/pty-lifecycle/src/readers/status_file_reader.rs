@@ -14,6 +14,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{SessionEvent, SessionUsage};
 
 use super::file_watcher::{FileWatcher, FileWatcherOptions};
+use super::wsl_hook_inbox::{WslHookInbox, WslHookInboxOptions, WslHooks};
 use super::{at_stage, lines_of, logged, parent_folder, short};
 use crate::main_thread::{MainThread, SessionFiles};
 
@@ -73,6 +74,9 @@ pub struct StatusFileAttach<'a> {
     pub events_from_end: bool,
     /// Without one the lines are passed on, and no status is read.
     pub hook: Option<Rc<dyn StatusFileHook>>,
+    /// The session's folder, for a CLI in a WSL distro: its hooks publish files there and do not write to the
+    /// events file.
+    pub wsl_hook_session_directory: Option<&'a str>,
 }
 
 /// Empties both files before the agent starts, and creates one that is not there. A failure is left alone.
@@ -101,6 +105,7 @@ struct Attached {
     hook: Option<Rc<dyn StatusFileHook>>,
     status_watcher: RefCell<Option<FileWatcher>>,
     events_watcher: RefCell<Option<FileWatcher>>,
+    wsl_inbox: RefCell<Option<Rc<WslHookInbox>>>,
     /// How far the events file was read.
     events_offset: Cell<u64>,
     first_status_delivered: Cell<bool>,
@@ -121,6 +126,10 @@ impl Attached {
     fn close_watchers(&self) {
         let watchers = (self.status_watcher.take(), self.events_watcher.take());
         drop(watchers);
+        let inbox = self.wsl_inbox.take();
+        if let Some(inbox) = inbox {
+            inbox.close();
+        }
     }
 }
 
@@ -131,6 +140,7 @@ pub struct StatusFileReader {
     host: Rc<dyn StatusFileHost>,
     traces: Rc<TraceRecorder>,
     reporter: Arc<ChokepointReporter>,
+    wsl_hooks: WslHooks,
     sessions: RefCell<HashMap<String, Rc<Attached>>>,
 }
 
@@ -146,6 +156,7 @@ impl StatusFileReader {
         host: Rc<dyn StatusFileHost>,
         traces: Rc<TraceRecorder>,
         reporter: Arc<ChokepointReporter>,
+        wsl_hooks: WslHooks,
     ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -153,6 +164,7 @@ impl StatusFileReader {
             host,
             traces,
             reporter,
+            wsl_hooks,
             sessions: RefCell::default(),
         })
     }
@@ -188,6 +200,7 @@ impl StatusFileReader {
             hook: options.hook,
             status_watcher: RefCell::default(),
             events_watcher: RefCell::default(),
+            wsl_inbox: RefCell::default(),
             events_offset: Cell::new(end_of_events),
             first_status_delivered: Cell::new(false),
             status_read_sequence: Cell::new(0),
@@ -221,7 +234,28 @@ impl StatusFileReader {
                 })
             }));
             *attached.events_watcher.borrow_mut() = Some(FileWatcher::new(self.main.clone(), watcher));
+
+            if let Some(session_directory) = not_empty(options.wsl_hook_session_directory) {
+                let inbox = self.wsl_inbox(session_directory, path, options.session_id);
+                *attached.wsl_inbox.borrow_mut() = Some(inbox.clone());
+                inbox.start();
+            }
         }
+    }
+
+    fn wsl_inbox(&self, session_directory: String, events_path: &str, session_id: &str) -> Rc<WslHookInbox> {
+        let (this, session_id) = (self.this.clone(), session_id.to_owned());
+        let options = WslHookInboxOptions {
+            session_directory,
+            events_output_path: events_path.to_owned(),
+            on_appended: Box::new(move || {
+                if let Some(this) = this.upgrade() {
+                    this.on_events_change(&session_id);
+                }
+            }),
+        };
+        let hooks = self.wsl_hooks.clone();
+        WslHookInbox::new(self.main.clone(), hooks, self.reporter.clone(), options)
     }
 
     fn watch(
@@ -304,6 +338,10 @@ impl StatusFileReader {
         let Some(path) = &attached.events_output_path else {
             return;
         };
+        let inbox = attached.wsl_inbox.borrow().clone();
+        if let Some(inbox) = inbox {
+            inbox.drain_now();
+        }
         attached
             .events_generation
             .set(attached.events_generation.get() + 1);

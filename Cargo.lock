@@ -2919,11 +2919,13 @@ dependencies = [
 name = "kangentic-pty-lifecycle"
 version = "0.74.0"
 dependencies = [
+ "base64 0.23.1",
  "futures-util",
  "indexmap",
  "jiff",
  "kangentic-activity-tracking",
  "kangentic-agent-common",
+ "kangentic-agent-launch",
  "kangentic-analytics-push",
  "kangentic-mobile-protocol",
  "kangentic-port-fixtures",

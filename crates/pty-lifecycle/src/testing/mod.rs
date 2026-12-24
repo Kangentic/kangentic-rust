@@ -13,6 +13,7 @@ pub mod main_thread;
 pub mod pty;
 pub mod reports;
 pub mod text;
+pub mod wsl_hooks;
 
 /// A refusal as the recordings write it.
 pub fn recorded_form(error: &AgentStartRefusedError) -> Value {

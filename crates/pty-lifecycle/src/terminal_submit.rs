@@ -12,17 +12,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
-use jiff::Timestamp;
 use kangentic_activity_tracking::Timers;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
-use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_domain::utils::sanitize_for_pty;
 use kangentic_shared_types::{EventType, IdleReason, Number, PromptReason, SessionEvent};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::main_thread::MainThread;
+use crate::main_thread::{MainThread, iso_text};
 use crate::readers::{at_stage, logged, short};
 
 /// The output has been quiet for this long: the agent has drawn what was typed.
@@ -713,11 +711,6 @@ fn normalize_commands(commands: &[InjectionCommand]) -> Vec<InjectionCommand> {
         ..command.clone()
     });
     on_one_line.filter(|command| !command.text.is_empty()).collect()
-}
-
-#[expect(clippy::cast_possible_truncation, reason = "`Date` cuts it off too")]
-fn iso_text(time_ms: f64) -> String {
-    to_iso_string(Timestamp::from_millisecond(time_ms as i64).unwrap_or_default())
 }
 
 #[cfg(test)]

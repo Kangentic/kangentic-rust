@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_activity_tracking::Timers;
+use kangentic_activity_tracking::{Timers, local_time};
 use kangentic_agent_common::files::{Files, SystemFiles};
 use tokio::sync::oneshot;
 
@@ -47,6 +47,12 @@ pub trait SessionFiles: Files {
     /// # Errors
     /// When the file cannot be opened or read.
     fn read_at(&self, path: &str, from: u64, length: u64) -> io::Result<Vec<u8>>;
+
+    /// Adds to the end of the file in one write, and creates it when it is not there.
+    ///
+    /// # Errors
+    /// When the file cannot be opened or written.
+    fn append(&self, path: &str, contents: &[u8]) -> io::Result<()>;
 }
 
 impl SessionFiles for SystemFiles {
@@ -60,12 +66,24 @@ impl SessionFiles for SystemFiles {
         contents.resize(usize::try_from(length).unwrap_or(usize::MAX), 0);
         Ok(contents)
     }
+
+    fn append(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        use std::io::Write;
+
+        let mut file = std::fs::OpenOptions::new().append(true).create(true).open(path)?;
+        file.write_all(contents)
+    }
 }
 
 /// `stat.mtimeMs`
 #[expect(clippy::cast_precision_loss, reason = "Node gives the same rounded number")]
 pub(crate) fn modified_ms(modified_ns: i128) -> f64 {
     modified_ns as f64 / 1e6
+}
+
+/// `new Date(time).toISOString()`, for a time the clock gave.
+pub(crate) fn iso_text(time_ms: f64) -> String {
+    local_time::iso_text(time_ms).unwrap_or_default()
 }
 
 /// Everything above, for the code that needs it.
@@ -126,5 +144,18 @@ mod tests {
         assert_eq!(SystemFiles.read_at(path, 8, 4).unwrap(), b"89\0\0");
         assert_eq!(SystemFiles.read_at(path, 20, 2).unwrap(), b"\0\0");
         assert!(SystemFiles.read_at("no/such/file", 0, 1).is_err());
+    }
+
+    #[test]
+    fn adds_to_a_file_and_creates_one_but_no_folder() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("events.jsonl");
+        for text in ["one\n", "two\n"] {
+            SystemFiles
+                .append(path.to_str().unwrap(), text.as_bytes())
+                .unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\ntwo\n");
+        assert!(SystemFiles.append("no/such/file", b"").is_err());
     }
 }

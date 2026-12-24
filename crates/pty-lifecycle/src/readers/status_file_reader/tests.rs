@@ -13,6 +13,7 @@ use super::*;
 use crate::testing::log::StoryLog;
 use crate::testing::main_thread::FakeMain;
 use crate::testing::reports::session_manager_reporter;
+use crate::testing::wsl_hooks::wsl_hooks;
 
 const SESSION: &str = "session-1-long";
 const STATUS: &str = "/project/sessions/one/status.json";
@@ -115,6 +116,7 @@ impl Story {
             Rc::new(Host(log.clone())),
             Rc::new(TraceRecorder::new(clock, Rc::new(NoTraces), false)),
             session_manager_reporter(&log),
+            wsl_hooks(&main, &log),
         );
         Self { main, log, reader }
     }
@@ -126,6 +128,7 @@ impl Story {
             events_output_path: Some(EVENTS),
             events_from_end: false,
             hook: Some(Rc::new(Hook(self.log.clone()))),
+            wsl_hook_session_directory: None,
         };
         change(&mut options);
         self.reader.attach(options);
@@ -530,4 +533,62 @@ fn ending_every_read_keeps_the_files() {
     assert_eq!(story.main.watches.closed.get(), 2);
     assert_eq!(story.main.disk.texts().len(), 2);
     assert!(story.main.timers.next_deadline().is_none());
+}
+
+/// The inbox and the signal of a CLI in a WSL distro, whose hooks publish files.
+fn attached_in_wsl(is_in_wsl: bool) -> Story {
+    let story = Story::new(&[(EVENTS, ""), ("/project/sessions/one/wsl-hooks/signal", "")]);
+    story.attach_with(|options| {
+        options.status_output_path = None;
+        options.wsl_hook_session_directory = is_in_wsl.then_some(FOLDER);
+    });
+    story.main.settle();
+    story.write(
+        "/project/sessions/one/wsl-hooks/inbox/1767225600123456789-1.rec",
+        "K1\nprompt\n\n{}",
+    );
+    story
+}
+
+const PUBLISHED_LINE: &str = r#"{"ts":1767225600123,"type":"prompt"}"#;
+
+#[test]
+fn a_hook_in_a_distro_reaches_the_events_file() {
+    let story = attached_in_wsl(true);
+    let told = story.during(|| {
+        story
+            .main
+            .watches
+            .fire_at("\\project\\sessions\\one\\wsl-hooks\\signal");
+        story.main.advance(1);
+    });
+    assert_eq!(
+        told,
+        [
+            json!(["event", "prompt", [], "{}", 1_767_225_600_123_i64]),
+            json!(["events", [PUBLISHED_LINE], [PUBLISHED_LINE]]),
+        ]
+    );
+}
+
+#[test]
+fn a_flush_takes_in_what_a_distro_published() {
+    let story = attached_in_wsl(true);
+    let told = story.after_flush();
+    assert_eq!(
+        told.last(),
+        Some(&json!(["events", [PUBLISHED_LINE], [PUBLISHED_LINE]]))
+    );
+}
+
+#[test]
+fn no_inbox_is_read_for_a_cli_on_this_computer_or_after_a_detach() {
+    let story = attached_in_wsl(false);
+    assert!(story.after_flush().is_empty());
+    assert!(story.during(|| story.main.advance(1000)).is_empty());
+
+    let story = attached_in_wsl(true);
+    story.reader.detach_without_cleanup(SESSION);
+    assert!(story.during(|| story.main.advance(1000)).is_empty());
+    assert_eq!(story.main.disk.texts()[EVENTS], "");
 }

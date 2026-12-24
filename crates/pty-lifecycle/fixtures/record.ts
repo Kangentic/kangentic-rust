@@ -1,3 +1,4 @@
+import { recordings as inboxRecordings } from './recordings/inbox';
 import { recordings as inputRecordings } from './recordings/input';
 import { recordings as readerRecordings } from './recordings/readers';
 import { recordings as spawnRecordings } from './recordings/spawn';
@@ -10,4 +11,5 @@ export default {
   ...trackerRecordings,
   ...readerRecordings,
   ...submitRecordings,
+  ...inboxRecordings,
 };

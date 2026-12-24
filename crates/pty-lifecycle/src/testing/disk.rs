@@ -68,12 +68,7 @@ impl MemoryDisk {
     }
 
     pub fn append(&self, path: &str, text: &str) {
-        let mut entries = self.0.lock().unwrap();
-        entries
-            .files
-            .entry(key(path))
-            .or_default()
-            .extend(text.as_bytes());
+        SessionFiles::append(self, path, text.as_bytes()).unwrap();
     }
 
     /// Every file, as text.
@@ -170,7 +165,11 @@ impl Files for MemoryDisk {
     }
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
-        let removed = self.0.lock().unwrap().files.remove(&key(path));
+        let mut entries = self.0.lock().unwrap();
+        if let Some(kind) = entries.broken.get(&key(path)) {
+            return Err((*kind).into());
+        }
+        let removed = entries.files.remove(&key(path));
         removed.map(|_| ()).ok_or(io::ErrorKind::NotFound.into())
     }
 
@@ -219,5 +218,14 @@ impl SessionFiles for MemoryDisk {
         let mut read: Vec<u8> = contents.into_iter().skip(from).take(length).collect();
         read.resize(length, 0);
         Ok(read)
+    }
+
+    fn append(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        let mut entries = self.0.lock().unwrap();
+        if let Some(kind) = entries.broken.get(&key(path)) {
+            return Err((*kind).into());
+        }
+        entries.files.entry(key(path)).or_default().extend(contents);
+        Ok(())
     }
 }

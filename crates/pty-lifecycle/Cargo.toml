@@ -17,6 +17,8 @@ sources = [
   "src/main/pty/lifecycle/session-id-manager.ts",
   "src/main/pty/readers/file-watcher.ts",
   "src/main/pty/readers/session-history-reader.ts",
+  "src/main/pty/readers/status-file-reader.ts",
+  "src/main/pty/readers/wsl-hook-inbox.ts",
   "src/main/pty/readers/wsl-mcp-relay.ts",
   "src/main/pty/readers/wsl-transport-report.ts",
   "src/main/pty/spawn/account-home-env.ts",
@@ -38,7 +40,6 @@ sources = [
   "src/main/pty/write-queue.ts",
 ]
 partial = [
-  { path = "src/main/pty/readers/status-file-reader.ts", left = "the WSL hook inbox, which comes with wsl-hook-inbox" },
   { path = "src/main/pty/spawn/pty-spawn.ts", left = "diagnoseSpawnFailure and recordSpawnFailure, which come with the spawn flow" },
 ]
 open = [
@@ -55,6 +56,12 @@ open = [
   # Defined here, because the held keys name it. `pty-sessions` uses this one.
   { name = "SESSION_EXITED_REASON", from = "src/main/pty/paste-engine.ts" },
   { name = "writeExitSteps", from = "src/main/pty/shutdown/exit-sequence.ts" },
+  { name = "readFileTracked", from = "src/main/open-reads.ts" },
+  { name = "transformHookEvent", from = "src/main/agent/event-bridge.js" },
+  { name = "planApprovalAnswer", from = "src/main/agent/plan-approval-bridge.js" },
+  { name = "backgroundShellHintReply", from = "src/main/agent/background-shell-hint-bridge.js" },
+  { name = "browserPolicyReply", from = "src/main/agent/browser-policy-bridge.js" },
+  { name = "designEditReply", from = "src/main/agent/design-edit-bridge.js" },
 ]
 
 [lints]
@@ -63,6 +70,7 @@ workspace = true
 [dependencies]
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-output = { path = "../pty-output" }
@@ -70,6 +78,7 @@ kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
