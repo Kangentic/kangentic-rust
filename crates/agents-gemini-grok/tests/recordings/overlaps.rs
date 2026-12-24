@@ -56,7 +56,7 @@ fn session(id: &str, cwd: &str) -> SpawnCommandOptions {
 }
 
 #[test]
-fn keeps_the_hooks_of_a_starting_session_when_another_ends() {
+fn keeps_the_gemini_hooks_of_a_starting_session_when_another_ends() {
     let computer = computer();
     let disk = &computer.disk;
 
@@ -70,7 +70,12 @@ fn keeps_the_hooks_of_a_starting_session_when_another_ends() {
     assert!(disk.files()[settings].contains("SessionStart"));
     gemini.remove_hooks("/p", Some("b"));
     assert!(!disk.files().contains_key(settings));
+}
 
+#[test]
+fn keeps_the_grok_hooks_of_a_starting_session_when_another_ends() {
+    let computer = computer();
+    let disk = &computer.disk;
     let grok = Arc::new(GrokAdapter::new(computer.services()));
     let hooks = "/p/.grok/hooks/kangentic.json";
     grok.build_command(&session("a", "/p")).unwrap();
@@ -110,7 +115,7 @@ fn writes_the_config_of_a_question_in_one_go() {
 }
 
 #[test]
-fn keeps_the_trust_of_a_folder_while_a_project_moves() {
+fn keeps_the_gemini_trust_of_a_folder_while_a_project_moves() {
     let computer = computer();
     let disk = &computer.disk;
 
@@ -123,7 +128,12 @@ fn keeps_the_trust_of_a_folder_while_a_project_moves() {
     assert!(!overtakes(disk, ("read", trusted), trust, relocate));
     let entries: Value = serde_json::from_str(&disk.files()[trusted]).unwrap();
     assert_eq!(entries, json!({ NEW: "TRUST_FOLDER", WORKTREE: "TRUST_FOLDER" }));
+}
 
+#[test]
+fn keeps_the_grok_trust_of_a_folder_while_a_project_moves() {
+    let computer = computer();
+    let disk = &computer.disk;
     let trusted = "/home/dev/.grok/trusted_folders.toml";
     disk.put(trusted, format!("[folders.'{OLD}']\ntrusted = true\n"));
     let grok = Arc::new(GrokAdapter::new(computer.services()));

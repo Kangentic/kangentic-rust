@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Signal, SpawnOptions,
+    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, NodeError, Signal, SpawnOptions,
 };
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::accounts::{IdleUsageReading, UsageReadError};
@@ -350,6 +350,10 @@ impl ChildHandle for AgentRun {
                     code: code.as_i64(),
                     signal: None,
                 }),
+                Value::Null => ChildEvent::Failed(NodeError {
+                    message: "spawn /usr/bin/grok ENOENT".to_owned(),
+                    code: Some("ENOENT".to_owned()),
+                }),
                 Value::String(part) => ChildEvent::Stdout(part.clone().into_bytes()),
                 reply => ChildEvent::Stdout(format!("{reply}\n").into_bytes()),
             };
@@ -372,8 +376,8 @@ impl ChildHandle for AgentRun {
     }
 }
 
-/// Plays each CLI that is started. `reply` gives what it writes for a message: a line, a text as it is, or a number,
-/// which is the code it ends with.
+/// Plays each CLI that is started. `reply` gives what it writes for a message: a line, a text as it is, a number,
+/// which is the code it ends with, or null when it did not start.
 fn play(
     off_main: &OffMain,
     reply: impl Fn(&Value) -> Vec<Value> + Send + Sync + 'static,
@@ -476,7 +480,14 @@ fn has_no_answer_when_grok_gives_none() {
     let error = json!({ "code": -32000, "message": "not signed in" });
     let refused = json!({ "jsonrpc": "2.0", "id": 2, "error": error });
     assert!(ask_for_usage(None, answers_billing(refused)).0.unwrap().is_none());
-    assert!(ask_for_usage(None, |_| vec![json!(1)]).0.unwrap().is_none());
+    for end in [json!(1), Value::Null] {
+        assert!(
+            ask_for_usage(None, move |_| vec![end.clone()])
+                .0
+                .unwrap()
+                .is_none()
+        );
+    }
 
     let (answer, _, waited) = ask_for_usage(None, |_| Vec::new());
     assert!(answer.unwrap().is_none());
