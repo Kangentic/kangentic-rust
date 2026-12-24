@@ -570,3 +570,62 @@ pub trait DesignAgentHost: Send + Sync {
     /// When the worker is down or fails.
     async fn index_turns(&self, turns: &TurnWrite) -> Result<(), ArtifactError>;
 }
+
+/// A board of a canvas that is drawn as a wireframe: `WireframeBoard`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WireframeBoard {
+    /// Its place in the canvas, from 0.
+    pub index: usize,
+    pub title: String,
+}
+
+/// What goes ahead of a message to a Design agent: the members of `ArtifactMessageBrief` a brief has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BriefAbout<'a> {
+    pub brief: &'static str,
+    pub guide: Option<&'a str>,
+    pub design_kit: Option<&'a str>,
+    pub wireframe_boards: &'a [WireframeBoard],
+}
+
+/// What the artifact store does for a message to a Design agent.
+#[async_trait]
+pub trait DesignDeliveries: Send + Sync {
+    /// `deliveryInFlight(projectId, taskId)`: a delivery waits for its turn, or has it.
+    fn in_flight(&self, project_id: &str, task_id: &str) -> bool;
+
+    /// The waiting half of `inDeliveryOrder(projectId, taskId, deliver)`. The delivery is in the order, and in
+    /// flight, from this call on and not from the first poll. Its turn lasts until the answer is dropped.
+    fn take_turn(&self, project_id: &str, task_id: &str) -> BoxFuture<'static, Box<dyn Send>>;
+
+    /// `designKitLineFor(projectPath)`
+    ///
+    /// # Errors
+    ///
+    /// When the kit cannot be read.
+    async fn kit_line(&self, project_path: &str) -> Result<Option<String>, ArtifactError>;
+
+    /// `designServeLineFor(projectPath, taskId)`
+    ///
+    /// # Errors
+    ///
+    /// When the served build cannot be asked about.
+    async fn serve_line(&self, project_path: &str, task_id: &str) -> Result<Option<String>, ArtifactError>;
+
+    /// `wireframeBoardsOf(await newestCanvasBoards(store, taskId))`
+    ///
+    /// # Errors
+    ///
+    /// When the store of the project cannot be read.
+    async fn newest_wireframe_boards(
+        &self,
+        project: &Project,
+        task_id: &str,
+    ) -> Result<Vec<WireframeBoard>, ArtifactError>;
+
+    /// `buildBriefMessage(message, about)`
+    fn brief_message(&self, message: &str, about: &BriefAbout<'_>) -> String;
+
+    /// `closeTaskBuilds(projectId, taskId)`
+    fn close_task_builds(&self, project_id: &str, task_id: &str);
+}

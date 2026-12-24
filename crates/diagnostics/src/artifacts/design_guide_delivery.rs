@@ -105,6 +105,11 @@ impl DesignGuideDeliveries {
         }
     }
 
+    /// `guideConversationOf(context, sessionId)`
+    pub(super) fn conversation(&self, session_id: &str) -> Result<GuideConversation, ArtifactError> {
+        (self.conversation_of)(session_id)
+    }
+
     fn report(&self, error: &ArtifactError, stage: &str) {
         let details = ChokepointDetails {
             tags: [("stage".to_owned(), stage.to_owned())].into(),

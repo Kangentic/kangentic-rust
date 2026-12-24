@@ -4,6 +4,7 @@
 //! its task ends, or once nobody needs it, and the next start goes on in the same conversation.
 
 mod launch;
+pub mod send;
 mod turns;
 
 use std::collections::{HashMap, HashSet};
