@@ -100,7 +100,7 @@ fn slow_host(takes: Duration) -> FakeAccess {
     FakeAccess(Arc::new(host))
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn copies_three_files_at_a_time() {
     let access = slow_host(Duration::from_millis(20));
     let hosts = ProjectHosts::for_tests(Some(access.clone()));
@@ -111,7 +111,7 @@ async fn copies_three_files_at_a_time() {
     assert_eq!(lock(&access.0.at_once).1, 3);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_copy_that_runs_out_of_time_names_every_file_left() {
     let access = slow_host(Duration::from_millis(60));
     let hosts = ProjectHosts::for_tests(Some(access));

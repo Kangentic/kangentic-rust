@@ -13,11 +13,14 @@ sources = [
   "src/main/remote/host-assets.ts",
   "src/main/remote/host-attachments.ts",
   "src/main/remote/host-paths.ts",
+  "src/main/remote/host-router.ts",
   "src/main/remote/host-routes.ts",
   "src/main/remote/host-script.ts",
   "src/main/remote/host-status.ts",
   "src/main/remote/host-transfer.ts",
   "src/main/remote/install-identity.ts",
+  "src/main/remote/live-spawn-refusal.ts",
+  "src/main/remote/port-forward-plan.ts",
   "src/main/remote/program-update-scripts.ts",
   "src/main/remote/record-host.ts",
   "src/main/remote/remote-board-config.ts",
@@ -30,6 +33,8 @@ sources = [
 open = [
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
   { name = "TEAM_FILE", from = "src/main/config/board-config/config-helpers.ts" },
+  { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
+  { name = "PtyHostCore", from = "src/main/pty/host/pty-host-core.ts" },
 ]
 
 [lints]

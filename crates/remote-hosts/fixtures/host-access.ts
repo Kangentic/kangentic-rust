@@ -19,10 +19,10 @@ import type { ProjectRemote, SshHost } from '../../../src/shared/types';
 
 const sum = (bytes: Uint8Array): number => bytes.reduce((total, byte) => (total * 31 + byte) % 1_000_000_007, 0);
 const sumOf = (text: string): number => sum(Buffer.from(text, 'utf8'));
-const settle = async (): Promise<void> => {
+export const settle = async (): Promise<void> => {
   for (let round = 0; round < 6; round += 1) await new Promise((resolve) => { setImmediate(resolve); });
 };
-const describeError = (error: unknown): unknown => {
+export const describeError = (error: unknown): unknown => {
   const { name, message, code, cause } = error as Error & { code?: string; cause?: Error };
   return { name, message, ...(code ? { code } : {}), ...(error instanceof RefusalError ? { refusal: true } : {}), ...(cause ? { cause: { name: cause.name, message: cause.message } } : {}) };
 };
