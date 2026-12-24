@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use jiff::tz::TimeZone;
 use kangentic_boards_github_linear::error::BoardError;
 use kangentic_boards_github_linear::shared::html_to_markdown::convert_html_to_markdown;
-use kangentic_shared_domain::js::{is_digits, parse_date, trim};
+use kangentic_shared_domain::js::{SPACE, is_digits, parse_date, trim};
 use kangentic_shared_types::{
     ExternalIssue, ExternalIssueStateCategory, ExternalSource, FileAttachmentRef, Number,
 };
@@ -45,11 +45,8 @@ pub(super) fn board_columns(configuration: &Value) -> Result<Vec<JiraBoardColumn
 
 /// `absolutizeUrls`: Jira writes addresses on its own site without the site.
 fn absolutize_urls(html: &str, site: &str) -> String {
-    static ROOTED: LazyLock<Regex> = LazyLock::new(|| {
-        pattern(
-            r#"([\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}](?i-u:src|href)=["'])/(/?)"#,
-        )
-    });
+    static ROOTED: LazyLock<Regex> =
+        LazyLock::new(|| pattern(&format!(r#"({SPACE}(?i-u:src|href)=["'])/(/?)"#)));
     let origin = Url::parse(site).map_or_else(|_| site.to_owned(), |url| url.origin().ascii_serialization());
     let absolute = |found: &Captures<'_>| {
         if &found[2] == "/" {
@@ -62,8 +59,8 @@ fn absolutize_urls(html: &str, site: &str) -> String {
     ROOTED.replace_all(html, absolute).into_owned()
 }
 
-/// `toIsoInstant`: Jira writes the zone as `+0100`.
-fn to_iso(moment: &Value) -> String {
+/// `toIsoInstant`: Jira writes the zone as `+0100`. A moment without one is in this computer's zone.
+fn to_iso(moment: &Value, own_zone: &TimeZone) -> String {
     let Some(moment) = filled(moment) else {
         return EPOCH.to_owned();
     };
@@ -76,7 +73,7 @@ fn to_iso(moment: &Value) -> String {
     {
         moment.insert(at + 3, ':');
     }
-    parse_date(&moment, &TimeZone::UTC)
+    parse_date(&moment, own_zone)
         .and_then(to_iso_string)
         .unwrap_or_else(|| EPOCH.to_owned())
 }
@@ -95,6 +92,7 @@ pub(super) fn to_external_issue(
     site: &str,
     columns: &[JiraBoardColumn],
     already_imported: &HashSet<String>,
+    own_zone: &TimeZone,
 ) -> Result<ExternalIssue, BoardError> {
     let fields = field(raw, "fields")?;
     let html = raw["renderedFields"]["description"].as_str().unwrap_or_default();
@@ -147,8 +145,8 @@ pub(super) fn to_external_issue(
         priority: known(&fields["priority"]["name"]),
         due_date: known(&fields["duedate"]),
         state_order: column.map(|column| Number::new(column as f64)),
-        created_at: to_iso(&fields["created"]),
-        updated_at: to_iso(&fields["updated"]),
+        created_at: to_iso(&fields["created"], own_zone),
+        updated_at: to_iso(&fields["updated"], own_zone),
         already_imported: already_imported.contains(&id),
         attachment_count: Number::new(attachments.len() as f64),
         file_attachments: Some(files).filter(|files| !files.is_empty()),

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use kangentic_boards_github_linear::error::{BoardError, DefectKind};
+use kangentic_boards_github_linear::error::BoardError;
 use kangentic_boards_github_linear::shared::mapping::extract_inline_image_urls;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{ExternalIssue, ExternalIssueStateCategory, ExternalSource, Number};
@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::source::BitbucketSource;
 use crate::answer::{field, id_text, text};
-use crate::js::to_iso_string;
+use crate::js::{invalid_time, to_iso_string};
 use crate::service::server_label;
 
 /// `BitbucketPullRequestSummary`: what both kinds of server say about a pull request.
@@ -36,10 +36,7 @@ fn moment(pull_request: &Value, key: &str) -> Result<String, BoardError> {
         None => None,
     };
     let moment = milliseconds.and_then(|milliseconds| to_iso_string(milliseconds as i64));
-    moment.ok_or_else(|| BoardError::Defect {
-        kind: DefectKind::Range,
-        message: "Invalid time value".to_owned(),
-    })
+    moment.ok_or_else(invalid_time)
 }
 
 impl PullRequest {

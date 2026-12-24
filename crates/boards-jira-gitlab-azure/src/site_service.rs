@@ -85,7 +85,7 @@ impl SiteService {
         BoardError::refusal(said.unwrap_or_else(|| refusal.message.clone()))
     }
 
-    /// Asks a server whether it runs this service. `None` in the second place when the answer can change by
+    /// Asks a server whether it runs this service. `false` in the second place when the answer can change by
     /// itself.
     pub(crate) async fn probe(&self, http: &dyn Http, base: &str) -> Result<(bool, bool), BoardError> {
         let request =

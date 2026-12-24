@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use jiff::tz::TimeZone;
 use kangentic_boards_github_linear::error::{BoardError, ServiceError};
 use kangentic_boards_github_linear::outside::{Clock, Fetched, Http, HttpRequest, fetch};
 use kangentic_boards_github_linear::shared::service_parts::ServiceParts;
@@ -19,7 +18,7 @@ use serde::{Deserialize as _, Serialize};
 use serde_json::{Value, json};
 
 use crate::answer::{filled, parse_json, text};
-use crate::js::{lock, to_iso_string};
+use crate::js::{invalid_time, lock, to_iso_string};
 use crate::service::OnceAtATime;
 
 const REFRESH_URL: &str = "https://kangentic.com/oauth/jira/refresh";
@@ -102,13 +101,6 @@ fn holds_grant(credential: Option<&JiraCredential>, refresh_token: Option<&Secre
     })
 }
 
-fn needs_refresh(credential: &JiraCredential, now: i64) -> bool {
-    let expires_at = credential.expires_at.as_deref();
-    expires_at
-        .and_then(|expires_at| parse_date(expires_at, &TimeZone::UTC))
-        .is_none_or(|expires_at| expires_at - now <= REFRESH_MARGIN_MS)
-}
-
 /// `JiraTokenSet`
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct JiraTokens {
@@ -117,16 +109,23 @@ pub(super) struct JiraTokens {
     pub(super) expires_at: String,
 }
 
-/// `parseAtlassianTokenAnswer`. A lifetime past the last date there is throws in the original. Here it is no
-/// answer, like every other one that cannot be used.
-pub(super) fn parse_token_answer(text: &str, now: i64) -> Option<JiraTokens> {
-    let answer = parse_json(text).ok()?;
-    let lifetime = answer["expires_in"].as_f64().filter(|seconds| *seconds > 0.0)?;
-    Some(JiraTokens {
-        access_token: Secret(filled(&answer["access_token"])?.to_owned()),
-        refresh_token: Secret(filled(&answer["refresh_token"])?.to_owned()),
-        expires_at: to_iso_string((now as f64 + lifetime * 1000.0) as i64)?,
-    })
+/// `parseAtlassianTokenAnswer`: `None` for an answer without tokens. As in the original, a lifetime past the
+/// last date there is fails with an error of its own.
+pub(super) fn parse_token_answer(text: &str, now: i64) -> Result<Option<JiraTokens>, BoardError> {
+    let answer = parse_json(text).unwrap_or_default();
+    let lifetime = answer["expires_in"].as_f64().filter(|seconds| *seconds > 0.0);
+    let (Some(access_token), Some(refresh_token), Some(lifetime)) = (
+        filled(&answer["access_token"]),
+        filled(&answer["refresh_token"]),
+        lifetime,
+    ) else {
+        return Ok(None);
+    };
+    Ok(Some(JiraTokens {
+        access_token: Secret(access_token.to_owned()),
+        refresh_token: Secret(refresh_token.to_owned()),
+        expires_at: to_iso_string((now as f64 + lifetime * 1000.0) as i64).ok_or_else(invalid_time)?,
+    }))
 }
 
 /// `oauthErrorCode`: Atlassian's code, when it is one.
@@ -177,7 +176,7 @@ async fn refresh_tokens(
         refresh_unavailable(0)
     })?;
     if is_ok {
-        return parse_token_answer(&text, now()).ok_or_else(|| refresh_unavailable(status));
+        return parse_token_answer(&text, now())?.ok_or_else(|| refresh_unavailable(status));
     }
     if matches!(status, 408 | 429 | 500..) {
         return Err(refresh_unavailable(status));
@@ -250,8 +249,7 @@ impl JiraAccounts {
         force: bool,
         now: Option<i64>,
     ) -> Result<JiraCredential, BoardError> {
-        if credential.method != JiraConnectMethod::Oauth
-            || (!force && !needs_refresh(&credential, self.now(now)))
+        if credential.method != JiraConnectMethod::Oauth || (!force && !self.needs_refresh(&credential, now))
         {
             return Ok(credential);
         }
@@ -262,6 +260,13 @@ impl JiraAccounts {
 
     fn now(&self, given: Option<i64>) -> i64 {
         given.unwrap_or_else(|| self.clock.now_ms())
+    }
+
+    fn needs_refresh(&self, credential: &JiraCredential, now: Option<i64>) -> bool {
+        let expires_at = credential.expires_at.as_deref();
+        expires_at
+            .and_then(|expires_at| parse_date(expires_at, &self.clock.zone()))
+            .is_none_or(|expires_at| expires_at - self.now(now) <= REFRESH_MARGIN_MS)
     }
 
     async fn renew(
@@ -282,7 +287,7 @@ impl JiraAccounts {
         let live = live.filter(is_oauth);
         if let Some(live) = &live
             && live.refresh_token != credential.refresh_token
-            && !needs_refresh(live, self.now(now))
+            && !self.needs_refresh(live, now)
         {
             return Ok(live.clone());
         }

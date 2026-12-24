@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexSet;
-use kangentic_boards_github_linear::error::{BoardError, DefectKind};
+use kangentic_boards_github_linear::error::BoardError;
 use kangentic_boards_github_linear::outside::{Clock, Http, HttpRequest, fetch};
 use kangentic_boards_github_linear::shared::network_error::network_code;
 use kangentic_boards_github_linear::shared::service_parts::ServiceParts;
@@ -18,7 +18,7 @@ use url::form_urlencoded;
 
 use super::client::GitLabClient;
 use crate::answer::{filled, joined, shown, strings, text};
-use crate::js::{lock, to_iso_string};
+use crate::js::{invalid_time, lock, to_iso_string};
 use crate::service::OnceAtATime;
 use crate::site_accounts::{SiteAccount, SiteAccounts, host_name_of};
 use crate::site_service::{REQUEST_TIMEOUT, SiteService};
@@ -227,10 +227,7 @@ async fn post_form(
     Ok(GitLabTokens {
         access_token: Secret(access_token),
         refresh_token: Secret(refresh_token),
-        expires_at: expires_at.ok_or_else(|| BoardError::Defect {
-            kind: DefectKind::Range,
-            message: "Invalid time value".to_owned(),
-        })?,
+        expires_at: expires_at.ok_or_else(invalid_time)?,
         scopes: Some(scopes).filter(|scopes| !scopes.is_empty()),
     })
 }

@@ -104,11 +104,13 @@ pub(super) fn answer_of(callback: SealedCallback, now: i64) -> LoopbackAnswer<Ji
         }
         SealedCallback::Unopened => LoopbackAnswer::Error(service_failed()),
         SealedCallback::Opened(plaintext) => match parse_token_answer(&plaintext.0, now) {
-            Some(tokens) => LoopbackAnswer::Done(tokens),
-            None => LoopbackAnswer::Error(t!(
+            Ok(Some(tokens)) => LoopbackAnswer::Done(tokens),
+            Ok(None) => LoopbackAnswer::Error(t!(
                 "Atlassian's answer had no refresh token.",
                 context: "Jira connect error"
             )),
+            // A bug of the original, kept: it throws here, and the sign-in waits until its time is up.
+            Err(_) => LoopbackAnswer::Ignore,
         },
     }
 }

@@ -14,7 +14,7 @@ use kangentic_boards_github_linear::shared::comments_section::{ImportedComment, 
 use kangentic_boards_github_linear::shared::connect_messages::{
     not_connected_message, rejected_token_message,
 };
-use kangentic_boards_github_linear::shared::download_file::{download_file, media_type_from_filename};
+use kangentic_boards_github_linear::shared::download_file::download_file;
 use kangentic_boards_github_linear::shared::mapping::extract_inline_image_urls;
 use kangentic_boards_github_linear::shared::network_error::{is_no_answer_status, network_code};
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
@@ -35,7 +35,7 @@ use super::source::{JiraSource, SourceKind, is_source, parse};
 use crate::answer::{field, text};
 use crate::downloads::run_downloads;
 use crate::js::lock;
-use crate::service::{server_label, sign_in_refused};
+use crate::service::{page_key, server_label, sign_in_refused};
 
 const COMMENT_CONCURRENCY: usize = 4;
 const ID_PAGE_SIZE: Number = Number::new(1000.0);
@@ -43,13 +43,8 @@ const ID_PAGE_SIZE: Number = Number::new(1000.0);
 /// Where each page of a list starts, by the list and the bits of the page's number.
 type Starts<T> = Mutex<HashMap<String, HashMap<u64, T>>>;
 
-fn place(page: f64) -> u64 {
-    // Adding nothing makes -0 the same page as 0.
-    (page + 0.0).to_bits()
-}
-
 fn start_of<T: Clone>(starts: &Starts<T>, list: &str, page: Number) -> Option<T> {
-    lock(starts).get(list)?.get(&place(page.get())).cloned()
+    lock(starts).get(list)?.get(&page_key(page.get())).cloned()
 }
 
 /// Notes where the next page starts, or forgets the list after its last page.
@@ -58,7 +53,7 @@ fn note_next<T>(starts: &Starts<T>, list: String, page: Number, next: Option<T>,
     if !has_next {
         starts.remove(&list);
     } else if let Some(next) = next {
-        let next_page = place(page.get() + 1.0);
+        let next_page = page_key(page.get() + 1.0);
         starts.entry(list).or_default().insert(next_page, next);
     }
 }
@@ -504,11 +499,7 @@ impl JiraAdapter {
             Some(owner) => vec![("Authorization".to_owned(), owner.fresh_authorization().await?)],
             None => Vec::new(),
         };
-        let file = download_file(&*self.accounts.http, &url, &filename, &headers).await?;
-        Ok(file.map(|file| DownloadedAttachment {
-            media_type: media_type_from_filename(&filename).to_owned(),
-            ..file
-        }))
+        download_file(&*self.accounts.http, &url, &filename, &headers).await
     }
 }
 
@@ -600,7 +591,8 @@ impl BoardAdapter for JiraAdapter {
         };
         let Fetched { page, columns } = self.fetch_page(&client, &source, input).await.map_err(shown)?;
         let already_imported = look_up_imported(find_already_imported, self.id(), page.ids()?).await?;
-        let issue = |raw| to_external_issue(raw, &source.site, &columns, &already_imported);
+        let own_zone = self.accounts.clock.zone();
+        let issue = |raw| to_external_issue(raw, &source.site, &columns, &already_imported, &own_zone);
         let issues = page.issues.iter().map(issue).collect::<Result<Vec<_>, _>>()?;
         Ok(ImportFetchResult {
             total_count: Number::new(page.total.unwrap_or(issues.len() as f64)),

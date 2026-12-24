@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use kangentic_boards_github_linear::shared::mapping::extract_inline_image_urls;
-use kangentic_shared_domain::js::{capitalize, trim};
+use kangentic_shared_domain::js::{SPACE, capitalize, trim};
 use kangentic_shared_types::{
     ExternalIssue, ExternalIssueStateCategory, ExternalSource, ImportSourceScopeKind, Number,
 };
@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use super::status::status_for;
 use crate::answer::{filled, id_text, items, number, text};
-use crate::js::{SPACES, pattern};
+use crate::js::pattern;
 use crate::service::server_label;
 
 /// What the issues of one page have in common.
@@ -53,10 +53,10 @@ fn type_name(issue: &Value) -> Option<String> {
 /// `normalizeDescription`: drops the sizes of images, and gives uploaded files the address of their project.
 pub(super) fn normalize_description(description: &str, base: &str, project_path: Option<&str>) -> String {
     static SIZED: LazyLock<Regex> =
-        LazyLock::new(|| pattern(&format!(r"(!\[[^\]]*\]\([^){SPACES}]+\))\{{[^}}\n]*\}}")));
+        LazyLock::new(|| pattern(&format!(r"(!\[[^\]]*\]\([^){SPACE}]+\))\{{[^}}\n]*\}}")));
     static UPLOAD: LazyLock<Regex> = LazyLock::new(|| {
         pattern(&format!(
-            r#"(^|[("'{SPACES}])/uploads/([0-9a-f]{{16,}})/([^){SPACES}"']+)"#
+            r#"(^|[("'{SPACE}])/uploads/([0-9a-f]{{16,}})/([^){SPACE}"']+)"#
         ))
     });
     let body = SIZED.replace_all(description, "$1");

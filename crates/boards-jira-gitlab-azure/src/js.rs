@@ -3,23 +3,12 @@
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use jiff::Timestamp;
+use kangentic_boards_github_linear::error::{BoardError, DefectKind};
 use kangentic_shared_domain::js;
 use regex::Regex;
 
 /// `new Date(0).toISOString()`
 pub(crate) const EPOCH: &str = "1970-01-01T00:00:00.000Z";
-
-/// What JavaScript's `\s` matches, for use between brackets.
-pub(crate) const SPACES: &str =
-    r"\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
-
-/// JavaScript's `\S`.
-pub(crate) const NOT_SPACE: &str =
-    r"[^\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
-
-/// JavaScript's `[^/\s]`, a letter of one part of a path.
-pub(crate) const PATH_LETTER: &str =
-    r"[^/\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
 
 /// JavaScript's `.`, which stops at every end of a line.
 pub(crate) const ANY: &str = r"[^\n\r\u{2028}\u{2029}]";
@@ -50,11 +39,32 @@ pub(crate) fn to_number(text: &str) -> Option<f64> {
     }
 }
 
-/// `new Date(milliseconds).toISOString()`. `None` for a date past the last one there is.
+/// `new Date(milliseconds).toISOString()`. `None` for a date past the last one JavaScript has.
+///
+/// `jiff` ends with the year 9999. The calendar repeats every 400 years, so another year is written as one
+/// it knows.
 pub(crate) fn to_iso_string(milliseconds: i64) -> Option<String> {
-    Timestamp::from_millisecond(milliseconds)
-        .ok()
-        .map(js::to_iso_string)
+    const LAST_MS: u64 = 8_640_000_000_000_000;
+    const CYCLE_MS: i64 = 146_097 * 24 * 60 * 60 * 1000;
+    const YEAR_2000_MS: i64 = 946_684_800_000;
+    if milliseconds.unsigned_abs() > LAST_MS {
+        return None;
+    }
+    let cycles = (milliseconds - YEAR_2000_MS).div_euclid(CYCLE_MS);
+    let written = js::to_iso_string(Timestamp::from_millisecond(milliseconds - cycles * CYCLE_MS).ok()?);
+    let (year, rest) = written.split_at(4);
+    Some(match year.parse::<i64>().ok()? + cycles * 400 {
+        year @ 0..=9999 => format!("{year:04}{rest}"),
+        year => format!("{year:+07}{rest}"),
+    })
+}
+
+/// What `toISOString()` throws for a date that is none.
+pub(crate) fn invalid_time() -> BoardError {
+    BoardError::Defect {
+        kind: DefectKind::Range,
+        message: "Invalid time value".to_owned(),
+    }
 }
 
 /// A pattern of the original, which is a constant.

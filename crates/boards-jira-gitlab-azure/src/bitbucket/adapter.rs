@@ -25,12 +25,8 @@ use super::client::{BitbucketClient, CLOUD_MAX_PAGE, DATA_CENTER_MAX_PAGE};
 use super::mapper::PullRequest;
 use super::source::{BitbucketSource, CLOUD_SITE, is_cloud};
 use crate::answer::{filled, number};
-use crate::service::{host_label, server_label};
+use crate::service::{host_label, not_connected, server_label};
 use crate::site_accounts::{Probe, credential_for_url};
-
-fn not_connected(base: &str) -> BoardError {
-    BoardError::refusal(not_connected_message(server_label(base)).english())
-}
 
 pub(super) fn deployment_of(base: &str) -> BitbucketDeployment {
     if is_cloud(base) {

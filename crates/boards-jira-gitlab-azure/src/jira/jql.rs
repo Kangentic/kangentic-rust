@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use kangentic_shared_domain::js::{parse_date, trim};
+use kangentic_shared_domain::js::{SPACE, parse_date, trim};
 use regex::Regex;
 
 use crate::js::{ANY, pattern};
@@ -16,11 +16,8 @@ const SINCE_OVERLAP_MS: i64 = 5 * 60 * 1000;
 pub(super) fn split_order_by(jql: &str) -> (&str, &str) {
     static QUOTED: LazyLock<Regex> =
         LazyLock::new(|| pattern(&format!(r#""(?:[^"\\]|\\{ANY})*"|'(?:[^'\\]|\\{ANY})*'"#)));
-    static ORDER_BY: LazyLock<Regex> = LazyLock::new(|| {
-        pattern(
-            r"(?-u:\b)(?i-u:ORDER)[\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]+(?i-u:BY)(?-u:\b)",
-        )
-    });
+    static ORDER_BY: LazyLock<Regex> =
+        LazyLock::new(|| pattern(&format!(r"(?-u:\b)(?i-u:ORDER){SPACE}+(?i-u:BY)(?-u:\b)")));
     // The words count only outside quotes. The mask keeps every other place where it was.
     let masked = QUOTED.replace_all(jql, |quoted: &regex::Captures<'_>| "x".repeat(quoted[0].len()));
     match ORDER_BY.find(&masked) {

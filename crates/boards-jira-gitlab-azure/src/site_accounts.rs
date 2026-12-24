@@ -175,11 +175,6 @@ impl<Account: SiteAccount> SiteAccounts<Account> {
         self.cached().await;
     }
 
-    /// Reads the file again the next time.
-    pub fn forget(&self) {
-        lock(&self.known).read = None;
-    }
-
     /// The servers, as far as they are known without reading the file.
     #[must_use]
     pub fn connected_sites(&self) -> IndexSet<String> {

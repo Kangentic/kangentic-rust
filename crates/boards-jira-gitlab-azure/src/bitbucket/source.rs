@@ -4,11 +4,11 @@ use std::sync::LazyLock;
 
 use kangentic_boards_github_linear::error::BoardError;
 use kangentic_boards_github_linear::shared::source_store::SourceUrlParser;
-use kangentic_shared_domain::js::{decode_uri_component, encode_uri_component, is_space};
+use kangentic_shared_domain::js::{SPACE, decode_uri_component, encode_uri_component, is_space};
 use regex::Regex;
 use url::Url;
 
-use crate::js::{SPACES, pattern};
+use crate::js::pattern;
 use crate::service::{has_scheme, host_of, to_web_url};
 
 pub(super) const CLOUD_SITE: &str = "https://bitbucket.org";
@@ -82,13 +82,14 @@ impl BitbucketSource {
         // `isBitbucketRepository`
         static SOURCE: LazyLock<Regex> = LazyLock::new(|| {
             pattern(&format!(
-                r"^(?i-u:https?)://[^|{SPACES}]+\|[^|/{SPACES}]+/[^|/{SPACES}]+$"
+                r"^(?i-u:https?)://[^|{SPACE}]+\|[^|/{SPACE}]+/[^|/{SPACE}]+$"
             ))
         });
         if SOURCE.is_match(target) {
             Self::decode(target)
         } else {
-            parse(target)
+            // The original reads its own source again, which can turn a link down.
+            Self::decode(&parse(target)?.encode())
         }
     }
 

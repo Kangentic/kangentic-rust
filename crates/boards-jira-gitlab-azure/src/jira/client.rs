@@ -45,11 +45,12 @@ pub(super) fn as_http_error(error: &BoardError) -> Option<&ServiceError> {
 fn message_in(body: &str) -> Option<String> {
     let body = parse_json(body).ok()?;
     let first = body["errorMessages"][0].as_str().or_else(|| {
-        let errors = &body["errors"];
-        errors
-            .as_object()
-            .and_then(|errors| errors.values().next())?
-            .as_str()
+        let first = match &body["errors"] {
+            Value::Object(errors) => errors.values().next(),
+            Value::Array(errors) => errors.first(),
+            _ => None,
+        };
+        first?.as_str()
     });
     first.map(str::to_owned)
 }
@@ -63,7 +64,7 @@ pub(super) struct JiraPage {
     pages_by_cursor: bool,
     pub(super) total: Option<f64>,
     /// How many issues come before it.
-    pub(super) start_at: usize,
+    pub(super) start_at: f64,
 }
 
 impl JiraPage {
@@ -81,7 +82,7 @@ impl JiraPage {
                 .or_else(|| answer.get("isLast"))
                 .is_some(),
             total: answer["total"].as_f64(),
-            start_at: 0,
+            start_at: answer["startAt"].as_f64().unwrap_or(0.0),
         })
     }
 
@@ -93,7 +94,7 @@ impl JiraPage {
         !self.issues.is_empty()
             && self
                 .total
-                .is_some_and(|total| ((self.start_at + self.issues.len()) as f64) < total)
+                .is_some_and(|total| self.start_at + (self.issues.len() as f64) < total)
     }
 
     pub(super) fn ids(&self) -> Result<Vec<String>, BoardError> {
@@ -345,7 +346,10 @@ impl JiraClient {
             }
         };
         let page = JiraPage::read(self.get(&path, &query).await?)?;
-        Ok(JiraPage { start_at, ..page })
+        Ok(JiraPage {
+            start_at: start_at as f64,
+            ..page
+        })
     }
 
     /// Whether Jira runs a search. It fails when Jira does not, and nothing else in the answer counts.

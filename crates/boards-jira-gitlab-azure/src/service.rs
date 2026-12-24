@@ -6,6 +6,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, Shared};
 use kangentic_boards_github_linear::error::{BoardError, ServiceError};
+use kangentic_boards_github_linear::shared::connect_messages::not_connected_message;
 use kangentic_shared_domain::js::trim;
 use regex::Regex;
 use url::Url;
@@ -112,6 +113,16 @@ pub(crate) fn server_label(base: &str) -> &str {
         Some(start) if start.eq_ignore_ascii_case(SCHEME) => &base[SCHEME.len()..],
         _ => base,
     }
+}
+
+/// The refusal for a server the user is not signed in to.
+pub(crate) fn not_connected(base: &str) -> BoardError {
+    BoardError::refusal(not_connected_message(server_label(base)).english())
+}
+
+/// What a page is remembered by. Adding nothing makes -0 the same page as 0.
+pub(crate) fn page_key(page: f64) -> u64 {
+    (page + 0.0).to_bits()
 }
 
 /// `toUrl`: a web address as the user typed it, with or without its scheme.

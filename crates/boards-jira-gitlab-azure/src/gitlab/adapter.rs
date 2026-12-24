@@ -32,7 +32,7 @@ use super::source::{GitLabSource, is_gitlab_com, not_a_link};
 use super::status::{board_for_source, label_lists_in_order};
 use crate::downloads::run_downloads;
 use crate::js::{ANY, lock, pattern};
-use crate::service::{host_label, server_label};
+use crate::service::{host_label, not_connected, server_label};
 use crate::site_accounts::credential_for_url;
 
 const MAX_PER_PAGE: f64 = 100.0;
@@ -42,10 +42,6 @@ fn prefill(site: &str) -> Option<BoardConnectPrefill> {
         site: Some(server_label(site).to_owned()),
         ..BoardConnectPrefill::default()
     })
-}
-
-fn not_connected(base: &str) -> BoardError {
-    BoardError::refusal(not_connected_message(server_label(base)).english())
 }
 
 fn cannot_open(path: &str) -> BoardError {

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::answer::{filled, items, joined, parse_json, shown, text};
-use crate::js::to_iso_string;
+use crate::js::{invalid_time, to_iso_string};
 use crate::site_accounts::{SiteAccount, SiteAccounts, host_name_of};
 use crate::site_service::{REQUEST_TIMEOUT, SiteService};
 
@@ -175,17 +175,21 @@ pub(super) struct BitbucketTokens {
     pub(super) expires_at: String,
 }
 
-/// `parseBitbucketTokenAnswer`
-pub(super) fn parse_token_answer(answer: &str, now: i64) -> Option<BitbucketTokens> {
-    let answer = parse_json(answer).ok()?;
-    let token = |key: &str| Some(Secret(filled(&answer[key])?.to_owned()));
+/// `parseBitbucketTokenAnswer`: `None` for an answer without tokens. As in the original, a lifetime past the
+/// last date there is fails with an error of its own.
+pub(super) fn parse_token_answer(answer: &str, now: i64) -> Result<Option<BitbucketTokens>, BoardError> {
+    let answer = parse_json(answer).unwrap_or_default();
+    let token = |key: &str| filled(&answer[key]).map(|token| Secret(token.to_owned()));
+    let (Some(access_token), Some(refresh_token)) = (token("access_token"), token("refresh_token")) else {
+        return Ok(None);
+    };
     let lifetime = answer["expires_in"].as_f64().filter(|seconds| *seconds > 0.0);
     let lifetime = lifetime.unwrap_or(DEFAULT_LIFETIME_SECONDS) * 1000.0;
-    Some(BitbucketTokens {
-        access_token: token("access_token")?,
-        refresh_token: token("refresh_token")?,
-        expires_at: to_iso_string((now as f64 + lifetime) as i64)?,
-    })
+    Ok(Some(BitbucketTokens {
+        access_token,
+        refresh_token,
+        expires_at: to_iso_string((now as f64 + lifetime) as i64).ok_or_else(invalid_time)?,
+    }))
 }
 
 /// `refreshBitbucketTokens`
@@ -201,7 +205,7 @@ async fn refresh_tokens(
     let answer = fetch(http, request, REQUEST_TIMEOUT).await?;
     let body = answer.text()?;
     if answer.is_ok() {
-        let tokens = parse_token_answer(&body, now);
+        let tokens = parse_token_answer(&body, now)?;
         return tokens.ok_or_else(|| BITBUCKET.http_error(502, None, None));
     }
     let said = parse_json(&body).ok().and_then(|body| message_in(&body));
