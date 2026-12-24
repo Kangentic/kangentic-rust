@@ -4,7 +4,7 @@ use std::sync::Arc;
 use indexmap::IndexSet;
 use kangentic_agent_claude::claude::transcript_parser::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, WslCliPlace};
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslCliPlace};
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{TranscriptPageDirection, TranscriptUsage};
@@ -30,6 +30,14 @@ pub fn place_of(case: &Case, index: usize) -> Option<CliPlace> {
             linux_cli_path: None,
         })
     })
+}
+
+/// The CLI in an argument that has the place of one.
+pub fn target_of(case: &Case, index: usize) -> Option<CliTarget> {
+    let place = place_of(case, index)?;
+    let target: Value = case.argument(index);
+    let linux_cli_path = target["linuxCliPath"].as_str().unwrap().to_owned();
+    Some(CliTarget::new(place, linux_cli_path))
 }
 
 #[test]
@@ -148,8 +156,8 @@ fn reads_a_part_of_a_conversation() {
     });
 }
 
-#[test]
-fn reads_a_page_of_a_conversation() {
+/// Compares the pages of conversation `c-1` that the case asks for in its second argument.
+pub fn assert_pages(case: &Case, read: impl Fn(&TranscriptPageReadRequest) -> TranscriptPageRead) {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Asked {
@@ -158,32 +166,37 @@ fn reads_a_page_of_a_conversation() {
         position: Option<u64>,
         max_bytes: u64,
     }
+    let answers = case.argument::<Vec<Asked>>(1).into_iter().map(|asked| {
+        let request = TranscriptPageReadRequest {
+            direction: asked.direction,
+            cursor: asked.cursor,
+            position: asked.position,
+            until_position: None,
+            max_bytes: asked.max_bytes,
+            source_token: None,
+            probe: false,
+        };
+        match read(&request) {
+            TranscriptPageRead::Reset => json!({ "status": "reset" }),
+            TranscriptPageRead::Unavailable(reason) => {
+                json!({ "status": "unavailable", "reason": reason })
+            }
+            TranscriptPageRead::Page(page) => {
+                let page = page.of_conversation("c-1".to_owned());
+                let mut page = serde_json::to_value(page).unwrap();
+                page.as_object_mut().unwrap().shift_remove("conversationId");
+                json!({ "status": "ok", "page": page })
+            }
+        }
+    });
+    case.assert_returns(&answers.collect::<Vec<_>>());
+}
+
+#[test]
+fn reads_a_page_of_a_conversation() {
     each_case("read-transcript-page", |case| {
         let transcripts = ClaudeTranscripts::new(Computer::of(case).machine);
-        let answers = case.argument::<Vec<Asked>>(1).into_iter().map(|asked| {
-            let request = TranscriptPageReadRequest {
-                direction: asked.direction,
-                cursor: asked.cursor,
-                position: asked.position,
-                until_position: None,
-                max_bytes: asked.max_bytes,
-                source_token: None,
-                probe: false,
-            };
-            match transcripts.read_page(FILE, &request) {
-                TranscriptPageRead::Reset => json!({ "status": "reset" }),
-                TranscriptPageRead::Unavailable(reason) => {
-                    json!({ "status": "unavailable", "reason": reason })
-                }
-                TranscriptPageRead::Page(page) => {
-                    let page = page.of_conversation("c-1".to_owned());
-                    let mut page = serde_json::to_value(page).unwrap();
-                    page.as_object_mut().unwrap().shift_remove("conversationId");
-                    json!({ "status": "ok", "page": page })
-                }
-            }
-        });
-        case.assert_returns(&answers.collect::<Vec<_>>());
+        assert_pages(case, |request| transcripts.read_page(FILE, request));
     });
 }
 

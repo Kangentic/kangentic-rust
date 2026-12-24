@@ -7,39 +7,17 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use indexmap::IndexSet;
-use kangentic_agent_common::agent::browser_policy_hook::{
-    McpServerDescription, is_browser_automation_server,
-};
+use kangentic_agent_common::agent::browser_policy_hook::McpServerDescription;
 use kangentic_agent_common::agent::cli_target::{CliPlace, cli_home_dir, cli_path_for_target};
 use kangentic_shared_domain::js::in_property_order;
-use serde_json::Value;
 
 use super::physical_path::physical_path;
 use crate::Machine;
 use crate::json::{self, Record};
+use crate::mcp_servers::{browser_server_names, read_record, servers_in};
 
 /// Claude's own browser server, which no file names.
 pub const CLAUDE_IN_CHROME_SERVER: &str = "claude-in-chrome";
-
-fn read_record(machine: &Machine, path: &str) -> Option<Record> {
-    json::parse_record(&machine.disk.read_text(path).ok()?)
-}
-
-/// The servers of one `mcpServers`.
-fn servers_in(block: Option<&Value>) -> Vec<McpServerDescription> {
-    let servers = block.and_then(Value::as_object).map(in_property_order);
-    let servers = servers.into_iter().flatten();
-    // A list is an object with no such members.
-    let servers = servers.filter(|(_, server)| server.is_object() || server.is_array());
-    servers
-        .map(|(name, server)| McpServerDescription {
-            name: name.clone(),
-            command: server.get("command").cloned(),
-            args: server.get("args").cloned(),
-            url: server.get("url").cloned(),
-        })
-        .collect()
-}
 
 /// The servers of a `.claude.json`.
 #[derive(Debug, Default)]
@@ -141,13 +119,9 @@ impl ClaudeBrowserServers {
     /// The names of those that drive a browser, and Claude's own.
     #[must_use]
     pub fn names(&self, cwd: &str, place: Option<&CliPlace>) -> Vec<String> {
-        let servers = self.configured(cwd, place).into_iter();
-        let names = servers
-            .filter(is_browser_automation_server)
-            .map(|server| server.name);
         let names: IndexSet<String> = [CLAUDE_IN_CHROME_SERVER.to_owned()]
             .into_iter()
-            .chain(names)
+            .chain(browser_server_names(self.configured(cwd, place)))
             .collect();
         names.into_iter().collect()
     }

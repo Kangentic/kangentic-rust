@@ -8,9 +8,15 @@
 //! A function that reads the disk blocks, as in `kangentic-agent-launch`. Async code runs it on tokio's threads
 //! for blocking work.
 
+pub mod adapter;
 pub mod claude;
+pub mod droid;
+mod hook_settings;
 mod json;
 mod machine;
+mod mcp_servers;
 mod turns;
+pub mod warp;
 
+pub use hook_settings::{EventCommand, MatchedCommand};
 pub use machine::{HomeDisk, Machine};

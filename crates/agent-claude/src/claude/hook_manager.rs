@@ -26,6 +26,8 @@ use super::plan_tool_approval::claude_plan_tool_approval_matcher;
 use super::question_tool::CLAUDE_QUESTION_TOOL;
 use super::subagent_usage_parser::CLAUDE_SUBAGENT_SPAWN_TOOL;
 use crate::Machine;
+pub use crate::hook_settings::{EventCommand, MatchedCommand};
+use crate::hook_settings::{denial, fixed, texts};
 
 /// The tool that publishes a page to claude.ai.
 pub const CLAUDE_ARTIFACT_PUBLISH_TOOL: &str = "Artifact";
@@ -47,19 +49,6 @@ fn entry(matcher: &str, command: &str) -> Value {
     json!({ "matcher": matcher, "hooks": [{ "type": "command", "command": command }] })
 }
 
-fn texts(values: &[&str]) -> Vec<String> {
-    values.iter().map(|&value| value.to_owned()).collect()
-}
-
-/// A directive that is written out below.
-fn fixed(directive: Directive) -> String {
-    #[expect(
-        clippy::expect_used,
-        reason = "only an empty list is refused, and each list here is written out"
-    )]
-    directive.expect("a directive of Claude's hooks")
-}
-
 /// A publish answers with the link of the page. The tool also reads, lists and deletes, and names a page in those
 /// answers too, so only a publish counts, which is also what a call with no action is. A page made from a type names the
 /// type's link second, so only the first counts.
@@ -74,13 +63,6 @@ fn artifact_publish_spec() -> ToolUrlsSpec {
         title_path: Some(texts(&["tool_input", "title"])),
         limit: Some(Number::new(1.0)),
     }
-}
-
-/// A command of one of the app's other hooks, and the tools Claude runs it for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MatchedCommand {
-    pub matcher: String,
-    pub command: String,
 }
 
 /// What a session's hooks have beside those every session has. An empty command is none.
@@ -143,15 +125,6 @@ pub fn claude_background_shell_hint_spec() -> BackgroundShellHintSpec {
     }
 }
 
-/// What makes Claude refuse a tool, and tell the model why. It holds in every mode, and for a subagent.
-fn denial(reason: &str) -> Value {
-    json!({ "hookSpecificOutput": {
-        "hookEventName": "PreToolUse",
-        "permissionDecision": "deny",
-        "permissionDecisionReason": reason,
-    } })
-}
-
 #[must_use]
 pub fn claude_browser_policy_spec(servers: Vec<String>, config_path: &str) -> BrowserPolicyHookSpec {
     browser_policy_spec(BrowserPolicyInput {
@@ -184,9 +157,6 @@ pub fn claude_design_edit_spec(
 pub fn claude_session_start_context_reply(text: &str) -> Value {
     json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } })
 }
-
-/// Writes the command that reports an event, for [`build_hooks`].
-pub type EventCommand<'a> = dyn Fn(EventType, &[String]) -> Result<String, HookCommandError> + 'a;
 
 /// The one of a Claude on this computer. A Claude in WSL takes `wsl_hook_event_command` instead.
 pub fn claude_event_command<'a>(

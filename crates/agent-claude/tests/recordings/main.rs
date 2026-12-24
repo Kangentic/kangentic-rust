@@ -6,6 +6,7 @@ mod accounts;
 mod background;
 mod conversation;
 mod diff_panel;
+mod droid;
 mod fake_disk;
 mod hooks;
 mod json_lock;
@@ -14,6 +15,7 @@ mod parsers;
 mod places;
 mod publishing;
 mod subagents;
+mod warp;
 
 use std::sync::{Arc, Mutex};
 

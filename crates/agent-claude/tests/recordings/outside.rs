@@ -7,18 +7,25 @@ use std::time::Duration;
 
 use kangentic_agent_claude::claude::cli_run::ClaudeCli;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
 use kangentic_agent_common::agent::wsl_distro::{WslDistros, WslExec};
 use kangentic_agent_common::clock::SystemClock;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
     ExecCommand, ExecError, ExecFailure, ExecOutput, HostExecRequest,
 };
+use tokio::sync::mpsc;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
+
+use crate::Computer;
 
 struct NoProcesses;
 
@@ -90,37 +97,155 @@ pub fn line_of(request: &HostExecRequest) -> String {
     }
 }
 
+/// A child that was started: its command as one line, and what it read.
+type Started = Arc<Mutex<Vec<(String, Arc<FakeChild>)>>>;
+
+/// A child that has already ended.
+#[derive(Default)]
+pub struct FakeChild(Mutex<String>);
+
+impl FakeChild {
+    pub fn read(&self) -> String {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+const ENDED_WELL: ExitStatus = ExitStatus {
+    code: Some(0),
+    signal: None,
+};
+
+impl ChildHandle for FakeChild {
+    fn pid(&self) -> Option<u32> {
+        Some(4321)
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        ENDED_WELL
+    }
+
+    fn write_stdin(&self, chunk: &[u8]) {
+        self.0.lock().unwrap().push_str(&String::from_utf8_lossy(chunk));
+    }
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _signal: Signal) -> bool {
+        unreachable!("a test ended a process")
+    }
+}
+
+/// The programs of a computer, and what was asked of them.
+pub struct Outside {
+    pub off_main: Arc<OffMain>,
+    pub targets: Arc<CliTargets>,
+    pub runs: Runs,
+    platform: Platform,
+}
+
+impl Outside {
+    /// Programs whose runs `answer` answers.
+    pub fn answering(
+        platform: Platform,
+        answer: impl Fn(&HostExecRequest) -> Answer + Send + Sync + 'static,
+    ) -> Self {
+        let runs = Runs::default();
+        let off_main = OffMain::new(Arc::new(NoProcesses), platform, None);
+        let asked = runs.clone();
+        off_main.set_executor(Some(Arc::new(move |request, _budget| {
+            let Answer { after, result } = answer(&request);
+            asked.0.lock().unwrap().push(request);
+            Box::pin(async move {
+                tokio::time::sleep(after).await;
+                let printed = |stdout| ExecOutput {
+                    stdout,
+                    stderr: String::new(),
+                };
+                result.map(printed)
+            })
+        })));
+        let off_main = Arc::new(off_main);
+        let targets = CliTargets::new(
+            Arc::clone(&off_main),
+            Arc::new(ubuntu()),
+            Arc::new(NoTags),
+            platform,
+        );
+        Self {
+            off_main,
+            targets: Arc::new(targets),
+            runs,
+            platform,
+        }
+    }
+
+    /// Programs that no test asks.
+    pub fn silent(platform: Platform) -> Self {
+        Self::answering(platform, |request| {
+            unreachable!("a test ran {}", line_of(request))
+        })
+    }
+
+    /// Lets every child that is started print this and end.
+    pub fn starts(&self, printed: &'static str) -> Started {
+        let started = Started::default();
+        let children = Arc::clone(&started);
+        let spawn = move |command: &str, args: &[String], _options: &SpawnOptions| {
+            let child = Arc::new(FakeChild::default());
+            let line = format!("{command} {args:?}");
+            children.lock().unwrap().push((line, Arc::clone(&child)));
+            let (tell, events) = mpsc::unbounded_channel();
+            for event in [
+                ChildEvent::Spawned,
+                ChildEvent::Stdout(printed.into()),
+                ChildEvent::Exit(ENDED_WELL),
+                ChildEvent::Close(ENDED_WELL),
+            ] {
+                tell.send(event).unwrap();
+            }
+            Child {
+                handle: child,
+                events,
+            }
+        };
+        self.off_main.set_cli_spawner(Some(Arc::new(spawn)));
+        started
+    }
+
+    /// What finds a CLI, on this computer and with the variables it has.
+    pub fn services(&self, computer: &Computer) -> Arc<DetectionServices> {
+        let mut services = DetectionServices::new(
+            Arc::clone(&computer.disk) as _,
+            Arc::clone(&self.off_main),
+            Arc::new(ubuntu()),
+            Arc::clone(&self.targets),
+            Arc::clone(&computer.clock) as _,
+            self.platform,
+        );
+        services.environment = Arc::clone(&computer.machine.environment);
+        Arc::new(services)
+    }
+
+    pub fn cli_runs(&self, computer: &Computer) -> Arc<CliRuns> {
+        Arc::new(CliRuns::new(
+            Arc::clone(&self.off_main),
+            Arc::clone(&self.targets),
+            Arc::clone(&computer.disk) as _,
+            self.platform,
+        ))
+    }
+}
+
 /// A Claude CLI whose runs `answer` answers.
 pub fn claude_cli(
     platform: Platform,
     environment: Environment,
     answer: impl Fn(&HostExecRequest) -> Answer + Send + Sync + 'static,
 ) -> (ClaudeCli, Runs) {
-    let runs = Runs::default();
-    let off_main = OffMain::new(Arc::new(NoProcesses), platform, None);
-    let asked = runs.clone();
-    off_main.set_executor(Some(Arc::new(move |request, _budget| {
-        let Answer { after, result } = answer(&request);
-        asked.0.lock().unwrap().push(request);
-        Box::pin(async move {
-            tokio::time::sleep(after).await;
-            let printed = |stdout| ExecOutput {
-                stdout,
-                stderr: String::new(),
-            };
-            result.map(printed)
-        })
-    })));
-    let off_main = Arc::new(off_main);
-    let targets = CliTargets::new(
-        Arc::clone(&off_main),
-        Arc::new(ubuntu()),
-        Arc::new(NoTags),
-        platform,
-    );
+    let outside = Outside::answering(platform, answer);
     let environment = Arc::new(move || environment.clone());
-    let cli = ClaudeCli::new(off_main, Arc::new(targets), platform, environment);
-    (cli, runs)
+    let cli = ClaudeCli::new(outside.off_main, outside.targets, platform, environment);
+    (cli, outside.runs)
 }
 
 /// A distro with the home `/home/dev`.
