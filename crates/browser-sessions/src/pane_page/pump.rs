@@ -161,6 +161,10 @@ impl Pump {
             self.disconnect();
             return;
         };
+        let is_of_frame = event.session.is_some() || event.method.starts_with("Target.");
+        if is_of_frame && self.shared.frames_are_not_the_drivers.load(Ordering::SeqCst) {
+            return;
+        }
         if let Some(connection) = &self.connection
             && self.shared.is_connected(connection.number)
         {

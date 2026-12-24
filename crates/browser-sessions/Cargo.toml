@@ -83,5 +83,10 @@ uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-run-guard.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+
+# For examples/session_check, which nothing starts by itself.
+[target.'cfg(windows)'.dev-dependencies]
+tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }

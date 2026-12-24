@@ -80,7 +80,9 @@ impl PanePages {
     async fn open_as(&self, kind: GuestKind, request: PageRequest) -> Result<Arc<PanePage>, CommandError> {
         let profile = profile_of(&request.jar)?;
         let policy = Arc::clone(&self.policy);
-        let start_scripts = vec![policy.start_script.clone()];
+        let mut start_scripts = vec![policy.start_script.clone()];
+        // The browser refuses an empty one, and the page with it.
+        start_scripts.retain(|script| !script.is_empty());
         let parts = PageParts::new(kind, request.app, policy, self.runtime.clone());
         let setup = PaneSetup {
             place: request.place,
@@ -268,15 +270,20 @@ impl HiddenPage for HiddenPane {
     }
 
     fn on_frame_failed(&self, listener: Box<dyn Fn(FailedFrame<'_>) + Send + Sync>) -> Subscription {
-        let pane = self.page.pane();
-        // All three are in line before the page's first load.
-        let events = pane.events(&["Network.requestWillBeSent", "Network.loadingFailed"]);
-        drop(pane.send(None, "Network.enable", json!({})));
+        self.page.keep_frames_from_driver();
+        let pane = Arc::clone(self.page.pane());
+        // All of it is in line before the page's first load.
+        let events = pane.events(&[
+            "Network.requestWillBeSent",
+            "Network.loadingFailed",
+            "Target.attachedToTarget",
+        ]);
+        listen_in(&*pane, None);
         let tree = pane.send(None, "Page.getFrameTree", json!({}));
         let watching = self.runtime.spawn(async move {
             let Ok(tree) = tree.await else { return };
             let main_frame = tree["frameTree"]["frame"]["id"].as_str().unwrap_or_default();
-            watch_frames(events, main_frame, &*listener).await;
+            watch_frames(&*pane, events, main_frame, &*listener).await;
         });
         Subscription::new(AbortOnDrop(watching.abort_handle()))
     }
@@ -290,8 +297,25 @@ impl Drop for AbortOnDrop {
     }
 }
 
+/// Has the browser tell of the requests of a page or of one of its frames. A frame that is sandboxed or from
+/// another site speaks for itself, and waits until it is listened to.
+fn listen_in(pane: &dyn Pane, session: Option<&str>) {
+    drop(pane.send(session, "Network.enable", json!({})));
+    let attach = json!({
+        "autoAttach": true,
+        "waitForDebuggerOnStart": true,
+        "flatten": true,
+        "filter": [{ "type": "iframe" }],
+    });
+    drop(pane.send(session, "Target.setAutoAttach", attach));
+    if session.is_some() {
+        drop(pane.send(session, "Runtime.runIfWaitingForDebugger", json!({})));
+    }
+}
+
 /// Calls `listener` for each document that did not load in a frame of the page.
 async fn watch_frames(
+    pane: &dyn Pane,
     events: Reply<CdpEvents>,
     main_frame: &str,
     listener: &(dyn Fn(FailedFrame<'_>) + Send + Sync),
@@ -301,7 +325,9 @@ async fn watch_frames(
     while let Some(event) = events.recv().await {
         let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
         let request = text(&event.params["requestId"]);
-        if &*event.method == "Network.loadingFailed" {
+        if &*event.method == "Target.attachedToTarget" {
+            listen_in(pane, event.params["sessionId"].as_str());
+        } else if &*event.method == "Network.loadingFailed" {
             if let Some(url) = asked.remove(&request) {
                 let error = text(&event.params["errorText"]);
                 guarded("[browser-pane] a frame listener", || {
