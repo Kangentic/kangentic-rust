@@ -1,0 +1,14 @@
+{
+  "sources": ["src/devtools/main/composed-width.ts","src/devtools/main/lockfile.ts","src/devtools/main/screenshot.ts","src/devtools/main/terminal-trace-persist.ts","src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/cdp.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/guest-capture-hold.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts","src/main/browser/cdp/screenshot.ts","src/main/browser/cpu-speed-limit.ts","src/main/diagnostics/async-file-queue.ts","src/main/pty/host/host-scheduling-gap.ts","src/main/pty/host/pty-host-request-errors.ts","src/shared/terminal/xterm-unicode11.ts"],
+  "cases": [
+    {"input":[null,120],"output":null},
+    {"input":[120,null],"output":null},
+    {"input":[null,null],"output":null},
+    {"input":[120,120],"output":true},
+    {"input":[122,120],"output":true},
+    {"input":[118,120],"output":true},
+    {"input":[123,120],"output":false},
+    {"input":[117,120],"output":false},
+    {"input":[120,306],"output":false}
+  ]
+}

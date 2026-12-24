@@ -4194,6 +4194,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-devtools"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "indexmap",
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-browser-driver",
+ "kangentic-diagnostics",
+ "kangentic-git-core",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-diagnostics"
 version = "0.74.0"
 dependencies = [

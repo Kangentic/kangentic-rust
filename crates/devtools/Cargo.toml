@@ -1,0 +1,55 @@
+[package]
+name = "kangentic-devtools"
+description = "The local server that lets an agent inspect the running app, for development builds only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/devtools/main/cdp.ts",
+    "src/devtools/main/composed-width-sampler.ts",
+    "src/devtools/main/composed-width.ts",
+    "src/devtools/main/instances.ts",
+    "src/devtools/main/lockfile.ts",
+    "src/devtools/main/preview-task-title.ts",
+    "src/devtools/main/screenshot.ts",
+    "src/devtools/main/simulate-low-memory.ts",
+    "src/devtools/main/spawn-tracer.ts",
+    "src/devtools/main/terminal-trace-persist.ts",
+]
+open = [
+    { name = "PreviewInstanceRecord", from = "src/devtools/shared/types.ts" },
+    { name = "PreviewLockfile", from = "src/devtools/shared/types.ts" },
+    { name = "PreviewLockfileStatus", from = "src/devtools/shared/types.ts" },
+    { name = "enumerateWorktrees", from = "src/main/git/worktree-list.ts" },
+    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+    { name = "TerminalTraceEvent", from = "src/main/pty/terminal-trace.ts" },
+    { name = "TerminalTraceListener", from = "src/main/pty/terminal-trace.ts" },
+    { name = "findTaskByWorktreePath", from = "src/main/worktree-task-lookup.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-git-core = { path = "../git-core" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

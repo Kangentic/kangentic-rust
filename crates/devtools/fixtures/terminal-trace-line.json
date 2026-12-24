@@ -1,0 +1,8 @@
+{
+  "sources": ["src/devtools/main/composed-width.ts","src/devtools/main/lockfile.ts","src/devtools/main/screenshot.ts","src/devtools/main/terminal-trace-persist.ts","src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/cdp.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/guest-capture-hold.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts","src/main/browser/cdp/screenshot.ts","src/main/browser/cpu-speed-limit.ts","src/main/diagnostics/async-file-queue.ts","src/main/pty/host/host-scheduling-gap.ts","src/main/pty/host/pty-host-request-errors.ts","src/shared/terminal/xterm-unicode11.ts"],
+  "cases": [
+    {"input":[{"ts":1788048000123,"source":"main","process":"pty-host","sessionId":"s-1","event":"pty-resize","detail":{"toCols":210,"fromCols":306,"ratio":1.5,"note":"é😀 \"\\","gone":null}}],"output":"{\"ts\":\"2026-08-30T00:00:00.123Z\",\"process\":\"pty-host\",\"sessionId\":\"s-1\",\"event\":\"pty-resize\",\"detail\":{\"toCols\":210,\"fromCols\":306,\"ratio\":1.5,\"note\":\"é😀 \\\"\\\\\",\"gone\":null}}\n"},
+    {"input":[{"ts":0,"source":"main","process":"main","sessionId":"","event":"settle"}],"output":"{\"ts\":\"1970-01-01T00:00:00.000Z\",\"process\":\"main\",\"sessionId\":\"\",\"event\":\"settle\"}\n"},
+    {"input":[{"ts":1,"source":"main","process":"main","sessionId":"s","event":"settle","detail":{}}],"output":"{\"ts\":\"1970-01-01T00:00:00.001Z\",\"process\":\"main\",\"sessionId\":\"s\",\"event\":\"settle\",\"detail\":{}}\n"}
+  ]
+}
