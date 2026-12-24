@@ -248,8 +248,8 @@ mod tests {
                         Err(_) => tokio::time::sleep(Duration::from_millis(5)).await,
                     }
                 };
-                let board = crate::core::BoardThread::start(guard).unwrap();
-                tokio::spawn(async move { crate::core::serve(claim, &board, build).await });
+                let desk = crate::core::DeskThread::start(guard, tokio::runtime::Handle::current()).unwrap();
+                tokio::spawn(async move { crate::core::serve(claim, &desk, build).await });
                 Ok(Window::connect(guard, Role::Core).await?)
             }
         };

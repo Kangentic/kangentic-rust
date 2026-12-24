@@ -1,154 +1,74 @@
-//! What the page and the core of this first app say to each other. Both programs of this crate use it.
-//!
-//! The five task messages have the names and fields the rest of the port uses, so `join-board` can move them
-//! to the crate that sends them. The board as one state, the terminal and the two about the core are this
-//! app's own.
+//! What the page and the core say to each other beside the messages of the original, which are in
+//! `kangentic-artifact-viewer`. Both programs of this crate use it.
 
+use kangentic_artifact_viewer::bridge::messages::Push;
+#[cfg(not(target_family = "wasm"))]
+use kangentic_core_link::Failure;
 use kangentic_core_link::{Request, TerminalId, Topic};
-use kangentic_shared_types::{
-    Project, Swimlane, SwimlaneRole, Task, TaskCreateInput, TaskMoveInput, TaskUnarchiveInput,
-    TaskUpdateInput, ipc,
-};
+#[cfg(not(target_family = "wasm"))]
+use kangentic_shared_types::{Swimlane, SwimlaneRole};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Everything the original's main process sends a window by itself, on one line and in its order.
+///
+/// A window gets the whole state when it connects, and again when it fell behind or another core answers.
+/// Then it has missed pushes, so it loads its lists again.
+pub struct AppPushes;
+
+impl Topic for AppPushes {
+    const NAME: &'static str = "app.push";
+    type State = AppStarted;
+    type Change = SentPush;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CreateTask {
-    pub input: TaskCreateInput,
-    pub project_id: Option<String>,
-}
-
-#[cfg(any(target_family = "wasm", test))]
-impl CreateTask {
-    /// With every other setting left out, as the original's dialog leaves out what nobody set.
-    pub fn new(
-        title: &str,
-        description: &str,
-        column: &str,
-        project_id: Option<String>,
-    ) -> serde_json::Result<Self> {
-        let given = serde_json::json!({
-            "title": title, "description": description, "swimlane_id": column,
-        });
-        let input = serde_json::from_value(given)?;
-        Ok(Self { input, project_id })
-    }
-}
-
-impl Request for CreateTask {
-    const NAME: &'static str = ipc::TASK_CREATE;
-    type Answer = Task;
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateTask {
-    pub input: TaskUpdateInput,
-    pub project_id: Option<String>,
-}
-
-#[cfg(target_family = "wasm")]
-impl UpdateTask {
-    /// Changes these two and nothing else.
-    pub fn new(
-        id: &str,
-        title: &str,
-        description: &str,
-        project_id: Option<String>,
-    ) -> serde_json::Result<Self> {
-        let given = serde_json::json!({ "id": id, "title": title, "description": description });
-        let input = serde_json::from_value(given)?;
-        Ok(Self { input, project_id })
-    }
-}
-
-impl Request for UpdateTask {
-    const NAME: &'static str = ipc::TASK_UPDATE;
-    type Answer = Task;
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DeleteTask {
-    pub id: String,
-    pub project_id: Option<String>,
-}
-
-impl Request for DeleteTask {
-    const NAME: &'static str = ipc::TASK_DELETE;
-    type Answer = ();
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MoveTask {
-    pub input: TaskMoveInput,
-    pub project_id: Option<String>,
-}
-
-impl Request for MoveTask {
-    const NAME: &'static str = ipc::TASK_MOVE;
-    type Answer = ();
-}
-
-/// Takes a task out of Done.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UnarchiveTask {
-    pub input: TaskUnarchiveInput,
-    pub project_id: Option<String>,
-}
-
-impl Request for UnarchiveTask {
-    const NAME: &'static str = ipc::TASK_UNARCHIVE;
-    type Answer = Option<Task>;
-}
-
-/// The open project's columns and tasks.
-pub struct Board;
-
-impl Topic for Board {
-    const NAME: &'static str = "firstApp.board";
-    type State = BoardState;
-    type Change = BoardChange;
-}
-
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BoardState {
-    /// `None` when none could be opened, and then `trouble` says why.
-    pub project: Option<Project>,
-    pub columns: Vec<Swimlane>,
-    /// The finished ones too, which have an `archived_at`.
-    pub tasks: Vec<Task>,
+pub struct AppStarted {
+    /// Why no project is open, when one could not be opened.
     pub trouble: Option<String>,
 }
 
+/// One [`Push`] of the original.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum BoardChange {
-    /// New tasks, and tasks that are different now. One move changes its neighbours' positions too, so they
-    /// come together.
-    Saved(Vec<Task>),
-    Deleted(String),
+pub struct SentPush {
+    /// The original's method: `tasks.onAutoMoved`.
+    pub method: String,
+    pub params: Value,
 }
 
-impl BoardState {
-    pub fn apply(&mut self, change: BoardChange) {
-        match change {
-            BoardChange::Saved(saved) => {
-                for task in saved {
-                    match self.tasks.iter_mut().find(|known| known.id == task.id) {
-                        Some(known) => *known = task,
-                        None => self.tasks.push(task),
-                    }
-                }
-            }
-            BoardChange::Deleted(id) => self.tasks.retain(|task| task.id != id),
+impl SentPush {
+    /// None for a push that cannot be written as JSON, which none of them is.
+    #[cfg(any(not(target_family = "wasm"), test))]
+    pub fn of<P: Push>(push: &P) -> Option<Self> {
+        let params = serde_json::to_value(push).ok()?;
+        Some(Self {
+            method: P::METHOD.to_owned(),
+            params,
+        })
+    }
+
+    /// The push, when it is a `P`.
+    #[cfg(any(target_family = "wasm", test))]
+    pub fn read<P: Push>(&self) -> Option<P> {
+        if self.method != P::METHOD {
+            return None;
         }
+        serde_json::from_value(self.params.clone()).ok()
     }
 }
 
+/// What a person reads where a part is missing. It is in no catalog, since the finished app never says it.
+pub const NOT_YET: &str = "This part of the app is not available yet.";
+
+/// The answer to everything that no crate on `main` can do yet.
+#[cfg(not(target_family = "wasm"))]
+pub fn not_yet() -> Failure {
+    Failure::new("RefusalError", NOT_YET)
+}
+
+#[cfg(not(target_family = "wasm"))]
 pub fn is_done(column: &Swimlane) -> bool {
     column.role.as_ref().and_then(|role| role.known()) == Some(SwimlaneRole::Done)
 }
@@ -191,4 +111,22 @@ pub struct StopCore {}
 impl Request for StopCore {
     const NAME: &'static str = "firstApp.stop";
     type Answer = ();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kangentic_artifact_viewer::bridge::messages::{board_config, config};
+
+    #[test]
+    fn a_push_is_read_as_what_it_is_and_as_nothing_else() {
+        let sent = SentPush::of(&board_config::OnWarnings {
+            project_id: "p".to_owned(),
+            warnings: vec!["one".to_owned()],
+        })
+        .unwrap();
+        let read: board_config::OnWarnings = sent.read().unwrap();
+        assert_eq!((read.project_id.as_str(), read.warnings.len()), ("p", 1));
+        assert!(sent.read::<config::OnChanged>().is_none());
+    }
 }

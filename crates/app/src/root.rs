@@ -3,10 +3,10 @@
 use dioxus::prelude::*;
 use js_sys::{Promise, Reflect};
 use kangentic_ui_kit::Styles;
-use kangentic_ui_kit::link::{Core, FakeCore, WindowLink, use_core_provider};
+use kangentic_ui_kit::link::{Core, FakeCore, WindowLink};
 use wasm_bindgen::prelude::*;
 
-use crate::screen::FirstScreen;
+use crate::screen::{AppFrame, use_app_provider};
 
 #[wasm_bindgen]
 extern "C" {
@@ -30,7 +30,7 @@ fn close_the_whole_window() {
 #[component]
 pub fn Root() -> Element {
     // In a plain browser nothing answers, and each request says so.
-    use_core_provider(|| match WindowLink::new() {
+    use_app_provider(|| match WindowLink::new() {
         Some(window) => {
             close_the_whole_window();
             Core::new(window)
@@ -39,6 +39,6 @@ pub fn Root() -> Element {
     });
     rsx! {
         Styles {}
-        FirstScreen {}
+        AppFrame {}
     }
 }

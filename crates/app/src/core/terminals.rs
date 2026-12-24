@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use kangentic_core_link::{Failure, OpenTerminal, OutputLimits, TerminalOutput, Terminals};
+use kangentic_core_link::{OpenTerminal, OutputLimits, TerminalOutput, Terminals};
 use serde::Deserialize;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -56,19 +56,12 @@ impl TaskTerminals {
     }
 
     /// The task's terminal, which starts now when nobody has asked for it before. It needs a runtime.
-    ///
-    /// `is_there` says whether there is such a task. It is asked under the lock that [`Self::close`] takes, so
-    /// a task that is deleted meanwhile leaves no terminal.
-    pub fn open(&self, task_id: &str, is_there: impl FnOnce() -> bool) -> Result<TaskTerminal, Failure> {
+    pub fn open(&self, task_id: &str) -> serde_json::Result<TaskTerminal> {
         let mut open = self.lock();
-        if !is_there() {
-            return Err(Failure::new("RefusalError", format!("Task {task_id} not found")));
-        }
         if let Some(playing) = open.get(task_id) {
             return Ok(playing.about);
         }
-        let recording: Recording =
-            serde_json::from_str(RECORDING).map_err(|error| Failure::new("Error", error.to_string()))?;
+        let recording: Recording = serde_json::from_str(RECORDING)?;
         let OpenTerminal { id, output, input } = self.terminals.open(OutputLimits::default());
         let about = TaskTerminal {
             terminal: id,

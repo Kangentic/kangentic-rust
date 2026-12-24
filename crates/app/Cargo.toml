@@ -10,25 +10,76 @@ build = "build.rs"
 # `src/main/index.ts` and `src/renderer/App.tsx` belong to later tasks.
 [package.metadata.port]
 sources = []
+# What the core and the page do in a small way until the crate with the original lands.
+open = [
+    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
+    { name = "readFileTracked", from = "src/main/open-reads.ts" },
+    { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
+    { name = "FileWatcher", from = "src/main/pty/readers/file-watcher.ts" },
+    { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
+    { name = "useProjectBoardPrompts", from = "src/renderer/hooks/useProjectBoardPrompts.ts" },
+    { name = "useQueuePlace", from = "src/renderer/hooks/useQueuePlace.ts" },
+    { name = "usePopoverPosition", from = "src/renderer/hooks/usePopoverPosition.ts" },
+    { name = "useSpinnerWait", from = "src/renderer/hooks/useSpinnerWait.ts" },
+    { name = "useSuggestionMenu", from = "src/renderer/hooks/useSuggestionMenu.ts" },
+    { name = "useTaskBoardFacts", from = "src/renderer/hooks/useTaskBoardFacts.ts" },
+    { name = "useWorkflowAgentWorking", from = "src/renderer/hooks/useWorkflowAgentWorking.ts" },
+    { name = "ArtifactsCardChip", from = "src/renderer/components/artifacts/ArtifactsChip.tsx" },
+    { name = "ImportPopover", from = "src/renderer/components/backlog/ImportPopover.tsx" },
+    { name = "LabelsPopover", from = "src/renderer/components/backlog/manage-labels/LabelsPopover.tsx" },
+    { name = "PrioritiesPopover", from = "src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx" },
+    { name = "useCommandTerminalControl", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
+    { name = "CommandTerminalControlMark", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
+    { name = "BoardManagerDialog", from = "src/renderer/components/dialogs/BoardManagerDialog.tsx" },
+    { name = "CompletedTasksDialog", from = "src/renderer/components/dialogs/CompletedTasksDialog.tsx" },
+    { name = "runnableAutomationCounts", from = "src/renderer/components/dialogs/board-manager/automation-drafts.ts" },
+    { name = "openCompletedTask", from = "src/renderer/components/dialogs/task-detail/open-completed-task.ts" },
+    { name = "resyncBoardAfterMonitorWrite", from = "src/renderer/components/monitor/resync-board-after-monitor-write.ts" },
+    { name = "WorkflowCardStrip", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
+    { name = "WorkflowGlyph", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
+    { name = "WorkflowStripLabel", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
+    { name = "workflowColor", from = "src/renderer/components/workflows/workflow-graph.ts" },
+    { name = "canBlock", from = "src/renderer/components/workflows/workflow-graph.ts" },
+    { name = "canWait", from = "src/renderer/components/workflows/workflow-graph.ts" },
+    { name = "transitiveReduction", from = "src/renderer/components/workflows/workflow-layout.ts" },
+    { name = "currentWorkflowOrigin", from = "src/renderer/components/workflows/workflow-origin.ts" },
+    { name = "BaseKindIcon", from = "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx" },
+    { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
+    { name = "ReportedError", from = "src/renderer/components/settings/shared.tsx" },
+    { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
+    { name = "INPUT_CLASS", from = "src/renderer/components/settings/shared.tsx" },
+    { name = "InfoTip", from = "src/renderer/components/settings/settings-card.tsx" },
+    { name = "ToastContainer", from = "src/renderer/components/layout/ToastContainer.tsx" },
+]
 
 [lints]
 workspace = true
 
 # One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
 [dependencies]
+indexmap.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 serde.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
-kangentic-i18n = { path = "../i18n" }
-kangentic-shared-domain = { path = "../shared-domain" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-terminal-view = { path = "../terminal-view" }
+kangentic-ui-board = { path = "../ui-board" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-dialogs = { path = "../ui-dialogs" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
 js-sys.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
@@ -37,8 +88,10 @@ wasm-bindgen-futures.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies.web-sys]
 workspace = true
 features = [
+    "Crypto",
     "CssStyleDeclaration",
     "Document",
+    "DomRect",
     "DomTokenList",
     "Element",
     "Event",
@@ -46,18 +99,21 @@ features = [
     "HtmlCollection",
     "HtmlElement",
     "KeyboardEvent",
+    "MediaQueryList",
     "Navigator",
     "Node",
     "NodeList",
+    "Storage",
     "Window",
 ]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-automations = { path = "../automations" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-run-guard.workspace = true
-kangentic-shared-content = { path = "../shared-content" }
-rusqlite.workspace = true
 sha2.workspace = true
 # custom-protocol: the window shows the screens inside the program, also in a debug build.
 tauri = { version = "2.13", features = ["custom-protocol"] }

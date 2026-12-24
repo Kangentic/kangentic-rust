@@ -17,6 +17,7 @@ use tokio::task::AbortHandle;
 use tokio::time::Instant;
 
 use crate::error::AppError;
+use crate::messages::not_yet;
 
 /// A core that is gone sooner than this after it was found counts as one that does not work.
 const WORKS: Duration = Duration::from_secs(30);
@@ -249,6 +250,8 @@ async fn pass_on(mut questions: mpsc::UnboundedReceiver<Asked>, mut link: watch:
 fn failure(error: LinkError) -> Failure {
     match error {
         LinkError::Failed(failure) => failure,
+        // The page can ask for everything the original answers. What the core cannot do yet has no answer.
+        LinkError::UnknownName { .. } => not_yet(),
         error => Failure::new("LinkError", error.to_string()),
     }
 }
@@ -452,7 +455,7 @@ mod tests {
             assert!(update.ends_with(&format!(r#""change":{number}}}}}"#)), "{update}");
         }
         let unknown = bridge.request("nothing".to_owned(), "{}".to_owned()).await;
-        assert_eq!(unknown.unwrap_err().name, "LinkError");
+        assert_eq!(unknown.unwrap_err().name, "RefusalError");
 
         drop(stop);
         // The first one holds its claim until it has ended.

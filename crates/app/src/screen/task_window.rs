@@ -1,51 +1,65 @@
-//! The window over the board: a new task, or one that is there with its terminal. `ui-dialogs` ports the real ones.
+//! The window of one task: its fields and its terminal. `ui-task-detail` ports the real one.
 
 use dioxus::prelude::*;
-use kangentic_core_link::Failure;
-use kangentic_i18n::{Message, msg, t};
-
-use kangentic_ui_kit::{Icon, icon, use_core};
+use kangentic_i18n::t;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{Task, TaskUpdateInput};
+use kangentic_ui_board::board_page::{BoardPage, use_board_page};
+use kangentic_ui_helpers_board::open::Toasts as _;
+use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
+use kangentic_ui_kit::{Icon, icon};
+use kangentic_ui_stores::sessions::DetailOptions;
+use kangentic_ui_stores_board::Shared;
+use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_shown};
+use serde_json::json;
 
 use super::terminal::TerminalPane;
-use super::{BOARD, OPEN, Opened, tell_failure};
-use crate::messages::{CreateTask, DeleteTask, UpdateTask};
 
 const FIELD: &str = "bg-surface-control border border-edge-input rounded px-3 py-2 text-sm text-fg placeholder-fg-faint focus:outline-none focus:border-accent";
-const QUIET: &str = "px-6 py-1.5 min-w-[96px] text-xs text-fg-muted hover:text-fg-secondary border border-edge-input hover:border-fg-faint rounded transition-colors";
 const MAIN: &str = "px-6 py-1.5 min-w-[96px] text-xs font-medium bg-accent-emphasis hover:bg-accent text-accent-on rounded transition-colors disabled:opacity-50";
 
-fn close() {
-    *OPEN.write() = None;
+fn close(page: &BoardPage) {
+    page.session_replica
+        .set_detail_task_id(None, DetailOptions::default());
 }
 
-/// A message that could not be made. Its fields are plain text, so this has not been seen.
-fn unwritten(error: &serde_json::Error) -> Failure {
-    Failure::new("LinkError", error.to_string())
-}
-
-/// Says why, or closes the window.
-fn close_after<T>(title: Message, answer: Result<T, Failure>) {
-    match answer {
-        Ok(_) => close(),
-        Err(failure) => tell_failure(title, &failure),
+/// Saves the two fields, and leaves every other one as it is.
+async fn save(page: BoardPage, id: String, title: String, description: String) {
+    let input = json!({ "id": id, "title": title, "description": description });
+    let answer = match serde_json::from_value::<TaskUpdateInput>(input) {
+        Ok(input) => page.board.update_task(input).await.map(drop),
+        Err(error) => Err(CaughtError {
+            message: error.to_string(),
+            ..CaughtError::default()
+        }),
+    };
+    if let Err(error) = answer {
+        page.add_toast(ipc_failure_toast_fields(&error).into_toast(t!("Couldn't save task")));
     }
 }
 
+/// A card that is there or in the archive, whichever the open window is of.
 #[component]
 pub fn TaskWindow() -> Element {
-    match OPEN() {
-        None => rsx! {},
-        Some(Opened::New { column }) => rsx! {
-            NewTask { column }
-        },
-        Some(Opened::Task(id)) => rsx! {
-            OpenTask { key: "{id}", id }
-        },
+    let open = use_shown(&SESSIONS, (), |state, ()| state.detail_task_id.clone());
+    let task = use_shown(&BOARD, open, |state, open| {
+        let id = open.as_deref()?;
+        let mut tasks = state.tasks.iter().chain(state.archived_tasks.iter());
+        tasks.find(|task| task.id == id).cloned()
+    });
+    // Another window can delete it while it is open here.
+    let Some(task) = task else {
+        return VNode::empty();
+    };
+    rsx! {
+        OpenTask { key: "{task.id}", task }
     }
 }
 
 #[component]
 fn Frame(title: String, class: &'static str, children: Element) -> Element {
+    let page = use_board_page();
+    let close = use_callback(move |()| close(&page));
     // A press that began inside, such as a selection, closes nothing.
     let mut began_outside = use_signal(|| false);
     rsx! {
@@ -54,12 +68,12 @@ fn Frame(title: String, class: &'static str, children: Element) -> Element {
             onmousedown: move |_| began_outside.set(true),
             onclick: move |_| {
                 if began_outside() {
-                    close();
+                    close.call(());
                 }
             },
-            onkeydown: |event| {
+            onkeydown: move |event| {
                 if event.key() == Key::Escape {
-                    close();
+                    close.call(());
                 }
             },
             div {
@@ -78,7 +92,7 @@ fn Frame(title: String, class: &'static str, children: Element) -> Element {
                         class: "p-1.5 text-fg-faint hover:text-fg-tertiary hover:bg-surface-hover rounded transition-colors flex-shrink-0",
                         "aria-label": t!("Close"),
                         "data-testid": "close-window",
-                        onclick: |_| close(),
+                        onclick: move |_| close.call(()),
                         Icon { icon: icon::X, size: 16.0 }
                     }
                 }
@@ -89,7 +103,7 @@ fn Frame(title: String, class: &'static str, children: Element) -> Element {
 }
 
 #[component]
-fn Fields(title: Signal<String>, description: Signal<String>, is_new: bool) -> Element {
+fn Fields(title: Signal<String>, description: Signal<String>) -> Element {
     rsx! {
         input {
             class: "{FIELD} w-full",
@@ -99,12 +113,6 @@ fn Fields(title: Signal<String>, description: Signal<String>, is_new: bool) -> E
             "data-testid": "task-title",
             value: "{title}",
             oninput: move |event| title.set(event.value()),
-            onmounted: move |event: MountedEvent| async move {
-                if is_new {
-                    // Fails only when the field is gone again.
-                    let _ = event.set_focus(true).await;
-                }
-            },
         }
         textarea {
             class: "{FIELD} w-full resize-none",
@@ -119,110 +127,37 @@ fn Fields(title: Signal<String>, description: Signal<String>, is_new: bool) -> E
 }
 
 #[component]
-fn NewTask(column: String) -> Element {
-    let core = use_core();
-    let title = use_signal(String::new);
-    let description = use_signal(String::new);
-    let mut is_asking = use_signal(|| false);
-    let create = move |_| {
-        let project = BOARD.peek().project_id();
-        let ask = CreateTask::new(title.read().trim(), description.read().trim(), &column, project);
-        let core = core.clone();
-        is_asking.set(true);
-        spawn(async move {
-            let answer = match ask {
-                Ok(ask) => core.request(&ask).await,
-                Err(error) => Err(unwritten(&error)),
-            };
-            is_asking.set(false);
-            close_after(msg!("Couldn't create task"), answer);
-        });
-    };
-    rsx! {
-        Frame { title: t!("New Task"), class: "w-[560px]",
-            div { class: "px-4 py-4 space-y-3",
-                Fields { title, description, is_new: true }
-            }
-            div { class: "px-4 py-3 border-t border-edge flex items-center justify-end gap-3",
-                button { r#type: "button", class: QUIET, onclick: |_| close(), {t!("Cancel")} }
-                button {
-                    r#type: "button",
-                    class: MAIN,
-                    "data-testid": "save-task",
-                    disabled: is_asking() || title.read().trim().is_empty(),
-                    onclick: create,
-                    {t!("Create")}
-                }
-            }
-        }
-    }
-}
-
-#[component]
-fn OpenTask(id: String) -> Element {
-    let core = use_core();
-    let task = use_memo({
-        let id = id.clone();
-        move || BOARD.read().task(&id).cloned()
-    });
-    let title = use_signal(|| {
-        task.peek()
-            .as_ref()
-            .map(|task| task.title.clone())
-            .unwrap_or_default()
-    });
-    let description = use_signal(|| {
-        let task = task.peek();
-        task.as_ref()
-            .map(|task| task.description.clone())
-            .unwrap_or_default()
-    });
-    // Another window can delete it while it is open here.
-    let Some(now) = task() else {
-        return rsx! {};
-    };
+fn OpenTask(task: Shared<Task>) -> Element {
+    let page = use_board_page();
+    let title = use_signal(|| task.title.clone());
+    let description = use_signal(|| task.description.clone());
+    let id = task.id.clone();
     // The original trims a new task's fields, and saves an edit as it was typed.
-    let is_changed = *title.read() != now.title || *description.read() != now.description;
-    let save = {
-        let (core, id) = (core.clone(), id.clone());
+    let is_changed = *title.read() != task.title || *description.read() != task.description;
+    let on_save = {
+        let (page, id) = (page.clone(), id.clone());
         move |_| {
-            let project = BOARD.peek().project_id();
-            let ask = UpdateTask::new(&id, &title.read(), &description.read(), project);
-            let core = core.clone();
-            spawn(async move {
-                let answer = match ask {
-                    Ok(ask) => core.request(&ask).await,
-                    Err(error) => Err(unwritten(&error)),
-                };
-                if let Err(failure) = answer {
-                    tell_failure(msg!("Couldn't save task"), &failure);
-                }
-            });
+            spawn(save(page.clone(), id.clone(), title(), description()));
         }
     };
-    let delete = {
+    let on_delete = {
         let id = id.clone();
         move |_| {
-            let ask = DeleteTask {
-                id: id.clone(),
-                project_id: BOARD.peek().project_id(),
-            };
-            let core = core.clone();
-            spawn(async move {
-                close_after(msg!("Couldn't delete task"), core.request(&ask).await);
-            });
+            close(&page);
+            // It tells of a failure itself.
+            drop(page.board.delete_task(&id));
         }
     };
     rsx! {
-        Frame { title: "#{now.display_id} {now.title}", class: "w-[95vw] h-[95vh]",
+        Frame { title: "#{task.display_id} {task.title}", class: "w-[95vw] h-[95vh]",
             div { class: "px-4 py-3 space-y-2 flex-shrink-0 border-b border-edge",
-                Fields { title, description, is_new: false }
+                Fields { title, description }
                 div { class: "flex items-center justify-between",
                     button {
                         r#type: "button",
                         class: "flex items-center gap-1.5 px-3 py-1.5 text-xs text-danger hover:bg-danger/10 rounded transition-colors",
                         "data-testid": "delete-task",
-                        onclick: delete,
+                        onclick: on_delete,
                         Icon { icon: icon::TRASH_2, size: 14.0 }
                         {t!("Delete")}
                     }
@@ -231,7 +166,7 @@ fn OpenTask(id: String) -> Element {
                         class: MAIN,
                         "data-testid": "save-task",
                         disabled: !is_changed || title.read().trim().is_empty(),
-                        onclick: save,
+                        onclick: on_save,
                         {t!("Save")}
                     }
                 }

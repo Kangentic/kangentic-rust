@@ -21,7 +21,7 @@ import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs'
 const checkout = fileURLToPath(new URL('../..', import.meta.url));
 const name = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
 const program = path.resolve(process.argv[2] ?? path.join(checkout, 'target', 'debug', name));
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'first-app-'));
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'join-board-'));
 const pictures = path.resolve(process.argv[3] ?? home);
 const data = path.join(home, 'data');
 fs.mkdirSync(data);
@@ -77,7 +77,7 @@ async function close({ window, page }) {
 const board = (page) => page.evaluate(() => Object.fromEntries(
   [...document.querySelectorAll('[data-swimlane-name]')].map((column) => [
     column.dataset.swimlaneName,
-    [...column.querySelectorAll('[data-task-id]')].map((card) => card.innerText.replaceAll('\n', ' | ')),
+    [...column.querySelectorAll('[data-task-id]')].map((card) => card.innerText.replaceAll('\n', ' | ').replace(/ [|] (now|[^|]* ago)$/, '')),
   ]),
 ));
 
@@ -135,8 +135,8 @@ async function dragTo(page, id, column) {
 
 /** Gives a card the keyboard with Tab, as a person does. */
 async function tabTo(page, id) {
-  await press(page, 'header');
-  for (let turn = 0; turn < 40; turn += 1) {
+  await press(page, 'input[type="text"]');
+  for (let turn = 0; turn < 80; turn += 1) {
     await page.press(KEYS.Tab);
     if (await page.evaluate((wanted) => document.activeElement?.dataset.taskId === wanted, id)) return;
   }
@@ -157,10 +157,10 @@ async function dragByKeyboard(page, id, arrow) {
 async function expectOrder(page, order) {
   await page.waitFor((wanted) => {
     const cards = [...document.querySelectorAll('[data-swimlane-name="To Do"] [data-task-id]')];
-    return !document.querySelector('.drag-overlay') && cards.map((card) => card.innerText.split('#')[1]).join() === wanted;
+    return !document.querySelector('.drag-overlay') && cards.map((card) => /Task (\d+)/.exec(card.innerText)?.[1]).join() === wanted;
   }, order.join(), { what: `the order ${order}` });
   await sleep(500);
-  const cards = (await board(page))['To Do'].map((card) => Number(card.split('#')[1]));
+  const cards = (await board(page))['To Do'].map((card) => Number(/Task (\d+)/.exec(card)?.[1]));
   assert.deepEqual(cards, order, 'the order after the core has answered');
 }
 
@@ -217,11 +217,12 @@ fs.mkdirSync(pictures, { recursive: true });
 try {
   let { page } = await open();
   for (let number = 1; number <= 10; number += 1) {
-    await press(page, '[data-testid="add-task"]');
-    await page.waitFor(() => document.activeElement?.dataset.testid === 'task-title', undefined, { what: 'the title to have the keyboard' });
+    await press(page, '[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]');
+    await page.waitFor(() => document.activeElement?.placeholder === 'Task title', undefined, { what: 'the title to have the keyboard' });
     await write(page, `Task ${number}`);
-    await press(page, '[data-testid="save-task"]');
-    await gone(page, '[data-testid="task-window"]');
+    if (number === 1) await picture(page, 'new-task.png');
+    await press(page, '[data-testid="new-task-dialog"] button[type="submit"]');
+    await gone(page, '[data-testid="new-task-dialog"]');
   }
   await idOf(page, 'Task 10');
   assert.equal((await board(page))['To Do'].length, 10);

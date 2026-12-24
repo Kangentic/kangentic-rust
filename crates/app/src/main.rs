@@ -15,12 +15,7 @@ mod messages;
 
 #[cfg(target_family = "wasm")]
 mod root;
-// The board's own logic is tested on this computer, where nothing else uses it.
-#[cfg(any(target_family = "wasm", test))]
-#[cfg_attr(
-    not(target_family = "wasm"),
-    expect(dead_code, reason = "only the page draws it")
-)]
+#[cfg(target_family = "wasm")]
 mod screen;
 
 #[cfg(target_family = "wasm")]

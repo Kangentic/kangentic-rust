@@ -1,28 +1,38 @@
-//! The core process: the databases and the terminals. It goes on when the window closes, and ends when it is
-//! asked to.
+//! The core process: the databases, the settings and the terminals. It goes on when the window closes, and ends
+//! when it is asked to.
 
-mod board;
+mod backlog;
+mod columns;
+mod desk;
+mod nothing_yet;
+mod outside;
+mod projects;
+mod pushes;
+mod settings;
 mod start;
+mod tasks;
 mod terminals;
+#[cfg(test)]
+mod tests;
 
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
+use kangentic_artifact_viewer::bridge::messages;
+use kangentic_core_link::{Claim, LinkError, Request, Role, Services, claim};
 use kangentic_run_guard::RunGuard;
+use tokio::runtime::Handle;
 use tokio::sync::Notify;
 
 pub use self::start::{CoreProgram, find_core, stop_core, write_failure};
 
-use self::board::BoardThread;
+use self::desk::{Desk, DeskError, DeskThread, Result};
 use self::terminals::TaskTerminals;
 use crate::error::AppError;
-use crate::messages::{
-    AskBuild, CreateTask, DeleteTask, MoveTask, OpenTerminalOf, StopCore, UnarchiveTask, UpdateTask,
-};
+use crate::messages::{AskBuild, OpenTerminalOf, StopCore};
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
-pub fn run(guard: &RunGuard, build: String) -> Result<ExitCode, AppError> {
+pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, AppError> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .worker_threads(2)
@@ -34,41 +44,139 @@ pub fn run(guard: &RunGuard, build: String) -> Result<ExitCode, AppError> {
             Err(LinkError::AlreadyRunning { .. }) => return Ok(ExitCode::SUCCESS),
             claim => claim?,
         };
-        let board = BoardThread::start(guard).map_err(AppError::io("the core cannot start its threads"))?;
-        serve(claim, &board, build).await?;
+        let desk = DeskThread::start(guard, Handle::current())
+            .map_err(AppError::io("the core cannot open its data folder"))?;
+        serve(claim, &desk, build).await?;
         Ok(ExitCode::SUCCESS)
     })
 }
 
-async fn serve(claim: Claim, board: &BoardThread, build: String) -> Result<(), LinkError> {
+/// Answers every `R` on the desk's thread, in the order they came.
+fn on<R: Request>(
+    services: &mut Services,
+    desk: &DeskThread,
+    work: impl Fn(&Desk, R) -> Result<R::Answer> + Send + Sync + 'static,
+) -> std::result::Result<(), LinkError> {
+    let (desk, work) = (desk.clone(), Arc::new(work));
+    services.answer(move |_, asked: R| {
+        let work = Arc::clone(&work);
+        desk.ask(move |desk| work(desk, asked))
+    })
+}
+
+/// What the databases and the settings answer.
+fn answer_from_the_desk(services: &mut Services, desk: &DeskThread) -> std::result::Result<(), LinkError> {
+    on(services, desk, tasks::list)?;
+    on(services, desk, tasks::list_archived)?;
+    on(services, desk, tasks::list_archived_preview)?;
+    on(services, desk, tasks::create)?;
+    on(services, desk, tasks::update)?;
+    on(services, desk, tasks::move_to)?;
+    on(services, desk, tasks::unarchive)?;
+    on(services, desk, tasks::bulk_unarchive)?;
+    on(services, desk, tasks::set_detail_view_state)?;
+
+    on(services, desk, columns::list)?;
+    on(services, desk, columns::create)?;
+    on(services, desk, columns::update)?;
+    on(services, desk, columns::delete)?;
+    on(services, desk, columns::reorder)?;
+    on(services, desk, columns::list_automations)?;
+    on(services, desk, columns::replace_automations)?;
+    on(services, desk, columns::automation_runs)?;
+    on(services, desk, columns::list_attachments)?;
+    on(services, desk, columns::add_attachment)?;
+    on(services, desk, columns::remove_attachment)?;
+    on(services, desk, columns::attachment_data_url)?;
+
+    on(services, desk, backlog::list)?;
+    on(services, desk, backlog::create)?;
+    on(services, desk, backlog::update)?;
+    on(services, desk, backlog::delete)?;
+    on(services, desk, backlog::bulk_delete)?;
+    on(services, desk, backlog::reorder)?;
+    on(services, desk, backlog::rename_label)?;
+    on(services, desk, backlog::delete_label)?;
+
+    on(services, desk, projects::list)?;
+    on(services, desk, projects::current)?;
+    on(services, desk, projects::open)?;
+    on(services, desk, projects::rename)?;
+    on(services, desk, projects::set_default_model)?;
+    on(services, desk, projects::set_default_effort)?;
+    on(services, desk, projects::reorder)?;
+    on(services, desk, projects::set_group)?;
+    on(services, desk, projects::list_groups)?;
+    on(services, desk, projects::create_group)?;
+    on(services, desk, projects::update_group)?;
+    on(services, desk, projects::delete_group)?;
+    on(services, desk, projects::reorder_groups)?;
+    on(services, desk, projects::set_group_collapsed)?;
+    on(services, desk, projects::list_branches)?;
+    on(services, desk, projects::resolve_ref)?;
+
+    on(services, desk, settings::get)?;
+    on(services, desk, settings::get_global)?;
+    on(services, desk, settings::set)?;
+    on(services, desk, settings::set_sync)?;
+    on(services, desk, settings::overrides)?;
+    on(services, desk, settings::set_overrides)?;
+    on(services, desk, settings::overrides_by_path)?;
+    on(services, desk, settings::set_overrides_by_path)?;
+    on(services, desk, settings::sync_default)?;
+    on(services, desk, settings::exists)?;
+    on(services, desk, settings::export)?;
+    on(services, desk, settings::apply)?;
+    on(services, desk, settings::last_warnings)?;
+    on(services, desk, settings::profiles)?;
+    on(services, desk, settings::set_profiles)?;
+    on(services, desk, settings::shortcuts)?;
+    on(services, desk, settings::set_shortcuts)?;
+    on(services, desk, settings::prompts)?;
+    on(services, desk, settings::change_prompts)?;
+    on(services, desk, settings::set_base_branch)?;
+    on(services, desk, settings::set_stop_script)
+}
+
+/// The terminals open and close on the desk's thread too, so one never outlives its task.
+fn answer_with_terminals(
+    services: &mut Services,
+    desk: &DeskThread,
+    terminals: Arc<TaskTerminals>,
+) -> std::result::Result<(), LinkError> {
+    let playing = Arc::clone(&terminals);
+    on(services, desk, move |desk, asked: messages::tasks::Delete| {
+        let id = asked.id.clone();
+        tasks::delete(desk, asked)?;
+        playing.close(&id);
+        Ok(())
+    })?;
+    let playing = Arc::clone(&terminals);
+    on(services, desk, move |desk, asked: messages::tasks::BulkDelete| {
+        let done = tasks::bulk_delete(desk, &asked)?;
+        let is_there = |id: &String| done.failures.iter().any(|failure| &failure.id == id);
+        for id in asked.ids.iter().filter(|id| !is_there(id)) {
+            playing.close(id);
+        }
+        Ok(done)
+    })?;
+    on(services, desk, move |desk, OpenTerminalOf { task_id }| {
+        if desk.project(None)?.tasks().get_by_id(&task_id)?.is_none() {
+            return Err(DeskError::Refusal(format!("Task {task_id} not found")));
+        }
+        let _runtime = desk.runtime.enter();
+        Ok(terminals.open(&task_id)?)
+    })
+}
+
+async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::Result<(), LinkError> {
     let terminals = Arc::new(TaskTerminals::new(claim.terminals()));
     let stop = Arc::new(Notify::new());
     let mut services = Services::new();
-    services.share(Arc::clone(&board.state))?;
-    let on = board.clone();
-    services.answer(move |_, CreateTask { input, project_id }| on.create(input, project_id))?;
-    let on = board.clone();
-    services.answer(move |_, UpdateTask { input, project_id }| on.update(input, project_id))?;
-    let on = board.clone();
-    services.answer(move |_, MoveTask { input, project_id }| on.move_to(input, project_id))?;
-    let on = board.clone();
-    services.answer(move |_, UnarchiveTask { input, project_id }| on.unarchive(input, project_id))?;
-    let (on, playing) = (board.clone(), Arc::clone(&terminals));
-    services.answer(move |_, DeleteTask { id, project_id }| {
-        let playing = Arc::clone(&playing);
-        let deleted = on.delete(id.clone(), project_id);
-        async move {
-            deleted.await?;
-            playing.close(&id);
-            Ok(())
-        }
-    })?;
-    let state = Arc::clone(&board.state);
-    services.answer(move |_, OpenTerminalOf { task_id }| {
-        let is_there = || state.read(|state| state.tasks.iter().any(|task| task.id == task_id));
-        let opened = terminals.open(&task_id, is_there);
-        async move { opened }
-    })?;
+    services.share(desk.pushes.state())?;
+    answer_from_the_desk(&mut services, desk)?;
+    answer_with_terminals(&mut services, desk, terminals)?;
+    nothing_yet::answer(&mut services)?;
     services.answer(move |_, AskBuild {}| {
         let build = build.clone();
         async move { Ok(build) }
@@ -81,114 +189,8 @@ async fn serve(claim: Claim, board: &BoardThread, build: String) -> Result<(), L
     let ended = async {
         stop.notified().await;
         // While the claim still holds. After it another core may open the same databases.
-        board.finish().await;
+        desk.finish().await;
     };
     claim.serve(services, ended).await;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::messages::{Board, BoardChange};
-    use kangentic_core_link::{JoinFrom, TerminalEvent, Update, Window};
-    use serde_json::json;
-
-    use std::time::Duration;
-
-    /// SQLite takes away the `-wal` file of a database when the last connection to it closes.
-    fn open_databases(guard: &RunGuard) -> Vec<String> {
-        let folders = [guard.data_dir().to_owned(), guard.data_dir().join("projects")];
-        let files = folders
-            .iter()
-            .flat_map(|folder| std::fs::read_dir(folder).unwrap());
-        let names = files.map(|file| file.unwrap().file_name().to_string_lossy().into_owned());
-        names.filter(|name| name.ends_with("-wal")).collect()
-    }
-
-    /// The whole core inside this process, and a window's end of the link to it.
-    #[tokio::test]
-    async fn a_window_sees_what_it_asked_for_and_the_core_ends_when_asked() {
-        let folder = tempfile::tempdir().unwrap();
-        let guard = RunGuard::new(folder.path()).unwrap();
-        let claim = claim(&guard, Role::Core).unwrap();
-        let board = BoardThread::start(&guard).unwrap();
-        let core = tokio::spawn(async move { serve(claim, &board, "this build".to_owned()).await });
-
-        let window = Window::connect(&guard, Role::Core).await.unwrap();
-        assert_eq!(window.request(&AskBuild {}).await.unwrap(), "this build");
-        let mut follower = window.follow::<Board>().await.unwrap();
-        let Update::Whole { state, .. } = follower.next().await.unwrap() else {
-            panic!("the first update is the whole state");
-        };
-        let project = state.project.map(|project| project.id);
-        let create = CreateTask::new("one", "", &state.columns[0].id, project).unwrap();
-        let task = window.request(&create).await.unwrap();
-        assert_eq!(open_databases(&guard).len(), 2);
-        let Update::Change { change, .. } = follower.next().await.unwrap() else {
-            panic!("a new task is a change");
-        };
-        assert_eq!(change, BoardChange::Saved(vec![task.clone()]));
-
-        // Each message reaches the write it names.
-        let done = &state.columns.last().unwrap().id;
-        let input = serde_json::from_value(json!({ "id": task.id, "title": "uno" })).unwrap();
-        let update = UpdateTask {
-            input,
-            project_id: None,
-        };
-        assert_eq!(window.request(&update).await.unwrap().title, "uno");
-        let input = json!({ "taskId": task.id, "targetSwimlaneId": done, "targetPosition": 0 });
-        let to_done = MoveTask {
-            input: serde_json::from_value(input).unwrap(),
-            project_id: None,
-        };
-        window.request(&to_done).await.unwrap();
-        let input = json!({ "id": task.id, "targetSwimlaneId": state.columns[1].id });
-        let out = UnarchiveTask {
-            input: serde_json::from_value(input).unwrap(),
-            project_id: None,
-        };
-        let back = window.request(&out).await.unwrap().unwrap();
-        assert_eq!(
-            (back.swimlane_id, back.archived_at),
-            (state.columns[1].id.clone(), None)
-        );
-
-        let ask = OpenTerminalOf {
-            task_id: task.id.clone(),
-        };
-        let terminal = window.request(&ask).await.unwrap();
-        assert_eq!(window.request(&ask).await.unwrap(), terminal, "a task has one");
-        let joined = window.join_terminal(terminal.terminal, JoinFrom::Oldest).await;
-        let (mut view, _input) = joined.unwrap();
-        assert!(matches!(
-            view.next().await.unwrap(),
-            TerminalEvent::Output { at: 0, .. }
-        ));
-
-        let delete = DeleteTask {
-            id: task.id.clone(),
-            project_id: None,
-        };
-        window.request(&delete).await.unwrap();
-        let ended = async { while view.next().await.unwrap() != TerminalEvent::Ended {} };
-        tokio::time::timeout(Duration::from_secs(5), ended).await.unwrap();
-        assert!(window.request(&ask).await.is_err(), "the task is gone");
-
-        // The core can be gone before its answer is here.
-        let _ = window.request(&StopCore {}).await;
-        let lost = tokio::time::timeout(Duration::from_secs(5), window.lost()).await;
-        assert!(lost.is_ok());
-        assert_eq!(
-            open_databases(&guard),
-            Vec::<String>::new(),
-            "closed before it lets go"
-        );
-        tokio::time::timeout(Duration::from_secs(5), core)
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap();
-    }
 }

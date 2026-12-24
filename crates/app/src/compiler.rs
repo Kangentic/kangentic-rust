@@ -168,7 +168,7 @@ mod tests {
     }
 
     /// The files a compile of one source and one library leaves behind.
-    fn compile() -> Compile {
+    fn one_compile() -> Compile {
         let folder = tempfile::tempdir().unwrap();
         let at = |name: &str| folder.path().join(name);
         let (source, library) = (at("my screen.rs"), at("libother-2.rmeta"));
@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn skips_a_compile_only_while_nothing_changed() {
         for changed in ["my screen.rs", "libother-2.rmeta"] {
-            let Compile { folder, repeat } = compile();
+            let Compile { folder, repeat } = one_compile();
             assert!(!repeat.is_done(), "nothing was written down yet");
             repeat.remember(later());
             assert!(repeat.is_done());
@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn compiles_again_when_an_output_is_gone() {
-        let Compile { folder, repeat } = compile();
+        let Compile { folder, repeat } = one_compile();
         repeat.remember(later());
         fs::remove_file(folder.path().join("libscreen-1.rlib")).unwrap();
         assert!(!repeat.is_done());
@@ -229,7 +229,7 @@ mod tests {
         let Compile {
             folder: _folder,
             repeat,
-        } = compile();
+        } = one_compile();
         repeat.remember(later());
         repeat.remember(SystemTime::now() - Duration::from_secs(60));
         assert!(!repeat.is_done());
