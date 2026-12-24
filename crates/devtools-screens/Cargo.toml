@@ -8,6 +8,8 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/devtools/index.ts",
+    "src/devtools/install.ts",
     "src/devtools/mcp/preview-tools.ts",
     "src/devtools/mcp/register.ts",
     "src/devtools/renderer/install.tsx",
@@ -15,6 +17,7 @@ sources = [
     "src/devtools/renderer/state-mirror.ts",
     "src/devtools/renderer/store-state.ts",
     "src/devtools/shared/types.ts",
+    "src/devtools/worker/dev-index-methods.ts",
 ]
 
 [lints]
@@ -54,11 +57,18 @@ features = [
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-agent-common = { path = "../agent-common" }
 kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-database = { path = "../database" }
 kangentic-devtools = { path = "../devtools" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-mcp-server = { path = "../mcp-server" }
+kangentic-run-guard.workspace = true
+kangentic-search-index = { path = "../search-index" }
 kangentic-tool-server = { path = "../tool-server" }
 reqwest.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 url.workspace = true
 
@@ -66,7 +76,6 @@ url.workspace = true
 kangentic-port-fixtures.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
-kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 tempfile.workspace = true

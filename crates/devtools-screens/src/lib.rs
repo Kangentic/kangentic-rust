@@ -3,6 +3,10 @@
 
 pub mod app;
 #[cfg(not(target_family = "wasm"))]
+pub mod install;
+#[cfg(not(target_family = "wasm"))]
 pub mod mcp;
 mod page_globals;
 pub mod renderer;
+#[cfg(not(target_family = "wasm"))]
+pub mod worker;
