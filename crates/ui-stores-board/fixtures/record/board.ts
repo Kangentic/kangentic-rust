@@ -366,6 +366,7 @@ const written: Scenario[] = [
       { do: 'enqueueMoveConfirm', with: [confirm('t1', 'One')] },
       { do: 'pinTaskLane', with: ['t4', { laneId: 'todo', fromLaneId: 'build', fromUpdatedAt: later }] },
       { do: 'confirmPendingMove' },
+      ...answerBoard,
       { do: 'confirmPendingMove' },
       { do: 'confirmPendingMove' },
       { do: 'confirmPendingMove' },
@@ -432,6 +433,14 @@ const written: Scenario[] = [
       { do: 'reorderTaskInColumn', with: ['t3', 'build', 't3', 't8', { t3: 'holding', t8: 'holding', t4: 'inLine' }] },
       { do: 'reorderTaskInColumn', with: ['t4', 'build', 't4', 't5', { t3: 'holding' }] },
       { do: 'reorderTaskInColumn', with: ['t1', 'build', 't1', 't5', {}] },
+    ],
+  },
+  {
+    about: 'a waiting card dropped on one that runs stays first in line',
+    board, replies: { 'tasks.move': null },
+    steps: [
+      { do: 'reorderTaskInColumn', with: ['t4', 'build', 't4', 't3', { t3: 'holding', t4: 'inLine', t5: 'inLine' }] },
+      { do: 'reorderTaskInColumn', with: ['t5', 'build', 't5', 't3', { t3: 'holding', t4: 'inLine', t5: 'inLine' }] },
     ],
   },
   {
@@ -573,6 +582,35 @@ const written: Scenario[] = [
       ...settleMove(tasks.slice(0, 5)),
       { do: 'clearRecentlyArchived' },
       { do: 'finalizeCompletion' },
+    ],
+  },
+  {
+    about: 'a card is saved while a newer one flies, and is let go while it is saved',
+    board,
+    steps: [
+      { do: 'setCompletingTask', with: [completing('t5'), { gated: true }] },
+      { do: 'setCompletingTask', with: [completing('t4')] },
+      { do: 'approveCompletion', with: ['t5'] },
+      { do: 'approveCompletion', with: ['t5'] },
+      { do: 'cancelCompletion', with: ['t5'] },
+      ...answerBoard,
+      ...settleMove(tasks),
+    ],
+  },
+  {
+    about: 'work on tasks with no project open',
+    board, project: null,
+    steps: [
+      { do: 'createTask', with: [{ title: 'New', description: '', swimlane_id: 'todo' }] },
+      { answer: 'tasks.create', value: taskRow({ id: 't9', title: 'New', position: 2 }) },
+      { do: 'updateTask', with: [{ id: 't1', title: 'Uno' }] },
+      { answer: 'tasks.update', value: taskRow({ id: 't1', title: 'Uno' }) },
+      { do: 'setTaskRuntimeOverride', with: ['t1', { model: 'large' }] },
+      { answer: 'tasks.setRuntimeOverride', value: { ok: true, mode: 'persisted' } },
+      { do: 'enqueueMoveConfirm', with: [confirm('t1', 'One')] },
+      { do: 'confirmPendingMove' },
+      { do: 'requestDoneConfirmDirect', with: [tasks[3], move('t4', 'done'), unsaved] },
+      { do: 'confirmPendingDone' },
     ],
   },
   {

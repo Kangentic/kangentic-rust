@@ -47,6 +47,8 @@ export const sessionActions: Actions = {
 
 const TASKS = ['t1', 't2', 'completed-t1', 'popout-1', 'new-task-dialog', 'command-terminal::project-1::slot-1'];
 const ARTIFACTS = ['a1', 'a2'];
+/** When a scenario starts. A request to a Browser pane is numbered by the clock. */
+const START = Date.parse('2026-05-01T08:00:00.000Z');
 const FILES = ['src/a.ts', 'b.md'];
 const PROJECTS = ['project-1', 'project-2'];
 const SLOTS = ['slot-1', 'slot-2', 'slot-3'];
@@ -111,7 +113,7 @@ const panelSteps: Record<string, (random: Dice, taskId: string) => unknown[]> = 
   loadBrowserOffscreenTasks: () => [],
   refreshBrowserUrl: (_random, taskId) => [taskId],
   requestBrowserNavigate: (random, taskId) => [taskId, random.one(['http://localhost:1', 'http://localhost:2'])],
-  clearBrowserNavigate: (random, taskId) => [taskId, Date.parse('2026-05-01T08:00:00.000Z') + random.number(3)],
+  clearBrowserNavigate: (random, taskId) => [taskId, START + random.number(3)],
   setChangesSelectedCommit: (random, taskId) => [taskId, random.one(['abc', '', null])],
   setChangesHistoryHeight: (random, taskId) => [taskId, random.one([120, null])],
   requestCompletedView: (random, taskId) => [random.one([{ taskId, tab: 'usage' }, { taskId, tab: 'conversation', conversationTab: { swimlaneId: 'review' } }])],
@@ -336,6 +338,50 @@ const written: Scenario[] = [
     ],
   },
   {
+    about: 'the same said twice, and taken back',
+    steps: [
+      ...[0, 1, 2, 2, 3, 0].map((at) => ({ do: 'setArtifactsTyped', with: ['t1', 'a1', typedTexts[at], 'project-1'] })),
+      { do: 'setArtifactsTyped', with: ['t1', 'a2', typedTexts[1], 'project-1'] },
+      ...[0, 0, 1, 2].map((at) => ({ do: 'setArtifactsPlace', with: ['t1', places[at]] })),
+      { do: 'setArtifactsShowVersion', with: ['t1', { artifactId: 'a1', version: 2 }] },
+      { do: 'setArtifactsShowVersion', with: ['t1', null] },
+      { do: 'setChangesSelectedFile', with: ['t1', 'b.md', 'staged'] },
+      { do: 'setChangesSelectedFile', with: ['t1', 'b.md', 'staged'] },
+      { do: 'setChangesSelectedFile', with: ['t1', 'b.md', 'changes'] },
+      { do: 'setChangesSelectedFile', with: ['t1', 'b.md'] },
+      { do: 'setChangesSelectedFile', with: ['t1', null] },
+      { do: 'requestBrowserNavigate', with: ['t1', 'http://localhost:1'] },
+      { do: 'requestBrowserNavigate', with: ['t2', 'http://localhost:2'] },
+      { do: 'clearBrowserNavigate', with: ['t1', START] },
+      { do: 'clearBrowserNavigate', with: ['t2', START] },
+      { do: 'clearBrowserNavigate', with: ['t2', START + 1] },
+      { do: 'registerShellPaneMount', with: ['s1'] },
+      { do: 'registerShellPaneMount', with: ['s1'] },
+      { do: 'releaseShellPaneMount', with: ['s1'] },
+      { do: 'releaseShellPaneMount', with: ['s1'] },
+      { do: 'releaseShellPaneMount', with: ['s1'] },
+      { wait: 500 },
+    ],
+  },
+  {
+    about: 'typed text read back from the disk',
+    steps: [
+      { do: 'hydrateDetailViewStateForTasks', with: [[
+        taskRow({ id: 't1', detail_view_state: JSON.stringify({ artifactsTyped: { a1: { message: 'half', markText: 3, editing: { noteId: 'n1' } }, a2: { markText: 'mark', editing: { noteId: 'n1', text: 'x' } }, a3: { message: '' }, a4: null, a5: { editing: null } } }) }),
+        taskRow({ id: 't2', detail_view_state: JSON.stringify({ artifactsTyped: { a1: { message: 5, editing: { noteId: 1, text: 'x' } } } }) }),
+      ]] },
+    ],
+  },
+  {
+    about: 'a branch that main does not take',
+    sessions: everySession,
+    steps: [
+      { do: 'refreshTransientBranchesFromHead', with: ['project-1', '/repo'] },
+      { answer: 'git.worktreeHead', value: { branch: 'feature', sha: '0123456789' } },
+      { fail: 'sessions.setTransientBranch', message: 'It is gone' },
+    ],
+  },
+  {
     about: 'what no answer leaves alone',
     sessions: { browserCrashedTasks: { $map: { t1: 'crashed' } }, browserOffscreenTasks: { $set: ['t1'] } },
     steps: [
@@ -374,7 +420,12 @@ function randomSessions(random: Dice): unknown[] {
   });
 }
 const activities = ['thinking', 'idle', 'permission', 'idle'];
-const readings = Array.from({ length: 160 }, (_unused, seed) => {
+/** A task's agent ended its turn, while the task's Design agent has or has not. */
+const designing = ['thinking', 'idle', 'permission'].flatMap((agent) => ['idle', 'thinking', 'permission'].map((own) => [
+  [sessionRow({ id: 's1', taskId: 't1' }), sessionRow({ id: 's2', taskId: 'own-2', transient: true, designAgentFor: 't1' })],
+  { s1: own, s2: agent }, {}, 'project-1', 't1', 's1',
+]));
+const readings = [...designing, ...Array.from({ length: 160 }, (_unused, seed) => {
   const random = dice(seed + 1000);
   const sessions = randomSessions(random);
   const sessionActivity = Object.fromEntries(sessions.filter(() => random.chance(0.8)).map((session) => [(session as { id: string }).id, random.one(activities)]));
@@ -384,7 +435,7 @@ const readings = Array.from({ length: 160 }, (_unused, seed) => {
     return [`${projectId}::${slot}`, { projectId, slot, sessionId: (session as { id: string }).id, branch: null }];
   }));
   return [sessions, sessionActivity, entries, random.one([...PROJECTS, null]), random.one(['t1', 't2', '']), random.one(['s0', 's1', 's2', 's9'])];
-});
+})];
 
 const idOf = (session: { id: string } | null | undefined): string | null => session?.id ?? null;
 export const sessionReadings = {
@@ -403,6 +454,7 @@ export const sessionReadings = {
       designAgent: idOf(design.selectDesignAgentSession(sessions, projectId ?? '', taskId)),
       workingDesignAgent: design.workingDesignAgentId(held, taskId),
       shownActivity: design.shownActivitySessionId(held, taskId, sessionId),
+      shownWithNoSession: design.shownActivitySessionId(held, taskId, undefined) ?? null,
       idleToast: subject('idle' as never),
       permissionToast: subject('permission' as never),
       thinkingToast: subject('thinking' as never),
@@ -415,6 +467,7 @@ export const sessionReadings = {
       slotShell: idOf(shell.selectShellPaneSession(sessions, projectId, slotOwner as never)),
       shellOpen: shell.selectShellPaneOpen({ sessions: sessions as never, shellOpenEntities: new Set(['t1']) }, projectId, taskOwner as never),
       mounted: shell.shellPaneSessionIdsFromKey(shell.selectMountedShellPaneKey({ b: 1, [sessionId]: 2, a: 1 })),
+      noneMounted: shell.shellPaneSessionIdsFromKey(shell.selectMountedShellPaneKey({})),
     };
   },
 };

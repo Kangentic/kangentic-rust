@@ -238,6 +238,7 @@ fn what_is_read_from_the_sessions() {
                 id_of(select_design_agent_session(&sessions, project_id.unwrap_or_default(), &task_id)),
             "workingDesignAgent": working_design_agent_id(&state, &task_id),
             "shownActivity": shown_activity_session_id(&state, &task_id, Some(&session_id)),
+            "shownWithNoSession": shown_activity_session_id(&state, &task_id, None),
             "idleToast": toast(ActivityState::Idle),
             "permissionToast": toast(ActivityState::Permission),
             "thinkingToast": toast(ActivityState::Thinking),
@@ -255,6 +256,7 @@ fn what_is_read_from_the_sessions() {
             "slotShell": id_of(select_shell_pane_session(&sessions, project_id, Some(&slot_owner))),
             "shellOpen": select_shell_pane_open(&state, project_id, &task_owner),
             "mounted": mounted_shell_pane_ids(&state),
+            "noneMounted": mounted_shell_pane_ids(&SessionState::default()),
         }));
     }
 }
