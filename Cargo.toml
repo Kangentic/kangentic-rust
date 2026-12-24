@@ -1,0 +1,428 @@
+# The Rust port's workspace. Its folders follow src/. A star fails over a folder without a Cargo.toml, so a crate
+# beside such a folder has a line of its own here.
+[workspace]
+resolver = "3"
+members = [
+    "crates/app",
+    "crates/artifact-viewer",
+    "crates/devtools/*",
+    "crates/libraries/*",
+    "crates/main/accounts",
+    "crates/main/activity-engine/*",
+    "crates/main/agent/adapters/aider",
+    "crates/main/agent/adapters/antigravity",
+    "crates/main/agent/adapters/claude/*",
+    "crates/main/agent/adapters/codex",
+    "crates/main/agent/adapters/copilot",
+    "crates/main/agent/adapters/cursor",
+    "crates/main/agent/adapters/droid",
+    "crates/main/agent/adapters/gemini",
+    "crates/main/agent/adapters/goose",
+    "crates/main/agent/adapters/grok",
+    "crates/main/agent/adapters/kilo",
+    "crates/main/agent/adapters/kimi",
+    "crates/main/agent/adapters/ollama",
+    "crates/main/agent/adapters/opencode",
+    "crates/main/agent/adapters/qwen-code",
+    "crates/main/agent/adapters/shared",
+    "crates/main/agent/adapters/warp",
+    "crates/main/agent/bridge",
+    "crates/main/agent/commands",
+    "crates/main/agent/common",
+    "crates/main/agent/core",
+    "crates/main/agent/launch",
+    "crates/main/agent/mcp-http",
+    "crates/main/analytics",
+    "crates/main/artifacts",
+    "crates/main/automations",
+    "crates/main/boards/adapters/*",
+    "crates/main/boards/registry",
+    "crates/main/boards/shared",
+    "crates/main/browser/*",
+    "crates/main/config",
+    "crates/main/db/*",
+    "crates/main/design-serve",
+    "crates/main/diagnostics",
+    "crates/main/git/*",
+    "crates/main/ipc/*",
+    "crates/main/mobile-bridge/*",
+    "crates/main/monitor",
+    "crates/main/notifications",
+    "crates/main/pop-out",
+    "crates/main/pr",
+    "crates/main/pty/*",
+    "crates/main/remote/*",
+    "crates/main/retrieval/*",
+    "crates/main/run-guard",
+    "crates/main/startup",
+    "crates/main/task-detail",
+    "crates/main/transcription",
+    "crates/main/transition-engine/*",
+    "crates/main/usage-stats",
+    "crates/main/workflows",
+    "crates/port-tools/*",
+    "crates/protocol",
+    "crates/renderer/app",
+    "crates/renderer/components/artifacts",
+    "crates/renderer/components/backlog",
+    "crates/renderer/components/board",
+    "crates/renderer/components/browser",
+    "crates/renderer/components/command-bar",
+    "crates/renderer/components/common",
+    "crates/renderer/components/conversation",
+    "crates/renderer/components/dialogs/board-manager",
+    "crates/renderer/components/dialogs/completed-tasks",
+    "crates/renderer/components/dialogs/forms",
+    "crates/renderer/components/dialogs/task-detail/*",
+    "crates/renderer/components/knowledge-graph/*",
+    "crates/renderer/components/settings/*",
+    "crates/renderer/components/sidebar",
+    "crates/renderer/components/stats",
+    "crates/renderer/components/terminal/*",
+    "crates/renderer/components/workflows",
+    "crates/renderer/hooks",
+    "crates/renderer/kit",
+    "crates/renderer/pop-out",
+    "crates/renderer/stores/*",
+    "crates/renderer/utils/*",
+    "crates/renderer/window-manager",
+    "crates/shared/*",
+]
+
+[workspace.package]
+version = "0.74.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+rust-version = "1.93"
+publish = false
+
+# Only what many crates share, at one agreed version. A dependency one crate needs goes in that
+# crate's own Cargo.toml.
+[workspace.dependencies]
+kangentic-accounts = { path = "crates/main/accounts" }
+kangentic-activity-engine = { path = "crates/main/activity-engine/engine" }
+kangentic-activity-tracking = { path = "crates/main/activity-engine/tracking" }
+kangentic-agent-adapters-shared = { path = "crates/main/agent/adapters/shared" }
+kangentic-agent-aider = { path = "crates/main/agent/adapters/aider" }
+kangentic-agent-antigravity = { path = "crates/main/agent/adapters/antigravity" }
+kangentic-agent-bridge = { path = "crates/main/agent/bridge" }
+kangentic-agent-claude = { path = "crates/main/agent/adapters/claude/adapter" }
+kangentic-agent-claude-sessions = { path = "crates/main/agent/adapters/claude/sessions" }
+kangentic-agent-codex = { path = "crates/main/agent/adapters/codex" }
+kangentic-agent-commands = { path = "crates/main/agent/commands" }
+kangentic-agent-common = { path = "crates/main/agent/common" }
+kangentic-agent-copilot = { path = "crates/main/agent/adapters/copilot" }
+kangentic-agent-core = { path = "crates/main/agent/core" }
+kangentic-agent-cursor = { path = "crates/main/agent/adapters/cursor" }
+kangentic-agent-droid = { path = "crates/main/agent/adapters/droid" }
+kangentic-agent-gemini = { path = "crates/main/agent/adapters/gemini" }
+kangentic-agent-goose = { path = "crates/main/agent/adapters/goose" }
+kangentic-agent-grok = { path = "crates/main/agent/adapters/grok" }
+kangentic-agent-kilo = { path = "crates/main/agent/adapters/kilo" }
+kangentic-agent-kimi = { path = "crates/main/agent/adapters/kimi" }
+kangentic-agent-launch = { path = "crates/main/agent/launch" }
+kangentic-agent-mcp-http = { path = "crates/main/agent/mcp-http" }
+kangentic-agent-ollama = { path = "crates/main/agent/adapters/ollama" }
+kangentic-agent-opencode = { path = "crates/main/agent/adapters/opencode" }
+kangentic-agent-qwen-code = { path = "crates/main/agent/adapters/qwen-code" }
+kangentic-agent-warp = { path = "crates/main/agent/adapters/warp" }
+kangentic-analytics = { path = "crates/main/analytics" }
+kangentic-app = { path = "crates/app" }
+kangentic-artifact-viewer = { path = "crates/artifact-viewer" }
+kangentic-artifacts = { path = "crates/main/artifacts" }
+kangentic-automations = { path = "crates/main/automations" }
+kangentic-boards-asana = { path = "crates/main/boards/adapters/asana" }
+kangentic-boards-azure-devops = { path = "crates/main/boards/adapters/azure-devops" }
+kangentic-boards-bitbucket = { path = "crates/main/boards/adapters/bitbucket" }
+kangentic-boards-github-issues = { path = "crates/main/boards/adapters/github-issues" }
+kangentic-boards-gitlab = { path = "crates/main/boards/adapters/gitlab" }
+kangentic-boards-import-script = { path = "crates/main/boards/adapters/import-script" }
+kangentic-boards-jira = { path = "crates/main/boards/adapters/jira" }
+kangentic-boards-linear = { path = "crates/main/boards/adapters/linear" }
+kangentic-boards-obsidian = { path = "crates/main/boards/adapters/obsidian" }
+kangentic-boards-registry = { path = "crates/main/boards/registry" }
+kangentic-boards-shared = { path = "crates/main/boards/shared" }
+kangentic-boards-trello = { path = "crates/main/boards/adapters/trello" }
+kangentic-browser-cdp = { path = "crates/main/browser/cdp" }
+kangentic-browser-pane = { path = "crates/main/browser/pane" }
+kangentic-browser-pane-link = { path = "crates/main/browser/pane-link" }
+kangentic-browser-sessions = { path = "crates/main/browser/sessions" }
+kangentic-charts = { path = "crates/libraries/charts" }
+kangentic-chromium-pane = { path = "crates/main/browser/chromium" }
+kangentic-color-picker = { path = "crates/libraries/color-picker" }
+kangentic-config = { path = "crates/main/config" }
+kangentic-core-link = { path = "crates/shared/core-link" }
+kangentic-database = { path = "crates/main/db/database" }
+kangentic-db-repositories = { path = "crates/main/db/repositories" }
+kangentic-design-serve = { path = "crates/main/design-serve" }
+kangentic-devtools = { path = "crates/devtools/main" }
+kangentic-devtools-screens = { path = "crates/devtools/screens" }
+kangentic-diagnostics = { path = "crates/main/diagnostics" }
+kangentic-diff-editor = { path = "crates/libraries/diff-editor" }
+kangentic-drag = { path = "crates/libraries/drag" }
+kangentic-flow-canvas = { path = "crates/libraries/flow-canvas" }
+kangentic-git-core = { path = "crates/main/git/core" }
+kangentic-git-worktrees = { path = "crates/main/git/worktrees" }
+kangentic-glob = { path = "crates/libraries/glob" }
+kangentic-graph-view = { path = "crates/libraries/graph-view" }
+kangentic-i18n = { path = "crates/shared/i18n" }
+kangentic-ipc-handlers = { path = "crates/main/ipc/handlers" }
+kangentic-ipc-helpers = { path = "crates/main/ipc/helpers" }
+kangentic-ipc-session-handlers = { path = "crates/main/ipc/session-handlers" }
+kangentic-ipc-task-handlers = { path = "crates/main/ipc/task-handlers" }
+kangentic-library-features = { path = "crates/port-tools/library-features" }
+kangentic-markdown = { path = "crates/libraries/markdown" }
+kangentic-mcp-server = { path = "crates/libraries/mcp-server" }
+kangentic-mobile-bridge = { path = "crates/main/mobile-bridge/bridge" }
+kangentic-mobile-bridge-relay = { path = "crates/main/mobile-bridge/relay" }
+kangentic-monitor = { path = "crates/main/monitor" }
+kangentic-notifications = { path = "crates/main/notifications" }
+kangentic-page = { path = "crates/libraries/page" }
+kangentic-page-patch = { path = "crates/port-tools/page-patch" }
+kangentic-pixelmatch = { path = "crates/libraries/pixelmatch" }
+kangentic-pop-out = { path = "crates/main/pop-out" }
+kangentic-port-fixtures = { path = "crates/port-tools/port-fixtures" }
+kangentic-pr = { path = "crates/main/pr" }
+kangentic-protocol = { path = "crates/protocol" }
+kangentic-pty-host = { path = "crates/main/pty/host" }
+kangentic-pty-lifecycle = { path = "crates/main/pty/lifecycle" }
+kangentic-pty-output = { path = "crates/main/pty/output" }
+kangentic-pty-screen-grid = { path = "crates/main/pty/screen-grid" }
+kangentic-pty-sessions = { path = "crates/main/pty/sessions" }
+kangentic-remote-hosts = { path = "crates/main/remote/hosts" }
+kangentic-remote-link = { path = "crates/main/remote/link" }
+kangentic-retrieval-embedder = { path = "crates/main/retrieval/embedder" }
+kangentic-retrieval-index = { path = "crates/main/retrieval/index" }
+kangentic-retrieval-worker = { path = "crates/main/retrieval/worker" }
+kangentic-run-guard = { path = "crates/main/run-guard" }
+kangentic-shared-content = { path = "crates/shared/content" }
+kangentic-shared-domain = { path = "crates/shared/domain" }
+kangentic-shared-types = { path = "crates/shared/types" }
+kangentic-speed-kit = { path = "crates/port-tools/speed-kit" }
+kangentic-startup = { path = "crates/main/startup" }
+kangentic-task-detail = { path = "crates/main/task-detail" }
+kangentic-terminal-view = { path = "crates/libraries/terminal-view", default-features = false }
+kangentic-transcription = { path = "crates/main/transcription" }
+kangentic-transition-engine = { path = "crates/main/transition-engine/engine" }
+kangentic-transition-engine-session-startup = { path = "crates/main/transition-engine/session-startup" }
+kangentic-ui-app = { path = "crates/renderer/app" }
+kangentic-ui-artifacts = { path = "crates/renderer/components/artifacts" }
+kangentic-ui-backlog = { path = "crates/renderer/components/backlog" }
+kangentic-ui-board = { path = "crates/renderer/components/board" }
+kangentic-ui-board-manager = { path = "crates/renderer/components/dialogs/board-manager" }
+kangentic-ui-browser = { path = "crates/renderer/components/browser" }
+kangentic-ui-changes = { path = "crates/renderer/components/dialogs/task-detail/changes" }
+kangentic-ui-changes-list = { path = "crates/renderer/components/dialogs/task-detail/changes-list" }
+kangentic-ui-command-bar = { path = "crates/renderer/components/command-bar" }
+kangentic-ui-common = { path = "crates/renderer/components/common" }
+kangentic-ui-completed-tasks = { path = "crates/renderer/components/dialogs/completed-tasks" }
+kangentic-ui-conversation = { path = "crates/renderer/components/conversation" }
+kangentic-ui-dialogs = { path = "crates/renderer/components/dialogs/forms" }
+kangentic-ui-hooks = { path = "crates/renderer/hooks" }
+kangentic-ui-kit = { path = "crates/renderer/kit" }
+kangentic-ui-knowledge-graph = { path = "crates/renderer/components/knowledge-graph/page" }
+kangentic-ui-pop-out = { path = "crates/renderer/pop-out" }
+kangentic-ui-settings-panel = { path = "crates/renderer/components/settings/panel" }
+kangentic-ui-settings-tabs = { path = "crates/renderer/components/settings/tabs" }
+kangentic-ui-sidebar = { path = "crates/renderer/components/sidebar" }
+kangentic-ui-stats = { path = "crates/renderer/components/stats" }
+kangentic-ui-stores = { path = "crates/renderer/stores/app" }
+kangentic-ui-stores-board = { path = "crates/renderer/stores/board" }
+kangentic-ui-task-detail = { path = "crates/renderer/components/dialogs/task-detail/window" }
+kangentic-ui-terminal = { path = "crates/renderer/components/terminal/panes" }
+kangentic-ui-utils-board = { path = "crates/renderer/utils/board" }
+kangentic-ui-utils-text = { path = "crates/renderer/utils/text" }
+kangentic-ui-window-manager = { path = "crates/renderer/window-manager" }
+kangentic-ui-workflows = { path = "crates/renderer/components/workflows" }
+kangentic-usage-stats = { path = "crates/main/usage-stats" }
+kangentic-virtual-list = { path = "crates/libraries/virtual-list" }
+kangentic-workflows = { path = "crates/main/workflows" }
+
+aes-gcm = "0.11"
+async-trait = "0.1"
+base64 = "0.23"
+bytes = "1"
+comrak = { version = "=0.50.0", default-features = false }
+# serialize: only tests use it, for events that no browser made. The page has it too. Else the example pages, which are checked
+# with what tests need, would compile every screen again.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+fancy-regex = "0.22"
+futures-channel = "0.3"
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+hkdf = "0.13"
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1.22", default-features = false, features = [
+    "default", "client-legacy", "client-proxy", "client-proxy-system", "http1", "tokio",
+] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+indexmap = { version = "2", features = ["serde"] }
+# js: in the page, the clock and the time zone come from the browser. It changes nothing elsewhere.
+jiff = { version = "1", features = ["js", "serde"] }
+junction = "1"
+libc = "0.2"
+libm = "0.2"
+miniz_oxide = { version = "0.9", features = ["with-alloc"] }
+notify = "9.0.1"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "default", "NSApplication", "NSEvent", "NSGraphics", "NSMenu", "NSResponder", "NSView", "NSWindow",
+    "objc2-core-foundation", "objc2-quartz-core", "std",
+] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["CFCGTypes", "CFDate", "CFRunLoop", "CFString", "std"] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "default", "NSArray", "NSEnumerator", "NSGeometry", "NSProcessInfo", "NSString", "NSThread",
+    "objc2-core-foundation", "std",
+] }
+p256 = { version = "0.14", features = ["ecdh"] }
+parking_lot = { version = "0.12", features = ["arc_lock"] }
+png = "0.18"
+raw-window-handle = "0.6"
+regex = "1"
+regress = { version = "0.12", features = ["utf16"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "rustls"] }
+rusqlite = { version = "0.44", features = ["bundled", "functions"] }
+serde = { version = "1", features = ["derive", "rc"] }
+# preserve_order: JSON.stringify writes keys in insertion order, and the port has to match it.
+# float_roundtrip: JSON.parse reads every number exactly. Without it the last digit can differ.
+# raw_value: a DevTools answer is passed on as the text it came as.
+# unbounded_depth: to read a page's value that is nested deeper than 128 levels.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value", "unbounded_depth"] }
+sha1 = "0.11"
+sha2 = "0.11"
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+# custom-protocol: the window shows the screens inside the program, also in a debug build.
+tauri = { version = "2.13", default-features = false, features = ["default", "custom-protocol"] }
+thiserror = "2"
+tokio = { version = "1", features = [
+    "fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time",
+] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+tokio-util = { version = "0.7", default-features = false, features = ["default", "io"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+url = "2"
+uuid = { version = "1", features = ["js", "serde", "v4"] }
+webview2-com = "0.39"
+windows = { version = "0.101", features = [
+    "Wdk_System_Threading", "Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop", "Win32_System_SystemInformation", "Win32_System_SystemServices",
+    "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging",
+] }
+zbus = { version = "6.8", default-features = false, features = ["proxy", "tokio"] }
+
+# Screens. `dx` 0.7.10 reads only what wasm-bindgen 0.2.120 writes, so these five move together or not at all.
+dioxus = { version = "=0.7.10", default-features = false, features = ["devtools", "launch", "lib", "logger", "web"] }
+js-sys = "=0.3.97"
+wasm-bindgen = "=0.2.120"
+wasm-bindgen-futures = "=0.4.70"
+web-sys = { version = "=0.3.97", features = [
+    "AddEventListenerOptions", "AnimationEvent", "AudioContext", "AudioContextOptions", "AudioDestinationNode",
+    "AudioNode", "AudioWorklet", "AudioWorkletNode", "BaseAudioContext", "Blob", "BlobPropertyBag",
+    "CanvasGradient", "CanvasPattern", "CanvasRenderingContext2d", "Clipboard", "ClipboardEvent",
+    "ClipboardEventInit", "Comment", "CompositionEvent", "CssStyleDeclaration", "CustomEvent", "CustomEventInit",
+    "DataTransfer", "DataTransferItem", "DataTransferItemList", "Document", "DomMatrix", "DomRect", "DomRectList",
+    "DomRectReadOnly", "DomTokenList", "DragEvent", "DragEventInit", "Element", "ErrorEvent", "Event", "EventInit",
+    "EventTarget", "File", "FileList", "FilePropertyBag", "FocusEvent", "FocusOptions", "FontFace", "FontFaceSet",
+    "HtmlAudioElement", "HtmlButtonElement", "HtmlCanvasElement", "HtmlCollection", "HtmlDocument", "HtmlElement",
+    "HtmlFormElement", "HtmlHeadElement", "HtmlIFrameElement", "HtmlImageElement", "HtmlInputElement",
+    "HtmlMediaElement", "HtmlSelectElement", "HtmlTextAreaElement", "ImageBitmap", "ImageBitmapOptions",
+    "ImageData", "ImageEncodeOptions", "InputEvent", "IntersectionObserver", "IntersectionObserverEntry",
+    "KeyboardEvent", "KeyboardEventInit", "Location", "MediaDevices", "MediaQueryList", "MediaStream",
+    "MediaStreamAudioSourceNode", "MediaStreamConstraints", "MediaStreamTrack", "MediaTrackConstraints",
+    "MessageChannel", "MessageEvent", "MessagePort", "MouseEvent", "MouseEventInit", "MutationObserver",
+    "MutationObserverInit", "MutationRecord", "Navigator", "Node", "NodeList", "OffscreenCanvas",
+    "OffscreenCanvasRenderingContext2d", "Path2d", "Performance", "PerformanceObserver",
+    "PerformanceObserverEntryList", "PerformanceObserverInit", "PointerEvent", "PointerEventInit",
+    "PromiseRejectionEvent", "Range", "RequestCache", "RequestInit", "ResizeObserver", "ResizeObserverBoxOptions",
+    "ResizeObserverEntry", "ResizeObserverOptions", "ResizeObserverSize", "ResizeQuality", "Response", "Screen",
+    "ScrollBehavior", "ScrollIntoViewOptions", "ScrollLogicalPosition", "ScrollToOptions", "Selection",
+    "ShadowRoot", "ShadowRootInit", "ShadowRootMode", "Storage", "SvgElement", "Text", "TextMetrics", "Touch",
+    "TouchEvent", "TouchList", "TransitionEvent", "UiEvent", "Url", "UrlSearchParams", "VisibilityState",
+    "WebGl2RenderingContext", "WebGlBuffer", "WebGlContextAttributes", "WebGlPowerPreference", "WebGlProgram",
+    "WebGlShader", "WebGlTexture", "WebGlUniformLocation", "WebGlVertexArrayObject", "WebglLoseContext",
+    "WheelEvent", "Window", "Worklet", "console", "css",
+] }
+
+# Tests only.
+dioxus-ssr = "=0.7.10"
+proptest = "1"
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+dbg_macro = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+
+# Every task's worktree has a target folder of its own, so debug info is kept small.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# A preview reads all sources of its page with it before the window opens.
+[profile.dev.package.sha2]
+opt-level = 3
+
+# They read 300 MB of object files for each logic edit of a preview.
+[profile.dev.package.kangentic-page-patch]
+opt-level = 3
+
+[profile.dev.package.wasmparser]
+opt-level = 3
+
+# Every crate uses this one and few tasks edit it. Its cache for quick rebuilds took 2 to 4 GB in each worktree.
+[profile.dev.package.kangentic-shared-types]
+incremental = false
+
+# The screens under live updates. Without debug info the first build took 153 s in place of 268. The macros are
+# optimized because `rsx!` runs in each build. The page itself is not: at level 1 it refuses every patch.
+[profile.wasm-dev]
+inherits = "dev"
+codegen-units = 16
+debug = false
+
+[profile.wasm-dev.build-override]
+opt-level = 3
+
+# The program people install: `cargo build --profile ship -p kangentic-app`. It takes some 10 minutes, so all else
+# stays on `--release`. Its first start is some 300 ms shorter, by link-time optimization.
+[profile.ship]
+inherits = "release"
+codegen-units = 1
+lto = true
+
+# The screens a release window holds.
+[profile.wasm-release]
+inherits = "release"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+
+# The same screens for a look or a test. It leaves out the linker's optimizer, which goes through every crate again on
+# one thread and took 355 of 634 seconds.
+[profile.wasm-check]
+inherits = "wasm-release"
+codegen-units = 16
+lto = "off"
+
+# That one with the names of its functions, for a profile. `dx` reads only here whether it takes them out.
+[profile.wasm-names]
+inherits = "wasm-check"
+strip = false

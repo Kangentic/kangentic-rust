@@ -1,0 +1,19 @@
+[package]
+name = "kangentic-run-guard"
+description = "Keeps the port away from the daily app's data and from real projects"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+junction = "1"
