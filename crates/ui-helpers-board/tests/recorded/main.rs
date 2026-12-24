@@ -7,6 +7,7 @@
 
 mod accounts;
 mod board;
+mod drop;
 mod fake_page;
 mod fakes;
 mod fields;
@@ -18,6 +19,7 @@ mod progress;
 mod shared_state;
 mod terminal_grids;
 mod text;
+mod window;
 
 use kangentic_port_fixtures::Case;
 use serde::Serialize;

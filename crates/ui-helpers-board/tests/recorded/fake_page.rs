@@ -1,11 +1,12 @@
 //! The page of `fixtures/record/fake-page.ts`, from the same data. It has to do what that one does.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_ui_helpers_board::page::{Element, GuestView, Page, Rect, ViewportSize};
+use kangentic_ui_helpers_board::page::{Element, GuestView, Page, Rect, StyledElement, ViewportSize};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -31,6 +32,31 @@ pub struct Node {
     zoom: Option<Option<f64>>,
     #[serde(deserialize_with = "present")]
     answer: Option<Value>,
+    attributes: BTreeMap<String, String>,
+    styles: BTreeMap<String, String>,
+    offset: (f64, f64),
+    padding_top: String,
+}
+
+/// Whether an element has the attributes a selector names, such as `[a][b="c"], [d]`.
+fn has_attributes(attributes: &BTreeMap<String, String>, selector: &str) -> bool {
+    selector.split(", ").any(|part| {
+        let Some(part) = part.strip_prefix('[').and_then(|part| part.strip_suffix(']')) else {
+            return false;
+        };
+        part.split("][").all(|wanted| match wanted.split_once('=') {
+            None => attributes.contains_key(wanted),
+            Some((name, value)) => {
+                let own = attributes.get(name).map(|own| format!("\"{}\"", escape(own)));
+                own.as_deref() == Some(value)
+            }
+        })
+    })
+}
+
+/// Stands in for the page's own escape, for the characters the cases use.
+fn escape(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
 /// Tells `null` from a key that is not there.
@@ -52,6 +78,7 @@ struct Data {
 struct Shared {
     data: RefCell<Data>,
     log: RefCell<Vec<Value>>,
+    copies: Cell<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -74,11 +101,32 @@ impl FakePage {
         Self(Rc::new(Shared {
             data: RefCell::new(serde_json::from_value(data).unwrap()),
             log: RefCell::default(),
+            copies: Cell::default(),
         }))
     }
 
     pub fn log(&self) -> Vec<Value> {
         self.0.log.borrow().clone()
+    }
+
+    pub fn take_log(&self) -> Vec<Value> {
+        self.0.log.take()
+    }
+
+    /// Every element, as the recorder's fake page writes it down.
+    pub fn dump(&self) -> Value {
+        let elements = self.elements().map(|element| {
+            let node = element.node();
+            json!([
+                node.id,
+                node.parent,
+                element.is_connected(),
+                node.attributes.iter().collect::<Vec<_>>(),
+                node.styles.iter().collect::<Vec<_>>(),
+                node.classes
+            ])
+        });
+        elements.collect()
     }
 
     pub fn note(&self, entry: Value) {
@@ -128,9 +176,19 @@ impl FakeElement {
     }
 
     fn inside(&self, selector: &str) -> impl Iterator<Item = Self> {
-        self.page
+        let child = selector.strip_prefix(":scope > ");
+        let inside = self
+            .page
             .elements()
-            .filter(move |other| other != self && self.contains(other) && other.matches(selector))
+            .filter(move |other| other != self && self.contains(other));
+        inside.filter(move |other| match child {
+            None => other.matches(selector),
+            Some(child) => other.parent().as_ref() == Some(self) && other.matches(child),
+        })
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Node)) {
+        change(&mut self.page.0.data.borrow_mut().nodes[self.index]);
     }
 }
 
@@ -142,7 +200,7 @@ impl Element for FakeElement {
         !self.node().svg
     }
     fn is_connected(&self) -> bool {
-        self.node().connected.unwrap_or(true)
+        self.node().connected.unwrap_or(true) && self.parent().is_none_or(|parent| parent.is_connected())
     }
     fn rect(&self) -> Rect {
         let [left, top, width, height] = self.node().rect;
@@ -161,7 +219,10 @@ impl Element for FakeElement {
         self.node().classes.iter().any(|own| own == class)
     }
     fn matches(&self, selector: &str) -> bool {
-        self.node().matches.iter().any(|own| own == selector)
+        let node = self.node();
+        selector == "*"
+            || node.matches.iter().any(|own| own == selector)
+            || has_attributes(&node.attributes, selector)
     }
     fn closest(&self, selector: &str) -> Option<Self> {
         if self.matches(selector) {
@@ -221,6 +282,95 @@ impl Element for FakeElement {
     }
 }
 
+impl StyledElement for FakeElement {
+    fn attribute(&self, name: &str) -> Option<String> {
+        self.node().attributes.get(name).cloned()
+    }
+    fn set_attribute(&self, name: &str, value: &str) {
+        self.page.note(json!(["set", self.id(), name, value]));
+        self.change(|node| drop(node.attributes.insert(name.into(), value.into())));
+    }
+    fn remove_attribute(&self, name: &str) {
+        if self.attribute(name).is_some() {
+            self.page.note(json!(["unset", self.id(), name]));
+            self.change(|node| drop(node.attributes.remove(name)));
+        }
+    }
+    fn style(&self, name: &str) -> String {
+        self.node().styles.get(name).cloned().unwrap_or_default()
+    }
+    fn set_style(&self, name: &str, value: &str) {
+        self.page.note(json!(["style", self.id(), name, value]));
+        self.change(|node| drop(node.styles.insert(name.into(), value.into())));
+    }
+    fn remove_style(&self, name: &str) {
+        if self.node().styles.contains_key(name) {
+            self.page.note(json!(["unstyle", self.id(), name]));
+            self.change(|node| drop(node.styles.remove(name)));
+        }
+    }
+    fn remove_class(&self, class: &str) {
+        self.page.note(json!(["class", self.id(), class]));
+        self.change(|node| node.classes.retain(|own| own != class));
+    }
+    fn query_all(&self, selector: &str) -> Vec<Self> {
+        self.inside(selector).collect()
+    }
+    fn deep_copy(&self) -> Self {
+        let copies = self.page.0.copies.get() + 1;
+        self.page.0.copies.set(copies);
+        let originals = std::iter::once(self.clone()).chain(self.query_all("*"));
+        let nodes = originals.map(|element| {
+            let mut node = element.node();
+            node.id = format!("{}~{copies}", node.id);
+            if element == *self {
+                node.connected = Some(false);
+                node.parent = None;
+            } else {
+                node.parent = node.parent.map(|parent| format!("{parent}~{copies}"));
+            }
+            node
+        });
+        let nodes: Vec<Node> = nodes.collect();
+        self.page.0.data.borrow_mut().nodes.extend(nodes);
+        self.page.find(Some(&format!("{}~{copies}", self.id()))).unwrap()
+    }
+    fn replace_children(&self, children: &[Self]) {
+        for child in self
+            .page
+            .elements()
+            .filter(|child| child.parent().as_ref() == Some(self))
+        {
+            child.change(|node| {
+                node.parent = None;
+                node.connected = Some(false);
+            });
+        }
+        let id = self.id();
+        for child in children {
+            child.change(|node| {
+                node.parent = Some(id.clone());
+                node.connected = Some(true);
+            });
+        }
+        let ids: Vec<String> = children.iter().map(Self::id).collect();
+        self.page.note(json!(["children", self.id(), ids]));
+    }
+    fn offset_top(&self) -> f64 {
+        self.node().offset.0
+    }
+    fn offset_height(&self) -> f64 {
+        self.node().offset.1
+    }
+    fn padding_top(&self) -> f64 {
+        self.node()
+            .padding_top
+            .trim_end_matches("px")
+            .parse()
+            .unwrap_or(0.0)
+    }
+}
+
 impl GuestView for FakeElement {
     fn run_script(&self, script: &str) -> LocalBoxFuture<'static, Result<Value, String>> {
         self.page.note(json!(["script", self.id(), script]));
@@ -246,6 +396,15 @@ impl Page for FakePage {
     fn query(&self, selector: &str) -> Option<FakeElement> {
         self.elements()
             .find(|element| element.is_connected() && element.matches(selector))
+    }
+    fn query_all(&self, selector: &str) -> Vec<FakeElement> {
+        let found = self
+            .elements()
+            .filter(|element| element.is_connected() && element.matches(selector));
+        found.collect()
+    }
+    fn escape_selector(&self, text: &str) -> String {
+        escape(text)
     }
     fn element_from_point(&self, x: f64, y: f64) -> Option<FakeElement> {
         self.elements().rev().find(|element| {

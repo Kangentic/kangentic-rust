@@ -12,7 +12,8 @@ use std::rc::Rc;
 pub struct Registration(Option<Box<dyn FnOnce()>>);
 
 impl Registration {
-    pub(crate) fn new(leave: impl FnOnce() + 'static) -> Self {
+    /// `leave` runs when it is dropped.
+    pub fn new(leave: impl FnOnce() + 'static) -> Self {
         Self(Some(Box::new(leave)))
     }
 }

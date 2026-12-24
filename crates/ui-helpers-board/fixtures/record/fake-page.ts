@@ -28,6 +28,12 @@ export interface FakeNode {
   zoom?: number | null;
   /** What a script in the guest answers. Left out, the guest refuses. */
   answer?: unknown;
+  /** A selector made of attributes finds these. */
+  attributes?: Record<string, string>;
+  styles?: Record<string, string>;
+  /** `offsetTop` and `offsetHeight`. */
+  offset?: [number, number];
+  paddingTop?: string;
 }
 
 export interface FakePage {
@@ -40,6 +46,16 @@ export interface FakePage {
 
 export type Log = unknown[][];
 
+const ATTRIBUTES = /\[([a-z-]+)(?:="((?:[^"\\]|\\.)*)")?\]/g;
+/** Whether an element has the attributes a selector names, such as `[a][b="c"], [d]`. */
+function hasAttributes(attributes: Record<string, string>, selector: string): boolean {
+  return selector.split(', ').some((part) => {
+    const wanted = [...part.matchAll(ATTRIBUTES)];
+    return wanted.map(([text]) => text).join('') === part
+      && wanted.every(([, name, value]) => name in attributes && (value === undefined || attributes[name] === value.replace(/\\(.)/g, '$1')));
+  });
+}
+
 class FakeBase {
   constructor(readonly node: FakeNode, readonly page: OpenPage) {}
   get tagName() { return this.node.tag; }
@@ -47,14 +63,58 @@ class FakeBase {
   get disabled() { return this.node.disabled ?? false; }
   get readOnly() { return this.node.readOnly ?? false; }
   get isContentEditable() { return this.node.editable; }
-  get isConnected() { return this.node.connected ?? true; }
-  get classList() { return { contains: (token: string) => (this.node.classes ?? []).includes(token) }; }
+  get isConnected(): boolean { return (this.node.connected ?? true) && (this.parentElement?.isConnected ?? true); }
+  get classList() {
+    return {
+      contains: (token: string) => (this.node.classes ?? []).includes(token),
+      remove: (token: string) => { this.page.log.push(['class', this.node.id, token]); this.node.classes = (this.node.classes ?? []).filter((own) => own !== token); },
+    };
+  }
+  private get attributes() { return this.node.attributes ??= {}; }
+  get dataset() { return { taskId: this.attributes['data-task-id'] }; }
+  hasAttribute(name: string) { return name in this.attributes; }
+  setAttribute(name: string, value: string) { this.attributes[name] = value; this.page.log.push(['set', this.node.id, name, value]); }
+  // Taking off what is not there does nothing.
+  removeAttribute(name: string) { if (name in this.attributes) { delete this.attributes[name]; this.page.log.push(['unset', this.node.id, name]); } }
+  get style() {
+    const { id } = this.node;
+    const styles = this.node.styles ??= {};
+    const { log } = this.page;
+    const setProperty = (name: string, value: string) => { styles[name] = value; log.push(['style', id, name, value]); };
+    return {
+      getPropertyValue: (name: string) => styles[name] ?? '',
+      setProperty,
+      removeProperty: (name: string) => { if (name in styles) { delete styles[name]; log.push(['unstyle', id, name]); } },
+      set height(value: string) { setProperty('height', value); },
+      set transform(value: string) { setProperty('transform', value); },
+    };
+  }
+  get offsetTop() { return this.node.offset?.[0] ?? 0; }
+  get offsetHeight() { return this.node.offset?.[1] ?? 0; }
+  cloneNode(deep: boolean): FakeBase {
+    if (!deep) throw new Error('a copy the port does not make');
+    this.page.copies += 1;
+    const suffix = `~${this.page.copies}`;
+    const originals = [this as FakeBase, ...this.querySelectorAll('*')];
+    this.page.elements.push(...originals.map((element) => {
+      const node = structuredClone(element.node);
+      node.id += suffix;
+      if (element === this) { node.connected = false; node.parent = undefined; } else node.parent += suffix;
+      return new (element.constructor as typeof FakeBase)(node, this.page);
+    }));
+    return this.page.find(this.node.id + suffix);
+  }
+  replaceChildren(...children: FakeBase[]) {
+    for (const { node } of this.page.elements) if (node.parent === this.node.id) { node.parent = undefined; node.connected = false; }
+    for (const { node } of children) { node.parent = this.node.id; node.connected = true; }
+    this.page.log.push(['children', this.node.id, children.map(({ node }) => node.id)]);
+  }
   get parentElement(): FakeBase | null { return this.node.parent ? this.page.find(this.node.parent) : null; }
   getBoundingClientRect() {
     const [left, top, width, height] = this.node.rect ?? [0, 0, 0, 0];
     return { left, top, width, height, right: left + width, bottom: top + height };
   }
-  matches(selector: string) { return (this.node.matches ?? []).includes(selector); }
+  matches(selector: string) { return selector === '*' || (this.node.matches ?? []).includes(selector) || hasAttributes(this.node.attributes ?? {}, selector); }
   closest(selector: string): FakeBase | null {
     return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null;
   }
@@ -62,7 +122,10 @@ class FakeBase {
     for (let element = other as FakeBase | null; element; element = element.parentElement) if (element === this) return true;
     return false;
   }
-  querySelectorAll(selector: string) { return this.page.elements.filter((element) => element !== this && this.contains(element) && element.matches(selector)); }
+  querySelectorAll(selector: string) {
+    const child = selector.startsWith(':scope > ') ? selector.slice(9) : null;
+    return this.page.elements.filter((element) => element !== this && this.contains(element) && (child === null ? element.matches(selector) : element.parentElement === this && element.matches(child)));
+  }
   querySelector(selector: string) { return this.querySelectorAll(selector)[0] ?? null; }
   focus() { this.page.active = this; this.page.log.push(['focus', this.node.id]); }
   get selectionStart() { return this.node.selection === undefined ? 0 : this.node.selection?.[0] ?? null; }
@@ -102,6 +165,7 @@ const kinds: Record<string, typeof FakeHtml> = { INPUT: FakeInput, TEXTAREA: Fak
 
 export class OpenPage {
   readonly log: Log = [];
+  copies = 0;
   readonly elements: FakeBase[];
   readonly listeners = new Map<string, (event: unknown) => void>();
   active: FakeBase | null;
@@ -114,6 +178,8 @@ export class OpenPage {
     if (!found) throw new Error(`no node ${id}`);
     return found;
   }
+  /** Every element, as the port's fake page writes it down. */
+  dump() { return this.elements.map(({ node, isConnected }) => [node.id, node.parent ?? null, isConnected, Object.entries(node.attributes ?? {}).sort(), Object.entries(node.styles ?? {}).sort(), node.classes ?? []]); }
   maybe(id: string | null | undefined): never { return (id ? this.find(id) : null) as never; }
 }
 
@@ -131,7 +197,10 @@ export function onPage<Result>(data: FakePage, body: (page: OpenPage) => Result)
         page.log.push(['extend']);
       },
     }),
+    CSS: { escape: (text: string) => text.replace(/["\\]/g, '\\$&') },
+    getComputedStyle: (element: FakeBase) => ({ paddingTop: element.node.paddingTop ?? '' }),
     document: {
+      querySelectorAll: (selector: string) => connected().filter((element) => element.matches(selector)),
       get activeElement() { return page.active; },
       get body() { return page.elements.find((element) => element.node.tag === 'BODY') ?? null; },
       contains: (element: FakeBase | null) => element !== null && element.isConnected,

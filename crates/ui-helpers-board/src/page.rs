@@ -80,6 +80,28 @@ pub trait Element: Clone + PartialEq + 'static {
     fn dispatch_enter(&self);
 }
 
+/// An element whose attributes, style and children a helper changes.
+pub trait StyledElement: Element {
+    fn attribute(&self, name: &str) -> Option<String>;
+    fn set_attribute(&self, name: &str, value: &str);
+    fn remove_attribute(&self, name: &str);
+    /// A property of the element's own `style`, or empty. `name` is as in a style sheet.
+    fn style(&self, name: &str) -> String;
+    fn set_style(&self, name: &str, value: &str);
+    fn remove_style(&self, name: &str);
+    fn remove_class(&self, class: &str);
+    /// Every match inside, in the page's order.
+    fn query_all(&self, selector: &str) -> Vec<Self>;
+    /// A copy with everything in it, outside the page (`cloneNode(true)`).
+    fn deep_copy(&self) -> Self;
+    fn replace_children(&self, children: &[Self]);
+    /// Its place in the layout, which no transform changes.
+    fn offset_top(&self) -> f64;
+    fn offset_height(&self) -> f64;
+    /// The padding in force, in pixels. 0 when the page gives no number.
+    fn padding_top(&self) -> f64;
+}
+
 /// The document and its window.
 pub trait Page {
     type Element: Element;
@@ -88,6 +110,10 @@ pub trait Page {
     fn is_body(&self, element: &Self::Element) -> bool;
     fn contains(&self, element: &Self::Element) -> bool;
     fn query(&self, selector: &str) -> Option<Self::Element>;
+    /// Every match, in the page's order.
+    fn query_all(&self, selector: &str) -> Vec<Self::Element>;
+    /// Makes text safe between the quotes of a selector (`CSS.escape`).
+    fn escape_selector(&self, text: &str) -> String;
     fn element_from_point(&self, x: f64, y: f64) -> Option<Self::Element>;
     fn viewport(&self) -> ViewportSize;
 
