@@ -1,7 +1,16 @@
 //! Text and arguments the way JavaScript handles them, where `kangentic_shared_domain::js` has no helper.
 
 use kangentic_shared_domain::js::{first_units, length, stringify};
+use regex::Regex;
 use serde_json::{Map, Value};
+
+#[expect(
+    clippy::expect_used,
+    reason = "the patterns are constants, and the tests use each"
+)]
+pub(crate) fn pattern(text: &str) -> Regex {
+    Regex::new(text).expect("a valid pattern")
+}
 
 /// `text.slice(0, units)`. Half an emoji becomes U+FFFD, because Rust text cannot hold one.
 pub(crate) fn cut(text: &str, units: usize) -> String {
@@ -23,6 +32,11 @@ pub(crate) fn after(text: &str, units: usize) -> String {
     let mut characters = rest.chars();
     characters.next();
     format!("{}{}", char::REPLACEMENT_CHARACTER, characters.as_str())
+}
+
+/// A text that JavaScript counts as given, which an empty one is not.
+pub(crate) fn filled<Text: AsRef<str>>(text: Option<Text>) -> Option<Text> {
+    text.filter(|text| !text.as_ref().is_empty())
 }
 
 /// The longest text or list an argument may be, for its schema.

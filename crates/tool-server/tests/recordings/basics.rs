@@ -295,10 +295,10 @@ impl Subscriber for Lines {
     fn event(&self, event: &Event<'_>) {
         let mut message = Message(String::new());
         event.record(&mut message);
-        let level = if *event.metadata().level() == Level::WARN {
-            "warn"
-        } else {
-            "info"
+        let level = match *event.metadata().level() {
+            Level::WARN => "warn",
+            Level::INFO => "info",
+            other => panic!("{other}: {}", message.0),
         };
         self.0.push(json!([level, message.0]));
     }
@@ -345,12 +345,16 @@ async fn reports_a_tool_that_fails() {
         let world = World::new(json!({}));
         let reports = Arc::clone(&world.reports);
         let thrown = message.clone();
+        let took = Duration::from_millis(case.argument::<Option<u64>>(2).unwrap_or_default());
         agent.give(move || {
             let thrown = thrown.clone();
             let mut tools = Toolbox::new("", Arc::clone(&reports), caller);
             tools.add(Definition::new("kangentic_x"), move |_| {
                 let error = ToolError::new(&thrown);
-                async move { Err(error) }
+                async move {
+                    tokio::time::sleep(took).await;
+                    Err(error)
+                }
             });
             tools.finish().unwrap()
         });

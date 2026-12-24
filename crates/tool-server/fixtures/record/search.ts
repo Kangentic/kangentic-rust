@@ -155,6 +155,8 @@ const CALLS: [Scene, Args[]][] = [
   [{ world: ROWS, index: { ...FOUND, 'related.rank': ranking(many(14), {}, KNOWN) }, embeds: 'answers', ...ANSWER }, [relay, { ...relay, groupBy: 'task' }, { relatedToTask: '99' }, { relatedToTask: '4' }, { query: 'zebra' }, relay, { relatedToTask: '4' }, { ...relay, groupBy: 'task' }]],
   [{ world: ROWS, index: { 'search.commits': [commit({ taskId: '' }), commit(), commit()] }, ...ANSWER }, [{ query: 'zebra' }, { relatedToTask: '4' }, { ...relay, groupBy: 'task' }]],
   [{ world: ROWS, index: { 'related.rank': ranking([ORPHAN], { semantic: false }) }, ...ANSWER }, [{ ...relay, groupBy: 'task' }]],
+  [{ world: OFF, ...ANSWER }, [...Array.from({ length: 5 }, () => ({ relatedToTask: '4' })), relay]],
+  [{ world: ROWS, index: { 'search.conversations': [conversation(), conversation({ turnUuid: 'u-2' })] }, embeds: 'answers', ...ANSWER }, [relay]],
   [twice([OTHER]), [relay, { ...relay, project: 'website' }, { ...relay, scope: 'all' }]], [twice([OWN, OTHER]), [{ ...relay, scope: 'all' }, { ...relay, project: 'website' }]], [twice([]), [relay]], [twice(), [{ ...relay, scope: 'all' }]],
   [{ world: ROWS, caller: 'answer-2' }, [relay, { ...relay, scope: 'all' }, { ...relay, project: 'website' }, relay, relay, relay]],
   [{ world: ROWS, caller: 'session-1' }, [relay, relay, relay, relay, relay]],

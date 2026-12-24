@@ -15,7 +15,7 @@ use kangentic_diagnostics::artifacts::design_roles::DesignRole;
 use kangentic_mcp_server::CancellationToken;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{ActivityState, ActivityStatsSnapshotRecentTransition, Number};
-use kangentic_tool_server::agent_sessions::AgentSessions;
+use kangentic_tool_server::agent_sessions::{AgentSessions, SessionChange};
 use kangentic_tool_server::caller_task::CallerSessions;
 use kangentic_tool_server::reports::ToolCaller;
 use kangentic_tool_server::session_send::{
@@ -40,6 +40,9 @@ use crate::world::{Agent, Log, OWN, World, lock, merge};
 /// 2026-08-04T12:00:00.000Z
 const NOW: i64 = 1_785_844_800_000;
 
+/// The task of the agent that calls.
+const TASK: &str = "11111111-0000-4000-8000-000000000001";
+
 fn cases(fixture: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), fixture)
 }
@@ -56,7 +59,7 @@ fn state_of(value: &Value) -> Option<ActivityState> {
 struct Sessions {
     known: Mutex<Value>,
     live: Value,
-    changes: broadcast::Sender<Arc<str>>,
+    changes: broadcast::Sender<SessionChange>,
 }
 
 impl Sessions {
@@ -99,7 +102,13 @@ impl AgentSessions for Sessions {
     }
 
     fn activity(&self, session_id: &str) -> Option<ActivityState> {
-        state_of(&self.fact(session_id, "state"))
+        let state = state_of(&self.fact(session_id, "state"));
+        // What it is from the second look on.
+        let mut known = lock(&self.known);
+        if let Some(next) = known[session_id].get("then").cloned() {
+            known[session_id]["state"] = next;
+        }
+        state
     }
 
     fn automated_keys_blocker(&self, session_id: &str) -> Option<String> {
@@ -126,7 +135,7 @@ impl AgentSessions for Sessions {
         changes.as_array().into_iter().flatten().map(transition).collect()
     }
 
-    fn changes(&self) -> broadcast::Receiver<Arc<str>> {
+    fn changes(&self) -> broadcast::Receiver<SessionChange> {
         self.changes.subscribe()
     }
 }
@@ -365,11 +374,14 @@ async fn waits(wait: &Value) -> Value {
             if let Some(changed) = change[1].get("sessions") {
                 merge(&mut lock(&sessions.known), changed);
             }
-            if change[2].is_string() {
-                sessions
-                    .changes
-                    .send(change[3].as_str().unwrap_or("s").into())
-                    .unwrap();
+            if let Some(event) = change[2].as_str() {
+                let session_id = change[3].as_str().unwrap_or("s");
+                let activity = (event == "activity").then(|| sessions.activity(session_id));
+                let change = SessionChange {
+                    session_id: session_id.into(),
+                    activity: activity.flatten(),
+                };
+                sessions.changes.send(change).unwrap();
             }
             if change[1]["abort"] == true {
                 cancelled.cancel();
@@ -391,7 +403,7 @@ async fn waits_until_a_turn_that_counts_has_ended() {
         case.assert_returns(&waits(&case.argument(0)).await);
     }
     for case in cases("turn-wait-timeouts") {
-        let clamped = clamp_turn_wait_timeout(Some(case.argument(0)));
+        let clamped = clamp_turn_wait_timeout(case.argument(0));
         case.assert_returns(&(clamped.as_millis() as u64));
     }
 }
@@ -543,25 +555,35 @@ impl TaskResumes for Parts {
     }
 }
 
+impl Parts {
+    /// Whether the app's Design agent is the one of this task.
+    fn is_of(&self, task_id: &str) -> bool {
+        task_id == self.app["design"]["of"].as_str().unwrap_or(TASK)
+    }
+}
+
 impl DesignAgent for Parts {
-    fn is_set(&self, _: &str) -> Result<bool, ToolError> {
-        Ok(self.app["design"]["unset"] != true)
+    fn is_set(&self, project_id: &str) -> Result<bool, ToolError> {
+        Ok(project_id == OWN && self.app["design"]["unset"] != true)
     }
 
-    fn refusal(&self, _: &str, _: &str) -> Result<Option<String>, ToolError> {
+    fn refusal(&self, project_id: &str, task_id: &str) -> Result<Option<String>, ToolError> {
+        if project_id != OWN || !self.is_of(task_id) {
+            return Ok(Some("It is not of that task.".to_owned()));
+        }
         Ok(text(&self.app["design"]["refusal"]))
     }
 
-    fn is_up(&self, _: &str) -> bool {
-        self.app["design"]["up"] == true
+    fn is_up(&self, task_id: &str) -> bool {
+        self.is_of(task_id) && self.app["design"]["up"] == true
     }
 
-    fn live_session(&self, _: &str) -> Option<String> {
-        text(&self.app["design"]["live"])
+    fn live_session(&self, task_id: &str) -> Option<String> {
+        text(&self.app["design"]["live"]).filter(|_| self.is_of(task_id))
     }
 
-    fn arriving(&self, _: &str, _: &str) -> bool {
-        self.app["design"]["arriving"] == true
+    fn arriving(&self, project_id: &str, task_id: &str) -> bool {
+        project_id == OWN && self.is_of(task_id) && self.app["design"]["arriving"] == true
     }
 
     fn deliver(
@@ -693,4 +715,56 @@ async fn lists_the_steering_tools_for_each_caller() {
         give(&agent, &world, tools, clock);
         case.assert_returns(&agent.list().await);
     }
+}
+
+/// The original reads the state and queues in one step. Here the turn may end in between.
+#[tokio::test]
+async fn a_turn_that_ends_while_its_message_is_queued_still_gets_it() {
+    let known = json!({ "a": { "state": "thinking", "then": "idle" } });
+    let step = Arc::new(AtomicUsize::new(0));
+    let pastes = Arc::new(Pastes {
+        step,
+        log: Log::default(),
+        is_open: false,
+        unfinished: Mutex::default(),
+    });
+    let sends = SessionSends::new(
+        Sessions::new(&known, &Value::Null),
+        Arc::<Pastes>::clone(&pastes),
+        Arc::new(Hands(AtomicI64::new(NOW))),
+        Handle::current(),
+        SendLimits::default(),
+    );
+    let sent = sends.send(SendRequest {
+        target_session_id: "a".to_owned(),
+        message: "Hello".to_owned(),
+        caller_session_id: None,
+        deliver_when: DeliverWhen::Idle,
+        record: Arc::new(|_| Ok(())),
+    });
+    assert_eq!(outcome_json(&sent.await)["status"], "queued");
+    settle().await;
+    assert_eq!(pastes.log.take().len(), 1);
+    assert_eq!(sends.pending_for("a"), 0);
+}
+
+/// The app may keep its sessions in a `LocalSet`, where tokio lets nobody say that a step blocks.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn writes_down_a_message_that_waited_when_its_session_ends_anywhere() {
+    let agent = Agent::start().await;
+    let world = World::new(cases("steering-calls")[0].argument(2));
+    let app = json!({
+        "sessions": { "own": { "task": TASK, "project": OWN }, "mate": { "project": OWN, "state": "thinking" } },
+        "live": {},
+    });
+    let (tools, clock) = steering_tools_of(&app, &world.log, DesignRole::Unset, Some("own".to_owned()));
+    let sends = Arc::clone(&tools.sends);
+    give(&agent, &world, tools, clock);
+    let message = json!({ "sessionId": "mate", "message": "Go.", "deliverWhen": "idle" });
+    let answer = agent.call("kangentic_send_session_message", &message).await;
+    assert_eq!(answer.get("isError"), None, "{answer}");
+    let exit = async { sends.on_exit("mate") };
+    tokio::task::LocalSet::new().run_until(exit).await;
+    let sent = sent_messages(&world).unwrap();
+    assert_eq!(sent.last().unwrap()["status"], "failed", "{sent:?}");
 }

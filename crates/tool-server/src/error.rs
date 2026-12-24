@@ -61,7 +61,10 @@ impl From<RepositoryError> for ToolError {
 impl From<DatabaseError> for ToolError {
     #[track_caller]
     fn from(error: DatabaseError) -> Self {
-        Self::new(&error.to_string())
+        match error {
+            DatabaseError::Sqlite(error) => RepositoryError::from(error).into(),
+            other => Self::new(&other.to_string()),
+        }
     }
 }
 

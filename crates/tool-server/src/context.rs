@@ -12,7 +12,6 @@ use kangentic_shared_types::{Swimlane, Task};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
-use crate::blocking::may_block;
 use crate::browser_capture_file::DeliveredCapture;
 use crate::error::ToolError;
 
@@ -105,8 +104,7 @@ pub(crate) fn in_database<Found>(
     mut work: impl FnMut(&Connection) -> Result<Found, RepositoryError>,
 ) -> Result<Found, ToolError> {
     let mut found = None;
-    // A message that waited for its turn is written down outside any tool.
-    may_block(|| context.with_database(&mut |connection| found = Some(work(connection))))?;
+    context.with_database(&mut |connection| found = Some(work(connection)))?;
     match found {
         Some(found) => Ok(found?),
         None => Err(ToolError::new("The project's database was not read.")),

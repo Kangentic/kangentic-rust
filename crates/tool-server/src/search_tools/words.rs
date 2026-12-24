@@ -5,8 +5,8 @@ use kangentic_search_index::retrieval_queries::ProjectCommitHit;
 use kangentic_shared_domain::js::{to_fixed, to_iso_string};
 use kangentic_shared_types::{Number, SearchHit, ValueLocation};
 
-use super::{SearchScope, filled};
-use crate::js::cut;
+use super::SearchScope;
+use crate::js::{cut, filled};
 
 /// The day of a moment, or `?` for one nobody knows.
 pub(super) fn iso_date(moment: Option<Number>) -> String {
@@ -100,7 +100,7 @@ impl Sections {
 
     fn add_commit(&mut self, hit: &ProjectCommitHit) {
         let (commit, project) = (&hit.commit, &hit.project_name);
-        let from = match (commit.display_id, filled(commit.task_title.as_ref())) {
+        let from = match (commit.display_id, filled(commit.task_title.as_deref())) {
             (Some(number), Some(title)) => format!(
                 "from #{number} {title} (project: {project}, taskId: {})",
                 commit.task_id.as_deref().unwrap_or("null"),

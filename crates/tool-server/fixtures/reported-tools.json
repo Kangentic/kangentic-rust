@@ -5,6 +5,7 @@
     {"input":["","task"],"output":{"outcome":"","log":[{"reporter":"mcp_tool","error":"Error","tags":{"tool":"kangentic_x"},"detailTags":{"caller":"task","ran_for":"<1s"}}]}},
     {"input":["a","command_terminal"],"output":{"outcome":"a","log":[{"reporter":"mcp_tool","error":"Error","tags":{"tool":"kangentic_x"},"detailTags":{"caller":"command_terminal","ran_for":"<1s"}}]}},
     {"input":["a","workflow_agent"],"output":{"outcome":"a","log":[{"reporter":"mcp_tool","error":"Error","tags":{"tool":"kangentic_x"},"detailTags":{"caller":"workflow_agent","ran_for":"<1s"}}]}},
-    {"input":["a","answer_agent"],"output":{"outcome":"a","log":[{"reporter":"mcp_tool","error":"Error","tags":{"tool":"kangentic_x"},"detailTags":{"caller":"answer_agent","ran_for":"<1s"}}]}}
+    {"input":["a","answer_agent"],"output":{"outcome":"a","log":[{"reporter":"mcp_tool","error":"Error","tags":{"tool":"kangentic_x"},"detailTags":{"caller":"answer_agent","ran_for":"<1s"}}]}},
+    {"input":["a","task",1200],"output":{"outcome":"a","log":[{"reporter":"mcp_tool","error":"Error","tags":{"tool":"kangentic_x"},"detailTags":{"caller":"task","ran_for":"1-5s"}}]}}
   ]
 }

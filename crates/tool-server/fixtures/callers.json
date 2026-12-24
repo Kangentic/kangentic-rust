@@ -9,6 +9,9 @@
     {"input":[{"session":"s","sessions":{"tasks":{"s":"t"}}}],"output":{"caller":{"taskId":"t"},"taskId":"t","owner":"t","kind":"task"}},
     {"input":[{"session":"s","sessions":{"tasks":{"s":"t"},"designers":{"s":"t"}}}],"output":{"caller":{"taskId":"t","designAgentFor":"t"},"taskId":"t","owner":"design-agent::t","kind":"task"}},
     {"input":[{"session":"s","sessions":{"designers":{"s":"t"}}}],"output":{"caller":{},"taskId":{"$js":"undefined"},"owner":{"$js":"undefined"},"kind":"external"}},
-    {"input":[{"session":"s","sessions":{"tasks":{"s":"t"},"slots":{"s":"command-terminal-2"}}}],"output":{"caller":{"commandTerminalSlot":"command-terminal-2"},"taskId":{"$js":"undefined"},"owner":"command-terminal::project-1::command-terminal-2","kind":"command_terminal"}}
+    {"input":[{"session":"s","sessions":{"tasks":{"s":"t"},"slots":{"s":"command-terminal-2"}}}],"output":{"caller":{"commandTerminalSlot":"command-terminal-2"},"taskId":{"$js":"undefined"},"owner":"command-terminal::project-1::command-terminal-2","kind":"command_terminal"}},
+    {"input":[{"session":"s","sessions":{"tasks":{"s":"t"},"slots":{"s":""}}}],"output":{"caller":{"taskId":"t"},"taskId":"t","owner":"t","kind":"task"}},
+    {"input":[{"session":"s","sessions":{"tasks":{"s":""}}}],"output":{"caller":{},"taskId":{"$js":"undefined"},"owner":{"$js":"undefined"},"kind":"external"}},
+    {"input":[{"session":"s","sessions":{"tasks":{"s":"t"},"designers":{"s":""}}}],"output":{"caller":{"taskId":"t"},"taskId":"t","owner":"t","kind":"task"}}
   ]
 }

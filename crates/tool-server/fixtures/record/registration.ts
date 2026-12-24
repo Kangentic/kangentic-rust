@@ -121,6 +121,7 @@ const OTHER_BRANCH: Setup = { git: GIT, baseBranch: 'develop' };
 const HERE: Case[] = [
   [{ git: GIT }, app(), REPO], [{ git: GIT }, app({ name: '  My App ', baseBranch: ' trunk ' }), REPO], [{}, app(), REPO],
   [{ git: { 'symbolic-ref': ' \n', 'for-each-ref': '' } }, app(), REPO], [{ git: GIT, overrides: { theme: 'dark', git: { copyFiles: ['a'], defaultBaseBranch: 'old' } }, overridesFail: true }, app(), REPO],
+  [{ git: GIT, baseBranch: '' }, app(), REPO], [{ git: GIT, board: { applied: false, warnings: ['A warning.'] }, overridesFail: true }, app(), TEAM],
   [OTHER_BRANCH, app(), TEAM], [OTHER_BRANCH, app({ baseBranch: 'develop' }), TEAM], [OTHER_BRANCH, app({ baseBranch: 'release/2' }), TEAM],
   ...['{"a":1,"defaultBaseBranch":"x","b":"\u00e9"}', '\uFEFF{"a":1}', '  \n', '[1]', 'null', '{', '{"2":1,"b":2,"1":3}'].map((text): Case => [OTHER_BRANCH, app({ baseBranch: 'next' }), local(text)]),
   [OTHER_BRANCH, app({ baseBranch: 'next' }), { ...TEAM, '/repos/app/kangentic.local.json/x': '' }],
@@ -143,7 +144,7 @@ const ON_HOST: Case[] = [
   onHost({ hostFile: { exists: true, content: 'x', truncated: true } }), onHost({ hostFile: { throws: 'The host is not connected.' } }), onHost({ hostFile: { exists: true, content: '' } }),
   onHost({ hostFile: { exists: true, content: '{}' }, board: { throws: 'database is locked' } }),
   onHost({ probe: { ...there, exists: false } }), onHost({ probe: { ...there, isGitRepo: false } }), onHost({ probe: { ...there, path: '/srv/app/.kangentic/worktrees/4' } }),
-  onHost({ probe: { ...there, path: '/' } }), onHost({ probe: { ...there, path: '/srv/website' } }), onHost({ hidden: [remote('r1', 'h1', '/srv/app')] }), onHost({ hidden: [remote('r1', 'h2', '/srv/app')] }),
+  onHost({ probe: { ...there, path: '/' } }), onHost({ probe: { ...there, path: '/srv/website' } }), onHost({ hidden: [remote('r1', 'h1', '/srv/app')] }), onHost({ hidden: [remote('r1', 'h2', '/srv/app')] }), onHost({ hidden: [remote('r1', 'h1', '/srv/app')], probe: { ...there, exists: false } }),
   onHost({ projects: [{ ...remote('r', 'h2', '/srv/r'), id: OWN }] }, { host: undefined }), onHost({ projects: [{ ...remote('r', 'gone', '/srv/r'), id: OWN }] }, { host: undefined }),
   onHost({ projects: [{ ...remote('r', 'h2', '/srv/r'), id: OWN }], hosts: undefined }, { host: undefined }),
 ];

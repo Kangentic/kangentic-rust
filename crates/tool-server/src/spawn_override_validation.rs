@@ -12,6 +12,7 @@ use kangentic_shared_domain::js::{compare_units, trim};
 use kangentic_shared_types::{AgentDetectionInfo, DEFAULT_AGENT};
 
 use crate::error::ToolError;
+use crate::js::filled;
 use crate::project_resolver::AgentValidationConfig;
 
 /// How long to wait for what the agents can do. A choice that cannot be checked by then is let through.
@@ -38,10 +39,6 @@ pub struct SpawnOverrides<'a> {
     pub task_agent: Option<&'a str>,
     pub column_agent: Option<&'a str>,
     pub project_agent: Option<&'a str>,
-}
-
-fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
 }
 
 impl<'a> SpawnOverrides<'a> {

@@ -118,6 +118,7 @@ const SENDS: [Script][] = [
   script([send('a'), send('b', { when: 'idle' }), ['dispose'], ['sizes'], ['activity', 'b', 'idle'], ['read', 'a']]),
   script([send('a'), send('e'), send('b', { when: 'idle' }), ['activity', 'b', 'idle']], { recordFails: true }),
   script([['exit', 'a'], ['activity', 'b', 'idle'], ['sizes']]),
+  script([send('a'), ['read', 'a'], ['exit', 'a'], ['read', 'a']]),
 ];
 
 interface Waited { sessions?: Sessions; live?: string | null; arriving?: boolean; pending?: number; entered?: number | null; abort?: boolean }
@@ -173,12 +174,15 @@ const WAITS: [Wait][] = [
   [{ ...state('idle', [5, 'thinking', 'idle']), pending: 1, since: 0, timeoutMs: 9000, changes: [[1500, { pending: 0, entered: 1500, ...state('thinking', [5, 'thinking', 'idle'], [1600, 'idle', 'thinking']) }, 'activity'], [2700, state('idle', [5, 'thinking', 'idle'], [1600, 'idle', 'thinking'], [2700, 'thinking', 'idle']), 'activity']] }],
   [{ ...state('idle', [-5, 'thinking', 'idle']), entered: 0, since: -10, timeoutMs: 1500 }], [{ ...state('idle', [-5, 'thinking', 'idle']), entered: -20, since: -10, timeoutMs: 1500 }], [{ ...state('idle', [-5, 'thinking', 'idle']), pending: 2, since: -10, timeoutMs: 1500 }],
   [{ ...state('idle', [-5, 'thinking', 'idle']), arriving: true, since: -10, timeoutMs: 9000, changes: [[1500, { arriving: false }, null]] }],
+  // The next turn starts at once.
+  [{ ...state('thinking'), since: 0, timeoutMs: 9000, changes: [[1500, state('idle', [1500, 'thinking', 'idle']), 'activity'], [1500, state('thinking', [1500, 'thinking', 'idle'], [1500, 'idle', 'thinking']), 'activity']] }],
   [{ ...state('thinking'), since: 0, timeoutMs: 9000, changes: [[700, { abort: true }, null]] }], [{ ...state('idle', [-5, 'thinking', 'idle']), live: 't', since: -10, timeoutMs: 1500 }],
 ];
 
 const TASK = '11111111-0000-4000-8000-000000000001';
 const MATE = '22222222-0000-4000-8000-000000000002';
-interface Design { unset?: boolean; refusal?: string; up?: boolean; live?: string; arriving?: boolean; throws?: string; refuses?: string }
+/** Of `task-1` in the caller's project, or of the task `of` names. Asked about another, the app knows nothing of one. */
+interface Design { of?: string; unset?: boolean; refusal?: string; up?: boolean; live?: string; arriving?: boolean; throws?: string; refuses?: string }
 interface App {
   sessions?: Sessions;
   /** The running session of each task. */
@@ -204,6 +208,7 @@ function steering(app: App, from: string | undefined, log: unknown[]): SteeringT
     },
   });
   const { design, resume, hold = {} } = app;
+  const isOf = (taskId: string, projectId = OWN): boolean => projectId === OWN && taskId === (design?.of ?? TASK);
   return {
     coordinator, sessions: sessionManager as never, engine: sessionManager as never, callerSessionId: from,
     holdTaskMessage: ({ admit, ...message }) => {
@@ -222,7 +227,8 @@ function steering(app: App, from: string | undefined, log: unknown[]): SteeringT
       return { displayId: 7, ...outcome } as never;
     },
     designAgent: design ? {
-      isSet: () => !design.unset, refusal: () => design.refusal ?? null, isUp: () => design.up ?? false, liveSession: () => design.live ?? null, arriving: () => design.arriving ?? false,
+      isSet: (projectId: string) => projectId === OWN && !design.unset, refusal: (projectId: string, taskId: string) => (isOf(taskId, projectId) ? design.refusal ?? null : 'It is not of that task.'),
+      isUp: (taskId: string) => isOf(taskId) && (design.up ?? false), liveSession: (taskId: string) => (isOf(taskId) ? design.live ?? null : null), arriving: (projectId: string, taskId: string) => isOf(taskId, projectId) && (design.arriving ?? false),
       deliver: async (message: { message: string }, paste: (delivery: unknown) => Promise<unknown>) => {
         log.push({ design: message });
         if (design.refuses) throw new RefusalError(design.refuses);
@@ -286,8 +292,11 @@ const MESSAGES: Input[] = [
   message({ taskId: '2' }, { ...RUNNING, pasteFails: 'the terminal is gone' }), message({ taskId: '2' }, { ...RUNNING, sessions: { ...RUNNING.sessions, mate: { task: MATE, project: OWN, state: 'permission', blocker: 'a question is open' } } }), message({ taskId: '2', deliverWhen: 'idle' }, { ...RUNNING, sessions: { ...RUNNING.sessions, mate: { task: MATE, project: OWN, state: 'permission', blocker: 'a question is open' } } }),
   message({ taskId: '2', project: 'website' }), message({ taskId: '2', project: 'nope' }), message({ taskId: '2' }, RUNNING, 'own', { world: board('DROP TABLE session_messages_sent') }), message({ taskId: '2', agent: 'task', forEvaluation: true }), message({ taskId: '2' }, RUNNING, 'own', { world: { ...BOARD, sql: { [OWN]: ['DROP TABLE tasks'] } } }),
   message({ agent: 'design' }), message({ agent: 'design', sessionId: 'mate' }, DESIGN), message({ agent: 'design' }, DESIGN, 'drawer'), message({ agent: 'design' }, DESIGN), message({ agent: 'design', taskId: ' NULL ' }, DESIGN), message({ agent: 'design', taskId: '1' }, DESIGN), message({ agent: 'design', deliverWhen: 'idle' }, DESIGN), message({ agent: 'design' }, DESIGN, null), message({ agent: 'design' }, DESIGN, 'terminal'),
-  message({ agent: 'design', taskId: '9' }, DESIGN), message({ agent: 'design', taskId: '9' }, DESIGN, null), message({ agent: 'design', taskId: '2' }, DESIGN), message({ agent: 'design', taskId: '2', forEvaluation: true }, DESIGN), message({ agent: 'design', taskId: '1', forEvaluation: true }, DESIGN, null), message({ agent: 'design', project: 'website' }, DESIGN), message({ agent: 'design', taskId: '1', project: 'website' }, DESIGN), message({ agent: 'design' }, { ...DESIGN, design: { unset: true } }), message({ agent: 'design', taskId: '2' }, { ...DESIGN, design: { unset: true } }), message({ agent: 'design' }, { ...DESIGN, design: { refusal: 'Task #1 is done.' } }), message({ agent: 'design', project: 'nope' }, DESIGN),
+  message({ agent: 'design', taskId: '9' }, DESIGN), message({ agent: 'design', taskId: '9' }, DESIGN, null), message({ agent: 'design', taskId: '2' }, DESIGN), message({ agent: 'design', taskId: '2', forEvaluation: true }, { ...DESIGN, design: { ...DESIGN.design, of: MATE } }), message({ agent: 'design', taskId: '1', forEvaluation: true }, DESIGN, null), message({ agent: 'design', project: 'website' }, DESIGN), message({ agent: 'design', taskId: '1', project: 'website' }, DESIGN), message({ agent: 'design' }, { ...DESIGN, design: { unset: true } }), message({ agent: 'design', taskId: '2' }, { ...DESIGN, design: { unset: true } }), message({ agent: 'design' }, { ...DESIGN, design: { refusal: 'Task #1 is done.' } }), message({ agent: 'design', project: 'nope' }, DESIGN),
   message({ agent: 'design' }, { ...DESIGN, design: { ...DESIGN.design, refuses: 'Its worktree is gone.' } }), message({ agent: 'design' }, { ...DESIGN, design: { ...DESIGN.design, throws: 'boom' } }), message({ agent: 'design' }, { ...DESIGN, pasteFails: 'gone' }), message({ agent: 'design' }, DESIGN, 'own', { world: board('DROP TABLE session_messages_sent') }),
+  message({ sessionId: 'old', taskId: '2' }, { ...RUNNING, sessions: { ...RUNNING.sessions, old: { task: MATE, project: OWN } } }), message({ sessionId: 'old', taskId: '2' }),
+  message({ sessionId: 'noted', taskId: '2' }, { ...ALONE, sessions: { ...ALONE.sessions, noted: {} } }), message({ sessionId: 'noted' }, { ...ALONE, sessions: { ...ALONE.sessions, noted: {} } }),
+  message({ agent: 'design', taskId: 'none' }, DESIGN), message({ agent: 'design', taskId: 'undefined' }, DESIGN),
   message({ agent: 'design' }, STARTS), message({ agent: 'design' }, { ...STARTS, sessions: { ...STARTS.sessions, 'design-1': { closed: true } } }), message({ agent: 'design' }, { ...STARTS, design: { refuses: 'No folder.' } }), message({ agent: 'design' }, { ...STARTS, design: { throws: 'boom' } }), message({ agent: 'design' }, STARTS, 'own', { times: 31 }),
 ];
 
@@ -304,6 +313,7 @@ const LOG = board(sentRow('m1', 'mate', 'delivered', { task: MATE, caller: 'own'
 const read = (args: Record<string, unknown>, world: World = LOG): Input => [{ tool: 'kangentic_get_session_messages_sent', args }, RUNNING, world];
 const READS: Input[] = [
   read({}), read({ taskId: '', sessionId: '' }), read({ taskId: '1', sessionId: 'own' }), read({ taskId: '9' }), read({ taskId: '2' }), read({ taskId: '1' }), read({ sessionId: 'mate' }), read({ sessionId: 'gone' }), read({ taskId: '2', status: 'delivered' }), read({ taskId: '2', status: 'cleared' }),
+  read({ taskId: '2' }, board(...Array.from({ length: 101 }, (_, index) => sentRow(`n${index}`, 'mate', 'delivered', { task: MATE, at: new Date(NOW + index).toISOString() })))),
   read({ taskId: '2', tail: 2 }), read({ taskId: '2', tail: 1, status: 'delivered' }), read({ sessionId: 'mate', project: 'website' }), read({ sessionId: 'mate' }, board('DROP TABLE session_messages_sent')),
 ];
 
@@ -319,6 +329,7 @@ const TURN_WAITS: Input[] = [
   wait({ taskId: '2' }, ended(-50), 'own', { world: landed(-60, 'own') }), wait({ taskId: '2' }, ended(-50), 'own', { world: landed(-40, 'own') }), wait({ taskId: '2' }, ended(-50), 'own', { world: landed(-60, 'mate') }), wait({ taskId: '2' }, ended(-50), null, { world: landed(-60, 'mate') }),
   wait({ taskId: '2' }, ended(0), 'own', { before: { taskId: '2', message: 'Go.' } }), wait({ taskId: '2', since: NOW - 60 }, ended(-50), 'own', { before: { taskId: '2', message: 'Go.' } }), wait({ taskId: '1' }, RUNNING, 'mate', { before: { taskId: '1', message: 'Go.', deliverWhen: 'idle' } }),
   wait({ agent: 'design' }), wait({ agent: 'design' }, DESIGN), wait({ agent: 'design' }, DESIGN, 'design-1'), wait({ agent: 'design', taskId: '1' }, DESIGN, 'design-1'), wait({ agent: 'design', taskId: '1' }, DREW, 'own', { world: landed(-60, 'own', true) }), wait({ agent: 'design' }, DREW), wait({ agent: 'design', taskId: '2' }, STARTS), wait({ agent: 'design' }, { ...STARTS, design: { arriving: true } }),
+  wait({ taskId: '2' }, ended(0), 'own', { before: { taskId: '2', message: 'Go.' }, world: landed(40, 'own') }), wait({ agent: 'design', taskId: '' }, DREW),
   wait({ taskId: '2', project: 'website' }), wait({ taskId: '2' }, RUNNING, 'own', { world: board('DROP TABLE session_messages_sent') }),
 ];
 
@@ -329,7 +340,7 @@ const refusals = [{ reason: 'not_owner' }, { reason: 'column', column: 'todo' },
 export default {
   'session-sends': { call: sends, inputs: SENDS },
   'turn-waits': { call: waits, inputs: WAITS },
-  'turn-wait-timeouts': { call: clampTurnWaitTimeout, inputs: [[0], [-1], [0.5], [1], [1999.9], [45_000], [45_001], [1e12]] },
+  'turn-wait-timeouts': { call: clampTurnWaitTimeout, inputs: [[undefined], [0], [-1], [0.5], [1], [1999.9], [45_000], [45_001], [1e12]] },
   'turn-wait-texts': {
     call: describeTurnWait,
     inputs: [

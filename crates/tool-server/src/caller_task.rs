@@ -2,6 +2,8 @@
 
 use kangentic_shared_domain::browser::{command_terminal_browser_owner, design_agent_browser_owner};
 
+use crate::js::filled;
+
 /// The sessions that run now, as far as a caller is looked up in them.
 pub trait CallerSessions: Send + Sync {
     /// The task the session works on.
@@ -20,10 +22,6 @@ pub struct McpCaller {
     pub task_id: Option<String>,
     pub command_terminal_slot: Option<String>,
     pub design_agent_for: Option<String>,
-}
-
-fn filled(text: Option<String>) -> Option<String> {
-    text.filter(|text| !text.is_empty())
 }
 
 #[must_use]

@@ -78,6 +78,14 @@ fn format_bytes(bytes: usize) -> String {
     }
 }
 
+#[cfg(test)]
+#[test]
+fn writes_a_size_as_the_original_does() {
+    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "file-sizes") {
+        case.assert_returns(&format_bytes(case.argument(0)));
+    }
+}
+
 /// A screenshot, and for one in a file, where that file is.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScreenshotAnswer {

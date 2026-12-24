@@ -4,7 +4,7 @@
 //! The files are on the user's computer, also for a project on a host, and the answer says so.
 
 use std::cmp::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use futures_util::future::BoxFuture;
 use jiff::Timestamp;
@@ -20,12 +20,13 @@ use kangentic_shared_domain::js::{
     compare_units, first_units, parse_date, stringify, stringify_pretty, to_iso_string, trim,
 };
 use kangentic_shared_types::{ProcessMetrics, ProjectWorktrees, ValueLocation};
+use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use crate::error::ToolError;
 use crate::forward::project_selector;
 use crate::handler_helpers::PROJECT_SELECTOR_DESCRIPTION;
-use crate::js::{Arguments, join, text_of};
+use crate::js::{Arguments, join, pattern, text_of};
 use crate::project_resolver::{RequestResolver, ResolvedProject, Unresolved};
 use crate::project_tools::items;
 use crate::toolbox::{Answer, Toolbox};
@@ -141,6 +142,43 @@ fn refuse_null(entries: &[Value]) -> Result<(), ToolError> {
     Ok(())
 }
 
+/// `Date.parse(text)`, with the forms a log or another program writes: an offset with no colon, and spaces for
+/// the `T`. After spaces the original also takes a short offset, such as `+00`, and one no place has.
+fn parse_time(text: &str, zone: &TimeZone) -> Option<i64> {
+    static BARE_OFFSET: LazyLock<Regex> =
+        LazyLock::new(|| pattern("^([0-9-]{10}T[0-9:.]+[+-][0-9]{2})([0-9]{2})$"));
+    static SPACED: LazyLock<Regex> = LazyLock::new(|| {
+        pattern(concat!(
+            "^([0-9-]{10}) +([0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.][0-9]+)?)?) *",
+            "(?:(Z)|([+-])([0-9]{1,2}?)(?::([0-9]{0,2})|([0-9]{2}))?)?$"
+        ))
+    });
+    // The original takes a small `t` and `z` too.
+    let text = &*text.to_ascii_uppercase();
+    if let Some(parts) = BARE_OFFSET.captures(text) {
+        return parse_date(&format!("{}:{}", &parts[1], &parts[2]), zone);
+    }
+    let Some(parts) = SPACED.captures(text) else {
+        return parse_date(text, zone);
+    };
+    let (day, time) = (&parts[1], &parts[2]);
+    let Some(sign) = parts.get(4) else {
+        let utc = if parts.get(3).is_some() { "Z" } else { "" };
+        return parse_date(&format!("{day}T{time}{utc}"), zone);
+    };
+    let number = |group| -> i64 {
+        parts
+            .get(group)
+            .map_or(0, |part| part.as_str().parse().unwrap_or(0))
+    };
+    if number(6) > 59 {
+        return None;
+    }
+    let offset = (number(5) * 60 + number(6) + number(7)) * 60_000;
+    let offset = if sign.as_str() == "-" { -offset } else { offset };
+    Some(parse_date(&format!("{day}T{time}Z"), zone)? - offset)
+}
+
 /// The last `limit` of the entries.
 fn tail(mut entries: Vec<Value>, limit: usize) -> Vec<Value> {
     entries.split_off(entries.len().saturating_sub(limit))
@@ -153,14 +191,15 @@ impl Diagnostics {
     }
 
     /// The earliest time an entry may have, or `None` when every time will do.
-    /// The original also takes a time in words, such as `March 4, 2026`, because `Date.parse` does. Here that
-    /// gets the answer that asks for an ISO time.
+    /// The original also takes a time in words, such as `March 4, 2026`, one with single digits, such as
+    /// `2026-3-4 9:05`, and a named zone, because `Date.parse` does. Here those get the answer that asks for an
+    /// ISO time.
     fn since(&self, call: &ToolCall, name: &str) -> Result<Option<i64>, Unresolved> {
         let given = call.arguments.text(name).unwrap_or_default();
         if trim(given).is_empty() {
             return Ok(None);
         }
-        parse_date(trim(given), &self.time_zone).map(Some).ok_or_else(|| {
+        parse_time(trim(given), &self.time_zone).map(Some).ok_or_else(|| {
             Unresolved::Refused(format!(
                 "`{name}` \"{given}\" is not a time. Send an ISO 8601 time, such as 2026-12-01T16:45:40Z or 2026-12-01T11:45:40-05:00."
             ))
@@ -172,7 +211,7 @@ impl Diagnostics {
         let (Some(since), Some(time)) = (since, entry["ts"].as_str()) else {
             return true;
         };
-        parse_date(time, &self.time_zone).is_none_or(|time| time >= since)
+        parse_time(time, &self.time_zone).is_none_or(|time| time >= since)
     }
 
     fn logs_of(&self, project: &ResolvedProject) -> String {

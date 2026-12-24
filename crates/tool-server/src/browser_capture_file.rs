@@ -29,6 +29,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::error::ToolError;
+use crate::js::{filled, pattern};
 use crate::tool_result::ScreenshotAnswer;
 
 const MEGABYTE: u64 = 1024 * 1024;
@@ -40,11 +41,6 @@ pub const CAPTURE_COPY_DESCRIPTION: &str = " On a project on this computer the i
     Kangentic captures folder inside your working directory, and `filePath` in the metadata names it. To copy \
     or publish the image, copy `filePath`, never the path your client names for the image, which can need \
     approval to read.";
-
-#[expect(clippy::expect_used, reason = "the patterns are constants a test compiles")]
-fn pattern(text: &str) -> Regex {
-    Regex::new(text).expect("a valid pattern")
-}
 
 static UNSAFE_NAME_CHARACTERS: LazyLock<Regex> = LazyLock::new(|| pattern(r#"[\\/:*?"<>|\p{Cc}]"#));
 static WINDOWS_DEVICE_NAME: LazyLock<Regex> =
@@ -96,10 +92,6 @@ pub struct CaptureCaller {
     pub session_id: Option<String>,
     /// The folder on this computer the session works in, or the one that stands in for it.
     pub session_cwd: Option<String>,
-}
-
-fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
 }
 
 /// `text`, when it can be a folder's name as it is.
@@ -428,14 +420,16 @@ impl Captures {
         let image = shot.image.clone();
         let copied = self.on_disk(move |captures| {
             let bytes = match image {
-                ScreenshotImage::Inline { base64 } => STANDARD.decode(base64).ok(),
+                ScreenshotImage::Inline { base64 } => {
+                    STANDARD.decode(base64).ok().filter(|bytes| !bytes.is_empty())
+                }
                 ScreenshotImage::File { file_path, .. } => {
                     let folder = platform.dirname(&file_path);
                     let is_shot = platform.basename(&folder) == "devtools-shots";
                     is_shot.then(|| captures.0.files.read(&file_path).ok()).flatten()
                 }
             };
-            let Some(bytes) = bytes.filter(|bytes| !bytes.is_empty()) else {
+            let Some(bytes) = bytes else {
                 return Ok(None);
             };
             captures.write(directory, prefix, extension, &bytes).map(Some)

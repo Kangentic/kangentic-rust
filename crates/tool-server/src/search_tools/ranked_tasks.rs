@@ -9,8 +9,8 @@ use kangentic_search_index::retrieval_queries::RankedRelatedWork;
 use kangentic_shared_content::retrieval::task_fields::KnowledgeGraphTaskField;
 use kangentic_shared_domain::js::{length, to_fixed};
 
-use super::filled;
 use super::words::iso_date;
+use crate::js::filled;
 
 /// The longest a list of ranked tasks gets, in UTF-16 units.
 pub const RANKED_TASKS_RESPONSE_CHARS: usize = 30_000;
@@ -78,12 +78,12 @@ fn ids_of(task: &RelatedWorkTask) -> String {
         ("turnUuid", &task.turn_uuid),
     ];
     ids.iter()
-        .filter_map(|(name, id)| Some(format!(", {name}: {}", filled(id.as_ref())?)))
+        .filter_map(|(name, id)| Some(format!(", {name}: {}", filled(id.as_deref())?)))
         .collect()
 }
 
 fn passage_of<'a>(task: &RelatedWorkTask, related: &'a RelatedWork) -> Option<&'a str> {
-    filled(related.passages.get(&task.best_chunk_id?))
+    filled(related.passages.get(&task.best_chunk_id?).map(String::as_str))
 }
 
 /// The ranked tasks for an agent at work: the first few with their summary and best passage, and as many of
@@ -110,11 +110,12 @@ pub fn format_ranked_tasks_for_agents(
     let mut used = length(&intro) + TAIL_RESERVE;
     for (index, task) in handed.iter().enumerate() {
         let (name, matched) = (name_of(task), match_of(task));
-        let task_id = filled(task.task_id.as_ref());
+        let task_id = filled(task.task_id.as_deref());
         let facts = task_id.and_then(|id| ranked.facts_by_task_id.get(id));
         let facts = facts.map(facts_inline).filter(|facts| !facts.is_empty());
         let block = if index < PASSAGES_SHOWN {
-            let summary = task_id.and_then(|id| filled(ranked.summary_by_task_id.get(id)));
+            let summary =
+                task_id.and_then(|id| filled(ranked.summary_by_task_id.get(id).map(String::as_str)));
             let mut lines = vec![format!("- {name} ({matched}{})", ids_of(task))];
             lines.extend(facts.map(|facts| format!("  facts: {facts}")));
             lines.extend(summary.map(|summary| format!("  summary: {summary}")));

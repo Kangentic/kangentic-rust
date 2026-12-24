@@ -18,6 +18,7 @@ use serde::Serialize;
 
 use crate::context::CommandContext;
 use crate::error::ToolError;
+use crate::js::filled;
 use crate::register_project::{RegisterProjectInput, RegisterProjectOutcome, Registrations};
 use crate::reports::ToolReports;
 
@@ -344,7 +345,6 @@ impl RequestResolver {
     }
 
     fn read_worktree_base_ref(&self, input: &WorktreeBaseRefInput) -> Result<Option<String>, ToolError> {
-        let filled = |branch: Option<String>| branch.filter(|branch| !branch.is_empty());
         if !input.is_main_checkout {
             let base = self
                 .task_of_worktree(input)?

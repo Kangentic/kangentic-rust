@@ -84,6 +84,7 @@ struct History {
 #[derive(Clone, Default, Deserialize)]
 #[serde(default)]
 struct HostFacts {
+    folder: Option<String>,
     files: IndexMap<String, String>,
     sizes: BTreeMap<String, u64>,
     down: bool,
@@ -266,6 +267,8 @@ fn captures(scene: &Scene, files: &Arc<MemoryFiles>, host: Option<&Arc<FakeHost>
     let host = host.map(Arc::clone);
     let is_on_host = host.is_some();
     let is_gone = scene.host.as_ref().is_some_and(|host| host.gone);
+    let folder = scene.host.as_ref().and_then(|host| host.folder.clone());
+    let folder = folder.unwrap_or_else(|| "/home/dev/proj".to_owned());
     Captures::new(CaptureParts {
         caller: Arc::new(move || {
             Ok(CaptureCaller {
@@ -283,7 +286,7 @@ fn captures(scene: &Scene, files: &Arc<MemoryFiles>, host: Option<&Arc<FakeHost>
             remote_of_project: Arc::new(move |path| {
                 let remote = ProjectRemote {
                     host_id: "host-1".to_owned(),
-                    path: "/home/dev/proj".to_owned(),
+                    path: folder.clone(),
                 };
                 Ok((is_on_host && path == FOLDER).then_some(remote))
             }),
@@ -649,12 +652,35 @@ fn sit(agent: &Agent) -> (Desk, FakePage) {
 }
 
 /// How a page is laid out is for `browser-sessions` to prove. The tool hands on every wish.
+/// The names of an answer, in order.
+fn names(answer: &Value) -> Vec<&str> {
+    answer.as_object().unwrap().keys().map(String::as_str).collect()
+}
+
+/// What `applyViewport` and `clearViewport` of the original answer. Both need a window, which no recording has.
+const SIZED: [&str; 11] = [
+    "mechanism",
+    "requested",
+    "viewport",
+    "deviceScaleFactor",
+    "zoom",
+    "display",
+    "maxWindowViewport",
+    "exact",
+    "visibleFraction",
+    "paneHeightFill",
+    "note",
+];
+
 #[tokio::test]
 async fn sizes_a_page_and_lets_go_of_it() {
     let agent = Agent::start().await;
     let (_desk, page) = sit(&agent);
     let size = json!({ "width": 1600, "height": 900, "deviceScaleFactor": 2, "zoom": 0.5 });
-    text_of(&agent.call("kangentic_browser_set_viewport", &size).await);
+    let sized = text_of(&agent.call("kangentic_browser_set_viewport", &size).await);
+    assert_eq!(names(&sized), SIZED);
+    assert_eq!(sized["mechanism"], "device-emulation");
+    assert_eq!(sized["requested"], json!({ "width": 1600, "height": 900 }));
     let sent = page.sent("Emulation.setDeviceMetricsOverride");
     let sent = sent.last().unwrap();
     // The zoom halves what the page sees of it.
@@ -662,7 +688,8 @@ async fn sizes_a_page_and_lets_go_of_it() {
     assert!(page.did().contains(&"zoom 0.5".to_owned()), "{:?}", page.did());
     assert_eq!(page.sent("Emulation.clearDeviceMetricsOverride").len(), 0);
     let reset = json!({ "reset": true, "width": 1600 });
-    text_of(&agent.call("kangentic_browser_set_viewport", &reset).await);
+    let reset = text_of(&agent.call("kangentic_browser_set_viewport", &reset).await);
+    assert_eq!(names(&reset), SIZED);
     assert_eq!(page.sent("Emulation.clearDeviceMetricsOverride").len(), 1);
 }
 
@@ -673,10 +700,17 @@ async fn moves_the_pane_to_a_window_and_back() {
     let wish = json!({ "width": 1200, "height": 700, "position": "bottom-right" });
     let out = text_of(&agent.call("kangentic_browser_pop_out", &wish).await);
     assert_eq!(out["moved"], true);
+    // The original adds the size last. The struct of kangentic-browser-sessions has it before the display.
+    let mut parts = names(&out);
+    parts.retain(|name| *name != "viewport");
+    assert_eq!(parts, ["moved", "pane", "sessionId", "display", "note"]);
+    assert_eq!(names(&out["viewport"]), ["width", "height"]);
     let window = desk.pop_outs.window(PROJECT, TASK).unwrap();
     assert_eq!(window.did(), ["size 1200x700", "move 1360,692"]);
     let back = text_of(&agent.call("kangentic_browser_dock", &json!({})).await);
     assert_eq!(back["moved"], true);
+    assert_eq!(names(&back), ["moved", "pane", "sessionId", "display", "note"]);
+    assert_eq!(back["display"], Value::Null);
     assert_ne!(back["sessionId"], out["sessionId"]);
     assert!(desk.pop_outs.window(PROJECT, TASK).is_none());
 

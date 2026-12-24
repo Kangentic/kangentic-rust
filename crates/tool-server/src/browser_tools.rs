@@ -51,6 +51,7 @@ use tokio::time::{Instant, sleep, timeout_at};
 use crate::browser_capture_file::{CaptureFileFields, CapturePrefix, Captures, evaluated_value_text};
 use crate::caller_task::CallerSessions;
 use crate::error::ToolError;
+use crate::js::filled;
 use crate::tool_result::{as_json, driver_tool_result, error_tool_result, screenshot_tool_result};
 use crate::toolbox::Answer;
 
@@ -654,12 +655,12 @@ impl BrowserTools {
             .iter()
             .filter(|pane| surface_is_listed_for(caller, &pane.task_id))
             .map(|pane| {
-                let filled = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
-                let slot = filled(&pane.command_terminal_slot).zip(filled(&pane.project_id));
+                let slot =
+                    filled(pane.command_terminal_slot.as_deref()).zip(filled(pane.project_id.as_deref()));
                 let sessions = self.0.sessions.as_ref();
                 let name = slot
                     .zip(sessions)
-                    .and_then(|((slot, project), sessions)| sessions.command_terminal_name(&project, &slot));
+                    .and_then(|((slot, project), sessions)| sessions.command_terminal_name(project, slot));
                 let is_same_project = pane.project_id.as_ref() == Some(project_id);
                 let mut listed = as_json(pane);
                 listed["commandTerminalName"] = json!(name);

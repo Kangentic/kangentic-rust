@@ -115,11 +115,14 @@ async fn reads_what_the_app_wrote_about_itself() {
     for (recording, platform, zone) in recordings {
         for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
             let world = World::new(case.argument(2));
+            let log = world.log.clone();
             let diagnostics = diagnostics(&world, Some((&case, platform, zone.clone())));
             give(&agent, world, diagnostics);
             let name: String = case.argument(0);
             let result = agent.call(&name, &case.argument(1)).await;
-            case.assert_returns(&result);
+            let mut reports = log.take();
+            reports.retain(|entry| entry.get("reporter").is_some());
+            case.assert_returns(&json!({ "result": result, "reports": reports }));
         }
     }
 }
@@ -137,8 +140,12 @@ async fn says_that_the_load_is_of_this_computer() {
     let mut expected = json!(metrics());
     expected["location"] = json!("local");
     assert_eq!(answer["structuredContent"], expected);
-    let text: Value = serde_json::from_str(answer["content"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(text, expected);
+    let text = answer["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("{\n  \"location\": \"local\",\n  \"ts\": "),
+        "{text}"
+    );
+    assert_eq!(serde_json::from_str::<Value>(text).unwrap(), expected);
 }
 
 /// A worktree is told against the branch its task started from.
@@ -178,4 +185,45 @@ async fn hands_on_how_a_base_branch_is_found() {
         .call("kangentic_list_worktrees", &json!({ "project": OWN }))
         .await;
     assert_eq!(answer["content"][0]["text"], "develop");
+}
+
+/// The original prints what `enumerateWorktrees` gives as it is, both as text and as `items`.
+#[tokio::test]
+async fn lists_a_worktree_with_all_that_is_known_of_it() {
+    struct Lists(Value);
+
+    impl RunningApp for Lists {
+        fn process_metrics(&self) -> ProcessMetrics {
+            metrics()
+        }
+
+        fn worktrees(
+            &self,
+            _: Option<&str>,
+            _: BaseRefs,
+        ) -> BoxFuture<'static, Result<Vec<ProjectWorktrees>, ToolError>> {
+            let projects = serde_json::from_value(self.0.clone()).unwrap();
+            async move { Ok(projects) }.boxed()
+        }
+    }
+
+    let projects = json!([{
+        "projectId": "p", "projectName": "P", "projectPath": "/srv/p", "location": "host", "shellFolder": "/shell/p",
+        "worktrees": [{
+            "path": "/srv/p/.kangentic/worktrees/1", "location": "host", "localPath": "/shell/p/.kangentic/worktrees/1",
+            "branch": null, "baseRef": "main", "dirty": true, "commitsAhead": 2, "commitsBehind": null,
+            "lastCommitTs": "2026-03-04T10:00:00.000Z", "isMainCheckout": false,
+        }],
+    }]);
+    let agent = Agent::start().await;
+    let world = World::new(json!({}));
+    let read = Diagnostics {
+        app: Arc::new(Lists(projects.clone())),
+        ..Arc::into_inner(diagnostics(&world, None)).unwrap()
+    };
+    give(&agent, world, Arc::new(read));
+    let answer = agent.call("kangentic_list_worktrees", &json!({})).await;
+    let text = serde_json::to_string_pretty(&projects).unwrap();
+    assert_eq!(answer["content"][0]["text"], text);
+    assert_eq!(answer["structuredContent"], json!({ "items": projects }));
 }

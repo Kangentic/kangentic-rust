@@ -12,6 +12,7 @@ use crate::handler_helpers::{Annotate, append_notice_line};
 use crate::js::pick;
 use crate::label_priority_schema::{PRIORITY_GUIDE, label_entry, label_entry_guide, priority};
 use crate::project_resolver::RequestResolver;
+use crate::task_tools::attachment;
 use crate::toolbox::Toolbox;
 
 const READ_AGENT_PARAMETER: &str = "Which of the task's agents to read. \"task\" (default) is its own agent. \"design\" is its Design \
@@ -173,19 +174,7 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, caller_tas
                     )
                     .field(
                         "attachments",
-                        array(
-                            object()
-                                .field(
-                                    "filePath",
-                                    string().describe("Absolute path to the file to attach"),
-                                )
-                                .field(
-                                    "filename",
-                                    string().optional().describe("Override display filename"),
-                                ),
-                        )
-                        .optional()
-                        .describe(
+                        array(attachment()).optional().describe(
                             "File attachments to ADD to the backlog item. This is additive - existing \
                             attachments are kept, not replaced. Each entry needs `filePath` (absolute) \
                             and may override the display `filename`. Use \

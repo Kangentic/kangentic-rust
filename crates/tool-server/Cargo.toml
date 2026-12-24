@@ -71,6 +71,7 @@ open = [
     { name = "ResumeTaskForAgentInput", from = "src/main/ipc/handlers/session-resume-for-agent.ts" },
     { name = "ResumeTaskForAgentOutcome", from = "src/main/ipc/handlers/session-resume-for-agent.ts" },
     { name = "SearchScope", from = "src/main/agent/commands/search-commands.ts" },
+    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "syncProjectMcpConfig", from = "src/main/ipc/helpers/project-create.ts" },
 ]
 

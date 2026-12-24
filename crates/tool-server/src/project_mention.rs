@@ -6,6 +6,8 @@ use std::sync::LazyLock;
 use kangentic_shared_domain::js::{first_units, is_space, last_units, length, trim, trim_start};
 use regex::{Regex, RegexBuilder};
 
+use crate::js::pattern;
+
 /// The ways a user names the project a task goes to, for the server's instructions.
 pub const PROJECT_TARGETING_PHRASES: [&str; 6] = [
     "in X",
@@ -51,14 +53,6 @@ pub struct MentionCandidate<'a> {
     pub name: &'a str,
     /// The project the task goes to anyway.
     pub is_active: bool,
-}
-
-#[expect(
-    clippy::expect_used,
-    reason = "the patterns are constants, and the tests use each"
-)]
-fn pattern(source: &str) -> Regex {
-    Regex::new(source).expect("a valid pattern")
 }
 
 // The text these run on has had every run of white space made one space. JavaScript's `\b` and `i` know

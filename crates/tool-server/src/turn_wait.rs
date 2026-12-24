@@ -10,7 +10,7 @@ use serde::Serialize;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep_until};
 
-use crate::agent_sessions::AgentSessions;
+use crate::agent_sessions::{AgentSessions, SessionChange};
 
 /// The longest wait of one call, below the time after which an agent's client gives a call up.
 pub const TURN_WAIT_MAX_TIMEOUT_MS: u32 = 45_000;
@@ -104,6 +104,9 @@ struct Wait<'a> {
     target: &'a dyn TurnTarget,
     since: f64,
     seen: Option<String>,
+    /// The event being looked at. The original looks while it is sent, so its state is the one that counts,
+    /// also when the agent has gone on since.
+    change: Option<SessionChange>,
 }
 
 impl Wait<'_> {
@@ -111,6 +114,29 @@ impl Wait<'_> {
     fn counts_from(&self, session_id: &str) -> f64 {
         let entered = self.target.last_entered_at(session_id);
         entered.map_or(self.since, |entered| self.since.max(entered as f64))
+    }
+
+    /// What the event being looked at says of the session.
+    fn told_of(&self, session_id: &str) -> Option<ActivityState> {
+        let change = self.change.as_ref();
+        change
+            .filter(|change| *change.session_id == *session_id)?
+            .activity
+    }
+
+    fn state_of(&self, session_id: &str) -> Option<ActivityState> {
+        self.told_of(session_id)
+            .or_else(|| self.sessions.activity(session_id))
+    }
+
+    /// The changes of the session, without those that came after the event being looked at.
+    fn transitions_of(&self, session_id: &str) -> Vec<ActivityStatsSnapshotRecentTransition> {
+        let mut transitions = self.sessions.recent_transitions(session_id);
+        let told = self.told_of(session_id);
+        if let Some(last) = transitions.iter().rposition(|change| Some(change.to) == told) {
+            transitions.truncate(last + 1);
+        }
+        transitions
     }
 
     /// How the wait ends now, or `None` when it goes on.
@@ -125,17 +151,14 @@ impl Wait<'_> {
             });
         };
         self.seen = Some(session_id.clone());
-        let state = self.sessions.activity(&session_id)?;
+        let state = self.state_of(&session_id)?;
         if state == ActivityState::Permission {
             return Some(TurnWaitOutcome::Permission);
         }
         if disposition_of(state) == ActivityDisposition::Active {
             return None;
         }
-        turn_end_since(
-            &self.sessions.recent_transitions(&session_id),
-            self.counts_from(&session_id),
-        )?;
+        turn_end_since(&self.transitions_of(&session_id), self.counts_from(&session_id))?;
         let is_more_coming = self.target.pending_sends(&session_id) > 0 || self.target.arriving();
         (!is_more_coming).then_some(TurnWaitOutcome::Idle)
     }
@@ -158,8 +181,8 @@ impl Wait<'_> {
                 is_aborted,
             };
         };
-        let state = self.sessions.activity(&live);
-        let transitions = self.sessions.recent_transitions(&live);
+        let state = self.state_of(&live);
+        let transitions = self.transitions_of(&live);
         let counts_from = self.counts_from(&live);
         let is_active = state.map(disposition_of) == Some(ActivityDisposition::Active);
         TurnWaitResult {
@@ -188,6 +211,7 @@ pub async fn wait_for_turn_end(
         target,
         since: options.since,
         seen: None,
+        change: None,
     };
     let (outcome, is_aborted) = wait_until_decided(&mut wait, &options).await;
     wait.result(outcome, is_aborted, clock.now_ms() - started_at)
@@ -210,14 +234,16 @@ async fn wait_until_decided(wait: &mut Wait<'_>, options: &TurnWaitOptions) -> (
     poll.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut has_changes = true;
     loop {
+        wait.change = None;
         tokio::select! {
             biased;
             () = options.cancelled.cancelled() => return (TurnWaitOutcome::Timeout, true),
             () = &mut deadline => return (TurnWaitOutcome::Timeout, false),
             _ = poll.tick() => {}
             change = changes.recv(), if has_changes => match change {
-                Ok(session_id) if !wait.concerns(&session_id) => continue,
-                Ok(_) | Err(RecvError::Lagged(_)) => {}
+                Ok(change) if !wait.concerns(&change.session_id) => continue,
+                Ok(change) => wait.change = Some(change),
+                Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => has_changes = false,
             },
         }

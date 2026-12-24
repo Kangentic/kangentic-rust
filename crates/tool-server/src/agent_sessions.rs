@@ -7,6 +7,14 @@ use tokio::sync::broadcast;
 
 use crate::caller_task::CallerSessions;
 
+/// An `activity`, `exit` or `session-removed` event of a session.
+#[derive(Debug, Clone)]
+pub struct SessionChange {
+    pub session_id: Arc<str>,
+    /// The state an `activity` event tells of. It may be over before anybody reads this.
+    pub activity: Option<ActivityState>,
+}
+
 /// The sessions that run now, and what their agents do.
 pub trait AgentSessions: CallerSessions {
     /// `isWritable`: the terminal takes input.
@@ -27,9 +35,9 @@ pub trait AgentSessions: CallerSessions {
     /// `getActivityStatsSnapshot(sessionId).recentTransitions`, oldest first.
     fn recent_transitions(&self, session_id: &str) -> Vec<ActivityStatsSnapshotRecentTransition>;
 
-    /// The id of each session with an `activity`, `exit` or `session-removed` event, from now on.
+    /// Every event of a session, from now on.
     ///
     /// Whoever sends these tells [`SessionSends`](crate::session_send::SessionSends) of the event first. A
     /// message that waited for the turn to end is then already on its way when a wait for that turn looks.
-    fn changes(&self) -> broadcast::Receiver<Arc<str>>;
+    fn changes(&self) -> broadcast::Receiver<SessionChange>;
 }

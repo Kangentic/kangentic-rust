@@ -17,6 +17,7 @@ use tokio::sync::oneshot;
 
 use crate::agent_sessions::AgentSessions;
 use crate::answer_searches::lock;
+use crate::blocking::steps_may_block;
 use crate::error::ToolError;
 
 /// How long a message that goes out now waits for its session to take keys.
@@ -295,6 +296,50 @@ impl SessionSends {
         true
     }
 
+    /// How long the chain of agents is with this message, and the message counted for its session. Otherwise
+    /// the kind of refusal, and what to tell the sender.
+    fn count(
+        &self,
+        state: &mut State,
+        request: &SendRequest,
+        blocker: Option<&str>,
+    ) -> Result<u32, (&'static str, String)> {
+        let target = &request.target_session_id;
+        let caller = request.caller_session_id.as_ref();
+        let hops_before = caller.and_then(|caller| state.hop_depths.get(caller));
+        let hop_depth = hops_before.unwrap_or(&0) + 1;
+        let most_hops = self.limits.hop_depth;
+        if hop_depth > most_hops {
+            return Err((
+                "hop-depth",
+                format!(
+                    "Refused: steer chain depth {hop_depth} exceeds the {most_hops}-hop backstop, which indicates a send loop rather than an orchestration. Break the chain before sending again."
+                ),
+            ));
+        }
+        if !self.reserve_slot(state, target) {
+            let (most, minutes) = (
+                self.limits.sends_per_window,
+                (self.limits.window_ms + 30_000) / 60_000,
+            );
+            return Err((
+                "rate-limit",
+                format!(
+                    "Rate limit: session {target} has already received {most} messages in the last {minutes} minutes. This ceiling exists to stop runaway send loops; wait for the window to roll off before sending again."
+                ),
+            ));
+        }
+        if let Some(blocker) = blocker {
+            return Err((
+                "target-at-prompt",
+                format!(
+                    "Session {target} cannot take your message right now ({blocker}): the submit path's Enter could confirm a prompt instead of sending it. Re-send with deliverWhen: \"idle\" to hold until it clears, or resolve the prompt first."
+                ),
+            ));
+        }
+        Ok(hop_depth)
+    }
+
     /// Sends a message, and answers when it went in, or when it waits.
     ///
     /// # Errors
@@ -305,9 +350,8 @@ impl SessionSends {
             hop_depth_before: None,
         };
         let target = sending.request.target_session_id.clone();
-        let caller = sending.request.caller_session_id.clone();
         let deliver_when = sending.request.deliver_when;
-        if caller.as_ref() == Some(&target) {
+        if sending.request.caller_session_id.as_ref() == Some(&target) {
             let error = "Refused: a session cannot send a message to itself. To continue your own work, just keep going - this tool is for steering a DIFFERENT session.";
             return self.refuse(&sending, "self-send", error.to_owned());
         }
@@ -317,56 +361,37 @@ impl SessionSends {
             );
             return self.refuse(&sending, "not-writable", error);
         }
-        let hops_before = caller.and_then(|caller| lock(&self.state).hop_depths.get(&caller).copied());
-        let hop_depth = hops_before.unwrap_or(0) + 1;
-        let most_hops = self.limits.hop_depth;
-        if hop_depth > most_hops {
-            let error = format!(
-                "Refused: steer chain depth {hop_depth} exceeds the {most_hops}-hop backstop, which indicates a send loop rather than an orchestration. Break the chain before sending again."
-            );
-            return self.refuse(&sending, "hop-depth", error);
-        }
-        let has_slot = self.reserve_slot(&mut lock(&self.state), &target);
-        if !has_slot {
-            let (most, minutes) = (
-                self.limits.sends_per_window,
-                (self.limits.window_ms + 30_000) / 60_000,
-            );
-            let error = format!(
-                "Rate limit: session {target} has already received {most} messages in the last {minutes} minutes. This ceiling exists to stop runaway send loops; wait for the window to roll off before sending again."
-            );
-            return self.refuse(&sending, "rate-limit", error);
-        }
         let target_activity = self.sessions.activity(&target);
         let blocker = match deliver_when {
             DeliverWhen::Now => self.sessions.automated_keys_blocker(&target),
             DeliverWhen::Idle => None,
         };
-        if let Some(blocker) = blocker {
-            let error = format!(
-                "Session {target} cannot take your message right now ({blocker}): the submit path's Enter could confirm a prompt instead of sending it. Re-send with deliverWhen: \"idle\" to hold until it clears, or resolve the prompt first."
-            );
-            return self.refuse(&sending, "target-at-prompt", error);
-        }
-        let sent = |status| Sent {
-            status,
-            session_id: target.clone(),
-            target_activity,
-            hop_depth,
-        };
-        let place = {
+        // From the count to the place in line is one step, as in the original, so two sends that cross each see
+        // the other's hop.
+        let (hop_depth, place) = {
             let mut state = lock(&self.state);
+            let hop_depth = match self.count(&mut state, &sending.request, blocker.as_deref()) {
+                Ok(hop_depth) => hop_depth,
+                Err((reason, error)) => {
+                    drop(state);
+                    return self.refuse(&sending, reason, error);
+                }
+            };
             sending.hop_depth_before = state.hop_depths.insert(target.clone(), hop_depth);
-            if deliver_when == DeliverWhen::Now || is_ready_for_prompt(target_activity) {
-                self.take_place(&mut state, &target)
-            } else {
+            if deliver_when == DeliverWhen::Idle && !is_ready_for_prompt(target_activity) {
                 state.waiting.entry(target.clone()).or_default().push(sending);
                 drop(state);
                 // The turn may have ended, or the session with it, since its state was read. The original
                 // reads and queues in one step.
                 self.on_activity(&target, self.sessions.activity(&target));
-                return Ok(sent(SentSessionMessageStatus::Queued));
+                return Ok(Sent {
+                    status: SentSessionMessageStatus::Queued,
+                    session_id: target,
+                    target_activity,
+                    hop_depth,
+                });
             }
+            (hop_depth, self.take_place(&mut state, &target))
         };
         let message = &sending.request.message;
         if let Err(error) = self.deliver(place, message, Some(NOW_SEND_CLEARANCE)).await {
@@ -375,10 +400,16 @@ impl SessionSends {
             return Err(format!("Delivery to session {target} failed: {detail}"));
         }
         sending.record(SentSessionMessageStatus::Delivered, None);
-        Ok(sent(SentSessionMessageStatus::Delivered))
+        Ok(Sent {
+            status: SentSessionMessageStatus::Delivered,
+            session_id: target,
+            target_activity,
+            hop_depth,
+        })
     }
 
-    /// An agent's state changed. What waited for its turn to end goes in.
+    /// An agent's state changed. What waited for its turn to end goes in. When the session takes nothing any
+    /// more, this writes that down before it returns.
     pub fn on_activity(self: &Arc<Self>, session_id: &str, state: Option<ActivityState>) {
         if !is_ready_for_prompt(state) || !lock(&self.state).waiting.contains_key(session_id) {
             return;
@@ -404,7 +435,7 @@ impl SessionSends {
                 continue;
             };
             let sends = Arc::clone(self);
-            self.runtime.spawn(async move {
+            self.runtime.spawn(steps_may_block(move || async move {
                 match sends.deliver(place, &sending.request.message, None).await {
                     Ok(()) => sending.record(SentSessionMessageStatus::Queued, None),
                     Err(error) => {
@@ -414,11 +445,12 @@ impl SessionSends {
                         tracing::error!("[session-send] Deferred delivery to {target} failed: {detail}");
                     }
                 }
-            });
+            }));
         }
     }
 
-    /// A session ended. What waited for it does not arrive, and what was counted for it is forgotten.
+    /// A session ended. What waited for it does not arrive, and what was counted for it is forgotten. Writes
+    /// down what did not arrive before it returns.
     pub fn on_exit(&self, session_id: &str) {
         let abandoned = lock(&self.state).waiting.remove(session_id).unwrap_or_default();
         for sending in &abandoned {

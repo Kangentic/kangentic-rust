@@ -57,10 +57,11 @@ const AGENTS: AgentFacts[] = [
   { name: 'codex', capabilities: { models: ['gpt-5.2'], effortLevels: ['low', 'high', 'xhigh'] } },
 ];
 
-function useAgents({ agents = AGENTS, listing }: World): void {
+function useAgents({ agents = AGENTS, listing }: World, log: Log): void {
   const adapterOf = ({ name, capabilities }: AgentFacts): unknown => ({
     name, displayName: name, permissions: [], defaultPermission: 'default', runtime: {},
-    detect: () => {
+    detect: (overridePath: string | null) => {
+      if (overridePath) log.push({ detect: name, path: overridePath });
       if (listing === 'hangs') return new Promise(() => undefined);
       return listing === 'fails' ? Promise.reject(new Error('no such CLI')) : Promise.resolve({ found: true, path: `/bin/${name}`, version: '1' });
     },
@@ -145,7 +146,7 @@ export function open(world: World): { resolver: RequestResolver; ipcContext: Ipc
   } as unknown as IpcContext;
   projectDbs.clear();
   Object.assign(DevPortRepository.prototype, { releaseByTaskId: () => 0 });
-  useAgents(world);
+  useAgents(world, log);
   useArtifacts(world);
   for (const project of projects) openDatabase(world, project.id);
   for (const command of Object.keys(commandHandlers)) {

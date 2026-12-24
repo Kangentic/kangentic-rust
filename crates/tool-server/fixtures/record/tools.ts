@@ -117,7 +117,10 @@ const MORE: Input[] = [
   ['usage', 'kangentic_get_usage_stats', { allProjects: true, project: 'nope' }, {}, NOBODY], ['usage', 'kangentic_get_usage_stats', { allProjects: false }, every({ data: null }), NOBODY],
   ['usage', 'kangentic_get_usage_stats', {}, every({ success: false, error: '' }), NOBODY], ['usage', 'kangentic_get_usage_stats', { allProjects: true }, every({ throws: 'boom' }), NOBODY],
   ['session', 'kangentic_query_db', { sql: 'SELECT 1' }, REMOTE, NOBODY], ['session', 'kangentic_query_db', { sql: 'SELECT 1' }, { ...REMOTE, ...every({ success: false, error: 'no such table: x' }) }, NOBODY],
-  ['session', 'kangentic_get_session_events', { taskId: '1' }, every({ throws: 'boom' }), TASK],
+  ['session', 'kangentic_get_session_events', { taskId: '1' }, every({ throws: 'boom' }), TASK], ['session', 'kangentic_get_session_history', { taskId: '1' }, every({ data: {} }), NOBODY],
+  ['workflow', 'kangentic_add_workflow_task', { workflow: 'w', title: 't', waitsFor: [{ task: '2', project: 'Website', extra: 1 }] }, {}, NOBODY],
+  ['profile', 'kangentic_update_board_profile', { profile: 'p', name: 'n' }, every({ success: false }), NOBODY], ['profile', 'kangentic_update_board_profile', { profile: 'p', columns: {} }, USUAL, NOBODY],
+  ['profile', 'kangentic_update_board_profile', { profile: 'p', name: 'n', project: 'nope' }, {}, NOBODY],
 ];
 
 interface Pane { found?: boolean; raw?: string; fails?: string }
@@ -162,6 +165,7 @@ export default {
     inputs: [
       [{}, {}, {}], [{ taskId: 't' }, { found: false }, {}], [{ taskId: 't' }, {}, {}], [{ taskId: 't' }, { raw: 'a\nb\n' }, { lines: 1 }], [{ commandTerminalSlot: 's' }, { raw: `${'x\n'.repeat(200)}` }, { lines: 1 }],
       [{ taskId: 't' }, { raw: 'x\ny' }, {}], [{ taskId: 't' }, { fails: 'gone' }, {}], [{ taskId: 't' }, { raw: `cut\n${'y'.repeat(396)}` }, { lines: 1 }], [{ taskId: 't' }, { raw: `cut\n${'y'.repeat(395)}` }, { lines: 2 }],
+      [{ taskId: 't' }, { raw: `cut\n${'y'.repeat(796)}` }, { lines: 2 }], [{ taskId: 't' }, { raw: `cut\n${'\u{1F600}'.repeat(398)}` }, { lines: 2 }],
     ],
   },
   'background-marks': {

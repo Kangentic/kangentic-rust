@@ -82,19 +82,20 @@ impl Log {
 
 impl ErrorReports for Log {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
-        let named = |names: &[&str]| -> Map<String, Value> {
-            let named = names
-                .iter()
-                .filter_map(|name| Some((*name, details.tags.get(*name)?)));
-            named
-                .map(|(name, value)| (name.to_owned(), json!(value)))
+        // The recorder notes the tags before the reporter joins them and adds what it reads off the error.
+        let is_added = |name: &str| matches!(name, "source" | "error_name" | "errno" | "syscall");
+        let is_detail = |name: &str| matches!(name, "caller" | "ran_for");
+        let named = |details_only: bool| -> Map<String, Value> {
+            let tags = details.tags.iter();
+            tags.filter(|(name, _)| !is_added(name) && is_detail(name) == details_only)
+                .map(|(name, value)| (name.clone(), json!(value)))
                 .collect()
         };
         self.push(json!({
             "reporter": details.tags["source"],
             "error": error.error().name,
-            "tags": named(&["tool", "command", "stage", "step"]),
-            "detailTags": named(&["caller", "ran_for"]),
+            "tags": named(false),
+            "detailTags": named(true),
         }));
         true
     }
@@ -242,7 +243,10 @@ impl ToolApp for FakeApp {
     }
 
     fn default_base_branch(&self, _: &str) -> Result<String, ToolError> {
-        if let Some(branch) = self.world["baseBranch"].as_str() {
+        if let Some(branch) = self.world["baseBranch"]
+            .as_str()
+            .filter(|branch| !branch.is_empty())
+        {
             return Ok(branch.to_owned());
         }
         Ok(self.config()?.git.default_base_branch)
@@ -267,8 +271,14 @@ impl AgentInventory for FakeApp {
 
     fn list(
         &self,
-        _: &IndexMap<String, Option<String>>,
+        cli_path_overrides: &IndexMap<String, Option<String>>,
     ) -> BoxFuture<'static, Result<Vec<AgentDetectionInfo>, ToolError>> {
+        for name in self.names() {
+            let path = cli_path_overrides.get(&name).and_then(Option::as_ref);
+            if let Some(path) = path.filter(|path| !path.is_empty()) {
+                self.log.push(json!({ "detect": name, "path": path }));
+            }
+        }
         let detected = |agent: &Value| {
             let mut entry = json!({
                 "displayName": "", "found": true, "path": null, "version": null, "permissions": [],

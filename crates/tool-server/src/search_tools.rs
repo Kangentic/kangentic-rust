@@ -25,7 +25,7 @@ use crate::answer_searches::{ANSWER_SEARCH_BUDGET, AnswerSearchEvent, AnswerSear
 use crate::caller_url::is_answer_caller;
 use crate::error::ToolError;
 use crate::forward::project_selector;
-use crate::js::cut;
+use crate::js::{cut, filled};
 use crate::project_resolver::{RequestResolver, Unresolved};
 use crate::toolbox::{Answer, Toolbox};
 
@@ -92,20 +92,15 @@ pub struct SearchArguments {
     pub project: Option<String>,
 }
 
-/// A text with something in it. JavaScript counts an empty one as missing.
-fn filled(text: Option<&String>) -> Option<&str> {
-    text.map(String::as_str).filter(|text| !text.is_empty())
-}
-
 /// Why these arguments cannot go together, if they cannot.
 #[must_use]
 pub fn search_argument_refusal(input: &SearchArguments) -> Option<&'static str> {
-    let related_to_task = filled(input.related_to_task.as_ref());
-    if filled(input.query.as_ref()).is_none() && related_to_task.is_none() {
+    let related_to_task = filled(input.related_to_task.as_deref());
+    if filled(input.query.as_deref()).is_none() && related_to_task.is_none() {
         return Some(SEARCH_NEEDS_QUERY);
     }
-    let all_projects = input.scope == Some(SearchScope::All) && filled(input.project.as_ref()).is_none();
-    let has_task_id = filled(input.task_id.as_ref()).is_some();
+    let all_projects = input.scope == Some(SearchScope::All) && filled(input.project.as_deref()).is_none();
+    let has_task_id = filled(input.task_id.as_deref()).is_some();
     if related_to_task.is_some() {
         if has_task_id {
             return Some(
@@ -491,7 +486,7 @@ impl SearchTools {
                 None => "No projects available to search.".to_owned(),
             }));
         };
-        let related_to_task = filled(input.related_to_task.as_ref());
+        let related_to_task = filled(input.related_to_task.as_deref());
         // A search for work like one task is counted later, once there is such a task.
         let is_counted = related_to_task.is_none();
         if is_counted && answer_caller.is_some_and(|caller| !self.answers.claim(caller)) {

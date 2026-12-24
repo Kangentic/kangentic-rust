@@ -25,12 +25,13 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::agent_sessions::AgentSessions;
+use crate::blocking::steps_may_block;
 use crate::caller_task::resolve_caller_task_id;
 use crate::context::{CommandContext, in_database};
 use crate::error::ToolError;
 use crate::forward::project_selector;
 use crate::handler_helpers::with_project;
-use crate::js::{Arguments, cut};
+use crate::js::{Arguments, cut, filled};
 use crate::project_resolver::{RequestResolver, ResolvedProject};
 use crate::session_send::{DeliverWhen, Recorder, SendOutcome, SendRequest, Sent, SessionSends};
 use crate::toolbox::{Answer, Toolbox};
@@ -460,7 +461,7 @@ impl SteeringTools {
         }
         let delivery = design_agent.deliver(send, paste);
         // The start takes longer than an agent should wait, so the answer goes out before it.
-        tokio::spawn(async move {
+        tokio::spawn(steps_may_block(move || async move {
             let error = match delivery.await {
                 Ok(Ok(_)) => return,
                 Ok(Err(error)) => {
@@ -475,7 +476,7 @@ impl SteeringTools {
                 let reports = &record.project.reports;
                 reports.tool_stage_failed(SEND_TOOL, "design_start", error.caught());
             }
-        });
+        }));
         Ok(ToolResult::text(design_send_reply(
             number,
             DesignSendArrival::Starting,
@@ -507,7 +508,13 @@ impl SteeringTools {
         })
     }
 
-    fn hold(&self, project_id: &str, task: &Task, message: String) -> Result<HoldOutcome, ToolError> {
+    fn hold(
+        &self,
+        project_id: &str,
+        task: &Task,
+        message: String,
+        caller: HeldMessageCaller,
+    ) -> Result<HoldOutcome, ToolError> {
         let admit = || {
             (!self.sends.reserve_hold_slot(&task.id)).then(|| {
                 format!(
@@ -520,7 +527,7 @@ impl SteeringTools {
             project_id: project_id.to_owned(),
             task_id: task.id.clone(),
             message,
-            caller: self.caller(),
+            caller,
             ..HoldTaskMessage::default()
         };
         self.held.hold(message, &admit)
@@ -641,7 +648,8 @@ impl SteeringTools {
                 "Refused: a session cannot send a message to its own task. To continue your own work, just keep going - this tool is for steering a DIFFERENT task.",
             ));
         }
-        Ok(match self.hold(&project.project_id, &task, input.message)? {
+        let held = self.hold(&project.project_id, &task, input.message, self.caller());
+        Ok(match held? {
             HoldOutcome::Held { display_id, .. } => ToolResult::text(held_message_reply(display_id)),
             HoldOutcome::Refused { error } => ToolResult::error(error),
         })
@@ -698,7 +706,8 @@ impl SteeringTools {
             let Some(task) = project.context.task(&input.task_id)? else {
                 return Ok(no_such_task(&input.task_id));
             };
-            if self.caller_task_id().as_ref() == Some(&task.id) {
+            let caller = self.caller();
+            if caller.caller_task_id.as_ref() == Some(&task.id) {
                 return Ok(ToolResult::error(
                     "Refused: a session cannot resume its own task. Your agent is the one running there; just keep going.",
                 ));
@@ -710,7 +719,7 @@ impl SteeringTools {
                 caller_session_id: self.caller_session_id.clone(),
                 hold_message: input.message.clone().map(|message| -> HoldNow {
                     let (tools, project_id) = (self.clone(), project.project_id.clone());
-                    Box::new(move || tools.hold(&project_id, &task, message))
+                    Box::new(move || tools.hold(&project_id, &task, message, caller))
                 }),
             };
             let (display_id, end) = match (resumes.resume(request).await?, input.message) {
@@ -765,7 +774,6 @@ async fn read_sent_messages(resolver: Arc<RequestResolver>, call: ToolCall) -> A
     }
     let most = call.arguments.whole("tail").unwrap_or(100);
     let input: Input = call.parse()?;
-    let filled = |id: Option<String>| id.filter(|id| !id.is_empty());
     let (task_id, session_id) = (filled(input.task_id), filled(input.session_id));
     if task_id.is_some() && session_id.is_some() {
         return Ok(ToolResult::error("Provide taskId or sessionId, not both."));

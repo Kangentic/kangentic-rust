@@ -19,14 +19,14 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::context::{CallFacts, CommandContext};
+use crate::context::{CallFacts, CommandContext, in_database};
 use crate::error::ToolError;
 use crate::forward::{Forward, failed, project_selector};
 use crate::handler_helpers::{
     Annotate, TaskCounter, append_notice_line, detect_cross_project_mention, sanitize_project_name,
     with_project,
 };
-use crate::js::{Arguments, cut, limit};
+use crate::js::{Arguments, cut, filled, limit};
 use crate::label_priority_schema::{PRIORITY_GUIDE, label_entry, label_entry_guide, priority};
 use crate::project_mention::{MentionSource, MentionStrength, ProjectMention};
 use crate::project_resolver::{RequestResolver, ResolvedProject, Unresolved};
@@ -132,7 +132,7 @@ fn plan_approval() -> Schema {
 }
 
 /// A file to attach, as the agent names it.
-fn attachment() -> Schema {
+pub(crate) fn attachment() -> Schema {
     object()
         .field(
             "filePath",
@@ -327,16 +327,15 @@ fn agents_of(context: &dyn CommandContext, task: &str) -> (Option<String>, Optio
     let Ok(Some(task)) = context.task(task) else {
         return (None, None);
     };
-    let mut column = Ok(None);
-    let opened = context.with_database(&mut |connection| {
-        column = SwimlaneRepository::new(connection, &SystemStamps).get_by_id(&task.swimlane_id);
+    let column = in_database(context, |connection| {
+        SwimlaneRepository::new(connection, &SystemStamps).get_by_id(&task.swimlane_id)
     });
-    match (opened, column) {
-        (Ok(()), Ok(column)) => (
+    match column {
+        Ok(column) => (
             task.agent_override,
             column.and_then(|column| column.agent_override),
         ),
-        _ => (None, None),
+        Err(_) => (None, None),
     }
 }
 
@@ -422,7 +421,7 @@ impl TaskTools {
         let effort = cleared_or(given.text("effortOverride"), resolve_effort_selector).flatten();
         let is_set = |text: &Option<String>| text.as_ref().is_some_and(|text| !text.is_empty());
         if (agent.is_some() || is_set(&model) || is_set(&effort)) && !is_backlog(column) {
-            let lane = project.context.column(column).ok().flatten();
+            let lane = project.context.column(filled(column)).ok().flatten();
             let project_agent = resolver.project_default_agent(&project.project_id)?;
             let overrides = SpawnOverrides {
                 agent,
@@ -633,8 +632,7 @@ async fn list_columns(_: ToolCall, project: ResolvedProject) -> Answer {
         return Ok(failed("Failed to list columns", response.error));
     }
     let line = |column: &Column| {
-        let filled = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
-        let role = filled(&column.role).map_or_else(String::new, |role| format!(" ({role})"));
+        let role = filled(column.role.as_deref()).map_or_else(String::new, |role| format!(" ({role})"));
         let count = match column.completed_count {
             Some(count) => format!("{count} completed"),
             None => format!("{} task(s)", column.task_count),
@@ -653,7 +651,7 @@ async fn list_columns(_: ToolCall, project: ResolvedProject) -> Answer {
         } else {
             String::new()
         };
-        let purpose = filled(&column.description);
+        let purpose = filled(column.description.as_deref());
         let purpose = purpose.map_or_else(String::new, |purpose| format!("\n  Purpose: {purpose}"));
         format!("- {}{role}: {count}{isolated}{plan}{gate}{purpose}", column.name)
     };
@@ -804,16 +802,12 @@ async fn search_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
 
 async fn move_to_project(resolver: &RequestResolver, call: ToolCall) -> Answer {
     let given = &call.arguments;
-    let mut projects = Vec::new();
-    for name in ["targetProject", "project"] {
-        match resolver.resolve_project(given.text(name)) {
-            Ok(project) => projects.push(project),
-            Err(Unresolved::Refused(why)) => return Ok(ToolResult::error(why)),
-            Err(Unresolved::Failed(error)) => return Err(error),
-        }
-    }
-    let [target, source] = projects.as_slice() else {
-        return Err(ToolError::new("Failed to move task to project"));
+    let project = |name| resolver.resolve_project(given.text(name));
+    let (target, source) = match project("targetProject").and_then(|target| Ok((target, project("project")?)))
+    {
+        Ok(projects) => projects,
+        Err(Unresolved::Refused(why)) => return Ok(ToolResult::error(why)),
+        Err(Unresolved::Failed(error)) => return Err(error),
     };
     if source.project_id == target.project_id {
         return Ok(ToolResult::error(
