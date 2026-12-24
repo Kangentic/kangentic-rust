@@ -20,6 +20,7 @@ sources = [
   "src/main/ipc/handlers/pop-out.ts",
   "src/main/ipc/handlers/project-paused-tasks.ts",
   "src/main/ipc/handlers/project-relocate.ts",
+  "src/main/ipc/handlers/search.ts",
   "src/main/ipc/handlers/session-grid-persistence.ts",
   "src/main/ipc/handlers/session-pause.ts",
   "src/main/ipc/handlers/session-resume-controllers.ts",
@@ -42,6 +43,10 @@ open = [
   { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
+  { name = "watchAnswerSearches", from = "src/main/agent/mcp-http/answer-search-trace.ts" },
+  { name = "ANSWER_CALLER_PREFIX", from = "src/main/agent/mcp-http/caller-url.ts" },
+  { name = "PreparedAnswer", from = "src/main/retrieval/worker/answer-prepare.ts" },
+  { name = "RetrievalMethods", from = "src/main/retrieval/worker/methods.ts" },
 ]
 
 [lints]
@@ -51,6 +56,7 @@ workspace = true
 async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
@@ -86,7 +92,6 @@ tokio-util = "0.7"
 tracing.workspace = true
 
 [dev-dependencies]
-jiff.workspace = true
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }

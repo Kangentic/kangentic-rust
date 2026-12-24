@@ -8,6 +8,7 @@ mod directory_move;
 mod folders;
 mod git;
 mod relocations;
+mod search;
 mod sendable;
 mod sessions;
 mod windows;
