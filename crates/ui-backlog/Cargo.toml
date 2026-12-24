@@ -1,0 +1,67 @@
+[package]
+name = "kangentic-ui-backlog"
+description = "The backlog, its labels and priorities, importing from trackers, and links to issues"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = [
+    { name = "LinearSetupDialog", from = "src/renderer/components/linear/LinearSetupDialog.tsx" },
+    { name = "LinearTeamPicker", from = "src/renderer/components/linear/LinearTeamPicker.tsx" },
+]
+partial = [
+    { path = "src/renderer/components/backlog/import-providers.tsx", left = "the Connect dialogs and pickers it names" },
+]
+sources = [
+    "src/renderer/components/backlog/ImportSubmenu.tsx",
+    "src/renderer/components/backlog/connect/ConnectParts.tsx",
+    "src/renderer/components/backlog/connect/useBrowserSignIn.ts",
+    "src/renderer/components/backlog/import-source-label.ts",
+    "src/renderer/components/icons/GitHubIcon.tsx",
+    "src/renderer/components/issue-links/IssueKebabItems.tsx",
+    "src/renderer/components/issue-links/IssuesField.tsx",
+    "src/renderer/components/issue-links/issue-link-draft.ts",
+    "src/renderer/components/issue-links/pending-issue-lookups.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+serde.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "ClipboardEvent",
+    "DataTransfer",
+    "Element",
+    "Event",
+    "HtmlElement",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+indexmap.workspace = true
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true

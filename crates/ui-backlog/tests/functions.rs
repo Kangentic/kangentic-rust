@@ -1,0 +1,117 @@
+//! The plain functions beside what the originals answered.
+
+use dioxus::prelude::*;
+use kangentic_port_fixtures::load;
+use kangentic_shared_types::{ImportSource, OrUnknown, TaskIssueLinkChanges};
+use kangentic_ui_backlog::import_providers::{
+    PROVIDERS, ProviderMark, get_provider_for_source, get_provider_label, get_saved_source_label,
+    get_source_form_title, get_source_icon, get_source_label, get_source_type_option,
+};
+use kangentic_ui_backlog::import_source_label::label_from_source_text;
+use kangentic_ui_backlog::issue_links::issue_link_draft::{
+    draft_add_issue_link, draft_remove_issue_link, has_issue_link_changes, preview_issue_links,
+};
+use serde_json::{Value, json};
+
+mod drawn;
+
+const HERE: &str = env!("CARGO_MANIFEST_DIR");
+
+#[test]
+fn a_draft_of_issue_links_changes_as_in_the_original() {
+    for case in load(HERE, "preview-issue-links") {
+        let (saved, draft): (Vec<_>, TaskIssueLinkChanges) = (case.argument(0), case.argument(1));
+        case.assert_returns(&preview_issue_links(&saved, &draft));
+    }
+    for case in load(HERE, "draft-add-issue-link") {
+        let (draft, saved): (TaskIssueLinkChanges, Vec<_>) = (case.argument(0), case.argument(2));
+        case.assert_returns(&draft_add_issue_link(&draft, &case.argument(1), &saved));
+    }
+    for case in load(HERE, "draft-remove-issue-link") {
+        let (url, saved): (String, Vec<_>) = (case.argument(1), case.argument(2));
+        case.assert_returns(&draft_remove_issue_link(&case.argument(0), &url, &saved));
+    }
+    for case in load(HERE, "has-issue-link-changes") {
+        case.assert_returns(&has_issue_link_changes(&case.argument(0)));
+    }
+}
+
+#[test]
+fn a_new_source_is_named_after_its_link() {
+    for case in load(HERE, "label-from-source-text") {
+        case.assert_returns(&label_from_source_text(&case.argument::<String>(0)));
+    }
+}
+
+/// What an icon draws. It has to be asked for inside a page.
+fn draw(icon: Element) -> Vec<String> {
+    drawn::drawn(&dioxus_ssr::render_element(icon))
+}
+
+fn mark(mark: ProviderMark) -> Vec<String> {
+    draw(mark.draw())
+}
+
+/// Runs `check` in a page, which a component needs for its context.
+fn in_a_page(check: impl FnOnce()) {
+    let dom = VirtualDom::new(VNode::empty);
+    dom.in_scope(ScopeId::ROOT, check);
+}
+
+fn providers() -> Vec<Value> {
+    let provider = |provider: &kangentic_ui_backlog::import_providers::Provider| {
+        let source_types = provider.source_types.iter().map(|option| {
+            json!({
+                "value": option.value,
+                "label": option.label.show(),
+                "title": get_source_form_title(provider, option),
+                "description": option.description.show(),
+                "placeholder": option.placeholder,
+                "hint": option.hint.map(|hint| hint.show()),
+                "icon": option.icon.map(mark),
+                "picker": option.picker.is_some(),
+                "folderDialogTitle": option.folder_dialog_title.map(|title| title.show()),
+                "fieldLabel": option.field_label.map(|label| label.show()),
+                "itemsHaveNoState": option.items_have_no_state,
+                "multiline": option.multiline,
+                "named": option.named,
+            })
+        });
+        json!({
+            "id": provider.id,
+            "label": provider.label.show(),
+            "icon": mark(provider.icon),
+            "available": provider.available,
+            "comingSoon": provider.coming_soon,
+            "signsIn": provider.auth.is_some(),
+            "checksPastedLink": provider.auth.is_some_and(|auth| auth.checks_pasted_link),
+            "reconnect": provider.auth.is_some_and(|auth| auth.reconnect),
+            "sourceTypes": source_types.collect::<Vec<_>>(),
+        })
+    };
+    PROVIDERS.iter().map(provider).collect()
+}
+
+#[test]
+fn a_provider_has_the_names_marks_and_sources_of_the_original() {
+    in_a_page(|| {
+        for case in load(HERE, "providers") {
+            case.assert_returns(&providers());
+        }
+        for case in load(HERE, "source-labels") {
+            let text: String = case.argument(0);
+            let source = OrUnknown::from_text(&text);
+            case.assert_returns(&json!({
+                "label": get_source_label(&source),
+                "provider": get_provider_label(&text),
+                "providerId": get_provider_for_source(&source).map(|provider| provider.id),
+                "option": get_source_type_option(&source).map(|option| option.value),
+                "icon": draw(get_source_icon(&source, None)),
+                "small": draw(get_source_icon(&source, Some(13.0))),
+            }));
+        }
+        for case in load(HERE, "saved-source-labels") {
+            case.assert_returns(&get_saved_source_label(&case.argument::<ImportSource>(0)));
+        }
+    });
+}
