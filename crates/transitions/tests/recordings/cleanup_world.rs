@@ -359,7 +359,7 @@ impl World {
     }
 }
 
-struct NoFailures;
+pub struct NoFailures;
 
 impl FailureLog for NoFailures {
     fn report(&self, _: &(dyn Error + 'static), _: &'static str) {

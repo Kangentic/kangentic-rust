@@ -14,6 +14,7 @@ use kangentic_agent_launch::prompt::{
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
+use kangentic_remote_hosts::host_script::HostScriptRunner;
 use kangentic_shared_types::{
     AgentLaunchOptionInfo, ConversationExpiredNotice, ExitSequenceStep, ResolvedExecutionTarget,
     ResumeAccountMatch, SessionRecord, SessionStatus, SpawnRemote, Task,
@@ -288,6 +289,16 @@ pub trait StartHosts {
         cwd: &'a str,
         place: Option<&'a CliPlace>,
     ) -> LocalBoxFuture<'a, Result<Option<Rc<dyn PulledFiles>>, Caught>>;
+
+    /// `hostScriptRunner`. `None` for a project on this computer.
+    ///
+    /// # Errors
+    /// When nobody can say where the project is.
+    fn script_runner(
+        &self,
+        project_path: Option<&str>,
+        local_folder: &str,
+    ) -> Result<Option<HostScriptRunner>, Caught>;
 }
 
 /// The rest of the app.

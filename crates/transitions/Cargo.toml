@@ -32,6 +32,7 @@ sources = [
     "src/main/transition-engine/spawn-preamble.ts",
     "src/main/transition-engine/spawn-progress.ts",
     "src/main/transition-engine/terminal-submit-scheduler.ts",
+    "src/main/transition-engine/transition-engine.ts",
     "src/main/transition-engine/turn-completion.ts",
 ]
 open = [
@@ -78,11 +79,11 @@ open = [
     { name = "recordKangenticTypedInProject", from = "src/main/automations/turn-end/typed-message-ledger.ts" },
     { name = "getDevPortForTask", from = "src/main/dev-ports/dev-port-allocator.ts" },
     { name = "readWorkflowPromptFacts", from = "src/main/workflows/workflow-prompt-facts.ts" },
-    { name = "resolveSpawnCli", from = "src/main/remote/remote-launch.ts" },
-    { name = "resolveRemoteLaunch", from = "src/main/remote/remote-launch.ts" },
-    { name = "withAttachmentsOnHost", from = "src/main/remote/host-attachments.ts" },
-    { name = "pullHostFilesFor", from = "src/main/remote/host-file-sync.ts" },
-    { name = "pushHostFilesForSpawn", from = "src/main/remote/host-file-sync.ts" },
+    { name = "runAutomations", from = "src/main/automations/automation-runner.ts" },
+    { name = "SENT_WITH_THE_MOVE", from = "src/main/automations/automation-runner.ts" },
+    { name = "applyParkedRevision", from = "src/main/automations/sent-message-runs.ts" },
+    { name = "checkAutomationConditions", from = "src/main/automations/condition-check/condition-check.ts" },
+    { name = "ConditionPromptInput", from = "src/main/automations/condition-check/condition-prompt.ts" },
 ]
 
 [lints]
@@ -102,6 +103,7 @@ kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -117,4 +119,5 @@ tracing.workspace = true
 [dev-dependencies]
 futures-executor = "0.3"
 kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -1,6 +1,8 @@
 //! Every recorded call of the originals, made again on the port.
 #![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
 
+#[path = "recordings/automations.rs"]
+mod automations;
 #[path = "recordings/cleanup.rs"]
 mod cleanup;
 #[path = "recordings/cleanup_world.rs"]
@@ -15,6 +17,8 @@ mod disk;
 mod engine;
 #[path = "recordings/harness.rs"]
 mod harness;
+#[path = "recordings/hosts.rs"]
+mod hosts;
 #[path = "recordings/prompts.rs"]
 mod prompts;
 #[path = "recordings/pruning.rs"]

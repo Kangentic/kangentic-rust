@@ -1,4 +1,5 @@
 import './recordings/no-builtin-modules';
+import { recordings as automationRecordings } from './recordings/automations';
 import { recordings as cleanupRecordings } from './recordings/cleanup';
 import { recordings as columnRecordings } from './recordings/columns';
 import { recordings as deliveryRecordings } from './recordings/delivery';
@@ -15,4 +16,5 @@ export default {
   ...resumeRecordings,
   ...cleanupRecordings,
   ...engineRecordings,
+  ...automationRecordings,
 };

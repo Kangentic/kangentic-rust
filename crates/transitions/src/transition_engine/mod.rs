@@ -2,6 +2,7 @@
 //!
 //! The original is one class. Its starts are [`AgentStarts`] here: a start of the task's agent, a start for an
 //! old `spawn_agent` automation, and an agent that is started early, while the task's worktree is still set up.
+//! Its automations are [`ColumnAutomations`].
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -32,13 +33,21 @@ use crate::project_rows::ProjectRows;
 use crate::resume_prompt_delivery::IsSlashCommand;
 use crate::session_disk::SessionDisk;
 
+mod automations;
 mod early;
+mod hosts;
 mod launch;
 mod options;
 mod outside;
 mod start;
 
+pub use automations::{
+    AutomationGroup, AutomationRunner, CheckConditions, ColumnAutomations, ConditionCall, ConditionGap,
+    ConditionGapCause, ConditionInput, ConditionMove, ConditionRow, ConditionTask, ConditionsUnchecked,
+    GroupColumns, GroupError, GroupOptions, HeldRow, condition_input,
+};
 pub use early::EarlyStart;
+pub use hosts::ProjectStartHosts;
 pub use options::{ResolvedAccount, SpawnCommandOptions};
 pub use outside::{
     AgentStart, FreshConversation, LaunchAgent, PulledFiles, RebuildCommand, ResumedConversation,

@@ -37,10 +37,13 @@ use kangentic_db_repositories::TaskRepository;
 use kangentic_port_fixtures::Case;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
+use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_remote_hosts::host_script::{HostScriptRunner, host_script_runner};
+use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     AgentAccountKind, AgentExecutionServer, AgentLaunchOptionInfo, AgentProjectExecution, AutomationConfig,
-    ConversationExpiredNotice, ExitSequenceStep, LaunchStartPath, ResolvedExecutionTarget,
+    ConversationExpiredNotice, ExitSequenceStep, LaunchStartPath, ProjectRemote, ResolvedExecutionTarget,
     ResumeAccountMatch, Secret, SessionIdCreationOutcome, SessionRecord, SessionStatus, SpawnRemote, Task,
 };
 use kangentic_transitions::StoredMode;
@@ -74,7 +77,7 @@ const HOST_FOLDER: &str = "/home/dev/project";
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-struct AgentFacts {
+pub struct AgentFacts {
     cli: Option<Cli>,
     trust_fails: Option<String>,
     build_fails: Option<String>,
@@ -89,6 +92,8 @@ struct AgentFacts {
     env: Option<Environment>,
     launch_options: Vec<LaunchOption>,
     host_files: bool,
+    /// No story has it, because their hosts are made up.
+    remote_cli_name: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -106,7 +111,7 @@ struct LaunchOption {
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-struct OutsideFacts {
+pub struct OutsideFacts {
     shell: Option<String>,
     host: Option<Value>,
     pull_fails: Option<String>,
@@ -126,6 +131,18 @@ struct OutsideFacts {
     adopts: Option<bool>,
     reported_agent_session_id: Option<String>,
     dev_port: Option<u16>,
+    /// Its scripts run on a host. No story of a start has it.
+    scripts_on_host: bool,
+}
+
+impl OutsideFacts {
+    pub fn for_automations(dev_port: Option<u16>, scripts_on_host: bool) -> Self {
+        Self {
+            dev_port,
+            scripts_on_host,
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Clone, Deserialize)]
@@ -275,15 +292,23 @@ fn config_of(case: &Case, own: Map<String, Value>) -> TransitionEngineConfig {
 
 /// What was asked, in order. A start is called off as soon as the step it names is asked.
 #[derive(Clone)]
-struct Notes {
+pub struct Notes {
     log: Arc<Mutex<Vec<Value>>>,
     call_off_at: Option<String>,
     stop: CancellationToken,
 }
 
 impl Notes {
+    pub fn new(call_off_at: Option<String>) -> Self {
+        Self {
+            log: Arc::default(),
+            call_off_at,
+            stop: CancellationToken::new(),
+        }
+    }
+
     /// `entry` is the step, and what it was asked with.
-    fn note(&self, entry: Value) {
+    pub fn note(&self, entry: Value) {
         let is_last = self.call_off_at.is_some() && entry[0].as_str() == self.call_off_at.as_deref();
         self.log.lock().unwrap().push(entry);
         if is_last {
@@ -291,13 +316,13 @@ impl Notes {
         }
     }
 
-    fn entries(&self) -> Vec<Value> {
+    pub fn entries(&self) -> Vec<Value> {
         self.log.lock().unwrap().clone()
     }
 }
 
 /// With its keys in order, as the recording has them.
-fn sorted(value: Value) -> Value {
+pub fn sorted(value: Value) -> Value {
     match value {
         Value::Object(members) => {
             let members: BTreeMap<String, Value> = members.into_iter().collect();
@@ -461,6 +486,10 @@ impl LaunchAgent for FakeAgent {
     fn exit_sequence(&self) -> Vec<ExitSequenceStep> {
         let interrupt = || vec![ExitSequenceStep::Keys("\u{3}".to_owned())];
         self.facts.exit_sequence.clone().unwrap_or_else(interrupt)
+    }
+
+    fn remote_cli_name(&self) -> Option<&str> {
+        self.facts.remote_cli_name.as_deref()
     }
 
     fn remote_files(&self) -> Option<&RemoteFileDeclaration> {
@@ -750,6 +779,20 @@ impl PulledFiles for FakeFiles {
 }
 
 impl Outside {
+    fn project_hosts(&self) -> ProjectHosts {
+        let is_on_host = self.facts.scripts_on_host;
+        ProjectHosts {
+            platform: Platform::Linux,
+            remote_of_project: Arc::new(move |_| {
+                Ok(is_on_host.then(|| ProjectRemote {
+                    host_id: HOST.to_owned(),
+                    path: HOST_FOLDER.to_owned(),
+                }))
+            }),
+            access: Arc::new(|_| None),
+        }
+    }
+
     /// Whether the project is on a host. A host that is away fails.
     fn ask_host(&self, cwd: &str) -> Result<bool, Caught> {
         let Some(host) = &self.facts.host else {
@@ -852,13 +895,37 @@ impl StartHosts for Outside {
             Ok(Some(pulled))
         })
     }
+
+    fn script_runner(
+        &self,
+        project_path: Option<&str>,
+        local_folder: &str,
+    ) -> Result<Option<HostScriptRunner>, Caught> {
+        Ok(host_script_runner(&self.project_hosts(), project_path, local_folder).unwrap())
+    }
 }
 
-struct PlainHost;
+struct VarsHost(ProjectHosts);
 
-impl TaskVarsHost for PlainHost {
-    fn remote_paths(&self, _: &str) -> Option<Box<dyn RemoteAgentPaths + '_>> {
-        None
+struct PathsThere(AgentPaths);
+
+impl RemoteAgentPaths for PathsThere {
+    fn project_folder(&self) -> String {
+        self.0.project_folder.clone()
+    }
+
+    fn to_agent(&self, path: &str) -> String {
+        self.0.to_agent(path)
+    }
+}
+
+impl TaskVarsHost for VarsHost {
+    fn remote_paths(&self, project_path: &str) -> Option<Box<dyn RemoteAgentPaths + '_>> {
+        let paths = self.0.paths_of(project_path).unwrap();
+        paths
+            .host_id
+            .is_some()
+            .then(|| Box::new(PathsThere(paths)) as Box<dyn RemoteAgentPaths>)
     }
 
     fn issue_link_servers(&self) -> IssueLinkServers {
@@ -898,7 +965,7 @@ impl ExpiredConversationRecapSources for NothingKept {
 
 impl StartApp for Outside {
     fn template_vars(&self, input: &TaskVarsInput<'_>) -> TemplateVars {
-        resolve_task_template_vars(input, &PlainHost)
+        resolve_task_template_vars(input, &VarsHost(self.project_hosts()))
     }
 
     fn workflow_facts(&self, _: &Task, _: &str) -> Option<WorkflowXmlInput> {
@@ -1035,7 +1102,7 @@ fn is_slash_command(message: &str) -> bool {
 }
 
 /// Every row of a query, each with its columns by name.
-fn select(rows: &TestRows, query: &str) -> Vec<Value> {
+pub fn select(rows: &TestRows, query: &str) -> Vec<Value> {
     let read = |connection: &rusqlite::Connection| -> rusqlite::Result<Vec<Value>> {
         let mut statement = connection.prepare(query)?;
         let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
@@ -1059,47 +1126,27 @@ fn select(rows: &TestRows, query: &str) -> Vec<Value> {
     rows.read(|connection, _| Ok(read(connection).unwrap())).unwrap()
 }
 
-async fn tell(case: &Case, platform: Platform) -> Value {
-    let story: Story = case.argument(0);
-    let rows = TestRows::with_rows(&[CARD.to_owned()]);
-    for statement in &story.sql {
-        rows.execute(statement);
-    }
-    let notes = Notes {
-        log: Arc::default(),
-        call_off_at: story.call_off_at,
-        stop: CancellationToken::new(),
-    };
-    let config = config_of(case, story.config);
-    let outside = Rc::new(Outside {
-        facts: story.outside,
-        stamps: rows.stamps.clone(),
-        notes: notes.clone(),
-        spawned: RefCell::default(),
-        recapped: RefCell::default(),
-        with_files: Rc::default(),
-    });
-    let label = |option: &LaunchOption| AgentLaunchOptionInfo {
+pub fn fake_agent(facts: AgentFacts, notes: &Notes, stamps: &CountedStamps) -> Rc<dyn LaunchAgent> {
+    let option = |option: &LaunchOption| AgentLaunchOptionInfo {
         id: option.id.clone(),
         label: String::new(),
         description: String::new(),
         default: option.default,
     };
-    let agent: Rc<dyn LaunchAgent> = Rc::new(FakeAgent {
-        launch_options: story.agent.launch_options.iter().map(label).collect(),
+    Rc::new(FakeAgent {
+        launch_options: facts.launch_options.iter().map(option).collect(),
         ids: Arc::new(IdMaker {
             notes: notes.clone(),
-            creates: story.agent.creates.clone(),
+            creates: facts.creates.clone(),
         }),
-        facts: story.agent,
+        facts,
         notes: notes.clone(),
-        stamps: rows.stamps.clone(),
-    });
-    let plan_approvals = Arc::new(PlanApprovalSpawns::new());
-    let plan_mode = outside.facts.plan_mode.clone();
-    plan_approvals.set_mode_resolver(move |_, _| Ok(plan_mode.clone()));
-    let files = Arc::new(RecordedFiles::of(case.files()));
-    let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
+        stamps: stamps.clone(),
+    })
+}
+
+/// Looks for no program, because nothing may start one.
+pub fn cli_targets(platform: Platform) -> Arc<CliTargets> {
     let nothing_runs = Arc::new(|_args, _timeout| {
         let none = ExecOutput {
             stdout: String::new(),
@@ -1108,40 +1155,108 @@ async fn tell(case: &Case, platform: Platform) -> Value {
         Box::pin(async move { Ok(none) }) as _
     });
     let distros = Arc::new(WslDistros::new(nothing_runs, Arc::new(SystemClock)));
-    let (settled, with_files) = (notes.clone(), Rc::clone(&outside.with_files));
-    let engine = AgentStarts::new(StartParts {
-        config: Rc::new(move || config.clone()),
-        rows: rows.clone(),
-        stamps: Rc::new(rows.stamps.clone()),
-        timers: TestThread::starting_at(NOW_MS).main.timers,
-        agents: Rc::new(move |name| (name == "fake").then(|| Rc::clone(&agent))),
-        sessions: outside.clone(),
-        accounts: outside.clone(),
-        hosts: outside.clone(),
-        app: outside.clone(),
-        holds: Rc::new(CommandHolds {
-            plan_approvals: Arc::clone(&plan_approvals),
-            reporter: Arc::new(ChokepointReporter::new(
-                "handler_step",
-                Arc::new(SentReports::default()),
-            )),
-            settle_host_files: Box::new(move |session_id| {
-                if with_files.borrow_mut().remove(session_id) {
-                    settled.note(json!(["settle-files"]));
-                }
+    let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
+    Arc::new(CliTargets::new(off_main, distros, Arc::new(NoTags), platform))
+}
+
+/// An engine with everything around it made up.
+pub struct World {
+    pub engine: AgentStarts,
+    pub notes: Notes,
+    outside: Rc<Outside>,
+    plan_approvals: Arc<PlanApprovalSpawns>,
+}
+
+impl World {
+    /// `config` is the story's own, of the `case` it was recorded in.
+    pub fn new(
+        case: &Case,
+        rows: &Rc<TestRows>,
+        config: Map<String, Value>,
+        agent_facts: AgentFacts,
+        outside: OutsideFacts,
+        platform: Platform,
+        call_off_at: Option<String>,
+    ) -> Self {
+        let notes = Notes::new(call_off_at);
+        let config = config_of(case, config);
+        let outside = Rc::new(Outside {
+            facts: outside,
+            stamps: rows.stamps.clone(),
+            notes: notes.clone(),
+            spawned: RefCell::default(),
+            recapped: RefCell::default(),
+            with_files: Rc::default(),
+        });
+        let agent = fake_agent(agent_facts, &notes, &rows.stamps);
+        let plan_approvals = Arc::new(PlanApprovalSpawns::new());
+        let plan_mode = outside.facts.plan_mode.clone();
+        plan_approvals.set_mode_resolver(move |_, _| Ok(plan_mode.clone()));
+        let files = Arc::new(RecordedFiles::of(case.files()));
+        let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
+        let (settled, with_files) = (notes.clone(), Rc::clone(&outside.with_files));
+        let engine = AgentStarts::new(StartParts {
+            config: Rc::new(move || config.clone()),
+            rows: rows.clone(),
+            stamps: Rc::new(rows.stamps.clone()),
+            timers: TestThread::starting_at(NOW_MS).main.timers,
+            agents: Rc::new(move |name| (name == "fake").then(|| Rc::clone(&agent))),
+            sessions: outside.clone(),
+            accounts: outside.clone(),
+            hosts: outside.clone(),
+            app: outside.clone(),
+            holds: Rc::new(CommandHolds {
+                plan_approvals: Arc::clone(&plan_approvals),
+                reporter: Arc::new(ChokepointReporter::new(
+                    "handler_step",
+                    Arc::new(SentReports::default()),
+                )),
+                settle_host_files: Box::new(move |session_id| {
+                    if with_files.borrow_mut().remove(session_id) {
+                        settled.note(json!(["settle-files"]));
+                    }
+                }),
             }),
-        }),
-        is_slash_command: Rc::new(is_slash_command),
-        shims: Arc::new(ShimLauncher::new(
-            Arc::clone(&off_main),
-            files.clone(),
-            Arc::new(Environment::default),
-            platform,
-        )),
-        cli_targets: Arc::new(CliTargets::new(off_main, distros, Arc::new(NoTags), platform)),
-        disk: SessionDisk { files, platform },
-        app_folder: Rc::new(ProcessDirectory),
-    });
+            is_slash_command: Rc::new(is_slash_command),
+            shims: Arc::new(ShimLauncher::new(
+                Arc::clone(&off_main),
+                files.clone(),
+                Arc::new(Environment::default),
+                platform,
+            )),
+            cli_targets: cli_targets(platform),
+            disk: SessionDisk { files, platform },
+            app_folder: Rc::new(ProcessDirectory),
+        });
+        Self {
+            engine,
+            notes,
+            outside,
+            plan_approvals,
+        }
+    }
+}
+
+async fn tell(case: &Case, platform: Platform) -> Value {
+    let story: Story = case.argument(0);
+    let rows = TestRows::with_rows(&[CARD.to_owned()]);
+    for statement in &story.sql {
+        rows.execute(statement);
+    }
+    let World {
+        engine,
+        notes,
+        outside,
+        plan_approvals,
+    } = World::new(
+        case,
+        &rows,
+        story.config,
+        story.agent,
+        story.outside,
+        platform,
+        story.call_off_at,
+    );
 
     let mut early: Option<Rc<EarlyAgentHandle>> = None;
     let mut answers = Vec::new();
