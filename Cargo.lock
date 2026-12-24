@@ -4517,6 +4517,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-pull-requests"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-boards-github-linear",
+ "kangentic-boards-jira-gitlab-azure",
+ "kangentic-git-core",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "kangentic-remote-hosts"
 version = "0.74.0"
 dependencies = [
