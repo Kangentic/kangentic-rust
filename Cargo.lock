@@ -4303,6 +4303,8 @@ dependencies = [
 name = "kangentic-ui-hooks"
 version = "0.74.0"
 dependencies = [
+ "base64 0.23.1",
+ "futures-util",
  "indexmap",
  "jiff",
  "kangentic-i18n",
@@ -4311,11 +4313,13 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-ui-helpers-board",
+ "kangentic-ui-helpers-text",
  "kangentic-ui-kit",
  "kangentic-ui-stores",
  "regex",
  "serde",
  "serde_json",
+ "tracing",
 ]
 
 [[package]]

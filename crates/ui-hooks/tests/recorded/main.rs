@@ -6,6 +6,8 @@
 )]
 
 mod leftovers;
+mod play;
+mod sessions;
 mod texts;
 mod times;
 

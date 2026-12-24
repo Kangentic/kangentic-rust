@@ -9,15 +9,21 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/renderer/lib/account-toasts.ts",
+    "src/renderer/lib/auto-name-scheduler.ts",
+    "src/renderer/lib/baked-release-notes.ts",
     "src/renderer/lib/commit-graph-layout.ts",
+    "src/renderer/lib/conversation-expired-toast.ts",
     "src/renderer/lib/conversation-expired.ts",
     "src/renderer/lib/datetime.ts",
     "src/renderer/lib/format-bytes.ts",
     "src/renderer/lib/ipc-error.ts",
+    "src/renderer/lib/knowledge-graph-support.ts",
     "src/renderer/lib/leftover-processes.ts",
     "src/renderer/lib/placeholder-title.ts",
     "src/renderer/lib/pr-pill-fit.ts",
     "src/renderer/lib/pr-state.ts",
+    "src/renderer/lib/read-as-data-url.ts",
+    "src/renderer/lib/session-update-coalescer.ts",
     "src/renderer/lib/stop-script-toast.ts",
     "src/renderer/lib/update-notices.ts",
 ]
@@ -26,6 +32,8 @@ sources = [
 workspace = true
 
 [dependencies]
+base64.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 indexmap.workspace = true
 # js: in the page, the clock and the time zone come from the browser. It changes nothing elsewhere.
 jiff = { workspace = true, features = ["js"] }
@@ -34,11 +42,13 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 regex.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-serde_json.workspace = true
