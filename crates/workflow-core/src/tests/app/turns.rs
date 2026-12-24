@@ -52,7 +52,7 @@ impl Turns {
     }
 
     /// The first of a list, which is gone from it then.
-    fn next(&self, key: &str) -> Option<Value> {
+    pub(super) fn next(&self, key: &str) -> Option<Value> {
         let mut turns = self.0.borrow_mut();
         let list = turns.get_mut(key)?.as_array_mut()?;
         (!list.is_empty()).then(|| list.remove(0))
@@ -133,6 +133,18 @@ impl TaskMoves for FakeApp {
         self.log
             .push(json!(["move", with_send_back(event, task_move.sent_back_in)]));
         self.meanwhile("move");
+        if let Some(milliseconds) = self.turns.get::<u64>("moveTakes").filter(|time| *time > 0) {
+            return Box::pin(async move {
+                self.wait(milliseconds).await;
+                self.finish_move(task_move).await
+            });
+        }
+        self.finish_move(task_move)
+    }
+}
+
+impl FakeApp {
+    fn finish_move(&self, task_move: TaskMove<'_>) -> LocalBoxFuture<'static, Result<()>> {
         if let Some(reason) = self.turns.get::<String>("moveFails") {
             return soon(Err(WorkflowError::App(reason.into())));
         }

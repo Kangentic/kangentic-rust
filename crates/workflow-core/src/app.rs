@@ -1,5 +1,6 @@
 //! What workflows ask of the rest of the app: one trait for each part that owns the answers.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::rc::Rc;
 
@@ -21,8 +22,9 @@ use rusqlite::Connection;
 use crate::agent_app::{
     Accounts, AgentAdapters, Background, Folders, Hosts, LaunchRules, McpServer, Messages, Settings, Spending,
 };
+use crate::engine_app::{ColumnLimits, EngineCore, EventLoop, TaskStarts};
 use crate::error::Result;
-use crate::service_app::{EngineCore, PlannedAgents, Selectors, TaskAgents, TaskRemovals};
+use crate::service_app::{PlannedAgents, Selectors, TaskAgents, TaskRemovals};
 use crate::turn_app::{Branches, Judge, Nudges, PhoneTaskNotice, Replies, TaskMoves, TaskNotice};
 
 /// Every part of the app that workflows use.
@@ -63,6 +65,9 @@ pub struct App {
     pub planned_agents: Rc<dyn PlannedAgents>,
     pub task_agents: Rc<dyn TaskAgents>,
     pub task_removals: Rc<dyn TaskRemovals>,
+    pub column_limits: Rc<dyn ColumnLimits>,
+    pub task_starts: Rc<dyn TaskStarts>,
+    pub event_loop: Rc<dyn EventLoop>,
 }
 
 impl fmt::Debug for App {
@@ -133,6 +138,9 @@ pub trait Databases {
     /// # Errors
     /// When the database is there and does not open.
     fn existing(&self, project_id: &str) -> Result<Option<Rc<Connection>>>;
+
+    /// `getOpenProjectDb`: only when the app has it open.
+    fn open(&self, project_id: &str) -> Option<Rc<Connection>>;
 
     /// `peekProjectDb`: reads a database that stays closed. `read` does not run when there is no file.
     ///
@@ -245,6 +253,12 @@ pub trait Sessions {
     /// [`is_blocked_for_automated_keys`](Self::is_blocked_for_automated_keys), and it writes a refusal to the
     /// log. `source` is who asks.
     fn refuses_automated_keys(&self, session_id: &str, source: &str) -> bool;
+
+    /// `getFreeAgentSlots`
+    fn free_agent_slots(&self) -> f64;
+
+    /// `listColumnClaims`: the tasks of a project that hold an agent slot or wait for one.
+    fn column_claims(&self, project_id: &str) -> HashSet<String>;
 }
 
 /// What is about to reach a task's agent.

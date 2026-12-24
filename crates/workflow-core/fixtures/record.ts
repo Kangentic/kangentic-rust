@@ -10,5 +10,6 @@ import recovery from './record/recovery';
 import hang from './record/hang';
 import service from './record/service';
 import screens from './record/screens';
+import engine from './record/engine';
 
-export default { ...rules, ...format, ...small, ...agent, ...step, ...recovery, ...hang, ...service, ...screens };
+export default { ...rules, ...format, ...small, ...agent, ...step, ...recovery, ...hang, ...service, ...screens, ...engine };

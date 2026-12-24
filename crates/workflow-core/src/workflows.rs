@@ -17,6 +17,7 @@ use crate::agent_effort::AgentEfforts;
 use crate::app::App;
 use crate::catch_up::CatchUp;
 use crate::changed::ChangedPushes;
+use crate::engine::WorkflowEngine;
 use crate::error::{Result, WorkflowError};
 use crate::hang_check::HangCheck;
 use crate::memory_gate::WorkflowMemoryGate;
@@ -39,6 +40,7 @@ pub struct Workflows {
     efforts: AgentEfforts,
     pub(crate) agent: AgentState,
     wake: RefCell<Option<Wake>>,
+    pub(crate) engine: RefCell<Option<Rc<WorkflowEngine>>>,
     pub(crate) catch_up: RefCell<Option<CatchUp>>,
     is_ready: Cell<bool>,
 }
@@ -74,6 +76,7 @@ impl Workflows {
             efforts: AgentEfforts::default(),
             agent: AgentState::default(),
             wake: RefCell::default(),
+            engine: RefCell::default(),
             catch_up: RefCell::default(),
             is_ready: Cell::new(false),
             app,

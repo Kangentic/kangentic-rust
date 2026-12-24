@@ -11,12 +11,6 @@ use rusqlite::Connection;
 
 use crate::error::Result;
 
-/// The pure core of the engine: `src/main/workflows/engine/workflow-engine-core.ts`.
-pub trait EngineCore {
-    /// `wouldCreateCycle`. `links` are pairs of a blocker and the task that waits for it.
-    fn would_create_cycle(&self, links: &[(&str, &str)], blocker_id: &str, blocked_id: &str) -> bool;
-}
-
 /// How an agent's tools name a task and a profile: `src/main/agent/commands/`.
 pub trait Selectors {
     /// `resolveTask`: by its number or its id.

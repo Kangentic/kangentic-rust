@@ -16,6 +16,7 @@ sources = [
   "src/main/workflows/workflow-catch-up.ts",
   "src/main/workflows/workflow-changed.ts",
   "src/main/workflows/workflow-complete.ts",
+  "src/main/workflows/workflow-engine-host.ts",
   "src/main/workflows/workflow-format.ts",
   "src/main/workflows/workflow-hang-check.ts",
   "src/main/workflows/workflow-hidden-project.ts",
@@ -47,7 +48,8 @@ sources = [
   "src/main/workflows/workflow-wait.ts",
   "src/main/workflows/workflow-wake.ts",
 ]
-# MemoryHeadroom is here and public, because the crate that owns it is not there yet. Its owner takes it from here.
+# MemoryHeadroom and the shapes that the engine core plans with (CorePlace, CoreTask, CoreLink, CoreWorkflow and
+# CoreIntent) are here and public, because the crates that own them are not there yet. Their owners take them from here.
 open = [
   { name = "createLowMemoryLatch", from = "src/main/diagnostics/host-memory.ts" },
   { name = "memoryHeadroom", from = "src/main/diagnostics/host-memory.ts" },
@@ -115,6 +117,13 @@ open = [
   { name = "KeysReachedPermissionPromptError", from = "src/main/pty/automated-keys-guard.ts" },
   { name = "TurnEndedPayload", from = "src/main/pty/session-manager.ts" },
   { name = "wouldCreateCycle", from = "src/main/workflows/engine/workflow-engine-core.ts" },
+  { name = "planPass", from = "src/main/workflows/engine/workflow-engine-core.ts" },
+  { name = "inFlightKey", from = "src/main/workflows/engine/workflow-engine-core.ts" },
+  { name = "getOpenProjectDb", from = "src/main/db/database.ts" },
+  { name = "spawnFailureOf", from = "src/main/ipc/helpers/spawn-failure.ts" },
+  { name = "columnRoom", from = "src/main/transition-engine/column-capacity.ts" },
+  { name = "columnKey", from = "src/main/transition-engine/column-capacity.ts" },
+  { name = "forgetRecentFetches", from = "src/main/git/fetch-throttle.ts" },
   { name = "resolveTask", from = "src/main/agent/commands/task-resolver.ts" },
   { name = "findProfile", from = "src/main/agent/commands/profile-commands.ts" },
   { name = "validateSpawnOverrides", from = "src/main/agent/mcp-http/spawn-override-validation.ts" },

@@ -1,12 +1,13 @@
 //! Repeats a list of calls on the port with a made-up app around it: real tables in memory, and a list of what
 //! the calls asked of everything else. `fixtures/record/app.ts` has the same for the original.
 
+mod engine;
 mod launch;
 mod service;
 mod turns;
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
 use std::pin::pin;
 use std::rc::{Rc, Weak};
@@ -33,6 +34,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use self::engine::{EngineWorld, recorded_plans};
 use self::launch::{AgentChanges, Jobs, MemoryFolders, WorldAccount, WorldConfig, soon};
 use self::turns::{Controller, Turns, WorldMemory};
 use super::{TestClock, cases, whole_milliseconds};
@@ -161,6 +163,8 @@ enum Database {
     Closed,
     /// The app closed it.
     Shut,
+    /// The app has not opened it, until it does.
+    Unopened(Rc<Connection>, Cell<bool>),
 }
 
 struct FakeApp {
@@ -176,6 +180,7 @@ struct FakeApp {
     jobs: Jobs,
     turns: Rc<Turns>,
     controller: Controller,
+    engine: EngineWorld,
     workflows: OnceCell<Weak<Workflows>>,
 }
 
@@ -202,7 +207,7 @@ impl FakeApp {
 
     fn open(&self, project_id: &str) -> Rc<Connection> {
         match self.databases.get(project_id) {
-            Some(Database::Open(connection)) => connection.clone(),
+            Some(Database::Open(connection) | Database::Unopened(connection, _)) => connection.clone(),
             _ => panic!("no open database for {project_id}"),
         }
     }
@@ -229,6 +234,10 @@ impl FakeApp {
                     self.set(&call[1]);
                     continue;
                 }
+                "tick" => {
+                    tick(&self.stamps.clock, &self.timers, values.get(0));
+                    continue;
+                }
                 "abort" => {
                     self.abort();
                     continue;
@@ -236,6 +245,17 @@ impl FakeApp {
                 _ => {}
             }
             let workflows = self.workflows.get().and_then(Weak::upgrade).unwrap();
+            match method {
+                "dispose" => {
+                    workflows.engine().unwrap().dispose();
+                    continue;
+                }
+                "wake" => {
+                    workflows.wake_engine(None);
+                    continue;
+                }
+                _ => {}
+            }
             let (caller, id, method) = (workflows.clone(), values.text(0), method.to_owned());
             workflows.detach(async move {
                 match method.as_str() {
@@ -252,11 +272,14 @@ impl FakeApp {
 
 impl Projects for FakeApp {
     fn list(&self) -> Result<Vec<Project>> {
-        Ok(self.projects_that(|entry| !entry.hidden && !self.world.unlisted.contains(&entry.id)))
+        let mut projects =
+            self.projects_that(|entry| !entry.hidden && !self.world.unlisted.contains(&entry.id));
+        projects.extend(self.projects_that(|entry| entry.hidden && self.turns.lists("shown", &entry.id)));
+        Ok(projects)
     }
 
     fn list_hidden(&self) -> Result<Vec<Project>> {
-        Ok(self.projects_that(|entry| entry.hidden))
+        Ok(self.projects_that(|entry| entry.hidden && !self.turns.lists("shown", &entry.id)))
     }
 
     fn get(&self, project_id: &str) -> Result<Option<Project>> {
@@ -291,13 +314,34 @@ impl Databases for FakeApp {
             Some(Database::Open(connection)) => Ok(Some(connection.clone())),
             Some(Database::Closed) => Err(WorkflowError::App("The database connection is not open".into())),
             Some(Database::Shut) => Err(WorkflowError::DatabaseClosed),
+            Some(Database::Unopened(connection, is_open)) if is_open.get() => Ok(Some(connection.clone())),
+            Some(Database::Unopened(connection, is_open)) => {
+                self.log.push(json!(["open", project_id]));
+                let database = self.read_unopened(project_id, connection)?;
+                is_open.set(true);
+                Ok(Some(database))
+            }
             None => Ok(None),
         }
     }
 
     fn peek(&self, project_id: &str, read: &mut dyn FnMut(&Connection) -> Result<()>) -> Result<()> {
+        if let Some(Database::Unopened(connection, is_open)) = self.databases.get(project_id)
+            && !is_open.get()
+        {
+            self.log.push(json!(["peek", project_id]));
+            return read(&*self.read_unopened(project_id, connection)?);
+        }
         self.existing(project_id)?
             .map_or(Ok(()), |database| read(&database))
+    }
+
+    fn open(&self, project_id: &str) -> Option<Rc<Connection>> {
+        match self.databases.get(project_id)? {
+            Database::Open(connection) => Some(connection.clone()),
+            Database::Unopened(connection, is_open) => is_open.get().then(|| connection.clone()),
+            Database::Closed | Database::Shut => None,
+        }
     }
 }
 
@@ -312,6 +356,14 @@ impl FakeApp {
 }
 
 impl Sessions for FakeApp {
+    fn free_agent_slots(&self) -> f64 {
+        self.slots()
+    }
+
+    fn column_claims(&self, project_id: &str) -> HashSet<String> {
+        self.claims(project_id)
+    }
+
     fn list(&self) -> Vec<Session> {
         self.sessions.borrow().clone()
     }
@@ -764,6 +816,7 @@ impl TestApp {
             let database = match entry.at.as_deref() {
                 Some("closed") => Database::Closed,
                 Some("shut") => Database::Shut,
+                Some("unopened") => Database::Unopened(Rc::new(connection), Cell::new(false)),
                 _ => Database::Open(Rc::new(connection)),
             };
             databases.insert(entry.id.clone(), database);
@@ -788,6 +841,7 @@ impl TestApp {
             jobs: Jobs::default(),
             turns,
             controller: Controller::default(),
+            engine: EngineWorld::default(),
             workflows: OnceCell::new(),
             world,
             databases,
@@ -828,6 +882,9 @@ impl TestApp {
             planned_agents: fake.clone(),
             task_agents: fake.clone(),
             task_removals: fake.clone(),
+            column_limits: fake.clone(),
+            task_starts: fake.clone(),
+            event_loop: fake.clone(),
         });
         assert!(fake.workflows.set(Rc::downgrade(&workflows)).is_ok());
         workflows.set_ready(is_ready);
@@ -861,10 +918,13 @@ impl TestApp {
     }
 
     pub(super) fn show_window(&self, is_shown: bool) {
+        self.workflows.set_changed_window(is_shown.then(|| self.window()));
+    }
+
+    /// The app's windows, which note what they are sent.
+    pub(super) fn window(&self) -> crate::ChangedWindow {
         let log = self.fake.log.clone();
-        let send = move |event: &WorkflowChangedEvent| log.push(json!(["window", "workflow:changed", event]));
-        self.workflows
-            .set_changed_window(is_shown.then(|| Rc::new(send) as crate::ChangedWindow));
+        Rc::new(move |event: &WorkflowChangedEvent| log.push(json!(["window", "workflow:changed", event])))
     }
 
     /// What was asked since the last look, by its first word.
@@ -930,17 +990,7 @@ impl TestApp {
 
     /// Lets time pass, and runs each timer at its own time, as Node's stand-in for timers does.
     fn tick(&self, milliseconds: f64) {
-        let end = self.clock.0.get() + milliseconds;
-        let last = whole_milliseconds(end);
-        // Node's mocked clock is at the end of the tick before the first timer runs.
-        self.clock.0.set(end);
-        while self
-            .timers
-            .next_deadline()
-            .is_some_and(|deadline| deadline <= last)
-        {
-            self.timers.run_due();
-        }
+        tick(&self.clock, &self.timers, milliseconds);
     }
 
     fn tables(&self) -> BTreeMap<String, Tables> {
@@ -949,10 +999,22 @@ impl TestApp {
             .databases
             .iter()
             .filter_map(|(id, database)| match database {
-                Database::Open(connection) => Some((id.clone(), tables(connection))),
+                Database::Open(connection) | Database::Unopened(connection, _) => {
+                    Some((id.clone(), tables(connection)))
+                }
                 Database::Closed | Database::Shut => None,
             });
         open.collect()
+    }
+}
+
+fn tick(clock: &TestClock, timers: &Timers, milliseconds: f64) {
+    let end = clock.0.get() + milliseconds;
+    let last = whole_milliseconds(end);
+    // Node's mocked clock is at the end of the tick before the first timer runs.
+    clock.0.set(end);
+    while timers.next_deadline().is_some_and(|deadline| deadline <= last) {
+        timers.run_due();
     }
 }
 
@@ -996,7 +1058,8 @@ pub(super) fn replay(
     fixture: &str,
     mut call: impl FnMut(&TestApp, &str, &Values<'_>) -> std::result::Result<Value, WorkflowError>,
 ) {
-    for case in cases(fixture) {
+    let plans = recorded_plans(fixture);
+    for (number, case) in cases(fixture).into_iter().enumerate() {
         let app = TestApp::new(case.argument(0));
         let mut before = app.tables();
         let mut left = Vec::new();
@@ -1012,6 +1075,8 @@ pub(super) fn replay(
                 app.fake.set(&step[1]);
                 continue;
             }
+            app.fake
+                .expect_plans(plans.get(number).and_then(|calls| calls.get(left.len())));
             let mut entry = Map::new();
             let answer = if method == "tick" {
                 app.tick(values.get(0));

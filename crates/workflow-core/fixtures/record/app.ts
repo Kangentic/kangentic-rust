@@ -24,6 +24,7 @@ import { workflowEngineReporter } from '../../../../src/main/workflows/workflow-
 import { setWorkflowRuntimeContext } from '../../../../src/main/workflows/workflow-runtime';
 import { setWorkflowWake } from '../../../../src/main/workflows/workflow-wake';
 import type { BoardProfile, Project, Session, Swimlane, Task } from '../../../../src/shared/types';
+import { endEngine, slotFacts, unopened } from './engine-app';
 import { endTurns, hangFacts, prepareTurns, sessionFacts, taskNotices, type Turns } from './turns';
 
 export const NOW = '2026-12-23T09:08:07.654Z';
@@ -70,10 +71,11 @@ export interface AgentChanges {
 
 export interface World {
   /**
-   * `at` is where the project's database is: closed, shut (the app closed it), gone, or open when it is left out.
+   * `at` is where the project's database is: closed, shut (the app closed it), gone, unopened,
+   * or open when it is left out.
    * `remote` is the folder of a project on a host.
    */
-  projects?: Array<{ id: string; at?: 'closed' | 'shut' | 'gone'; hidden?: boolean; remote?: { hostId: string; path: string }; path?: string }>;
+  projects?: Array<{ id: string; at?: 'closed' | 'shut' | 'gone' | 'unopened'; hidden?: boolean; remote?: { hostId: string; path: string }; path?: string }>;
   /** Projects with a database that the app no longer lists. */
   unlisted?: string[];
   rows?: Record<string, string[]>;
@@ -280,6 +282,9 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     ({ ...project(projectId), ...(path ? { path } : {}), ...(remote ? { remote } : {}) });
   const listed = projects.filter(({ id: projectId, hidden }) => !hidden && !(world.unlisted ?? []).includes(projectId)).map(projectOf);
   const hidden = projects.filter((entry) => entry.hidden).map(projectOf);
+  const isBack = (entry: Project) => (turns.shown ?? []).includes(entry.id);
+  const listedNow = () => [...listed, ...hidden.filter(isBack)];
+  const hiddenNow = () => hidden.filter((entry) => !isBack(entry));
   const sessions = [...(world.sessions ?? [])];
   const activity = { ...world.activity };
   const agentNames: Record<string, string> = { ...world.sessionAgents };
@@ -300,6 +305,7 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
           app.missing = `A statement failed: ${textOf(error)}`;
         }
       }
+      else if (method === 'tick') mock.timers.tick(Number(values[0]));
       else if (method === 'set') app.set(values[0] as Turns);
       else if (method === 'abort') app.controller.abort();
       else void Promise.resolve(methods[method](app, ...(values as never[]))).catch(() => undefined);
@@ -315,18 +321,18 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
   const turns: Turns = { workSerials: world.workSerials, ...world.turns };
   const notices = taskNotices(() => app);
   const db = (projectId: string) => {
-    const open = projectDbs.get(projectId);
+    const open = projectDbs.get(projectId) ?? unopened.get(projectId);
     if (!open) throw new Error(`No database for ${projectId}`);
     return open;
   };
   const window = { isDestroyed: () => false, webContents: { send: (channel: string, ...values: unknown[]) => log.push(['window', channel, ...values]) } };
   const context = {
     projectRepo: {
-      list: () => listed,
-      listHidden: () => hidden,
+      list: listedNow,
+      listHidden: hiddenNow,
       listIncludingHidden: () => [...listed, ...hidden],
-      getById: (projectId: string) => listed.find((entry) => entry.id === projectId),
-      isHidden: (projectId: string) => hidden.some((entry) => entry.id === projectId),
+      getById: (projectId: string) => listedNow().find((entry) => entry.id === projectId),
+      isHidden: (projectId: string) => hiddenNow().some((entry) => entry.id === projectId),
     },
     configManager: { getEffectiveConfig: () => settings, load: () => settings },
     mcpServerHandle: world.noMcpServer ? null : { urlForProject: (projectId: string) => `http://mcp/${projectId}`, token: 'token' },
@@ -381,6 +387,7 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
       getActivityCache: () => activity,
       currentWorkSerial: (sessionId: string) => turns.workSerials?.[sessionId],
       ...sessionFacts(() => app),
+      ...slotFacts(() => app),
       findLiveSessionByTaskId: (taskId: string) => sessions.find((entry) => entry.taskId === taskId && ['running', 'queued'].includes(entry.status)),
       hasLiveOrStartingSession: (taskId: string) => (world.starting ?? []).includes(taskId),
       automatedKeysBlocker: (sessionId: string) => ((world.blockedKeys ?? []).includes(sessionId) ? 'permission-prompt' : null),
@@ -458,13 +465,15 @@ const AGENT_STATE = ['opening', 'openingProjects', 'userPaused', 'resumedSession
 
 function prepare(world: World, app: App): void {
   projectDbs.clear();
+  unopened.clear();
   for (const { id: projectId, at } of world.projects ?? [{ id: 'a' }]) {
     if (at === 'gone') continue;
     const db = new Database(':memory:');
     db.pragma('foreign_keys = ON');
     runProjectMigrations(db);
     for (const statement of world.rows?.[projectId] ?? []) db.exec(statement);
-    projectDbs.set(projectId, at === 'closed' ? closedDatabase : at === 'shut' ? shutDatabase : db);
+    if (at === 'unopened') unopened.set(projectId, db);
+    else projectDbs.set(projectId, at === 'closed' ? closedDatabase : at === 'shut' ? shutDatabase : db);
   }
   const { pending = {} } = world;
   for (const entries of [groupControllers, followUps, messageDeliveryControllers, inFlightSpawnProgress]) entries.clear();
@@ -486,7 +495,7 @@ function prepare(world: World, app: App): void {
   prepareTurns(app);
 }
 
-const openTables = () => new Map([...projectDbs].filter(([, db]) => db !== closedDatabase && db !== shutDatabase).map(([projectId, db]) => [projectId, tables(db)]));
+const openTables = () => new Map([...projectDbs, ...unopened].filter(([, db]) => db !== closedDatabase && db !== shutDatabase).map(([projectId, db]) => [projectId, tables(db)]));
 const realImmediate = setImmediate;
 /** Lets every promise that can settle do so. */
 const settle = async () => {
@@ -540,6 +549,7 @@ function runner(methods: Methods) {
     // A timer that outlives the clock it was made on would break the next list.
     setWorkflowChangedWindow(null);
     endTurns();
+    endEngine();
     if (app.missing) throw new Error(app.missing + JSON.stringify(calls));
     projectDbs.clear();
     return recorded;

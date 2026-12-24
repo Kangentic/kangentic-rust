@@ -4,20 +4,12 @@
 //! there is an `await` between them. So nothing here is `Send`. One thread owns it all, with one
 //! [`Timers`](kangentic_activity_tracking::Timers), and a caller on another thread sends it a message.
 //!
-//! **What another part of the app does** is a trait in [`app`], [`agent_app`], [`turn_app`] or
-//! [`service_app`], one for each part, so that they can be connected one at a time. A database is handed out as an `Rc<Connection>`, and the repositories of
-//! `kangentic-db-repositories` run on it.
+//! **What another part of the app does** is a trait in [`app`], [`agent_app`], [`turn_app`],
+//! [`service_app`] or [`engine_app`], one for each part, so that they can be connected one at a time. A
+//! database is handed out as an `Rc<Connection>`, and the repositories of `kangentic-db-repositories` run on it.
 //!
 //! **No borrow of a `RefCell` lives across an `.await`, a call to a trait of [`app`] or a call to a
 //! listener.** Each of those can come back into this crate.
-
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the service and the engine, which come next, call the rest"
-    )
-)]
 
 mod agent;
 pub mod agent_app;
@@ -28,6 +20,8 @@ mod announce;
 pub mod app;
 mod catch_up;
 mod changed;
+mod engine;
+pub mod engine_app;
 mod error;
 mod format;
 mod hang_check;
@@ -66,6 +60,7 @@ pub use agent_prompt::{WORKFLOW_AGENT_VARIABLE_NAMES, WorkflowAgentContinueReaso
 pub use agent_record::{AgentRecordInput, workflow_agent_session_record};
 pub use catch_up::{CatchUp, ResumedSession};
 pub use changed::{ChangedListener, ChangedWindow, ListenerId};
+pub use engine::{EngineStats, StartBackoff, WorkflowEngine};
 pub use error::WorkflowError;
 pub use format::{
     board_task_label, describe_plan_approval_for_reply, describe_routes_for_reply, describe_state,

@@ -15,7 +15,7 @@ use crate::WorkflowError;
 use crate::app::Sessions;
 use crate::error::Result;
 use crate::service_app::{
-    EngineCore, Held, PauseOutcome, PlannedAgents, PlannedOverrides, Selectors, TaskAgents, TaskRemovals,
+    Held, PauseOutcome, PlannedAgents, PlannedOverrides, Selectors, TaskAgents, TaskRemovals,
 };
 
 impl FakeApp {
@@ -33,26 +33,6 @@ impl FakeApp {
         let workflows = self.workflows.get().and_then(std::rc::Weak::upgrade).unwrap();
         let database = self.open(project_id);
         workflows.tasks_in(&database).get_by_id(task_id).unwrap()
-    }
-}
-
-/// The engine's core is another crate's. This is what its loop check says of a few links.
-impl EngineCore for FakeApp {
-    fn would_create_cycle(&self, links: &[(&str, &str)], blocker_id: &str, blocked_id: &str) -> bool {
-        let mut reached = vec![blocked_id];
-        let mut next = 0;
-        while let Some(&task_id) = reached.get(next) {
-            if task_id == blocker_id {
-                return true;
-            }
-            for (blocker, blocked) in links {
-                if *blocker == task_id && !reached.contains(blocked) {
-                    reached.push(blocked);
-                }
-            }
-            next += 1;
-        }
-        false
     }
 }
 
