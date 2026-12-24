@@ -683,6 +683,19 @@ const mainWindow: PopOutScenario[] = [
     ],
   },
   {
+    about: 'windows close while the board shows another project',
+    start: {
+      project: { id: 'project-2', path: '/other', name: 'Other' },
+      openPopOuts: ['changes:project-1:t1', 'changes:project-1:t2', 'changes-file:project-1:t2:src/a b/c.ts', 'command-terminal:project-1'],
+      sessions: { sessions: [terminal], changesOpenTasks: { $set: ['t1', 't2'] }, changesViewMode: { t1: 'expanded' } },
+    },
+    steps: [
+      { openSet: ['changes:project-1:t1', 'changes:project-1:t2'] },
+      { openSet: ['changes:project-1:t2'] },
+      { wait: 1_000 },
+    ],
+  },
+  {
     about: 'windows open and close with no project open',
     start: { openPopOuts: ['command-terminal:project-1'], sessions: { sessions: [terminal] } },
     steps: [
