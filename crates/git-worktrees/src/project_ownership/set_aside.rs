@@ -172,4 +172,37 @@ mod tests {
         fake.reports.set_shutting_down(false);
         assert_eq!(purge().await, 2);
     }
+
+    /// These go in one step, so the delete itself never asks whether the app closes.
+    #[tokio::test]
+    async fn a_purge_while_the_app_closes_leaves_what_goes_in_one_step() {
+        let folder = TempFolder::new();
+        let fake = fake_worktrees(FaultyDisk::default());
+        let project = folder.path();
+        let now = 1_790_000_000_000;
+        fake.clock.advance(now);
+        folder.write("live/kept.txt", "kept");
+        folder.make_folder("empty");
+        folder.write("file", "work");
+        make_link(&folder, "live", "link", LinkKind::Junction);
+        for name in ["empty", "file", "link"] {
+            let orphan = folder.at(name);
+            let moved = fake
+                .worktrees
+                .move_into_set_aside(&project, SetAsideKind::Tasks, &orphan)
+                .await;
+            assert!(moved.is_some(), "{name}");
+        }
+        let ownership = grant_ownership(&project);
+        let purge = || {
+            let worktrees = &fake.worktrees;
+            worktrees.purge_expired_set_aside(&ownership, now + SET_ASIDE_RETENTION_MS)
+        };
+        fake.reports.set_shutting_down(true);
+        assert_eq!(purge().await, 0);
+        assert_eq!(folder.names_in(".kangentic/set-aside/tasks").len(), 3);
+        fake.reports.set_shutting_down(false);
+        assert_eq!(purge().await, 3);
+        assert!(folder.exists("live/kept.txt"));
+    }
 }
