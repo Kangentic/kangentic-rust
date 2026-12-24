@@ -8,7 +8,7 @@ use kangentic_remote_link::link::host_installer::{
     HostInstallError, HostInstallErrorCode, HostInstallStep, InstallHostError,
 };
 use kangentic_remote_link::link::host_unreachable::{HOST_UNREACHABLE_ERROR_NAME, HostUnreachableError};
-use kangentic_remote_link::node_error::file_error;
+use kangentic_remote_link::node_error::{file_error, two_file_error};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 
@@ -42,6 +42,8 @@ pub struct HostError {
     pub install: Option<InstallFailure>,
     /// `noteLiveRefusal`: for a start a host refused, what became of the terminal it was refused for.
     pub live_refusal: Option<Box<LiveRefusalSettlement>>,
+    /// `error.syscall`: the file call that failed.
+    pub syscall: Option<String>,
 }
 
 pub type Result<T> = std::result::Result<T, HostError>;
@@ -99,7 +101,20 @@ impl HostError {
     /// A failed look at this computer's disk, in Node's words.
     #[must_use]
     pub fn file(error: &io::Error, call: &str, path: &str) -> Self {
-        file_error(error, call, Some(path)).into()
+        Self::of_call(call, file_error(error, call, Some(path)))
+    }
+
+    /// A failed `rename`, in Node's words.
+    #[must_use]
+    pub fn rename(error: &io::Error, from: &str, to: &str) -> Self {
+        Self::of_call("rename", two_file_error(error, "rename", from, to))
+    }
+
+    fn of_call(call: &str, error: RemoteError) -> Self {
+        Self {
+            syscall: Some(call.to_owned()),
+            ..error.into()
+        }
     }
 
     #[must_use]
@@ -131,6 +146,7 @@ impl From<RemoteError> for HostError {
             kind: ErrorKind::Plain,
             install: None,
             live_refusal: None,
+            syscall: None,
         }
     }
 }

@@ -27,13 +27,13 @@ use kangentic_remote_link::protocol::messages::{
     PruneVersionsResult, ReadFileParams, ReadFileResult, RemoteHostConnection, RemoteHostRequest,
     RemoteSessionRoute, RemoveEmptyDirectoriesResult, RemoveFilesParams, RemoveFilesResult,
     RetireIfIdleParams, RetireIfIdleResult, SessionParams, WatchFilesParams, WatchFilesResult,
-    WatchHooksParams, WatchedFile, WatchingResult, WriteFileRawParams, WriteFileRawResult, WriteFilesParams,
+    WatchHooksParams, WatchedFile, WatchingResult, WriteFileRawParams, WriteFilesParams,
 };
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_domain::release::compare_versions;
 use kangentic_shared_types::{Number, SpawnRemote, SshHost};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::error::{HostError, Result};
@@ -87,6 +87,12 @@ pub type CaptureKeyPrompt = Arc<dyn Fn(Vec<String>) -> Later<Option<String>> + S
 
 pub type ListAssets = Arc<dyn Fn() -> Vec<HostAsset> + Send + Sync>;
 pub type LiveSessions = Arc<dyn Fn(&str) -> Vec<RemoteSessionRoute> + Send + Sync>;
+
+/// How many bytes a raw write put in the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WriteFileRawResult {
+    pub written: u64,
+}
 
 pub struct RemoteHostServiceDeps {
     pub ssh_path: String,

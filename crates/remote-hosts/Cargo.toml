@@ -32,13 +32,14 @@ sources = [
   "src/main/remote/remote-worktrees.ts",
   "src/main/remote/ssh-client.ts",
   "src/main/remote/ssh-config-hosts.ts",
+  "src/main/remote/ssh-key-prompt.ts",
+  "src/main/remote/ssh-setup.ts",
   "src/main/workflows/engine/workflow-engine-core.ts",
 ]
 open = [
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
   { name = "isPlainRelativePath", from = "src/main/agent/shared/remote-files.ts" },
   { name = "RemoteFileDeclaration", from = "src/main/agent/shared/remote-files.ts" },
-  { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
   { name = "TEAM_FILE", from = "src/main/config/board-config/config-helpers.ts" },
   { name = "isSafeBranchName", from = "src/main/git/push-command.ts" },
   { name = "RemoteGitRunner", from = "src/main/git/remote-git.ts" },
@@ -65,6 +66,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
@@ -79,6 +81,7 @@ tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
+whoami = { version = "2.1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

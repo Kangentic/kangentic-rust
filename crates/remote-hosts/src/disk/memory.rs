@@ -3,11 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 
-use super::{Disk, DiskFile};
+use super::{Disk, DiskFile, WritableFile};
 use crate::lock;
 
 #[derive(Default)]
@@ -49,7 +49,7 @@ impl Entries {
 
 #[derive(Default)]
 pub struct MemoryDisk {
-    entries: Mutex<Entries>,
+    entries: Arc<Mutex<Entries>>,
 }
 
 fn key(path: &str) -> String {
@@ -70,10 +70,10 @@ impl MemoryDisk {
             .iter()
             .map(|(path, text)| (key(path), text.clone().into_bytes()));
         Self {
-            entries: Mutex::new(Entries {
+            entries: Arc::new(Mutex::new(Entries {
                 files: files.collect(),
                 ..Entries::default()
-            }),
+            })),
         }
     }
 
@@ -89,6 +89,10 @@ impl MemoryDisk {
     /// Every later write to the path fails.
     pub fn refuse_to_write(&self, path: &str) {
         lock(&self.entries).unwritable.insert(key(path));
+    }
+
+    pub fn allow_to_write(&self, path: &str) {
+        lock(&self.entries).unwritable.remove(&key(path));
     }
 
     /// The mode the path was made with, if one was given.
@@ -219,8 +223,64 @@ impl Disk for MemoryDisk {
         Ok(())
     }
 
+    fn append_with_mode(&self, path: &str, contents: &[u8], mode: u32) -> io::Result<()> {
+        let mut whole = self.read(path).unwrap_or_default();
+        whole.extend_from_slice(contents);
+        self.write_with_mode(path, &whole, mode)
+    }
+
+    fn create_private_directories(&self, path: &str) -> io::Result<()> {
+        self.create_directories(path)?;
+        lock(&self.entries).modes.entry(key(path)).or_insert(0o700);
+        Ok(())
+    }
+
     fn open_to_read(&self, path: &str) -> io::Result<Box<dyn DiskFile>> {
         Ok(Box::new(self.read(path)?))
+    }
+
+    fn open_to_write(&self, path: &str, create: bool) -> io::Result<Box<dyn WritableFile>> {
+        let contents = match self.read(path) {
+            Err(_) if create => Vec::new(),
+            contents => contents?,
+        };
+        self.write(path, &contents)?;
+        let (entries, path) = (self.entries.clone(), key(path));
+        Ok(Box::new(OpenFile { entries, path }))
+    }
+}
+
+struct OpenFile {
+    entries: Arc<Mutex<Entries>>,
+    path: String,
+}
+
+impl OpenFile {
+    fn change<T>(&self, change: impl FnOnce(&mut Vec<u8>) -> T) -> io::Result<T> {
+        let mut entries = lock(&self.entries);
+        entries
+            .files
+            .get_mut(&self.path)
+            .map(change)
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
+    }
+}
+
+impl WritableFile for OpenFile {
+    fn size(&mut self) -> io::Result<u64> {
+        self.change(|contents| contents.len() as u64)
+    }
+
+    fn empty(&mut self) -> io::Result<()> {
+        self.change(Vec::clear)
+    }
+
+    fn write_at(&mut self, offset: u64, bytes: &[u8]) -> io::Result<()> {
+        let start = usize::try_from(offset).unwrap();
+        self.change(|contents| {
+            contents.resize(contents.len().max(start + bytes.len()), 0);
+            contents[start..start + bytes.len()].copy_from_slice(bytes);
+        })
     }
 }
 

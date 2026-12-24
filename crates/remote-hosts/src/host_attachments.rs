@@ -1,6 +1,7 @@
 //! `src/main/remote/host-attachments.ts`: puts a prompt's attachments on the project's host.
 
 use std::collections::HashSet;
+use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -73,13 +74,17 @@ pub async fn copy_attachments_to_host(
                 let bytes = local_bytes(disk, local_path).await?;
                 write_host_bytes(access, host_path, &bytes, Some(stop), None).await
             };
-            copy.await.err().map(|error: HostError| AttachmentCopyFailure {
+            let failure = copy.await.err().map(|error: HostError| AttachmentCopyFailure {
                 host_path: host_path.clone(),
                 reason: error.message().to_owned(),
-            })
+            });
+            Ok::<_, Infallible>(failure)
         }
     });
-    failures.await.into_iter().flatten().collect()
+    match failures.await {
+        Ok(failures) => failures.into_iter().flatten().collect(),
+        Err(never) => match never {},
+    }
 }
 
 async fn local_size(disk: &Arc<dyn Disk>, path: &str) -> Option<u64> {

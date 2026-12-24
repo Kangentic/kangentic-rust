@@ -1,4 +1,5 @@
 use super::*;
+use kangentic_analytics_push::analytics::handled_report::RanForBucket;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_remote_link::protocol::messages::HostCommandResult;
 use serde::Deserialize;
@@ -70,7 +71,13 @@ type Told = Arc<Mutex<Vec<Value>>>;
 struct TellReports(Told);
 
 impl Reporter for TellReports {
-    fn report(&self, source: ReportSource, error: &HostError, stage: &str, ran_for: Option<&str>) -> bool {
+    fn report(
+        &self,
+        source: ReportSource,
+        error: &HostError,
+        stage: &str,
+        ran_for: Option<RanForBucket>,
+    ) -> bool {
         assert_eq!((source, ran_for), (ReportSource::Host, None));
         let report = json!([describe_error(error), { "tags": { "stage": stage } }]);
         lock(&self.0).push(json!({ "report": report }));
@@ -247,7 +254,7 @@ async fn a_project_on_this_computer_has_no_host_worktrees() {
         disk: Arc::new(MemoryDisk::default()),
         platform: Platform::Linux,
         log: Arc::new(|_| {}),
-        reporter: Arc::new(crate::report::NoReports),
+        reporter: Arc::new(crate::testing::NoReports),
     };
     for case in load(env!("CARGO_MANIFEST_DIR"), "host-worktree-projects") {
         let mut found = Vec::new();

@@ -39,6 +39,8 @@ pub mod report;
 mod script_answer;
 pub mod ssh_client;
 pub mod ssh_config_hosts;
+pub mod ssh_key_prompt;
+pub mod ssh_setup;
 #[cfg(test)]
 mod testing;
 mod timers;
@@ -79,6 +81,7 @@ pub(crate) fn begin<T: Send + 'static>(
 }
 
 /// Runs work that blocks, such as a look at the disk, on tokio's threads for it. It starts at once.
+#[cfg(not(test))]
 pub(crate) fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> impl Future<Output = T> + Send + 'static {
@@ -90,5 +93,20 @@ pub(crate) fn blocking<T: Send + 'static>(
             Err(error) if error.is_cancelled() => std::future::pending().await,
             Err(error) => std::panic::resume_unwind(error.into_panic()),
         }
+    }
+}
+
+/// In a test the work is done on the spot and its answer comes a few turns later, so that two looks at the
+/// disk always end in the order they began.
+#[cfg(test)]
+pub(crate) fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> impl Future<Output = T> + Send + 'static {
+    let value = work();
+    async move {
+        for _ in 0..4 {
+            tokio::task::yield_now().await;
+        }
+        value
     }
 }

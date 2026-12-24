@@ -1,4 +1,5 @@
 use super::*;
+use kangentic_analytics_push::analytics::handled_report::RanForBucket;
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -54,7 +55,13 @@ impl Told {
 }
 
 impl Reporter for Told {
-    fn report(&self, source: ReportSource, error: &HostError, stage: &str, ran_for: Option<&str>) -> bool {
+    fn report(
+        &self,
+        source: ReportSource,
+        error: &HostError,
+        stage: &str,
+        ran_for: Option<RanForBucket>,
+    ) -> bool {
         assert_eq!((source, ran_for), (ReportSource::Host, None));
         self.tell(
             "report",

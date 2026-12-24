@@ -63,7 +63,13 @@ mod tests {
     struct Told(std::sync::Mutex<Vec<String>>);
 
     impl Reporter for Told {
-        fn report(&self, source: ReportSource, _: &HostError, stage: &str, ran_for: Option<&str>) -> bool {
+        fn report(
+            &self,
+            source: ReportSource,
+            _: &HostError,
+            stage: &str,
+            ran_for: Option<kangentic_analytics_push::analytics::handled_report::RanForBucket>,
+        ) -> bool {
             assert_eq!(ran_for, None);
             crate::lock(&self.0).push(format!("{} {stage}", source.as_str()));
             true

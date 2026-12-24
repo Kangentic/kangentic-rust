@@ -1,5 +1,6 @@
 use super::*;
 use kangentic_agent_common::files::Files;
+use kangentic_analytics_push::analytics::handled_report::RanForBucket;
 use kangentic_port_fixtures::load;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
@@ -302,7 +303,13 @@ type Told = Arc<Mutex<Vec<Value>>>;
 struct TellReports(Told);
 
 impl Reporter for TellReports {
-    fn report(&self, source: ReportSource, error: &HostError, stage: &str, ran_for: Option<&str>) -> bool {
+    fn report(
+        &self,
+        source: ReportSource,
+        error: &HostError,
+        stage: &str,
+        ran_for: Option<RanForBucket>,
+    ) -> bool {
         assert_eq!((source, ran_for), (ReportSource::Host, None));
         let report = json!([describe_error(error), { "tags": { "stage": stage } }]);
         lock(&self.0).push(json!({ "report": report }));
