@@ -1,6 +1,7 @@
 // The Workflows page, the update notes and the search palette: the plain functions of the originals.
 import '../../../scripts/port-record-page';
 import { HOUR, NOW, details, isoAt, layouts, pausedTask, planTasks, step, summary } from './record/data';
+import { flow } from './record/flow';
 import { parseReleaseSections, releaseSectionCounts, sectionKeyForHeading } from '../../../src/renderer/components/updates/release-notes-sections';
 import { arrangeChange, arrangeStart } from '../../../src/renderer/components/workflows/canvas-arrange';
 import { estimatedCardHeight, withMeasuredHeights } from '../../../src/renderer/components/workflows/canvas-card-heights';
@@ -94,6 +95,7 @@ const notes = [
 ];
 
 export default {
+  ...flow,
   'workflow-graph': { call: graph, inputs: details.map((detail) => [detail]) },
   'workflow-color': { call: workflowColor, inputs: [0, 1, 2.4, 2.5, 6, 7, -3, 0.4, -0.5].map((slot) => [slot]) },
   'toggled-route': { call: (steps: WorkflowRouteStep[], id: string) => toggledRoute(steps, id), inputs: [...route.map((one) => [route, one.swimlaneId]), [route, 'gone'], [[route[0]], 'planning'], [[], 'x']] },

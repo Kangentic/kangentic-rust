@@ -5965,16 +5965,22 @@ name = "kangentic-ui-workflows"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-ssr",
+ "futures-util",
  "indexmap",
  "jiff",
+ "js-sys",
  "kangentic-artifact-viewer",
+ "kangentic-core-link",
  "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-ui-board",
  "kangentic-ui-common",
  "kangentic-ui-helpers-board",
+ "kangentic-ui-helpers-text",
  "kangentic-ui-hooks",
  "kangentic-ui-kit",
  "kangentic-ui-stores",
@@ -5982,6 +5988,9 @@ dependencies = [
  "kangentic-ui-windows",
  "serde",
  "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

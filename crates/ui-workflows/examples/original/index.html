@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>The original's workflows</title>
+    <script>
+      // The canvas library keeps the page's frames when it loads, and `port-walk.ts` puts its own in their place later.
+      const pageFrame = window.requestAnimationFrame.bind(window);
+      const frame = (call) => (window.requestAnimationFrame === frame ? pageFrame(call) : window.requestAnimationFrame(call));
+      window.requestAnimationFrame = frame;
+    </script>
+    <!-- What the original's UI tests put in place of Electron. -->
+    <script src="/tests/ui/mock-electron-api.js"></script>
+  </head>
+  <body class="bg-surface text-fg overflow-hidden">
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

@@ -9,6 +9,11 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/renderer/components/updates/release-notes-sections.ts",
+    "src/renderer/components/workflows/WorkflowCanvas.tsx",
+    "src/renderer/components/workflows/WorkflowCanvasCard.tsx",
+    "src/renderer/components/workflows/WorkflowEdge.tsx",
+    "src/renderer/components/workflows/WorkflowStrip.tsx",
+    "src/renderer/components/workflows/WorkflowTaskNode.tsx",
     "src/renderer/components/workflows/canvas-arrange.ts",
     "src/renderer/components/workflows/canvas-card-heights.ts",
     "src/renderer/components/workflows/open-workflow-agent-settings.ts",
@@ -17,6 +22,7 @@ sources = [
     "src/renderer/components/workflows/workflow-aria-labels.ts",
     "src/renderer/components/workflows/workflow-back.ts",
     "src/renderer/components/workflows/workflow-breadcrumb.ts",
+    "src/renderer/components/workflows/workflow-canvas-context.ts",
     "src/renderer/components/workflows/workflow-graph.ts",
     "src/renderer/components/workflows/workflow-layout.ts",
     "src/renderer/components/workflows/workflow-live-tasks.ts",
@@ -34,6 +40,7 @@ workspace = true
 dioxus.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
+js-sys.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -41,13 +48,47 @@ kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-board = { path = "../ui-board" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 kangentic-ui-windows = { path = "../ui-windows" }
 serde.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Document",
+    "DomRect",
+    "DomRectList",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlHeadElement",
+    "KeyboardEvent",
+    "MediaQueryList",
+    "MouseEvent",
+    "Navigator",
+    "Node",
+    "Touch",
+    "TouchEvent",
+    "TouchList",
+    "WheelEvent",
+    "Window",
+]
 
 [dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+# What the app of the board's example page needs. `examples/pages` shows the workflows in it.
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-core-link = { path = "../core-link" }
 kangentic-port-fixtures.workspace = true
+kangentic-shared-content = { path = "../shared-content" }
 serde_json.workspace = true
+wasm-bindgen-futures.workspace = true

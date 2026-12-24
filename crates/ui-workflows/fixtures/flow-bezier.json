@@ -1,0 +1,21 @@
+{
+  "sources": ["src/renderer/components/board/activity-line.ts","src/renderer/components/board/activity-reason-text.ts","src/renderer/components/board/agent-wait.ts","src/renderer/components/updates/release-notes-sections.ts","src/renderer/components/workflows/canvas-arrange.ts","src/renderer/components/workflows/canvas-card-heights.ts","src/renderer/components/workflows/plan-step-wait.ts","src/renderer/components/workflows/workflow-aria-labels.ts","src/renderer/components/workflows/workflow-breadcrumb.ts","src/renderer/components/workflows/workflow-graph.ts","src/renderer/components/workflows/workflow-layout.ts","src/renderer/components/workflows/workflow-live-tasks.ts","src/renderer/components/workflows/workflow-progress.ts","src/renderer/components/workflows/workflow-run-span.ts","src/renderer/components/workflows/workflow-text.ts","src/renderer/components/workflows/workflow-track.ts","src/renderer/i18n/translate.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/activity-engine/activity-state.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/workflows/plan-approval.ts","src/shared/workflows/workflow-refusals.ts","src/shared/workflows/workflow-shown-state.ts","src/shared/workflows/workflow-waiting.ts"],
+  "cases": [
+    {"input":[{"x":0,"y":0},"left",{"x":96,"y":0},"left"],"output":"M0,0 C-61.23724356957945,0 48,0 96,0"},
+    {"input":[{"x":0,"y":0},"left",{"x":96,"y":0},"right"],"output":"M0,0 C-61.23724356957945,0 157.23724356957945,0 96,0"},
+    {"input":[{"x":0,"y":0},"right",{"x":96,"y":0},"left"],"output":"M0,0 C48,0 48,0 96,0"},
+    {"input":[{"x":0,"y":0},"right",{"x":96,"y":0},"right"],"output":"M0,0 C48,0 157.23724356957945,0 96,0"},
+    {"input":[{"x":256,"y":49},"left",{"x":704,"y":210.5},"left"],"output":"M256,49 C123.71243444677046,49 480,210.5 704,210.5"},
+    {"input":[{"x":256,"y":49},"left",{"x":704,"y":210.5},"right"],"output":"M256,49 C123.71243444677046,49 836.2875655532296,210.5 704,210.5"},
+    {"input":[{"x":256,"y":49},"right",{"x":704,"y":210.5},"left"],"output":"M256,49 C480,49 480,210.5 704,210.5"},
+    {"input":[{"x":256,"y":49},"right",{"x":704,"y":210.5},"right"],"output":"M256,49 C480,49 836.2875655532296,210.5 704,210.5"},
+    {"input":[{"x":300,"y":10},"left",{"x":-20.25,"y":5},"left"],"output":"M300,10 C139.875,10 -132.097063551083,5 -20.25,5"},
+    {"input":[{"x":300,"y":10},"left",{"x":-20.25,"y":5},"right"],"output":"M300,10 C139.875,10 139.875,5 -20.25,5"},
+    {"input":[{"x":300,"y":10},"right",{"x":-20.25,"y":5},"left"],"output":"M300,10 C411.847063551083,10 -132.097063551083,5 -20.25,5"},
+    {"input":[{"x":300,"y":10},"right",{"x":-20.25,"y":5},"right"],"output":"M300,10 C411.847063551083,10 139.875,5 -20.25,5"},
+    {"input":[{"x":5,"y":5},"left",{"x":5,"y":5},"left"],"output":"M5,5 C5,5 5,5 5,5"},
+    {"input":[{"x":5,"y":5},"left",{"x":5,"y":5},"right"],"output":"M5,5 C5,5 5,5 5,5"},
+    {"input":[{"x":5,"y":5},"right",{"x":5,"y":5},"left"],"output":"M5,5 C5,5 5,5 5,5"},
+    {"input":[{"x":5,"y":5},"right",{"x":5,"y":5},"right"],"output":"M5,5 C5,5 5,5 5,5"}
+  ]
+}
