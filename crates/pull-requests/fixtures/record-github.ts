@@ -1,32 +1,10 @@
 // The GitHub connector over the real gh client, with a scripted gh.
 import { actionsJobId, gitHubPRConnector, resetBaseRuleCachesForTests, stripActionsLogPrefix } from '../../../src/main/pr/adapters/github/github-connector';
-import type { PRCheck, PRCreateInput, PRResolveOptions } from '../../../src/main/pr/shared/pr-connector';
-import { FILES, play, type Answer, type Outside, type Step } from './outside';
+import type { PRCreateInput } from '../../../src/main/pr/shared/pr-connector';
+import { driver, FILES, type Answer, type Outside, type Step } from './outside';
 
-const HERE = '/repo';
 const BYPASS = { bypassCountsAsReady: true };
-
-async function step([method, ...given]: Step): Promise<unknown> {
-  const connector = gitHubPRConnector;
-  const options = (index: number) => (given[index] ?? undefined) as PRResolveOptions | undefined;
-  const text = (index: number) => (given[index] ?? undefined) as string | undefined;
-  switch (method) {
-    case 'branch': return connector.resolveForBranch!(HERE, text(0)!, text(1), options(2));
-    case 'number': return connector.resolveByNumber!(HERE, given[0] as number, options(1));
-    case 'readiness': return (await connector.resolveByNumber!(HERE, given[0] as number, options(1)))?.mergeReadiness;
-    case 'commit': return connector.resolveByCommit!(HERE, text(0)!, text(1), options(2));
-    case 'url': return connector.resolveByUrl!(text(0)!, HERE, options(1));
-    case 'checks': return connector.listChecks!(HERE, given[0] as number);
-    case 'log': return connector.fetchCheckLog!(HERE, 1, { url: given[0] } as PRCheck, given[1] as number);
-    case 'create': return connector.createPullRequest!(HERE, given[0] as PRCreateInput);
-    default: throw new Error(method);
-  }
-}
-
-function drive(outside: Outside, steps: Step[]) {
-  resetBaseRuleCachesForTests();
-  return play(outside, steps, step);
-}
+const drive = driver(gitHubPRConnector, resetBaseRuleCachesForTests);
 
 const json = JSON.stringify;
 const graph = (pullRequest: unknown) => json({ data: { repository: { pullRequest } } });
@@ -178,7 +156,7 @@ export default {
     inputs: [
       [at(['pr view 7', json({ url: LINK, statusCheckRollup: CHECKS })]), [['checks', 7]]], [onHost(['pr view 7', json({ url: LINK })]), [['checks', 7]]],
       [at(['run view', LOG]), [['log', JOB, 1_000], ['log', JOB, 40], ['log', 'https://ci.example.com/1', 1_000]]], [onHost(['run view', LOG]), [['log', JOB, 1_000]]],
-      [at(['run view', GONE]), [['log', JOB, 1_000]]], [at(['run view', { stderr: 'HTTP 500' }]), [['log', JOB, 1_000]]], [at(['run view', '']), [['log', JOB, 1_000]]],
+      [{ ...at(view()), missing: true }, [['number', 7], ['checks', 7]]], [at(['run view', GONE]), [['log', JOB, 1_000]]], [at(['run view', { stderr: 'HTTP 500' }]), [['log', JOB, 1_000]]], [at(['run view', '']), [['log', JOB, 1_000]]],
     ] as Array<[Outside, Step[]]>,
   },
   'github-create-pull-request': {

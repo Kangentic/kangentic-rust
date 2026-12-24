@@ -12,6 +12,7 @@ sources = [
     "src/main/git-actions/failure.ts",
     "src/main/git-actions/prompt-text.ts",
     "src/main/git-actions/run-git-captured.ts",
+    "src/main/pr/adapters/azure-devops/azure-devops-connector.ts",
     "src/main/pr/adapters/azure-devops/azure-remote.ts",
     "src/main/pr/adapters/bitbucket/bitbucket-remote.ts",
     "src/main/pr/adapters/github/github-connector.ts",
@@ -42,6 +43,8 @@ kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 url.workspace = true
@@ -51,7 +54,5 @@ async-trait = "0.1"
 jiff.workspace = true
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-port-fixtures.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
