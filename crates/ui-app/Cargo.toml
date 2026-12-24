@@ -25,6 +25,8 @@ sources = [
     "src/renderer/hooks/useSuggestionMenu.ts",
     "src/renderer/hooks/useTaskBoardFacts.ts",
     "src/renderer/hooks/useTaskSplitResize.ts",
+    "src/renderer/hooks/useTerminalFileDrop.ts",
+    "src/renderer/hooks/useTerminalRefit.ts",
     "src/renderer/hooks/useUpdateToasts.ts",
     "src/renderer/hooks/useValuePulse.ts",
     "src/renderer/hooks/useViewToggle.ts",
@@ -49,6 +51,7 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-terminal-view = { path = "../terminal-view" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
@@ -56,6 +59,7 @@ kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-windows = { path = "../ui-windows" }
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -63,7 +67,19 @@ wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["Document", "DomTokenList", "Element", "Event", "EventTarget", "HtmlElement", "Window"]
+features = [
+    "DataTransfer",
+    "Document",
+    "DomTokenList",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "File",
+    "FileList",
+    "HtmlElement",
+    "Window",
+]
 
 [dev-dependencies]
 dioxus-ssr.workspace = true

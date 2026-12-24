@@ -16,6 +16,7 @@ mod pieces;
 #[path = "../../../ui-hooks/tests/recorded/play.rs"]
 mod play;
 mod popover;
+mod terminal;
 
 use kangentic_port_fixtures::Case;
 use serde::Serialize;

@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::analytics::TrackFeatureUsed;
+use kangentic_artifact_viewer::bridge::messages::clipboard::SaveImage;
 use kangentic_artifact_viewer::bridge::messages::{
     Push, board_config, config, dialog, projects, sessions, ssh, swimlanes, task_detail_ownership, tasks,
 };
@@ -35,7 +36,7 @@ use serde_json::{Value, json};
 use crate::play::{FakeWindow, read};
 
 /// What each message is called in the original, and its parameters in their order.
-const CALLS: [(&str, &str, &[&str]); 10] = [
+const CALLS: [(&str, &str, &[&str]); 12] = [
     (config::Get::NAME, "config.get", &["projectId"]),
     (config::Set::NAME, "config.set", &["config"]),
     (dialog::SelectFolder::NAME, "dialog.selectFolder", &[]),
@@ -66,6 +67,12 @@ const CALLS: [(&str, &str, &[&str]); 10] = [
         &["sessionId", "promptId"],
     ),
     (TrackFeatureUsed::NAME, "analytics.trackFeatureUsed", &["feature"]),
+    (
+        sessions::CopyFileToHost::NAME,
+        "sessions.copyFileToHost",
+        &["sessionId", "localPath"],
+    ),
+    (SaveImage::NAME, "clipboard.saveImage", &["pngBytes"]),
 ];
 /// The same for what the main process sends.
 const PUSHES: [(&str, &str, &[&str]); 6] = [
