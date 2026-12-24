@@ -61,6 +61,8 @@ fn pragma(connection: &Connection, name: &str) -> Value {
     }
 }
 
+// runs-here: it starts Node on original.mjs and a temp file, and Node starts esbuild to bundle. Both
+// end by themselves. No agent is started and no process is ended.
 #[test]
 fn a_connection_has_the_settings_of_the_app() {
     for kind in KINDS {
@@ -80,6 +82,8 @@ fn a_connection_has_the_settings_of_the_app() {
     }
 }
 
+// runs-here: it starts Node on original.mjs and a temp file, and Node starts esbuild to bundle. Both
+// end by themselves. No agent is started and no process is ended.
 #[test]
 fn a_file_the_app_made_opens_here_and_stays_as_it_is() {
     for kind in KINDS {
@@ -96,6 +100,8 @@ fn a_file_the_app_made_opens_here_and_stays_as_it_is() {
     }
 }
 
+// runs-here: it starts Node on original.mjs and a temp file, and Node starts esbuild to bundle. Both
+// end by themselves. No agent is started and no process is ended.
 #[test]
 fn a_file_made_here_opens_in_the_app_and_stays_as_it_is() {
     for kind in KINDS {
@@ -114,6 +120,8 @@ fn a_file_made_here_opens_in_the_app_and_stays_as_it_is() {
 
 /// Each side reads a counter, adds one and adds a row, in one transaction. A write that was lost, or
 /// that read a value the other side replaced, shows in the counter.
+// runs-here: it starts Node on original.mjs and a temp file, and Node starts esbuild to bundle. Both
+// end by themselves. No agent is started and no process is ended.
 #[test]
 fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
     let data = DataFolder::new();
