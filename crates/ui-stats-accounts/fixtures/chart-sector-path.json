@@ -1,0 +1,13 @@
+{
+  "sources": ["src/renderer/components/settings/mcp-tool-manifest.ts","src/renderer/components/settings/saved-item-copy-name.ts","src/renderer/components/settings/settings-registry.ts","src/renderer/components/settings/settings-search.tsx","src/renderer/components/settings/settings-tabs.ts","src/renderer/components/settings/settings-target-project.ts","src/renderer/components/settings/split-path-list.ts","src/renderer/i18n/translate.ts","src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/git/refresh-intervals.ts","src/shared/i18n/text.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[0,90],"output":"M 135.8,70\n    A 65.8,65.8,0,\n    0,0,\n    70,4.2\n  L 70,22.4\n            A 47.6,47.6,0,\n            0,1,\n            117.6,70 Z"},
+    {"input":[1,180],"output":"M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    4.2,70\n  L 22.4,70\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z"},
+    {"input":[10,190],"output":"M 134.8004,58.5739\n    A 65.8,65.8,0,\n    0,0,\n    5.1996,81.4261\n  L 23.1232,78.2657\n            A 47.6,47.6,0,\n            0,1,\n            116.8768,61.7343 Z"},
+    {"input":[10,190.5],"output":"M 134.8004,58.5739\n    A 65.8,65.8,0,\n    1,0,\n    5.3018,81.9911\n  L 23.1971,78.6744\n            A 47.6,47.6,0,\n            1,1,\n            116.8768,61.7343 Z"},
+    {"input":[0,360],"output":"M 135.8,70\n    A 65.8,65.8,0,\n    1,0,\n    135.8,70.0011\n  L 117.6,70.0008\n            A 47.6,47.6,0,\n            1,1,\n            117.6,70 Z"},
+    {"input":[12.3456,13],"output":"M 134.2784,55.9314\n    A 65.8,65.8,0,\n    0,0,\n    134.1136,55.1982\n  L 116.38,59.2923\n            A 47.6,47.6,0,\n            0,1,\n            116.4993,59.8227 Z"},
+    {"input":[200,359],"output":"M 8.1682,92.5049\n    A 65.8,65.8,0,\n    0,0,\n    135.79,71.1484\n  L 117.5928,70.8307\n            A 47.6,47.6,0,\n            0,1,\n            25.2706,86.2802 Z"},
+    {"input":[0,359.9995],"output":"M 135.8,70\n    A 65.8,65.8,0,\n    1,0,\n    135.8,70.0011\n  L 117.6,70.0008\n            A 47.6,47.6,0,\n            1,1,\n            117.6,70 Z"}
+  ]
+}

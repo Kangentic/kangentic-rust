@@ -16,6 +16,11 @@ sources = [
     "src/renderer/components/settings/settings-tabs.ts",
     "src/renderer/components/settings/settings-target-project.ts",
     "src/renderer/components/settings/split-path-list.ts",
+    "src/renderer/components/stats/charts/ChartTooltip.tsx",
+    "src/renderer/components/stats/charts/KngBarChart.tsx",
+    "src/renderer/components/stats/charts/KngDonut.tsx",
+    "src/renderer/components/stats/charts/KngLineAreaChart.tsx",
+    "src/renderer/components/stats/charts/KngSparkline.tsx",
 ]
 
 [lints]
@@ -24,6 +29,7 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -37,8 +43,26 @@ kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Document",
+    "DomRect",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "Node",
+    "PointerEvent",
+]
 
 [dev-dependencies]
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 proptest.workspace = true

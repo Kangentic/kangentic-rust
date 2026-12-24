@@ -1,0 +1,19 @@
+{
+  "sources": ["src/renderer/components/settings/mcp-tool-manifest.ts","src/renderer/components/settings/saved-item-copy-name.ts","src/renderer/components/settings/settings-registry.ts","src/renderer/components/settings/settings-search.tsx","src/renderer/components/settings/settings-tabs.ts","src/renderer/components/settings/settings-target-project.ts","src/renderer/components/settings/split-path-list.ts","src/renderer/i18n/translate.ts","src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/git/refresh-intervals.ts","src/shared/i18n/text.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[54.9,75.966,18,114.034,true],"output":"M54.9,79.966A 4,4,0,0,1,58.9,75.966L 68.9,75.966A 4,4,0,0,1,\n        72.9,79.966L 72.9,190L 54.9,190Z"},
+    {"input":[54.9,75.966,18,114.034,false],"output":"M 54.9,75.966 h 18 v 114.034 h -18 Z"},
+    {"input":[10,20,6,50,true],"output":"M10,23A 3,3,0,0,1,13,20L 13,20A 3,3,0,0,1,\n        16,23L 16,70L 10,70Z"},
+    {"input":[10,20,6,50,false],"output":"M 10,20 h 6 v 50 h -6 Z"},
+    {"input":[10,20,28,3,true],"output":"M10,21.5A 1.5,1.5,0,0,1,11.5,20L 36.5,20A 1.5,1.5,0,0,1,\n        38,21.5L 38,23L 10,23Z"},
+    {"input":[10,20,28,3,false],"output":"M 10,20 h 28 v 3 h -28 Z"},
+    {"input":[10.123456,20.98765,28.33333,0.5,true],"output":"M10.1235,21.2377A 0.25,0.25,0,0,1,10.3735,20.9877L 38.2068,20.9877A 0.25,0.25,0,0,1,\n        38.4568,21.2377L 38.4568,21.4877L 10.1235,21.4877Z"},
+    {"input":[10.123456,20.98765,28.33333,0.5,false],"output":"M 10.1235,20.9877 h 28.3333 v 0.5 h -28.3333 Z"},
+    {"input":[1,2,3,0.00001,true],"output":"M 1,2 h 3 v 0 h -3 Z"},
+    {"input":[1,2,3,0.00001,false],"output":"M 1,2 h 3 v 0 h -3 Z"},
+    {"input":[0,0,8,4,true],"output":"M0,2A 2,2,0,0,1,2,0L 6,0A 2,2,0,0,1,\n        8,2L 8,4L 0,4Z"},
+    {"input":[0,0,8,4,false],"output":"M 0,0 h 8 v 4 h -8 Z"},
+    {"input":[5,5,0.4,90,true],"output":"M5,5.2A 0.2,0.2,0,0,1,5.2,5L 5.2,5A 0.2,0.2,0,0,1,\n        5.4,5.2L 5.4,95L 5,95Z"},
+    {"input":[5,5,0.4,90,false],"output":"M 5,5 h 0.4 v 90 h -0.4 Z"}
+  ]
+}
