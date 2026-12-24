@@ -1,3 +1,4 @@
+import { promises as disk } from 'node:fs';
 import * as connections from '../../../../src/main/pty/process-tag/local-connections';
 import type { SocketRow } from '../../../../src/main/pty/process-tag/local-connections';
 import * as census from '../../../../src/main/pty/process-tag/memory-census';
@@ -14,7 +15,7 @@ import agentLabels from './inputs/agent-labels.json';
 import directories from './inputs/directories.json';
 import plans from './inputs/plans.json';
 import subtrees from './inputs/subtrees.json';
-import { MAIN_PID, OTHER_TASK, STRANGER, TASK, TASKS, later, randomConnections, randomProcesses, seeds } from './processes';
+import { MAIN_PID, OTHER_TASK, PROJECT, STRANGER, TASK, TASKS, later, randomConnections, randomProcesses, seeds } from './processes';
 import { numbers, pick } from './random';
 
 type PlanInput = {
@@ -86,6 +87,19 @@ const chainPlan = (length: number, last: Partial<ScannedProcess>): [PlanInput] =
   return [{ processes, tasks: TASKS, mainPid: MAIN_PID, liveRootPids: [], connections: { pairs: [], listeningPids: [] } }];
 };
 
+/** Above main: what counts as its parent, where the walk up ends, and how far it goes. */
+const above = (processes: Array<Partial<ScannedProcess> & { pid: number; ppid: number }>, liveRootPids: number[] = []): [PlanInput] => [{
+  processes: processes.map((scanned) => ({ startKey: `s${scanned.pid}`, startedAtMs: null, tagValue: scanned.pid === MAIN_PID ? null : TASK, workingDirectory: PROJECT, ...scanned })),
+  tasks: TASKS, mainPid: MAIN_PID, liveRootPids, connections: { pairs: [], listeningPids: [] },
+}];
+const abovePlans = [
+  above([{ pid: MAIN_PID, ppid: 900, startedAtMs: 100 }, { pid: 900, ppid: 1, startedAtMs: 200 }]),
+  above([{ pid: MAIN_PID, ppid: 900, startedAtMs: 200 }, { pid: 900, ppid: 1, startedAtMs: 100 }]),
+  above([{ pid: MAIN_PID, ppid: 900 }, { pid: 900, ppid: 800 }, { pid: 800, ppid: 1 }], [900]),
+  above([{ pid: MAIN_PID, ppid: 900 }, { pid: 900, ppid: 800 }, { pid: 800, ppid: 1 }]),
+  above([{ pid: MAIN_PID, ppid: 3001 }, ...Array.from({ length: 70 }, (_, index) => ({ pid: 3001 + index, ppid: 3002 + index }))]),
+];
+
 function sumCensus(input: { processes: ScannedProcess[]; electronPids: number[]; liveRoots: CensusLiveRoot[]; labels: Record<number, string>; agentProcessNames: string[] }): unknown {
   const summed = census.sumCensus(input.processes, { electronPids: new Set(input.electronPids), liveRoots: input.liveRoots });
   const labels = new Map(Object.entries(input.labels).map(([pid, text]) => [Number(pid), text]));
@@ -106,6 +120,17 @@ const randomCensuses = seeds(90, 40_000).map((next): [Parameters<typeof sumCensu
     agentProcessNames: ['claude', 'Codex'],
   }];
 });
+
+/** Two terminals of one task, and what was started before and after the newer one. */
+const twoRoots = ([[1100, 1200], [1200, 1100]]).map((pids): [Parameters<typeof sumCensus>[0]] => [{
+  processes: [[MAIN_PID, 1, 50], [1100, MAIN_PID, 100], [1200, MAIN_PID, 600], [2001, 1, 550], [2002, 1, 650], [2003, 1, 90]].map(([pid, ppid, startedAtMs]) => ({
+    pid, ppid, startKey: `s${pid}`, startedAtMs, tagValue: pid === MAIN_PID ? null : TASK, commitBytes: 1_000_000 + pid,
+  })),
+  electronPids: [MAIN_PID],
+  liveRoots: pids.map((pid) => ({ pid, taskId: TASK })),
+  labels: {},
+  agentProcessNames: [],
+}]);
 
 const isFileIn = (files: string[]) => async (candidate: string) => {
   if (candidate === 'denied.js') throw new Error('denied');
@@ -213,6 +238,8 @@ const FILE_QUESTIONS: Array<[string | null, string]> = [
   ['\\\\host\\share\\work', 'app.js'], ['\\\\?\\UNC\\host\\share\\work', 'app.js'], ['\\\\.\\UNC\\host\\share\\work', 'app.js'], [null, '//?/UNC/host/share/app.js'], [null, '//./unc/host/share/app.js'],
   ['/work', 'app.js'], ['/work/', './scripts/../app.js'], ['/work/deep', '../app.js'], ['/work', '../../../work/app.js'], ['/work', 'missing.js'], ['/work', '.'], [null, '/work/app.js'], [null, '/work'], [null, 'app.js'], ['', 'app.js'],
   ['C:\\work', 'app.js'], ['C:\\work\\deep', '..\\app.js'], ['C:\\work', 'deep/../app.js'], [null, 'C:/work/app.js'], [null, 'C:\\work\\app.js'], ['C:\\', 'work\\app.js'],
+  // A drive with no slash after it means the folder that is open there.
+  ['C:\\work', 'C:app.js'], ['C:\\work\\deep', 'c:..\\app.js'], ['C:\\work', 'C:missing.js'],
 ];
 
 const environments: Array<[Record<string, string>, string, { wslShell: boolean; inheritedWslEnv?: string }]> = [
@@ -224,7 +251,29 @@ const environments: Array<[Record<string, string>, string, { wslShell: boolean; 
   [{ WSLENV: 'X/p', A: '1' }, TASK, { wslShell: true, inheritedWslEnv: 'USERPROFILE/p' }],
 ];
 
+/** The folders of a task when some of them are links, by where each one leads. */
+async function resolveLinked(project: string, worktree: string | null, home: string, links: Record<string, string>): Promise<unknown> {
+  const { realpath } = disk;
+  Object.assign(disk, { realpath: async (path: string) => links[path] ?? path });
+  try {
+    return await resolveTaskDirectories(project, worktree, home);
+  } finally {
+    Object.assign(disk, { realpath });
+  }
+}
+const linked: Array<[string, string | null, string, Record<string, string>]> = [
+  ['/link', null, '/home/dev', { '/link': '/repo' }],
+  ['/link', '/link/w', '/home/dev', { '/link': '/repo', '/link/w': '/repo/w' }],
+  ['/link', '/repo', '/home/dev', { '/link': '/repo' }],
+  // To the home folder, and a home folder that is a link itself.
+  ['/link', '/repo', '/home/dev', { '/link': '/home/dev' }],
+  ['/data/dev', '/home/dev', '/home/dev', { '/home/dev': '/data/dev' }],
+  ['/data/dev/project', '/home/dev/project', '/home/dev', { '/home/dev': '/data/dev', '/home/dev/project': '/data/dev/project' }],
+  ['/link', null, '/home/dev', { '/link': '/' }],
+];
+
 const onPlatform = (platform: string) => ({
+  [`resolve-linked-directories-${platform}`]: { platform, files: {}, call: resolveLinked, inputs: linked },
   [`is-usable-reap-root-${platform}`]: { platform, call: isUsableReapRoot, inputs: ROOTS },
   [`is-file-from-${platform}`]: {
     platform,
@@ -250,6 +299,7 @@ export default {
       ...(plans as unknown as PlanInput[]).map((input): [PlanInput] => [input]),
       ...randomPlans,
       chainPlan(63, { role: 'visible-app' }), chainPlan(64, { role: 'visible-app' }), chainPlan(65, { role: 'visible-app' }), chainPlan(66, { role: 'visible-app' }), chainPlan(67, { workingDirectory: '/' }),
+      ...abovePlans,
     ],
   },
   'subtree-of': {
@@ -269,8 +319,8 @@ export default {
     inputs: seeds(20, 700).map((next) => [randomProcesses(next), TASK]),
   },
   'task-tree-probe': {
-    call: (processes: ScannedProcess[], protectedPids: number[], read: LocalConnectionRead) => {
-      const input = { processes, mainPid: MAIN_PID, liveRootPids: [], caseInsensitivePaths: false };
+    call: (processes: ScannedProcess[], protectedPids: number[], read: LocalConnectionRead, caseInsensitivePaths = false) => {
+      const input = { processes, mainPid: MAIN_PID, liveRootPids: [], caseInsensitivePaths };
       const running = probe.runningInTaskFolders(input, new Set(protectedPids), TASK, new Map<string, ReapTaskScope>(TASKS as never).get(TASK)!);
       const query = probe.treeConnectionQueryOf(input, new Set(protectedPids), TASK);
       return {
@@ -282,9 +332,15 @@ export default {
         connected: probe.hasOutsideClient(read, query.treePids),
       };
     },
-    inputs: seeds(50, 900).map((next) => { const processes = randomProcesses(next); return [processes, [MAIN_PID, 1100, pick(next, [2001, 2002, 2003])], randomConnections(next, processes)]; }),
+    inputs: [
+      ...seeds(50, 900).map((next) => { const processes = randomProcesses(next); return [processes, [MAIN_PID, 1100, pick(next, [2001, 2002, 2003])], randomConnections(next, processes)]; }),
+      ...[true, false].map((caseInsensitivePaths) => [
+        [PROJECT, PROJECT.toUpperCase()].map((workingDirectory, index): ScannedProcess => ({ pid: 2001 + index, ppid: 1, startKey: `s${index}`, startedAtMs: null, tagValue: TASK, workingDirectory })),
+        [MAIN_PID], { pairs: [], listeningPids: [] }, caseInsensitivePaths,
+      ]),
+    ],
   },
-  'sum-census': { call: sumCensus, inputs: randomCensuses },
+  'sum-census': { call: sumCensus, inputs: [...randomCensuses, ...twoRoots] },
   'label-is-agent': {
     call: census.labelIsAgent,
     inputs: [...agentLabels, ['node (claude) x', ['claude']], [' (claude)', ['claude']], ['x (claude.exe)', ['claude']], ['x (a) (Claude)', ['claude']], ['claude.exe', ['claude']], ['x (', ['']], ['', ['']]],

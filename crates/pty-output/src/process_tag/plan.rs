@@ -16,7 +16,7 @@ use super::scan::{LocalConnectionRead, ProcessIdentity, ProcessRole, ScannedProc
 /// Windows keeps the lowest pids for itself, and pid 1 is the first process elsewhere.
 const LOWEST_KILLABLE_PID: u32 = 4;
 /// The first process of macOS, which takes in a process whose parent ended.
-const LAUNCHD_PID: u32 = 1;
+pub(super) const LAUNCHD_PID: u32 = 1;
 const MAX_TREE_DEPTH: usize = 64;
 
 /// Where a task's own processes work.
@@ -174,7 +174,7 @@ fn has_identity(scanned: &ScannedProcess) -> bool {
     !scanned.start_key.is_empty()
 }
 
-type ByPid<'a> = HashMap<u32, &'a ScannedProcess>;
+pub(super) type ByPid<'a> = HashMap<u32, &'a ScannedProcess>;
 
 /// Who started whom.
 struct Children<'a>(HashMap<u32, Vec<&'a ScannedProcess>>);
@@ -235,7 +235,7 @@ impl<'a> Children<'a> {
     }
 }
 
-fn index_by_pid(processes: &[ScannedProcess]) -> ByPid<'_> {
+pub(super) fn index_by_pid(processes: &[ScannedProcess]) -> ByPid<'_> {
     processes.iter().map(|scanned| (scanned.pid, scanned)).collect()
 }
 

@@ -1,6 +1,7 @@
 //! Puts the callers in line.
 
 use std::collections::HashSet;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
@@ -29,8 +30,36 @@ struct PendingBatch {
 #[derive(Debug, Default)]
 struct Line {
     running: bool,
-    /// By whether it stops anything: a request that only asks never joins one that kills.
+    /// By whether it stops anything. A request that only asks never joins one that kills.
     pending: IndexMap<bool, PendingBatch>,
+}
+
+impl Line {
+    fn add(&mut self, request: TaggedReapRequest) -> Receiver<TaggedReapResult> {
+        let (sender, answer) = channel();
+        let waiter = Waiter {
+            task_ids: request.tasks.iter().map(|task| task.task_id.clone()).collect(),
+            answer: sender,
+        };
+        if let Some(batch) = self.pending.get_mut(&request.stop) {
+            batch.request.tasks.extend(request.tasks);
+            batch.waiters.push(waiter);
+        } else {
+            let batch = PendingBatch {
+                waiters: vec![waiter],
+                request,
+            };
+            self.pending.insert(batch.request.stop, batch);
+        }
+        answer
+    }
+}
+
+/// Numbers for the stops, because a lock alone does not let its callers in by the order they came.
+#[derive(Debug, Default)]
+struct StopLine {
+    next_number: u64,
+    served_number: u64,
 }
 
 /// Runs one reap at a time. Requests that come in meanwhile are done together afterwards.
@@ -43,19 +72,20 @@ pub struct TaggedReaper<Reader, Around> {
     surroundings: Around,
     line: Mutex<Line>,
     batch_done: Condvar,
-    stop_line: Mutex<()>,
+    stop_line: Mutex<StopLine>,
+    stop_done: Condvar,
 }
 
-/// Lets the next batch start, also when this one panicked.
-struct Turn<'a> {
-    line: &'a Mutex<Line>,
-    batch_done: &'a Condvar,
+/// Lets the next stop start, also when this one panicked.
+struct StopTurn<'a> {
+    line: &'a Mutex<StopLine>,
+    done: &'a Condvar,
 }
 
-impl Drop for Turn<'_> {
+impl Drop for StopTurn<'_> {
     fn drop(&mut self) {
-        lock(self.line).running = false;
-        self.batch_done.notify_all();
+        lock(self.line).served_number += 1;
+        self.done.notify_all();
     }
 }
 
@@ -72,17 +102,19 @@ impl<Reader: ProcessReader, Around: Surroundings> TaggedReaper<Reader, Around> {
             line: Mutex::default(),
             batch_done: Condvar::new(),
             stop_line: Mutex::default(),
+            stop_done: Condvar::new(),
         }
     }
 
     /// Reaps, alone or with the others in line. The answer has only the caller's own tasks in it.
     pub fn request(&self, request: TaggedReapRequest) -> TaggedReapResult {
-        let answer = self.line_up(request);
+        // Held from here to the start of the batch, so nobody joins the first batch of an idle reaper.
         let mut line = lock(&self.line);
+        let answer = line.add(request);
         loop {
             match answer.try_recv() {
                 Ok(result) => return result,
-                Err(TryRecvError::Disconnected) => return never_answered(),
+                Err(TryRecvError::Disconnected) => return ended_early(),
                 Err(TryRecvError::Empty) => {}
             }
             if !line.running
@@ -92,41 +124,23 @@ impl<Reader: ProcessReader, Around: Surroundings> TaggedReaper<Reader, Around> {
                 drop(line);
                 self.run(batch);
                 line = lock(&self.line);
+                line.running = false;
+                self.batch_done.notify_all();
                 continue;
             }
             line = self.batch_done.wait(line).unwrap_or_else(PoisonError::into_inner);
         }
     }
 
-    fn line_up(&self, request: TaggedReapRequest) -> Receiver<TaggedReapResult> {
-        let (sender, answer) = channel();
-        let waiter = Waiter {
-            task_ids: request.tasks.iter().map(|task| task.task_id.clone()).collect(),
-            answer: sender,
-        };
-        let mut line = lock(&self.line);
-        if let Some(batch) = line.pending.get_mut(&request.stop) {
-            batch.request.tasks.extend(request.tasks);
-            batch.waiters.push(waiter);
-        } else {
-            let batch = PendingBatch {
-                waiters: vec![waiter],
-                request,
-            };
-            line.pending.insert(batch.request.stop, batch);
-        }
-        answer
-    }
-
+    /// The batch can be another caller's. A panic in it must not end this thread, or its own batch would
+    /// stay in line and stop processes whenever the next request comes.
     fn run(&self, batch: PendingBatch) {
-        // Goes after the batch, whose waiters read a lost answer once they wake.
-        let _turn = Turn {
-            line: &self.line,
-            batch_done: &self.batch_done,
-        };
         let PendingBatch { request, waiters } = batch;
-        self.announce(ReapQueue::Reap);
-        let result = reap_tagged_once(&request, &self.reader, &self.surroundings);
+        let reap = || {
+            self.announce(ReapQueue::Reap);
+            reap_tagged_once(&request, &self.reader, &self.surroundings)
+        };
+        let result = catch_unwind(AssertUnwindSafe(reap)).unwrap_or_else(|_| ended_early());
         for waiter in waiters {
             let own_entries = result.entries.iter();
             let own_entries = own_entries.filter(|entry| waiter.task_ids.contains(&entry.task_id));
@@ -141,9 +155,22 @@ impl<Reader: ProcessReader, Around: Surroundings> TaggedReaper<Reader, Around> {
 
     /// Stops one process the user picked, after the stops ahead of it.
     pub fn stop(&self, request: &StopProcessRequest) -> StopProcessResult {
-        let _turn = lock(&self.stop_line);
+        let _turn = self.wait_for_stop_turn();
         self.announce(ReapQueue::Stop);
         stop_process_tree(request, &self.reader, &self.surroundings)
+    }
+
+    fn wait_for_stop_turn(&self) -> StopTurn<'_> {
+        let mut line = lock(&self.stop_line);
+        let number = line.next_number;
+        line.next_number += 1;
+        while line.served_number != number {
+            line = self.stop_done.wait(line).unwrap_or_else(PoisonError::into_inner);
+        }
+        StopTurn {
+            line: &self.stop_line,
+            done: &self.stop_done,
+        }
     }
 
     /// Whether each process still runs. `None` when nothing proves it either way.
@@ -167,8 +194,8 @@ impl<Reader: ProcessReader, Around: Surroundings> TaggedReaper<Reader, Around> {
     }
 }
 
-/// The batch ended without an answer, which only a panic does.
-fn never_answered() -> TaggedReapResult {
+/// The answer of a batch that panicked.
+fn ended_early() -> TaggedReapResult {
     TaggedReapResult {
         failure_reason: Some("the reap ended early".to_owned()),
         failure_code: Some(ReapFailureCode::ReapError),

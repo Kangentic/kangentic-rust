@@ -11,19 +11,23 @@ fn error_of(error: io::Error) -> ProcError {
     match error.raw_os_error() {
         Some(libc::ENOENT) => ProcError::Missing,
         Some(libc::ESRCH) => ProcError::Ended,
+        Some(libc::EACCES) => ProcError::Other("EACCES: permission denied".to_owned()),
+        Some(libc::EPERM) => ProcError::Other("EPERM: operation not permitted".to_owned()),
         _ => ProcError::Other(error.to_string()),
     }
 }
 
 impl ProcFiles for SystemProc {
     fn list(&self, folder: &str) -> Result<Vec<String>, ProcError> {
-        std::fs::read_dir(format!("/proc/{folder}"))
+        let mut names = std::fs::read_dir(format!("/proc/{folder}"))
             .and_then(|entries| {
                 entries
                     .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
-                    .collect()
+                    .collect::<io::Result<Vec<String>>>()
             })
-            .map_err(error_of)
+            .map_err(error_of)?;
+        names.sort_unstable();
+        Ok(names)
     }
 
     fn read(&self, file: &str) -> Result<Vec<u8>, ProcError> {

@@ -294,6 +294,46 @@ fn stops_run_one_at_a_time() {
     assert_eq!(log.starts, [ReapQueue::Stop, ReapQueue::Stop]);
 }
 
+#[test]
+fn stops_run_in_the_order_they_were_asked_for() {
+    let pids = 2001..=2006;
+    let everybody = pids.clone().map(|pid| tagged(pid, TASK, PROJECT)).collect();
+    let (computer, gate) = computer(vec![everybody]);
+    let reaper = &TaggedReaper::new(&computer, &computer);
+    thread::scope(|scope| {
+        for pid in pids.clone() {
+            scope.spawn(move || reaper.stop(&stop_request(pid)));
+            if pid == 2001 {
+                gate.waiting.recv().unwrap();
+            }
+            thread::sleep(A_MOMENT);
+        }
+        gate.release.send(()).unwrap();
+    });
+    let kills = &computer.log.lock().unwrap().kills;
+    let asked: Vec<&String> = kills.iter().filter(|kill| kill.ends_with("Graceful")).collect();
+    let expected: Vec<String> = pids.map(|pid| format!("{pid}:Graceful")).collect();
+    assert_eq!(asked, expected.iter().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_stop_does_not_wait_for_a_reap() {
+    let (computer, gate) = computer(vec![vec![
+        tagged(2001, TASK, PROJECT),
+        tagged(3001, OTHER_TASK, OTHER_PROJECT),
+    ]]);
+    let reaper = &TaggedReaper::new(&computer, &computer);
+    let (sender, stopped) = channel();
+    thread::scope(|scope| {
+        scope.spawn(|| reaper.request(reap_request(TASK, PROJECT, true)));
+        gate.waiting.recv().unwrap();
+        scope.spawn(move || sender.send(reaper.stop(&stop_request(3001))));
+        let stopped = stopped.recv_timeout(Duration::from_secs(10));
+        gate.release.send(()).unwrap();
+        assert!(stopped.is_ok());
+    });
+}
+
 /// The original turns every failure into an answer. A panic is Rust's own, and no caller may hang on it.
 #[test]
 fn a_reap_that_panics_leaves_nobody_waiting() {
@@ -308,7 +348,10 @@ fn a_reap_that_panics_leaves_nobody_waiting() {
         let second = scope.spawn(request);
         thread::sleep(A_MOMENT);
         gate.release.send(()).unwrap();
-        assert!(first.join().is_err());
+        assert_eq!(
+            first.join().unwrap().failure_code,
+            Some(ReapFailureCode::ReapError)
+        );
         assert_eq!(second.join().unwrap().killed_pids, [2001]);
     });
     assert!(
@@ -317,6 +360,36 @@ fn a_reap_that_panics_leaves_nobody_waiting() {
             .failure_code
             .is_none()
     );
+}
+
+/// Whoever wakes first runs the first batch in line, also when it is another caller's.
+#[test]
+fn a_batch_that_panics_leaves_the_other_batches_to_their_callers() {
+    let (mut computer, gate) = computer(vec![vec![
+        tagged(2001, TASK, PROJECT),
+        tagged(3001, OTHER_TASK, OTHER_PROJECT),
+    ]]);
+    // The first reap looks three times. The next look is that of the batch that came in first.
+    computer.panics_on_scan = Some(3);
+    let reaper = &TaggedReaper::new(&computer, &computer);
+    thread::scope(|scope| {
+        let first = scope.spawn(|| reaper.request(reap_request(TASK, PROJECT, true)));
+        gate.waiting.recv().unwrap();
+        let asking = scope.spawn(|| reaper.request(reap_request(TASK, PROJECT, false)));
+        thread::sleep(A_MOMENT);
+        let killing = scope.spawn(|| reaper.request(reap_request(OTHER_TASK, OTHER_PROJECT, true)));
+        thread::sleep(A_MOMENT);
+        gate.release.send(()).unwrap();
+        assert_eq!(first.join().unwrap().killed_pids, [2001]);
+        let asked = asking.join().unwrap();
+        assert_eq!(asked.failure_code, Some(ReapFailureCode::ReapError));
+        assert_eq!(killing.join().unwrap().killed_pids, [3001]);
+    });
+    let kills = || computer.log.lock().unwrap().kills.len();
+    let before = kills();
+    let later = reaper.request(reap_request(TASK, PROJECT, false));
+    assert_eq!(entries(&later), [format!("{TASK}:2001:kept")]);
+    assert_eq!(kills(), before);
 }
 
 #[test]

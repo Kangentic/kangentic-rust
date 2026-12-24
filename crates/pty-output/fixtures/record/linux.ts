@@ -121,6 +121,25 @@ function randomProc(next: Next): Proc {
   return proc;
 }
 
+/** One tagged process for each library that draws windows, and one with none. */
+const windowed: Proc = Object.assign({}, ...['libX11.so.6', 'libxcb.so.1', 'libwayland-client.so.0', 'libgtk-3.so.0', 'libgtk-4.so.1', 'libQt5Gui.so.5', 'libQt6Gui.so.6', 'libxcb-shm.so.0', 'libgtk-5.so'].map((library, index) => {
+  const pid = 11 + index;
+  return {
+    [`${pid}/stat`]: stat(pid, 'node', 'S', 1, 500 + pid),
+    [`${pid}/status`]: `Name:\tnode\nUid:\t${OWN_USER}\t0\t0\t0\n`,
+    [`${pid}/environ`]: environ([`KANGENTIC_TASK_ID=${TASK}`]),
+    [`${pid}/cwd`]: { link: '/home/dev/project' },
+    [`${pid}/exe`]: { link: '/usr/bin/node' },
+    [`${pid}/maps`]: `7f00 r-xp 00000000 08:01 1 /usr/lib/${library}\n`,
+  };
+}));
+
+/** A program and its child hold the same sockets, on both sides. */
+const shared: Proc = {
+  'net/tcp': [HEADER, tcpLine(0, ANY, 5000, ANY, 0, '0A', 1), tcpLine(1, LOOPBACK, 5000, LOOPBACK, 52000, '01', 2), tcpLine(2, LOOPBACK, 52000, LOOPBACK, 5000, '01', 3), ''].join('\n'),
+  ...Object.fromEntries([[11, 1], [11, 2], [12, 1], [12, 2], [13, 3], [15, 3]].map(([pid, inode]) => [`${pid}/fd/${inode}`, { link: `socket:[${inode}]` }])),
+};
+
 const asProcess = (pid: number, startKey = String(500 + pid)): ScannedProcess => ({
   pid, ppid: 1, startKey, startedAtMs: null, tagValue: TASK, workingDirectory: pid % 7 === 0 ? null : '/home/dev/project',
 });
@@ -161,15 +180,19 @@ export default {
   'linux-scan': {
     platform: 'linux', files,
     call: (proc: Proc) => onProc(proc, async (reader) => shownScan(await reader.scan())),
-    inputs: [...seeds(60, 100_000).map((next) => [randomProc(next)]), [{ '': { error: 'EACCES' } }], [{ self: { link: '1' } }]],
+    inputs: [...seeds(60, 100_000).map((next) => [randomProc(next)]), [{ '': { error: 'EACCES' } }], [{ self: { link: '1' } }], [windowed]],
   },
   'linux-connections': {
     platform: 'linux', files,
     call: (proc: Proc, listeners: ScannedProcess[], clients: ScannedProcess[]) => onProc(proc, (reader) => reader.connections(listeners, clients).catch(failedStep)),
-    inputs: seeds(70, 200_000).map((next) => {
-      const pids = PIDS.filter(() => next(3) > 0);
-      return [randomProc(next), pids.filter(() => next(2) === 0).map((pid) => asProcess(pid)), PIDS.filter(() => next(5) > 0).map((pid) => asProcess(pid))];
-    }),
+    inputs: [
+      ...seeds(70, 200_000).map((next) => {
+        const pids = PIDS.filter(() => next(3) > 0);
+        return [randomProc(next), pids.filter(() => next(2) === 0).map((pid) => asProcess(pid)), PIDS.filter(() => next(5) > 0).map((pid) => asProcess(pid))];
+      }),
+      [shared, [asProcess(11), asProcess(12)], [asProcess(13), asProcess(15)]],
+      [shared, [asProcess(12)], [asProcess(13)]],
+    ],
   },
   'linux-single': {
     platform: 'linux', files,

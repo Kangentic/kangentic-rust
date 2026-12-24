@@ -6,7 +6,7 @@ import censuses from './inputs/censuses.json';
 import probes from './inputs/probes.json';
 import reaps from './inputs/reaps.json';
 import stops from './inputs/stops.json';
-import { MAIN_PID, OTHER_TASK, TASK, TASKS, later, randomConnections, randomProcesses, seeds } from './processes';
+import { MAIN_PID, OTHER_TASK, PROJECT, TASK, TASKS, WORKTREE, later, randomConnections, randomProcesses, seeds } from './processes';
 import { pick } from './random';
 
 type Failure = { failed: string; code?: string | null; cause?: string | null };
@@ -24,6 +24,10 @@ type Script<Request> = {
   notReady?: string;
   liveRoots?: CensusLiveRoot[];
   liveRootPids?: number[];
+  /** What runs in a terminal at each scan, for one that opens or ends during a reap. */
+  liveRootsByScan?: CensusLiveRoot[][];
+  /** Only the census asks for it. `win32` when it is left out. */
+  platform?: string;
   caseInsensitivePaths?: boolean;
 };
 
@@ -48,6 +52,10 @@ async function play<Request, Answer>(
   let scans = 0;
   let reads = 0;
   const roots = script.liveRoots ?? (script.liveRootPids ?? []).map((pid) => ({ pid, taskId: null }));
+  const rootsNow = () => {
+    const byScan = script.liveRootsByScan;
+    return byScan ? byScan[Math.min(Math.max(scans, 1), byScan.length) - 1] : roots;
+  };
   const deps: reap.TaggedReaperDeps = {
     reader: {
       async ready() {
@@ -75,9 +83,9 @@ async function play<Request, Answer>(
         return answerOf(script.connections ?? [], reads - 1, { pairs: [], listeningPids: [] });
       },
     },
-    liveRootPids: () => roots.map((root) => root.pid),
-    liveRoots: () => roots,
-    platform: 'win32',
+    liveRootPids: () => rootsNow().map((root) => root.pid),
+    liveRoots: () => rootsNow(),
+    platform: (script.platform ?? 'win32') as NodeJS.Platform,
     wait: async (milliseconds) => { calls.push(`wait ${milliseconds}`); },
     caseInsensitivePaths: script.caseInsensitivePaths ?? false,
     homeDirectory: HOME,
@@ -108,6 +116,31 @@ function randomScript<Request>(next: Next, request: Request, commit = false): Sc
     refused: everybody.filter(() => next(12) === 0).map((scanned) => `${scanned.pid}:${pick(next, ['graceful', 'force'])}`),
     liveRoots: [{ pid: 1100, taskId: TASK }, { pid: 1200, taskId: null }],
   };
+}
+
+const running = (pid: number, ppid: number, fields: Partial<ScannedProcess> = {}): ScannedProcess =>
+  ({ pid, ppid, startKey: `s${pid}`, startedAtMs: null, tagValue: TASK, workingDirectory: PROJECT, ...fields });
+const main = running(MAIN_PID, 1, { tagValue: null });
+const scanOf = (...processes: ScannedProcess[]): ProcessScan => ({ processes: [main, ...processes], unreadableCount: 0 });
+
+/** The folders of the processes and of the task differ in their capitals only. */
+const inCapitals = [running(2001, 1, { workingDirectory: PROJECT.toUpperCase() }), running(2002, 1, { workingDirectory: `${WORKTREE.toUpperCase()}/web` }), running(2003, 1)];
+const capitals = <Request>(request: Request): Script<Request> => ({ request, scans: [scanOf(...inCapitals), scanOf(...inCapitals), scanOf()] });
+
+/** A terminal opens between the first scan and the second, and another one ends. */
+const opened = [running(2001, 777), running(1300, 777, { startKey: 'new' }), running(1301, 1300, { startKey: 'new' })];
+const terminalOpens = (liveRootsByScan: CensusLiveRoot[][]): Script<reap.TaggedReapRequest> => ({
+  request: { tasks, mainPid: MAIN_PID, stop: true },
+  scans: [scanOf(running(2001, 777), running(1100, 777)), scanOf(...opened, running(1100, 777)), scanOf(...opened, running(1100, 777))],
+  liveRootsByScan,
+});
+const terminal = (pid: number): CensusLiveRoot => ({ pid, taskId: TASK });
+
+/** What outlives the reap has this many parents between it and what was reported. */
+function deepSurvivor(parents: number, isReported: boolean): Script<reap.TaggedReapRequest> {
+  const all = Array.from({ length: parents + 1 }, (_, index) => running(2001 + index, index === 0 ? 1 : 2000 + index));
+  const first = isReported ? all : [running(9001, 1)];
+  return { request: { tasks, mainPid: MAIN_PID, stop: true }, scans: [scanOf(...first), scanOf(...all), scanOf(all[parents])] };
 }
 
 /** The original's tests measure memory in parts of a byte. Windows does not. */
@@ -147,7 +180,17 @@ export default {
       ...seeds(140, 60_000).map((next) => randomScript(next, { tasks, mainPid: MAIN_PID, stop: next(6) > 0 })),
       ...refusedFolders.map((request) => randomScript(seeds(1, 3)[0], request)),
       { ...randomScript(seeds(1, 5)[0], { ...oneTask, stop: true }), notReady: 'the library did not load' },
+      capitals({ ...oneTask, stop: true }),
+      terminalOpens([[terminal(1100)], [terminal(1100), terminal(1300)]]),
+      terminalOpens([[terminal(1100)]]),
+      terminalOpens([[terminal(1100)], [terminal(1300)]]),
+      ...[62, 63, 64, 65].flatMap((parents) => [deepSurvivor(parents, true), deepSurvivor(parents, false)]),
     ].map((script) => [script]),
+  },
+  'reap-tagged-once-win32': {
+    platform: 'win32',
+    call: (script: Script<reap.TaggedReapRequest>) => play(reap.reapTaggedOnce, script),
+    inputs: [[{ ...capitals({ ...oneTask, stop: true }), caseInsensitivePaths: true }]],
   },
   'stop-process-tree': {
     platform: 'linux',
@@ -169,7 +212,13 @@ export default {
       ...seeds(50, 80_000).map((next) => randomScript(next, { tasks, mainPid: MAIN_PID, readConnections: next(4) > 0 })),
       { ...randomScript(seeds(1, 5)[0], { ...oneTask, readConnections: true }), notReady: 'the library did not load' },
       randomScript(seeds(1, 5)[0], { ...oneTask, tasks: [], readConnections: true }),
+      capitals({ ...oneTask, readConnections: true }),
     ].map((script) => [script]),
+  },
+  'probe-task-trees-win32': {
+    platform: 'win32',
+    call: (script: Script<reap.TaskProbeRequest>) => play(reap.probeTaskTrees, script),
+    inputs: [[{ ...capitals({ ...oneTask, readConnections: true }), caseInsensitivePaths: true }]],
   },
   'census-host-memory': {
     platform: 'linux',
@@ -182,6 +231,12 @@ export default {
       ...(censuses as unknown as Array<Script<HostMemoryCensusRequest>>).map(wholeBytes),
       ...seeds(25, 90_000).map((next) => randomScript(next, { electronPids: [MAIN_PID], agentProcessNames: ['claude'] }, true)),
       { ...randomScript(seeds(1, 5)[0], { electronPids: [], agentProcessNames: [] }), notReady: 'the library did not load' },
+      // Its own process, and a system it does not measure.
+      ...['win32', 'linux'].map((platform): Script<HostMemoryCensusRequest> => ({
+        request: { electronPids: [MAIN_PID], agentProcessNames: ['claude'] },
+        scans: [scanOf({ ...running(5, 1, { tagValue: null }), commitBytes: 7_000_000 }, { ...running(2001, 1), commitBytes: 3_000_000 })],
+        platform,
+      })),
     ].map((script) => [script]),
   },
   'leftover-log-line': {

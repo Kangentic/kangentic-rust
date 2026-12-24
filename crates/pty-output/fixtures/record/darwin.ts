@@ -135,6 +135,20 @@ const socket = (kind: number, ipv4: boolean, state: number, local: number[], rem
 const LOOPBACK6 = [...new Array<number>(15).fill(0), 1];
 const bytes = <Rest extends unknown[], Answer>(call: (record: Buffer, ...rest: Rest) => Answer) => (record: number[], ...rest: Rest) => call(Buffer.from(record), ...rest);
 
+const APPLE_NAMES = [
+  'ptr_munge', 'main_stack', 'executable_file', 'dyld_file', 'executable_cdhash', 'executable_boothash', 'th_port', 'security_config', 'ptrauth_disabled',
+  'executable_path', 'stack_guard', 'malloc_entropy', 'arm64e_abi', 'has_sec_transition', 'dyld_flags', 'subsystem_root_path', 'vm_force_4k_pages', 'pfz',
+];
+/** The first process of all, as if it were the user's and had the tag. */
+const ownFirstProcess: Mac = {
+  pids: [1, 501],
+  rows: { 1: { pid: 1, ppid: 0, uid: OWN_USER, startKey: key(1) }, 501: { pid: 501, ppid: 1, uid: OWN_USER, startKey: key(501) } },
+  folders: { 1: '/Users/dev/project', 501: '/Users/dev/project' },
+  arguments: Object.fromEntries([1, 501].map((pid) => [pid, argumentsRecord('/bin/zsh', ['-zsh'], [`KANGENTIC_TASK_ID=${TASK}`])])),
+  sockets: {},
+  windows: [{ ok: true, output: '' }],
+};
+
 const records = [
   ...PROGRAMS.flatMap(([program, argv]) => [
     argumentsRecord(program, argv, ['PATH=/usr/bin', `KANGENTIC_TASK_ID=${TASK}`]),
@@ -146,6 +160,11 @@ const records = [
   argumentsRecord('', ['x'], ['KANGENTIC_TASK_ID=x']),
   argumentsRecord('/bin/sh', ['sh'], ['HOME=/'], false, -1),
   argumentsRecord('/bin/sh', ['sh'], ['HOME=/'], false, 1000),
+  // An argument that looks like one of the kernel's strings, and one that looks like the tag.
+  argumentsRecord('/bin/sh', ['sh', 'pfz=1'], [`KANGENTIC_TASK_ID=${TASK}`]),
+  argumentsRecord('/usr/bin/env', ['env', `KANGENTIC_TASK_ID=${TASK}`, 'node'], ['HOME=/Users/dev']),
+  // Every name of a string of the kernel's, each as the first one there.
+  ...APPLE_NAMES.map((name) => argumentsRecord('/bin/sh', ['sh'], ['HOME=/Users/dev', `${name}=1`, 'KANGENTIC_TASK_ID=after'])),
   [], [1, 0], [1, 0, 0, 0], [1, 0, 0, 0, 0], [1, 0, 0, 0, 47], [1, 0, 0, 0, 47, 0], [1, 0, 0, 0, 47, 0, 97],
 ];
 
@@ -186,7 +205,7 @@ export default {
   'darwin-scan': {
     platform: 'darwin', files,
     call: (mac: Mac) => onMac(mac, async (reader) => shownScan(await reader.scan())),
-    inputs: seeds(80, 400_000).map((next) => [randomMac(next)]),
+    inputs: [...seeds(80, 400_000).map((next) => [randomMac(next)]), [ownFirstProcess]],
   },
   'darwin-connections': {
     platform: 'darwin', files,

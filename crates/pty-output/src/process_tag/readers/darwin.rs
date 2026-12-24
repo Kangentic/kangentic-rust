@@ -13,6 +13,7 @@ use crate::process_tag::connections::{
 };
 use crate::process_tag::label::{is_file_from, label_process};
 use crate::process_tag::paths::{Files, Platform};
+use crate::process_tag::plan::LAUNCHD_PID;
 use crate::process_tag::scan::{
     KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessRole, ProcessScan, ReaderError,
     ScanOptions, ScanStep, ScannedProcess, ToolRunner, seeds_and_descendants,
@@ -23,7 +24,6 @@ use crate::text::pattern;
 const LSAPPINFO: &str = "/usr/bin/lsappinfo";
 const LSAPPINFO_TIMEOUT_MS: u64 = 5000;
 const LSAPPINFO_RETRY_TIMEOUT_MS: u64 = 2000;
-const LAUNCHD_PID: u32 = 1;
 
 pub(super) const BSD_INFO_BYTES: usize = 136;
 pub(super) const SHORT_BSD_INFO_BYTES: usize = 64;

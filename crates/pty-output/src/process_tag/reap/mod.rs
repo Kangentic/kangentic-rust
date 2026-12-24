@@ -29,6 +29,7 @@ pub use stop::{StopProcessRequest, StopProcessResult, stop_process_tree};
 
 use super::census::CensusLiveRoot;
 use super::directories::is_usable_reap_root;
+use super::label::UNNAMED_LABEL;
 use super::paths::Platform;
 use super::plan::{KeptBasis, ReapTaskScope};
 use super::scan::{
@@ -41,9 +42,6 @@ use super::tag::is_valid_task_tag;
 pub const REAP_GRACE_MS: u64 = 1000;
 /// How long after the forced stop the last look comes.
 pub const SURVIVOR_CHECK_MS: u64 = 500;
-
-/// What a process is called when its reader could not name it.
-const UNNAMED_LABEL: &str = "process";
 
 /// A task whose leftovers are looked for, and where.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

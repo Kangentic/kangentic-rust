@@ -148,7 +148,7 @@ impl WindowsApi for SystemWindows {
     }
 
     fn close(&self, handle: Handle) {
-        // SAFETY: the caller got the handle from `open_process`, and gives it back once.
+        // SAFETY: Windows looks the number up, and refuses one that is no open handle.
         unsafe { CloseHandle(raw(handle)) }.ok();
     }
 
@@ -281,7 +281,8 @@ impl WindowsApi for SystemWindows {
     }
 
     fn tcp_table(&self, family: AddressFamily, table: &mut [u8], size: &mut u32) -> u32 {
-        // SAFETY: `size` holds the size of `table`, and Windows writes no more than that.
+        *size = (*size).min(length_of(table));
+        // SAFETY: `size` is at most the size of `table`, and Windows writes no more than that.
         unsafe {
             GetExtendedTcpTable(
                 Some(table.as_mut_ptr().cast()),
@@ -297,7 +298,7 @@ impl WindowsApi for SystemWindows {
 
 impl Terminator for SystemTerminator {
     fn terminate(&self, process: Handle) -> bool {
-        // SAFETY: the caller holds the process open with the right to end it.
+        // SAFETY: Windows looks the number up, and refuses one that is no open handle with this right.
         unsafe { TerminateProcess(raw(process), 1) }.is_ok()
     }
 }

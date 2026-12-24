@@ -1,4 +1,4 @@
-//! Where a new terminal's shell ends and the agent it started begins: the clear the shell writes in
+//! Where a new terminal's shell ends and the agent it started begins, which is the clear the shell writes in
 //! between.
 
 use std::borrow::Cow;

@@ -112,7 +112,8 @@ fn leaves_out_the_alternate_screen() {
 fn starts_a_cut_text_where_the_original_does() {
     each_case("find-safe-start", |case| {
         let text: String = case.argument(0);
-        let rest: Vec<u16> = text[find_safe_start(&text)..].encode_utf16().take(80).collect();
-        case.assert_returns(&String::from_utf16_lossy(&rest));
+        let rest: Vec<u16> = text[find_safe_start(&text)..].encode_utf16().collect();
+        let start = String::from_utf16_lossy(&rest[..rest.len().min(80)]);
+        case.assert_returns(&json!([rest.len(), start]));
     });
 }

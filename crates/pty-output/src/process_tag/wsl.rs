@@ -1,10 +1,10 @@
 //! Stops what a finished task left running inside WSL, where Windows sees no process of it.
 //!
-//! A script does it in the distro: it finds the tagged processes in the task's folders, asks them to exit,
+//! A script does it in the distro. It finds the tagged processes in the task's folders, asks them to exit,
 //! waits a second and forces the rest.
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_shared_domain::js::{is_space, trim};
+use kangentic_shared_domain::js::{is_digits, is_space, length, trim};
 use serde::{Deserialize, Serialize};
 
 use super::tag::{TASK_PROCESS_TAG_ENV, WslShellSpec, is_valid_task_tag};
@@ -76,8 +76,8 @@ pub fn build_wsl_reap_invocation<'a>(
         arguments.extend([task_id.to_owned(), directories.len().to_string()]);
         arguments.extend(directories.into_iter().map(str::to_owned));
     }
-    let script = SCRIPT.trim_end().replace("\r\n", "\n");
-    Some((script.replace("{tag}", TASK_PROCESS_TAG_ENV), arguments))
+    let script = SCRIPT.trim_end().replace("{tag}", TASK_PROCESS_TAG_ENV);
+    Some((script, arguments))
 }
 
 fn is_reapable(task: &WslReapTask) -> bool {
@@ -91,7 +91,7 @@ pub fn batch_wsl_reap_tasks<'a>(
     budget: usize,
 ) -> Vec<Vec<&'a WslReapTask>> {
     // Each argument gets a space and two quotes.
-    let length_of = |argument: &str| argument.encode_utf16().count() + 3;
+    let length_of = |argument: &str| length(argument) + 3;
     let mut batches: Vec<Vec<&WslReapTask>> = Vec::new();
     let mut batch_length = 0;
     for task in tasks {
@@ -159,7 +159,7 @@ pub fn parse_default_distro(output: &str) -> Option<String> {
 
 /// Reaps the tasks in one distro, if it runs. It never starts one, because one that is off runs nothing.
 ///
-/// `keep_task` is asked again before each script: a task that was started again meanwhile is left alone.
+/// `keep_task` is asked again before each script, so a task that was started again meanwhile is left alone.
 pub fn reap_tagged_processes_in_wsl(
     spec: &WslShellSpec,
     tasks: &[WslReapTask],
@@ -215,11 +215,10 @@ fn reap(
         let started_at = wsl.now_ms();
         let output = run(&arguments, budget_ms)?;
         budget_ms -= wsl.now_ms() - started_at;
-        let digits = |token: &&str| token.bytes().all(|byte| byte.is_ascii_digit());
         killed.extend(
             output
                 .split(is_space)
-                .filter(digits)
+                .filter(|token| is_digits(token))
                 .filter_map(|token| token.parse::<u32>().ok()),
         );
     }

@@ -48,7 +48,7 @@ pub fn top_of_running<'a>(running: &[&'a ScannedProcess]) -> Vec<&'a ScannedProc
         .collect()
 }
 
-/// A task's whole tree, by tag alone: a stack's own dashboard can work outside the task's folders, and must
+/// A task's whole tree, by tag alone. A stack's own dashboard can work outside the task's folders, and must
 /// not read as its client.
 #[derive(Debug, Clone, Default)]
 pub struct TaskTree<'a> {

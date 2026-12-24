@@ -24,9 +24,9 @@ use crate::process_tag::scan::{
 };
 
 /// What a process is opened for. The names are Windows' own.
-pub const PROCESS_TERMINATE: u32 = 0x0001;
-pub const PROCESS_VM_READ: u32 = 0x0010;
-pub const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+const PROCESS_TERMINATE: u32 = 0x0001;
+const PROCESS_VM_READ: u32 = 0x0010;
+const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
 
 /// The highest pid of the system's own processes, which cannot be opened.
 const LAST_SYSTEM_PID: u32 = 4;

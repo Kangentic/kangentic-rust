@@ -45,9 +45,19 @@ impl Platform {
     }
 
     /// `path.resolve(folder, relative)`, for a `folder` that is absolute.
+    ///
+    /// `C:app.js` is a file in the folder that is open on drive C. Node asks the system which one that is
+    /// when `folder` is on another drive. Here it is that drive's top folder.
     #[must_use]
     pub fn resolve(self, folder: &str, relative: &str) -> String {
-        let (root, rest) = self.split_root(folder);
+        let (mut root, mut rest) = self.split_root(folder);
+        let (drive, relative) = self.split_root(relative);
+        if !drive.is_empty() {
+            if !drive.eq_ignore_ascii_case(&root) {
+                rest = "";
+            }
+            root = drive;
+        }
         let mut segments: Vec<&str> = Vec::new();
         for segment in [rest, relative]
             .into_iter()
@@ -100,21 +110,42 @@ pub trait Files {
     fn is_file(&self, path: &str) -> bool;
 }
 
+/// Rust gives the `\\?\` form of a real path on Windows, and Node takes that prefix off.
+fn without_verbatim_prefix(path: &str) -> String {
+    match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).to_owned(),
+    }
+}
+
 /// This computer's disk.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemFiles;
 
 impl Files for SystemFiles {
     fn real_path(&self, path: &str) -> Option<String> {
-        let real = std::fs::canonicalize(path).ok()?.to_str()?.to_owned();
-        // Rust gives the `\\?\` form on Windows, and Node takes that prefix off.
-        Some(match real.strip_prefix(r"\\?\UNC\") {
-            Some(share) => format!(r"\\{share}"),
-            None => real.strip_prefix(r"\\?\").unwrap_or(&real).to_owned(),
-        })
+        let real = std::fs::canonicalize(path).ok()?;
+        Some(without_verbatim_prefix(real.to_str()?))
     }
 
     fn is_file(&self, path: &str) -> bool {
         std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_verbatim_prefix;
+
+    #[test]
+    fn writes_a_real_path_as_node_does() {
+        for (real, expected) in [
+            (r"\\?\C:\repo", r"C:\repo"),
+            (r"\\?\UNC\server\share\repo", r"\\server\share\repo"),
+            (r"\\server\share", r"\\server\share"),
+            ("/home/dev", "/home/dev"),
+        ] {
+            assert_eq!(without_verbatim_prefix(real), expected);
+        }
     }
 }

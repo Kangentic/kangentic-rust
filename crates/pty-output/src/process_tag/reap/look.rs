@@ -139,5 +139,5 @@ fn census(
     let electron_pids: HashSet<u32> = request.electron_pids.iter().copied().chain([own_pid]).collect();
     let summed = sum_census(&scan.processes, &electron_pids, &surroundings.live_roots());
     let labels = describe(reader, &summed.label_targets());
-    Ok(summed.named(&labels, &request.agent_process_names, UNNAMED_LABEL))
+    Ok(summed.named(&labels, &request.agent_process_names))
 }

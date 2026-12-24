@@ -12,6 +12,9 @@ use regex::Regex;
 use super::paths::{Files, Platform};
 use crate::text::pattern;
 
+/// What a process is called when its reader could not name it.
+pub(super) const UNNAMED_LABEL: &str = "process";
+
 static INTERPRETER: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"^(?i-u:node|nodejs|bun|deno|python(?:\d+(?:\.\d+)*)?|pythonw|py|ruby|perl|php)$")
 });

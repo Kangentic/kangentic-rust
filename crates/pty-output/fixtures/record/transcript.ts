@@ -108,6 +108,9 @@ export default {
     call: filterAltScreenContent,
     inputs: screenTexts.flatMap((text) => [[text, false], [text, true]]),
   },
-  'find-safe-start': { call: (text: string) => text.slice(findSafeStartIndex(text)).slice(0, 80), inputs: cutTexts.map((text) => [text]) },
+  'find-safe-start': {
+    call: (text: string) => { const rest = text.slice(findSafeStartIndex(text)); return [rest.length, rest.slice(0, 80)]; },
+    inputs: cutTexts.map((text) => [text]),
+  },
   'transcript-writer': { call: drive, inputs: [...written, ...Array.from({ length: 40 }, (_, seed) => random(seed + 1))].map((events) => [events]) },
 };

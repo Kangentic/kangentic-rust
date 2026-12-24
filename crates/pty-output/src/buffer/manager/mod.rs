@@ -135,7 +135,7 @@ pub struct CarryoverGeometry {
 }
 
 /// How a session starts.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionStart {
     /// The ring of the session it takes over, or an empty text.
     pub previous_scrollback: String,
@@ -144,6 +144,18 @@ pub struct SessionStart {
     pub rows: usize,
     /// A Command Terminal, where the shell itself is what the user wants to see.
     pub is_transient: bool,
+}
+
+impl Default for SessionStart {
+    fn default() -> Self {
+        Self {
+            previous_scrollback: String::new(),
+            previous_geometry: None,
+            columns: 0,
+            rows: DEFAULT_HEADLESS_ROWS,
+            is_transient: false,
+        }
+    }
 }
 
 /// What the original calls the dimension state.

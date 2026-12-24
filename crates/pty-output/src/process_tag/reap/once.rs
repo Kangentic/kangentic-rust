@@ -12,8 +12,8 @@ use super::{
     scan, scopes_of,
 };
 use crate::process_tag::plan::{
-    EarlierPass, KeptBecause, ProcessTable, ReapPlan, ReapPlanInput, ReapTaskScope, connection_query_of,
-    is_inside_directory, plan_reap,
+    ByPid, EarlierPass, KeptBecause, ProcessTable, ReapPlan, ReapPlanInput, ReapTaskScope,
+    connection_query_of, index_by_pid, is_inside_directory, plan_reap,
 };
 use crate::process_tag::scan::{
     KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ScanOptions, ScannedProcess,
@@ -91,12 +91,6 @@ pub fn reap_tagged_once(
             ..TaggedReapResult::default()
         },
     }
-}
-
-type ByPid<'a> = HashMap<u32, &'a ScannedProcess>;
-
-fn by_pid(processes: &[ScannedProcess]) -> ByPid<'_> {
-    processes.iter().map(|scanned| (scanned.pid, scanned)).collect()
 }
 
 /// The process, its parent, and so on up, as far as a survivor is followed.
@@ -318,7 +312,7 @@ impl<'a, Reader: ProcessReader, Around: Surroundings> Reap<'a, Reader, Around> {
 
     /// Names everything the report mentions, in one question, while it still runs.
     fn labels_of(&self, plan: &ReapPlan<'_>, processes: &[ScannedProcess]) -> HashMap<u32, String> {
-        let by_pid = by_pid(processes);
+        let by_pid = index_by_pid(processes);
         let roots = plan.roots.iter().map(|root| root.process);
         let kept = plan.kept.iter().map(|kept| kept.process);
         let evidence_pids = plan.kept.iter().filter_map(|kept| kept.because.evidence_pid);
@@ -366,7 +360,7 @@ impl<'a> Survivors<'a> {
         let reported = identities_of(first.roots.iter().map(|root| root.process));
         let reported_and_running = first.roots.iter().filter(|root| is_running(root.process));
         let mut failed_roots: HashSet<u32> = reported_and_running.map(|root| root.process.pid).collect();
-        let second_by_pid = by_pid(second_processes);
+        let second_by_pid = index_by_pid(second_processes);
         let second_roots = second.roots.iter().map(|root| (root.process.pid, root.task_id));
         let task_by_root: HashMap<u32, &str> = second_roots.collect();
         let mut orphans = Vec::new();

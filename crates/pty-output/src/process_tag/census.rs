@@ -5,7 +5,8 @@ use std::collections::{HashMap, HashSet};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use super::plan::subtree_of;
+use super::label::UNNAMED_LABEL;
+use super::plan::{ByPid, index_by_pid, subtree_of};
 use super::scan::{CommitRead, ScannedProcess};
 
 /// How many of a task's largest processes are named.
@@ -131,7 +132,7 @@ pub struct UnnamedCensus<'a> {
     tagged: Vec<TaggedCandidates<'a>>,
 }
 
-fn is_parent_link_broken(scanned: &ScannedProcess, by_pid: &HashMap<u32, &ScannedProcess>) -> bool {
+fn is_parent_link_broken(scanned: &ScannedProcess, by_pid: &ByPid<'_>) -> bool {
     let Some(parent) = by_pid.get(&scanned.parent_pid) else {
         return true;
     };
@@ -148,8 +149,7 @@ pub fn sum_census<'a>(
     electron_pids: &HashSet<u32>,
     live_roots: &[CensusLiveRoot],
 ) -> UnnamedCensus<'a> {
-    let by_pid: HashMap<u32, &ScannedProcess> =
-        processes.iter().map(|scanned| (scanned.pid, scanned)).collect();
+    let by_pid = index_by_pid(processes);
     let mut under_live_pty = HashSet::new();
     let mut live_tasks = HashSet::new();
     let mut newest_root_start: HashMap<&str, i64> = HashMap::new();
@@ -270,12 +270,7 @@ impl<'a> UnnamedCensus<'a> {
 
     /// Counts the labels, and names the largest processes. Every other label stays here.
     #[must_use]
-    pub fn named(
-        self,
-        labels: &HashMap<u32, String>,
-        agent_process_names: &[String],
-        unnamed_label: &str,
-    ) -> HostMemoryCensus {
+    pub fn named(self, labels: &HashMap<u32, String>, agent_process_names: &[String]) -> HostMemoryCensus {
         let label_of = |candidate: &Candidate| labels.get(&candidate.process.pid);
         let tagged = self.tagged.into_iter().map(|task| {
             let mut sum = task.sum;
@@ -307,7 +302,7 @@ impl<'a> UnnamedCensus<'a> {
             }
             let named = task.largest.iter().map(|candidate| CensusDetail {
                 label: label_of(candidate)
-                    .map_or(unnamed_label, String::as_str)
+                    .map_or(UNNAMED_LABEL, String::as_str)
                     .to_owned(),
                 bytes: candidate.bytes,
                 predates_session: candidate.predates_session,

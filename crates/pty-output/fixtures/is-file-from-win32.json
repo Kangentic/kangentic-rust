@@ -26,6 +26,9 @@
     {"input":["C:\\work","deep/../app.js"],"files":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""},"output":true,"filesAfter":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""}},
     {"input":[null,"C:/work/app.js"],"files":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""},"output":true,"filesAfter":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""}},
     {"input":[null,"C:\\work\\app.js"],"files":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""},"output":true,"filesAfter":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""}},
-    {"input":["C:\\","work\\app.js"],"files":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""},"output":true,"filesAfter":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""}}
+    {"input":["C:\\","work\\app.js"],"files":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""},"output":true,"filesAfter":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""}},
+    {"input":["C:\\work","C:app.js"],"files":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""},"output":true,"filesAfter":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""}},
+    {"input":["C:\\work\\deep","c:..\\app.js"],"files":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""},"output":false,"filesAfter":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""}},
+    {"input":["C:\\work","C:missing.js"],"files":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""},"output":false,"filesAfter":{"//host/share/app.js":"","//host/share/work/app.js":"","/work/app.js":"","C:/work/app.js":""}}
   ]
 }

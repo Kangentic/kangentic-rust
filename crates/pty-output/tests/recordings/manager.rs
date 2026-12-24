@@ -26,6 +26,13 @@ const HISTORY_LINES: usize = 14;
 
 type Log = Arc<Mutex<Vec<Value>>>;
 
+/// `sum` in the recorder.
+fn sum(text: &str) -> u32 {
+    text.encode_utf16().fold(0, |total: u32, unit| {
+        total.wrapping_mul(31).wrapping_add(unit.into())
+    })
+}
+
 /// A screen that only counts what it read: 14 lines of history, and one line that says how often it was
 /// written to.
 struct CountingGrid {
@@ -384,6 +391,11 @@ impl Driver {
                 let [all, own] = [false, true].map(|own| short(self.manager.raw_scrollback(id, own)));
                 self.note(json!(["raw", all, own]));
             }
+            "sums" => {
+                let ring = sum(self.manager.raw_scrollback(id, false));
+                let replay = sum(&self.manager.replay_snapshot(id));
+                self.note(json!(["sums", ring, replay]));
+            }
             "seed" => {
                 let seed = self
                     .manager
@@ -459,6 +471,35 @@ fn does_what_the_original_does_with_every_event() {
             .collect();
         case.assert_returns(&steps);
     });
+}
+
+/// The screen's size is not in the recordings. `initSession` hands it on as it came.
+#[test]
+fn builds_the_screen_in_the_size_of_the_session() {
+    let log = Log::default();
+    let listener = Listener {
+        log: log.clone(),
+        traces: Vec::new(),
+        without_consumer: HashSet::new(),
+        drain_fails: false,
+        probe: None,
+        flush_timers: Vec::new(),
+    };
+    let sizes = log.clone();
+    let new_grid = move |size: GridSize| {
+        sizes.lock().unwrap().push(json!([size.columns, size.rows]));
+        CountingGrid::new(Log::default())
+    };
+    let mut manager = BufferManager::new(new_grid, 500, listener);
+    let start = |rows| SessionStart {
+        columns: 120,
+        rows,
+        ..SessionStart::default()
+    };
+    manager.init_session("a", start(41), START);
+    let rows = SessionStart::default().rows;
+    manager.init_session("b", start(rows), START);
+    assert_eq!(*log.lock().unwrap(), [json!([120, 41]), json!([120, 30])]);
 }
 
 const CLEAR: &str = "\x1b[2J";

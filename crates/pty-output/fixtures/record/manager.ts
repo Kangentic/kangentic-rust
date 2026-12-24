@@ -18,6 +18,13 @@ function short(text: string): unknown {
   return [text.length, characters.slice(0, 60).join(''), characters.slice(-60).join('')];
 }
 
+/** A long text as one number, so a difference in its middle shows as well. */
+function sum(text: string): number {
+  let total = 0;
+  for (let index = 0; index < text.length; index += 1) total = (Math.imul(total, 31) + text.charCodeAt(index)) >>> 0;
+  return total;
+}
+
 /**
  * A screen that only counts what it read, in place of the real one: 14 lines of history, and one line that
  * says how often it was written to. `manager.rs` has the same one.
@@ -118,6 +125,7 @@ async function drive(events: ManagerEvent[]): Promise<unknown[]> {
       else if (name === 'replay') log.push(['replay', short(await manager.getReplaySnapshot(id))]);
       else if (name === 'scrollback') log.push(['scrollback', short(manager.getScrollback(id))]);
       else if (name === 'raw') log.push(['raw', short(manager.getRawScrollback(id)), short(manager.getRawScrollback(id, true))]);
+      else if (name === 'sums') log.push(['sums', sum(manager.getRawScrollback(id)), sum(await manager.getReplaySnapshot(id))]);
       else if (name === 'seed') log.push(['seed', await manager.getSeedFrame(id, values[0] as number | undefined)]);
       else if (name === 'peek') log.push(['peek', manager.getOutputPeek(id, values[0] as number | undefined), manager.getScreenRows(id)]);
       else if (name === 'late') { mock.timers.tick(first as number); await rest(); }
@@ -228,6 +236,15 @@ for (const answer of answers) {
 }
 written.push([init('a'), ['resize', 'a', 90, 30], ['settle', 'a'], ['wait', 100], ['data', 'a', 'x'], ['replay', 'a']]);
 
+const added: ManagerEvent[][] = [
+  // Every mouse mode, on and off again.
+  [init('a'), ['data', 'a', '\x1b[?1002;1003;1015;1016h'], ['scrollback', 'a'], ['data', 'a', '\x1b[?1003;1015l'], ['scrollback', 'a']],
+  // A cut while a resize waits for its repaint, which moves the place the wait looks from.
+  [init('a'), ['data', 'a', CLEAR], ['repeat', 'a', 'x', 700_000], ['resize', 'a', 90, 30], ['settle', 'a'], ['repeat', 'a', 'y', 100_000], ['data', 'a', CLEAR], ['wait', 20], ['sums', 'a']],
+  // A ring whose middle is not the same everywhere, before and after a cut.
+  [init('a'), ...Array.from({ length: 30 }, (_, line): ManagerEvent[] => [['repeat', 'a', `${line} é \x1b[${line}m`, 4_000], ['sums', 'a']]).flat()],
+];
+
 const pieces = [
   'x', 'word ', 'é', '😀', '\r\n', CLEAR, CLEAR, '\x1b[3J', '\x1b[K', '\x1b[?1049h', '\x1b[?1049l', '\x1b[?2004h', '\x1b[?2004l', '\x1b[?2026h', '\x1b[?2026l',
   '\x1b[?1000;1006h', '\x1b[?1006', 'l', '\x1b', '[?47h', '[2J', '\x1b[!p', '\x1bc', '\x1b]0;t\x07', '\x1b[31m',
@@ -263,5 +280,5 @@ function random(seed: number): ManagerEvent[] {
 }
 
 export default {
-  'buffer-manager': { call: drive, inputs: [...written, ...Array.from({ length: 60 }, (_, seed) => random(seed + 1))].map((events) => [events]) },
+  'buffer-manager': { call: drive, inputs: [...written, ...Array.from({ length: 60 }, (_, seed) => random(seed + 1)), ...added].map((events) => [events]) },
 };

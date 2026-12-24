@@ -8,7 +8,8 @@
 //! the terminal compare them, so they count what JavaScript's `length` counts. A place *inside* a text that
 //! a caller cuts at is a byte index, because that is what Rust cuts at.
 //!
-//! **Nothing here reads a clock.** A function that needs the time takes it, in milliseconds since 1970.
+//! **No logic here reads a clock.** A function that needs the time takes it, in milliseconds since 1970. Only
+//! the real system calls read one, to limit how long a tool may run and how old a listing may be.
 
 pub mod buffer;
 pub mod process_tag;

@@ -17,6 +17,7 @@ use kangentic_pty_output::process_tag::directories::{is_usable_reap_root, resolv
 use kangentic_pty_output::process_tag::label::{
     is_file_from, label_process, program_name, script_name, split_windows_command_line,
 };
+use kangentic_pty_output::process_tag::paths::Files;
 use kangentic_pty_output::process_tag::plan::{
     EarlierPass, ProcessTable, ReapPlanInput, ReapTaskScope, connection_query_of, is_inside_directory,
     normalize_directory, plan_reap, protected_pids, safety_protected_pids, subtree_of,
@@ -177,7 +178,8 @@ fn finds_what_a_paused_task_runs() {
             main_pid: 1000,
             live_root_pids: &[],
         };
-        let running = running_in_task_folders(table, &protected, task_id, &scope, false);
+        let case_insensitive_paths = case.argument::<Option<bool>>(3).unwrap_or_default();
+        let running = running_in_task_folders(table, &protected, task_id, &scope, case_insensitive_paths);
         let tree = task_tree_of(table, &protected, task_id);
         case.assert_returns(&json!({
             "running": pids_of(running.iter().copied()),
@@ -208,7 +210,7 @@ fn adds_up_the_memory_as_the_original_does() {
         let census = sum_census(&processes, &recorded.electron_pids, &recorded.live_roots);
         case.assert_returns(&json!({
             "describes": pids_of(census.label_targets()),
-            "census": census.named(&recorded.labels, &recorded.agent_process_names, "process"),
+            "census": census.named(&recorded.labels, &recorded.agent_process_names),
         }));
     });
     each_case("label-is-agent", |case| {
@@ -331,6 +333,19 @@ fn reads_and_writes_the_tag_as_the_original_does() {
     });
 }
 
+/// Folders that are all there, and where the links among them lead.
+struct Links(HashMap<String, String>);
+
+impl Files for Links {
+    fn real_path(&self, path: &str) -> Option<String> {
+        Some(self.0.get(path).map_or(path, String::as_str).to_owned())
+    }
+
+    fn is_file(&self, _: &str) -> bool {
+        false
+    }
+}
+
 #[test]
 fn reads_paths_as_each_platform_does() {
     let text = |case: &Case, index: usize| case.argument::<Option<String>>(index);
@@ -356,6 +371,15 @@ fn reads_paths_as_each_platform_does() {
                 &case.argument::<String>(2),
                 platform,
                 &RecordedFiles(case.files()),
+            ));
+        });
+        each_case(&format!("resolve-linked-directories-{name}"), |case| {
+            case.assert_returns(&resolve_task_directories(
+                text(case, 0).as_deref(),
+                text(case, 1).as_deref(),
+                &case.argument::<String>(2),
+                platform,
+                &Links(case.argument(3)),
             ));
         });
     }

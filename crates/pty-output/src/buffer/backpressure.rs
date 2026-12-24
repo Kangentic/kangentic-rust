@@ -22,7 +22,7 @@ pub const RELEASED_HIGH_WATER: usize = 8 * BACKPRESSURE_HIGH_WATER;
 
 /// The programs a [`BackpressureController`] holds up, by session.
 pub trait PauseResume {
-    /// Stops reading the session's terminal. False when it has none, or when the pause failed: the
+    /// Stops reading the session's terminal. False when it has none, or when the pause failed. The
     /// session then does not count as paused, and the next output tries again.
     fn pause(&mut self, session_id: &str) -> bool;
 

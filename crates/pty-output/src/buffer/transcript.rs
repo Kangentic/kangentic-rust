@@ -1,6 +1,6 @@
 //! What each session printed, as plain text for its project's database.
 //!
-//! What a full-screen program draws on the alternate screen is left out: it repaints, and its text would be
+//! What a full-screen program draws on the alternate screen is left out. It repaints, and its text would be
 //! stored over and over.
 
 use std::collections::HashMap;

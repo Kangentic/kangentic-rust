@@ -5,7 +5,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::LazyLock;
 
 use indexmap::IndexSet;
-use kangentic_shared_domain::js::{is_space, trim};
+use kangentic_shared_domain::js::{is_digits, is_space, trim};
 use regex::Regex;
 
 use super::{Signals, has_task_tag};
@@ -34,14 +34,14 @@ static GUI_LIBRARY: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"/lib(?:X11\.so|xcb\.so|wayland-client\.so|gtk-[34]|Qt[56]Gui)"));
 static OWN_USER: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?m)^Uid:\s+([0-9]+)"));
 
-/// Why something under `/proc` could not be read.
+/// Why something under `/proc` could not be read, in Node's words.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProcError {
     /// `ENOENT`
-    #[error("no such file or directory")]
+    #[error("ENOENT: no such file or directory")]
     Missing,
     /// `ESRCH`: the process ended between the open and the read.
-    #[error("no such process")]
+    #[error("ESRCH: no such process")]
     Ended,
     #[error("{0}")]
     Other(String),
@@ -49,6 +49,9 @@ pub enum ProcError {
 
 /// `/proc`. Every path is relative to it.
 pub trait ProcFiles {
+    /// The names in a folder, sorted by their bytes as Node gives them. So 1000 comes before 999, and the
+    /// processes are scanned, stopped and reported in that order.
+    ///
     /// # Errors
     /// The folder could not be listed.
     fn list(&self, folder: &str) -> Result<Vec<String>, ProcError>;
@@ -99,7 +102,7 @@ pub fn parse_proc_stat(stat: &str) -> Option<ProcStat> {
     let mut after_name = stat.rsplit_once(')')?.1.chars();
     after_name.next();
     let fields = fields_of(after_name.as_str());
-    let start_ticks = fields.get(19).filter(|ticks| is_number(ticks))?;
+    let start_ticks = fields.get(19).filter(|ticks| is_digits(ticks))?;
     Some(ProcStat {
         state: (*fields.first()?).to_owned(),
         parent_pid: fields.get(1)?.parse().ok()?,
@@ -112,10 +115,6 @@ fn fields_of(line: &str) -> Vec<&str> {
         .split(is_space)
         .filter(|field| !field.is_empty())
         .collect()
-}
-
-fn is_number(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// An address as `/proc/net/tcp` writes it: 32 bits at a time, each in the computer's own byte order.
@@ -280,12 +279,16 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> LinuxReader<Proc, Signal, Di
         Ok(parse_proc_net_tcp(&text, self.little_endian))
     }
 
-    fn sockets(&self) -> Result<Vec<SocketRow>, ProcError> {
-        let mut rows = self.tcp_table("tcp")?;
+    fn sockets(&self) -> Result<Vec<SocketRow>, ReaderError> {
+        let failed = |name: &str, error: &ProcError| {
+            let message = format!("{error}, open '/proc/net/{name}'");
+            ReaderError::at(ScanStep::ConnectionList, None, message)
+        };
+        let mut rows = self.tcp_table("tcp").map_err(|error| failed("tcp", &error))?;
         match self.tcp_table("tcp6") {
             // A kernel without IPv6.
             Err(ProcError::Missing) => {}
-            table => rows.extend(table?),
+            table => rows.extend(table.map_err(|error| failed("tcp6", &error))?),
         }
         Ok(rows)
     }
@@ -302,7 +305,7 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> LinuxReader<Proc, Signal, Di
                 let socket = target
                     .strip_prefix("socket:[")
                     .and_then(|rest| rest.strip_suffix(']'));
-                if let Some(inode) = socket.filter(|inode| is_number(inode)) {
+                if let Some(inode) = socket.filter(|inode| is_digits(inode)) {
                     owners.by_inode.entry(inode.to_owned()).or_default().insert(pid);
                 }
             }
@@ -318,7 +321,7 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> ProcessReader for LinuxReade
         let entries = self.proc.list("").unwrap_or_default();
         let pids = entries
             .iter()
-            .filter(|entry| is_number(entry))
+            .filter(|entry| is_digits(entry))
             .filter_map(|entry| entry.parse().ok());
         for (scanned, is_hidden) in pids.filter_map(|pid| self.process(pid)) {
             scan.unreadable_count += u32::from(is_hidden);
@@ -364,9 +367,7 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> ProcessReader for LinuxReade
         listeners: &[&ScannedProcess],
         clients: &[&ScannedProcess],
     ) -> Result<LocalConnectionRead, ReaderError> {
-        let mut rows = self
-            .sockets()
-            .map_err(|error| ReaderError::at(ScanStep::ConnectionList, None, error.to_string()))?;
+        let mut rows = self.sockets()?;
         let listener_pids: Vec<u32> = listeners.iter().map(|scanned| scanned.pid).collect();
         let mut owners = SocketOwners::default();
         self.look_up_owners(&listener_pids, &mut owners);

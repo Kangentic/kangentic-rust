@@ -153,6 +153,10 @@ impl Surroundings for Computer {
     }
 
     fn live_roots(&self) -> Vec<CensusLiveRoot> {
+        if let Some(by_scan) = self.script["liveRootsByScan"].as_array() {
+            let scan = self.scans.get().clamp(1, by_scan.len());
+            return serde_json::from_value(by_scan[scan - 1].clone()).unwrap();
+        }
         if let Some(roots) = self.script.get("liveRoots") {
             return serde_json::from_value(roots.clone()).unwrap();
         }
@@ -184,11 +188,16 @@ fn play<Request: DeserializeOwned, Answer: Serialize>(
 
 #[test]
 fn reaps_as_the_original_does() {
-    each_case("reap-tagged-once", |case| {
-        play(case, Platform::Linux, |request, computer| {
-            reap_tagged_once(request, computer, computer)
+    for (fixture, platform) in [
+        ("reap-tagged-once", Platform::Linux),
+        ("reap-tagged-once-win32", Platform::Windows),
+    ] {
+        each_case(fixture, |case| {
+            play(case, platform, |request, computer| {
+                reap_tagged_once(request, computer, computer)
+            });
         });
-    });
+    }
 }
 
 #[test]
@@ -202,13 +211,23 @@ fn stops_one_process_as_the_original_does() {
 
 #[test]
 fn probes_and_measures_as_the_original_does() {
-    each_case("probe-task-trees", |case| {
-        play(case, Platform::Linux, |request, computer| {
-            probe_task_trees(request, computer, computer)
+    for (fixture, platform) in [
+        ("probe-task-trees", Platform::Linux),
+        ("probe-task-trees-win32", Platform::Windows),
+    ] {
+        each_case(fixture, |case| {
+            play(case, platform, |request, computer| {
+                probe_task_trees(request, computer, computer)
+            });
         });
-    });
+    }
     each_case("census-host-memory", |case| {
-        play(case, Platform::Windows, |request, computer| {
+        let platform = if case.argument::<Value>(0)["platform"] == "linux" {
+            Platform::Linux
+        } else {
+            Platform::Windows
+        };
+        play(case, platform, |request, computer| {
             census_host_memory(request, computer, computer)
         });
     });

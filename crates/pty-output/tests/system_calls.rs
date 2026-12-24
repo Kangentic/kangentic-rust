@@ -149,6 +149,7 @@ fn ends_a_tool_that_takes_too_long() {
 #[cfg(windows)]
 mod windows {
     use std::net::{TcpListener, TcpStream};
+    use std::process::Command;
 
     use kangentic_pty_output::process_tag::paths::SystemFiles;
     use kangentic_pty_output::process_tag::readers::system::SystemWindows;
@@ -167,9 +168,17 @@ mod windows {
         }
     }
 
-    // runs-here: it only looks at processes, and what would end one is a fake.
+    // runs-here: it only looks at processes, and what would end one is a fake. With no tag to find, it starts
+    // this test once more with one, and that run ends by itself.
     #[test]
     fn finds_this_program_with_its_tag_and_folder() {
+        if std::env::var_os(TASK_PROCESS_TAG_ENV).is_none() {
+            let mut tagged = Command::new(std::env::current_exe().unwrap());
+            tagged.args(["--exact", "windows::finds_this_program_with_its_tag_and_folder"]);
+            tagged.env(TASK_PROCESS_TAG_ENV, "7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7");
+            assert!(tagged.output().unwrap().status.success());
+            return;
+        }
         let reader = WindowsReader::new(SystemWindows, Harmless, SystemFiles);
         let scan = reader.scan(ScanOptions { read_commit: true }).unwrap();
         let own_pid = std::process::id();
@@ -221,13 +230,43 @@ mod windows {
         assert_eq!(owners(server_port, 0), own);
     }
 
+    // runs-here: it opens a connection of its own and gives Windows less room than it says.
+    #[test]
+    fn never_lets_a_table_pass_its_buffer() {
+        let _listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut table = [7; 8];
+        let mut size = 65_536;
+        let status = SystemWindows.tcp_table(AddressFamily::Ipv4, &mut table[..4], &mut size);
+        assert_ne!(status, 0);
+        assert!(size > 4);
+        assert_eq!(table[4..], [7; 4]);
+    }
+
+    // runs-here: it asks which windows are on the screen.
+    #[test]
+    fn lists_the_windows_of_a_desktop() {
+        let windows = SystemWindows.visible_windows();
+        assert!(windows.iter().all(|window| window.pid > 0));
+        let own_session = SystemWindows.session_of(SystemWindows.own_pid());
+        let has_desktop = SystemWindows.list_processes().iter().any(|process| {
+            process.image.eq_ignore_ascii_case("explorer.exe")
+                && SystemWindows.session_of(process.pid) == own_session
+        });
+        assert!(!has_desktop || windows.iter().any(|window| window.width > 0 && window.height > 0));
+    }
+
     // runs-here: it asks Windows for the long form of a path.
     #[test]
     fn keeps_a_long_path_and_refuses_a_missing_one() {
-        assert_eq!(
-            SystemWindows.long_path("C:\\PROGRA~3").as_deref(),
-            Some("C:\\ProgramData")
-        );
+        let folder = env!("CARGO_MANIFEST_DIR");
+        assert_eq!(SystemWindows.long_path(folder).as_deref(), Some(folder));
         assert_eq!(SystemWindows.long_path("C:\\NOSUCH~9\\x"), None);
+        // Not every disk keeps short names.
+        let short = "C:\\PROGRA~1";
+        if let Some(long) = SystemWindows.long_path(short) {
+            assert!(!long.contains('~'));
+            let real = |path: &str| std::fs::canonicalize(path).unwrap();
+            assert_eq!(real(&long), real(short));
+        }
     }
 }
