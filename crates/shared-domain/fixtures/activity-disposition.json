@@ -1,0 +1,9 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["idle"],"output":["idle",true,false]},
+    {"input":["permission"],"output":["idle",true,false]},
+    {"input":["thinking"],"output":["active",false,true]},
+    {"input":[{"$js":"undefined"}],"output":[{"$js":"undefined"},false,false]}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[null,null],"output":null},
+    {"input":[null,"slot-2"],"output":null},
+    {"input":[{"$js":"undefined"},null],"output":null},
+    {"input":[{"$js":"undefined"},"slot-2"],"output":null},
+    {"input":["",null],"output":null},
+    {"input":["","slot-2"],"output":null},
+    {"input":[" \n\t",null],"output":null},
+    {"input":[" \n\t","slot-2"],"output":null},
+    {"input":[" my \r\n  build ",null],"output":"my build"},
+    {"input":[" my \r\n  build ","slot-2"],"output":"my build"},
+    {"input":["Command Terminal",null],"output":null},
+    {"input":["Command Terminal","slot-2"],"output":"Command Terminal"},
+    {"input":["Command Terminal 2",null],"output":"Command Terminal 2"},
+    {"input":["Command Terminal 2","slot-2"],"output":null},
+    {"input":["Command  Terminal 2 ",null],"output":"Command Terminal 2"},
+    {"input":["Command  Terminal 2 ","slot-2"],"output":null},
+    {"input":["command terminal",null],"output":"command terminal"},
+    {"input":["command terminal","slot-2"],"output":"command terminal"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",null],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","slot-2"],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",null],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","slot-2"],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🚀",null],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🚀","slot-2"],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🚀y",null],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🚀"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🚀y","slot-2"],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🚀"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y",null],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y","slot-2"],"output":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀",null],"output":"🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"},
+    {"input":["🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀","slot-2"],"output":"🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"},
+    {"input":["a  b﻿cd",null],"output":"a b cd"},
+    {"input":["a  b﻿cd","slot-2"],"output":"a b cd"}
+  ]
+}

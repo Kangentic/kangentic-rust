@@ -1,0 +1,21 @@
+//! The rules several parts of the app share: `src/shared/` of the original, by domain.
+//!
+//! Each module is one folder there. The types these rules work on are in `kangentic_shared_types`, and
+//! are not exported again from here.
+//!
+//! - **A text the user reads** comes back as a `kangentic_i18n` message, or the function takes the
+//!   language. The original hands a translator in, and English is its default.
+//! - **[`js`]** holds what JavaScript does and Rust does not: `trim()`, lengths in UTF-16,
+//!   `JSON.stringify`, `localeCompare`. Use it in other crates too.
+//! - **No files, threads, processes or clock.** The screens use this crate, so it has to build for
+//!   `wasm32-unknown-unknown`. A function that needs the time takes it.
+
+mod text_enum;
+
+pub mod activity_engine;
+pub mod agent;
+pub mod browser;
+pub mod command_terminal;
+pub mod config;
+pub mod i18n;
+pub mod js;

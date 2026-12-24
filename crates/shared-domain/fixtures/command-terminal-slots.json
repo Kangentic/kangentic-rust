@@ -1,0 +1,21 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[null],"output":[null,false,"Command Terminal"]},
+    {"input":[{"$js":"undefined"}],"output":[null,false,"Command Terminal"]},
+    {"input":[""],"output":[null,false,"Command Terminal"]},
+    {"input":["slot-1"],"output":[1,true,"Command Terminal 1"]},
+    {"input":["slot-4"],"output":[4,true,"Command Terminal 4"]},
+    {"input":["slot-5"],"output":[5,false,"Command Terminal 5"]},
+    {"input":["slot-0"],"output":[0,false,"Command Terminal 0"]},
+    {"input":["slot-01"],"output":[1,false,"Command Terminal 1"]},
+    {"input":["slot-12"],"output":[12,false,"Command Terminal 12"]},
+    {"input":["slot-"],"output":[null,false,"Command Terminal"]},
+    {"input":["slot-a"],"output":[null,false,"Command Terminal"]},
+    {"input":["Slot-1"],"output":[null,false,"Command Terminal"]},
+    {"input":["slot-1 "],"output":[null,false,"Command Terminal"]},
+    {"input":["slot-٤"],"output":[null,false,"Command Terminal"]},
+    {"input":["slot-1\n"],"output":[null,false,"Command Terminal"]},
+    {"input":["slot-99999999999999999999"],"output":[100000000000000000000,false,"Command Terminal 100000000000000000000"]}
+  ]
+}

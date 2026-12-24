@@ -1,0 +1,51 @@
+[package]
+name = "kangentic-shared-domain"
+description = "The rules several parts of the app share: workflows, agents, conversations, git, sessions and terminals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/shared/activity-engine/activity-state.ts",
+    "src/shared/activity-engine/background-shell-hold.ts",
+    "src/shared/agent/agent-accounts.ts",
+    "src/shared/agent/agent-session-cap.ts",
+    "src/shared/agent/background-command-spec.ts",
+    "src/shared/agent/effort-levels.ts",
+    "src/shared/agent/model-id.ts",
+    "src/shared/browser/browser-crash.ts",
+    "src/shared/browser/browser-owner.ts",
+    "src/shared/browser/browser-pane-guest-shortcuts.ts",
+    "src/shared/browser/browser-partition.ts",
+    "src/shared/browser/external-url.ts",
+    "src/shared/browser/zoom-steps.ts",
+    "src/shared/command-terminal/command-terminal-name.ts",
+    "src/shared/command-terminal/command-terminal-rail.ts",
+    "src/shared/config/object-utils.ts",
+    "src/shared/i18n/english.ts",
+    "src/shared/i18n/locales.ts",
+    "src/shared/i18n/text.ts",
+]
+open = [
+    { name = "effectiveCombo", from = "src/shared/keybindings/keybindings.ts" },
+    { name = "keyStateMatchesCombo", from = "src/shared/keybindings/keyboard-combo-match.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+icu_collator = "2.4"
+indexmap.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true

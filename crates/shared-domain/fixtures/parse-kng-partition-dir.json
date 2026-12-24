@@ -1,0 +1,24 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[""],"output":[null,false,false]},
+    {"input":["kng-"],"output":[null,false,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301-3f2504e04f8911d39a0c0305e82c3301"],"output":[{"kind":"task","projectId":"3f2504e04f8911d39a0c0305e82c3301","taskId":"3f2504e04f8911d39a0c0305e82c3301"},true,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301-identity"],"output":[{"kind":"identity","projectId":"3f2504e04f8911d39a0c0305e82c3301"},true,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301-terminals"],"output":[{"kind":"terminals","projectId":"3f2504e04f8911d39a0c0305e82c3301"},true,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301"],"output":[null,false,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301-"],"output":[null,false,false]},
+    {"input":["kng-3F2504E04F8911D39A0C0305E82C3301-identity"],"output":[null,false,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301-3f2504e04f8911d39a0c0305e82c33010"],"output":[null,false,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301-3f2504e04f8911d39a0c0305e82c3301\n"],"output":[null,false,false]},
+    {"input":["kng-f2504e04f8911d39a0c0305e82c3301-identity"],"output":[null,false,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301-Identity"],"output":[null,false,false]},
+    {"input":["x-kng-3f2504e04f8911d39a0c0305e82c3301-identity"],"output":[null,false,false]},
+    {"input":["kngbrowser-0a1b2c3d"],"output":[null,false,true]},
+    {"input":["kngbrowser-0a1b2c3"],"output":[null,false,false]},
+    {"input":["kngbrowser-0A1B2C3D"],"output":[null,false,false]},
+    {"input":["kngbrowser-0a1b2c3d4"],"output":[null,false,false]},
+    {"input":["kng-3f2504e04f8911d39a0c0305e82c3301-gggggggggggggggggggggggggggggggg"],"output":[null,false,false]},
+    {"input":["kangentic-browser"],"output":[null,false,false]}
+  ]
+}

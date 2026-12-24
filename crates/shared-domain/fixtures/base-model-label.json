@@ -1,0 +1,24 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[null,"claude-opus-4-8"],"output":"Opus 4.8"},
+    {"input":["","claude-opus-4-8"],"output":"Opus 4.8"},
+    {"input":["  ","claude-opus-4-8"],"output":"Opus 4.8"},
+    {"input":["Opus 4.8","claude-opus-4-8"],"output":"Opus 4.8"},
+    {"input":["Opus 4.8 (1M context)","claude-opus-4-8"],"output":"Opus 4.8"},
+    {"input":["Opus 4.8 ( 1.5 m )","claude-opus-4-8"],"output":"Opus 4.8"},
+    {"input":["Opus (200K)  ","claude-opus-4-8"],"output":"Opus"},
+    {"input":["(1M)","claude-opus-4-8"],"output":"Opus 4.8"},
+    {"input":["Opus (1Mb)","claude-opus-4-8"],"output":"Opus (1Mb)"},
+    {"input":["Opus (1M_x)","claude-opus-4-8"],"output":"Opus (1M_x)"},
+    {"input":["Opus (1M-é) ","claude-opus-4-8"],"output":"Opus"},
+    {"input":["Opus (1M) (200k)","claude-opus-4-8"],"output":"Opus (1M)"},
+    {"input":["Opus (1M) x","claude-opus-4-8"],"output":"Opus (1M) x"},
+    {"input":["Opus (1M)﻿","claude-opus-4-8"],"output":"Opus"},
+    {"input":["Opus (٤M)","claude-opus-4-8"],"output":"Opus (٤M)"},
+    {"input":["Opus (1.M)","claude-opus-4-8"],"output":"Opus (1.M)"},
+    {"input":["Opus (x)","claude-opus-4-8"],"output":"Opus (x)"},
+    {"input":[null,"123456"],"output":"123456"},
+    {"input":["",""],"output":""}
+  ]
+}

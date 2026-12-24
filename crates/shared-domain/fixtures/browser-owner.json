@@ -1,0 +1,21 @@
+{
+  "sources": ["src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[""],"output":{"kind":"task","isDesignAgent":false,"designAgent":null,"isCommandTerminal":false,"commandTerminal":null}},
+    {"input":["a1b2c3d4-0000-4000-8000-000000000001"],"output":{"kind":"task","isDesignAgent":false,"designAgent":null,"isCommandTerminal":false,"commandTerminal":null}},
+    {"input":["design-agent::"],"output":{"kind":"design-agent","isDesignAgent":true,"designAgent":null,"isCommandTerminal":false,"commandTerminal":null}},
+    {"input":["design-agent::a1b2c3d4-0000-4000-8000-000000000001"],"output":{"kind":"design-agent","isDesignAgent":true,"designAgent":"a1b2c3d4-0000-4000-8000-000000000001","isCommandTerminal":false,"commandTerminal":null}},
+    {"input":["command-terminal::"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":null}},
+    {"input":["command-terminal::3F2504E0-4F89-11D3-9A0C-0305E82C3301::slot-1"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":{"projectId":"3F2504E0-4F89-11D3-9A0C-0305E82C3301","slot":"slot-1"}}},
+    {"input":["command-terminal::p::"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":null}},
+    {"input":["command-terminal::::slot-1"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":null}},
+    {"input":["command-terminal::p"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":null}},
+    {"input":["command-terminal::a:::b"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":{"projectId":"a:","slot":"b"}}},
+    {"input":["command-terminal::a::b::c"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":{"projectId":"a::b","slot":"c"}}},
+    {"input":["command-terminal:p::s"],"output":{"kind":"task","isDesignAgent":false,"designAgent":null,"isCommandTerminal":false,"commandTerminal":null}},
+    {"input":["command-terminal::a:::"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":null}},
+    {"input":["command-terminal:::::b"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":{"projectId":":","slot":"b"}}},
+    {"input":["Design-agent::x"],"output":{"kind":"task","isDesignAgent":false,"designAgent":null,"isCommandTerminal":false,"commandTerminal":null}},
+    {"input":["command-terminal::é::🚀"],"output":{"kind":"command-terminal","isDesignAgent":false,"designAgent":null,"isCommandTerminal":true,"commandTerminal":{"projectId":"é","slot":"🚀"}}}
+  ]
+}
