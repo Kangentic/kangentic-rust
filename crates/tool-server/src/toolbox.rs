@@ -5,6 +5,7 @@ use std::sync::Arc;
 use kangentic_mcp_server::{Definition, DuplicateTool, ToolCall, ToolFailure, ToolResult, Tools};
 use tokio::time::Instant;
 
+use crate::blocking::steps_may_block;
 use crate::error::ToolError;
 use crate::reports::{ToolCaller, ToolReports};
 use crate::workflow_agent_scope::scope_to_workflow_agent;
@@ -54,13 +55,12 @@ impl Toolbox {
         Work: Future<Output = Answer> + Send + 'static,
     {
         let (reports, caller) = (Arc::clone(&self.reports), self.caller);
-        let name: Arc<str> = definition.name().into();
+        let (name, run): (Arc<str>, _) = (definition.name().into(), Arc::new(run));
         let tool = definition.run(move |call| {
-            let (reports, name) = (Arc::clone(&reports), Arc::clone(&name));
+            let (reports, name, run) = (Arc::clone(&reports), Arc::clone(&name), Arc::clone(&run));
             let started_at = Instant::now();
-            let work = run(call);
             async move {
-                work.await.map_err(|error| {
+                steps_may_block(|| run(call)).await.map_err(|error| {
                     reports.tool_failed(&name, caller, started_at.elapsed(), error.caught());
                     ToolFailure::new(error.to_string())
                 })

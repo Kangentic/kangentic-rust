@@ -12,6 +12,7 @@ pub mod answer_searches;
 pub mod artifact_tools;
 pub mod automation_tools;
 pub mod background_shell_tools;
+mod blocking;
 pub mod browser_capture_file;
 pub mod browser_tools;
 pub mod caller_task;

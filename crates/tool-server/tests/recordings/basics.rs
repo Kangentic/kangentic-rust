@@ -2,7 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use kangentic_browser_sessions::registry::{BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind};
 use kangentic_diagnostics::artifacts::design_roles::DesignRole;
@@ -40,7 +41,7 @@ use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Level, Metadata, Subscriber};
 
-use crate::world::{Agent, Log, World, threw};
+use crate::world::{Agent, Log, World, lock, threw};
 
 fn cases(fixture: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), fixture)
@@ -356,6 +357,41 @@ async fn reports_a_tool_that_fails() {
         assert_eq!(agent.call("kangentic_x", &json!({})).await, threw(&message));
         case.assert_returns(&json!({ "outcome": message, "log": world.log.take() }));
     }
+}
+
+/// The runtime has one thread, so the second call is answered only if the first one lets go of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_tool_that_reads_slowly_holds_up_no_other() {
+    let agent = Agent::start().await;
+    let world = World::new(json!({}));
+    let (started, has_started) = tokio::sync::oneshot::channel();
+    let (finish, finished) = std::sync::mpsc::channel::<()>();
+    let slow = Arc::new(Mutex::new(Some((started, finished))));
+    agent.give(move || {
+        let (slow, finish) = (Arc::clone(&slow), finish.clone());
+        let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
+        tools.add(Definition::new("slow"), move |_| {
+            let slow = Arc::clone(&slow);
+            async move {
+                let (started, finished) = lock(&slow).take().unwrap();
+                started.send(()).unwrap();
+                let was_let_go = finished.recv_timeout(Duration::from_secs(20)).is_ok();
+                Ok(ToolResult::text(was_let_go.to_string()))
+            }
+        });
+        tools.add(Definition::new("quick"), move |_| {
+            finish.send(()).unwrap();
+            async { Ok(ToolResult::text("done")) }
+        });
+        tools.finish().unwrap()
+    });
+    let nothing = json!({});
+    let quick = async {
+        has_started.await.unwrap();
+        agent.call("quick", &nothing).await
+    };
+    let (slow, _) = tokio::join!(agent.call("slow", &nothing), quick);
+    assert_eq!(slow["content"][0]["text"], "true");
 }
 
 #[tokio::test]
