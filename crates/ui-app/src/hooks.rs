@@ -7,6 +7,7 @@ pub mod use_portaled_menu_dismiss;
 pub mod use_pr_checks;
 pub mod use_project_board_prompts;
 pub mod use_project_relocation;
+pub mod use_project_switch_effect;
 pub mod use_prompt_sender;
 pub mod use_queue_place;
 pub mod use_remote_detail_owners_sync;

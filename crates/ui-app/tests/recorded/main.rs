@@ -6,6 +6,7 @@
     reason = "a recording that does not read as expected fails its test"
 )]
 
+mod app_stores;
 mod errors;
 mod fakes;
 mod hooks;
@@ -16,6 +17,7 @@ mod pieces;
 #[path = "../../../ui-hooks/tests/recorded/play.rs"]
 mod play;
 mod popover;
+mod project_switch;
 mod terminal;
 mod terminal_pane;
 

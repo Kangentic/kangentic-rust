@@ -1,0 +1,69 @@
+//! The page the stores really run in. Nothing here decides anything.
+
+use js_sys::{Function, Reflect};
+use kangentic_ui_common::page;
+use wasm_bindgen::{JsCast as _, JsValue};
+use web_sys::{DomTokenList, HtmlElement};
+
+use super::StorePage;
+
+/// The document and its window.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BrowserStorePage;
+
+fn root_classes() -> Option<DomTokenList> {
+    let root = page::document()?.document_element()?;
+    Some(root.class_list())
+}
+
+/// Calls a method of one of the window's own objects. `None` when the window has no such object, or when the
+/// method threw.
+fn call(object: &str, method: &str, arguments: &[&str]) -> Option<JsValue> {
+    let object = Reflect::get(page::window()?.as_ref(), &object.into()).ok()?;
+    let method: Function = Reflect::get(&object, &method.into()).ok()?.dyn_into().ok()?;
+    let arguments = arguments.iter().copied().map(JsValue::from).collect();
+    method.apply(&object, &arguments).ok()
+}
+
+impl StorePage for BrowserStorePage {
+    fn leave_settings_field(&self) {
+        let focused = page::focused().and_then(|focused| focused.dyn_into::<HtmlElement>().ok());
+        let Some(focused) = focused else { return };
+        let panel = focused.closest("[data-testid=\"settings-panel\"]");
+        if panel.ok().flatten().is_some() {
+            // Fails only for an element that is gone.
+            let _ = focused.blur();
+        }
+    }
+
+    fn remember_theme(&self, theme: &str) {
+        // The storage may be turned off, and it only paints the next start's first moment.
+        let _ = call("localStorage", "setItem", &["kng-resolved-theme", theme]);
+    }
+
+    fn paint_theme(&self, theme: &str) {
+        let Some(classes) = root_classes() else { return };
+        let painted: Vec<String> = (0..classes.length())
+            .filter_map(|place| classes.item(place))
+            .filter(|class| class.starts_with("theme-"))
+            .collect();
+        for class in painted {
+            // Fails only for a class with a space in it, here and below.
+            let _ = classes.remove_1(&class);
+        }
+        if theme != "dark" {
+            let _ = classes.add_1(&format!("theme-{theme}"));
+        }
+    }
+
+    fn turn_motion(&self, on: bool) {
+        if let Some(classes) = root_classes() {
+            let _ = classes.toggle_with_force("no-motion", !on);
+        }
+    }
+
+    fn new_id(&self) -> String {
+        let id = call("crypto", "randomUUID", &[]).and_then(|id| id.as_string());
+        id.unwrap_or_default()
+    }
+}

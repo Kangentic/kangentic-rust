@@ -18,7 +18,7 @@ use kangentic_shared_types::Number;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_helpers_board::dictation_target::LastFocusedTerminal;
 use kangentic_ui_helpers_board::focused_terminals::FocusedTerminals;
-use kangentic_ui_helpers_board::open::{self as helpers, PersistentToastInput, TimedToastInput, Toasts};
+use kangentic_ui_helpers_board::open::{PersistentToastInput, TimedToastInput, Toasts};
 use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_board::terminal_anchor_registry::TerminalAnchors;
@@ -37,8 +37,6 @@ use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
 use kangentic_ui_helpers_text::terminal_webgl::WebglAttachments;
 use kangentic_ui_helpers_text::tooltip::TipSlot;
 use kangentic_ui_stores::agent_drive::AgentDriveState;
-use kangentic_ui_stores::toasts::{self, NewToast};
-use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::{Store, Subscription};
 use kangentic_ui_windows::terminal::browser::PageElement;
 use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
@@ -47,6 +45,7 @@ use wasm_bindgen_futures::JsFuture;
 
 use crate::browser_page::BrowserElement;
 use crate::frame::Frame;
+use crate::helper_toasts::{persistent_toast, timed_toast};
 use crate::hooks::use_terminal::WebTerminal;
 
 /// Hears the id of a session and what it printed.
@@ -195,34 +194,13 @@ pub fn use_terminal_page() -> TerminalPage {
     use_context::<TerminalPage>()
 }
 
-const fn variant(variant: helpers::ToastVariant) -> ToastVariant {
-    match variant {
-        helpers::ToastVariant::Info => ToastVariant::Info,
-        helpers::ToastVariant::Warning => ToastVariant::Warning,
-        helpers::ToastVariant::Error => ToastVariant::Error,
-    }
-}
-
 impl Toasts for Frame {
     fn add_toast(&self, toast: TimedToastInput) {
-        let message = toast.message.unwrap_or_default();
-        self.host.add_toast(NewToast {
-            reported: toast.reported == Some(true),
-            ..NewToast::timed(variant(toast.variant), toast.title, message)
-        });
+        self.host.add_toast(timed_toast(toast));
     }
 
     fn add_persistent_toast(&self, toast: PersistentToastInput) -> String {
-        let action = toast.action.map(|action| toasts::ToastAction {
-            label: action.label,
-            icon: action.icon,
-            on_click: toasts::Callback::new(move || (action.on_click)()),
-        });
-        let mut shown = NewToast::persistent(variant(toast.variant), toast.title, toast.message, action);
-        if let toasts::ToastStay::Persistent { on_dismiss, .. } = &mut shown.stay {
-            *on_dismiss = toast.on_dismiss.map(|run| toasts::Callback::new(move || run()));
-        }
-        self.host.add_toast(shown)
+        self.host.add_toast(persistent_toast(toast))
     }
 
     fn dismiss_toast(&self, id: &str) {

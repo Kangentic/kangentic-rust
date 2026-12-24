@@ -306,7 +306,7 @@ const HELD_AT: i64 = 1_791_115_200_000;
 /// A component on the page. Dropping it takes it away.
 struct Mounted {
     probe: Probe,
-    dom: Rc<RefCell<Option<VirtualDom>>>,
+    dom: Page,
     _page: Subscription,
 }
 
@@ -325,14 +325,26 @@ fn mount(app: &Rc<FakeApp>, frame: &Frame, given: &Rc<Given>, name: &str, props:
         page: Rc::clone(&app.window) as _,
         is_mac: false,
     };
-    let mut dom = VirtualDom::new(Probed)
+    let dom = VirtualDom::new(Probed)
         .with_root_context(probe.clone())
         .with_root_context(shortcuts)
         .with_root_context(frame.clone());
+    let (dom, page) = on_page(&app.window, dom);
+    Mounted {
+        probe,
+        dom,
+        _page: page,
+    }
+}
+
+type Page = Rc<RefCell<Option<VirtualDom>>>;
+
+/// Puts a page on, which draws each time the window lets everything go on that can. Dropping the second part takes
+/// it away.
+pub fn on_page(window: &Rc<FakeWindow>, mut dom: VirtualDom) -> (Page, Subscription) {
     dom.rebuild_in_place();
     let dom = Rc::new(RefCell::new(Some(dom)));
     let page = Rc::clone(&dom);
-    // The window lets it draw each time it lets everything go on that can.
     let draws = std::future::poll_fn(move |_| match page.borrow_mut().as_mut() {
         Some(dom) => {
             dom.process_events();
@@ -341,14 +353,10 @@ fn mount(app: &Rc<FakeApp>, frame: &Frame, given: &Rc<Given>, name: &str, props:
         }
         None => Poll::Ready(()),
     });
-    Spawn::spawn(&*app.window, Box::pin(draws));
+    Spawn::spawn(&**window, Box::pin(draws));
     let leaves = Rc::clone(&dom);
     let page = Subscription::new(move || drop(leaves.take()));
-    Mounted {
-        probe,
-        dom,
-        _page: page,
-    }
+    (dom, page)
 }
 
 /// Takes a press on an edge. The press itself is the thin part, which only a browser has.

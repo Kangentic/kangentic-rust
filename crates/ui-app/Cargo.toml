@@ -15,6 +15,7 @@ sources = [
     "src/renderer/hooks/usePrChecks.ts",
     "src/renderer/hooks/useProjectBoardPrompts.ts",
     "src/renderer/hooks/useProjectRelocation.tsx",
+    "src/renderer/hooks/useProjectSwitchEffect.ts",
     "src/renderer/hooks/usePromptSender.ts",
     "src/renderer/hooks/useQueuePlace.ts",
     "src/renderer/hooks/useRemoteDetailOwnersSync.ts",
@@ -36,7 +37,10 @@ sources = [
     "src/renderer/monaco-error-funnel.ts",
     "src/renderer/monacoConfig.ts",
 ]
-open = []
+open = [
+    { name = "readNotesDraft", from = "src/renderer/components/artifacts/view/artifact-notes-model.ts" },
+    { name = "reopenCommandTerminalPanelAfterRestart", from = "src/renderer/components/command-bar/reopen-panel.ts" },
+]
 
 [lints]
 workspace = true

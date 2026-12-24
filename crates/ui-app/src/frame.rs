@@ -136,11 +136,7 @@ impl Frame {
 
     /// Hears what the main process tells this window, until what comes back is dropped.
     pub fn hear<Message: Push>(&self, listener: impl Fn(Message) + 'static) -> Subscription {
-        let hear = move |push: Value| match serde_json::from_value(push) {
-            Ok(push) => listener(push),
-            Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),
-        };
-        self.pushes.hear(Message::CHANNEL, Box::new(hear))
+        hear(&*self.pushes, listener)
     }
 
     /// Runs `run` later, unless what comes back is dropped first.
@@ -167,6 +163,15 @@ impl Frame {
         self.frames
             .request_frame(Box::new(move |_| page.resize_terminals()));
     }
+}
+
+/// Hears one of the main process's messages, until what comes back is dropped.
+pub(crate) fn hear<Message: Push>(pushes: &dyn Pushes, listener: impl Fn(Message) + 'static) -> Subscription {
+    let hear = move |push: Value| match serde_json::from_value(push) {
+        Ok(push) => listener(push),
+        Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),
+    };
+    pushes.hear(Message::CHANNEL, Box::new(hear))
 }
 
 /// Says that something is over once the second one is dropped.

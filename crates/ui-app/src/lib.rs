@@ -7,12 +7,17 @@
 //! - **A hook has its original's name** in a module of that name below [`hooks`]. Its logic that needs no page
 //!   is a function or a type beside it.
 
+pub mod app_window;
 pub mod browser_page;
 pub mod diff_viewer;
 pub mod error_reporting;
 pub mod frame;
+mod helper_toasts;
 pub mod hooks;
+pub mod main_window;
 pub mod terminal_page;
 
+pub use app_window::{AppStores, AppWindow, AppWindowParts};
 pub use frame::{Frame, FrameHost, FrameParts, use_frame, use_frame_provider};
+pub use main_window::{MainWindow, MainWindowParts};
 pub use terminal_page::{TerminalPage, TerminalPageParts, use_terminal_page, use_terminal_page_provider};
