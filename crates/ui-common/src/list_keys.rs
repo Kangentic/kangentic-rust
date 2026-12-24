@@ -9,7 +9,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 
 /// A key for each name. The second row of a name has another key than its first.
-pub(crate) fn unique_keys<'name>(names: impl IntoIterator<Item = &'name str>) -> Vec<String> {
+pub fn unique_keys<'name>(names: impl IntoIterator<Item = &'name str>) -> Vec<String> {
     let mut times: HashMap<&str, usize> = HashMap::new();
     let key = |name| {
         let time = times.entry(name).or_default();
