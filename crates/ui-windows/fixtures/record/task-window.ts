@@ -2,18 +2,22 @@
 // Only what the part does is written down, not what the window asks for as it opens.
 import { i18n } from '@lingui/core';
 import { LinguiContext } from '@lingui/react';
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { drawn as drawnMarkup } from '../../../../scripts/port-record-page';
 import { mount } from '../../../ui-hooks/fixtures/record/hooks';
 import { endings, page, play, replaceGlobals, type Step } from '../../../ui-hooks/fixtures/record/page';
 import { ArtifactsView } from '../../../../src/renderer/components/artifacts/view/ArtifactsView';
 import { DialogFooterActions } from '../../../../src/renderer/components/dialogs/DialogFooterActions';
-import { TaskDetailHeader } from '../../../../src/renderer/components/dialogs/task-detail';
+import { ConfirmDialog } from '../../../../src/renderer/components/dialogs/ConfirmDialog';
+import { TaskDetailEditForm, TaskDetailHeader } from '../../../../src/renderer/components/dialogs/task-detail';
 import { TaskArtifactsButton } from '../../../../src/renderer/components/dialogs/task-detail/ArtifactsHeaderButton';
 // @ts-expect-error -- the original does not export it
 import { TaskDetailHostContext } from '../../../../src/renderer/components/dialogs/task-detail/task-detail-host';
+import { PopOutButton } from '../../../../src/renderer/pop-out/PopOutButton';
 import { TaskWorkflowPanel } from '../../../../src/renderer/components/workflows/TaskWorkflowPanel';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { TaskDetailWindow } from '../../../../src/renderer/window-manager/components/TaskDetailWindow';
+import { pieces } from './pieces';
 import { begin, floating, id, mixed, open, overlayRect, pair, place, small, stack, type Note, type Rect } from './gestures';
 
 const hold = (context: unknown, value: unknown) => { (context as { _currentValue: unknown })._currentValue = value; };
@@ -33,9 +37,9 @@ const openTaskWindow = (note: Note, actions: Step[], windowId: string, rect: Rec
   };
   hold(LinguiContext, { i18n, _: i18n._.bind(i18n) });
   const config = { labelColors: {}, defaultBaseBranch: 'main', worktreesEnabled: true, agentExecution: {}, browserEnabled: true };
-  hold(TaskDetailHostContext, { projectId: 'p', projectPath: '/mock/p', swimlanes: [{ id: 'l', role }], shortcuts: [], config, shortcutsSuppressed: false });
+  hold(TaskDetailHostContext, { projectId: 'p', projectPath: '/mock/p', swimlanes: [{ id: 'l', role }], shortcuts: [], config, shortcutsSuppressed: false, updateTask: (change: { title: string }) => (globalThis as unknown as { electronAPI: { tasks: { update: (title: string) => unknown } } }).electronAPI.tasks.update(change.title) });
   const task = { id: 't', display_id: 1, title: 'Task', description: '', swimlane_id: 'l', archived_at: null, run_mode: 'default', labels: [], priority: 0, attachment_count: 0, workflow_id: 'w' };
-  const window = mount(TaskDetailWindow as never as (props: object) => ReactNode, { task, windowId, isFocused, isMaximized: false, initialEdit, titleBarPointerDown: () => {}, requestClose: () => {} });
+  const window = mount(TaskDetailWindow as never as (props: object) => ReactNode, { task, windowId, isFocused, isMaximized: false, initialEdit, titleBarPointerDown: () => {}, requestClose: () => note('close') });
   return { act, window };
 };
 
@@ -140,6 +144,38 @@ const panels = async ({ open: wasOpen = [], shell = false, drawer = false, asked
   };
 }), 'layout change', 'open', 'focus', 'look', 'call').map((lines) => lines.filter(([name, method]) => name !== 'call' || method === 'sessions.startShell'));
 
+/** The question before a window goes with edits nobody saved. Its task has no agent, so a save closes the window. */
+const leave = async (steps: Step[]) => only(await play(steps, ({ note, send }) => {
+  useSessionStore.setState({
+    sessions: [], _sessionByTaskId: new Map(), browserOpenTasks: new Set(), changesOpenTasks: new Set(), shellOpenEntities: new Set(), artifactsOpenTasks: new Set(),
+    browserHeldTasks: new Set(), browserGuestTasks: new Map(), dialogSessionIds: [], taskEditRequest: null, artifactsViewRequest: null,
+  } as never);
+  const { window } = openTaskWindow(note, open('a'), id(1), floating, overlayRect, { initialEdit: true });
+  const type = (type: unknown) => find(window.result(), (element) => element.type === type);
+  const named = (name: string, value: unknown) => find(window.result(), ({ props }) => props[name] === value);
+  const question = () => find(window.result(), ({ type: drawn, props }) => drawn === ConfirmDialog && props.testId === 'task-detail-unsaved-confirm');
+  const press = (props: Props | undefined, name: string, ...values: unknown[]) => (props![name] as (...given: unknown[]) => void)(...values);
+  return {
+    title: (title: string) => press(type(TaskDetailEditForm), 'setTitle', title),
+    description: (length: number) => press(type(TaskDetailEditForm), 'setDescription', 'x'.repeat(length)),
+    close: () => press(named('data-testid', 'task-detail-close'), 'onClick'),
+    escape: () => send('keydown', { key: 'Escape' }),
+    'pop out': () => press(type(PopOutButton), 'onOpen'),
+    'save the form': () => press(type(DialogFooterActions), 'onSubmit'),
+    confirm: () => press(question(), 'onConfirm', false),
+    discard: () => press(question()!.secondaryAction as Props, 'onClick'),
+    keep: () => press(question(), 'onCancel'),
+    look: () => {
+      const props = question();
+      note('look', props ? pieces(drawnMarkup(createElement(ConfirmDialog, props as never))) : null);
+    },
+  };
+}), 'close', 'call', 'look').map((lines) => lines.flatMap(([name, method, ...values]) => {
+  if (name !== 'call') return [[name, ...(method === undefined ? [] : [method])]];
+  if (method === 'tasks.update') return [['save', values[0]]];
+  return method === 'popOut.open' ? [['pop out', (values[1] as { taskTitle: string }).taskTitle]] : [];
+}));
+
 const snaps = (...directions: string[]): Step[] => directions.map((direction) => ['snap', direction]);
 const every = ['left', 'right', 'up', 'down'];
 const whole: Rect = { left: 0, top: 0, width: 1200, height: 800 };
@@ -183,6 +219,29 @@ export const taskWindowRecordings = {
       [open('a'), id(1), floating, { ...overlayRect, width: 0 }, snaps('left')],
       [open('a'), id(1), floating, { ...overlayRect, height: 0 }, snaps('left')],
       [open('a', 'b'), id(1), floating, overlayRect, [['do', 'closeWindow', id(1)], ...snaps('left')]],
+    ],
+  },
+  'unsaved-edits': {
+    call: leave,
+    inputs: [
+      // Nothing to lose.
+      [[['close']]],
+      [[['escape']]],
+      [[['pop out']]],
+      [[['title', 'New'], ['title', 'Task'], ['close']]],
+      // Each way out, then each answer.
+      ...(['close', 'escape', 'pop out'].flatMap((way) => [
+        [seen(['title', 'New'], [way], ['keep'], [way], ['discard'])],
+        [seen(['title', 'New'], [way], ['confirm'], ['answer', 'tasks.update', {}])],
+        [seen(['title', 'New'], [way], ['confirm'], ['fail', 'tasks.update', 'refused'], [way])],
+        // Too long to save.
+        [seen(['description', 27_501], [way], ['confirm'])],
+        [seen(['description', 27_501], [way], ['keep'], ['title', 'New'], ['description', 0], [way])],
+        // Asked again while the question is up, for the other way too.
+        [seen(['title', 'New'], [way], ['close'], ['escape'], ['pop out'], ['discard'])],
+        // While an earlier save still runs.
+        [seen(['title', 'New'], ['save the form'], [way], ['confirm'], ['fail', 'tasks.update', 'refused'], ['confirm'], ['answer', 'tasks.update', {}])],
+      ])),
     ],
   },
   'task-panels': {

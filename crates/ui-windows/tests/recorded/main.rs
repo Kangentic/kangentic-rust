@@ -13,6 +13,7 @@ mod samples;
 mod scene;
 mod store;
 mod task_panels;
+mod unsaved_edits;
 mod workspaces;
 
 use kangentic_port_fixtures::Case;

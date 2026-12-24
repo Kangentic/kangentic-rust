@@ -6,6 +6,7 @@ mod snap_preview;
 pub mod task_panels;
 mod tile_splitter;
 mod title_bar_press;
+pub mod unsaved_edits;
 mod window_content;
 mod window_frame;
 mod window_layer;
