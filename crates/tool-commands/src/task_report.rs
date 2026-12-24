@@ -121,7 +121,7 @@ pub(crate) async fn get_task_report(params: Params<'_>, context: &CommandContext
     let changes = async {
         reports.changes(&task.id).await.map_err(|error| {
             let reporter = &context.app.reports;
-            reporter.report(&error, "get_task_report", "changes", false);
+            reporter.report(&error, "get_task_report", Some("changes"), false);
             error.to_string()
         })
     };

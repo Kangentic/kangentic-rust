@@ -11,6 +11,8 @@ import { PATHS } from '../../../../src/main/config/paths';
 import { projectDbs, resetGlobalDb } from '../../../../src/main/db/database';
 import { TaskRepository } from '../../../../src/main/db/repositories/task-repository';
 import { attachmentFromBytes } from '../../../../src/main/db/repositories/attachment-utils';
+import { WorkflowRepository } from '../../../../src/main/db/repositories/workflow-repository';
+import { WorkflowRequestError } from '../../../../src/main/workflows/workflow-requests';
 import { RemoteGitUnavailableError } from '../../../../src/main/git/remote-git';
 import { runProjectMigrations } from '../../../../src/main/db/migrations';
 import { RefusalError } from '../../../../src/shared/error-reporting/refusal';
@@ -103,7 +105,12 @@ export interface World {
   promoted?: { sql: string } | { error: string };
   /** Statements that run once, while a command waits for something else. */
   during?: string[];
-  caller?: { callerTaskId?: string | null; callerSessionId?: string | null; callerKind?: 'agent' };
+  caller?: { callerTaskId?: string | null; callerSessionId?: string | null; callerKind?: 'agent'; via?: 'phone' };
+  /** What each call about workflows answers, and the tasks and the summary of each workflow by its id. */
+  flow?: Values & { tasks?: Record<string, unknown[]>; summary?: Record<string, Values> };
+  /** Why a call about workflows fails: a refusal, or a text for any other failure. */
+  flowFails?: Record<string, { refused: string } | { failed: string }>;
+  notReady?: boolean;
 }
 
 /** A file on the host: its text, or the lines that its shell answers. */
@@ -175,6 +182,16 @@ function callsOf(world: World, note: (...entry: unknown[]) => void) {
   const run = (statements: string[]) => { for (const statement of statements) database().exec(statement); };
   const taskNow = (taskId: string) => new TaskRepository(database()).getById(taskId) ?? null;
   return {
+    ready: () => { if (world.notReady) throw new RefusalError('Workflows are not ready yet. Try again in a moment.'); },
+    /** Notes a call about workflows, and what the world says to it. */
+    flow: (call: string, ...given: unknown[]) => {
+      if (call !== 'read' && call !== 'summarize') note(call, ...given);
+      const fails = world.flowFails?.[call];
+      if (fails) throw 'refused' in fails ? new WorkflowRequestError(fails.refused) : new Error(fails.failed);
+      return structuredClone(world.flow?.[call]) as never;
+    },
+    workflowNow: (workflowId: string, changed: object = {}) => ({ ...new WorkflowRepository(database()).getById(workflowId), ...changed }),
+    taskNow,
     /** What happens while a command waits. */
     during: () => { run(world.during ?? []); world.during = []; },
     holdRefusal: (task: { id: string }) => world.holdRefusals?.[task.id] ?? null,

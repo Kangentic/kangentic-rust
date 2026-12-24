@@ -3,8 +3,9 @@
 use indexmap::IndexMap;
 use kangentic_agent_common::shared::priority_scale::priority_scale_from;
 use kangentic_shared_content::board::label_palette::is_hex_label_color;
+use kangentic_shared_domain::js::in_property_order;
 use kangentic_shared_types::{AppConfigBacklogPriority, Number};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
@@ -52,6 +53,21 @@ pub(crate) fn split_label_entries(entries: &[Value]) -> LabelEntries {
         }
     }
     split
+}
+
+/// Keeps the colors that labels came with, in the order an object of the original has them: a label named `7` is
+/// first.
+pub(crate) fn keep_label_colors(context: &CommandContext, colors: IndexMap<String, String>) {
+    if colors.is_empty() {
+        return;
+    }
+    let colors: Map<String, Value> = colors
+        .into_iter()
+        .map(|(name, color)| (name, color.into()))
+        .collect();
+    let in_order = in_property_order(&colors).into_iter();
+    let in_order = in_order.filter_map(|(name, color)| Some((name.clone(), color.as_str()?.to_owned())));
+    context.app.task_changes.label_colors_changed(&in_order.collect());
 }
 
 /// `priorityScaleOf`: the project's priorities, or the ones a new project has.

@@ -39,6 +39,7 @@ sources = [
   "src/main/agent/commands/task-report-commands.ts",
   "src/main/agent/commands/task-resolver.ts",
   "src/main/agent/commands/usage-commands.ts",
+  "src/main/agent/commands/workflow-commands.ts",
 ]
 open = [
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
@@ -46,9 +47,12 @@ open = [
   { name = "linkPRForTask", from = "src/main/pr/pr-linking.ts" },
   { name = "linkPromotedPullRequest", from = "src/main/pr/promoted-pull-request.ts" },
   { name = "mcpCommandReporter", from = "src/main/agent/mcp-http/tool-reporting.ts" },
+  { name = "planStart", from = "src/main/workflows/workflow-service.ts" },
   { name = "prReadinessNote", from = "src/main/pr/pr-readiness-note.ts" },
   { name = "readTaskChanges", from = "src/main/ipc/handlers/git-diff.ts" },
   { name = "readTaskReport", from = "src/main/ipc/helpers/task-report.ts" },
+  { name = "resolveProjectId", from = "src/main/workflows/workflow-service.ts" },
+  { name = "resolveSendBack", from = "src/main/workflows/workflow-service.ts" },
   { name = "switchTaskAccount", from = "src/main/accounts/account-task-switch.ts" },
   { name = "truncateEntries", from = "src/main/agent/transcript-cache.ts" },
 ]

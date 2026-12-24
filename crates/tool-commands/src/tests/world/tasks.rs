@@ -284,7 +284,7 @@ impl World {
         }
     }
 
-    fn task_now(&self, task_id: &str) -> Option<Task> {
+    pub(super) fn task_now(&self, task_id: &str) -> Option<Task> {
         let tasks = TaskRepository::new(&self.databases["a"], &*self.stamps);
         tasks.get_by_id(task_id).unwrap()
     }
@@ -490,7 +490,13 @@ impl PullRequests for World {
 }
 
 impl CommandReports for World {
-    fn report(&self, error: &CommandError, command: &'static str, stage: &'static str, is_warning: bool) {
+    fn report(
+        &self,
+        error: &CommandError,
+        command: &'static str,
+        stage: Option<&'static str>,
+        is_warning: bool,
+    ) {
         self.note(json!(["reported", error.to_string(), command, stage, is_warning]));
     }
 }

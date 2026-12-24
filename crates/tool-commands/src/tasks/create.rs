@@ -19,7 +19,9 @@ use crate::column_resolver::{ColumnChoice, resolve_column};
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
 use crate::js::{number_of, to_text};
-use crate::label_and_priority::{checked_priority, label_list, priority_scale_of, split_label_entries};
+use crate::label_and_priority::{
+    checked_priority, keep_label_colors, label_list, priority_scale_of, split_label_entries,
+};
 use crate::params::Params;
 use crate::profiles::resolve_profile_selector;
 use crate::response::CommandResponse;
@@ -152,9 +154,7 @@ pub(crate) async fn create_task(params: Params<'_>, context: &CommandContext) ->
         (task, note.unwrap_or_default())
     };
     let changes = &context.app.task_changes;
-    if !labels.colors.is_empty() {
-        changes.label_colors_changed(&labels.colors);
-    }
+    keep_label_colors(context, labels.colors);
     changes.created(&task, &column.name, &column.id);
     if links_pull_request {
         start(resolve_link_state(context.clone(), task.id.clone()));

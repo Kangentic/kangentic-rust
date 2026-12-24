@@ -32,6 +32,8 @@ pub struct Caller {
     pub session_id: Option<String>,
     /// `callerKind: 'agent'`: an agent asks for something that can end another agent's work.
     pub is_agent: bool,
+    /// `via: 'phone'`
+    pub is_phone: bool,
     /// The files a phone sent with the command, which it may not name by a path.
     pub staged_attachments: Rc<[StagedAttachment]>,
 }

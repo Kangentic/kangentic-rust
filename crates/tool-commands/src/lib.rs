@@ -53,6 +53,7 @@ mod task_resolver;
 mod tasks;
 mod transcripts;
 mod usage;
+mod workflows;
 
 #[cfg(test)]
 mod tests;

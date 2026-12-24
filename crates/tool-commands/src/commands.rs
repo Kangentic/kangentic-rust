@@ -9,7 +9,7 @@ use crate::response::CommandResponse;
 use crate::{
     accounts, activity_intervals, automations, backlog, board_stats, column_detail, columns, dev_ports,
     handoffs, inventory, profiles, prompts, query_db, search, session_files, sessions, task_report, tasks,
-    transcripts, usage,
+    transcripts, usage, workflows,
 };
 
 /// Every command, in the original's order.
@@ -63,6 +63,21 @@ pub const COMMANDS: &[&str] = &[
     "reserve_dev_ports",
     "check_dev_ports",
     "switch_account",
+    "list_workflows",
+    "get_workflow",
+    "save_workflow",
+    "start_workflow",
+    "pause_workflow",
+    "resume_workflow",
+    "rename_workflow",
+    "add_workflow_task",
+    "link_workflow_tasks",
+    "unlink_workflow_tasks",
+    "set_task_route",
+    "remove_from_workflow",
+    "send_workflow_task_to_todo",
+    "request_project_access",
+    "delete_workflow",
 ];
 
 /// Runs a command. `None` when there is none with this name.
@@ -135,6 +150,6 @@ async fn answer(
         "query_db" => query_db::query_db(params, context),
         "get_session_files" => session_files::get_session_files(params, context).await,
         "get_session_events" => session_files::get_session_events(params, context).await,
-        _ => return None,
+        _ => Ok(workflows::answer(command, params, context).await?),
     })
 }

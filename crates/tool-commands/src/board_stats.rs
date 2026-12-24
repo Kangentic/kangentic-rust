@@ -48,7 +48,7 @@ async fn task_agents_for(context: &CommandContext, task_id: &str) -> Vec<TaskRep
         Ok(report) => report.agents,
         Err(error) => {
             let reports = &context.app.reports;
-            reports.report(&error, "get_task_stats", "agents", false);
+            reports.report(&error, "get_task_stats", Some("agents"), false);
             Vec::new()
         }
     }

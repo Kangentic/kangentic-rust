@@ -8,5 +8,6 @@ import { rules } from './record/rules';
 import { search_ } from './record/search';
 import { sessions } from './record/sessions';
 import { tasks } from './record/tasks';
+import { workflows } from './record/workflows';
 
-export default { ...rules, ...inventory, ...search_, ...board, ...agents, ...columns, ...tasks, ...backlog, ...sessions };
+export default { ...rules, ...inventory, ...search_, ...board, ...agents, ...columns, ...tasks, ...backlog, ...sessions, ...workflows };

@@ -3,6 +3,7 @@
 
 mod sessions;
 mod tasks;
+mod workflows;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -714,6 +715,8 @@ impl TestApp {
             task_changes: Rc::new(ProjectTasks(world.clone(), project_id)),
             task_removal: removal.clone(),
             workflows: world.clone(),
+            workflow_calls: world.clone(),
+            workflow_checks: world.clone(),
             branches: world.clone(),
             issue_links: world.clone(),
             pull_requests: world.clone(),
@@ -763,6 +766,7 @@ impl TestApp {
                 task_id: text("callerTaskId"),
                 session_id: text("callerSessionId"),
                 is_agent: caller["callerKind"] == json!("agent"),
+                is_phone: caller["via"] == json!("phone"),
                 staged_attachments: staged_attachments(&self.world),
             },
         }

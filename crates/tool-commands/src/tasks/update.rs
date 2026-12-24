@@ -28,7 +28,9 @@ use crate::backlog::{TITLE_MAX_LENGTH, cut_text};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{count, is_truthy, number_of, to_text};
-use crate::label_and_priority::{checked_priority, label_list, priority_scale_of, split_label_entries};
+use crate::label_and_priority::{
+    checked_priority, keep_label_colors, label_list, priority_scale_of, split_label_entries,
+};
 use crate::params::Params;
 use crate::profiles::resolve_profile_selector;
 use crate::response::CommandResponse;
@@ -306,9 +308,7 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
     }
 
     let changes = &context.app.task_changes;
-    if let Some(labels) = labels.filter(|labels| !labels.colors.is_empty()) {
-        changes.label_colors_changed(&labels.colors);
-    }
+    keep_label_colors(context, labels.unwrap_or_default().colors);
     changes.updated(&updated);
     let description = description_changed.then(|| match new_description {
         Some(_) => DescriptionChange {
@@ -456,7 +456,7 @@ fn note_edit_by_another(
     };
     Ok(told().unwrap_or_else(|error| {
         let reports = &context.app.reports;
-        reports.report(&error, "update_task", "edit_note", true);
+        reports.report(&error, "update_task", Some("edit_note"), true);
         Some(edit_note_failed_reply(updated.display_id))
     }))
 }

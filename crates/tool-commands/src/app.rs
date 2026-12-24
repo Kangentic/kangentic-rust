@@ -1,6 +1,8 @@
 //! What the commands ask of the rest of the app for one project, one trait for each part, so that they can be
 //! connected one at a time. What has landed of it is connected already.
 
+mod workflows;
+
 use std::fmt;
 use std::io;
 use std::rc::Rc;
@@ -42,6 +44,7 @@ use kangentic_workflow_core::app::Databases;
 use kangentic_workflow_core::{TaskOnBoard, Workflows};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
+pub use self::workflows::{SendBack, WorkflowCalls, WorkflowChecks};
 use crate::error::CommandError;
 use crate::profiles::Values;
 
@@ -71,6 +74,8 @@ pub struct App {
     pub task_changes: Rc<dyn TaskChanges>,
     pub task_removal: TaskRemoval,
     pub workflows: Rc<dyn TaskWorkflows>,
+    pub workflow_calls: Rc<dyn WorkflowCalls>,
+    pub workflow_checks: Rc<dyn WorkflowChecks>,
     pub branches: Rc<dyn Branches>,
     pub issue_links: Rc<dyn IssueLinks>,
     pub pull_requests: Rc<dyn PullRequests>,
@@ -758,8 +763,14 @@ pub trait TaskReports {
     ) -> LocalBoxFuture<'a, Result<GitTaskChangesResult, CommandError>>;
 }
 
-/// `mcpCommandReporter`: hears of a failure that ends no command.
+/// `mcpCommandReporter`: hears of a failure that the agent is told in other words, or not at all.
 pub trait CommandReports {
-    /// `stage` says where. A warning is for what the agent did not see fail.
-    fn report(&self, error: &CommandError, command: &'static str, stage: &'static str, is_warning: bool);
+    /// `stage` says where, when it is not the whole command. A warning is for what the agent did not see fail.
+    fn report(
+        &self,
+        error: &CommandError,
+        command: &'static str,
+        stage: Option<&'static str>,
+        is_warning: bool,
+    );
 }

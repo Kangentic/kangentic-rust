@@ -65,6 +65,26 @@ fn the_files_of_a_session_are_named_and_read() {
 }
 
 #[test]
+fn workflows_are_listed_and_shown() {
+    world::replay("workflows-read");
+}
+
+#[test]
+fn the_plan_of_a_workflow_is_saved() {
+    world::replay("workflows-save");
+}
+
+#[test]
+fn workflows_are_started_paused_and_deleted() {
+    world::replay("workflows-run");
+}
+
+#[test]
+fn the_tasks_of_a_workflow_are_changed() {
+    world::replay("workflows-tasks");
+}
+
+#[test]
 fn a_query_is_answered_as_a_table() {
     world::replay("query-db");
 }

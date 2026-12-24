@@ -14,7 +14,7 @@ use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{count, to_text};
 use crate::label_and_priority::{
-    LabelEntries, checked_priority, label_list, priority_name, priority_scale_of, split_label_entries,
+    checked_priority, keep_label_colors, label_list, priority_name, priority_scale_of, split_label_entries,
 };
 use crate::params::Params;
 use crate::response::CommandResponse;
@@ -133,9 +133,7 @@ pub(crate) async fn create_backlog_task(
         (item, note.unwrap_or_default())
     };
     let changes = &context.app.task_changes;
-    if !labels.colors.is_empty() {
-        changes.label_colors_changed(&labels.colors);
-    }
+    keep_label_colors(context, labels.colors);
     changes.backlog_changed();
     let priority = priority_name(item.priority, &scale);
     Ok(CommandResponse::told(
@@ -230,9 +228,7 @@ pub(crate) async fn update_backlog_item(
         (updated, changed_fields, added.added, added.note)
     };
     let changes = &context.app.task_changes;
-    if let Some(LabelEntries { colors, .. }) = labels.filter(|labels| !labels.colors.is_empty()) {
-        changes.label_colors_changed(&colors);
-    }
+    keep_label_colors(context, labels.unwrap_or_default().colors);
     changes.backlog_changed();
     let mut data = json!({
         "id": updated.id,
@@ -406,7 +402,7 @@ async fn link_pull_request(context: CommandContext, task_id: String, external_ur
         }
         Err(error) => {
             let reports = &context.app.reports;
-            reports.report(&error, "promote_backlog", "link_pr", false);
+            reports.report(&error, "promote_backlog", Some("link_pr"), false);
         }
     }
 }
