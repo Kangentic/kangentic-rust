@@ -12,7 +12,7 @@ use kangentic_artifact_viewer::bridge::messages::config::{GetProjectOverrides, S
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores_board::Running;
-use kangentic_ui_stores_board::screen::{EndOfLife, Life, use_effect_on};
+use kangentic_ui_stores_board::screen::{EndOfLife, Life, use_effect_after_children};
 use serde_json::{Map, Value};
 
 use crate::app::BrowserApp;
@@ -196,7 +196,7 @@ pub fn use_browser_url(
     let urls = use_hook(|| BrowserUrls::new(app.clone(), owner.clone()));
     let state = use_live(urls.state());
     let loads = urls.clone();
-    use_effect_on((owner.clone(), refresh_token), move |(owner, _)| {
+    use_effect_after_children((owner.clone(), refresh_token), move |(owner, _)| {
         loads.load(owner)
     });
     (urls, state)

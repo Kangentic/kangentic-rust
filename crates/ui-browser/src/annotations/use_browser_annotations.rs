@@ -565,10 +565,11 @@ impl Annotations {
         }
         let (annotations, life) = (self.clone(), Life::default());
         let end = life.clone().end_on_drop();
+        // The first one goes out at once, before the picture that the marks take.
+        let mut next = self.webview().run_script(&layer::next_badge_click());
         drop(self.0.app.start(async move {
-            while !life.is_over() {
-                let answer = annotations.webview().run_script(&layer::next_badge_click());
-                let answer = answer.await;
+            loop {
+                let answer = next.await;
                 if life.is_over() {
                     return;
                 }
@@ -596,6 +597,7 @@ impl Annotations {
                     }
                     Err(_) => return,
                 }
+                next = annotations.webview().run_script(&layer::next_badge_click());
             }
         }));
         let cancels = self.clone();

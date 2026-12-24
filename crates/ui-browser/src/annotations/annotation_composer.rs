@@ -10,6 +10,7 @@ use kangentic_shared_domain::js::{self, first_units};
 use kangentic_shared_types::BrowserAnnotationItem;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::overlay_popover::OverlayPopover;
 use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverVertical, use_popover_position};
@@ -415,6 +416,8 @@ pub fn AnnotationItemList(
     let placement = use_popover_position(&trigger, &menu, is_open, options);
     let element_count = items.iter().filter(|item| is_element(item)).count();
     let drawing_count = items.len() - element_count;
+    // An item of an unknown kind has no id.
+    let keys = unique_keys(items.iter().map(|item| item_id(item).unwrap_or_default()));
     page::use_outside_press(is_open, [&menu, &trigger], move || open.set(false));
     page::use_escape(is_open, move |event| {
         event.stop_propagation();
@@ -456,9 +459,9 @@ pub fn AnnotationItemList(
             class: "fixed z-[2147483646] min-w-[220px] max-w-[320px] max-h-[min(280px,var(--popover-available-height,280px))] overflow-y-auto rounded-md border border-edge bg-surface-raised p-1 shadow-lg",
             role: "menu",
             "data-testid": "annotation-item-list-{number}",
-            for item in items {
+            for (key, item) in keys.into_iter().zip(items) {
                 AnnotationItem {
-                    key: "{item_id(&item).unwrap_or_default()}",
+                    key: "{key}",
                     item,
                     onremoveitem,
                     onhoveritem,

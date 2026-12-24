@@ -10,6 +10,7 @@ use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_helpers_board::browser_navigation_registry::BrowserNavigationTargets;
+use kangentic_ui_helpers_board::dictation_target::LastFocusedTerminal;
 use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_helpers_text::window_closing::WindowClosing;
 use kangentic_ui_kit::link::Core;
@@ -24,6 +25,9 @@ use serde_json::Value;
 use crate::capture_composite::CompositeCanvas;
 use crate::pane_keyboard::PaneKeyboard;
 use crate::webview_types::Webviews;
+
+/// Types into the terminal of a session.
+pub type WriteToSession = Box<dyn Fn(&str, &str)>;
 
 /// The parts of a [`BrowserApp`].
 pub struct BrowserParts {
@@ -40,6 +44,10 @@ pub struct BrowserParts {
     pub targets: BrowserNavigationTargets,
     /// Dictation, and the keyboard while an agent works.
     pub keyboard: Rc<dyn PaneKeyboard>,
+    /// The terminal the user typed in last. It gets the keys the user types while an agent has the page.
+    pub last_focused: Rc<LastFocusedTerminal>,
+    /// Types into the terminal of a session: `window.electronAPI.sessions.write`.
+    pub write_to_session: WriteToSession,
     pub webviews: Rc<dyn Webviews>,
     pub canvas: Rc<dyn CompositeCanvas>,
     /// `crypto.randomUUID()`

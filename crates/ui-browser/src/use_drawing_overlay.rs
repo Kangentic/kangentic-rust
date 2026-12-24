@@ -19,6 +19,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 use crate::app::BrowserApp;
+use crate::page_parts::client_point;
 
 /// In the app's pixels, from the corner of the canvas.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -282,11 +283,10 @@ impl PageOverlay {
     #[must_use]
     pub fn point_of(&self, event: &web_sys::Event) -> Option<DrawPoint> {
         let rect = self.canvas()?.get_bounding_client_rect();
-        // `web-sys` cuts off the fraction the browser gives.
-        let read = |name: &str| js_sys::Reflect::get(event, &name.into()).ok()?.as_f64();
+        let (x, y) = client_point(event)?;
         Some(DrawPoint {
-            x: read("clientX")? - rect.left(),
-            y: read("clientY")? - rect.top(),
+            x: x - rect.left(),
+            y: y - rect.top(),
         })
     }
 

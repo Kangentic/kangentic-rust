@@ -101,6 +101,9 @@ pub trait Webview {
 
     /// A picture of what shows. It works for a window that is out of sight too.
     fn capture_page(&self) -> Answer<GuestImage>;
+    /// A picture of the page as a data URL, to show in its place while the app has something over all of it.
+    /// `None` when there is none to have, and the page is then only taken away. The original has no such call.
+    fn still_picture(&self) -> Answer<Option<String>>;
     /// Runs a script in the page and waits for its answer, however long that takes. A host that cannot wait for ever
     /// fails with [`SCRIPT_TIMEOUT`], which says nothing about the page.
     fn run_script(&self, script: &str) -> Answer<Value>;

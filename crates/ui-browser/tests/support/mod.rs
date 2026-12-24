@@ -234,6 +234,8 @@ pub fn app_on(scene: &Rc<Scene>, is_windows: bool) -> BrowserApp {
         closing: Rc::default(),
         targets: kangentic_ui_helpers_board::browser_navigation_registry::BrowserNavigationTargets::default(),
         keyboard: scene.clone(),
+        last_focused: Rc::default(),
+        write_to_session: Box::new(|_, _| unreachable!("no play types into a terminal")),
         webviews: scene.clone(),
         canvas: scene.clone(),
         create_id: Box::new(move || ids.new_id()),
@@ -287,6 +289,10 @@ impl Webview for Scene {
             height: 900.0,
         };
         picture.map(move |picture| picture.map(image)).boxed_local()
+    }
+
+    fn still_picture(&self) -> Answer<Option<String>> {
+        unreachable!("no play covers the page")
     }
 
     fn run_script(&self, script: &str) -> Answer<Value> {

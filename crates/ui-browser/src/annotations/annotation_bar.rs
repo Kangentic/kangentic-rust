@@ -5,13 +5,13 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::page::{ElementRef, use_element_ref};
+use kangentic_ui_common::page::{ElementRef, WebEvent, use_element_ref};
 use kangentic_ui_helpers_text::tooltip::tip_label;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{GRIP_VERTICAL, HIGHLIGHTER, UNDO_2};
 use serde::{Deserialize, Serialize};
 
-use crate::page_parts::local_storage;
+use crate::page_parts::{client_point, local_storage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -87,8 +87,11 @@ struct Drag {
 }
 
 fn place_of(event: &PointerEvent) -> (f64, f64) {
-    let place = event.client_coordinates();
-    (place.x, place.y)
+    let place = event.web().and_then(|event| client_point(&event));
+    place.unwrap_or_else(|| {
+        let place = event.client_coordinates();
+        (place.x, place.y)
+    })
 }
 
 #[component]
