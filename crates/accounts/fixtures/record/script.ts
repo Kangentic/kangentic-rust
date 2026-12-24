@@ -24,6 +24,13 @@ export class Outside {
     this.held.get(name)?.shift()?.();
   }
 
+  /** Lets all go on that is held back, and holds nothing back any more. */
+  releaseAll(): void {
+    const waiting = [...this.held.values()].flat();
+    this.held.clear();
+    for (const go of waiting) go();
+  }
+
   /** The next call of this name fails. */
   fail(name: string): void {
     this.failing.add(name);
