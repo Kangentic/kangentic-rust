@@ -1,0 +1,68 @@
+[package]
+name = "kangentic-search-index"
+description = "The search index over conversations, tasks and code: its store, its searches, and the app's side of the search worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/retrieval/board-task-facts.ts",
+  "src/main/retrieval/corpora.ts",
+  "src/main/retrieval/fts-query.ts",
+  "src/main/retrieval/fusion.ts",
+  "src/main/retrieval/index-builds.ts",
+  "src/main/retrieval/index-counts.ts",
+  "src/main/retrieval/prompt-tags.ts",
+  "src/main/retrieval/query-vectors.ts",
+  "src/main/retrieval/related-query-text.ts",
+  "src/main/retrieval/remote-targets.ts",
+  "src/main/retrieval/retrieval-store.ts",
+  "src/main/retrieval/task-knowledge.ts",
+  "src/main/retrieval/timed-slices.ts",
+  "src/main/retrieval/token-estimate.ts",
+  "src/main/retrieval/types.ts",
+  "src/main/retrieval/vec-extension.ts",
+  "src/main/retrieval/vec-layout.ts",
+  "src/main/retrieval/vec-load-cause.ts",
+  "src/main/retrieval/vec-support.ts",
+  "src/main/retrieval/write-budget.ts",
+]
+open = [
+  { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "commitSubjectOf", from = "src/main/retrieval/commit/commit-record.ts" },
+  { name = "subjectForAgents", from = "src/main/retrieval/commit/commit-record.ts" },
+  { name = "createTaskChangeTextsReader", from = "src/main/retrieval/summary/summary-sources.ts" },
+  { name = "rankChangedFiles", from = "src/main/retrieval/summary/summary-sources.ts" },
+  { name = "SummaryStore", from = "src/main/retrieval/summary/summary-store.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-database = { path = "../database" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Exactly this one: it is what the app ships, and the releases after it are alphas.
+sqlite-vec = "=0.1.9"
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
