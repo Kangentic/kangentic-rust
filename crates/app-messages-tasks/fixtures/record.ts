@@ -4,6 +4,7 @@ import '../../agent-launch/fixtures/record/loading-starts';
 import artifacts from './record/artifacts';
 import git from './record/git';
 import leftovers from './record/leftovers';
+import projects from './record/projects';
 import relocations from './record/relocations';
 import resumes from './record/resumes';
 import search from './record/search';
@@ -11,4 +12,4 @@ import sessions from './record/sessions';
 import windows from './record/windows';
 import '../../agent-launch/fixtures/record/loading-ends';
 
-export default { ...artifacts, ...git, ...leftovers, ...relocations, ...resumes, ...search, ...sessions, ...windows };
+export default { ...artifacts, ...git, ...leftovers, ...projects, ...relocations, ...resumes, ...search, ...sessions, ...windows };

@@ -4068,6 +4068,7 @@ dependencies = [
  "kangentic-pty-output",
  "kangentic-pull-requests",
  "kangentic-remote-hosts",
+ "kangentic-remote-link",
  "kangentic-search-index",
  "kangentic-shared-content",
  "kangentic-shared-domain",

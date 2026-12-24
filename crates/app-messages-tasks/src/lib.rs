@@ -23,6 +23,7 @@ pub mod own_call_turn_wait;
 pub mod pop_out;
 pub mod project_paused_tasks;
 pub mod project_relocate;
+pub mod projects;
 pub mod search;
 pub mod session_grid_persistence;
 pub mod session_pause;

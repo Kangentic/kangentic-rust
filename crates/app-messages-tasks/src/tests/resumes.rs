@@ -500,8 +500,15 @@ struct App {
     for_agents: Rc<ResumesForAgents>,
 }
 
-fn app(bench: &Rc<Bench>, world: World) -> App {
-    let fake = FakeApp::new(bench, world);
+/// The messages held for the tasks, and what they are made of.
+struct HeldOnes {
+    terminals: Rc<Terminals>,
+    recaps: Rc<RecapTurns>,
+    messages: Rc<HeldMessages>,
+}
+
+fn held_ones(fake: &Rc<FakeApp>) -> HeldOnes {
+    let bench = &fake.bench;
     let terminals = Rc::new(Terminals {
         fake: fake.clone(),
         outcomes: RefCell::default(),
@@ -519,6 +526,31 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
         timers: bench.timers.clone(),
         background: bench.clone(),
     });
+    HeldOnes {
+        messages: HeldMessages::new(HeldParts {
+            databases: fake.clone(),
+            stamps: bench.clone(),
+            variables: terminals.clone(),
+            reports: fake.clone(),
+            messages,
+            recaps: recaps.clone(),
+        }),
+        terminals,
+        recaps,
+    }
+}
+
+pub(super) fn held_messages(fake: &Rc<FakeApp>) -> Rc<HeldMessages> {
+    held_ones(fake).messages
+}
+
+fn app(bench: &Rc<Bench>, world: World) -> App {
+    let fake = FakeApp::new(bench, world);
+    let HeldOnes {
+        terminals,
+        recaps,
+        messages,
+    } = held_ones(&fake);
     let window = fake.clone();
     let resumes = SessionResumes {
         repos: fake.repos(),
@@ -536,14 +568,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
                 }
             }),
         ),
-        held: HeldMessages::new(HeldParts {
-            databases: fake.clone(),
-            stamps: bench.clone(),
-            variables: terminals.clone(),
-            reports: fake.clone(),
-            messages,
-            recaps: recaps.clone(),
-        }),
+        held: messages,
         recaps,
         verifiers: fake.clone(),
         launches: Rc::new(Launches(fake.clone())),

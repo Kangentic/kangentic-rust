@@ -21,6 +21,7 @@ sources = [
   "src/main/ipc/handlers/pop-out.ts",
   "src/main/ipc/handlers/project-paused-tasks.ts",
   "src/main/ipc/handlers/project-relocate.ts",
+  "src/main/ipc/handlers/projects.ts",
   "src/main/ipc/handlers/search.ts",
   "src/main/ipc/handlers/session-grid-persistence.ts",
   "src/main/ipc/handlers/session-pause.ts",
@@ -63,6 +64,19 @@ open = [
   { name = "deliverOwedMessages", from = "src/main/ipc/helpers/owed-message-delivery.ts" },
   { name = "oweMessagesWhileQueued", from = "src/main/ipc/helpers/owed-message-delivery.ts" },
   { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "claimCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
+  { name = "forgetCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
+  { name = "restoreLostCommandTerminals", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
+  { name = "skipCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
+  { name = "startCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
+  { name = "listRemoteCommandTerminals", from = "src/main/ipc/helpers/remote-command-terminals.ts" },
+  { name = "recoverRemoteCommandTerminals", from = "src/main/ipc/helpers/remote-command-terminals.ts" },
+  { name = "reapTaskLeftovers", from = "src/main/ipc/helpers/task-cleanup.ts" },
+  { name = "leftoverSweepOptions", from = "src/main/ipc/helpers/task-cleanup.ts" },
+  { name = "notifyConversationExpired", from = "src/main/ipc/helpers/task-git.ts" },
+  { name = "trackBootWork", from = "src/main/boot-settle.ts" },
+  { name = "resumeSuspendedSessions", from = "src/main/transition-engine/session-startup/resume-suspended.ts" },
+  { name = "autoSpawnTasks", from = "src/main/transition-engine/session-startup/auto-spawn.ts" },
 ]
 
 [lints]
@@ -95,6 +109,7 @@ kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
+kangentic-remote-link = { path = "../remote-link" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }

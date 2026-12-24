@@ -5,9 +5,13 @@ mod artifacts;
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
 mod directory_move;
+#[expect(dead_code, reason = "other crates use more of it")]
+#[path = "../../../agent-launch/tests/recordings/fake_disk.rs"]
+mod fake_disk;
 mod folders;
 mod git;
 mod leftovers;
+mod projects;
 mod relocations;
 mod resumes;
 mod search;

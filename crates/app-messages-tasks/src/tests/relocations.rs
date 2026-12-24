@@ -207,6 +207,29 @@ struct App {
     relocation: ProjectRelocation,
 }
 
+pub(super) fn relocation(fake: &Rc<FakeApp>, signals: &Rc<Signals>, platform: Platform) -> ProjectRelocation {
+    let relocating = Rc::new(FakeRelocation {
+        open_path: RefCell::new(OpenProject::path(&**fake)),
+        fake: fake.clone(),
+    });
+    ProjectRelocation {
+        platform,
+        open: relocating.clone(),
+        window: fake.clone(),
+        sessions: fake.clone(),
+        tasks: Rc::new(FakeTasks {
+            fake: fake.clone(),
+            signals: signals.clone(),
+        }),
+        resumes: ResumesInFlight::default(),
+        repos: fake.repos(),
+        work: fake.clone(),
+        folders: fake.clone(),
+        app: relocating,
+        reports: fake.clone(),
+    }
+}
+
 fn app(bench: &Rc<Bench>, world: Value) -> App {
     let platform = if world["windows"] == true {
         Platform::Windows
@@ -215,27 +238,8 @@ fn app(bench: &Rc<Bench>, world: Value) -> App {
     };
     let fake = FakeApp::new(bench, serde_json::from_value(world).unwrap());
     let signals = Rc::new(Signals::default());
-    let relocating = Rc::new(FakeRelocation {
-        open_path: RefCell::new(OpenProject::path(&*fake)),
-        fake: fake.clone(),
-    });
     App {
-        relocation: ProjectRelocation {
-            platform,
-            open: relocating.clone(),
-            window: fake.clone(),
-            sessions: fake.clone(),
-            tasks: Rc::new(FakeTasks {
-                fake: fake.clone(),
-                signals: signals.clone(),
-            }),
-            resumes: ResumesInFlight::default(),
-            repos: fake.repos(),
-            work: fake.clone(),
-            folders: fake.clone(),
-            app: relocating,
-            reports: fake.clone(),
-        },
+        relocation: relocation(&fake, &signals, platform),
         resuming: RefCell::default(),
         signals,
         fake,
