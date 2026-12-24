@@ -31,6 +31,12 @@ export const wslTarget = (cli: string, networkingMode: 'nat' | 'mirrored' = 'nat
 });
 const wsl = wslTarget('droid');
 
+export const HOST_PROJECT = '/srv/my site';
+/** A CLI on a host. Its project and its home are copied to folders here. */
+export const sshTarget = (cli: string): CliTarget => ({
+  kind: 'ssh', hostId: 'host-1', home: '/home/dev', shellName: 'bash', localHome: 'C:\\mirror\\host-1', roots: [{ local: 'C:\\Users\\dev\\site', host: HOST_PROJECT }], linuxCliPath: cli,
+});
+
 /** What an adapter says about its CLI, in the order of the port's own type. */
 export const declaration = (adapter: AgentAdapter) => ({
   name: adapter.name,
@@ -170,6 +176,13 @@ const distroCommands: [SpawnCommandOptions, CliTarget, Files][] = [
   [inDistro({ eventsOutputPath: undefined }), wsl, {}],
   ...['[1]', '{"mcpServers":[1,"a"],"other":1}', '{"mcpServers":"ab"}', '{"mcpServers":null}', 'null', '{'].map((value): [SpawnCommandOptions, CliTarget, Files] => [inDistro(), wsl, { 'C:/Users/dev/site/.factory/mcp.json': value }]),
 ];
+// From `droid-ssh-remote.test.ts`: the user's own servers, no file of theirs, and a resume.
+const onHost = (more: Partial<SpawnCommandOptions> = {}) => inDistro({ agentPath: 'droid', shell: 'bash', mcpServerToken: 'not-for-disk', ...more });
+const hostCommands: [SpawnCommandOptions, CliTarget, Files][] = [
+  [onHost(), sshTarget('droid'), { 'C:/Users/dev/site/.git/HEAD': 'ref: refs/heads/main\n', 'C:/mirror/host-1/.factory/mcp.json': servers('of the home') }],
+  [onHost({ resume: true, sessionId: ID, editFolders: [`${SITE}\\.kangentic\\drawings\\1`] }), sshTarget('droid'), { 'C:/Users/dev/site/.git/HEAD': 'ref: refs/heads/main\n', 'C:/Users/dev/site/.factory/mcp.json': JSON.stringify({ mcpServers: { docs: { type: 'http', url: 'https://docs.example.test/mcp' } } }) }],
+  [onHost({ resume: true, sessionId: undefined }), sshTarget('/opt/droid cli/droid'), {}],
+];
 const mcpConfigs = [null, '{', '[]', '{}', '{"mcpServers":{}}', '{"mcpServers":{"kangentic":{}}}', '{"mcpServers":{"kangentic":{}},"other":1}', '{"mcpServers":{"mine":{},"kangentic":{}}}', '{"mcpServers":{"mine":{}}}', '{"mcpServers":["kangentic"]}'];
 
 export default {
@@ -214,5 +227,17 @@ export default {
   'droid-command-linux': { platform: 'linux', files: {}, call: onDisk((options: SpawnCommandOptions) => command(options)), inputs: localCommands },
   'droid-command-win32': { platform: 'win32', files: {}, call: onDisk((options: SpawnCommandOptions) => command(options)), inputs: localCommands },
   'droid-command-wsl': { platform: 'win32', files: (_options: SpawnCommandOptions, _target: CliTarget, files: Files) => files, call: onDisk((options: SpawnCommandOptions, target: CliTarget, _files: Files) => command(options, target)), inputs: distroCommands },
+  'droid-command-ssh': { platform: 'win32', files: (_options: SpawnCommandOptions, _target: CliTarget, files: Files) => files, call: onDisk((options: SpawnCommandOptions, target: CliTarget, _files: Files) => command(options, target)), inputs: hostCommands },
+  'droid-release-ssh': {
+    platform: 'win32',
+    files: (_options: SpawnCommandOptions, _target: CliTarget, files: Files) => files,
+    call: onDisk((options: SpawnCommandOptions, cliTarget: CliTarget, _files: Files) => {
+      PATHS.configDir = 'C:\\data';
+      const adapter = new DroidAdapter();
+      adapter.buildCommand({ ...options, cliTarget });
+      adapter.removeHooks(SITE, 'pty-1');
+    }),
+    inputs: hostCommands,
+  },
   'droid-remove-hooks': { platform: 'linux', files: (config: string | null): Files => (config === null ? {} : { [`${HOME}/app/.factory/mcp.json`]: config }), call: onDisk((_config: string | null) => new DroidAdapter().removeHooks(`${HOME}/app`)), inputs: each(mcpConfigs) },
 };

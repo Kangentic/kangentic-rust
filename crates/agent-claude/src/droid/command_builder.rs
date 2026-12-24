@@ -87,14 +87,14 @@ fn spread(value: Option<&Value>) -> Record {
 
 /// Builds the command lines. Everything here blocks.
 #[derive(Debug)]
-pub struct DroidCommandBuilder {
+pub struct DroidCommandLines {
     machine: Machine,
     hook: AgentHook,
     /// The app's settings, where the browser hook reads its switch.
     config_path: String,
 }
 
-impl DroidCommandBuilder {
+impl DroidCommandLines {
     #[must_use]
     pub fn new(machine: Machine, hook: AgentHook, config_path: String) -> Self {
         Self {

@@ -27,7 +27,7 @@ use kangentic_shared_types::{
 };
 
 use super::capability_discovery::{DroidCapabilities, droid_help_reader};
-use super::command_builder::{DROID_HOOK_SETTINGS_FILE, DroidCommandBuilder, droid_mcp_wiring};
+use super::command_builder::{DROID_HOOK_SETTINGS_FILE, DroidCommandLines, droid_mcp_wiring};
 use super::detector::droid_detector;
 use super::project_relocation::migrate_droid_project_data;
 use super::session_id_capture::{capture_session_id_from_filesystem, locate_session_file};
@@ -90,7 +90,7 @@ pub fn droid_exec_model_args(choice: HeadlessModel<'_>) -> Vec<String> {
 pub struct DroidAdapter {
     machine: Machine,
     detector: AgentDetector,
-    command_builder: DroidCommandBuilder,
+    command_builder: DroidCommandLines,
     /// The sessions that use the `mcp.json` of each folder. The app's entry stays until the last one ends.
     mcp_holds: SharedFolderHolds,
     capabilities: DroidCapabilities,
@@ -119,7 +119,7 @@ impl DroidAdapter {
         let read_help = droid_help_reader(off_main, Arc::clone(&targets), machine.platform);
         Self {
             detector: droid_detector(&machine, services),
-            command_builder: DroidCommandBuilder::new(machine.clone(), hook, config_path),
+            command_builder: DroidCommandLines::new(machine.clone(), hook, config_path),
             mcp_holds: SharedFolderHolds::new(machine.platform),
             capabilities: DroidCapabilities::new(read_help),
             targets,

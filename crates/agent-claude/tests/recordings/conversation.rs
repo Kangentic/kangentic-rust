@@ -4,7 +4,7 @@ use std::sync::Arc;
 use indexmap::IndexSet;
 use kangentic_agent_claude::claude::transcript_parser::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslCliPlace};
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslCliPlace, place_from_stored};
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{TranscriptPageDirection, TranscriptUsage};
@@ -34,8 +34,12 @@ pub fn place_of(case: &Case, index: usize) -> Option<CliPlace> {
 
 /// The CLI in an argument that has the place of one.
 pub fn target_of(case: &Case, index: usize) -> Option<CliTarget> {
-    let place = place_of(case, index)?;
     let target: Value = case.argument(index);
+    let place = if target["kind"] == "ssh" {
+        place_from_stored(&serde_json::from_value(target.clone()).unwrap())
+    } else {
+        place_of(case, index)
+    }?;
     let linux_cli_path = target["linuxCliPath"].as_str().unwrap().to_owned();
     Some(CliTarget::new(place, linux_cli_path))
 }

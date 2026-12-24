@@ -22,10 +22,10 @@ use kangentic_agent_claude::droid::transcript_parser::*;
 use kangentic_agent_claude::{Machine, MatchedCommand};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
-use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
+use kangentic_agent_common::agent::cli_target::place_from_stored;
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_shared_types::{EventType, TranscriptEntry};
+use kangentic_shared_types::{EventType, StoredCliTarget, TranscriptEntry};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -181,12 +181,13 @@ fn builds_the_command_of_a_session() {
         ("droid-command-linux", Platform::Linux),
         ("droid-command-win32", Platform::Windows),
         ("droid-command-wsl", Platform::Windows),
+        ("droid-command-ssh", Platform::Windows),
     ] {
         each_case(fixture, |case| {
             let computer = Computer::with(FakeDisk::of(case), platform);
             let adapter = droid(&computer);
             let mut options: SpawnCommandOptions = case.argument(0);
-            if fixture == "droid-command-wsl" {
+            if fixture.ends_with("-wsl") || fixture.ends_with("-ssh") {
                 options.cli_target = target_of(case, 1);
             }
             let command = adapter.build_command(&options);
@@ -195,6 +196,22 @@ fn builds_the_command_of_a_session() {
             case.assert_files(&computer.disk.files());
         });
     }
+}
+
+/// What a session on a host left in the copy of its project here, which the app writes back to the host.
+#[test]
+fn a_session_on_a_host_leaves_the_file_of_the_user_as_it_was() {
+    each_case("droid-release-ssh", |case| {
+        let computer = Computer::with(FakeDisk::of(case), Platform::Windows);
+        let adapter = droid(&computer);
+        let mut options: SpawnCommandOptions = case.argument(0);
+        options.cli_target = target_of(case, 1);
+        let _ = adapter.build_command(&options);
+        let written = computer.disk.files();
+        assert!(written.values().all(|text| !text.contains("not-for-disk")));
+        adapter.remove_hooks(&options.cwd, Some("pty-1"));
+        case.assert_files(&computer.disk.files());
+    });
 }
 
 #[test]
@@ -345,10 +362,11 @@ fn sessions_of_a_folder_share_one_entry() {
     );
     let entry = json!({ "type": "stdio", "command": "/app/agent-hook", "args": ["mcp-relay-bridge"] });
     assert_eq!(in_work(&computer).unwrap()["mcpServers"]["kangentic"], entry);
-    computer.disk.fail("write", MCP_FILE, ErrorKind::PermissionDenied);
-    let writes = computer.disk.files().remove(MCP_FILE);
+    // Any write would give the file the time of the recordings again.
+    let written = computer.disk.files().remove(MCP_FILE).unwrap();
+    computer.disk.put_at(MCP_FILE, written, RECORDED_AT_MS + 5_000, 1);
     let _ = adapter.build_command(&session("b"));
-    assert_eq!(computer.disk.files().remove(MCP_FILE), writes);
+    assert_eq!(computer.disk.times()[MCP_FILE], 5);
     let environment = adapter.build_env(&session("b")).unwrap();
     assert_eq!(environment["KANGENTIC_MCP_URL"], "http://127.0.0.1:1/b");
 
@@ -408,17 +426,13 @@ fn starts_without_what_it_cannot_write() {
     });
 }
 
-/// A Droid on a host, whose home is copied to a folder here.
-fn host() -> CliPlace {
-    CliPlace::Ssh(SshCliPlace {
-        host_id: "host-1".to_owned(),
-        home: "/home/dev".to_owned(),
-        shell_name: "bash".to_owned(),
-        local_home: "/mirror".to_owned(),
-        roots: Vec::new(),
-        linux_cli_path: None,
-        files: None,
-    })
+/// A Droid on a host, whose home is copied to a folder here, as the row of its session has it.
+fn stored_host() -> StoredCliTarget {
+    let target = json!({
+        "kind": "ssh", "hostId": "host-1", "home": "/home/dev", "shellName": "bash",
+        "localHome": "/mirror", "roots": [],
+    });
+    serde_json::from_value(target).unwrap()
 }
 
 #[tokio::test(start_paused = true)]
@@ -448,7 +462,7 @@ async fn waits_for_the_file_of_a_conversation() {
 
     // A copy from a host is there or not.
     let start = tokio::time::Instant::now();
-    let place = host();
+    let place = place_from_stored(&stored_host()).unwrap();
     let looked = adapter.locate_session_history_file("c-1", "/home/dev/app", Some(&place));
     assert_eq!(looked.await, None);
     assert_eq!(start.elapsed(), Duration::ZERO);
@@ -488,6 +502,13 @@ async fn finds_the_id_of_a_conversation_that_was_just_started() {
     put(&format!("{ID}.jsonl"), 9);
     put(&format!("{}.jsonl", other(3)), 8);
     assert_eq!(capture().await.as_deref(), Some(ID));
+
+    // The file of a Droid on a host is only there, so nothing waits for it.
+    let start = tokio::time::Instant::now();
+    let stored = stored_host();
+    let on_host = adapter.capture_session_id(RECORDED_AT_MS, "/home/dev/app", Some(&stored));
+    assert_eq!(on_host.await, None);
+    assert_eq!(start.elapsed(), Duration::ZERO);
 }
 
 /// The help of Droid, as each case of the recording has it.
@@ -606,10 +627,7 @@ fn writes_no_secret() {
 #[test]
 fn names_the_conversation_to_copy_from_a_host() {
     let adapter = droid(&linux());
-    let stored = json!({ "kind": "ssh", "hostId": "host-1", "home": "/home/dev", "shellName": "bash", "localHome": "/mirror", "roots": [] });
-    let Ok(stored) = serde_json::from_value(stored) else {
-        unreachable!("a stored target")
-    };
+    let stored = stored_host();
     let files = adapter.remote_transcript_files(ID, "/home/dev/app", &stored);
     let expected = format!("/mirror/.factory/sessions/-home-dev-app/{ID}.jsonl");
     assert_eq!(files, [expected]);

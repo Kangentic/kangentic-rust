@@ -85,11 +85,12 @@ fn builds_the_command_of_a_run() {
         ("warp-command-linux", Platform::Linux),
         ("warp-command-win32", Platform::Windows),
         ("warp-command-wsl", Platform::Windows),
+        ("warp-command-ssh", Platform::Windows),
     ] {
         each_case(fixture, |case| {
             let computer = Computer::with(FakeDisk::of(case), platform);
             let mut options: SpawnCommandOptions = case.argument(0);
-            if fixture == "warp-command-wsl" {
+            if fixture.ends_with("-wsl") || fixture.ends_with("-ssh") {
                 options.cli_target = target_of(case, 1);
             }
             let command = warp(&computer).build_command(&options).unwrap();

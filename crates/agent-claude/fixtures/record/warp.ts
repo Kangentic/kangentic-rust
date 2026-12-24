@@ -2,7 +2,7 @@ import type { SpawnCommandOptions } from '../../../../src/main/agent/agent-adapt
 import { WarpAdapter } from '../../../../src/main/agent/adapters/warp';
 import { parseWarpCliShim, parseWarpVersion, warpVersionLaunch } from '../../../../src/main/agent/adapters/warp/version-detector';
 import type { CliTarget } from '../../../../src/main/agent/shared/cli-target';
-import { declaration, failures, wslTarget } from './droid';
+import { declaration, failures, sshTarget, wslTarget } from './droid';
 import { each, onDisk } from './disk';
 
 type Files = Record<string, string>;
@@ -44,6 +44,9 @@ const localCommands = each([
 ]);
 const inDistro = spawn({ agentPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\.local\\bin\\oz', cwd: 'C:\\Users\\dev\\site', shell: 'wsl -d Ubuntu', prompt: 'Fix the "login" race', model: 'gpt 5', eventsOutputPath: 'C:\\Users\\dev\\site\\.kangentic\\sessions\\s 1\\events.jsonl', ...server });
 const distroCommands: [SpawnCommandOptions, CliTarget][] = [[inDistro, wslTarget('oz')], [inDistro, wslTarget('oz', 'mirrored')], [{ ...inDistro, mcpServerEnabled: false }, wslTarget('oz')]];
+// From `warp-ssh-remote.test.ts`.
+const onHost = { ...inDistro, agentPath: 'oz', shell: 'bash' };
+const hostCommands: [SpawnCommandOptions, CliTarget][] = [[onHost, sshTarget('oz')], [{ ...onHost, mcpServerEnabled: false }, sshTarget('oz')]];
 
 export default {
   'warp-declaration': { call: () => declaration(new WarpAdapter()), inputs: [[]] },
@@ -62,6 +65,7 @@ export default {
   'warp-command-linux': { platform: 'linux', files: {}, call: onDisk((options: SpawnCommandOptions) => command(options)), inputs: localCommands },
   'warp-command-win32': { platform: 'win32', files: {}, call: onDisk((options: SpawnCommandOptions) => command(options)), inputs: localCommands },
   'warp-command-wsl': { platform: 'win32', files: {}, call: onDisk((options: SpawnCommandOptions, target: CliTarget) => command(options, target)), inputs: distroCommands },
+  'warp-command-ssh': { platform: 'win32', files: {}, call: onDisk((options: SpawnCommandOptions, target: CliTarget) => command(options, target)), inputs: hostCommands },
   'warp-model-of-command': {
     call: (text: string) => new WarpAdapter().configuredModelFromCommand(text),
     inputs: each(['oz agent run --model gpt-5 -- --prompt x', "oz --model 'a b' '--' --prompt --model c", 'oz --model "a b" "--" --prompt', 'oz -- --prompt "--model x"', 'oz -C "/a -- b" --model m -- --prompt x', 'oz --model', 'oz --model " " x', '--model x', 'oz --model "a', 'oz --model a --model b', '']),
