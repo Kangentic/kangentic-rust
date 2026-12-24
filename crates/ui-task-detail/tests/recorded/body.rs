@@ -21,7 +21,7 @@ use kangentic_ui_task_detail::task_detail_body::{PendingAction, TaskDetailBody};
 use kangentic_ui_task_detail::{AttachmentWithPreview, TaskDetailHost, TaskDetailHostProvider};
 use serde_json::{Value, json};
 
-use crate::play::{Scene, Shown, Stage, check_drawn, read, scene_host};
+use crate::stage::{Scene, Shown, Stage, read, scene_host};
 
 fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::to_owned)
@@ -234,32 +234,44 @@ fn store(stage: &Stage, name: &str, value: &Value) {
     });
 }
 
-#[test]
-fn the_small_parts_are_those_of_the_original() {
-    let view = |with: &Value| {
+pub const PARTS: Shown = Shown {
+    view: |with| {
         rsx! {
             Small { with: with.clone() }
         }
-    };
-    check_drawn("body-parts", Shown { view, step });
+    },
+    step,
+};
+
+pub const QUEUED: Shown = Shown {
+    view: |with| {
+        rsx! {
+            Queued { with: with.clone() }
+        }
+    },
+    step,
+};
+
+pub const BODY: Shown = Shown {
+    view: |with| {
+        rsx! {
+            Body { with: with.clone() }
+        }
+    },
+    step,
+};
+
+#[test]
+fn the_small_parts_are_those_of_the_original() {
+    crate::play::check_drawn("body-parts", PARTS);
 }
 
 #[test]
 fn a_task_waits_in_line_as_in_the_original() {
-    let view = |with: &Value| {
-        rsx! {
-            Queued { with: with.clone() }
-        }
-    };
-    check_drawn("queued-placeholder", Shown { view, step });
+    crate::play::check_drawn("queued-placeholder", QUEUED);
 }
 
 #[test]
 fn the_body_of_the_window_is_that_of_the_original() {
-    let view = |with: &Value| {
-        rsx! {
-            Body { with: with.clone() }
-        }
-    };
-    check_drawn("task-detail-body", Shown { view, step });
+    crate::play::check_drawn("task-detail-body", BODY);
 }

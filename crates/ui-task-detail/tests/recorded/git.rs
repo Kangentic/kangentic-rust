@@ -8,15 +8,14 @@ use kangentic_shared_types::{
     Task,
 };
 use kangentic_ui_stores::Shared;
-use kangentic_ui_task_detail::git::draft_text_field::field_height;
 use kangentic_ui_task_detail::git::git_badge::{changes_badge_kind, changes_facts};
 use kangentic_ui_task_detail::git::git_menu_items::GitMenuItems;
 use kangentic_ui_task_detail::git::use_git_actions::{GitCheckout, use_git_actions};
 use kangentic_ui_task_detail::git::use_staging_actions::{DiscardRestoresTo, use_staging_actions};
 use serde_json::{Value, json};
 
-use crate::play::{Scene, Shown, Stage, check_drawn, read};
 use crate::shared::elsewhere::part;
+use crate::stage::{Scene, Shown, Stage, read};
 
 fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::to_owned)
@@ -160,29 +159,39 @@ fn step(stage: &Stage, name: &str, values: &[Value]) {
     }
 }
 
-#[test]
-fn the_git_actions_of_a_checkout_are_those_of_the_original() {
-    let view = |with: &Value| {
+pub const ACTIONS: Shown = Shown {
+    view: |with| {
         rsx! {
             Actions { with: with.clone() }
         }
-    };
-    check_drawn("git-actions", Shown { view, step });
+    },
+    step,
+};
+
+pub const STAGING: Shown = Shown {
+    view: |with| {
+        rsx! {
+            Staging { with: with.clone() }
+        }
+    },
+    step,
+};
+
+#[test]
+fn the_git_actions_of_a_checkout_are_those_of_the_original() {
+    crate::play::check_drawn("git-actions", ACTIONS);
 }
 
 #[test]
 fn the_files_of_a_checkout_are_staged_and_discarded_as_in_the_original() {
-    let view = |with: &Value| {
-        rsx! {
-            Staging { with: with.clone() }
-        }
-    };
-    check_drawn("staging-actions", Shown { view, step });
+    crate::play::check_drawn("staging-actions", STAGING);
 }
 
 /// `6 * 20 + 18`, and `14 * 20 + 18`: the bounds of `DraftTextField.tsx`.
 #[test]
 fn a_draft_is_as_high_as_its_text_between_six_and_fourteen_lines() {
+    use kangentic_ui_task_detail::git::draft_text_field::field_height;
+
     assert_eq!(field_height(0), 138);
     assert_eq!(field_height(136), 138);
     assert_eq!(field_height(137), 139);

@@ -12,4 +12,5 @@ mod hooks;
 mod opening;
 mod play;
 mod small;
+mod stage;
 mod timeline;

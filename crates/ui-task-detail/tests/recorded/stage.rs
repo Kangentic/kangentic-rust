@@ -1,0 +1,441 @@
+//! The page, the core and the app of a recorded scene, and the root its component is drawn in. The tests play a
+//! scene in `play.rs`. `examples/pages/` shows one in a browser.
+#![allow(dead_code, reason = "the example pages use a part of it")]
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+
+use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
+use kangentic_core_link::Failure;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{
+    Project, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
+};
+use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
+use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
+use kangentic_ui_helpers_board::open::{self, TimedToastInput};
+use kangentic_ui_helpers_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
+use kangentic_ui_helpers_text::page::{TimerId, Timers};
+use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
+use kangentic_ui_hooks::use_git_work_state::GitWorkStates;
+use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
+use kangentic_ui_stores::toasts::{NewToast, Toasts};
+use kangentic_ui_stores::window::ToastVariant;
+use kangentic_ui_stores::{Rows, Running, Shared, Subscription, start};
+use kangentic_ui_task_detail::app::{TaskDetailPage, use_task_detail_app_provider};
+use kangentic_ui_task_detail::task_detail_host::TaskDetailActions;
+use kangentic_ui_task_detail::{TaskDetailHost, TaskDetailHostProvider};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use crate::shared::{FakeApp, Host, call_line, sorted};
+
+type Outcome = Rc<RefCell<Option<Result<Value, Failure>>>>;
+
+pub struct Timer {
+    id: TimerId,
+    pub at: f64,
+    pub run: Box<dyn FnOnce()>,
+}
+
+/// The page and the core of a scene. Nothing in it moves by itself.
+#[derive(Default)]
+pub struct Scene {
+    /// Shared with the log of `play.rs`, which has to be `Sync`.
+    pub lines: Arc<Mutex<Vec<Value>>>,
+    pub now: Cell<f64>,
+    next_id: Cell<TimerId>,
+    timers: RefCell<Vec<Timer>>,
+    work: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
+    calls: RefCell<Vec<(Value, Outcome)>>,
+}
+
+impl Scene {
+    pub fn note(&self, line: Value) {
+        self.lines.lock().unwrap().push(sorted(line));
+    }
+
+    pub fn take_lines(&self) -> Vec<Value> {
+        std::mem::take(&mut self.lines.lock().unwrap())
+    }
+
+    pub fn settle_call(&self, name: &Value, outcome: Result<Value, Failure>) {
+        let mut calls = self.calls.borrow_mut();
+        let waits = calls.iter().position(|(waits, _)| waits == name);
+        let (_, call) = calls.remove(waits.unwrap());
+        call.replace(Some(outcome));
+    }
+
+    pub fn work(&self) {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        let mut work = self.work.take();
+        work.retain_mut(|work| work.as_mut().poll(&mut context).is_pending());
+        self.work.borrow_mut().splice(0..0, work);
+    }
+
+    pub fn next_due(&self, end: f64) -> Option<Timer> {
+        let mut timers = self.timers.borrow_mut();
+        timers.sort_by(|left, right| left.at.total_cmp(&right.at).then(left.id.cmp(&right.id)));
+        let is_due = timers.first().is_some_and(|timer| timer.at <= end);
+        is_due.then(|| timers.remove(0))
+    }
+}
+
+impl Host for Scene {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        self.work.borrow_mut().push(work);
+    }
+
+    fn set_timer(&self, delay_ms: u32, ring: Box<dyn FnOnce()>) -> u64 {
+        self.set_timeout(f64::from(delay_ms), ring).into()
+    }
+
+    fn clear_timer(&self, timer: u64) {
+        self.timers
+            .borrow_mut()
+            .retain(|waiting| u64::from(waiting.id) != timer);
+    }
+}
+
+impl Timers for Scene {
+    fn now(&self) -> f64 {
+        self.now.get()
+    }
+
+    fn set_timeout(&self, delay_ms: f64, run: Box<dyn FnOnce()>) -> TimerId {
+        let (id, at) = (self.next_id.get() + 1, self.now.get() + delay_ms);
+        self.next_id.set(id);
+        self.timers.borrow_mut().push(Timer { id, at, run });
+        id
+    }
+
+    fn clear_timeout(&self, timer: TimerId) {
+        self.timers.borrow_mut().retain(|waiting| waiting.id != timer);
+    }
+}
+
+impl TaskDetailPage for Scene {
+    fn write_clipboard(&self, text: &str) {
+        self.note(json!(["copied", text]));
+    }
+
+    fn copy_text(&self, text: &str) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        self.write_clipboard(text);
+        Box::pin(std::future::ready(Ok(())))
+    }
+
+    fn refit_terminals(&self) {
+        self.note(json!(["sent", "terminal-panel-resize"]));
+    }
+
+    /// A frame comes 16 ms after it was asked for. Nothing here calls one off once another step began.
+    fn next_frame(&self, run: Box<dyn FnOnce()>) -> Subscription {
+        let is_off = Rc::new(Cell::new(false));
+        let off = Rc::clone(&is_off);
+        self.set_timeout(
+            16.0,
+            Box::new(move || {
+                if !is_off.get() {
+                    run();
+                }
+            }),
+        );
+        Subscription::new(move || off.set(true))
+    }
+}
+
+/// Writes a call down, and answers when a step says so.
+pub struct SceneCore(pub Rc<Scene>);
+
+impl CoreLink for SceneCore {
+    fn request(&self, name: &'static str, params: Value) -> Answer {
+        let line = call_line(name, &params);
+        let outcome = Outcome::default();
+        self.0
+            .calls
+            .borrow_mut()
+            .push((line[1].clone(), Rc::clone(&outcome)));
+        self.0.note(line.into());
+        Box::pin(std::future::poll_fn(move |_| {
+            outcome
+                .take()
+                .map_or(std::task::Poll::Pending, std::task::Poll::Ready)
+        }))
+    }
+
+    fn follow(&self, _: &'static str, _: Box<dyn FnMut(RawUpdate)>) -> Following {
+        Following::new(|| {})
+    }
+}
+
+/// What the components of `ui-common` ask, answered as the app does.
+pub struct SceneOutside(pub Toasts, pub Rc<Scene>);
+
+/// The icons a column can have.
+struct Icons;
+
+impl IconCatalogSource for Icons {
+    fn load(&self) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+        Box::pin(std::future::ready(Ok(ICON_CATALOG_TEXT.to_owned())))
+    }
+}
+
+impl Outside for SceneOutside {
+    fn icon_catalog(&self) -> Rc<dyn IconCatalogSource> {
+        Rc::new(Icons)
+    }
+
+    fn add_toast(&self, toast: TimedToastInput) {
+        let message = toast.message.unwrap_or_default();
+        self.0.add_toast(NewToast::timed(
+            match toast.variant {
+                open::ToastVariant::Warning => ToastVariant::Warning,
+                _ => ToastVariant::Info,
+            },
+            toast.title,
+            message,
+        ));
+    }
+
+    fn as_sentence(&self, reason: &str) -> String {
+        ipc_error::as_sentence(reason)
+    }
+
+    fn use_link_opener(&self, task_id: Option<&str>) -> LinkOpener {
+        let (scene, task_id) = (Rc::clone(&self.1), task_id.map(str::to_owned));
+        LinkOpener {
+            rows: vec![TooltipRow {
+                label: "Open in browser".to_owned(),
+                keys: vec!["Click".to_owned()],
+                icon: None,
+                id: Some("default".to_owned()),
+            }],
+            open: use_callback(move |(url, held): (String, ClickModifiers)| {
+                scene.note(json!(["opened", task_id, url, held.ctrl_key]));
+            }),
+        }
+    }
+}
+
+/// The functions of the host. A scene uses only the count of the files.
+struct SceneActions(Rc<Scene>);
+
+fn done<Outcome: 'static>(outcome: Outcome) -> Running<Outcome> {
+    start(|_| (), std::future::ready(outcome))
+}
+
+fn unused<Outcome: 'static>() -> Running<Result<Outcome, CaughtError>> {
+    done(Err(CaughtError::default()))
+}
+
+impl TaskDetailActions for SceneActions {
+    fn update_task(&self, _: TaskUpdateInput) -> Running<Result<Shared<Task>, CaughtError>> {
+        unused()
+    }
+    fn delete_task(&self, _: &str) -> Running<Result<(), CaughtError>> {
+        unused()
+    }
+    fn move_task(&self, _: TaskMoveInput, _: bool) -> Running<Result<bool, CaughtError>> {
+        unused()
+    }
+    fn unarchive_task(&self, _: TaskUnarchiveInput) -> Running<Result<bool, CaughtError>> {
+        unused()
+    }
+    fn send_to_backlog(&self, _: &str) -> Running<Result<(), CaughtError>> {
+        unused()
+    }
+    fn archive_task(&self, _: &str) {}
+    fn update_attachment_count(&self, task_id: &str, delta: i32) {
+        self.0.note(json!(["count", task_id, delta]));
+    }
+    fn refresh(&self) -> Running<()> {
+        done(())
+    }
+    fn is_move_confirm_pending(&self) -> bool {
+        false
+    }
+    fn open_column_manager(&self, swimlane_id: &str) {
+        self.0.note(json!(["column manager", swimlane_id]));
+    }
+    fn use_live_task_title(&self, task_id: &str) -> Option<String> {
+        (task_id == "renamed").then(|| "The new title".to_owned())
+    }
+}
+
+pub fn read<T: DeserializeOwned>(value: &Value) -> T {
+    serde_json::from_value(value.clone()).unwrap()
+}
+
+/// The moment the scenes of a component start at.
+const NOW: i64 = 1_792_519_200_000;
+
+/// Calls a function of the hook by its name.
+pub type Act = Rc<dyn Fn(&str, &[Value])>;
+
+/// What a `read` writes down, and the functions of the hook.
+pub type Drawing = (Rc<dyn Fn() -> Value>, Act);
+
+/// A hook of a scene.
+#[derive(Clone, Copy)]
+pub struct Played {
+    /// Draws the hook. What comes back gives what a `read` writes down, and calls the hook's functions.
+    pub hook: fn(&Value, &Stage) -> Drawing,
+    /// Steps that only this hook knows.
+    pub step: fn(&Stage, &str, &[Value]),
+}
+
+/// A component of a scene.
+#[derive(Clone, Copy)]
+pub struct Shown {
+    pub view: fn(&Value) -> Element,
+    /// Steps that only this component knows.
+    pub step: fn(&Stage, &str, &[Value]),
+}
+
+#[derive(Clone, Copy)]
+pub enum Subject {
+    Hook(Played),
+    Component(Shown),
+}
+
+/// The app of a scene.
+#[derive(Clone)]
+pub struct Stage {
+    pub scene: Rc<Scene>,
+    pub fake: Rc<FakeApp>,
+}
+
+impl Stage {
+    pub fn new() -> Self {
+        let scene = Rc::new(Scene::default());
+        let core = Core::new(SceneCore(Rc::clone(&scene)));
+        let fake = Rc::new(FakeApp::around(scene.clone(), core, scene.clone()));
+        let project: Project = serde_json::from_value(json!({
+            "id": "p1", "name": "p1", "path": "/mock/project", "github_url": null, "default_agent": "claude",
+            "default_model": null, "default_effort": null, "group_id": null, "position": 0,
+            "last_opened": "2026-04-30T00:00:00Z", "created_at": "2026-04-30T00:00:00Z",
+        }))
+        .unwrap();
+        fake.app
+            .projects
+            .set(|projects| projects.current_project = Some(Shared::new(project)));
+        Self { scene, fake }
+    }
+
+    /// Starts the clock a component's scene has, and writes down what the stand-ins are told.
+    pub fn listen(&self) {
+        let scene = &self.scene;
+        let hears = Rc::clone(scene);
+        self.fake.window.now.set(NOW);
+        let elsewhere = &self.fake.elsewhere;
+        elsewhere
+            .note
+            .replace(Some(Rc::new(move |line| hears.note(line))));
+        let hears = Rc::clone(scene);
+        let opened = move |project: &str, task: &str| hears.note(json!(["opened task", project, task]));
+        self.fake.window.opened.replace(Some(Rc::new(opened)));
+    }
+
+    /// The toasts on screen, as the recorder reads them.
+    pub fn toasts(&self) -> Value {
+        let toasts = self.fake.toasts.get();
+        let toasts = toasts.toasts.iter();
+        let toasts = toasts
+            .map(|toast| json!({ "message": toast.message, "title": toast.title, "variant": toast.variant }));
+        toasts.collect()
+    }
+}
+
+pub type Drawn = Rc<RefCell<Option<Drawing>>>;
+
+#[derive(Clone)]
+pub struct RootProps {
+    pub stage: Stage,
+    pub outside: Rc<dyn Outside>,
+    pub subject: Subject,
+    pub drawn: Drawn,
+    pub signals: Rc<Cell<Option<Signals>>>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Signals {
+    pub props: Signal<Option<Value>>,
+    pub host: Signal<TaskDetailHost>,
+}
+
+pub fn root(given: RootProps) -> Element {
+    let fake = given.stage.fake.clone();
+    use_task_detail_app_provider(|| fake.app.clone());
+    use_outside_provider(|| given.outside.clone());
+    use_core_provider(|| fake.app.core.clone());
+    use_context_provider(|| GitWorkStates::new(fake.window.clone(), given.stage.scene.clone()));
+    use_context_provider(|| BaseRefs::new(fake.window.clone()));
+    use_context_provider(|| given.stage.scene.clone());
+    use_context_provider(|| fake.veil.clone());
+    use_context_provider(|| fake.elsewhere.panes());
+    let host = use_signal(|| host(&given.stage.scene));
+    let props = use_signal(|| None::<Value>);
+    given.signals.set(Some(Signals { props, host }));
+    use_context_provider(|| given.clone());
+    rsx! {
+        TaskDetailHostProvider { value: host(),
+            ErrorBoundary { handle_error: |_| rsx! { p { "failed" } },
+                if let Some(props) = props() {
+                    Draws { with: props }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Draws(with: Value) -> Element {
+    let given = use_context::<RootProps>();
+    match given.subject {
+        Subject::Hook(played) => {
+            given.drawn.replace(Some((played.hook)(&with, &given.stage)));
+            rsx! {}
+        }
+        Subject::Component(shown) => (shown.view)(&with),
+    }
+}
+
+/// The window's host of a scene, for a component that gives its own.
+pub fn scene_host() -> TaskDetailHost {
+    host(&use_context::<Rc<Scene>>())
+}
+
+pub fn host(scene: &Rc<Scene>) -> TaskDetailHost {
+    TaskDetailHost {
+        project_id: "p1".to_owned(),
+        project_path: "/mock/project".to_owned(),
+        default_agent: None,
+        swimlanes: Rows::default(),
+        shortcuts: Shared::new(Vec::new()),
+        config: Rc::new(TaskDetailBundleConfig {
+            label_colors: IndexMap::new(),
+            default_base_branch: "main".to_owned(),
+            worktrees_enabled: true,
+            agent_execution: IndexMap::new(),
+            browser_enabled: true,
+        }),
+        shortcuts_suppressed: false,
+        can_open_conversation: true,
+        has_column_manager: false,
+        actions: Rc::new(SceneActions(Rc::clone(scene))),
+    }
+}
+
+pub fn change_host(host: &mut TaskDetailHost, change: &Value) {
+    for (name, value) in change.as_object().unwrap() {
+        match name.as_str() {
+            "projectId" => host.project_id = read(value),
+            other => unreachable!("{other}"),
+        }
+    }
+}
