@@ -2,10 +2,12 @@
 
 use std::fmt::Debug;
 use std::slice::from_ref;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use indexmap::IndexMap;
+use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
 use kangentic_agent_common::files::Files as _;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ReportDetails, ReportLevel};
@@ -13,14 +15,15 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::DesignAgentUsageRepository;
 use kangentic_diagnostics::artifacts::design_agent::{CLOSED_CHECK, DesignAgentStarter};
 use kangentic_diagnostics::artifacts::design_agent_prompt::{DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER};
-use kangentic_diagnostics::artifacts::outside::{CommandConversation, TurnWrite};
+use kangentic_diagnostics::artifacts::outside::{CommandConversation, DesignAccount, TurnWrite};
 use kangentic_shared_types::{
-    ActivityState, ProjectRemote, SessionIdCreationOutcome, SessionStatus, SessionUsage, StoredCliTarget,
+    ActivityState, AgentAccountKind, ProjectRemote, SessionIdCreationOutcome, SessionStatus, SessionUsage,
+    StoredCliTarget,
 };
 use serde_json::{Value, json};
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt as _};
 
-use crate::artifact_app::PROJECT;
+use crate::artifact_app::{FakeSessions, PROJECT};
 use crate::design_agent_app::{ROOT, Rig, SESSIONS, gate, refusal, settle, until};
 
 const MOVED_ON: &str = "The task moved on before its Design agent started.";
@@ -29,10 +32,10 @@ const WAITING: &str = "The Design agent is waiting for an answer in its terminal
 
 /// The lines a test logged.
 #[derive(Clone, Default)]
-struct Lines(Arc<Mutex<Vec<String>>>);
+pub struct Lines(Arc<Mutex<Vec<String>>>);
 
 impl Lines {
-    fn take(&self, holding: &str) -> Vec<String> {
+    pub fn take(&self, holding: &str) -> Vec<String> {
         let lines = std::mem::take(&mut *self.0.lock().unwrap());
         lines.into_iter().filter(|line| line.contains(holding)).collect()
     }
@@ -907,10 +910,13 @@ async fn hands_out_no_agent_when_the_task_ends_during_the_look() {
         rig.sessions.agent_left.once(waits);
         let send = rig.begin(&task);
         until(|| !rig.sessions.called("agent_left").is_empty()).await;
+        let (exit, exits) = gate();
+        rig.sessions.exits.once(exits);
         let ended = rig.agents.end_for(Some(PROJECT), &task);
         answer.send(has_left).unwrap();
-        ended.await.unwrap();
         assert_eq!(refusal(send.await.unwrap()), MOVED_ON);
+        exit.send(()).unwrap();
+        ended.await.unwrap();
         assert_eq!(rig.spawned().len(), 1);
     }
 }
@@ -1255,7 +1261,7 @@ async fn forgets_the_conversation_only_as_the_task_ends() {
             agents.session_changed(session);
         }
     };
-    *rig.sessions.on_kill.lock().unwrap() = Some(Box::new(changes));
+    *rig.sessions.on_kill.lock().unwrap() = Some(Arc::new(changes));
     let session = rig.start(&task).await.unwrap();
     rig.message(&session);
     rig.agents.end_of_project(PROJECT).await.unwrap();
@@ -1265,4 +1271,274 @@ async fn forgets_the_conversation_only_as_the_task_ends() {
     rig.agents.end_for(Some(PROJECT), &task).await.unwrap();
     rig.agents.end_for(Some(PROJECT), &earlier).await.unwrap();
     assert_eq!((rig.kept(&task), rig.kept(&earlier)), (None, None));
+}
+
+#[tokio::test]
+async fn an_end_has_ended_the_session_when_the_call_returns() {
+    for ends_project in [false, true] {
+        let rig = Rig::new();
+        let task = rig.databases.add_task();
+        let session = rig.start(&task).await.unwrap();
+        let (exit, waits) = gate();
+        rig.sessions.exits.once(waits);
+        let ended = if ends_project {
+            rig.agents.end_of_project(PROJECT)
+        } else {
+            rig.agents.end_for(Some(PROJECT), &task)
+        };
+        assert_eq!(rig.killed(), from_ref(&session));
+        assert_eq!(rig.sessions.called("remove"), [session]);
+        assert_eq!(rig.agents.live_session(&task), None);
+        exit.send(()).unwrap();
+        ended.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_session_that_is_ending_is_not_ended_again() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let session = rig.start(&task).await.unwrap();
+    // Another thread can ask for the same end before the session is out of the list.
+    let (agents, asks) = (Arc::downgrade(&rig.agents), AtomicBool::new(true));
+    let ends_again = move |session: &str| {
+        if let Some(agents) = agents.upgrade().filter(|_| asks.swap(false, Ordering::Relaxed)) {
+            drop(agents.end_session(session));
+        }
+    };
+    *rig.sessions.on_kill.lock().unwrap() = Some(Arc::new(ends_again));
+    rig.agents.end_session(&session).await.unwrap();
+    assert_eq!(rig.killed(), from_ref(&session));
+    assert_eq!(rig.sessions.called("remove"), [session]);
+}
+
+#[tokio::test]
+async fn the_end_of_a_task_of_no_project_keeps_the_conversation() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let session = rig.start(&task).await.unwrap();
+    rig.message(&session);
+    rig.agents.end_for(None, &task).await.unwrap();
+    assert_eq!(rig.killed(), [session]);
+    assert!(rig.kept(&task).is_some());
+}
+
+#[tokio::test]
+async fn a_message_starts_the_agent_chosen_since_unless_it_was_messaged() {
+    for is_messaged in [false, true] {
+        let rig = Rig::new();
+        let (task, first) = warmed(&rig).await;
+        if is_messaged {
+            rig.message(&first);
+        }
+        rig.choose(json!({ "agent": "claude", "permissionMode": "acceptEdits" }));
+        let second = rig.start(&task).await.unwrap();
+        assert_eq!(second == first, is_messaged);
+        assert_eq!(rig.killed().len(), usize::from(!is_messaged));
+    }
+}
+
+#[tokio::test]
+async fn a_view_leaves_an_agent_that_was_messaged_or_that_no_view_started() {
+    let rig = Rig::new();
+    let (viewed, messaged) = warmed(&rig).await;
+    rig.message(&messaged);
+    let sent_to = rig.databases.add_task();
+    let sent = rig.start(&sent_to).await.unwrap();
+    rig.choose(json!({ "agent": "claude", "permissionMode": "acceptEdits" }));
+    for task in [&viewed, &sent_to] {
+        rig.agents.warm(PROJECT, task).unwrap();
+        assert!(!rig.agents.is_starting(task));
+    }
+    assert!(rig.killed().is_empty());
+    assert_eq!(rig.spawned_ids(), [messaged, sent]);
+}
+
+#[tokio::test]
+async fn a_check_during_the_start_for_a_view_counts_for_nothing() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let (ready, waits) = gate();
+    rig.sessions.input_ready.once(waits);
+    rig.agents.warm(PROJECT, &task).unwrap();
+    until(|| !rig.sessions.called("input_ready").is_empty()).await;
+    rig.agents.end_closed();
+    rig.agents.end_closed();
+    ready.send(true).unwrap();
+    until(|| rig.agents.is_up(&task)).await;
+    rig.agents.end_closed();
+    assert!(rig.killed().is_empty());
+    rig.agents.end_closed();
+    assert_eq!(rig.killed(), rig.spawned_ids());
+}
+
+#[tokio::test]
+async fn says_how_the_chosen_agent_publishes() {
+    let rig = Rig::new();
+    let tool = |project: &str| {
+        let publishing = rig.agents.publishing(project).unwrap();
+        publishing.map(|publishing| publishing.tool().to_owned())
+    };
+    assert_eq!(tool(PROJECT), None);
+    rig.designer.change(|facts| facts.publishes = true);
+    assert_eq!(tool(PROJECT).as_deref(), Some("Publish"));
+    assert_eq!(tool("gone"), None);
+    rig.choose(json!({ "agent": "unknown" }));
+    assert_eq!(tool(PROJECT), None);
+    rig.choose_none();
+    assert_eq!(tool(PROJECT), None);
+}
+
+#[tokio::test]
+async fn refuses_an_agent_that_cannot_draw() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    rig.designer
+        .change(|facts| facts.tools_blocked = Some("The tools are blocked."));
+    assert_eq!(rig.refusal(&task).await, "The tools are blocked.");
+    rig.choose(json!({ "agent": "unknown" }));
+    assert_eq!(
+        rig.refusal(&task).await,
+        "Kangentic does not know the agent \"unknown\". Choose another Design agent in Settings, Artifacts."
+    );
+    assert!(rig.spawned().is_empty() && rig.files.names_in(SESSIONS).is_err());
+
+    // The settings are read again after the wait for the agent before.
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let first = rig.start(&task).await.unwrap();
+    let (exit, waits) = gate();
+    rig.sessions.exits.once(waits);
+    let ended = rig.agents.end_session(&first);
+    let second = rig.begin(&task);
+    until(|| rig.agents.is_starting(&task)).await;
+    rig.choose_none();
+    exit.send(()).unwrap();
+    ended.await.unwrap();
+    assert_eq!(
+        refusal(second.await.unwrap()),
+        "No Design agent is set. Choose one in Settings, Artifacts."
+    );
+}
+
+#[tokio::test]
+async fn an_agent_on_a_host_has_the_shell_and_the_account_of_the_host() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let place = CliPlace::Ssh(SshCliPlace {
+        host_id: "host-a".to_owned(),
+        home: "/home/dev".to_owned(),
+        shell_name: "zsh".to_owned(),
+        local_home: String::new(),
+        roots: Vec::new(),
+        linux_cli_path: None,
+        files: None,
+    });
+    let target = json!({
+        "kind": "ssh", "hostId": "host-a", "home": "/home/dev", "shellName": "zsh", "localHome": "", "roots": [],
+    });
+    *rig.places.place.lock().unwrap() = Some(place.clone());
+    rig.keep(&task, json!({ "cliTarget": target.to_string() }));
+    *rig.sessions.scrollback.lock().unwrap() = Some("No conversation found".to_owned());
+    rig.start(&task).await.unwrap();
+    assert!(rig.host.accounts_asked.lock().unwrap().is_empty());
+    for (command, input) in rig.commands().iter().zip(rig.spawned()) {
+        assert_eq!((command.place.as_ref(), &command.account), (Some(&place), &None));
+        assert_eq!(command.shell, "zsh");
+        let input = serde_json::to_value(input).unwrap();
+        assert_eq!((&input["shell"], &input["cliTarget"]), (&json!("zsh"), &target));
+    }
+    let tags = json!({ "agent": "claude", "resume_cause": "no_conversation", "cli_place": "ssh" });
+    assert_eq!(rig.reports.take_messages()[0][1], tags);
+}
+
+#[tokio::test]
+async fn runs_on_the_account_that_was_found() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let account = DesignAccount {
+        id: "account-2".to_owned(),
+        kind: AgentAccountKind::Folder.into(),
+        env: IndexMap::new(),
+    };
+    *rig.host.account.lock().unwrap() = Some(account.clone());
+    let session = rig.start(&task).await.unwrap();
+    assert_eq!(
+        *rig.host.accounts_asked.lock().unwrap(),
+        [json!(["claude", null, null])]
+    );
+    assert_eq!(rig.commands()[0].account.as_ref(), Some(&account));
+    let input = serde_json::to_value(&rig.spawned()[0]).unwrap();
+    assert_eq!(
+        (&input["accountId"], &input["accountKind"]),
+        (&json!("account-2"), &json!("folder"))
+    );
+    rig.message(&session);
+    assert_eq!(rig.kept(&task).unwrap()["accountId"], "account-2");
+}
+
+#[tokio::test]
+async fn a_spawn_that_fails_keeps_its_folder_and_gives_up_the_files_of_the_host() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    *rig.places.fetches.lock().unwrap() = Some(false);
+    *rig.sessions.spawn_error.lock().unwrap() = Some("no terminal");
+    let error = rig.start(&task).await.unwrap_err();
+    assert_eq!(error.to_string(), "no terminal");
+    assert!(rig.places.abandoned.load(Ordering::Relaxed));
+    assert_eq!(rig.files.names_in(SESSIONS).unwrap().len(), 1);
+    assert!(rig.designer.released.lock().unwrap().is_empty() && rig.killed().is_empty());
+}
+
+#[tokio::test]
+async fn a_canvas_sheet_that_cannot_be_written_stops_no_start() {
+    let rig = Rig::new();
+    rig.host.fails_to_write_sheet.store(true, Ordering::Relaxed);
+    rig.start(&rig.databases.add_task()).await.unwrap();
+    until(|| !rig.reports.stages().is_empty()).await;
+    assert_eq!(rig.reports.stages(), ["canvas_sheet"]);
+    let level = rig.reports.errors.lock().unwrap()[0].1.level;
+    assert_eq!(level, ReportLevel::Warning);
+}
+
+#[tokio::test]
+async fn a_start_called_off_before_its_spawn_takes_its_command_back() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let (agents, ends) = (Arc::downgrade(&rig.agents), task.clone());
+    let calls_off = move || {
+        if let Some(agents) = agents.upgrade() {
+            drop(agents.end_for(Some(PROJECT), &ends));
+        }
+    };
+    *rig.designer.on_env.lock().unwrap() = Some(Box::new(calls_off));
+    assert_eq!(rig.refusal(&task).await, MOVED_ON);
+    assert_eq!(rig.designer.released.lock().unwrap().len(), 1);
+    assert!(rig.spawned().is_empty() && rig.files.names_in(SESSIONS).is_err());
+}
+
+#[tokio::test]
+async fn looks_for_a_refused_conversation_before_and_after_the_wait_for_the_input_box() {
+    const REFUSAL: &str = "No conversation found with session ID: conversation-1";
+    for is_early in [true, false] {
+        let rig = Rig::new();
+        let task = rig.databases.add_task();
+        rig.keep(&task, json!({}));
+        let prints = move |sessions: &FakeSessions, _: &str| {
+            *sessions.scrollback.lock().unwrap() = Some(REFUSAL.to_owned());
+            true
+        };
+        if is_early {
+            rig.sessions.agent_ready.always(prints);
+        } else {
+            rig.sessions.input_ready.always(prints);
+        }
+        let session = rig.start(&task).await.unwrap();
+        let [first, second] = &rig.spawned_ids()[..] else {
+            panic!("two spawns");
+        };
+        assert_eq!((second, &rig.killed()[..]), (&session, from_ref(first)));
+        let waited = rig.sessions.called("input_ready");
+        assert_eq!(waited.len(), if is_early { 1 } else { 2 });
+    }
 }

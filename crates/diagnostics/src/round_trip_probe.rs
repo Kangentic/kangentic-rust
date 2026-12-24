@@ -114,6 +114,8 @@ struct Window {
 pub struct RoundTripProbe {
     clock: Arc<dyn MeasuringClock>,
     is_development: bool,
+    /// `performance.timeOrigin`: the time of day at which `elapsed_ms` was 0.
+    time_origin: f64,
     window: Mutex<Window>,
 }
 
@@ -121,9 +123,12 @@ impl RoundTripProbe {
     /// `is_development` is `__KANGENTIC_DEV__`. Without it nothing is ever recorded.
     #[must_use]
     pub fn new(clock: Arc<dyn MeasuringClock>, is_development: bool) -> Self {
+        #[expect(clippy::cast_precision_loss, reason = "a time of day fits a double")]
+        let time_origin = clock.now_ms() as f64 - clock.elapsed_ms();
         Self {
             clock,
             is_development,
+            time_origin,
             window: Mutex::default(),
         }
     }
@@ -143,25 +148,24 @@ impl RoundTripProbe {
                 armed_until: Number::ZERO,
             };
         }
-        let asked_ms = if duration_ms.is_nan() {
-            MIN_ARM_MS
-        } else {
-            js::round(duration_ms)
-        };
-        let bounded_ms = asked_ms.clamp(MIN_ARM_MS, MAX_ARM_MS);
-        let armed_at = self.clock.elapsed_ms();
+        // Kept from the original: `NaN` stays one. No time is past the end of that window, so it records for
+        // good, though it does not count as open.
+        let bounded_ms = js::round(duration_ms).clamp(MIN_ARM_MS, MAX_ARM_MS);
         let histogram = Arc::new(Mutex::new(DelayHistogram::default()));
-        let filling = watch_delay(Arc::clone(&histogram), Arc::clone(&self.clock));
+        // Ends its timer also when it is dropped before its first turn.
+        let filling = AbortOnDrop(watch_delay(Arc::clone(&histogram), Arc::clone(&self.clock)));
+        // A timer of Node that is given `NaN` waits a millisecond.
+        let open_for = Duration::try_from_secs_f64(bounded_ms / 1_000.0).unwrap_or(Duration::from_millis(1));
         // The histogram ends with the window, so a late read still describes it.
         let watching = tokio::spawn(async move {
-            let filling = AbortOnDrop(filling);
-            tokio::time::sleep(Duration::from_secs_f64(bounded_ms / 1_000.0)).await;
+            tokio::time::sleep(open_for).await;
             drop(filling);
         });
         let mut window = lock(&self.window);
         if let Some(before) = window.watching.take() {
             before.abort();
         }
+        let armed_at = self.clock.elapsed_ms();
         *window = Window {
             armed_at: Some(armed_at),
             armed_until: armed_at + bounded_ms,
@@ -180,8 +184,8 @@ impl RoundTripProbe {
         if !self.is_development {
             return;
         }
-        let at = self.clock.elapsed_ms();
         let mut window = lock(&self.window);
+        let at = self.clock.elapsed_ms();
         if at >= window.armed_until {
             return;
         }
@@ -208,8 +212,8 @@ impl RoundTripProbe {
         if !self.is_development {
             return;
         }
-        let at = self.clock.elapsed_ms();
         let mut window = lock(&self.window);
+        let at = self.clock.elapsed_ms();
         if at >= window.armed_until || window.flush_timers.len() >= FLUSH_TIMER_RING_SIZE {
             return;
         }
@@ -224,16 +228,14 @@ impl RoundTripProbe {
     /// `readRoundTripProbe()`
     #[must_use]
     pub fn read(&self) -> HostRoundTripReading {
-        let now = self.clock.elapsed_ms();
-        #[expect(clippy::cast_precision_loss, reason = "a time of day fits a double")]
-        let time_origin = self.clock.now_ms() as f64 - now;
         let window = lock(&self.window);
+        let now = self.clock.elapsed_ms();
         let delay = lock(&window.histogram).summary();
         HostRoundTripReading {
             armed_at: window.armed_at.map(Number::new),
             armed_until: Number::new(window.armed_until),
             now: Number::new(now),
-            time_origin: Some(Number::new(time_origin)),
+            time_origin: Some(Number::new(self.time_origin)),
             events: window.events.clone(),
             flush_timers: window.flush_timers.clone(),
             event_loop_delay: delay.map(|delay| EventLoopDelaySummary {

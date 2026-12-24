@@ -79,7 +79,8 @@ pub trait Projects: Send + Sync {
 
 /// The app's settings.
 pub trait Settings: Send + Sync {
-    /// `configManager.load()`: the settings with no project's own on top.
+    /// `configManager.load()`: the settings with no project's own on top. Changes of the design guide that are
+    /// no changes are left out, as `storedDesignGuideChanges` does.
     fn load(&self) -> AppConfig;
 
     /// `configManager.getEffectiveConfig(projectPath)`
@@ -522,7 +523,9 @@ pub trait DesignAgentHost: Send + Sync {
     /// `None` while the server is not up.
     fn tool_server(&self, project_id: &str, session_id: &str) -> Option<ToolServer>;
 
-    /// `resolveSpawnAccount(agent, undefined, conversationAccountId, resume)`
+    /// `resolveSpawnAccount(agent, undefined, conversationAccountId, resume)`. With `resumed`, no
+    /// `conversation_account_id` is the `null` of a conversation that ran on no account. Without, it is
+    /// `undefined`, and the account is picked as for any new agent.
     async fn resolve_account(
         &self,
         agent: &str,

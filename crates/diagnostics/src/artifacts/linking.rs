@@ -35,7 +35,8 @@ pub type IsPublishLink = Box<dyn Fn(&str, &str) -> bool + Send + Sync>;
 
 /// What a write left.
 struct Linked {
-    task: Option<Task>,
+    /// Read again after the write. A failure counts only once the board has heard of the write.
+    task: Result<Option<Task>, ArtifactError>,
     task_id: String,
     added: Vec<TaskArtifact>,
 }
@@ -96,7 +97,7 @@ impl Target {
             return Ok(None);
         };
         Ok(Some(Linked {
-            task: tasks.get_by_id(&task_id)?,
+            task: tasks.get_by_id(&task_id).map_err(Into::into),
             task_id,
             added: result.added,
         }))
@@ -190,7 +191,7 @@ impl ArtifactLinks {
         let added = linked.added.iter().map(|artifact| artifact.url.as_str());
         self.parts.domain_reports.report(added, source);
         self.announce_changed(&project_id, &linked.task_id);
-        Ok(linked.task)
+        linked.task
     }
 
     /// `announceArtifactsChanged(context, projectId, taskId)`: the board reads the task again.

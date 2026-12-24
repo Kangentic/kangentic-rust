@@ -22,8 +22,8 @@ use kangentic_diagnostics::gpu_health::{
     read_pending_gpu_escalation, should_report_escalation, summarize_gpu_faults,
 };
 use kangentic_diagnostics::host_memory::{
-    HostMemory, HostMemoryOptions, HostMemorySource, LowMemoryLatch, LowMemorySpells, MemoryCounters,
-    MemoryHeadroom, memory_headroom, pressure_threshold, recovery_line, sample_host_memory,
+    HostMemory, HostMemoryOptions, HostMemorySource, LowMemoryLatch, LowMemorySpells, MacPressure,
+    MemoryCounters, MemoryHeadroom, memory_headroom, pressure_threshold, recovery_line, sample_host_memory,
     simulate_low_memory_sample,
 };
 use kangentic_diagnostics::host_memory_census::{
@@ -37,12 +37,16 @@ use kangentic_diagnostics::process_metrics::{AppProcesses, get_process_metrics};
 use kangentic_diagnostics::webgl_availability::{
     WebglAvailabilityGate, read_gpu_graphics_status, resolve_webgl_availability,
 };
-use kangentic_pty_output::process_tag::census::{CensusSum, HostMemoryCensus, HostMemoryCensusRequest};
+use kangentic_pty_output::process_tag::census::{
+    CensusSum, CensusTaggedSum, HostMemoryCensus, HostMemoryCensusRequest,
+};
 use kangentic_shared_types::{HostMemorySample, Number, ProcessMetricsProcess, ProcessMetricsVersions};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
+use tracing_subscriber::layer::SubscriberExt as _;
 
+use crate::design_agents::Lines;
 use crate::facts::FakeTable;
 use crate::lag::{HandClock, START_MS};
 use crate::load;
@@ -191,6 +195,21 @@ fn tells_usage_of_the_first_fault_and_of_a_crash_loop_once_a_run() {
         event("launch-failed", 18, "latched"),
     ];
     assert_eq!(*gpu.events.0.lock().unwrap(), expected);
+}
+
+#[test]
+fn a_quit_is_no_fault_and_five_quiet_minutes_start_the_count_again() {
+    let gpu = gpu(MemoryFiles::default(), write_json);
+    let die = |is_quitting: bool| {
+        gpu.health
+            .record_process_gone("crashed", Some(5.into()), None, is_quitting);
+        std::mem::take(&mut *gpu.events.0.lock().unwrap()).len()
+    };
+    assert_eq!([die(true), die(true), die(true)], [0, 0, 0]);
+    assert_eq!([die(false), die(false)], [1, 0]);
+    gpu.clock.set_now(START_MS + 5 * 60_000);
+    // The third fault of the run is the first of a new count.
+    assert_eq!([die(false), die(false), die(false)], [0, 0, 1]);
 }
 
 #[test]
@@ -356,8 +375,8 @@ async fn the_graphics_status_takes_the_notice_after_the_wait() {
 pub struct FakeMemory {
     platform: Platform,
     counters: Mutex<Option<MemoryCounters>>,
-    level: Option<i32>,
-    percent: Option<i32>,
+    level: Mutex<Option<i32>>,
+    percent: Mutex<Option<i32>>,
 }
 
 impl HostMemorySource for FakeMemory {
@@ -373,11 +392,11 @@ impl HostMemorySource for FakeMemory {
     }
 
     fn pressure_level(&self) -> Option<i32> {
-        self.level
+        *self.level.lock().unwrap()
     }
 
     fn free_percent(&self) -> Option<i32> {
-        self.percent
+        *self.percent.lock().unwrap()
     }
 }
 
@@ -442,17 +461,20 @@ fn samples_the_memory_of_each_system() {
     for (fixture, platform) in systems {
         for case in load(fixture) {
             // The original has the percentage from the text of a program, which can be empty.
-            let percent = case.argument::<String>(2).parse().ok();
+            let pressure = MacPressure {
+                level: case.argument(1),
+                free_percent: case.argument::<String>(2).parse().ok(),
+            };
             let source = FakeMemory {
                 platform,
                 counters: Mutex::new(Some(counters_of(case.raw_argument(0).unwrap()))),
-                level: case.argument(1),
-                percent,
+                level: Mutex::default(),
+                percent: Mutex::default(),
             };
             let kilobytes = case.argument::<Vec<Option<Number>>>(3);
             let processes = Processes(kilobytes.into_iter().map(|bytes| process(1, bytes)).collect());
             let sessions = case.argument::<Option<Number>>(4);
-            let sample = sample_host_memory(&source, START_MS, &processes, sessions).unwrap();
+            let sample = sample_host_memory(&source, pressure, START_MS, &processes, sessions).unwrap();
             case.assert_returns(&json!({
                 "sample": sample,
                 "headroom": memory_headroom(&sample).map(headroom_json),
@@ -515,8 +537,8 @@ pub fn fake_windows(gigabytes: f64) -> Arc<FakeMemory> {
     Arc::new(FakeMemory {
         platform: Platform::Windows,
         counters: Mutex::new(commit_left(gigabytes)),
-        level: None,
-        percent: None,
+        level: Mutex::default(),
+        percent: Mutex::default(),
     })
 }
 
@@ -568,11 +590,106 @@ async fn the_sampler_reads_once_a_minute_until_it_is_dropped() {
     assert_eq!(*told.lock().unwrap(), expected);
 }
 
+#[tokio::test(start_paused = true)]
+async fn macos_is_heard_a_minute_late_and_for_two_minutes_at_most() {
+    let source = Arc::new(FakeMemory {
+        platform: Platform::MacOs,
+        counters: Mutex::new(commit_left(20.0)),
+        level: Mutex::new(Some(4)),
+        percent: Mutex::new(Some(4)),
+    });
+    let clock = HandClock::new();
+    let memory = Arc::new(HostMemory::new(source.clone(), clock.clone(), false));
+    let _sampler = memory.start(HostMemoryOptions {
+        processes: Arc::new(Processes(Vec::new())),
+        live_session_count: Box::new(|| None),
+        on_spell_start: Box::new(|_| {}),
+        on_sample: Box::new(|_| {}),
+    });
+    // What the system says from now on, how long the next reading takes to come, and what that one holds.
+    let mut now_ms = START_MS;
+    for (says, waits_ms, expected) in [
+        (Some(1), 60_000, Some(4)),
+        (None, 60_000, Some(1)),
+        (Some(2), 60_000, None),
+        (Some(1), 120_000, Some(2)),
+        (Some(1), 120_001, None),
+    ] {
+        *source.level.lock().unwrap() = says;
+        *source.percent.lock().unwrap() = says;
+        now_ms += waits_ms;
+        clock.set_now(now_ms);
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        let sample = memory.last_sample().unwrap();
+        let expected = Some(expected.map(Number::from));
+        assert_eq!(sample.memory_pressure_level, expected);
+        assert_eq!(sample.memory_free_percent, expected);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_listener_that_panics_costs_one_reading() {
+    let memory = Arc::new(HostMemory::new(fake_windows(20.0), HandClock::new(), false));
+    let heard = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&heard);
+    let _sampler = memory.start(HostMemoryOptions {
+        processes: Arc::new(Processes(Vec::new())),
+        live_session_count: Box::new(|| None),
+        on_spell_start: Box::new(|_| {}),
+        on_sample: Box::new(move |_| {
+            let heard = {
+                let mut heard = count.lock().unwrap();
+                *heard += 1;
+                *heard
+            };
+            assert_ne!(heard, 1, "the first reading is lost");
+        }),
+    });
+    tokio::time::sleep(Duration::from_secs(185)).await;
+    assert_eq!(*heard.lock().unwrap(), 3);
+}
+
+#[test]
+fn a_played_spell_is_logged_and_its_listeners_get_the_real_reading() {
+    let lines = Lines::default();
+    let _logged = tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
+    let memory = HostMemory::new(fake_windows(20.0), HandClock::new(), true);
+    let left = Arc::new(Mutex::new(Vec::new()));
+    let tell = || {
+        let left = Arc::clone(&left);
+        Box::new(move |sample: &HostMemorySample| {
+            let remaining = sample.commit_remaining_bytes.unwrap().get();
+            left.lock().unwrap().push(remaining / 1024.0 / GB_IN_KB);
+        })
+    };
+    let options = HostMemoryOptions {
+        processes: Arc::new(Processes(Vec::new())),
+        live_session_count: Box::new(|| None),
+        on_spell_start: tell(),
+        on_sample: tell(),
+    };
+    let mut spells = LowMemorySpells::default();
+    memory.tick(&mut spells, &options);
+    assert!(lines.take("[host-memory]").is_empty());
+    memory.set_simulated_low(true);
+    memory.tick(&mut spells, &options);
+    let line = "[host-memory] Memory reads low: 0.0 GB left of 38.0 GB.";
+    assert_eq!(lines.take("[host-memory]"), [line]);
+    assert_eq!(*left.lock().unwrap(), [20.0, 20.0, 20.0]);
+}
+
 #[test]
 fn a_development_build_plays_a_low_spell() {
     let memory = HostMemory::new(fake_windows(20.0), HandClock::new(), true);
     let source = fake_windows(20.0);
-    let sample = sample_host_memory(&*source, START_MS, &Processes(Vec::new()), None).unwrap();
+    let sample = sample_host_memory(
+        &*source,
+        MacPressure::default(),
+        START_MS,
+        &Processes(Vec::new()),
+        None,
+    )
+    .unwrap();
     assert_eq!(memory.as_read(&sample), sample);
     memory.set_simulated_low(true);
     assert_eq!(memory.as_read(&sample).commit_remaining_bytes, Some(Number::ZERO));
@@ -690,7 +807,13 @@ struct Census {
 
 type Answer = Arc<Mutex<Result<HostMemoryCensus, Caught>>>;
 
+type Classify = fn(&str) -> Result<CensusTaskStanding, Caught>;
+
 fn census_on(platform: Platform, answer: &Answer) -> Census {
+    census_with(platform, answer, standing_of)
+}
+
+fn census_with(platform: Platform, answer: &Answer, classify: Classify) -> Census {
     let requests = Arc::new(Mutex::new(Vec::new()));
     let (asked, answer) = (Arc::clone(&requests), Arc::clone(answer));
     let requester: HostMemoryCensusRequester = Arc::new(move |request, _| {
@@ -708,7 +831,7 @@ fn census_on(platform: Platform, answer: &Answer) -> Census {
         requester: Box::new(move || Some(requester.clone())),
         processes: Arc::new(Processes(vec![process(10, None), process(11, None)])),
         agent_process_names: Box::new(|| vec!["claude".to_owned()]),
-        classify: Box::new(standing_of),
+        classify: Box::new(classify),
         reports: told.clone(),
         send_record: send_record(&files, write_json(&files)),
         clock: clock.clone(),
@@ -793,6 +916,18 @@ async fn a_census_that_gets_no_answer_is_a_failure_and_one_that_cannot_run_is_no
     assert_eq!(*census.told.failures.lock().unwrap(), ["host timed out"]);
     assert_eq!(census.told.counts(), (0, 0, 1));
 
+    // So is one whose tasks cannot be looked up.
+    let tagged = HostMemoryCensus {
+        tagged: vec![CensusTaggedSum::default()],
+        ..HostMemoryCensus::empty(true, false)
+    };
+    let tagged = Arc::new(Mutex::new(Ok(tagged)));
+    let closed: Classify = |_| Err(Caught::named("Error", "database closed"));
+    let census = census_with(Platform::Windows, &tagged, closed);
+    census.taker.on_spell_start().await;
+    assert_eq!(*census.told.failures.lock().unwrap(), ["database closed"]);
+    assert_eq!(census.told.counts(), (0, 0, 1));
+
     let census = census_on(Platform::Linux, &answer(false));
     census.taker.on_spell_start().await;
     assert!(census.taker.measure().await.unwrap().is_none());
@@ -870,7 +1005,7 @@ fn finds_where_the_card_of_a_process_is() {
     };
     let (todo, done, middle, archived) = (add("To Do"), add("Done"), add("Executing"), add("Executing"));
     tasks.archive(&archived).unwrap();
-    let standing = |id: &str| classify_task_across_open_projects(&databases, &SystemStamps, id).unwrap();
+    let standing = |id: &str| classify_task_across_open_projects(&databases, id).unwrap();
     assert_eq!(standing(&todo), CensusTaskStanding::Terminal);
     assert_eq!(standing(&done), CensusTaskStanding::Terminal);
     assert_eq!(standing(&middle), CensusTaskStanding::MidBoard);

@@ -121,6 +121,10 @@ const steps: LagStep[] = [
   { do: 'stop' },
   { do: 'own', label: 'nobody-counts', ms: 500 },
   { do: 'report' },
+  { do: 'start' },
+  { do: 'turn', lateMs: 80 },
+  { do: 'own', label: 'after-a-restart', ms: 20 },
+  { do: 'report' },
 ];
 
 export default {

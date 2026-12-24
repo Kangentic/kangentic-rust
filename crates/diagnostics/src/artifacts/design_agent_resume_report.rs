@@ -51,7 +51,8 @@ impl DesignAgentResumeReports {
 
     /// `reportDesignAgentResumeRejected(report)`: one that could not be sent is tried again the next time.
     pub fn report(&self, rejected: &DesignAgentResumeRejected) {
-        if lock(&self.sent).contains(rejected) {
+        let mut all_sent = lock(&self.sent);
+        if all_sent.contains(rejected) {
             return;
         }
         let DesignAgentResumeRejected { agent, cause, place } = rejected;
@@ -70,7 +71,7 @@ impl DesignAgentResumeReports {
             .reports
             .report_message("Design agent resume rejected", tags, fingerprint);
         if sent {
-            lock(&self.sent).insert(rejected.clone());
+            all_sent.insert(rejected.clone());
         }
     }
 

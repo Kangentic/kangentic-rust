@@ -232,6 +232,52 @@ fn finds_the_task_and_the_project() {
 }
 
 #[test]
+fn the_named_task_comes_first_then_the_one_designed_for_and_then_the_sessions() {
+    // The project of the session comes before the one that is open.
+    let app = app_in(Some("project-2"), None);
+    let (designed, worked_on) = (app.databases.add_task(), app.databases.add_task());
+    let link_to = |named: Option<&String>, url: &str| {
+        let linked = app.ask(LinkArtifacts {
+            task_id: named.cloned(),
+            session_id: Some("session-1".to_owned()),
+            project_id: None,
+            artifacts: vec![link(url)],
+            source: TaskArtifactSource::Detected,
+        });
+        linked.unwrap().id
+    };
+    app.sessions.add("session-1", |row| {
+        row.design_agent_for = Some(Some(designed.clone()));
+    });
+    app.sessions.work_on("session-1", &worked_on);
+    assert_eq!(link_to(Some(&app.task), FIGMA), app.task);
+    assert_eq!(json!(app.announcements.take()), app.told());
+    assert_eq!(link_to(None, FIGMA), designed);
+    app.sessions.add("session-1", |_| ());
+    assert_eq!(link_to(None, FIGMA), worked_on);
+}
+
+#[test]
+fn the_board_hears_of_a_link_whose_task_cannot_be_read_again() {
+    let app = app();
+    app.databases.connection(|connection| {
+        // The write itself goes in, and leaves a title that is no text.
+        let trigger = "CREATE TRIGGER damage AFTER UPDATE OF artifacts ON tasks
+            BEGIN UPDATE tasks SET title = x'80' WHERE id = NEW.id; END";
+        connection.execute_batch(trigger).unwrap();
+    });
+    let linked = app.links.link(LinkArtifacts {
+        task_id: Some(app.task.clone()),
+        session_id: None,
+        project_id: None,
+        artifacts: vec![link(FIGMA)],
+        source: TaskArtifactSource::Agent,
+    });
+    assert!(linked.is_err());
+    assert_eq!(json!(app.announcements.take()), app.told());
+}
+
+#[test]
 fn keeps_the_account_of_a_publish_alone() {
     let app = app();
     app.sessions
@@ -265,16 +311,17 @@ fn a_project_that_is_gone_or_does_not_open_gets_no_link() {
 
     let unopened = Caught::named("Error", "unable to open database file");
     unopened.mark_reported();
-    app.databases.break_project("unopened-project", unopened.into());
+    app.databases
+        .break_project("unopened-project", move || unopened.clone().into());
     assert_eq!(app.by_task(Some("unopened-project"), vec![link(MIRO)]), None);
-    let closing = Caught::named("TypeError", "The database connection is not open");
-    app.databases.break_project("closing-project", closing.into());
+    let closing = || Caught::named("TypeError", "The database connection is not open").into();
+    app.databases.break_project("closing-project", closing);
     app.reports.is_quitting.store(true, Ordering::Relaxed);
     assert_eq!(app.by_task(Some("closing-project"), vec![link(MIRO)]), None);
     app.reports.is_quitting.store(false, Ordering::Relaxed);
     assert!(app.reports.errors.lock().unwrap().is_empty());
 
-    app.databases.break_project("broken-project", sqlite_failure());
+    app.databases.break_project("broken-project", sqlite_failure);
     assert_eq!(app.by_task(Some("broken-project"), vec![link(MIRO)]), None);
     let errors = app.reports.errors.lock().unwrap();
     let [(_, details)] = errors.as_slice() else {
@@ -457,10 +504,23 @@ async fn scans_the_newest_part_of_a_terminal() {
     detection.turn_ended("session-1", &app.task, PROJECT).await;
     assert!(app.urls().is_empty());
 
-    let printed = format!("{FIGMA}\n{}\n{MIRO}", "x".repeat(300 * 1024));
+    // The part is counted in UTF-16 units, and an emoji has two of them.
+    for (filler, urls) in [
+        ("x".repeat(300 * 1024), vec![MIRO]),
+        ("\u{1f600}".repeat(150 * 1024), vec![MIRO]),
+        ("\u{1f600}".repeat(120 * 1024), vec![FIGMA, MIRO]),
+    ] {
+        let printed = format!("{FIGMA}\n{filler}\n{MIRO}");
+        let (app, detection) = scanning(Some(&printed), false);
+        detection.turn_ended("session-1", &app.task, PROJECT).await;
+        assert_eq!(app.urls(), urls);
+    }
+
+    // A link that shows only its label.
+    let printed = format!("see \x1b]8;;{FIGMA}\x1b\\the mock\x1b]8;;\x1b\\");
     let (app, detection) = scanning(Some(&printed), false);
     detection.turn_ended("session-1", &app.task, PROJECT).await;
-    assert_eq!(app.urls(), [MIRO]);
+    assert_eq!(app.urls(), [FIGMA]);
 }
 
 #[tokio::test]

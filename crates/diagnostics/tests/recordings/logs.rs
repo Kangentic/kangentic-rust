@@ -187,9 +187,18 @@ fn an_event_of_the_app_becomes_a_line() {
 }
 
 fn recorder(disk: &Disk, is_enabled: bool, max_log_file_bytes: Option<u64>) -> IpcRecorder {
+    recorder_in(Some("/repos/app"), disk, is_enabled, max_log_file_bytes)
+}
+
+fn recorder_in(
+    project_root: Option<&'static str>,
+    disk: &Disk,
+    is_enabled: bool,
+    max_log_file_bytes: Option<u64>,
+) -> IpcRecorder {
     let monitor = Arc::new(LagMonitor::new(Arc::new(FixedClock)));
     let options = IpcRecorderOptions {
-        project_root: Box::new(|| Some("/repos/app".to_owned())),
+        project_root: Box::new(move || project_root.map(str::to_owned)),
         is_enabled: Box::new(move || is_enabled),
         max_log_file_bytes,
     };
@@ -302,11 +311,16 @@ fn a_channel_that_is_not_listed_is_never_asked_for_its_payload() {
 }
 
 #[test]
-fn nothing_is_recorded_while_the_setting_is_off() {
+fn nothing_is_recorded_with_the_setting_off_or_no_project_open() {
     let disk = Disk::new(&BTreeMap::new());
     let off = recorder(&disk, false, None);
     assert!(off.begin().is_none());
     off.record_push("task:createdByAgent", Vec::new, false);
+    // With no project open there is no log to write to.
+    for project_root in [None, Some("")] {
+        let on = recorder_in(project_root, &disk, true, None);
+        on.record_push("task:createdByAgent", Vec::new, false);
+    }
     disk.queue.wait_until_written();
     assert!(disk.files.left().is_empty());
 }

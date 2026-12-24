@@ -8,9 +8,11 @@ pub mod send;
 mod turns;
 
 use std::collections::{HashMap, HashSet};
+use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
+use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, join_all};
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
@@ -25,7 +27,7 @@ use kangentic_shared_content::artifacts::design_agent_choice::{DesignAgentChoice
 use kangentic_shared_domain::activity_engine::requires_user_interaction;
 use kangentic_shared_domain::git::{resolve_project_root, stored_worktree_choice, task_uses_worktree};
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::sessions::is_live_session_status;
+use kangentic_shared_domain::sessions::{SessionOwner as _, is_live_session_status};
 use kangentic_shared_types::{ActivityState, Project, Session, SwimlaneRole, Task};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
@@ -58,13 +60,12 @@ fn refused(message: impl Into<String>) -> ArtifactError {
 
 /// The start of an id, as a log line shows it.
 fn short(id: &str) -> &str {
-    id.get(..8).unwrap_or(id)
+    js::first_units(id, 8)
 }
 
 /// The task a session draws for.
 fn drawn_task(session: &Session) -> Option<&str> {
-    let task_id = session.design_agent_for.as_ref()?.as_deref()?;
-    Some(task_id).filter(|id| !id.is_empty())
+    session.design_agent_for().filter(|id| !id.is_empty())
 }
 
 fn has_user_input(session: &Session) -> bool {
@@ -177,6 +178,9 @@ struct State {
     designed: IndexMap<String, String>,
     /// The session of a task whose agent has not exited yet.
     ending: HashMap<String, watch::Receiver<bool>>,
+    /// Every session whose end began. The list of the sessions still has one for a moment, and by then nobody
+    /// may be handed it or end it again.
+    ended: HashSet<String>,
     /// How many ends of a task are under way. Nothing starts for it meanwhile.
     stopping: HashMap<String, usize>,
     /// The agents that were started for a view and have had no message, with the choice they were started on.
@@ -223,6 +227,29 @@ pub struct DesignAgents {
     turns: TurnWrites,
 }
 
+/// The right to end a session, which one caller gets.
+struct Ending {
+    has_exited: watch::Sender<bool>,
+    exit: watch::Receiver<bool>,
+}
+
+impl Ending {
+    /// Takes the session out of what [`DesignAgents::sessions_of`] answers. A start waits for its exit from
+    /// here on. `None` when another caller ends it.
+    fn claim(state: &mut State, session_id: &str, task_id: &str) -> Option<Self> {
+        if !state.ended.insert(session_id.to_owned()) {
+            return None;
+        }
+        let (has_exited, exit) = watch::channel(false);
+        state.ending.insert(task_id.to_owned(), exit.clone());
+        Some(Self { has_exited, exit })
+    }
+}
+
+fn broke_off() -> ArtifactError {
+    Caught::named("Error", "The end of a Design agent broke off").into()
+}
+
 impl DesignAgents {
     #[must_use]
     pub fn new(parts: DesignAgentParts) -> Arc<Self> {
@@ -236,17 +263,14 @@ impl DesignAgents {
 
     fn sessions_of(&self, task_id: &str) -> Vec<Session> {
         let mut sessions = self.parts.sessions.list();
-        sessions.retain(|session| drawn_task(session) == Some(task_id));
+        let state = lock(&self.state);
+        sessions.retain(|session| drawn_task(session) == Some(task_id) && !state.ended.contains(&session.id));
         sessions
     }
 
     fn live_of(&self, task_id: &str) -> Option<Session> {
         let mut sessions = self.sessions_of(task_id).into_iter();
         sessions.find(|session| is_live_session_status(session.status))
-    }
-
-    fn is_starting_task(&self, task_id: &str) -> bool {
-        lock(&self.state).starting.contains_key(task_id)
     }
 
     /// `designChoiceFor(context, projectId)`
@@ -292,7 +316,7 @@ impl DesignAgents {
     pub fn is_up(&self, task_id: &str) -> bool {
         // The session first: a start that ends in between is then read as still under way, never as an agent
         // that is up before its time.
-        self.live_of(task_id).is_some() && !self.is_starting_task(task_id)
+        self.live_of(task_id).is_some() && !self.is_starting(task_id)
     }
 
     /// `liveDesignAgentSessionId(context, taskId)`
@@ -302,7 +326,7 @@ impl DesignAgents {
 
     /// `designAgentStarting(taskId)`
     pub fn is_starting(&self, task_id: &str) -> bool {
-        self.is_starting_task(task_id)
+        lock(&self.state).starting.contains_key(task_id)
     }
 
     /// `designAgentSessionFor(context, projectId, taskId, startedBy)`: the session that takes a message for
@@ -397,7 +421,8 @@ impl DesignAgents {
         }
         let agents = Arc::clone(self);
         let (project_id, task_id) = (project_id.to_owned(), task_id.to_owned());
-        self.parts.runtime.spawn(async move {
+        // Whoever wants the agent waits for `start`.
+        drop(self.begin(async move {
             // Goes before `outcome` does, also when the start panics, so nobody finds a start that is over.
             let under_way = UnderWay {
                 agents: &agents,
@@ -421,7 +446,8 @@ impl DesignAgents {
             }
             drop(under_way);
             outcome.send_replace(Some(started));
-        });
+            Ok(())
+        }));
         Ok(start)
     }
 
@@ -508,7 +534,11 @@ impl DesignAgents {
     pub fn end_closed(self: &Arc<Self>) -> bool {
         let warmed: Vec<String> = lock(&self.state).warmed.keys().cloned().collect();
         for task_id in warmed {
-            self.end_unused(&task_id);
+            if let Err(error) = self.end_unused(&task_id) {
+                // It ends this round, as in the original, and the next one comes.
+                tracing::warn!("[DESIGN-AGENT] Could not read which Design agent is chosen: {error}");
+                return true;
+            }
         }
         let designed: Vec<String> = lock(&self.state).designed.keys().cloned().collect();
         for task_id in designed {
@@ -535,45 +565,48 @@ impl DesignAgents {
     }
 
     /// The part of [`Self::end_closed`] for an agent that was started for a view.
-    fn end_unused(self: &Arc<Self>, task_id: &str) {
+    fn end_unused(self: &Arc<Self>, task_id: &str) -> Result<(), ArtifactError> {
         let session = self.live_of(task_id).filter(|session| !has_user_input(session));
-        let is_starting = self.is_starting_task(task_id);
+        let is_starting = self.is_starting(task_id);
         let Some(session) = session.filter(|_| !is_starting) else {
             let mut state = lock(&self.state);
             state.unwanted_at_last_check.remove(task_id);
             if !is_starting {
                 state.warmed.shift_remove(task_id);
             }
-            return;
+            return Ok(());
         };
-        let chosen = match self.chosen(&session.project_id) {
-            Ok(chosen) => chosen,
-            Err(error) => {
-                tracing::warn!("[DESIGN-AGENT] Could not read which Design agent is chosen: {error}");
-                return;
-            }
-        };
+        let chosen = self.chosen(&session.project_id)?;
         let is_open = self.parts.sessions.is_task_open(&session.id);
-        let reason = {
+        let (reason, ending) = {
             let mut state = lock(&self.state);
-            let reason = if state.warmed.get(task_id) != chosen.as_ref() {
+            // A message that came meanwhile has taken the entry, and wants the agent.
+            let Some(started_on) = state.warmed.get(task_id) else {
+                return Ok(());
+            };
+            let reason = if Some(started_on) != chosen.as_ref() {
                 "choice changed"
             } else if is_open {
                 state.unwanted_at_last_check.remove(task_id);
-                return;
+                return Ok(());
             } else {
                 "task closed"
             };
             if state.unwanted_at_last_check.insert(task_id.to_owned()) {
-                return;
+                return Ok(());
             }
             state.warmed.shift_remove(task_id);
             state.unwanted_at_last_check.remove(task_id);
-            reason
+            // Under the same lock, so that a message from now on starts another agent.
+            (reason, Ending::claim(&mut state, &session.id, task_id))
+        };
+        let Some(ending) = ending else {
+            return Ok(());
         };
         let (task, id) = (short(task_id), short(&session.id));
         tracing::info!("[DESIGN-AGENT] ended unused: {reason} (task {task}, session {id})");
-        self.end_and_report(&session.id, "unused_end");
+        self.report_end(self.end_claimed(session, task_id, ending), "unused_end");
+        Ok(())
     }
 
     fn may_end_closed(&self, session_id: &str) -> bool {
@@ -720,23 +753,37 @@ impl DesignAgents {
         let _ = removed.await;
     }
 
-    /// Runs work to its end, also when nobody waits for it any more. The original's cannot be dropped halfway.
-    fn finish(
+    /// Runs work to its end, also when nobody waits for it any more. Its part before the first wait is done when
+    /// this returns, as with a function of the original. Call it with no lock held.
+    fn begin(
         &self,
         work: impl Future<Output = Result<(), ArtifactError>> + Send + 'static,
     ) -> BoxFuture<'static, Result<(), ArtifactError>> {
-        let running = self.parts.runtime.spawn(work);
-        Box::pin(async move {
-            running.await.unwrap_or_else(|_| {
-                let message = "The end of a Design agent broke off";
-                Err(Caught::named("Error", message).into())
-            })
-        })
+        let work = AssertUnwindSafe(work).catch_unwind();
+        let mut work = work.map(|done| done.unwrap_or_else(|_| Err(broke_off()))).boxed();
+        let runtime = &self.parts.runtime;
+        let first_part = {
+            let _entered = runtime.enter();
+            work.as_mut().now_or_never()
+        };
+        if let Some(done) = first_part {
+            return Box::pin(std::future::ready(done));
+        }
+        let running = runtime.spawn(work);
+        Box::pin(async move { running.await.unwrap_or_else(|_| Err(broke_off())) })
     }
 
     /// Ends a session that nobody waits for.
     fn end_and_report(self: &Arc<Self>, session_id: &str, stage: &'static str) {
-        let (agents, ended) = (Arc::clone(self), self.end_session(session_id));
+        self.report_end(self.end_session(session_id), stage);
+    }
+
+    fn report_end(
+        self: &Arc<Self>,
+        ended: BoxFuture<'static, Result<(), ArtifactError>>,
+        stage: &'static str,
+    ) {
+        let agents = Arc::clone(self);
         self.parts.runtime.spawn(async move {
             if let Err(error) = ended.await {
                 report_stage(&agents.parts.reporter, &error, stage);
@@ -748,14 +795,24 @@ impl DesignAgents {
     /// gone from the list when this returns. The future ends once its agent has exited, and goes on when it is
     /// dropped.
     pub fn end_session(self: &Arc<Self>, session_id: &str) -> BoxFuture<'static, Result<(), ArtifactError>> {
-        let parts = &self.parts;
-        let session = parts.sessions.get(session_id);
-        let Some((session, task_id)) = session.and_then(|session| {
+        let claimed = self.parts.sessions.get(session_id).and_then(|session| {
             let task_id = drawn_task(&session)?.to_owned();
-            Some((session, task_id))
-        }) else {
-            return Box::pin(std::future::ready(Ok(())));
-        };
+            let ending = Ending::claim(&mut lock(&self.state), session_id, &task_id)?;
+            Some(self.end_claimed(session, &task_id, ending))
+        });
+        claimed.unwrap_or_else(|| Box::pin(std::future::ready(Ok(()))))
+    }
+
+    /// Ends the session that `ending` was got for.
+    fn end_claimed(
+        self: &Arc<Self>,
+        session: Session,
+        task_id: &str,
+        ending: Ending,
+    ) -> BoxFuture<'static, Result<(), ArtifactError>> {
+        let parts = &self.parts;
+        let session_id = session.id.as_str();
+        let Ending { has_exited, exit } = ending;
         parts.usage.capture_in_project(&session);
         self.record_turns(&session);
         parts.usage.forget_effort(session_id);
@@ -766,14 +823,11 @@ impl DesignAgents {
         }
         parts.briefs.forget(session_id);
         parts.guides.forget(session_id);
-        // Noted before the session leaves the list, so that a start at that moment still waits for its exit.
-        let (has_exited, exit) = watch::channel(false);
-        lock(&self.state).ending.insert(task_id.clone(), exit.clone());
         parts.sessions.kill(session_id);
         let exited = parts.sessions.await_exit(session_id);
         parts.sessions.remove(session_id);
-        let agents = Arc::clone(self);
-        self.finish(async move {
+        let (agents, task_id) = (Arc::clone(self), task_id.to_owned());
+        self.begin(async move {
             exited.await;
             {
                 let mut state = lock(&agents.state);
@@ -783,7 +837,7 @@ impl DesignAgents {
                 }
             }
             has_exited.send_replace(true);
-            if agents.live_of(&task_id).is_none() && !agents.is_starting_task(&task_id) {
+            if agents.live_of(&task_id).is_none() && !agents.is_starting(&task_id) {
                 agents.parts.builds.stop(&task_id).await;
             }
             if let Some(project) = agents.parts.projects.get(&session.project_id)? {
@@ -805,7 +859,7 @@ impl DesignAgents {
         let stopping = Stopping::begin(self, task_id);
         let agents = Arc::clone(self);
         let (project_id, task_id) = (project_id.map(str::to_owned), task_id.to_owned());
-        self.finish(async move {
+        self.begin(async move {
             agents.stop_all_of(stopping).await?;
             if let Some(project_id) = project_id.filter(|id| !id.is_empty()) {
                 agents.parts.conversations.store(&project_id, &task_id, None);
@@ -833,7 +887,7 @@ impl DesignAgents {
             .map(|task_id| Stopping::begin(self, task_id))
             .collect();
         let (agents, project_id) = (Arc::clone(self), project_id.to_owned());
-        self.finish(async move {
+        self.begin(async move {
             let stops = stopping.into_iter().map(|stopping| agents.stop_all_of(stopping));
             let (stopped, ()) =
                 tokio::join!(join_all(stops), agents.parts.builds.stop_of_project(&project_id));

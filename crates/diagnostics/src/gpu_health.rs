@@ -128,6 +128,8 @@ pub struct GpuHealth {
     /// `<configDir>/gpu-health.json`
     path: String,
     app_version: String,
+    /// Held from a change of the state until it is on disk, so an older record never replaces a newer one.
+    recording: Mutex<()>,
     state: Mutex<State>,
 }
 
@@ -157,6 +159,7 @@ impl GpuHealth {
             usage,
             path: path.to_owned(),
             app_version: app_version.to_owned(),
+            recording: Mutex::default(),
             state: Mutex::default(),
         }
     }
@@ -170,6 +173,7 @@ impl GpuHealth {
         feature_status: Option<FeatureStatus>,
         quit_begun: bool,
     ) {
+        let _recording = lock(&self.recording);
         let now_ms = self.clock.now_ms();
         let status = feature_status.unwrap_or_default();
         let death = GpuDeathRecord {
@@ -243,6 +247,7 @@ impl GpuHealth {
             return;
         }
         let linux = linux();
+        let _recording = lock(&self.recording);
         let is_zygote_dead = linux
             .as_ref()
             .is_some_and(|linux| linux.zygote == ZygoteState::Dead);

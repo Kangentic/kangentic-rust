@@ -209,6 +209,21 @@ struct Seen {
     window_max_at_least_ms: EdgeCounts,
 }
 
+impl Seen {
+    fn sync_work_by_label(&self) -> IndexMap<String, SyncWorkStats> {
+        let stats = |(label, stats): (&String, &Label)| {
+            let stats = SyncWorkStats {
+                count: stats.count,
+                total_ms: rounded(stats.total_ms),
+                max_ms: rounded(stats.max_ms),
+                at_least_ms: stats.at_least_ms,
+            };
+            (label.clone(), stats)
+        };
+        self.by_label.iter().map(stats).collect()
+    }
+}
+
 struct Timers {
     tasks: [JoinHandle<()>; 3],
     histogram: Arc<Mutex<DelayHistogram>>,
@@ -238,6 +253,8 @@ pub struct LagMonitor {
     span_relay: Mutex<Option<SpanRelay>>,
     label_sink: Mutex<Option<SpanLabelSink>>,
     labels: Mutex<RunningLabels>,
+    /// Held while a label is worked out and told, so the last one told is the one that holds.
+    announcing: Mutex<()>,
     /// Whether `timers`, `span_relay` and `label_sink` hold something, for the work that is timed.
     is_monitoring: AtomicBool,
     is_relaying: AtomicBool,
@@ -277,6 +294,7 @@ impl LagMonitor {
             span_relay: Mutex::default(),
             label_sink: Mutex::default(),
             labels: Mutex::default(),
+            announcing: Mutex::default(),
             is_monitoring: AtomicBool::new(false),
             is_relaying: AtomicBool::new(false),
             is_announcing: AtomicBool::new(false),
@@ -498,6 +516,7 @@ impl LagMonitor {
 
     pub(crate) fn begin(&self, label: &str) -> RunningSpan {
         let announced = self.is_announcing.load(Ordering::Relaxed).then(|| {
+            let _announcing = lock(&self.announcing);
             let id = {
                 let mut labels = lock(&self.labels);
                 labels.next += 1;
@@ -517,6 +536,7 @@ impl LagMonitor {
             self.record_sync_span(label, self.clock.elapsed_ms() - started);
         }
         if let Some(ended) = span.announced {
+            let _announcing = lock(&self.announcing);
             let left = {
                 let mut labels = lock(&self.labels);
                 labels.running.retain(|(id, _)| *id != ended);
@@ -526,6 +546,7 @@ impl LagMonitor {
         }
     }
 
+    /// Call it with [`Self::announcing`] held. A listener must not time work, which would call it again.
     fn announce(&self, label: Option<&str>) {
         let sink = lock(&self.label_sink).clone();
         if let Some(sink) = sink {
@@ -546,23 +567,12 @@ impl LagMonitor {
     /// `getSyncWorkByLabel()`
     #[must_use]
     pub fn sync_work_by_label(&self) -> IndexMap<String, SyncWorkStats> {
-        let seen = lock(&self.seen);
-        let stats = |(label, stats): (&String, &Label)| {
-            let stats = SyncWorkStats {
-                count: stats.count,
-                total_ms: rounded(stats.total_ms),
-                max_ms: rounded(stats.max_ms),
-                at_least_ms: stats.at_least_ms,
-            };
-            (label.clone(), stats)
-        };
-        seen.by_label.iter().map(stats).collect()
+        lock(&self.seen).sync_work_by_label()
     }
 
     /// `getEventLoopLagReport()`
     #[must_use]
     pub fn report(&self) -> EventLoopLagReport {
-        let sync_work_by_label = self.sync_work_by_label();
         let now_ms = self.clock.now_ms();
         let seen = lock(&self.seen);
         EventLoopLagReport {
@@ -579,7 +589,7 @@ impl LagMonitor {
             recent_relayed_slow_sync_work: all(&seen.recent_relayed),
             long_sync_threshold_ms: Number::new(LONG_SYNC_THRESHOLD_MS),
             recent_long_sync_work: all(&seen.recent_long),
-            sync_work_by_label,
+            sync_work_by_label: seen.sync_work_by_label(),
             lag_at_least_ms: seen.lag_at_least_ms,
             delay_resolution_ms: Number::new(DELAY_RESOLUTION_MS),
             delay_window_ms: DELAY_WINDOW_MS,

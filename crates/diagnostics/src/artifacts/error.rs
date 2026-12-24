@@ -3,6 +3,7 @@
 use std::io;
 
 use kangentic_analytics_push::analytics::caught::{Caught, Facts};
+use kangentic_analytics_push::mobile_bridge::report::system_code;
 use kangentic_database::{sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
@@ -39,6 +40,26 @@ impl ArtifactError {
                 Caught::new(facts, None)
             }
         }
+    }
+}
+
+impl ArtifactError {
+    /// A call to the file system that failed, with the name Node gives the call and the error.
+    #[must_use]
+    #[track_caller]
+    pub fn of_call(error: &io::Error, syscall: &str) -> Self {
+        let error = CaughtError {
+            name: Some("Error".to_owned()),
+            message: error.to_string(),
+            code: system_code(error).map(|code| ErrorCode::Text(code.to_owned())),
+            syscall: Some(syscall.to_owned()),
+            ..CaughtError::default()
+        };
+        let facts = Facts {
+            error,
+            ..Facts::default()
+        };
+        Self::Failed(Caught::new(facts, None))
     }
 }
 
@@ -81,13 +102,6 @@ impl From<RepositoryError> for ArtifactError {
             ),
             other => named("Error", None, other.to_string()),
         }
-    }
-}
-
-impl From<io::Error> for ArtifactError {
-    #[track_caller]
-    fn from(error: io::Error) -> Self {
-        Self::Failed(Caught::named("Error", &error.to_string()))
     }
 }
 

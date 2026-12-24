@@ -143,8 +143,8 @@ pub fn decode_heic(
 }
 
 fn check_size(pixels: &[u8], width: u32, height: u32) -> Result<(), PictureError> {
-    let expected = u64::from(width) * u64::from(height) * 4;
-    if pixels.len() as u64 != expected {
+    let expected = (u64::from(width) * u64::from(height)).checked_mul(4);
+    if expected != Some(pixels.len() as u64) {
         return Err(PictureError::WrongSize);
     }
     Ok(())

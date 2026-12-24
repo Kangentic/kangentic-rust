@@ -1,6 +1,6 @@
 //! Saves the owner's changes to the design guide, made in Settings or by an agent.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
 use kangentic_shared_content::artifacts::design_guide::DEFAULT_DESIGN_GUIDE_RULES;
@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::ArtifactError;
 use super::outside::{Announcements, Settings};
+use crate::lock;
 
 /// A list of changes, or `None` when one of them is none.
 fn changes_in(edit: &Value, member: &str) -> Option<Vec<DesignGuideChange>> {
@@ -34,6 +35,8 @@ fn checked_edit(raw: &Value) -> Result<DesignGuideEdit, ArtifactError> {
 pub struct DesignGuideStore {
     settings: Arc<dyn Settings>,
     announcements: Arc<dyn Announcements>,
+    /// Held from the read of the changes to their save, so that of two edits at once none is lost.
+    saving: Mutex<()>,
 }
 
 impl DesignGuideStore {
@@ -42,6 +45,7 @@ impl DesignGuideStore {
         Self {
             settings,
             announcements,
+            saving: Mutex::default(),
         }
     }
 
@@ -54,11 +58,15 @@ impl DesignGuideStore {
             .unwrap_or_default()
     }
 
-    fn save(&self, changes: Vec<DesignGuideChange>) -> bool {
-        let persisted = self.settings.save_artifacts(ArtifactsConfig {
-            design_guide_changes: Some(changes),
-            ..ArtifactsConfig::default()
-        });
+    /// Saves what `change` makes of the changes there are.
+    fn save(&self, change: impl FnOnce(Vec<DesignGuideChange>) -> Vec<DesignGuideChange>) -> bool {
+        let persisted = {
+            let _saving = lock(&self.saving);
+            self.settings.save_artifacts(ArtifactsConfig {
+                design_guide_changes: Some(change(self.stored())),
+                ..ArtifactsConfig::default()
+            })
+        };
         self.announcements.broadcast(ipc::CONFIG_CHANGED);
         persisted
     }
@@ -71,18 +79,16 @@ impl DesignGuideStore {
     /// Refuses what is no [`DesignGuideEdit`].
     pub fn save_edited(&self, raw: &Value, now: Timestamp) -> Result<ConfigSetResult, ArtifactError> {
         let DesignGuideEdit { opened, changes } = checked_edit(raw)?;
-        let current = self.stored();
-        let changes = if current == opened {
-            changes
-        } else {
+        let persisted = self.save(|current| {
+            if current == opened {
+                return changes;
+            }
             let rules = &DEFAULT_DESIGN_GUIDE_RULES;
             let text = |changes: &[DesignGuideChange]| apply_guide_changes(rules, changes);
             let merged = merge_guide_edit(&text(&current), &text(&opened), &text(&changes));
             guide_changes_from_text(rules, &merged, &current, Some(&js::to_iso_string(now)))
-        };
-        Ok(ConfigSetResult {
-            persisted: self.save(changes),
-        })
+        });
+        Ok(ConfigSetResult { persisted })
     }
 
     /// `saveAgentGuideChange(context, summary, change)`: an agent changed the guide, and the owner is told.
@@ -92,7 +98,7 @@ impl DesignGuideStore {
         summary: &str,
         change: impl FnOnce(Vec<DesignGuideChange>) -> Vec<DesignGuideChange>,
     ) -> bool {
-        let persisted = self.save(change(self.stored()));
+        let persisted = self.save(change);
         self.announcements.send_to_renderer(
             ipc::ARTIFACTS_DESIGN_GUIDE_CHANGED,
             &[json!({ "summary": summary })],

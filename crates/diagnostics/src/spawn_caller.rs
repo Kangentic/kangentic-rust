@@ -84,7 +84,25 @@ fn caller_label(stack: &str) -> String {
     }
 }
 
-/// The short name of a function of the app that wants something, such as `Type::method`.
+/// A path with no generics: `Type<u8>::go<fn() -> u8>` is `Type::go`.
+fn without_generics(path: &str) -> String {
+    let mut depth = 0_usize;
+    let mut before = ' ';
+    let mut kept = String::with_capacity(path.len());
+    for character in path.chars() {
+        match character {
+            '<' => depth += 1,
+            '>' if before != '-' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => kept.push(character),
+            _ => {}
+        }
+        before = character;
+    }
+    kept
+}
+
+/// The short name of a function of the app that wants something, such as `Type::method`. Windows names no type
+/// for a method of a trait, so there it is the method alone.
 fn app_function(function: &str) -> Option<String> {
     let mut path = String::new();
     // `<crate::Type as crate::Trait>::method` is the method of the type.
@@ -99,10 +117,12 @@ fn app_function(function: &str) -> Option<String> {
         None => function,
     };
     path.push_str(function);
+    let path = without_generics(&path);
     if !path.starts_with(APP_TARGET_PREFIX) || path.starts_with(env!("CARGO_CRATE_NAME")) {
         return None;
     }
-    let is_name = |part: &&str| !part.is_empty() && !part.starts_with(['{', '<']);
+    // `{{closure}}`, and on Windows `closure$0`, `async_fn$0` and `impl$2`.
+    let is_name = |part: &&str| !part.is_empty() && !part.starts_with('{') && !part.contains('$');
     let parts: Vec<&str> = path.split("::").filter(is_name).collect();
     if parts.iter().any(|part| WRAPPERS.contains(part)) {
         return None;
@@ -133,12 +153,26 @@ mod tests {
    8: kangentic_app::main
 ";
 
+    /// The same names as Windows writes them.
+    const WINDOWS_STACK: &str = "   0: std::backtrace::Backtrace::force_capture
+   1: kangentic_diagnostics::spawn_caller::describe_spawn_caller::closure$0
+   2: kangentic_agent_common::exec::run_exec::async_fn$0
+             at .\\crates\\agent-common\\src\\exec.rs:80
+   3: kangentic_git_core::summary::impl$2::refresh::async_fn$0::async_block$0
+   4: kangentic_git_core::summary::impl$2::refresh::async_fn$0
+   5: kangentic_git_core::cache::Cache<u8,alloc::vec::Vec<u8> >::load<fn() -> u8,tuple$<> >
+   6: core::ops::function::FnOnce::call_once<void (*)(),tuple$<> >
+   7: kangentic_app::board::move_task<kangentic_app::board::impl$0::run::closure_env$0>
+   8: kangentic_app::main
+";
+
     #[test]
     fn names_the_nearest_functions_of_the_app_and_skips_the_plumbing() {
         assert_eq!(
             caller_label(STACK),
             "refresh_branch_summary<WorktreeManager::create<move_task"
         );
+        assert_eq!(caller_label(WINDOWS_STACK), "refresh<Cache::load<move_task");
         assert_eq!(caller_label("   0: tokio::spawn\n   1: main\n"), "unknown");
         assert_eq!(caller_label(""), "unknown");
     }

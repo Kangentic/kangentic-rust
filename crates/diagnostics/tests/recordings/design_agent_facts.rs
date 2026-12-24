@@ -198,8 +198,8 @@ fn keeps_a_conversation_on_its_own_task() {
     assert!(keeper.reports.stages().is_empty());
 
     for conversation in [Some(&conversation()), None] {
-        let closed = Caught::named("TypeError", "The database connection is not open");
-        keeper.databases.break_project(PROJECT, closed.into());
+        let closed = || Caught::named("TypeError", "The database connection is not open").into();
+        keeper.databases.break_project(PROJECT, closed);
         assert!(!keeper.conversations.store(PROJECT, &one, conversation));
     }
     let stages = keeper.reports.stages();

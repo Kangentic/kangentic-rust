@@ -181,6 +181,13 @@ fn a_png_that_is_too_large_shrinks_until_it_fits() {
     let fitted = png_that_fits(&noise, limits(4096, limit), &Stop::default()).unwrap();
     assert_eq!((fitted.width, fitted.height), (420, 420));
     assert!(fitted.png.len() as u64 <= limit);
+    let whole = encode_png(&noise).unwrap().len() as u64;
+    let edge_with = |limit: u64| {
+        let fitted = png_that_fits(&noise, limits(4096, limit), &Stop::default());
+        fitted.unwrap().width
+    };
+    assert_eq!(edge_with(whole), 600);
+    assert!(edge_with(whole - 1) < 600);
     let never = png_that_fits(&noise, limits(4096, 10), &Stop::default());
     assert_eq!(never, Err(PictureError::DoesNotFit));
     let stop = Stop::default();
@@ -218,6 +225,7 @@ impl HeifDecoder for FakeDecoder {
             b'0' => return Some(Vec::new()),
             b'z' => FakeImage(0, 2, Some(Vec::new())),
             b'l' => FakeImage(8000, 8001, None),
+            b'e' => FakeImage(8000, 8000, None),
             b'd' => FakeImage(2, 2, None),
             _ => FakeImage(3, 2, Some(red(3))),
         };
@@ -239,10 +247,10 @@ fn an_heic_that_cannot_be_drawn_says_why() {
         told(b"\0\0\0\x18ftyplong"),
         file("The picture has more pixels than are drawn.")
     );
-    assert_eq!(
-        told(b"\0\0\0\x18ftypdead"),
-        file("The HEIC image could not be decoded.")
-    );
+    // The second has as many pixels as are drawn, and not one more.
+    for damaged in [b"\0\0\0\x18ftypdead", b"\0\0\0\x18ftypedge"] {
+        assert_eq!(told(damaged), file("The HEIC image could not be decoded."));
+    }
     // The first image, and not the wider one after it.
     let (limits, stop) = (PictureLimits::default(), Stop::default());
     let png = picture_to_png(&FakeDecoder, b"\0\0\0\x18ftypheic", limits, &stop).unwrap();
@@ -325,6 +333,7 @@ async fn each_way_a_thread_fails_has_its_error() {
 fn an_error_of_a_thread_has_tags_for_its_report() {
     let tags = |error: PictureThreadError| -> Value { json!(error.tags()) };
     assert_eq!(tags(PictureThreadError::Unreadable), json!({}));
+    assert_eq!(tags(PictureThreadError::NotStarted), json!({}));
     assert_eq!(
         tags(PictureThreadError::Timeout),
         json!({ "thread_outcome": "timeout" })
@@ -360,6 +369,26 @@ async fn one_heic_and_one_bitmap_run_at_a_time() {
     assert_eq!(job.bytes, [2]);
     answer.send(Ok(picture(2))).unwrap();
     assert_eq!(second.await.unwrap(), Ok(picture(2)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_that_is_dropped_keeps_its_turn() {
+    let (threads, jobs) = threads(LONG, LONG);
+    let spawn_decode = |byte: u8| {
+        let threads = Arc::clone(&threads);
+        tokio::spawn(async move { threads.decode(vec![byte]).await })
+    };
+    let dropped = spawn_decode(1);
+    let (_, _, answer) = jobs.recv_timeout(LONG).unwrap();
+    dropped.abort();
+    assert!(dropped.await.unwrap_err().is_cancelled());
+    let next = spawn_decode(2);
+    assert!(jobs.recv_timeout(Duration::from_millis(50)).is_err());
+    answer.send(Ok(picture(1))).unwrap();
+    let (job, _, answer) = jobs.recv_timeout(LONG).unwrap();
+    assert_eq!(job.bytes, [2]);
+    answer.send(Ok(picture(2))).unwrap();
+    assert_eq!(next.await.unwrap(), Ok(picture(2)));
 }
 
 #[tokio::test]

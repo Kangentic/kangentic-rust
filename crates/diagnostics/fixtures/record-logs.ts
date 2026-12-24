@@ -128,6 +128,7 @@ export default {
       ['/repos/open', true, everyLevel],
       [null, true, everyLevel],
       ['', false, everyLevel],
+      ['/repos/open', false, [{ renderer: 'error', message: '\u{1f600}'.repeat(4_500) }]],
     ],
   },
   'ipc-safe-channels': { call: () => [[...__INTERNAL.SAFE_CHANNELS], [...__INTERNAL.SAFE_PUSH_CHANNELS]], inputs: [[]] },
@@ -159,6 +160,7 @@ export default {
         entry({ args: ['small'], result: '"'.repeat(20_000) }),
         entry({ args: ['a'.repeat(20_000)], result: 'b'.repeat(20_000) }),
       ]],
+      [[entry({ channel: 'config:set', args: { redacted: true, channel: 'config:set' }, error: { name: 'TypeError', message: 'no such setting' } })]],
     ],
   },
 };

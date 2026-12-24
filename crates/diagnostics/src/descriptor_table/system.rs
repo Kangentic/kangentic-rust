@@ -55,10 +55,9 @@ impl Descriptors for SystemDescriptors {
             "/proc/self/fd"
         };
         let entries = std::fs::read_dir(directory).ok()?;
-        let names = entries
-            .flatten()
-            .map(|entry| entry.file_name().to_string_lossy().into_owned());
-        Some(names.collect())
+        // A list that breaks off is no list.
+        let names = entries.map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()));
+        names.collect::<std::io::Result<_>>().ok()
     }
 
     fn link_target(&self, name: &str) -> Option<String> {

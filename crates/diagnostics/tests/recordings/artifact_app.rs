@@ -46,11 +46,14 @@ pub fn session(id: &str, project_id: &str) -> Session {
     .unwrap()
 }
 
+/// Makes the error of a call. Each call has one of its own, because a reporter marks the one it was handed.
+type MakeError = Box<dyn Fn() -> ArtifactError + Send + Sync>;
+
 /// The database of every project whose id starts as [`PROJECT`]'s does, and projects that have none or whose
 /// database does not open.
 pub struct FakeDatabases {
     connection: Mutex<Connection>,
-    broken: Mutex<HashMap<String, ArtifactError>>,
+    broken: Mutex<HashMap<String, MakeError>>,
 }
 
 impl FakeDatabases {
@@ -61,8 +64,9 @@ impl FakeDatabases {
         })
     }
 
-    pub fn break_project(&self, project_id: &str, error: ArtifactError) {
-        self.broken.lock().unwrap().insert(project_id.to_owned(), error);
+    pub fn break_project(&self, project_id: &str, error: impl Fn() -> ArtifactError + Send + Sync + 'static) {
+        let mut broken = self.broken.lock().unwrap();
+        broken.insert(project_id.to_owned(), Box::new(error));
     }
 
     pub fn tasks<T>(&self, work: impl FnOnce(&TaskRepository<'_>) -> T) -> T {
@@ -92,7 +96,7 @@ impl ProjectDatabases for FakeDatabases {
         work: &mut dyn FnMut(&Connection),
     ) -> Result<(), ArtifactError> {
         if let Some(error) = self.broken.lock().unwrap().get(project_id) {
-            return Err(error.clone());
+            return Err(error());
         }
         if project_id.starts_with("project-") {
             work(&self.connection.lock().unwrap());
@@ -134,7 +138,7 @@ impl<T: Send + 'static> Answers<T> {
 }
 
 /// What is done as a session is killed.
-type OnKill = Box<dyn Fn(&str) + Send + Sync>;
+type OnKill = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The sessions, what each answers, and what was asked.
 #[derive(Default)]
@@ -153,6 +157,8 @@ pub struct FakeSessions {
     pub spawned: Mutex<Vec<SpawnSessionInput>>,
     /// How a session comes out of its spawn, when not running.
     pub spawn_status: Mutex<Option<SessionStatus>>,
+    /// Why a spawn fails.
+    pub spawn_error: Mutex<Option<&'static str>>,
     pub agent_ready: Answers<bool>,
     pub input_ready: Answers<bool>,
     pub startup_drawn: Answers<()>,
@@ -302,6 +308,9 @@ impl DesignerSessions for FakeSessions {
     }
 
     async fn spawn(&self, input: SpawnSessionInput) -> Result<Session, ArtifactError> {
+        if let Some(error) = *self.spawn_error.lock().unwrap() {
+            return Err(Caught::named("Error", error).into());
+        }
         let id = input.id.clone().unwrap();
         let mut row = session(&id, &input.project_id);
         row.task_id = input.task_id.clone();
@@ -325,7 +334,8 @@ impl DesignerSessions for FakeSessions {
 
     fn kill(&self, session_id: &str) {
         self.log(format!("kill {session_id}"));
-        if let Some(on_kill) = &*self.on_kill.lock().unwrap() {
+        let on_kill = self.on_kill.lock().unwrap().clone();
+        if let Some(on_kill) = on_kill {
             on_kill(session_id);
         }
     }

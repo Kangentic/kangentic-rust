@@ -137,7 +137,7 @@ impl DesignAgents {
         let made = tokio::task::spawn_blocking(move || files.create_directories(&folder));
         made.await
             .unwrap_or_else(|error| Err(std::io::Error::other(error)))
-            .map_err(ArtifactError::from)?;
+            .map_err(|error| ArtifactError::of_call(&error, "mkdir"))?;
         let mut undo = Undo::default();
         let launched = self.run(&plan, abort, &mut undo).await;
         if launched.is_err() {
@@ -186,6 +186,8 @@ impl DesignAgents {
             };
             abort.until_ended(exited).await?;
         }
+        // Whoever asked for the start goes on from here. The original waits at this point also for nothing.
+        tokio::task::yield_now().await;
         abort.check()?;
         let project_root = resolve_project_root(&project.path).to_owned();
         let config = parts.settings.effective(Some(&project_root));

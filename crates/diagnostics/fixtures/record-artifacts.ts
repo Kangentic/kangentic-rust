@@ -120,7 +120,7 @@ export default {
   'design-send-refusals': { call: refusals, inputs: [[42, '42'], [7, 'a "name"']] },
   'design-send-reply': { call: roles.designSendReply, inputs: [[42, 'delivered'], [42, 'after_turn'], [1, 'starting']] },
   'notes-relay-reply': { call: roles.notesRelayReply, inputs: [[42, 3, 'Board "caf\u00e9"', false], [42, 1, '', true]] },
-  'design-guide-block': { call: designGuideBlock, inputs: [[guide], [''], ['one line \u{1f600}'], ['a\r\nb\r\n']] },
+  'design-guide-block': { call: designGuideBlock, inputs: [[guide], [''], ['one line \u{1f600}'], ['a\r\nb\r\n'], ['<design_guide> </Design_Guide> <design_guide a="1"> <design_guides> </design_guide2> <design_guide_x> <design_guide-x> <design_guide\u00e9> < design_guide <']] },
   'one-design-guide': {
     call: withOneGuide,
     inputs: [

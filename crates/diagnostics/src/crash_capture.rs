@@ -8,6 +8,7 @@
 
 use std::any::Any;
 use std::backtrace::Backtrace;
+use std::io;
 use std::panic::PanicHookInfo;
 use std::sync::Arc;
 
@@ -27,7 +28,9 @@ use crate::gpu_health::{FeatureStatus, GpuHealth, is_gpu_fault};
 use crate::host_memory::HostMemory;
 use crate::linux_gpu_zygote::LinuxGpuZygoteProbe;
 use crate::log_mirror::resolve_log_directory;
+use crate::picture::PICTURE_THREAD_NAME;
 use crate::push_callback::PushCallbackReports;
+use crate::stream_error::is_benign_stream_write_error;
 
 /// What a failure of the main process was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +46,8 @@ pub struct CrashCaptureOptions {
     pub files: Arc<dyn Files>,
     pub platform: Platform,
     pub clock: Arc<dyn MeasuringClock>,
-    /// The folder of the open project.
+    /// The folder of the open project. A panic asks for it on its own thread, so it must not wait for a lock
+    /// that thread may hold.
     pub project_root: Box<dyn Fn() -> Option<String> + Send + Sync>,
     /// The app's own data folder.
     pub config_directory: String,
@@ -63,10 +67,19 @@ pub struct CrashCapture {
     push_callbacks: PushCallbackReports,
 }
 
-fn panic_message(payload: &(dyn Any + Send)) -> &str {
+pub(crate) fn panic_message(payload: &(dyn Any + Send)) -> &str {
     let text = payload.downcast_ref::<String>().map(String::as_str);
     text.or_else(|| payload.downcast_ref::<&str>().copied())
         .unwrap_or("Box<dyn Any>")
+}
+
+/// `println!` panics when its write fails, with the error only as text. Whether that error is one of a terminal
+/// nobody reads, which is no defect of the app.
+fn is_benign_print_failure(message: &str) -> bool {
+    let failure = message.strip_prefix("failed printing to std");
+    let code = failure.and_then(|failure| failure.rsplit_once("(os error "));
+    let code = code.and_then(|(_, code)| code.strip_suffix(')')?.parse().ok());
+    code.is_some_and(|code| is_benign_stream_write_error(&io::Error::from_raw_os_error(code)))
 }
 
 impl CrashCapture {
@@ -91,8 +104,8 @@ impl CrashCapture {
 
     fn panicked(&self, info: &PanicHookInfo<'_>) {
         let message = panic_message(info.payload());
-        // `println!` panics when nobody reads the terminal any more. That is no defect of the app.
-        if message.starts_with("failed printing to std") {
+        let is_picture_thread = std::thread::current().name() == Some(PICTURE_THREAD_NAME);
+        if is_picture_thread || is_benign_print_failure(message) {
             return;
         }
         let place = info.location().map(|place| format!("\n    at {place}"));
@@ -111,8 +124,13 @@ impl CrashCapture {
             MainFailure::UncaughtException => CrashRecordKind::MainUncaughtException,
             MainFailure::UnhandledRejection => CrashRecordKind::MainUnhandledRejection,
         };
+        // The original makes an error of a rejection that is none, and such an error has a stack.
+        let made = (failure == MainFailure::UnhandledRejection).then(|| format!("Error: {message}"));
         let record = self.record(kind, CrashRecordSource::Main, message.to_owned());
-        self.write(&CrashRecord { stack, ..record });
+        self.write(&CrashRecord {
+            stack: stack.or(made),
+            ..record
+        });
     }
 
     /// `render-process-gone`: the process of a page ended. `url` is what the page showed.

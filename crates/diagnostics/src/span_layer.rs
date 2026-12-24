@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use tracing::span::{Attributes, Id};
+use tracing::span::Id;
 use tracing::{Level, Metadata, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::Context;
@@ -36,14 +36,6 @@ fn is_timed(metadata: &Metadata<'_>) -> bool {
 }
 
 impl<S: Subscriber + for<'span> LookupSpan<'span>> Layer<S> for SpanTimingLayer {
-    fn on_new_span(&self, attributes: &Attributes<'_>, id: &Id, context: Context<'_, S>) {
-        if is_timed(attributes.metadata())
-            && let Some(span) = context.span(id)
-        {
-            span.extensions_mut().insert(Running(RunningSpan::default()));
-        }
-    }
-
     fn on_enter(&self, id: &Id, context: Context<'_, S>) {
         let Some(span) = context.span(id) else { return };
         if is_timed(span.metadata()) {

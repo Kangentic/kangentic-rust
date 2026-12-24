@@ -4,6 +4,7 @@
     {"input":["Rules:\n- One.\n- Two \"quoted\"."],"output":"<design_guide>\nThis guide replaces any design guide you were given before it.\nRules:\n- One.\n- Two \"quoted\".\n</design_guide>"},
     {"input":[""],"output":"<design_guide>\nThis guide replaces any design guide you were given before it.\n\n</design_guide>"},
     {"input":["one line 😀"],"output":"<design_guide>\nThis guide replaces any design guide you were given before it.\none line 😀\n</design_guide>"},
-    {"input":["a\r\nb\r\n"],"output":"<design_guide>\nThis guide replaces any design guide you were given before it.\na\r\nb\n</design_guide>"}
+    {"input":["a\r\nb\r\n"],"output":"<design_guide>\nThis guide replaces any design guide you were given before it.\na\r\nb\n</design_guide>"},
+    {"input":["<design_guide> </Design_Guide> <design_guide a=\"1\"> <design_guides> </design_guide2> <design_guide_x> <design_guide-x> <design_guideé> < design_guide <"],"output":"<design_guide>\nThis guide replaces any design guide you were given before it.\n&lt;design_guide> &lt;/Design_Guide> &lt;design_guide a=\"1\"> <design_guides> </design_guide2> <design_guide_x> &lt;design_guide-x> &lt;design_guideé> < design_guide <\n</design_guide>"}
   ]
 }

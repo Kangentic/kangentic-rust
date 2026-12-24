@@ -119,8 +119,8 @@ impl Rig {
     }
 
     fn break_database(&self) {
-        let error = Caught::named("TypeError", "The database connection is not open");
-        self.databases.break_project(PROJECT, error.into());
+        let error = || Caught::named("TypeError", "The database connection is not open").into();
+        self.databases.break_project(PROJECT, error);
     }
 }
 
@@ -215,8 +215,9 @@ fn goes_when_the_database_cannot_be_read() {
     let rig = Rig::new();
     rig.break_database();
     assert!(rig.deliver("session-1", Some("g")));
-    // The first failure of the source latches the second, which is the same error in the same place.
-    assert_eq!(rig.reports.stages()[0], "guide_read");
+    rig.compact("session-1");
+    let stages = ["guide_read", "guide_write", "guide_forget"];
+    assert_eq!(rig.reports.stages(), stages);
 }
 
 #[test]
@@ -228,6 +229,25 @@ fn keeps_the_last_two_hundred_sessions() {
     }
     assert!(!rig.deliver_as("session-1", &silent, GUIDE));
     assert!(rig.deliver_as("session-0", &silent, GUIDE));
+
+    // One whose conversation gets its name is the newest again.
+    let rig = Rig::new();
+    for count in 0..200 {
+        assert!(rig.deliver_as(&format!("session-{count}"), &silent, GUIDE));
+    }
+    assert!(!rig.deliver_as("session-0", &conversation(Some("n"), false), GUIDE));
+    assert!(rig.deliver_as("session-200", &silent, GUIDE));
+    assert!(!rig.deliver_as("session-0", &silent, GUIDE));
+    assert!(rig.deliver_as("session-1", &silent, GUIDE));
+}
+
+#[test]
+fn a_compaction_loses_the_guide_of_the_conversation_the_session_is_in_now() {
+    let rig = Rig::in_conversation(Some("now"));
+    assert!(rig.deliver("session-1", Some("before")));
+    assert!(rig.deliver("session-2", Some("now")));
+    rig.compact("session-1");
+    assert!(rig.has_guide("before") && !rig.has_guide("now"));
 }
 
 #[test]
@@ -307,6 +327,8 @@ fn the_configured_guide_has_the_owners_changes() {
 struct Conversation {
     messages: Mutex<Vec<String>>,
     typed_by_app: Vec<&'static str>,
+    /// The newest turn is there, and holds nothing that was typed.
+    has_empty_turn: bool,
     is_ledger_incomplete: bool,
     is_broken: bool,
     is_unnamed: bool,
@@ -360,7 +382,7 @@ impl TerminalConversations for Conversation {
             return Err(Caught::named("Error", "worker gone").into());
         }
         let messages = self.messages.lock().unwrap().clone();
-        Ok((!messages.is_empty()).then_some(messages))
+        Ok((self.has_empty_turn || !messages.is_empty()).then_some(messages))
     }
 
     fn are_owners(
@@ -447,6 +469,12 @@ async fn cannot_say_what_it_cannot_read() {
         ..Conversation::default()
     };
     assert_eq!(source_of("terminal", incomplete).await.0, unreadable);
+    let empty = Conversation {
+        has_empty_turn: true,
+        ..Conversation::default()
+    };
+    let not_owner = DesignGuideSource::NotOwner;
+    assert_eq!(source_of("terminal", empty).await.0, not_owner);
     for session in ["task", "gone"] {
         let (source, reads, _, _) = source_of(session, Conversation::default()).await;
         assert_eq!((source, reads), (DesignGuideSource::NotTerminal, 0));

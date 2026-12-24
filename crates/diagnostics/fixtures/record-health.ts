@@ -118,6 +118,12 @@ const gpuRuns: GpuStep[][] = [
     { do: 'mode', at: index * 10, status: hardware },
     { do: 'mode', at: index * 10 + 5, status: software },
   ]).flat(),
+  [
+    { do: 'mode', at: 0, status: hardware },
+    { do: 'mode', at: 1, status: software },
+    // The same status in another order is no change.
+    { do: 'mode', at: 2, status: Object.fromEntries(Object.entries(software).reverse()) },
+  ],
 ];
 
 const at = (ms: number): string => new Date(START + ms).toISOString();
@@ -213,6 +219,9 @@ const sampleInputs: Array<Parameters<typeof sampleOn>> = [
   [{ total: 8_000_000, free: 1, available: 5, swapTotal: 0, swapFree: 0 } as Counters, 4, '101', [0], 1],
   [{ total: 8_000_000, free: 1 } as Counters, 3, '50', [1.5], 1],
   [{ total: 8_000_000, free: 1 } as Counters, null, '', [1], 1],
+  [{ total: 8_000_000, free: 1 } as Counters, 2, '', [1], 1],
+  [{ total: 8_000_000, free: 1 } as Counters, null, '3', [1], 1],
+  [{ total: 16_000_000, free: 4_000_000, available: 9_000_000, swapTotal: 0, swapFree: 0 } as Counters, null, '', [1], 1],
 ];
 const samples = (platform: string) => ({ call: sampleOn, platform, now: NOW, inputs: sampleInputs });
 

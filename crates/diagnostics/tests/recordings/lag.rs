@@ -238,6 +238,40 @@ async fn a_window_closes_by_itself_every_ten_seconds() {
     monitor.stop();
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_window_has_the_99th_percentile_and_only_the_newest_windows_stay() {
+    let clock = HandClock::new();
+    let monitor = Arc::new(LagMonitor::new(clock.clone()));
+    monitor.start();
+    let turns = async |waits: &[f64]| {
+        for wait in waits {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+            clock.forward(*wait);
+        }
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        monitor.close_delay_window();
+    };
+    // Rounded it is 16, and the count goes by what it was.
+    turns(&[15.96]).await;
+    let report = json!(monitor.report());
+    assert_eq!(report["recentDelayWindows"][0]["maxMs"], 16);
+    assert_eq!(report["delayWindowMaxAtLeastMs"]["16"], 0);
+
+    let mut waits = vec![1.0; 197];
+    waits.extend([5.0, 30.0, 31.0]);
+    turns(&waits).await;
+    let window = &json!(monitor.report())["recentDelayWindows"][1];
+    assert_eq!((&window["maxMs"], &window["p99Ms"]), (&json!(31), &json!(5)));
+
+    for _ in 0..1_080 {
+        turns(&[2.0]).await;
+    }
+    let kept = monitor.report().recent_delay_windows;
+    assert_eq!(kept.len(), 1_080);
+    assert!(kept.iter().all(|window| window.max_ms == 2.0));
+    monitor.stop();
+}
+
 #[test]
 fn a_listener_that_fails_is_dropped_and_the_span_is_kept() {
     let monitor = LagMonitor::new(HandClock::new());
@@ -342,7 +376,7 @@ async fn a_probe_window_keeps_what_happens_in_it() {
             "armedAt": 1000,
             "armedUntil": 1100,
             "now": 1018.126,
-            "timeOrigin": START_MS as f64 - 1018.126,
+            "timeOrigin": START_MS - 1000,
             "events": [
                 { "at": 1000, "sessionId": "one", "stage": "write", "chars": 11, "mouse": true },
                 { "at": 1000, "sessionId": "one", "stage": "write", "chars": 1, "key": true },
@@ -393,4 +427,28 @@ async fn a_probe_drops_what_is_past_its_cap_and_a_release_build_records_nothing(
     assert!(!release.is_armed());
     let reading = release.read();
     assert!(reading.events.is_empty() && reading.flush_timers.is_empty() && reading.armed_at.is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_probe_armed_again_leaves_no_timer_behind() {
+    let clock = HandClock::new();
+    let probe = RoundTripProbe::new(clock.clone(), true);
+    probe.arm(1_000.0);
+    probe.note_stage("before", HostRoundTripStage::Data, "x");
+    probe.arm(100.0);
+    assert!(probe.read().events.is_empty());
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    clock.forward(7.0);
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    let delay = probe.read().event_loop_delay.unwrap();
+    assert_eq!((delay.samples, delay.max_ms.get()), (1, 7.0));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let runtime = tokio::runtime::Handle::current();
+    assert_eq!(runtime.metrics().num_alive_tasks(), 0);
+
+    // A window that is no number is not open, and records all the same.
+    assert!(probe.arm(f64::NAN).armed_until.get().is_nan());
+    probe.note_stage("one", HostRoundTripStage::Data, "x");
+    assert!(!probe.is_armed());
+    assert_eq!(probe.read().events.len(), 1);
 }

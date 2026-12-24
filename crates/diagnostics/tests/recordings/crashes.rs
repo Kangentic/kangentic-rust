@@ -191,7 +191,7 @@ fn a_crash_with_no_project_open_goes_to_the_apps_own_folder() {
     let records = app.records("/config/kangentic/logs/crashes");
     let expected = json!({
         "ts": "2026-11-24T04:00:00.000Z", "kind": "main-unhandled-rejection", "source": "main", "message": "gone",
-        "stack": null, "origin": null, "context": null, "versions": versions(),
+        "stack": "Error: gone", "origin": null, "context": null, "versions": versions(),
     });
     assert_eq!(records, [("2026-11-24T04-00-00-000Z.json".to_owned(), expected)]);
 }
@@ -379,6 +379,9 @@ fn a_listeners_report_sends_no_free_text() {
     assert_eq!(sent_to(&reports)[1]["tags"]["method"], "unknown");
 }
 
+/// The name [`PictureThreads`](kangentic_diagnostics::picture::PictureThreads) gives its threads.
+const PICTURE_THREAD: &str = "artifact-picture";
+
 /// The hook is the whole process's, so the panics of the tests on other threads go to the hook before it.
 #[test]
 fn a_panic_leaves_a_record_and_a_closed_terminal_does_not() {
@@ -389,19 +392,36 @@ fn a_panic_leaves_a_record_and_a_closed_terminal_does_not() {
     let (installed, others) = (std::panic::take_hook(), Arc::clone(&previous));
     let this_thread = std::thread::current().id();
     std::panic::set_hook(Box::new(move |info| {
-        if std::thread::current().id() == this_thread {
+        let thread = std::thread::current();
+        if thread.id() == this_thread || thread.name() == Some(PICTURE_THREAD) {
             installed(info);
         } else {
             others(info);
         }
     }));
-    let closed = std::panic::catch_unwind(|| panic!("failed printing to stdout: Broken pipe"));
-    let left_by_closed = app.records(CRASHES);
+    // What `println!` panics with, and the codes of this system for a reader that is gone and a full disk.
+    let print_fails = |code: i32| {
+        let error = io::Error::from_raw_os_error(code).to_string();
+        std::panic::catch_unwind(|| panic!("failed printing to stdout: {error}"))
+    };
+    let (closed_code, full_code) = if cfg!(windows) { (232, 112) } else { (32, 28) };
+    let closed = print_fails(closed_code);
+    let picture = std::thread::Builder::new().name(PICTURE_THREAD.to_owned());
+    let picture = picture.spawn(|| panic!("a damaged picture")).unwrap().join();
+    let left_by_harmless = app.records(CRASHES);
+    let full = print_fails(full_code);
+    let left_by_full = app.records(CRASHES);
+    app.clock.set_now(START_MS + 1000);
     let boom = std::panic::catch_unwind(|| panic!("boom of the crash test"));
     std::panic::set_hook(Box::new(move |info| previous(info)));
-    assert!(closed.is_err() && boom.is_err());
-    assert!(left_by_closed.is_empty());
-    let record = app.one_record();
+    assert!(closed.is_err() && picture.is_err() && full.is_err() && boom.is_err());
+    assert!(left_by_harmless.is_empty());
+    let [(_, full)] = &left_by_full[..] else {
+        panic!("one record")
+    };
+    let message = full["message"].as_str().unwrap();
+    assert!(message.starts_with("failed printing to stdout: "));
+    let record = app.records(CRASHES).remove(1).1;
     assert_eq!(record["kind"], "main-uncaught-exception");
     assert_eq!(record["message"], "boom of the crash test");
     let stack = record["stack"].as_str().unwrap();

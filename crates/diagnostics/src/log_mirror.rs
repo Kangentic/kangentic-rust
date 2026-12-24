@@ -47,7 +47,8 @@ const MAX_RENDERER_MESSAGE_CHARS: usize = 8 * 1024;
 /// Prints one line of a level.
 pub type PrintLine = Box<dyn Fn(LogEntryLevel, &str) + Send + Sync>;
 
-/// What the mirror asks the app for.
+/// What the mirror asks the app for. The closures run on whichever thread logs, so they must not wait for a lock
+/// that is held while something is logged.
 pub struct LogMirrorOptions {
     /// The folder of the open project.
     pub project_root: Box<dyn Fn() -> Option<String> + Send + Sync>,

@@ -13,7 +13,7 @@ use kangentic_shared_types::{
     DescriptorKind, DescriptorReading, DescriptorReadingValue, DescriptorReadingValueFull, Number,
 };
 
-use crate::lock;
+use crate::{lock, sampling_tick};
 
 mod system;
 pub use system::SystemDescriptors;
@@ -158,6 +158,8 @@ struct Probe {
     heard_high: bool,
 }
 
+type SharedProbe = Arc<Mutex<Probe>>;
+
 struct KeptKinds {
     tags: Tags,
     uptime: &'static str,
@@ -166,10 +168,9 @@ struct KeptKinds {
 /// What the app knows of its table: the last reading, the highest one, and the last breakdown by kind.
 pub struct DescriptorTable {
     descriptors: Arc<dyn Descriptors>,
-    high_mark: u32,
     pty_host_in_main: AtomicBool,
-    /// `None` while nothing reads the table.
-    probe: Mutex<Option<Probe>>,
+    /// `None` while nothing reads the table. A probe that was replaced goes on with its own readings.
+    probe: Mutex<Option<SharedProbe>>,
     kept_kinds: Mutex<Option<KeptKinds>>,
 }
 
@@ -178,7 +179,6 @@ impl DescriptorTable {
     pub fn new(descriptors: Arc<dyn Descriptors>) -> Self {
         Self {
             descriptors,
-            high_mark: DEFAULT_HIGH_MARK,
             pty_host_in_main: AtomicBool::new(false),
             probe: Mutex::default(),
             kept_kinds: Mutex::default(),
@@ -205,7 +205,9 @@ impl DescriptorTable {
     /// The last reading and the highest of this run. `None` while nothing reads the table.
     #[must_use]
     pub fn reading(&self) -> Option<(TableReading, TableReading)> {
-        lock(&self.probe).as_ref().map(|probe| (probe.latest, probe.peak))
+        let probe = lock(&self.probe).clone()?;
+        let probe = lock(&probe);
+        Some((probe.latest, probe.peak))
     }
 
     /// The lowest number free now.
@@ -270,11 +272,15 @@ impl DescriptorTable {
 
     /// Reads the table once. The first reading at the high mark or above goes to `on_high`.
     pub fn tick(&self, on_high: impl FnOnce(&Tags)) {
+        let probe = Arc::clone(lock(&self.probe).get_or_insert_default());
+        self.read_into(&probe, on_high);
+    }
+
+    fn read_into(&self, probe: &Mutex<Probe>, on_high: impl FnOnce(&Tags)) {
         let reading = self.descriptors.lowest_free();
-        let is_high = reading >= TableReading::Free(self.high_mark);
+        let is_high = reading >= TableReading::Free(DEFAULT_HIGH_MARK);
         let (is_first_high, latest, peak) = {
-            let mut probe = lock(&self.probe);
-            let probe = probe.get_or_insert_default();
+            let mut probe = lock(probe);
             probe.latest = reading;
             probe.peak = probe.peak.max(reading);
             let is_first = is_high && !probe.heard_high;
@@ -293,7 +299,8 @@ impl DescriptorTable {
     /// high reading. Has to be called inside a tokio runtime.
     #[must_use = "the readings stop when this is dropped"]
     pub fn start(self: &Arc<Self>, on_high: impl Fn(&Tags) + Send + Sync + 'static) -> DescriptorTableProbe {
-        *lock(&self.probe) = Some(Probe::default());
+        let probe = SharedProbe::default();
+        *lock(&self.probe) = Some(Arc::clone(&probe));
         let on_high = move |tags: &Tags| {
             tracing::warn!(
                 "[descriptor-table] Main holds {} file descriptors after {} (pty host in main: {}).",
@@ -303,18 +310,22 @@ impl DescriptorTable {
             );
             on_high(tags);
         };
-        self.tick(&on_high);
-        let table = Arc::clone(self);
+        let (table, readings) = (Arc::clone(self), Arc::clone(&probe));
+        let tick = move || {
+            sampling_tick("descriptor-table", || table.read_into(&readings, &on_high));
+        };
+        tick();
         let task = tokio::spawn(async move {
             let mut rounds = tokio::time::interval(DEFAULT_INTERVAL);
             rounds.tick().await;
             loop {
                 rounds.tick().await;
-                table.tick(&on_high);
+                tick();
             }
         });
         DescriptorTableProbe {
             table: Arc::clone(self),
+            probe,
             task,
         }
     }
@@ -323,12 +334,13 @@ impl DescriptorTable {
 /// The readings of [`DescriptorTable::start`]. They stop when it is dropped.
 pub struct DescriptorTableProbe {
     table: Arc<DescriptorTable>,
+    probe: SharedProbe,
     task: tokio::task::JoinHandle<()>,
 }
 
 impl Drop for DescriptorTableProbe {
     fn drop(&mut self) {
         self.task.abort();
-        *lock(&self.table.probe) = None;
+        lock(&self.table.probe).take_if(|live| Arc::ptr_eq(live, &self.probe));
     }
 }

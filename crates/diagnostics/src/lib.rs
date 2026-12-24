@@ -50,9 +50,19 @@ pub mod sqlite_busy;
 pub mod stream_error;
 pub mod webgl_availability;
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Does one reading of a timer. One that panics is logged and the next one comes, where the original catches
+/// what its reading throws.
+pub(crate) fn sampling_tick(source: &str, tick: impl FnOnce()) {
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(tick)) {
+        let message = crash_capture::panic_message(&*panic);
+        tracing::error!("[{source}] Sampling tick failed: {message}");
+    }
 }

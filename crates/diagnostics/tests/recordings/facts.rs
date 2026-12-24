@@ -185,6 +185,20 @@ async fn reads_at_the_start_and_every_five_minutes_until_dropped() {
     assert_eq!(table.reading(), None);
 }
 
+#[tokio::test(start_paused = true)]
+async fn the_end_of_an_older_watch_leaves_the_newer_one_its_reading() {
+    let fake = FakeTable::new(Platform::Linux);
+    *fake.reading.lock().unwrap() = TableReading::Free(10);
+    let table = Arc::new(DescriptorTable::new(fake));
+    let older = table.start(|_| ());
+    let newer = table.start(|_| ());
+    drop(older);
+    let reading = TableReading::Free(10);
+    assert_eq!(table.reading(), Some((reading, reading)));
+    drop(newer);
+    assert_eq!(table.reading(), None);
+}
+
 #[test]
 fn counts_what_is_open_by_kind() {
     for case in load("linux-descriptor-kinds") {

@@ -85,6 +85,9 @@ pub struct DesignGuideDeliveries {
     sessions: Arc<dyn Sessions>,
     conversation_of: GuideConversationLookup,
     reporter: ChokepointReporter,
+    /// Held through each call, database included, because each is one step in the original. The sessions are
+    /// never asked under it.
+    step: Mutex<()>,
     state: Mutex<State>,
 }
 
@@ -101,6 +104,7 @@ impl DesignGuideDeliveries {
             sessions,
             conversation_of,
             reporter: ChokepointReporter::new("local_artifacts", reports),
+            step: Mutex::default(),
             state: Mutex::default(),
         }
     }
@@ -144,6 +148,17 @@ impl DesignGuideDeliveries {
     /// A message that is held has no session yet, and always carries the guide. Call
     /// [`Self::delivered`] once the message went in.
     pub fn delivery(
+        &self,
+        project_id: &str,
+        session_id: Option<&str>,
+        guide: &str,
+        conversation: &GuideConversation,
+    ) -> GuideDelivery {
+        let _step = lock(&self.step);
+        self.delivery_in_step(project_id, session_id, guide, conversation)
+    }
+
+    fn delivery_in_step(
         &self,
         project_id: &str,
         session_id: Option<&str>,
@@ -208,6 +223,11 @@ impl DesignGuideDeliveries {
 
     /// `GuideDelivery.delivered()`: the message went in. One that crossed a compaction does not count.
     pub fn delivered(&self, delivery: &GuideDelivery) {
+        let _step = lock(&self.step);
+        self.delivered_in_step(delivery);
+    }
+
+    fn delivered_in_step(&self, delivery: &GuideDelivery) {
         let Some(receipt) = &delivery.receipt else {
             return;
         };
@@ -226,6 +246,7 @@ impl DesignGuideDeliveries {
 
     /// `forgetGuide(sessionId)`: the session ended.
     pub fn forget(&self, session_id: &str) {
+        let _step = lock(&self.step);
         let mut state = lock(&self.state);
         state.sent.shift_remove(session_id);
         state.compactions.shift_remove(session_id);
@@ -240,17 +261,18 @@ impl DesignGuideDeliveries {
 
     /// `forgetGuideOnCompaction(context, sessionId)`
     pub fn forget_on_compaction(&self, session_id: &str) {
+        let (session_project, session_conversation) = self
+            .sessions
+            .get(session_id)
+            .map(|session| (session.project_id, session.agent_session_id))
+            .unzip();
+        let _step = lock(&self.step);
         let sent = {
             let mut state = lock(&self.state);
             let count = state.compactions.get(session_id).copied().unwrap_or_default() + 1;
             remember(&mut state.compactions, session_id, count);
             state.sent.shift_remove(session_id)
         };
-        let (session_project, session_conversation) = self
-            .sessions
-            .get(session_id)
-            .map(|session| (session.project_id, session.agent_session_id))
-            .unzip();
         let (sent_project, sent_conversation) = sent.map(|sent| (sent.project_id, sent.conversation)).unzip();
         let conversation = session_conversation
             .flatten()
@@ -276,8 +298,9 @@ impl DesignGuideDeliveries {
             Err(error) => return self.report(&error, "guide_note"),
         };
         if let Some(guide) = guide_in_text(text) {
-            let delivery = self.delivery(project_id, Some(session_id), &guide, &conversation);
-            self.delivered(&delivery);
+            let _step = lock(&self.step);
+            let delivery = self.delivery_in_step(project_id, Some(session_id), &guide, &conversation);
+            self.delivered_in_step(&delivery);
         }
     }
 
@@ -294,6 +317,7 @@ impl DesignGuideDeliveries {
 
     /// `guideNotDelivered(projectId, sessionId, conversation)`
     pub fn guide_not_delivered(&self, project_id: &str, session_id: &str, conversation: &GuideConversation) {
+        let _step = lock(&self.step);
         lock(&self.state).sent.shift_remove(session_id);
         if let Some(kept) = conversation.kept() {
             self.forget_stored(project_id, kept);

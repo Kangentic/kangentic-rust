@@ -9,6 +9,9 @@ use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::artifact_publishing::{
+    ArtifactPublishing, PublishCalls, PublishCallsInput, PublishLimits,
+};
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, SessionIdRead, ShimLauncher};
@@ -63,6 +66,9 @@ pub struct DesignerFacts {
     pub history: Result<Option<&'static str>, &'static str>,
     pub trust: Result<(), &'static str>,
     pub session_env: Result<(), &'static str>,
+    /// Why it would not reach the app's tools.
+    pub tools_blocked: Option<&'static str>,
+    pub publishes: bool,
 }
 
 impl Default for DesignerFacts {
@@ -79,7 +85,26 @@ impl Default for DesignerFacts {
             history: Ok(Some("/home/dev/conversation-1.jsonl")),
             trust: Ok(()),
             session_env: Ok(()),
+            tools_blocked: None,
+            publishes: false,
         }
+    }
+}
+
+/// What an agent that can publish answers.
+struct Publishing;
+
+impl ArtifactPublishing for Publishing {
+    fn tool(&self) -> &str {
+        "Publish"
+    }
+
+    fn limits(&self) -> PublishLimits {
+        PublishLimits { file_bytes: 1 }
+    }
+
+    fn calls(&self, _input: &PublishCallsInput) -> PublishCalls {
+        panic!("nothing is published here")
     }
 }
 
@@ -91,6 +116,8 @@ pub struct FakeDesigner {
     pub lookups: Mutex<Vec<String>>,
     /// The sessions whose command was never run.
     pub released: Mutex<Vec<String>>,
+    /// What is done while the environment of a command is made.
+    pub on_env: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
 }
 
 impl FakeDesigner {
@@ -183,8 +210,20 @@ impl DesignAdapter for FakeDesigner {
         &self,
         _command: &DesignCommand,
     ) -> Result<Option<IndexMap<String, Secret>>, ArtifactError> {
+        if let Some(on_env) = &*self.on_env.lock().unwrap() {
+            on_env();
+        }
         let failed = self.facts.lock().unwrap().session_env;
         failed.map(|()| None).map_err(failure)
+    }
+
+    fn tools_blocked_reason(&self, _cwd: &str, _place: Option<&CliPlace>) -> Option<String> {
+        self.facts.lock().unwrap().tools_blocked.map(str::to_owned)
+    }
+
+    fn artifact_publishing(&self) -> Option<Arc<dyn ArtifactPublishing>> {
+        let publishes = self.facts.lock().unwrap().publishes;
+        publishes.then(|| Arc::new(Publishing) as _)
     }
 
     fn release_command_hold(&self, cwd: &str, session_id: &str) {
@@ -219,7 +258,7 @@ impl DesignAdapter for FakeDesigner {
     }
 }
 
-/// The same agent under every name.
+/// The same agent under every name but `unknown`.
 #[derive(Default)]
 pub struct FakeDesigners(pub Arc<FakeDesigner>);
 
@@ -234,8 +273,8 @@ impl Agents for FakeDesigners {
 }
 
 impl Designers for FakeDesigners {
-    fn designer(&self, _name: &str) -> Option<Arc<dyn DesignAdapter>> {
-        Some(self.0.clone())
+    fn designer(&self, name: &str) -> Option<Arc<dyn DesignAdapter>> {
+        (name != "unknown").then(|| self.0.clone() as _)
     }
 }
 
@@ -263,6 +302,8 @@ impl HostFiles for FetchedFiles {
 pub struct FakePlaces {
     pub questions: Mutex<Vec<CliQuestion>>,
     pub is_missing: AtomicBool,
+    /// Where the agent's program is, when not on this computer.
+    pub place: Mutex<Option<CliPlace>>,
     /// Whether files are fetched, and then whether writing them back fails.
     pub fetches: Mutex<Option<bool>>,
     pub abandoned: Arc<AtomicBool>,
@@ -275,7 +316,7 @@ impl SpawnPlaces for FakePlaces {
         self.questions.lock().unwrap().push(question.clone());
         let cli = SpawnCli {
             cli_path: "/bin/claude".to_owned(),
-            place: None,
+            place: self.place.lock().unwrap().clone(),
             remote: None,
             version: Some("1.0.0".to_owned()),
         };
@@ -339,9 +380,11 @@ impl ServedBuilds for FakeBuilds {
 #[derive(Default)]
 pub struct FakeHost {
     pub accounts_asked: Mutex<Vec<Value>>,
+    pub account: Mutex<Option<DesignAccount>>,
     pub awaits_worktree: AtomicBool,
     pub is_memory_low: AtomicBool,
     pub sheets: Mutex<Vec<String>>,
+    pub fails_to_write_sheet: AtomicBool,
     pub preflight_failures: Mutex<Vec<String>>,
     /// The tasks whose page was closed.
     pub closed_pages: Mutex<Vec<String>>,
@@ -370,7 +413,7 @@ impl DesignAgentHost for FakeHost {
         let resumed = resumed.map(|resumed| (resumed.agent_session_id, resumed.cwd));
         let asked = json!([agent, conversation_account_id, resumed]);
         self.accounts_asked.lock().unwrap().push(asked);
-        None
+        self.account.lock().unwrap().clone()
     }
 
     fn session_outputs(&self, session_directory: &str) -> SessionOutputs {
@@ -395,6 +438,9 @@ impl DesignAgentHost for FakeHost {
 
     async fn write_canvas_sheet(&self, _project_path: &str, task: &Task) -> Result<(), ArtifactError> {
         self.sheets.lock().unwrap().push(task.id.clone());
+        if self.fails_to_write_sheet.load(Ordering::Relaxed) {
+            return Err(failure("disk full"));
+        }
         Ok(())
     }
 

@@ -16,6 +16,9 @@ pub const PICTURE_THREAD_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long a bitmap can take. The caller has another way to a PNG, so it does not wait long.
 pub const ENCODE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// The name of each thread. A panic on one is no crash of the app.
+pub(crate) const PICTURE_THREAD_NAME: &str = "artifact-picture";
+
 /// What a thread is asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PictureJob {
@@ -59,6 +62,9 @@ pub enum PictureThreadError {
     Crash,
     #[error("The picture thread did not answer (failed).")]
     Failed,
+    /// The original passes on what `new Worker` throws, which has no tags.
+    #[error("The picture thread did not start.")]
+    NotStarted,
 }
 
 impl PictureThreadError {
@@ -67,7 +73,7 @@ impl PictureThreadError {
     #[must_use]
     pub fn tags(self) -> Tags {
         let tags: &[(&str, &str)] = match self {
-            Self::Unreadable => &[],
+            Self::Unreadable | Self::NotStarted => &[],
             Self::Timeout => &[("thread_outcome", "timeout")],
             Self::Crash => &[("thread_outcome", "crash")],
             Self::Failed => &[("thread_outcome", "failed"), ("thread_error", "Error")],
@@ -80,19 +86,20 @@ impl PictureThreadError {
 
 /// Work that waits for the piece before it.
 struct Line {
-    turn: Mutex<()>,
+    turn: Arc<Mutex<()>>,
     timeout: Duration,
 }
 
 impl Line {
     fn new(timeout: Duration) -> Self {
         Self {
-            turn: Mutex::default(),
+            turn: Arc::default(),
             timeout,
         }
     }
 
-    /// The time runs from the start of the thread, and not from the call.
+    /// The time runs from the start of the thread, and not from the call. A thread that started keeps its turn
+    /// also when the answer is dropped.
     ///
     /// The original ends a thread that takes too long. A thread of Rust cannot be ended from outside. It is told
     /// to stop and left alone, so an HEIC that hangs in the decoder keeps its thread until the app ends.
@@ -101,29 +108,34 @@ impl Line {
         work: &Arc<dyn PictureWork>,
         job: PictureJob,
     ) -> Result<DecodedPicture, PictureThreadError> {
-        let _turn = self.turn.lock().await;
+        let turn = Arc::clone(&self.turn).lock_owned().await;
+        let timeout = self.timeout;
         let (stop, work) = (Stop::default(), Arc::clone(work));
         let (answer, answered) = oneshot::channel();
         let stopped = stop.clone();
         // Not a task of the runtime, which waits for its blocking work before it ends.
-        let thread = std::thread::Builder::new().name("artifact-picture".to_owned());
+        let thread = std::thread::Builder::new().name(PICTURE_THREAD_NAME.to_owned());
         let started = thread.spawn(move || {
             // Nobody may be waiting any more.
             let _ = answer.send(work.run(job, &stopped));
         });
         if started.is_err() {
-            return Err(PictureThreadError::Crash);
+            return Err(PictureThreadError::NotStarted);
         }
-        match tokio::time::timeout(self.timeout, answered).await {
-            Ok(Ok(Ok(picture))) => Ok(picture),
-            Ok(Ok(Err(PictureError::File(_)))) => Err(PictureThreadError::Unreadable),
-            Ok(Ok(Err(_))) => Err(PictureThreadError::Failed),
-            Ok(Err(_)) => Err(PictureThreadError::Crash),
-            Err(_) => {
-                stop.stop();
-                Err(PictureThreadError::Timeout)
+        let finished = tokio::spawn(async move {
+            let _turn = turn;
+            match tokio::time::timeout(timeout, answered).await {
+                Ok(Ok(Ok(picture))) => Ok(picture),
+                Ok(Ok(Err(PictureError::File(_)))) => Err(PictureThreadError::Unreadable),
+                Ok(Ok(Err(_))) => Err(PictureThreadError::Failed),
+                Ok(Err(_)) => Err(PictureThreadError::Crash),
+                Err(_) => {
+                    stop.stop();
+                    Err(PictureThreadError::Timeout)
+                }
             }
-        }
+        });
+        finished.await.unwrap_or(Err(PictureThreadError::Crash))
     }
 }
 

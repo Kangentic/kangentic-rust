@@ -21,7 +21,7 @@ use kangentic_analytics_push::analytics::handled_report::{
 };
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_analytics_push::analytics::run_uptime::AtomicWriteJson;
-use kangentic_database::Stamps;
+use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
 use kangentic_pty_output::process_tag::census::{
     CensusDetail, CensusSum, CensusTaggedSum, HostMemoryCensus, HostMemoryCensusRequest,
@@ -56,11 +56,10 @@ pub enum CensusTaskStanding {
 /// `classifyTaskAcrossOpenProjects(taskId)`, with the databases of the open projects.
 pub fn classify_task_across_open_projects<'a>(
     databases: impl IntoIterator<Item = &'a Connection>,
-    stamps: &dyn Stamps,
     task_id: &str,
 ) -> Result<CensusTaskStanding, RepositoryError> {
     for database in databases {
-        let Some(task) = TaskRepository::new(database, stamps).get_by_id(task_id)? else {
+        let Some(task) = TaskRepository::new(database, &SystemStamps).get_by_id(task_id)? else {
             continue;
         };
         if task
@@ -69,7 +68,7 @@ pub fn classify_task_across_open_projects<'a>(
         {
             return Ok(CensusTaskStanding::Terminal);
         }
-        let column = SwimlaneRepository::new(database, stamps).get_by_id(&task.swimlane_id)?;
+        let column = SwimlaneRepository::new(database, &SystemStamps).get_by_id(&task.swimlane_id)?;
         let role = column.and_then(|column| column.role);
         let is_terminal = role.is_some_and(|role| role == SwimlaneRole::Todo || role == SwimlaneRole::Done);
         return Ok(if is_terminal {

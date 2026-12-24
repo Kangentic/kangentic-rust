@@ -27,8 +27,8 @@ use tokio::time::{Instant, MissedTickBehavior};
 pub use system::SystemHostMemory;
 
 use crate::clock::{MeasuringClock, iso_string};
-use crate::lock;
 use crate::process_metrics::AppProcesses;
+use crate::{lock, sampling_tick};
 
 const BYTES_PER_KB: Number = Number::new(1024.0);
 const BYTES_PER_GB: f64 = 1024.0 * 1024.0 * 1024.0;
@@ -36,6 +36,8 @@ const ABSOLUTE_THRESHOLD_BYTES: f64 = 2.0 * BYTES_PER_GB;
 const RELATIVE_THRESHOLD_FRACTION: f64 = 0.05;
 const HYSTERESIS_MULTIPLIER: f64 = 2.0;
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(60);
+/// What macOS said longer ago than two readings is not used.
+const MAC_READING_MAX_AGE_MS: i64 = 2 * 60_000;
 
 /// What the system counts, in KB: `process.getSystemMemoryInfo()`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -74,9 +76,46 @@ pub fn app_commit_bytes(platform: Platform, processes: &dyn AppProcesses) -> Opt
     Some(kilobytes * BYTES_PER_KB)
 }
 
+/// What macOS says of its memory. Both are `None` on the other systems.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MacPressure {
+    pub level: Option<i32>,
+    pub free_percent: Option<i32>,
+}
+
+/// The last answers of macOS: `createMacSysctlReader`. The original asks after each reading for the next one,
+/// because there an answer takes a program. So a reading carries what macOS said a minute before.
+#[derive(Default)]
+struct MacReader {
+    level: Option<(i32, i64)>,
+    free_percent: Option<(i32, i64)>,
+}
+
+impl MacReader {
+    fn current(&self, now_ms: i64) -> MacPressure {
+        let fresh = |answer: Option<(i32, i64)>| {
+            answer
+                .filter(|(_, read_at)| now_ms - read_at <= MAC_READING_MAX_AGE_MS)
+                .map(|(value, _)| value)
+        };
+        MacPressure {
+            level: fresh(self.level),
+            free_percent: fresh(self.free_percent),
+        }
+    }
+
+    fn refresh(&mut self, source: &dyn HostMemorySource, now_ms: i64) {
+        if source.platform() == Platform::MacOs {
+            self.level = source.pressure_level().map(|level| (level, now_ms));
+            self.free_percent = source.free_percent().map(|percent| (percent, now_ms));
+        }
+    }
+}
+
 /// `sampleHostMemory(options)`
 pub fn sample_host_memory(
     source: &dyn HostMemorySource,
+    pressure: MacPressure,
     now_ms: i64,
     processes: &dyn AppProcesses,
     live_session_count: Option<Number>,
@@ -89,8 +128,8 @@ pub fn sample_host_memory(
             .filter(|_| platform == wanted)
             .map(|kilobytes| kilobytes * BYTES_PER_KB)
     };
-    let level = is_mac.then(|| source.pressure_level()).flatten();
-    let percent = is_mac.then(|| source.free_percent()).flatten();
+    let level = pressure.level.filter(|_| is_mac);
+    let percent = pressure.free_percent.filter(|_| is_mac);
     Ok(HostMemorySample {
         ts: iso_string(now_ms),
         platform: platform.to_string(),
@@ -321,6 +360,7 @@ pub struct HostMemory {
     clock: Arc<dyn MeasuringClock>,
     is_development: bool,
     is_simulated: AtomicBool,
+    mac: Mutex<MacReader>,
     last: Mutex<Option<HostMemorySample>>,
 }
 
@@ -337,6 +377,7 @@ impl HostMemory {
             clock,
             is_development,
             is_simulated: AtomicBool::new(false),
+            mac: Mutex::default(),
             last: Mutex::default(),
         }
     }
@@ -365,9 +406,19 @@ impl HostMemory {
 
     /// One reading.
     pub fn tick(&self, spells: &mut LowMemorySpells, options: &HostMemoryOptions) {
+        sampling_tick("host-memory", || self.read(spells, options));
+        self.ask_mac();
+    }
+
+    fn ask_mac(&self) {
+        lock(&self.mac).refresh(&*self.source, self.clock.now_ms());
+    }
+
+    fn read(&self, spells: &mut LowMemorySpells, options: &HostMemoryOptions) {
         let now_ms = self.clock.now_ms();
         let count = (options.live_session_count)();
-        let sample = match sample_host_memory(&*self.source, now_ms, &*options.processes, count) {
+        let pressure = lock(&self.mac).current(now_ms);
+        let sample = match sample_host_memory(&*self.source, pressure, now_ms, &*options.processes, count) {
             Ok(sample) => sample,
             Err(error) => {
                 tracing::error!("[host-memory] Sampling tick failed: {error}");
@@ -390,6 +441,7 @@ impl HostMemory {
     /// minute. Call it inside a tokio runtime.
     #[must_use]
     pub fn start(self: &Arc<Self>, options: HostMemoryOptions) -> HostMemorySampler {
+        self.ask_mac();
         let memory = Arc::clone(self);
         HostMemorySampler(tokio::spawn(async move {
             let mut spells = LowMemorySpells::default();
