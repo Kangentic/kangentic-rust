@@ -109,6 +109,27 @@ pub fn stream_error(error: &io::Error, call: &str) -> RemoteError {
     )
 }
 
+/// `connect ENOENT s`, as a connection to a named socket fails.
+#[must_use]
+pub fn connect_error(error: &io::Error, name: &str) -> RemoteError {
+    let code = code_of(error);
+    with_number(
+        RemoteError::new(format!("connect {code} {name}")).with_code(code.as_str()),
+        error,
+    )
+}
+
+/// `listen EADDRINUSE: address already in use s`
+#[must_use]
+pub fn listen_error(error: &io::Error, name: &str) -> RemoteError {
+    let code = code_of(error);
+    let text = text_of(&code).unwrap_or(&code);
+    with_number(
+        RemoteError::new(format!("listen {code}: {text} {name}")).with_code(code.as_str()),
+        error,
+    )
+}
+
 /// Node writes a system's error number negative. On Windows its numbers are libuv's own, so none is given.
 fn with_number(mut error: RemoteError, source: &io::Error) -> RemoteError {
     if cfg!(unix) {
@@ -243,6 +264,12 @@ mod tests {
         );
         let reset = io::Error::from(io::ErrorKind::ConnectionReset);
         assert_eq!(stream_error(&reset, "read").message, "read ECONNRESET");
+        assert_eq!(connect_error(&missing, "s").message, "connect ENOENT s");
+        let taken = io::Error::from(io::ErrorKind::AddrInUse);
+        assert_eq!(
+            listen_error(&taken, "s").message,
+            "listen EADDRINUSE: address already in use s"
+        );
         assert_eq!(
             two_file_error(&reset, "link", "/a", "/b").message,
             "ECONNRESET: connection reset by peer, link '/a' -> '/b'"

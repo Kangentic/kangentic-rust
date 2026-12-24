@@ -8,6 +8,8 @@ use std::task::{Context, Poll};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
+use jiff::Timestamp;
+use kangentic_shared_domain::js::to_iso_string;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
@@ -50,6 +52,12 @@ pub fn system_clock() -> Clock {
         let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
         Millis::try_from(since.as_millis()).unwrap_or(Millis::MAX)
     })
+}
+
+/// `new Date().toISOString()`
+pub(crate) fn iso_time(clock: &Clock) -> String {
+    let now = i64::try_from(clock()).unwrap_or(i64::MAX);
+    to_iso_string(Timestamp::from_millisecond(now).unwrap_or(Timestamp::MAX))
 }
 
 /// Who takes what a connection brings. Both give false once the connection is no longer in use.

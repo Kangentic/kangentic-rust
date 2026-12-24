@@ -18,8 +18,6 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use indexmap::{IndexMap, IndexSet};
-use jiff::Timestamp;
-use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_domain::remote::host_held_sentence;
 use kangentic_shared_domain::utils::{is_fish_shell, is_nushell_shell};
 use kangentic_shared_types::ExitSequenceStep;
@@ -39,7 +37,7 @@ use super::host_files::{HostFiles, on_disk};
 use super::json_patch::JsonFilePatcher;
 use super::listening_ports::read_listening_ports;
 use super::program_versions::{list_installed_versions, prune_old_versions};
-use crate::connection::{Clock, Connection, ConnectionOwner, Outbox, StreamEvent, drive, feed};
+use crate::connection::{Clock, Connection, ConnectionOwner, Outbox, StreamEvent, drive, feed, iso_time};
 use crate::error::RemoteError;
 use crate::host_path::{base_name, folder_of, resolve};
 use crate::link::remote_link::Answer;
@@ -379,8 +377,7 @@ struct State {
 
 impl State {
     fn new(own: Weak<Shared>, options: &HelperServerOptions, home: Arc<Home>) -> Self {
-        let now = i64::try_from((options.clock)()).unwrap_or(i64::MAX);
-        let started_at = to_iso_string(Timestamp::from_millisecond(now).unwrap_or(Timestamp::MAX));
+        let started_at = iso_time(&options.clock);
         Self {
             own,
             endpoint: ResumeEndpoint::new(EndpointOptions {

@@ -15,9 +15,13 @@ pub mod home_files;
 pub mod hook_watcher;
 pub mod host_command;
 pub mod host_files;
+pub mod host_program;
 pub mod json_patch;
 pub mod listening_ports;
 pub mod program_versions;
+pub mod socket_connection;
+#[cfg(target_os = "linux")]
+pub mod system_host;
 
 /// Where the file tail and the hook watcher send what they read.
 pub trait EventSink: Send + Sync {

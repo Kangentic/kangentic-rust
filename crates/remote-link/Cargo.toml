@@ -12,6 +12,7 @@ sources = [
   "src/main/remote/helper/helper-server.ts",
   "src/main/remote/helper/hook-watcher.ts",
   "src/main/remote/helper/host-command.ts",
+  "src/main/remote/helper/host-main.ts",
   "src/main/remote/helper/json-patch.ts",
   "src/main/remote/helper/listening-ports.ts",
   "src/main/remote/helper/program-versions.ts",
@@ -31,6 +32,18 @@ sources = [
   "src/main/remote/protocol/messages.ts",
   "src/main/remote/protocol/resume-endpoint.ts",
 ]
+open = [
+  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "writeExitSteps", from = "src/main/pty/shutdown/exit-sequence.ts" },
+  { name = "FISH_START_ARGS", from = "src/main/pty/spawn/fish-start-args.ts" },
+  { name = "PtyHostCore", from = "src/main/pty/host/pty-host-core.ts" },
+  { name = "PtyHostTransport", from = "src/main/pty/host/pty-host-client.ts" },
+  { name = "commandRoute", from = "src/main/remote/host-routes.ts" },
+  { name = "requestRoute", from = "src/main/remote/host-routes.ts" },
+  { name = "childProcessEnv", from = "src/main/shared/child-env.ts" },
+  { name = "killChildTreeNow", from = "src/main/shared/child-tree-stop.ts" },
+  { name = "stopChildTree", from = "src/main/shared/child-tree-stop.ts" },
+]
 
 [lints]
 workspace = true
@@ -46,12 +59,14 @@ kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["process"] }
+tokio = { workspace = true, features = ["signal"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
