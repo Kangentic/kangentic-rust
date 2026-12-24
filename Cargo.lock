@@ -2406,6 +2406,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agents-antigravity-qwen"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-agents-codex-aider"
 version = "0.74.0"
 dependencies = [
