@@ -1,0 +1,19 @@
+[package]
+name = "kangentic-ui-diff-editor"
+description = "The read-only diff editor of the Changes panel, in the place of monaco-editor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The same logarithm and power as V8, on every target. A tie between two scores depends on the last digit.
+libm = "0.2"
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -5836,6 +5836,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-diff-editor"
+version = "0.74.0"
+dependencies = [
+ "kangentic-port-fixtures",
+ "libm",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-ui-helpers-board"
 version = "0.74.0"
 dependencies = [
