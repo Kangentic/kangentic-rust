@@ -54,7 +54,7 @@ pub struct FakeWindow {
     toasts: RefCell<Option<Toasts>>,
     next_id: Cell<u32>,
     /// By the name of the method in `window.electronAPI`.
-    pub answers: RefCell<HashMap<&'static str, Result<Value, String>>>,
+    pub answers: RefCell<HashMap<String, Result<Value, String>>>,
     pub asked: RefCell<Vec<(&'static str, Value)>>,
 }
 
@@ -85,12 +85,14 @@ impl FakeWindow {
         })
     }
 
-    pub fn answer(&self, name: &'static str, answer: Value) {
-        self.answers.borrow_mut().insert(name, Ok(answer));
+    pub fn answer(&self, name: impl Into<String>, answer: Value) {
+        self.answers.borrow_mut().insert(name.into(), Ok(answer));
     }
 
-    pub fn fail(&self, name: &'static str, message: &str) {
-        self.answers.borrow_mut().insert(name, Err(message.to_owned()));
+    pub fn fail(&self, name: impl Into<String>, message: &str) {
+        self.answers
+            .borrow_mut()
+            .insert(name.into(), Err(message.to_owned()));
     }
 }
 
@@ -207,7 +209,7 @@ impl ConfigWindow for FakeWindow {
         fn config() -> AppConfig = "config.get";
         fn global_config() -> AppConfig = "config.getGlobal";
         fn set_config(patch: &ConfigPatch) -> ConfigSetResult = "config.set";
-        fn project_overrides(path: &str) -> Option<ConfigPatch> = "config.getProjectOverrides";
+        fn project_overrides(path: &str) -> Option<ConfigPatch> = "config.getProjectOverridesByPath";
         fn set_project_overrides(path: &str, overrides: &ConfigPatch) -> ConfigSetResult = "config.setProjectOverrides";
         fn save_design_guide(edit: &DesignGuideEdit) -> ConfigSetResult = "config.saveDesignGuide";
         fn app_version() -> String = "app.getVersion";
