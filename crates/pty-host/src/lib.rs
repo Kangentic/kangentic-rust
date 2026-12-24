@@ -1,0 +1,28 @@
+//! The process that owns every terminal, and the ports terminals talk through.
+//!
+//! - [`protocol`] is what the app and the terminal host say to each other.
+//! - [`request_errors`], [`scheduling_gap`] and [`report`] are what the app makes of a host that does not answer.
+//! - [`handled_errors`], [`processes`] and [`shutdown_wait`] run in the host.
+//! - [`spawn`] starts the programs that need no terminal.
+//! - [`dev_ports`] gives each task a port of its own for its development server.
+//!
+//! The host is a process of its own, so a busy app never holds up a terminal, and a terminal that prints a lot
+//! never holds up the app.
+
+pub mod dev_ports;
+pub mod handled_errors;
+pub mod processes;
+pub mod protocol;
+pub mod report;
+pub mod request_errors;
+pub mod scheduling_gap;
+pub mod shutdown_wait;
+pub mod spawn;
+mod words;
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+/// Locks also after a panic elsewhere: every value behind a lock here is whole between two statements.
+pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}

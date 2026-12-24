@@ -4161,6 +4161,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-pty-host"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-app-config",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-diagnostics",
+ "kangentic-port-fixtures",
+ "kangentic-pty-output",
+ "kangentic-remote-link",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "proptest",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "windows 0.101.0",
+]
+
+[[package]]
 name = "kangentic-pty-lifecycle"
 version = "0.74.0"
 dependencies = [

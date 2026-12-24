@@ -1,0 +1,69 @@
+[package]
+name = "kangentic-pty-host"
+description = "The process that owns every terminal, and the ports terminals talk through"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/dev-ports/dev-port-allocator.ts",
+  "src/main/pty/host/agent-process-presence.ts",
+  "src/main/pty/host/dead-root-orphans.ts",
+  "src/main/pty/host/exited-root-wait.ts",
+  "src/main/pty/host/host-cli-processes.ts",
+  "src/main/pty/host/host-exec.ts",
+  "src/main/pty/host/host-handled-error.ts",
+  "src/main/pty/host/host-process-table.ts",
+  "src/main/pty/host/host-process-tree-probe.ts",
+  "src/main/pty/host/host-scheduling-gap.ts",
+  "src/main/pty/host/host-spawn-service.ts",
+  "src/main/pty/host/protocol.ts",
+  "src/main/pty/host/pty-host-report.ts",
+  "src/main/pty/host/pty-host-request-errors.ts",
+  "src/main/pty/host/shutdown-wait.ts",
+  "src/main/pty/host/spawn-worker/protocol.ts",
+  "src/main/pty/host/spawn-worker/spawn-worker-entry.ts",
+  "src/main/pty/host/spawn-worker/spawn-worker-handler.ts",
+  "src/main/pty/host/worker-spawn-service.ts",
+]
+open = [
+  # Defined here, because the messages name it. `pty-sessions` uses this one.
+  { name = "WriteOrigin", from = "src/main/pty/prompt-draft-ledger.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-link = { path = "../remote-link" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
+tracing.workspace = true
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.101", features = ["Win32_Networking_WinSock", "Win32_System_IO"] }
+
+[dev-dependencies]
+kangentic-database = { path = "../database" }
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
