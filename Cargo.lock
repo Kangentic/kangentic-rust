@@ -2094,6 +2094,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-db-repositories"
+version = "0.74.0"
+dependencies = [
+ "jiff",
+ "kangentic-database",
+ "kangentic-port-fixtures",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-i18n"
 version = "0.74.0"
 dependencies = [

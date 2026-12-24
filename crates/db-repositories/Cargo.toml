@@ -1,0 +1,45 @@
+[package]
+name = "kangentic-db-repositories"
+description = "Every read and write of the global database and a project's database"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/db/repositories/action-repository.ts",
+  "src/main/db/repositories/background-call-repository.ts",
+  "src/main/db/repositories/design-agent-usage-repository.ts",
+  "src/main/db/repositories/design-guide-delivery-repository.ts",
+  "src/main/db/repositories/dev-port-repository.ts",
+  "src/main/db/repositories/handoff-repository.ts",
+  "src/main/db/repositories/project-group-repository.ts",
+  "src/main/db/repositories/project-repository.ts",
+  "src/main/db/repositories/remote-command-terminal-repository.ts",
+  "src/main/db/repositories/ssh-host-repository.ts",
+  "src/main/db/repositories/task-link-repository.ts",
+]
+open = [
+  { name = "rememberProjectRoots", from = "src/main/shared/project-roots.ts" },
+  { name = "getGlobalDb", from = "src/main/db/database.ts" },
+  { name = "dbReporter", from = "src/main/db/db-report.ts" },
+  { name = "softly", from = "src/main/db/soft-db.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff.workspace = true
+kangentic-database = { path = "../database" }
+kangentic-shared-types = { path = "../shared-types" }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
