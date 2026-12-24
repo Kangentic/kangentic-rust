@@ -2,8 +2,15 @@
 
 #![expect(clippy::unwrap_used, reason = "helpers of the tests below")]
 
+mod continuation;
 mod lists;
+mod login;
+mod order_follow;
+mod report;
+mod script;
+mod session_move;
 mod task_switch;
+mod usage;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

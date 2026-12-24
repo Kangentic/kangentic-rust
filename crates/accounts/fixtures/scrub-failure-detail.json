@@ -1,0 +1,31 @@
+{
+  "sources": ["src/main/accounts/account-continuation.ts","src/main/accounts/account-env.ts","src/main/accounts/account-identity.ts","src/main/accounts/account-move-notice.ts","src/main/accounts/account-order-follow.ts","src/main/accounts/account-order.ts","src/main/accounts/account-report.ts","src/main/accounts/account-session-move.ts","src/main/accounts/account-task-switch.ts","src/main/accounts/account-usage.ts","src/main/accounts/key-file.ts","src/main/accounts/listed-agents-file.ts","src/main/analytics/analytics.ts","src/main/analytics/crash-notice.ts","src/main/analytics/error-reporting.ts","src/main/analytics/focus-clock.ts","src/main/analytics/handled-report.ts","src/main/analytics/native-crash-event.ts","src/main/analytics/redact-event-paths.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/analytics/umami.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/config/write-failure-notice.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/main/quit-cause.ts","src/main/safe-write.ts","src/main/shared/abort-utils.ts","src/main/shared/cli-output-shape.ts","src/main/shared/git-file-pointer.ts","src/main/shared/project-roots.ts","src/main/shutdown-deadline.ts","src/main/shutdown-state.ts","src/main/utility-process/stderr-tail.ts","src/shared/agent/agent-accounts.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":["Encrypted content organization_id did not match for dev@example.com at C:\\Users\\dev\\repo using org-AbCdEfGhIjKlMnOpQrStUvWxYz0123"],"output":"Encrypted content organization_id did not match for <email> at <home>\\repo using <id>"},
+    {"input":["first\nword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "],"output":"first word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"},
+    {"input":["a\n\n  b"],"output":"a b"},
+    {"input":["  a  b  "],"output":"a b"},
+    {"input":[""],"output":""},
+    {"input":["open C:\\Work\\acme\\file.txt failed"],"output":"open <path> failed"},
+    {"input":["open /var/lib/acme/file failed"],"output":"open <path> failed"},
+    {"input":["POST https://api.example.com/v1/billing returned 402"],"output":"POST https://api.example.com/v1/billing returned 402"},
+    {"input":["at /Users/dev/.agent/state.json for dev@example.com"],"output":"at <home>/.agent/state.json for <email>"},
+    {"input":["/home/dev"],"output":"<home>"},
+    {"input":["/home/dev/x y"],"output":"<home>/x y"},
+    {"input":["C:/Users/dev/repo"],"output":"C:<home>/repo"},
+    {"input":["\"C:\\Users\\dev\\a\" '/home/dev'"],"output":"\"<home>\\a\" '<home>'"},
+    {"input":["a.b+c-d@e-f.g.h"],"output":"<email>"},
+    {"input":["no@domain"],"output":"no@domain"},
+    {"input":["é@example.com"],"output":"é@example.com"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxx"],"output":"xxxxxxxxxxxxxxxxxxxxxxx"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxx"],"output":"<id>"},
+    {"input":["xxxxxxxxxxxxxxxxxxxxxxxxé"],"output":"<id>é"},
+    {"input":["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"],"output":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"},
+    {"input":["</a/b>"],"output":"</a/b>"},
+    {"input":["see /a/b and /c"],"output":"see <path> and /c"},
+    {"input":["a/b/c"],"output":"a/b/c"},
+    {"input":["<path>/x/y"],"output":"<path>/x/y"},
+    {"input":["word:/a/b"],"output":"word:/a/b"},
+    {"input":["//server/share/x"],"output":"//server/share/x"}
+  ]
+}

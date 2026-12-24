@@ -13,6 +13,7 @@ use kangentic_shared_types::{AgentAccount, Number};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
+use crate::script::{replay, settle};
 use crate::{NOW_SECONDS, each_case, lock};
 
 type Listener = Arc<dyn Fn(&str) + Send + Sync>;
@@ -50,15 +51,13 @@ impl TaskAccountSwitchHost for World {
         self.can_move
     }
 
-    fn ordered(&self, _: &str) -> Vec<AgentAccount> {
-        self.accounts.clone()
+    fn ordered(&self, _: &str) -> Result<Vec<AgentAccount>, AnyError> {
+        Ok(self.accounts.clone())
     }
 
-    fn account_by_id(&self, account_id: &str) -> Option<AgentAccount> {
-        self.hidden
-            .iter()
-            .find(|account| account.id == account_id)
-            .cloned()
+    fn account_by_id(&self, account_id: &str) -> Result<Option<AgentAccount>, AnyError> {
+        let mut hidden = self.hidden.iter();
+        Ok(hidden.find(|account| account.id == account_id).cloned())
     }
 
     fn on_turn_ended(&self, listener: Box<dyn Fn(&str) + Send + Sync>) -> Listening {
@@ -131,13 +130,6 @@ fn answer(result: &TaskAccountSwitchResult) -> Value {
     }
 }
 
-/// Lets every task that is ready run.
-async fn settle() {
-    for _ in 0..10 {
-        tokio::task::yield_now().await;
-    }
-}
-
 async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
     let or = |name: &str, default: Value| setup.get(name).cloned().unwrap_or(default);
     let live = or(
@@ -156,7 +148,7 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
     for step in steps {
         if let Some(name) = step["switch"].as_str() {
             let task_id = step["task"].as_str().unwrap_or("task-1");
-            let result = switch_task_account(Some(&switcher), task_id, name);
+            let result = switch_task_account(Some(&switcher), task_id, name).unwrap();
             lock(&world.told).push(answer(&result));
         } else if let Some(session_id) = step["turnEnded"].as_str() {
             let listeners: Vec<Listener> = lock(&world.listeners)
@@ -179,23 +171,18 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
         let listeners = lock(&world.listeners).len();
         lock(&world.told).push(json!({ "listeners": listeners }));
     }
-    let told = lock(&world.told).clone();
-    told
+    lock(&world.told).clone()
 }
 
 #[test]
 fn switches_a_task_as_the_original() {
     each_case("switch-task-account", |case| {
         let steps = case.argument::<Vec<Value>>(1);
-        let told = tokio::runtime::Builder::new_current_thread()
-            .enable_time()
-            .start_paused(true)
-            .build()
-            .unwrap()
-            .block_on(run(&case.argument(0), &steps));
-        case.assert_returns(&told);
+        case.assert_returns(&replay(run(&case.argument(0), &steps)));
     });
     each_case("switch-with-no-switcher", |case| {
-        case.assert_returns(&answer(&switch_task_account(None, "task-1", "bob@example.com")));
+        case.assert_returns(&answer(
+            &switch_task_account(None, "task-1", "bob@example.com").unwrap(),
+        ));
     });
 }

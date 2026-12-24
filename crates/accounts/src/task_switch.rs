@@ -94,9 +94,15 @@ pub trait TaskAccountSwitchHost: Send + Sync + 'static {
     /// `None` when the agent has no accounts, and false when its conversations stay on theirs.
     fn sessions_can_move(&self, agent: &str) -> Option<bool>;
     /// The agent's accounts in the order they run.
-    fn ordered(&self, agent: &str) -> Vec<AgentAccount>;
+    ///
+    /// # Errors
+    /// When they cannot be read.
+    fn ordered(&self, agent: &str) -> Result<Vec<AgentAccount>, AnyError>;
     /// An account by its id, one the list leaves out included.
-    fn account_by_id(&self, account_id: &str) -> Option<AgentAccount>;
+    ///
+    /// # Errors
+    /// When it cannot be read.
+    fn account_by_id(&self, account_id: &str) -> Result<Option<AgentAccount>, AnyError>;
     /// Tells `listener` the id of each session whose turn ends.
     fn on_turn_ended(&self, listener: Box<dyn Fn(&str) + Send + Sync>) -> Listening;
     fn restart_on(
@@ -247,11 +253,13 @@ impl Inner {
         }
     }
 
-    fn switch(self: &Arc<Self>, task_id: &str, requested: &str) -> TaskAccountSwitchResult {
-        let refuse_early = |reason| TaskAccountSwitchResult::Refused {
-            reason,
-            runnable: Vec::new(),
-            current: None,
+    fn switch(self: &Arc<Self>, task_id: &str, requested: &str) -> Result<TaskAccountSwitchResult, AnyError> {
+        let refuse_early = |reason| {
+            Ok(TaskAccountSwitchResult::Refused {
+                reason,
+                runnable: Vec::new(),
+                current: None,
+            })
         };
         let host = &self.host;
         let Some(live) = host.live_session(task_id) else {
@@ -265,31 +273,36 @@ impl Inner {
             return refuse_early(SwitchRefusal::NoAccounts);
         };
 
-        let accounts = host.ordered(&agent);
+        let accounts = host.ordered(&agent)?;
         let name_of = |account: &AgentAccount| {
             account_display_name(account)
                 .unwrap_or("the agent's own login")
                 .to_owned()
         };
-        let current_account = accounts
+        let listed = accounts
             .iter()
-            .find(|account| Some(&account.id) == live.account_id.as_ref())
-            .cloned()
-            .or_else(|| host.account_by_id(filled(live.account_id.as_deref())?));
+            .find(|account| Some(&account.id) == live.account_id.as_ref());
+        let current_account = match (listed, filled(live.account_id.as_deref())) {
+            (Some(listed), _) => Some(listed.clone()),
+            (None, Some(account_id)) => host.account_by_id(account_id)?,
+            (None, None) => None,
+        };
         let now_seconds = host.now_seconds();
         let is_current_row = |account: &AgentAccount| {
             current_account
                 .as_ref()
                 .is_some_and(|current| current.id == account.id)
         };
-        let refuse = |reason| TaskAccountSwitchResult::Refused {
-            reason,
-            runnable: accounts
-                .iter()
-                .filter(|account| has_room(account, now_seconds) && !is_current_row(account))
-                .map(name_of)
-                .collect(),
-            current: current_account.as_ref().map(name_of),
+        let refuse = |reason| {
+            Ok(TaskAccountSwitchResult::Refused {
+                reason,
+                runnable: accounts
+                    .iter()
+                    .filter(|account| has_room(account, now_seconds) && !is_current_row(account))
+                    .map(name_of)
+                    .collect(),
+                current: current_account.as_ref().map(name_of),
+            })
         };
         if !can_move {
             return refuse(SwitchRefusal::StaysOnAccount);
@@ -341,7 +354,7 @@ impl Inner {
             project_id: live.project_id,
         };
         self.wait(session, target.id.clone(), account_name.clone());
-        TaskAccountSwitchResult::Switched { account_name, agent }
+        Ok(TaskAccountSwitchResult::Switched { account_name, agent })
     }
 }
 
@@ -358,8 +371,10 @@ impl TaskAccountSwitcher {
 
     /// Asks for `account`, by the name the list shows, whatever its case. A later request takes the place of one
     /// that still waits.
-    #[must_use]
-    pub fn switch_account(&self, task_id: &str, account: &str) -> TaskAccountSwitchResult {
+    ///
+    /// # Errors
+    /// When the accounts cannot be read.
+    pub fn switch_account(&self, task_id: &str, account: &str) -> Result<TaskAccountSwitchResult, AnyError> {
         self.0.switch(task_id, account)
     }
 
@@ -376,17 +391,21 @@ impl Drop for TaskAccountSwitcher {
 }
 
 /// `switchTaskAccount`: refuses while the app has no switcher.
-#[must_use]
+///
+/// # Errors
+/// When the accounts cannot be read.
 pub fn switch_task_account(
     switcher: Option<&TaskAccountSwitcher>,
     task_id: &str,
     account: &str,
-) -> TaskAccountSwitchResult {
+) -> Result<TaskAccountSwitchResult, AnyError> {
     switcher.map_or_else(
-        || TaskAccountSwitchResult::Refused {
-            reason: SwitchRefusal::Unavailable,
-            runnable: Vec::new(),
-            current: None,
+        || {
+            Ok(TaskAccountSwitchResult::Refused {
+                reason: SwitchRefusal::Unavailable,
+                runnable: Vec::new(),
+                current: None,
+            })
         },
         |switcher| switcher.switch_account(task_id, account),
     )

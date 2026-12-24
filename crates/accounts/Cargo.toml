@@ -8,17 +8,25 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/accounts/account-continuation.ts",
     "src/main/accounts/account-env.ts",
     "src/main/accounts/account-identity.ts",
+    "src/main/accounts/account-login-watch.ts",
+    "src/main/accounts/account-login.ts",
     "src/main/accounts/account-move-notice.ts",
+    "src/main/accounts/account-order-follow.ts",
     "src/main/accounts/account-order.ts",
+    "src/main/accounts/account-report.ts",
+    "src/main/accounts/account-session-move.ts",
     "src/main/accounts/account-task-switch.ts",
+    "src/main/accounts/account-usage.ts",
     "src/main/accounts/accounts-config-changed.ts",
     "src/main/accounts/key-file.ts",
     "src/main/accounts/listed-agents-file.ts",
     "src/main/transition-engine/session-startup/timing.ts",
 ]
 open = [
+    { name = "FileWatcher", from = "src/main/pty/readers/file-watcher.ts" },
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
@@ -33,16 +41,21 @@ kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-git-core = { path = "../git-core" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
+# A promise more than one caller waits for. It is a dependency of tokio-util and reqwest already.
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

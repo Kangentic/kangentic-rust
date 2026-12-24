@@ -3568,12 +3568,15 @@ dependencies = [
 name = "kangentic-accounts"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "indexmap",
+ "jiff",
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics-push",
  "kangentic-app-config",
  "kangentic-db-repositories",
+ "kangentic-git-core",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
@@ -3585,6 +3588,7 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
