@@ -145,10 +145,12 @@ impl WindowsPort {
         Some(place)
     }
 
-    fn show_next(&self, session_id: &str) {
+    /// Adds the next part to this output. A session that was started again has another one, which this leaves alone.
+    fn show_next(&self, session_id: &str, output: &Arc<TerminalOutput>) {
         let units = lock(&self.state)
             .shown
             .get_mut(session_id)
+            .filter(|shown| Arc::ptr_eq(&shown.terminal.output, output))
             .and_then(Shown::show_next);
         self.acknowledge(session_id, units.unwrap_or_default());
     }
@@ -380,7 +382,7 @@ async fn show_as_there_is_room(
         let Some(screens) = screens.upgrade() else {
             return;
         };
-        screens.port.show_next(&session_id);
+        screens.port.show_next(&session_id, &output);
         screens.hide_if_unseen(&session_id);
     }
 }

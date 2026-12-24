@@ -59,3 +59,32 @@ pub fn relay_worker_span(monitor: Arc<LagMonitor>, relay: SpanRelay) -> SpanRela
         relay(label, ms);
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use kangentic_diagnostics::clock::SystemMeasuringClock;
+
+    use super::*;
+    use crate::lock;
+
+    #[tokio::test]
+    async fn a_slow_span_of_a_worker_is_told_with_its_name_and_counted_here() {
+        let monitor = Arc::new(LagMonitor::new(Arc::new(SystemMeasuringClock::default())));
+        // Only a monitor that runs counts what it is told.
+        monitor.start();
+        let heard = Arc::<Mutex<Vec<(String, f64)>>>::default();
+        let told = Arc::clone(&heard);
+        let relay: SpanRelay = Arc::new(move |label, ms| lock(&told).push((label.to_owned(), ms)));
+        let relay = named_spans(
+            "transcript-worker",
+            relay_worker_span(Arc::clone(&monitor), relay),
+        );
+        relay("transcript:open", 42.4);
+        let label = "transcript-worker:transcript:open";
+        assert_eq!(*lock(&heard), [(label.to_owned(), 42.0)]);
+        assert!(monitor.sync_work_by_label().contains_key(label));
+        monitor.stop();
+    }
+}
