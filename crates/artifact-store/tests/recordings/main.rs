@@ -4,6 +4,7 @@
 mod files;
 mod host;
 mod local;
+mod office;
 mod pure;
 mod service;
 mod store;

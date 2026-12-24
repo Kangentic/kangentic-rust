@@ -2,6 +2,8 @@
 
 use std::fmt::Write;
 
+use kangentic_shared_domain::js::trim;
+
 /// `encodeURI(text)`
 #[must_use]
 pub(crate) fn encode_uri(text: &str) -> String {
@@ -15,4 +17,63 @@ pub(crate) fn encode_uri(text: &str) -> String {
         }
     }
     encoded
+}
+
+/// `text.replace(/[^...]/g, "_")` for a class of what stays. A character of two UTF-16 units becomes two marks.
+#[must_use]
+pub(crate) fn replace_units(text: &str, stays: impl Fn(char) -> bool) -> String {
+    let mut replaced = String::with_capacity(text.len());
+    for character in text.chars() {
+        if stays(character) {
+            replaced.push(character);
+        } else {
+            replaced.extend(std::iter::repeat_n('_', character.len_utf16()));
+        }
+    }
+    replaced
+}
+
+/// `Number(text)`. `None` for `NaN`.
+#[must_use]
+pub(crate) fn to_number(text: &str) -> Option<f64> {
+    let text = trim(text);
+    if text.is_empty() {
+        return Some(0.0);
+    }
+    for (prefixes, radix) in [(["0x", "0X"], 16), (["0o", "0O"], 8), (["0b", "0B"], 2)] {
+        if let Some(digits) = prefixes.iter().find_map(|prefix| text.strip_prefix(prefix)) {
+            if digits.is_empty() {
+                return None;
+            }
+            return digits.chars().try_fold(0.0, |number, digit| {
+                Some(number * f64::from(radix) + f64::from(digit.to_digit(radix)?))
+            });
+        }
+    }
+    match text {
+        "Infinity" | "+Infinity" => Some(f64::INFINITY),
+        "-Infinity" => Some(f64::NEG_INFINITY),
+        // Rust also reads "inf" and "nan", which JavaScript does not.
+        _ if text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-' | b'e' | b'E')) =>
+        {
+            text.parse().ok()
+        }
+        _ => None,
+    }
+}
+
+/// `count.toLocaleString("en-US")` for a whole number.
+#[must_use]
+pub(crate) fn grouped(count: usize) -> String {
+    let digits = count.to_string();
+    let mut written = String::with_capacity(digits.len() + digits.len() / 3);
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            written.push(',');
+        }
+        written.push(digit);
+    }
+    written
 }

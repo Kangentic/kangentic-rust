@@ -11,6 +11,7 @@ import {
 import { LocalArtifactStore, checkVersionFiles, type ArtifactFileInput } from '../../../src/main/artifacts/local/local-artifact-store';
 import { markupLines } from '../../../src/main/artifacts/local/markup-lines';
 import { cropOnPage, pictureSize } from '../../../src/main/artifacts/local/picture-size';
+import { office } from './office';
 import type { HostCommandRequest, HostCommandResult } from '../../../src/main/remote/protocol/messages';
 
 type Hidden = Record<string, unknown>;
@@ -372,6 +373,7 @@ const recordings = {
       [{ x: 10, y: -100, width: 10, height: 10 }, { width: 1280, height: 700 }],
     ],
   },
+  ...office,
   'host-folder-script': { call: () => (hostArtifactFsModule as unknown as Hidden).FOLDER_SCRIPT, inputs: [[]] },
   'host-files': {
     call: onHost,
