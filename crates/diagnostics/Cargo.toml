@@ -8,6 +8,11 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/artifacts/local/picture/picture-decode.ts",
+    "src/main/artifacts/local/picture/picture-formats.ts",
+    "src/main/artifacts/local/picture/picture-thread-client.ts",
+    "src/main/artifacts/local/picture/picture-thread-entry.ts",
+    "src/main/artifacts/local/picture/picture-thread-protocol.ts",
     "src/main/diagnostics/async-file-queue.ts",
     "src/main/diagnostics/benign-stream-error.ts",
     "src/main/diagnostics/crash-capture.ts",
@@ -32,6 +37,7 @@ sources = [
     "src/main/diagnostics/thread-cpu-profile.ts",
 ]
 open = [
+    { name = "libheif.HeifDecoder", from = "src/main/artifacts/local/picture/picture-decode.ts" },
     { name = "app.getAppMetrics", from = "src/main/index.ts" },
 ]
 
@@ -48,12 +54,15 @@ kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 libc = "0.2"
+png = "0.18"
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
@@ -63,5 +72,6 @@ windows = { version = "0.101", features = ["Win32_System_SystemInformation"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+miniz_oxide = { version = "0.9", features = ["with-alloc"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

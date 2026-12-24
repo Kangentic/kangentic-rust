@@ -13,6 +13,7 @@ mod health;
 mod lag;
 mod logs;
 mod memory;
+mod pictures;
 
 use kangentic_port_fixtures::Case;
 
