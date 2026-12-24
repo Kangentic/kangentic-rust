@@ -6,6 +6,7 @@
 //! [`PrConnector`]: shared::connector::PrConnector
 
 pub mod adapters;
+pub mod failed_checks;
 pub mod git_actions;
 pub mod identity;
 mod js_text;

@@ -282,6 +282,22 @@ impl PrLinks {
         self.state().last_checked_at.clear();
     }
 
+    /// `resolveProjectContext(context, projectId)`: the id and the folder of this project, or of the open one.
+    pub(crate) fn project_of(
+        &self,
+        project_id: Option<&str>,
+    ) -> Result<Option<(String, String)>, ArtifactError> {
+        let projects = &self.parts().projects;
+        let project_id = project_id.map(str::to_owned).or_else(|| projects.current());
+        let Some(project_id) = project_id.filter(|project_id| !project_id.is_empty()) else {
+            return Ok(None);
+        };
+        let path = self.project_path(&project_id)?;
+        Ok(path
+            .filter(|path: &String| !path.is_empty())
+            .map(|path| (project_id, path)))
+    }
+
     /// Does `work` on the board of a project that is there.
     pub(crate) fn on_board<T, Failure: Into<ArtifactError>>(
         &self,

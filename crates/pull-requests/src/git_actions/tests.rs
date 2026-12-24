@@ -15,7 +15,7 @@ use super::action_target::{
     GitActionError, GitActionSessions, GitActions, GitActionsParts, ResolvedGitTarget,
 };
 use super::stage_files::{checked_paths, staging_args};
-use crate::test_support::board::{BoardWorld, in_place, links_of, read};
+use crate::test_support::board::{BoardWorld, in_place, links_of, read, told};
 use crate::test_support::play::{Step, World, outcome_of, replay_with};
 use crate::test_support::{Answer, ScriptedGit};
 
@@ -78,15 +78,6 @@ fn actions_of(given: &Value, git: Git) -> (Arc<BoardWorld>, GitActions) {
         sessions: Arc::new(Sessions(sessions.as_array().cloned().unwrap_or_default())),
     });
     (world, actions)
-}
-
-fn told(error: &GitActionError) -> Value {
-    match error {
-        GitActionError::Refused(error) => {
-            json!({ "name": "RefusalError", "message": error.to_string(), "output": null })
-        }
-        other => panic!("{other:?}"),
-    }
 }
 
 fn no_git() -> Git {

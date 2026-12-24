@@ -161,15 +161,8 @@ impl GitActions {
         project_id: Option<&str>,
     ) -> Result<ResolvedGitTarget, GitActionError> {
         let links = &self.parts().links;
-        let projects = &links.parts().projects;
-        let project_id = project_id.map(str::to_owned).or_else(|| projects.current());
-        let project_id = project_id.filter(|project_id| !project_id.is_empty());
-        let no_project = || refused("No project is open");
-        let project_id = project_id.ok_or_else(no_project)?;
-        let project_path = projects.get(&project_id)?.map(|project| project.path);
-        let project_path = project_path
-            .filter(|path| !path.is_empty())
-            .ok_or_else(no_project)?;
+        let project = links.project_of(project_id)?;
+        let (project_id, project_path) = project.ok_or_else(|| refused("No project is open"))?;
         let default_base = self.default_base_branch(&project_path);
 
         let task_id = match &target {

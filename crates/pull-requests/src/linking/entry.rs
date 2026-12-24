@@ -125,7 +125,7 @@ impl PrLinks {
         ))
     }
 
-    fn project_path(&self, project_id: &str) -> Result<Option<String>, ArtifactError> {
+    pub(super) fn project_path(&self, project_id: &str) -> Result<Option<String>, ArtifactError> {
         let project = self.parts().projects.get(project_id)?;
         Ok(project.map(|project| project.path))
     }

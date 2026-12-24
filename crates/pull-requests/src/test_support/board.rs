@@ -27,7 +27,9 @@ use kangentic_diagnostics::artifacts::outside::{
 use kangentic_diagnostics::project_log::current_project_log;
 use kangentic_git_core::Git;
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::{AppConfig, ArtifactsConfig, Number, Project, Session, Task};
+use kangentic_shared_types::{
+    AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock, Project, Session, Task,
+};
 use rusqlite::types::{Value as Cell, ValueRef};
 use rusqlite::{Connection, params_from_iter};
 use serde::Deserialize;
@@ -38,7 +40,9 @@ use tokio::time::Instant;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Metadata, Subscriber, span};
 
+use super::play::failure_of;
 use super::{Answer, ScriptedGit};
+use crate::git_actions::action_target::GitActionError;
 use crate::linking::{
     LinkPrOptions, OnLinked, PrLinkRequest, PrLinkResult, PrLinks, PrLinksParts, TaskLock, TaskLocks,
 };
@@ -46,7 +50,8 @@ use crate::refresh_scheduler::PrRefreshScheduler;
 use crate::registry::PullRequestRegistry;
 use crate::report::PrReporter;
 use crate::shared::connector::{
-    DetectedPr, PrConnector, PrLookupCaller, PrResolveOptions, ResolvedPr, Supported,
+    DetectedPr, PrConnector, PrCreateInput, PrCreated, PrLookupCaller, PrResolveOptions, ResolvedPr,
+    Supported,
 };
 use crate::shared::errors::PrError;
 use crate::shared::remotes::{GitRemote, Remotes};
@@ -245,6 +250,33 @@ impl BoardWorld {
         }
     }
 
+    /// What the platform answers, or how it fails.
+    async fn answer(&self, line: String) -> Result<Value, PrError> {
+        let reply = self.reply_to(line).unwrap_or_else(|| json!({}));
+        if let Some(after) = reply["after"].as_u64() {
+            tokio::time::sleep(Duration::from_millis(after)).await;
+        }
+        let Some(failure) = reply["fails"].as_str() else {
+            return Ok(reply);
+        };
+        let text = reply["text"].as_str().unwrap().to_owned();
+        Err(match failure {
+            "transient" => PrError::Transient(text),
+            "unavailable" => PrError::Unavailable(text),
+            "sign-in" => PrError::SignInRequired { host: text },
+            "refused" => PrError::CreateRefused { output: text },
+            "panics" => panic!("{text}"),
+            _ => PrError::Board(BoardError::Defect {
+                kind: DefectKind::Type,
+                message: text,
+            }),
+        })
+    }
+
+    fn has(&self, method: &str) -> bool {
+        !self.lacks.iter().any(|lacking| lacking == method)
+    }
+
     /// One of the lookups. `None` when the platform does not have it.
     fn lookup(
         &self,
@@ -252,31 +284,14 @@ impl BoardWorld {
         line: String,
         options: PrResolveOptions,
     ) -> Supported<'_, Option<ResolvedPr>> {
-        if self.lacks.iter().any(|lacking| lacking == method) {
+        if !self.has(method) {
             return None;
         }
         Some(Box::pin(async move {
             let caller = options.lookup_caller.map_or("nobody", PrLookupCaller::as_str);
             let is_bypassing = options.bypass_counts_as_ready == Some(true);
             let bypassing = if is_bypassing { " bypassing" } else { "" };
-            let reply = self.reply_to(format!("{line} for {caller}{bypassing}"));
-            let reply = reply.unwrap_or_else(|| json!({}));
-            if let Some(after) = reply["after"].as_u64() {
-                tokio::time::sleep(Duration::from_millis(after)).await;
-            }
-            if let Some(failure) = reply["fails"].as_str() {
-                let text = reply["text"].as_str().unwrap().to_owned();
-                return Err(match failure {
-                    "transient" => PrError::Transient(text),
-                    "unavailable" => PrError::Unavailable(text),
-                    "sign-in" => PrError::SignInRequired { host: text },
-                    "panics" => panic!("{text}"),
-                    _ => PrError::Board(BoardError::Defect {
-                        kind: DefectKind::Type,
-                        message: text,
-                    }),
-                });
-            }
+            let reply = self.answer(format!("{line} for {caller}{bypassing}")).await?;
             let part = |name: &str| reply.get(name).cloned();
             let Some(number) = part("number") else {
                 return Ok(None);
@@ -410,6 +425,69 @@ impl PrConnector for Platform {
     ) -> Supported<'call, Option<ResolvedPr>> {
         self.0
             .lookup("resolveByUrl", format!("{repo_cwd}> url {url}"), options)
+    }
+
+    fn list_checks<'call>(
+        &'call self,
+        repo_cwd: &'call str,
+        pr_number: Number,
+    ) -> Supported<'call, Option<PRChecks>> {
+        self.0.has("listChecks").then(|| -> BoxFuture<'call, _> {
+            Box::pin(async move {
+                let reply = self
+                    .0
+                    .answer(format!("{repo_cwd}> checks of {pr_number}"))
+                    .await?;
+                Ok(reply.get("list").cloned().map(read))
+            })
+        })
+    }
+
+    fn fetch_check_log<'call>(
+        &'call self,
+        repo_cwd: &'call str,
+        pr_number: Number,
+        check: &'call PRCheck,
+        max_units: usize,
+    ) -> Supported<'call, Option<String>> {
+        let line = format!("{repo_cwd}> log of {} of {pr_number} up to {max_units}", check.id);
+        Some(Box::pin(async move {
+            Ok(self.0.answer(line).await?["log"].as_str().map(str::to_owned))
+        }))
+    }
+
+    fn create_pull_request<'call>(
+        &'call self,
+        repo_cwd: &'call str,
+        input: &'call PrCreateInput,
+    ) -> Supported<'call, PrCreated> {
+        let PrCreateInput {
+            head,
+            base,
+            title,
+            body,
+            draft,
+        } = input;
+        let input = json!({ "head": head, "base": base, "title": title, "body": body, "draft": draft });
+        self.0.has("createPullRequest").then(|| -> BoxFuture<'call, _> {
+            Box::pin(async move {
+                let number = self.0.answer(format!("{repo_cwd}> create {input}")).await?["number"].clone();
+                Ok(PrCreated {
+                    url: format!("https://git.test/team/app/pull/{number}"),
+                    number: read(number),
+                })
+            })
+        })
+    }
+
+    fn create_blocked_reason<'call>(
+        &'call self,
+        repo_cwd: &'call str,
+    ) -> Supported<'call, Option<PRCreateBlock>> {
+        Some(Box::pin(async move {
+            let reply = self.0.answer(format!("{repo_cwd}> blocked")).await?;
+            Ok(reply.get("blocked").cloned().map(read))
+        }))
     }
 }
 
@@ -687,7 +765,7 @@ impl Player {
     }
 
     /// `run` of `playBoard`.
-    async fn run(&self, step: &str, given: &[Value]) -> Result<Value, ArtifactError> {
+    async fn run(&self, step: &str, given: &[Value]) -> Result<Value, GitActionError> {
         let (world, links) = (&self.world, &self.links);
         let text = |index: usize| given.get(index).and_then(Value::as_str);
         let first = text(0).unwrap_or_default();
@@ -720,16 +798,24 @@ impl Player {
             "forget" => {
                 let databases = world.databases.lock().unwrap();
                 let tasks = TaskRepository::new(&databases["p"], &SystemStamps);
-                let mut snapshot = serde_json::to_value(tasks.get_by_id(first)?.unwrap()).unwrap();
+                let mut snapshot = serde_json::to_value(tasks.get_by_id(first).unwrap().unwrap()).unwrap();
                 if let Some(Value::Object(changes)) = given.get(1) {
                     snapshot.as_object_mut().unwrap().extend(changes.clone());
                 }
                 let snapshot: Task = read(snapshot);
-                links.forget_pr_link_on_todo_reset(&tasks, &snapshot, "p")?.into()
+                links
+                    .forget_pr_link_on_todo_reset(&tasks, &snapshot, "p")
+                    .unwrap()
+                    .into()
             }
             "promote" => {
                 let linking = links.link_promoted_pull_request("p", first, text(1), text(2));
                 json!(linking.await?.and_then(|task| task.pr_url))
+            }
+            "checks" => json!(links.list_task_pr_checks(first, text(1)).await?),
+            "checks message" => {
+                let sent = links.failed_checks_message(first, text(1), 20_000).await?;
+                json!([sent.count, sent.message])
             }
             "eligible" => {
                 let tasks = links.list_refresh_eligible_tasks(first);
@@ -772,13 +858,24 @@ impl Player {
     async fn outcome(&self, step: &str, given: &[Value]) -> Value {
         match self.run(step, given).await {
             Ok(answer) => json!({ "answer": answer }),
-            Err(error) => {
-                let error = error.caught();
-                let name = error.error().name.clone();
-                json!({ "failure": { "name": name, "message": error.to_string(), "output": null } })
-            }
+            Err(error) => json!({ "failure": told(&error) }),
         }
     }
+}
+
+/// An error as `outcomeOf` tells it.
+pub(crate) fn told(error: &GitActionError) -> Value {
+    let name = match error {
+        GitActionError::Board(error) => {
+            let error = error.caught();
+            let name = error.error().name.clone();
+            return json!({ "name": name, "message": error.to_string(), "output": null });
+        }
+        GitActionError::Platform(error) => return failure_of(error),
+        GitActionError::Refused(_) => "RefusalError",
+        GitActionError::Git(error) => panic!("{error:?}"),
+    };
+    json!({ "name": name, "message": error.to_string(), "output": null })
 }
 
 fn options_of(given: &Value) -> LinkPrOptions {

@@ -41,6 +41,8 @@ sources = [
 ]
 partial = [
     { path = "src/main/git-actions/action-target.ts", left = "readTargetWork, which calls the crate git-worktrees" },
+    { path = "src/main/git-actions/failure-delivery.ts", left = "deliverGitFailure, which calls the crate automations" },
+    { path = "src/main/pr/failed-checks-delivery.ts", left = "the sending in sendFailedPrChecks, which calls the crate automations" },
 ]
 open = [
     { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },

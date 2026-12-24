@@ -13,11 +13,12 @@ import {
 } from '../../../src/main/pr/pr-linking';
 import { listRefreshEligibleTasks } from '../../../src/main/pr/pr-refresh';
 import { prRefreshScheduler } from '../../../src/main/pr/pr-refresh-scheduler';
+import { listTaskPrChecks, sendFailedPrChecks } from '../../../src/main/pr/failed-checks-delivery';
 import { registeredPRConnectors } from '../../../src/main/pr/pr-registry';
 import { prReporter } from '../../../src/main/pr/pr-report';
 import { linkPromotedPullRequest } from '../../../src/main/pr/promoted-pull-request';
-import type { PRConnector, PRResolveOptions, ResolvedPR } from '../../../src/main/pr/shared/pr-connector';
-import { PRResolverTransientError, PRResolverUnavailableError, PRSignInRequiredError } from '../../../src/main/pr/shared/pr-errors';
+import type { PRChecks, PRConnector, PRCreateBlock, PRResolveOptions, ResolvedPR } from '../../../src/main/pr/shared/pr-connector';
+import { PRCreateError, PRResolverTransientError, PRResolverUnavailableError, PRSignInRequiredError } from '../../../src/main/pr/shared/pr-errors';
 import { setOffMainExecutor } from '../../../src/main/utility-process/off-main-exec';
 import type { Project, Task } from '../../../src/shared/types';
 import { outcomeOf, START, type Step } from './outside';
@@ -27,7 +28,10 @@ type Row = Record<string, unknown>;
 /** What the platform knows of a pull request, how a lookup fails, what git prints, or how it fails. A lookup with `after` takes that long. */
 export type Reply =
   | { number: number; state?: string; repository?: string; ready?: string; head?: unknown; after?: number }
-  | { fails: 'transient' | 'unavailable' | 'sign-in' | 'broken'; text: string; after?: number }
+  | { fails: 'transient' | 'unavailable' | 'sign-in' | 'refused' | 'broken'; text: string; after?: number }
+  | { list: PRChecks }
+  | { log: string }
+  | { blocked: PRCreateBlock }
   | { after: number }
   | string
   | { stderr: string };
@@ -94,14 +98,19 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     const found = answers.find(({ part }) => line.includes(part));
     return found && (found.left.length > 1 ? found.left.shift()! : found.left[0]);
   };
-  const lookup = async (line: string, options: PRResolveOptions | undefined): Promise<ResolvedPR | null> => {
-    const reply = (replyTo(`${line} for ${options?.lookupCaller ?? 'nobody'}${options?.bypassCountsAsReady ? ' bypassing' : ''}`) ?? {}) as Record<string, unknown>;
+  const answer = async (line: string): Promise<Record<string, unknown>> => {
+    const reply = (replyTo(line) ?? {}) as Record<string, unknown>;
     if (reply.after) await new Promise<void>((resolve) => setTimeout(resolve, reply.after as number));
     const text = reply.text as string;
     if (reply.fails === 'transient') throw new PRResolverTransientError(text);
     if (reply.fails === 'unavailable') throw new PRResolverUnavailableError(text);
     if (reply.fails === 'sign-in') throw new PRSignInRequiredError(text);
+    if (reply.fails === 'refused') throw new PRCreateError(text);
     if (reply.fails) throw new TypeError(text);
+    return reply;
+  };
+  const lookup = async (line: string, options: PRResolveOptions | undefined): Promise<ResolvedPR | null> => {
+    const reply = await answer(`${line} for ${options?.lookupCaller ?? 'nobody'}${options?.bypassCountsAsReady ? ' bypassing' : ''}`);
     if (reply.number === undefined) return null;
     return {
       number: reply.number, state: reply.state ?? 'open', url: pull(reply.number as number, reply.repository as string | undefined),
@@ -124,6 +133,10 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     resolveByNumber: (cwd, number, options) => lookup(`${cwd}> number ${number}`, options),
     resolveByCommit: (cwd, sha, hint, options) => lookup(`${cwd}> commit ${sha} of ${hint ?? 'any'}`, options),
     resolveByUrl: (url, cwd, options) => lookup(`${cwd}> url ${url}`, options),
+    listChecks: async (cwd, number) => ((await answer(`${cwd}> checks of ${number}`)).list ?? null) as PRChecks | null,
+    fetchCheckLog: async (cwd, number, check, maxChars) => ((await answer(`${cwd}> log of ${check.id} of ${number} up to ${maxChars}`)).log ?? null) as string | null,
+    createPullRequest: async (cwd, input) => ((number) => ({ number, url: pull(number) }))((await answer(`${cwd}> create ${JSON.stringify(input)}`)).number as number),
+    createBlockedReason: async (cwd) => ((await answer(`${cwd}> blocked`)).blocked ?? null) as PRCreateBlock | null,
   };
   for (const method of board.lacks ?? []) Reflect.deleteProperty(platform, method);
 
@@ -143,9 +156,10 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
   const tasks = () => new TaskRepository(getProjectDb('p'));
   const context = {
     get currentProjectId() { return currentProjectId; },
+    get currentProjectPath() { return currentProjectId && '/repo'; },
     mainWindow: { isDestroyed: () => false, webContents: { send: (...sent: unknown[]) => asked.push(`send ${JSON.stringify(sent)}`) } },
     boardEvents: { emitBoardChanged: (event: unknown) => asked.push(`changed ${JSON.stringify(event)}`) },
-    sessionManager: { getSessionProjectId: (id: string) => (id.startsWith('session') ? 'p' : undefined) },
+    sessionManager: { getSessionProjectId: (id: string) => (id.startsWith('session') ? 'p' : undefined), findLiveSessionByTaskId: () => undefined },
     projectRepo: { getById: (id: string) => PROJECTS.find((project) => project.id === id) },
     configManager: { getEffectiveConfig: () => ({ git: { defaultBaseBranch: 'main', prAutoRefresh: false, prBypassCountsAsReady: false, ...board.git } }) },
     boardConfigManager: { getDefaultBaseBranchForPath: () => board.boardBase },
@@ -163,6 +177,14 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
       case 'pushed': return recordPushedBranchForSession(context, first, second);
       case 'forget': return forgetPRLinkOnTodoReset(context, tasks(), { ...tasks().getById(first)!, ...(given[1] as object) } as Task, 'p');
       case 'promote': return (await linkPromotedPullRequest(tasks(), first, second, given[2] as string | null))?.pr_url;
+      case 'checks': return listTaskPrChecks(context, first, second);
+      // No agent runs, so the message is held, and read back from there.
+      case 'checks message': {
+        const { count } = await sendFailedPrChecks(context, first, second);
+        const held = getProjectDb('p').prepare('SELECT message FROM session_messages_sent').all() as Row[];
+        getProjectDb('p').exec('DELETE FROM session_messages_sent');
+        return [count, ...held.map(({ message }) => message)];
+      }
       case 'eligible': return listRefreshEligibleTasks(context, first).map((task) => task.id);
       case 'checked': return ((at) => (at === undefined ? null : at - start))(lastPRCheckAt(first));
       case 'cancel': return first ? cancelVerdictRepollsForTask(first) : cancelPendingVerdictRepolls();
