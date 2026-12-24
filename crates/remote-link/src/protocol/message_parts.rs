@@ -12,6 +12,7 @@
 //!   so it gets a named error instead.
 
 use bytes::{Bytes, BytesMut};
+use kangentic_shared_domain::js::stringify;
 use serde_json::{Value, json};
 
 use crate::json;
@@ -62,7 +63,7 @@ pub const fn packed_message_bytes(json_bytes: usize, raw_bytes: usize) -> usize 
 /// Cut one message into parts of at most `part_bytes` raw bytes each.
 #[must_use]
 pub fn split_message(split_id: u64, json: &Value, raw: &[u8], part_bytes: usize) -> Vec<MessagePart> {
-    let json = json.to_string();
+    let json = stringify(json);
     let mut packed = BytesMut::with_capacity(packed_message_bytes(json.len(), raw.len()));
     // A message past the cap is refused before it gets here, so its length fits.
     packed.extend_from_slice(&u32::try_from(json.len()).unwrap_or(u32::MAX).to_be_bytes());

@@ -72,6 +72,16 @@ pub type HubListener = Arc<dyn Fn(HubOutput) + Send + Sync>;
 /// `UnsupportedOnHostError`: the request means nothing for a host, or its session is on none.
 pub const UNSUPPORTED_ON_HOST_ERROR_NAME: &str = "UnsupportedOnHostError";
 
+/// What leaves the hub, in order.
+enum Output {
+    Tell(HubOutput),
+    /// Forget an exited PTY. Its exit is told first, so whoever hears it still finds the PTY here.
+    ForgetExited {
+        pty_id: u64,
+        session_id: Option<String>,
+    },
+}
+
 #[derive(Default)]
 struct State {
     links: IndexMap<String, RemoteLink>,
@@ -82,10 +92,14 @@ struct State {
     ports: IndexMap<u64, Arc<dyn RendererPort>>,
     renderer_focus: IndexMap<u64, Vec<String>>,
     tapped: Vec<String>,
-    outputs: Vec<HubOutput>,
+    outputs: Vec<Output>,
 }
 
 impl State {
+    fn tell(&mut self, output: HubOutput) {
+        self.outputs.push(Output::Tell(output));
+    }
+
     fn route(&mut self, host_id: &str, session: &RemoteSessionRoute) {
         self.pty_hosts.insert(session.pty_id, host_id.to_owned());
         self.session_hosts
@@ -109,7 +123,7 @@ impl State {
     fn drop_session_route(&mut self, session_id: &str) {
         self.session_hosts.shift_remove(session_id);
         self.session_ptys.remove(session_id);
-        self.outputs.push(HubOutput::SessionEnded(session_id.to_owned()));
+        self.tell(HubOutput::SessionEnded(session_id.to_owned()));
     }
 
     fn link_of_pty(&self, pty_id: Option<u64>) -> Option<RemoteLink> {
@@ -118,6 +132,22 @@ impl State {
 
     fn link_of_session(&self, session_id: Option<&str>) -> Option<RemoteLink> {
         self.links.get(self.session_hosts.get(session_id?)?).cloned()
+    }
+
+    /// Give a link that was not started yet what every host was told before it.
+    fn tell_all_so_far(&self, link: &RemoteLink) {
+        for (renderer_id, port) in &self.ports {
+            link.hold_renderer_port(*renderer_id, Arc::clone(port));
+        }
+        let focus = self.renderer_focus.iter().map(|(renderer_id, session_ids)| {
+            json!({ "type": "setRendererFocus", "rendererId": renderer_id, "sessionIds": session_ids })
+        });
+        let tapped =
+            (!self.tapped.is_empty()).then(|| json!({ "type": "setTapped", "sessionIds": self.tapped }));
+        for command in focus.chain(tapped) {
+            // These are lists of session ids. One of thousands, past a frame, would throw in the original.
+            let _ = link.post(PtyCommand(event(command).0));
+        }
     }
 
     fn on_link_output(&mut self, host_id: &str, output: LinkOutput) {
@@ -131,20 +161,13 @@ impl State {
         };
         match output {
             LinkOutput::Event(event) => {
-                let exited =
-                    (event.kind() == "exit").then(|| (event.count("ptyId"), event.text("sessionId")));
-                let mut ended = None;
-                if let Some((Some(pty_id), session_id)) = exited {
-                    self.pty_hosts.remove(&pty_id);
-                    // The late exit of a PTY that was replaced does not end the session.
-                    ended = session_id
-                        .filter(|session_id| self.session_ptys.get(*session_id) == Some(&pty_id))
-                        .map(str::to_owned);
-                }
-                self.outputs.push(HubOutput::Event(event));
-                self.outputs.extend(ended.map(HubOutput::SessionEnded));
+                let exited = (event.kind() == "exit").then(|| event.count("ptyId")).flatten();
+                let session_id = event.text("sessionId").map(str::to_owned);
+                self.tell(HubOutput::Event(event));
+                let forget = |pty_id| Output::ForgetExited { pty_id, session_id };
+                self.outputs.extend(exited.map(forget));
             }
-            LinkOutput::State { state, detail } => self.outputs.push(HubOutput::Event(event(json!({
+            LinkOutput::State { state, detail } => self.tell(HubOutput::Event(event(json!({
                 "type": "remoteLink",
                 "hostId": host_id,
                 "state": state.as_str(),
@@ -154,10 +177,10 @@ impl State {
                 for session_id in &session_ids {
                     self.forget_session(session_id);
                 }
-                self.outputs.push(sessions_event(&session_ids, &[]));
+                self.tell(sessions_event(&session_ids, &[]));
             }
-            LinkOutput::Adoptable(records) => self.outputs.push(sessions_event(&[], &records)),
-            LinkOutput::Log(line) => self.outputs.push(HubOutput::Log {
+            LinkOutput::Adoptable(records) => self.tell(sessions_event(&[], &records)),
+            LinkOutput::Log(line) => self.tell(HubOutput::Log {
                 host_id: host_id.to_owned(),
                 line,
             }),
@@ -165,18 +188,24 @@ impl State {
             LinkOutput::Gap(_) | LinkOutput::Snapshot(_) => {}
         }
     }
+
+    /// Whether the session ended with the PTY. The late exit of one that was replaced does not end it.
+    fn forget_exited(&mut self, pty_id: u64, session_id: &str) -> bool {
+        self.pty_hosts.remove(&pty_id);
+        self.session_ptys.get(session_id) == Some(&pty_id)
+    }
 }
 
 struct Shared {
     state: Mutex<State>,
-    outbox: Outbox<HubOutput>,
+    outbox: Outbox<Output>,
     listener: HubListener,
     routes: Routes,
     runtime: Handle,
 }
 
 impl Shared {
-    /// Change the state, then hand out what came of it. The change never calls a link.
+    /// Change the state, then hand out what came of it. The change calls no link that was started.
     fn with<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
         let given = {
             let mut state = lock(&self.state);
@@ -184,7 +213,16 @@ impl Shared {
             self.outbox.add(state.outputs.drain(..));
             given
         };
-        self.outbox.hand_out(|output| (self.listener)(output));
+        self.outbox.hand_out(|output| match output {
+            Output::Tell(output) => (self.listener)(output),
+            Output::ForgetExited { pty_id, session_id } => {
+                let session_id = session_id.unwrap_or_default();
+                let has_ended = lock(&self.state).forget_exited(pty_id, &session_id);
+                if has_ended {
+                    (self.listener)(HubOutput::SessionEnded(session_id));
+                }
+            }
+        });
         given
     }
 }
@@ -218,9 +256,9 @@ impl LinkHub {
     ) -> RemoteLink {
         let hub: Weak<Shared> = Arc::downgrade(&self.0);
         let id = host_id.to_owned();
-        let (link, is_new) = self.0.with(|state| {
+        let (link, new_ports) = self.0.with(|state| {
             if let Some(existing) = state.links.get(host_id) {
-                return (existing.clone(), false);
+                return (existing.clone(), None);
             }
             for session in sessions {
                 state.route(host_id, session);
@@ -233,32 +271,23 @@ impl LinkHub {
                     }
                 }),
             );
+            link.adopt_sessions(sessions.iter().cloned());
+            state.tell_all_so_far(&link);
             state.links.insert(host_id.to_owned(), link.clone());
-            (link, true)
+            (link, Some(state.ports.clone()))
         });
-        if !is_new {
+        let Some(ports) = new_ports else {
             link.redial_now();
             return link;
-        }
-        link.adopt_sessions(sessions.iter().cloned());
-        let (ports, commands) = {
-            let state = lock(&self.0.state);
-            let focus = state.renderer_focus.iter().map(|(renderer_id, session_ids)| {
-                json!({ "type": "setRendererFocus", "rendererId": renderer_id, "sessionIds": session_ids })
-            });
-            let tapped = (!state.tapped.is_empty())
-                .then(|| json!({ "type": "setTapped", "sessionIds": state.tapped }));
-            let commands: Vec<Value> = focus.chain(tapped).collect();
-            (state.ports.clone(), commands)
         };
-        for (renderer_id, port) in ports {
-            link.attach_renderer_port(renderer_id, port);
-        }
-        for command in commands {
-            // Each fitted a frame when it was first posted.
-            let _ = link.post(PtyCommand(event(command).0));
+        for (renderer_id, port) in &ports {
+            link.listen_to_renderer_port(*renderer_id, port);
         }
         link.start();
+        // Another thread may have removed the host before its link was started.
+        if self.link_of(host_id).is_none() {
+            link.stop();
+        }
         link
     }
 

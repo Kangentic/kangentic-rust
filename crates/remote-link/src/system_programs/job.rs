@@ -73,9 +73,16 @@ mod tests {
     const WAITS: &str = "system_programs::job::tests::waits_for_a_while";
     const LEAVES: &str = "system_programs::job::tests::leaves_a_program_running";
 
+    /// Set for a program a test starts, so a run of every ignored test passes these over.
+    const IS_STARTED: &str = "KANGENTIC_TEST_PROGRAM";
+
+    fn is_started() -> bool {
+        std::env::var_os(IS_STARTED).is_some()
+    }
+
     fn itself(args: &[&str]) -> Command {
         let mut command = Command::new(std::env::current_exe().unwrap());
-        command.args(args);
+        command.args(args).env(IS_STARTED, "1");
         command
     }
 
@@ -95,12 +102,17 @@ mod tests {
     #[test]
     #[ignore = "needs the VM"]
     fn waits_for_a_while() {
-        std::thread::sleep(Duration::from_secs(30));
+        if is_started() {
+            std::thread::sleep(Duration::from_secs(30));
+        }
     }
 
     #[test]
     #[ignore = "needs the VM"]
     fn leaves_a_program_running() {
+        if !is_started() {
+            return;
+        }
         let child = itself(&["--exact", WAITS, "--ignored"]).spawn().unwrap();
         end_with_this_program(child.as_raw_handle()).unwrap();
         // As in a crash: nothing is cleaned up.

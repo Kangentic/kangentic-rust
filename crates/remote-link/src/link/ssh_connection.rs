@@ -124,7 +124,7 @@ async fn carry(mut program: RunningProgram, events: mpsc::Sender<StreamEvent>, c
             Some(ProgramEvent::OutputEnded) => {
                 let _ = events.send(StreamEvent::Ended).await;
             }
-            Some(ProgramEvent::Exited(_)) => {}
+            Some(ProgramEvent::ErrorOutputEnded | ProgramEvent::Exited(_)) => {}
             Some(ProgramEvent::Closed(exit)) => {
                 let how = how_it_ended(&exit);
                 break Some(match complaints.end() {

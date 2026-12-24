@@ -2632,6 +2632,7 @@ dependencies = [
  "crc32fast",
  "indexmap",
  "jiff",
+ "kangentic-mobile-protocol",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-shared-types",

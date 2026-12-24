@@ -340,7 +340,9 @@ impl HostFiles for MemoryFiles {
         self.called("readFile", path)?;
         let (_, entry) = self.state().follow("open", path)?;
         if entry.kind == FileKind::Folder {
-            return Err(failure("EISDIR", "read", path));
+            // Node names no path here, because it reads what it has opened.
+            let error = RemoteError::new("EISDIR: illegal operation on a directory, read");
+            return Err(error.with_code("EISDIR"));
         }
         Ok(entry.bytes())
     }
@@ -450,10 +452,16 @@ impl HostFiles for MemoryFiles {
     fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
         self.called("unlink", path)?;
         let mut state = self.state();
+        let entry = state.entries.get(path);
+        if entry.is_some_and(|entry| entry.kind == FileKind::Folder) {
+            return Err(failure("EISDIR", "unlink", path));
+        }
         if state.entries.shift_remove(path).is_none() {
             return Err(failure("ENOENT", "unlink", path));
         }
-        state.note(&format!("unlink {path}"));
+        // The original removes a staged file with `rm`.
+        let call = if path.ends_with(".tmp") { "rm" } else { "unlink" };
+        state.note(&format!("{call} {path}"));
         Ok(())
     }
 

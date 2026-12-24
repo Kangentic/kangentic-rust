@@ -304,6 +304,9 @@ export const LINK_SCRIPTS: Script[] = [
     say({ t: 'port', message: { type: 'scrollback', requestId: 2, sessionId: 's1' } }, 'replay'), say({ t: 'port', message: { type: 'scrollback', requestId: 2, sessionId: 's1' } }, 'twice'), reply(3, { sentToPort: true }), reply(2, { sentToPort: true }), reply(4, { sentToPort: false, text: 'here' }),
     say({ t: 'port', message: { type: 'scrollback', requestId: 1, sessionId: 's1' } }, 'late'), { do: 'closePort', renderer: 2 }, say({ t: 'port', message: { type: 'data', sessionId: 's2', seq: 4 } }, 'to one'), focus(3, 's9'), { do: 'stop' }, { do: 'portMessage', renderer: 1, message: { type: 'write', data: 'late', sessionId: 's1' } }]],
   [{ requestTimeoutMs: 400 }, [port(1), start, { do: 'request', as: 'timed out', method: 'getScrollbackForRenderer', params: { sessionId: 's1', rendererId: 1, requestId: 1 } }, advance(500), say({ t: 'port', message: { type: 'scrollback', requestId: 1 } }, 'late')]],
+  // Answers that hold no result where the link reads one.
+  [{}, [port(1), start, advance(20), spawn('nothing', 's1', 1), reply(2), spawn('null', 's2', 2), reply(3, null), { do: 'request', as: 'scrollback', method: 'getScrollbackForRenderer', params: { sessionId: 's1', rendererId: 1, requestId: 5 } }, reply(4), say({ t: 'port', message: { type: 'scrollback', requestId: 1, sessionId: 's1' } }, 'after all'),
+    holds(record('s3', null), record('s4', null)), { do: 'rejoin', as: 'rejoin', sessions: [{ sessionId: 's3', ptyId: 3 }, { sessionId: 's4', ptyId: 4 }] }, reply(6), reply(7, null), advance(20), exit('s1', 1), exit('s1', 1)]],
   // A message in parts: whole, out of order, cut by a drop that lost nothing, and by a gap.
   [{}, [start, ask('text', 'readFile', { path: '/a' }), ...parts.map((_, index) => part(index)), part(1), part(0), part(0, { index: 5 }), part(0, { index: 0, last: true })]],
   [{}, [start, ask('text', 'readFile', { path: '/a' }), part(0), drop, advance(300), ...parts.slice(1).map((_, index) => part(index + 1))]],
@@ -328,6 +331,9 @@ export const HUB_SCRIPTS: Script[] = [
     post({ type: 'removeSession', sessionId: 's1' }), look('s1'), post(write(1)), post({ type: 'removeSession', sessionId: 's1' })]],
   // Spawns that come to nothing: refused, unanswered, on no host, and naming none.
   [{ ...HUB, requestTimeoutMs: 500 }, [spawn('unknown', 's9', 9, 'z'), spawn('none', 's8', 8), spawn('empty', 's7', 7, ''), add('a'), advance(20), spawn('refused', 's1', 1, 'a'), on('a', reply(2, { ok: false, error: { message: 'busy' } })), look('s1'), spawn('silent', 's2', 2, 'a'), look('s2'), advance(600), look('s2')]],
+  [HUB, [add('a'), advance(20), spawn('no result', 's1', 1, 'a'), look('s1'), on('a', reply(2)), look('s1')]],
+  // What every host is told, with two of them.
+  [HUB, [add('a'), add('b'), advance(20), port(1), focus(1, 's1', 's2'), post({ type: 'setTapped', sessionIds: ['s2'] }), on('a', say({ t: 'port', message: { type: 'data', sessionId: 's1' } }, 'from a')), on('b', say({ t: 'port', message: { type: 'data', sessionId: 's2' } }, 'from b')), spawn('one', 's1', 1, 'a'), on('a', reply(2, { ok: true })), spawn('two', 's2', 2, 'b'), on('b', reply(2, { ok: true })), { do: 'removeHost', host: 'a' }, look('s1'), look('s2'), post(write(2))]],
   // Exits: of the PTY, and the late one of a PTY that was replaced.
   [HUB, [add('a'), spawn('one', 's1', 1, 'a'), on('a', reply(2, { ok: true })), spawn('again', 's1', 2, 'a'), on('a', reply(3, { ok: true })), on('a', exit('s1', 1)), look('s1'), on('a', exit('s1', 2)), look('s1'), { do: 'request', as: 'after', method: 'getScrollback', params: { sessionId: 's1' } }, on('a', reply(4, 'kept'))]],
   // A drop, sessions lost and adoptable, and a host added twice.

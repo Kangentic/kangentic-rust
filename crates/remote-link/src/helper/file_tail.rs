@@ -265,7 +265,11 @@ impl FileTail {
             let Some(tailing) = tailing else { return };
             tailing.scan.finished().await;
             let chunks = shared.limits.final_chunks;
-            start_scan(&shared, &session_id, &tailing, chunks, true).await;
+            let last_pass = {
+                let state = lock(&tailing.state);
+                start_scan(&shared, &session_id, &tailing.scan, &state.files, chunks, true)
+            };
+            last_pass.await;
             warn_when_behind(&shared, &session_id, &tailing).await;
             let mut sessions = lock(&shared.sessions);
             // A watch during the last pass put a new entry there, which goes on.
@@ -284,8 +288,8 @@ impl FileTail {
 
     /// How large each of a session's files is, by key. One that is not there is left out.
     ///
-    /// The session sends nothing from this call until the answer is ready.
-    pub fn sizes(&self, session_id: &str) -> impl Future<Output = IndexMap<String, u64>> + Send + use<> {
+    /// The session sends nothing from this call until the answer is dropped.
+    pub fn sizes(&self, session_id: &str) -> impl Future<Output = HeldSizes> + Send + use<> {
         let shared = Arc::clone(&self.shared);
         let reading = lock(&shared.sessions).get(session_id).cloned().map(|tailing| {
             let mut state = lock(&tailing.state);
@@ -296,8 +300,11 @@ impl FileTail {
         });
         async move {
             let mut sizes = IndexMap::new();
-            let Some((files, _reading)) = reading else {
-                return sizes;
+            let Some((files, reading)) = reading else {
+                return HeldSizes {
+                    sizes,
+                    _reading: None,
+                };
             };
             for file in files {
                 let (key, path) = {
@@ -309,7 +316,10 @@ impl FileTail {
                     sizes.insert(key, facts.size);
                 }
             }
-            sizes
+            HeldSizes {
+                sizes,
+                _reading: Some(reading),
+            }
         }
     }
 
@@ -325,6 +335,12 @@ impl FileTail {
     }
 }
 
+/// The sizes of a session's files. The session sends nothing while this lives.
+pub struct HeldSizes {
+    pub sizes: IndexMap<String, u64>,
+    _reading: Option<SizeRead>,
+}
+
 /// Holds a session's sending while it lives.
 struct SizeRead(Arc<Tailing>);
 
@@ -338,19 +354,22 @@ fn scan_all(shared: &Weak<Shared>) {
     let Some(shared) = shared.upgrade() else { return };
     let sessions: Vec<(String, Arc<Tailing>)> = lock(&shared.sessions)
         .iter()
-        .filter(|(_, tailing)| {
-            let state = lock(&tailing.state);
-            !state.stale && !state.closing && state.size_reads == 0
-        })
         .map(|(session_id, tailing)| (session_id.clone(), Arc::clone(tailing)))
         .collect();
     for (session_id, tailing) in sessions {
+        // Held until the scan has begun, so a last pass that closes the session meanwhile waits for it.
+        let state = lock(&tailing.state);
+        if state.stale || state.closing || state.size_reads > 0 {
+            continue;
+        }
+        let chunks = shared.limits.chunks_per_scan;
         // It runs whether or not anyone waits.
         drop(start_scan(
             &shared,
             &session_id,
-            &tailing,
-            shared.limits.chunks_per_scan,
+            &tailing.scan,
+            &state.files,
+            chunks,
             false,
         ));
     }
@@ -359,7 +378,8 @@ fn scan_all(shared: &Weak<Shared>) {
 fn start_scan(
     shared: &Arc<Shared>,
     session_id: &str,
-    tailing: &Arc<Tailing>,
+    scan: &OneAtATime,
+    files: &[SharedFile],
     max_chunks: usize,
     last_pass: bool,
 ) -> impl Future<Output = ()> + Send + use<> {
@@ -369,8 +389,8 @@ fn start_scan(
         max_chunks,
         wait_until: last_pass.then(|| Instant::now() + shared.limits.final_wait),
     };
-    let files = lock(&tailing.state).files.clone();
-    tailing.scan.run(async move {
+    let files = files.to_vec();
+    scan.run(async move {
         for file in files {
             if let Err(error) = pass.scan(&file).await
                 && !error.has_code("ENOENT")
@@ -514,9 +534,6 @@ impl Pass {
 
     fn emit(&self, file: &mut TailedFile, offset: u64, size: u64, bytes: &[u8]) {
         let reset = file.pending_reset;
-        if reset {
-            file.reset_sent_at = Some(self.shared.sink.stream_offset());
-        }
         let event = Map::from_iter([
             ("type".to_owned(), Value::from("fileChunk")),
             ("sessionId".to_owned(), Value::from(self.session_id.as_str())),
@@ -526,7 +543,10 @@ impl Pass {
             ("size".to_owned(), Value::from(size)),
             ("data".to_owned(), Value::from(STANDARD.encode(bytes))),
         ]);
-        self.shared.sink.emit(PtyEvent(event));
+        let sent_at = self.shared.sink.emit(PtyEvent(event));
+        if reset {
+            file.reset_sent_at = Some(sent_at);
+        }
         file.pending_reset = false;
     }
 }

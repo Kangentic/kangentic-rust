@@ -121,7 +121,7 @@ impl Home {
             });
         if must_be_new || !matches!(written, Ok(true)) {
             // A file left here is only clutter, and what happened to the write is the answer.
-            let _ = files.remove_all(&staging);
+            let _ = files.remove_file(&staging);
         }
         written
     }
@@ -160,11 +160,10 @@ impl Home {
             }
             bytes => bytes?,
         };
-        let limit = request
-            .max_bytes
-            .map_or(MAX_READ_BYTES, |limit| cut_at(limit.get(), bytes.len()))
-            .min(MAX_READ_BYTES)
-            .min(bytes.len());
+        let limit = request.max_bytes.map_or(MAX_READ_BYTES as f64, |limit| {
+            limit.get().min(MAX_READ_BYTES as f64)
+        });
+        let limit = cut_at(limit, bytes.len()).min(bytes.len());
         Ok(ReadFileResult {
             exists: true,
             content: Some(String::from_utf8_lossy(&bytes[..limit]).into_owned()),
@@ -246,9 +245,9 @@ impl Home {
         files: &dyn HostFiles,
         paths: &[String],
     ) -> Result<Vec<PathPresence>, RemoteError> {
-        paths
+        self.paths(paths)?
             .iter()
-            .map(|path| match files.access(&self.path(path)?) {
+            .map(|path| match files.access(path) {
                 Ok(()) => Ok(PathPresence::Present),
                 Err(error) if error.has_code("ENOENT") => Ok(PathPresence::Absent),
                 Err(error) => Err(error),

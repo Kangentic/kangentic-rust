@@ -43,7 +43,7 @@ impl From<bool> for YesNo {
 /// An error with the parts a JavaScript `Error` carries between processes.
 ///
 /// Callers tell errors apart by `name` and `code`, on this computer and on the host, so both have to be what
-/// the original sends. It has no stack: a Rust error keeps none.
+/// the original sends. It has no stack, because a Rust error keeps none.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[error("{message}")]
 pub struct RemoteError {

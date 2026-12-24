@@ -198,6 +198,22 @@ async fn answers_two_seconds_after_the_exit_when_the_output_stays_open() {
     );
 }
 
+/// Node ends each stream's decoder with the stream, so half a character is there although nothing closed.
+#[tokio::test(start_paused = true)]
+async fn keeps_half_a_character_of_an_error_output_that_ended() {
+    let (shell, result) = run(json!({ "file": "sh", "args": [], "timeoutMs": 15_000 })).await;
+    shell
+        .prints("__KANGENTIC_BEGIN__\ndone\n\n__KANGENTIC_END__ 0\n")
+        .await;
+    shell.complains(b"cut \xe2\x82").await;
+    shell.does(ProgramEvent::ErrorOutputEnded).await;
+    shell.does(ProgramEvent::Exited(ProgramExit::Code(0))).await;
+    assert_eq!(
+        answer(result).await,
+        json!({ "code": 0, "stdout": "done\n", "stderr": "cut \u{FFFD}", "timedOut": false })
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn stops_a_program_that_prints_too_much() {
     let (shell, result) = run(json!({ "file": "yes", "args": [], "timeoutMs": 60_000 })).await;

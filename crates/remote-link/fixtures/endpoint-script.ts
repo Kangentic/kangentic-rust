@@ -233,6 +233,14 @@ const damagedJson = (() => {
   return frame.toString('hex');
 })();
 
+const oneChunk = Buffer.concat([
+  encodeFrame({ kind: FrameKind.hello, offset: 0, json: { protocol: { min: 1, max: 1 }, role: 'helper', identity: { name: 'peer' } } }),
+  encodeFrame({ kind: FrameKind.message, offset: 0, json: { ask: 1 } }),
+  encodeFrame({ kind: FrameKind.message, offset: 41, json: { ask: 2 } }),
+  encodeFrame({ kind: FrameKind.close, offset: 0, json: { reason: 'done' } }),
+  encodeFrame({ kind: FrameKind.message, offset: 82, json: { ask: 3 } }),
+]).toString('hex');
+
 /** A restarted link that queued frames before it met a helper that remembers the previous one. */
 const restarted = (previousSizes: number[], queuedSizes: number[]): Step[] => [
   { do: 'connect', first: 'previous', second: 'helper' },
@@ -304,6 +312,10 @@ export const ENDPOINT_SCRIPTS: Array<[Record<string, SideOptions>, Step[]]> = [
   [{ link: LINK }, [{ do: 'dial', side: 'link' }, { do: 'advance', ms: 20_000 }, { do: 'advance', ms: 500 }]],
   [PAIR, [connect, deliver, ...Array.from({ length: 12 }, (): Step[] => [{ do: 'advance', ms: 2_500 }, deliver]).flat(), stats('link'), stats('helper')]],
   [PAIR, [connect, deliver, { do: 'advance', ms: 4_900 }, send('link', 1), { do: 'advance', ms: 200 }, deliver, { do: 'advance', ms: 5_000 }, deliver]],
+  // A peer that shook hands and then says nothing.
+  [{ link: LINK }, [{ do: 'dial', side: 'link' }, { ...hello(0), wire: 0, to: 'link' }, ...Array.from({ length: 41 }, (): Step => ({ do: 'advance', ms: 500 })), stats('link')]],
+  // A handshake, two messages that are answered, a close and one more message, all in one chunk.
+  [{ link: LINK }, [{ do: 'dial', side: 'link' }, { do: 'bytes', wire: 0, to: 'link', hex: oneChunk }, stats('link')]],
   // A queue that stopped draining.
   [{ link: { role: 'link', limits: { maxWritableBytes: 10_000 } }, helper: HELPER }, [connect, deliver, ...sends('link', 0, 12, 1_000), stats('link'), connect, deliver, stats('link'), stats('helper')]],
   // A replay larger than the queue's limit, a send on top of it, and a stall once part of it has left.

@@ -134,7 +134,9 @@ pub async fn collect_run(
                         });
                     }
                     Some(ProgramEvent::Failed(error)) => return Err(error),
-                    Some(ProgramEvent::OutputEnded | ProgramEvent::Exited(_)) => continue,
+                    Some(
+                        ProgramEvent::OutputEnded | ProgramEvent::ErrorOutputEnded | ProgramEvent::Exited(_),
+                    ) => continue,
                     None => return Err(RemoteError::new("the program's end was never told")),
                 };
                 if over_cap {

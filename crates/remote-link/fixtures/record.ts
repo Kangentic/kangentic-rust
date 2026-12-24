@@ -101,6 +101,7 @@ const partSteps = (splitId: number, json: unknown, raw: string, partBytes: numbe
   splitMessage(splitId, json, Buffer.from(raw), partBytes).map((part) => ({ splitId, index: part.json.index, last: part.json.last, hex: part.raw.toString('hex') }))
 );
 const long = partSteps(1, { n: 1, text: 'caf\u00e9 \u{1f600}' }, 'first '.repeat(10), 20);
+const longBytes = long.reduce((total, step) => total + (step === 'abandon' ? 0 : step.hex.length / 2), 0);
 const next = partSteps(2, { n: 2 }, 'second', 20);
 
 const wire = (error: Record<string, unknown>): PtyHostError => error as unknown as PtyHostError;
@@ -218,6 +219,8 @@ export default {
       [null, [long[0], { ...long[1], splitId: 99 }, long[2], ...next]],
       [null, [long[0], long[2], long[3], long[4], ...next]],
       [50, [...long, ...next]],
+      [longBytes, [...long, ...next]],
+      [longBytes - 1, [...long, ...next]],
       [null, [long[0], 'abandon', long[1], long[2], ...next]],
       [null, ['abandon', ...next]],
       [null, [long[2], long[3], ...next]],
@@ -408,6 +411,9 @@ export default {
       [`a\nb\nc\n{"tool":"${'x'.repeat(500)}","n":1,"list":["${'y'.repeat(250)}",{"z":null}]}`, 600],
       [`a\nb\nc\n{"tool":"${'x'.repeat(500)}","n":1,"list":["${'y'.repeat(250)}",{"z":null}]}`, 160],
       [`a\nb\nc\n{"tool":"${'x'.repeat(500)}","n":1,"list":["${'y'.repeat(250)}",{"z":null}]}`, 60],
+      // The two longest steps, each of which is enough.
+      [`a\nb\nc\n{"tool":"${'x'.repeat(21_000)}"}`, 20_500],
+      [`a\nb\nc\n{"tool":"${'x'.repeat(3_000)}"}`, 2_500],
       [`a\nb\nc\nnot json ${'x'.repeat(500)}`, 60],
       [`a\nb\nc\n"${'caf\u00e9 '.repeat(90)}"`, 300],
     ],
@@ -426,7 +432,7 @@ export default {
     files: (folder: string) => ({
       '/both/net/tcp': TCP, '/both/net/tcp6': TCP6, '/four/net/tcp': TCP, '/six/net/tcp6': TCP6, '/odd/net/tcp': TCP, '/odd/net/tcp6/x': folder,
     }),
-    inputs: [['/both'], ['/four'], ['/six']],
+    inputs: [['/both'], ['/four'], ['/six'], ['/odd']],
   },
   'program-directory-of': {
     call: programDirectoryOf,

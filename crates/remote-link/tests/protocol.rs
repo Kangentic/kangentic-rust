@@ -51,6 +51,18 @@ fn encodes_the_same_bytes() {
     }
 }
 
+/// The text is what `JSON.stringify` gives in Node. A recording cannot hold the input, because its own JSON is
+/// in this order already.
+#[test]
+fn writes_a_body_as_json_stringify_does() {
+    let body = json!({ "b": 1.0, "10": 1e21, "2": [] });
+    let text = br#"{"2":[],"10":1e+21,"b":1}"#;
+    let frame = encode_frame(frame_kind::MESSAGE, 0, Some(&body), &[]).unwrap();
+    assert!(frame.ends_with(text));
+    let parts = split_message(1, &body, &[], 1024);
+    assert!(parts[0].raw.ends_with(text));
+}
+
 #[test]
 fn names_the_size_of_a_body_that_does_not_fit() {
     for case in cases("encode-frame-overflow") {

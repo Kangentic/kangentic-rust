@@ -142,7 +142,7 @@ impl HostFiles for Disk {
 
     fn read_folder(&self, path: &str) -> Result<Vec<FolderEntry>, RemoteError> {
         let failed = |error: io::Error| file_error(&error, "scandir", Some(path));
-        fs::read_dir(path)
+        let entries: Result<Vec<FolderEntry>, RemoteError> = fs::read_dir(path)
             .map_err(failed)?
             .map(|entry| {
                 let entry = entry.map_err(failed)?;
@@ -151,7 +151,11 @@ impl HostFiles for Disk {
                     kind: entry.file_type().map_or(FileKind::Other, kind_of),
                 })
             })
-            .collect()
+            .collect();
+        let mut entries = entries?;
+        // Node's own order on Linux, by the bytes of the names.
+        entries.sort_by(|left, right| left.name.cmp(&right.name));
+        Ok(entries)
     }
 
     fn write(&self, path: &str, bytes: &[u8], mode: u32) -> Result<(), RemoteError> {

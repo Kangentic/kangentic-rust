@@ -731,6 +731,44 @@ async fn a_listener_may_call_back_in() {
     slot.lock().unwrap().take();
 }
 
+/// As in the original, whose listener runs before the hub forgets the PTY.
+#[tokio::test(start_paused = true)]
+async fn an_exit_is_heard_while_its_pty_is_still_known() {
+    let mut world = World::new(setting(json!({})));
+    let slot: Arc<Mutex<Option<LinkHub>>> = Arc::default();
+    let heard: Arc<Mutex<Vec<(&str, bool)>>> = Arc::default();
+    let routes = Routes {
+        command: command_route,
+        request: request_route,
+    };
+    let hub = LinkHub::new(routes, {
+        let (slot, heard) = (Arc::clone(&slot), Arc::clone(&heard));
+        Arc::new(move |output| {
+            let what = match output {
+                HubOutput::Event(event) if event.0["type"] == "exit" => "exit",
+                HubOutput::SessionEnded(_) => "ended",
+                _ => return,
+            };
+            let hub = slot.lock().unwrap().clone().unwrap();
+            heard.lock().unwrap().push((what, hub.has_live_pty("s1")));
+        })
+    });
+    *slot.lock().unwrap() = Some(hub.clone());
+    let options = options_for(&world.hosts["host"], &world.setting, &world.trace);
+    hub.add_host("host", options, &[]);
+    sleep(Duration::from_millis(5)).await;
+    let params = json!({ "sessionId": "s1", "ptyId": 1, "hostId": "host" });
+    let _started = hub.request("spawn", params, None);
+    let exit = json!({ "type": "exit", "ptyId": 1, "sessionId": "s1", "exitCode": 0, "signal": null });
+    step(
+        &mut world,
+        json!({ "do": "say", "message": { "t": "event", "event": exit } }),
+    );
+    sleep(Duration::from_millis(5)).await;
+    assert_eq!(*heard.lock().unwrap(), [("exit", true), ("ended", false)]);
+    slot.lock().unwrap().take();
+}
+
 /// The agent could be running on the host with nobody who knows of it.
 #[tokio::test(start_paused = true)]
 async fn a_start_nobody_awaits_is_ended_all_the_same() {

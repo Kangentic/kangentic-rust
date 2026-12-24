@@ -228,7 +228,10 @@ export class Disk {
     readFile: (path: string, encoding?: string) => {
       this.called('readFile', path);
       const { entry } = this.follow('open', path);
-      if (entry.kind === 'folder') throw failure('EISDIR', 'read', path);
+      if (entry.kind === 'folder') {
+        // Node names no path here, because it reads what it has opened.
+        throw Object.assign(new Error(`EISDIR: ${TEXTS.EISDIR}, read`), { code: 'EISDIR' });
+      }
       return encoding ? entry.bytes.toString('utf8') : Buffer.from(entry.bytes);
     },
     readdir: (path: string, options?: { withFileTypes?: boolean }) => {

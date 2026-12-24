@@ -96,7 +96,10 @@ impl SystemPrograms {
         });
         let errors = child.stderr.take().map(|errors| {
             let events = events.clone();
-            tokio::spawn(async move { read(errors, &events, ProgramEvent::ErrorOutput).await })
+            tokio::spawn(async move {
+                read(errors, &events, ProgramEvent::ErrorOutput).await;
+                tell(&events, ProgramEvent::ErrorOutputEnded).await;
+            })
         });
         let ended = child.wait().await;
         has_ended.store(true, Ordering::Release);
@@ -224,7 +227,8 @@ async fn finished(reading: Option<JoinHandle<()>>) {
     }
 }
 
-/// Read a pipe to its end, or until nobody listens. A pipe that breaks has ended.
+/// Read a pipe to its end, or until nobody listens. A pipe that breaks has ended. Something the program left
+/// running can hold it open without a word, so it is closed as soon as the listener is gone.
 async fn read(
     mut pipe: impl AsyncRead + Unpin,
     events: &mpsc::Sender<ProgramEvent>,
@@ -233,9 +237,12 @@ async fn read(
     let mut buffer = BytesMut::new();
     loop {
         buffer.reserve(READ_BYTES);
-        match pipe.read_buf(&mut buffer).await {
-            Ok(0) | Err(_) => return,
-            Ok(_) => {}
+        let read = tokio::select! {
+            read = pipe.read_buf(&mut buffer) => read,
+            () = events.closed() => return,
+        };
+        if matches!(read, Ok(0) | Err(_)) {
+            return;
         }
         if events.send(event(buffer.split().freeze())).await.is_err() {
             return;
@@ -265,8 +272,10 @@ fn exit_of(status: ExitStatus) -> ProgramExit {
     use std::os::unix::process::ExitStatusExt;
     match (status.code(), status.signal()) {
         (Some(code), _) => ProgramExit::Code(code.into()),
-        (None, Some(signal)) => ProgramExit::Signal(session::signal_name(signal)),
-        (None, None) => ProgramExit::Code(0),
+        // Node gives a signal it has no name for as the exit code 0.
+        (None, signal) => signal
+            .and_then(session::signal_name)
+            .map_or(ProgramExit::Code(0), |name| ProgramExit::Signal(name.to_owned())),
     }
 }
 
@@ -329,11 +338,16 @@ mod tests {
     }
 
     const ECHO: &str = "system_programs::tests::gives_back_its_input";
+    /// Set for a program a test starts, so a run of every ignored test passes these over.
+    const IS_STARTED: &str = "KANGENTIC_TEST_PROGRAM";
 
-    /// Not a test of its own: the program the next one starts.
+    /// Not a test of its own. It is the program the next one starts.
     #[test]
     #[ignore = "it reads its input, which only the test below gives it"]
     fn gives_back_its_input() {
+        if std::env::var_os(IS_STARTED).is_none() {
+            return;
+        }
         let text = std::io::read_to_string(std::io::stdin()).unwrap();
         println!("given <{text}>");
     }
@@ -342,12 +356,12 @@ mod tests {
     #[tokio::test]
     async fn starts_a_program_and_tells_its_end() {
         let (programs, stops) = programs();
-        let program = programs
-            .start(itself(
-                &["--exact", ECHO, "--ignored", "--nocapture"],
-                ProgramInput::Written,
-            ))
-            .unwrap();
+        let mut echo = itself(
+            &["--exact", ECHO, "--ignored", "--nocapture"],
+            ProgramInput::Written,
+        );
+        echo.env.insert(IS_STARTED.to_owned(), "1".to_owned());
+        let program = programs.start(echo).unwrap();
         let input = program.input.clone().unwrap();
         input.write(Bytes::from_static(b"one "));
         input.write(Bytes::from_static(b"two"));
@@ -356,9 +370,22 @@ mod tests {
         assert!(output_of(&events).contains("given <one two>"));
         assert_eq!(input.waiting_bytes(), 0);
         assert!(events.contains(&ProgramEvent::OutputEnded));
+        assert!(events.contains(&ProgramEvent::ErrorOutputEnded));
         assert!(events.contains(&ProgramEvent::Exited(ProgramExit::Code(0))));
         assert_eq!(events.last(), Some(&ProgramEvent::Closed(ProgramExit::Code(0))));
         assert_eq!(*lock(&stops), []);
+    }
+
+    #[tokio::test]
+    async fn lets_go_of_a_silent_pipe_once_nobody_listens() {
+        let (_silent, pipe) = tokio::io::duplex(64);
+        let (events, listener) = mpsc::channel(1);
+        let reading = tokio::spawn(async move { read(pipe, &events, ProgramEvent::Output).await });
+        drop(listener);
+        tokio::time::timeout(std::time::Duration::from_secs(5), reading)
+            .await
+            .unwrap()
+            .unwrap();
     }
 
     // runs-here: no program of that name exists, so none is started.

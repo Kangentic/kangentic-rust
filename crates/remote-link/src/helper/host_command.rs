@@ -23,7 +23,7 @@ const BEGIN_MARKER_LINE: &str = "__KANGENTIC_BEGIN__\n";
 const END_MARKER_START: &str = "__KANGENTIC_END__ ";
 /// Counted as JavaScript counts a text's length.
 const MAX_OUTPUT_UNITS: usize = 8 * 1024 * 1024;
-/// How long the output of a program that ended may stay open: something it left running holds it.
+/// How long the output of a program that ended may stay open. Something it left running can hold it.
 const PIPE_DRAIN_GRACE: Duration = Duration::from_millis(2000);
 
 /// Prints a marker, runs its arguments, then prints the status. So what a startup file prints is told apart
@@ -161,6 +161,17 @@ impl Printed {
         Next::GoOn
     }
 
+    /// The output ended, so half a character that waited for its rest is all there is.
+    fn end_output(&mut self) {
+        let rest = self.output_pieces.end();
+        self.add_output(rest);
+    }
+
+    fn end_errors(&mut self) {
+        let rest = self.error_pieces.end();
+        self.add_errors(rest);
+    }
+
     fn take_errors(&mut self, bytes: &[u8]) {
         let text = self.error_pieces.push(bytes);
         self.add_errors(&text);
@@ -287,15 +298,15 @@ async fn follow(
                     Next::Stop => program.stop.stop(StopMode::TreeNow),
                 },
                 Some(ProgramEvent::ErrorOutput(bytes)) => printed.take_errors(&bytes),
-                Some(ProgramEvent::OutputEnded) => {}
+                Some(ProgramEvent::OutputEnded) => printed.end_output(),
+                Some(ProgramEvent::ErrorOutputEnded) => printed.end_errors(),
                 Some(ProgramEvent::Exited(exit)) => {
                     exit_code = exit.code();
                     drained_at = Some(Instant::now() + PIPE_DRAIN_GRACE);
                 }
                 Some(ProgramEvent::Closed(exit)) => {
-                    let (last_output, last_errors) = (printed.output_pieces.end(), printed.error_pieces.end());
-                    printed.add_output(last_output);
-                    printed.add_errors(last_errors);
+                    printed.end_output();
+                    printed.end_errors();
                     return printed.result(shell, file, exit.code());
                 }
                 Some(ProgramEvent::Failed(error)) => {

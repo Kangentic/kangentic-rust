@@ -230,7 +230,7 @@ impl Sink {
 }
 
 impl EventSink for Sink {
-    fn emit(&self, event: PtyEvent) {
+    fn emit(&self, event: PtyEvent) -> u64 {
         let mut event = event.0;
         if let Some(Value::String(data)) = event.get_mut("data")
             && data.len() > 200
@@ -241,14 +241,11 @@ impl EventSink for Sink {
         let mut told = self.told.lock().unwrap();
         told.emitted += 1;
         told.room = told.room.map(|room| room - 1);
+        (told.emitted - 1) * 1000
     }
 
     fn may_send(&self) -> bool {
         self.told.lock().unwrap().room.is_none_or(|room| room > 0)
-    }
-
-    fn stream_offset(&self) -> u64 {
-        self.told.lock().unwrap().emitted * 1000
     }
 }
 
@@ -339,7 +336,7 @@ impl World {
             }
             Step::Sizes { session } => {
                 let sizes = self.tail.sizes(&session);
-                self.tell_when_done(async move { json!({ "sizes": sizes.await }) });
+                self.tell_when_done(async move { json!({ "sizes": sizes.await.sizes }) });
             }
             Step::Detach => self.tail.mark_detached(),
             Step::Resume { lost } => {
@@ -436,6 +433,29 @@ async fn patches_files_as_the_original_does() {
     replay("patch-script").await;
 }
 
+/// `patchJsonFile` counts a staged file only once it has something to write. The number is in the error's text. The
+/// recorder's own process id is in the name too, so no recording can hold it.
+#[tokio::test(start_paused = true)]
+async fn a_patch_that_changes_nothing_takes_no_number() {
+    let world = World::new(&serde_json::from_value(json!({})).unwrap());
+    let set = |key: &str| json!({ "path": "/a.json", "ops": [{ "op": "set", "at": [key], "value": 1 }] });
+    let staged = "/a.json.kangentic-4242-1.tmp";
+    let steps = json!([
+        { "do": "write", "path": "/a.json", "text": "{\"a\":1}" },
+        { "do": "patch", "request": set("a") },
+        { "do": "fail", "call": "writeFile", "path": staged, "code": "EACCES" },
+        { "do": "patch", "request": set("b") },
+    ]);
+    for step in serde_json::from_value::<Vec<Step>>(steps).unwrap() {
+        world.run(step);
+        sleep(Duration::from_millis(5)).await;
+    }
+    let outcome = world.outcome();
+    assert_eq!(outcome["told"][0]["patched"]["changed"], false);
+    let failed = outcome["told"][1]["failed"].as_str().unwrap();
+    assert!(failed.contains(staged), "{failed}");
+}
+
 #[tokio::test]
 async fn refuses_a_search_that_is_no_pattern() {
     let world = World::new(&serde_json::from_value(json!({})).unwrap());
@@ -446,7 +466,7 @@ async fn refuses_a_search_that_is_no_pattern() {
     assert_eq!(error.name, "SyntaxError");
     assert!(!world.tail.is_watching("session-one"));
     assert_eq!(
-        world.tail.sizes("session-one").await,
+        world.tail.sizes("session-one").await.sizes,
         IndexMap::<String, u64>::new()
     );
 }

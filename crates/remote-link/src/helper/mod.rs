@@ -25,8 +25,9 @@ pub mod system_host;
 
 /// Where the file tail and the hook watcher send what they read.
 pub trait EventSink: Send + Sync {
-    /// Send an event to the app. It is called with a lock of the caller held, so it must not call back.
-    fn emit(&self, event: PtyEvent);
+    /// Send an event to the app, and give where on the stream to it, in bytes, the event begins. It is called
+    /// with a lock of the caller held, so it must not call back.
+    fn emit(&self, event: PtyEvent) -> u64;
 
     /// After an `emit`, with no lock held: the place to handle what that send brought about.
     fn settle(&self) {}
@@ -34,11 +35,6 @@ pub trait EventSink: Send + Sync {
     /// Whether the link has room for more of what can wait.
     fn may_send(&self) -> bool {
         true
-    }
-
-    /// How far the stream to the app has got, in bytes.
-    fn stream_offset(&self) -> u64 {
-        0
     }
 }
 

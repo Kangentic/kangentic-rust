@@ -24,6 +24,7 @@
 //! means what their kind says.
 
 use bytes::{Buf, Bytes, BytesMut};
+use kangentic_shared_domain::js::stringify;
 use serde_json::Value;
 
 use crate::json;
@@ -47,7 +48,7 @@ pub mod frame_kind {
     pub const ACK: u8 = 0x02;
     /// A sign of life while nothing else flows.
     pub const HEARTBEAT: u8 = 0x03;
-    /// The sender's stream goes on at this offset: what the receiver expected is gone.
+    /// The sender's stream goes on at this offset. What the receiver expected is gone.
     pub const RESET: u8 = 0x04;
     /// The sender hangs up on purpose. The JSON body says why, in words for the user.
     pub const CLOSE: u8 = 0x05;
@@ -186,7 +187,7 @@ pub fn encode_frame(
     json: Option<&Value>,
     raw: &[u8],
 ) -> Result<Bytes, FrameTooLargeError> {
-    let json = json.map(Value::to_string).unwrap_or_default();
+    let json = json.map(stringify).unwrap_or_default();
     if json.len() > MAX_FRAME_JSON_BYTES || raw.len() > MAX_FRAME_RAW_BYTES {
         return Err(FrameTooLargeError {
             json_bytes: json.len(),
@@ -198,7 +199,7 @@ pub fn encode_frame(
 
 /// A frame that only steers its connection. Its JSON is small, so it cannot fail.
 pub(crate) fn encode_control_frame(kind: u8, offset: u64, json: Option<&Value>) -> Bytes {
-    let json = json.map(Value::to_string).unwrap_or_default();
+    let json = json.map(stringify).unwrap_or_default();
     assemble(kind, offset, json.as_bytes(), &[])
 }
 

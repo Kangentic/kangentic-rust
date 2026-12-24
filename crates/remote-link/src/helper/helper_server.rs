@@ -29,7 +29,7 @@ use tokio::sync::oneshot;
 use tokio::time::sleep;
 
 use super::EventSink;
-use super::file_tail::{FileTail, FileTailLimits, StreamRange};
+use super::file_tail::{FileTail, FileTailLimits, HeldSizes, StreamRange};
 use super::home_files::Home;
 use super::hook_watcher::{HookWatcher, HookWatcherLimits};
 use super::host_command::{HostCommandOptions, run_host_command};
@@ -40,6 +40,7 @@ use super::program_versions::{list_installed_versions, prune_old_versions};
 use crate::connection::{Clock, Connection, ConnectionOwner, Outbox, StreamEvent, drive, feed, iso_time};
 use crate::error::RemoteError;
 use crate::host_path::{base_name, folder_of, resolve};
+use crate::json::{js_string, text_of};
 use crate::link::remote_link::Answer;
 use crate::link::{PortInput, PortListener, RendererPort};
 use crate::process::ProgramStarter;
@@ -178,15 +179,6 @@ fn answer_with(result: impl Serialize) -> Answer {
         .map_err(|error| RemoteError::new(error.to_string()))
 }
 
-/// `String(value ?? '')`, for what a peer says of itself.
-fn text_of(value: Option<&Value>) -> Option<String> {
-    match value? {
-        Value::Null => None,
-        Value::String(text) => Some(text.clone()),
-        other => Some(other.to_string()),
-    }
-}
-
 /// The host's environment as a terminal or a command gets it.
 fn without_ssh_session(env: &IndexMap<String, String>) -> IndexMap<String, String> {
     env.iter()
@@ -246,7 +238,6 @@ impl LedgerEntry {
 
 /// A terminal the core was asked for and has not answered yet.
 struct PendingSpawn {
-    core_pty_id: u64,
     session_id: String,
     task_id: Option<String>,
     /// It was killed before it started.
@@ -257,9 +248,9 @@ struct PendingSpawn {
 }
 
 impl PendingSpawn {
-    fn is_told_of_by(&self, event: &PtyEvent) -> bool {
+    fn is_told_of_by(&self, core_pty_id: u64, event: &PtyEvent) -> bool {
         match event.get("ptyId") {
-            Some(pty_id) => count(pty_id) == Some(self.core_pty_id),
+            Some(pty_id) => count(pty_id) == Some(core_pty_id),
             None => event.text("sessionId") == Some(&self.session_id),
         }
     }
@@ -306,7 +297,7 @@ enum Effect {
     WatchHooks(WatchHooksParams),
     UnwatchHooks {
         session_id: String,
-        watch: Option<u64>,
+        was_watched: bool,
         after: AfterHooks,
     },
     DetachFiles,
@@ -322,6 +313,15 @@ enum Effect {
         method: HelperMethod,
         params: Value,
         raw: Bytes,
+    },
+    /// The snapshot as the request found it, without what only the core knows.
+    Snapshot {
+        asked: Asked,
+        snapshot: HelperSnapshot,
+    },
+    ProgramInfo {
+        asked: Asked,
+        live_sessions: u64,
     },
     /// Type an agent's exit sequence, and end it when that did not.
     TypeExit {
@@ -351,7 +351,11 @@ struct State {
     ledger: IndexMap<String, LedgerEntry>,
     wire_to_core: HashMap<u64, u64>,
     core_to_wire: HashMap<u64, u64>,
-    pending_spawns: IndexMap<u64, PendingSpawn>,
+    /// The terminals the core was asked for, by the core's id.
+    starting: IndexMap<u64, PendingSpawn>,
+    /// The start an id of the app stands for, as the original keeps it. Of two under way with one id only the
+    /// newer is found, and neither once the first of them is answered.
+    pending_spawns: IndexMap<u64, u64>,
     next_core_pty_id: u64,
     owner: Option<Owner>,
     owner_epoch: u64,
@@ -365,9 +369,8 @@ struct State {
     link_joins_parts: bool,
     next_split_id: u64,
     retiring: bool,
-    /// The sessions whose hooks are watched, and the number of the watch.
-    hook_watches: HashMap<String, u64>,
-    next_hook_watch: u64,
+    /// The sessions whose hooks are watched.
+    hook_watches: HashSet<String>,
     /// Replays that fitted no message, by the request that asked for them.
     failed_scrollbacks: HashMap<u64, RemoteError>,
     /// Answers that are ready. They go out once the input that brought them is done, as a promise's `then` does.
@@ -397,6 +400,7 @@ impl State {
             ledger: IndexMap::new(),
             wire_to_core: HashMap::new(),
             core_to_wire: HashMap::new(),
+            starting: IndexMap::new(),
             pending_spawns: IndexMap::new(),
             next_core_pty_id: 1,
             owner: None,
@@ -409,8 +413,7 @@ impl State {
             link_joins_parts: false,
             next_split_id: 1,
             retiring: false,
-            hook_watches: HashMap::new(),
-            next_hook_watch: 0,
+            hook_watches: HashSet::new(),
             failed_scrollbacks: HashMap::new(),
             settled: VecDeque::new(),
             effects: Vec::new(),
@@ -431,14 +434,17 @@ impl State {
         self.ledger.values().filter(|entry| entry.is_alive()).count()
     }
 
+    /// The starts the app's ids lead to, and that were not ended.
+    fn pending(&self) -> impl Iterator<Item = &PendingSpawn> {
+        let found = self.pending_spawns.values();
+        found
+            .filter_map(|core_pty_id| self.starting.get(core_pty_id))
+            .filter(|pending| !pending.ended)
+    }
+
     /// The terminals that run or are starting.
     fn live_sessions(&self) -> u64 {
-        let starting = self
-            .pending_spawns
-            .values()
-            .filter(|pending| !pending.ended)
-            .count();
-        (self.live_ledger_count() + starting) as u64
+        (self.live_ledger_count() + self.pending().count()) as u64
     }
 
     /// Take everything an input brought about.
@@ -637,10 +643,10 @@ impl State {
     }
 
     fn take_core_event(&mut self, event: PtyEvent, now: Millis) {
-        if let Some(pending) = self
-            .pending_spawns
-            .values_mut()
-            .find(|pending| pending.is_told_of_by(&event))
+        if let Some((_, pending)) = self
+            .starting
+            .iter_mut()
+            .find(|(core_pty_id, pending)| pending.is_told_of_by(**core_pty_id, &event))
         {
             pending.held.push(event);
             return;
@@ -649,10 +655,10 @@ impl State {
             && let Some(session_id) = event.text("sessionId").map(str::to_owned)
         {
             self.note_exit(&session_id, &event);
-            if let Some(watch) = self.hook_watches.get(&session_id).copied() {
+            if self.hook_watches.contains(&session_id) {
                 self.effects.push(Effect::UnwatchHooks {
                     session_id,
-                    watch: Some(watch),
+                    was_watched: true,
                     after: AfterHooks::Exit(event),
                 });
                 return;
@@ -720,7 +726,8 @@ impl State {
                 let command = command.with("ptyId", *core_pty_id);
                 self.effects.push(Effect::Command(command));
             } else if command.kind() == "kill"
-                && let Some(pending) = self.pending_spawns.get_mut(&wire_pty_id)
+                && let Some(core_pty_id) = self.pending_spawns.get(&wire_pty_id)
+                && let Some(pending) = self.starting.get_mut(core_pty_id)
             {
                 pending.ended = true;
             }
@@ -792,7 +799,7 @@ impl State {
                     }
                     None => Err(RemoteError::new(format!(
                         "no PTY is bound to wire id {}",
-                        wire_pty_id.map_or_else(|| "undefined".to_owned(), Value::to_string)
+                        wire_pty_id.map_or_else(|| "undefined".to_owned(), js_string)
                     ))),
                 }
             }
@@ -807,7 +814,7 @@ impl State {
             (_, Some(HelperMethod::UnwatchHooks)) => match read::<SessionParams>(params) {
                 Ok(SessionParams { session_id }) => {
                     self.effects.push(Effect::UnwatchHooks {
-                        watch: self.hook_watches.get(&session_id).copied(),
+                        was_watched: self.hook_watches.contains(&session_id),
                         session_id,
                         after: AfterHooks::Answer(asked),
                     });
@@ -815,6 +822,17 @@ impl State {
                 }
                 Err(error) => Err(error),
             },
+            (_, Some(HelperMethod::HostInfo)) => answer_with(&self.host),
+            (_, Some(HelperMethod::Snapshot)) => {
+                let snapshot = self.snapshot(&HashSet::new());
+                self.effects.push(Effect::Snapshot { asked, snapshot });
+                return;
+            }
+            (_, Some(HelperMethod::ProgramInfo)) => {
+                let live_sessions = self.live_sessions();
+                self.effects.push(Effect::ProgramInfo { asked, live_sessions });
+                return;
+            }
             (_, Some(method)) => {
                 self.effects.push(Effect::Run {
                     asked,
@@ -871,10 +889,10 @@ impl State {
             .ok_or_else(|| RemoteError::named("TypeError", "the spawn names no PTY"))?;
         let core_pty_id = self.next_core_pty_id;
         self.next_core_pty_id += 1;
-        self.pending_spawns.insert(
-            wire_pty_id,
+        self.pending_spawns.insert(wire_pty_id, core_pty_id);
+        self.starting.insert(
+            core_pty_id,
             PendingSpawn {
-                core_pty_id,
                 session_id: session_id.clone(),
                 task_id: task_id.clone(),
                 ended: false,
@@ -920,13 +938,8 @@ impl State {
                 live.pid
             ));
         }
-        self.pending_spawns
-            .values()
-            .any(|pending| {
-                !pending.ended
-                    && pending.task_id.as_deref() == Some(task_id)
-                    && pending.session_id != session_id
-            })
+        self.pending()
+            .any(|pending| pending.task_id.as_deref() == Some(task_id) && pending.session_id != session_id)
             .then(|| format!("refused: task {task_id} already has a PTY starting here"))
     }
 
@@ -962,7 +975,8 @@ impl State {
 
     /// The core answered a spawn.
     fn finish_spawn(&mut self, asked: &Asked, spawn: Spawn, answer: Answer, now: Millis) {
-        let pending = self.pending_spawns.shift_remove(&spawn.wire_pty_id);
+        self.pending_spawns.shift_remove(&spawn.wire_pty_id);
+        let pending = self.starting.shift_remove(&spawn.entry.core_pty_id);
         let (ended, held) = pending.map_or_else(Default::default, |pending| (pending.ended, pending.held));
         let started = match &answer {
             Ok(Some(result)) if result.get("ok") == Some(&Value::Bool(true)) => Some(result),
@@ -1011,9 +1025,12 @@ impl State {
             });
         }
         let mut suspended = 0;
-        for pending in self.pending_spawns.values_mut().filter(|pending| !pending.ended) {
-            pending.ended = true;
-            suspended += 1;
+        for core_pty_id in self.pending_spawns.values() {
+            if let Some(pending) = self.starting.get_mut(core_pty_id)
+                && !std::mem::replace(&mut pending.ended, true)
+            {
+                suspended += 1;
+            }
         }
         for (session_id, entry) in self.ledger.iter().filter(|(_, entry)| entry.is_alive()) {
             suspended += 1;
@@ -1069,9 +1086,7 @@ impl State {
             .filter(|path| !path.is_empty())
             .map(|path| home.path(&path))
             .transpose()?;
-        self.next_hook_watch += 1;
-        self.hook_watches
-            .insert(params.session_id.clone(), self.next_hook_watch);
+        self.hook_watches.insert(params.session_id.clone());
         self.effects.push(Effect::WatchHooks(WatchHooksParams {
             session_id: params.session_id,
             directory,
@@ -1080,9 +1095,9 @@ impl State {
         answer_with(WatchingResult { watching: true })
     }
 
-    /// The last look at a session's hooks is over.
-    fn hooks_unwatched(&mut self, session_id: &str, watch: Option<u64>, after: AfterHooks, now: Millis) {
-        if watch.is_some() && self.hook_watches.get(session_id).copied() == watch {
+    /// The last look at a session's hooks is over. As in the original, a watch that began meanwhile ends too.
+    fn hooks_unwatched(&mut self, session_id: &str, was_watched: bool, after: AfterHooks, now: Millis) {
+        if was_watched {
             self.hook_watches.remove(session_id);
         }
         match after {
@@ -1116,6 +1131,17 @@ impl State {
             sessions,
             running: Some(self.running.iter().copied().collect()),
         }
+    }
+
+    /// Answer with a snapshot. A terminal that ended since it was made is told as ended, because its exit went
+    /// out before this.
+    fn answer_snapshot(&mut self, asked: &Asked, mut snapshot: HelperSnapshot, now: Millis) {
+        for record in snapshot.sessions.iter_mut().filter(|record| record.alive) {
+            let entry = self.ledger.get(&record.session_id);
+            record.alive = entry.is_some_and(LedgerEntry::is_alive);
+            record.exit_code = entry.and_then(|entry| entry.exit_code);
+        }
+        self.answer(asked, answer_with(snapshot), now);
     }
 }
 
@@ -1173,11 +1199,15 @@ impl RendererPort for FramedPort {
 struct Sink(Weak<Shared>);
 
 impl EventSink for Sink {
-    fn emit(&self, event: PtyEvent) {
-        if let Some(server) = self.0.upgrade() {
-            let now = (server.options.clock)();
-            lock(&server.state).send_whole(HelperToLinkMessage::Event(event), &[], now);
-        }
+    fn emit(&self, event: PtyEvent) -> u64 {
+        let Some(server) = self.0.upgrade() else {
+            return 0;
+        };
+        let now = (server.options.clock)();
+        let mut state = lock(&server.state);
+        let sent_at = state.endpoint.stats().send_offset;
+        state.send_whole(HelperToLinkMessage::Event(event), &[], now);
+        sent_at
     }
 
     fn settle(&self) {
@@ -1191,12 +1221,6 @@ impl EventSink for Sink {
             let state = lock(&server.state);
             state.endpoint.connected() && state.endpoint.stats().retained_bytes < TAIL_ROOM_BYTES
         })
-    }
-
-    fn stream_offset(&self) -> u64 {
-        self.0
-            .upgrade()
-            .map_or(0, |server| lock(&server.state).endpoint.stats().send_offset)
     }
 }
 
@@ -1323,14 +1347,14 @@ impl Shared {
             }
             Effect::UnwatchHooks {
                 session_id,
-                watch,
+                was_watched,
                 after,
             } => {
                 let unwatched = self.hooks.unwatch(&session_id);
                 let server = Arc::clone(self);
                 self.runtime.spawn(async move {
                     unwatched.await;
-                    server.with(|state, now| state.hooks_unwatched(&session_id, watch, after, now));
+                    server.with(|state, now| state.hooks_unwatched(&session_id, was_watched, after, now));
                 });
             }
             Effect::DetachFiles => self.tail.mark_detached(),
@@ -1342,22 +1366,46 @@ impl Shared {
             } => self.ask_core(&method, params, after),
             Effect::Run {
                 asked,
+                method: HelperMethod::WatchFiles,
+                params,
+                ..
+            } => match read(params).and_then(|params| self.watch_files(params)) {
+                Ok(reading) => {
+                    let server = Arc::clone(self);
+                    self.runtime.spawn(async move {
+                        let reading = reading.await;
+                        let answer = answer_with(WatchFilesResult {
+                            watching: true,
+                            sizes: reading.sizes.clone(),
+                            searching: Some(true),
+                            restarts: Some(true),
+                        });
+                        server.with(|state, now| state.answer(&asked, answer, now));
+                        // Only now may the session send, so its first chunk follows the answer.
+                        drop(reading);
+                    });
+                }
+                Err(error) => self.with(|state, now| state.answer(&asked, Err(error), now)),
+            },
+            Effect::Run {
+                asked,
                 method,
                 params,
                 raw,
             } => match self.start(method, params, &raw) {
-                Ok(work) => {
-                    let server = Arc::clone(self);
-                    self.runtime.spawn(async move {
-                        let answer = work.await;
-                        server.with(|state, now| state.answer(&asked, answer, now));
-                    });
-                }
-                Err(answer) => self.with(|state, now| {
-                    let answer = answer.into_answer(state);
-                    state.answer(&asked, answer, now);
-                }),
+                Ok(work) => self.answer_later(asked, work),
+                Err(error) => self.with(|state, now| state.answer(&asked, Err(error), now)),
             },
+            Effect::Snapshot { asked, mut snapshot } => {
+                let in_alt_screen = self.core.sessions_in_alt_screen();
+                for record in &mut snapshot.sessions {
+                    record.in_alt_screen = in_alt_screen.contains(&record.session_id);
+                }
+                self.with(|state, now| state.answer_snapshot(&asked, snapshot, now));
+            }
+            Effect::ProgramInfo { asked, live_sessions } => {
+                self.answer_later(asked, self.program_info(live_sessions));
+            }
             Effect::TypeExit {
                 core_pty_id,
                 steps,
@@ -1371,6 +1419,14 @@ impl Shared {
                 });
             }
         }
+    }
+
+    fn answer_later(self: &Arc<Self>, asked: Asked, work: Later<Answer>) {
+        let server = Arc::clone(self);
+        self.runtime.spawn(async move {
+            let answer = work.await;
+            server.with(|state, now| state.answer(&asked, answer, now));
+        });
     }
 
     fn ask_core(self: &Arc<Self>, method: &str, params: Value, after: AfterCore) {
@@ -1416,42 +1472,15 @@ impl Shared {
     }
 }
 
-/// An answer that is ready at once.
-enum Ready {
-    Answer(Answer),
-    /// What the program holds as the answer goes out, so no event sent before it says more.
-    Snapshot(HashSet<String>),
-}
-
-impl Ready {
-    fn into_answer(self, state: &State) -> Answer {
-        match self {
-            Self::Answer(answer) => answer,
-            Self::Snapshot(in_alt_screen) => answer_with(state.snapshot(&in_alt_screen)),
-        }
-    }
-}
-
-impl From<RemoteError> for Ready {
-    fn from(error: RemoteError) -> Self {
-        Self::Answer(Err(error))
-    }
-}
-
 impl Shared {
-    /// Start a request that needs nothing of the state. Gives the work left to do, or the answer.
+    /// Start a request that needs nothing of the state. Gives the work left to do.
     fn start(
         self: &Arc<Self>,
         method: HelperMethod,
         params: Value,
         raw: &Bytes,
-    ) -> Result<Later<Answer>, Ready> {
+    ) -> Result<Later<Answer>, RemoteError> {
         Ok(match method {
-            HelperMethod::HostInfo => {
-                let info = host_info(self.home.folder(), &self.options.base_env);
-                return Err(Ready::Answer(answer_with(info)));
-            }
-            HelperMethod::Snapshot => return Err(Ready::Snapshot(self.core.sessions_in_alt_screen())),
             HelperMethod::WriteFiles => self.write_files(read(params)?),
             HelperMethod::WriteFileRaw => {
                 let WriteFileRawParams { path, mode } = read(params)?;
@@ -1492,7 +1521,6 @@ impl Shared {
             }
             HelperMethod::JsonPatch => self.patch(read(params)?)?,
             HelperMethod::RunCommand => self.run_command(read(params)?)?,
-            HelperMethod::WatchFiles => self.watch_files(read(params)?)?,
             HelperMethod::UnwatchFiles => {
                 let SessionParams { session_id } = read(params)?;
                 let unwatched = self.tail.unwatch(&session_id);
@@ -1501,15 +1529,18 @@ impl Shared {
                     answer_with(WatchingResult { watching: false })
                 })
             }
-            HelperMethod::ProgramInfo => self.program_info(),
             HelperMethod::PruneVersions => self.prune_versions(read(params)?),
-            // The state does these itself.
-            HelperMethod::Rebind
+            // These are done before a request gets here.
+            HelperMethod::HostInfo
+            | HelperMethod::Snapshot
+            | HelperMethod::ProgramInfo
+            | HelperMethod::WatchFiles
+            | HelperMethod::Rebind
             | HelperMethod::SuspendAll
             | HelperMethod::WatchHooks
             | HelperMethod::UnwatchHooks
             | HelperMethod::RetireIfIdle => {
-                return Err(RemoteError::new(format!("{} was not taken", method.as_str())).into());
+                return Err(RemoteError::new(format!("{} was not taken", method.as_str())));
             }
         })
     }
@@ -1577,7 +1608,11 @@ impl Shared {
         }))
     }
 
-    fn watch_files(&self, mut params: WatchFilesParams) -> Result<Later<Answer>, RemoteError> {
+    /// The session sends nothing from this call until the sizes it gives are dropped.
+    fn watch_files(
+        &self,
+        mut params: WatchFilesParams,
+    ) -> Result<impl Future<Output = HeldSizes> + Send + use<>, RemoteError> {
         for file in &mut params.files {
             file.path = self.home.path(&file.path)?;
         }
@@ -1586,16 +1621,7 @@ impl Shared {
             search.directory = self.home.path(&search.directory)?;
         }
         self.tail.watch(&params.session_id, &params.files, &searches)?;
-        // The session sends nothing from this call until the sizes are read.
-        let sizes = self.tail.sizes(&params.session_id);
-        Ok(Box::pin(async move {
-            answer_with(WatchFilesResult {
-                watching: true,
-                sizes: sizes.await,
-                searching: Some(true),
-                restarts: Some(true),
-            })
-        }))
+        Ok(self.tail.sizes(&params.session_id))
     }
 
     /// The folder of all versions, and the name of the one that runs.
@@ -1605,11 +1631,8 @@ impl Shared {
         Some((folder_of(&directory).to_owned(), base_name(&directory).to_owned()))
     }
 
-    fn program_info(&self) -> Later<Answer> {
-        let (live_sessions, started_at) = {
-            let state = lock(&self.state);
-            (state.live_sessions(), state.started_at.clone())
-        };
+    fn program_info(&self, live_sessions: u64) -> Later<Answer> {
+        let started_at = lock(&self.state).started_at.clone();
         let versions = self.versions();
         self.on_disk(move |_, files| {
             let (root, version) = versions.unzip();

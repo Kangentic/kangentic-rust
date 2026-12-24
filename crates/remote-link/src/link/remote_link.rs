@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_shared_domain::js::first_units;
+use kangentic_shared_domain::js::{first_units, stringify};
 use serde_json::{Map, Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
@@ -33,6 +33,7 @@ use crate::connection::{
     drive, event, feed, run_to_end,
 };
 use crate::error::{RemoteError, YesNo};
+use crate::json::text_of;
 use crate::protocol::frame_codec::{
     FrameTooLargeError, MAX_FRAME_JSON_BYTES, MAX_FRAME_RAW_BYTES, frame_overflow_size,
 };
@@ -269,6 +270,8 @@ struct Core {
     /// Ends its wait before the next dial.
     retry_wake: Option<oneshot::Sender<()>>,
     skip_next_backoff: bool,
+    /// The connect loop is between the end of a round and its wait, so a redial has nothing to wake yet.
+    round_over: bool,
     /// The connections being dropped are dropped on request, so their end has no reason to show.
     quiet_detach: bool,
     loop_generation: u64,
@@ -321,6 +324,7 @@ impl Core {
             cycle_attached: false,
             retry_wake: None,
             skip_next_backoff: false,
+            round_over: false,
             quiet_detach: false,
             loop_generation: 0,
             handled_errors: HandledErrors::default(),
@@ -414,6 +418,7 @@ impl Core {
             self.take_events(now);
             self.quiet_detach = false;
         }
+        self.skip_next_backoff |= self.round_over;
         self.retry_wake = None;
     }
 
@@ -503,6 +508,7 @@ impl Core {
         };
         self.set_state(state, None, now);
         self.cycle_attached = false;
+        self.round_over = false;
         true
     }
 
@@ -519,11 +525,7 @@ impl Core {
                 request.taken_before_attach = true;
             }
         }
-        let started_at = match peer.identity.get("startedAt") {
-            None | Some(Value::Null) => String::new(),
-            Some(Value::String(text)) => text.clone(),
-            Some(other) => other.to_string(),
-        };
+        let started_at = text_of(peer.identity.get("startedAt")).unwrap_or_default();
         let before = self.helper_started_at.replace(started_at);
         if before.is_some() && before != self.helper_started_at {
             self.owe_repair(true);
@@ -562,6 +564,7 @@ impl Core {
             }
         }
         if let Some(waiter) = self.cycle_waiter.take() {
+            self.round_over = !self.stopped;
             let _ = waiter.send(());
         }
     }
@@ -701,7 +704,7 @@ impl Core {
         after: After,
         now: Millis,
     ) {
-        let body_bytes = request_json(0, method, &params).to_string().len();
+        let body_bytes = stringify(&request_json(0, method, &params)).len();
         let refusal = if body_bytes > MAX_FRAME_JSON_BYTES - REQUEST_HEADROOM_BYTES {
             Some(format!(
                 "The {method} request is too large to send to the host ({body_bytes} bytes)."
@@ -833,6 +836,7 @@ impl Core {
         match after {
             After::Caller(caller) => self.effects.push(Effect::Answer(caller, answer)),
             After::Spawn { session, caller } => {
+                let answer = with_a_result(answer, "ok");
                 if is_true(&answer, "ok") {
                     self.hold_session(session);
                 }
@@ -843,7 +847,11 @@ impl Core {
                 route,
                 caller,
             } => {
-                let never_arrived = self.scrollback_routes.remove(&helper_request_id).is_some();
+                let had_no_result = matches!(answer, Ok(None | Some(Value::Null)));
+                let answer = with_a_result(answer, "sentToPort");
+                // As in the original, which throws before it forgets the route.
+                let never_arrived =
+                    !had_no_result && self.scrollback_routes.remove(&helper_request_id).is_some();
                 if never_arrived && is_true(&answer, "sentToPort") {
                     let failed = json!({
                         "type": "scrollbackFailed",
@@ -862,6 +870,7 @@ impl Core {
                 }
             }
             After::Rejoin { session, caller } => {
+                let answer = with_a_result(answer, "ok");
                 let rejoined = is_true(&answer, "ok");
                 if let Err(error) = &answer {
                     self.report_defect("remote_rebind", error);
@@ -953,6 +962,19 @@ fn members_of(value: Value) -> Map<String, Value> {
         Value::Object(members) => members,
         _ => Map::new(),
     }
+}
+
+/// The original reads `key` of what a request gave. When it gave nothing, that throws.
+fn with_a_result(answer: Answer, key: &str) -> Answer {
+    let nothing = match &answer {
+        Ok(None) => "undefined",
+        Ok(Some(Value::Null)) => "null",
+        _ => return answer,
+    };
+    Err(RemoteError::named(
+        "TypeError",
+        format!("Cannot read properties of {nothing} (reading '{key}')"),
+    ))
 }
 
 fn is_true(answer: &Answer, key: &str) -> bool {
@@ -1111,8 +1133,18 @@ impl RemoteLink {
 
     /// Show this host's terminals in a window.
     pub fn attach_renderer_port(&self, renderer_id: u64, port: Arc<dyn RendererPort>) {
+        self.hold_renderer_port(renderer_id, Arc::clone(&port));
+        self.listen_to_renderer_port(renderer_id, &port);
+    }
+
+    /// The first half of an attach: output goes to the port from now on.
+    pub(super) fn hold_renderer_port(&self, renderer_id: u64, port: Arc<dyn RendererPort>) {
         self.0
-            .with(|core, _| core.renderer_ports.insert(renderer_id, Arc::clone(&port)));
+            .with(|core, _| core.renderer_ports.insert(renderer_id, port));
+    }
+
+    /// The other half. It calls the port, so no lock may be held.
+    pub(super) fn listen_to_renderer_port(&self, renderer_id: u64, port: &Arc<dyn RendererPort>) {
         let link = Arc::downgrade(&self.0);
         port.listen(Box::new(move |input| {
             let Some(link) = link.upgrade() else { return };
@@ -1234,6 +1266,7 @@ impl Shared {
                 },
                 Err(error) => self.with(|core, now| {
                     if !core.is_superseded(generation) {
+                        core.round_over = true;
                         core.log(format!("could not connect: {}", error.message));
                         core.set_state(RemoteLinkState::Reconnecting, Some(error.message), now);
                     }
@@ -1246,6 +1279,7 @@ impl Shared {
                 }
                 let (wake, woken) = oneshot::channel();
                 core.retry_wake = Some(wake);
+                core.round_over = false;
                 Some((std::mem::take(&mut core.skip_next_backoff), woken))
             });
             let Some((skip_backoff, woken)) = wake else {

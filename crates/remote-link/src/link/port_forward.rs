@@ -254,7 +254,7 @@ impl PortForwarder {
             .map(|(port, forward)| PortForwardStatus {
                 port: *port,
                 state: forward.state,
-                detail: forward.detail.clone(),
+                detail: forward.detail.clone().filter(|detail| !detail.is_empty()),
             })
             .collect();
         list.sort_by_key(|status| status.port);
@@ -530,7 +530,12 @@ impl Place {
         let how = loop {
             match program.events.recv().await {
                 Some(ProgramEvent::ErrorOutput(bytes)) => complaints.push(&bytes),
-                Some(ProgramEvent::Output(_) | ProgramEvent::OutputEnded | ProgramEvent::Exited(_)) => {}
+                Some(
+                    ProgramEvent::Output(_)
+                    | ProgramEvent::OutputEnded
+                    | ProgramEvent::ErrorOutputEnded
+                    | ProgramEvent::Exited(_),
+                ) => {}
                 Some(ProgramEvent::Closed(exit)) => break how_it_ended(&exit),
                 Some(ProgramEvent::Failed(error)) => break error.message,
                 None => break "ssh is gone".to_owned(),

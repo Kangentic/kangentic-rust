@@ -69,6 +69,7 @@ bytes = "1"
 crc32fast = "1"
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true

@@ -158,7 +158,8 @@ pub struct JsonFilePatcher {
     process_id: u32,
     /// Stale locks a request here is breaking. Two that saw the same one would otherwise both take it.
     breaking: Arc<Mutex<HashSet<String>>>,
-    staged: AtomicU64,
+    /// Files staged so far, which gives each a name of its own.
+    staged: Arc<AtomicU64>,
 }
 
 impl JsonFilePatcher {
@@ -168,7 +169,7 @@ impl JsonFilePatcher {
             files,
             process_id,
             breaking: Arc::default(),
-            staged: AtomicU64::new(0),
+            staged: Arc::default(),
         }
     }
 
@@ -182,10 +183,13 @@ impl JsonFilePatcher {
         {
             return Ok(JsonPatchResult::refused(JsonPatchRefusal::Locked));
         }
-        let staged = self.staged.fetch_add(1, Ordering::Relaxed) + 1;
-        let staging_suffix = format!(".kangentic-{}-{staged}.tmp", self.process_id);
+        let (process_id, staged) = (self.process_id, Arc::clone(&self.staged));
         on_disk(&self.files, move |files| {
-            let answer = patch_file(files, &request, &staging_suffix);
+            let staging_suffix = || {
+                let staged = staged.fetch_add(1, Ordering::Relaxed) + 1;
+                format!(".kangentic-{process_id}-{staged}.tmp")
+            };
+            let answer = patch_file(files, &request, staging_suffix);
             if let Some(lock_folder) = &request.lock_directory {
                 // The CLI breaks a lock left behind after ten seconds.
                 let _ = files.remove_folder(lock_folder);
@@ -259,7 +263,7 @@ fn take_stale_lock(files: &dyn HostFiles, folder: &str) -> Result<bool, RemoteEr
 fn patch_file(
     files: &dyn HostFiles,
     request: &JsonPatchRequest,
-    staging_suffix: &str,
+    staging_suffix: impl FnOnce() -> String,
 ) -> Result<JsonPatchResult, RemoteError> {
     let mut data = match files.read(&request.path) {
         Ok(bytes) => match json::parse(&bytes) {
@@ -280,10 +284,11 @@ fn patch_file(
         .unwrap_or_else(|_| request.path.clone());
     let mode = files.facts(&target).map_or(0o600, |facts| facts.mode & 0o777);
     files.make_folders(folder_of(&target))?;
-    let staging = format!("{target}{staging_suffix}");
+    let staging = format!("{target}{}", staging_suffix());
     let written = files
         .write(&staging, stringify_pretty(&Value::Object(data)).as_bytes(), mode)
         .and_then(|()| files.rename(&staging, &target));
-    let _ = files.remove_all(&staging);
+    // It is there only when the write or the rename failed.
+    let _ = files.remove_file(&staging);
     written.map(|()| JsonPatchResult::applied(true))
 }

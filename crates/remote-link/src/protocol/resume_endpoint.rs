@@ -27,6 +27,7 @@ use super::frame_codec::{
     frame_kind,
 };
 use crate::Millis;
+use crate::json::text_of;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -576,11 +577,8 @@ impl ResumeEndpoint {
                 }));
             }
             frame_kind::CLOSE => {
-                let reason = match frame.json.as_ref().and_then(|json| json.get("reason")) {
-                    Some(Value::String(reason)) => reason.clone(),
-                    None | Some(Value::Null) => "no reason given".to_owned(),
-                    Some(other) => other.to_string(),
-                };
+                let reason = frame.json.as_ref().and_then(|json| json.get("reason"));
+                let reason = text_of(reason).unwrap_or_else(|| "no reason given".to_owned());
                 self.drop_connection(id, format!("the peer hung up: {reason}"));
             }
             // A heartbeat, a second hello, or a kind from a newer peer: nothing to do.

@@ -1,67 +1,34 @@
-//! Reading JSON the way `JSON.parse` does.
+//! Reading JSON the way `JSON.parse` does, and a JSON value as JavaScript's text.
 
-use std::borrow::Cow;
-
+use kangentic_mobile_protocol::wire::json_value::parse_json;
+use kangentic_shared_domain::js::stringify;
 use serde_json::Value;
 
-/// `JSON.parse(bytes.toString('utf8'))`: bytes that are not UTF-8 become U+FFFD first.
-///
-/// JavaScript text can hold half an emoji, which `JSON.stringify` writes as `\ud83d` and `serde_json` refuses.
-/// Rust text cannot hold it, so it is read as U+FFFD.
+/// `JSON.parse(bytes.toString('utf8'))`: bytes that are not UTF-8 become U+FFFD first, and so does half an emoji
+/// that is written as `\ud83d`. A byte order mark is refused.
 ///
 /// # Errors
-/// When the text is not JSON.
+/// When the text is not JSON, nests deeper than 128 levels or holds a number too large for an `f64`.
 pub fn parse(bytes: &[u8]) -> Result<Value, serde_json::Error> {
-    let text = String::from_utf8_lossy(bytes);
-    serde_json::from_str(&text).or_else(|error| match replace_half_characters(&text) {
-        Cow::Borrowed(_) => Err(error),
-        Cow::Owned(whole) => serde_json::from_str(&whole),
-    })
+    parse_json(&String::from_utf8_lossy(bytes))
 }
 
-/// The text with each `\uXXXX` that is half a character, and has no other half beside it, as `\ufffd`.
-fn replace_half_characters(text: &str) -> Cow<'_, str> {
-    let bytes = text.as_bytes();
-    let mut replaced = String::new();
-    let mut copied = 0;
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] != b'\\' {
-            at += 1;
-            continue;
+/// `String(value)`
+pub(crate) fn js_string(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Array(items) => {
+            let items = items.iter().map(|item| text_of(Some(item)).unwrap_or_default());
+            items.collect::<Vec<_>>().join(",")
         }
-        let Some(unit) = escaped_unit(bytes, at) else {
-            // Another escape, `\\` among them: past both bytes, so its second one starts nothing.
-            at += 2;
-            continue;
-        };
-        let has_other_half =
-            matches!(unit, 0xD800..=0xDBFF) && matches!(escaped_unit(bytes, at + 6), Some(0xDC00..=0xDFFF));
-        if has_other_half {
-            at += 12;
-            continue;
-        }
-        if matches!(unit, 0xD800..=0xDFFF) {
-            replaced.push_str(&text[copied..at]);
-            replaced.push_str("\\ufffd");
-            copied = at + 6;
-        }
-        at += 6;
+        Value::Object(_) => "[object Object]".to_owned(),
+        Value::Null | Value::Bool(_) | Value::Number(_) => stringify(value),
     }
-    if copied == 0 {
-        return Cow::Borrowed(text);
-    }
-    replaced.push_str(&text[copied..]);
-    Cow::Owned(replaced)
 }
 
-/// The UTF-16 unit of the `\uXXXX` at `at`, or `None` when there is none.
-fn escaped_unit(bytes: &[u8], at: usize) -> Option<u16> {
-    let digits = bytes.get(at..at + 6)?.strip_prefix(b"\\u")?;
-    if !digits.iter().all(u8::is_ascii_hexdigit) {
-        return None;
-    }
-    u16::from_str_radix(std::str::from_utf8(digits).ok()?, 16).ok()
+/// `String(value)` of what a peer says, or `None` where the original's `??` takes the other side.
+pub(crate) fn text_of(value: Option<&Value>) -> Option<String> {
+    value.filter(|value| !value.is_null()).map(js_string)
 }
 
 #[cfg(test)]
@@ -70,29 +37,27 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn reads_half_a_character_as_the_replacement() {
-        let cases = [
-            (r#""\ud83d""#, "\u{FFFD}"),
-            (r#""a\uDE00b""#, "a\u{FFFD}b"),
-            (r#""\ud83d\ud83d\ude00""#, "\u{FFFD}\u{1F600}"),
-            (r#""\ud83d\n""#, "\u{FFFD}\n"),
-            (r#""\\ud83d\ud83d""#, "\\ud83d\u{FFFD}"),
-            (r#""\ud83d\ude00""#, "\u{1F600}"),
-        ];
-        for (text, expected) in cases {
-            assert_eq!(parse(text.as_bytes()).unwrap(), json!(expected), "{text}");
-        }
-    }
-
-    #[test]
-    fn still_refuses_what_is_not_json() {
-        for text in ["", "{", r#""\ud83d"#, r#"{"a": SECRET}"#, "\u{FEFF}1"] {
-            assert!(parse(text.as_bytes()).is_err(), "{text}");
-        }
-    }
-
-    #[test]
-    fn reads_bytes_that_are_not_utf8() {
+    fn reads_bytes_as_node_does() {
         assert_eq!(parse(b"\"a\xFFb\"").unwrap(), json!("a\u{FFFD}b"));
+        assert_eq!(parse(br#""\ud83d""#).unwrap(), json!("\u{FFFD}"));
+        assert!(parse("\u{FEFF}1".as_bytes()).is_err());
+    }
+
+    /// The texts are what `String(value)` gives in Node.
+    #[test]
+    fn writes_a_value_as_javascript_text() {
+        let cases = [
+            (json!("a"), "a"),
+            (json!(null), "null"),
+            (json!(true), "true"),
+            (json!(1.0), "1"),
+            (json!(1e21), "1e+21"),
+            (json!([1, null, ["a", {}], ""]), "1,,a,[object Object],"),
+            (json!({ "a": 1 }), "[object Object]"),
+        ];
+        for (value, expected) in cases {
+            assert_eq!(js_string(&value), expected);
+        }
+        assert_eq!(text_of(Some(&Value::Null)), None);
     }
 }

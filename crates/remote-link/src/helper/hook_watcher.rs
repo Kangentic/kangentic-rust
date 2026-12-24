@@ -189,12 +189,7 @@ impl HookWatcher {
         lock(&self.shared.state).watched.len()
     }
 
-    #[must_use]
-    pub fn is_watching(&self, session_id: &str) -> bool {
-        lock(&self.shared.state).watched.contains_key(session_id)
-    }
-
-    /// Send every record still on the disk again: what the app was handed was lost.
+    /// Send every record still on the disk again, because what the app was handed was lost.
     pub fn resend_unclaimed(&self) {
         for watched in lock(&self.shared.state).watched.values() {
             *lock(&watched.sent) = Sent::default();

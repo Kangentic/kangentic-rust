@@ -302,6 +302,28 @@ async fn a_second_daemon_leaves_the_folder_to_the_first() {
     );
     assert_eq!(system.last_exit(), None);
     assert_eq!(system.calls().len(), 2);
+
+    // A log that cannot be written is an error nobody catches there.
+    let (system, _signal) = FakeSystem::new();
+    system.fail("lock", failure("EADDRINUSE", "taken"));
+    system.fail("append", failure("ENOSPC", "no space"));
+    assert_eq!(daemon(&system).await, silent(70));
+    let end = system.last_exit().unwrap();
+    assert_eq!(
+        (&end["reason"], &end["detail"]),
+        (&json!("uncaughtException"), &json!("Error: no space"))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_folder_in_the_place_of_the_socket_is_left_alone() {
+    let (system, _signal) = FakeSystem::new();
+    let kept = format!("{RUN}/s/kept");
+    system.disk.write_text(&kept, "not ours");
+    let ended = tokio::time::timeout(Duration::from_secs(5), daemon(&system)).await;
+    assert_eq!(ended.unwrap(), silent(70));
+    assert_eq!(system.disk.text(&kept).unwrap(), "not ours");
+    assert_eq!(system.last_exit().unwrap()["reason"], "uncaughtException");
 }
 
 #[tokio::test(start_paused = true)]

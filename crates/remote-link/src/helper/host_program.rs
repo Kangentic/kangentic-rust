@@ -209,8 +209,12 @@ impl HostProgram {
             .take_lock(&lock_name(self.system.user_id(), &daemon.directory))
         {
             let why = error.code.as_deref().unwrap_or(&error.message);
-            daemon.log(&format!("start lock not taken: {why}"));
-            return Ok(0);
+            let Err(error) = daemon.append(&format!("start lock not taken: {why}")) else {
+                return Ok(0);
+            };
+            let ending = Ending::uncaught(&error);
+            daemon.record_exit(ending.reason, ending.detail.as_deref());
+            return Ok(ending.code);
         }
         let ending = match daemon.open_socket() {
             Err(ending) => ending,
@@ -394,7 +398,10 @@ impl Daemon {
         let path = join(&self.directory, SOCKET_NAME);
         let uncaught = |error: RemoteError| Ending::uncaught(&error);
         self.system.enter_folder(&self.directory).map_err(uncaught)?;
-        self.files.remove_all(&path).map_err(uncaught)?;
+        match self.files.remove_file(&path) {
+            Err(error) if !error.has_code("ENOENT") => return Err(uncaught(error)),
+            _ => {}
+        }
         let connections = self.system.listen(SOCKET_NAME).map_err(|error| {
             let code = error.code.as_deref().unwrap_or_default();
             let detail = format!("{code} {}", error.message);

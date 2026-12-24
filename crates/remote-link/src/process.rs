@@ -64,6 +64,8 @@ pub enum ProgramEvent {
     ErrorOutput(Bytes),
     /// The program will print no more on its standard output.
     OutputEnded,
+    /// The program will print no more on its error output.
+    ErrorOutputEnded,
     /// The program ended. A child it left behind can still hold its output open.
     Exited(ProgramExit),
     /// The program ended and all of its output was read. Nothing follows.
