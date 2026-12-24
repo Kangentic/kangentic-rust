@@ -1,4 +1,15 @@
 use super::*;
+use kangentic_agent_common::clock::SystemClock;
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::telemetry::{HandledError, Telemetry};
+use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_git_core::diff_service::DiffService;
+use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
+use kangentic_git_core::{Git, GitParts};
 use kangentic_port_fixtures::load;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::HostCommandResult;
@@ -167,8 +178,96 @@ async fn projects_that_cannot_be_read_never_put_a_folder_on_this_computer() {
         git.fingerprint().await.err(),
     ];
     for failure in failures {
-        assert_eq!(failure.unwrap().to_string(), "the database is locked");
+        let failure = failure.unwrap();
+        assert!(matches!(failure, GitError::RemoteUnavailable(_)), "{failure:?}");
+        assert_eq!(failure.to_string(), "the database is locked");
     }
+}
+
+/// The parts of a `Git` that is only ever asked about another computer.
+struct NothingHere;
+
+impl Processes for NothingHere {
+    fn spawn(&self, command: &str, _: &[String], _: &SpawnOptions) -> Child {
+        panic!("{command} was started on this computer")
+    }
+
+    fn signal(&self, _: SignalTarget, _: Option<Signal>) -> std::result::Result<(), SignalError> {
+        panic!("nothing is ended")
+    }
+}
+
+impl Telemetry for NothingHere {
+    fn track_event(&self, _: &str, _: serde_json::Map<String, Value>) {}
+
+    fn report_handled_error(&self, _: HandledError) {}
+
+    fn redact_event_text(&self, text: &str) -> String {
+        text.to_owned()
+    }
+}
+
+impl ErrorReports for NothingHere {
+    fn report_handled_error(&self, _: &Caught, _: ReportDetails) -> bool {
+        false
+    }
+
+    fn is_shutting_down(&self) -> bool {
+        false
+    }
+}
+
+fn git_of_another_computer() -> Git {
+    let policy =
+        UtilityRestartPolicy::new(line_count_policy_options(), Arc::new(NothingHere), Arc::default());
+    Git::new(GitParts {
+        off_main: Arc::new(OffMain::new(Arc::new(NothingHere), Platform::Linux, None)),
+        files: Arc::new(SystemFiles),
+        platform: Platform::Linux,
+        environment: Arc::new(Default::default),
+        current_directory: Arc::new(|| None),
+        look_up: Arc::new(|_| Box::pin(async { panic!("no program is looked for") })),
+        clock: Arc::new(SystemClock),
+        reports: Arc::new(NothingHere),
+        start_line_count_worker: Arc::new(|| panic!("no worker starts")),
+        line_count_policy: policy,
+        resolve_shell_launch: Arc::new(|_| panic!("no shell starts")),
+    })
+}
+
+// runs-here: whatever would start a program panics.
+#[tokio::test]
+async fn projects_that_cannot_be_read_never_show_an_empty_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let project = folder.path().to_str().unwrap().to_owned();
+    let git = git_of_another_computer();
+    let lookup = HostGitLookup {
+        remote_projects: Arc::new(|| Err(HostError::new("the database is locked"))),
+        access: Arc::new(|_| panic!("no host is asked")),
+        platform: Platform::Linux,
+    };
+    git.set_remote_git_resolver(Some(lookup.resolver()));
+    let diffs = DiffService::new(git, project.clone());
+    for status in ["A", "M", "D"] {
+        let input = json!({
+            "projectPath": project, "baseBranch": "main", "filePath": "a.txt", "status": status, "scope": "staged",
+        });
+        let shown = diffs
+            .get_file_content(&serde_json::from_value(input).unwrap())
+            .await;
+        assert_eq!(
+            shown.unwrap_err().to_string(),
+            "the database is locked",
+            "{status}"
+        );
+    }
+    let input = json!({
+        "projectPath": project, "baseBranch": "main", "filePath": "a.txt", "status": "A", "scope": "working",
+    });
+    let shown = diffs
+        .get_file_content(&serde_json::from_value(input).unwrap())
+        .await;
+    assert_eq!(shown.unwrap_err().to_string(), "the database is locked");
 }
 
 #[tokio::test]

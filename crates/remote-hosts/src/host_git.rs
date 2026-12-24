@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{SshRoot, is_under_local_root, local_path_to_host};
-use kangentic_git_core::error::{Cause, GitError, PlainError};
+use kangentic_git_core::error::{Cause, GitError};
 use kangentic_git_core::git_object_reader::{GitObjectRead, GitObjectReadOptions};
 use kangentic_git_core::remote_git::{
     RemoteAnswer, RemoteGitResolver, RemoteGitResult, RemoteGitRunner, RemoteGitUnavailableError,
@@ -286,8 +286,9 @@ impl RemoteGitRunner for HostGit {
     }
 }
 
-/// The git of a folder when the projects could not be read, so nobody knows which computer it is on. Each call
-/// fails with that error, as the original's lookup throws it. It never counts as a folder of this computer.
+/// The git of a folder when the projects could not be read, so nobody knows which computer it is on. The original
+/// throws from the lookup, and here each call fails. It fails as a host that could not be asked, because git's
+/// readers take any other error for a file that is not there.
 struct UnknownPlace(GitError);
 
 impl UnknownPlace {
@@ -342,10 +343,7 @@ impl HostGitLookup {
     pub fn resolver(self) -> RemoteGitResolver {
         Arc::new(move |directory| match self.runner_for(directory) {
             Ok(found) => found.map(|git| Arc::new(git) as Arc<dyn RemoteGitRunner>),
-            Err(error) => {
-                let error = PlainError::new(error.message()).into();
-                Some(Arc::new(UnknownPlace(error)))
-            }
+            Err(error) => Some(Arc::new(UnknownPlace(as_git_error(error)))),
         })
     }
 
