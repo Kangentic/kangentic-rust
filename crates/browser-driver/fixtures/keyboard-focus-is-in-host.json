@@ -1,5 +1,5 @@
 {
-  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts"],
+  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/cdp.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/guest-capture-hold.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts","src/main/browser/cpu-speed-limit.ts","src/main/pty/host/host-scheduling-gap.ts","src/main/pty/host/pty-host-request-errors.ts"],
   "cases": [
     {"input":[null],"output":false},
     {"input":[{"destroyed":true,"focused":[1],"mainFrame":1}],"output":false},

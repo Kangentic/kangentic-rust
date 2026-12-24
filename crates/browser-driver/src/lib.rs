@@ -6,16 +6,21 @@
 pub mod ambiguous_selector;
 pub mod capture_bounds;
 mod drive_tier;
+mod driver;
 mod error;
 mod js;
 pub mod key_combo;
 mod keyboard_focus;
 mod page;
 pub mod page_read;
+mod passkey;
+mod session;
 mod started;
+mod throttle;
 pub mod types;
 
 pub use drive_tier::{DriveTier, assert_may_act_on_page, run_with_drive_tier};
+pub use driver::PageDriver;
 pub use error::{DriverError, KeyboardFocusNotInGuestError, ObserveTierInputError};
 pub use keyboard_focus::{FocusedFrame, keyboard_focus_is_in_host};
 pub use page::{
@@ -23,4 +28,10 @@ pub use page::{
     HostGapMark, KeyReply, Machine, PROTOCOL_VERSION, Page, PageEvent, Reply, Subscription, Surface,
     WindowState,
 };
+pub use session::{
+    ConsoleEntry, ConsoleLevel, DeviceMetrics, DialogEntry, DialogResponse, DialogType, NetworkEntry,
+};
 pub use started::{Started, start};
+pub use throttle::{
+    NO_NETWORK_CONDITIONS, NetworkConditions, RequestHoldRule, ThrottleState, fetch_pattern_for_substring,
+};

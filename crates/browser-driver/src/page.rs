@@ -11,7 +11,8 @@
 //!
 //! - [`DevTools::send`] puts the command in line and returns. It never waits for the thread that owns the
 //!   page, and never calls a listener from inside the call,
-//! - commands go out in the order `send` was called, across sessions too,
+//! - commands go out in the order `send` was called, across sessions too, and one sent while the
+//!   protocol is not connected is refused,
 //! - a command goes out when `send` is called, whether or not anybody polls or keeps its [`Reply`],
 //! - `send` may be called from inside a listener,
 //! - the plain questions ([`Surface::is_destroyed`], [`Surface::window`], [`Page::zoom_factor`] and the
@@ -26,6 +27,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use serde_json::Value;
 
 use crate::error::{DriverError, KeyboardFocusNotInGuestError};
@@ -104,7 +106,8 @@ pub trait DevTools: Send + Sync {
     /// Sends one command. `session` is empty for the page's own session.
     fn send(&self, session: &str, method: &str, params: Option<Value>) -> Reply;
 
-    /// Connects, and hands every event to `listener` until the subscription is dropped.
+    /// Connects, and hands every event to `listener` until the subscription is dropped. The driver drops
+    /// the subscription of a connection that ended before it asks for the next one.
     ///
     /// # Errors
     /// When the page refuses the connection.
@@ -217,8 +220,8 @@ impl fmt::Debug for HostGapMark {
 
 /// What the driver asks of the computer and of the rest of the app.
 pub trait Machine: Send + Sync {
-    /// `Date.now()`: milliseconds since 1970, UTC.
-    fn now_ms(&self) -> i64;
+    /// `Date.now()`. It can jump when the computer's clock is set, so nothing here waits by it.
+    fn now(&self) -> Timestamp;
 
     /// `cpuSpeedLimitBucket()` in `cpu-speed-limit.ts`.
     fn cpu_speed_limit(&self) -> CpuSpeedLimit;

@@ -22,6 +22,9 @@ import { assertMayActOnPage, runWithDriveTier } from '../../../src/main/browser/
 import { chordKeyIdentity, parseKeyCombo } from '../../../src/main/browser/cdp/key-combo';
 import { keyboardFocusIsInHost, KeyboardFocusNotInGuestError } from '../../../src/main/browser/cdp/keyboard-focus';
 import { answeredBefore, answerOrNullBefore, pageReadDeadline } from '../../../src/main/browser/cdp/page-read';
+import { fetchPatternForSubstring } from '../../../src/main/browser/cdp/cdp';
+import { play, type Scenario } from './scenario';
+import * as session from './session-scenarios';
 
 const candidate = (over: Record<string, unknown>): Record<string, unknown> => ({
   index: 0,
@@ -245,6 +248,8 @@ async function actingUnder(tier: 'observe' | 'interact' | 'navigate' | 'eval' | 
   return tier ? runWithDriveTier(tier, body) : body();
 }
 
+const played = (scenarios: Scenario[]): object => ({ call: play, inputs: scenarios.map((scenario) => [scenario]) });
+
 export default {
   'parse-selector-candidates': { call: parseSelectorCandidates, inputs: candidateInputs },
   'ambiguous-selector-refusal': {
@@ -309,4 +314,11 @@ export default {
       ['eval', 'typeText'],
     ],
   },
+  'fetch-pattern': { call: fetchPatternForSubstring, inputs: [['api'], [''], ['*.js?v=\\'], ['a.b+c[d]'], ['é😀']] },
+  'session-attaching': played(session.attaching),
+  'session-events': played(session.pageEvents),
+  'session-throttling': played(session.throttling),
+  'session-frames': played(session.frames),
+  'session-passkeys': played(session.passkeys),
+  'session-viewports': played(session.viewports),
 };

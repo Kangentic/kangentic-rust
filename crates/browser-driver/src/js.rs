@@ -3,6 +3,9 @@
 //! Chromium refuses `1920.0` for a whole-number parameter, and an agent reads the JSON the tools
 //! answer with, so every number leaves here the way `JSON.stringify` writes it.
 
+use std::time::Duration;
+
+use jiff::Timestamp;
 use serde::Serializer;
 use serde_json::Value;
 
@@ -24,6 +27,16 @@ pub(crate) fn number(value: f64) -> Value {
 /// `#[serde(serialize_with)]` for a number an agent or Chromium reads.
 pub(crate) fn serialize<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
     serde::Serialize::serialize(&number(*value), serializer)
+}
+
+/// The same for a number that can be missing.
+pub(crate) fn serialize_option<S: Serializer>(value: &Option<f64>, serializer: S) -> Result<S::Ok, S::Error> {
+    serde::Serialize::serialize(&value.map(number), serializer)
+}
+
+/// `#[serde(serialize_with)]` for a moment, as `toISOString` writes it.
+pub(crate) fn serialize_moment<S: Serializer>(moment: &Timestamp, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&iso_text(*moment))
 }
 
 /// `Math.max`, which answers `NaN` when either side is one. `f64::max` ignores it.
@@ -83,6 +96,23 @@ pub(crate) fn trim(text: &str) -> &str {
     text.trim_matches(is_whitespace)
 }
 
+/// How long a timer waits. One of less than a millisecond, of more than 24 days, or of no number at all
+/// waits one millisecond. A part of a millisecond counts, and tokio waits it out whole as Node does.
+pub(crate) fn timeout(milliseconds: f64) -> Duration {
+    const LONGEST: f64 = 2_147_483_647.0;
+    let waits = if (1.0..=LONGEST).contains(&milliseconds) {
+        milliseconds
+    } else {
+        1.0
+    };
+    Duration::from_secs_f64(waits / 1000.0)
+}
+
+/// `date.toISOString()`.
+pub(crate) fn iso_text(moment: Timestamp) -> String {
+    format!("{moment:.3}")
+}
+
 /// `text.length`.
 pub(crate) fn length(text: &str) -> usize {
     text.encode_utf16().count()
@@ -116,6 +146,23 @@ mod tests {
         assert_eq!(clip("abc", 2), "ab");
         assert_eq!(clip("a\u{1F600}", 3), "a\u{1F600}");
         assert_eq!(clip("a\u{1F600}b", 2), "a\u{FFFD}");
+    }
+
+    /// Node's documented rule for `setTimeout`.
+    #[test]
+    fn a_delay_out_of_range_is_one_millisecond() {
+        for out_of_range in [0.0, -5.0, 0.9, f64::NAN, f64::INFINITY, 2_147_483_648.0] {
+            assert_eq!(timeout(out_of_range), Duration::from_millis(1), "{out_of_range}");
+        }
+        assert_eq!(timeout(2_147_483_647.0), Duration::from_millis(2_147_483_647));
+    }
+
+    /// Cut to the millisecond, never rounded up into the next one.
+    #[test]
+    fn a_moment_has_three_decimals() {
+        let moment: Timestamp = "2026-01-01T00:00:00.0609999Z".parse().unwrap();
+        assert_eq!(iso_text(moment), "2026-01-01T00:00:00.060Z");
+        assert_eq!(iso_text(Timestamp::UNIX_EPOCH), "1970-01-01T00:00:00.000Z");
     }
 
     proptest! {
