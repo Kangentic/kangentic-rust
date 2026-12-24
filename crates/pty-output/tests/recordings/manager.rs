@@ -7,6 +7,7 @@
 use std::collections::HashSet;
 use std::error::Error;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use kangentic_pty_output::buffer::grid::{Grid, GridLine, GridModes, MouseTracking, Screen, Style};
 use kangentic_pty_output::buffer::headless_frame::GridSize;
@@ -174,6 +175,9 @@ struct Listener {
     traces: Vec<OutputTrace>,
     without_consumer: HashSet<String>,
     drain_fails: bool,
+    /// What the flush probe says the time is, while it measures.
+    probe: Option<Instant>,
+    flush_timers: Vec<(String, i64, Instant)>,
 }
 
 impl Listener {
@@ -227,6 +231,15 @@ impl OutputListener for Listener {
     fn trace(&mut self, _: &str, event: OutputTrace) {
         self.traces.push(event);
     }
+
+    fn flush_probe(&self) -> Option<Instant> {
+        self.probe
+    }
+
+    fn flush_timer_ran(&mut self, session_id: &str, planned_ms: i64, armed_at: Instant) {
+        self.flush_timers
+            .push((session_id.to_owned(), planned_ms, armed_at));
+    }
 }
 
 type Manager = BufferManager<CountingGrid, Listener>;
@@ -262,6 +275,8 @@ impl Driver {
             traces: Vec::new(),
             without_consumer: HashSet::new(),
             drain_fails: false,
+            probe: None,
+            flush_timers: Vec::new(),
         };
         let new_grid = move |_: GridSize| CountingGrid::new(grid_log.clone());
         Self {
@@ -540,6 +555,30 @@ fn names_a_wait_that_never_began_and_what_a_replay_was_made_from() {
             SampleSource::AltScreen
         ]
     );
+}
+
+/// The recorder leaves the probe out as well. This is `scheduleFlush` as the original has it.
+#[test]
+fn tells_the_probe_of_each_flush_timer_that_was_set_while_it_measured() {
+    let mut driver = Driver::new();
+    driver.init("a", String::new(), 80, 30);
+    driver.manager.on_data("a", "not measured", driver.now);
+    let armed_at = Instant::now();
+    driver.manager.listener_mut().probe = Some(armed_at);
+    driver.pass(16);
+    assert_eq!(driver.manager.listener_mut().flush_timers, []);
+
+    driver.manager.on_data("a", "\x1b[?1049h", driver.now);
+    driver.pass(16);
+    driver.manager.note_input("a", driver.now);
+    driver.manager.on_data("a", "an answer to input", driver.now);
+    driver.pass(0);
+    driver.manager.on_data("a", "never sent", driver.now);
+    driver.manager.remove_session("a");
+    driver.manager.listener_mut().probe = None;
+    driver.pass(16);
+    let expected = [16, 0, 0].map(|planned_ms| ("a".to_owned(), planned_ms, armed_at));
+    assert_eq!(driver.manager.listener_mut().flush_timers, expected);
 }
 
 /// A recording cannot tell half an emoji from U+FFFD, so this looks at the batches themselves.
