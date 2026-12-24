@@ -55,13 +55,15 @@ module.exports = stand;
 `;
 
 const RUNNER = `
-const refuseGlobal = (name) => () => {
+// A plain function, because calling new on an arrow function throws before the refusal is noted.
+const refuseGlobal = (name) => function () {
   globalThis.portRecordRefused ??= name;
   throw new Error('port-record: the original used ' + name);
 };
 for (const method of ['log', 'info', 'warn', 'debug']) console[method] = (...values) => console.error(...values);
 globalThis.fetch = refuseGlobal('fetch()');
 globalThis.WebSocket = refuseGlobal('WebSocket');
+process.getBuiltinModule = refuseGlobal('process.getBuiltinModule()');
 for (const method of ['kill', 'exit', 'abort', 'chdir']) process[method] = refuseGlobal('process.' + method + '()');
 const units = (text) => Array.from({ length: text.length }, (_, index) => text.charCodeAt(index));
 const encode = (value) => {
