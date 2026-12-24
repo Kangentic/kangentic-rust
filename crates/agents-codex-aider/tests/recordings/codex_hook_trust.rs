@@ -15,7 +15,7 @@ use kangentic_shared_types::SpawnHookTrust;
 use serde_json::{Value, json};
 
 use crate::fake_disk::FakeDisk;
-use crate::outside::{AppServers, Host, detection_of, failed, host_gone, host_printed, programs};
+use crate::outside::{AppServers, Host, detection_of, failed, host_gone, host_printed, pretend_programs};
 use crate::{Computer, target_named};
 
 const CODEX: &str = "/bin/codex";
@@ -67,7 +67,7 @@ struct Checked {
 fn checked_on(platform: Platform, says: impl Fn(bool) -> Says + Send + Sync + 'static) -> Checked {
     let computer = Computer::with(FakeDisk::default(), platform);
     computer.disk.put(CODEX, "codex 1");
-    let (off_main, _) = programs(platform, |_| failed("not-started"));
+    let (off_main, _) = pretend_programs(platform, |_| failed("not-started"));
     // The reply does not know its server, so the newest one's arguments are the ones it answers for.
     let servers: Arc<Mutex<Option<AppServers>>> = Arc::default();
     let known = Arc::clone(&servers);

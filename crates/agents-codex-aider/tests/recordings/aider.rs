@@ -22,7 +22,7 @@ use kangentic_shared_types::{AgentCapabilities, StoredCliTarget, SubmissionConte
 use serde_json::{Map, Value, json};
 
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
-use crate::outside::{Runs, detection_of, failed, logged, printed, programs};
+use crate::outside::{Runs, detection_of, failed, logged, pretend_programs, printed};
 use crate::{Computer, each_case, target_named};
 
 const ID: &str = "3f1c2b7e-1d2a-4c55-9a7e-0b5e1c9d8f00";
@@ -36,7 +36,7 @@ fn aider_with(
     answer: impl Fn(&str) -> Result<ExecOutput, ExecError> + Send + Sync + 'static,
 ) -> (AiderAdapter, Runs) {
     let platform = computer.machine.platform;
-    let (off_main, runs) = programs(platform, answer);
+    let (off_main, runs) = pretend_programs(platform, answer);
     let detection = detection_of(computer, Arc::clone(&off_main));
     let cli_runs = CliRuns::new(
         off_main,

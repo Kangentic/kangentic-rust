@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::Computer;
 use crate::fake_disk::FakeDisk;
-use crate::outside::{AppServers, detection_of, failed, programs};
+use crate::outside::{AppServers, detection_of, failed, pretend_programs};
 
 const CODEX: &str = "/bin/codex";
 const SECOND: Duration = Duration::from_secs(1);
@@ -42,7 +42,7 @@ fn runs_on(
     reply: impl Fn(&str, &Value) -> Vec<Value> + Send + Sync + 'static,
 ) -> (Arc<CliRuns>, AppServers) {
     let platform = computer.machine.platform;
-    let (off_main, _) = programs(platform, |_| failed("not-started"));
+    let (off_main, _) = pretend_programs(platform, |_| failed("not-started"));
     let servers = AppServers::played_by(&off_main, reply);
     let targets = Arc::clone(&detection_of(computer, Arc::clone(&off_main)).targets);
     let runs = CliRuns::new(off_main, targets, Arc::clone(&computer.disk) as _, platform);

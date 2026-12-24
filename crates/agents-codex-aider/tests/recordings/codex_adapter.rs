@@ -31,8 +31,8 @@ use serde_json::{Value, json};
 use crate::codex_hook_trust::{listing_for, others_go_on, place_on};
 use crate::fake_disk::FakeDisk;
 use crate::outside::{
-    AppServerRun, AppServers, Host, Runs, detection_of, failed, host_gone, host_printed, logged, printed,
-    programs,
+    AppServerRun, AppServers, Host, Runs, detection_of, failed, host_gone, host_printed, logged,
+    pretend_programs, printed,
 };
 use crate::{Computer, each_case, target_named, target_with};
 
@@ -80,7 +80,7 @@ fn codex() -> Codex {
         trusts_hooks: true,
     }));
     let asked = Arc::clone(&says);
-    let (off_main, runs) = programs(Platform::Windows, move |line| {
+    let (off_main, runs) = pretend_programs(Platform::Windows, move |line| {
         let says = asked.lock().unwrap();
         if line.contains("--version") {
             return printed(says.version);
@@ -431,11 +431,12 @@ async fn identified(codex: &Codex, home: Option<&str>, ends: Ends) -> Result<boo
         }
     };
     let (identity, ()) = tokio::join!(accounts_on(codex).identify(CODEX, home), end);
-    match identity {
-        Ok(identity) => Ok(identity.signed_in),
-        Err(IdentifyError::NoAnswer(error)) => Err((error.run_failure.unwrap(), error.cause.is_some())),
-        Err(error) => panic!("{error}"),
-    }
+    identity
+        .map(|identity| identity.signed_in)
+        .map_err(|error| match error {
+            IdentifyError::NoAnswer(error) => (error.run_failure.unwrap(), error.cause.is_some()),
+            IdentifyError::Other(error) => unreachable!("{error}"),
+        })
 }
 
 /// `codex-account-login-status.test.ts`
@@ -583,7 +584,7 @@ async fn asks_nothing_of_a_codex_it_did_not_find_now() {
     assert_eq!((missing.asked(), missing.helps()), ((0, 0), 0));
 }
 
-/// The Codex of a distro is asked there. Its trust is asked for only when its version is known.
+/// The Codex of a distro is asked there.
 #[tokio::test(start_paused = true)]
 async fn asks_a_codex_in_a_distro_there() {
     let path = r"\\wsl.localhost\Ubuntu\home\dev\.local\bin\codex";
@@ -1085,6 +1086,73 @@ fn reads_the_rollout_the_id_names() {
         adapter.read_transcript_page(other, &request, None),
         TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::FileMissing)
     ));
+}
+
+/// `codex-adapter.test.ts`, "transcript stats - rollout found by session id".
+#[test]
+fn counts_what_the_rollout_the_id_names_holds() {
+    let codex = codex();
+    let line = |time: &str, kind: &str, payload: Value| {
+        let line =
+            json!({ "timestamp": format!("2026-10-20T{time}.000Z"), "type": kind, "payload": payload });
+        format!("{line}\n")
+    };
+    let call = |id: &str, name: &str, time: &str| {
+        let payload = json!({ "type": "function_call", "name": name, "arguments": "{}", "call_id": id });
+        line(time, "response_item", payload)
+    };
+    let result = |id: &str, text: String, time: &str| {
+        let payload = json!({ "type": "function_call_output", "call_id": id, "output": text });
+        line(time, "response_item", payload)
+    };
+    let used = json!({
+        "thread_id": ID, "session_id": ID, "response_id": "resp-1",
+        "usage": { "input_tokens": 900, "output_tokens": 9 },
+    });
+    let rollout = [
+        line("10:00:00", "session_meta", json!({ "id": ID })),
+        call("call-1", "exec_command", "10:00:10"),
+        result("call-1", "x".repeat(40), "10:00:11"),
+        call("call-2", "apply_patch", "10:20:00"),
+        call("call-3", "exec_command", "11:00:10"),
+        result("call-3", "y".repeat(8), "11:00:11"),
+        line("10:01:00", "token_usage_record", used),
+    ];
+    codex.computer.disk.put(
+        &format!(r"C:\Users\dev\.codex\sessions\2026\10\20\rollout-2026-10-20T10-00-00-{ID}.jsonl"),
+        rollout.concat(),
+    );
+    let adapter = &codex.adapter;
+    let all = CallWindow::default();
+    // From 10:00 to 10:30.
+    let half_hour = CallWindow {
+        since_ms: Some(1_792_490_400_000.0),
+        until_ms: Some(1_792_492_200_000.0),
+    };
+    let counts =
+        |window| serde_json::to_value(adapter.transcript_tool_counts(Some(ID), window, None)).unwrap();
+    let once =
+        |name: &str| json!({ "toolName": name, "callCount": 1, "totalDurationMs": 0, "interruptedCount": 0 });
+    assert_eq!(
+        counts(half_hour),
+        json!({ "toolCallCount": 2, "toolBreakdown": [once("apply_patch"), once("Bash")] })
+    );
+    assert_eq!(counts(all)["toolCallCount"], json!(3));
+    let usage = serde_json::to_value(adapter.transcript_usage(Some(ID), None)).unwrap();
+    assert_eq!(usage, json!({ "inputTokens": 900, "outputTokens": 9 }));
+    let tokens = |window| {
+        Value::from(
+            adapter
+                .transcript_tool_result_tokens(Some(ID), window, None)
+                .unwrap(),
+        )
+    };
+    assert_eq!(tokens(all), json!({ "Bash": 12 }));
+    let until = CallWindow {
+        since_ms: None,
+        ..half_hour
+    };
+    assert_eq!(tokens(until), json!({ "Bash": 10 }));
 }
 
 /// `answer-run-delivery.test.ts`: in the read-only sandbox, without the flag for approvals or a saved session.

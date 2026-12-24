@@ -62,8 +62,8 @@ impl Runs {
     }
 }
 
-/// Runs of programs that `answer` answers, from the program's name.
-pub fn programs(
+/// Runs of programs that `answer` answers, from the program and its arguments.
+pub fn pretend_programs(
     platform: Platform,
     answer: impl Fn(&str) -> Result<ExecOutput, ExecError> + Send + Sync + 'static,
 ) -> (Arc<OffMain>, Runs) {
@@ -72,7 +72,7 @@ pub fn programs(
     let asked = runs.clone();
     off_main.set_executor(Some(Arc::new(move |request, _budget| {
         let answer = match &request.command {
-            ExecCommand::File { file, .. } => answer(file),
+            ExecCommand::File { file, args } => answer(&format!("{file} {}", args.join(" "))),
             ExecCommand::Line(line) => answer(line),
         };
         asked.0.lock().unwrap().push(request);

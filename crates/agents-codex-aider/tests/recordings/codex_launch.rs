@@ -19,7 +19,9 @@ use kangentic_shared_types::SessionIdHookLoadPhase;
 use serde_json::{Value, json};
 
 use crate::fake_disk::FakeDisk;
-use crate::outside::{Host, detection_of, failed, host_gone, host_printed, logged, printed, programs};
+use crate::outside::{
+    Host, detection_of, failed, host_gone, host_printed, logged, pretend_programs, printed,
+};
 use crate::{Computer, each_case, target_named};
 
 const HELP: &str = include_str!("../../../../tests/fixtures/codex-help/codex-0.171.0-help.txt");
@@ -359,7 +361,7 @@ fn features_cache(
     + 'static,
 ) -> (CodexHelpFeaturesCache, crate::outside::Runs) {
     let platform = computer.machine.platform;
-    let (off_main, runs) = programs(platform, answer);
+    let (off_main, runs) = pretend_programs(platform, answer);
     let targets = Arc::clone(&detection_of(computer, Arc::clone(&off_main)).targets);
     (CodexHelpFeaturesCache::new(off_main, targets, platform), runs)
 }
@@ -465,7 +467,7 @@ fn rollout(models: &[&str]) -> String {
 }
 
 async fn discover(computer: &Computer, catalog: Option<CodexModelCatalog>, lists_model: bool) -> Value {
-    let (off_main, _) = programs(computer.machine.platform, |_| failed("not-started"));
+    let (off_main, _) = pretend_programs(computer.machine.platform, |_| failed("not-started"));
     let targets = Arc::clone(&detection_of(computer, off_main).targets);
     let read_catalog = |target: Option<CliTarget>| async move {
         assert!(target.is_none());
@@ -530,7 +532,7 @@ async fn reads_the_version_codex_prints() {
     ] {
         let computer = Computer::with(FakeDisk::default(), Platform::Linux);
         computer.disk.put("/opt/codex", "x");
-        let (off_main, _) = programs(Platform::Linux, move |_| printed(output));
+        let (off_main, _) = pretend_programs(Platform::Linux, move |_| printed(output));
         let detector = codex_detector(&computer.machine, detection_of(&computer, off_main));
         let found = detector.detect(Some("/opt/codex"), Default::default()).await;
         assert_eq!(found.version.as_deref(), version, "{output}");
