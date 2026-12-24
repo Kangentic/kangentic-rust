@@ -7,6 +7,7 @@ use std::time::Duration;
 use futures_executor::block_on;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::launch::ShimLaunchStrategy;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_analytics_push::analytics::caught::Caught;
@@ -16,7 +17,7 @@ use kangentic_git_core::worktree_head::{CommitSubject, CommitsSince};
 use kangentic_shared_types::{
     Number, SessionRecord, SessionUsage, SubmissionContext, SubmissionContextType, Swimlane, Task,
 };
-use kangentic_transitions::agent::{Agent, ResumePromptDelivery, SubmissionVerifier};
+use kangentic_transitions::agent::{Agent, Asked, ResumePromptDelivery, SubmissionVerifier};
 use kangentic_transitions::injection_plan::{
     EffortReports, InjectionPlanInput, PlanModeFacts, ReportedEffort, RestartInput, SourceEffortInput,
     prepare_injection_plan, resolve_reported_effort, resolve_restart_reason, resolve_source_effort,
@@ -64,6 +65,16 @@ struct TestAgent {
 impl Agent for TestAgent {
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         self.facts.delivery
+    }
+
+    fn locate_session_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a CliPlace>,
+        _: Option<&'a str>,
+    ) -> Asked<'a, Option<String>> {
+        unreachable!()
     }
 
     fn stated_permission_mode_wins_on_resume(&self) -> bool {
@@ -352,6 +363,16 @@ fn puts_a_message_on_the_command_line_or_types_it() {
     impl Agent for Typist {
         fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
             ResumePromptDelivery::CommandLine
+        }
+
+        fn locate_session_history_file<'a>(
+            &'a self,
+            _: &'a str,
+            _: &'a str,
+            _: Option<&'a CliPlace>,
+            _: Option<&'a str>,
+        ) -> Asked<'a, Option<String>> {
+            unreachable!()
         }
         fn types_fresh_prompt(&self) -> bool {
             self.0

@@ -5,10 +5,14 @@
 mod columns;
 #[path = "recordings/delivery.rs"]
 mod delivery;
+#[path = "recordings/disk.rs"]
+mod disk;
 #[path = "recordings/harness.rs"]
 mod harness;
 #[path = "recordings/prompts.rs"]
 mod prompts;
+#[path = "recordings/resumes.rs"]
+mod resumes;
 #[path = "recordings/starts.rs"]
 mod starts;
 

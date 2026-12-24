@@ -13,14 +13,18 @@ sources = [
     "src/main/transition-engine/column-capacity.ts",
     "src/main/transition-engine/column-strategy.ts",
     "src/main/transition-engine/early-agent.ts",
+    "src/main/transition-engine/expired-recap-sources.ts",
     "src/main/transition-engine/held-pause.ts",
     "src/main/transition-engine/injection-plan.ts",
     "src/main/transition-engine/owed-messages.ts",
     "src/main/transition-engine/owed-queued-prompt.ts",
     "src/main/transition-engine/paint-give-up.ts",
+    "src/main/transition-engine/resume-conversation-guard.ts",
+    "src/main/transition-engine/resume-id-reconcile.ts",
     "src/main/transition-engine/resume-prompt-delivery.ts",
     "src/main/transition-engine/return-recap.ts",
     "src/main/transition-engine/session-isolation.ts",
+    "src/main/transition-engine/session-lifecycle.ts",
     "src/main/transition-engine/session-paths.ts",
     "src/main/transition-engine/spawn-intent.ts",
     "src/main/transition-engine/spawn-preamble.ts",
@@ -34,6 +38,8 @@ open = [
     { name = "hasGuard", from = "src/main/automations/row-guards.ts" },
     { name = "hasGuardBesidesTaskLines", from = "src/main/automations/row-guards.ts" },
     { name = "rowMatchesTaskFilter", from = "src/main/automations/row-guards.ts" },
+    { name = "stopBackgroundSessionOnAccount", from = "src/main/accounts/account-background-stop.ts" },
+    { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "TerminalSubmit", from = "src/main/pty/terminal-submit.ts" },
     { name = "CommandVerifier", from = "src/main/pty/terminal-submit.ts" },
@@ -76,7 +82,7 @@ kangentic-shared-types = { path = "../shared-types" }
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util = "0.7"
 tracing.workspace = true
 

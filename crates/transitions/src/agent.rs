@@ -5,8 +5,12 @@
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
 use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_shared_types::{SubmissionContext, SubmissionContextType};
+use kangentic_shared_types::{
+    ConversationGoneRefusal, ResumeTranscriptFacts, SessionStartReport, SessionUsage, StoredCliTarget,
+    SubmissionContext, SubmissionContextType,
+};
 use serde::Deserialize;
 
 /// Whether the agent's conversation shows what was sent.
@@ -20,6 +24,56 @@ pub enum ResumePromptDelivery {
     Typed,
     /// The CLI cannot resume.
     NoResume,
+}
+
+/// What an adapter answers after asking the disk, a host or a CLI. It borrows what it was asked with.
+pub type Asked<'a, Answer> = LocalBoxFuture<'a, Result<Answer, Caught>>;
+
+/// A conversation that may have gone on in a background session.
+#[derive(Debug, Clone, Copy)]
+pub struct BackgroundMove<'a> {
+    pub cwd: &'a str,
+    pub from_agent_session_id: &'a str,
+    pub to_agent_session_id: &'a str,
+    pub cli_target: Option<&'a StoredCliTarget>,
+}
+
+/// `runtime.statusFile`: what the agent's hooks write into the files of a session.
+pub trait StatusFile {
+    /// `None` for a status that is torn or has no numbers yet.
+    fn parse_status(&self, status: &str) -> Option<SessionUsage>;
+
+    /// Whether [`parse_session_start`](Self::parse_session_start) is there.
+    fn reads_session_starts(&self) -> bool {
+        false
+    }
+
+    /// `parseSessionStart`
+    fn parse_session_start(&self, _hook_context: &str) -> Option<SessionStartReport> {
+        None
+    }
+
+    /// `confirmsBackgroundMove`: whether the conversation moved, and was not copied. `None` for an agent that
+    /// cannot tell.
+    fn confirms_background_move<'a>(&'a self, _moved: BackgroundMove<'a>) -> Option<Asked<'a, bool>> {
+        None
+    }
+}
+
+/// A conversation that nobody found where it was.
+#[derive(Debug, Clone, Copy)]
+pub struct GoneConversation<'a> {
+    pub agent_session_id: &'a str,
+    pub reported_paths: &'a [String],
+    pub cwd: &'a str,
+    pub place: Option<&'a CliPlace>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConversationProof {
+    Gone,
+    /// With the step that refused, when the agent names it.
+    NotProven(Option<ConversationGoneRefusal>),
 }
 
 pub trait Agent {
@@ -58,6 +112,68 @@ pub trait Agent {
 
     /// `getSubmissionVerifier`
     fn submission_verifier(&self, _kind: SubmissionContextType) -> Option<SubmissionVerifier> {
+        None
+    }
+
+    /// `runtime.statusFile`
+    fn status_file(&self) -> Option<&dyn StatusFile> {
+        None
+    }
+
+    /// Whether `stopBackgroundSession` is there.
+    fn stops_background_sessions(&self) -> bool {
+        false
+    }
+
+    /// `resolveResumableSessionId`: the conversation a resume of this one opens. `None` for an agent without it.
+    fn resolve_resumable_session_id<'a>(
+        &'a self,
+        _agent_session_id: &'a str,
+        _cwd: &'a str,
+        _place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, String>> {
+        None
+    }
+
+    /// `locateSessionHistoryFile`: the file of a conversation.
+    fn locate_session_history_file<'a>(
+        &'a self,
+        agent_session_id: &'a str,
+        cwd: &'a str,
+        place: Option<&'a CliPlace>,
+        reported_path: Option<&'a str>,
+    ) -> Asked<'a, Option<String>>;
+
+    /// `proveConversationGone`. `None` for an agent that cannot prove it.
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _conversation: GoneConversation<'a>,
+    ) -> Option<Asked<'a, ConversationProof>> {
+        None
+    }
+
+    /// `provesConversationGoneWithoutReportedPath`
+    fn proves_conversation_gone_without_reported_path(&self) -> bool {
+        false
+    }
+
+    /// `proveConversationGoneOnHost`. `None` for an agent that cannot prove it.
+    fn prove_conversation_gone_on_host<'a>(
+        &'a self,
+        _agent_session_id: &'a str,
+        _reported_host_paths: &'a [String],
+        _place: &'a SshCliPlace,
+    ) -> Option<Asked<'a, bool>> {
+        None
+    }
+
+    /// `describeResumeTranscript`. `None` for an agent without it.
+    fn describe_resume_transcript<'a>(
+        &'a self,
+        _transcript_path: &'a str,
+        _cwd: &'a str,
+        _place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, ResumeTranscriptFacts>> {
         None
     }
 }

@@ -1,6 +1,7 @@
 import { recordings as columnRecordings } from './recordings/columns';
 import { recordings as deliveryRecordings } from './recordings/delivery';
 import { recordings as promptRecordings } from './recordings/prompts';
+import { recordings as resumeRecordings } from './recordings/resumes';
 import { recordings as startRecordings } from './recordings/starts';
 
 export default {
@@ -8,4 +9,5 @@ export default {
   ...startRecordings,
   ...promptRecordings,
   ...deliveryRecordings,
+  ...resumeRecordings,
 };
