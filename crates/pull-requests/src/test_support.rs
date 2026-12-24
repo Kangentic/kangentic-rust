@@ -1,5 +1,6 @@
 //! What the tests here share: a git that is only a script. No program runs.
 
+pub(crate) mod board;
 pub(crate) mod play;
 
 use std::sync::{Arc, Mutex};
@@ -28,6 +29,8 @@ use kangentic_git_core::remote_git::{
 use kangentic_git_core::spawn_with_abort::ShellLaunch;
 use kangentic_git_core::{Git, GitParts};
 use tokio::sync::mpsc::{self, UnboundedSender};
+
+use crate::shared::remotes::GitRemote;
 
 /// What a line of git does.
 #[derive(Debug, Clone)]
@@ -194,6 +197,18 @@ impl RemoteGitRunner for ScriptedHost {
     }
 }
 
+/// Remotes as git lists them.
+fn remotes_of(urls: &[String]) -> Vec<GitRemote> {
+    let named = urls.iter().enumerate().map(|(index, url)| GitRemote {
+        name: match index {
+            0 => "origin".to_owned(),
+            index => format!("other{index}"),
+        },
+        url: url.clone(),
+    });
+    named.collect()
+}
+
 struct NoTelemetry;
 
 impl Telemetry for NoTelemetry {
@@ -206,7 +221,7 @@ impl Telemetry for NoTelemetry {
     }
 }
 
-struct NoReports;
+pub(crate) struct NoReports;
 
 impl ErrorReports for NoReports {
     fn report_handled_error(&self, _error: &Caught, _details: ReportDetails) -> bool {

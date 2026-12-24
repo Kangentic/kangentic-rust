@@ -9,7 +9,7 @@ use kangentic_git_core::Git;
 use super::{GitHubConnector, GitHubConnectorParts};
 use crate::test_support::play::{World, replay};
 
-async fn connector(world: Arc<World>, git: Git) -> GitHubConnector {
+pub(crate) async fn connector(world: Arc<World>, git: Git) -> GitHubConnector {
     let client = GitHubClient::new(GitHubParts {
         commands: world.clone(),
         http: world.clone(),

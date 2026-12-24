@@ -9,8 +9,16 @@ pub mod adapters;
 pub mod git_actions;
 pub mod identity;
 mod js_text;
+pub mod link_reset;
+pub mod linking;
+pub mod promoted;
 pub mod readiness_note;
+pub mod refresh;
+pub mod refresh_scheduler;
+pub mod registry;
+pub mod report;
 pub mod shared;
+mod task_patch;
 #[cfg(test)]
 mod test_support;
 

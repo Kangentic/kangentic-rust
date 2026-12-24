@@ -33,7 +33,7 @@ use tempfile::TempDir;
 use super::{Answer, ScriptedGit};
 use crate::shared::connector::{PrConnector, PrCreateInput, PrResolveOptions, ResolvedPr};
 use crate::shared::errors::PrError;
-use crate::shared::remotes::Remotes;
+use crate::shared::remotes::{GitRemote, Remotes};
 
 const START: i64 = 1_767_225_600_000;
 
@@ -120,7 +120,7 @@ impl World {
     }
 
     /// The path of the repository.
-    fn repository(&self) -> &str {
+    pub fn repository(&self) -> &str {
         self.folder.path().to_str().unwrap()
     }
 
@@ -159,7 +159,8 @@ impl World {
                     .unwrap()
             })
         });
-        assert!(self.save.set(save).is_ok());
+        // Only a connector's own recording saves one, and it has one service.
+        self.save.get_or_init(|| save);
         accounts
     }
 
@@ -199,8 +200,8 @@ impl World {
     }
 }
 impl Remotes for World {
-    fn read_remote_urls<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Vec<String>>> {
-        Box::pin(async { self.remotes.clone() })
+    fn read_remotes<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Vec<GitRemote>>> {
+        Box::pin(async { Some(super::remotes_of(self.remotes.as_ref()?)) })
     }
 }
 
@@ -399,9 +400,9 @@ impl DefectReports for World {
 }
 
 /// One step: what is called, and its arguments.
-struct Step {
-    method: String,
-    given: Vec<Value>,
+pub(crate) struct Step {
+    pub method: String,
+    pub given: Vec<Value>,
 }
 
 #[derive(Deserialize)]
@@ -412,7 +413,7 @@ struct Options {
 }
 
 impl Step {
-    fn given<T: for<'text> Deserialize<'text>>(&self, index: usize) -> T {
+    pub fn given<T: for<'text> Deserialize<'text>>(&self, index: usize) -> T {
         let value = self.given.get(index).cloned().unwrap_or_default();
         serde_json::from_value(value).unwrap()
     }
@@ -539,26 +540,44 @@ impl Step {
         }
     }
 
-    fn of(step: Value) -> Self {
+    pub fn of(step: Value) -> Self {
         let mut given: Vec<Value> = serde_json::from_value(step).unwrap();
         let method = given.remove(0).as_str().unwrap().to_owned();
         Self { method, given }
     }
 
-    /// `outcomeOf`
     async fn outcome(&self, connector: &dyn PrConnector, world: &World) -> Value {
-        match self.run(connector, world).await {
-            Ok(answer) => json!({ "answer": answer }),
-            Err(error) => json!({ "failure": failure_of(&error) }),
-        }
+        outcome_of(self.run(connector, world).await, failure_of)
     }
 }
 
-/// Plays every case of a recording. Each gets a world and a connector of its own, runs its steps one after the
-/// other, and has to ask and answer all that the original did.
+/// `outcomeOf`
+pub(crate) fn outcome_of<Failure>(answer: Result<Value, Failure>, told: impl Fn(&Failure) -> Value) -> Value {
+    match answer {
+        Ok(answer) => json!({ "answer": answer }),
+        Err(error) => json!({ "failure": told(&error) }),
+    }
+}
+
+/// Plays every case of a recording of one connector.
 pub(crate) async fn replay<Connector: PrConnector>(
     recording: &str,
     build: impl AsyncFn(Arc<World>, Git) -> Connector,
+) {
+    replay_with(
+        recording,
+        build,
+        async |connector: &Connector, step: &Step, world: &World| step.outcome(connector, world).await,
+    )
+    .await;
+}
+
+/// Plays every case of a recording. Each gets a world and a subject of its own, runs its steps one after the
+/// other, and has to ask and answer all that the original did.
+pub(crate) async fn replay_with<Subject>(
+    recording: &str,
+    build: impl AsyncFn(Arc<World>, Git) -> Subject,
+    run: impl AsyncFn(&Subject, &Step, &World) -> Value,
 ) {
     // A client that waits before it asks again does not wait here.
     tokio::time::pause();
@@ -572,7 +591,7 @@ pub(crate) async fn replay<Connector: PrConnector>(
         } else {
             ScriptedGit::local(script)
         };
-        let connector = build(Arc::clone(&world), git.git.clone()).await;
+        let subject = build(Arc::clone(&world), git.git.clone()).await;
         let mut told = Vec::new();
         for step in case.argument::<Vec<Value>>(1) {
             let step = Step::of(step);
@@ -580,7 +599,7 @@ pub(crate) async fn replay<Connector: PrConnector>(
                 world.now.fetch_add(step.given(0), Ordering::SeqCst);
                 continue;
             }
-            let outcome = step.outcome(&connector, &world).await;
+            let outcome = run(&subject, &step, &world).await;
             // Work that nobody waits for ends before the next step.
             tokio::time::sleep(Duration::from_secs(600)).await;
             let asked = std::mem::take(&mut *world.asked.lock().unwrap());
@@ -593,7 +612,7 @@ pub(crate) async fn replay<Connector: PrConnector>(
     }
 }
 /// The class and the text of a failure.
-fn failure_of(error: &PrError) -> Value {
+pub(crate) fn failure_of(error: &PrError) -> Value {
     let output = match error {
         PrError::CreateRefused { output } => Some(output),
         _ => None,

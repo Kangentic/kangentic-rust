@@ -11,6 +11,8 @@ const drive = driver(bitbucketPRConnector, () => {
   clearBitbucketRepositoriesSeen();
   resetRefusedBitbucketSignIns();
 }, { store, save: saveBitbucketCredential, forget: forgetCachedBitbucketCredentials, warm: warmBitbucketCredentialCache } as never);
+/** Forgets every sign-in and all it learned. */
+export const resetBitbucket = () => drive({ remotes: null, answers: [] }, []);
 
 const json = JSON.stringify;
 const ESC = '\u001b';

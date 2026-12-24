@@ -5,6 +5,6 @@ mod connector;
 mod readiness;
 pub mod remote;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use connector::{GitHubConnector, GitHubConnectorParts};

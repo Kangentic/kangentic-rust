@@ -13,6 +13,8 @@ const drive = driver(gitLabMRConnector, () => {
   clearGitLabSourceProjects();
   resetRefusedGitLabSignIns();
 }, { store, save: saveGitLabCredential, forget: forgetCachedGitLabCredentials, warm: warmGitLabCredentialCache } as never);
+/** Forgets every sign-in and all it learned. */
+export const resetGitLab = () => drive({ remotes: null, answers: [] }, []);
 
 const json = JSON.stringify;
 const ESC = '\u001b';

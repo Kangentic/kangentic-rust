@@ -8,7 +8,7 @@ use kangentic_git_core::Git;
 use super::{BitbucketConnector, BitbucketConnectorParts};
 use crate::test_support::play::{World, replay};
 
-async fn connector(world: Arc<World>, git: Git) -> BitbucketConnector {
+pub(crate) async fn connector(world: Arc<World>, git: Git) -> BitbucketConnector {
     BitbucketConnector::new(BitbucketConnectorParts {
         accounts: world
             .signed_in("bitbucket-credentials.json", BitbucketAccounts::new)

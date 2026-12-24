@@ -57,7 +57,7 @@ pub struct PrResolveOptions {
 }
 
 /// `PRCreateInput`
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PrCreateInput {
     /// The branch with the work.
     pub head: String,

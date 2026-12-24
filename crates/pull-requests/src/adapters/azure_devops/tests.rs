@@ -9,7 +9,7 @@ use kangentic_git_core::Git;
 use super::{AzureDevOpsConnector, AzureDevOpsConnectorParts};
 use crate::test_support::play::{World, replay};
 
-async fn connector(world: Arc<World>, _git: Git) -> AzureDevOpsConnector {
+pub(crate) async fn connector(world: Arc<World>, _git: Git) -> AzureDevOpsConnector {
     let client = AzureDevOpsClient::new(AzureParts {
         commands: world.clone(),
         http: world.clone(),

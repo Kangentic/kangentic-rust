@@ -10,7 +10,7 @@ use super::connector::strip_log_line;
 use super::{GitLabConnector, GitLabConnectorParts};
 use crate::test_support::play::{World, replay};
 
-async fn connector(world: Arc<World>, git: Git) -> GitLabConnector {
+pub(crate) async fn connector(world: Arc<World>, git: Git) -> GitLabConnector {
     GitLabConnector::new(GitLabConnectorParts {
         accounts: world
             .signed_in("gitlab-credentials.json", GitLabAccounts::new)

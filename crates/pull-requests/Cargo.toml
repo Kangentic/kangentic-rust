@@ -12,6 +12,7 @@ sources = [
     "src/main/git-actions/failure.ts",
     "src/main/git-actions/prompt-text.ts",
     "src/main/git-actions/run-git-captured.ts",
+    "src/main/git-actions/stage-files.ts",
     "src/main/pr/adapters/azure-devops/azure-devops-connector.ts",
     "src/main/pr/adapters/azure-devops/azure-remote.ts",
     "src/main/pr/adapters/bitbucket/bitbucket-connector.ts",
@@ -21,7 +22,14 @@ sources = [
     "src/main/pr/adapters/gitlab/gitlab-connector.ts",
     "src/main/pr/adapters/gitlab/gitlab-remote.ts",
     "src/main/pr/pr-identity.ts",
+    "src/main/pr/pr-link-reset.ts",
+    "src/main/pr/pr-linking.ts",
     "src/main/pr/pr-readiness-note.ts",
+    "src/main/pr/pr-refresh-scheduler.ts",
+    "src/main/pr/pr-refresh.ts",
+    "src/main/pr/pr-registry.ts",
+    "src/main/pr/pr-report.ts",
+    "src/main/pr/promoted-pull-request.ts",
     "src/main/pr/shared/ci-log-tail.ts",
     "src/main/pr/shared/pr-base-history.ts",
     "src/main/pr/shared/pr-connector.ts",
@@ -30,6 +38,14 @@ sources = [
     "src/main/pr/shared/pr-errors.ts",
     "src/main/pr/shared/refused-sign-ins.ts",
     "src/main/pr/shared/remote-url-path.ts",
+]
+partial = [
+    { path = "src/main/git-actions/action-target.ts", left = "readTargetWork, which calls the crate git-worktrees" },
+]
+open = [
+    { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
+    { name = "resolveProjectDefaultBaseBranch", from = "src/main/ipc/helpers/default-base-branch.ts" },
+    { name = "readRemotes", from = "src/main/git/git-remotes.ts" },
 ]
 
 [lints]
@@ -40,22 +56,30 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-boards-jira-gitlab-azure = { path = "../boards-jira-gitlab-azure" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
 async-trait = "0.1"
 base64.workspace = true
-kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
