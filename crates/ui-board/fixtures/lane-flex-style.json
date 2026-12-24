@@ -1,0 +1,17 @@
+{
+  "sources": ["src/renderer/components/board/activity-line.ts","src/renderer/components/board/activity-reason-text.ts","src/renderer/components/board/agent-wait.ts","src/renderer/components/board/context-menu-placement.ts","src/renderer/components/board/lane-widths.ts","src/renderer/components/board/resting-transform.ts","src/renderer/components/board/toolbar-collapse.ts","src/renderer/components/board/workflow-links-geometry.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":["shared","narrow"],"output":{"range":{"minPx":240,"maxPx":240},"style":{"flex":"1 0 240px","minWidth":"240px","maxWidth":"240px"}}},
+    {"input":["shared","default"],"output":{"range":{"minPx":288,"maxPx":288},"style":{"flex":"1 0 288px","minWidth":"288px","maxWidth":"288px"}}},
+    {"input":["shared","wide"],"output":{"range":{"minPx":384,"maxPx":384},"style":{"flex":"1 0 384px","minWidth":"384px","maxWidth":"384px"}}},
+    {"input":["shared","fill"],"output":{"range":{"minPx":200,"maxPx":null},"style":{"flex":"1 0 200px","minWidth":"200px"}}},
+    {"input":["shrunk","narrow"],"output":{"range":{"minPx":240,"maxPx":240},"style":{"flex":"0 0 auto","width":"var(--lane-shrunk-width, max-content)","maxWidth":"240px"}}},
+    {"input":["shrunk","default"],"output":{"range":{"minPx":288,"maxPx":288},"style":{"flex":"0 0 auto","width":"var(--lane-shrunk-width, max-content)","maxWidth":"288px"}}},
+    {"input":["shrunk","wide"],"output":{"range":{"minPx":384,"maxPx":384},"style":{"flex":"0 0 auto","width":"var(--lane-shrunk-width, max-content)","maxWidth":"384px"}}},
+    {"input":["shrunk","fill"],"output":{"range":{"minPx":200,"maxPx":null},"style":{"flex":"0 0 auto","width":"var(--lane-shrunk-width, max-content)","maxWidth":"384px"}}},
+    {"input":["collapsed","narrow"],"output":{"range":{"minPx":240,"maxPx":240},"style":{"flex":"0 0 40px","width":"40px"}}},
+    {"input":["collapsed","default"],"output":{"range":{"minPx":288,"maxPx":288},"style":{"flex":"0 0 40px","width":"40px"}}},
+    {"input":["collapsed","wide"],"output":{"range":{"minPx":384,"maxPx":384},"style":{"flex":"0 0 40px","width":"40px"}}},
+    {"input":["collapsed","fill"],"output":{"range":{"minPx":200,"maxPx":null},"style":{"flex":"0 0 40px","width":"40px"}}}
+  ]
+}

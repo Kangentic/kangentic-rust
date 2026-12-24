@@ -1,0 +1,10 @@
+{
+  "sources": ["src/renderer/components/board/activity-line.ts","src/renderer/components/board/activity-reason-text.ts","src/renderer/components/board/agent-wait.ts","src/renderer/components/board/context-menu-placement.ts","src/renderer/components/board/lane-widths.ts","src/renderer/components/board/resting-transform.ts","src/renderer/components/board/toolbar-collapse.ts","src/renderer/components/board/workflow-links-geometry.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[0],"output":{"data-collapse-step":"0","data-collapse-filters":{"$js":"undefined"},"data-collapse-switcher":{"$js":"undefined"},"data-collapse-primary":{"$js":"undefined"},"data-collapse-terminal":{"$js":"undefined"}}},
+    {"input":[1],"output":{"data-collapse-step":"1","data-collapse-filters":"","data-collapse-switcher":{"$js":"undefined"},"data-collapse-primary":{"$js":"undefined"},"data-collapse-terminal":{"$js":"undefined"}}},
+    {"input":[2],"output":{"data-collapse-step":"2","data-collapse-filters":"","data-collapse-switcher":"","data-collapse-primary":{"$js":"undefined"},"data-collapse-terminal":{"$js":"undefined"}}},
+    {"input":[3],"output":{"data-collapse-step":"3","data-collapse-filters":"","data-collapse-switcher":"","data-collapse-primary":"","data-collapse-terminal":{"$js":"undefined"}}},
+    {"input":[4],"output":{"data-collapse-step":"4","data-collapse-filters":"","data-collapse-switcher":"","data-collapse-primary":"","data-collapse-terminal":""}}
+  ]
+}

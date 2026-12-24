@@ -1,0 +1,6 @@
+{
+  "sources": ["src/renderer/components/board/activity-line.ts","src/renderer/components/board/activity-reason-text.ts","src/renderer/components/board/agent-wait.ts","src/renderer/components/board/context-menu-placement.ts","src/renderer/components/board/lane-widths.ts","src/renderer/components/board/resting-transform.ts","src/renderer/components/board/toolbar-collapse.ts","src/renderer/components/board/workflow-links-geometry.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[],"output":"translate3d(0px, 0px, 0) scaleX(1) scaleY(1)"}
+  ]
+}

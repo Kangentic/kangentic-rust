@@ -1,0 +1,15 @@
+{
+  "sources": ["src/renderer/components/board/activity-line.ts","src/renderer/components/board/activity-reason-text.ts","src/renderer/components/board/agent-wait.ts","src/renderer/components/board/context-menu-placement.ts","src/renderer/components/board/lane-widths.ts","src/renderer/components/board/resting-transform.ts","src/renderer/components/board/toolbar-collapse.ts","src/renderer/components/board/workflow-links-geometry.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[[700,560,480,400,380],1000,null],"output":0},
+    {"input":[[700,560,480,400,380],852,null],"output":0},
+    {"input":[[700,560,480,400,380],851.9,null],"output":1},
+    {"input":[[700,560,480,400,380],640,null],"output":2},
+    {"input":[[700,560,480,400,380],552,null],"output":3},
+    {"input":[[700,560,480,400,380],500,null],"output":4},
+    {"input":[[700,560,480,400,380],0,null],"output":4},
+    {"input":[[],500,null],"output":0},
+    {"input":[[700,560,480,400,380],700,0],"output":0},
+    {"input":[[0,0,0,0,0],100,null],"output":4}
+  ]
+}

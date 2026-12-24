@@ -1,0 +1,64 @@
+[package]
+name = "kangentic-ui-board"
+description = "The board: its columns, cards, menus, toolbar parts and the activity panel for developers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/board/activity-line.ts",
+    "src/renderer/components/board/activity-reason-text.ts",
+    "src/renderer/components/board/agent-wait.ts",
+    "src/renderer/components/board/context-menu-placement.ts",
+    "src/renderer/components/board/lane-widths.ts",
+    "src/renderer/components/board/resting-transform.ts",
+    "src/renderer/components/board/workflow-links-geometry.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+kangentic-core-link = { path = "../core-link" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "MouseEvent",
+    "Node",
+    "PointerEvent",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true

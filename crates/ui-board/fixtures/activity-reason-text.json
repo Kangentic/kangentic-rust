@@ -1,0 +1,25 @@
+{
+  "sources": ["src/renderer/components/board/activity-line.ts","src/renderer/components/board/activity-reason-text.ts","src/renderer/components/board/agent-wait.ts","src/renderer/components/board/context-menu-placement.ts","src/renderer/components/board/lane-widths.ts","src/renderer/components/board/resting-transform.ts","src/renderer/components/board/toolbar-collapse.ts","src/renderer/components/board/workflow-links-geometry.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[{"kind":"idle","since":1767355200000}],"output":"Idle for 0s"},
+    {"input":[{"kind":"idle","since":1767355158000}],"output":"Idle for 42s"},
+    {"input":[{"kind":"idle","since":1767355015000,"stopped":true}],"output":"Stopped"},
+    {"input":[{"kind":"idle","since":1767261600000,"stopped":false}],"output":"Idle for 26h 0m"},
+    {"input":[{"kind":"idle","since":1767354900000,"inOwnCall":true}],"output":"Idle for 5m 0s"},
+    {"input":[{"kind":"permission","since":1767355141000}],"output":"Waiting on you for 59s"},
+    {"input":[{"kind":"permission","since":1767354960000,"waitKind":"question"}],"output":"Asking you a question for 4m 0s"},
+    {"input":[{"kind":"permission","since":1767347580000,"waitKind":"approval"}],"output":"Waiting for your approval for 2h 7m"},
+    {"input":[{"kind":"permission","since":1767355205000,"waitKind":"approval"}],"output":"Waiting for your approval for 0s"},
+    {"input":[{"kind":"tool","pendingCount":1,"currentTool":"Bash"}],"output":"Running Bash"},
+    {"input":[{"kind":"tool","pendingCount":1,"currentTool":null}],"output":"1 tool in flight"},
+    {"input":[{"kind":"tool","pendingCount":1234,"currentTool":""}],"output":"1,234 tools in flight"},
+    {"input":[{"kind":"tool","pendingCount":2,"currentTool":"mcp__café__🙂"}],"output":"Running mcp__café__🙂"},
+    {"input":[{"kind":"subagent","depth":1}],"output":"1 subagent active"},
+    {"input":[{"kind":"subagent","depth":3}],"output":"3 subagents active"},
+    {"input":[{"kind":"background-shell","count":1,"ids":[]}],"output":"1 background shell"},
+    {"input":[{"kind":"background-shell","count":2,"ids":[]}],"output":"2 background shells"},
+    {"input":[{"kind":"background-shell","count":1,"ids":["bash_1"]}],"output":"1 background shell (bash_1)"},
+    {"input":[{"kind":"background-shell","count":3,"ids":["bash_1","bash_2"]}],"output":"3 background shells (bash_1, bash_2)"},
+    {"input":[{"kind":"turn-active"}],"output":"Thinking"}
+  ]
+}

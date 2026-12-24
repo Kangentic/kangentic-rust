@@ -1,0 +1,13 @@
+{
+  "sources": ["src/renderer/components/board/activity-line.ts","src/renderer/components/board/activity-reason-text.ts","src/renderer/components/board/agent-wait.ts","src/renderer/components/board/context-menu-placement.ts","src/renderer/components/board/lane-widths.ts","src/renderer/components/board/resting-transform.ts","src/renderer/components/board/toolbar-collapse.ts","src/renderer/components/board/workflow-links-geometry.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/activity-engine/activity-state.ts"],
+  "cases": [
+    {"input":[{"x":100,"y":100},{"width":200,"height":300},{"width":1200,"height":800}],"output":{"left":100,"top":100,"maxHeight":{"$js":"undefined"}}},
+    {"input":[{"x":1190,"y":100},{"width":200,"height":300},{"width":1200,"height":800}],"output":{"left":992,"top":100,"maxHeight":{"$js":"undefined"}}},
+    {"input":[{"x":100,"y":790},{"width":200,"height":300},{"width":1200,"height":800}],"output":{"left":100,"top":492,"maxHeight":{"$js":"undefined"}}},
+    {"input":[{"x":100,"y":400},{"width":200,"height":900},{"width":1200,"height":800}],"output":{"left":100,"top":8,"maxHeight":784}},
+    {"input":[{"x":-20,"y":-20},{"width":200,"height":300},{"width":1200,"height":800}],"output":{"left":8,"top":8,"maxHeight":{"$js":"undefined"}}},
+    {"input":[{"x":500,"y":500},{"width":2000,"height":784},{"width":1200,"height":800}],"output":{"left":8,"top":8,"maxHeight":{"$js":"undefined"}}},
+    {"input":[{"x":500,"y":500},{"width":200,"height":785},{"width":1200,"height":800}],"output":{"left":500,"top":8,"maxHeight":784}},
+    {"input":[{"x":5,"y":5},{"width":300,"height":300},{"width":100,"height":100}],"output":{"left":8,"top":8,"maxHeight":84}}
+  ]
+}
