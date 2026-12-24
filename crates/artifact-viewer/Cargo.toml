@@ -18,9 +18,11 @@ sources = [
     "src/preload/guest-preload.ts",
     "src/preload/local-fonts.ts",
     "src/preload/passkey-conditional-shim.ts",
+    "src/preload/preload.ts",
     "src/preload/pty-port-client.ts",
     "src/preload/push-callback-guard.ts",
 ]
+open = [{ name = "installDevtoolsPreloadHooks", from = "src/devtools/preload/install-globals.ts" }]
 
 [lints]
 workspace = true
@@ -36,6 +38,7 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
+base64.workspace = true
 # One ask for the fonts, shared by all who ask at once.
 # By the Rust project, with 405 million downloads in 90 days as of December 2026.
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
@@ -62,6 +65,7 @@ features = [
     "Document",
     "DomRect",
     "Element",
+    "ErrorEvent",
     "Event",
     "EventTarget",
     "FocusOptions",
@@ -79,6 +83,7 @@ features = [
     "Node",
     "Performance",
     "PointerEvent",
+    "PromiseRejectionEvent",
     "RequestCache",
     "RequestInit",
     "ResizeObserver",
@@ -98,5 +103,4 @@ kangentic-port-fixtures.workspace = true
 # Writes the script a browser starts WebAssembly with, in examples/build-page.rs. It has to be the version
 # of wasm-bindgen above.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-base64.workspace = true
 wasm-bindgen-cli-support = "0.2.130"

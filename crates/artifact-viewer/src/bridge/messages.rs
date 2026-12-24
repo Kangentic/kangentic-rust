@@ -1,0 +1,432 @@
+//! What a screen can ask the app for, and what the app tells a window by itself.
+//!
+//! The original's `window.electronAPI`, one type for each method: `tasks.move` is [`tasks::Move`], and its
+//! `tasks.onAutoMoved` is [`tasks::OnAutoMoved`]. A field has the name of the parameter it was.
+//!
+//! - A parameter that may be missing or `null` is one `Option`, because no handler tells the two apart.
+//! - A pop-out's kind and its params are one [`PopOutDescriptor`](kangentic_shared_types::PopOutDescriptor).
+//!
+//! These have no message:
+//!
+//! - `sessions.write`, `ackData` and `onData` go through the [`pty_port`](super::pty_port), and
+//!   `font.getAvailable` through [`local_fonts`](super::local_fonts).
+//! - `popOut.getDescriptor` and `warmKind`, `language.getBootLocale`, `analytics.errorReportingEnabled`, and
+//!   `dev.isEphemeralPreview` and `previewTaskTitle` are facts a window starts with
+//!   ([`window_start`](super::window_start)).
+//! - `platform`, `arch` and `webUtils.getPathForFile` belong to whoever opens the window.
+
+use kangentic_core_link::Request;
+use kangentic_shared_types::Number;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+mod table;
+
+pub use table::*;
+
+/// How a window makes a call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallKind {
+    /// It waits for the answer.
+    Invoke,
+    /// It goes on. There is no answer and no failure to hear of.
+    Send,
+    /// It stands still until the app has it, because it is closing.
+    SendSync,
+}
+
+/// Something a screen asks the app for. Its name on the wire is `Request::NAME`.
+pub trait Call: Request {
+    /// The original's method: `tasks.move`.
+    const METHOD: &'static str;
+    const KIND: CallKind;
+}
+
+/// Something the app tells a window by itself.
+pub trait Push: Serialize + DeserializeOwned + Send + 'static {
+    /// The original's method, which a listener that fails is reported by: `tasks.onAutoMoved`.
+    const METHOD: &'static str;
+    const CHANNEL: &'static str;
+}
+
+impl browser::OnAgentInput {
+    /// What the window answers once the listener has run, even when it failed: the pane has the focus.
+    #[must_use]
+    pub fn armed(&self) -> Option<own::AgentInputArmed> {
+        let web_contents_id: Number = self.web_contents_id;
+        self.active.then_some(own::AgentInputArmed { web_contents_id })
+    }
+}
+
+macro_rules! messages {
+    ($(
+        $(#[doc = $about:literal])*
+        $(#[cfg($condition:meta)])?
+        pub mod $module:ident ($api:literal) {
+            $(calls { $(
+                $(#[doc = $call_doc:literal])*
+                $kind:ident $call:ident $call_method:literal = $call_channel:ident
+                    { $($call_field:ident: $call_type:ty),* $(,)? } -> $answer:ty;
+            )* })?
+            $(pushes { $(
+                $(#[doc = $push_doc:literal])*
+                $push:ident $push_method:literal = $push_channel:ident
+                    { $($push_field:ident: $push_type:ty),* $(,)? };
+            )* })?
+        }
+    )*) => {
+        $(
+            $(#[doc = $about])*
+            #[doc = concat!("`", $api, "`")]
+            $(#[cfg($condition)])?
+            pub mod $module {
+                use super::*;
+
+                $($(
+                    #[doc = concat!("`", $api, ".", $call_method, "`")]
+                    $(#[doc = $call_doc])*
+                    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+                    #[serde(rename_all = "camelCase")]
+                    pub struct $call { $(pub $call_field: $call_type),* }
+
+                    impl kangentic_core_link::Request for $call {
+                        const NAME: &'static str = ipc::$call_channel;
+                        type Answer = $answer;
+                    }
+
+                    impl $crate::bridge::messages::Call for $call {
+                        const METHOD: &'static str = concat!($api, ".", $call_method);
+                        const KIND: $crate::bridge::messages::CallKind =
+                            $crate::bridge::messages::CallKind::$kind;
+                    }
+                )*)?
+
+                $($(
+                    #[doc = concat!("`", $api, ".", $push_method, "`")]
+                    $(#[doc = $push_doc])*
+                    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+                    #[serde(rename_all = "camelCase")]
+                    pub struct $push { $(pub $push_field: $push_type),* }
+
+                    impl $crate::bridge::messages::Push for $push {
+                        const METHOD: &'static str = concat!($api, ".", $push_method);
+                        const CHANNEL: &'static str = ipc::$push_channel;
+                    }
+                )*)?
+            }
+        )*
+
+        /// Every message as it is written above, for the comparison with the original.
+        #[cfg(test)]
+        pub(super) fn written() -> Vec<super::tests::Written> {
+            use kangentic_core_link::Request;
+            use super::{Call, Push};
+
+            let mut written = Vec::new();
+            $($(#[cfg($condition)])? {
+                $($(written.push(super::tests::Written {
+                    method: <$module::$call as Call>::METHOD,
+                    kind: Some(<$module::$call as Call>::KIND),
+                    channel: <$module::$call as Request>::NAME,
+                    takes: &[$((stringify!($call_field), stringify!($call_type))),*],
+                    gives: Some(stringify!($answer)),
+                });)*)?
+                $($(written.push(super::tests::Written {
+                    method: <$module::$push as Push>::METHOD,
+                    kind: None,
+                    channel: <$module::$push as Push>::CHANNEL,
+                    takes: &[$((stringify!($push_field), stringify!($push_type))),*],
+                    gives: None,
+                });)*)?
+            })*
+            written
+        }
+    };
+}
+use messages;
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use kangentic_port_fixtures::load;
+    use serde::Deserialize;
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    /// One message as the table writes it. A field is its name and its type.
+    pub(in crate::bridge) struct Written {
+        pub method: &'static str,
+        pub kind: Option<CallKind>,
+        pub channel: &'static str,
+        pub takes: &'static [(&'static str, &'static str)],
+        pub gives: Option<&'static str>,
+    }
+
+    fn written() -> HashMap<&'static str, Written> {
+        let all = table::written();
+        let count = all.len();
+        let by_method: HashMap<_, _> = all.into_iter().map(|one| (one.method, one)).collect();
+        assert_eq!(by_method.len(), count, "a method is written twice");
+        by_method
+    }
+
+    /// What a recording holds for each method. `dev` is not in a release build.
+    fn recorded(name: &str) -> Vec<(String, Value)> {
+        #[derive(Deserialize)]
+        struct Recording {
+            cases: Vec<Recorded>,
+        }
+        #[derive(Deserialize)]
+        struct Recorded {
+            input: (String,),
+            output: Value,
+        }
+
+        let file = format!("{}/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        let recording: Recording = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let cases = recording
+            .cases
+            .into_iter()
+            .map(|case| (case.input.0, case.output));
+        cases
+            .filter(|(method, _)| cfg!(debug_assertions) || !method.starts_with("dev."))
+            .collect()
+    }
+
+    fn camel(field: &str) -> String {
+        let mut words = field.trim_start_matches("r#").split('_');
+        let first = words.next().unwrap_or_default().to_owned();
+        words.fold(first, |name, word| {
+            let (initial, rest) = word.split_at(1);
+            name + &initial.to_uppercase() + rest
+        })
+    }
+
+    #[test]
+    fn has_a_message_for_everything_the_preload_sends_and_hears() {
+        let mut left = written();
+        left.retain(|method, _| !method.starts_with("own."));
+        for (method, output) in recorded("preload-calls") {
+            let one = left
+                .remove(method.as_str())
+                .unwrap_or_else(|| panic!("no {method}"));
+            assert_eq!(one.channel, output["channel"], "{method}");
+            assert_eq!(
+                format!("{:?}", one.kind.unwrap()),
+                output["kind"].as_str().unwrap(),
+                "{method}"
+            );
+            // Where the original turns a missing value into `null`, both are `None` here.
+            let bare = output["bare"].as_array().unwrap();
+            for (given, (field, written)) in bare.iter().zip(one.takes) {
+                assert!(
+                    !given.is_null() || written.starts_with("Option"),
+                    "{method} {field}"
+                );
+            }
+        }
+        for (method, output) in recorded("preload-pushes") {
+            let one = left
+                .remove(method.as_str())
+                .unwrap_or_else(|| panic!("no {method}"));
+            assert_eq!(one.kind, None, "{method}");
+            assert_eq!(one.channel, output["channel"], "{method}");
+        }
+        assert_eq!(left.into_keys().collect::<Vec<_>>(), Vec::<&str>::new());
+    }
+
+    /// A recorded type in Rust, or `None` for one that is written out in place, which has a name here.
+    fn rust_type(recorded: &Value) -> Option<String> {
+        if let Some(name) = recorded.as_str() {
+            return Some(
+                match name {
+                    "string" => "String",
+                    "number" => "Number",
+                    "boolean" => "bool",
+                    "void" => "()",
+                    "unknown" => "Value",
+                    "Uint8Array" | "ArrayBuffer" => "Bytes",
+                    named => named,
+                }
+                .to_owned(),
+            );
+        }
+        if let Some(item) = recorded.get("list") {
+            return Some(format!("Vec<{}>", rust_type(item)?));
+        }
+        if let Some(value) = recorded.get("maybe") {
+            return Some(format!("Option<{}>", rust_type(value)?));
+        }
+        if let Some(parts) = recorded.get("map") {
+            return Some(format!(
+                "IndexMap<{},{}>",
+                rust_type(&parts[0])?,
+                rust_type(&parts[1])?
+            ));
+        }
+        (recorded["inline"] == "DeepPartial<AppConfig>").then(|| "ConfigPatch".to_owned())
+    }
+
+    #[test]
+    fn takes_and_gives_what_the_original_declares() {
+        #[derive(Deserialize)]
+        struct Parameter {
+            name: String,
+            optional: bool,
+            r#type: Value,
+        }
+
+        /// Where the type here says more than the original's.
+        const DIFFERENT: [(&str, &str, &str); 3] = [
+            // What a person types into a sign-in, which nothing may print.
+            ("accounts.loginInput", "data", "Secret"),
+            // A key of a JSON object is text, and this one is always a whole number.
+            ("backlog.remapPriorities", "mapping", "IndexMap<i64,Number>"),
+            // The preload fills in `manual`.
+            ("updater.checkForUpdate", "reason", "UpdaterCheckForUpdateReason"),
+        ];
+
+        let written = written();
+        let mut compared = 0;
+        let mut named_here = 0;
+        for (method, output) in recorded("preload-signatures") {
+            let Some(one) = written.get(method.as_str()) else {
+                continue;
+            };
+            let mut takes: Vec<Parameter> = serde_json::from_value(output["takes"].clone()).unwrap();
+            if method.starts_with("popOut.") && takes.get(1).is_some_and(|second| second.name == "params") {
+                takes.remove(0);
+                takes[0] = Parameter {
+                    name: "descriptor".to_owned(),
+                    optional: false,
+                    r#type: json!("PopOutDescriptor"),
+                };
+            }
+            if method == "sessions.getScrollback" {
+                // The preload adds the number and unwraps the answer.
+                assert_eq!(one.takes, [("session_id", "String"), ("request_id", "u32")]);
+                assert_eq!(one.gives, Some("ScrollbackReply"));
+                continue;
+            }
+            let names: Vec<_> = one.takes.iter().map(|(name, _)| camel(name)).collect();
+            assert_eq!(
+                names,
+                takes.iter().map(|one| one.name.clone()).collect::<Vec<_>>(),
+                "{method}"
+            );
+            for (parameter, (_, written)) in takes.iter().zip(one.takes) {
+                let written = written.replace(char::is_whitespace, "");
+                let different = DIFFERENT
+                    .iter()
+                    .find(|(of, name, _)| *of == method && *name == parameter.name);
+                if let Some((_, _, expected)) = different {
+                    assert_eq!(written, *expected, "{method} {}", parameter.name);
+                    continue;
+                }
+                match rust_type(&parameter.r#type) {
+                    Some(named) if parameter.optional && !named.starts_with("Option<") => {
+                        assert_eq!(written, format!("Option<{named}>"), "{method} {}", parameter.name);
+                        compared += 1;
+                    }
+                    Some(named) => {
+                        assert_eq!(written, named, "{method} {}", parameter.name);
+                        compared += 1;
+                    }
+                    None => {
+                        assert_eq!(parameter.optional, written.starts_with("Option<"), "{method}");
+                        named_here += 1;
+                    }
+                }
+            }
+            if one.kind.is_some_and(|kind| kind != CallKind::Invoke) {
+                assert_eq!(
+                    (one.gives, &output["gives"]),
+                    (Some("()"), &json!("void")),
+                    "{method}"
+                );
+            } else if let Some(gives) = one.gives {
+                match rust_type(&output["gives"]) {
+                    Some(named) => {
+                        assert_eq!(gives.replace(char::is_whitespace, ""), named, "{method}");
+                        compared += 1;
+                    }
+                    None => named_here += 1,
+                }
+            }
+        }
+        // So that a change in the recording's shape cannot turn this into a test of nothing.
+        assert!(
+            compared > 900 && named_here < 40,
+            "{compared} compared, {named_here} named here"
+        );
+    }
+
+    #[test]
+    fn names_what_has_no_message() {
+        let without: Vec<_> = recorded("preload-without-message")
+            .into_iter()
+            .map(|(method, _)| method)
+            .collect();
+        let mut expected = vec![
+            "sessions.write",
+            "sessions.onData",
+            "sessions.ackData",
+            "font.getAvailable",
+            "popOut.getDescriptor",
+            "popOut.warmKind",
+            "analytics.errorReportingEnabled",
+            "language.getBootLocale",
+            "platform",
+            "arch",
+            "webUtils.getPathForFile",
+        ];
+        if cfg!(debug_assertions) {
+            expected.extend(["dev.isEphemeralPreview", "dev.previewTaskTitle"]);
+        }
+        assert_eq!(without, expected);
+    }
+
+    #[test]
+    fn answers_an_agents_input_only_when_it_starts() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "preload-agent-input") {
+            let pushed = browser::OnAgentInput {
+                web_contents_id: case.argument(0),
+                active: case.argument(1),
+                reason: case.argument(2),
+            };
+            let sent: Vec<_> = pushed
+                .armed()
+                .into_iter()
+                .map(|armed| {
+                    json!({
+                        "kind": format!("{:?}", own::AgentInputArmed::KIND),
+                        "channel": own::AgentInputArmed::NAME,
+                        "given": [armed.web_contents_id],
+                    })
+                })
+                .collect();
+            case.assert_returns(&json!({
+                "heard": [pushed.web_contents_id, pushed.active, pushed.reason],
+                "sent": sent,
+            }));
+        }
+    }
+
+    #[test]
+    fn is_json_with_the_originals_names() {
+        let moved = tasks::OnAutoMoved {
+            task_id: "task-1".to_owned(),
+            target_swimlane_id: "lane-2".to_owned(),
+            task_title: "Title".to_owned(),
+            project_id: None,
+        };
+        let text = serde_json::to_string(&moved).unwrap();
+        assert_eq!(
+            text,
+            r#"{"taskId":"task-1","targetSwimlaneId":"lane-2","taskTitle":"Title","projectId":null}"#
+        );
+        assert_eq!(serde_json::from_str::<tasks::OnAutoMoved>(&text).unwrap(), moved);
+    }
+}

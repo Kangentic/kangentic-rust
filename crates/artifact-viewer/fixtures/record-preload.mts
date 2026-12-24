@@ -1,12 +1,14 @@
 // Records what `src/preload/preload.ts` sends and hears. Run it from the repository's root:
 //
-//   node crates/artifact-viewer/fixtures/record-preload.mts
+//   node crates/artifact-viewer/fixtures/record-preload.mts           writes the recordings
+//   node crates/artifact-viewer/fixtures/record-preload.mts --check   fails when one is out of date
 //
 // scripts/port-record.mjs refuses anything that uses `electron`, and this file is nothing else. So it
 // runs here, whole and unchanged, with an `ipcRenderer` that writes down each call and sends nothing.
 import fs from 'node:fs';
 import path from 'node:path';
 import esbuild from 'esbuild';
+import ts from 'typescript';
 
 type AnyFunction = (...values: unknown[]) => unknown;
 type Case = { input: unknown[]; output: unknown };
@@ -260,6 +262,54 @@ const bareWindow = start({ versions: {}, href: '' });
 bareWindow.windowListeners.get('unhandledrejection')?.({ reason: 'no versions' });
 const bareWindowCase: Case[] = [{ input: [describe('no versions')], output: record(bareWindow.sent) }];
 
+// What each method takes and gives, as `ElectronAPI` in types.ts declares it. For a push it is what its
+// callback takes.
+const signatures: Case[] = [];
+const typesFile = 'src/shared/types.ts';
+const types = ts.createSourceFile(typesFile, fs.readFileSync(path.join(root, typesFile), 'utf8'), ts.ScriptTarget.Latest, true);
+/** A name, or `{ list }`, `{ maybe }`, `{ map }`, or `{ inline }` for a type written out in place. */
+function shape(type: ts.TypeNode): unknown {
+  if (ts.isParenthesizedTypeNode(type) || ts.isTypeOperatorNode(type)) return shape(type.type);
+  if (ts.isArrayTypeNode(type)) return { list: shape(type.elementType) };
+  if (ts.isUnionTypeNode(type)) {
+    const rest = type.types.filter((part) => !['null', 'undefined'].includes(part.getText()));
+    if (rest.length === 1) return { maybe: shape(rest[0]) };
+  }
+  if (ts.isTypeReferenceNode(type) && type.typeArguments) {
+    const name = type.typeName.getText();
+    if (name === 'Promise') return shape(type.typeArguments[0]);
+    if (name === 'Record') return { map: type.typeArguments.map(shape) };
+  }
+  const text = type.getText().replace(/\s+/g, ' ');
+  return /^\w+$/.test(text) ? text : { inline: text };
+}
+const takes = (parameters: readonly ts.ParameterDeclaration[]) => parameters.map((parameter) => {
+  if (!parameter.type) throw new Error(`${parameter.getText()} has no type`);
+  return { name: parameter.name.getText(), optional: Boolean(parameter.questionToken), type: shape(parameter.type) };
+});
+function declare(members: readonly ts.TypeElement[], prefix: string) {
+  for (const member of members) {
+    const method = `${prefix}${member.name?.getText()}`;
+    let type = ts.isPropertySignature(member) ? member.type : undefined;
+    if (type && ts.isParenthesizedTypeNode(type)) type = type.type;
+    if (type && ts.isTypeLiteralNode(type)) { declare(type.members, `${method}.`); continue; }
+    const signature = type && ts.isFunctionTypeNode(type) ? type : ts.isMethodSignature(member) ? member : null;
+    if (!signature?.type) continue;
+    let callback = /(^|\.)on[A-Z]/.test(method) ? signature.parameters[0].type : undefined;
+    if (callback && ts.isParenthesizedTypeNode(callback)) callback = callback.type;
+    signatures.push({
+      input: [method],
+      output: callback && ts.isFunctionTypeNode(callback)
+        ? { takes: takes(callback.parameters), gives: null }
+        : { takes: takes(signature.parameters), gives: shape(signature.type) },
+    });
+  }
+}
+ts.forEachChild(types, (node) => {
+  if (ts.isInterfaceDeclaration(node) && node.name.text === 'ElectronAPI') declare(node.members, '');
+});
+
+const check = process.argv.includes('--check');
 for (const [name, cases] of Object.entries({
   'preload-calls': calls,
   'preload-pushes': pushes,
@@ -270,8 +320,13 @@ for (const [name, cases] of Object.entries({
   'preload-crash-records': crashRecords,
   'preload-crash-record-bare': bareWindowCase,
   'preload-start-order': [{ input: [], output: start().steps }],
+  'preload-signatures': signatures,
 })) {
   const lines = cases.map((one) => `    ${JSON.stringify(plain(one))}`).join(',\n');
-  fs.writeFileSync(path.join(fixtures, `${name}.json`), `{\n  "sources": ${JSON.stringify(sources)},\n  "cases": [\n${lines}\n  ]\n}\n`);
+  const from = name === 'preload-signatures' ? [typesFile] : sources;
+  const recording = `{\n  "sources": ${JSON.stringify(from)},\n  "cases": [\n${lines}\n  ]\n}\n`;
+  const written = path.join(fixtures, `${name}.json`);
+  if (!check) fs.writeFileSync(written, recording);
+  else if (fs.readFileSync(written, 'utf8').replaceAll('\r\n', '\n') !== recording) throw new Error(`${name} is out of date`);
   console.log(`${name}: ${cases.length} cases`);
 }
