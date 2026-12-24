@@ -306,7 +306,8 @@ pub fn object() -> ObjectSchema {
     }))
 }
 
-/// `z.record(key, value)`. The key is a text, or a [`one_of`] whose every key is then required.
+/// `z.record(key, value)`. The key is a text or a [`one_of`]. Every key of a `one_of` has to be there, unless
+/// `value` may be left out.
 #[must_use]
 pub fn record(key: impl Into<Schema>, value: impl Into<Schema>) -> Schema {
     Schema::new(Kind::Record {

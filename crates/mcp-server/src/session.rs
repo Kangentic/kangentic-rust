@@ -336,4 +336,25 @@ mod tests {
             waiting.abort();
         }
     }
+
+    /// The clock is paused, so the first call ends only once the second one's result has gone everywhere.
+    #[tokio::test(start_paused = true)]
+    async fn the_result_of_a_call_taken_back_is_never_the_answer() {
+        let tool = Definition::new("look").run(|call| async move {
+            if call.cancelled.is_cancelled() {
+                return Ok(ToolResult::text("taken back"));
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            Ok(ToolResult::text("kept"))
+        });
+        let mut tools = Tools::default();
+        tools.add(tool).unwrap();
+        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "look" } });
+        // Of two requests with one id, the last is the one taken back.
+        let cancel =
+            json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 } });
+        let messages = [&call, &call, &cancel].map(|message| read(message).unwrap());
+        let answer = answer(Arc::new(tools), messages.into()).await;
+        assert_eq!(answer["result"]["content"][0]["text"], "kept");
+    }
 }

@@ -308,7 +308,11 @@ impl Schema {
         outcome
     }
 
-    /// A record whose keys are listed. Each has to be there, and no other may be.
+    /// A record whose keys are listed. Each has to be there, unless its value may be left out, and no other
+    /// may be.
+    ///
+    /// zod keeps the key of a value that was left out, with `undefined` in it. JSON has no such value, so the
+    /// key is left out here.
     fn parse_closed_record(
         &self,
         allowed: &[Value],
