@@ -1,0 +1,17 @@
+{
+  "productName": "Kangentic Port",
+  "identifier": "dev.kangentic.port",
+  "build": {
+    "frontendDist": "./screens"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

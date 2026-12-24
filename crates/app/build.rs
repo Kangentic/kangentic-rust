@@ -1,0 +1,32 @@
+//! Makes sure there are screens to put in the window, and prepares Tauri's part.
+
+use std::path::Path;
+use std::{env, fs, io};
+
+/// What a window without screens shows. A clean checkout has to compile before any screen is built.
+const NO_SCREENS: &str = "<!doctype html><html lang=\"en\"><body style=\"font:14px sans-serif;padding:24px\">
+This program was built without screens. Run <code>cargo run -p kangentic-app -- screens</code> and build it again, or
+<code>cargo run -p kangentic-app -- live</code> for live updates.</body></html>
+";
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    println!("cargo::rerun-if-changed=build.rs");
+    // The page has no Tauri in it.
+    if env::var("CARGO_CFG_TARGET_FAMILY").is_ok_and(|family| family == "wasm") {
+        return Ok(());
+    }
+    println!("cargo::rerun-if-changed=screens");
+    let folder = env::var("CARGO_MANIFEST_DIR").map_err(io::Error::other)?;
+    let page = Path::new(&folder).join("screens").join("index.html");
+    if !page.exists() {
+        if let Some(screens) = page.parent() {
+            fs::create_dir_all(screens)?;
+        }
+        fs::write(page, NO_SCREENS)?;
+    }
+    // Named here, a command needs a permission, and only the app's own page gets one (`src/window.rs`).
+    let commands =
+        tauri_build::AppManifest::new().commands(&["core_request", "core_follow", "core_unfollow"]);
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))?;
+    Ok(())
+}

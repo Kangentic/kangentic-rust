@@ -1,8 +1,13 @@
-// What `@dnd-kit` answers for made-up lists. src/drag has to answer the same.
+// What `@dnd-kit` answers for made-up lists, and what `lucide-react` draws. src/drag and src/icon have to
+// answer the same.
 import { closestCenter, closestCorners, pointerWithin, rectIntersection } from '@dnd-kit/core';
 import type { ClientRect, CollisionDetection } from '@dnd-kit/core';
 import { horizontalListSortingStrategy, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Layers, LoaderCircle, Pin, TriangleAlert } from 'lucide-react';
+import type { LucideProps } from 'lucide-react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 interface Box { left: number; top: number; width: number; height: number }
 interface Target { id: string; rect: Box; list: string; index: number }
@@ -110,7 +115,28 @@ const steps = Array.from({ length: 80 }, (_, round): [Step] => {
   }];
 });
 
+/** The attributes of the first element by name, and what is inside it. An attribute's place says nothing. */
+const parts = (html: string) => {
+  const tag = html.slice(0, html.indexOf('>'));
+  const attributes = [...tag.matchAll(/([\w-]+)="([^"]*)"/g)]
+    .map(([, name, value]) => [name, value.replaceAll('&quot;', '"').replaceAll('&amp;', '&')])
+    .sort(([one], [other]) => (one < other ? -1 : 1));
+  // `<path d=""></path>` and `<path d=""/>` are one element.
+  return { attributes: Object.fromEntries(attributes), inside: html.slice(tag.length + 1).replace(/><\/(path|rect|circle|line)>/g, '/>') };
+};
+const ICONS = { Layers, LoaderCircle, Pin, TriangleAlert };
+
 export default {
+  icon: {
+    call: (name: keyof typeof ICONS, props: LucideProps) => parts(renderToStaticMarkup(createElement(ICONS[name], props))),
+    inputs: [
+      ['Layers', {}],
+      ['LoaderCircle', { size: 12, strokeWidth: 2.5, className: 'animate-spin' }],
+      ['TriangleAlert', { size: 14, className: 'shrink-0 text-danger shrink-0' }],
+      ['Pin', { size: 14, strokeWidth: 1.75, fill: 'currentColor' }],
+      ['Pin', { size: 12, 'aria-label': 'Pinned "here" & now' }],
+    ],
+  },
   'closest-center': { call: detect(closestCenter), inputs: collisionInputs },
   'closest-corners': { call: detect(closestCorners), inputs: collisionInputs },
   'pointer-within': { call: detect(pointerWithin), inputs: collisionInputs },

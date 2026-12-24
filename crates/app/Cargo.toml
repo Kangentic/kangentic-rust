@@ -1,0 +1,39 @@
+[package]
+name = "kangentic-app"
+description = "The app's window, the root of its screens, and the live command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+# `src/main/index.ts` and `src/renderer/App.tsx` belong to later tasks.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+# One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
+[dependencies]
+kangentic-core-link.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+kangentic-ui-kit.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kangentic-run-guard.workspace = true
+sha2.workspace = true
+# custom-protocol: the window shows the screens inside the program, also in a debug build.
+tauri = { version = "2.13", features = ["custom-protocol"] }
+thiserror.workspace = true
+
+# A build script runs on the computer that builds, so this is no part of the wasm program.
+[build-dependencies]
+tauri-build = "2.8"
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tempfile.workspace = true

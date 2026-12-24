@@ -11,7 +11,7 @@
 //! // In `Row`:
 //! let item = use_drag_item(DragItemOptions::sortable(row.id.clone()));
 //! rsx! { li { opacity: if item.is_dragging() { "0.4" }, ..item.node(),
-//!     button { ..item.handle(), Icon { name: "grip-vertical" } }
+//!     button { ..item.handle(), Icon { icon: GRIP_VERTICAL } }
 //! } }
 //! ```
 //!

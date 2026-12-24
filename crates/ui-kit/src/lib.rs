@@ -5,9 +5,13 @@
 pub mod drag;
 pub mod icon;
 pub mod link;
+mod live;
 pub mod pages;
+mod redraw;
 mod styles;
 
 pub use icon::{Icon, IconData};
 pub use link::{Core, use_core};
+pub use live::make_room_for_patches;
+pub use redraw::redraw_everything;
 pub use styles::Styles;

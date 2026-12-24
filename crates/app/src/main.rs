@@ -1,0 +1,67 @@
+//! The app's window, and the root of the screens in it.
+//!
+//! - `cargo run -p kangentic-app` opens the window with the screens that are inside the program.
+//! - `cargo run -p kangentic-app -- live` opens it with live updates: save a screen and it changes.
+//! - `cargo run -p kangentic-app -- live --pages <crate>` shows the example pages of one screen crate.
+//! - `cargo run -p kangentic-app -- screens` builds the screens a release program holds.
+//!
+//! `--unfocused` opens the window without taking the keyboard from the program in front.
+
+// A release window opens no terminal beside it.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod messages;
+
+#[cfg(target_family = "wasm")]
+mod root;
+
+#[cfg(target_family = "wasm")]
+fn main() {
+    kangentic_ui_kit::make_room_for_patches();
+    dioxus::launch(root::Root);
+}
+
+#[cfg(not(target_family = "wasm"))]
+mod command;
+#[cfg(not(target_family = "wasm"))]
+mod compiler;
+#[cfg(not(target_family = "wasm"))]
+mod core;
+#[cfg(not(target_family = "wasm"))]
+mod error;
+#[cfg(not(target_family = "wasm"))]
+mod live;
+#[cfg(not(target_family = "wasm"))]
+mod place;
+#[cfg(not(target_family = "wasm"))]
+mod window;
+
+#[cfg(not(target_family = "wasm"))]
+fn main() -> std::process::ExitCode {
+    use std::process::ExitCode;
+
+    // Under the name of the compiler it opens nothing of the app, so there is nothing to guard.
+    if compiler::is_called_as_compiler() {
+        return compiler::run();
+    }
+    match run() {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("kangentic-app: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn run() -> Result<std::process::ExitCode, error::AppError> {
+    use command::Command;
+
+    let place = place::Place::find()?;
+    let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
+    match Command::parse(std::env::args().skip(1))? {
+        Command::Open { unfocused } => window::open(&guard, &window::Shows::Inside, unfocused),
+        Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
+        Command::Screens => live::build_screens(&place),
+    }
+}

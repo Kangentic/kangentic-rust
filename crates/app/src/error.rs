@@ -1,0 +1,34 @@
+//! Why the program stops.
+
+use std::io;
+use std::path::PathBuf;
+
+#[derive(Debug, thiserror::Error)]
+pub enum AppError {
+    #[error(transparent)]
+    Refused(#[from] kangentic_run_guard::RunRefused),
+    #[error("cannot tell where to keep the port's data, because {variable} is not set")]
+    NoDataHome { variable: &'static str },
+    #[error(
+        "unknown argument {argument}. Use nothing, `live [--pages <crate>]` or `screens`, and `--unfocused`"
+    )]
+    UnknownArgument { argument: String },
+    #[error("this program is not in a checkout of the repo, so there are no screens to build")]
+    NoCheckout,
+    #[error("{} is missing. {how}", .path.display())]
+    NoTool { path: PathBuf, how: String },
+    #[error("{program} did not finish well")]
+    ToolFailed { program: &'static str },
+    #[error("{what}: {source}")]
+    Io { what: String, source: io::Error },
+    #[error("the window could not be opened: {0}")]
+    Window(#[from] tauri::Error),
+}
+
+impl AppError {
+    /// For `map_err`: what was being done when it failed.
+    pub fn io(what: impl Into<String>) -> impl FnOnce(io::Error) -> Self {
+        let what = what.into();
+        move |source| Self::Io { what, source }
+    }
+}
