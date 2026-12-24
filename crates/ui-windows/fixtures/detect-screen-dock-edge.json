@@ -1,0 +1,16 @@
+{
+  "sources": ["src/renderer/stores/hmr-store-pin.ts","src/renderer/utils/terminal-capture-registry.ts","src/renderer/utils/terminal-grid-registry.ts","src/renderer/window-manager/bridge/retained-task-snapshots.ts","src/renderer/window-manager/dnd/drop-zone.ts","src/renderer/window-manager/dnd/snap-zones.ts","src/renderer/window-manager/dnd/snap.ts","src/renderer/window-manager/light-dismiss/resolve-targets.ts","src/renderer/window-manager/persistence/workspace.ts","src/renderer/window-manager/store/geometry.ts","src/renderer/window-manager/store/monitor-anchor.ts","src/renderer/window-manager/store/tree-invariants.ts","src/renderer/window-manager/store/types.ts","src/renderer/window-manager/store/window-store.ts","src/renderer/window-manager/terminal/manager-resize-gate.ts","src/renderer/window-manager/terminal/resize-coalescer.ts","src/renderer/window-manager/tiling/host-arrangement.ts","src/renderer/window-manager/tiling/resolve-layout.ts","src/renderer/window-manager/tiling/tree-ops.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[0,0,{"width":1000,"height":800}],"output":"maximize"},
+    {"input":[6,6,{"width":1000,"height":800}],"output":"maximize"},
+    {"input":[6,7,{"width":1000,"height":800}],"output":"left"},
+    {"input":[7,7,{"width":1000,"height":800}],"output":null},
+    {"input":[993,400,{"width":1000,"height":800}],"output":null},
+    {"input":[994,400,{"width":1000,"height":800}],"output":"right"},
+    {"input":[994,794,{"width":1000,"height":800}],"output":"right"},
+    {"input":[500,794,{"width":1000,"height":800}],"output":"bottom"},
+    {"input":[500,793,{"width":1000,"height":800}],"output":null},
+    {"input":[-20,900,{"width":1000,"height":800}],"output":"left"},
+    {"input":[500,-3,{"width":1000,"height":800}],"output":"maximize"}
+  ]
+}

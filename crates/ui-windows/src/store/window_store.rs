@@ -12,12 +12,15 @@ use kangentic_shared_types::{ConversationTabRequest, SerializedWorkspace};
 use kangentic_ui_stores_board::{Shared, Store, Subscription};
 
 use super::geometry::{ContainerSize, PixelRect, clamp_geometry, default_window_geometry, max, min};
+use super::layer_mount_registry::LayerMounts;
 use super::monitor_anchor::monitor_anchor_to_task_id;
 use super::tree_invariants::find_window_tree_violations;
 use super::types::{
     FractionalRect, ManagedWindow, SplitDirection, TileNode, TileTree, WindowContentKind, WindowMap,
     WindowSessionStatus, WindowState,
 };
+use super::window_close_registry::WindowClosers;
+use crate::bridge::retained_task_snapshots::RetainedTasks;
 use crate::persistence::workspace::{RestoreContext, deserialize_workspace, serialize_workspace};
 use crate::tiling::host_arrangement::{TileIdKind, host_arrangement_tree};
 use crate::tiling::resolve_layout::{LayoutOptions, TileLayout, resolve_tile_layout};
@@ -1139,7 +1142,7 @@ fn mark_tiled_as(windows: &mut WindowMap, node: &TileTree) {
 }
 
 /// The five layers of the app.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub struct WindowManagers {
     /// The tasks opened from the board (`useWindowStore`).
     pub board: WindowManager,
@@ -1151,6 +1154,19 @@ pub struct WindowManagers {
     pub knowledge_graph: WindowManager,
     /// The tasks opened from the Workflows page.
     pub workflows: WindowManager,
+    /// The layers that are on the page.
+    pub mounts: LayerMounts,
+    /// How each window closes.
+    pub closers: WindowClosers,
+    /// The tasks of windows kept for another project.
+    pub retained_tasks: RetainedTasks,
+}
+
+impl PartialEq for WindowManagers {
+    /// Whether they are the same layers. What is noted about them goes with them.
+    fn eq(&self, other: &Self) -> bool {
+        self.all() == other.all()
+    }
 }
 
 impl Default for WindowManagers {
@@ -1169,6 +1185,9 @@ impl Default for WindowManagers {
             monitor: layer("mon", WindowContentKind::TaskDetail, by_project),
             knowledge_graph: layer("mem", WindowContentKind::Conversation, None),
             workflows: layer("wf", WindowContentKind::TaskDetail, by_project),
+            mounts: LayerMounts::default(),
+            closers: WindowClosers::default(),
+            retained_tasks: RetainedTasks::default(),
         }
     }
 }

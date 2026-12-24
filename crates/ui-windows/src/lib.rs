@@ -6,6 +6,10 @@
 //!   `window_managers().board.open_window(OpenWindow { anchor, title, ..OpenWindow::default() })`.
 //! - **A component reads a layer's store** with `kangentic_ui_hooks::reactive::use_store(manager.store(), ...)`.
 
+pub mod bridge;
+pub mod dnd;
+pub mod hmr;
+pub mod light_dismiss;
 pub mod persistence;
 pub mod store;
 pub mod terminal;

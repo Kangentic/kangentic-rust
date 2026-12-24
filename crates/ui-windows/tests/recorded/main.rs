@@ -2,7 +2,9 @@
 #![expect(clippy::expect_used, clippy::panic, reason = "a test fails by panicking")]
 
 mod gate;
+mod places;
 mod pure;
+mod samples;
 mod store;
 mod workspaces;
 

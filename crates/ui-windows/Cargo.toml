@@ -8,11 +8,20 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/window-manager/bridge/retained-task-snapshots.ts",
+    "src/renderer/window-manager/dnd/drop-zone.ts",
+    "src/renderer/window-manager/dnd/snap-preview-controller.ts",
+    "src/renderer/window-manager/dnd/snap-zones.ts",
+    "src/renderer/window-manager/dnd/snap.ts",
+    "src/renderer/window-manager/hmr.ts",
+    "src/renderer/window-manager/light-dismiss/resolve-targets.ts",
     "src/renderer/window-manager/persistence/workspace.ts",
     "src/renderer/window-manager/store/geometry.ts",
+    "src/renderer/window-manager/store/layer-mount-registry.ts",
     "src/renderer/window-manager/store/monitor-anchor.ts",
     "src/renderer/window-manager/store/tree-invariants.ts",
     "src/renderer/window-manager/store/types.ts",
+    "src/renderer/window-manager/store/window-close-registry.ts",
     "src/renderer/window-manager/store/window-store.ts",
     "src/renderer/window-manager/terminal/manager-resize-gate.ts",
     "src/renderer/window-manager/terminal/resize-coalescer.ts",
@@ -39,7 +48,7 @@ wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["Event", "EventTarget", "PointerEvent", "Window"]
+features = ["CssStyleDeclaration", "Document", "Event", "EventTarget", "HtmlElement", "NodeList", "PointerEvent", "Window"]
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
