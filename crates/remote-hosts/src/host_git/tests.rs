@@ -14,7 +14,7 @@ use crate::testing::{FakeAccess, FakeHost, Reply, outcome_of, sum};
 enum GitCall {
     Run {
         args: Vec<String>,
-        timeout_ms: Option<f64>,
+        timeout_ms: Option<u64>,
     },
     Object {
         name: String,
@@ -35,38 +35,41 @@ fn summed(bytes: &[u8]) -> String {
     format!("{}:{}", bytes.len(), sum(bytes))
 }
 
-fn as_strs(texts: &[String]) -> Vec<&str> {
-    texts.iter().map(String::as_str).collect()
+fn object_options(known_object_id: Option<String>, max_bytes: u64) -> GitObjectReadOptions {
+    GitObjectReadOptions {
+        known_object_id,
+        max_bytes,
+    }
 }
 
 async fn call_git(git: &HostGit, call: GitCall) -> Result<Value> {
     Ok(match call {
         GitCall::Run { args, timeout_ms } => {
-            let result = git.run(&as_strs(&args), timeout_ms).await?;
+            let result = git.git(&args, timeout_ms.map(Duration::from_millis)).await?;
             json!({ "code": result.code, "stdout": summed(&result.stdout), "stderr": result.stderr })
         }
-        GitCall::Object { name, known, max } => match git.read_object(&name, known.as_deref(), max).await? {
-            RemoteObject::Blob { object_id, bytes } => {
+        GitCall::Object { name, known, max } => match git.object(&name, &object_options(known, max)).await? {
+            GitObjectRead::Blob { object_id, bytes } => {
                 json!({ "kind": "blob", "objectId": object_id, "bytes": summed(&bytes) })
             }
-            RemoteObject::Unchanged { object_id } => json!({ "kind": "unchanged", "objectId": object_id }),
-            RemoteObject::TooLarge { object_id, size } => {
+            GitObjectRead::Unchanged { object_id } => json!({ "kind": "unchanged", "objectId": object_id }),
+            GitObjectRead::TooLarge { object_id, size } => {
                 json!({ "kind": "too-large", "objectId": object_id, "size": size })
             }
-            RemoteObject::Missing => json!({ "kind": "missing" }),
+            GitObjectRead::Missing => json!({ "kind": "missing" }),
         },
-        GitCall::File { path, max } => match git.read_working_file(&path, max).await? {
+        GitCall::File { path, max } => match git.working_file(&path, max).await? {
             RemoteWorkingFile::Bytes { bytes, mtime_ms } => {
-                json!({ "kind": "bytes", "bytes": summed(&bytes), "mtimeMs": mtime_ms })
+                json!({ "kind": "bytes", "bytes": summed(&bytes), "mtimeMs": mtime_ms as u64 })
             }
             RemoteWorkingFile::TooLarge { size, mtime_ms } => {
-                json!({ "kind": "too-large", "size": size, "mtimeMs": mtime_ms })
+                json!({ "kind": "too-large", "size": size, "mtimeMs": mtime_ms as u64 })
             }
             RemoteWorkingFile::Missing => json!({ "kind": "missing" }),
         },
-        GitCall::Fingerprint => git.fingerprint().await?.into(),
+        GitCall::Fingerprint => git.state().await?.into(),
         GitCall::Count { paths } => {
-            let counts = git.count_untracked(&as_strs(&paths)).await?;
+            let counts = git.count(&paths).await?;
             let shown =
                 |count: RemoteLineCount| json!({ "insertions": count.insertions, "binary": count.binary });
             counts.into_iter().map(shown).collect()
@@ -121,7 +124,7 @@ async fn a_folder_belongs_to_the_project_with_the_longest_path() {
     ];
     let asked = Asked::default();
     let hosts = asked.clone();
-    let resolver = RemoteGitResolver {
+    let resolver = HostGitLookup {
         remote_projects: Arc::new(move || Ok(projects.clone())),
         access: Arc::new(move |host_id| {
             Arc::new(Unreachable {
@@ -135,10 +138,60 @@ async fn a_folder_belongs_to_the_project_with_the_longest_path() {
         let mut found = Vec::new();
         for directory in case.argument::<Vec<String>>(0) {
             found.push(match resolver.runner_for(&directory).unwrap() {
-                Some(git) => json!(outcome_of(&git.fingerprint().await)),
+                Some(git) => json!(outcome_of(&git.state().await)),
                 None => Value::Null,
             });
         }
         case.assert_returns(&json!({ "found": found, "asked": *lock(&asked) }));
+    }
+}
+
+#[tokio::test]
+async fn projects_that_cannot_be_read_never_put_a_folder_on_this_computer() {
+    let lookup = |projects: fn() -> Result<Vec<RemoteProjectFolder>>| {
+        let lookup = HostGitLookup {
+            remote_projects: Arc::new(projects),
+            access: Arc::new(|_| panic!("no host is asked")),
+            platform: Platform::Linux,
+        };
+        (lookup.resolver())("/data/shells/lab")
+    };
+    assert!(lookup(|| Ok(Vec::new())).is_none());
+    let git = lookup(|| Err(HostError::new("the database is locked"))).unwrap();
+    let options = object_options(None, 1);
+    let failures = [
+        git.run(&[], None).await.err(),
+        git.read_object("HEAD:a", &options).await.err(),
+        git.read_working_file("a", 1).await.err(),
+        git.count_untracked(&[]).await.err(),
+        git.fingerprint().await.err(),
+    ];
+    for failure in failures {
+        assert_eq!(failure.unwrap().to_string(), "the database is locked");
+    }
+}
+
+#[tokio::test]
+async fn a_host_that_is_away_is_the_error_git_readers_know() {
+    let git: Arc<dyn RemoteGitRunner> = Arc::new(HostGit {
+        access: Arc::new(Unreachable {
+            host_id: "host-1".to_owned(),
+            asked: Asked::default(),
+        }),
+        host_directory: "/home/dev/lab".to_owned(),
+    });
+    let paths = ["a".to_owned()];
+    let options = object_options(None, 1);
+    let failures = [
+        git.run(&[], None).await.err(),
+        git.read_object("HEAD:a", &options).await.err(),
+        git.read_working_file("a", 1).await.err(),
+        git.count_untracked(&paths).await.err(),
+        git.fingerprint().await.err(),
+    ];
+    for failure in failures {
+        let failure = failure.unwrap();
+        assert!(matches!(failure, GitError::RemoteUnavailable(_)), "{failure:?}");
+        assert_eq!(failure.to_string(), "no");
     }
 }

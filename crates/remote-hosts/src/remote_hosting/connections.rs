@@ -246,6 +246,8 @@ impl Connections {
     }
 
     /// `pty-host-restarted`: the process that held every link is a new one. What ran on the hosts still runs.
+    ///
+    /// Kept bug: a host that cannot be reached now is not tried again, because it still counts as connected.
     pub fn links_were_lost(self: &Arc<Self>) {
         for host_id in self.service.connected_hosts() {
             drop(self.connect_and_retry(&host_id));

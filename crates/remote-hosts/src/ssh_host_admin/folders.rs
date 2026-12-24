@@ -109,6 +109,8 @@ pub fn parse_directory_listing(resolved_path: &str, output: &str) -> Result<SshD
     Ok(listing)
 }
 
+/// Kept bug: a home that ends in `/` or holds `//` refuses the folders inside it, because `resolved` has its
+/// slashes tidied and `home` has not.
 fn is_inside_home(resolved: &str, home: &str) -> bool {
     let below = resolved.strip_prefix(home.trim_end_matches('/'));
     resolved == home || below.is_some_and(|rest| rest.starts_with('/'))

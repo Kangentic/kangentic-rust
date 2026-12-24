@@ -23,7 +23,6 @@ use crate::program_update::{
     SuspendOutcome, TerminalEnd,
 };
 use crate::remote_launch::LaunchAgent;
-use crate::remote_worktrees::RemoteWorktreeTask;
 use crate::report::ReportSource;
 use crate::testing::{Answer, Answers, describe_error, outcome_of, run_in_order, settle, settle_in_order};
 
@@ -463,24 +462,6 @@ impl Reporter for Fake {
     }
 }
 
-impl WorktreeNames for Fake {
-    fn folder_for(&self, _: &RemoteWorktreeTask) -> String {
-        panic!("no test asks this")
-    }
-
-    fn number_taken_folder_for(&self, _: &RemoteWorktreeTask) -> String {
-        panic!("no test asks this")
-    }
-
-    fn worktrees_root_for(&self, _: &str) -> String {
-        panic!("no test asks this")
-    }
-
-    fn is_safe_branch_name(&self, _: &str) -> bool {
-        panic!("no test asks this")
-    }
-}
-
 fn install_error(fails: Fails) -> HostError {
     let mut error = HostError::named(fails.name.as_deref().unwrap_or("Error"), fails.message);
     let code = match fails.code.as_deref() {
@@ -664,7 +645,6 @@ impl Run {
                 status: status.clone(),
             }),
             update_sessions: setting.updates.then(|| fake.clone() as Arc<dyn UpdateSessions>),
-            worktree_names: fake,
             is_rename_onto_held_file: |_| false,
             oversize_answer: |_, _, _| None,
         });
@@ -686,7 +666,7 @@ impl Run {
         });
         json!({
             "remote": remote,
-            "git": hosting.git.runner_for(path).unwrap().is_some(),
+            "git": (hosting.git)(path).is_some(),
             "worktrees": hosting.worktrees.worktrees_of(path).unwrap().is_some(),
             "access": access,
         })

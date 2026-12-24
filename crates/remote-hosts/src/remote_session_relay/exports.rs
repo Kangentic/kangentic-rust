@@ -311,6 +311,8 @@ impl Relay {
     /// Waits for the releases of sessions before this one that exported the same conversation: they remove
     /// the file this one follows.
     async fn earlier_releases(&self, entry: &Arc<Entry>, agent_session_id: &str) {
+        // Kept bug: the look stops at this session, so one that was registered later and is released first is
+        // not waited for.
         let earlier: Vec<_> = {
             let sessions = lock(&self.sessions);
             let others = sessions

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{shell_for_target, to_stored_cli_target};
+use kangentic_app_config::databases::recorded_pty_grid;
 use kangentic_db_repositories::parse_tool_breakdown;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::HelperSnapshot;
@@ -160,11 +161,18 @@ pub struct SessionOutputPaths {
 pub trait RecordAdopterHost: Send + Sync {
     /// `agentRegistry.getBySessionType(sessionType)`
     fn agent_by_session_type(&self, session_type: &str) -> Option<AgentOfRecord>;
-    /// `recordedPtyGrid(record)`
-    fn recorded_pty_grid(&self, record: &SessionRecord) -> Option<SpawnSessionInputRestoredGrid>;
     fn session_output_paths(&self, session_directory: &str) -> SessionOutputPaths;
     /// `sessionManager.adoptRemoteSession(input)`
     fn adopt_remote_session(&self, adoption: RemoteSessionAdoption) -> Later<Result<Option<Session>>>;
+}
+
+/// The terminal size the record holds.
+fn restored_grid(record: &SessionRecord) -> Option<SpawnSessionInputRestoredGrid> {
+    let grid = recorded_pty_grid(record.last_pty_cols, record.last_pty_rows)?;
+    Some(SpawnSessionInputRestoredGrid {
+        cols: grid.cols,
+        rows: grid.rows,
+    })
 }
 
 /// `createRecordAdopter(context)`: takes the agents of one project back.
@@ -210,7 +218,7 @@ impl RecordAdopter {
             }),
             occupancy_so_far: record.used_percentage.filter(|used| used.get() > 0.0),
             input: SpawnSessionInput {
-                restored_grid: self.host.recorded_pty_grid(&record),
+                restored_grid: restored_grid(&record),
                 shell: shell_for_target(Some(place)),
                 cli_target: Some(Some(to_stored_cli_target(place))),
                 remote: Some(launch.remote),

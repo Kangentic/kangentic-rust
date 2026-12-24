@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
+use kangentic_git_core::remote_git::RemoteGitResolver;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
 use kangentic_remote_link::process::{ProgramEnv, ProgramStarter};
@@ -23,7 +24,7 @@ use crate::disk::Disk;
 use crate::error::{HostError, Result};
 use crate::host_agent_probe::{HostAgentProbe, HostCommandRunner, SpawnAgentProbe, probe_agent_on_host};
 use crate::host_files::HostFiles;
-use crate::host_git::{RemoteGitResolver, RemoteProjectFolder};
+use crate::host_git::{HostGitLookup, RemoteProjectFolder};
 use crate::host_paths::RemoteProjectLookup;
 use crate::host_status::{DEFAULT_UNREACHABLE_AFTER, HostStatusBook};
 use crate::host_transfer::{CommandAccessOf, HostAccess, HostAccessLookup, ProjectHosts, ServiceAccess};
@@ -39,7 +40,7 @@ use crate::remote_host_service::{
 };
 use crate::remote_launch::{LaunchHosts, RemoteLaunchResolver};
 use crate::remote_session_relay::{RemoteSessionRelay, RemoteSessionRelayDeps};
-use crate::remote_worktrees::{RemoteWorktreeResolver, WorktreeNames};
+use crate::remote_worktrees::RemoteWorktreeResolver;
 use crate::report::Reporter;
 use crate::ssh_client::default_ssh_client_paths;
 use crate::ssh_host_admin::{AdminHosting, HostRows};
@@ -150,7 +151,6 @@ pub struct RemoteHostingDeps {
     pub events: Arc<dyn HostEvents>,
     /// The sessions an update of a host's program has to wait for. `None` never updates one.
     pub update_sessions: Option<Arc<dyn UpdateSessions>>,
-    pub worktree_names: Arc<dyn WorktreeNames>,
     pub is_rename_onto_held_file: fn(&HostError) -> bool,
     pub oversize_answer: fn(&str, usize, usize) -> Option<String>,
 }
@@ -361,7 +361,6 @@ impl RemoteHosting {
             live_sessions,
             events,
             update_sessions,
-            worktree_names,
             is_rename_onto_held_file,
             oversize_answer,
         } = deps;
@@ -461,7 +460,7 @@ impl RemoteHosting {
             }),
             platform,
         };
-        let git = RemoteGitResolver {
+        let git = HostGitLookup {
             remote_projects: {
                 let projects = projects.clone();
                 Arc::new(move || {
@@ -478,11 +477,11 @@ impl RemoteHosting {
             },
             access: command_access.clone(),
             platform,
-        };
+        }
+        .resolver();
         let worktrees = RemoteWorktreeResolver {
             remote_of_project: remote_of_project.clone(),
             access: command_access,
-            names: worktree_names,
             disk,
             platform,
             log: log.clone(),

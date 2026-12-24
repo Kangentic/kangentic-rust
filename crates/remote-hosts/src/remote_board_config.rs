@@ -1,5 +1,6 @@
 //! `src/main/remote/remote-board-config.ts`: the team's `kangentic.json` of a project on a host.
 
+use kangentic_app_config::config::TEAM_FILE;
 use kangentic_i18n::{Message, Text, msg, text};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{HostFileWrite, HostWriteResult, ReadFileResult};
@@ -69,10 +70,9 @@ pub fn classify_host_team_read(read: ReadFileResult) -> HostTeamSnapshot {
     }
 }
 
-/// `team_file` is the file's name, `TEAM_FILE`.
 #[must_use]
-pub fn host_team_file_path(remote_path: &str, team_file: &str) -> String {
-    format!("{}/{team_file}", remote_path.trim_end_matches('/'))
+pub fn host_team_file_path(remote_path: &str) -> String {
+    format!("{}/{TEAM_FILE}", remote_path.trim_end_matches('/'))
 }
 
 /// `None` for the host is an app that has none set up.

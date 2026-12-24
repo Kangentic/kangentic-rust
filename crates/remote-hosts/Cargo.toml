@@ -45,21 +45,12 @@ open = [
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
   { name = "invalidateHostAgentList", from = "src/main/agent/agent-list.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-  { name = "TEAM_FILE", from = "src/main/config/board-config/config-helpers.ts" },
   { name = "PATHS", from = "src/main/config/paths.ts" },
   { name = "isRenameOntoHeldFile", from = "src/main/config/write-failure-notice.ts" },
   { name = "getExistingProjectDb", from = "src/main/db/database.ts" },
-  { name = "recordedPtyGrid", from = "src/main/db/recorded-pty-grid.ts" },
   { name = "renameWithRetry", from = "src/main/fs/directory-move.ts" },
-  { name = "isSafeBranchName", from = "src/main/git/push-command.ts" },
-  { name = "RemoteGitRunner", from = "src/main/git/remote-git.ts" },
-  { name = "setRemoteGitResolver", from = "src/main/git/remote-git.ts" },
   { name = "RemoteWorktreeBackend", from = "src/main/git/remote-worktree.ts" },
   { name = "setRemoteWorktreeResolver", from = "src/main/git/remote-worktree.ts" },
-  { name = "numberTakenFolderFor", from = "src/main/git/task-worktree-folder.ts" },
-  { name = "taskWorktreeFolderFor", from = "src/main/git/task-worktree-folder.ts" },
-  { name = "taskWorktreePathFor", from = "src/main/git/task-worktree-folder.ts" },
-  { name = "worktreesRootFor", from = "src/main/git/task-worktree-folder.ts" },
   { name = "HOOK_OUTPUT_LOG_CHARS", from = "src/main/git/worktree-add.ts" },
   { name = "EnsureWorktreeResult", from = "src/main/git/worktree-manager.ts" },
   { name = "removeFolderWithinBudget", from = "src/main/git/remove-folder-within-budget.ts" },
@@ -86,7 +77,9 @@ jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }

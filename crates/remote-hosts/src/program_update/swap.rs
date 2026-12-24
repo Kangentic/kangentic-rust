@@ -129,6 +129,7 @@ impl Swap {
         self.release_starts();
         self.resume().await;
         self.updater.set_phase(&self.host, HostPhase::Watching);
+        // Kept bug: when this fails, `give_way` asks the same agents to resume a second time.
         self.updater.recheck(&self.host_id)
     }
 

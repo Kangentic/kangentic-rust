@@ -316,7 +316,6 @@ impl HostFiles for FakeFiles {
     }
 }
 
-/// As the original has it, whose own task ports it.
 type Told = Arc<Mutex<Vec<Value>>>;
 
 struct TellReports(Told);

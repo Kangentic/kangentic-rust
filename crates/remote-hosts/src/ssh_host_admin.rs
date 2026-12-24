@@ -319,6 +319,7 @@ impl SshHostAdmin {
             if let Some(key_path) = created_key {
                 self.take_key_off_host(&input.destination, &key_path, name).await;
             }
+            // Kept bug: when the row cannot be taken back, that error is shown and the first one is lost.
             if is_restored {
                 rows.mark_removed(&host.id)?;
             } else {

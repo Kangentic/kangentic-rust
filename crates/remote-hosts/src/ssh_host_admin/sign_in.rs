@@ -157,6 +157,7 @@ impl SshHostAdmin {
         self.deps
             .rows
             .set_key(&host.id, host.key_path.as_deref(), host.key_created)?;
+        // Kept bug: when a step below fails, the row names keys that are still aside. The next change settles it.
         self.remove_tree_patiently(&change.key_directory).await?;
         if change.had_keys {
             (self.deps.rename_folder)(&change.aside, &change.key_directory).await?;

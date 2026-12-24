@@ -7,12 +7,10 @@ use std::sync::Mutex;
 
 use crate::lock;
 
-const TEAM_FILE: &str = "kangentic.json";
-
 #[test]
 fn names_the_team_file_on_the_host() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "team-file-path") {
-        case.assert_returns(&host_team_file_path(&case.argument::<String>(0), TEAM_FILE));
+        case.assert_returns(&host_team_file_path(&case.argument::<String>(0)));
     }
 }
 

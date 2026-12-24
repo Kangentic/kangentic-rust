@@ -453,7 +453,7 @@ impl RemoteSessionRelay {
         }
         for (_, entry) in sessions.held.drain(..) {
             lock(&entry.state).closed = true;
-            // A record that is stored here is still taken off its host, as in the original.
+            // Kept bug: the timer that takes stored records off the host is not cancelled, so it runs once more.
             entry.timers.cancel(RESPONSES);
             entry.timers.cancel(SNAPSHOT);
             entry.released.happened();

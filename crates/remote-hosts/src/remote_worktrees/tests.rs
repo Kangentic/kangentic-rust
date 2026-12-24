@@ -1,5 +1,7 @@
 use super::*;
 use kangentic_analytics_push::analytics::handled_report::RanForBucket;
+use kangentic_git_core::git_object_reader::GitObjectReadOptions;
+use kangentic_git_core::remote_git::RemoteGitRunner;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_remote_link::protocol::messages::HostCommandResult;
 use serde::Deserialize;
@@ -14,32 +16,26 @@ use crate::testing::{FakeAccess, FakeHost, Reply, describe_error, outcome_of};
 const SHELL: &str = "/data/shells/lab";
 const REPO: &str = "/home/dev/api";
 
-/// As the originals have them, whose own task ports them.
-struct Names;
-
-impl WorktreeNames for Names {
-    fn folder_for(&self, task: &RemoteWorktreeTask) -> String {
-        let last = |path: &String| {
-            let last = path.split(['\\', '/']).rfind(|part| !part.is_empty());
-            last.map(str::to_owned)
-        };
-        let folder = task.worktree_folder.clone();
-        folder
-            .or_else(|| task.worktree_path.as_ref().and_then(last))
-            .unwrap_or_else(|| task.display_id.to_string())
+/// A task of which only these fields matter.
+fn task_with(fields: serde_json::Map<String, Value>) -> Task {
+    let mut whole = json!({
+        "id": "abcdef12-0000-4000-8000-000000000000", "title": "Fix login bug", "display_id": 7,
+        "description": "", "issue_links": [], "artifacts": [], "swimlane_id": "", "position": 0, "labels": [],
+        "priority": 0, "run_mode": "standard", "automations_disabled": false, "skipped_swimlane_ids": [],
+        "wait_swimlane_ids": [], "attachment_count": 0, "created_at": "", "updated_at": "",
+    });
+    let empty = "agent session_id worktree_path worktree_folder worktree_skip_reason branch_name pr_number pr_url \
+        pr_state pr_merge_readiness pr_head_sha pr_head_branch pr_head_repository pr_maintainer_can_push \
+        pr_head_local_sha head_sha pushed_branch external_id external_source external_url base_branch \
+        resolved_base_branch use_worktree model_override effort_override agent_override permission_mode auto_command \
+        profile_id workflow_id workflow_project_id route_start_swimlane_id route_last_swimlane_id canvas_x canvas_y \
+        plan_approval auto_command_state auto_command_text auto_command_error auto_command_at detail_view_state \
+        archived_at";
+    for name in empty.split_whitespace() {
+        whole[name] = Value::Null;
     }
-
-    fn number_taken_folder_for(&self, task: &RemoteWorktreeTask) -> String {
-        format!("{}-{}", task.display_id, &task.id[..8])
-    }
-
-    fn worktrees_root_for(&self, project_path: &str) -> String {
-        format!("{project_path}/.kangentic/worktrees")
-    }
-
-    fn is_safe_branch_name(&self, name: &str) -> bool {
-        !name.is_empty() && !name.starts_with('-') && !name.contains("..")
-    }
+    whole.as_object_mut().unwrap().extend(fields);
+    serde_json::from_value(whole).unwrap()
 }
 
 #[derive(Deserialize)]
@@ -91,7 +87,6 @@ fn worktrees(access: Arc<dyn HostCommandAccess>, disk: Arc<MemoryDisk>, told: &T
         access,
         host_repo_path: REPO.to_owned(),
         shell_folder: SHELL.to_owned(),
-        names: Arc::new(Names),
         disk,
         platform: Platform::Linux,
         log: Arc::new(move |line| lock(&lines).push(json!({ "log": line }))),
@@ -124,11 +119,7 @@ async fn call_worktrees(
             base,
             stop_after,
         } => {
-            let mut whole = json!({
-                "id": "abcdef12-0000-4000-8000-000000000000", "title": "Fix login bug", "display_id": 7,
-            });
-            whole.as_object_mut().unwrap().extend(task);
-            let task: RemoteWorktreeTask = serde_json::from_value(whole).unwrap();
+            let task = task_with(task);
             let stop = || {
                 let is_over = stop_after.is_some_and(|after| host.asked().len() >= after);
                 is_over.then(|| HostError::new("The task moved on."))
@@ -250,7 +241,6 @@ async fn a_project_on_this_computer_has_no_host_worktrees() {
                 stdout: "KG:owner:ours\n".to_owned(),
             })
         }),
-        names: Arc::new(Names),
         disk: Arc::new(MemoryDisk::default()),
         platform: Platform::Linux,
         log: Arc::new(|_| {}),
@@ -295,18 +285,20 @@ async fn its_scripts_are_the_originals() {
         host_directory: "/x".to_owned(),
     };
     let worktrees = worktrees(access, Arc::default(), &Told::default());
-    let task: RemoteWorktreeTask =
-        serde_json::from_value(json!({ "id": owner().id, "title": "Fix login bug", "display_id": 7 }))
-            .unwrap();
+    let task = task_with(serde_json::Map::new());
+    let options = GitObjectReadOptions {
+        known_object_id: None,
+        max_bytes: 1,
+    };
     let config = WorktreeGitConfig {
         worktrees_enabled: true,
         default_base_branch: "main",
     };
     let path = format!("{SHELL}/.kangentic/worktrees/7");
     let _ = git.run(&[], None).await;
-    let _ = git.read_object("a", None, 1).await;
+    let _ = git.read_object("a", &options).await;
     let _ = git.read_working_file("a", 1).await;
-    let _ = git.count_untracked(&["a"]).await;
+    let _ = git.count_untracked(&["a".to_owned()]).await;
     let _ = git.fingerprint().await;
     let _ = worktrees.ensure_worktree(&task, config, None, None).await;
     worktrees.remove_worktree(&path, &owner()).await;

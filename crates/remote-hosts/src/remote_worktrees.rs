@@ -8,11 +8,14 @@ use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{SshRoot, local_path_to_host};
+use kangentic_git_core::push_command::is_safe_branch_name;
+use kangentic_git_core::task_worktree_folder::{
+    legacy_auto_branch_name_for, number_taken_folder_for, task_worktree_folder_for, worktrees_root_for,
+};
 use kangentic_remote_link::protocol::messages::HostCommandRequest;
 use kangentic_shared_domain::git::{stored_worktree_choice, task_uses_worktree};
 use kangentic_shared_domain::js::{first_units, trim};
-use kangentic_shared_domain::utils::{compute_auto_branch_name, slugify};
-use kangentic_shared_types::{Number, WorktreeSkipReason};
+use kangentic_shared_types::{Task, WorktreeSkipReason};
 
 use crate::disk::Disk;
 use crate::error::{HostError, Result};
@@ -28,41 +31,14 @@ use scripts::{CREATE_SCRIPT, OWNERSHIP_SCRIPT, PENDING_SCRIPT, REMOVE_SCRIPT};
 const CREATE_TIMEOUT_MS: f64 = 240_000.0;
 const REMOVE_TIMEOUT_MS: f64 = 60_000.0;
 const OWNERSHIP_TIMEOUT_MS: f64 = 30_000.0;
-/// `slugify`'s own length.
-const SLUG_LENGTH: usize = 20;
 
 pub const WORKTREE_NOT_OURS_ERROR_NAME: &str = "WorktreeNotOursError";
-
-/// What a worktree's creation reads of its task.
-#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
-pub struct RemoteWorktreeTask {
-    pub id: String,
-    pub title: String,
-    pub display_id: Number,
-    pub worktree_path: Option<String>,
-    pub worktree_folder: Option<String>,
-    pub branch_name: Option<String>,
-    pub base_branch: Option<String>,
-    pub use_worktree: Option<Number>,
-}
 
 /// The task a worktree has to belong to. The branch is the one on the task's row.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct WorktreeOwner {
     pub id: String,
     pub branch: Option<String>,
-}
-
-/// The names and places of worktrees, and which branch names git may be handed.
-pub trait WorktreeNames: Send + Sync {
-    /// `taskWorktreeFolderFor(task)`
-    fn folder_for(&self, task: &RemoteWorktreeTask) -> String;
-    /// `numberTakenFolderFor(task)`
-    fn number_taken_folder_for(&self, task: &RemoteWorktreeTask) -> String;
-    /// `worktreesRootFor(projectPath)`
-    fn worktrees_root_for(&self, project_path: &str) -> String;
-    /// `isSafeBranchName(name)`
-    fn is_safe_branch_name(&self, name: &str) -> bool;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -209,7 +185,7 @@ fn some_text(text: &str) -> Option<String> {
 }
 
 /// The branches a new one may start from, best first, and whether the task named one itself.
-fn base_candidates<'a>(task: &'a RemoteWorktreeTask, default_base_branch: &'a str) -> (Vec<&'a str>, bool) {
+fn base_candidates<'a>(task: &'a Task, default_base_branch: &'a str) -> (Vec<&'a str>, bool) {
     let named = task.base_branch.as_deref().map(trim);
     if let Some(named) = named.filter(|named| !named.is_empty()) {
         return (vec![named], true);
@@ -230,7 +206,6 @@ pub struct HostWorktrees {
     pub host_repo_path: String,
     /// The folder on this computer that stands in for the project.
     pub shell_folder: String,
-    pub names: Arc<dyn WorktreeNames>,
     pub disk: Arc<dyn Disk>,
     pub platform: Platform,
     pub log: Log,
@@ -257,14 +232,14 @@ impl HostWorktrees {
     }
 
     fn local_path_of(&self, folder: &str) -> String {
-        let root = self.names.worktrees_root_for(&self.shell_folder);
+        let root = worktrees_root_for(&self.shell_folder, self.platform);
         self.platform.join(&[&root, folder])
     }
 
     /// Makes the task's worktree on the host, or says why it makes none.
     pub async fn ensure_worktree(
         &self,
-        task: &RemoteWorktreeTask,
+        task: &Task,
         git_config: WorktreeGitConfig<'_>,
         on_phase: Option<OnPhase<'_>>,
         stop: Option<StopCheck<'_>>,
@@ -273,14 +248,12 @@ impl HostWorktrees {
         if !task_uses_worktree(git_config.worktrees_enabled, choice) {
             return Ok(EnsureWorktreeResult::Skipped(WorktreeSkipReason::Disabled));
         }
-        let folder = self.names.folder_for(task);
+        let folder = task_worktree_folder_for(task);
         let task_path = self.local_path_of(&folder);
         self.host_path_of(&task_path)?;
         let short_id = first_units(&task.id, 8);
-        let branch_name = task.branch_name.clone().unwrap_or_else(|| {
-            let slug = slugify(&task.title, SLUG_LENGTH);
-            compute_auto_branch_name(if slug.is_empty() { "task" } else { &slug }, short_id)
-        });
+        let generated_name = || legacy_auto_branch_name_for(task);
+        let branch_name = task.branch_name.clone().unwrap_or_else(generated_name);
         let owner = WorktreeOwner {
             id: task.id.clone(),
             branch: Some(branch_name.clone()),
@@ -302,7 +275,7 @@ impl HostWorktrees {
         }
         let (candidates, is_explicit) = base_candidates(task, git_config.default_base_branch);
         for name in [&[branch_name.as_str()], candidates.as_slice()].concat() {
-            if !self.names.is_safe_branch_name(name) {
+            if !is_safe_branch_name(name) {
                 return Err(HostError::refusal(format!(
                     "Could not make the worktree on the host: \"{name}\" is not a usable branch name."
                 )));
@@ -310,7 +283,7 @@ impl HostWorktrees {
         }
         let is_first = !has(&task.worktree_path) && !has(&task.worktree_folder);
         let spare_folder = if is_first {
-            self.names.number_taken_folder_for(task)
+            number_taken_folder_for(task)
         } else {
             String::new()
         };
@@ -493,7 +466,6 @@ impl HostWorktrees {
 pub struct RemoteWorktreeResolver {
     pub remote_of_project: RemoteProjectLookup,
     pub access: CommandAccessOf,
-    pub names: Arc<dyn WorktreeNames>,
     pub disk: Arc<dyn Disk>,
     pub platform: Platform,
     pub log: Log,
@@ -508,7 +480,6 @@ impl RemoteWorktreeResolver {
             access: (self.access)(&remote.host_id),
             host_repo_path: remote.path,
             shell_folder: project_path.to_owned(),
-            names: self.names.clone(),
             disk: self.disk.clone(),
             platform: self.platform,
             log: self.log.clone(),

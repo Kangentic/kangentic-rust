@@ -166,11 +166,6 @@ impl RecordAdopterHost for FakeProject {
         })
     }
 
-    fn recorded_pty_grid(&self, record: &SessionRecord) -> Option<SpawnSessionInputRestoredGrid> {
-        let (cols, rows) = (record.last_pty_cols?, record.last_pty_rows?);
-        Some(SpawnSessionInputRestoredGrid { cols, rows })
-    }
-
     fn session_output_paths(&self, session_directory: &str) -> SessionOutputPaths {
         let platform = self.platform.unwrap();
         SessionOutputPaths {

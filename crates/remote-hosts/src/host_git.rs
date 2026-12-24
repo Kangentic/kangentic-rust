@@ -2,9 +2,16 @@
 //! error, never an empty one.
 
 use std::sync::{Arc, LazyLock};
+use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{SshRoot, is_under_local_root, local_path_to_host};
+use kangentic_git_core::error::{Cause, GitError, PlainError};
+use kangentic_git_core::git_object_reader::{GitObjectRead, GitObjectReadOptions};
+use kangentic_git_core::remote_git::{
+    RemoteAnswer, RemoteGitResolver, RemoteGitResult, RemoteGitRunner, RemoteGitUnavailableError,
+    RemoteLineCount, RemoteWorkingFile,
+};
 use kangentic_remote_link::protocol::messages::HostCommandRequest;
 use kangentic_shared_domain::js::length;
 use kangentic_shared_types::ProjectRemote;
@@ -25,50 +32,18 @@ const PULL_TIMEOUT_MS: f64 = 30_000.0;
 const FINGERPRINT_TIMEOUT_MS: f64 = 30_000.0;
 const COUNT_BATCH: usize = 100;
 
-pub const REMOTE_GIT_UNAVAILABLE_ERROR_NAME: &str = "RemoteGitUnavailableError";
-
 fn unavailable(message: impl Into<String>) -> HostError {
-    HostError::named(REMOTE_GIT_UNAVAILABLE_ERROR_NAME, message)
+    HostError::named(RemoteGitUnavailableError::NAME, message)
 }
 
-/// How a git command ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoteGitResult {
-    pub code: u64,
-    pub stdout: Vec<u8>,
-    pub stderr: String,
+/// The same error, as the code that reads git knows it.
+fn as_git_error(error: HostError) -> GitError {
+    let cause = error.error.cause.map(|cause| Arc::new(*cause) as Cause);
+    RemoteGitUnavailableError::new(error.error.message, cause).into()
 }
 
-/// A git object, by its name.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RemoteObject {
-    Blob {
-        object_id: String,
-        bytes: Vec<u8>,
-    },
-    /// It is the one the caller has.
-    Unchanged {
-        object_id: String,
-    },
-    TooLarge {
-        object_id: String,
-        size: u64,
-    },
-    Missing,
-}
-
-/// A file in the working tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RemoteWorkingFile {
-    Bytes { bytes: Vec<u8>, mtime_ms: u64 },
-    TooLarge { size: u64, mtime_ms: u64 },
-    Missing,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RemoteLineCount {
-    pub insertions: u64,
-    pub binary: bool,
+fn as_strs(texts: &[String]) -> Vec<&str> {
+    texts.iter().map(String::as_str).collect()
 }
 
 /// The git of one folder on a host.
@@ -103,7 +78,7 @@ impl HostGit {
             ..command("sh", &args, timeout_ms)
         };
         let result = self.access.run_command(request).await.map_err(|error| {
-            if error.name() == REMOTE_GIT_UNAVAILABLE_ERROR_NAME {
+            if error.name() == RemoteGitUnavailableError::NAME {
                 return error;
             }
             unavailable(error.message()).with_cause(error)
@@ -123,54 +98,50 @@ impl HostGit {
     }
 
     /// `git <args>`
-    pub async fn run(&self, args: &[&str], timeout_ms: Option<f64>) -> Result<RemoteGitResult> {
+    async fn git(&self, args: &[String], timeout: Option<Duration>) -> Result<RemoteGitResult> {
         let first = FIRST_CHUNK_BYTES.to_string();
-        let args = [&[first.as_str()], args].concat();
-        let timeout_ms = timeout_ms.unwrap_or(RUN_TIMEOUT_MS);
+        let args = [&[first.as_str()], as_strs(args).as_slice()].concat();
+        let timeout_ms = timeout.map_or(RUN_TIMEOUT_MS, |timeout| timeout.as_secs_f64() * 1000.0);
         let lines = self.ask(RUN_SCRIPT, &args, timeout_ms, "run git").await?;
         let code = number(line_value(&lines, "code"), "how git ended")?;
         let stderr = from_base64(line_value(&lines, "err").unwrap_or_default());
         Ok(RemoteGitResult {
-            code,
+            code: i64::try_from(code).unwrap_or(i64::MAX),
             stdout: self.collect(&lines).await?,
             stderr: String::from_utf8_lossy(&stderr).into_owned(),
         })
     }
 
     /// A git object by a name such as `HEAD:src/a.ts`.
-    pub async fn read_object(
-        &self,
-        object_name: &str,
-        known_object_id: Option<&str>,
-        max_bytes: u64,
-    ) -> Result<RemoteObject> {
+    async fn object(&self, object_name: &str, options: &GitObjectReadOptions) -> Result<GitObjectRead> {
         if object_name.contains(['\r', '\n']) {
-            return Ok(RemoteObject::Missing);
+            return Ok(GitObjectRead::Missing);
         }
-        let (first, max) = (FIRST_CHUNK_BYTES.to_string(), max_bytes.to_string());
-        let args = [&first, object_name, &max, known_object_id.unwrap_or_default()];
+        let (first, max) = (FIRST_CHUNK_BYTES.to_string(), options.max_bytes.to_string());
+        let known = options.known_object_id.as_deref().unwrap_or_default();
+        let args = [&first, object_name, &max, known];
         let what = "read a file from git";
         let lines = self.ask(OBJECT_SCRIPT, &args, RUN_TIMEOUT_MS, what).await?;
         if says(&lines, "missing") {
-            return Ok(RemoteObject::Missing);
+            return Ok(GitObjectRead::Missing);
         }
         let object_id = line_value(&lines, "oid").filter(|id| is_object_id(id));
         let object_id = object_id
             .ok_or_else(|| unavailable("The host did not name the object it read."))?
             .to_owned();
         if says(&lines, "unchanged") {
-            return Ok(RemoteObject::Unchanged { object_id });
+            return Ok(GitObjectRead::Unchanged { object_id });
         }
         if let Some(size) = line_value(&lines, "toobig") {
             let size = number(Some(size), "how large the file is")?;
-            return Ok(RemoteObject::TooLarge { object_id, size });
+            return Ok(GitObjectRead::TooLarge { object_id, size });
         }
         let bytes = self.collect(&lines).await?;
-        Ok(RemoteObject::Blob { object_id, bytes })
+        Ok(GitObjectRead::Blob { object_id, bytes })
     }
 
     /// A file in the working tree. One that leads out of the folder is missing.
-    pub async fn read_working_file(&self, relative_path: &str, max_bytes: u64) -> Result<RemoteWorkingFile> {
+    async fn working_file(&self, relative_path: &str, max_bytes: u64) -> Result<RemoteWorkingFile> {
         let (first, max) = (FIRST_CHUNK_BYTES.to_string(), max_bytes.to_string());
         let args = [&first, relative_path, &max];
         let lines = self
@@ -180,7 +151,7 @@ impl HostGit {
             return Ok(RemoteWorkingFile::Missing);
         }
         let changed = number(line_value(&lines, "mtime"), "when the file changed")?;
-        let mtime_ms = changed.saturating_mul(1000);
+        let mtime_ms = changed as f64 * 1000.0;
         if let Some(size) = line_value(&lines, "toobig") {
             let size = number(Some(size), "how large the file is")?;
             return Ok(RemoteWorkingFile::TooLarge { size, mtime_ms });
@@ -190,7 +161,7 @@ impl HostGit {
     }
 
     /// A text that changes when the checkout may have.
-    pub async fn fingerprint(&self) -> Result<String> {
+    async fn state(&self) -> Result<String> {
         let what = "check for changes";
         let lines = self
             .ask(FINGERPRINT_SCRIPT, &[], FINGERPRINT_TIMEOUT_MS, what)
@@ -202,11 +173,11 @@ impl HostGit {
     }
 
     /// The lines of each file, in the order asked.
-    pub async fn count_untracked(&self, relative_paths: &[&str]) -> Result<Vec<RemoteLineCount>> {
+    async fn count(&self, relative_paths: &[String]) -> Result<Vec<RemoteLineCount>> {
         let mut counts = Vec::new();
         for batch in relative_paths.chunks(COUNT_BATCH) {
             let lines = self
-                .ask(COUNT_SCRIPT, batch, RUN_TIMEOUT_MS, "count lines")
+                .ask(COUNT_SCRIPT, &as_strs(batch), RUN_TIMEOUT_MS, "count lines")
                 .await?;
             let answers: Vec<_> = lines
                 .iter()
@@ -282,6 +253,71 @@ impl HostGit {
     }
 }
 
+impl RemoteGitRunner for HostGit {
+    fn run<'a>(&'a self, args: &'a [String], timeout: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult> {
+        Box::pin(async move { self.git(args, timeout).await.map_err(as_git_error) })
+    }
+
+    fn read_object<'a>(
+        &'a self,
+        object_name: &'a str,
+        options: &'a GitObjectReadOptions,
+    ) -> RemoteAnswer<'a, GitObjectRead> {
+        Box::pin(async move { self.object(object_name, options).await.map_err(as_git_error) })
+    }
+
+    fn read_working_file<'a>(
+        &'a self,
+        relative_path: &'a str,
+        max_bytes: u64,
+    ) -> RemoteAnswer<'a, RemoteWorkingFile> {
+        Box::pin(async move {
+            let file = self.working_file(relative_path, max_bytes).await;
+            file.map_err(as_git_error)
+        })
+    }
+
+    fn count_untracked<'a>(&'a self, relative_paths: &'a [String]) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
+        Box::pin(async move { self.count(relative_paths).await.map_err(as_git_error) })
+    }
+
+    fn fingerprint(&self) -> RemoteAnswer<'_, String> {
+        Box::pin(async move { self.state().await.map_err(as_git_error) })
+    }
+}
+
+/// The git of a folder when the projects could not be read, so nobody knows which computer it is on. Each call
+/// fails with that error, as the original's lookup throws it. It never counts as a folder of this computer.
+struct UnknownPlace(GitError);
+
+impl UnknownPlace {
+    fn fails<T: Send + 'static>(&self) -> RemoteAnswer<'_, T> {
+        Box::pin(std::future::ready(Err(self.0.clone())))
+    }
+}
+
+impl RemoteGitRunner for UnknownPlace {
+    fn run<'a>(&'a self, _: &'a [String], _: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult> {
+        self.fails()
+    }
+
+    fn read_object<'a>(&'a self, _: &'a str, _: &'a GitObjectReadOptions) -> RemoteAnswer<'a, GitObjectRead> {
+        self.fails()
+    }
+
+    fn read_working_file<'a>(&'a self, _: &'a str, _: u64) -> RemoteAnswer<'a, RemoteWorkingFile> {
+        self.fails()
+    }
+
+    fn count_untracked<'a>(&'a self, _: &'a [String]) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
+        self.fails()
+    }
+
+    fn fingerprint(&self) -> RemoteAnswer<'_, String> {
+        self.fails()
+    }
+}
+
 /// A project on a host, by its folder on this computer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RemoteProjectFolder {
@@ -293,14 +329,26 @@ pub type ListRemoteProjects = Arc<dyn Fn() -> Result<Vec<RemoteProjectFolder>> +
 
 /// `createRemoteGitResolver`: finds the git of a folder of this computer that stands in for one on a host.
 #[derive(Clone)]
-pub struct RemoteGitResolver {
+pub struct HostGitLookup {
     /// Every project on a host, hidden ones too.
     pub remote_projects: ListRemoteProjects,
     pub access: CommandAccessOf,
     pub platform: Platform,
 }
 
-impl RemoteGitResolver {
+impl HostGitLookup {
+    /// What `Git::set_remote_git_resolver` takes.
+    #[must_use]
+    pub fn resolver(self) -> RemoteGitResolver {
+        Arc::new(move |directory| match self.runner_for(directory) {
+            Ok(found) => found.map(|git| Arc::new(git) as Arc<dyn RemoteGitRunner>),
+            Err(error) => {
+                let error = PlainError::new(error.message()).into();
+                Some(Arc::new(UnknownPlace(error)))
+            }
+        })
+    }
+
     /// `None` for a folder of a project on this computer.
     pub fn runner_for(&self, directory: &str) -> Result<Option<HostGit>> {
         let mut owner: Option<(Vec<SshRoot>, String)> = None;
