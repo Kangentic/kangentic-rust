@@ -1,0 +1,205 @@
+//! The texts themselves, as the build script laid them out, and how a message is found in them.
+
+use std::cmp::Ordering;
+
+use crate::text::{Text, Value};
+use crate::{Locale, language};
+
+include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
+
+/// One column of the catalog: every row's text in one string, and where each row ends.
+pub(crate) struct Table {
+    text: &'static str,
+    ends: &'static [u32],
+}
+
+impl Table {
+    pub(crate) fn row(&self, index: usize) -> &'static str {
+        let (start, end) = self.bounds(index);
+        &self.text[start..end]
+    }
+
+    const fn bounds(&self, index: usize) -> (usize, usize) {
+        let start = if index == 0 {
+            0
+        } else {
+            self.ends[index - 1] as usize
+        };
+        (start, self.ends[index] as usize)
+    }
+
+    /// How row `index` sorts against `text`. By hand, because a constant cannot call `cmp`.
+    const fn compare(&self, index: usize, text: &str) -> Ordering {
+        let (start, end) = self.bounds(index);
+        let row = self.text.as_bytes();
+        let text = text.as_bytes();
+        let mut at = 0;
+        loop {
+            match (start + at < end, at < text.len()) {
+                (false, false) => return Ordering::Equal,
+                (false, true) => return Ordering::Less,
+                (true, false) => return Ordering::Greater,
+                (true, true) => {}
+            }
+            if row[start + at] < text[at] {
+                return Ordering::Less;
+            }
+            if row[start + at] > text[at] {
+                return Ordering::Greater;
+            }
+            at += 1;
+        }
+    }
+}
+
+/// How many messages the app has.
+#[cfg(test)]
+pub(crate) fn message_count() -> usize {
+    MESSAGES.ends.len()
+}
+
+/// One text of the app, in no language yet. Make one with [`msg!`](crate::msg), for example in a
+/// constant list, and show it where it is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Message(u16);
+
+impl Message {
+    /// The message with exactly this English, and this context where it has one (`""` for none).
+    #[must_use]
+    pub const fn find(english: &str, context: &str) -> Option<Self> {
+        Self::search(english, Some(context))
+    }
+
+    /// Without a context, any message with this English.
+    const fn search(english: &str, context: Option<&str>) -> Option<Self> {
+        let mut low = 0;
+        let mut high = MESSAGES.ends.len();
+        while low < high {
+            let middle = low + (high - low) / 2;
+            let order = match (MESSAGES.compare(middle, english), context) {
+                (Ordering::Equal, Some(context)) => CONTEXTS.compare(middle, context),
+                (order, _) => order,
+            };
+            match order {
+                Ordering::Equal => return Some(Self(middle as u16)),
+                Ordering::Less => low = middle + 1,
+                Ordering::Greater => high = middle,
+            }
+        }
+        None
+    }
+
+    /// The message Lingui gives this id. The id is a hash of the English and the context.
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        (0..MESSAGES.ends.len())
+            .find(|index| IDS.row(*index) == id)
+            .map(|index| Self(index as u16))
+    }
+
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        IDS.row(self.0.into())
+    }
+
+    /// The names of its placeholders, sorted.
+    pub fn placeholders(self) -> impl Iterator<Item = &'static str> {
+        PLACEHOLDERS
+            .row(self.0.into())
+            .split(',')
+            .filter(|name| !name.is_empty())
+    }
+
+    /// In the language the app runs in.
+    #[must_use]
+    pub fn show(self) -> String {
+        self.in_language(language())
+    }
+
+    /// In English, for a text an agent reads or a log keeps.
+    #[must_use]
+    pub fn english(self) -> String {
+        self.in_language(Locale::En)
+    }
+
+    #[must_use]
+    pub fn in_language(self, locale: Locale) -> String {
+        self.with([]).in_language(locale)
+    }
+
+    /// The message with its values, for a message that comes from a list. The names are not checked
+    /// here. Where the English stands in the call, use [`text!`](crate::text!), which does.
+    #[must_use]
+    pub fn with<const COUNT: usize>(self, values: [(&'static str, Value); COUNT]) -> Text {
+        Text::new(self, values.into())
+    }
+
+    /// The untranslated pattern in one language.
+    pub(crate) fn pattern(self, locale: Locale) -> &'static str {
+        TEXTS[locale as usize].row(self.0.into())
+    }
+
+    /// For the macros: `find`, or a build that stops on one of the two problems.
+    #[doc(hidden)]
+    #[must_use]
+    #[expect(
+        clippy::panic,
+        reason = "only constants call it, so it panics in the compiler"
+    )]
+    pub const fn must_find(english: &str, context: &str, unknown: &str, other_context: &str) -> Self {
+        match (Self::find(english, context), Self::search(english, None)) {
+            (Some(message), _) => message,
+            (None, Some(_)) => panic!("{}", other_context),
+            (None, None) => panic!("{}", unknown),
+        }
+    }
+
+    /// For the macros: stops the build on `problem` unless `names` are exactly the placeholders.
+    #[doc(hidden)]
+    #[expect(
+        clippy::panic,
+        reason = "only constants call it, so it panics in the compiler"
+    )]
+    pub const fn must_take(self, names: &[&str], problem: &str) {
+        let (start, end) = PLACEHOLDERS.bounds(self.0 as usize);
+        let row = PLACEHOLDERS.text.as_bytes();
+        let mut wanted = 0;
+        let mut at = start;
+        while at < end {
+            let name_start = at;
+            while at < end && row[at] != b',' {
+                at += 1;
+            }
+            let mut given = 0;
+            let mut index = 0;
+            while index < names.len() {
+                if same(row, name_start, at, names[index].as_bytes()) {
+                    given += 1;
+                }
+                index += 1;
+            }
+            if given != 1 {
+                panic!("{}", problem);
+            }
+            wanted += 1;
+            at += 1;
+        }
+        if wanted != names.len() {
+            panic!("{}", problem);
+        }
+    }
+}
+
+const fn same(row: &[u8], start: usize, end: usize, name: &[u8]) -> bool {
+    if end - start != name.len() {
+        return false;
+    }
+    let mut at = 0;
+    while at < name.len() {
+        if row[start + at] != name[at] {
+            return false;
+        }
+        at += 1;
+    }
+    true
+}

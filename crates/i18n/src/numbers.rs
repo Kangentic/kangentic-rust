@@ -1,0 +1,134 @@
+//! Numbers, plural forms and lists, as `Intl` writes them. `icu4x` has the rules and the data.
+
+use fixed_decimal::{Decimal, FloatPrecision, SignedRoundingMode, UnsignedRoundingMode};
+use icu_decimal::DecimalFormatter;
+use icu_list::ListFormatter;
+use icu_list::options::{ListFormatterOptions, ListLength};
+use icu_plurals::{PluralCategory, PluralRules};
+
+use crate::Locale;
+use crate::browser_data::NOT_A_NUMBER;
+
+/// `Intl.NumberFormat(locale).format(value)`, and `value.toLocaleString(locale)`: grouped digits,
+/// and up to three decimals.
+#[must_use]
+pub fn format_number(locale: Locale, value: f64) -> String {
+    format_decimals(locale, value, 0, 3)
+}
+
+/// The same with `minimumFractionDigits` and `maximumFractionDigits`. An amount of money has 2 and 2.
+#[must_use]
+pub fn format_decimals(locale: Locale, value: f64, at_least: u8, at_most: u8) -> String {
+    let Some(decimal) = rounded(value, at_least, at_most) else {
+        let sign = if value < 0.0 { "-" } else { "" };
+        let word = if value.is_nan() {
+            NOT_A_NUMBER[locale as usize]
+        } else {
+            "\u{221e}"
+        };
+        return format!("{sign}{word}");
+    };
+    number_formatter(locale).format(&decimal).to_string()
+}
+
+/// The number as `Intl` rounds it: half away from zero, on its shortest decimal form. `None` for NaN
+/// and the infinities.
+fn rounded(value: f64, at_least: u8, at_most: u8) -> Option<Decimal> {
+    let mut decimal = Decimal::try_from_f64(value, FloatPrecision::RoundTrip).ok()?;
+    decimal.round_with_mode(
+        -i16::from(at_most),
+        SignedRoundingMode::Unsigned(UnsignedRoundingMode::HalfExpand),
+    );
+    decimal.absolute.trim_end();
+    decimal.absolute.pad_end(-i16::from(at_least));
+    Some(decimal)
+}
+
+/// The plural form a count takes: `one`, `few`, `other`.
+///
+/// Differs from the browser from 1e21 up, where ICU gives up on the exact value. Nothing the app
+/// counts gets there.
+pub(crate) fn plural_form(locale: Locale, count: f64) -> &'static str {
+    let Some(decimal) = rounded(count, 0, 3) else {
+        return "other";
+    };
+    match plural_rules(locale).category_for(&decimal) {
+        PluralCategory::Zero => "zero",
+        PluralCategory::One => "one",
+        PluralCategory::Two => "two",
+        PluralCategory::Few => "few",
+        PluralCategory::Many => "many",
+        PluralCategory::Other => "other",
+    }
+}
+
+/// How the items of a list are joined.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListForm {
+    /// `A, B, and C`: `{ type: 'conjunction', style: 'long' }`.
+    And,
+    /// `A, B, or C`: `{ type: 'disjunction', style: 'long' }`.
+    Or,
+    /// `A, B, C`: `{ type: 'unit', style: 'short' }`.
+    Short,
+}
+
+/// `Intl.ListFormat(locale, ...).format(items)`.
+#[must_use]
+pub fn join_list<Item: AsRef<str>>(locale: Locale, form: ListForm, items: &[Item]) -> String {
+    list_formatter(locale, form)
+        .format(items.iter().map(AsRef::as_ref))
+        .to_string()
+}
+
+// The data for every language is compiled in, so none of these three can fail.
+
+#[expect(clippy::expect_used, reason = "the data is compiled in")]
+fn number_formatter(locale: Locale) -> DecimalFormatter {
+    DecimalFormatter::try_new(icu_locale(locale).into(), Default::default()).expect("number data")
+}
+
+#[expect(clippy::expect_used, reason = "the data is compiled in")]
+fn plural_rules(locale: Locale) -> PluralRules {
+    PluralRules::try_new_cardinal(icu_locale(locale).into()).expect("plural data")
+}
+
+#[expect(clippy::expect_used, reason = "the data is compiled in")]
+fn list_formatter(locale: Locale, form: ListForm) -> ListFormatter {
+    let preferences = icu_locale(locale).into();
+    match form {
+        ListForm::And => ListFormatter::try_new_and(preferences, ListFormatterOptions::default()),
+        ListForm::Or => ListFormatter::try_new_or(preferences, ListFormatterOptions::default()),
+        ListForm::Short => ListFormatter::try_new_unit(
+            preferences,
+            ListFormatterOptions::default().with_length(ListLength::Short),
+        ),
+    }
+    .expect("list data")
+}
+
+#[expect(clippy::expect_used, reason = "every code is a valid tag")]
+fn icu_locale(locale: Locale) -> icu_locale_core::Locale {
+    locale.code().parse().expect("a language tag")
+}
+
+/// `String(value)`: the shortest digits that read back as the same number.
+pub(crate) fn js_number(value: f64) -> String {
+    if value.is_nan() {
+        return "NaN".to_owned();
+    }
+    if value.is_infinite() {
+        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+    }
+    let size = value.abs();
+    if size != 0.0 && !(1e-6..1e21).contains(&size) {
+        let text = format!("{value:e}");
+        return if text.contains("e-") {
+            text
+        } else {
+            text.replace('e', "e+")
+        };
+    }
+    // Zero has no sign in JavaScript text.
+    format!("{}", if value == 0.0 { 0.0 } else { value })
+}
