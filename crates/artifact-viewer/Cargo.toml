@@ -1,0 +1,33 @@
+[package]
+name = "kangentic-artifact-viewer"
+description = "The page that shows an artifact, and what a window can ask the app for"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/artifact-viewer/board-height-reporter.ts",
+    "src/artifact-viewer/board-reuse.ts",
+    "src/artifact-viewer/mark-math.ts",
+    "src/artifact-viewer/view-math.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+
+# `fma`, so a glide is the number V8 gives on every system, WebAssembly included.
+# By the Rust project, with 235 million downloads in 90 days as of December 2026.
+libm = "0.2"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true

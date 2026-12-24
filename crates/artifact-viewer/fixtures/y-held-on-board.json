@@ -1,0 +1,8 @@
+{
+  "sources": ["src/artifact-viewer/board-height-reporter.ts","src/artifact-viewer/board-reuse.ts","src/artifact-viewer/mark-math.ts","src/artifact-viewer/view-math.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[-1600,0.96,700,900],"output":-1792},
+    {"input":[-1600,0.96,700,500],"output":-1408},
+    {"input":[-1600.37,0.96,700,700],"output":-1600.37}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "sources": ["src/artifact-viewer/board-height-reporter.ts","src/artifact-viewer/board-reuse.ts","src/artifact-viewer/mark-math.ts","src/artifact-viewer/view-math.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"x":1,"y":2,"zoom":9}],"output":{"x":1,"y":2,"zoom":4}},
+    {"input":[{"x":1,"y":2,"zoom":0.07}],"output":{"x":1,"y":2,"zoom":0.07}},
+    {"input":[{"x":1.5,"y":-2,"zoom":0.001,"fit":"view"}],"output":{"x":1.5,"y":-2,"zoom":0.01}},
+    {"input":[{"x":{"$js":"number","value":"NaN"},"y":2,"zoom":1}],"output":null},
+    {"input":[{"x":1,"y":2}],"output":null},
+    {"input":[{"x":"1","y":2,"zoom":1}],"output":null},
+    {"input":["view"],"output":null},
+    {"input":[null],"output":null},
+    {"input":[[1,2,3]],"output":null},
+    {"input":[7],"output":null}
+  ]
+}

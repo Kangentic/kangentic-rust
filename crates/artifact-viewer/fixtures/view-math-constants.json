@@ -1,0 +1,6 @@
+{
+  "sources": ["src/artifact-viewer/board-height-reporter.ts","src/artifact-viewer/board-reuse.ts","src/artifact-viewer/mark-math.ts","src/artifact-viewer/view-math.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[],"output":{"CANVAS_PADDING":48,"BOARD_GAP":64,"BOARD_HEADER_HEIGHT":36,"MIN_BOARD_HEIGHT":40,"MAX_BOARD_HEIGHT":30000,"MAX_BOARD_HEIGHT_CHANGES":8,"HEADER_TOP_ROOM":24,"HEADER_LEFT_ROOM":24,"HEADER_RIGHT_ROOM":12,"HEADER_TITLE_ROOM":96,"SIDE_TAB_TOP_ROOM":4,"MIN_FIT_ZOOM":0.5,"NO_INSETS":{"top":0,"bottom":0}}}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "sources": ["src/artifact-viewer/board-height-reporter.ts","src/artifact-viewer/board-reuse.ts","src/artifact-viewer/mark-math.ts","src/artifact-viewer/view-math.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"x":10,"y":10},{"x":10,"y":10,"width":10,"height":10},[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[{"x":-10,"y":280},{"x":-10,"y":280,"width":100,"height":300},[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":1},
+    {"input":[{"x":450,"y":100},{"x":450,"y":100,"width":300,"height":50},[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":2},
+    {"input":[{"x":500,"y":380},{"x":500,"y":380,"width":5,"height":5},[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":2},
+    {"input":[{"x":0,"y":0},{"x":0,"y":0,"width":5,"height":5},[]],"output":-1},
+    {"input":[{"x":500,"y":-20},{"x":300,"y":-20,"width":400,"height":100},[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0}
+  ]
+}

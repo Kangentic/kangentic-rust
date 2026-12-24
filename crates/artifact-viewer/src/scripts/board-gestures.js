@@ -1,0 +1,10 @@
+const send=(gesture)=>window.parent.postMessage({kngGesture:gesture},__TARGET__);
+addEventListener('keydown',(event)=>{if(event.key==='Escape'&&!event.isComposing)send({kind:'escape'});});
+addEventListener('mouseup',(event)=>{if(event.button!==3)return;event.preventDefault();send({kind:'back'});});
+addEventListener('wheel',(event)=>{if(!(event.ctrlKey||event.metaKey))return;event.preventDefault();send({kind:'zoom',deltaY:event.deltaY*(event.deltaMode===1?16:1),x:event.clientX,y:event.clientY});},{passive:false});
+let panning=false;
+addEventListener('pointerdown',(event)=>{if(event.button!==1)return;event.preventDefault();panning=true;try{event.target.setPointerCapture(event.pointerId);}catch{}});
+addEventListener('pointermove',(event)=>{if(!panning)return;send({kind:'pan',dx:event.movementX,dy:event.movementY});});
+const stop=()=>{panning=false;};
+addEventListener('pointerup',stop);
+addEventListener('pointercancel',stop);

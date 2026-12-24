@@ -2298,6 +2298,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-artifact-viewer"
+version = "0.74.0"
+dependencies = [
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "libm",
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-boards-github-linear"
 version = "0.74.0"
 dependencies = [

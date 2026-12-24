@@ -1,0 +1,20 @@
+{
+  "sources": ["src/artifact-viewer/board-height-reporter.ts","src/artifact-viewer/board-reuse.ts","src/artifact-viewer/mark-math.ts","src/artifact-viewer/view-math.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[[],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":-1},
+    {"input":[[{"x":5,"y":5}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":-5,"y":5}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":500,"y":400}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":1},
+    {"input":[[{"x":-50,"y":50},{"x":450,"y":50}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":10,"y":10},{"x":20,"y":20},{"x":30,"y":500}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":-20,"y":-20},{"x":-10,"y":400}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":-30,"y":50},{"x":-10,"y":50}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":450,"y":10},{"x":410,"y":200},{"x":480,"y":290}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":-10,"y":310},{"x":410,"y":310}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":0,"y":0},{"x":0,"y":0}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":-10,"y":-10},{"x":-10,"y":-10}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":400,"y":300},{"x":500,"y":400}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":0},
+    {"input":[[{"x":1,"y":1}],[]],"output":-1},
+    {"input":[[{"x":500,"y":350},{"x":590,"y":350},{"x":610,"y":350}],[{"x":0,"y":0,"width":400,"height":300},{"x":0,"y":400,"width":400,"height":300},{"x":600,"y":0,"width":200,"height":900}]],"output":2}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "sources": ["src/artifact-viewer/board-height-reporter.ts","src/artifact-viewer/board-reuse.ts","src/artifact-viewer/mark-math.ts","src/artifact-viewer/view-math.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[1999],"output":1999},
+    {"input":[2000],"output":2000},
+    {"input":[4000],"output":4000},
+    {"input":[5000],"output":5000},
+    {"input":[20000],"output":20000}
+  ]
+}

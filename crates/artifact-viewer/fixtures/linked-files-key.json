@@ -1,0 +1,10 @@
+{
+  "sources": ["src/artifact-viewer/board-height-reporter.ts","src/artifact-viewer/board-reuse.ts","src/artifact-viewer/mark-math.ts","src/artifact-viewer/view-math.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"files":{"canvas.json":"m1","board-one.html":"h1","board-two.html":"h2","kit/styles.css":"s1"}},[{"file":"board-one.html","title":"One","width":400},{"file":"board-two.html","title":"Two","width":400}]],"output":"kit/styles.css\ns1"},
+    {"input":[{"files":{"canvas.json":"m1","board-one.html":"h1","board-two.html":"h2","kit/styles.css":"s1"}},[{"file":"board-one.html","title":"One","width":400}]],"output":"board-two.html\nh2\nkit/styles.css\ns1"},
+    {"input":[{"files":{"canvas.json":"m1","board-one.html":"h1","board-two.html":"h2","kit/styles.css":"s1","big.bin":null}},[{"file":"board-one.html","title":"One","width":400},{"file":"board-two.html","title":"Two","width":400}]],"output":null},
+    {"input":[{"files":{}},[]],"output":""},
+    {"input":[{"files":{"z.css":"1","😀.css":"2","～.css":"3","a.css":"4"}},[]],"output":"a.css\n4\nz.css\n1\n😀.css\n2\n～.css\n3"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sources": ["src/artifact-viewer/board-height-reporter.ts","src/artifact-viewer/board-reuse.ts","src/artifact-viewer/mark-math.ts","src/artifact-viewer/view-math.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"x":0,"y":0,"zoom":1},[48,648,1048],[500,300,100]],"output":0},
+    {"input":[{"x":0,"y":-450,"zoom":0.5},[48,648,1048],[500,300,100]],"output":1},
+    {"input":[{"x":0,"y":-616,"zoom":1},[48,648,1048],[500,300,100]],"output":1},
+    {"input":[{"x":0,"y":-584,"zoom":1},[48,648,1048],[500,300,100]],"output":1},
+    {"input":[{"x":0,"y":-100000,"zoom":1},[48,648,1048],[500,300,100]],"output":2},
+    {"input":[{"x":0,"y":0,"zoom":1},[],[]],"output":-1},
+    {"input":[{"x":0,"y":-90,"zoom":1},[48,148],[]],"output":1}
+  ]
+}
