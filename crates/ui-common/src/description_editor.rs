@@ -271,7 +271,7 @@ pub fn DescriptionEditor(
                 class: if compact { "min-h-[120px]" } else { "min-h-[160px]" },
                 "data-testid": "description-editor-body",
                 textarea {
-                    onmounted: move |event| textarea.keep(&event),
+                    onmounted: move |event| textarea.keep_text_area(&event),
                     "data-testid": test_id,
                     value,
                     oninput: move |event| {
@@ -285,7 +285,7 @@ pub fn DescriptionEditor(
                     },
                     onkeydown: handle_key,
                     onclick: move |_| follow_field.call(()),
-                    "inert": is_previewing,
+                    "inert": is_previewing.then_some("true"),
                     class: "absolute inset-0 w-full h-full bg-transparent pl-3 pr-28 py-2 text-sm text-fg-tertiary focus:outline-none resize-none overflow-y-auto",
                 }
                 if mentions.menu_open {

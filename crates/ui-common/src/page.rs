@@ -8,7 +8,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::{Runtime, current_scope_id};
+use dioxus::core::{Runtime, current_scope_id, spawn_forever};
 use dioxus::prelude::*;
 use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use wasm_bindgen::prelude::*;
@@ -300,6 +300,17 @@ impl ElementRef {
         }
     }
 
+    /// For `onmounted` of a text area. Its caret starts at the start, where React leaves it. Dioxus sets the
+    /// value after it made the element, which puts the caret at the end.
+    pub fn keep_text_area(&self, event: &MountedEvent) {
+        self.keep(event);
+        let area = self.get().filter(|element| focused().as_ref() != Some(element));
+        if let Some(area) = area.and_then(|area| area.dyn_into::<HtmlTextAreaElement>().ok()) {
+            // Fails for an input with no text to select, which this is not.
+            let _ = area.set_selection_range(0, 0);
+        }
+    }
+
     /// Whether a node is in the element.
     #[must_use]
     pub fn contains(&self, node: Option<&web_sys::Node>) -> bool {
@@ -414,10 +425,11 @@ pub fn is_key(event: &web_sys::Event, name: &str) -> bool {
     event.is_some_and(|event| event.key() == name)
 }
 
-/// Runs `call` once the page has what is being drawn now.
+/// Runs `call` once the page has what is being drawn now, and before the effects of what is new in it. As in
+/// React, where every cleanup of a drawing comes before its first effect.
 pub fn after_this(call: impl FnOnce() + 'static) {
     if window().is_some() {
-        wasm_bindgen_futures::spawn_local(async move { call() });
+        spawn_forever(async move { call() });
     }
 }
 

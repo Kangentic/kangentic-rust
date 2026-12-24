@@ -395,12 +395,18 @@ struct RowsInView {
 fn use_rows_in_view() -> RowsInView {
     let scroller = use_element_ref();
     let redraw = use_signal(|| 0);
-    use_hook(|| RowsInView {
+    let view = use_hook(|| RowsInView {
         rows: Rc::default(),
         scroller,
         watch: Rc::default(),
         redraw,
-    })
+    });
+    // What listens has the rows in it, and the rows have what listens. Neither goes by itself.
+    use_drop({
+        let watch = Rc::clone(&view.watch);
+        move || drop(watch.take())
+    });
+    view
 }
 
 impl RowsInView {
@@ -496,7 +502,7 @@ impl<Row: Clone + 'static> RowProps<Row> {
         if self.onclick.is_some() || self.ondoubleclick.is_some() {
             "border-b border-edge/30 transition-colors even:bg-surface/20 hover:bg-surface-hover/30 cursor-pointer select-none"
         } else {
-            "border-b border-edge/30 transition-colors even:bg-surface/20"
+            "border-b border-edge/30 transition-colors even:bg-surface/20 "
         }
     }
 

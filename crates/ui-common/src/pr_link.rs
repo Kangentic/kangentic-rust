@@ -159,7 +159,6 @@ fn DefaultPrLink(
             head_icon: open_tip.head_icon,
             note: open_tip.note,
             rows,
-            trigger_name: label.clone(),
             draw: move |tip: Vec<Attribute>| {
                 let url = pr_url.clone();
                 rsx! {

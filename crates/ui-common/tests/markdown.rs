@@ -34,7 +34,7 @@ fn every_case(recording: &str, compare: impl Fn(&Case)) {
 fn markdown_is_read_as_react_markdown_reads_it() {
     every_case("markdown-nodes", |case| {
         let prefix = if case.argument(1) { "" } else { "user-content-" };
-        case.assert_returns(&markdown_nodes(&case.argument::<String>(0), prefix).ok());
+        case.assert_returns(&markdown_nodes(&case.argument::<String>(0), prefix));
     });
 }
 
@@ -286,8 +286,29 @@ fn nothing_else_is_an_alert() {
     assert!(has(&document("> [!DANGER]\n> Text."), "<blockquote"));
 }
 
+/// The original draws 1,500 of them. Here a page would end on them, so the innermost are drawn as text.
 #[test]
-fn a_text_that_nests_too_deep_is_an_error_and_not_a_crash() {
-    let deep = "> ".repeat(3000) + "a";
-    assert!(markdown_nodes(&deep, "").is_err());
+fn what_nests_too_deep_is_drawn_as_text() {
+    let quotes = |count: usize| format!("{} deep `code`", ">".repeat(count));
+    let count = |pieces: &[String]| {
+        let is_quote = |piece: &&String| piece.starts_with("<blockquote");
+        pieces.iter().filter(is_quote).count()
+    };
+    let shallow = drawn(&quotes(98), None);
+    assert_eq!(count(&shallow), 98);
+    assert!(has(&shallow, "<code"));
+    for pieces in [
+        drawn(&quotes(490), None),
+        drawn(&quotes(3000), None),
+        document(&quotes(3000)),
+    ] {
+        assert_eq!(count(&pieces), 100);
+        assert!(mentions(&pieces, "deep code") && !has(&pieces, "<code"));
+    }
+    let list: String = (0..240)
+        .map(|depth| format!("{}- item {depth}\n", "  ".repeat(depth)))
+        .collect();
+    assert!(mentions(&document(&list), "item 239"));
+    let html = format!("{}deep{}", "<div>".repeat(300), "</div>".repeat(300));
+    assert!(mentions(&document(&html), "deep"));
 }

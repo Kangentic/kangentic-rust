@@ -30,6 +30,11 @@ use crate::markdown_nodes::markdown_nodes;
 use crate::messages::open_external;
 use crate::outside::use_outside;
 
+/// How many elements deep a text is drawn as elements. What lies deeper is drawn as its text. Each level is drawn
+/// inside the one before it, and a page has a stack of 1 MB: in a debug build it ends the whole page between 200
+/// and 250 quotes. The original draws 1,500 of them, and an error near 2,000.
+const MAX_DRAWN_DEPTH: usize = 100;
+
 /// What a caller answers later: nothing when it has none.
 pub type Answer = LocalBoxFuture<'static, Result<Option<String>, CaughtError>>;
 
@@ -70,10 +75,10 @@ pub fn MarkdownRenderer(
             MarkdownDocument { content, class, options }
         };
     }
-    let nodes = markdown_nodes(&content, "user-content-")?;
+    let nodes = markdown_nodes(&content, "user-content-");
     let gap = if class.is_empty() { "" } else { " " };
     rsx! {
-        div { class: "markdown-body{gap}{class}", {draw_all(&nodes, false)} }
+        div { class: "markdown-body{gap}{class}", {draw_all(&nodes, false, 0)} }
     }
 }
 
@@ -87,12 +92,12 @@ fn MarkdownDocument(content: String, class: String, options: MarkdownDocumentOpt
     let nodes = nodes()?;
     let gap = if class.is_empty() { "" } else { " " };
     rsx! {
-        div { class: "markdown-body markdown-document{gap}{class}", {draw_all(&nodes, true)} }
+        div { class: "markdown-body markdown-document{gap}{class}", {draw_all(&nodes, true, 0)} }
     }
 }
 
 fn read_document(content: &str) -> Result<Vec<Node>, PipelineError> {
-    document_nodes(&markdown_nodes(content, "")?)
+    document_nodes(&markdown_nodes(content, ""))
 }
 
 #[derive(Clone, Copy)]
@@ -103,23 +108,40 @@ fn use_document_options() -> MarkdownDocumentOptions {
     use_context::<Shared>().0.cloned()
 }
 
-fn draw_all(nodes: &[Node], is_document: bool) -> Element {
+fn draw_all(nodes: &[Node], is_document: bool, depth: usize) -> Element {
     rsx! {
-        {nodes.iter().map(|node| draw(node, is_document))}
+        {nodes.iter().map(|node| draw(node, is_document, depth))}
     }
 }
 
-fn draw(node: &Node, is_document: bool) -> Element {
+fn draw(node: &Node, is_document: bool, depth: usize) -> Element {
     match node {
         Node::Text { value } | Node::Raw { value } => rsx! {
             {value.clone()}
         },
         Node::Comment { .. } => VNode::empty(),
-        Node::Element(element) => draw_element(element, is_document),
+        Node::Element(element) if depth >= MAX_DRAWN_DEPTH => rsx! {
+            {all_text(element)}
+        },
+        Node::Element(element) => draw_element(element, is_document, depth),
     }
 }
 
-fn draw_children(element: &MarkdownElement, is_document: bool) -> Element {
+/// The text in an element, with the HTML that is shown as text.
+fn all_text(element: &MarkdownElement) -> String {
+    let mut text = String::new();
+    let mut waiting: Vec<&Node> = element.children.iter().rev().collect();
+    while let Some(node) = waiting.pop() {
+        match node {
+            Node::Text { value } | Node::Raw { value } => text.push_str(value),
+            Node::Comment { .. } => {}
+            Node::Element(element) => waiting.extend(element.children.iter().rev()),
+        }
+    }
+    text
+}
+
+fn draw_children(element: &MarkdownElement, is_document: bool, depth: usize) -> Element {
     let is_table = matches!(
         element.tag_name.as_str(),
         "table" | "tbody" | "thead" | "tfoot" | "tr"
@@ -128,14 +150,14 @@ fn draw_children(element: &MarkdownElement, is_document: bool) -> Element {
     let is_drawn =
         |node: &&Node| !matches!(node, Node::Text { value } if is_table && value.trim().is_empty());
     rsx! {
-        {element.children.iter().filter(is_drawn).map(|node| draw(node, is_document))}
+        {element.children.iter().filter(is_drawn).map(|node| draw(node, is_document, depth + 1))}
     }
 }
 
-fn draw_element(element: &MarkdownElement, is_document: bool) -> Element {
+fn draw_element(element: &MarkdownElement, is_document: bool, depth: usize) -> Element {
     let address =
         |property: &str| text(element, property).map(|address| default_url_transform(&address).to_owned());
-    let children = draw_children(element, is_document);
+    let children = draw_children(element, is_document, depth);
     match element.tag_name.as_str() {
         "table" => rsx! {
             div { class: "md-table-scroll",

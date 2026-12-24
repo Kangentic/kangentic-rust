@@ -21,6 +21,7 @@ open = [
     { name = "useKeybinding", from = "src/renderer/hooks/useKeybinding.ts" },
     { name = "useLinkOpener", from = "src/renderer/hooks/useLinkOpener.ts" },
     { name = "usePopoverPosition", from = "src/renderer/hooks/usePopoverPosition.ts" },
+    { name = "usePortaledMenuDismiss", from = "src/renderer/hooks/usePortaledMenuDismiss.ts" },
     { name = "useSpinnerWait", from = "src/renderer/hooks/useSpinnerWait.ts" },
     { name = "useSuggestionMenu", from = "src/renderer/hooks/useSuggestionMenu.ts" },
     { name = "resolveTerminalBackground", from = "src/renderer/hooks/useTerminal.ts" },
@@ -198,3 +199,4 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
+web-sys = { workspace = true, features = ["FileList"] }

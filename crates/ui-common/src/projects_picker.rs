@@ -117,7 +117,7 @@ pub fn ProjectsPicker(
     use_effect({
         let search = search.clone();
         move || {
-            if let Some(search) = search.get().filter(|_| open()) {
+            if let (true, Some(search)) = (open(), search.get()) {
                 page::focus(&search);
             }
         }

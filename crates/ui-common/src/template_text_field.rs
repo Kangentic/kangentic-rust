@@ -283,7 +283,7 @@ pub fn TemplateTextField(
             span {
                 "data-template-variable": name,
                 "data-known": "{known}",
-                class: look.join(" "),
+                class: look.into_iter().filter(|class| !class.is_empty()).collect::<Vec<_>>().join(" "),
                 {text}
             }
         }
@@ -326,7 +326,7 @@ pub fn TemplateTextField(
                     textarea {
                         onmounted: {
                             let textarea = textarea.clone();
-                            move |event| textarea.keep(&event)
+                            move |event| textarea.keep_text_area(&event)
                         },
                         "data-testid": "{test_id}",
                         "aria-label": aria_label,

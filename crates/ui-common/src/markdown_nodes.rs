@@ -9,20 +9,20 @@ use std::fmt::Write;
 use comrak::nodes::{AstNode, ListType, NodeCodeBlock, NodeLink, NodeList, NodeValue, TableAlignment};
 use comrak::{Arena, Options, parse_document};
 use kangentic_ui_helpers_text::markdown_document_pipeline::{
-    Element, ListItem, Node, PipelineError, Properties, PropertyValue,
+    Element, ListItem, Node, Properties, PropertyValue,
 };
 
 use crate::markdown_autolinks::{Piece, link_addresses};
 
-/// How deep the text may nest, as in `markdown_document_pipeline`. The original draws an error near 2,000.
-const MAX_DEPTH: usize = 500;
+/// How deep the text is read. What lies deeper is one text. A page draws fewer levels than this, and a list has
+/// two elements for each, so a document stays below the 500 elements at which `document_nodes` gives up. The
+/// original draws an error near 2,000.
+const MAX_DEPTH: usize = 200;
 
 /// The nodes to draw for `markdown`. HTML in it is a [`Node::Raw`]. `id_prefix` goes in front of the ids of
 /// footnotes.
-///
-/// # Errors
-/// When the text nests too deep to draw.
-pub fn markdown_nodes(markdown: &str, id_prefix: &str) -> Result<Vec<Node>, PipelineError> {
+#[must_use]
+pub fn markdown_nodes(markdown: &str, id_prefix: &str) -> Vec<Node> {
     let arena = Arena::new();
     let markdown = markdown.replace('\0', "\u{fffd}");
     let root = parse_document(&arena, &markdown, &options());
@@ -41,12 +41,12 @@ pub fn markdown_nodes(markdown: &str, id_prefix: &str) -> Result<Vec<Node>, Pipe
             reader.definitions.entry(id).or_insert(node);
         }
     }
-    let mut nodes = wrap(reader.all(root)?, false);
-    if let Some(footer) = reader.footer()? {
+    let mut nodes = wrap(reader.all(root), false);
+    if let Some(footer) = reader.footer() {
         nodes.push(Node::text("\n"));
         nodes.push(footer);
     }
-    Ok(nodes)
+    nodes
 }
 
 fn options() -> Options<'static> {
@@ -78,11 +78,11 @@ struct Reader<'nodes> {
 
 impl<'nodes> Reader<'nodes> {
     /// The nodes of every child: `state.all`.
-    fn all(&mut self, parent: &'nodes AstNode<'nodes>) -> Result<Vec<Node>, PipelineError> {
-        self.depth += 1;
-        if self.depth > MAX_DEPTH {
-            return Err(PipelineError::TooDeep);
+    fn all(&mut self, parent: &'nodes AstNode<'nodes>) -> Vec<Node> {
+        if self.depth >= MAX_DEPTH {
+            return vec![Node::text(plain_text(parent))];
         }
+        self.depth += 1;
         let mut nodes = Vec::new();
         // comrak has a node for each line and each piece of a text, and remark one for all of them.
         let mut text = String::new();
@@ -113,7 +113,7 @@ impl<'nodes> Reader<'nodes> {
             }
             self.push_text(&mut nodes, &mut text, &mut follows_break);
             let is_break = matches!(child.data().value, NodeValue::LineBreak);
-            let mut drawn = self.one(child)?;
+            let mut drawn = self.one(child);
             if follows_break && let Some(Node::Element(element)) = drawn.first_mut() {
                 trim_first_text(element);
             }
@@ -122,7 +122,7 @@ impl<'nodes> Reader<'nodes> {
         }
         self.push_text(&mut nodes, &mut text, &mut follows_break);
         self.depth -= 1;
-        Ok(nodes)
+        nodes
     }
 
     /// The text up to here as nodes, without the spaces around its line breaks.
@@ -201,43 +201,43 @@ impl<'nodes> Reader<'nodes> {
     }
 
     /// `state.one`
-    fn one(&mut self, node: &'nodes AstNode<'nodes>) -> Result<Vec<Node>, PipelineError> {
+    fn one(&mut self, node: &'nodes AstNode<'nodes>) -> Vec<Node> {
         let drawn = match &node.data().value {
-            NodeValue::BlockQuote => element("blockquote", wrap(self.all(node)?, true)),
+            NodeValue::BlockQuote => element("blockquote", wrap(self.all(node), true)),
             NodeValue::Code(code) => {
                 element("code", vec![Node::text(code.literal.replace(['\r', '\n'], " "))])
             }
             NodeValue::CodeBlock(code) => code_block(code),
-            NodeValue::Emph => element("em", self.all(node)?),
+            NodeValue::Emph => element("em", self.all(node)),
             NodeValue::FootnoteReference(reference) => self.footnote_reference(&reference.name),
-            NodeValue::Heading(heading) => element(heading_tag(heading.level), self.all(node)?),
+            NodeValue::Heading(heading) => element(heading_tag(heading.level), self.all(node)),
             NodeValue::HtmlBlock(html) => raw(html.literal.strip_suffix('\n').unwrap_or(&html.literal)),
             NodeValue::HtmlInline(html) => raw(html),
-            NodeValue::Image(image) => picture(image, alt_text(node)),
-            NodeValue::LineBreak => return Ok(vec![element("br", Vec::new()), Node::text("\n")]),
+            NodeValue::Image(image) => picture(image, plain_text(node)),
+            NodeValue::LineBreak => return vec![element("br", Vec::new()), Node::text("\n")],
             NodeValue::Link(link) => {
                 self.is_in_link = true;
-                let children = self.all(node)?;
+                let children = self.all(node);
                 self.is_in_link = false;
                 element_with("a", address("href", link), children)
             }
-            NodeValue::List(list) => self.list(node, list)?,
-            NodeValue::Paragraph => element("p", self.all(node)?),
-            NodeValue::Strikethrough => element("del", self.all(node)?),
-            NodeValue::Strong => element("strong", self.all(node)?),
-            NodeValue::Table(table) => self.table(node, &table.alignments)?,
+            NodeValue::List(list) => self.list(node, list),
+            NodeValue::Paragraph => element("p", self.all(node)),
+            NodeValue::Strikethrough => element("del", self.all(node)),
+            NodeValue::Strong => element("strong", self.all(node)),
+            NodeValue::Table(table) => self.table(node, &table.alignments),
             NodeValue::ThematicBreak => element("hr", Vec::new()),
             // A footnote's text stands at the end. The others only an extension that is off makes.
-            _ => return Ok(Vec::new()),
+            _ => return Vec::new(),
         };
-        Ok(vec![drawn])
+        vec![drawn]
     }
 
-    fn list(&mut self, node: &'nodes AstNode<'nodes>, list: &NodeList) -> Result<Node, PipelineError> {
+    fn list(&mut self, node: &'nodes AstNode<'nodes>, list: &NodeList) -> Node {
         let mut items = Vec::new();
         let mut has_task = false;
         for item in node.children() {
-            let mut parts = self.all(item)?;
+            let mut parts = self.all(item);
             let mut checked = None;
             if let NodeValue::TaskItem(task) = &item.data().value {
                 match parts.first_mut() {
@@ -273,14 +273,10 @@ impl<'nodes> Reader<'nodes> {
             properties.insert("className".to_owned(), names(&["contains-task-list"]));
         }
         let tag_name = if is_ordered { "ol" } else { "ul" };
-        Ok(element_with(tag_name, properties, wrap(items, true)))
+        element_with(tag_name, properties, wrap(items, true))
     }
 
-    fn table(
-        &mut self,
-        node: &'nodes AstNode<'nodes>,
-        alignments: &[TableAlignment],
-    ) -> Result<Node, PipelineError> {
+    fn table(&mut self, node: &'nodes AstNode<'nodes>, alignments: &[TableAlignment]) -> Node {
         let mut rows = Vec::new();
         for (index, row) in node.children().enumerate() {
             let tag_name = if index == 0 { "th" } else { "td" };
@@ -297,7 +293,7 @@ impl<'nodes> Reader<'nodes> {
                 if let Some(side) = side {
                     properties.insert("align".to_owned(), side.into());
                 }
-                let children = cells.next().map(|cell| self.all(cell)).transpose()?;
+                let children = cells.next().map(|cell| self.all(cell));
                 drawn.push(element_with(tag_name, properties, children.unwrap_or_default()));
             }
             rows.push(element("tr", wrap(drawn, true)));
@@ -310,7 +306,7 @@ impl<'nodes> Reader<'nodes> {
         if !body.is_empty() {
             parts.push(element("tbody", wrap(body, true)));
         }
-        Ok(element("table", wrap(parts, true)))
+        element("table", wrap(parts, true))
     }
 
     fn footnote_reference(&mut self, name: &str) -> Node {
@@ -337,15 +333,12 @@ impl<'nodes> Reader<'nodes> {
     }
 
     /// The footnotes at the end: `footer.js`.
-    fn footer(&mut self) -> Result<Option<Node>, PipelineError> {
+    fn footer(&mut self) -> Option<Node> {
         let mut contents = Vec::new();
         // A footnote can refer to one more.
         while let Some(id) = self.order.get(contents.len()) {
             let definition = self.definitions.get(id).copied();
-            contents.push(match definition {
-                Some(definition) => Some(self.all(definition)?),
-                None => None,
-            });
+            contents.push(definition.map(|definition| self.all(definition)));
         }
         let mut items = Vec::new();
         for (index, content) in contents.into_iter().enumerate() {
@@ -371,7 +364,7 @@ impl<'nodes> Reader<'nodes> {
             items.push(element_with("li", properties, wrap(content, true)));
         }
         if items.is_empty() {
-            return Ok(None);
+            return None;
         }
         let label = Properties::from_iter([
             ("className".to_owned(), names(&["sr-only"])),
@@ -387,7 +380,7 @@ impl<'nodes> Reader<'nodes> {
             element("ol", wrap(items, true)),
             Node::text("\n"),
         ];
-        Ok(Some(element_with("section", section, children)))
+        Some(element_with("section", section, children))
     }
 
     /// The arrows from a footnote to each place that refers to it.
@@ -565,19 +558,21 @@ fn picture(image: &NodeLink, alt: String) -> Node {
     element_with("img", properties, Vec::new())
 }
 
-/// What an image shows without its picture: the text in its brackets, without any markup.
-fn alt_text<'nodes>(image: &'nodes AstNode<'nodes>) -> String {
-    let mut alt = String::new();
-    for node in image.descendants().skip(1) {
+/// The text in a node, without any markup. It is what an image shows without its picture.
+fn plain_text<'nodes>(parent: &'nodes AstNode<'nodes>) -> String {
+    let mut plain = String::new();
+    for node in parent.descendants().skip(1) {
         match &node.data().value {
-            NodeValue::Text(text) => alt.push_str(text),
-            NodeValue::SoftBreak => alt.push('\n'),
-            NodeValue::Code(code) => alt.push_str(&code.literal),
-            NodeValue::HtmlInline(html) => alt.push_str(html),
+            NodeValue::Text(text) => plain.push_str(text),
+            NodeValue::SoftBreak => plain.push('\n'),
+            NodeValue::Code(code) => plain.push_str(&code.literal),
+            NodeValue::HtmlInline(html) => plain.push_str(html),
+            NodeValue::CodeBlock(code) => plain.push_str(&code.literal),
+            NodeValue::HtmlBlock(html) => plain.push_str(&html.literal),
             _ => {}
         }
     }
-    alt
+    plain
 }
 
 /// Kept short of the original: an empty title (`[a](b "")`) is none here, because comrak does not tell the two
