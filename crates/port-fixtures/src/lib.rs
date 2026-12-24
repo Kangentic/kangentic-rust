@@ -304,6 +304,13 @@ mod tests {
         parse(&text, "sample").unwrap().remove(0)
     }
 
+    /// `JSON.parse` reads every number exactly. `serde_json` does so only with `float_roundtrip`.
+    #[test]
+    fn reads_a_number_exactly() {
+        let read: Result<f64, _> = serde_json::from_str("51.248178375505404");
+        assert_eq!(read.ok(), "51.248178375505404".parse().ok());
+    }
+
     #[test]
     fn passes_on_the_same_value() {
         case(&json!({ "output": { "b": 1, "a": [true, null] } }))
