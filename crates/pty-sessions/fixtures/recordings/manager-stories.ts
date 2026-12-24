@@ -184,6 +184,12 @@ const launches: Story[] = [
   { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1' }), host(seen(ONE)), ['down'], wait(100), call('noteDesignAgentExitedAtStart', ONE, true), wait(5_000), look()] },
   // The line ran and the agent said nothing. No node is on this computer, which its hooks need or not, and it ends soon or late.
   ...[{}, { hooksRunNode: true }].flatMap((extra): Story[] => [1_000, 300_000].map((after) => ({ agent: { ...hooks, ...extra }, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }, { pid: 5000, ppid: 4001, comm: 'claude' }] }] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(after), exit(ONE, 1, 1), wait(5_000), look()] }))),
+  // Soon ended too, but its id was not made here, its agent never tells of its start, or somebody typed.
+  { agent: hooks, steps: [spawn(ONE, { mintedAgentSessionId: false }), host(seen(ONE), line(ONE)), wait(1_000), exit(ONE, 1, 1), wait(5_000), look()] },
+  { agent: { activity: 'hooks' }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(1_000), exit(ONE, 1, 1), wait(5_000), look()] },
+  { agent: hooks, steps: [spawn(ONE), host(seen(ONE), line(ONE)), call('markUserInput', ONE), wait(1_000), exit(ONE, 1, 1), wait(5_000), look()] },
+  // A shell with no agent, for minutes.
+  { steps: [spawn(ONE, { bare: true, agentName: undefined, agentSessionId: undefined, mintedAgentSessionId: undefined, openingPrompt: undefined }), host(seen(ONE), line(ONE)), wait(300_000), look()] },
   // A Command Terminal that just started is no candidate, whoever asks.
   { agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE, terminal), host(seen(ONE)), wait(1_000), call('retireAgentlessSession', ONE), call('hasAgentLeft', ONE), wait(10_000), look()] },
   // The agent spoke, and is gone a second later.
@@ -302,6 +308,9 @@ const kept = (id: string, extra: Fields = {}): Step => ['adopt', { id, agentName
 const rejoined = (...ids: string[]) => ({ value: ids.map((sessionId) => ({ sessionId, rejoined: true })) });
 /** Sessions on SSH hosts. */
 const remote: Story[] = [
+  // The shell ends before anything is said of its silent agent, and right after its agent said goodbye.
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE)), wait(10_000), exit(ONE, 1, 1), wait(300_000), look()] },
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...terminal }), upAndRunning(ONE), host(stream(ONE, [{ type: 'session_end' }])), wait(1_000), exit(ONE, 1), wait(10_000), look()] },
   {
     // From its start to its end.
     agent: { ...hooks, graceful: true }, answers: { spawn: [STARTED] },
@@ -345,10 +354,9 @@ const remote: Story[] = [
 ];
 
 const typedLine = 'dev@host:~$ clear; claude --resume abc\r\n\u001b[H\u001b[2J\u001b[3J';
+const NOT_FOUND = 'sh: claude: not found\r\ndev@host:~$ ';
 /** What a start that takes long has printed so far, and what is concluded from it. */
-const slowStarts: Story[] = [
-  'sh: claude: not found\r\ndev@host:~$ ', 'Goodbye.\r\ndev@host:~$ ', 'dev@host:~$ ', 'loading', '',
-].flatMap((printed): Story[] => {
+const slowStarts: Story[] = [NOT_FOUND, 'Goodbye.\r\ndev@host:~$ ', 'dev@host:~$ ', 'loading', ''].flatMap((printed): Story[] => {
   const answers = { getRawScrollback: [{ value: typedLine + printed }] };
   const slow = (start: Step): Step[] => [start, host(seen(ONE), line(ONE)), wait(29_000), look(), wait(2_000), host(seen(ONE)), look(), wait(4_000), host(seen(ONE)), wait(60_000), look(), wait(200_000), look()];
   const alone = { value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] };
@@ -360,6 +368,28 @@ const slowStarts: Story[] = [
     { agent: { activity: 'hooks' }, answers: { ...answers, listProcesses: [alone] }, steps: slow(spawn(ONE, terminal)) },
   ];
 });
+// The agent is up before its output was read.
+slowStarts.push({ agent: hooks, answers: { getRawScrollback: [{ value: typedLine + NOT_FOUND, after: 3_000 }], listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }, { pid: 5000, ppid: 4001, comm: 'claude' }] }] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(31_000), upAndRunning(ONE), wait(5_000), look()] });
+
+const SHELL_ONLY = { value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] };
+const WITH_AGENT = { value: [...SHELL_ONLY.value, { pid: 5000, ppid: 4001, comm: 'claude' }] };
+/** An event the app made for the agent, which is no sign of the agent's own. */
+const made = stream(ONE, [{ type: 'prompt', detail: 'pty-activity' }]);
+/** What happens just before, at and just after a limit. */
+const limits: Story[] = [
+  // An agent that said nothing ends, and is stopped.
+  ...[119_999, 120_000, 120_001].map((after): Story => ({ agent: hooks, answers: { listProcesses: [WITH_AGENT] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(after), exit(ONE, 1, 1), wait(1_000), look()] })),
+  ...[14_999, 15_000, 15_001].map((after): Story => ({ agent: hooks, answers: { listProcesses: [WITH_AGENT] }, steps: [spawn(ONE), host(seen(ONE)), wait(after), call('kill', ONE), exit(ONE, 1, 0, 1), wait(5_000), look()] })),
+  // Its line ran late.
+  ...[60_000, 119_999, 120_000].map((after): Story => ({ agent: hooks, answers: { listProcesses: [WITH_AGENT] }, steps: [spawn(ONE), host(seen(ONE)), wait(after), host(line(ONE)), wait(30_000), exit(ONE, 1, 1), wait(1_000), look()] })),
+  // Somebody asks whether it is gone, with and without a sign of it.
+  ...[1_000, 29_999, 30_000, 119_999, 120_000].flatMap((after): Story[] => [[], [made]].map((signs) => ({ agent: hooks, answers: { listProcesses: [WITH_AGENT] }, steps: [spawn(ONE), host(seen(ONE), line(ONE), ...signs), wait(after), ['answers', 'listProcesses', [SHELL_ONLY]], call('hasAgentLeft', ONE), wait(10_000), look()] }))),
+  ...[29_999, 30_000, 120_000].flatMap((after): Story[] => [[], [made]].map((signs) => ({ agent: hooks, answers: { listProcesses: [WITH_AGENT] }, steps: [spawn(ONE), host(seen(ONE), line(ONE), ...signs), wait(after), ['answers', 'listProcesses', [SHELL_ONLY]], call('retireAgentlessSession', ONE), wait(1_000), look()] }))),
+  // It ends while somebody asks.
+  { agent: hooks, answers: { listProcesses: [SHELL_ONLY] }, steps: [spawn(ONE), host(seen(ONE), line(ONE), made), wait(1_000), call('hasAgentLeft', ONE), wait(1_000), exit(ONE, 1), wait(10_000), look()] },
+  // Its output says at the last moment why it failed.
+  ...[29_999, 30_000, 119_999, 120_000].map((after): Story => ({ agent: hooks, answers: { listProcesses: [WITH_AGENT], getRawScrollback: [{ value: 'loading' }] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(after), ['answers', 'getRawScrollback', [{ value: typedLine + NOT_FOUND }]], host(seen(ONE)), wait(1), look(), wait(10_000), look()] })),
+];
 
 /** What is typed, whose account it is, and what a Design agent works on. */
 const typed: Story[] = [
@@ -493,4 +523,4 @@ const late: Story[] = [
   { agent: hooks, answers: { stopReportedProcess: [{ fails: 'timeout' }] }, steps: [['stops', 9, 'k'], wait(10), ['late', { ...STOPPED, outcome: 'ended' }], wait(10), call('stopProcessByCreationTime', 9, 5), wait(10), ['late', STOPPED], wait(10)] },
 ];
 
-export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, slowStarts, windows };
+export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, slowStarts, limits, windows };

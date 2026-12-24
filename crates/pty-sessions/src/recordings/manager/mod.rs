@@ -833,6 +833,11 @@ fn a_slow_start_is_judged_by_what_it_printed() {
 }
 
 #[test]
+fn a_limit_counts_to_the_millisecond() {
+    assert_all_play("manager-limits", Platform::Linux);
+}
+
+#[test]
 fn sessions_on_windows_and_inside_wsl_go_as_in_the_original() {
     assert_all_play("manager-windows", Platform::Windows);
 }
