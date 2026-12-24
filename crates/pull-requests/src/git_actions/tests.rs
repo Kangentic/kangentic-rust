@@ -6,61 +6,18 @@ use std::sync::Arc;
 use futures_util::future::join_all;
 use kangentic_agent_common::Platform;
 use kangentic_git_core::Git;
+use kangentic_git_worktrees::work_state::GitWorkDetail;
 use kangentic_port_fixtures::load;
-use kangentic_pty_lifecycle::turn_settled::SessionTurns;
-use kangentic_shared_types::{ActivityState, GitActionTarget, GitStageFilesInput, Session};
+use kangentic_shared_types::{GitActionTarget, GitStageFilesInput};
 use serde_json::{Value, json};
 
-use super::action_target::{
-    GitActionError, GitActionSessions, GitActions, GitActionsParts, ResolvedGitTarget,
-};
+use super::action_target::{GitActionError, GitActions, ResolvedGitTarget, refused};
+use super::commit_and_push::{StepOutcome, push_destination};
+use super::failure::GitActionFailure;
 use super::stage_files::{checked_paths, staging_args};
-use crate::test_support::board::{BoardWorld, in_place, links_of, read, told};
+use crate::test_support::board::{self, BoardWorld, read, replay_board, told};
 use crate::test_support::play::{Step, World, outcome_of, replay_with};
 use crate::test_support::{Answer, ScriptedGit};
-
-/// The sessions of a recording.
-struct Sessions(Vec<Value>);
-
-impl Sessions {
-    fn of(&self, session_id: &str) -> &Value {
-        self.0.iter().find(|session| session["id"] == session_id).unwrap()
-    }
-}
-
-impl SessionTurns for Sessions {
-    fn activity(&self, session_id: &str) -> Option<ActivityState> {
-        let activity = &self.of(session_id)["activity"];
-        activity.is_string().then(|| read(activity.clone()))
-    }
-
-    fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
-        self.of(session_id)["held"] == true
-    }
-}
-
-impl GitActionSessions for Sessions {
-    fn list(&self) -> Vec<Session> {
-        let whole = |session: &Value| {
-            let mut whole = json!({ "pid": null, "shell": "", "startedAt": "", "exitCode": null, "resuming": false, "agentSessionId": null });
-            let columns = session.as_object().unwrap().clone();
-            whole.as_object_mut().unwrap().extend(columns);
-            read(whole)
-        };
-        self.0.iter().map(whole).collect()
-    }
-
-    fn command_cwd(&self, session_id: &str) -> Option<String> {
-        self.of(session_id)["commandCwd"].as_str().map(str::to_owned)
-    }
-
-    fn live_session_of_task(&self, task_id: &str) -> Option<String> {
-        let is_live = |session: &&Value| session["status"] == "running" || session["status"] == "queued";
-        let mut live = self.0.iter().filter(is_live);
-        let session = live.find(|session| session["taskId"] == task_id)?;
-        Some(session["id"].as_str().unwrap().to_owned())
-    }
-}
 
 /// The git actions of a board, which is `given` of `record-targets.ts`.
 fn actions_of(given: &Value, git: Git) -> (Arc<BoardWorld>, GitActions) {
@@ -72,11 +29,7 @@ fn actions_of(given: &Value, git: Git) -> (Arc<BoardWorld>, GitActions) {
     if let Some(open) = given.get("open") {
         *world.current.lock().unwrap() = open.as_str().map(str::to_owned);
     }
-    let sessions = in_place(&given["sessions"], &world.root);
-    let actions = GitActions::new(GitActionsParts {
-        links: links_of(&world, git),
-        sessions: Arc::new(Sessions(sessions.as_array().cloned().unwrap_or_default())),
-    });
+    let actions = board::actions_of(&world, git);
     (world, actions)
 }
 
@@ -169,6 +122,48 @@ fn tells_git_what_to_stage() {
     }
 }
 
+/// `work` of the recorder: a checkout on `work`, with nothing staged and a remote, unless it says otherwise.
+fn work_of(more: &Value) -> GitWorkDetail {
+    let text = |name: &str| more[name].as_str().map(str::to_owned);
+    let or = |name: &str, usual: Value| more.get(name).cloned().unwrap_or(usual);
+    let remote = or("pushRemote", "origin".into());
+    GitWorkDetail {
+        state: read(json!({
+            "branch": or("branch", "work".into()),
+            "onBaseBranch": false,
+            "uncommittedFileCount": 0,
+            "stagedFileCount": or("stagedFileCount", 0.into()),
+            "conflictedFileCount": 0,
+            "unpushedCommitCount": 0,
+            "aheadOfBaseCount": 0,
+            "addsNothingToBase": false,
+            "hasRemote": true,
+            "pushTarget": more["pushTarget"],
+            "pushRepository": more["pushRepository"],
+            "pushBlockedBy": null,
+            "pullRequestAhead": false,
+            "canCreatePullRequest": false,
+            "createPullRequestBlocked": null,
+        })),
+        push_remote: remote.as_str().map(str::to_owned),
+        push_url: text("pushUrl"),
+        pull_request_head_sha: text("pullRequestHeadSha"),
+    }
+}
+
+/// A failure as the original writes it.
+fn failure_json(outcome: StepOutcome) -> Value {
+    match outcome {
+        None => Value::Null,
+        Some(GitActionFailure::User { step, message }) => {
+            json!({ "for": "user", "step": step, "message": message })
+        }
+        Some(GitActionFailure::Agent { step, output }) => {
+            json!({ "for": "agent", "step": step, "output": output })
+        }
+    }
+}
+
 async fn staging(_world: Arc<World>, git: Git) -> GitActions {
     actions_of(&json!({ "tasks": [] }), git).1
 }
@@ -190,6 +185,26 @@ async fn answer(actions: &GitActions, step: &Step) -> Result<Value, GitActionErr
             let resolved = checkout(step.given(1));
             actions.discard_file_in_target(&resolved, &step.given(0)).await?;
             Value::Null
+        }
+        "commit" => {
+            let work = work_of(&step.given(0));
+            let message: String = step.given(1);
+            failure_json(actions.commit_changes("/repo", &work, &message).await?)
+        }
+        "destination" => push_destination(&work_of(&step.given(0))).map_or(Value::Null, |to| {
+            json!({ "target": to.target, "label": to.label, "branch": to.branch, "publish": to.publish, "byUrl": to.by_url })
+        }),
+        "push" => failure_json(actions.push_commits("/repo", &work_of(&step.given(0))).await?),
+        "pull" => {
+            let is_occupied = step.given::<Option<bool>>(1) == Some(true);
+            let before_merge = || if is_occupied { Err(refused("Occupied")) } else { Ok(()) };
+            let work = work_of(&step.given(0));
+            failure_json(actions.pull_pull_request_head("/repo", &work, before_merge).await?)
+        }
+        "commit diff" => json!(actions.read_commit_diff("/repo", step.given(0)).await?),
+        "base range" => {
+            let range = actions.read_base_range("/repo", &step.given::<String>(0)).await?;
+            json!([range.commits, range.diff])
         }
         "during" => {
             let directory = step.given::<Option<String>>(1);
@@ -226,6 +241,66 @@ async fn reads_a_file_as_the_user_sees_it() {
 #[tokio::test]
 async fn discards_only_what_the_user_saw() {
     replay_with("discard-file", staging, run).await;
+}
+
+#[tokio::test]
+async fn reads_what_a_draft_describes() {
+    replay_with("draft-reads", staging, run).await;
+}
+
+#[tokio::test]
+async fn commits_and_puts_the_index_back() {
+    replay_with("commit-changes", staging, run).await;
+}
+
+#[tokio::test]
+async fn knows_where_a_push_goes() {
+    replay_with("push-destination", staging, run).await;
+}
+
+#[tokio::test]
+async fn pushes_and_never_forces() {
+    replay_with("push-commits", staging, run).await;
+}
+
+#[tokio::test]
+async fn pulls_only_forward() {
+    replay_with("pull-head", staging, run).await;
+}
+
+#[tokio::test]
+async fn commits_for_a_task_or_a_terminal() {
+    replay_board("action-commit").await;
+}
+
+#[tokio::test]
+async fn starts_only_in_a_checkout_that_is_ready() {
+    replay_board("action-checkout").await;
+}
+
+#[tokio::test]
+async fn takes_a_failure_to_the_agent_or_the_user() {
+    replay_board("action-failure").await;
+}
+
+#[tokio::test]
+async fn pushes_and_remembers_the_branch() {
+    replay_board("action-push").await;
+}
+
+#[tokio::test]
+async fn pulls_what_the_pull_request_has() {
+    replay_board("action-pull").await;
+}
+
+#[tokio::test]
+async fn opens_a_pull_request() {
+    replay_board("action-create").await;
+}
+
+#[tokio::test]
+async fn has_an_agent_write_drafts() {
+    replay_board("draft-text").await;
 }
 
 fn everything() -> GitStageFilesInput {

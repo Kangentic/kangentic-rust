@@ -5,12 +5,16 @@ use std::collections::HashMap;
 use std::fmt::{Debug, Write as _};
 use std::fs;
 use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::clock::Clock;
+use kangentic_agent_common::files::SystemFiles as SystemDisk;
+use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics_push::analytics::umami::UmamiProps;
@@ -26,10 +30,21 @@ use kangentic_diagnostics::artifacts::outside::{
 };
 use kangentic_diagnostics::project_log::current_project_log;
 use kangentic_git_core::Git;
-use kangentic_port_fixtures::load;
-use kangentic_shared_types::{
-    AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock, Project, Session, Task,
+use kangentic_git_core::error::PlainError;
+use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
+use kangentic_git_worktrees::disk::DiskError;
+use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
+    WorktreeCopyClient, worktree_copy_policy_options,
 };
+use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
+use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
+use kangentic_port_fixtures::load;
+use kangentic_pty_lifecycle::turn_settled::SessionTurns;
+use kangentic_shared_types::{
+    ActivityState, AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock, Project, Session,
+    Task,
+};
+use parking_lot::ReentrantMutex;
 use rusqlite::types::{Value as Cell, ValueRef};
 use rusqlite::{Connection, params_from_iter};
 use serde::Deserialize;
@@ -40,14 +55,18 @@ use tokio::time::Instant;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Metadata, Subscriber, span};
 
+use super::agents::{delivery_of, drafts_of};
 use super::play::failure_of;
-use super::{Answer, ScriptedGit};
-use crate::git_actions::action_target::GitActionError;
+use super::{Answer, NoTelemetry, ScriptedGit};
+use crate::agent_delivery::AgentDelivery;
+use crate::git_actions::action_target::{GitActionError, GitActionSessions, GitActions, GitActionsParts};
+use crate::git_actions::actions::GitActionsReporter;
+use crate::git_actions::draft_text::DraftWriter;
 use crate::linking::{
     LinkPrOptions, OnLinked, PrLinkRequest, PrLinkResult, PrLinks, PrLinksParts, TaskLock, TaskLocks,
 };
 use crate::refresh_scheduler::PrRefreshScheduler;
-use crate::registry::PullRequestRegistry;
+use crate::registry::{PullRequestRegistry, WorktreePullRequests};
 use crate::report::PrReporter;
 use crate::shared::connector::{
     DetectedPr, PrConnector, PrCreateInput, PrCreated, PrLookupCaller, PrResolveOptions, ResolvedPr,
@@ -58,6 +77,21 @@ use crate::shared::remotes::{GitRemote, Remotes};
 
 const START: i64 = 1_767_225_600_000;
 const APP: &str = "https://git.test/team/app.git";
+/// What the work state of a checkout is read with. The crate git-worktrees proves which reads those are, so a step
+/// on a checkout does not note them.
+const WORK_STATE: [&str; 8] = [
+    "git --no-optional-locks status",
+    "git rev-list --count",
+    "git for-each-ref",
+    "git rev-parse --verify --quiet",
+    "git merge-tree",
+    "git merge-base",
+    "git diff-tree",
+    "git cat-file",
+];
+
+/// A project's database, which one thread may hold twice, as in the app.
+type SharedDatabase = Arc<ReentrantMutex<Connection>>;
 
 /// `Board`
 #[derive(Deserialize)]
@@ -74,6 +108,11 @@ struct Board {
     board_base: Option<String>,
     #[serde(default)]
     lacks: Vec<String>,
+    #[serde(default)]
+    sessions: Vec<Value>,
+    paste_fails: Option<String>,
+    #[serde(default)]
+    helper: Value,
 }
 
 fn present<'text, D: serde::Deserializer<'text>, T: Deserialize<'text>>(
@@ -92,11 +131,17 @@ pub(crate) struct BoardWorld {
     settings: AppConfig,
     board_base: Option<String>,
     lacks: Vec<String>,
+    sessions: Mutex<Vec<Value>>,
+    pub paste_fails: Option<String>,
+    /// The Automation agent, or null.
+    pub helper: Value,
     /// The projects that have a database. One that was deleted has none.
-    databases: Mutex<HashMap<String, Connection>>,
+    databases: Mutex<HashMap<String, SharedDatabase>>,
     before: Mutex<Vec<Map<String, Value>>>,
     pub current: Mutex<Option<String>>,
     asked: Mutex<Vec<String>>,
+    /// A step on a checkout runs.
+    is_on_checkout: AtomicBool,
     features_used: Mutex<Vec<String>>,
     locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     started: Instant,
@@ -106,10 +151,16 @@ impl BoardWorld {
     /// A board in a folder of its own.
     pub fn open(board: &Value) -> Arc<Self> {
         let folder = tempfile::tempdir().unwrap();
-        fs::create_dir(folder.path().join("wt")).unwrap();
+        for name in ["wt", "temp"] {
+            fs::create_dir(folder.path().join(name)).unwrap();
+        }
         let root = folder.path().to_str().unwrap().replace('\\', "/");
         let board = read(in_place(board, &root));
         Arc::new(Self::new(folder, root, board))
+    }
+
+    fn temp_directory(&self) -> String {
+        format!("{}/temp", self.root)
     }
 
     fn new(folder: TempDir, root: String, board: Board) -> Self {
@@ -118,11 +169,18 @@ impl BoardWorld {
         git.insert("prAutoRefresh".to_owned(), false.into());
         git.insert("prBypassCountsAsReady".to_owned(), false.into());
         git.extend(board.git);
+        if !board.helper.is_null() {
+            let model = (board.helper["lacks"] != "model").then_some("small");
+            settings["automation"] = json!({ "agent": "helper", "model": model, "effort": "low" });
+        }
         let answers = board.answers.into_iter().map(|mut answers| {
             let part = answers.remove(0).as_str().unwrap().to_owned();
             (part, answers)
         });
-        let databases = ["p", "q"].map(|id| (id.to_owned(), project_in_memory(&SystemStamps).unwrap()));
+        let databases = ["p", "q"].map(|id| {
+            let connection = project_in_memory(&SystemStamps).unwrap();
+            (id.to_owned(), Arc::new(ReentrantMutex::new(connection)))
+        });
         let world = Self {
             _folder: folder,
             root,
@@ -131,10 +189,14 @@ impl BoardWorld {
             settings: serde_json::from_value(settings).unwrap(),
             board_base: board.board_base,
             lacks: board.lacks,
+            sessions: Mutex::new(board.sessions),
+            paste_fails: board.paste_fails,
+            helper: board.helper,
             databases: Mutex::new(HashMap::from(databases)),
             before: Mutex::default(),
             current: Mutex::new(Some("p".to_owned())),
             asked: Mutex::default(),
+            is_on_checkout: AtomicBool::default(),
             features_used: Mutex::default(),
             locks: Mutex::default(),
             started: Instant::now(),
@@ -144,10 +206,62 @@ impl BoardWorld {
         world
     }
 
+    /// The database of a project, unless that was deleted.
+    pub fn database(&self, project_id: &str) -> Option<SharedDatabase> {
+        self.databases.lock().unwrap().get(project_id).cloned()
+    }
+
+    /// What a recording says of a session.
+    pub fn session(&self, session_id: &str) -> Value {
+        let sessions = self.sessions.lock().unwrap();
+        let mut sessions = sessions.iter();
+        sessions
+            .find(|session| session["id"] == session_id)
+            .unwrap()
+            .clone()
+    }
+
+    /// Reads rows of the project `p` as JSON. None when it was deleted.
+    fn query(&self, sql: &str) -> Vec<Map<String, Value>> {
+        let Some(database) = self.database("p") else {
+            return Vec::new();
+        };
+        let connection = database.lock();
+        let mut statement = connection.prepare(sql).unwrap();
+        let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
+        let rows = statement.query_map([], |row| {
+            let cells = columns.iter().enumerate().map(|(index, column)| {
+                let value = match row.get_ref(index)? {
+                    ValueRef::Null => Value::Null,
+                    ValueRef::Integer(number) => number.into(),
+                    ValueRef::Text(text) => String::from_utf8_lossy(text).into(),
+                    other => panic!("{column} is {other:?}"),
+                };
+                Ok((column.clone(), value))
+            });
+            cells.collect()
+        });
+        rows.unwrap().collect::<Result<_, _>>().unwrap()
+    }
+
+    /// The rows of a table as lists, which are gone from it then.
+    fn take_rows(&self, columns: &str, table: &str) -> Vec<Value> {
+        let rows = self.query(&format!("SELECT {columns} FROM {table}"));
+        if !rows.is_empty() {
+            self.run_sql(&format!("DELETE FROM {table}"));
+        }
+        rows.into_iter().map(|row| row.into_values().collect()).collect()
+    }
+
+    fn run_sql(&self, sql: &str) {
+        let database = self.database("p").unwrap();
+        database.lock().execute_batch(sql).unwrap();
+    }
+
     /// `setUp`
     fn set_up(&self, tasks: Vec<Map<String, Value>>) {
-        let databases = self.databases.lock().unwrap();
-        let connection = &databases["p"];
+        let database = self.database("p").unwrap();
+        let connection = database.lock();
         connection.execute_batch("DELETE FROM swimlanes").unwrap();
         for (position, (id, role)) in [("todo", Some("todo")), ("doing", None), ("done", Some("done"))]
             .into_iter()
@@ -182,25 +296,7 @@ impl BoardWorld {
     }
 
     fn rows(&self) -> Vec<Map<String, Value>> {
-        let databases = self.databases.lock().unwrap();
-        let Some(connection) = databases.get("p") else {
-            return Vec::new();
-        };
-        let mut statement = connection.prepare("SELECT * FROM tasks ORDER BY rowid").unwrap();
-        let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
-        let rows = statement.query_map([], |row| {
-            let cells = columns.iter().enumerate().map(|(index, column)| {
-                let value = match row.get_ref(index)? {
-                    ValueRef::Null => Value::Null,
-                    ValueRef::Integer(number) => number.into(),
-                    ValueRef::Text(text) => String::from_utf8_lossy(text).into(),
-                    other => panic!("{column} is {other:?}"),
-                };
-                Ok((column.clone(), value))
-            });
-            cells.collect()
-        });
-        rows.unwrap().collect::<Result<_, _>>().unwrap()
+        self.query("SELECT * FROM tasks ORDER BY rowid")
     }
 
     /// The columns that changed since the last step, by task.
@@ -225,12 +321,15 @@ impl BoardWorld {
         changed.into()
     }
 
-    fn note(&self, line: impl Into<String>) {
+    pub fn note(&self, line: impl Into<String>) {
         self.asked.lock().unwrap().push(line.into());
     }
 
     fn reply_to(&self, line: String) -> Option<Value> {
-        self.note(line.clone());
+        let is_on_checkout = self.is_on_checkout.load(Ordering::Relaxed);
+        if !is_on_checkout || !WORK_STATE.iter().any(|read| line.starts_with(read)) {
+            self.note(line.clone());
+        }
         let mut answers = self.answers.lock().unwrap();
         let (_, left) = answers
             .iter_mut()
@@ -242,16 +341,47 @@ impl BoardWorld {
         })
     }
 
+    /// What git does. While it runs, a session may start or the board may change.
     fn git_answer(&self, line: &str) -> Answer {
-        match self.reply_to(line.to_owned()) {
-            Some(Value::String(printed)) => Answer::printed(&printed),
-            Some(failed) => Answer::failed(1, failed["stderr"].as_str().unwrap()),
-            None => Answer::failed(1, "no"),
+        if line.split(' ').any(|argument| argument == "remote") {
+            let Some(remotes) = &self.remotes else {
+                return Answer::failed(128, "no");
+            };
+            let listed = super::remotes_of(remotes);
+            let lines = listed
+                .iter()
+                .map(|GitRemote { name, url }| format!("{name}\t{url} (fetch)\n"));
+            return Answer::printed(&lines.collect::<String>());
+        }
+        let line = match line.split_once(" -F ") {
+            Some((command, file)) => format!("{command} -F <{}>", fs::read_to_string(file).unwrap()),
+            None => line.to_owned(),
+        };
+        let reply = match self.reply_to(line) {
+            Some(Value::String(printed)) => return Answer::printed(&printed),
+            Some(reply) => reply,
+            None => return Answer::failed(1, "no"),
+        };
+        if let Some(sql) = reply["sql"].as_str() {
+            self.run_sql(sql);
+        }
+        for session in self.sessions.lock().unwrap().iter_mut() {
+            if session["id"] == reply["starts"] {
+                session["status"] = "running".into();
+            }
+        }
+        if let Some(printed) = reply["prints"].as_str() {
+            return Answer::printed(printed);
+        }
+        Answer::Ends {
+            code: reply["exitCode"].as_i64().unwrap_or(1),
+            stdout: reply["stdout"].as_str().unwrap_or_default().to_owned(),
+            stderr: reply["stderr"].as_str().unwrap().to_owned(),
         }
     }
 
     /// What the platform answers, or how it fails.
-    async fn answer(&self, line: String) -> Result<Value, PrError> {
+    pub async fn answer(&self, line: String) -> Result<Value, PrError> {
         let reply = self.reply_to(line).unwrap_or_else(|| json!({}));
         if let Some(after) = reply["after"].as_u64() {
             tokio::time::sleep(Duration::from_millis(after)).await;
@@ -370,6 +500,10 @@ impl PrConnector for Platform {
     fn remote_repository(&self, remote_url: &str) -> Option<Option<String>> {
         let lacks = self.0.lacks.iter().any(|lacking| lacking == "remoteRepository");
         (!lacks).then(|| repository_before(remote_url, ".git").map(str::to_owned))
+    }
+
+    fn head_repository_url(&self, _remote_url: &str, repository: &str) -> Option<String> {
+        Some(format!("https://git.test/{repository}.git"))
     }
 
     fn commit_web_url(&self, remote_urls: &[String], sha: &str) -> Option<String> {
@@ -492,7 +626,7 @@ impl PrConnector for Platform {
 }
 
 impl Remotes for BoardWorld {
-    fn read_remotes<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Vec<GitRemote>>> {
+    fn read_remotes<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Arc<[GitRemote]>>> {
         Box::pin(async { Some(super::remotes_of(self.remotes.as_ref()?)) })
     }
 }
@@ -515,8 +649,8 @@ impl ProjectDatabases for BoardWorld {
         project_id: &str,
         work: &mut dyn FnMut(&Connection),
     ) -> Result<(), ArtifactError> {
-        if let Some(connection) = self.databases.lock().unwrap().get(project_id) {
-            work(connection);
+        if let Some(database) = self.database(project_id) {
+            work(&database.lock());
         }
         Ok(())
     }
@@ -573,6 +707,78 @@ impl Settings for BoardWorld {
 
     fn save_artifacts(&self, _artifacts: ArtifactsConfig) -> bool {
         panic!("nothing here saves a setting")
+    }
+}
+
+impl SessionTurns for BoardWorld {
+    fn activity(&self, session_id: &str) -> Option<ActivityState> {
+        let activity = self.session(session_id)["activity"].take();
+        activity.is_string().then(|| read(activity))
+    }
+
+    fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
+        self.session(session_id)["held"] == true
+    }
+}
+
+impl GitActionSessions for BoardWorld {
+    fn list(&self) -> Vec<Session> {
+        let whole = |session: &Value| {
+            let mut whole = json!({ "pid": null, "shell": "", "startedAt": "", "exitCode": null, "resuming": false, "agentSessionId": null });
+            let columns = session.as_object().unwrap().clone();
+            whole.as_object_mut().unwrap().extend(columns);
+            read(whole)
+        };
+        self.sessions.lock().unwrap().iter().map(whole).collect()
+    }
+
+    fn command_cwd(&self, session_id: &str) -> Option<String> {
+        self.session(session_id)["commandCwd"].as_str().map(str::to_owned)
+    }
+
+    fn live_session_of_task(&self, task_id: &str) -> Option<String> {
+        let sessions = self.sessions.lock().unwrap();
+        let is_live = |session: &&Value| session["status"] == "running" || session["status"] == "queued";
+        let mut live = sessions.iter().filter(is_live);
+        let session = live.find(|session| session["taskId"] == task_id)?;
+        Some(session["id"].as_str().unwrap().to_owned())
+    }
+}
+
+/// The parts of the worktrees that no git action reaches.
+struct Unreached;
+
+impl DirectoryMoves for Unreached {
+    fn rename_with_retry<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, Result<(), DiskError>> {
+        panic!("nothing here moves a folder")
+    }
+
+    fn is_transient(&self, _code: &str) -> bool {
+        panic!("nothing here moves a folder")
+    }
+}
+
+impl AppFiles for Unreached {
+    fn read_file_tracked<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<String, DiskError>> {
+        panic!("nothing here reads a file of the app")
+    }
+
+    fn open_read_blocking_rename<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, ()> {
+        panic!("nothing here reads a file of the app")
+    }
+
+    fn safe_write_json(&self, _path: &str, _value: &Value, _source: &'static str) -> bool {
+        panic!("nothing here writes a file of the app")
+    }
+}
+
+impl WorktreeProcesses for Unreached {
+    fn reap<'a>(&'a self, _: &'a str, _: Duration) -> BoxFuture<'a, Vec<ReapedProcess>> {
+        panic!("nothing here ends a program")
+    }
+
+    fn holders<'a>(&'a self, _: &'a str, _: Duration) -> BoxFuture<'a, Vec<WorktreeHolder>> {
+        panic!("nothing here looks for programs")
     }
 }
 
@@ -716,6 +922,9 @@ struct Player {
     world: Arc<BoardWorld>,
     links: PrLinks,
     scheduler: PrRefreshScheduler,
+    actions: GitActions,
+    delivery: AgentDelivery,
+    drafts: Rc<DraftWriter>,
 }
 
 /// The links of a board, with this git.
@@ -747,21 +956,80 @@ pub(crate) fn links_of(world: &Arc<BoardWorld>, git: Git) -> PrLinks {
     })
 }
 
+/// The git actions of a board, with this git.
+pub(crate) fn actions_of(world: &Arc<BoardWorld>, git: Git) -> GitActions {
+    let links = links_of(world, git.clone());
+    let pull_requests = Arc::new(WorktreePullRequests::default());
+    pull_requests.bind(&links.parts().registry);
+    let policy = UtilityRestartPolicy::new(
+        worktree_copy_policy_options(),
+        Arc::new(NoTelemetry),
+        Arc::default(),
+    );
+    let copy_client = WorktreeCopyClient::new(
+        Arc::new(|| Err(PlainError::new("the test has no worker"))),
+        policy,
+        Arc::new(SystemDisk),
+        git.parts().platform,
+    );
+    let worktrees = Worktrees::new(WorktreesParts {
+        git,
+        disk: Arc::new(SystemDisk),
+        pull_requests,
+        directory_moves: Arc::new(Unreached),
+        app_files: Arc::new(Unreached),
+        processes: Arc::new(Unreached),
+        telemetry: Arc::new(NoTelemetry),
+        copy_client: Arc::new(copy_client),
+        worktree_folders_of: |_tasks| panic!("nothing here names a folder"),
+    });
+    GitActions::new(GitActionsParts {
+        links,
+        sessions: world.clone(),
+        worktrees,
+        temp_directory: world.temp_directory(),
+        reports: Arc::new(GitActionsReporter::new(world.clone())),
+        longest_message: 20_000,
+    })
+}
+
 impl Player {
     fn new(world: Arc<BoardWorld>) -> Self {
         let script = Arc::clone(&world);
         let git = ScriptedGit::local(move |line| script.git_answer(line)).git;
-        let links = links_of(&world, git);
+        let actions = actions_of(&world, git);
+        let links = actions.parts().links.clone();
         Self {
+            delivery: delivery_of(&world),
+            drafts: Rc::new(drafts_of(&world, actions.clone())),
             world,
             scheduler: PrRefreshScheduler::new(links.clone()),
             links,
+            actions,
         }
     }
 
     fn noting(&self, what: &'static str) -> OnLinked {
         let world = Arc::clone(&self.world);
         Arc::new(move |task| world.note(format!("{what} {}", task.id)))
+    }
+
+    /// The steps on a checkout.
+    async fn act(&self, step: &str, given: &[Value]) -> Result<Value, GitActionError> {
+        let (actions, agents) = (&self.actions, &self.delivery);
+        let resolved = actions.resolve_git_target(read(given[0].clone()), None)?;
+        let input = given.get(1).cloned().unwrap_or_default();
+        Ok(json!(match step {
+            "commit" => actions.commit_target(agents, &resolved, &read(input)).await?,
+            "push" => actions.push_target(agents, &resolved).await?,
+            "pull" => actions.pull_pull_request_for_target(agents, &resolved).await?,
+            "create" => {
+                let input = read(input);
+                let creating = actions.create_pull_request_for_target(agents, &resolved, &input);
+                creating.await?
+            }
+            _ => return Ok(json!(self.drafts.draft_git_text(&resolved, &read(input)).await?)),
+        }))
     }
 
     /// `run` of `playBoard`.
@@ -796,8 +1064,9 @@ impl Player {
                 Value::Null
             }
             "forget" => {
-                let databases = world.databases.lock().unwrap();
-                let tasks = TaskRepository::new(&databases["p"], &SystemStamps);
+                let database = world.database("p").unwrap();
+                let connection = database.lock();
+                let tasks = TaskRepository::new(&connection, &SystemStamps);
                 let mut snapshot = serde_json::to_value(tasks.get_by_id(first).unwrap().unwrap()).unwrap();
                 if let Some(Value::Object(changes)) = given.get(1) {
                     snapshot.as_object_mut().unwrap().extend(changes.clone());
@@ -817,6 +1086,11 @@ impl Player {
                 let sent = links.failed_checks_message(first, text(1), 20_000).await?;
                 json!([sent.count, sent.message])
             }
+            "send checks" => {
+                let sending = self.delivery.send_failed_pr_checks(links, first, text(1), 20_000);
+                json!(sending.await?)
+            }
+            "commit" | "push" | "pull" | "create" | "draft" => return self.act(step, given).await,
             "eligible" => {
                 let tasks = links.list_refresh_eligible_tasks(first);
                 tasks.into_iter().map(|task| task.id).collect::<Vec<_>>().into()
@@ -843,7 +1117,7 @@ impl Player {
                 Value::Null
             }
             "sql" => {
-                world.databases.lock().unwrap()["p"].execute_batch(first).unwrap();
+                world.run_sql(first);
                 Value::Null
             }
             "delete project" => {
@@ -873,7 +1147,9 @@ pub(crate) fn told(error: &GitActionError) -> Value {
         }
         GitActionError::Platform(error) => return failure_of(error),
         GitActionError::Refused(_) => "RefusalError",
-        GitActionError::Git(error) => panic!("{error:?}"),
+        GitActionError::Git(_) | GitActionError::Disk(_) => "Error",
+        GitActionError::QueueCleared(_) => "GitQueueClearedError",
+        GitActionError::Agents(error) => error.error().name.as_deref().unwrap(),
     };
     json!({ "name": name, "message": error.to_string(), "output": null })
 }
@@ -918,6 +1194,8 @@ async fn play(board: Value, steps: Value) -> Vec<Value> {
     for (index, step) in steps.into_iter().enumerate() {
         world.asked.lock().unwrap().clear();
         let name = step[0].as_str().unwrap().to_owned();
+        let is_on_checkout = ["commit", "push", "pull", "create", "draft"].contains(&name.as_str());
+        world.is_on_checkout.store(is_on_checkout, Ordering::Relaxed);
         let mut told_here = Map::new();
         if name == "wait" {
             let milliseconds = step[1].as_u64().unwrap();
@@ -927,7 +1205,7 @@ async fn play(board: Value, steps: Value) -> Vec<Value> {
             // `None` once the next step may come, and then an outcome is noted.
             let outcome = Arc::new(Mutex::new(Some(Value::Null)));
             let (ending, playing, ends) = (Arc::clone(&outcome), player.clone(), Arc::clone(&ends));
-            tokio::spawn(async move {
+            tokio::task::spawn_local(async move {
                 let ended = playing.outcome(&name, &step[1..]).await;
                 match &mut *ending.lock().unwrap() {
                     Some(outcome) => *outcome = ended,
@@ -947,9 +1225,20 @@ async fn play(board: Value, steps: Value) -> Vec<Value> {
         told_step.insert("asked".to_owned(), asked.into());
         told_step.extend(told_here);
         told_step.insert("changes".to_owned(), world.changes());
+        let held = world.take_rows("task_id, message", "session_messages_sent");
+        let columns =
+            "job, task_id, swimlane_id, agent, requested_model, model, effort, input_tokens, outcome, detail";
+        let calls = world.take_rows(columns, "background_calls");
+        for (name, rows) in [("held", held), ("calls", calls)] {
+            if !rows.is_empty() {
+                told_step.insert(name.to_owned(), rows.into());
+            }
+        }
         told.push(told_step);
     }
     player.scheduler.stop(None);
+    let left = fs::read_dir(world.temp_directory()).unwrap().count();
+    assert_eq!(left, 0, "a message is left in the temp folder");
 
     let told = json!(told).to_string();
     // It counts the feature when it links one, and at no other time.
@@ -970,16 +1259,21 @@ async fn play(board: Value, steps: Value) -> Vec<Value> {
     serde_json::from_str(&told).unwrap()
 }
 
+/// The agents live on one thread, and what they do goes on there.
+async fn on_one_thread<Told>(playing: impl Future<Output = Told>) -> Told {
+    tokio::task::LocalSet::new().run_until(playing).await
+}
+
 /// Plays every case of a recording.
 pub(crate) async fn replay_board(recording: &str) {
     tokio::time::pause();
     for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
-        case.assert_returns(&play(case.argument(0), case.argument(1)).await);
+        case.assert_returns(&on_one_thread(play(case.argument(0), case.argument(1))).await);
     }
 }
 
 /// Plays a board that is in no recording, for what the original cannot do.
 pub(crate) async fn play_board(board: Value, steps: Value) -> Vec<Value> {
     tokio::time::pause();
-    play(board, steps).await
+    on_one_thread(play(board, steps)).await
 }

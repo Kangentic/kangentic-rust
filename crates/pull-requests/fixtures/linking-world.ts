@@ -1,11 +1,22 @@
 // A board, a platform and a git that answer from a script, and a time that only passes when a step says so.
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import path from 'node:path';
 import type Database from 'better-sqlite3';
+import { setAccountService } from '../../../src/main/accounts/account-service';
+import { agentRegistry } from '../../../src/main/agent/agent-registry';
+import { resetAutomationAgentCacheForTests } from '../../../src/main/automations/automation-agent';
 import { PATHS } from '../../../src/main/config/paths';
 import { closeProjectDb, getProjectDb } from '../../../src/main/db/database';
 import { TaskRepository } from '../../../src/main/db/repositories/task-repository';
 import { getCurrentProjectLogName } from '../../../src/main/diagnostics/project-log-context';
+import { resolveGitTarget } from '../../../src/main/git-actions/action-target';
+import { draftGitText, resetGitDraftsForTests } from '../../../src/main/git-actions/draft-text';
+import { gitActionsReporter } from '../../../src/main/git-actions/failure-delivery';
+import { commitTarget, createPullRequestForTarget, pullPullRequestForTarget, pushTarget } from '../../../src/main/git-actions/git-actions';
 import { invalidateRemoteUrlsCache } from '../../../src/main/git/git-remotes';
 import type { IpcContext } from '../../../src/main/ipc/ipc-context';
+import { PasteSubmitError } from '../../../src/main/pty/paste-engine';
 import { forgetPRLinkOnTodoReset } from '../../../src/main/pr/pr-link-reset';
 import {
   autoLinkPRForTask, cancelPendingVerdictRepolls, cancelVerdictRepollsForTask, lastPRCheckAt, linkPR, linkPRForTask, recordPushedBranchForSession,
@@ -19,9 +30,11 @@ import { prReporter } from '../../../src/main/pr/pr-report';
 import { linkPromotedPullRequest } from '../../../src/main/pr/promoted-pull-request';
 import type { PRChecks, PRConnector, PRCreateBlock, PRResolveOptions, ResolvedPR } from '../../../src/main/pr/shared/pr-connector';
 import { PRCreateError, PRResolverTransientError, PRResolverUnavailableError, PRSignInRequiredError } from '../../../src/main/pr/shared/pr-errors';
+import { setOffMainCliSpawner, type CliChildProcess } from '../../../src/main/utility-process/off-main-cli';
 import { setOffMainExecutor } from '../../../src/main/utility-process/off-main-exec';
-import type { Project, Task } from '../../../src/shared/types';
-import { outcomeOf, START, type Step } from './outside';
+import type { GitActionTarget } from '../../../src/shared/git/git-work-state';
+import type { Project, Session, Task } from '../../../src/shared/types';
+import { folderInMemory, outcomeOf, START, type Step } from './outside';
 
 type Row = Record<string, unknown>;
 
@@ -32,9 +45,19 @@ export type Reply =
   | { list: PRChecks }
   | { log: string }
   | { blocked: PRCreateBlock }
+  /** What the Automation agent answers. */
+  | { says: string }
   | { after: number }
   | string
-  | { stderr: string };
+  | { stderr: string; stdout?: string; exitCode?: number }
+  /** While git runs, a session starts or the board changes. */
+  | { prints: string; starts?: string; sql?: string };
+
+/** The Automation agent of Settings, and what is wrong with it. */
+export interface Helper { lacks?: 'model' | 'cli' | 'answers' | 'home'; account?: boolean }
+
+/** A session, and what the app knows of it. It takes keys unless writable says no, and its agent never launches when launches does. */
+export type Running = Partial<Session> & { id: string; commandCwd?: string; activity?: string; held?: boolean; writable?: boolean; launches?: boolean; starting?: boolean; agent?: string };
 
 export interface Board {
   /** The columns of each task that are not empty. */
@@ -49,6 +72,10 @@ export interface Board {
   boardBase?: string;
   /** What the platform does not have. */
   lacks?: string[];
+  sessions?: Running[];
+  /** Pasting into a terminal fails, or runs out of time. */
+  pasteFails?: 'odd' | 'timeout';
+  helper?: Helper;
 }
 
 export const APP = 'https://git.test/team/app.git';
@@ -56,6 +83,30 @@ export const pull = (number: number, repository = 'team/app') => `https://git.te
 
 const TABLE = 'SELECT * FROM tasks ORDER BY rowid';
 const PROJECTS = [{ id: 'p', name: 'App', path: '/repo' }, { id: 'q', name: 'Other', path: '/repo' }] as Project[];
+
+/** What the work state reads. The crate git-worktrees proves which reads those are, so a step on a checkout does not note them. */
+const WORK_STATE = /^git (--no-optional-locks status|rev-list --count|for-each-ref|rev-parse --verify --quiet|merge-tree|merge-base|diff-tree|cat-file)/;
+
+/** The sessions as the session manager tells of them. */
+export const sessionsOf = (sessions: Running[]) => {
+  const live = () => sessions.filter(({ status }) => status === 'running' || status === 'queued');
+  const session = (id: string) => sessions.find((each) => each.id === id);
+  return {
+    listSessions: () => sessions,
+    getSession: session,
+    isWritable: (id: string) => session(id)?.writable !== false,
+    findLiveSessionByTaskId: (id: string) => live().find((each) => each.taskId === id),
+    findLiveCommandTerminalSession: (project: string, slot: string) => live().find((each) => each.projectId === project && each.commandTerminalSlot === slot),
+    getSessionCommandCwd: (id: string) => session(id)?.commandCwd,
+    getActivityCache: () => Object.fromEntries(sessions.map((each) => [each.id, each.activity])),
+    getSessionActivity: (id: string) => session(id)?.activity,
+    isTurnHeldByBackgroundWork: (id: string) => session(id)?.held ?? false,
+    getSessionAgentName: (id: string) => session(id)?.agent,
+    agentStartPending: (id: string) => session(id)?.starting ?? false,
+    // One that launches takes its time, so the paste goes on.
+    awaitAgentLaunched: (id: string) => (session(id)?.launches === false ? Promise.resolve(false) : new Promise(() => undefined)),
+  };
+};
 
 const resultOf = ({ status, task, message }: PRLinkResult) => [status, task && [task.id, task.pr_number, task.pr_state, task.pr_merge_readiness], message ?? null];
 const turns = async () => {
@@ -75,7 +126,7 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
   let currentProjectId: string | null = 'p';
   let timers: Array<{ at: number; work: () => void }> = [];
   let remotes: string[] | null = [APP];
-  const real = { now: Date.now, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, report: prReporter.report, log: console.log, warn: console.warn, error: console.error };
+  const real = { now: Date.now, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, report: prReporter.report, gitReport: gitActionsReporter.report, log: console.log, warn: console.warn, error: console.error };
   const connectors = registeredPRConnectors as PRConnector[];
   const realConnectors = [...connectors];
 
@@ -93,8 +144,9 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     clock = until;
   };
   const answers = (board.answers ?? []).map(([part, ...rest]) => ({ part, left: rest }));
+  let isOnCheckout = false;
   const replyTo = (line: string): Reply | undefined => {
-    asked.push(line);
+    if (!isOnCheckout || !WORK_STATE.test(line)) asked.push(line);
     const found = answers.find(({ part }) => line.includes(part));
     return found && (found.left.length > 1 ? found.left.shift()! : found.left[0]);
   };
@@ -128,6 +180,7 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     pullRequestRepository: (url) => /^https:\/\/git\.test\/(.+)\/pull\/\d+$/.exec(url)?.[1] ?? null,
     remoteRepository: (url) => /^https:\/\/git\.test\/(.+)\.git$/.exec(url)?.[1] ?? null,
     commitWebUrl: ([url], sha) => `${url.replace(/\.git$/, '')}/commit/${sha}`,
+    headRepositoryUrl: (_origin, repository) => `https://git.test/${repository}.git`,
     verifiesCommitOwnership: true,
     resolveForBranch: (cwd, branch, base, options) => lookup(`${cwd}> branch ${branch} into ${base ?? 'any'}`, options),
     resolveByNumber: (cwd, number, options) => lookup(`${cwd}> number ${number}`, options),
@@ -143,6 +196,20 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
   const gone = new Set<string>();
   const read = (): Row[] => (gone.has('p') ? [] : getProjectDb('p').prepare(TABLE).all() as Row[]);
   let before: Row[] = [];
+  /** The messages that wait for a task's next agent since the last step. */
+  const held = () => {
+    if (gone.has('p')) return {};
+    const rows = getProjectDb('p').prepare('SELECT task_id, message FROM session_messages_sent').all() as Row[];
+    getProjectDb('p').exec('DELETE FROM session_messages_sent');
+    return rows.length > 0 ? { held: rows.map((row) => [row.task_id, row.message]) } : {};
+  };
+  /** The runs of the Automation agent that were written down since the last step. */
+  const calls = () => {
+    if (gone.has('p')) return {};
+    const rows = getProjectDb('p').prepare('SELECT job, task_id, swimlane_id, agent, requested_model, model, effort, input_tokens, outcome, detail FROM background_calls').all() as Row[];
+    getProjectDb('p').exec('DELETE FROM background_calls');
+    return rows.length > 0 ? { calls: rows.map((row) => Object.values(row)) } : {};
+  };
   /** The columns that changed since the last step, by task. */
   const changes = () => {
     const after = read();
@@ -154,19 +221,28 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     return Object.fromEntries(changed);
   };
   const tasks = () => new TaskRepository(getProjectDb('p'));
+  const sessions = (board.sessions ?? []).map((session) => ({ ...session }));
   const context = {
     get currentProjectId() { return currentProjectId; },
     get currentProjectPath() { return currentProjectId && '/repo'; },
     mainWindow: { isDestroyed: () => false, webContents: { send: (...sent: unknown[]) => asked.push(`send ${JSON.stringify(sent)}`) } },
     boardEvents: { emitBoardChanged: (event: unknown) => asked.push(`changed ${JSON.stringify(event)}`) },
-    sessionManager: { getSessionProjectId: (id: string) => (id.startsWith('session') ? 'p' : undefined), findLiveSessionByTaskId: () => undefined },
+    sessionManager: { ...sessionsOf(sessions), getSessionProjectId: (id: string) => (id.startsWith('session') ? 'p' : undefined) },
+    terminalSubmit: {
+      submitContent: async (id: string, message: string, { bracketed, source, verifier, automated, clearanceTimeoutMs }: Record<string, unknown>) => {
+        asked.push(`submit to ${id} ${JSON.stringify([source, bracketed ?? false, automated ?? false, clearanceTimeoutMs ?? null, verifier !== undefined])} ${message}`);
+        if (board.pasteFails === 'timeout') throw new PasteSubmitError('timeout', 'too late');
+        if (board.pasteFails) throw new TypeError('no terminal');
+      },
+    },
     projectRepo: { getById: (id: string) => PROJECTS.find((project) => project.id === id) },
-    configManager: { getEffectiveConfig: () => ({ git: { defaultBaseBranch: 'main', prAutoRefresh: false, prBypassCountsAsReady: false, ...board.git } }) },
+    configManager: { getEffectiveConfig: () => ({ agent: { cliPaths: {} }, automation: board.helper && { agent: 'helper', model: board.helper.lacks === 'model' ? null : 'small', effort: 'low' }, git: { defaultBaseBranch: 'main', prAutoRefresh: false, prBypassCountsAsReady: false, ...board.git } }) },
     boardConfigManager: { getDefaultBaseBranchForPath: () => board.boardBase },
   } as unknown as IpcContext;
 
   const run = async ([step, ...given]: Step): Promise<unknown> => {
     const [first, second] = given as string[];
+    const resolved = () => resolveGitTarget(context, given[0] as GitActionTarget);
     switch (step) {
       case 'link': return resultOf(await linkPR(context, { caller: 'person', ...(given[0] as object) }));
       // As a caller with settings of its own does it.
@@ -178,12 +254,18 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
       case 'forget': return forgetPRLinkOnTodoReset(context, tasks(), { ...tasks().getById(first)!, ...(given[1] as object) } as Task, 'p');
       case 'promote': return (await linkPromotedPullRequest(tasks(), first, second, given[2] as string | null))?.pr_url;
       case 'checks': return listTaskPrChecks(context, first, second);
+      case 'commit': return commitTarget(context, resolved(), given[1] as never);
+      case 'push': return pushTarget(context, resolved());
+      case 'pull': return pullPullRequestForTarget(context, resolved());
+      case 'create': return createPullRequestForTarget(context, resolved(), given[1] as never);
+      case 'draft': return draftGitText(context, resolved(), given[1] as never);
+      case 'send checks': return sendFailedPrChecks(context, first, second);
       // No agent runs, so the message is held, and read back from there.
       case 'checks message': {
         const { count } = await sendFailedPrChecks(context, first, second);
-        const held = getProjectDb('p').prepare('SELECT message FROM session_messages_sent').all() as Row[];
+        const messages = getProjectDb('p').prepare('SELECT message FROM session_messages_sent').all() as Row[];
         getProjectDb('p').exec('DELETE FROM session_messages_sent');
-        return [count, ...held.map(({ message }) => message)];
+        return [count, ...messages.map(({ message }) => message)];
       }
       case 'eligible': return listRefreshEligibleTasks(context, first).map((task) => task.id);
       case 'checked': return ((at) => (at === undefined ? null : at - start))(lastPRCheckAt(first));
@@ -210,7 +292,26 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     if (/^\[(pr-|TASK_MOVE)/.test(text)) asked.push(`${level}${getCurrentProjectLogName() ? ` ${getCurrentProjectLogName()}` : ''}: ${text}`);
   };
   Object.assign(console, { log: noting('info'), warn: noting('warn'), error: noting('error') });
-  prReporter.report = ((error: unknown, { tags }: { tags: Record<string, string> }) => asked.push(`report ${tags.stage} ${(error as Error).name}`)) as unknown as typeof prReporter.report;
+  const noteReport = ((error: unknown, { tags }: { tags: Record<string, string> }) => asked.push(`report ${tags.stage} ${(error as Error).name}`)) as unknown as typeof prReporter.report;
+  prReporter.report = noteReport;
+  gitActionsReporter.report = noteReport;
+  // git as a run whose output is followed.
+  setOffMainCliSpawner((command, given) => {
+    const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: { end: () => undefined }, pid: 1, exitCode: null, signalCode: null, kill: () => true });
+    const args = given.map((argument, index) => (given[index - 1] === '-F' ? `<${fs.readFileSync(argument, 'utf8')}>` : argument));
+    const line = `${command} ${args.join(' ')}`;
+    const reply = replyTo(line) ?? { stderr: 'no' };
+    const { prints, stdout, stderr, exitCode, starts, sql } = (typeof reply === 'string' ? { prints: reply } : reply) as { prints?: string; stdout?: string; stderr?: string; exitCode?: number; starts?: string; sql?: string };
+    if (sql) getProjectDb('p').exec(sql);
+    for (const session of sessions) if (session.id === starts) session.status = 'running';
+    setImmediate(() => {
+      child.stdout.emit('data', Buffer.from(prints ?? stdout ?? ''));
+      child.stderr.emit('data', Buffer.from(stderr ?? ''));
+      child.emit('close', prints === undefined ? exitCode ?? 1 : 0, null);
+    });
+    return child as unknown as CliChildProcess;
+  });
+  Object.defineProperty(Object.prototype, 'mkdtemp', { configurable: true, writable: true, value: folderInMemory });
   setOffMainExecutor(async (request) => {
     if (request.kind !== 'execFile') throw new Error(request.kind);
     if (request.args.includes('remote')) {
@@ -221,6 +322,25 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     if (typeof reply === 'string') return { ok: true, stdout: reply, stderr: '' };
     return { ok: false, error: { message: 'no', exitCode: 1, killed: false, signal: null, stdout: '', stderr: (reply as { stderr?: string })?.stderr ?? 'no' } } as never;
   });
+  const { helper } = board;
+  const adapter = {
+    name: 'helper', displayName: 'Helper', accounts: { kind: 'folder' }, answerCapabilities: { streaming: false, search: false, model: true, effort: true, defaultEffort: 'low' },
+    detect: async () => (helper?.lacks === 'cli' ? { found: false, path: null } : { found: true, path: '/bin/helper' }),
+    discoverCapabilities: async () => ({ effortLevels: ['low'] }),
+    getSubmissionVerifier: (kind: string) => (kind === 'paste' ? async () => true : null),
+    answerFromContext: async (prompt: string, cliPath: string, cwd: string, model: string, { effort, runDirectory, onUsage, accountEnv }: { effort: string; runDirectory: string; onUsage: (usage: unknown) => void; accountEnv?: object }) => {
+      onUsage({ model: 'small-1', inputTokens: 5, cacheCreationInputTokens: 0, cacheReadInputTokens: 0, outputTokens: 0, costUsd: null });
+      const reply = await answer(`helper ${JSON.stringify([cliPath, path.basename(cwd), path.basename(runDirectory), model, effort, accountEnv ?? null])} ${prompt}`);
+      return reply.says as string;
+    },
+  };
+  if (helper?.lacks === 'answers') Reflect.deleteProperty(adapter, 'answerFromContext');
+  Object.assign(agentRegistry, { list: () => ['helper'], get: (name: string) => (name === 'helper' ? adapter : undefined) });
+  setAccountService(helper?.account ? { agentAccountKind: () => 'folder', runsWhereHomesDoNotReach: async () => false, resolveForSpawn: async () => ({ id: 'two', env: { HELPER_HOME: '/two' } }), checkPlanWhenInDoubt: async (id: string, why: string) => { asked.push(`check the plan of ${id} after a ${why}`); } } as never : null);
+  const { mkdir } = fs.promises;
+  if (helper?.lacks === 'home') fs.promises.mkdir = async () => { throw new Error('no room'); };
+  resetAutomationAgentCacheForTests();
+  resetGitDraftsForTests();
   const told: unknown[] = [];
   try {
     prRefreshScheduler.stop();
@@ -242,10 +362,11 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     for (const [index, step] of steps.entries()) {
       asked = [];
       ends = [];
+      isOnCheckout = ['commit', 'push', 'pull', 'create', 'draft'].includes(step[0]);
       if (step[0] === 'wait') {
         await pass(step[1] as number);
         await pass(1);
-        told.push({ asked: [...asked, ...ends], changes: changes() });
+        told.push({ asked: [...asked, ...ends], changes: changes(), ...held(), ...calls() });
         continue;
       }
       let outcome: object | null = null;
@@ -259,7 +380,7 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
       isWaited = false;
       const ended = outcome;
       await pass(1);
-      told.push({ asked: [...asked, ...ends], ...(ended ?? { goesOn: true }), changes: changes() });
+      told.push({ asked: [...asked, ...ends], ...(ended ?? { goesOn: true }), changes: changes(), ...held(), ...calls() });
     }
     prRefreshScheduler.stop();
   } finally {
@@ -270,6 +391,13 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout });
     Object.assign(console, { log: real.log, warn: real.warn, error: real.error });
     prReporter.report = real.report;
+    gitActionsReporter.report = real.gitReport;
+    setOffMainCliSpawner(null);
+    fs.promises.mkdir = mkdir;
+    Reflect.deleteProperty(agentRegistry, 'list');
+    Reflect.deleteProperty(agentRegistry, 'get');
+    setAccountService(null);
+    Reflect.deleteProperty(Object.prototype, 'mkdtemp');
   }
   return told;
 }

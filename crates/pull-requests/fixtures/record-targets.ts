@@ -3,14 +3,14 @@ import { PATHS } from '../../../src/main/config/paths';
 import { closeProjectDb, getProjectDb } from '../../../src/main/db/database';
 import { assertTargetReady, resolveGitTarget, withDirectoryAction, type ResolvedGitTarget } from '../../../src/main/git-actions/action-target';
 import { commitChanges, pullPullRequestHead, pushCommits, pushDestination } from '../../../src/main/git-actions/commit-and-push';
+import { readBaseRange, readCommitDiff } from '../../../src/main/git-actions/draft-text';
 import { checkedPaths, discardFileInTarget, snapshotFileInTarget, stageFilesInTarget, stagingArgs } from '../../../src/main/git-actions/stage-files';
 import { setRemoteGitResolver, type RemoteGitRunner } from '../../../src/main/git/remote-git';
 import type { GitWorkDetail } from '../../../src/main/git/work-state';
 import type { IpcContext } from '../../../src/main/ipc/ipc-context';
 import { RefusalError } from '../../../src/shared/error-reporting/refusal';
 import type { GitActionTarget, GitDiscardFileInput, GitStageFilesInput } from '../../../src/shared/git/git-work-state';
-import type { Session } from '../../../src/shared/types';
-import { setUp } from './linking-world';
+import { sessionsOf, setUp, type Running } from './linking-world';
 import { FILES, outcomeOf, play, type Outside, type Step } from './outside';
 
 const here = '/repo';
@@ -28,6 +28,8 @@ const step = async ([method, ...given]: Step): Promise<unknown> => {
     case 'during': return withDirectoryAction(given[1] as string ?? here, () => step(given[0] as Step));
     case 'together': return Promise.all((given as Step[]).map((each) => outcomeOf(() => step(each))));
     case 'commit': return commitChanges(here, work(given[0]), given[1] as string);
+    case 'commit diff': return readCommitDiff(here, given[0] as boolean);
+    case 'base range': return (({ commits, diff }) => [commits, diff])(await readBaseRange(here, given[0] as string));
     case 'destination': return pushDestination(work(given[0]));
     case 'push': return pushCommits(here, work(given[0]));
     // An agent that started since the fetch stops the merge.
@@ -52,29 +54,19 @@ const paths = { call: checkedPaths, inputs: PATHS_GIVEN.map((given) => [given]) 
 
 interface World {
   tasks: Array<Record<string, unknown>>;
-  sessions?: Array<Partial<Session> & { id: string; commandCwd?: string; activity?: string; held?: boolean }>;
+  sessions?: Running[];
   open?: string | null;
   boardBase?: string;
   base?: string;
 }
 const context = ({ sessions = [], open = 'p', boardBase, base = 'main' }: World) => {
-  const live = sessions.filter(({ status }) => status === 'running' || status === 'queued');
-  const session = (id: string) => sessions.find((each) => each.id === id);
   return {
     currentProjectId: open,
     currentProjectPath: open && here,
     projectRepo: { getById: (id: string) => (id === 'p' || id === 'q' ? { path: here } : undefined) },
     boardConfigManager: { getDefaultBaseBranchForPath: () => boardBase },
     configManager: { getEffectiveConfig: () => ({ git: { defaultBaseBranch: base } }) },
-    sessionManager: {
-      listSessions: () => sessions,
-      findLiveSessionByTaskId: (id: string) => live.find((each) => each.taskId === id),
-      findLiveCommandTerminalSession: (project: string, slot: string) => live.find((each) => each.projectId === project && each.commandTerminalSlot === slot),
-      getSessionCommandCwd: (id: string) => session(id)?.commandCwd,
-      getActivityCache: () => Object.fromEntries(sessions.map((each) => [each.id, each.activity])),
-      getSessionActivity: (id: string) => session(id)?.activity,
-      isTurnHeldByBackgroundWork: (id: string) => session(id)?.held ?? false,
-    },
+    sessionManager: sessionsOf(sessions),
   } as unknown as IpcContext;
 };
 const resolve = (world: World, target: GitActionTarget, projectId: string | null) => outcomeOf(() => {
@@ -94,7 +86,7 @@ const ready = (world: World, directory: string, branch: string | null, task: obj
 });
 const task = (more: object = {}) => ({ id: 't', branch_name: 'work', ...more });
 const of = (taskId: string): GitActionTarget => ({ kind: 'task', taskId });
-const session = (more: object) => ({ id: 's', taskId: 't', projectId: 'p', status: 'running' as const, cwd: here, activity: 'thinking', ...more }) as NonNullable<World['sessions']>[number];
+const session = (more: object) => ({ id: 's', taskId: 't', projectId: 'p', status: 'running' as const, cwd: here, activity: 'thinking', ...more }) as Running;
 const TERMINAL: GitActionTarget = { kind: 'terminal', slot: 'one' };
 
 const FORK = 'https://git.test/fork/app.git';
@@ -117,6 +109,16 @@ export default {
       [host(HEAD, ['git add', ''], ['git commit', failed(1, 'lint failed')], ['restore', failed(1), '']), [['commit', {}, 'a'], ['commit', {}, 'a'], ['commit', { stagedFileCount: 1 }, 'a']]],
       [host(['rev-parse', failed(1), failed(128), LOST], ['git add', ''], ['git commit', failed(1, 'lint failed')], ['git rm', ''], ['restore', '']), [['commit', {}, 'a'], ['commit', {}, 'a'], ['commit', {}, 'a']]],
       [host(HEAD, ['git add', ''], ['git commit', LOST], ['restore', '']), [['commit', {}, 'a']]],
+    ],
+  },
+  'draft-reads': {
+    call: run, platform: 'linux' as const,
+    inputs: [
+      [host(['diff', 'a change\n'], ['ls-files', 'a.txt\0caf\u00e9 b.txt\0', '', failed(1), LOST]), [['commit diff', true], ...Array.from({ length: 4 }, (): Step => ['commit diff', false])]],
+      // Before the first commit there is only what is new.
+      [host(['diff', failed(128, 'fatal: bad revision')], ['ls-files', 'a.txt\0', '']), [['commit diff', false], ['commit diff', false], ['commit diff', true]]],
+      [host(['log', ' feat: a\n\nbody\n\n', failed(128), 'fix: b\n', failed(128), failed(128), '\n'], ['diff', 'a change\n', failed(1), '']), [...Array.from({ length: 4 }, (): Step => ['base range', 'main'])]],
+      [host(), [['base range', '--output=x'], ['base range', '']]],
     ],
   },
   'push-destination': { call: run, platform: 'linux' as const, inputs: [[host(), DESTINATIONS.map((each): Step => ['destination', each])]] },

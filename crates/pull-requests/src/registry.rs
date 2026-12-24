@@ -5,8 +5,9 @@ use std::sync::{Arc, LazyLock};
 use futures_util::future::join_all;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::js_regex::JsRegex;
+pub use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{Number, PRCheck, PRChecks, PRCreateBlock, UNNAMED_FORK_REPOSITORY};
+use kangentic_shared_types::{Number, PRCheck, PRChecks, UNNAMED_FORK_REPOSITORY};
 
 use crate::adapters::azure_devops::AzureDevOpsConnector;
 use crate::adapters::bitbucket::BitbucketConnector;
@@ -22,24 +23,6 @@ use crate::shared::remotes::Remotes;
 
 /// A commit that no repository has, to see what the page of a commit looks like.
 const SENTINEL_SHA: &str = "0000000000000000000000000000000000000000";
-
-/// `CreatePullRequestAvailability`
-#[derive(Debug, Clone, PartialEq)]
-pub struct CreatePullRequestAvailability {
-    /// Whether the platform can open one at all.
-    pub can_create: bool,
-    /// Why it cannot now.
-    pub blocked: Option<PRCreateBlock>,
-}
-
-/// Where the commits of a pull request from a fork are fetched from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PullRequestHeadLocation {
-    /// A remote of the repository, by its name.
-    Remote(String),
-    /// The fork's address, because no remote points there.
-    Url(String),
-}
 
 /// `CommitWebLinks`: the pages of a repository's commits.
 pub struct CommitWebLinks<'registry> {
@@ -452,5 +435,8 @@ fn comparable_web_url(url: &str) -> String {
     bare.trim_end_matches('/').to_lowercase()
 }
 
+mod for_worktrees;
 #[cfg(test)]
 mod tests;
+
+pub use for_worktrees::WorktreePullRequests;

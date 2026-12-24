@@ -8,8 +8,13 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/git-actions/action-target.ts",
+    "src/main/git-actions/commit-and-push.ts",
     "src/main/git-actions/draft-prompt.ts",
+    "src/main/git-actions/draft-text.ts",
+    "src/main/git-actions/failure-delivery.ts",
     "src/main/git-actions/failure.ts",
+    "src/main/git-actions/git-actions.ts",
     "src/main/git-actions/prompt-text.ts",
     "src/main/git-actions/run-git-captured.ts",
     "src/main/git-actions/stage-files.ts",
@@ -21,6 +26,7 @@ sources = [
     "src/main/pr/adapters/github/github-remote.ts",
     "src/main/pr/adapters/gitlab/gitlab-connector.ts",
     "src/main/pr/adapters/gitlab/gitlab-remote.ts",
+    "src/main/pr/failed-checks-delivery.ts",
     "src/main/pr/pr-identity.ts",
     "src/main/pr/pr-link-reset.ts",
     "src/main/pr/pr-linking.ts",
@@ -39,15 +45,11 @@ sources = [
     "src/main/pr/shared/refused-sign-ins.ts",
     "src/main/pr/shared/remote-url-path.ts",
 ]
-partial = [
-    { path = "src/main/git-actions/action-target.ts", left = "readTargetWork, which calls the crate git-worktrees" },
-    { path = "src/main/git-actions/failure-delivery.ts", left = "deliverGitFailure, which calls the crate automations" },
-    { path = "src/main/pr/failed-checks-delivery.ts", left = "the sending in sendFailedPrChecks, which calls the crate automations" },
-]
 open = [
     { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
     { name = "resolveProjectDefaultBaseBranch", from = "src/main/ipc/helpers/default-base-branch.ts" },
-    { name = "readRemotes", from = "src/main/git/git-remotes.ts" },
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+    { name = "MOVE_MESSAGE_MAX_CHARS", from = "src/main/agent/commands/move-message-limit.ts" },
 ]
 
 [lints]
@@ -59,21 +61,25 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-boards-jira-gitlab-azure = { path = "../boards-jira-gitlab-azure" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-workflow-core = { path = "../workflow-core" }
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -82,6 +88,9 @@ url.workspace = true
 [dev-dependencies]
 async-trait = "0.1"
 base64.workspace = true
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-port-fixtures.workspace = true
+parking_lot = { version = "0.12", features = ["arc_lock"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

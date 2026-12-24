@@ -3,17 +3,24 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::artifacts::ArtifactError;
 use kangentic_git_core::{Git, GitError};
+use kangentic_git_worktrees::Worktrees;
+use kangentic_git_worktrees::git_queue::GitQueueClearedError;
+use kangentic_git_worktrees::work_state::GitWorkDetail;
 use kangentic_pty_lifecycle::turn_settled::{SessionTurns, is_turn_settled};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_domain::git::task_git_base;
+use kangentic_shared_domain::git::{task_git_base, task_pr_head};
 use kangentic_shared_domain::sessions::{find_live_command_terminal_session, is_design_agent_session};
-use kangentic_shared_types::{GitActionTarget, Session, SessionStatus, SwimlaneRole, Task};
+use kangentic_shared_types::{
+    GitActionTarget, GitWorkStateInput, PRState, Session, SessionStatus, SwimlaneRole, Task,
+};
 use thiserror::Error;
 
+use super::actions::GitActionsReporter;
 use crate::PrError;
 use crate::linking::{PrLinks, filled};
 
@@ -32,6 +39,28 @@ pub enum GitActionError {
     /// The platform failed in a way nobody expects.
     #[error(transparent)]
     Platform(#[from] PrError),
+    /// A file could not be read or written.
+    #[error(transparent)]
+    Disk(#[from] std::io::Error),
+    /// The project closed while a pull waited for another one's git.
+    #[error(transparent)]
+    QueueCleared(#[from] GitQueueClearedError),
+    /// What runs or messages the agents failed.
+    #[error(transparent)]
+    Agents(Caught),
+}
+
+impl GitActionError {
+    /// A failure of the crate of the automations. A refusal stays one.
+    pub(crate) fn of_agents(error: kangentic_automations::app::Failure) -> Self {
+        match error.downcast::<RefusalError>() {
+            Ok(refusal) => Self::Refused(*refusal),
+            Err(error) => Self::Agents(match error.downcast::<Caught>() {
+                Ok(caught) => *caught,
+                Err(error) => Caught::named("Error", &error.to_string()),
+            }),
+        }
+    }
 }
 
 /// A refusal with this text.
@@ -76,6 +105,14 @@ pub struct GitActionsParts {
     pub links: PrLinks,
     /// The sessions.
     pub sessions: Arc<dyn GitActionSessions>,
+    /// Reads what a checkout has to commit and push, and lets one git at a time change a repository.
+    pub worktrees: Worktrees,
+    /// `os.tmpdir()`, for the message of a commit.
+    pub temp_directory: String,
+    /// Where a defect goes.
+    pub reports: Arc<GitActionsReporter>,
+    /// `MOVE_MESSAGE_MAX_CHARS`: the longest message an agent is sent, in UTF-16 units.
+    pub longest_message: usize,
 }
 
 /// Commits, pushes, stages and opens pull requests. One for the whole app, because it knows what runs where. A
@@ -118,7 +155,7 @@ impl GitActions {
         }
     }
 
-    pub(super) fn parts(&self) -> &GitActionsParts {
+    pub(crate) fn parts(&self) -> &GitActionsParts {
         &self.inner.parts
     }
 
@@ -208,6 +245,24 @@ impl GitActions {
             project_path,
             task: Some(task),
         })
+    }
+
+    /// `readTargetWork(resolved)`
+    ///
+    /// # Errors
+    /// When git cannot read the checkout.
+    pub async fn read_target_work(&self, resolved: &ResolvedGitTarget) -> Result<GitWorkDetail, GitError> {
+        let task = resolved.task.as_ref();
+        let input = GitWorkStateInput {
+            worktree_path: Some(resolved.directory.clone()),
+            project_path: resolved.project_path.clone(),
+            base_branch: resolved.base_branch.clone(),
+            cut_from_branch: Some(task.and_then(|task| task.resolved_base_branch.clone())),
+            pushed_branch: Some(task.and_then(|task| task.pushed_branch.clone())),
+            pr_merged: Some(task.is_some_and(|task| task.pr_state == Some(PRState::Merged.into()))),
+            pr_head: Some(task.and_then(task_pr_head)),
+        };
+        self.parts().worktrees.read_git_work_detail(&input).await
     }
 
     /// Refuses a folder on this computer that is gone.

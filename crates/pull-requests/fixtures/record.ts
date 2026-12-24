@@ -1,6 +1,7 @@
 // Records what the pull request code of 0.74.0 answers.
 import './no-builtin-modules';
 import './empty-disk';
+import actions from './record-actions';
 import gitActions from './record-git-actions';
 import azure from './record-azure';
 import bitbucket from './record-bitbucket';
@@ -16,4 +17,4 @@ import task from './record-task';
 
 delete (globalThis as { portRecordFiles?: unknown }).portRecordFiles;
 
-export default { ...gitActions, ...azure, ...bitbucket, ...github, ...gitlab, ...linking, ...messages, ...registry, ...remotes, ...shared, ...targets, ...task };
+export default { ...actions, ...gitActions, ...azure, ...bitbucket, ...github, ...gitlab, ...linking, ...messages, ...registry, ...remotes, ...shared, ...targets, ...task };

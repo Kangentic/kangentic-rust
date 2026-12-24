@@ -33,7 +33,7 @@ export const START = 1_767_225_600_000;
 export const FILES = { '/repo/README.md': '' };
 
 /** mkdtemp, which the recorder's disk lacks. */
-const folderInMemory = async (prefix: string) => {
+export const folderInMemory = async (prefix: string) => {
   const memory = (globalThis as unknown as { portRecordFiles: { folders: Set<string> } }).portRecordFiles;
   memory.folders.add(`${prefix}000001`.replaceAll('\\', '/'));
   return `${prefix}000001`;

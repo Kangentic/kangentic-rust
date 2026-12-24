@@ -1,5 +1,6 @@
 //! What the tests here share: a git that is only a script. No program runs.
 
+pub(crate) mod agents;
 pub(crate) mod board;
 pub(crate) mod play;
 
@@ -198,7 +199,7 @@ impl RemoteGitRunner for ScriptedHost {
 }
 
 /// Remotes as git lists them.
-fn remotes_of(urls: &[String]) -> Vec<GitRemote> {
+fn remotes_of(urls: &[String]) -> Arc<[GitRemote]> {
     let named = urls.iter().enumerate().map(|(index, url)| GitRemote {
         name: match index {
             0 => "origin".to_owned(),
@@ -209,7 +210,7 @@ fn remotes_of(urls: &[String]) -> Vec<GitRemote> {
     named.collect()
 }
 
-struct NoTelemetry;
+pub(crate) struct NoTelemetry;
 
 impl Telemetry for NoTelemetry {
     fn track_event(&self, _name: &str, _properties: serde_json::Map<String, serde_json::Value>) {}

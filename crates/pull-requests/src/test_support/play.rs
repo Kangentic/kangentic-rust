@@ -200,7 +200,7 @@ impl World {
     }
 }
 impl Remotes for World {
-    fn read_remotes<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Vec<GitRemote>>> {
+    fn read_remotes<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Arc<[GitRemote]>>> {
         Box::pin(async { Some(super::remotes_of(self.remotes.as_ref()?)) })
     }
 }
