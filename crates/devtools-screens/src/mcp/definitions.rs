@@ -753,7 +753,7 @@ fn react_tree() -> PreviewTool {
         definition: Definition::new("kangentic_devtools_react_tree")
             .description(
                 "Return a names-only tree of the Dioxus components on the page, from the root of the \
-            app. Useful for spotting \"which component is mounted where\". Dev-only.",
+            app. Siblings can stand in another order than on the page. Useful for spotting \"which component is mounted where\". Dev-only.",
             )
             .arguments(instance_field(
                 object().field(

@@ -4,5 +4,6 @@
 
 mod install;
 mod page;
+mod preload;
 mod tools;
 mod worker;

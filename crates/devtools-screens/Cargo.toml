@@ -12,6 +12,9 @@ sources = [
     "src/devtools/install.ts",
     "src/devtools/mcp/preview-tools.ts",
     "src/devtools/mcp/register.ts",
+    "src/devtools/preload/install-globals.ts",
+    "src/devtools/preload/mutation-observer.ts",
+    "src/devtools/preload/react-fiber-walker.ts",
     "src/devtools/renderer/install.tsx",
     "src/devtools/renderer/lag-recorder.ts",
     "src/devtools/renderer/state-mirror.ts",
@@ -39,6 +42,8 @@ kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
@@ -46,12 +51,19 @@ workspace = true
 features = [
     "Document",
     "Element",
+    "EventTarget",
     "HtmlElement",
+    "MutationObserver",
+    "MutationObserverInit",
+    "MutationRecord",
+    "Node",
+    "NodeList",
     "Performance",
     "PerformanceObserver",
     "PerformanceObserverEntryList",
     "PerformanceObserverInit",
     "Window",
+    "console",
 ]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

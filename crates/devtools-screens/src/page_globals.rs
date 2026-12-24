@@ -32,7 +32,7 @@ impl PageGlobals {
         function
     }
 
-    fn put(&mut self, name: &'static str, value: &JsValue) {
+    pub fn put(&mut self, name: &'static str, value: &JsValue) {
         // It fails only on a frozen object, and `window` is none.
         let _ = Reflect::set(&self.window, &name.into(), value);
         self.names.push(name);
