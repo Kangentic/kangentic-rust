@@ -4,10 +4,9 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::error::Error;
 use std::fmt;
-use std::pin::pin;
 use std::rc::Rc;
 
-use futures_util::future::{Either, LocalBoxFuture, ready, select};
+use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_app_services::worktree_setup_error::WorktreeSetupError;
 use kangentic_automations::app::InjectionOutcome;
@@ -15,7 +14,7 @@ use kangentic_automations::held_messages::{HeldClaim, HeldMessages, OpeningMessa
 use kangentic_automations::turn_app::{AgentSessions, InjectionVerifiers, OnReport};
 use kangentic_automations::turn_end::RecapTurns;
 use kangentic_automations::{
-    AbortController, FirstMessageGateInput, FirstMessageTask, create_first_message_gate,
+    AbortController, AbortSignal, FirstMessageGateInput, FirstMessageTask, create_first_message_gate,
 };
 use kangentic_db_repositories::{OwedMessage, SessionRepository, TaskMoveRepository};
 use kangentic_git_core::worktree_errors::worktree_failure_cause;
@@ -32,7 +31,6 @@ use kangentic_transitions::resume_conversation_guard::{owed_prompt_of, resolve_r
 use kangentic_transitions::resume_prompt_delivery::text_left_to_type;
 use kangentic_transitions::spawn_progress::{SpawnProgress, SpawnProgressClaim};
 use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides};
-use tokio_util::sync::CancellationToken;
 
 use crate::app::{Failure, HANDLER_STEP, Held, ProjectRepos, Reports, TaskSessions};
 use crate::launches::{
@@ -196,8 +194,9 @@ impl SessionResumes {
             return Box::pin(ready(Err(RefusalError::new(refusal).into())));
         }
         self.resumes.abort(task_id);
-        let signal = CancellationToken::new();
-        let in_flight = self.resumes.register(task_id, signal.clone());
+        let controller = AbortController::new();
+        let signal = controller.signal().clone();
+        let in_flight = self.resumes.register(task_id, controller);
         let project = match self.project(options.project_id.as_deref()) {
             Ok(project) => project,
             Err(error) => return Box::pin(ready(Err(error))),
@@ -283,12 +282,12 @@ struct Resume {
     project: TaskProject,
     task_id: String,
     options: ResumeOptions,
-    signal: CancellationToken,
+    signal: AbortSignal,
 }
 
 impl Resume {
     fn throw_if_called_off(&self) -> Result<(), Failure> {
-        if self.signal.is_cancelled() {
+        if self.signal.is_aborted() {
             return Err(AbortError.into());
         }
         Ok(())
@@ -390,7 +389,7 @@ impl Resume {
     async fn start(&self, planned: &Task, progress: &SpawnProgressClaim) -> Result<Option<Session>, Failure> {
         let (show, signal) = (progress.on_progress.clone(), self.signal.clone());
         let on_progress = Rc::new(move |phase: &str| {
-            if !signal.is_cancelled() {
+            if !signal.is_aborted() {
                 show(phase);
             }
         });
@@ -482,7 +481,7 @@ impl Resume {
             "[SESSION_RESUME] Task {}: the column's start after its entry while paused did not start an agent",
             self.short_id()
         );
-        if after.is_some() && !self.signal.is_cancelled() {
+        if after.is_some() && !self.signal.is_aborted() {
             self.nothing_started(ResumeWithoutStart::StartFailed)?;
         }
         Ok(false)
@@ -571,7 +570,6 @@ impl Resume {
         let Some(lane) = lane else {
             return Ok(Some(DEFAULT_SPAWN_PROMPT_TEMPLATE.to_owned()));
         };
-        let controller = AbortController::new();
         let gate = create_first_message_gate(FirstMessageGateInput {
             column: lane,
             task: FirstMessageTask {
@@ -581,17 +579,10 @@ impl Resume {
             },
             skip,
             check_alone: self.parts.launches.condition_check(&self.project, task, lane),
-            signal: Some(controller.signal().clone()),
+            signal: Some(self.signal.clone()),
             now: self.parts.repos.stamps.now(),
         });
-        let message = match select(pin!(gate.resolve()), pin!(self.signal.cancelled())).await {
-            Either::Left((message, _)) => message,
-            Either::Right(((), resolving)) => {
-                controller.abort();
-                resolving.await
-            }
-        };
-        Ok(message?)
+        Ok(gate.resolve().await?)
     }
 
     async fn open(

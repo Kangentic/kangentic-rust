@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
-use kangentic_automations::CheckConditions;
+use kangentic_automations::{AbortListener, AbortSignal, CheckConditions};
 use kangentic_db_repositories::OwedMessage;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
@@ -32,7 +32,7 @@ pub struct ConversationStart {
     pub skip_prompt_template: bool,
     pub resume_prompt: Option<String>,
     pub overrides: SpawnOverrides,
-    pub signal: CancellationToken,
+    pub signal: AbortSignal,
 }
 
 /// The arguments of `spawnAgent` for a task that came to its column while it was paused. Its `resumesEntry` and
@@ -47,7 +47,7 @@ pub struct EntryStart {
     pub suppress_auto_command: bool,
     pub continuation_prompt: Option<String>,
     pub start_path: Option<LaunchStartPath>,
-    pub signal: CancellationToken,
+    pub signal: AbortSignal,
 }
 
 /// Starts the agents of tasks.
@@ -58,7 +58,7 @@ pub trait AgentLaunches {
         project: &TaskProject,
         task: &Task,
         on_progress: Rc<dyn Fn(&str)>,
-        signal: &CancellationToken,
+        signal: &AbortSignal,
     ) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// `loadTaskProfile`
@@ -159,6 +159,26 @@ pub trait StartFailures {
         project_id: &str,
         start_path: LaunchStartPath,
     ) -> Result<(), Failure>;
+}
+
+/// A signal as a token, for as long as this value is there.
+pub(crate) struct TokenOf {
+    pub(crate) token: CancellationToken,
+    _listener: AbortListener,
+}
+
+impl From<&AbortSignal> for TokenOf {
+    fn from(signal: &AbortSignal) -> Self {
+        let token = CancellationToken::new();
+        if signal.is_aborted() {
+            token.cancel();
+        }
+        let stopped = token.clone();
+        Self {
+            token,
+            _listener: signal.on_abort(move || stopped.cancel()),
+        }
+    }
 }
 
 /// `isAbortError`, for the errors of every crate a start goes through.

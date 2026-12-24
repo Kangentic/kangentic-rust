@@ -409,7 +409,7 @@ pub enum InitScriptMode {
 /// What a start tells on the way, and what calls it off.
 #[derive(Clone)]
 pub struct StartTold {
-    pub signal: CancellationToken,
+    pub signal: AbortSignal,
     pub on_progress: Rc<dyn Fn(&str)>,
     pub on_wait_progress: Rc<dyn Fn(GitWaitProgress)>,
 }
@@ -420,7 +420,7 @@ pub struct EarlyLaunch {
     pub task_id: String,
     pub to_lane: Swimlane,
     pub settings_source_lane: Option<Swimlane>,
-    pub signal: CancellationToken,
+    pub signal: AbortSignal,
 }
 
 /// The arguments of `spawnAgent`, for a move.
@@ -439,7 +439,7 @@ pub struct MoveStart {
     /// `setupStillRunning`: what the agent is told of a script that still runs.
     pub setup_still_running: Option<String>,
     pub lifts_idle_pause: bool,
-    pub signal: CancellationToken,
+    pub signal: AbortSignal,
 }
 
 /// `agent-spawn.ts` and `task-git.ts`: gives a task its worktree and starts its agent.

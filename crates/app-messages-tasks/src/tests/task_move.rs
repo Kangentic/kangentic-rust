@@ -18,8 +18,8 @@ use kangentic_automations::app::{AutomationNotices, ErrorFacts, StoppedTasks, Ta
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::Tracked;
 use kangentic_automations::{
-    AbortController, AbortListener, AbortSignal, AutomationFailureNotices, AutomationRunOutcome,
-    AutomationRunSummary, FailureWindow, MessageDelivery, SentMessageRuns, StoppedMarks,
+    AbortController, AbortSignal, AutomationFailureNotices, AutomationRunOutcome, AutomationRunSummary,
+    FailureWindow, MessageDelivery, SentMessageRuns, StoppedMarks,
 };
 use kangentic_db_repositories::TaskRepository;
 use kangentic_git_core::worktree_errors::ProjectFolderMissingError;
@@ -863,7 +863,7 @@ struct App {
     signals: Rc<Signals>,
     terminals: Rc<Terminals>,
     keys: Rc<Keys>,
-    tracked: RefCell<Vec<(Tracked, AbortListener)>>,
+    tracked: RefCell<Vec<Tracked>>,
 }
 
 fn app(bench: &Rc<Bench>, world: World) -> App {
@@ -1021,10 +1021,8 @@ fn request(app: &App, values: &Values<'_>) -> MoveRequest {
 
 /// Something of a task that a newer one calls off.
 fn track(app: &App, name: &str, add: impl FnOnce(&str, &AbortController) -> Tracked) {
-    let (controller, token) = (AbortController::new(), app.signals.start(name));
-    let listener = controller.signal().on_abort(move || token.cancel());
-    let tracked = add(name.split(' ').next().unwrap(), &controller);
-    app.tracked.borrow_mut().push((tracked, listener));
+    let tracked = add(name.split(' ').next().unwrap(), &app.signals.start(name));
+    app.tracked.borrow_mut().push(tracked);
 }
 
 fn send(app: &App, values: &Values<'_>) -> Answer {

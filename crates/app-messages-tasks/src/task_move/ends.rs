@@ -41,7 +41,7 @@ impl Move {
         }
         let turns = &self.parts.own_turns;
         turns
-            .wait(session_id, OWN_MOVE_CALL, Some(self.token.clone()))
+            .wait(session_id, OWN_MOVE_CALL, Some(self.stop.token.clone()))
             .await;
         true
     }

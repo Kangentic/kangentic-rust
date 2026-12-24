@@ -4,12 +4,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use tokio_util::sync::CancellationToken;
+use kangentic_automations::AbortController;
 
 #[derive(Debug, Default)]
 struct Running {
     count: u64,
-    by_task: HashMap<String, Vec<(u64, CancellationToken)>>,
+    by_task: HashMap<String, Vec<(u64, AbortController)>>,
 }
 
 /// A clone is the same one.
@@ -27,12 +27,12 @@ pub struct ResumeInFlight {
 
 impl ResumesInFlight {
     /// `registerResumeController`
-    pub fn register(&self, task_id: &str, signal: CancellationToken) -> ResumeInFlight {
+    pub fn register(&self, task_id: &str, controller: AbortController) -> ResumeInFlight {
         let mut running = self.0.borrow_mut();
         running.count += 1;
         let number = running.count;
         let of_task = running.by_task.entry(task_id.to_owned()).or_default();
-        of_task.push((number, signal));
+        of_task.push((number, controller));
         ResumeInFlight {
             resumes: self.clone(),
             task_id: task_id.to_owned(),
@@ -43,8 +43,8 @@ impl ResumesInFlight {
     /// `abortInFlightResume`
     pub fn abort(&self, task_id: &str) {
         let of_task = self.0.borrow().by_task.get(task_id).cloned();
-        for (_, signal) in of_task.unwrap_or_default() {
-            signal.cancel();
+        for (_, controller) in of_task.unwrap_or_default() {
+            controller.abort();
         }
     }
 

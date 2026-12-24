@@ -76,7 +76,7 @@ impl Move {
     fn told(&self, task_id: &str) -> StartTold {
         let (progress, waiting) = (self.parts.progress.clone(), task_id.to_owned());
         StartTold {
-            signal: self.token.clone(),
+            signal: self.controller.signal().clone(),
             on_progress: self.parts.progress.callback(task_id),
             on_wait_progress: Rc::new(move |waited: GitWaitProgress| {
                 let label = filled(waited.running_label.as_deref());
@@ -104,7 +104,7 @@ impl Move {
             task_id: plan.task.id.clone(),
             to_lane: plan.to_lane.clone(),
             settings_source_lane: plan.from_lane.clone(),
-            signal: self.token.clone(),
+            signal: self.controller.signal().clone(),
         };
         let made = async {
             let init_script = starts.init_script_mode(launch)?;
@@ -266,7 +266,7 @@ impl Move {
             early_agent,
             setup_still_running,
             lifts_idle_pause: plan.lifts_idle_pause,
-            signal: self.token.clone(),
+            signal: self.controller.signal().clone(),
         };
         self.parts.starts.start(start).await
     }

@@ -244,7 +244,7 @@ impl Move {
             )?;
             if template_uses_var(template, TaskTemplateVarName::Attachments) {
                 vars = variables
-                    .with_attachments_on_host(project_path, &attachment_paths, vars, &self.token)
+                    .with_attachments_on_host(project_path, &attachment_paths, vars, &self.stop.token)
                     .await?;
             }
             text = interpolate_task_template(template, &vars);

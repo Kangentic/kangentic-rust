@@ -33,7 +33,6 @@ use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides};
 use kangentic_workflow_core::app::Databases;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
-use tokio_util::sync::CancellationToken;
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::sessions::{FakeTasks, Signals};
@@ -346,8 +345,8 @@ fn started(fake: &FakeApp, task_id: &str, answer: &Value) {
     }
 }
 
-pub(super) fn throw_if_called_off(signal: &CancellationToken) -> Result<(), Failure> {
-    if signal.is_cancelled() {
+pub(super) fn throw_if_called_off(signal: &AbortSignal) -> Result<(), Failure> {
+    if signal.is_aborted() {
         return Err(AbortError.into());
     }
     Ok(())
@@ -359,7 +358,7 @@ impl AgentLaunches for Launches {
         project: &TaskProject,
         task: &Task,
         on_progress: Rc<dyn Fn(&str)>,
-        signal: &CancellationToken,
+        signal: &AbortSignal,
     ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         on_progress("creating-worktree");
         let made = self

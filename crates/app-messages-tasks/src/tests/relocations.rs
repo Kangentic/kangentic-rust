@@ -250,8 +250,8 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     match method {
         "resume" => {
             let task_id = values.text(0);
-            let signal = app.signals.start(&task_id);
-            let resume = app.relocation.resumes.register(&task_id, signal);
+            let controller = app.signals.start(&task_id);
+            let resume = app.relocation.resumes.register(&task_id, controller);
             app.resuming.borrow_mut().insert(task_id, resume);
             Answer::Nothing
         }

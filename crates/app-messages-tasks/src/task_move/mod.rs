@@ -34,7 +34,7 @@ use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_app::{InjectionVerifiers, MessageRules, RowMove, RowMoves};
 use kangentic_automations::turn_end::{AgentMessages, TurnEndPasses};
 use kangentic_automations::{
-    AbortController, AbortListener, AutomationFailureNotices, FailureWindow, SentMessageRuns, StoppedMarks,
+    AbortController, AutomationFailureNotices, FailureWindow, SentMessageRuns, StoppedMarks,
 };
 use kangentic_db_repositories::{RepositoryError, SessionRepository};
 use kangentic_diagnostics::project_log::{ProjectLogTarget, with_project_log};
@@ -48,13 +48,12 @@ use kangentic_transitions::session_lifecycle::BrowserHolds;
 use kangentic_transitions::spawn_progress::SpawnProgress;
 use kangentic_workflow_core::turn_app as workflow_app;
 use kangentic_workflow_core::{ReopenRecord, WorkflowError, WorkflowMove};
-use tokio_util::sync::CancellationToken;
 
 use crate::app::{
     AppState, Background, Failure, ProjectRepos, Reports, SenderPage, Settings, TaskBoardChange,
     TaskSessions, TaskWriteAnnouncer, Timers,
 };
-use crate::launches::{AgentLaunches, detach};
+use crate::launches::{AgentLaunches, TokenOf, detach};
 use crate::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
 use crate::task_move_controllers::{MoveInFlight, MovesInFlight};
 use columns::EnterGroup;
@@ -262,8 +261,7 @@ struct Move {
     announced_to: Option<String>,
     controller: AbortController,
     /// Cancelled with `controller`, for what waits on a token.
-    token: CancellationToken,
-    _cancels_token: AbortListener,
+    stop: TokenOf,
     /// The title of the task, once the move is on the board.
     committed: RefCell<Option<String>>,
     ran_under_running_workflow: Cell<bool>,
@@ -273,17 +271,13 @@ struct Move {
 
 impl Move {
     fn new(parts: TaskMover, asked: Asked, controller: AbortController) -> Self {
-        let token = CancellationToken::new();
-        let cancelled = token.clone();
-        let listener = controller.signal().on_abort(move || cancelled.cancel());
         let announced_to = asked.project_id.clone().or_else(|| parts.repos.open.id());
         Self {
             announced_to: announced_to.filter(|id| !id.is_empty()),
             parts,
             asked,
+            stop: TokenOf::from(controller.signal()),
             controller,
-            token,
-            _cancels_token: listener,
             committed: RefCell::default(),
             ran_under_running_workflow: Cell::default(),
             own_move: RefCell::default(),

@@ -13,8 +13,8 @@ use kangentic_analytics_push::analytics::handled_report::ReportLevel;
 use kangentic_app_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_app_config::databases::{Databases as AppDatabases, ProjectAccess};
 use kangentic_app_config::disk::LocalDisk;
+use kangentic_automations::AbortController;
 use kangentic_automations::app::ErrorFacts;
-use kangentic_automations::{AbortController, AbortListener};
 use kangentic_database::Stamps;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
@@ -27,13 +27,13 @@ use kangentic_workflow_core::app::{Database, Databases};
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio_util::sync::CancellationToken;
 
 use super::bench::{Answer, Bench, NOW, Values, replay};
 use super::world::FakeApp;
 use crate::app::{
     Background, Failure, Held, MainThread, PauseOutcome, SessionManager, Sessions, TaskSessions,
 };
+use crate::launches::TokenOf;
 use crate::metrics_snapshot_timer::{MetricsSnapshotParts, MetricsSnapshots, SnapshotReports, UsageCaptures};
 use crate::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
 use crate::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
@@ -72,18 +72,20 @@ impl SessionManager for FakeApp {
 
 /// Each task's work that can be called off, by its name in the recording.
 #[derive(Default)]
-pub(super) struct Signals(RefCell<IndexMap<String, CancellationToken>>);
+pub(super) struct Signals(RefCell<IndexMap<String, AbortController>>);
 
 impl Signals {
-    pub(super) fn start(&self, name: &str) -> CancellationToken {
-        let signal = CancellationToken::new();
-        self.0.borrow_mut().insert(name.to_owned(), signal.clone());
-        signal
+    pub(super) fn start(&self, name: &str) -> AbortController {
+        let controller = AbortController::new();
+        self.0.borrow_mut().insert(name.to_owned(), controller.clone());
+        controller
     }
 
     pub(super) fn are_called_off(&self) -> Value {
-        let signals = self.0.borrow();
-        let called_off = signals.iter().filter(|(_, signal)| signal.is_cancelled());
+        let controllers = self.0.borrow();
+        let called_off = controllers
+            .iter()
+            .filter(|(_, controller)| controller.signal().is_aborted());
         called_off.map(|(name, _)| json!(name)).collect()
     }
 }
@@ -302,7 +304,7 @@ struct App {
     resuming: RefCell<IndexMap<String, ResumeInFlight>>,
     moves: MovesInFlight,
     /// With what cancels the move's signal here.
-    moving: RefCell<IndexMap<String, (MoveInFlight, AbortListener)>>,
+    moving: RefCell<IndexMap<String, MoveInFlight>>,
     grids: TerminalGrids,
     snapshots: MetricsSnapshots,
     transcripts: TranscriptPaths,
@@ -500,9 +502,11 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "in-own-call" => return now(json!(app.own_calls.is_in_own_call(&values.text(0)))),
         "own-turn" => {
             let signal: Option<String> = values.get(1);
-            let signal = signal.map(|name| app.signals.start(&name));
-            let turn = app.own_turns.wait(&values.text(0), "moved its task", signal);
+            let stop = signal.map(|name| TokenOf::from(app.signals.start(&name).signal()));
+            let token = stop.as_ref().map(|stop| stop.token.clone());
+            let turn = app.own_turns.wait(&values.text(0), "moved its task", token);
             return Answer::later(async move {
+                let _stop = stop;
                 turn.await;
                 Ok(Value::Null)
             });
@@ -521,10 +525,8 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "resuming" => return now(json!(app.resumes.is_in_flight(&values.text(0)))),
         "move" => {
             let name = values.text(0);
-            let (controller, signal) = (AbortController::new(), app.signals.start(&name));
-            let listener = controller.signal().on_abort(move || signal.cancel());
-            let running = app.moves.register(task_of(&name), controller);
-            app.moving.borrow_mut().insert(name, (running, listener));
+            let running = app.moves.register(task_of(&name), app.signals.start(&name));
+            app.moving.borrow_mut().insert(name, running);
         }
         "move-over" => drop(app.moving.borrow_mut().swap_remove(&values.text(0))),
         "stop-move" => {
@@ -532,7 +534,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             return now(app.signals.are_called_off());
         }
         "moving" => return now(json!(app.moves.is_in_flight(&values.text(0)))),
-        "call-off" => app.signals.0.borrow()[&values.text(0)].cancel(),
+        "call-off" => app.signals.0.borrow()[&values.text(0)].abort(),
         "grids" => {
             for asked in (0..)
                 .map(|index| values.get::<Value>(index))
