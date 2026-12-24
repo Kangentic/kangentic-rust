@@ -36,6 +36,7 @@ pub struct FakeAgent {
     activity: Option<String>,
     reports_start: bool,
     graceful: bool,
+    hooks_run_node: bool,
     pause_loses: bool,
     usage: Option<SessionUsagePatch>,
     end_keys: String,
@@ -129,6 +130,10 @@ impl AgentParser for FakeAgent {
 
     fn console_close_is_graceful(&self, _platform: Platform) -> bool {
         self.graceful
+    }
+
+    fn hooks_run_node(&self) -> bool {
+        self.hooks_run_node
     }
 
     fn pause_loses_conversation(&self) -> bool {

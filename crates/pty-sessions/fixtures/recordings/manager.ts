@@ -30,6 +30,7 @@ export interface Agent extends OutputAgent {
   activity?: 'hooks' | 'pty' | 'hooks_and_pty';
   reportsStart?: boolean;
   graceful?: boolean;
+  hooksRunNode?: boolean;
   pauseLoses?: boolean;
   usage?: Partial<SessionUsage>;
   endKeys?: string;
@@ -84,6 +85,7 @@ function managerAgentOf(agent: Agent | undefined, log: Log): AgentParser | undef
     ...base,
     name: agent.name ?? 'claude',
     reportsAgentStart: agent.reportsStart === true,
+    ...(isSet('hooksRunNode') ? { hooksRunNode: agent.hooksRunNode } : {}),
     ...(isSet('graceful') ? { consoleCloseIsGraceful: () => agent.graceful } : {}),
     ...(isSet('pauseLoses') ? { pauseLosesConversation: () => agent.pauseLoses } : {}),
     ...(isSet('usage') ? { usageFromOutput: () => agent.usage } : {}),

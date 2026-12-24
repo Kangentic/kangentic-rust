@@ -177,13 +177,17 @@ const launches: Story[] = [
   // A Design agent.
   { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1' }), host(seen(ONE)), call('noteDesignAgentStalledAtStart', ONE, true), wait(100), call('noteDesignAgentExitedAtStart', ONE, true), wait(100), exit(ONE, 1, 1), call('noteDesignAgentExitedAtStart', ONE, false), call('noteDesignAgentExitedAtStart', TWO, false), wait(5_000), look()] },
   { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1', openingPrompt: 'none' }), exit(ONE, 1, 1), call('noteDesignAgentExitedAtStart', ONE, false), wait(5_000), look()] },
+  // One whose agent ended in its shell, and one whose shell ended.
+  ...[[], [exit(ONE, 1, 1)]].map((end): Story => ({ agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1' }), host(seen(ONE), line(ONE)), wait(100), ...end, call('noteDesignAgentExitedAtStart', ONE, true), wait(5_000), look()] })),
   // One that was paused, and one that went with its host.
   { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1' }), host(seen(ONE)), call('suspend', ONE, {}), wait(5_000), call('noteDesignAgentExitedAtStart', ONE, true), wait(5_000), look()] },
   { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1' }), host(seen(ONE)), ['down'], wait(100), call('noteDesignAgentExitedAtStart', ONE, true), wait(5_000), look()] },
-  // The line ran and the agent said nothing: hooks that need a node that is missing, a node that is there, and one that ended late.
-  ...[{ hooksRunNode: true }, { hooksRunNode: true, nodeOnPathAtSpawn: 'yes' }, { hooksRunNode: true, nodeOnPathAtSpawn: 'no' }, {}].flatMap((extra): Story[] => [1_000, 300_000].map((after) => ({ agent: hooks, steps: [spawn(ONE, extra), host(seen(ONE), line(ONE)), wait(after), exit(ONE, 1, 1), wait(5_000), look()] }))),
+  // The line ran and the agent said nothing. No node is on this computer, which its hooks need or not, and it ends soon or late.
+  ...[{}, { hooksRunNode: true }].flatMap((extra): Story[] => [1_000, 300_000].map((after) => ({ agent: { ...hooks, ...extra }, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }, { pid: 5000, ppid: 4001, comm: 'claude' }] }] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(after), exit(ONE, 1, 1), wait(5_000), look()] }))),
   // A Command Terminal that just started is no candidate, whoever asks.
   { agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE, terminal), host(seen(ONE)), wait(1_000), call('retireAgentlessSession', ONE), call('hasAgentLeft', ONE), wait(10_000), look()] },
+  // The agent spoke, and is gone a second later.
+  { agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE), upAndRunning(ONE), wait(1_000), call('hasAgentLeft', ONE), wait(10_000), look()] },
   // The agent's program is gone while its shell stays.
   { agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }])), wait(120_000), look(), call('hasAgentLeft', ONE), call('retireAgentlessSession', ONE), wait(5_000), look()] },
   { agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }, { pid: 5000, ppid: 4001, comm: 'claude' }] }] }, steps: [spawn(ONE, terminal), upAndRunning(ONE), wait(60_000), call('hasAgentLeft', ONE), look(), host(stream(ONE, [{ type: 'session_end' }])), ['answers', 'listProcesses', [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }]], wait(20_000), look(), call('retireAgentlessSession', ONE), look()] },
@@ -472,6 +476,8 @@ const windows: Story[] = [
   // A task whose session runs is left out.
   { agent: hooks, answers: { reapTaggedProcesses: [{ value: REAPED }] }, steps: [call('setShell', UBUNTU), spawn(ONE), upAndRunning(ONE), ['wsl', RUNNING, { prints: '5' }], reap([0, 1]), wait(100), reap([0]), wait(100), call('kill', ONE), wait(2_000), exit(ONE, 1), wait(100), look()] },
   // An agent in a distro is typed into when it ends, and only the clock can tell that it did not start.
+  // Ended with no sign of its agent, whose processes can be seen from here or not.
+  ...[UBUNTU, 'powershell.exe'].map((shell): Story => ({ agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'sh' }, { pid: 5000, ppid: 4001, comm: 'claude' }] }] }, steps: [call('setShell', shell), spawn(ONE), host(seen(ONE)), wait(100_000), call('kill', ONE), wait(100), exit(ONE, 1, 0, 1), wait(2_000), look()] })),
   ...[UBUNTU, 'powershell.exe', 'cmd.exe'].flatMap((shell): Story[] => [
     { agent: { ...hooks, graceful: true, endKeys: '/exit' }, steps: [call('setShell', shell), spawn(ONE), look(), wait(50), host(seen(ONE), drawn(ONE)), wait(35_000), look(), wait(300_000), look(), call('kill', ONE), wait(3_000), exit(ONE, 1), wait(5_000), look()] },
     { agent: { ...hooks, graceful: true }, steps: [call('setShell', shell), spawn(ONE), upAndRunning(ONE), wait(5_000), call('suspend', ONE, {}), wait(3_000), exit(ONE, 1), wait(5_000), look(), spawn(ONE), upAndRunning(ONE), call('hasAgentLeft', ONE), wait(5_000), call('kill', ONE), wait(5_000), look()] },
