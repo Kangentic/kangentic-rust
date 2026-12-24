@@ -11,8 +11,12 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
+use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_db_repositories::RecordBackgroundCallInput;
-use kangentic_shared_types::{AgentCallUsage, AgentCapabilities, AnswerCapabilities, Secret};
+use kangentic_shared_types::{
+    AgentCallUsage, AgentCapabilities, AnswerCapabilities, NotificationInput, Secret,
+};
+use serde::{Deserialize, Serialize};
 
 /// Why another part of the app failed. Its text is what the original shows.
 pub type Failure = Box<dyn Error>;
@@ -141,4 +145,86 @@ impl AnswerFolders for AnswerDirectories {
     fn with_run_folder(&self, work: InRunFolder) -> LocalBoxFuture<'_, Result<String, Failure>> {
         Box::pin(self.with_answer_run_directory(work))
     }
+}
+
+/// Fixed words, by the name they are sent under.
+pub type FixedTags<'a> = &'a [(&'static str, &'a str)];
+
+/// Where a failure goes that is a defect of the app. [`ChokepointReports`](crate::ChokepointReports) is the real
+/// one.
+pub trait Reports {
+    /// `createChokepointReporter(source).report(error, { tags, detailTags })`
+    fn report(
+        &self,
+        source: &'static str,
+        error: &(dyn Error + 'static),
+        tags: FixedTags<'_>,
+        detail_tags: FixedTags<'_>,
+    );
+}
+
+/// What a report says of an error that another part of the app gave.
+pub trait ErrorFacts {
+    fn caught(&self, error: &(dyn Error + 'static)) -> Caught;
+}
+
+/// `src/main/pty/paste-engine.ts`
+pub trait PasteErrors {
+    /// `userFacingDetailOf`: a plain sentence for a paste that failed, and `None` for any other error.
+    fn user_facing_detail(&self, error: &(dyn Error + 'static)) -> Option<String>;
+}
+
+/// How the typing of a message ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InjectionOutcome {
+    Confirmed,
+    /// It was typed, and the agent has no way to tell that it got it.
+    Unconfirmed,
+    Failed,
+    Aborted,
+    /// Called off while it waited for its turn.
+    Cancelled,
+}
+
+/// `InjectionReport` of `terminal-submit-scheduler.ts`, as far as this crate reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InjectionReport {
+    pub session_id: String,
+    pub outcome: InjectionOutcome,
+    /// Why it failed.
+    pub reason: Option<String>,
+    /// `textReachedAgent !== false`: `false` only when it is known that nothing was typed.
+    pub may_have_reached_agent: bool,
+}
+
+/// How long a stop of a task lasts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TaskStop {
+    /// Until its agent works again.
+    Turn,
+    /// Until it leaves the column.
+    Visit,
+}
+
+/// `sessionManager`, for the mark of a stopped task.
+pub trait StoppedTasks {
+    /// `setTaskStopped`
+    fn set_stopped(&self, task_id: &str, stop: Option<TaskStop>);
+}
+
+/// Where a notice of an automation goes.
+pub trait AutomationNotices {
+    /// `showDesktopNotification`
+    ///
+    /// # Errors
+    /// When the desktop refuses.
+    fn show_desktop(&self, input: &NotificationInput) -> Result<(), Failure>;
+
+    /// `mobileBridgeService?.notifyAutomation`
+    ///
+    /// # Errors
+    /// When the bridge fails before it sends.
+    fn notify_phones(&self, input: &NotificationInput) -> Result<(), Failure>;
 }

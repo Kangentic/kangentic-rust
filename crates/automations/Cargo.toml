@@ -8,13 +8,29 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/automations/adapters/legacy/spawn-agent.ts",
+  "src/main/automations/adapters/move-to-column/index.ts",
+  "src/main/automations/adapters/notify/index.ts",
+  "src/main/automations/adapters/run-script/index.ts",
+  "src/main/automations/adapters/send-message/index.ts",
+  "src/main/automations/adapters/webhook/index.ts",
   "src/main/automations/automation-agent.ts",
+  "src/main/automations/automation-registry.ts",
+  "src/main/automations/automation-run-outcome.ts",
+  "src/main/automations/automation-runner.ts",
   "src/main/automations/column-message.ts",
   "src/main/automations/condition-check/condition-check.ts",
   "src/main/automations/condition-check/condition-prompt.ts",
+  "src/main/automations/first-message-gate.ts",
   "src/main/automations/interpolate-config.ts",
   "src/main/automations/move-target.ts",
   "src/main/automations/row-guards.ts",
+  "src/main/automations/sent-message-runs.ts",
+  "src/main/automations/shared/automation-adapter.ts",
+  "src/main/automations/shared/automation-errors.ts",
+  "src/main/automations/shared/show-automation-notification.ts",
+  "src/main/automations/stopped-mark.ts",
+  "src/main/automations/turn-end/move-message-outcome.ts",
   "src/main/background-calls/record-background-call.ts",
 ]
 open = [
@@ -24,6 +40,15 @@ open = [
   { name = "BackgroundRunAccount", from = "src/main/accounts/account-service.ts" },
   { name = "defusePromptTags", from = "src/main/retrieval/prompt-tags.ts" },
   { name = "promptTagPattern", from = "src/main/retrieval/prompt-tags.ts" },
+  { name = "resolveScriptInvocation", from = "src/main/pty/spawn/script-invocation.ts" },
+  { name = "resolveShellLaunch", from = "src/main/pty/spawn/shell-launch.ts" },
+  { name = "HostScriptRunner", from = "src/main/remote/host-script.ts" },
+  { name = "userFacingDetailOf", from = "src/main/pty/paste-engine.ts" },
+  { name = "InjectionReport", from = "src/main/transition-engine/terminal-submit-scheduler.ts" },
+  { name = "TaskStop", from = "src/main/pty/session-manager.ts" },
+  { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+  { name = "getProjectRepos", from = "src/main/ipc/helpers/project-repos.ts" },
+  { name = "showDesktopNotification", from = "src/main/ipc/handlers/system.ts" },
 ]
 
 [lints]
@@ -35,18 +60,23 @@ indexmap.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-workflow-core = { path = "../workflow-core" }
+reqwest.workspace = true
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true
-rusqlite.workspace = true

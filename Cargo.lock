@@ -3754,18 +3754,23 @@ dependencies = [
  "kangentic-activity-tracking",
  "kangentic-agent-common",
  "kangentic-agent-launch",
+ "kangentic-analytics-push",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-workflow-core",
+ "reqwest",
  "rusqlite",
  "serde",
  "serde_json",
+ "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]

@@ -3,6 +3,7 @@
 mod agent;
 mod bench;
 mod rules;
+mod runs;
 
 use std::cell::Cell;
 use std::error::Error;
