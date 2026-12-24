@@ -2,6 +2,7 @@
 
 mod readers;
 mod usage_totals;
+mod waiters;
 
 use kangentic_port_fixtures::Case;
 use serde::Serialize;
@@ -34,19 +35,22 @@ fn json(answer: impl Serialize) -> Value {
     serde_json::to_value(answer).unwrap()
 }
 
+/// The script a case holds as its one argument.
+fn steps(case: &Case) -> Vec<Step> {
+    let steps: Vec<Vec<Value>> = case.argument(0);
+    let step = |mut step: Vec<Value>| Step {
+        method: step.remove(0).as_str().unwrap().to_owned(),
+        values: step,
+    };
+    steps.into_iter().map(step).collect()
+}
+
 /// Runs each script of a recording through `run`, which starts from `Target::default()`, and compares all
 /// the answers.
 fn assert_scripts<Target: Default>(fixture: &str, run: impl Fn(&mut Target, &Step) -> Value) {
     for case in load(fixture) {
         let mut target = Target::default();
-        let answers: Vec<Value> = case
-            .argument::<Vec<Vec<Value>>>(0)
-            .into_iter()
-            .map(|mut step| {
-                let method = step.remove(0).as_str().unwrap().to_owned();
-                run(&mut target, &Step { method, values: step })
-            })
-            .collect();
+        let answers: Vec<Value> = steps(&case).iter().map(|step| run(&mut target, step)).collect();
         case.assert_returns(&answers);
     }
 }

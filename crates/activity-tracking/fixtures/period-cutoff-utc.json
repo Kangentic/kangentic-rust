@@ -1,5 +1,5 @@
 {
-  "sources": ["src/main/activity-engine/conversation-switch-gate.ts","src/main/activity-engine/plan-mode-trail.ts","src/main/activity-engine/push-command-detector.ts","src/main/git/git-command-error.ts","src/main/git/push-command.ts","src/main/usage-stats/leg-deltas.ts","src/main/usage-stats/period-cutoff.ts","src/main/usage-stats/tool-call-totals.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/main/activity-engine/conversation-switch-gate.ts","src/main/activity-engine/plan-approval-gate.ts","src/main/activity-engine/plan-mode-trail.ts","src/main/activity-engine/pty-activity-tracker.ts","src/main/activity-engine/push-command-detector.ts","src/main/activity-engine/user-interrupt-coordinator.ts","src/main/git/git-command-error.ts","src/main/git/push-command.ts","src/main/usage-stats/leg-deltas.ts","src/main/usage-stats/period-cutoff.ts","src/main/usage-stats/tool-call-totals.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
     {"input":["UTC",1767227400000,"live"],"output":null},
     {"input":["UTC",1767227400000,"today"],"output":"2026-01-01T00:00:00.000Z"},

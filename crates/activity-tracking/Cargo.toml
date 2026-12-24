@@ -10,14 +10,18 @@ publish.workspace = true
 sources = [
   "src/main/activity-engine/background-shell/background-hold-id.ts",
   "src/main/activity-engine/conversation-switch-gate.ts",
+  "src/main/activity-engine/plan-approval-gate.ts",
   "src/main/activity-engine/plan-mode-trail.ts",
   "src/main/activity-engine/pr-command-detector.ts",
+  "src/main/activity-engine/pty-activity-tracker.ts",
   "src/main/activity-engine/push-command-detector.ts",
+  "src/main/activity-engine/user-interrupt-coordinator.ts",
   "src/main/usage-stats/leg-deltas.ts",
   "src/main/usage-stats/period-cutoff.ts",
   "src/main/usage-stats/tool-call-totals.ts",
 ]
 open = [
+  { name = "ActivityEngine", from = "src/main/activity-engine/engine/index.ts" },
   { name = "matchesPRCommand", from = "src/main/pr/pr-registry.ts" },
   { name = "parsePushedBranch", from = "src/main/git/push-command.ts" },
   { name = "HOOK_DETAIL_CAP", from = "src/main/git/push-command.ts" },
