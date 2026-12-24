@@ -340,7 +340,11 @@ const browsers: PopOutScenario[] = [
     start: { sessions: { sessions: [] } },
     steps: [
       surface({ kind: 'browser', params: { projectId: 'project-1', taskId: 'command-terminal::project-1::2' } }),
+      { push: 'browser.onNavigateRequest', with: ['command-terminal::project-1::3', 'https://example.com/other'] },
+      { push: 'browser.onNavigateRequest', with: ['command-terminal::project-1::2', 'https://example.com/first'] },
       { set: { sessions: { sessions: [terminal] } } },
+      { push: 'browser.onNavigateRequest', with: ['command-terminal::project-1::3', 'https://example.com/other'] },
+      { push: 'browser.onNavigateRequest', with: ['command-terminal::project-1::2', 'https://example.com/second'] },
       { set: { sessions: { sessions: [{ ...terminal, commandTerminalLabel: null }] } } },
       { answer: 'session.syncSessions', value: true },
       { set: { sessions: { sessions: [] } } },
