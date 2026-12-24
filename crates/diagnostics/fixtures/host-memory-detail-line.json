@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":[null],"output":null},
+    {"input":[{"ts":"2026-09-16T14:24:24.000Z","platform":"win32","commitLimitBytes":null,"commitRemainingBytes":null,"physicalTotalBytes":34060931072,"physicalFreeBytes":5005045760,"physicalAvailableBytes":null}],"output":null},
+    {"input":[{"ts":"2026-09-16T14:24:24.000Z","platform":"win32","commitLimitBytes":null,"commitRemainingBytes":2256896,"physicalTotalBytes":34060931072,"physicalFreeBytes":5005045760,"physicalAvailableBytes":null}],"output":"Free system memory (commit) at the time: 2 MB."},
+    {"input":[{"ts":"2026-09-16T14:24:24.000Z","platform":"win32","commitLimitBytes":null,"commitRemainingBytes":0,"physicalTotalBytes":34060931072,"physicalFreeBytes":5005045760,"physicalAvailableBytes":null}],"output":"Free system memory (commit) at the time: 0 MB."},
+    {"input":[{"ts":"2026-09-16T14:24:24.000Z","platform":"win32","commitLimitBytes":null,"commitRemainingBytes":1572864,"physicalTotalBytes":34060931072,"physicalFreeBytes":5005045760,"physicalAvailableBytes":9437184}],"output":"Free system memory (commit) at the time: 2 MB."},
+    {"input":[{"ts":"2026-09-16T14:24:24.000Z","platform":"linux","commitLimitBytes":null,"commitRemainingBytes":null,"physicalTotalBytes":34060931072,"physicalFreeBytes":5005045760,"physicalAvailableBytes":3221225472}],"output":"Available system memory at the time: 3072 MB."}
+  ]
+}

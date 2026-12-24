@@ -1,0 +1,13 @@
+{
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":["123 (my (weird) name) Z 45 45 45 0 -1"],"output":{"state":"Z","parentPid":45}},
+    {"input":["1 (app) S 2 2 0 -1 4194624\n"],"output":{"state":"S","parentPid":2}},
+    {"input":[""],"output":null},
+    {"input":["123 no parens here"],"output":null},
+    {"input":["123 (app) S notanumber"],"output":null},
+    {"input":["1 (app)"],"output":null},
+    {"input":["1 (app) S"],"output":null},
+    {"input":["1 (app)\tS\t 7"],"output":{"state":"S","parentPid":7}}
+  ]
+}

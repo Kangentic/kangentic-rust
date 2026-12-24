@@ -1,0 +1,39 @@
+[package]
+name = "kangentic-diagnostics"
+description = "The app's logs, crash records and measurements, and the artifacts of a task with its Design agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/diagnostics/benign-stream-error.ts",
+    "src/main/diagnostics/debug-dump-resolver.ts",
+    "src/main/diagnostics/descriptor-table.ts",
+    "src/main/diagnostics/linux-gpu-zygote.ts",
+    "src/main/diagnostics/project-log-context.ts",
+    "src/main/diagnostics/renderer-recovery.ts",
+    "src/main/diagnostics/source-map-resolver.ts",
+    "src/main/diagnostics/sqlite-busy-holders.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+libc = "0.2"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

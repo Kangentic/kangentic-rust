@@ -1,0 +1,24 @@
+{
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":["/dev/null"],"output":"char_device"},
+    {"input":["/dev/pts/3"],"output":"char_device"},
+    {"input":["socket:[48213]"],"output":"socket"},
+    {"input":["pipe:[9912]"],"output":"pipe"},
+    {"input":["anon_inode:[eventfd]"],"output":"eventfd"},
+    {"input":["anon_inode:[eventpoll]"],"output":"epoll"},
+    {"input":["anon_inode:inotify"],"output":"inotify"},
+    {"input":["anon_inode:[timerfd]"],"output":"anon_other"},
+    {"input":["/memfd:v8-heap (deleted)"],"output":"memfd_shm"},
+    {"input":["/dev/shm/.org.chromium.abc"],"output":"memfd_shm"},
+    {"input":["/home/dev/projects/café/config.json"],"output":"file"},
+    {"input":["net:[4026531840]"],"output":"other"},
+    {"input":["socket:[1]"],"output":"socket"},
+    {"input":[""],"output":"other"},
+    {"input":["/dev"],"output":"file"},
+    {"input":["/devices"],"output":"file"},
+    {"input":["/dev/shm"],"output":"char_device"},
+    {"input":["anon_inode:"],"output":"anon_other"},
+    {"input":["anon_inode:[eventfd] "],"output":"anon_other"}
+  ]
+}

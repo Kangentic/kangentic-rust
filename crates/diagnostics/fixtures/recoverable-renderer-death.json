@@ -1,0 +1,13 @@
+{
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":["oom"],"output":true},
+    {"input":["crashed"],"output":true},
+    {"input":["clean-exit"],"output":false},
+    {"input":["abnormal-exit"],"output":false},
+    {"input":["killed"],"output":false},
+    {"input":["launch-failed"],"output":false},
+    {"input":["integrity-failure"],"output":false},
+    {"input":["memory-eviction"],"output":false}
+  ]
+}

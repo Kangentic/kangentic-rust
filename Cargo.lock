@@ -2752,6 +2752,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-diagnostics"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "libc",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-dictation"
 version = "0.74.0"
 dependencies = [

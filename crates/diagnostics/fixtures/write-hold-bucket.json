@@ -1,0 +1,15 @@
+{
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":[null],"output":"none"},
+    {"input":[0],"output":"<1s"},
+    {"input":[999.9],"output":"<1s"},
+    {"input":[1000],"output":"1-5s"},
+    {"input":[4999],"output":"1-5s"},
+    {"input":[5000],"output":"5-10s"},
+    {"input":[9999],"output":"5-10s"},
+    {"input":[10000],"output":"10-30s"},
+    {"input":[29999],"output":"10-30s"},
+    {"input":[30000],"output":"30s+"}
+  ]
+}

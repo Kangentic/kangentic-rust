@@ -1,0 +1,21 @@
+{
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":[0],"output":"<64"},
+    {"input":[63],"output":"<64"},
+    {"input":[64],"output":"64-255"},
+    {"input":[255],"output":"64-255"},
+    {"input":[256],"output":"256-1023"},
+    {"input":[1023],"output":"256-1023"},
+    {"input":[1024],"output":"1024-2047"},
+    {"input":[2047],"output":"1024-2047"},
+    {"input":[2048],"output":"2048-4095"},
+    {"input":[4095],"output":"2048-4095"},
+    {"input":[4096],"output":"4096-8191"},
+    {"input":[8191],"output":"4096-8191"},
+    {"input":[8192],"output":"8192+"},
+    {"input":[20000],"output":"8192+"},
+    {"input":["full"],"output":"full"},
+    {"input":[null],"output":"unknown"}
+  ]
+}

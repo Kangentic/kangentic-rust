@@ -1,0 +1,13 @@
+{
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":[false,"/repos/app",null],"output":null},
+    {"input":[true,"/repos/app",null],"output":"/repos/app/.kangentic/debug"},
+    {"input":[true,null,null],"output":null},
+    {"input":[true,"","/data/copy/"],"output":"/data/debug"},
+    {"input":[true,null,"/data/copy/"],"output":"/data/debug"},
+    {"input":[false,"/repos/app","/data/copy/"],"output":"/data/debug"},
+    {"input":[true,"/repos/app","/data/copy/"],"output":"/repos/app/.kangentic/debug"},
+    {"input":[false,"/repos/app",""],"output":null}
+  ]
+}
