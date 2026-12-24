@@ -4,6 +4,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use indexmap::IndexMap;
+use jiff::tz::TimeZone;
+use kangentic_activity_tracking::local_time::parse_date;
 use kangentic_agent_launch::hooks::HookNodeState;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::pty_handle::{PtyDisposable, PtyHandle};
@@ -14,10 +16,38 @@ use kangentic_pty_lifecycle::spawn::typed_launch::TypedLaunchRoute;
 use kangentic_shared_domain::sessions::{self, SessionOwner};
 use kangentic_shared_types::{
     AgentAccountKind, ExitSequenceStep, LaunchStartPath, Number, OpeningPromptDelivery, OrUnknown,
-    PermissionMode, ResumeEvidenceSummary, Secret, Session, SessionIdCreationOutcome, SessionStatus,
-    ShellPaneOwner, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartBlockedReason, StoredCliTarget,
-    SuspendedBy,
+    PermissionMode, ProgramStatusFacts, ResumeEvidenceSummary, Secret, Session, SessionIdCreationOutcome,
+    SessionStatus, ShellPaneOwner, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartBlockedReason,
+    StoredCliTarget, SuspendedBy,
 };
+
+use crate::agent::SessionAgent;
+use crate::reports::network::NetworkState;
+use crate::reports::output_class::LaunchOutputClass;
+use crate::turns::Answer;
+use crate::words::words;
+
+words! {
+    /// `LauncherPresence`: whether the script that a long command was put in is on the disk.
+    #[cfg_attr(test, derive(serde::Deserialize), serde(rename_all = "snake_case"))]
+    pub enum LauncherPresence {
+        Present = "present",
+        Missing = "missing",
+        /// The command was typed as it is.
+        None = "none",
+    }
+}
+
+words! {
+    /// What first showed that an agent runs.
+    #[cfg_attr(test, derive(serde::Deserialize), serde(rename_all = "snake_case"))]
+    pub enum AgentRanBy {
+        AltScreen = "alt_screen",
+        Hook = "hook",
+        SyntheticEvent = "synthetic_event",
+        SessionId = "session_id",
+    }
+}
 
 /// What the main process knows of one session. What never changes after the start is a plain field.
 #[cfg_attr(test, derive(serde::Deserialize))]
@@ -50,6 +80,12 @@ pub struct ManagedSession {
     pub permission_mode: Option<OrUnknown<PermissionMode>>,
     #[cfg_attr(test, serde(skip))]
     pub agent_parser: Option<Rc<dyn AgentParser>>,
+    /// The same agent, with what the session manager asks of it.
+    #[cfg_attr(
+        test,
+        serde(rename = "agentParser", deserialize_with = "crate::testing::agent::recorded")
+    )]
+    pub agent: Option<Rc<dyn SessionAgent>>,
 
     pub console_close_is_graceful: bool,
     pub idle_pause_loses_conversation: bool,
@@ -60,7 +96,7 @@ pub struct ManagedSession {
     pub hook_trust: Option<SpawnHookTrust>,
     pub folder_trust: Option<SpawnFolderTrust>,
     pub plugin_major: Option<SpawnPluginMajor>,
-    #[cfg_attr(test, serde(skip))]
+    #[cfg_attr(test, serde(deserialize_with = "crate::testing::agent::recorded_node"))]
     pub node_on_path_at_spawn: Option<HookNodeState>,
     pub agent_name: Option<String>,
     /// The account whose home the agent runs in, which a later sign-in does not change.
@@ -71,7 +107,7 @@ pub struct ManagedSession {
     /// Holds the task's prompt, so no report sends it.
     pub typed_line: Option<String>,
     pub launcher_used: bool,
-    #[cfg_attr(test, serde(skip))]
+    #[cfg_attr(test, serde(deserialize_with = "crate::testing::agent::recorded_route"))]
     pub typed_route: Option<TypedLaunchRoute>,
     pub launcher_path: Option<String>,
     pub start_path: Option<LaunchStartPath>,
@@ -115,6 +151,52 @@ pub struct ManagedSession {
     pub account_id: RefCell<Option<String>>,
     /// The size its terminal last had, a phone's aside.
     pub last_pty_grid: Cell<Option<Grid>>,
+    /// A report of its failed start was made, or decided against.
+    pub launch_failure_noted: Cell<bool>,
+    /// The report that a second try worked was made.
+    pub retry_recovery_noted: Cell<bool>,
+    /// What the output of a failed start said, once somebody read it.
+    #[cfg_attr(test, serde(skip))]
+    pub launch_output_read: RefCell<Option<Answer<LaunchOutputClass>>>,
+    /// Whether the launch script was there at the end, before the clean-up took it.
+    pub launcher_at_end: Cell<Option<LauncherPresence>>,
+    /// When the start was seen to have failed, ahead of the ceiling.
+    pub launch_failure_identified_at: Cell<Option<f64>>,
+    /// When the terminal first printed.
+    pub first_output_at: Cell<Option<f64>>,
+    /// When it last printed.
+    pub last_output_at: Cell<Option<f64>>,
+    /// When the shell ran the typed line, which clears the screen.
+    pub agent_output_at: Cell<Option<f64>>,
+    /// When a program first took the whole screen.
+    pub alt_screen_entered_at: Cell<Option<f64>>,
+    /// When the agent's own start event came.
+    pub agent_start_observed_at: Cell<Option<f64>>,
+    /// When the agent said that it ends.
+    pub agent_end_signaled_at: Cell<Option<f64>>,
+    /// When any hook of the agent was seen, also one this app made up.
+    pub agent_hook_observed_at: Cell<Option<f64>>,
+    /// When a hook wrote its first line.
+    pub agent_hook_line_at: Cell<Option<f64>>,
+    /// When the agent's own records first said something.
+    pub agent_own_event_at: Cell<Option<f64>>,
+    /// When the agent named its session id.
+    pub agent_id_reported_at: Cell<Option<f64>>,
+    /// When the agent was first known to run.
+    pub agent_ran_at: Cell<Option<f64>>,
+    /// What showed that it runs.
+    pub agent_ran_by: Cell<Option<AgentRanBy>>,
+    /// When the cover came off the terminal because the wait was over, and not because the agent was ready.
+    pub ready_ceiling_at: Cell<Option<f64>>,
+    /// When a prompt first reached the agent.
+    pub prompt_observed_at: Cell<Option<f64>>,
+    /// The app itself sent the agent a message.
+    pub has_system_submit: Cell<bool>,
+    /// What the agent's status records say of its turns.
+    pub program_status: Cell<Option<ProgramStatusFacts>>,
+    /// The network when the terminal started.
+    #[cfg_attr(test, serde(skip))]
+    pub network_at_spawn: Cell<Option<NetworkState>>,
 }
 
 impl ManagedSession {
@@ -138,6 +220,7 @@ impl ManagedSession {
             exit_sequence: vec![ExitSequenceStep::Keys("\u{3}".to_owned())],
             permission_mode: None,
             agent_parser: None,
+            agent: None,
             console_close_is_graceful: false,
             idle_pause_loses_conversation: false,
             host_id: None,
@@ -188,6 +271,28 @@ impl ManagedSession {
             agent_session_id: RefCell::default(),
             account_id: RefCell::default(),
             last_pty_grid: Cell::default(),
+            launch_failure_noted: Cell::default(),
+            retry_recovery_noted: Cell::default(),
+            launch_output_read: RefCell::default(),
+            launcher_at_end: Cell::default(),
+            launch_failure_identified_at: Cell::default(),
+            first_output_at: Cell::default(),
+            last_output_at: Cell::default(),
+            agent_output_at: Cell::default(),
+            alt_screen_entered_at: Cell::default(),
+            agent_start_observed_at: Cell::default(),
+            agent_end_signaled_at: Cell::default(),
+            agent_hook_observed_at: Cell::default(),
+            agent_hook_line_at: Cell::default(),
+            agent_own_event_at: Cell::default(),
+            agent_id_reported_at: Cell::default(),
+            agent_ran_at: Cell::default(),
+            agent_ran_by: Cell::default(),
+            ready_ceiling_at: Cell::default(),
+            prompt_observed_at: Cell::default(),
+            has_system_submit: Cell::default(),
+            program_status: Cell::default(),
+            network_at_spawn: Cell::default(),
         }
     }
 
@@ -238,6 +343,11 @@ impl ManagedSession {
             agent_session_id: self.agent_session_id.borrow().clone(),
             account_id: self.account_id.borrow().clone(),
         }
+    }
+
+    /// `Date.parse(session.startedAt)`
+    pub(crate) fn started_at_ms(&self) -> f64 {
+        parse_date(&self.started_at, &TimeZone::system())
     }
 
     /// Whether it runs or waits to.

@@ -8,9 +8,14 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/pty/abandoned-launches.ts",
+  "src/main/pty/agent-launch-report.ts",
   "src/main/pty/agent-safe-point.ts",
   "src/main/pty/automated-keys-guard.ts",
+  "src/main/pty/history-view-report.ts",
   "src/main/pty/hyperlink-env.ts",
+  "src/main/pty/launch-network-state.ts",
+  "src/main/pty/launch-output-class.ts",
   "src/main/pty/output-settle.ts",
   "src/main/pty/paste-engine.ts",
   "src/main/pty/prompt-draft-ledger.ts",
@@ -18,6 +23,7 @@ sources = [
   "src/main/pty/session-queue.ts",
   "src/main/pty/session-registry.ts",
   "src/main/pty/slash-command.ts",
+  "src/main/pty/task-reap-failure-report.ts",
   "src/main/pty/terminal-trace.ts",
 ]
 
@@ -27,15 +33,20 @@ workspace = true
 [dependencies]
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-git-core = { path = "../git-core" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -46,6 +57,5 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-kangentic-agent-common = { path = "../agent-common" }
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true

@@ -2,6 +2,9 @@
 
 use kangentic_port_fixtures::Case;
 
+mod launches;
+mod outputs;
+mod reaps;
 mod rows;
 mod typing;
 

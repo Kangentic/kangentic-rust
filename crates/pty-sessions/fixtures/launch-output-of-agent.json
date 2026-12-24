@@ -1,0 +1,23 @@
+{
+  "sources": ["src/main/agent/shared/cli-identity.ts","src/main/agent/shared/cli-version-tag.ts","src/main/agent/shared/npm-shim-target.ts","src/main/agent/shared/user-setup-failure.ts","src/main/analytics/analytics.ts","src/main/analytics/handled-report.ts","src/main/analytics/umami.ts","src/main/config/board-config/atomic-write.ts","src/main/diagnostics/event-loop-lag.ts","src/main/git/git-command-error.ts","src/main/git/worktree-errors.ts","src/main/pty/abandoned-launches.ts","src/main/pty/agent-launch-report.ts","src/main/pty/agent-safe-point.ts","src/main/pty/automated-keys-guard.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/transcript-writer.ts","src/main/pty/history-view-report.ts","src/main/pty/host/host-scheduling-gap.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/pty/launch-output-class.ts","src/main/pty/lifecycle/agent-output-tracker.ts","src/main/pty/lifecycle/deferred-kill.ts","src/main/pty/lifecycle/session-id-manager.ts","src/main/pty/output-settle.ts","src/main/pty/paste-engine.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/prompt-draft-ledger.ts","src/main/pty/session-manager-report.ts","src/main/pty/session-queue.ts","src/main/pty/session-registry.ts","src/main/pty/slash-command.ts","src/main/pty/spawn/agent-start-refused.ts","src/main/pty/task-reap-failure-report.ts","src/main/remote/link/host-request-unanswered-error.ts","src/main/remote/link/host-unreachable-error.ts","src/main/shared/abort-utils.ts","src/main/shared/child-env.ts","src/main/shared/paths.ts","src/main/utility-process/late-timer.ts","src/shared/activity-engine/activity-state.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/sessions/session-liveness.ts","src/shared/sessions/session-owner.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts","src/shared/workflows/workflow-run-settings.ts"],
+  "cases": [
+    {"input":[{},"one"],"output":["killed",{}]},
+    {"input":[{},""],"output":["killed",{}]},
+    {"input":[{},null],"output":["killed",{}]},
+    {"input":[{"setup":{"failure":"login_required","line":"Log in"},"screen":"sign_in"},"one"],"output":["login_required",{}]},
+    {"input":[{"setup":{"failure":"login_required","line":"Log in"},"screen":"sign_in"},""],"output":["login_required",{}]},
+    {"input":[{"setup":{"failure":"login_required","line":"Log in"},"screen":"sign_in"},null],"output":["login_required",{}]},
+    {"input":[{"setup":{"failure":"bad_configuration","line":"Bad"}},"one"],"output":["bad_configuration",{}]},
+    {"input":[{"setup":{"failure":"bad_configuration","line":"Bad"}},""],"output":["bad_configuration",{}]},
+    {"input":[{"setup":{"failure":"bad_configuration","line":"Bad"}},null],"output":["bad_configuration",{}]},
+    {"input":[{"missing":"one","screen":"trust_prompt"},"one"],"output":["conversation_missing",{}]},
+    {"input":[{"missing":"one","screen":"trust_prompt"},""],"output":["startup_screen",{"startup_screen":"trust_prompt"}]},
+    {"input":[{"missing":"one","screen":"trust_prompt"},null],"output":["startup_screen",{"startup_screen":"trust_prompt"}]},
+    {"input":[{"missing":"two","screen":"trust_prompt"},"one"],"output":["startup_screen",{"startup_screen":"trust_prompt"}]},
+    {"input":[{"missing":"two","screen":"trust_prompt"},""],"output":["startup_screen",{"startup_screen":"trust_prompt"}]},
+    {"input":[{"missing":"two","screen":"trust_prompt"},null],"output":["startup_screen",{"startup_screen":"trust_prompt"}]},
+    {"input":[{"missing":""},"one"],"output":["killed",{}]},
+    {"input":[{"missing":""},""],"output":["killed",{}]},
+    {"input":[{"missing":""},null],"output":["killed",{}]}
+  ]
+}

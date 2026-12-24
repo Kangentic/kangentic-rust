@@ -3,6 +3,7 @@
 //! Everything here lives on the app's main thread, as the original does, and holds its state in `Rc` and
 //! cells. No borrow is held while a listener, a trait or an `.await` runs, because each of them can call back.
 
+pub mod agent;
 pub mod events;
 pub mod queue;
 pub mod registry;
@@ -10,6 +11,7 @@ pub mod reports;
 pub mod terminal_trace;
 mod turns;
 pub mod typing;
+mod words;
 
 #[cfg(test)]
 mod recordings;

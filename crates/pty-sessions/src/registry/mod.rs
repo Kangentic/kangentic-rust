@@ -15,7 +15,7 @@ use kangentic_shared_types::{
 };
 use serde::Serialize;
 
-pub use managed_session::ManagedSession;
+pub use managed_session::{AgentRanBy, LauncherPresence, ManagedSession};
 
 /// Whether the app made this event with no hook behind it: the stand-in for a prompt that the output tracker
 /// makes, or one of the app's own idles.

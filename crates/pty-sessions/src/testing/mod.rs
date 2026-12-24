@@ -1,6 +1,11 @@
 //! What the tests of this crate share: a main thread whose time moves only when the test says so, and a list
 //! of everything that happened on it.
 
+pub mod agent;
+pub mod disk;
+pub mod outside;
+pub mod thrown;
+
 use std::any::Any;
 use std::cell::RefCell;
 use std::fmt;
@@ -13,10 +18,9 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{Clock, Timers};
-use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportDetails};
-use kangentic_pty_lifecycle::main_thread::{MainThread, Tasks};
+use kangentic_pty_lifecycle::main_thread::{MainThread, SessionFiles, Tasks};
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatches, WatchEvent};
 use serde_json::{Value, json};
 use tracing::field::{Field, Visit};
@@ -207,6 +211,7 @@ impl FileWatches for NoWatches {
 }
 
 pub struct FakeMain {
+    files: Arc<dyn SessionFiles>,
     clock: ManualClock,
     tasks: Rc<FakeTasks>,
     pub timers: Rc<Timers>,
@@ -215,8 +220,13 @@ pub struct FakeMain {
 
 impl FakeMain {
     pub fn new() -> Self {
+        Self::on(Arc::new(disk::MemoryDisk::default()))
+    }
+
+    pub fn on(files: Arc<dyn SessionFiles>) -> Self {
         let clock = ManualClock::default();
         Self {
+            files,
             tasks: Rc::default(),
             timers: Rc::new(Timers::new(Rc::new(clock.clone()))),
             log: StoryLog {
@@ -231,7 +241,7 @@ impl FakeMain {
         MainThread {
             timers: self.timers.clone(),
             tasks: self.tasks.clone(),
-            files: Arc::new(SystemFiles),
+            files: self.files.clone(),
             watches: Rc::new(NoWatches),
         }
     }
