@@ -25,6 +25,8 @@ pub mod rm_with_retry;
 pub mod run_init_script;
 pub mod spare_worktree;
 pub mod sparse_exclusion;
+pub mod task_changes;
+pub mod work_state;
 pub mod worktree_add;
 pub mod worktree_creation_registry;
 mod worktree_links;

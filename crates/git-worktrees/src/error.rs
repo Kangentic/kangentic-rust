@@ -62,6 +62,9 @@ pub enum WorktreeError {
     /// The work was called off while the Post-Worktree Script ran.
     #[error(transparent)]
     ScriptAborted(#[from] ScriptAbortedError),
+    /// An error of what the app was asked, such as its settings or its tasks.
+    #[error("{0}")]
+    Outside(Cause),
     /// Anything else that another error caused.
     #[error(transparent)]
     Caused(#[from] CausedError),
@@ -147,6 +150,7 @@ impl WorktreeError {
             Self::QueueCleared(error) => error,
             Self::NotOurs(error) => error,
             Self::ScriptAborted(error) => error,
+            Self::Outside(error) => &**error,
             Self::Caused(error) => error,
             Self::Plain(error) => error,
         }

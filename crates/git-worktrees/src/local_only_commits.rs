@@ -13,6 +13,7 @@ use kangentic_git_core::worktree_head::is_sha_shaped;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::PRState;
 
+use crate::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
 use crate::worktrees::Worktrees;
 
 const PR_LOOKUP_TIMEOUT: Duration = Duration::from_secs(5);
@@ -28,6 +29,16 @@ pub trait PullRequests: Send + Sync {
 
     /// `pullRequestIsForeignTo(url, repoCwd)`
     fn is_foreign_to<'a>(&'a self, url: &'a str, repo_cwd: &'a str) -> BoxFuture<'a, bool>;
+
+    /// `createPullRequestAvailability(repoCwd)`
+    fn create_availability<'a>(&'a self, repo_cwd: &'a str) -> BoxFuture<'a, CreatePullRequestAvailability>;
+
+    /// `pullRequestHeadLocation(repoCwd, repository)`
+    fn head_location<'a>(
+        &'a self,
+        repo_cwd: &'a str,
+        repository: &'a str,
+    ) -> BoxFuture<'a, Option<PullRequestHeadLocation>>;
 }
 
 /// `PrMergeContext`: what a task knows of its pull request.

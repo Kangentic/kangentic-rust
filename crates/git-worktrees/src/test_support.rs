@@ -37,6 +37,7 @@ use serde_json::Value;
 
 use crate::disk::{DiskError, LinkKind, WorktreeDisk};
 use crate::local_only_commits::PullRequests;
+use crate::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
 use crate::worktree_copy::worktree_copy_client::{WorktreeCopyClient, worktree_copy_policy_options};
 use crate::worktree_removal::WorktreeProcesses;
 use crate::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
@@ -536,9 +537,19 @@ impl Telemetry for NoTelemetry {
 pub(crate) struct FakePullRequests {
     states: Mutex<Vec<(f64, PRState)>>,
     asked: Mutex<Vec<String>>,
+    availability: Mutex<CreatePullRequestAvailability>,
+    head_location: Mutex<Option<PullRequestHeadLocation>>,
 }
 
 impl FakePullRequests {
+    pub fn set_availability(&self, availability: CreatePullRequestAvailability) {
+        *self.availability.lock().unwrap() = availability;
+    }
+
+    pub fn set_head_location(&self, location: Option<PullRequestHeadLocation>) {
+        *self.head_location.lock().unwrap() = location;
+    }
+
     pub fn set(&self, number: f64, state: PRState) {
         self.states.lock().unwrap().push((number, state));
     }
@@ -567,6 +578,20 @@ impl PullRequests for FakePullRequests {
     fn is_foreign_to<'a>(&'a self, url: &'a str, _repo_cwd: &'a str) -> BoxFuture<'a, bool> {
         self.asked.lock().unwrap().push(format!("foreign {url}"));
         Box::pin(async move { url.contains("foreign") })
+    }
+
+    fn create_availability<'a>(&'a self, _repo_cwd: &'a str) -> BoxFuture<'a, CreatePullRequestAvailability> {
+        let availability = self.availability.lock().unwrap().clone();
+        Box::pin(async { availability })
+    }
+
+    fn head_location<'a>(
+        &'a self,
+        _repo_cwd: &'a str,
+        _repository: &'a str,
+    ) -> BoxFuture<'a, Option<PullRequestHeadLocation>> {
+        let location = self.head_location.lock().unwrap().clone();
+        Box::pin(async { location })
     }
 }
 

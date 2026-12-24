@@ -70,13 +70,13 @@ pub struct CreationOptions<'a> {
 }
 
 impl CreationOptions<'_> {
-    fn progress(&self, phase: &str) {
+    pub(crate) fn progress(&self, phase: &str) {
         if let Some(on_progress) = self.on_progress {
             on_progress(phase);
         }
     }
 
-    fn throw_if_aborted(&self) -> Result<(), WorktreeError> {
+    pub(crate) fn throw_if_aborted(&self) -> Result<(), WorktreeError> {
         Ok(throw_if_aborted(self.signal)?)
     }
 }
@@ -221,7 +221,7 @@ fn threads() -> usize {
 }
 
 /// The name a branch of this app's own gets.
-fn auto_branch_name(title: &str, task_id: &str) -> String {
+pub(crate) fn auto_branch_name(title: &str, task_id: &str) -> String {
     let slug = slugify(title, SLUG_LENGTH);
     let slug = if slug.is_empty() { "task" } else { &slug };
     compute_auto_branch_name(slug, js::first_units(task_id, 8))

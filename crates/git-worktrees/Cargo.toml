@@ -21,7 +21,10 @@ sources = [
     "src/main/git/removed-worktrees.ts",
     "src/main/git/rm-with-retry.ts",
     "src/main/git/run-init-script.ts",
+    "src/main/git/spare-worktree.ts",
     "src/main/git/sparse-exclusion.ts",
+    "src/main/git/task-changes.ts",
+    "src/main/git/work-state.ts",
     "src/main/git/worktree-add.ts",
     "src/main/git/worktree-copy/copy-entries.ts",
     "src/main/git/worktree-copy/entry-path.ts",
@@ -47,6 +50,8 @@ open = [
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "resolvePRByNumber", from = "src/main/pr/pr-registry.ts" },
     { name = "pullRequestIsForeignTo", from = "src/main/pr/pr-registry.ts" },
+    { name = "createPullRequestAvailability", from = "src/main/pr/pr-registry.ts" },
+    { name = "pullRequestHeadLocation", from = "src/main/pr/pr-registry.ts" },
     { name = "AgentPaths", from = "src/main/remote/host-paths.ts" },
     { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },
 ]
@@ -58,6 +63,7 @@ workspace = true
 fancy-regex.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 junction = "1"
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
@@ -65,6 +71,7 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
