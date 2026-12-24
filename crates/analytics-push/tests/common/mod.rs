@@ -6,11 +6,13 @@ use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use kangentic_analytics_push::analytics::run_uptime::{AtomicWriteJson, QuitBy, RunUptime};
+use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports};
 use kangentic_analytics_push::outside::{Clock, Files};
 use kangentic_port_fixtures::Case;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 
@@ -37,6 +39,69 @@ impl FakeClock {
 impl Clock for FakeClock {
     fn now(&self) -> i64 {
         self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// The recorder's clock: [`START`], and then tokio's paused time.
+pub struct PausedClock(tokio::time::Instant);
+
+impl PausedClock {
+    pub fn start() -> Arc<Self> {
+        Arc::new(Self(tokio::time::Instant::now()))
+    }
+
+    pub fn elapsed(&self) -> i64 {
+        i64::try_from(self.0.elapsed().as_millis()).unwrap()
+    }
+}
+
+impl Clock for PausedClock {
+    fn now(&self) -> i64 {
+        START + self.elapsed()
+    }
+}
+
+/// Lets every task that can go on do so.
+pub async fn settle() {
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// Moves paused time in steps, as the recorder does. A timer reads the time its step ends at.
+pub async fn wait(milliseconds: i64, step: i64) {
+    let mut left = milliseconds;
+    while left > 0 {
+        let now = u64::try_from(left.min(step)).unwrap();
+        tokio::time::advance(Duration::from_millis(now)).await;
+        settle().await;
+        left -= step;
+    }
+}
+
+/// Keeps reports as the recorder writes them.
+#[derive(Default)]
+pub struct KeptReports(Mutex<Vec<Value>>);
+
+impl KeptReports {
+    pub fn all(&self) -> Vec<Value> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl BridgeReports for KeptReports {
+    fn report(&self, report: BridgeReport) {
+        let tags: Value = report
+            .tags
+            .iter()
+            .map(|(key, tag)| (*key, tag.as_str()))
+            .collect();
+        self.0.lock().unwrap().push(json!({
+            "name": report.failure.name,
+            "cause": report.failure.cause.map(|cause| cause.name),
+            "tags": tags,
+            "fingerprint": report.fingerprint,
+        }));
     }
 }
 
@@ -80,6 +145,14 @@ impl Files for MemoryFiles {
     fn create_folder(&self, path: &Path) -> io::Result<()> {
         let keep = format!("{}/.folder", Self::key(path));
         self.0.lock().unwrap().insert(keep, String::new());
+        Ok(())
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let mut files = self.0.lock().unwrap();
+        let text = files.remove(&Self::key(from));
+        let text = text.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+        files.insert(Self::key(to), text);
         Ok(())
     }
 }

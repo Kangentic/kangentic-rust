@@ -67,6 +67,12 @@ pub trait Files: Send + Sync {
     /// # Errors
     /// When one of them cannot be made.
     fn create_folder(&self, path: &Path) -> io::Result<()>;
+
+    /// Moves a file, over one that is there.
+    ///
+    /// # Errors
+    /// When it cannot be moved.
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
 }
 
 /// This computer's disk.
@@ -84,6 +90,10 @@ impl Files for SystemFiles {
 
     fn create_folder(&self, path: &Path) -> io::Result<()> {
         fs::create_dir_all(path)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
     }
 }
 

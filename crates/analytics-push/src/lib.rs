@@ -12,5 +12,6 @@
 
 pub mod analytics;
 mod js;
+pub mod mobile_bridge;
 pub mod outside;
 mod words;

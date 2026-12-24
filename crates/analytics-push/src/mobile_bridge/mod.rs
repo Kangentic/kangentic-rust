@@ -1,0 +1,6 @@
+//! What reaches a paired phone, and how a phone is paired.
+
+pub mod pairing;
+pub mod push;
+pub mod report;
+mod timers;

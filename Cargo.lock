@@ -2054,6 +2054,7 @@ dependencies = [
  "hmac",
  "indexmap",
  "jiff",
+ "kangentic-i18n",
  "kangentic-mobile-protocol",
  "kangentic-port-fixtures",
  "kangentic-shared-types",
@@ -2063,6 +2064,7 @@ dependencies = [
  "sha2",
  "thiserror 2.0.24",
  "tokio",
+ "tracing",
  "uuid",
  "windows-version 0.101.0",
 ]
