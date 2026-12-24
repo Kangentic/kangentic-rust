@@ -386,3 +386,36 @@ async fn show_as_there_is_room(
         screens.hide_if_unseen(&session_id);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_core_link::{Role, claim};
+    use kangentic_run_guard::RunGuard;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn what_waited_for_a_terminal_before_adds_nothing_to_the_one_after() {
+        let folder = tempfile::tempdir().unwrap();
+        let claim = claim(&RunGuard::new(folder.path()).unwrap(), Role::Terminals).unwrap();
+        let (before, _typed) = ShownTerminal::open(&claim.terminals());
+        let (after, _typed) = ShownTerminal::open(&claim.terminals());
+        let (before, now) = (Arc::clone(&before.output), Arc::clone(&after.output));
+        let port = WindowsPort::default();
+        let (came, _waiting) = mpsc::unbounded_channel();
+        let shown = Shown {
+            terminal: after,
+            waiting: VecDeque::new(),
+            came,
+            asked_at: Instant::now(),
+        };
+        lock(&port.state).shown.insert("session-1".to_owned(), shown);
+        let data = json!({ "type": "data", "sessionId": "session-1", "data": "new" });
+        port.post_message(serde_json::from_value(data).unwrap());
+
+        port.show_next("session-1", &before);
+        assert_eq!((before.offset(), now.offset()), (0, 0));
+        port.show_next("session-1", &now);
+        assert_eq!(now.held(), (0, b"new".to_vec()));
+    }
+}

@@ -139,6 +139,8 @@ struct FarCore {
     told: Mutex<Vec<Value>>,
     port: Mutex<Option<Arc<dyn RendererPort>>>,
     fails: AtomicBool,
+    /// It has no port to send a screen on, so the answer has it.
+    answers_itself: AtomicBool,
 }
 
 impl FarCore {
@@ -171,6 +173,10 @@ impl PtyCore for FarEnd {
         }
         assert_eq!(method, "getScrollbackForRenderer");
         lock(&self.0.told).push("a question".into());
+        if self.0.answers_itself.load(Ordering::SeqCst) {
+            let answer = json!({ "sentToPort": false, "data": "in the answer" });
+            return Box::pin(ready(Ok(Some(answer))));
+        }
         self.0.post(if self.0.fails.load(Ordering::SeqCst) {
             json!({ "type": "scrollbackFailed", "requestId": params["requestId"], "message": "no screen" })
         } else {
@@ -271,6 +277,20 @@ async fn a_host_hears_what_is_shown_before_it_is_asked_and_what_was_drawn_after(
     );
     assert_eq!(far.core.told(), ["a question"]);
     assert!(far.screens.snapshot("of-this-computer", false).is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_screen_that_comes_in_the_answer_can_be_joined_too() {
+    let far = far().await;
+    far.core.answers_itself.store(true, Ordering::SeqCst);
+    far.ask().await.unwrap();
+    far.core.print("four");
+    pass().await;
+    let taken = far.ask().await.unwrap();
+    assert_eq!(
+        (taken.data.as_str(), taken.place.unwrap().offset),
+        ("in the answer", 4)
+    );
 }
 
 #[tokio::test(start_paused = true)]

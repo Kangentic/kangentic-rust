@@ -540,6 +540,12 @@ fn raw_spawn_params(changes: Value) -> Value {
     merged(usual, changes)
 }
 
+/// For a test that runs many cases, each with a time of its own.
+fn paused_runtime() -> tokio::runtime::Runtime {
+    let mut builder = tokio::runtime::Builder::new_current_thread();
+    builder.enable_all().start_paused(true).build().unwrap()
+}
+
 /// Waits this long and lets everything that came due run.
 async fn after(milliseconds: u64) {
     settle().await;

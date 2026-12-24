@@ -1,5 +1,7 @@
 //! The ports of the windows, and what is typed through them.
 
+use proptest::prelude::*;
+
 use super::*;
 use crate::spawn::testing::on_local_set;
 
@@ -340,4 +342,36 @@ async fn a_new_port_of_a_window_closes_the_one_before_and_outlives_its_end() {
         assert_eq!(rig.port.received(), [Value::Null; 0]);
     })
     .await;
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    /// From a window, from the app through the queue, and from the app directly, with no wait between them.
+    #[test]
+    fn a_terminal_gets_what_is_typed_in_the_order_it_was_said(ways in prop::collection::vec(0..3, 1..40)) {
+        let test = on_local_set(async {
+            let rig = rig();
+            let terminal = rig.spawn(json!({})).await;
+            let mut said = String::new();
+            for (index, way) in ways.into_iter().enumerate() {
+                let data = format!("{index};");
+                said.push_str(&data);
+                let command = match way {
+                    0 => {
+                        let typed = object(json!({ "type": "write", "sessionId": "session-1", "data": data }));
+                        let listener = lock(&rig.port.listener);
+                        listener.as_ref().unwrap()(PortInput::Message(PortMessage(typed)));
+                        continue;
+                    }
+                    1 => enqueue(&data, "system"),
+                    _ => json!({ "type": "write", "ptyId": 1, "data": data }),
+                };
+                rig.handle.handle_command(PtyCommand(object(command)));
+            }
+            after(1_000).await;
+            assert_eq!(terminal.written().concat(), said);
+        });
+        paused_runtime().block_on(test);
+    }
 }

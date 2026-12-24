@@ -2,6 +2,7 @@
 
 use kangentic_core_link::{Claim, Role, TerminalOutput, claim};
 use kangentic_run_guard::RunGuard;
+use proptest::prelude::*;
 use tempfile::TempDir;
 
 use super::*;
@@ -110,4 +111,35 @@ async fn a_session_that_starts_again_has_a_terminal_of_its_own() {
         assert_eq!(rig.snapshot().await.place, None);
     })
     .await;
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    /// However the output is cut, also in the middle of a character.
+    #[test]
+    fn a_snapshot_and_the_output_after_its_place_are_the_whole_output(
+        characters in prop::collection::vec(prop::sample::select(vec!['a', '\u{e9}', '\u{20ac}', '\u{1f600}']), 1..30),
+        cuts in prop::collection::vec(1_usize..6, 1..30),
+    ) {
+        let whole: String = characters.into_iter().collect();
+        let test = on_local_set(async {
+            let (rig, _claim, _folder) = shown_rig();
+            let terminal = rig.spawn(json!({})).await;
+            let mut printed = 0;
+            let mut cuts = cuts.iter().cycle();
+            while printed < whole.len() {
+                let end = whole.len().min(printed + cuts.next().unwrap());
+                print_bytes(&terminal, &whole.as_bytes()[printed..end]);
+                settle().await;
+                printed = end;
+                let snapshot = rig.snapshot().await;
+                let offset = usize::try_from(snapshot.place.unwrap().offset).unwrap();
+                assert_eq!(offset, whole.floor_char_boundary(printed));
+                assert!(snapshot.data.ends_with(&whole[..offset]), "{:?}", snapshot.data);
+            }
+            assert_eq!(rig.output("session-1").held(), (0, whole.clone().into_bytes()));
+        });
+        paused_runtime().block_on(test);
+    }
 }
