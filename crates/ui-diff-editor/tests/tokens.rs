@@ -2,7 +2,7 @@
 
 use kangentic_port_fixtures::load;
 use kangentic_ui_diff_editor::tokens::{
-    Known, LanguageId, LineState, StyledToken, Theme, Token, TokenType, try_tokenize_line,
+    Bracket, Brackets, Known, LanguageId, LineState, StyledToken, Theme, Token, TokenType, try_tokenize_line,
 };
 use serde_json::{Value, json};
 
@@ -123,6 +123,35 @@ fn a_theme_colors_each_kind_of_token_as_monaco_does() {
             "colors": colors.collect::<Vec<_>>(),
             "metadata": metadata.collect::<Vec<_>>(),
         }));
+    }
+}
+
+#[test]
+fn finds_the_brackets_that_belong_together_as_monaco_does() {
+    let place = |bracket: Bracket| [bracket.line, bracket.start + 1, bracket.end + 1];
+    for case in load(FOLDER, "brackets") {
+        let language = LanguageId::new(&case.argument::<String>(0));
+        let texts: Vec<String> = case.argument(1);
+        let read = texts.iter().map(|text| {
+            let read = each_line(OPENED, language, text.split('\n'), |tokens| {
+                Theme::Dark.styled(&tokens)
+            });
+            let lines: Vec<(Vec<u16>, Vec<StyledToken>)> = read
+                .into_iter()
+                .map(|(line, tokens)| (line.encode_utf16().collect(), tokens.unwrap_or_default()))
+                .collect();
+            let brackets = Brackets::read(lines.iter().map(|(units, tokens)| (&**units, &**tokens)));
+            let colored = (1..=lines.len()).flat_map(|line| brackets.colored(line));
+            let colored = colored.map(|(bracket, level)| {
+                let [line, start, end] = place(*bracket);
+                (line, start, end, level)
+            });
+            let pairs = brackets
+                .pairs()
+                .map(|(open, close)| (place(open), close.map(place)));
+            json!({ "colored": colored.collect::<Vec<_>>(), "pairs": pairs.collect::<Vec<_>>() })
+        });
+        case.assert_returns(&read.collect::<Vec<_>>());
     }
 }
 

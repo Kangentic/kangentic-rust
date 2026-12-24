@@ -9,6 +9,7 @@ use std::sync::{LazyLock, OnceLock};
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::brackets::BracketKinds;
 use super::grammar::Grammar;
 use super::theme::recorded;
 
@@ -39,6 +40,28 @@ pub(super) enum Support {
     Grammar(&'static Grammar),
 }
 
+/// What monaco is told of a language besides its grammar.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Configuration {
+    brackets: Vec<(String, String)>,
+    colorized_bracket_pairs: Option<Vec<(String, String)>>,
+    off_side: bool,
+}
+
+/// What the viewer has to know of a language besides its colors.
+#[derive(Default)]
+pub(crate) struct Settings {
+    pub(crate) brackets: BracketKinds,
+    /// Whether a block ends with its last line of text, as in Python. The blank lines after it are not part of it.
+    pub(crate) off_side: bool,
+}
+
+/// One place for each language, filled when it is first asked for.
+fn one_each<T>() -> Vec<OnceLock<T>> {
+    languages().iter().map(|_| OnceLock::new()).collect()
+}
+
 impl LanguageId {
     fn at(index: usize) -> Self {
         Self(u8::try_from(index + 1).unwrap_or(0))
@@ -61,6 +84,12 @@ impl LanguageId {
     #[must_use]
     pub fn name(self) -> &'static str {
         self.language().map_or("", |language| language.id.as_str())
+    }
+
+    /// Whether its blocks end by indentation alone, which decides how far an indent guide goes.
+    #[must_use]
+    pub fn off_side(self) -> bool {
+        self.settings().off_side
     }
 
     /// The language a grammar means by a name, a kind of file (`text/javascript`) or an id.
@@ -90,8 +119,7 @@ impl LanguageId {
 
     /// What reads this language, or nothing for one that has no colors.
     pub(super) fn support(self) -> Option<Support> {
-        static GRAMMARS: LazyLock<Vec<OnceLock<Option<Grammar>>>> =
-            LazyLock::new(|| languages().iter().map(|_| OnceLock::new()).collect());
+        static GRAMMARS: LazyLock<Vec<OnceLock<Option<Grammar>>>> = LazyLock::new(one_each);
         let language = self.language()?;
         if language.id == "json" {
             return Some(Support::Json);
@@ -102,6 +130,29 @@ impl LanguageId {
             .get_or_init(|| Grammar::compile(&language.id, &recorded_for(&language.id)?["grammar"]).ok())
             .as_ref()
             .map(Support::Grammar)
+    }
+
+    /// What monaco is told of this language besides its grammar.
+    pub(crate) fn settings(self) -> &'static Settings {
+        static SETTINGS: LazyLock<Vec<OnceLock<Settings>>> = LazyLock::new(one_each);
+        static UNKNOWN: LazyLock<Settings> = LazyLock::new(Settings::default);
+        let place = usize::from(self.0)
+            .checked_sub(1)
+            .and_then(|index| SETTINGS.get(index));
+        let (Some(place), Some(language)) = (place, self.language()) else {
+            return &UNKNOWN;
+        };
+        place.get_or_init(|| {
+            let read = |mut recorded: Value| serde_json::from_value(recorded["configuration"].take()).ok();
+            let configuration: Configuration = recorded_for(&language.id).and_then(read).unwrap_or_default();
+            Settings {
+                brackets: BracketKinds::new(
+                    &configuration.brackets,
+                    configuration.colorized_bracket_pairs.as_deref(),
+                ),
+                off_side: configuration.off_side,
+            }
+        })
     }
 }
 

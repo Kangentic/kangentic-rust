@@ -1,6 +1,8 @@
 // What monaco-editor 0.58 answers, for the port to be tested against. scripts/port-record.mjs runs this.
 import layout from './layout';
 import lines from './lines';
+import overlays from './overlays';
+import scroll from './scroll';
 import tokens from './tokens';
 import { counter } from './samples';
 // @ts-expect-error monaco has no types for its own modules
@@ -90,5 +92,7 @@ export default {
   ...tokens,
   ...lines,
   ...layout,
+  ...overlays,
+  ...scroll,
   'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime] },
 };

@@ -36,10 +36,10 @@ const placeOf = ({ lineNumber, column }: Place) => [lineNumber, column];
 const placesOf = (range: PlainRange) => [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn];
 
 // Never disposed: the checks of the JSON language would start a worker for each model that goes.
-const modelOf = (text: string) => monaco.editor.createModel(text, 'plaintext');
+export const modelOf = (text: string, language = 'plaintext') => monaco.editor.createModel(text, language);
 const factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
-const FONT = { typicalHalfwidthCharacterWidth: HALF, typicalFullwidthCharacterWidth: 2 * HALF, fontSize: 12, isMonospace: true, spaceWidth: HALF, middotWidth: HALF, wsmiddotWidth: 3, canUseHalfwidthRightwardsArrow: true, getMassagedFontFamily: () => '' };
-const rowsOf = (model: unknown, tabSize: number, column: number | null) => new ViewModelLinesFromProjectedModel(1, model, null, factory, FONT, tabSize, 'simple', column ?? -1, 1, 'normal', false, false);
+export const FONT = { typicalHalfwidthCharacterWidth: HALF, typicalFullwidthCharacterWidth: 2 * HALF, fontSize: 12, isMonospace: true, spaceWidth: HALF, middotWidth: HALF, wsmiddotWidth: 3, canUseHalfwidthRightwardsArrow: true, getMassagedFontFamily: () => '' };
+export const rowsOf = (model: unknown, tabSize: number, column: number | null) => new ViewModelLinesFromProjectedModel(1, model, null, factory, FONT, tabSize, 'simple', column ?? -1, 1, 'normal', false, false);
 
 function readText(text: string, places: [number, number][]) {
   const model = modelOf(text);
@@ -201,6 +201,22 @@ async function fold(original: string, modified: string, context: number, fewest:
   return answers;
 }
 
+/** The guides of rows, and the one each row makes the active one. */
+function guide(text: string, language: string, column: number | null, hidden: [number, number][], windows: [number, number][]) {
+  const model = modelOf(text, language);
+  const rows = rowsOf(model, model.getOptions().tabSize, column);
+  rows.setHiddenAreas(hidden.map(([start, end]) => new Range(start, 1, end - 1, 1)));
+  const count = rows.getViewLineCount();
+  const all = Array.from({ length: count }, (_, index) => index + 1);
+  return windows.map(([from, to]) => [Math.min(from, count), Math.min(to, count)]).map(([from, to]) => ({
+    levels: rows.getViewLinesIndentGuides(from, to),
+    active: all.map((row) => {
+      const { startLineNumber, endLineNumber, indent } = rows.getActiveIndentGuide(row, from, to);
+      return [startLineNumber, endLineNumber, indent];
+    }),
+  }));
+}
+
 /** An element that keeps what is written into it. */
 class Kept {
   className = '';
@@ -274,7 +290,7 @@ const TEXTS = [
 const PLACES = [[0, 1], [1, 0], [1, 1], [1, 2], [1, 3], [1, 7], [1, 8], [1, 9], [1, 10], [1, 11], [1, 99], [2, 1], [2, 2], [2, 3], [2, 5], [3, 1], [3, 4], [9, 9]] as [number, number][];
 
 /** Lines that look like code, some of them long enough to wrap. */
-function code(seed: number, count: number): string[] {
+export function code(seed: number, count: number): string[] {
   const next = counter(seed);
   const words = ['const', 'value', '=', 'other(first,', 'second);', 'return', '{', '}', 'if', '(ready)', '"a text"', '// words', '日本語', '\u{1F600}'];
   return Array.from({ length: count }, () => ' '.repeat(2 * next(4)) + Array.from({ length: next(9) }, () => words[next(words.length)]).join(next(7) === 0 ? '  ' : ' ') + (next(9) === 0 ? ' ' : ''));
@@ -347,7 +363,13 @@ const spaced = ['', ' ', 'a', 'a b  c', '  a\tb ', '\t\ta', '   ', 'a  ', 'a ', 
   return [text, first, goesOn, index % 3 === 0 ? 4 : 10000, width, 18, Array.from(text, (_, offset) => (index === 10 && offset === 6 ? null : Math.round(offset * width)))] as const;
 })));
 
+const DEEP = 'a {\n  b {\n\n    c(\n      d,\n \n    )\n  }\n\n\n  e {\n    long line of words that wraps {\n      f\n    }\n\n  }\n\n}\n\n';
+const guided = [...TEXTS, DEEP, DEEP.replaceAll('  ', '\t'), ...[5, 6, 7].map((seed) => code(seed, 14).join('\n'))].flatMap((text) => ['plaintext', 'typescript'].flatMap((language) => [
+  [text, language, null, [], [[1, 99], [3, 6]]] as const, [text, language, 14, ([[4, 6], [9, 10]] as [number, number][]).filter(([, end]) => end < text.split(/\r\n|\r|\n/).length), [[1, 99], [2, 5], [4, 9]]] as const,
+]));
+
 export default {
+  'guides': { call: guide, inputs: guided },
   'texts': { call: readText, inputs: TEXTS.map((text) => [text, PLACES] as const) },
   'rows': { call: mapRows, inputs: mapped },
   'heights': { call: layOut, inputs: laidOut },

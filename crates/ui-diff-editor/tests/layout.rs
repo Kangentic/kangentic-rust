@@ -7,6 +7,7 @@ use kangentic_ui_diff_editor::tokens::TokenStyle;
 use kangentic_ui_diff_editor::view::align::{Filling, LineZone, added_heights, align, zones};
 use kangentic_ui_diff_editor::view::deleted::{DeletedLines, DrawnDeletedLines, draw_deleted_lines};
 use kangentic_ui_diff_editor::view::folds::{End, Fold, FoldOptions, Folds, From};
+use kangentic_ui_diff_editor::view::guides::{active_guide_of_rows, guides_of_rows};
 use kangentic_ui_diff_editor::view::layout::{Layout, PlacedZone, Zone};
 use kangentic_ui_diff_editor::view::line::SpaceSigns;
 use kangentic_ui_diff_editor::view::rows::Rows;
@@ -78,6 +79,30 @@ fn line_ranges(ranges: &[(usize, usize)]) -> Vec<LineRange> {
         .iter()
         .map(|(start, end)| LineRange::new(*start, *end))
         .collect()
+}
+
+#[test]
+fn shows_how_deep_each_row_is_as_monaco_does() {
+    for case in load(FOLDER, "guides") {
+        let text = Text::new(&case.argument::<String>(0));
+        // Plain text is a language whose blocks end with their last line of text.
+        let off_side = case.argument::<String>(1) == "plaintext";
+        let mut rows = Rows::new(breaks_of(&text, case.argument(2), &[]));
+        rows.hide(&line_ranges(&case.argument::<Vec<(usize, usize)>>(3)));
+        let windows: Vec<(usize, usize)> = case.argument(4);
+        let read = windows.into_iter().map(|(first, last)| {
+            let (first, last) = (first.min(rows.count()), last.min(rows.count()));
+            let active = (1..=rows.count()).map(|row| {
+                let guide = active_guide_of_rows(&text, &rows, off_side, row, first, last);
+                [guide.first, guide.last, guide.level]
+            });
+            json!({
+                "levels": guides_of_rows(&text, &rows, off_side, first, last),
+                "active": active.collect::<Vec<_>>(),
+            })
+        });
+        case.assert_returns(&read.collect::<Vec<_>>());
+    }
 }
 
 fn read_rows(text: &Text, rows: &Rows, changed: bool) -> Value {

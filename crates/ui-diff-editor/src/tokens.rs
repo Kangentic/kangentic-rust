@@ -3,6 +3,7 @@
 //! A port of monaco's Monarch (`editor/standalone/common/monarch`), its themes (`themes.js`,
 //! `languages/supports/tokenization.js`) and its JSON tokenizer.
 
+mod brackets;
 mod grammar;
 mod js_regex;
 mod json;
@@ -12,6 +13,7 @@ mod theme;
 
 use std::sync::Arc;
 
+pub use brackets::{Bracket, Brackets};
 pub use json::JsonState;
 pub use languages::{Language, LanguageId, languages};
 pub use lexer::{Stack, Stuck};
@@ -110,7 +112,7 @@ pub fn tokenize_line(
     state: &LineState,
 ) -> (Vec<Token>, LineState) {
     try_tokenize_line(known, language, line, state)
-        .unwrap_or_else(|Stuck| (vec![plain_token(language)], state.clone()))
+        .unwrap_or_else(|Stuck| (vec![uncolored(language)], state.clone()))
 }
 
 /// Reads one line, or says that the grammar gave up on it.
@@ -123,6 +125,15 @@ pub fn try_tokenize_line(
     line: &str,
     state: &LineState,
 ) -> Result<(Vec<Token>, LineState), Stuck> {
+    let is_too_long = || line.len() >= LONGEST_LINE && line.encode_utf16().count() >= LONGEST_LINE;
+    let is_uncolored = match support(known, language) {
+        Some(Support::Grammar(_)) => is_too_long(),
+        Some(Support::Json) => false,
+        None => true,
+    };
+    if is_uncolored {
+        return Ok((vec![uncolored(language)], state.clone()));
+    }
     let mut collector = Collector::default();
     let offsets = Offsets::new(line);
     let state = tokenize_part(known, language, line, 0, true, state, &offsets, &mut collector)?;
@@ -136,6 +147,15 @@ fn plain_token(language: LanguageId) -> Token {
         language,
         brackets_count: false,
         starts_run: true,
+    }
+}
+
+/// The one token of a line with no colors. Its brackets count, unlike those of a language inside another one that has
+/// no colors.
+fn uncolored(language: LanguageId) -> Token {
+    Token {
+        brackets_count: true,
+        ..plain_token(language)
     }
 }
 
