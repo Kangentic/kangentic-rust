@@ -1,0 +1,18 @@
+{
+  "sources": ["src/renderer/lib/account-toasts.ts","src/renderer/lib/commit-graph-layout.ts","src/renderer/lib/conversation-expired.ts","src/renderer/lib/datetime.ts","src/renderer/lib/format-bytes.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/lib/placeholder-title.ts","src/renderer/lib/pr-pill-fit.ts","src/renderer/lib/pr-state.ts","src/renderer/lib/stop-script-toast.ts","src/renderer/lib/update-notices.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/format-session.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/release/version-compare.ts"],
+  "cases": [
+    {"input":["node (vite)"],"output":{"program":"node","script":"vite"}},
+    {"input":["python3 (http.server)"],"output":{"program":"python3","script":"http.server"}},
+    {"input":["Google Chrome"],"output":{"program":"Google Chrome","script":null}},
+    {"input":["a (b) (c)"],"output":{"program":"a","script":"b) (c"}},
+    {"input":["a ()"],"output":{"program":"a ()","script":null}},
+    {"input":[" (b)"],"output":{"program":" (b)","script":null}},
+    {"input":["a(b)"],"output":{"program":"a(b)","script":null}},
+    {"input":["a (b"],"output":{"program":"a (b","script":null}},
+    {"input":[""],"output":{"program":"","script":null}},
+    {"input":["a (b)\n"],"output":{"program":"a (b)\n","script":null}},
+    {"input":["a  (b)"],"output":{"program":"a  (b)","script":null}},
+    {"input":["a (b)"],"output":{"program":"a","script":"b"}},
+    {"input":["é (😀)"],"output":{"program":"é","script":"😀"}}
+  ]
+}

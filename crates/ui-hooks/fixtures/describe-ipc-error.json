@@ -1,0 +1,49 @@
+{
+  "sources": ["src/renderer/lib/account-toasts.ts","src/renderer/lib/commit-graph-layout.ts","src/renderer/lib/conversation-expired.ts","src/renderer/lib/datetime.ts","src/renderer/lib/format-bytes.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/lib/placeholder-title.ts","src/renderer/lib/pr-pill-fit.ts","src/renderer/lib/pr-state.ts","src/renderer/lib/stop-script-toast.ts","src/renderer/lib/update-notices.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/format-session.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/release/version-compare.ts"],
+  "cases": [
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': TypeError: Cannot read properties of undefined (reading 'cwd') (kangentic:reported)"}],"output":"Cannot read properties of undefined (reading 'cwd')"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': BranchCheckoutBlockedError: Cannot switch branches in C:\\proj: \"Task A\" is already running an agent there."}],"output":"Cannot switch branches in C:\\proj: \"Task A\" is already running an agent there."},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error: Worktree setup failed"}],"output":"Worktree setup failed"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': SignInRefusedError: Jira rejected the saved token."}],"output":"Jira rejected the saved token."},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': RefusalError: see SignInRefusedError: docs"}],"output":"see SignInRefusedError: docs"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': "}],"output":"Unknown error"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error: "}],"output":"Unknown error"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error:no space"}],"output":"no space"},
+    {"input":[{"name":"Error","message":"Worktree setup failed: disk full"}],"output":"Worktree setup failed: disk full"},
+    {"input":[{"name":"Error","message":"fatal: not a git repository"}],"output":"fatal: not a git repository"},
+    {"input":[{"name":"Error","message":"Cannot read C:\\proj"}],"output":"Cannot read C:\\proj"},
+    {"input":[{"name":"Error","message":"error: lower case"}],"output":"error: lower case"},
+    {"input":[{"name":"Error","message":"Éric Error: not a class"}],"output":"Éric Error: not a class"},
+    {"input":[{"name":"Error","message":"Disk full (kangentic:reported)  \n"}],"output":"Disk full"},
+    {"input":[{"name":"Error","message":"Disk full (kangentic:reported) while saving"}],"output":"Disk full (kangentic:reported) while saving"},
+    {"input":[{"name":"Error","message":" (kangentic:reported)"}],"output":"Unknown error"},
+    {"input":[{"name":"Error","message":"  spaces and a BOM ﻿"}],"output":"spaces and a BOM"},
+    {"input":[{"name":"Error","message":"TypeError:﻿a BOM after the class"}],"output":"a BOM after the class"},
+    {"input":[{"name":"Error","message":"TypeError:a next line"}],"output":"a next line"},
+    {"input":[{"name":"Error","message":""}],"output":"Unknown error"},
+    {"input":[{"name":null,"message":"a string"}],"output":"Unknown error"},
+    {"input":[{"name":null,"message":"a string (kangentic:reported)"}],"output":"Unknown error"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': TypeError: Cannot read properties of undefined (reading 'cwd') (kangentic:reported)"},"Move failed"],"output":"Cannot read properties of undefined (reading 'cwd')"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': BranchCheckoutBlockedError: Cannot switch branches in C:\\proj: \"Task A\" is already running an agent there."},"Move failed"],"output":"Cannot switch branches in C:\\proj: \"Task A\" is already running an agent there."},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error: Worktree setup failed"},"Move failed"],"output":"Worktree setup failed"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': SignInRefusedError: Jira rejected the saved token."},"Move failed"],"output":"Jira rejected the saved token."},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': RefusalError: see SignInRefusedError: docs"},"Move failed"],"output":"see SignInRefusedError: docs"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': "},"Move failed"],"output":"Move failed"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error: "},"Move failed"],"output":"Move failed"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error:no space"},"Move failed"],"output":"no space"},
+    {"input":[{"name":"Error","message":"Worktree setup failed: disk full"},"Move failed"],"output":"Worktree setup failed: disk full"},
+    {"input":[{"name":"Error","message":"fatal: not a git repository"},"Move failed"],"output":"fatal: not a git repository"},
+    {"input":[{"name":"Error","message":"Cannot read C:\\proj"},"Move failed"],"output":"Cannot read C:\\proj"},
+    {"input":[{"name":"Error","message":"error: lower case"},"Move failed"],"output":"error: lower case"},
+    {"input":[{"name":"Error","message":"Éric Error: not a class"},"Move failed"],"output":"Éric Error: not a class"},
+    {"input":[{"name":"Error","message":"Disk full (kangentic:reported)  \n"},"Move failed"],"output":"Disk full"},
+    {"input":[{"name":"Error","message":"Disk full (kangentic:reported) while saving"},"Move failed"],"output":"Disk full (kangentic:reported) while saving"},
+    {"input":[{"name":"Error","message":" (kangentic:reported)"},"Move failed"],"output":"Move failed"},
+    {"input":[{"name":"Error","message":"  spaces and a BOM ﻿"},"Move failed"],"output":"spaces and a BOM"},
+    {"input":[{"name":"Error","message":"TypeError:﻿a BOM after the class"},"Move failed"],"output":"a BOM after the class"},
+    {"input":[{"name":"Error","message":"TypeError:a next line"},"Move failed"],"output":"a next line"},
+    {"input":[{"name":"Error","message":""},"Move failed"],"output":"Move failed"},
+    {"input":[{"name":null,"message":"a string"},"Move failed"],"output":"Move failed"},
+    {"input":[{"name":null,"message":"a string (kangentic:reported)"},"Move failed"],"output":"Move failed"}
+  ]
+}

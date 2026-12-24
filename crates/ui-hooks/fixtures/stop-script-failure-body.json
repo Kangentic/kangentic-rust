@@ -1,0 +1,23 @@
+{
+  "sources": ["src/renderer/lib/account-toasts.ts","src/renderer/lib/commit-graph-layout.ts","src/renderer/lib/conversation-expired.ts","src/renderer/lib/datetime.ts","src/renderer/lib/format-bytes.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/lib/placeholder-title.ts","src/renderer/lib/pr-pill-fit.ts","src/renderer/lib/pr-state.ts","src/renderer/lib/stop-script-toast.ts","src/renderer/lib/update-notices.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/format-session.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/release/version-compare.ts"],
+  "cases": [
+    {"input":["Fix login",{"kind":"exit-code","exitCode":2,"detail":"compose: no such service"}],"output":"\"Fix login\": exited with code 2. Compose: no such service."},
+    {"input":["Fix login",{"kind":"exit-code","exitCode":1,"detail":"Could not reach the daemon."}],"output":"\"Fix login\": exited with code 1. Could not reach the daemon."},
+    {"input":["Fix login",{"kind":"exit-code","exitCode":127,"detail":""}],"output":"\"Fix login\": exited with code 127."},
+    {"input":["Fix login",{"kind":"exit-code","exitCode":3221225786,"detail":"  "}],"output":"\"Fix login\": exited with code 3221225786. No reason was given."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":30000}],"output":"\"Fix login\": timed out after 30 seconds."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":1000}],"output":"\"Fix login\": timed out after 1 second."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":60000}],"output":"\"Fix login\": timed out after 1 minute."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":120000}],"output":"\"Fix login\": timed out after 2 minutes."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":59499}],"output":"\"Fix login\": timed out after 59 seconds."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":59500}],"output":"\"Fix login\": timed out after 1 minute."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":89000}],"output":"\"Fix login\": timed out after 1 minute."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":90000}],"output":"\"Fix login\": timed out after 2 minutes."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":0}],"output":"\"Fix login\": timed out after 0 seconds."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":2500}],"output":"\"Fix login\": timed out after 3 seconds."},
+    {"input":["Fix login",{"kind":"timeout","timeoutMs":90000000}],"output":"\"Fix login\": timed out after 1,500 minutes."},
+    {"input":["Fix login",{"kind":"error","detail":"spawn failed"}],"output":"\"Fix login\": Spawn failed."},
+    {"input":["Fix login",{"kind":"error","detail":""}],"output":"\"Fix login\": No reason was given."},
+    {"input":["Añadir 😀 {x}",{"kind":"exit-code","exitCode":2,"detail":"compose: no such service"}],"output":"\"Añadir 😀 {x}\": exited with code 2. Compose: no such service."}
+  ]
+}

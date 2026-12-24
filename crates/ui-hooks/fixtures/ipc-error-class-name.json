@@ -1,0 +1,27 @@
+{
+  "sources": ["src/renderer/lib/account-toasts.ts","src/renderer/lib/commit-graph-layout.ts","src/renderer/lib/conversation-expired.ts","src/renderer/lib/datetime.ts","src/renderer/lib/format-bytes.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/lib/placeholder-title.ts","src/renderer/lib/pr-pill-fit.ts","src/renderer/lib/pr-state.ts","src/renderer/lib/stop-script-toast.ts","src/renderer/lib/update-notices.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/format-session.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/release/version-compare.ts"],
+  "cases": [
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': TypeError: Cannot read properties of undefined (reading 'cwd') (kangentic:reported)"}],"output":"TypeError"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': BranchCheckoutBlockedError: Cannot switch branches in C:\\proj: \"Task A\" is already running an agent there."}],"output":"BranchCheckoutBlockedError"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error: Worktree setup failed"}],"output":"Error"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': SignInRefusedError: Jira rejected the saved token."}],"output":"SignInRefusedError"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': RefusalError: see SignInRefusedError: docs"}],"output":"RefusalError"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': "}],"output":null},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error: "}],"output":"Error"},
+    {"input":[{"name":"Error","message":"Error invoking remote method 'task:move': Error:no space"}],"output":null},
+    {"input":[{"name":"Error","message":"Worktree setup failed: disk full"}],"output":null},
+    {"input":[{"name":"Error","message":"fatal: not a git repository"}],"output":null},
+    {"input":[{"name":"Error","message":"Cannot read C:\\proj"}],"output":null},
+    {"input":[{"name":"Error","message":"error: lower case"}],"output":null},
+    {"input":[{"name":"Error","message":"Éric Error: not a class"}],"output":null},
+    {"input":[{"name":"Error","message":"Disk full (kangentic:reported)  \n"}],"output":null},
+    {"input":[{"name":"Error","message":"Disk full (kangentic:reported) while saving"}],"output":null},
+    {"input":[{"name":"Error","message":" (kangentic:reported)"}],"output":null},
+    {"input":[{"name":"Error","message":"  spaces and a BOM ﻿"}],"output":null},
+    {"input":[{"name":"Error","message":"TypeError:﻿a BOM after the class"}],"output":"TypeError"},
+    {"input":[{"name":"Error","message":"TypeError:a next line"}],"output":null},
+    {"input":[{"name":"Error","message":""}],"output":null},
+    {"input":[{"name":null,"message":"a string"}],"output":null},
+    {"input":[{"name":null,"message":"a string (kangentic:reported)"}],"output":null}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "sources": ["src/renderer/lib/account-toasts.ts","src/renderer/lib/commit-graph-layout.ts","src/renderer/lib/conversation-expired.ts","src/renderer/lib/datetime.ts","src/renderer/lib/format-bytes.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/lib/placeholder-title.ts","src/renderer/lib/pr-pill-fit.ts","src/renderer/lib/pr-state.ts","src/renderer/lib/stop-script-toast.ts","src/renderer/lib/update-notices.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/format-session.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/release/version-compare.ts"],
+  "cases": [
+    {"input":[{"id":"process-66","taskId":"task-a","taskTitle":"Fix login","pid":40066,"label":"node (vite)","outcome":"stopped","reason":null,"place":"worktree"},{"$js":"undefined"}],"output":"stopped"},
+    {"input":[{"id":"process-66","taskId":"task-a","taskTitle":"Fix login","pid":40066,"label":"node (vite)","outcome":"stopped","reason":null,"place":"worktree"},"stopping"],"output":"stopping"},
+    {"input":[{"id":"process-66","taskId":"task-a","taskTitle":"Fix login","pid":40066,"label":"node (vite)","outcome":"stopped","reason":null,"place":"worktree"},"stopped"],"output":"stopped"},
+    {"input":[{"id":"process-66","taskId":"task-a","taskTitle":"Fix login","pid":40066,"label":"node (vite)","outcome":"stopped","reason":null,"place":"worktree"},"ended"],"output":"ended"},
+    {"input":[{"id":"process-66","taskId":"task-a","taskTitle":"Fix login","pid":40066,"label":"node (vite)","outcome":"stopped","reason":null,"place":"worktree"},"failed"],"output":"failed"},
+    {"input":[{"id":"process-67","taskId":"task-a","taskTitle":"Fix login","pid":40067,"label":"node (vite)","outcome":"kept","reason":null,"place":"worktree"},{"$js":"undefined"}],"output":"running"},
+    {"input":[{"id":"process-67","taskId":"task-a","taskTitle":"Fix login","pid":40067,"label":"node (vite)","outcome":"kept","reason":null,"place":"worktree"},"stopping"],"output":"stopping"},
+    {"input":[{"id":"process-67","taskId":"task-a","taskTitle":"Fix login","pid":40067,"label":"node (vite)","outcome":"kept","reason":null,"place":"worktree"},"stopped"],"output":"stopped"},
+    {"input":[{"id":"process-67","taskId":"task-a","taskTitle":"Fix login","pid":40067,"label":"node (vite)","outcome":"kept","reason":null,"place":"worktree"},"ended"],"output":"ended"},
+    {"input":[{"id":"process-67","taskId":"task-a","taskTitle":"Fix login","pid":40067,"label":"node (vite)","outcome":"kept","reason":null,"place":"worktree"},"failed"],"output":"failed"},
+    {"input":[{"id":"process-68","taskId":"task-a","taskTitle":"Fix login","pid":40068,"label":"node (vite)","outcome":"failed","reason":null,"place":"worktree"},{"$js":"undefined"}],"output":"failed"},
+    {"input":[{"id":"process-68","taskId":"task-a","taskTitle":"Fix login","pid":40068,"label":"node (vite)","outcome":"failed","reason":null,"place":"worktree"},"stopping"],"output":"stopping"},
+    {"input":[{"id":"process-68","taskId":"task-a","taskTitle":"Fix login","pid":40068,"label":"node (vite)","outcome":"failed","reason":null,"place":"worktree"},"stopped"],"output":"stopped"},
+    {"input":[{"id":"process-68","taskId":"task-a","taskTitle":"Fix login","pid":40068,"label":"node (vite)","outcome":"failed","reason":null,"place":"worktree"},"ended"],"output":"ended"},
+    {"input":[{"id":"process-68","taskId":"task-a","taskTitle":"Fix login","pid":40068,"label":"node (vite)","outcome":"failed","reason":null,"place":"worktree"},"failed"],"output":"failed"}
+  ]
+}

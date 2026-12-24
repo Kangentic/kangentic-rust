@@ -1,0 +1,36 @@
+{
+  "sources": ["src/renderer/lib/account-toasts.ts","src/renderer/lib/commit-graph-layout.ts","src/renderer/lib/conversation-expired.ts","src/renderer/lib/datetime.ts","src/renderer/lib/format-bytes.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/lib/placeholder-title.ts","src/renderer/lib/pr-pill-fit.ts","src/renderer/lib/pr-state.ts","src/renderer/lib/stop-script-toast.ts","src/renderer/lib/update-notices.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/format-session.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/release/version-compare.ts"],
+  "cases": [
+    {"input":["","task-1"],"output":true},
+    {"input":["   ","task-1"],"output":true},
+    {"input":[null,"task-1"],"output":true},
+    {"input":["fix","task-1"],"output":true},
+    {"input":["Fix Bug","task-1"],"output":true},
+    {"input":["FIX IT","task-1"],"output":true},
+    {"input":["fixes","task-1"],"output":true},
+    {"input":["wip","task-1"],"output":true},
+    {"input":["WIP","task-1"],"output":true},
+    {"input":["TBD","task-1"],"output":true},
+    {"input":["todo","task-1"],"output":true},
+    {"input":["Untitled","task-1"],"output":true},
+    {"input":["test","task-1"],"output":true},
+    {"input":["temp","task-1"],"output":true},
+    {"input":["Temporary","task-1"],"output":true},
+    {"input":["task","task-1"],"output":true},
+    {"input":["new task","task-1"],"output":true},
+    {"input":["task-1","task-1"],"output":true},
+    {"input":[" task-1\n","task-1"],"output":true},
+    {"input":["TASK-1","task-1"],"output":false},
+    {"input":["Wire up auto-rename toast","task-1"],"output":false},
+    {"input":["Fix login bug on Safari","task-1"],"output":false},
+    {"input":["Fixing race condition","task-1"],"output":false},
+    {"input":["todo: refactor adapters","task-1"],"output":false},
+    {"input":["  fix bug  ","task-1"],"output":true},
+    {"input":["  real task  ","task-1"],"output":false},
+    {"input":["fix  bug","task-1"],"output":false},
+    {"input":["teſt","task-1"],"output":false},
+    {"input":["tasK","task-1"],"output":false},
+    {"input":["﻿wip﻿","task-1"],"output":true},
+    {"input":["wip","task-1"],"output":false}
+  ]
+}

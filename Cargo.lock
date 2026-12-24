@@ -3173,10 +3173,12 @@ dependencies = [
  "jiff-core",
  "jiff-static",
  "jiff-tzdb-platform",
+ "js-sys",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -4295,6 +4297,25 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.24",
  "tracing",
+]
+
+[[package]]
+name = "kangentic-ui-hooks"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-ui-helpers-board",
+ "kangentic-ui-kit",
+ "kangentic-ui-stores",
+ "regex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

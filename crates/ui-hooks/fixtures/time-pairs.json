@@ -1,0 +1,18 @@
+{
+  "sources": ["src/renderer/lib/account-toasts.ts","src/renderer/lib/commit-graph-layout.ts","src/renderer/lib/conversation-expired.ts","src/renderer/lib/datetime.ts","src/renderer/lib/format-bytes.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/lib/placeholder-title.ts","src/renderer/lib/pr-pill-fit.ts","src/renderer/lib/pr-state.ts","src/renderer/lib/stop-script-toast.ts","src/renderer/lib/update-notices.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/format-session.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/release/version-compare.ts"],
+  "cases": [
+    {"input":["2026-11-06T00:01:00","2026-11-06T23:59:00"],"output":{"sameDay":true,"between":"23h 58m"}},
+    {"input":["2026-11-06T23:59:00","2026-11-07T00:01:00"],"output":{"sameDay":false,"between":"2m 0s"}},
+    {"input":["2026-11-06T12:00:00","2027-11-06T12:00:00"],"output":{"sameDay":false,"between":"8760h 0m"}},
+    {"input":["2026-11-07T03:00:00Z","2026-11-07T06:00:00Z"],"output":{"sameDay":true,"between":"3h 0m"}},
+    {"input":[null,"2026-11-06"],"output":{"sameDay":false,"between":""}},
+    {"input":["2026-11-06","bogus"],"output":{"sameDay":false,"between":""}},
+    {"input":["2026-04-14T10:00:00Z","2026-04-14T11:30:00Z"],"output":{"sameDay":true,"between":"1h 30m"}},
+    {"input":["2026-04-14T10:00:00Z","2026-04-14T10:00:45Z"],"output":{"sameDay":true,"between":"45s"}},
+    {"input":[0,90000],"output":{"sameDay":true,"between":"1m 30s"}},
+    {"input":[null,null],"output":{"sameDay":false,"between":""}},
+    {"input":["2026-04-14T10:00:00Z",null],"output":{"sameDay":false,"between":""}},
+    {"input":["2026-04-14T11:30:00Z","2026-04-14T10:00:00Z"],"output":{"sameDay":true,"between":"0s"}},
+    {"input":[90000,0],"output":{"sameDay":true,"between":"0s"}}
+  ]
+}

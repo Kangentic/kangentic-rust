@@ -1,0 +1,10 @@
+{
+  "sources": ["src/renderer/lib/account-toasts.ts","src/renderer/lib/commit-graph-layout.ts","src/renderer/lib/conversation-expired.ts","src/renderer/lib/datetime.ts","src/renderer/lib/format-bytes.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/leftover-processes.ts","src/renderer/lib/placeholder-title.ts","src/renderer/lib/pr-pill-fit.ts","src/renderer/lib/pr-state.ts","src/renderer/lib/stop-script-toast.ts","src/renderer/lib/update-notices.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/format-session.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/release/version-compare.ts"],
+  "cases": [
+    {"input":["2026-10-06T19:59:13.000Z",1791316765000],"output":"just now"},
+    {"input":["2026-10-06T19:59:13.000Z",1791316813000],"output":"1 minute ago"},
+    {"input":["2026-10-06T19:59:13.000Z",1791319023000],"output":"37 minutes ago"},
+    {"input":["2026-10-06T19:59:13.000Z",1791327493000],"output":"2 hours ago"},
+    {"input":["not a time",1791316753000],"output":""}
+  ]
+}
