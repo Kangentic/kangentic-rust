@@ -20,6 +20,8 @@ export function mountHook<Result>(hook: () => Result, onStoreChange = () => {}):
     },
     useSyncExternalStore: (subscribe: (listener: () => void) => () => void, read: () => unknown) => { cleanups.push(subscribe(onStoreChange)); return read(); },
     useMemo: (create: () => unknown) => create(),
+    useCallback: (callback: unknown) => callback,
+    useDebugValue: () => {},
     useEffect: (effect: () => (() => void) | undefined) => { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); },
   };
   try {

@@ -81,7 +81,7 @@ impl FakePage {
         self.0.log.borrow().clone()
     }
 
-    fn note(&self, entry: Value) {
+    pub fn note(&self, entry: Value) {
         self.0.log.borrow_mut().push(entry);
     }
 
@@ -101,6 +101,11 @@ impl FakePage {
     pub fn change(&self, id: &str, change: impl FnOnce(&mut Node)) {
         let index = self.find(Some(id)).unwrap().index;
         change(&mut self.0.data.borrow_mut().nodes[index]);
+    }
+
+    /// The element leaves the page.
+    pub fn disconnect(&self, id: &str) {
+        self.change(id, |node| node.connected = Some(false));
     }
 
     fn elements(&self) -> impl DoubleEndedIterator<Item = FakeElement> {
