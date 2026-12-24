@@ -90,11 +90,19 @@ fn text(object: &Map<String, Value>, key: &str) -> Option<String> {
     object.get(key)?.as_str().map(str::to_owned)
 }
 
+/// The original only asks for an object, and a list is one: its places are the names.
 fn by_stem<T>(value: Option<&Value>, read: impl Fn(&Value) -> Option<T>) -> Option<IndexMap<String, T>> {
-    let mut members = value?
-        .as_object()?
-        .iter()
-        .map(|(key, member)| Some((is_stem(key, 64).then(|| key.clone())?, read(member)?)))
+    let members: Vec<(String, &Value)> = match value? {
+        Value::Object(members) => members
+            .iter()
+            .map(|(key, member)| (key.clone(), member))
+            .collect(),
+        Value::Array(members) => (0..).map(|place: usize| place.to_string()).zip(members).collect(),
+        _ => return None,
+    };
+    let mut members = members
+        .into_iter()
+        .map(|(key, member)| is_stem(&key, 64).then_some((key, read(member)?)))
         .collect::<Option<IndexMap<_, _>>>()?;
     in_object_order(&mut members);
     Some(members)

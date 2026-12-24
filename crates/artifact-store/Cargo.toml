@@ -10,9 +10,12 @@ publish.workspace = true
 sources = [
     "src/main/artifacts/local/artifact-builds.ts",
     "src/main/artifacts/local/artifact-fs.ts",
+    "src/main/artifacts/local/artifact-picture-report.ts",
     "src/main/artifacts/local/artifact-server.ts",
     "src/main/artifacts/local/artifact-source-files.ts",
+    "src/main/artifacts/local/artifact-still.ts",
     "src/main/artifacts/local/blank-canvas.ts",
+    "src/main/artifacts/local/board-frames.ts",
     "src/main/artifacts/local/canvas-manifest-file.ts",
     "src/main/artifacts/local/canvas-sheet.ts",
     "src/main/artifacts/local/convert-file-reporting.ts",
@@ -20,12 +23,15 @@ sources = [
     "src/main/artifacts/local/file-originals-shared.ts",
     "src/main/artifacts/local/file-originals.ts",
     "src/main/artifacts/local/host-artifact-fs.ts",
+    "src/main/artifacts/local/image-png.ts",
     "src/main/artifacts/local/kit-folders.ts",
     "src/main/artifacts/local/local-artifact-service.ts",
     "src/main/artifacts/local/local-artifact-store.ts",
     "src/main/artifacts/local/markup-lines.ts",
+    "src/main/artifacts/local/motion-steps.ts",
     "src/main/artifacts/local/office-originals.ts",
     "src/main/artifacts/local/picture-size.ts",
+    "src/main/artifacts/local/shown-picture.ts",
     "src/main/artifacts/local/stacked-page.ts",
 ]
 open = [
@@ -40,13 +46,15 @@ workspace = true
 async-trait = "0.1"
 base64.workspace = true
 bytes = "1"
-comrak = { version = "1.4", default-features = false }
+# 0.51 and later need finl_unicode, whose license is not cleared.
+comrak = { version = "0.50", default-features = false }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http = "1"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }

@@ -172,6 +172,10 @@ fn reads_records_and_names_as_the_original_does() {
         let written: Option<String> = case.argument(0);
         case.assert_returns(&parse_kit_record(written.as_deref().map(str::as_bytes)));
     }
+    for case in load("kit-record-lists") {
+        let written: String = case.argument(0);
+        case.assert_returns(&parse_kit_record(Some(written.as_bytes())).is_some());
+    }
     for case in load("kit-names") {
         let url: String = case.argument(0);
         case.assert_returns(&[page_slug(&url), origin_kit_key(&url)]);

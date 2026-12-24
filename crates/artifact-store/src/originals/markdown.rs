@@ -4,6 +4,7 @@
 //! link to anything but the web or mail loses its address.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::LazyLock;
 
 use comrak::arena_tree::NodeEdge;
@@ -173,6 +174,27 @@ impl Writer<'_> {
         self.tag(tag);
     }
 
+    /// How many columns of a fence's indent the reader did not count: it counts a tab as one.
+    fn missed_indent(&self, node: Node<'_>, code: &NodeCodeBlock) -> usize {
+        let line = self
+            .source
+            .get(node.data().sourcepos.start.line.saturating_sub(1));
+        let blank = line.map_or("", |line| {
+            &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
+        });
+        if !code.fenced || !blank.contains('\t') {
+            return 0;
+        }
+        let columns: usize = blank.bytes().fold(0, |column, byte| {
+            if byte == b'\t' {
+                column + 4 - column % 4
+            } else {
+                column + 1
+            }
+        });
+        columns.saturating_sub(inset(node) + code.fence_offset)
+    }
+
     fn code_block(&mut self, node: Node<'_>, code: &NodeCodeBlock) {
         let language = code.info.split([' ', '\t']).next().unwrap_or_default();
         self.open_block("<pre><code");
@@ -180,7 +202,16 @@ impl Writer<'_> {
             self.tag(&format!(" class=\"language-{}\"", escape_html(language)));
         }
         self.tag(">");
-        self.lines(&code.literal);
+        let missed = self.missed_indent(node, code);
+        if missed > 0 {
+            let lines = code.literal.split_inclusive('\n').map(|line| {
+                let spaces = line.bytes().take(missed).take_while(|byte| *byte == b' ').count();
+                &line[spaces..]
+            });
+            self.lines(&lines.collect::<String>());
+        } else {
+            self.lines(&code.literal);
+        }
         if !code.literal.trim_matches('\n').is_empty() {
             self.new_line();
         }
@@ -211,30 +242,64 @@ impl Writer<'_> {
             .unwrap_or_default()
     }
 
-    /// Whether the reader made a link of plain text the original leaves alone: an FTP address, or a mail
-    /// address right after a slash.
+    /// Whether a bracket is open where a node starts.
+    fn is_in_brackets(&self, node: Node<'_>) -> bool {
+        // Texts leave out the brackets in code, and the Markdown shows the escaped ones.
+        let mut texts = Vec::new();
+        for inline in node.ancestors().take_while(|parent| !parent.data().value.block()) {
+            let before = inline.preceding_siblings().skip(1);
+            texts.extend(before.filter_map(|before| match &before.data().value {
+                NodeValue::Text(text) => Some(text.to_string()),
+                _ => None,
+            }));
+        }
+        if !texts.iter().any(|text| text.contains('[')) {
+            return false;
+        }
+        texts.reverse();
+        let start = node.data().sourcepos.start;
+        let block = node.ancestors().find(|parent| parent.data().value.block());
+        let first = block.map_or(start.line, |block| block.data().sourcepos.start.line);
+        let mut lines: Vec<&str> = (first..start.line)
+            .filter_map(|line| self.source.get(line.checked_sub(1)?).copied())
+            .collect();
+        let line = start.line.checked_sub(1).and_then(|line| self.source.get(line));
+        lines.extend(line.and_then(|line| line.get(..start.column.checked_sub(1)?)));
+        let source = lines
+            .join("\n")
+            .replace("\\\\", "")
+            .replace("\\[", "")
+            .replace("\\]", "");
+        has_open_bracket(&texts.concat()) && has_open_bracket(&source)
+    }
+
+    /// Whether the reader made a link of plain text the original leaves alone: an address with a protocol but
+    /// the web's, or a mail address right after a slash.
     fn is_plain_address(&self, node: Node<'_>, link: &NodeLink) -> bool {
         let follows_slash = || {
             node.previous_sibling().is_some_and(
                 |before| matches!(&before.data().value, NodeValue::Text(text) if text.ends_with('/')),
             )
         };
-        (link.url.starts_with("ftp://") || (link.url.starts_with("mailto:") && follows_slash()))
-            && !self.source_at(node).starts_with(['[', '<'])
+        let is_other = link.url.split_once("://").is_some_and(|(protocol, host)| {
+            let is_web = PICTURE_PROTOCOLS
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(protocol));
+            !is_web
+                || !host
+                    .trim_start_matches(['-', '_'])
+                    .starts_with(char::is_alphanumeric)
+        });
+        let is_plain = !self.source_at(node).starts_with(['[', '<']);
+        is_plain
+            && (is_other || (link.url.starts_with("mailto:") && follows_slash()) || self.is_in_brackets(node))
     }
 
     /// HTML in a line of text, with the spaces its later lines start with, which the reader drops.
     ///
     /// The original drops the first three of them itself.
     fn html_inline(&mut self, node: Node<'_>, html: &str) {
-        let inset: usize = node
-            .ancestors()
-            .map(|parent| match &parent.data().value {
-                NodeValue::Item(item) => item.marker_offset + item.padding,
-                NodeValue::BlockQuote => 2,
-                _ => 0,
-            })
-            .sum();
+        let inset = inset(node);
         let first = node.data().sourcepos.start.line;
         let mut lines = html.split('\n');
         self.text(lines.next().unwrap_or_default());
@@ -345,7 +410,46 @@ impl Writer<'_> {
         self.open_block("</section>");
     }
 
+    /// Whether a link definition is on these lines, which no node covers. The reader takes definitions out, and
+    /// covers every other line with text.
+    fn has_definition(&self, lines: Range<usize>) -> bool {
+        let first = lines.start.saturating_sub(1);
+        let lines = self.source.iter().skip(first).take(lines.len());
+        lines
+            .map(|line| line.trim_start_matches(|character: char| " \t>*+-.)0123456789".contains(character)))
+            .any(|line| line.starts_with('['))
+    }
+
+    /// Whether a link definition is right before a block.
+    fn follows_definition(&self, block: Node<'_>) -> bool {
+        let before = block
+            .previous_sibling()
+            .map(|before| before.data().sourcepos.end.line + 1);
+        let from = before.or_else(|| Some(block.parent()?.data().sourcepos.start.line));
+        self.has_definition(from.unwrap_or(1)..block.data().sourcepos.start.line)
+    }
+
+    /// Whether a link definition is the last thing in a block.
+    fn ends_in_definition(&self, block: Node<'_>) -> bool {
+        let data = block.data();
+        let from = match (block.last_child(), &data.value) {
+            (Some(last), _) => last.data().sourcepos.end.line + 1,
+            (
+                None,
+                NodeValue::Document
+                | NodeValue::Item(_)
+                | NodeValue::BlockQuote
+                | NodeValue::FootnoteDefinition(_),
+            ) => data.sourcepos.start.line,
+            _ => return false,
+        };
+        self.has_definition(from..data.sourcepos.end.line + 1)
+    }
+
     fn enter(&mut self, node: Node<'_>) {
+        if node.data().value.block() && self.follows_definition(node) {
+            self.drops_line_ends = true;
+        }
         match &node.data().value {
             NodeValue::BlockQuote => {
                 self.tight.push(false);
@@ -370,7 +474,7 @@ impl Writer<'_> {
                 }
             }
             NodeValue::Heading(heading) => self.open_block(&format!("<h{}>", heading.level)),
-            NodeValue::ThematicBreak(_) => {
+            NodeValue::ThematicBreak => {
                 self.open_block("<hr />");
                 self.line_end(node);
             }
@@ -382,10 +486,10 @@ impl Writer<'_> {
                 self.table.clone_from(&table.alignments);
                 self.open_block("<table>");
             }
-            NodeValue::TableRow(row) => {
+            NodeValue::TableRow(is_header) => {
                 self.column = 0;
-                self.in_header = row.header;
-                if row.header {
+                self.in_header = *is_header;
+                if *is_header {
                     self.open_block("<thead>");
                 } else if node.previous_sibling().is_some_and(is_header_row) {
                     self.tag("<tbody>");
@@ -412,9 +516,9 @@ impl Writer<'_> {
                 self.tag("</code>");
             }
             NodeValue::HtmlInline(html) => self.html_inline(node, html),
-            NodeValue::Emph(_) => self.tag("<em>"),
-            NodeValue::Strong(_) => self.tag("<strong>"),
-            NodeValue::Strikethrough(_) => self.tag("<del>"),
+            NodeValue::Emph => self.tag("<em>"),
+            NodeValue::Strong => self.tag("<strong>"),
+            NodeValue::Strikethrough => self.tag("<del>"),
             NodeValue::Link(link) if self.is_plain_address(node, link) => {}
             NodeValue::Link(link) => {
                 let mut href = sanitize_uri(&link.url, LINK_PROTOCOLS);
@@ -437,13 +541,15 @@ impl Writer<'_> {
                 self.hold();
             }
             NodeValue::FootnoteReference(call) => self.footnote_call(&call.name),
-            NodeValue::LinkReferenceDefinition(_) => self.drops_line_ends = true,
             // The rest needs an extension that is off.
             _ => {}
         }
     }
 
     fn leave(&mut self, node: Node<'_>) {
+        if node.data().value.block() && self.ends_in_definition(node) {
+            self.drops_line_ends = true;
+        }
         match &node.data().value {
             NodeValue::BlockQuote => {
                 self.tight.pop();
@@ -497,9 +603,9 @@ impl Writer<'_> {
                 self.open_block("</table>");
                 self.line_end(node);
             }
-            NodeValue::TableRow(row) => {
+            NodeValue::TableRow(is_header) => {
                 self.open_block("</tr>");
-                if row.header {
+                if *is_header {
                     self.open_block("</thead>");
                     if node.next_sibling().is_some() && !self.drops_line_ends {
                         self.raw("\n");
@@ -510,9 +616,9 @@ impl Writer<'_> {
                 self.column += 1;
                 self.tag(if self.in_header { "</th>" } else { "</td>" });
             }
-            NodeValue::Emph(_) => self.tag("</em>"),
-            NodeValue::Strong(_) => self.tag("</strong>"),
-            NodeValue::Strikethrough(_) => self.tag("</del>"),
+            NodeValue::Emph => self.tag("</em>"),
+            NodeValue::Strong => self.tag("</strong>"),
+            NodeValue::Strikethrough => self.tag("</del>"),
             NodeValue::Link(link) if self.is_plain_address(node, link) => {}
             NodeValue::Link(_) => self.tag("</a>"),
             NodeValue::Image(link) => {
@@ -528,8 +634,32 @@ impl Writer<'_> {
     }
 }
 
+/// How many columns the lists and quotes around a node take from its lines.
+fn inset(node: Node<'_>) -> usize {
+    let parents = node.ancestors().skip(1);
+    parents
+        .map(|parent| match &parent.data().value {
+            NodeValue::Item(item) => item.marker_offset + item.padding,
+            NodeValue::BlockQuote => 2,
+            _ => 0,
+        })
+        .sum()
+}
+
+fn has_open_bracket(text: &str) -> bool {
+    let mut open = 0_usize;
+    for character in text.chars() {
+        match character {
+            '[' => open += 1,
+            ']' => open = open.saturating_sub(1),
+            _ => {}
+        }
+    }
+    open > 0
+}
+
 fn is_header_row(row: Node<'_>) -> bool {
-    matches!(&row.data().value, NodeValue::TableRow(row) if row.header)
+    matches!(row.data().value, NodeValue::TableRow(true))
 }
 
 /// Whether the paragraph is the one a task's mark is in.
@@ -540,12 +670,6 @@ fn follows_task_mark(paragraph: Node<'_>) -> bool {
             .is_some_and(|parent| matches!(parent.data().value, NodeValue::TaskItem(_)))
 }
 
-fn source_lines(text: &str) -> Vec<&str> {
-    text.split('\n')
-        .flat_map(|line| line.strip_suffix('\r').unwrap_or(line).split('\r'))
-        .collect()
-}
-
 fn options() -> Options<'static> {
     let mut options = Options::default();
     options.extension.autolink = true;
@@ -554,7 +678,8 @@ fn options() -> Options<'static> {
     options.extension.table = true;
     options.extension.tasklist = true;
     options.parse.leave_footnote_definitions = true;
-    options.parse.leave_link_reference_definitions = true;
+    // Without it, a host with no dot, such as `localhost`, is no link.
+    options.parse.relaxed_autolinks = true;
     options
 }
 
@@ -562,10 +687,18 @@ fn options() -> Options<'static> {
 #[must_use]
 pub fn markdown_html(text: &str) -> String {
     let arena = Arena::new();
-    let text = &text.replace('\0', "\u{FFFD}");
-    let document = parse_document(&arena, text, &options());
+    let line_end = match text.find(['\n', '\r']) {
+        Some(at) if text[at..].starts_with("\r\n") => "\r\n",
+        Some(at) if text[at..].starts_with('\r') => "\r",
+        _ => "\n",
+    };
+    let text = text
+        .replace('\0', "\u{FFFD}")
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
+    let document = parse_document(&arena, &text, &options());
     let mut writer = Writer {
-        source: source_lines(text),
+        source: text.split('\n').collect(),
         ..Writer::default()
     };
     for edge in document.traverse() {
@@ -575,22 +708,20 @@ pub fn markdown_html(text: &str) -> String {
         }
     }
     // A last line with no end in the text has none in the HTML either.
-    let ends_open = !text.trim_end_matches([' ', '\t']).ends_with(['\n', '\r']);
-    let ends_in_definition = document.last_child().is_some_and(|last| {
-        matches!(
-            last.data().value,
-            NodeValue::LinkReferenceDefinition(_) | NodeValue::FootnoteDefinition(_)
-        )
-    });
+    let ends_open = !text.trim_end_matches([' ', '\t']).ends_with('\n');
+    let ends_in_definition = writer.ends_in_definition(document)
+        || document
+            .last_child()
+            .is_some_and(|last| matches!(last.data().value, NodeValue::FootnoteDefinition(_)));
     if ends_open && !ends_in_definition && writer.after_line_end {
         writer.buffer().pop();
     }
     writer.footnote_section();
     let html = std::mem::take(writer.buffer());
     // The lines end as the text's first one does.
-    match text.find(['\n', '\r']) {
-        Some(at) if text[at..].starts_with("\r\n") => html.replace('\n', "\r\n"),
-        Some(at) if text[at..].starts_with('\r') => html.replace('\n', "\r"),
-        _ => html,
+    if line_end == "\n" {
+        html
+    } else {
+        html.replace('\n', line_end)
     }
 }

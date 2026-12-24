@@ -148,6 +148,7 @@ const origin = chosen('origin-app-test-80', null);
 export const kit = {
   'kit-steps': { call: kitSteps, inputs: KIT_STEPS.map((steps) => [steps]) },
   'kit-records': { call: (text: string | null) => parseKitRecord(text === null ? null : Buffer.from(text)), inputs: RECORDS.map((text) => [text]) },
+  'kit-record-lists': { call: (text: string) => parseKitRecord(Buffer.from(text)) !== null, inputs: [{ pages: [] }, { fragments: [] }, { pages: ['a', 'b'] }, { pages: [1] }, { fragments: [{ selector: 'a', page: 'b' }] }].map((values) => [JSON.stringify(record(values))]) },
   'kit-names': { call: (url: string) => [pageSlug(url), originKitKey(url)], inputs: URLS.map((url) => [url]) },
   'fragment-names': { call: (name: string) => FRAGMENT_NAME.test(name), inputs: ['task-card', 'a', 'a'.repeat(48), 'console', 'com10', 'lpt10', 'a'.repeat(49), '-a', 'a/b', 'a.b', '../x', 'Card', '', 'con', 'nul', 'aux', 'prn', 'com1', 'lpt9', 'a\n'].map((name) => [name]) },
   'kit-ages': {

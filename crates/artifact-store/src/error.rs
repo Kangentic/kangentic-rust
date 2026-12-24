@@ -9,7 +9,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError,
 
 pub use kangentic_diagnostics::artifacts::ArtifactError;
 
-pub type Result<T> = std::result::Result<T, ArtifactError>;
+pub type Result<T, E = ArtifactError> = std::result::Result<T, E>;
 
 /// `new LocalArtifactRefusal(message)`: the app says no, and tells the user or the agent why.
 pub(crate) fn refused<T>(message: impl Into<String>) -> Result<T> {

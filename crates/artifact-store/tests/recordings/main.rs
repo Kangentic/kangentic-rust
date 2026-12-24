@@ -8,6 +8,7 @@ mod host;
 mod kit;
 mod local;
 mod office;
+mod pictures;
 mod pure;
 mod serve;
 mod service;
