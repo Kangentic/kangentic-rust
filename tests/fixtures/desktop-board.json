@@ -1,0 +1,283 @@
+{
+  "version": 6,
+  "columns": [
+    {
+      "id": "e6350e8a-77fa-43a2-815b-6447820adf40",
+      "name": "To Do",
+      "role": "todo",
+      "description": "Holds tasks that have not started. No agent runs here.",
+      "icon": "layers",
+      "color": "#6b7280"
+    },
+    {
+      "id": "3c7e9a52-1f4b-4d8e-9a6c-5b2d0e8f7a14",
+      "name": "Design",
+      "description": "Only for a task the owner asked to have designed, by name. Leave it off every other route: the port copies screens the Electron app already has, and only a person moves a card out of this column, so a card here waits for the owner.",
+      "icon": "brush",
+      "color": "#ec4899",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "opus",
+      "effortOverride": "high",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Design contract",
+            "type": "send_message",
+            "message": "Design phase. This task's design is drawn by its Design agent, not by you. Send it one brief with kangentic_send_session_message with agent: \"design\" and no taskId: what to draw, the open decisions by number, where the real screens are in the code or the app, what to leave alone, and to keep each decision's pick written on the canvas. Then end your turn. Draw nothing yourself, save no canvas, write no feature code and make no commits. The owner reviews the canvas in the task's Artifacts view and sends the Design agent notes there, so do not wait for it or check on it. If the owner asks you for a change to the design, send it to the Design agent the same way. End each turn with the open decisions by number, then the line \"To sign off, type signed off or move the card to Planning.\" The owner signs off by moving this card to Planning, or with a message that starts with the sign-off, such as \"signed off\" or \"the design is approved\". A mode switch, a reply that answers every open item, or a message that only mentions sign-off is not sign-off. When the owner's message signs off, find the canvas with kangentic_artifact_list, read its newest version with kangentic_artifact_read, append its name, its version and the picks it shows to the task description with kangentic_update_task, and end your turn. Send the Design agent nothing on sign-off. The board moves the card. Never move this card yourself. If the owner asks to shelve the design, append the canvas name to the task description with kangentic_update_task, then end your turn with the line \"Design: shelved\", and leave the sign-off line off that turn.",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Shelved",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Design: shelved"
+            },
+            "targetColumn": "To Do"
+          },
+          {
+            "name": "On to Planning",
+            "type": "move_to_column",
+            "condition": {
+              "text": {
+                "from": "user",
+                "patterns": [
+                  "signed off*",
+                  "design approved*",
+                  "design is approved*",
+                  "the design is approved*",
+                  "design is signed off*",
+                  "the design is signed off*",
+                  "all recommendations are signed off*",
+                  "!*not signed off*",
+                  "!*not approved*",
+                  "!*signed off except*"
+                ]
+              }
+            },
+            "maxRuns": 1,
+            "targetColumn": "Planning"
+          }
+        ],
+        "onExit": [
+          {
+            "name": "Signed off",
+            "type": "send_message",
+            "message": "The design is signed off, and this card moved to {{toColumn}}. In Planning, call EnterPlanMode and write the implementation plan against the signed-off canvas. In Executing, build it against the signed-off canvas. Take each board's pick from the list kangentic_artifact_read prints, not from reading the drawing.",
+            "mode": "immediate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "4873bb89-9291-4f05-a2f7-e93f2dcc0c26",
+      "name": "Planning",
+      "description": "Reads the code and writes the implementation plan in plan mode. For work whose approach is not settled: a feature, or a fix that spans several areas.",
+      "icon": "map",
+      "color": "#8b5cf6",
+      "autoSpawn": true,
+      "permissionMode": "plan",
+      "modelOverride": "opus",
+      "effortOverride": "high",
+      "planApproval": "automatic",
+      "planExitTarget": "Executing"
+    },
+    {
+      "id": "dc9f2b38-5882-4182-8f09-923f2a583b08",
+      "name": "Executing",
+      "description": "Writes and commits the change, then applies its own findings. Every task that changes the repository needs it.",
+      "icon": "square-terminal",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "opus",
+      "effortOverride": "high",
+      "automations": {
+        "onTurnEnd": [
+          {
+            "name": "On to Code Review",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Findings: applied"
+            },
+            "maxRuns": 4,
+            "targetColumn": "Code Review"
+          },
+          {
+            "name": "Apply findings",
+            "type": "send_message",
+            "condition": {
+              "text": "!Needs owner*"
+            },
+            "message": "Check your last message for findings, recommendations or follow-up changes you have not applied yet, and apply them here in this task, not as follow-up tasks. Skip anything already filed as a task on the board, and never delete or move one. Where one needs a decision, take your recommended option and name the alternative, but never reverse a decision the owner already made. If there are none, say so. Then list each part of this task's work, and each step of the approved plan when there is one, as built or not built. A check not yet run, a step that belongs to a later column, and a follow-up you declined with a reason are not unbuilt. If any is not built, keep building it now, and if you have to stop first, end on a line that starts \"Still building:\" and names what is left. Once all are built, commit this task's changes locally with /commit. This message is the owner's go-ahead, so do not ask. Leave out unrelated files, such as a rewritten package-lock.json, and never push. Skip the commit if the task has no branch of its own. Only then end with a short summary and the line \"Findings: applied\", with no question or offer after it. If a later turn here finishes the work, commit and end it the same way. The one exception: if you cannot go on until the owner acts (a release, a sign-in, access), end instead on a line that starts \"Needs owner:\" and says what you need. A question you can settle by taking your recommended option is not a wait."
+          }
+        ]
+      }
+    },
+    {
+      "id": "623a36ef-9045-4437-b9c8-f67312dc5437",
+      "name": "Code Review",
+      "description": "Reviews the branch in a session of its own and fixes what it verifies. Every task that changes the repository needs it.",
+      "icon": "code",
+      "color": "#f59e0b",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "opus",
+      "effortOverride": "high",
+      "sessionTarget": "isolated",
+      "sessionSpawnStrategy": "always_spawn_new",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Message",
+            "type": "send_message",
+            "message": "/code-review {{baseBranch}}",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Back for revisions",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Verdict: Blocked"
+            },
+            "maxRuns": 3,
+            "targetColumn": "Executing",
+            "message": "Code Review sent this back. Do the numbered steps above its verdict, commit, then end your turn.\n\n{{agentReply}}"
+          },
+          {
+            "name": "On to Testing",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Verdict: Ready"
+            },
+            "maxRuns": 1,
+            "targetColumn": "Testing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "1da886f1-804b-42ea-960e-2109f776d451",
+      "name": "Testing",
+      "description": "Runs the branch's tests on this computer, fixes what fails and commits locally. Every task that changes the repository needs it.",
+      "icon": "flask-conical",
+      "color": "#06b6d4",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "sonnet",
+      "effortOverride": "high",
+      "maxAgents": 1,
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Message",
+            "type": "send_message",
+            "message": "/test-local",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "On to Merge",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Tests: passed"
+            },
+            "maxRuns": 3,
+            "targetColumn": "Merge"
+          }
+        ]
+      }
+    },
+    {
+      "id": "8adfe5cc-955c-4c4f-83a2-461e2a9d3c14",
+      "name": "Merge",
+      "description": "Lands the tested branch on local main, one task at a time, with no PR and no push. Every task that changes the repository needs it.",
+      "icon": "merge",
+      "color": "#f97316",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "sonnet",
+      "effortOverride": "high",
+      "maxAgents": 1,
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Message",
+            "type": "send_message",
+            "message": "/land-local",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Finish",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Merge: landed"
+            },
+            "maxRuns": 1,
+            "targetColumn": "Done"
+          },
+          {
+            "name": "Back to Testing",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Merge: tests failed"
+            },
+            "maxRuns": 2,
+            "targetColumn": "Testing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "64f9ef9a-c05d-44f8-a846-329a8f15e69f",
+      "name": "Done",
+      "role": "done",
+      "description": "Holds finished tasks. A move here suspends the task's agent.",
+      "icon": "circle-check-big",
+      "color": "#10b981"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "d8761252-7e15-4777-ba74-0c300650dc91",
+      "name": "Upgrade",
+      "description": "Dependency upgrade tasks from /upgrade-deps. Runs Testing on Opus, because /test-local fixes code there when tests fail and an upgrade's fixes are app changes.",
+      "columns": {
+        "1da886f1-804b-42ea-960e-2109f776d451": {
+          "modelOverride": "opus",
+          "effortOverride": "high"
+        }
+      }
+    },
+    {
+      "id": "1d4f760a-5df8-4c68-a6aa-0d4d2e9d1f3f",
+      "name": "Fable",
+      "description": "Runs Design, Planning and Executing on Fable instead of Opus. Every other column keeps its own settings.",
+      "columns": {
+        "4873bb89-9291-4f05-a2f7-e93f2dcc0c26": {
+          "modelOverride": "fable",
+          "effortOverride": "high"
+        },
+        "dc9f2b38-5882-4182-8f09-923f2a583b08": {
+          "modelOverride": "fable",
+          "effortOverride": "high"
+        },
+        "3c7e9a52-1f4b-4d8e-9a6c-5b2d0e8f7a14": {
+          "modelOverride": "fable",
+          "effortOverride": "high"
+        }
+      }
+    }
+  ],
+  "serve": {
+    "command": "npm run demo:serve:fresh -- --port {{port}}",
+    "url": "http://127.0.0.1:{{port}}/demo/?view=board&embed=1&still=1"
+  },
+  "_modifiedBy": "7ef4fd0cb484"
+}
