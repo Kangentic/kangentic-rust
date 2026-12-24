@@ -5,9 +5,7 @@
 use std::sync::LazyLock;
 
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerPoint;
-use kangentic_shared_types::{
-    ArtifactBoardSize, GitFileContentResult, Number, ViewerRect, ViewerVersionRef,
-};
+use kangentic_shared_types::{ArtifactBoardSize, GitFileContentResult, Number, ViewerRect, ViewerVersionRef};
 use serde::{Deserialize, Serialize};
 
 use crate::Shared;
