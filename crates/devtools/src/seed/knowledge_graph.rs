@@ -1,6 +1,7 @@
 //! Made-up conversations around six subjects, for a Knowledge Graph that is there at once.
 
 use kangentic_db_repositories::{SessionRepository, SwimlaneRepository, TaskRepository};
+use kangentic_search_index::types::ChunkInput;
 use kangentic_shared_content::retrieval::embedding_models::resolve_embedding_model;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{DevSeedKnowledgeGraphOptions, DevSeedKnowledgeGraphResult, Number};
@@ -12,8 +13,8 @@ use super::vectors::{
     jitter_unit_vector, pending_chunk_counts,
 };
 use super::{
-    CurrentProject, EndedSession, SeedChunk, SeedDocument, SeedError, Seeds, WriteDocuments, create_task,
-    pick, refused, todo_lane, whole,
+    CurrentProject, EndedSession, SeedDocument, SeedError, Seeds, WriteDocuments, create_task, pick, refused,
+    todo_lane, whole,
 };
 use crate::app_data::AppData;
 use crate::blocking;
@@ -172,17 +173,22 @@ fn write_board(
         };
         sessions.insert(session.input())?;
         let vector = jitter_unit_vector(centroid, CLUSTER_NOISE, &mut random);
+        let count = |count: usize| i64::try_from(count).unwrap_or_default();
         let chunk = |seq| {
             let text = chunk_text(cluster, document, seq, &mut random);
-            SeedChunk {
-                seq,
+            ChunkInput {
+                seq: count(seq),
                 content_hash: hex(&Sha1::digest(&text)),
-                token_estimate: text.len().div_ceil(4),
-                role: pick(&["user", "assistant"], seq).unwrap_or_default(),
+                token_estimate: count(text.len().div_ceil(4)),
+                role: pick(&["user", "assistant"], seq).unwrap_or_default().to_owned(),
                 text,
+                ts_start: None,
+                ts_end: None,
+                turn_uuid_start: None,
+                turn_uuid_end: None,
             }
         };
-        let chunks: Vec<SeedChunk> = (0..plan.chunks_per_document).map(chunk).collect();
+        let chunks: Vec<ChunkInput> = (0..plan.chunks_per_document).map(chunk).collect();
         let embedded = plan.chunks_per_document - pending;
         let vectors = (0..plan.chunks_per_document)
             .map(|seq| (seq < embedded).then(|| jitter_unit_vector(&vector, CHUNK_NOISE, &mut random)))

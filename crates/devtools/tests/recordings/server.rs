@@ -90,6 +90,7 @@ async fn asks_for_unsafe_operations_before_it_reads_a_request() {
         ("cookie-jar-list", "cookie values are credentials"),
         ("cookie-jar-copy", "cookie values are credentials"),
         ("workflow-agent-launch", "it carries the MCP token"),
+        ("artifact-picture", "it reads any project"),
         ("block-main", "it freezes the main process"),
     ] {
         for text in ["{}", "{"] {
@@ -114,6 +115,10 @@ async fn answers_without_a_window_what_needs_none() {
     assert_eq!(refusal(&reply), (400, "invalid-json"));
     let whole = r#"{"projectId":"proj-1","workflowId":"wf-1"}"#;
     let reply = asks("POST /workflow-agent-launch", whole).await;
+    assert_eq!(refusal(&reply), (503, "no-ipc-context"));
+    let reply = asks("POST /artifact-picture", "{").await;
+    assert_eq!(refusal(&reply), (400, "invalid-json"));
+    let reply = asks("POST /artifact-picture", "{}").await;
     assert_eq!(refusal(&reply), (503, "no-ipc-context"));
     assert_eq!(asks("GET /process-metrics", "").await.status, 200);
     let owners = asks("GET /store-state?store=detailOwners", "").await;

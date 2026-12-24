@@ -6,6 +6,7 @@
     reason = "the helpers here run only in tests"
 )]
 
+mod artifact_picture;
 mod cookie_jars;
 mod fakes;
 mod lag;

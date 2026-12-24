@@ -8,7 +8,8 @@
 //! - [`scroll_latency`] times a wheel or a key in a terminal until its answer is on screen.
 //! - [`preview`] finds and stops the previews that run, and makes the projects they open.
 //! - [`seed`] fills a preview with something to look at.
-//! - [`cookie_jars`] and [`workflow_launch`] answer two questions of experiments and recordings.
+//! - [`cookie_jars`], [`workflow_launch`] and [`artifact_picture`] answer questions of experiments and
+//!   recordings.
 //! - [`terminal`] reads how wide an agent draws, and keeps the trace of the terminals on disk.
 //! - [`spawn_tracer`] times every start of a program.
 //!
@@ -18,6 +19,7 @@
 //! answers.
 
 pub mod app_data;
+pub mod artifact_picture;
 pub mod cookie_jars;
 pub mod lag;
 pub mod preview;

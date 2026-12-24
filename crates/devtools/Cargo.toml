@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/devtools/main/artifact-picture-route.ts",
     "src/devtools/main/cdp.ts",
     "src/devtools/main/composed-width-sampler.ts",
     "src/devtools/main/composed-width.ts",
@@ -50,6 +51,9 @@ open = [
     { name = "buildCommandContextForProject", from = "src/main/agent/mcp-project-context.ts" },
     { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     { name = "appendWorkflowAgentCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
+    { name = "servedViewerUrl", from = "src/main/artifacts/local/artifact-actions.ts" },
+    { name = "artifactPicture", from = "src/main/artifacts/local/artifact-still.ts" },
+    { name = "artifactStoreFor", from = "src/main/artifacts/local/local-artifact-service.ts" },
     { name = "enumerateWorktrees", from = "src/main/git/worktree-list.ts" },
     { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
     { name = "detailOwnerRegistry", from = "src/main/ipc/handlers/task-detail-ownership.ts" },
@@ -67,7 +71,6 @@ open = [
     { name = "embedEngine", from = "src/main/retrieval/embedder/embed-engine.ts" },
     { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
     { name = "retrievalService", from = "src/main/retrieval/retrieval-service.ts" },
-    { name = "ChunkInput", from = "src/main/retrieval/types.ts" },
     { name = "StartupMark", from = "src/main/startup-timer.ts" },
     { name = "setStartupTimelineSink", from = "src/main/startup-timer.ts" },
     { name = "buildWorkflowAgentFirstMessage", from = "src/main/workflows/workflow-agent-prompt.ts" },
@@ -80,6 +83,7 @@ workspace = true
 
 [dependencies]
 async-trait = "0.1"
+base64.workspace = true
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http = "1"
@@ -99,6 +103,7 @@ kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-run-guard.workspace = true
+kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

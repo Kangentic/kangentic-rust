@@ -45,6 +45,7 @@ use serde_json::{Map, Value, json};
 use tokio::runtime::Handle;
 use tokio::time::{Instant, sleep, sleep_until};
 
+use crate::artifact_picture::Boards;
 use crate::fakes::{Shots, TestData, Virtual, memory};
 use crate::memory::MemoryFiles;
 
@@ -688,6 +689,7 @@ impl Stage {
         let context = data.as_ref().map(|test| AppContext {
             data: test.data.clone(),
             workflow_start: Arc::new(NoWorkflows),
+            artifacts: Arc::new(Boards::default()),
             commands: Arc::new(Commands {
                 projects: scene.projects.clone().unwrap_or_default(),
             }),

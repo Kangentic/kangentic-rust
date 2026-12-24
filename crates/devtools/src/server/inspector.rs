@@ -15,6 +15,7 @@ use super::logs::Logs;
 use super::page::{self, evaluate};
 use super::terminal::FrameRows;
 use super::{ask, input};
+use crate::artifact_picture::respond_artifact_picture;
 use crate::blocking;
 use crate::cookie_jars::CookieJars;
 use crate::lag::host::LagJournalHost;
@@ -106,6 +107,15 @@ impl Inspector {
                     respond_workflow_agent_launch(&body, app)
                 });
                 return Ok(launch.await?);
+            }
+            "POST /artifact-picture" => {
+                self.require_unsafe("Settings → Developer → Allow Unsafe Operations is off (gates the artifact picture; it reads any project).")?;
+                let body = ask.json()?;
+                let app = self
+                    .app
+                    .context()
+                    .map(|context| (context.data, context.artifacts));
+                return respond_artifact_picture(&body, app).await;
             }
             "POST /quit" => return Ok(Reply::ok(&json!({ "ok": true }))),
             "POST /cpu-profile" => return self.cpu_profile(ask).await,

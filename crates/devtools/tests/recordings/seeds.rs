@@ -382,7 +382,10 @@ async fn seeds_a_graph_of_made_up_conversations() {
             .text
             .starts_with("[DEV SEED] renderer conversation 6, chunk 3. ")
     );
-    assert_eq!((last.chunks[2].role, last.chunks[3].role), ("user", "assistant"));
+    assert_eq!(
+        (&*last.chunks[2].role, &*last.chunks[3].role),
+        ("user", "assistant")
+    );
 }
 
 #[tokio::test]

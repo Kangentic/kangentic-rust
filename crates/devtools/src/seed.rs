@@ -22,6 +22,7 @@ use kangentic_app_config::databases::OpenError;
 use kangentic_db_repositories::{RepositoryError, SessionInput, SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::append_queue::AppendFiles;
 use kangentic_run_guard::RunRefused;
+use kangentic_search_index::types::ChunkInput;
 use kangentic_shared_types::{
     Number, OrUnknown, SessionRecordStatus, Swimlane, SwimlaneRole, Task, TranscriptTurnUsage,
 };
@@ -87,17 +88,6 @@ pub trait SeedApp: Send + Sync {
     fn mcp_url(&self, project_id: &str) -> Option<String>;
 }
 
-/// A piece of a conversation, as the search index keeps it: `ChunkInput`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SeedChunk {
-    pub seq: usize,
-    pub text: String,
-    /// The SHA-1 of the text.
-    pub content_hash: String,
-    pub token_estimate: usize,
-    pub role: &'static str,
-}
-
 /// A conversation to put in the index: `SeedDocument`, whose status is always `ok`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SeedDocument {
@@ -107,7 +97,7 @@ pub struct SeedDocument {
     pub session_id: String,
     pub task_id: String,
     pub meta_json: String,
-    pub chunks: Vec<SeedChunk>,
+    pub chunks: Vec<ChunkInput>,
     /// One for each chunk. A chunk without one waits for the embedding.
     pub vectors: Vec<Option<Vec<f32>>>,
 }

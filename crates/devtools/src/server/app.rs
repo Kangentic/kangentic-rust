@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::app_data::AppData;
+use crate::artifact_picture::ArtifactBoards;
 use crate::reply::Unexpected;
 use crate::scroll_latency::HostDiagnostics;
 use crate::terminal::trace::TerminalTraceEvent;
@@ -136,6 +137,7 @@ pub struct AppContext {
     pub data: AppData,
     pub workflow_start: Arc<dyn WorkflowAgentStart>,
     pub commands: Arc<dyn AppCommands>,
+    pub artifacts: Arc<dyn ArtifactBoards>,
 }
 
 /// The app, as `installDevtools` hands it to the server. It is asked anew for every request.
