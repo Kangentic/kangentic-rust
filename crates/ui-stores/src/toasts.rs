@@ -8,7 +8,8 @@ use serde::{Serialize, Serializer};
 
 use crate::config::Configs;
 use crate::handle::{handle, state};
-use crate::window::{ToastVariant, Window};
+use crate::ids::IdWindow;
+use crate::window::ToastVariant;
 use crate::{Rows, Shared};
 
 /// What a click does.
@@ -288,15 +289,9 @@ impl ToastsState {
     }
 }
 
-/// What the toasts need besides [`Window`].
-pub trait ToastWindow: Window {
-    /// `crypto.randomUUID()`
-    fn new_id(&self) -> String;
-}
-
 handle! {
     /// The toasts, which take how many show and for how long from the settings.
-    Toasts: ToastsState, ToastsField, ToastWindow, (), Configs
+    Toasts: ToastsState, ToastsField, IdWindow, (), Configs
 }
 
 impl Toasts {

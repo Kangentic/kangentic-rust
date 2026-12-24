@@ -2805,6 +2805,7 @@ dependencies = [
  "kangentic-ui-helpers-board",
  "serde",
  "serde_json",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

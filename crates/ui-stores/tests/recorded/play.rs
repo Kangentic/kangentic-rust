@@ -189,6 +189,8 @@ pub fn play(case: &Case) {
                     settles.borrow_mut().push(entry);
                 })),
             }
+        } else if let Some(name) = step["push"].as_str() {
+            stage.act(name, &Arguments(step["with"].as_array().cloned().unwrap()));
         } else if let Some(milliseconds) = step["wait"].as_i64() {
             window.wait(milliseconds);
         } else if let Some(settings) = step.get("settings") {

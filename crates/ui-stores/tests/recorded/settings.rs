@@ -10,8 +10,9 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_stores::accounts::{AccountsWindow, account_name_for, artifact_account_name_for};
 use kangentic_ui_stores::config::{ConfigState, ConfigWindow, OverrideEdit};
+use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::toasts::{
-    Callback, NewToast, ToastAction, ToastActionIcon, ToastPatch, ToastStay, ToastWindow, ToastsState,
+    Callback, NewToast, ToastAction, ToastActionIcon, ToastPatch, ToastStay, ToastsState,
 };
 use kangentic_ui_stores::window::{Answer, Toast, ToastVariant};
 use serde_json::{Value, json};
@@ -309,7 +310,7 @@ impl ConfigWindow for FakeWindow {
     }
 }
 
-impl ToastWindow for FakeWindow {
+impl IdWindow for FakeWindow {
     fn new_id(&self) -> String {
         self.next_id.set(self.next_id.get() + 1);
         format!("id-{}", self.next_id.get())

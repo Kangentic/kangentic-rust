@@ -13,9 +13,22 @@ export const main: { call: (name: string, args: unknown[]) => unknown; note: (..
   note: () => undefined,
 };
 
+type Listener = (...event: unknown[]) => void;
+/** Who listens to each push of the main process. */
+export const listeners = new Map<string, Set<Listener>>();
+function listen(name: string, listener: Listener): () => void {
+  const known = listeners.get(name) ?? new Set();
+  listeners.set(name, known.add(listener));
+  return () => { known.delete(listener); };
+}
+
 const group = (groupName: string) => new Proxy({}, {
-  // Which window this is. The main one, and no call a store makes.
-  get: (_target, method) => (...args: unknown[]) => method === 'getDescriptor' ? null : main.call(`${groupName}.${String(method)}`, args),
+  get: (_target, method) => (...args: unknown[]) => {
+    // Which window this is. The main one, and no call a store makes.
+    if (method === 'getDescriptor') return null;
+    const name = `${groupName}.${String(method)}`;
+    return /^on[A-Z]/.test(String(method)) ? listen(name, args[0] as Listener) : main.call(name, args);
+  },
 });
 const groups = new Map<string, unknown>();
 const electronAPI = new Proxy({}, {

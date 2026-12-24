@@ -1,13 +1,15 @@
 import './record/window';
 import { playOn, startOf, type Part, type Scenario } from './record/stage';
+import { artifactScenarios, artifactStores } from './record/artifacts';
+import { graphScenarios, graphStores } from './record/graph';
 import { pageScenarios, pageStores } from './record/pages';
 import { projectScenarios, projectStores } from './record/projects';
 import { settingsScenarios, settingsStores } from './record/settings';
 import { workflowScenarios, workflowStores } from './record/workflows';
 import { smallScenarios, smallStores } from './record/small-stores';
 
-const parts: Record<string, Part> = { ...smallStores, ...settingsStores, ...projectStores, ...workflowStores, ...pageStores };
-const scenarios: Record<string, Scenario[]> = { ...smallScenarios, ...settingsScenarios, ...projectScenarios, ...workflowScenarios, ...pageScenarios };
+const parts: Record<string, Part> = { ...smallStores, ...settingsStores, ...projectStores, ...workflowStores, ...pageStores, ...artifactStores, ...graphStores };
+const scenarios: Record<string, Scenario[]> = { ...smallScenarios, ...settingsScenarios, ...projectScenarios, ...workflowScenarios, ...pageScenarios, ...artifactScenarios, ...graphScenarios };
 
 export default {
   'start-state': { call: startOf(parts), inputs: [[]] },

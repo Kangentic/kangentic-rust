@@ -5,7 +5,9 @@
     reason = "an action that gives nothing back is one line of a table"
 )]
 
+mod artifacts;
 mod fake_window;
+mod graph;
 mod pages;
 mod play;
 mod project_cache;

@@ -11,7 +11,7 @@
  * store lists the field under `ordered`, and it is written as pairs. In a field under `rows`, an item that
  * is still the same object as before shows as `=<its key>`.
  */
-import { main, settle, timers } from './window';
+import { listeners, main, settle, timers } from './window';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import { DEFAULT_CONFIG } from '../../../../src/shared/types';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
@@ -59,15 +59,18 @@ export type Step =
   | { fail: string; message?: string; nth?: number }
   /** Answers the oldest `config.get` and `config.getGlobal`, with these over the defaults. */
   | { settings: Data; global?: Data }
+  /** The main process sends something by itself. The port is told by a call of the same name. */
+  | { push: string; with: unknown[] }
   | { wait: number };
 
 const settingsOf = (settings: Data): Data => deepMergeConfig(structuredClone(DEFAULT_CONFIG), settings) as unknown as Data;
 
 const dataOf = (state: object): Data => Object.fromEntries(Object.entries(state).filter(([, value]) => typeof value !== 'function'));
 
-/** Plain data with sorted keys. A function shows as text, and a field with no value is left out. */
+/** Plain data with sorted keys. A function shows as text, an error as its message, and a field with no value is left out. */
 export function plain(value: unknown): unknown {
   if (typeof value === 'function') return 'a function';
+  if (value instanceof Error) return value.message;
   if (Array.isArray(value)) return value.map(plain);
   if (value instanceof Map) return new Map([...value].map(([key, member]) => [key, plain(member)]));
   if (value instanceof Set) return [...value].map(plain);
@@ -162,6 +165,8 @@ export function playOn(parts: Record<string, Part>) {
           } catch (error) {
             finish('threw')(error);
           }
+        } else if ('push' in step) {
+          for (const listener of [...listeners.get(step.push) ?? []]) listener(...structuredClone(step.with));
         } else if ('wait' in step) {
           timers.advance(step.wait);
         } else if ('settings' in step) {

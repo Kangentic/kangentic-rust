@@ -15,7 +15,9 @@ sources = [
     "src/renderer/stores/config-store.ts",
     "src/renderer/stores/dictation-store.ts",
     "src/renderer/stores/hmr-store-pin.ts",
+    "src/renderer/stores/knowledge-graph-store.ts",
     "src/renderer/stores/leftover-processes-store.ts",
+    "src/renderer/stores/local-artifacts-store.ts",
     "src/renderer/stores/mobile-store.ts",
     "src/renderer/stores/monitor-rows.ts",
     "src/renderer/stores/monitor-store.ts",
@@ -32,6 +34,7 @@ sources = [
     "src/renderer/stores/workflows-page-store.ts",
 ]
 open = [
+    { name = "ArtifactNotesDraft", from = "src/renderer/components/artifacts/view/artifact-notes-model.ts" },
     { name = "LeftoverStopState", from = "src/renderer/lib/leftover-processes.ts" },
     { name = "asSentence", from = "src/renderer/lib/ipc-error.ts" },
     { name = "describeAccountSwitchResult", from = "src/renderer/lib/account-toasts.ts" },
@@ -58,6 +61,7 @@ kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

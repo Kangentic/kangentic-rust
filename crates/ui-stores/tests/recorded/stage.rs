@@ -10,7 +10,9 @@ use kangentic_ui_stores::announcements::{Announcements, AnnouncementsState};
 use kangentic_ui_stores::backlog::{Backlog, BacklogState};
 use kangentic_ui_stores::config::{ConfigState, Configs};
 use kangentic_ui_stores::dictation::DictationState;
+use kangentic_ui_stores::knowledge_graph::{KnowledgeGraph, KnowledgeGraphState};
 use kangentic_ui_stores::leftover_processes::{LeftoverProcesses, LeftoverProcessesState};
+use kangentic_ui_stores::local_artifacts::{LocalArtifacts, LocalArtifactsState};
 use kangentic_ui_stores::mobile::{Mobile, MobileState};
 use kangentic_ui_stores::monitor::{Monitor, MonitorState};
 use kangentic_ui_stores::pop_out::{PopOutState, PopOuts};
@@ -27,7 +29,7 @@ use serde_json::{Map, Value};
 
 use crate::fake_window::FakeWindow;
 use crate::play::{Arguments, Gave, Shown, fields, read, settings_of};
-use crate::{pages, projects, settings, small_stores, workflows};
+use crate::{artifacts, graph, pages, projects, settings, small_stores, workflows};
 
 /// Lists the stores once: how the stage holds each, and how its changes are written.
 macro_rules! stage {
@@ -129,6 +131,9 @@ stage! {
     dictation "dictation": Store<DictationState>, DictationState, ordered(&[]);
     monitor "monitor": Monitor, MonitorState, Shown { rows: Some(pages::monitor_rows), ..Shown::default() };
     usage_dashboard "usageDashboard": UsageDashboard, UsageDashboardState, ordered(&["cache"]);
+    local_artifacts "localArtifacts": LocalArtifacts, LocalArtifactsState, ordered(&["byKey", "publishing"]);
+    knowledge_graph "knowledgeGraph": KnowledgeGraph, KnowledgeGraphState,
+        Shown { ordered: &["scopeSnapshots"], rows: Some(graph::graph_rows), ..Shown::default() };
 }
 
 /// Puts what a scenario starts with in the fields of a state, by their names in the original.
@@ -166,6 +171,8 @@ impl Stage {
         let stage = Self {
             backlog: Backlog::new(Store::default(), window.clone()),
             dictation: Store::default(),
+            local_artifacts: LocalArtifacts::new(Store::default(), window.clone()),
+            knowledge_graph: KnowledgeGraph::new(Store::default(), window.clone()),
             monitor: Monitor::new(Store::default(), window.clone(), reasons.clone()),
             reasons,
             _usage_settings: usage_dashboard.follow_settings(),
@@ -205,6 +212,8 @@ impl Stage {
             .or_else(|| projects::act(self, name, arguments))
             .or_else(|| workflows::act(self, name, arguments))
             .or_else(|| pages::act(self, name, arguments))
+            .or_else(|| artifacts::act(self, name, arguments))
+            .or_else(|| graph::act(self, name, arguments))
             .unwrap_or_else(|| panic!("no action {name}"))
     }
 }
