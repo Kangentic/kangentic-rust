@@ -8,6 +8,14 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/boards/adapters/github-common/gh-client.ts",
+    "src/main/boards/adapters/github-common/index.ts",
+    "src/main/boards/adapters/github-issues/adapter.ts",
+    "src/main/boards/adapters/github-issues/index.ts",
+    "src/main/boards/adapters/github-issues/url-parser.ts",
+    "src/main/boards/adapters/github-projects/adapter.ts",
+    "src/main/boards/adapters/github-projects/index.ts",
+    "src/main/boards/adapters/github-projects/url-parser.ts",
     "src/main/boards/board-registry.ts",
     "src/main/boards/shared/auth.ts",
     "src/main/boards/shared/comments-section.ts",
@@ -30,6 +38,8 @@ sources = [
     "src/main/boards/sign-in-keep-alive.ts",
 ]
 open = [
+    { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
+    { name = "childProcessEnv", from = "src/main/shared/child-env.ts" },
     { name = "trackFeatureUsed", from = "src/main/analytics/usage.ts" },
     { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
     { name = "ranForBucket", from = "src/main/analytics/handled-report.ts" },

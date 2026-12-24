@@ -7,6 +7,7 @@
 
 pub mod board_registry;
 pub mod error;
+pub mod github;
 mod js;
 pub mod outside;
 pub mod shared;

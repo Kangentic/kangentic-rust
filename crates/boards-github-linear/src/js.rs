@@ -17,6 +17,10 @@ use regex::Regex;
 pub(crate) const SPACE: &str =
     r"[\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
 
+/// JavaScript's `\S`.
+pub(crate) const NOT_SPACE: &str =
+    r"[^\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
+
 pub(crate) const fn is_space(character: char) -> bool {
     matches!(
         character,
@@ -148,6 +152,19 @@ pub(crate) fn parse_date(text: &str, zone: &TimeZone) -> Option<i64> {
 pub(crate) fn to_iso_string(milliseconds: i64) -> Option<String> {
     let moment = Timestamp::from_millisecond(milliseconds).ok()?;
     Some(format!("{moment:.3}"))
+}
+
+/// `encodeURIComponent(text)`
+pub(crate) fn encode_uri_component(text: &str) -> String {
+    let mut encoded = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
 }
 
 /// `decodeURIComponent(text)`. `None` where it throws.
