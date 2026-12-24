@@ -316,6 +316,8 @@ export default {
       [[{ id: 'p', name: 'P', columns: { stays: {} } }], 'gone', 'Gone'],
       [[{ id: 'p', name: 'P', columns: { gone: { autoSpawn: true }, stays: { later: 1, planExitTarget: ' GONE ', autoSpawn: false }, other: { planExitTarget: 'Stays' }, junk: null, text: 'x', list: [] }, later: 1 }, { id: 'q', name: 'Q' }], 'gone', 'Gone'],
       [[{ id: 'p', columns: { a: { planExitTarget: 'gone' } }, name: 'After' }, { id: 'q', name: 'Q', columns: null }], 'x', ' gone '],
+      [[{ id: 'p', name: 'P', columns: [{ later: 1 }, { planExitTarget: 'Gone', autoSpawn: true }] }, { id: 'q', name: 'Q', columns: ['a', 'b'] }], '1', 'Gone'],
+      [[{ id: 'p', name: 'P', columns: 'text' }, { id: 'q', name: 'Q', columns: 5 }, { id: 'r', name: 'R', columns: [{ planExitTarget: 'Gone' }] }], '1', 'Gone'],
     ] as Json[][]) as unknown as [BoardProfile[], string, string][],
   },
 

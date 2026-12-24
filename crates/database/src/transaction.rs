@@ -7,6 +7,7 @@
 //! Three things can be told of a transaction. Each is set once for the whole process, as in the original,
 //! because the repositories open their transactions themselves.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
@@ -86,7 +87,8 @@ pub fn set_transaction_timer(timer: Option<TransactionTimer>) {
 /// Run `body` in a transaction that holds the write lock from its start. Inside another transaction
 /// it is a savepoint, so only its own writes are undone when it fails.
 ///
-/// An error from `body`, a failed commit and a panic all undo the writes.
+/// An error from `body`, a failed commit and a panic all undo the writes. A watcher that panics after the commit
+/// changes nothing for the caller.
 ///
 /// # Errors
 /// What `body` returned, or why `SQLite` could not begin or commit.
@@ -97,6 +99,9 @@ pub fn write_transaction<T, E>(
 where
     E: From<rusqlite::Error>,
 {
+    // Asked before the body runs, which may change the watchers. The hook alone counts as it is after the commit.
+    let timer = watcher(|watchers| &watchers.timer);
+    let is_measured = timer.is_some() || watcher(|watchers| &watchers.write_hold).is_some();
     let asked_at = Instant::now();
     let mut locked_at = None;
     let result = run(connection, |connection| {
@@ -108,7 +113,7 @@ where
     let locked_at = locked_at.unwrap_or(ended_at);
     let held = ended_at.duration_since(locked_at);
 
-    if let Some(timer) = watcher(|watchers| &watchers.timer) {
+    if let Some(timer) = timer {
         let waited = locked_at.duration_since(asked_at);
         if waited >= SHORTEST_WAIT_TOLD {
             timer(TransactionSpan::LockWait, waited);
@@ -117,11 +122,11 @@ where
     }
     // An inner transaction is a part of the outer one, which is told once.
     if result.is_ok() && connection.is_autocommit() {
-        if let Some(observer) = watcher(|watchers| &watchers.write_hold) {
-            observer(connection, held);
+        if is_measured && let Some(observer) = watcher(|watchers| &watchers.write_hold) {
+            let _ = catch_unwind(AssertUnwindSafe(|| observer(connection, held)));
         }
         if let Some(hook) = watcher(|watchers| &watchers.after_commit) {
-            hook(connection);
+            let _ = catch_unwind(AssertUnwindSafe(|| hook(connection)));
         }
     }
     result

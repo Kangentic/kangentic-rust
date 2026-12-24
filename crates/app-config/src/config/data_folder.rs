@@ -241,8 +241,13 @@ mod tests {
             Err(io::ErrorKind::NotFound.into())
         }
 
-        fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {
-            Err(io::ErrorKind::NotFound.into())
+        fn write(&self, path: &Path, _: &[u8]) -> Result<(), DiskError> {
+            Err(DiskError {
+                syscall: Syscall::Open,
+                path: path.to_path_buf(),
+                target: None,
+                source: io::ErrorKind::NotFound.into(),
+            })
         }
 
         fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {

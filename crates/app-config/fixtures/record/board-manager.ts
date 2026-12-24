@@ -288,6 +288,9 @@ const lists: Step[][] = [
   [['file', 'team', text({ version: 7, prompts: [] })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
   [['file', 'team', text({ version: 'x' })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
 
+  // The prompts are saved with their keys as they come, and so is a starter that was removed.
+  ...(['team', 'local'] as const).map((name): Step[] => [['call', 'setPrompts', [{ id: 'one', name: 'One', icon: 'star', message: 'Hi' }, { id: 'starter', removed: true }, { message: 'Hi', later: 1, name: 'Two', id: 'two' }], name], ['call', 'read']]),
+
   // Applied, edited in the app, and written back.
   ...both(['file', 'team', small], ['call', 'applyConfig'], ['call', 'writeBackForProject'], ['sql', edit], ['call', 'writeBackForProject'], ['call', 'writeBackForProject'], ['call', 'exportFromDb']),
   [['call', 'writeBackForProject']],
@@ -361,6 +364,8 @@ const lists: Step[][] = [
     ['changed', 'local'],
     ['wait', 600],
   ],
+  // The app's own write of the user's file is no change to apply.
+  [['attach'], ['file', 'team', small], ['file', 'local', local({}, { id: 'build', maxAgents: 3 })], ['call', 'applyConfigOnOpen'], ['sql', "UPDATE swimlanes SET max_agents = 4 WHERE id = 'build'"], ['call', 'exportFromDb'], ['changed', 'local'], ['wait', 1100], ['changed', 'local']],
   // With no team's file there is nothing to write back to.
   [['attach'], ['file', 'local', local({}, { id: 'build', maxAgents: 3 })], ['changed', 'local'], ['wait', 600]],
   // For a second after a write, a change of the team's file counts as that write.
@@ -456,11 +461,12 @@ const hostLists: Step[][] = [
 ];
 
 // Another program holds a file.
-const busyLists: Step[][] = (['EBUSY', 'EACCES'] as const).flatMap((code) => (['team', 'local'] as const).flatMap((name): Step[][] => {
+const busyLists: Step[][] = (['EBUSY', 'EACCES', 'EPERM'] as const).flatMap((code) => (['team', 'local'] as const).flatMap((name): Step[][] => {
   const start: Step[] = [['file', 'team', small], ['file', 'local', local({}, { id: 'build', maxAgents: 3 })], ['call', 'applyConfig'], ['sql', edit], ['busy', name, code]];
   return [
     [...start, saveAny, ['wait', 600], ['busy', name, null], ['wait', 600]],
     [...start, saveAny, ['wait', 2100], ['busy', name, null], ['wait', 600]],
+    [...start, saveAny, ['wait', 200], saveAny, ['wait', 1400], ['busy', name, null], ['wait', 1100]],
     [...start, ['call', 'removeLocalColumn', 'build'], ['wait', 600], ['busy', name, null], ['wait', 600]],
     [...start, ['call', 'applyConfig'], ['call', 'setStopScript', 'x'], ['call', 'read']],
     [['attach'], ...start, ['changed', name], save, ['wait', 2100]],

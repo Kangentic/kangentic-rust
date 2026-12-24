@@ -77,9 +77,11 @@ function run(steps: Step[]): Json {
       const { warnings, applied } = applyBoardConfigToDb(PROJECT, structuredClone(values[0]) as BoardConfig, { resetFields: new Map(resets.map(([id, keys]) => [id, new Set(keys)])) });
       answer = [applied, warnings];
     } catch (error) {
-      // The recorder's SQLite refuses a missing value in words of its own.
-      if (!(error instanceof Error) || !error.message.includes('cannot be bound')) throw error;
-      answer = 'failed';
+      if (!(error instanceof Error)) throw error;
+      // The recorder's SQLite refuses a missing value, a boolean or an object in words of its own.
+      if (error.message.includes('cannot be bound')) answer = 'failed';
+      else if (error.name === 'SqliteError') answer = ['failed', error.message];
+      else throw error;
     }
     recorded.push([answer, changes(before, snapshot(db))]);
   }
@@ -139,6 +141,7 @@ const small = board({ ...bare, description: 'Builds things', automations: { onEn
 const lists: Step[][] = [
   // A board of its own, and one written by hand with no ids.
   [['split', null, null], ['split', { version: 9, columns: 'text', shortcuts: 'text', serve: { command: 'a', url: 'b' } }, { columns: [] }]],
+  ...[{ length: 1, later: 1 }, { length: '2' }, { length: 0 }, { later: 1 }, 'text', ''].map((profiles): Step[] => [['split', { version: 1, columns: [], profiles }, null]]),
   [['apply', file([{ name: 'To Do', role: 'todo' }, { name: 'Mine', autoCommand: '/go', color: '' }, { name: 'Done', role: 'done' }])], ['split', null, null]],
   [['apply', { version: 1 }], ['apply', file([{ name: 'A' }, { name: 'A' }])]],
 
@@ -205,6 +208,31 @@ const lists: Step[][] = [
   ],
   ...[{ type: 'webhook', config: {} }, { name: 'X', config: {} }, { name: 'X', type: 'webhook' }].map((action): Step[] => [['apply', file([toDo, { ...bare, name: 'Not kept' }, done], { actions: [action] })]]),
 
+  // A null, an id that is nothing, and numbers.
+  [
+    ['apply', file([toDo, bare, done], { actions: [{ id: 'x', name: 'X', type: 'webhook', config: {} }, { id: '', name: 'Nothing', type: 'webhook', config: {} }, { id: null, name: 'Null', type: 'webhook', config: {} }] })],
+    ['apply', file([toDo, bare, done], { actions: [{ id: 'x', name: 5, type: 1.5 }, { id: 7, name: 'Seven', type: 'webhook', config: 1 }] })],
+    ['apply', file([toDo, bare, done], { actions: [{ id: 'x', name: null }] })],
+    ['apply', file([toDo, bare, done], { actions: [{ id: 'x', type: null }] })],
+    ['apply', file([toDo, bare, done], { actions: [{ id: 'x', name: true }] })],
+    ['apply', file([toDo, bare, done], { actions: [{ name: null, type: 'webhook', config: {} }] })],
+    ['apply', file([toDo, bare, done], { actions: [{ name: 'N', type: null, config: {} }] })],
+  ],
+  [['apply', file([toDo, bare, done], { actions: [{ id: '', name: 'A', type: 'webhook', config: {} }, { id: '', name: 'B', type: 'webhook', config: {} }] })]],
+
+  // A column's texts that are none.
+  [
+    ['apply', board({ ...bare, description: 5, color: 1.5, icon: 1e21, permissionMode: 7, agentOverride: 0.1, modelOverride: -3, effortOverride: 12, sessionTarget: 1, sessionSpawnStrategy: 2 }, { id: 5, name: 'Five' })],
+    ['apply', board({ ...bare, description: 0, color: 0, icon: 0 }, review)],
+    ['apply', board({ ...bare, color: false }, review)],
+    ['apply', board({ ...bare, modelOverride: { a: 1 } }, review)],
+    ['apply', board({ id: 5, name: 'Five' })],
+    ['apply', board({ id: 5, name: 'Five' })],
+  ],
+  [['apply', board({ ...bare, color: 0, icon: false, description: 0 }, { ...review, color: false, icon: 0, description: '' })]],
+  [['apply', board({ ...bare, description: true })], ['apply', board({ ...bare, id: true })], ['apply', board({ ...bare, icon: { a: 1 } })]],
+  [['apply', file([{ ...toDo, permissionMode: 5, agentOverride: true, sessionTarget: { a: 1 } }, { ...done, modelOverride: false }])]],
+
   // Where a plan's exit goes.
   [
     ['apply', board({ ...bare, planExitTarget: 'Review' }, review)],
@@ -240,6 +268,14 @@ const lists: Step[][] = [
 
   // A team file whose columns have no id, or one id twice.
   [['apply', small], ['split', file([{ name: 'Build', description: 'by name', icon: 'x' }, { id: 'review', name: 'First' }, { id: 'review', name: 'Second', color: 'x' }]), local({ id: 'build', icon: 'mine' }, { id: 'review', name: 'Review', color: 'y' })]],
+  // Fields of the wrong type stay in the file, and a field that was cleared in the app does not.
+  [
+    ['apply', board(bare)],
+    ['sql', "INSERT INTO column_automations (id, swimlane_id, name, type, trigger, position, enabled, config_json, created_at, updated_at) VALUES ('r', 'build', 'Say', 'send_message', 'enter', 0, 1, '{\"message\":5,\"mode\":\"deferred\"}', 't', 't'), ('w', 'build', 'Tell', 'webhook', 'enter', 1, 1, '{\"url\":7,\"method\":\"POST\",\"headers\":\"text\",\"body\":5}', 't', 't')"],
+    ['split', board({ ...bare, automations: { onEnter: [say({ message: 5, mode: 'deferred' }), { name: 'Tell', type: 'webhook', url: 7, method: 'POST', headers: 'text', body: 5 }] } }), null],
+    ['sql', "UPDATE column_automations SET config_json = '{}'"],
+    ['split', board({ ...bare, automations: { onEnter: [say(), { name: 'Tell', type: 'webhook', url: 'x', body: 'gone' }] } }), null],
+  ],
   // Rows of the file that this build does not know, and the rows around them.
   [
     ['apply', board({ ...bare, automations: { onEnter: [say({ name: 'One' }), say({ name: 'Two' }), say({ name: 'Three' })] } })],

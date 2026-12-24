@@ -720,10 +720,19 @@ fn read_config(entry: &Values, automation_type: AutomationType) -> AutomationCon
 }
 
 /// A field of the wrong type is left out, where the original keeps it as it is. The database's reader leaves
-/// it out too.
+/// it out too. A write of the file keeps it there.
 fn config_from(members: Values) -> AutomationConfig {
-    let read = |members: Values| serde_json::from_value::<AutomationConfig>(Value::Object(members));
-    let fits =
-        |(name, value): &(String, Value)| read(Values::from_iter([(name.clone(), value.clone())])).is_ok();
-    read(members.into_iter().filter(fits).collect()).unwrap_or_default()
+    let fitting = members
+        .into_iter()
+        .filter(|(name, value)| fits_config(name, value));
+    read_members(fitting.collect()).unwrap_or_default()
+}
+
+fn read_members(members: Values) -> Option<AutomationConfig> {
+    serde_json::from_value(Value::Object(members)).ok()
+}
+
+/// Whether a field of a row can hold this value.
+pub(super) fn fits_config(name: &str, value: &Value) -> bool {
+    read_members(Values::from_iter([(name.to_owned(), value.clone())])).is_some()
 }

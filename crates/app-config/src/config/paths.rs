@@ -52,9 +52,9 @@ impl LaunchEnvironment {
 
 /// A folder and what decided it, read together so the two cannot disagree.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolvedFolder {
-    pub folder: PathBuf,
-    pub origin: DataFolderOrigin,
+struct ResolvedFolder {
+    folder: PathBuf,
+    origin: DataFolderOrigin,
 }
 
 /// The value of `--data-dir`. A bare one takes no value that looks like another option.

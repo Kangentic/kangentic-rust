@@ -17,7 +17,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::automations::is_understood_row_key;
+use super::automations::{fits_config, is_understood_row_key};
 use super::file::MODIFIED_BY;
 use super::format::{FIRST_MESSAGE_KEY, file_format_version_for, trigger_keys};
 use super::json::{is_nothing, is_truthy, list, object, objects, text};
@@ -266,6 +266,10 @@ impl BoardLanes {
         if let Some(max_runs) = automation.max_runs {
             set("maxRuns", json_of(&max_runs));
         }
+        let existing_row = existing_group.iter().filter_map(Value::as_object).find(|row| {
+            text(row.get("name")) == Some(&automation.name)
+                && text(row.get("type")) == Some(automation.r#type.as_str())
+        });
         let automation_type = automation.r#type.known();
         let config = json_of(&automation.config);
         let fields = automation_type.map_or(&[] as &[_], |known| automation_manifest(known).fields);
@@ -277,14 +281,16 @@ impl BoardLanes {
                 Value::Object(members) => members.is_empty(),
                 Value::Bool(_) | Value::Number(_) => false,
             };
-            if let Some(value) = config.get(field.key).filter(|value| !is_empty(value)) {
+            // The database has no field of the wrong type, so the file's own is kept, or the write would lose it.
+            let misfit = || {
+                let value = existing_row?.get(field.key)?;
+                (!fits_config(field.key, value)).then_some(value)
+            };
+            let value = config.get(field.key).or_else(misfit);
+            if let Some(value) = value.filter(|value| !is_empty(value)) {
                 set(field.key, value.clone());
             }
         }
-        let existing_row = existing_group.iter().filter_map(Value::as_object).find(|row| {
-            text(row.get("name")) == Some(&automation.name)
-                && text(row.get("type")) == Some(automation.r#type.as_str())
-        });
         for (key, value) in existing_row.into_iter().flat_map(in_property_order) {
             if !is_understood_row_key(automation_type, key) && !row.contains_key(key) {
                 row.insert(key.clone(), value.clone());
@@ -408,10 +414,16 @@ pub(super) fn assemble_board_config(
     if let Some(prompts) = filled_list("prompts") {
         config.insert("prompts".to_owned(), prompts.clone().into());
     }
-    // A text has a length too, so the original keeps one here.
+    // The original asks for a length, which a text has too, and so can an object that somebody wrote by hand.
     let profiles = of("profiles").filter(|profiles| match profiles {
         Value::Array(profiles) => !profiles.is_empty(),
         Value::String(profiles) => !profiles.is_empty(),
+        Value::Object(profiles) => match profiles.get("length") {
+            Some(Value::Number(length)) => length.as_f64().is_some_and(|length| length > 0.0),
+            // JavaScript compares a text as the number in it.
+            Some(Value::String(length)) => length.trim().parse::<f64>().is_ok_and(|length| length > 0.0),
+            _ => false,
+        },
         _ => false,
     });
     let branch_and_script =

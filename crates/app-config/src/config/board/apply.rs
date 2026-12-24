@@ -1,7 +1,7 @@
 //! Makes a project's columns what the board's files say (`apply-config.ts`).
 //!
-//! A text or a number of the wrong type reads as if its key were not there. The original stores what the
-//! database makes of it, or fails on it.
+//! A value of the wrong type goes to the database as it is in the original. A number becomes the text the
+//! database makes of it, and anything else fails the whole apply.
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,7 +21,7 @@ use kangentic_shared_types::{
     ActionCreateInput, ActionUpdateInput, AutoCommandMode, Number, OrUnknown, PermissionMode, PlanApproval,
     SessionSpawnStrategy, SessionTarget, Swimlane, SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput,
 };
-use rusqlite::Connection;
+use rusqlite::{Connection, ffi};
 use serde_json::{Value, json};
 
 use super::automations::{
@@ -256,6 +256,7 @@ impl Apply<'_> {
     fn write_columns(&mut self, existing: &[Swimlane]) -> Result<(), RepositoryError> {
         for (index, column) in self.columns.iter().enumerate() {
             let id = text(column.get("id"));
+            let column = &self.stored_texts(column, existing)?;
             let lane = existing
                 .iter()
                 .find(|lane| id.is_some_and(|id| !id.is_empty() && id == lane.id));
@@ -274,7 +275,7 @@ impl Apply<'_> {
                 }
                 None => {
                     let placement = SwimlanePlacement {
-                        id: id.map(str::to_owned),
+                        id: text(column.get("id")).map(str::to_owned),
                         is_ghost: Some(false),
                         role: fields.role(),
                         position: Some(position),
@@ -284,6 +285,39 @@ impl Apply<'_> {
             }
         }
         Ok(())
+    }
+
+    /// The column with each of its texts as the database stores it.
+    fn stored_texts(&self, column: &Values, existing: &[Swimlane]) -> Result<Values, RepositoryError> {
+        let is_custom = !column.contains_key("role");
+        let is_new = !existing
+            .iter()
+            .any(|lane| column.get("id").and_then(Value::as_str) == Some(&lane.id));
+        let mut stored = column.clone();
+        for (key, value) in &mut stored {
+            let is_written = match key.as_str() {
+                "id" => is_new,
+                "description" | "color" | "icon" => true,
+                // To Do and Done have none of these, whatever the file says.
+                "permissionMode"
+                | "agentOverride"
+                | "modelOverride"
+                | "effortOverride"
+                | "sessionTarget"
+                | "sessionSpawnStrategy" => is_custom,
+                _ => false,
+            };
+            if !is_written {
+                continue;
+            }
+            // A new column takes its default for a color or an icon that is nothing to JavaScript.
+            *value = if is_new && matches!(key.as_str(), "color" | "icon") && !is_truthy(Some(value)) {
+                if value.is_null() { Value::Null } else { "".into() }
+            } else {
+                stored_text(self.context.connection, value)?.into()
+            };
+        }
+        Ok(stored)
     }
 
     fn is_reset(&self, column_id: &str, key: &str) -> bool {
@@ -352,38 +386,52 @@ impl Apply<'_> {
 
     fn write_actions(&self, file_actions: &[&Values]) -> Result<(), RepositoryError> {
         let existing = self.actions.list()?;
-        let id_of = |action: &Values| {
-            text(action.get("id"))
-                .filter(|id| !id.is_empty())
-                .map(str::to_owned)
+        // None is a key that is not there, and `Some(None)` a null.
+        let stored = |action: &Values, key: &str| {
+            let value = action.get(key);
+            value
+                .map(|value| stored_text(self.context.connection, value))
+                .transpose()
         };
         for action in file_actions {
-            let id = id_of(action);
-            let name = text(action.get("name")).map(str::to_owned);
-            let kind = text(action.get("type")).map(OrUnknown::from_text);
             let config_json = action.get("config").map(stringify);
-            if let Some(id) = id
-                .as_ref()
-                .filter(|id| existing.iter().any(|existing| existing.id == **id))
-            {
+            let known = existing
+                .iter()
+                .find(|existing| text(action.get("id")) == Some(&existing.id) && !existing.id.is_empty());
+            let id = if known.is_none() {
+                stored(action, "id")?.flatten()
+            } else {
+                None
+            };
+            let (name, kind) = (stored(action, "name")?, stored(action, "type")?);
+            if let Some(known) = known {
+                let given = |value: Option<Option<String>>, column| {
+                    value
+                        .map(|value| value.ok_or_else(|| missing(column)))
+                        .transpose()
+                };
                 self.actions.update(&ActionUpdateInput {
-                    id: id.clone(),
-                    name,
-                    r#type: kind,
+                    id: known.id.clone(),
+                    name: given(name, "name")?,
+                    r#type: given(kind, "type")?.map(|kind| OrUnknown::from_text(&kind)),
                     config_json,
                 })?;
                 continue;
             }
             let input = ActionCreateInput {
-                name: name.ok_or_else(|| missing("name"))?,
-                r#type: kind.ok_or_else(|| missing("type"))?,
+                name: name.flatten().ok_or_else(|| missing("name"))?,
+                r#type: OrUnknown::from_text(&kind.flatten().ok_or_else(|| missing("type"))?),
                 config_json: config_json.ok_or_else(|| missing("config_json"))?,
             };
             self.actions.create(&input, id.as_deref())?;
         }
-        let ids: Vec<String> = file_actions.iter().filter_map(|action| id_of(action)).collect();
+        let ids: Vec<&Value> = file_actions
+            .iter()
+            .filter_map(|action| action.get("id"))
+            .filter(|id| is_truthy(Some(id)))
+            .collect();
         for action in existing {
-            if !ids.is_empty() && !ids.contains(&action.id) {
+            if !ids.is_empty() && !ids.iter().any(|id| id.as_str() == Some(&action.id)) {
                 self.actions.delete(&action.id)?;
             }
         }
@@ -466,9 +514,27 @@ impl Apply<'_> {
     }
 }
 
-/// `SQLite`'s own words for the row that the original tries to write.
+/// `SQLite`'s own error for the row that the original tries to write.
 fn missing(column: &str) -> RepositoryError {
-    RepositoryError::Failed(format!("NOT NULL constraint failed: actions.{column}"))
+    let code = ffi::Error::new(ffi::SQLITE_CONSTRAINT_NOTNULL);
+    let message = format!("NOT NULL constraint failed: actions.{column}");
+    rusqlite::Error::SqliteFailure(code, Some(message)).into()
+}
+
+/// What a column of texts holds after the original bound this value to it. None is a null.
+fn stored_text(connection: &Connection, value: &Value) -> Result<Option<String>, RepositoryError> {
+    match value {
+        Value::Null => Ok(None),
+        Value::String(text) => Ok(Some(text.clone())),
+        // Every number is a double there, so 5 is stored as `5.0`. The database has a way of its own to write one.
+        Value::Number(number) => {
+            let sql = "SELECT CAST(CAST(? AS REAL) AS TEXT)";
+            Ok(connection.query_row(sql, [number.as_f64()], |row| row.get(0))?)
+        }
+        _ => Err(RepositoryError::Failed(
+            "SQLite3 can only bind numbers, strings, bigints, buffers, and null".to_owned(),
+        )),
+    }
 }
 
 /// The column with this name. The last one, if there are two.

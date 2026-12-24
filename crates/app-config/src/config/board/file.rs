@@ -79,26 +79,30 @@ pub(crate) fn content_matches(existing: &str, config: &Values) -> bool {
 /// Writes the file whole, by way of a second one, and answers the hash of its text.
 pub(crate) fn write_board_file(disk: &dyn Disk, file: &Path, value: &Values) -> Result<String, DiskError> {
     let content = serialize_board_json(value);
+    replace_file(disk, file, &content)?;
+    Ok(hash_text(&content))
+}
+
+/// Writes any JSON the way the board's files are written, so that a reader never meets half of it
+/// (`atomicWriteJson`).
+///
+/// # Errors
+/// When the disk refuses. The file is as it was then.
+pub fn atomic_write_json(disk: &dyn Disk, file: &Path, value: &Value) -> Result<(), DiskError> {
+    replace_file(disk, file, &(stringify_pretty(value) + "\n"))
+}
+
+fn replace_file(disk: &dyn Disk, file: &Path, content: &str) -> Result<(), DiskError> {
     let mut beside = file.as_os_str().to_owned();
     beside.push(format!(".tmp.{}", std::process::id()));
     let beside = PathBuf::from(beside);
-    if let Err(source) = disk.write(&beside, content.as_bytes()) {
-        return Err(DiskError {
-            syscall: Syscall::Open,
-            path: beside,
-            target: None,
-            source,
-        });
-    }
-    if let Err(source) = disk.rename(&beside, file) {
-        return Err(DiskError {
-            syscall: Syscall::Rename,
-            path: beside,
-            target: Some(file.to_path_buf()),
-            source,
-        });
-    }
-    Ok(hash_text(&content))
+    disk.write(&beside, content.as_bytes())?;
+    disk.rename(&beside, file).map_err(|source| DiskError {
+        syscall: Syscall::Rename,
+        path: beside,
+        target: Some(file.to_path_buf()),
+        source,
+    })
 }
 
 /// This computer's mark on the files it saves. It names neither the computer nor the user.

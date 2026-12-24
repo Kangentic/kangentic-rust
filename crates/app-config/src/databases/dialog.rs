@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use kangentic_db_repositories::FailureLog;
 use kangentic_i18n::t;
 
-use super::{Databases, OpenError, SoftDatabase, describe_failure};
+use super::{Databases, SoftDatabase, describe_failure};
 use crate::config::{DataFolderFailure, DataFolderState, data_folder_failure_of};
 
 const RETRY_BUTTON: usize = 0;
@@ -120,30 +120,38 @@ impl<Windows: DialogWindows> GlobalDatabaseDialog<Windows> {
         }
     }
 
+    /// Opens the database on a thread that may wait for the disk. `again` closes it first.
+    async fn open(&self, again: bool) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let databases = Arc::clone(&self.databases);
+        let open = move || {
+            if again {
+                databases.reset_global();
+            }
+            databases.global().map(drop)
+        };
+        Ok(tokio::task::spawn_blocking(open).await??)
+    }
+
     /// Open the global database before the app starts anything that needs it, and ask until it opens or the user
     /// quits.
     ///
     /// # Errors
-    /// The last failure, when the user chose to quit. The start must not go on then.
-    pub async fn ensure_readable(&self) -> Result<(), OpenError> {
+    /// The last failure, when the user chose to quit, or why the dialog could not be shown. The start must not go
+    /// on then.
+    pub async fn ensure_readable(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let mut is_retry = false;
         loop {
-            let error = match self.databases.global() {
-                Ok(_) => return Ok(()),
-                Err(error) => error,
+            let Err(error) = self.open(is_retry).await else {
+                return Ok(());
             };
             tracing::error!("[db] Global database is unreadable at startup: {error}");
             if self.suppressed {
                 return Err(error);
             }
-            match self.asks_to_retry(self.message(&error), None).await {
-                Ok(true) => self.databases.reset_global(),
-                Ok(false) => return Err(error),
-                Err(dialog_error) => {
-                    // The original's start fails on it too, with the dialog's error in place of this one.
-                    tracing::error!("[db] Failed to show the unreadable-database dialog: {dialog_error}");
-                    return Err(error);
-                }
+            if !self.asks_to_retry(self.message(&*error), None).await? {
+                return Err(error);
             }
+            is_retry = true;
         }
     }
 
@@ -191,8 +199,7 @@ impl<Windows: DialogWindows> GlobalDatabaseDialog<Windows> {
             windows.quit();
             return Ok(());
         }
-        self.databases.reset_global();
-        if let Err(error) = self.databases.global() {
+        if let Err(error) = self.open(true).await {
             tracing::error!("[db] Retry failed; the global database is still unreadable. {error}");
             return Ok(());
         }

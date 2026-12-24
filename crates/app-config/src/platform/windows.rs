@@ -37,7 +37,8 @@ impl Request {
         };
         // SAFETY: the context and its text, which ends in a zero, outlive the call. Windows copies the text.
         let handle = unsafe { PowerCreateRequest(&raw const context) }
-            .map_err(|_| NativeCallError("PowerCreateRequest failed"))?;
+            // The original hands the bad handle on, so its report names the call that refuses it.
+            .map_err(|_| NativeCallError("PowerSetRequest failed"))?;
         // SAFETY: the call made this handle for us, and nothing else has it.
         let handle = unsafe { OwnedHandle::from_raw_handle(handle.0) };
         Ok(Self { handle, kind })

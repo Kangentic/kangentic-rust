@@ -2404,6 +2404,8 @@ version = "0.74.0"
 dependencies = [
  "indexmap",
  "junction",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-i18n",

@@ -1,8 +1,8 @@
 //! The disk, and its errors in the words and codes Node gives them, which the app shows and reports.
 
 use std::fmt;
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -27,8 +27,8 @@ pub trait Disk: Send + Sync {
     /// Writes over the file as it stands, without a second file.
     ///
     /// # Errors
-    /// When the disk refuses.
-    fn write(&self, path: &Path, content: &[u8]) -> io::Result<()>;
+    /// When the disk refuses. It says whether the file could not be opened, or not be filled.
+    fn write(&self, path: &Path, content: &[u8]) -> Result<(), DiskError>;
 
     /// Puts a file in the place of another.
     ///
@@ -64,8 +64,12 @@ impl Disk for LocalDisk {
 
     fn create_folder(&self, path: &Path) -> io::Result<()> {
         fs::create_dir_all(path).map_err(|error| {
-            // Windows calls a file on the way "not found". Node looks, and says what it is.
-            if error.kind() == io::ErrorKind::NotFound && path.ancestors().any(Path::is_file) {
+            // Windows calls a file on the way "not found" or "already exists". Node looks, and says what it is.
+            let is_unclear = matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::AlreadyExists
+            );
+            if is_unclear && path.ancestors().skip(1).any(Path::is_file) {
                 return io::ErrorKind::NotADirectory.into();
             }
             error
@@ -73,11 +77,19 @@ impl Disk for LocalDisk {
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        fs::read(path)
+        fs::read(path).map_err(|error| or_a_folder(error, path))
     }
 
-    fn write(&self, path: &Path, content: &[u8]) -> io::Result<()> {
-        fs::write(path, content)
+    fn write(&self, path: &Path, content: &[u8]) -> Result<(), DiskError> {
+        let failed = |syscall, source| DiskError {
+            syscall,
+            path: path.to_path_buf(),
+            target: None,
+            source,
+        };
+        let mut file = File::create(path).map_err(|error| failed(Syscall::Open, or_a_folder(error, path)))?;
+        file.write_all(content)
+            .map_err(|error| failed(Syscall::Write, error))
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -91,6 +103,14 @@ impl Disk for LocalDisk {
             size: metadata.len(),
         })
     }
+}
+
+/// Windows refuses a folder in a file's place like one it may not touch. Node looks, and says what it is.
+fn or_a_folder(error: io::Error, path: &Path) -> io::Error {
+    if error.kind() == io::ErrorKind::PermissionDenied && path.is_dir() {
+        return io::ErrorKind::IsADirectory.into();
+    }
+    error
 }
 
 /// What was asked of the disk, by the name Node gives it.
@@ -147,6 +167,13 @@ impl fmt::Display for DiskError {
     }
 }
 
+/// Keeps the kind, for callers that know only the standard library's error.
+impl From<DiskError> for io::Error {
+    fn from(error: DiskError) -> Self {
+        Self::new(error.source.kind(), error)
+    }
+}
+
 /// The name Node gives a system error.
 #[must_use]
 pub fn errno_name(error: &io::Error) -> &'static str {
@@ -184,9 +211,16 @@ fn windows_errno(code: i32) -> &'static str {
     }
 }
 
-/// The numbers Linux and macOS share. The others go by their kind.
+/// The numbers Linux and macOS share, and those of each that no kind of error names. The others go by their kind.
 fn unix_errno(code: i32) -> Option<&'static str> {
+    let (try_again, too_many_links) = if cfg!(target_os = "macos") {
+        (35, 62)
+    } else {
+        (11, 40)
+    };
     Some(match code {
+        _ if code == try_again => "EAGAIN",
+        _ if code == too_many_links => "ELOOP",
         1 => "EPERM",
         2 => "ENOENT",
         5 => "EIO",
@@ -201,7 +235,9 @@ fn unix_errno(code: i32) -> Option<&'static str> {
         20 => "ENOTDIR",
         21 => "EISDIR",
         22 => "EINVAL",
+        23 => "ENFILE",
         24 => "EMFILE",
+        26 => "ETXTBSY",
         28 => "ENOSPC",
         30 => "EROFS",
         _ => return None,
@@ -232,6 +268,7 @@ fn kind_errno(kind: io::ErrorKind) -> &'static str {
 fn errno_text(code: &str) -> &'static str {
     match code {
         "EACCES" => "permission denied",
+        "EAGAIN" => "resource temporarily unavailable",
         "EBADF" => "bad file descriptor",
         "EBUSY" => "resource busy or locked",
         "EEXIST" => "file already exists",
@@ -241,6 +278,7 @@ fn errno_text(code: &str) -> &'static str {
         "ELOOP" => "too many symbolic links encountered",
         "EMFILE" => "too many open files",
         "ENAMETOOLONG" => "name too long",
+        "ENFILE" => "file table overflow",
         "ENODEV" => "no such device",
         "ENOENT" => "no such file or directory",
         "ENOMEM" => "not enough memory",
@@ -252,6 +290,7 @@ fn errno_text(code: &str) -> &'static str {
         "EPERM" => "operation not permitted",
         "EROFS" => "read-only file system",
         "ETIMEDOUT" => "connection timed out",
+        "ETXTBSY" => "text file is busy",
         "EXDEV" => "cross-device link not permitted",
         _ => "unknown error",
     }
@@ -306,5 +345,40 @@ mod tests {
         ] {
             assert_eq!(windows_errno(code), name, "{code}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_codes_no_kind_names_are_told_apart() {
+        let (try_again, too_many_links) = if cfg!(target_os = "macos") {
+            (35, 62)
+        } else {
+            (11, 40)
+        };
+        for (code, name) in [
+            (try_again, "EAGAIN"),
+            (too_many_links, "ELOOP"),
+            (23, "ENFILE"),
+            (26, "ETXTBSY"),
+        ] {
+            assert_eq!(errno_name(&io::Error::from_raw_os_error(code)), name);
+        }
+    }
+
+    /// The codes Node 24 gives on Windows and on Linux alike.
+    #[test]
+    fn what_is_in_the_way_is_named_as_node_does() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("file");
+        fs::write(&file, "").unwrap();
+        let code = |path: &Path| errno_name(&LocalDisk.create_folder(path).unwrap_err());
+        assert_eq!(code(&file), "EEXIST");
+        assert_eq!(code(&file.join("a")), "ENOTDIR");
+        assert_eq!(code(&file.join("a").join("b")), "ENOTDIR");
+
+        let read = LocalDisk.read(folder.path()).unwrap_err();
+        assert_eq!(errno_name(&read), "EISDIR");
+        let write = LocalDisk.write(folder.path(), b"").unwrap_err();
+        assert_eq!((write.syscall, write.code()), (Syscall::Open, "EISDIR"));
     }
 }

@@ -485,10 +485,8 @@ async fn a_folder_that_cannot_be_made_is_named_in_its_own_words() {
     let folder = screen.app.databases.paths().config_dir().to_path_buf();
     fs::remove_dir_all(&folder).unwrap();
     fs::write(&folder, "in the way").unwrap();
-    assert!(matches!(
-        screen.dialog.ensure_readable().await,
-        Err(OpenError::Folder(_))
-    ));
+    let error = screen.dialog.ensure_readable().await.unwrap_err();
+    assert!(matches!(error.downcast_ref(), Some(OpenError::Folder(_))));
     let (_, message) = screen.shown().remove(0);
     assert_eq!(message.message, "Kangentic can't create its data folder");
     let detail: Vec<&str> = message.detail.lines().collect();
@@ -560,7 +558,8 @@ async fn a_dialog_that_cannot_be_shown_is_reported() {
     screen.notify(Some("main")).await;
     assert_eq!(*screen.reports.0.lock().unwrap(), ["db dialog_show no display"]);
     assert!(screen.asked().is_empty());
-    assert!(screen.dialog.ensure_readable().await.is_err());
+    let error = screen.dialog.ensure_readable().await.unwrap_err();
+    assert_eq!(error.to_string(), "no display");
 }
 
 #[tokio::test]

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use kangentic_i18n::Text;
 use kangentic_shared_domain::js::trim;
-use kangentic_shared_types::{BoardPromptEntry, ShortcutConfig};
+use kangentic_shared_types::ShortcutConfig;
 use serde_json::{Value, json};
 
 use super::apply::unreadable_automations_reason;
@@ -213,7 +213,7 @@ impl Turn<'_> {
 
     pub(super) fn set_prompts(
         &mut self,
-        prompts: &[BoardPromptEntry],
+        prompts: Vec<Values>,
         file: BoardFile,
         project: &Path,
     ) -> Result<(), BoardFileError> {
@@ -223,16 +223,18 @@ impl Turn<'_> {
         }
         self.check_writable(project, file, &format!("setPrompts({})", file.word()))?;
         let mut config = self.existing_for_write(project, file)?;
-        if prompts.is_empty() && file == BoardFile::Local {
+        let is_empty = prompts.is_empty();
+        if is_empty && file == BoardFile::Local {
             // An empty list of the user's own still counts over the team's.
             config.insert("prompts".to_owned(), json!([]));
         } else {
-            set_list(&mut config, "prompts", prompts.iter().map(json_of).collect());
+            let prompts = prompts.into_iter().map(Value::Object).collect();
+            set_list(&mut config, "prompts", prompts);
         }
         if file == BoardFile::Team {
             let version = config.get("version").filter(|version| version.is_number());
             let version = version.and_then(Value::as_f64).unwrap_or(0.0);
-            if !prompts.is_empty() && version < f64::from(FORMAT_WITH_PROMPTS) {
+            if !is_empty && version < f64::from(FORMAT_WITH_PROMPTS) {
                 config.insert("version".to_owned(), FORMAT_WITH_PROMPTS.into());
             }
             self.sign(&mut config);
@@ -291,11 +293,7 @@ impl Turn<'_> {
             }
         }
         match stored {
-            Ok(None) => None,
-            Ok(Some(reason)) => {
-                tracing::warn!("[BOARD_CONFIG] Write-back skipped: {reason}");
-                Some(reason)
-            }
+            Ok(reason) => reason,
             Err(error) => {
                 tracing::warn!("[BOARD_CONFIG] Write-back failed: {error}");
                 self.report(caught_error(&*error), "write_back");
@@ -356,12 +354,15 @@ impl Turn<'_> {
         // A file that cannot be applied would lose what a hand can still repair.
         let checked = team.as_ref().filter(|team| carries_columns(team));
         if let Some(problem) = checked.and_then(|team| validate_board_config(team, Text::english)) {
+            tracing::warn!("[BOARD_CONFIG] Write-back skipped: {TEAM_FILE} was left as it is. {problem}");
             return Ok(Some(problem));
         }
         if let Some(effective) = self.effective(project)
             && self.holds_unreadable_automations(project_id, &effective)
         {
-            return Ok(Some(unreadable_automations_reason().english()));
+            let reason = unreadable_automations_reason().english();
+            tracing::warn!("[BOARD_CONFIG] Write-back skipped: {reason}");
+            return Ok(Some(reason));
         }
         let local = self.load_local(project);
         let applied = self.state.applied_local.get(project_id);

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use indexmap::IndexMap;
+pub use kangentic_analytics_push::analytics::handled_report::ReportLevel;
 use kangentic_database::{DatabaseError, OpenFailure, sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
@@ -29,12 +30,6 @@ pub trait ErrorReports: Send + Sync {
 
     /// A report that is built already: `reportHandledError`.
     fn send(&self, report: HandledReport);
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReportLevel {
-    Error,
-    Warning,
 }
 
 /// The arguments of `reportHandledError`.

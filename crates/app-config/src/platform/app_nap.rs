@@ -12,10 +12,12 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
+pub use kangentic_agent_common::utility_process::restart_policy::ProcessAppNapState;
+pub use kangentic_analytics_push::analytics::run_state::AppNapActivityState;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, error_name_of};
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_types::ActivityState;
-use parking_lot::Mutex;
+use parking_lot::{Mutex, MutexGuard};
 use serde::{Deserialize, Serialize};
 use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
@@ -48,39 +50,6 @@ pub trait AppNapToken: Send {
     /// # Errors
     /// When the system does not end it.
     fn end(self: Box<Self>) -> Result<(), NativeCallError>;
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AppNapActivityState {
-    Held,
-    None,
-    /// This system has no App Nap.
-    Unsupported,
-    Failed,
-}
-
-/// The state of another process, as the app last heard it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ProcessAppNapState {
-    Held,
-    None,
-    Unsupported,
-    Failed,
-    /// It has said nothing yet, which must not read as `none`.
-    Unreported,
-}
-
-impl From<AppNapActivityState> for ProcessAppNapState {
-    fn from(state: AppNapActivityState) -> Self {
-        match state {
-            AppNapActivityState::Held => Self::Held,
-            AppNapActivityState::None => Self::None,
-            AppNapActivityState::Unsupported => Self::Unsupported,
-            AppNapActivityState::Failed => Self::Failed,
-        }
-    }
 }
 
 /// Where a failure happened, which is the report's `stage`.
@@ -198,13 +167,12 @@ impl AppNapActivity {
                 error_name: None,
             };
         };
-        let mut held = self.held.lock();
+        let held = self.held.lock();
         if let Some(name) = &held.failed {
             return AppNapCheckResult::failed(name);
         }
         if let Err(error) = calls.begin().and_then(AppNapToken::end) {
-            let name = self.fail(&mut held, error, AppNapFailureStage::Check);
-            self.tell_state(&mut held);
+            let name = self.fail(held, error, AppNapFailureStage::Check);
             return AppNapCheckResult::failed(&name);
         }
         AppNapCheckResult {
@@ -236,12 +204,20 @@ impl AppNapActivity {
         }
     }
 
-    /// The class of the error.
-    fn fail(&self, held: &mut HeldActivity, error: NativeCallError, stage: AppNapFailureStage) -> String {
+    /// Ends the activity's use, and answers the class of the error.
+    fn fail(
+        &self,
+        mut held: MutexGuard<'_, HeldActivity>,
+        error: NativeCallError,
+        stage: AppNapFailureStage,
+    ) -> String {
         let error = error.caught();
         let name = error_name_of(&error).to_owned();
         held.failed = Some(name.clone());
+        // A report is tagged with the state of the activity, so it asks for it while it is made.
+        drop(held);
         (self.reporter)(&error, stage);
+        self.tell_state(&mut self.held.lock());
         name
     }
 }
@@ -256,7 +232,8 @@ impl AppNapSwitch for AppNapActivity {
         match calls.begin() {
             Ok(token) => held.token = Some(token),
             Err(error) => {
-                self.fail(&mut held, error, AppNapFailureStage::Begin);
+                self.fail(held, error, AppNapFailureStage::Begin);
+                return;
             }
         }
         self.tell_state(&mut held);
@@ -269,7 +246,8 @@ impl AppNapSwitch for AppNapActivity {
             return;
         }
         if let Some(Err(error)) = held.token.take().map(AppNapToken::end) {
-            self.fail(&mut held, error, AppNapFailureStage::End);
+            self.fail(held, error, AppNapFailureStage::End);
+            return;
         }
         self.tell_state(&mut held);
     }

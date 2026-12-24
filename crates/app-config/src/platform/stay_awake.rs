@@ -5,7 +5,7 @@
 //! a power request that also holds on a laptop with Modern Standby, and falls back to Chromium's when that fails.
 
 use std::collections::HashSet;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::is_shell_pane_session;
@@ -353,8 +353,13 @@ pub fn attach_stay_awake(
 }
 
 /// The one holder of a run of the app (`startStayAwakeOnce`), which the setting reaches.
+///
+/// It stays locked while the holder is built, so a change of the setting that comes then is not lost.
 #[derive(Default)]
-pub struct StayAwake(OnceLock<(Arc<StayAwakeHolder>, Box<dyn Send + Sync>)>);
+pub struct StayAwake(Mutex<Option<StartedHolder>>);
+
+/// The holder, and what feeds it the sessions.
+type StartedHolder = (Arc<StayAwakeHolder>, Box<dyn Send + Sync>);
 
 impl StayAwake {
     /// Builds the holder the first time. A second start, after the window was closed and opened again, builds
@@ -364,7 +369,8 @@ impl StayAwake {
         sessions: &Arc<dyn SessionEvents>,
         build: impl FnOnce() -> StayAwakeHolder,
     ) -> Arc<StayAwakeHolder> {
-        let (holder, _listening) = self.0.get_or_init(|| {
+        let mut started = self.0.lock();
+        let (holder, _listening) = started.get_or_insert_with(|| {
             let holder = Arc::new(build());
             let listening = attach_stay_awake(Arc::clone(&holder), sessions);
             (holder, listening)
@@ -374,7 +380,7 @@ impl StayAwake {
 
     /// `applyStayAwakeSetting`. Nothing before the start, which reads the setting itself.
     pub fn apply_setting(&self, is_enabled: bool) {
-        if let Some((holder, _)) = self.0.get() {
+        if let Some((holder, _)) = &*self.0.lock() {
             holder.set_enabled(is_enabled);
         }
     }

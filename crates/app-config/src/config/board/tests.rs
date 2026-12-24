@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use kangentic_database::{Stamps, project_in_memory};
+use kangentic_db_repositories::RepositoryError;
 use kangentic_i18n::Text;
 use kangentic_port_fixtures::load;
 use rusqlite::Connection;
@@ -164,6 +165,17 @@ pub(crate) fn changes(before: &Tables, after: &Tables) -> Value {
     changed.into()
 }
 
+/// Whether an action of the file leaves out what a new one needs.
+fn misses_a_key(config: Option<&Values>) -> bool {
+    let actions = config.and_then(|config| config.get("actions")?.as_array());
+    actions.into_iter().flatten().any(|action| {
+        action["id"].is_null()
+            && ["name", "type", "config"]
+                .iter()
+                .any(|key| action.get(key).is_none())
+    })
+}
+
 #[test]
 fn leaves_the_same_board_and_the_same_files() {
     for case in load(CRATE, "board-database") {
@@ -204,6 +216,10 @@ fn leaves_the_same_board_and_the_same_files() {
                         .unwrap_or_default();
                     let answer = match apply_board_config(&context, values(1).unwrap().clone(), &resets) {
                         Ok(applied) => json!([applied.is_applied, applied.warnings]),
+                        // The recording's SQLite takes no missing key, where the real one makes it a null.
+                        Err(error @ RepositoryError::Sqlite(_)) if !misses_a_key(values(1)) => {
+                            json!(["failed", error.to_string()])
+                        }
                         Err(_) => json!("failed"),
                     };
                     answers.push(json!([answer, changes(&before, &tables(&connection))]));

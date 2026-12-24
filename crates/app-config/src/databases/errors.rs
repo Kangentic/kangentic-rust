@@ -70,7 +70,8 @@ impl From<OpenError> for RepositoryError {
             OpenError::Open(failure) => Self::Open(failure),
             // The failure stays inside, so the dialog can still say that it is the folder.
             OpenError::Folder(error) => Self::File(io::Error::new(error.error.source.kind(), error)),
-            OpenError::Initialize(error) => Self::Failed(error.to_string()),
+            // Inside as well, so a report still has its class and its code.
+            OpenError::Initialize(error) => Self::File(io::Error::other(error)),
         }
     }
 }

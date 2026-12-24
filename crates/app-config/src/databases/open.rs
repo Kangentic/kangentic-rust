@@ -236,9 +236,12 @@ impl Databases {
             ProjectAccess::Guest => attach_project(self.paths.guard(), project_id, pages),
         };
         let connection = opened.map_err(|failure| failed(&turn, failure.into()))?;
-        if let Some(initializer) = initializer {
-            // A refused connection is closed here, or a retry would meet its lock on Windows.
-            initializer(&connection).map_err(|error| failed(&turn, OpenError::Initialize(error)))?;
+        if let Some(initializer) = initializer
+            && let Err(error) = initializer(&connection)
+        {
+            // A refused connection is closed before anyone hears of it, or a retry would meet its lock on Windows.
+            drop(connection);
+            return Err(failed(&turn, OpenError::Initialize(error)));
         }
         let shared = share(connection);
         turn.borrow_mut()
@@ -274,6 +277,8 @@ impl Databases {
     /// # Errors
     /// When the file is there and does not open.
     pub fn existing_project(&self, project_id: &str) -> Result<Option<DatabaseConnection>, OpenError> {
+        // Until the file is open, or a removal could take it away in between, and opening would make it again.
+        let _turn = self.hold();
         if let Some(connection) = self.open_project(project_id) {
             return Ok(Some(connection));
         }
@@ -296,6 +301,7 @@ impl Databases {
         project_id: &str,
         read: impl FnOnce(&Connection) -> Result<T, E>,
     ) -> Result<Option<T>, E> {
+        let _turn = self.hold();
         let Some(file) = self.project_file(project_id) else {
             return Ok(None);
         };

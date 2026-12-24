@@ -30,8 +30,8 @@ export default {
   'errno-text': {
     call: (code: string) => systemErrors.get(code),
     inputs: [
-      'EACCES', 'EBADF', 'EBUSY', 'EEXIST', 'EINVAL', 'EIO', 'EISDIR', 'ELOOP', 'EMFILE', 'ENAMETOOLONG', 'ENODEV', 'ENOENT', 'ENOMEM', 'ENOSPC',
-      'ENOTDIR', 'ENOTEMPTY', 'ENOTSUP', 'ENXIO', 'EPERM', 'EROFS', 'ETIMEDOUT', 'EXDEV', 'UNKNOWN',
+      'EACCES', 'EAGAIN', 'EBADF', 'EBUSY', 'EEXIST', 'EINVAL', 'EIO', 'EISDIR', 'ELOOP', 'EMFILE', 'ENAMETOOLONG', 'ENFILE', 'ENODEV', 'ENOENT', 'ENOMEM', 'ENOSPC',
+      'ENOTDIR', 'ENOTEMPTY', 'ENOTSUP', 'ENXIO', 'EPERM', 'EROFS', 'ETIMEDOUT', 'ETXTBSY', 'EXDEV', 'UNKNOWN',
     ].map((code) => [code]),
   },
 };

@@ -45,15 +45,28 @@ pub(crate) fn prune_deleted_column(
     PrunedReferences::default()
 }
 
+/// `Object.entries` as an object again: a list and a text, which only a hand edit leaves, go by their places.
+fn entries(value: Option<Value>) -> Values {
+    let by_place = |(place, value)| (usize::to_string(&place), value);
+    match value {
+        Some(Value::Object(members)) => members,
+        Some(Value::Array(items)) => items.into_iter().enumerate().map(by_place).collect(),
+        Some(Value::String(text)) => {
+            // By UTF-16 units. Half of an emoji is U+FFFD here, because JSON in Rust cannot hold one.
+            let units = text.encode_utf16();
+            let unit = |unit| Value::from(String::from_utf16_lossy(&[unit]));
+            units.map(unit).enumerate().map(by_place).collect()
+        }
+        _ => Values::new(),
+    }
+}
+
 fn prune(profiles: &mut [Values], column_id: &str, column_name: &str) -> PrunedReferences {
     let normalized = |name: &str| trim(name).to_lowercase();
     let deleted = normalized(column_name);
     let mut pruned = PrunedReferences::default();
     for profile in profiles {
-        let mut columns = match profile.get_mut("columns") {
-            Some(Value::Object(columns)) => std::mem::take(columns),
-            _ => Values::new(),
-        };
+        let mut columns = entries(profile.get_mut("columns").map(Value::take));
         if columns.shift_remove(column_id).is_some() {
             pruned.removed_entries += 1;
         }

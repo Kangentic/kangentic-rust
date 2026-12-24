@@ -21,7 +21,7 @@ mod warnings;
 
 pub use automations::UniqueName;
 pub use check::validate_board_config;
-pub use file::{BoardFileError, board_fingerprint};
+pub use file::{BoardFileError, atomic_write_json, board_fingerprint};
 pub use format::{
     CURRENT_VERSION, LOCAL_FILE, TEAM_FILE, file_format_version_for, is_newer_file_format,
     newer_format_reason, read_serve_config,

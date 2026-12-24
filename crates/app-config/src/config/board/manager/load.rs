@@ -271,6 +271,7 @@ impl Turn<'_> {
         })
     }
 
+    /// None also for a value that is no text and names no branch. The original hands that on as it is.
     pub(super) fn default_base_branch(&mut self, project: &Path) -> Option<String> {
         let config = self.effective(project)?;
         text(config.get("defaultBaseBranch")).map(str::to_owned)

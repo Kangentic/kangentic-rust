@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::config::LaunchEnvironment;
-use crate::disk::LocalDisk;
+use crate::disk::{DiskError, LocalDisk, Syscall};
 use crate::fakes::Reports;
 use crate::outside::Later;
 use kangentic_port_fixtures::{Case, load};
@@ -35,7 +35,7 @@ impl Disk for CountedDisk {
         self.reads.lock().unwrap().push(path.to_path_buf());
         LocalDisk.read(path)
     }
-    fn write(&self, path: &Path, content: &[u8]) -> io::Result<()> {
+    fn write(&self, path: &Path, content: &[u8]) -> Result<(), DiskError> {
         LocalDisk.write(path, content)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -269,10 +269,12 @@ impl App {
     async fn close_read(&self) {
         self.reads.holds.store(false, Ordering::Relaxed);
         self.reads.open.send_replace(None);
-        // One thread runs everything here, and nothing after the read waits for another one.
-        for _ in 0..20 {
-            tokio::task::yield_now().await;
-        }
+        self.until(|| {
+            let turn = self.settings.inner.turn.lock();
+            let state = turn.borrow();
+            state.queued.is_empty() && state.projects.values().all(|known| !known.is_checking)
+        })
+        .await;
     }
 
     fn read_count(&self) -> usize {

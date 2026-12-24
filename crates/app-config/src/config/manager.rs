@@ -20,7 +20,7 @@ use tokio::sync::watch;
 use super::board::is_truthy;
 use super::values::{self, Values, pick_overridable_subset, platform_defaults};
 use super::{AppPaths, WriteFailureNotices};
-use crate::disk::{Disk, DiskError, FileStamp, Syscall};
+use crate::disk::{Disk, FileStamp};
 use crate::outside::{OpenReads, ReportTags, SafeWrite, SyncWorkTimer};
 
 /// Settings that a save replaces whole, so that an entry can be taken out of them.
@@ -112,7 +112,7 @@ struct ProjectSettings {
     project: PathBuf,
     values: Option<Values>,
     /// The text `values` came from. None after a save.
-    raw: Option<Vec<u8>>,
+    raw: Option<Arc<[u8]>>,
     stamp: Option<FileStamp>,
     /// A save that is not on disk yet.
     is_unwritten: bool,
@@ -207,11 +207,14 @@ impl ConfigManager {
         let folder = config_folder(project);
         self.inner.outside.runtime.spawn(async move {
             read.await;
-            let turn = inner.turn.lock();
-            turn.borrow_mut().queued.shift_remove(&key);
-            // A project that was removed meanwhile must not get its folder back.
-            let written = inner.outside.disk.exists(&folder) && inner.write_unwritten(&turn, &key);
-            let _ = sender.send(Some(written));
+            let write = move |inner: &Inner| {
+                let turn = inner.turn.lock();
+                turn.borrow_mut().queued.shift_remove(&key);
+                // A project that was removed meanwhile must not get its folder back.
+                let written = inner.outside.disk.exists(&folder) && inner.write_unwritten(&turn, &key);
+                let _ = sender.send(Some(written));
+            };
+            inner.blocking(write).await;
         });
         true
     }
@@ -219,15 +222,21 @@ impl ConfigManager {
     /// Whether the last save of a project's settings is on disk, once a waiting one is done.
     pub async fn project_overrides_written(&self, project: &Path) -> bool {
         let key = self.inner.key(project);
-        let waiting = self.inner.turn.lock().borrow().queued.get(&key).cloned();
-        if let Some(mut waiting) = waiting
+        let queued = {
+            let key = key.clone();
+            move |inner: &Inner| inner.turn.lock().borrow().queued.get(&key).cloned()
+        };
+        if let Some(mut waiting) = self.inner.blocking(queued).await.flatten()
             && let Ok(answer) = waiting.wait_for(Option::is_some).await
         {
             return answer.unwrap_or(false);
         }
-        let turn = self.inner.turn.lock();
-        let state = turn.borrow();
-        !state.projects.get(&key).is_some_and(|known| known.is_unwritten)
+        let is_unwritten = move |inner: &Inner| {
+            let turn = inner.turn.lock();
+            let state = turn.borrow();
+            state.projects.get(&key).is_some_and(|known| known.is_unwritten)
+        };
+        self.inner.blocking(is_unwritten).await == Some(false)
     }
 
     /// Writes every save that is not on disk, when the app quits. One that a read holds up is written over the
@@ -286,6 +295,17 @@ fn config_file(project: &Path) -> PathBuf {
 }
 
 impl Inner {
+    /// Runs what waits for the turn or for the disk away from the threads that run everything else. None when
+    /// the app is on its way out.
+    async fn blocking<T: Send + 'static>(
+        self: &Arc<Self>,
+        work: impl FnOnce(&Inner) -> T + Send + 'static,
+    ) -> Option<T> {
+        let inner = Arc::clone(self);
+        let running = self.outside.runtime.spawn_blocking(move || work(&inner));
+        running.await.ok()
+    }
+
     fn key(&self, project: &Path) -> PathBuf {
         project_key(project, self.outside.platform)
     }
@@ -374,7 +394,7 @@ impl Inner {
             return None;
         };
         let settings = parse_project_settings(&raw).flatten();
-        self.remember(turn, project, settings.clone(), Some(raw), stamp, false);
+        self.remember(turn, project, settings.clone(), Some(raw.into()), stamp, false);
         settings
     }
 
@@ -383,7 +403,7 @@ impl Inner {
         turn: &Turn<'_>,
         project: &Path,
         values: Option<Values>,
-        raw: Option<Vec<u8>>,
+        raw: Option<Arc<[u8]>>,
         stamp: Option<FileStamp>,
         is_unwritten: bool,
     ) {
@@ -438,13 +458,7 @@ impl Inner {
                     now.is_unwritten = false;
                 }
             }
-            Err(source) => {
-                let error = DiskError {
-                    syscall: Syscall::Open,
-                    path: file,
-                    target: None,
-                    source,
-                };
+            Err(error) => {
                 self.outside
                     .notices
                     .failed(&error, PROJECT_SOURCE, ReportTags::new());
@@ -469,10 +483,12 @@ impl Inner {
             let (project, stamp, entry) = (known.project, known.stamp, known.entry);
             self.outside.runtime.spawn(async move {
                 inner.check(&project, &key, stamp, entry).await;
-                let turn = inner.turn.lock();
-                if let Some(entry) = current(&mut turn.borrow_mut(), &key, entry) {
-                    entry.is_checking = false;
-                }
+                let done = move |inner: &Inner| {
+                    if let Some(entry) = current(&mut inner.turn.lock().borrow_mut(), &key, entry) {
+                        entry.is_checking = false;
+                    }
+                };
+                inner.blocking(done).await;
             });
         }
         known.values
@@ -480,24 +496,40 @@ impl Inner {
 
     /// Looks whether the file changed, and reads it again when it did.
     async fn check(self: &Arc<Self>, project: &Path, key: &Path, last_stamp: Option<FileStamp>, entry: u64) {
-        let is_current = |turn: &Turn<'_>| current(&mut turn.borrow_mut(), key, entry).is_some();
         let file = config_file(project);
-        let stamped = {
-            let (inner, project, file) = (Arc::clone(self), project.to_path_buf(), file.clone());
-            let look = move || inner.may_open(&project).then(|| inner.outside.disk.stamp(&file));
-            self.outside.runtime.spawn_blocking(look).await
+        let look = {
+            let (project, key, file) = (project.to_path_buf(), key.to_path_buf(), file.clone());
+            move |inner: &Inner| {
+                let stamped = inner
+                    .may_open(&project)
+                    .then(|| inner.outside.disk.stamp(&file))?;
+                let is_same = stamped.as_ref().is_ok_and(|stamp| last_stamp == Some(*stamp));
+                (!is_same && inner.is_current(&inner.turn.lock(), &key, entry)).then_some(stamped)
+            }
         };
-        let Ok(Some(stamped)) = stamped else { return };
+        let Some(stamped) = self.blocking(look).await.flatten() else {
+            return;
+        };
         let read = match stamped {
-            Ok(stamp) if last_stamp == Some(stamp) || !is_current(&self.turn.lock()) => return,
             Ok(stamp) => {
                 let raw = self.outside.open_reads.read_tracked(&file).await;
                 raw.map(|raw| (raw, stamp))
             }
             Err(error) => Err(error),
         };
+        let (project, key) = (project.to_path_buf(), key.to_path_buf());
+        self.blocking(move |inner| inner.take_read(&project, &key, entry, read))
+            .await;
+    }
+
+    fn is_current(&self, turn: &Turn<'_>, key: &Path, entry: u64) -> bool {
+        current(&mut turn.borrow_mut(), key, entry).is_some()
+    }
+
+    /// Takes over what a check read, unless a save or another read came first.
+    fn take_read(&self, project: &Path, key: &Path, entry: u64, read: io::Result<(Vec<u8>, FileStamp)>) {
         let turn = self.turn.lock();
-        if !is_current(&turn) {
+        if !self.is_current(&turn, key, entry) {
             return;
         }
         match read {
@@ -506,14 +538,14 @@ impl Inner {
                     .borrow()
                     .projects
                     .get(key)
-                    .is_some_and(|known| known.raw.as_ref() == Some(&raw));
+                    .is_some_and(|known| known.raw.as_deref() == Some(&*raw));
                 if is_same {
                     if let Some(known) = current(&mut turn.borrow_mut(), key, entry) {
                         known.stamp = Some(stamp);
                     }
                 } else if let Some(settings) = parse_project_settings(&raw) {
                     // A text that is no JSON is one somebody is still typing. The last good settings stay.
-                    self.remember(&turn, project, settings, Some(raw), Some(stamp), false);
+                    self.remember(&turn, project, settings, Some(raw.into()), Some(stamp), false);
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {

@@ -19,7 +19,7 @@ use crate::config::board::host::{HostTeamFile, HostTeamRead, HostTeamWrite};
 use crate::config::board::tests::{CountedStamps, changes, tables, unique_name};
 use crate::config::{AppPaths, LaunchEnvironment};
 use crate::databases::{ProjectAccess, SoftDatabase};
-use crate::disk::{FileStamp, LocalDisk};
+use crate::disk::{DiskError, FileStamp, LocalDisk, Syscall};
 use crate::fakes::{Quitting, Reports};
 use crate::outside::{HandledReport, caught_error};
 
@@ -62,7 +62,7 @@ impl ErrorReports for Events {
 /// The real disk, on which another program can hold a file, and which can be full.
 #[derive(Default)]
 struct BusyDisk {
-    busy: Mutex<HashMap<String, io::ErrorKind>>,
+    busy: Mutex<HashMap<String, fn() -> io::Error>>,
     is_full: AtomicBool,
 }
 
@@ -79,13 +79,18 @@ impl Disk for BusyDisk {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         let name = path.file_name().unwrap().to_string_lossy();
         match self.busy.lock().get(&*name) {
-            Some(kind) => Err((*kind).into()),
+            Some(error) => Err(error()),
             None => LocalDisk.read(path),
         }
     }
-    fn write(&self, path: &Path, content: &[u8]) -> io::Result<()> {
+    fn write(&self, path: &Path, content: &[u8]) -> Result<(), DiskError> {
         if self.is_full.load(Ordering::Relaxed) {
-            return Err(io::ErrorKind::StorageFull.into());
+            return Err(DiskError {
+                syscall: Syscall::Write,
+                path: path.to_path_buf(),
+                target: None,
+                source: io::ErrorKind::StorageFull.into(),
+            });
         }
         LocalDisk.write(path, content)
     }
@@ -330,8 +335,11 @@ impl Setup {
                 let name = file_name(text(1).unwrap()).to_owned();
                 let mut busy = self.disk.busy.lock();
                 match text(2) {
-                    Some("EBUSY") => busy.insert(name, io::ErrorKind::ResourceBusy),
-                    Some(_) => busy.insert(name, io::ErrorKind::PermissionDenied),
+                    Some("EBUSY") => busy.insert(name, || io::ErrorKind::ResourceBusy.into()),
+                    Some("EPERM") => busy.insert(name, || {
+                        io::Error::from_raw_os_error(if cfg!(windows) { 5 } else { 1 })
+                    }),
+                    Some(_) => busy.insert(name, || io::ErrorKind::PermissionDenied.into()),
                     None => busy.remove(&name),
                 };
             }
@@ -402,8 +410,7 @@ impl Setup {
                 json!(manager.set_shortcuts(&shortcuts, file())?)
             }
             "setPrompts" => {
-                let prompts: Vec<BoardPromptEntry> = parsed(&values[0]);
-                json!(manager.set_prompts(&prompts, file(), project)?)
+                json!(manager.set_prompts(parsed(&values[0]), file(), project)?)
             }
             "read" => {
                 let prompts = manager.prompt_entries_for_path(project);

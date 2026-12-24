@@ -2,8 +2,8 @@
 //! session manager.
 
 use std::collections::HashSet;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use kangentic_port_fixtures::load;
@@ -126,6 +126,24 @@ fn holds_one_activity_until_a_call_fails() {
         }
         case.assert_returns(&json!([start, steps]));
     }
+}
+
+/// Every report is tagged with the state of the activity (`runStateTags`), so the reporter asks for it.
+#[test]
+fn a_reporter_can_ask_for_the_state() {
+    let events = Events::default();
+    events.breaks(&[json!("broken"), json!("begin")]);
+    let asked = Arc::new(OnceLock::<Arc<AppNapActivity>>::new());
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (activity_of, states) = (Arc::clone(&asked), Arc::clone(&seen));
+    let activity = Arc::new(AppNapActivity::new(
+        Some(Box::new(events)),
+        Arc::new(move |_, _| states.lock().push(activity_of.get().unwrap().state())),
+        None,
+    ));
+    asked.set(Arc::clone(&activity)).ok().unwrap();
+    activity.begin();
+    assert_eq!(*seen.lock(), [AppNapActivityState::Failed]);
 }
 
 /// The two edges of the switch that [`MirroredAppNap`] follows.

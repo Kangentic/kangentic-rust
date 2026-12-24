@@ -83,6 +83,9 @@ workspace = true
 
 [dependencies]
 indexmap.workspace = true
+# Only the words both say of App Nap and of a report. App-core connects its reporter to `ErrorReports`.
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-i18n = { path = "../i18n" }

@@ -21,7 +21,7 @@ use std::time::Duration;
 use kangentic_db_repositories::{FailureLog, RepositoryError};
 use kangentic_i18n::Text;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{BoardPromptEntry, BoardServeConfig, ShortcutConfig};
+use kangentic_shared_types::{BoardServeConfig, ShortcutConfig};
 use parking_lot::{Mutex, MutexGuard};
 use tokio::runtime::Handle;
 
@@ -85,7 +85,8 @@ pub struct BoardConfigOutside {
     pub watcher: Arc<dyn FileWatching>,
     pub priority_levels: Option<PriorityLevelLookup>,
     pub unique_name: Arc<UniqueName>,
-    /// This computer and its user. The files get a mark made of both, which names neither.
+    /// This computer and its user. The files get a mark made of both, which names neither. The user is the
+    /// environment's `USERNAME`, or else its `USER`, or else `unknown`.
     pub host_name: String,
     pub user_name: String,
     /// A throwaway window, which reads the files and never writes them back.
@@ -654,13 +655,13 @@ impl BoardConfigManager {
         self.inner.turn(|turn| turn.prompt_entries(project))
     }
 
-    /// Replaces the prompts of one file.
+    /// Replaces the prompts of one file. Each is saved with its keys in the order they are given.
     ///
     /// # Errors
     /// When the file cannot be read or written.
     pub fn set_prompts(
         &self,
-        prompts: &[BoardPromptEntry],
+        prompts: Vec<Values>,
         file: BoardFile,
         project: &Path,
     ) -> Result<(), BoardFileError> {

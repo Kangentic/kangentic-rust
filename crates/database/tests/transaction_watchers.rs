@@ -13,10 +13,16 @@ use rusqlite::Connection;
 
 static TURN: Mutex<()> = Mutex::new(());
 
+/// What a watcher was told, and the time that came with it.
+type Told = (String, Duration);
+
+/// The shortest time a test asks for. None asks for a longest one, because the computer can be busy.
+const LONG: Duration = Duration::from_millis(20);
+
 /// Holds the turn, and takes every watcher out when the test ends.
 struct Watching {
     _turn: MutexGuard<'static, ()>,
-    told: Arc<Mutex<Vec<String>>>,
+    told: Arc<Mutex<Vec<Told>>>,
 }
 
 impl Watching {
@@ -25,17 +31,13 @@ impl Watching {
         let told = Arc::new(Mutex::new(Vec::new()));
         let log = Arc::clone(&told);
         set_after_commit_hook(Some(Arc::new(move |connection| {
-            log.lock()
-                .unwrap()
-                .push(format!("hook, committed: {}", connection.is_autocommit()));
+            let told = format!("hook, committed: {}", connection.is_autocommit());
+            log.lock().unwrap().push((told, Duration::ZERO));
         })));
         let log = Arc::clone(&told);
         set_write_hold_observer(Some(Arc::new(move |connection, held| {
-            let long = held >= Duration::from_millis(20);
-            log.lock().unwrap().push(format!(
-                "hold, committed: {}, long: {long}",
-                connection.is_autocommit()
-            ));
+            let told = format!("hold, committed: {}", connection.is_autocommit());
+            log.lock().unwrap().push((told, held));
         })));
         Self { _turn: turn, told }
     }
@@ -43,13 +45,20 @@ impl Watching {
     fn time(&self) {
         let log = Arc::clone(&self.told);
         set_transaction_timer(Some(Arc::new(move |span: TransactionSpan, took| {
-            let long = took >= Duration::from_millis(20);
-            log.lock().unwrap().push(format!("{}, long: {long}", span.name()));
+            log.lock().unwrap().push((span.name().to_owned(), took));
         })));
     }
 
-    fn told(&self) -> Vec<String> {
-        std::mem::take(&mut *self.told.lock().unwrap())
+    /// What was told since the last time. Each of `long` has to have come with a long time.
+    fn told(&self, long: &[&str]) -> Vec<String> {
+        let told = std::mem::take(&mut *self.told.lock().unwrap());
+        for (name, took) in &told {
+            assert!(
+                !long.contains(&name.as_str()) || *took >= LONG,
+                "{name}: {took:?}"
+            );
+        }
+        told.into_iter().map(|(name, _)| name).collect()
     }
 }
 
@@ -83,8 +92,8 @@ fn a_commit_is_told_once_and_after_it_is_done() {
     });
     assert_eq!(answer.unwrap(), 1);
     assert_eq!(
-        watching.told(),
-        ["hold, committed: true, long: true", "hook, committed: true"]
+        watching.told(&["hold, committed: true"]),
+        ["hold, committed: true", "hook, committed: true"]
     );
 }
 
@@ -95,18 +104,14 @@ fn an_inner_transaction_is_told_only_to_the_timer() {
     let connection = items();
     write_transaction(&connection, |connection| -> rusqlite::Result<()> {
         write_transaction(connection, add)?;
-        assert_eq!(watching.told(), ["db:transaction, long: false"]);
+        assert_eq!(watching.told(&[]), ["db:transaction"]);
         std::thread::sleep(Duration::from_millis(25));
         Ok(())
     })
     .unwrap();
     assert_eq!(
-        watching.told(),
-        [
-            "db:transaction, long: true",
-            "hold, committed: true, long: true",
-            "hook, committed: true"
-        ]
+        watching.told(&["db:transaction", "hold, committed: true"]),
+        ["db:transaction", "hold, committed: true", "hook, committed: true"]
     );
 }
 
@@ -120,7 +125,7 @@ fn a_transaction_that_is_undone_is_told_only_to_the_timer() {
         Err(rusqlite::Error::QueryReturnedNoRows)
     });
     assert!(failed.is_err());
-    assert_eq!(watching.told(), ["db:transaction, long: false"]);
+    assert_eq!(watching.told(&[]), ["db:transaction"]);
 }
 
 #[test]
@@ -135,8 +140,8 @@ fn a_wait_for_the_lock_is_not_a_hold() {
     waiting.busy_timeout(Duration::from_millis(60)).unwrap();
     assert!(write_transaction(&waiting, add).is_err());
     assert_eq!(
-        watching.told(),
-        ["db:lock-wait, long: true", "db:transaction, long: false"]
+        watching.told(&["db:lock-wait"]),
+        ["db:lock-wait", "db:transaction"]
     );
 }
 
@@ -155,5 +160,42 @@ fn a_hook_can_write_and_set_a_watcher() {
         .query_row("SELECT COUNT(*) FROM items", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 2);
-    assert!(watching.told().is_empty());
+    assert!(watching.told(&[]).is_empty());
+}
+
+/// `keeps the committed result when the hook throws`, for the observer as well.
+#[test]
+fn a_watcher_that_panics_does_not_undo_a_commit() {
+    let watching = Watching::new();
+    set_write_hold_observer(Some(Arc::new(|_, _| panic!("the observer failed"))));
+    let connection = items();
+    assert_eq!(write_transaction(&connection, add).unwrap(), 1);
+    assert_eq!(watching.told(&[]), ["hook, committed: true"]);
+    set_after_commit_hook(Some(Arc::new(|_| panic!("the hook failed"))));
+    assert_eq!(write_transaction(&connection, add).unwrap(), 1);
+    assert!(connection.is_autocommit());
+}
+
+/// A timer or an observer that is set while a transaction runs starts with the next one. The hook counts at once.
+#[test]
+fn a_watcher_set_by_the_body_misses_that_transaction() {
+    let watching = Watching::new();
+    let observer = Arc::clone(&watching.told);
+    set_write_hold_observer(None);
+    let connection = items();
+    write_transaction(&connection, |connection| {
+        watching.time();
+        let log = Arc::clone(&observer);
+        set_write_hold_observer(Some(Arc::new(move |_, held| {
+            log.lock().unwrap().push(("hold".to_owned(), held));
+        })));
+        add(connection)
+    })
+    .unwrap();
+    assert_eq!(watching.told(&[]), ["hook, committed: true"]);
+    write_transaction(&connection, add).unwrap();
+    assert_eq!(
+        watching.told(&[]),
+        ["db:transaction", "hold", "hook, committed: true"]
+    );
 }
