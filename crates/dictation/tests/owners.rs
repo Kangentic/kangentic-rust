@@ -192,14 +192,22 @@ async fn a_window_that_goes_away_ends_its_sessions() {
     assert_eq!(sessions.cancelled(), ["d1", "d2"]);
     assert!(!owners.held_by_another_window(&other));
 
+    // Another window presses between its close and the word of it.
+    start(&owners, &sessions, &pop_out, "d0").await;
+    pop_out.0.gone.store(true, Ordering::Relaxed);
+    assert!(!owners.held_by_another_window(&other));
+    pop_out.leave();
+    assert_eq!(sessions.cancelled(), ["d1", "d2", "d0"]);
+
     // It closes while the engine starts.
+    pop_out.0.gone.store(false, Ordering::Relaxed);
     let begin = async || {
         pop_out.0.gone.store(true, Ordering::Relaxed);
         Ok::<_, String>(sessions.begin("d3"))
     };
     let outcome = owners.start(&pop_out, begin).await.unwrap();
     assert!(matches!(outcome, DictationStartOutcome::DictationStartResult(_)));
-    assert_eq!(sessions.cancelled(), ["d1", "d2", "d3"]);
+    assert_eq!(sessions.cancelled(), ["d1", "d2", "d0", "d3"]);
 }
 
 #[tokio::test]

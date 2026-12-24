@@ -103,19 +103,31 @@ impl TranscriptionService {
         selected: &EngineSelection,
         engine_key: &str,
     ) -> Result<PreparedModels, PrepareFailure> {
-        let replacements: Vec<_> = {
+        let started = {
             let mut state = self.0.lock();
             state.models.shown_engine_key = Some(engine_key.to_owned());
             let models = selected.models.iter();
-            models
+            let replacements: Vec<_> = models
                 .filter_map(|model| state.models.replacing.get(model.id).cloned())
-                .collect()
+                .collect();
+            // Under the same lock, so a replacement that starts now finds the preparation to wait for.
+            if replacements.is_empty() {
+                Ok(self.join_or_start(&mut state, selected, engine_key))
+            } else {
+                Err(replacements)
+            }
         };
-        // Kept from the original: a replacement that starts during this wait is not waited for.
-        for replacement in replacements {
-            outcome_of(replacement).await;
-        }
-        match outcome_of(self.join_or_start(selected, engine_key)).await {
+        let preparation = match started {
+            Ok(preparation) => preparation,
+            Err(replacements) => {
+                for replacement in replacements {
+                    outcome_of(replacement).await;
+                }
+                // Kept from the original: a replacement that started during this wait is not waited for.
+                self.join_or_start(&mut self.0.lock(), selected, engine_key)
+            }
+        };
+        match outcome_of(preparation).await {
             Some(prepared) => Ok(prepared?),
             None => Err(DictationError::ShutDown.into()),
         }
@@ -123,10 +135,10 @@ impl TranscriptionService {
 
     fn join_or_start(
         &self,
+        state: &mut State,
         selected: &EngineSelection,
         engine_key: &str,
     ) -> Outcome<Result<PreparedModels, ModelDownloadError>> {
-        let mut state = self.0.lock();
         if let Some(preparation) = state.models.preparing.get(engine_key) {
             return preparation.clone();
         }

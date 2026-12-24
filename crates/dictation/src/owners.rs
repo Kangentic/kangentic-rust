@@ -146,10 +146,11 @@ impl<Window: DictationWindow> SessionOwners<Window> {
     }
 
     fn is_held(&self, state: &mut State<Window>, window: &Window) -> bool {
-        // The service can end a session by itself, and nobody releases it then.
+        // The service can end a session by itself, and nobody releases it then. One whose window has
+        // closed stays, because it still has to be cancelled.
         state
             .owned
-            .retain(|owned| !owned.window.is_gone() && self.sessions.is_active(&owned.dictation_session_id));
+            .retain(|owned| self.sessions.is_active(&owned.dictation_session_id));
         let now = (self.now)();
         let is_stuck = |owned: &Owned<Window>| {
             now.duration_since(owned.started_at)
@@ -158,7 +159,7 @@ impl<Window: DictationWindow> SessionOwners<Window> {
         state
             .owned
             .iter()
-            .any(|owned| owned.window != *window && !is_stuck(owned))
+            .any(|owned| owned.window != *window && !owned.window.is_gone() && !is_stuck(owned))
             || state
                 .starting
                 .iter()
