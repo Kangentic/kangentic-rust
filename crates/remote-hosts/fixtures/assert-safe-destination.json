@@ -1,0 +1,23 @@
+{
+  "sources": ["src/main/agent/shared/cli-target.ts","src/main/agent/shared/wsl-distro.ts","src/main/analytics/crash-notice.ts","src/main/analytics/error-reporting.ts","src/main/analytics/focus-clock.ts","src/main/analytics/handled-report.ts","src/main/analytics/native-crash-event.ts","src/main/analytics/redact-event-paths.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/quit-cause.ts","src/main/remote/connect-retry.ts","src/main/remote/host-routes.ts","src/main/remote/host-status.ts","src/main/remote/install-identity.ts","src/main/remote/program-update-scripts.ts","src/main/remote/protocol/messages.ts","src/main/remote/record-host.ts","src/main/remote/remote-report.ts","src/main/remote/ssh-client.ts","src/main/remote/ssh-config-hosts.ts","src/main/shared/abort-utils.ts","src/main/shared/child-env.ts","src/main/shared/git-file-pointer.ts","src/main/shared/paths.ts","src/main/shared/project-roots.ts","src/main/shutdown-deadline.ts","src/main/shutdown-state.ts","src/main/utility-process/off-main-exec.ts","src/main/utility-process/stderr-tail.ts","src/main/workflows/engine/workflow-engine-core.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/remote/host-held.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["lab"],"output":null},
+    {"input":["dev@lab"],"output":null},
+    {"input":["ssh://dev@lab:2222"],"output":null},
+    {"input":["café"],"output":null},
+    {"input":[""],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["-oProxyCommand=x"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["-"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["a-b"],"output":null},
+    {"input":["ssh dev@lab"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":[" lab"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["lab\n"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["a\u0000b"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["a\u001fb"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["ab"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["a b"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["a﻿b"],"threw":"The host address is not valid. Use a name from your SSH config, user@host, or an ssh:// address."},
+    {"input":["ab"],"output":null},
+    {"input":["a​b"],"output":null}
+  ]
+}

@@ -1,0 +1,217 @@
+//! Files in memory for the tests, started from the ones a recording holds. A backslash in a path counts as a
+//! slash, as it does in the recorder. A test that calls what is not here gets `Unsupported`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+use std::sync::Mutex;
+
+use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
+
+use super::Disk;
+use crate::lock;
+
+#[derive(Default)]
+struct Entries {
+    files: BTreeMap<String, Vec<u8>>,
+    directories: BTreeSet<String>,
+    unwritable: BTreeSet<String>,
+    modes: BTreeMap<String, u32>,
+}
+
+impl Entries {
+    fn kind(&self, path: &str) -> io::Result<EntryKind> {
+        let below = format!("{path}/");
+        let holds = |entry: &String| entry.starts_with(&below);
+        if self.files.contains_key(path) {
+            Ok(EntryKind::File)
+        } else if self.directories.contains(path)
+            || self.files.keys().any(holds)
+            || self.directories.iter().any(holds)
+        {
+            Ok(EntryKind::Directory)
+        } else {
+            Err(io::ErrorKind::NotFound.into())
+        }
+    }
+
+    fn stat(&self, path: &str) -> io::Result<FileStat> {
+        Ok(FileStat {
+            kind: self.kind(path)?,
+            size: self.files.get(path).map_or(0, |contents| contents.len() as u64),
+            // The time the recorder gives every file.
+            modified_ns: 1_767_225_600_000_000_000,
+            inode: 0,
+            owner: None,
+            mode: self.modes.get(path).copied(),
+        })
+    }
+}
+
+#[derive(Default)]
+pub struct MemoryDisk {
+    entries: Mutex<Entries>,
+}
+
+fn key(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    match path.trim_end_matches('/') {
+        "" => path,
+        trimmed => trimmed.to_owned(),
+    }
+}
+
+fn unsupported<T>() -> io::Result<T> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+impl MemoryDisk {
+    pub fn new(files: &BTreeMap<String, String>) -> Self {
+        let files = files
+            .iter()
+            .map(|(path, text)| (key(path), text.clone().into_bytes()));
+        Self {
+            entries: Mutex::new(Entries {
+                files: files.collect(),
+                ..Entries::default()
+            }),
+        }
+    }
+
+    /// Every file, path to text, for `Case::assert_files`.
+    pub fn left(&self) -> BTreeMap<String, String> {
+        let entries = lock(&self.entries);
+        let text = |(path, contents): (&String, &Vec<u8>)| {
+            (path.clone(), String::from_utf8_lossy(contents).into_owned())
+        };
+        entries.files.iter().map(text).collect()
+    }
+
+    /// Every later write to the path fails.
+    pub fn refuse_to_write(&self, path: &str) {
+        lock(&self.entries).unwritable.insert(key(path));
+    }
+
+    /// The mode the path was made with, if one was given.
+    pub fn mode_of(&self, path: &str) -> Option<u32> {
+        lock(&self.entries).modes.get(&key(path)).copied()
+    }
+}
+
+impl Files for MemoryDisk {
+    fn stat(&self, path: &str) -> io::Result<FileStat> {
+        lock(&self.entries).stat(&key(path))
+    }
+
+    fn link_stat(&self, path: &str) -> io::Result<FileStat> {
+        self.stat(path)
+    }
+
+    fn real_path(&self, path: &str) -> io::Result<String> {
+        self.stat(path).map(|_| path.to_owned())
+    }
+
+    fn identity(&self, _path: &str) -> io::Result<FileIdentity> {
+        unsupported()
+    }
+
+    fn is_executable(&self, path: &str) -> bool {
+        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+    }
+
+    fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+        let missing = || io::Error::from(io::ErrorKind::NotFound);
+        lock(&self.entries)
+            .files
+            .get(&key(path))
+            .cloned()
+            .ok_or_else(missing)
+    }
+
+    fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>> {
+        let mut contents = self.read(path)?;
+        contents.truncate(length);
+        Ok(contents)
+    }
+
+    fn names_in(&self, directory: &str) -> io::Result<Vec<String>> {
+        let entries = lock(&self.entries);
+        let start = format!("{}/", key(directory));
+        entries.kind(&key(directory))?;
+        let names: BTreeSet<String> = entries
+            .files
+            .keys()
+            .chain(&entries.directories)
+            .filter_map(|path| path.strip_prefix(&start)?.split('/').next().map(str::to_owned))
+            .collect();
+        Ok(names.into_iter().collect())
+    }
+
+    fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        let path = key(path);
+        let mut entries = lock(&self.entries);
+        if entries.unwritable.contains(&path) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        if let Some((parent, _)) = path.rsplit_once('/').filter(|(parent, _)| !parent.is_empty()) {
+            entries.kind(parent)?;
+        }
+        entries.files.insert(path, contents.to_vec());
+        Ok(())
+    }
+
+    fn copy(&self, from: &str, to: &str) -> io::Result<()> {
+        let contents = self.read(from)?;
+        self.write(to, &contents)
+    }
+
+    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        self.copy(from, to)?;
+        self.remove_file(from)
+    }
+
+    fn remove_file(&self, path: &str) -> io::Result<()> {
+        let removed = lock(&self.entries).files.remove(&key(path));
+        removed.map(|_| ()).ok_or_else(|| io::ErrorKind::NotFound.into())
+    }
+
+    fn remove_directory(&self, _path: &str) -> io::Result<()> {
+        unsupported()
+    }
+
+    fn remove_tree(&self, path: &str) -> io::Result<()> {
+        let path = key(path);
+        let inside = |entry: &str| {
+            let rest = entry.strip_prefix(&path);
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        };
+        let mut entries = lock(&self.entries);
+        entries.files.retain(|entry, _| !inside(entry));
+        entries.directories.retain(|entry| !inside(entry));
+        Ok(())
+    }
+
+    fn create_directories(&self, path: &str) -> io::Result<()> {
+        lock(&self.entries).directories.insert(key(path));
+        Ok(())
+    }
+
+    fn create_private_directory(&self, _path: &str) -> io::Result<()> {
+        unsupported()
+    }
+
+    fn make_private(&self, _directory: &str) -> io::Result<()> {
+        unsupported()
+    }
+
+    fn create_temp_directory(&self, _prefix: &str) -> io::Result<String> {
+        unsupported()
+    }
+}
+
+impl Disk for MemoryDisk {
+    fn write_with_mode(&self, path: &str, contents: &[u8], mode: u32) -> io::Result<()> {
+        self.write(path, contents)?;
+        lock(&self.entries).modes.entry(key(path)).or_insert(mode);
+        Ok(())
+    }
+}

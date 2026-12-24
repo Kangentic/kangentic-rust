@@ -3016,6 +3016,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-remote-hosts"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-remote-link",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-remote-link"
 version = "0.74.0"
 dependencies = [

@@ -1,0 +1,47 @@
+[package]
+name = "kangentic-remote-hosts"
+description = "Projects, terminals and agents on a remote host over SSH, and the rules that start workflow tasks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/remote/connect-retry.ts",
+  "src/main/remote/host-routes.ts",
+  "src/main/remote/host-status.ts",
+  "src/main/remote/install-identity.ts",
+  "src/main/remote/program-update-scripts.ts",
+  "src/main/remote/record-host.ts",
+  "src/main/remote/remote-report.ts",
+  "src/main/remote/ssh-client.ts",
+  "src/main/remote/ssh-config-hosts.ts",
+  "src/main/workflows/engine/workflow-engine-core.ts",
+]
+open = [
+  { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-remote-link = { path = "../remote-link" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
