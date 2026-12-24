@@ -81,7 +81,10 @@ pub fn watch_focus() {
         hear(FocusOriginEvent::KeyDown { key });
         if moves {
             // The browser moves the focus after every listener has run.
-            super::drag::after(0, || hear(FocusOriginEvent::PendingExpired));
+            let runtime = Runtime::current();
+            super::drag::after(0, move || {
+                runtime.in_scope(ScopeId::ROOT, || hear(FocusOriginEvent::PendingExpired));
+            });
         }
     });
     listen("focusin", |event| {

@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use dioxus::core::spawn_forever;
 use dioxus::prelude::ReadableExt;
 use kangentic_i18n::msg;
 use kangentic_ui_helpers_board::board_drop_preview::{CARD_GAP_PX, CardSpan, slot_index_at};
@@ -135,8 +136,8 @@ impl BoardDrag {
             return;
         };
         let core = core.clone();
-        // A task of the page, so it goes on when the board is drawn again.
-        wasm_bindgen_futures::spawn_local(async move {
+        // No component owns it, so it goes on when the board is gone.
+        spawn_forever(async move {
             let (title, answer) = match ask {
                 Ask::Move(ask) => (msg!("Couldn't move task"), core.request(&ask).await),
                 Ask::Unarchive(ask) => {

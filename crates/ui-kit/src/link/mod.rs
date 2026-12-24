@@ -45,7 +45,11 @@ pub trait CoreLink {
     fn request(&self, name: &'static str, params: Value) -> Answer;
     fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following;
     /// It never calls `hear` before it returns, because what hears it needs the [`Joined`].
-    fn join(&self, terminal: TerminalId, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined;
+    ///
+    /// A link that says nothing about it, such as a test's own, has no terminals: nothing is ever heard.
+    fn join(&self, _terminal: TerminalId, _hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+        Joined::new(())
+    }
 }
 
 /// Follows a state until it is dropped.

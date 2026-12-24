@@ -20,6 +20,7 @@ pub use self::page::*;
 mod page {
     use std::rc::Rc;
 
+    use dioxus::core::Runtime;
     use dioxus::prelude::*;
     use kangentic_core_link::Failure;
     use kangentic_i18n::{Message, t};
@@ -51,8 +52,12 @@ mod page {
     pub fn FirstScreen() -> Element {
         let core = use_core();
         use_hook(watch_focus);
-        let _following =
-            use_hook(|| Rc::new(core.follow::<messages::Board>(|update| BOARD.write().hear(update))));
+        let _following = use_hook(|| {
+            // An update comes from outside the screens, so it has to bring their runtime.
+            let runtime = Runtime::current();
+            let hear = move |update| runtime.in_scope(ScopeId::ROOT, || BOARD.write().hear(update));
+            Rc::new(core.follow::<messages::Board>(hear))
+        });
         // A state that is followed says nothing when there is no core. An answer does.
         let is_there = use_resource(move || {
             let core = core.clone();

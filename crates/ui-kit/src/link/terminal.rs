@@ -20,6 +20,13 @@ pub trait TerminalEnds {
     fn leave(&self);
 }
 
+/// The ends of a link with no terminals.
+impl TerminalEnds for () {
+    fn drawn(&self) {}
+    fn type_text(&self, _text: &str) {}
+    fn leave(&self) {}
+}
+
 /// Hears a terminal until it is dropped.
 #[must_use = "it leaves the terminal when it is dropped"]
 pub struct Joined(Box<dyn TerminalEnds>);
