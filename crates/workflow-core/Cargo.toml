@@ -49,7 +49,7 @@ sources = [
   "src/main/workflows/workflow-wake.ts",
 ]
 # The shapes that the engine core plans with (CorePlace, CoreTask, CoreLink, CoreWorkflow and CoreIntent) are here and
-# public, because the crate that owns them is not there yet. It takes them from here.
+# in kangentic-remote-hosts, which owns the core and landed while this crate was under way. Joining them is open.
 open = [
   { name = "resolveMoveTarget", from = "src/main/automations/move-target.ts" },
   { name = "hasFinalLine", from = "src/main/automations/row-guards.ts" },
