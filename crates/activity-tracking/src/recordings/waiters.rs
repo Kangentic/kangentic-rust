@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 use super::{Step, json as answer, load, steps};
 use crate::timers::{Clock, ManualClock, Timers};
 use crate::{
-    ActivityEngine, EngineState, InterruptHost, PlanApprovalGate, PlanApprovalHost, PtyActivityHost,
-    PtyActivityTracker, UserInterruptCoordinator, UserInterruptReason,
+    EngineState, InterruptHost, PlanApprovalGate, PlanApprovalHost, PtyActivityHost, PtyActivityTracker,
+    TurnEngine, UserInterruptCoordinator, UserInterruptReason,
 };
 
 /// The owner of the part under test: facts a script sets, and the calls the part made back.
@@ -72,7 +72,7 @@ impl InterruptHost for Owner {
     }
 }
 
-impl ActivityEngine for Owner {
+impl TurnEngine for Owner {
     fn state(&self, session_id: &str) -> Option<EngineState> {
         let state = self.fact(session_id);
         let count = |name: &str| u32::try_from(state[name].as_u64().unwrap()).unwrap();
@@ -81,6 +81,7 @@ impl ActivityEngine for Owner {
             turn_active: state["turnActive"] == json!(true),
             pending_tool_count: count("pendingToolCount"),
             subagent_depth: count("subagentDepth"),
+            ..EngineState::default()
         })
     }
 

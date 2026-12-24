@@ -19,6 +19,7 @@ mod pty_activity_tracker;
 mod rate_limit_ledger;
 #[cfg(test)]
 mod recordings;
+mod session_telemetry;
 mod timers;
 mod tool_breakdown_replay;
 mod trace_recorder;
@@ -33,7 +34,10 @@ pub use activity_interval_store::{
 };
 pub use command_detectors::{CommandReader, PrCommandDetector, PushCommandDetector};
 pub use conversation_switch_gate::{ConversationSwitchGate, StatusIdVerdict};
-pub use engine::{ActivityEngine, EngineState};
+pub use engine::{
+    ActivityEngine, ActivityEngineHost, BackgroundShellServiceOutcome, EndedTurn, EngineState, ServiceMark,
+    ShellEndSource, TurnEngine, TurnStartCause,
+};
 pub use open_work_ledger::{
     HOLDER_EXPIRY_GRACE_MS, OpenBackgroundShell, OpenSubagent, OpenToolCall, OpenWork, OpenWorkLedger,
 };
@@ -46,6 +50,10 @@ pub use pty_activity_tracker::{PtyActivityHost, PtyActivityTracker};
 pub use rate_limit_ledger::{
     RATE_LIMIT_RESET_MIN_DROP_POINTS, RateLimitLedger, is_same_rate_limit_window, mark_rate_limits,
     with_rate_limit_agent,
+};
+pub use session_telemetry::{
+    ActivitySource, AgentSessionIdReport, DebugSnapshots, SHELL_WATCHER_VARIABLE, SessionIdCaptureSource,
+    SessionParser, SessionTelemetry, ShellWatch, TelemetryHost, TelemetryParts, watches_background_shells,
 };
 pub use timers::{Clock, SystemClock, TimerId, Timers};
 pub use tool_breakdown_replay::{EventLogs, ToolBreakdownReplayResult, replay_tool_breakdowns};

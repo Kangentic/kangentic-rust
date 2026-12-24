@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use kangentic_shared_types::{ActivityState, EventType, SessionEvent};
 
-use crate::engine::{ActivityEngine, EngineState};
+use crate::engine::{EngineState, TurnEngine};
 use crate::events::new_event;
 use crate::timers::{TimerId, Timers};
 
@@ -51,7 +51,7 @@ struct Window {
 pub struct UserInterruptCoordinator {
     this: Weak<Self>,
     timers: Rc<Timers>,
-    engine: Rc<dyn ActivityEngine>,
+    engine: Rc<dyn TurnEngine>,
     host: Rc<dyn InterruptHost>,
     windows: RefCell<HashMap<String, Window>>,
     disposed: Cell<bool>,
@@ -59,7 +59,7 @@ pub struct UserInterruptCoordinator {
 
 impl UserInterruptCoordinator {
     #[must_use]
-    pub fn new(timers: Rc<Timers>, engine: Rc<dyn ActivityEngine>, host: Rc<dyn InterruptHost>) -> Rc<Self> {
+    pub fn new(timers: Rc<Timers>, engine: Rc<dyn TurnEngine>, host: Rc<dyn InterruptHost>) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             timers,

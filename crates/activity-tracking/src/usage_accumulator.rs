@@ -420,6 +420,13 @@ impl UsageAccumulator {
         entry.into_mut()
     }
 
+    /// Writes how many tool calls the session made into its usage, when it has one.
+    pub fn stamp_tool_call_count(&mut self, session_id: &str, count: Number) -> Option<&SessionUsage> {
+        let usage = self.usage.get_mut(session_id)?;
+        usage.tool_call_count = Some(count);
+        Some(usage)
+    }
+
     /// The sessions whose usage windows another session's reset changed since the last call.
     pub fn take_sessions_caught_up_to_reset(&mut self) -> Vec<String> {
         std::mem::take(&mut self.caught_up).into_iter().collect()

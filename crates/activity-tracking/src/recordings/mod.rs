@@ -1,9 +1,11 @@
 //! Compares each part with what the original returned, over `fixtures/*.json`.
 
+mod engine_replay;
 mod intervals;
 mod ledgers;
 mod readers;
 mod shells;
+mod telemetry;
 mod usage_page;
 mod usage_totals;
 mod waiters;
