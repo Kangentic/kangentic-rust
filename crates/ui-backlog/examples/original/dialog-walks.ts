@@ -119,6 +119,8 @@ const importWalks = [
 ];
 
 const browserWalks = [
+  // The menu opens only with a folder to search in. What it finds is the business of `ui-hooks`.
+  dialogs('a file is mentioned', [text('See @'), escape, text('See'), text('See @'), title('x')], { adds: true }),
   // The field shows what it knows when it takes the keyboard.
   dialogs('a new one with labels and a priority', [
     title('x'), type(LABELS, 'web'), enter(LABELS), type(LABELS, 'web'), enter(LABELS), type(LABELS, ' Later '), enter(LABELS), click('backlog-task-priority'), save, answer(CREATE, item('n')),

@@ -76,9 +76,21 @@ pub fn IssuesField(
     let mut resolving = use_signal(|| false);
     // Escape takes the field away, and its last blur must not look the text up.
     let is_discarded = use_hook(|| Rc::new(Cell::new(false)));
+    // The input of an opened field takes the focus once. The first issue, and the last one that goes, make a new
+    // input, and in the original that one has no focus either.
+    let takes_focus = use_hook(|| Rc::new(Cell::new(false)));
     let life = use_life();
     let shown = preview_issue_links(&issue_links, &changes);
 
+    let open_add = use_callback({
+        let takes_focus = Rc::clone(&takes_focus);
+        move |()| {
+            if !adding() {
+                takes_focus.set(true);
+                adding.set(true);
+            }
+        }
+    });
     use_effect_on(task_id.clone(), {
         let root = root.clone();
         move |task_id| {
@@ -95,7 +107,7 @@ pub fn IssuesField(
                     options.set_block(web_sys::ScrollLogicalPosition::Center);
                     root.scroll_into_view_with_scroll_into_view_options(&options);
                 }
-                adding.set(true);
+                open_add.call(());
             })
         }
     });
@@ -224,6 +236,9 @@ pub fn IssuesField(
                 div { class: "relative",
                     input {
                         onmounted: move |event| {
+                            if !takes_focus.replace(false) {
+                                return;
+                            }
                             is_discarded.set(false);
                             if let Some(input) = page::mounted(&event) {
                                 page::focus(&input);
@@ -260,7 +275,7 @@ pub fn IssuesField(
             } else {
                 button {
                     r#type: "button",
-                    onclick: move |_| adding.set(true),
+                    onclick: move |_| open_add.call(()),
                     class: "flex h-[34px] w-full items-center justify-center gap-1.5 rounded border border-dashed border-edge/70 text-xs text-fg-muted transition-colors hover:border-edge hover:text-fg-tertiary",
                     "data-testid": "issue-link-add",
                     Icon { icon: PLUS, size: 13.0 }

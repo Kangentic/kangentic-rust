@@ -25,6 +25,10 @@ export const dragOver = (name: string): Step => ({ dragOver: name });
 export const dragLeave = (name: string): Step => ({ dragLeave: name });
 export const drop = (name: string, ...files: GivenFile[]): Step => ({ drop: [name, files] });
 export const paste = (name: string, ...files: GivenFile[]): Step => ({ paste: [name, files] });
+export const pasteText = (name: string, text: string): Step => ({ pasteText: [name, text] });
+export const hover = (name: string): Step => ({ hover: name });
+export const leave = (name: string): Step => ({ leave: name });
+export const frame: Step = { frame: true };
 
 export const walk = (draw: string) => (name: string, steps: Step[], props?: Record<string, unknown>): Walk => ({ name: `${draw}: ${name}`, draw, ...(props && { props }), steps });
 export const inBrowser = (one: Walk): Walk => ({ ...one, inBrowser: true });

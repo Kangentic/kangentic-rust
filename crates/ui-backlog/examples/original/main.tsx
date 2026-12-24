@@ -30,6 +30,8 @@ import { LabelsPopover } from '../../../../src/renderer/components/backlog/manag
 import { PrioritiesPopover } from '../../../../src/renderer/components/backlog/manage-labels/PrioritiesPopover';
 import { IssueKebabItems } from '../../../../src/renderer/components/issue-links/IssueKebabItems';
 import { IssuesField } from '../../../../src/renderer/components/issue-links/IssuesField';
+import { requestIssueLinksFocus } from '../../../../src/renderer/components/issue-links/issue-links-focus';
+import { pendingIssueLookup } from '../../../../src/renderer/components/issue-links/pending-issue-lookups';
 import { AsanaSetupDialog } from '../../../../src/renderer/components/asana/AsanaSetupDialog';
 import { BitbucketConnectDialog } from '../../../../src/renderer/components/backlog/bitbucket/BitbucketConnectDialog';
 import { GitLabConnectDialog } from '../../../../src/renderer/components/backlog/gitlab/GitLabConnectDialog';
@@ -164,7 +166,7 @@ function holdMain() {
     open: held('backlogAttachment:open', ['id']),
   });
   Object.assign(git, { prSignInsMissing: held('git:prSignInsMissing', ['prUrls']) });
-  Object.assign(tasks, { resolvePr: held('task:resolvePr', ['taskId', 'projectId']) });
+  Object.assign(tasks, { resolvePr: held('task:resolvePr', ['taskId', 'projectId']), resolveIssueLink: held('task:resolveIssueLink', ['text', 'projectId', 'taskId']) });
   Object.assign(dialog, { selectFolder: held('dialog:selectFolder', ['options']) });
   Object.assign(backlog, {
     importCheckCli: held('backlog:importCheckCli', ['source', 'repository']),
@@ -257,7 +259,33 @@ function Cells({ menuItemId }: { menuItemId: string | null }) {
 }
 const openRowMenu = (itemId: string) => told('menu')(itemId);
 
+/** The form around the issues: what it would save, and the wait of its Save. */
+function Editor({ issueLinks }: { issueLinks: TaskIssueLink[] }) {
+  const [changes, setChanges] = useState<TaskIssueLinkChanges>({});
+  const save = () => {
+    const lookup = pendingIssueLookup('t');
+    told('waits')(lookup !== null);
+    void lookup?.then(told('found'));
+  };
+  return (
+    <div style={{ width: 480 }}>
+      <IssuesField taskId="t" projectId="p" issueLinks={issueLinks} changes={changes} onChange={setChanges} />
+      <output>{[changes.add?.map((added) => added.url), changes.remove].map((urls) => urls?.join() ?? '-').join(' | ')}</output>
+      <button onClick={save}>Save</button>
+    </div>
+  );
+}
+
 function Walked({ walk }: { walk: Walk }) {
+  if (walk.draw === 'issues') return <Editor issueLinks={walk.props?.issueLinks as TaskIssueLink[]} />;
+  if (walk.draw === 'issue-menu') {
+    const { issueLinks, readOnly } = walk.props as unknown as { issueLinks: TaskIssueLink[]; readOnly?: boolean };
+    return (
+      <KebabMenu triggerTestId="menu">
+        {(close) => <IssueKebabItems task={{ id: 't', issue_links: issueLinks } as Task} close={close} onLinkIssue={readOnly ? undefined : () => told('link')()} />}
+      </KebabMenu>
+    );
+  }
   if (walk.draw === 'backlog') return <><div style={{ height: 500 }}><BacklogView /></div><Kept /></>;
   if (walk.draw === 'dialogs') return <Dialogs />;
   if (walk.draw === 'backlog-cells') return <Cells menuItemId={(walk.props?.menuItemId as string | undefined) ?? null} />;
@@ -331,6 +359,7 @@ function Walks() {
       if (walk !== 'null') waiting.length = 0;
       const shows = JSON.parse(walk) as Walk | null;
       if (shows) fill(shows.props as Filled | undefined);
+      if (shows?.props?.asksFocus) requestIssueLinksFocus('t');
       flushSync(() => setShown(({ turn }) => ({ walk: shows, turn: turn + 1 })));
     },
     answer: (channel, value) => next(channel)?.resolve(JSON.parse(value)),

@@ -44,6 +44,12 @@ export type Step =
   | { dragLeave: string }
   | { drop: [testId: string, files: GivenFile[]] }
   | { paste: [testId: string, files: GivenFile[]] }
+  | { pasteText: [testId: string, text: string] }
+  /** The mouse comes onto it, or leaves it. */
+  | { hover: string }
+  | { leave: string }
+  /** The page draws once more. */
+  | { frame: true }
   /** The screen that opened it takes it away. */
   | { remove: true };
 
@@ -183,6 +189,12 @@ const mouse = (target: EventTarget, what: 'down' | 'move' | 'up', x = 0, y = 0) 
   target.dispatchEvent(new MouseEvent(`mouse${what}`, at));
 };
 
+/** React listens to the first of these, and Dioxus to the second on each element around it. */
+const cross = (target: HTMLElement, over: string, enter: string) => {
+  target.dispatchEvent(new MouseEvent(over, { bubbles: true, cancelable: true }));
+  for (let around: HTMLElement | null = target; around; around = around.parentElement) around.dispatchEvent(new MouseEvent(enter));
+};
+
 /** Until both have drawn. A page nobody looks at runs its timers once a second, and a message at once. */
 const settle = async () => {
   const end = performance.now() + 40;
@@ -245,9 +257,15 @@ const act = (stage: Stage, step: Step) => {
   else if ('dragLeave' in step) drag(step.dragLeave, 'dragleave', []);
   else if ('drop' in step) drag(step.drop[0], 'drop', step.drop[1]);
   else if ('paste' in step) find(step.paste[0]).dispatchEvent(new ClipboardEvent('paste', { clipboardData: given(step.paste[1]), bubbles: true, cancelable: true }));
+  else if ('pasteText' in step) {
+    const transfer = new DataTransfer();
+    transfer.setData('text', step.pasteText[1]);
+    find(step.pasteText[0]).dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+  } else if ('hover' in step) cross(find(step.hover), 'mouseover', 'mouseenter');
+  else if ('leave' in step) cross(find(step.leave), 'mouseout', 'mouseleave');
   else if ('moveTo' in step) mouse(document.body, 'move', ...step.moveTo);
   else if ('up' in step) mouse(document.body, 'up');
-  else stage.show('null');
+  else if ('remove' in step) stage.show('null');
 };
 
 /** Takes every fade to its end, and a wheel that turns to its start. */
@@ -307,6 +325,7 @@ export async function record(withBoxes = false, named?: string) {
       const steps = [await look(stage, withBoxes)];
       for (const step of walk.steps) {
         act(stage, step);
+        if ('frame' in step) await new Promise((resolve) => { requestAnimationFrame(resolve); });
         await settle();
         steps.push(await look(stage, withBoxes));
       }

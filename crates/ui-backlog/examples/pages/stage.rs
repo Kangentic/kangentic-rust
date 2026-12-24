@@ -17,9 +17,9 @@ use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfig, AppConfigAutomation, AppConfigBacklogPriority, BacklogTask,
-    BoardConnectPrefill, ImportSource, Swimlane, Task,
+    BoardConnectPrefill, ImportSource, LinkClickTarget, Swimlane, Task, TaskIssueLink, TaskIssueLinkChanges,
 };
-use kangentic_ui_backlog::asking::{Host, use_life};
+use kangentic_ui_backlog::asking::{Host, go_on, use_life};
 use kangentic_ui_backlog::backlog_context_menu::BacklogContextMenu;
 use kangentic_ui_backlog::backlog_dialogs::BacklogDialogs;
 use kangentic_ui_backlog::backlog_view::BacklogView;
@@ -28,6 +28,10 @@ use kangentic_ui_backlog::import_popover::ImportPopover;
 use kangentic_ui_backlog::import_providers::{
     PROVIDERS, ProviderSetupDialogProps, SignInKind, SourcePicker, SourcePickerProps,
 };
+use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
+use kangentic_ui_backlog::issue_links::issue_link_draft::IssueLinkEdit;
+use kangentic_ui_backlog::issue_links::issues_field::IssuesField;
+use kangentic_ui_backlog::issue_links::pending_issue_lookups::pending_issue_lookup;
 use kangentic_ui_backlog::manage_labels::labels_popover::LabelsPopover;
 use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
 use kangentic_ui_backlog::page_text::PageText;
@@ -36,25 +40,32 @@ use kangentic_ui_backlog::view::use_backlog_columns::{
     ColumnsInput, backlog_min_table_width, use_backlog_columns,
 };
 use kangentic_ui_common::data_table::{SortDirection, SortValue, column_cell_props};
+use kangentic_ui_common::issue_links::issue_links_focus::request_issue_links_focus;
+use kangentic_ui_common::kebab_menu::KebabMenu;
+use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::outside::{
-    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, Outside, use_outside_provider,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside,
+    use_outside_provider,
 };
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::tab_focus::tab_focus;
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_helpers_board::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
     sortable_role_description,
 };
+use kangentic_ui_helpers_board::keybindings::{ClickModifiers, format_combo_segments};
 use kangentic_ui_helpers_board::open::{FailureFields, TimedToastInput};
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
+use kangentic_ui_helpers_text::link_open::plan_link_actions;
 use kangentic_ui_helpers_text::text_measure::TextMeasurer;
 use kangentic_ui_hooks::ipc_error::{as_sentence, describe_ipc_error, ipc_failure_toast_fields_or};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_all_existing_labels::use_all_existing_labels;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over, provide_drag_help};
-use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
+use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core, use_core_provider};
 use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::{Shared, rows};
 use serde::Deserialize;
@@ -223,6 +234,22 @@ impl Outside for Reporting {
         self.outside.use_description_mentions(options)
     }
 
+    /// Of a task with no Browser pane.
+    fn use_link_opener(&self, _task_id: Option<&str>) -> LinkOpener {
+        let core = use_core();
+        let plan = plan_link_actions(LinkClickTarget::Default, false, false);
+        let rows = plan.actions().into_iter().map(|action| TooltipRow {
+            id: Some("default-browser".to_owned()),
+            label: action.target.label().show(),
+            keys: format_combo_segments(action.combo, false),
+            ..TooltipRow::default()
+        });
+        LinkOpener {
+            rows: rows.collect(),
+            open: use_callback(move |(url, _): (String, ClickModifiers)| open_external(&core, url)),
+        }
+    }
+
     fn current_project_id(&self) -> Option<String> {
         Some(held_app::PROJECT.to_owned())
     }
@@ -279,6 +306,10 @@ pub struct WalkProps {
     imports: Option<ImportSource>,
     /// With an agent that names a task.
     named: bool,
+    /// The saved issues of a task, whose field is asked to open, or whose menu links none.
+    issue_links: Vec<TaskIssueLink>,
+    asks_focus: bool,
+    read_only: bool,
 }
 
 /// `filterControl` of `TOOLBAR_COLLAPSE` in `board/toolbar-collapse.ts`, which another crate has.
@@ -492,6 +523,43 @@ fn Cells(menu_item_id: Option<String>, told: Callback<Value>) -> Element {
     }
 }
 
+/// The form around the issues: what it would save, and the wait of its Save.
+#[component]
+fn Editor(issue_links: Vec<TaskIssueLink>, told: Callback<Value>) -> Element {
+    let mut changes = use_signal(TaskIssueLinkChanges::default);
+    let shown = changes();
+    let urls = |urls: Option<Vec<String>>| urls.map_or_else(|| "-".to_owned(), |urls| urls.join(","));
+    let added = shown.add.clone();
+    let added = urls(added.map(|added| added.into_iter().map(|link| link.url).collect()));
+    let removed = urls(shown.remove.clone());
+    let save = move |_| {
+        let lookup = pending_issue_lookup("t");
+        told.call(json!(["told", "waits", lookup.is_some()]));
+        if let Some(lookup) = lookup {
+            drop(go_on(async move {
+                let link = lookup.await;
+                told.call(json!(["told", "found", link]));
+            }));
+        }
+    };
+    rsx! {
+        div { style: "width: 480px;",
+            IssuesField {
+                task_id: "t",
+                project_id: held_app::PROJECT.to_owned(),
+                issue_links,
+                changes: shown,
+                onchange: move |edit: IssueLinkEdit| {
+                    let changed = edit.apply(&changes.peek());
+                    changes.set(changed);
+                },
+            }
+            output { "{added} | {removed}" }
+            button { onclick: save, "Save" }
+        }
+    }
+}
+
 /// Draws the walk that shows, and hears what it tells.
 #[component]
 pub fn Stage() -> Element {
@@ -556,6 +624,31 @@ pub fn Stage() -> Element {
                 fill(&stores, &config, props);
                 return rsx! {
                     Cells { menu_item_id, told }
+                };
+            }
+            "issues" => {
+                if props.asks_focus {
+                    request_issue_links_focus("t");
+                }
+                return rsx! {
+                    Editor { issue_links: props.issue_links, told }
+                };
+            }
+            "issue-menu" => {
+                let onlinkissue = (!props.read_only)
+                    .then(|| EventHandler::new(move |()| told.call(json!(["told", "link"]))));
+                return rsx! {
+                    KebabMenu {
+                        trigger_test_id: "menu",
+                        draw: move |close: Callback<()>| rsx! {
+                            IssueKebabItems {
+                                task_id: "t",
+                                issue_links: props.issue_links.clone(),
+                                close,
+                                onlinkissue,
+                            }
+                        },
+                    }
                 };
             }
             "row-menu" => {
