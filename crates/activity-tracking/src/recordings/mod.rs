@@ -1,5 +1,7 @@
 //! Compares each part with what the original returned, over `fixtures/*.json`.
 
+mod intervals;
+mod ledgers;
 mod readers;
 mod shells;
 mod usage_totals;

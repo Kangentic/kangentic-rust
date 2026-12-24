@@ -12,3 +12,6 @@ pub use watcher::{
 
 /// The holder id an agent's own background work takes, when it has no shell id.
 pub const BACKGROUND_HOLD_ID: &str = "background-work";
+
+/// Whether a text is the id of a background shell, and no command or description.
+pub use kangentic_shared_domain::agent::is_shell_id as looks_like_shell_id;

@@ -1,4 +1,4 @@
-import type { SessionEvent, SessionUsage } from '../../../../src/shared/types';
+import type { RateLimitWindow, SessionEvent, SessionUsage } from '../../../../src/shared/types';
 
 /** One call of a script: the method's name, then its arguments. */
 export type Step = [string, ...unknown[]];
@@ -53,5 +53,29 @@ export function usage(fields: Partial<SessionUsage> = {}): SessionUsage {
     cost: cost ?? { totalCostUsd: 0, totalDurationMs: 0 },
     model: model ?? { id: 'claude-opus-4-8', displayName: 'Opus 4.8' },
     ...rest,
+  };
+}
+
+// The original spreads one object over another, so the order of its keys depends on what came first. The
+// port's types have one fixed order. The accounts' table keeps the windows as JSON, and reads them back
+// by name.
+
+export function orderedWindow(window: RateLimitWindow): RateLimitWindow {
+  const { id, label, iconKind, usedPercentage, resetsAt, agent, accountId, windowDurationSeconds, generation } = window;
+  return { id, label, iconKind, usedPercentage, resetsAt, agent, accountId, windowDurationSeconds, generation };
+}
+
+export function orderedUsage(held: SessionUsage): SessionUsage {
+  const { usedPercentage, usedTokens, cacheTokens, totalInputTokens, totalOutputTokens, contextWindowSize } = held.contextWindow;
+  const { id, displayName, effort, reportedByAgent } = held.model;
+  return {
+    contextWindow: { usedPercentage, usedTokens, cacheTokens, totalInputTokens, totalOutputTokens, contextWindowSize },
+    cost: held.cost,
+    model: { id, displayName, effort, reportedByAgent },
+    sessionId: held.sessionId,
+    transcriptPath: held.transcriptPath,
+    rateLimits: held.rateLimits?.map(orderedWindow),
+    toolCallCount: held.toolCallCount,
+    firstCaptureSessionId: held.firstCaptureSessionId,
   };
 }

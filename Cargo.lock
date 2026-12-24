@@ -2032,14 +2032,17 @@ version = "0.74.0"
 dependencies = [
  "indexmap",
  "jiff",
+ "kangentic-database",
  "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-shared-domain",
  "kangentic-shared-types",
- "proptest",
+ "rusqlite",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
