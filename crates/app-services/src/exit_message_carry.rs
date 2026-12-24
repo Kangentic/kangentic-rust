@@ -7,6 +7,7 @@ use std::rc::Rc;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
+use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_transitions::injection_plan::InjectionRestartReason;
 
 use crate::app::{Failure, Reports};
@@ -47,8 +48,7 @@ fn carried_detail(fate: CarryingFate, column_name: &str) -> String {
     )
 }
 
-/// `carryExitMessage`: keeps the message, and says so for its run. `longest_message` is
-/// `MOVE_MESSAGE_MAX_CHARS`.
+/// `carryExitMessage`: keeps the message, and says so for its run.
 ///
 /// # Errors
 /// When the message is too long to be held.
@@ -57,13 +57,12 @@ pub fn carry_exit_message(
     message: CarriedExitMessage,
     fate: CarryingFate,
     column_name: &str,
-    longest_message: usize,
 ) -> Result<String, RefusalError> {
     let length = js::length(&message.message);
-    if length > longest_message {
+    if length > MOVE_MESSAGE_MAX_CHARS {
         return Err(RefusalError::new(format!(
             "Not delivered: moving to {column_name} restarts the agent, and a message carried to its resume can be \
-             at most {longest_message} characters. This one is {length}."
+             at most {MOVE_MESSAGE_MAX_CHARS} characters. This one is {length}."
         )));
     }
     carried.push(message);

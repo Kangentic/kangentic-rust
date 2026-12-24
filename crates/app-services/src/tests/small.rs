@@ -21,6 +21,7 @@ use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessPlace, McpConnectionCheck, Number, OrUnknown, SessionRecord,
     StopScriptFailedEvent, Task,
 };
+use kangentic_tool_commands::app::TaskWorktreeRead;
 use kangentic_workflow_core::agent_app::Settings;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -33,7 +34,7 @@ use crate::automation_agent_deps::automation_agent_config;
 use crate::automation_failures::report_automation_failures;
 use crate::background_call_sink::BackgroundCallSink;
 use crate::default_base_branch::first_named;
-use crate::hide_project::{HideProject, ProjectWork};
+use crate::hide_project::{HideProject, ProjectWork, PullRequestRefresh};
 use crate::idle_pause_lift::{WorkflowHolds, is_liftable_idle_pause};
 use crate::idle_restart::{SettingsRestart, restart_idle_keeping_recap};
 use crate::mcp_connection_watch::{McpConnectionWatch, McpConnectionWatchParts, McpConnections};
@@ -45,7 +46,7 @@ use crate::project_repos::ProjectRepos;
 use crate::reap_verdict::{is_left_in_worktree, reap_verdict_of};
 use crate::recovery_report::{RecoveryPass, report_recovery_pass_failure};
 use crate::session_captures::{PayloadRules, path_for_agent, session_capture_dir};
-use crate::task_running_work::{TaskWorktreeRead, WorktreeLook, read_task_running_work};
+use crate::task_running_work::{WorktreeLook, read_task_running_work};
 use crate::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
 use crate::task_write_announce::{
     ANNOUNCED_TASK_WRITE_CHANNELS, BoardEvents, SenderPage, TaskBoardChange, TaskWriteAnnouncer,
@@ -75,10 +76,6 @@ impl ProjectWork for FakeApp {
         Box::pin(async { paused.await.map(drop) })
     }
 
-    fn stop_pull_request_refresh(&self, project_id: &str) {
-        self.tell("stop-pull-requests", json!([project_id]))
-    }
-
     fn stop_fetches(&self, project_id: &str) {
         self.tell("stop-fetches", json!([project_id]))
     }
@@ -101,6 +98,12 @@ impl ProjectWork for FakeApp {
 
     fn forget_command_terminal_restore(&self, project_id: &str) {
         self.tell("forget-terminal-restore", json!([project_id]))
+    }
+}
+
+impl PullRequestRefresh for FakeApp {
+    fn stop(&self, project_id: &str) {
+        self.tell("stop-pull-requests", json!([project_id]))
     }
 }
 
@@ -248,6 +251,7 @@ fn app(bench: &Rc<Bench>, world: World) -> Small {
         failures: AutomationFailureNotices::new(bench.timers.clone()),
         hiding: Rc::new(HideProject {
             work: fake.clone(),
+            pull_requests: fake.clone(),
             sessions: fake.clone(),
             open: fake.clone(),
             windows: windows.clone(),
@@ -685,9 +689,14 @@ fn reads_what_a_reset_would_lose() {
             .unwrap();
         let read_worktree = read.worktree.map(|read| match read {
             TaskWorktreeRead::Unreadable => json!({ "readable": false }),
-            TaskWorktreeRead::Readable { base_branch, work } => json!({
-                "readable": true, "branch": work.branch, "baseBranch": base_branch,
-                "commitsNotOnBase": work.commits_not_on_base, "uncommittedFiles": work.uncommitted_files,
+            TaskWorktreeRead::Read {
+                branch,
+                base_branch,
+                commits_not_on_base,
+                uncommitted_files,
+            } => json!({
+                "readable": true, "branch": branch, "baseBranch": base_branch,
+                "commitsNotOnBase": commits_not_on_base, "uncommittedFiles": uncommitted_files,
             }),
         });
         let read = json!({ "liveAgent": read.live_agent, "worktree": read_worktree });

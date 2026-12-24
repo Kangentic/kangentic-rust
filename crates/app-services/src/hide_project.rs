@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use futures_util::future::{LocalBoxFuture, join_all};
 use indexmap::IndexSet;
+use kangentic_pull_requests::refresh_scheduler::PrRefreshScheduler;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::{is_design_agent_session, is_shell_pane_session};
 use kangentic_shared_types::{Project, Session};
@@ -31,9 +32,6 @@ pub trait ProjectWork {
         task_id: &'a str,
     ) -> LocalBoxFuture<'a, Result<(), Failure>>;
 
-    /// `prRefreshScheduler.stop`
-    fn stop_pull_request_refresh(&self, project_id: &str);
-
     /// `gitFetchScheduler.stop`
     fn stop_fetches(&self, project_id: &str);
 
@@ -53,9 +51,22 @@ pub trait ProjectWork {
     fn forget_command_terminal_restore(&self, project_id: &str);
 }
 
+/// `prRefreshScheduler`
+pub trait PullRequestRefresh {
+    /// Stops looking at the pull requests of the project, when it is the one that is looked at.
+    fn stop(&self, project_id: &str);
+}
+
+impl PullRequestRefresh for PrRefreshScheduler {
+    fn stop(&self, project_id: &str) {
+        Self::stop(self, Some(project_id));
+    }
+}
+
 #[derive(Clone)]
 pub struct HideProject {
     pub work: Rc<dyn ProjectWork>,
+    pub pull_requests: Rc<dyn PullRequestRefresh>,
     pub sessions: Rc<dyn Sessions>,
     pub open: Rc<dyn OpenProject>,
     pub windows: TaskWindows,
@@ -117,7 +128,7 @@ impl HideProject {
     /// `takeHiddenProjectOutOfApp`
     pub fn take_out_of_app(&self, project: &Project) {
         let project_id = project.id.as_str();
-        self.work.stop_pull_request_refresh(project_id);
+        self.pull_requests.stop(project_id);
         self.work.stop_fetches(project_id);
         self.work.stop_retrieval(project_id);
         self.expired.clear(project_id);

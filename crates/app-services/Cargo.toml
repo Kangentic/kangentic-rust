@@ -88,12 +88,8 @@ open = [
   { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
   { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
   { name = "KeysReachedPermissionPromptError", from = "src/main/pty/automated-keys-guard.ts" },
-  { name = "MOVE_MESSAGE_MAX_CHARS", from = "src/main/agent/commands/move-message-limit.ts" },
   { name = "isCrossDrivePath", from = "src/main/ipc/handlers/browser-payload.ts" },
   { name = "isValidSessionId", from = "src/main/ipc/handlers/browser-payload.ts" },
-  { name = "popOutWindowManager", from = "src/main/pop-out/pop-out-window-manager.ts" },
-  { name = "TaskRunningWork", from = "src/main/agent/commands/types.ts" },
-  { name = "TaskWorktreeRead", from = "src/main/agent/commands/types.ts" },
   { name = "restartSessionForSettingsChange", from = "src/main/ipc/handlers/session-reconcile.ts" },
   { name = "forgetCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
   { name = "pauseTaskSession", from = "src/main/ipc/handlers/session-pause.ts" },
@@ -105,7 +101,6 @@ open = [
   { name = "registerResumeController", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
   { name = "releaseResumeController", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
   { name = "resolveDefaultBaseBranch", from = "src/main/ipc/handlers/git-stats-capture.ts" },
-  { name = "prRefreshScheduler", from = "src/main/pr/pr-refresh-scheduler.ts" },
 ]
 
 [lints]
@@ -120,6 +115,7 @@ kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
 kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
@@ -136,12 +132,14 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-commands = { path = "../tool-commands" }
 kangentic-tool-server = { path = "../tool-server" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }

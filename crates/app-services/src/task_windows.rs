@@ -5,12 +5,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use indexmap::IndexSet;
+use kangentic_agents_antigravity_qwen::pop_out::PopOutWindowManager;
 use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::lanes::LaneManager;
 use kangentic_browser_sessions::passkeys::PasskeyGuard;
 use kangentic_browser_sessions::registry::PaneUnregisterReason;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pop_out::parse_pop_out_instance_key;
+use kangentic_shared_types::{PopOutDescriptor, PopOutTaskParams};
 
 use crate::app::{Failure, HANDLER_STEP, Reports};
 
@@ -33,6 +35,32 @@ pub trait PopOutWindows {
     /// # Errors
     /// When the window does not close.
     fn close_browser(&self, project_id: &str, owner_key: &str) -> Result<(), Failure>;
+}
+
+fn browser_of(project_id: &str, owner_key: &str) -> PopOutDescriptor {
+    PopOutDescriptor::Browser(PopOutTaskParams {
+        project_id: project_id.to_owned(),
+        task_id: owner_key.to_owned(),
+    })
+}
+
+impl PopOutWindows for PopOutWindowManager {
+    fn close_for_task(&self, project_id: &str, task_id: &str) -> Result<usize, Failure> {
+        Ok(Self::close_for_task(self, project_id, task_id))
+    }
+
+    fn open_keys(&self) -> Vec<String> {
+        self.list_open_keys()
+    }
+
+    fn has_browser(&self, project_id: &str, owner_key: &str) -> bool {
+        self.has(&browser_of(project_id, owner_key))
+    }
+
+    fn close_browser(&self, project_id: &str, owner_key: &str) -> Result<(), Failure> {
+        self.close(&browser_of(project_id, owner_key));
+        Ok(())
+    }
 }
 
 /// The browsers that agents of a task drive.

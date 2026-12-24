@@ -43,9 +43,6 @@ use crate::session_file_delivery::capture_name;
 use crate::spare_worktrees::{SparePool, SpareSweeps, is_unplaced, spare_inputs, worktree_folders_of};
 use crate::tool_breakdown_repair::ToolBreakdownRepair;
 
-/// `MOVE_MESSAGE_MAX_CHARS`
-const LONGEST_MESSAGE: usize = 20_000;
-
 impl MessageHolder for FakeApp {
     fn hold(&self, message: &HoldTaskMessage) -> Result<HoldOutcome, Failure> {
         let asked = json!([message.project_id, message.task_id, message.message]);
@@ -333,8 +330,7 @@ fn call(app: &Delivery, method: &str, values: &Values<'_>) -> Answer {
                 run_id: values.text(1),
             };
             let mut carried = app.carried.borrow_mut();
-            let detail =
-                carry_exit_message(&mut carried, message, fate(values, 2), "Review", LONGEST_MESSAGE);
+            let detail = carry_exit_message(&mut carried, message, fate(values, 2), "Review");
             return Answer::Now(detail.map(Value::from).map_err(Failure::from));
         }
         "hold-carried" => {

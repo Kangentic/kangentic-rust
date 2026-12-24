@@ -694,7 +694,7 @@ impl MessageRules for Outside {
     }
 
     fn longest_message(&self) -> usize {
-        20_000
+        kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS
     }
 
     fn agent_can_run(&self, _: &Task, _: Option<SwimlaneRole>) -> bool {
