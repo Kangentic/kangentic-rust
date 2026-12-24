@@ -4,6 +4,7 @@ mod decision;
 mod read;
 mod spawns;
 mod workflow;
+mod writer;
 
 pub use decision::{
     DecisionColumn, PlanApprovalDecision, PlanApprovalDecisionInput, ResolveEffectiveMode, StoredMode,
@@ -16,4 +17,7 @@ pub use workflow::{
     WorkflowStore, WorkflowTasks, adopt_legacy_plan_approval, notify_workflows_reading_board,
     read_planned_plan_step_ids, read_planned_task_plan, read_planned_task_plan_approval, read_task_plan,
     read_task_plan_approval, read_task_plan_step_ids,
+};
+pub use writer::{
+    OpenRead, PLAN_APPROVAL_FILE_NAME, PlanApprovalHost, PlanApprovalWriter, plan_approval_decision_path,
 };

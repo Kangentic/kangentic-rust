@@ -26,7 +26,7 @@ struct PlanInput {
 
 /// A database that fails, or a mistake in the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Failure {
+pub enum Failure {
     Locked,
     Mistake,
 }
@@ -39,14 +39,14 @@ impl std::fmt::Display for Failure {
 
 /// Every project of a test, by id.
 #[derive(Default)]
-struct Boards {
+pub struct Boards {
     projects: HashMap<String, Project>,
     profiles: Vec<BoardProfile>,
-    columns: Vec<Swimlane>,
-    tasks: RefCell<Vec<(String, Task)>>,
+    pub columns: Vec<Swimlane>,
+    pub tasks: RefCell<Vec<(String, Task)>>,
     workflow: RefCell<Option<Workflow>>,
     /// Projects whose database does not open.
-    unread: HashSet<&'static str>,
+    pub unread: HashSet<&'static str>,
     /// Projects whose database is gone once the tasks were read.
     gone: HashSet<&'static str>,
     /// What a write to a task, a draft or a workflow fails with.
@@ -69,7 +69,7 @@ impl Boards {
         }
     }
 
-    fn count(&self, call: &str) -> usize {
+    pub fn count(&self, call: &str) -> usize {
         self.calls.borrow().iter().filter(|made| *made == call).count()
     }
 
@@ -491,7 +491,7 @@ fn tries_again_after_a_write_that_fails() {
 }
 
 /// A board with one task in its plan column, which goes on to `work`.
-fn planning() -> Boards {
+pub fn planning() -> Boards {
     let mut boards = started_across_boards("automatic");
     boards.workflow = RefCell::default();
     boards.columns[1].plan_exit_target_id = Some("work".to_owned());
