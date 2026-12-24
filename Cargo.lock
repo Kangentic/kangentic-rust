@@ -2051,6 +2051,7 @@ version = "0.74.0"
 dependencies = [
  "kangentic-run-guard",
  "proptest",
+ "serde",
  "serde_json",
  "tauri",
  "tempfile",
