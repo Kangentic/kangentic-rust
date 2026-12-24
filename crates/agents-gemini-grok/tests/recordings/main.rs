@@ -3,6 +3,7 @@
 #![expect(clippy::unwrap_used, reason = "helpers of the tests below")]
 
 mod computer;
+mod failures;
 mod fake_disk;
 mod gemini_files;
 mod gemini_folders;
@@ -12,6 +13,7 @@ mod grok_folders;
 mod grok_texts;
 mod inputs;
 mod outside;
+mod overlaps;
 
 use std::future::Future;
 

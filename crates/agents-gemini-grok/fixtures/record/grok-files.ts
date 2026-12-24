@@ -34,7 +34,7 @@ const called = (more: object) => ({ id: 'c1', name: 'read_file', ...more });
 const older = lines(
   { type: 'system', content: 'You are Grok' }, { type: 'user', content: '<user_query>\nFix it\n</user_query>' }, { type: 'user', content: [{ type: 'text', text: 'one' }, 'two', 5] }, { type: 'user', synthetic_reason: 'system_reminder', content: 'hidden' }, { type: 'user', synthetic_reason: '', content: { text: 'shown' } }, { type: 'user', content: '' }, { type: 'user' },
   ...['thinking', ['a', { text: 'b' }, 5], [], '', { text: 'an object' }, null].map((summary) => ({ type: 'reasoning', summary, model_id: 'grok-4.6' })), { type: 'reasoning', summary: 'no model', model_id: '' },
-  { type: 'assistant', content: 'Look.', model_id: 'grok-4.6', tool_calls: [called({ arguments: '{"b":1,"2":0,"a":[1,null,1.0]}' }), called({ arguments: 'not json' }), called({ arguments: '' }), called({ arguments: '5' }), called({ arguments: { 1: 'x', b: 'y' } }), called({ arguments: null }), called({ arguments: false }), called({}), { id: 5, name: 5 }, 5, null, [1]] }, { type: 'assistant', content: 'plain', model_id: 5 }, { type: 'assistant', content: '', tool_calls: [] }, { type: 'assistant', tool_calls: [called({})] }, { type: 'assistant', content: 'x', tool_calls: 'x' },
+  { type: 'assistant', content: 'Look.', model_id: 'grok-4.6', tool_calls: [called({ arguments: '{"b":1,"2":0,"a":[1,null,1.0]}' }), called({ arguments: 'not json' }), called({ arguments: '' }), called({ arguments: '5' }), called({ arguments: '["\\ud83d", "\\ud83d\\ude00", "\\\\ud83d"]' }), called({ arguments: '"\\ude00"' }), called({ arguments: '{"a":1}\u00a0' }), called({ arguments: { 1: 'x', b: 'y' } }), called({ arguments: null }), called({ arguments: false }), called({}), { id: 5, name: 5 }, 5, null, [1]] }, { type: 'assistant', content: 'plain', model_id: 5 }, { type: 'assistant', content: '', tool_calls: [] }, { type: 'assistant', tool_calls: [called({})] }, { type: 'assistant', content: 'x', tool_calls: 'x' },
   { type: 'tool_result', tool_call_id: 'c1', content: 'caf\u00e9' }, { type: 'tool_result', tool_call_id: 5, content: [{ text: 'a' }, { text: 'b' }] }, { type: 'tool_result' }, { type: 'other' }, { type: 5 }, 5, null, [1], { role: 'user', type: 'user', content: 'of the older form' }, { role: 'tool', message: {}, type: 'assistant', content: 'both' }, { type: 'assistant', content: 'The end' },
 );
 const texts: (string | null)[] = [null, '', '\n\n', agentHost, older, older + agentHost, `not json\n\n${older}`, agentHost.replaceAll('\n', '\r\n'), older.replaceAll('\n', '\r\n'), agentHost.slice(0, -20), older.slice(0, -20)];
@@ -118,6 +118,8 @@ const submissions: [string | null, SubmissionContext][] = [
   ...['Fix it', ' Fix it\n', 'Fix', 'shown', 'hidden', 'one\ntwo', '', ' ', 'of the older form'].map((text): [string, SubmissionContext] => [older, context(text)]), ...['Fix \u6f22 it \u{1F680}', 'Later', 'no clock here', '- x', '<user_query>\nLater\n</user_query>'].map((text): [string, SubmissionContext] => [agentHost, context(text)]),
   [null, context('Fix it')], ['', context('Fix it')], [older, context('Fix it', { agentSessionId: undefined })], [older, context('Fix it', { agentSessionId: '' })], [older, context('Fix it', { cwd: undefined })], [older, context('Fix it', { cwd: '/other' })], [older, context('Fix it', { sentAt: undefined })], [older, { type: 'paste' } as SubmissionContext],
 ];
+/** In a distro, whose Grok names the folder in its own way. */
+const inDistro: [string | null, SubmissionContext][] = ['Fix it', 'Other'].map((text) => [older, context(text, { cwd: 'C:\\shop\\App', cliTarget: toStoredCliTarget(wsl()) })]);
 
 // The command and the variables of a launch, and with them the files of the folder.
 const options = (more: Partial<SpawnCommandOptions>): SpawnCommandOptions => ({ agentPath: '/usr/bin/grok', taskId: 't', cwd: '/p', permissionMode: 'default', ...more }) as SpawnCommandOptions;
@@ -273,13 +275,15 @@ const printedAnswers: [Asked, Printed][] = [
 ];
 const inDistroAnswers: [Asked, Printed][] = [{}, { model: 'm' }, { searches: true }, { searches: true, runDirectory: 'C:\\run' }, { searches: true, runDirectory: '' }].map((asked): [Asked, Printed] => [{ ...asked, inDistro: true }, { stdout: said }]);
 type Named = [prompt: string, printed: Printed, model: string | null, effort: string | null];
-const summarize = on((...[prompt, printed, named, effort]: Named) => withCli(printed, async () => {
+const summarizeWith = (cli: string, cwd: string, home: string, folder: string) => (...[prompt, printed, named, effort]: Named) => withCli(printed, async () => {
   try {
-    return { title: await new GrokAdapter().summarize(prompt, '/usr/bin/grok', '/p', named === null && effort === null ? undefined : { model: named ?? undefined, effort: effort ?? undefined } as never) };
+    return { title: await new GrokAdapter().summarize(prompt, cli, cwd, named === null && effort === null ? undefined : { model: named ?? undefined, effort: effort ?? undefined } as never) };
   } catch (error) {
     return { failed: (error as Error).message };
   }
-}, (args) => { for (const id of [args[args.indexOf('-s') + 1], 'other']) plant(sessionFile('/home/dev', '/p', id)); return {}; }));
+}, (args) => { for (const id of [args[args.indexOf('-s') + 1], 'other']) plant(sessionFile(home, folder, id)); return {}; });
+const summarize = on(summarizeWith('/usr/bin/grok', '/p', '/home/dev', '/p'));
+const summarizeInDistro = on((...named: Named) => besideDistro(() => summarizeWith(inUbuntu, 'C:\\shop', '//wsl.localhost/Ubuntu/home/dev', '/mnt/c/shop')(...named)).then(({ result }) => result));
 
 const shopLooks = ['C:\\shop\\App', 'C:\\shop\\Other'];
 export default {
@@ -292,6 +296,7 @@ export default {
   'grok-locate-linux': { platform: linux, files: waited, call: locate, inputs: [['s-1', null, 2, [linuxHere]], ['s-1', null, 2, []], ['s-1', null, 2, ['b/s-1/updates.jsonl', 'a/s-1/updates.jsonl']], ['s-1', null, 2, ['a/s-1/chat_history.jsonl']], ...longWaits] as Wait[] },
   'grok-locate-win32': { platform: windows, files: waited, call: locate, inputs: [wsl(), ssh].flatMap(waits) },
   'grok-submitted': { platform: linux, now: NOW, files: oneFile, call: submitted, inputs: submissions },
+  'grok-submitted-win32': { platform: windows, now: NOW, files: (text: string | null): Files => ({ [olderAt(wsl(), 'C:\\shop\\App', 'c-1')]: text ?? '' }), call: submitted, inputs: inDistro },
   'grok-command-linux': { platform: linux, files: { '/p/a': '' }, call: build, inputs: builds },
   'grok-command-win32': { platform: windows, files: { 'C:/p/a': '' }, call: build, inputs: [...builds, [{ shell: 'bash', prompt: 'a "b"' }, wsl(), null], [{ prompt: 'a "b"' }, ssh, null]] as Build[] },
   'grok-session-linux': { platform: linux, files: ownFiles, call: build, inputs: [...sessions.map((given): Build => [given, null, null]), [{ ...events, ...server }, null, users]] as Build[] },
@@ -313,4 +318,5 @@ export default {
   'grok-ask': { platform: linux, now: NOW, files: askFiles, call: ask, inputs: printedAnswers },
   'grok-ask-distro': { platform: windows, now: NOW, files: askFiles, call: ask, inputs: inDistroAnswers },
   'grok-summarize': { platform: linux, now: NOW, files: { '/p/a': '' }, call: summarize, inputs: [['Fix\n the login', { stdout: 'Fix the login\n' }, null, null], ['a', { stdout: '"Title"' }, 'grok-4.6', 'low'], ['a', { stdout: '' }, null, 'high'], ['a', { stdout: 'x', stderr: 'signed out', code: 1 }, null, null]] as Named[] },
+  'grok-summarize-distro': { platform: windows, now: NOW, files: { 'C:/shop/a': '' }, call: summarizeInDistro, inputs: [['a', { stdout: 'Title' }, 'grok-4.6', null]] as Named[] },
 };

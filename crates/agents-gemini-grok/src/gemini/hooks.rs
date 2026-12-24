@@ -232,23 +232,38 @@ pub fn build_gemini_hooks(
 /// When a hook is not in Gemini's shape. The settings are then half done.
 pub fn strip_kangentic_entries(hook: &AgentHook, settings: &mut Record) -> Result<bool, GeminiHooksError> {
     let mut changed = false;
+    // Whether the hooks of an event are gone now.
+    let mut strip = |entries: &mut Value| -> Result<bool, GeminiHooksError> {
+        let Value::Array(entries) = entries else {
+            return Ok(false);
+        };
+        let kept = filter_our_hooks(hook, entries)?;
+        changed |= kept.len() != entries.len();
+        *entries = kept;
+        Ok(entries.is_empty())
+    };
     let is_empty = match settings.get_mut("hooks") {
         Some(Value::Object(hooks)) => {
             let events: Vec<String> = hooks.keys().cloned().collect();
             for event in events {
-                let Some(Value::Array(entries)) = hooks.get_mut(&event) else {
-                    continue;
-                };
-                let kept = filter_our_hooks(hook, entries)?;
-                changed |= kept.len() != entries.len();
-                *entries = kept;
-                if entries.is_empty() {
+                if hooks.get_mut(&event).map_or(Ok(false), &mut strip)? {
                     hooks.shift_remove(&event);
                 }
             }
             hooks.is_empty()
         }
-        Some(Value::Array(hooks)) => hooks.is_empty(),
+        Some(Value::Array(hooks)) => {
+            let mut is_empty = true;
+            for entries in hooks {
+                if strip(entries)? {
+                    // The original leaves a hole in the list, which is written as `null`.
+                    *entries = Value::Null;
+                } else {
+                    is_empty = false;
+                }
+            }
+            is_empty
+        }
         _ => false,
     };
     if is_empty {

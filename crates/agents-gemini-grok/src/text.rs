@@ -1,7 +1,7 @@
 //! Checks on text that JavaScript makes in passing.
 
-use jiff::tz::TimeZone;
-use kangentic_shared_domain::js;
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::shared::paths::{is_unix_like_shell, quote_multiline_arg};
 
 /// `text.split(/\r?\n/)`
 pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
@@ -23,9 +23,14 @@ pub(crate) fn filled(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
 }
 
-/// `Date.parse(text)`, or `None` for `NaN`. A time that names no zone is in `zone`.
-pub(crate) fn parse_date(text: &str, zone: &TimeZone) -> Option<i64> {
-    js::parse_date(text, zone)
+/// A prompt as one argument. A shell of Windows cannot be trusted with a double quote inside one.
+pub(crate) fn prompt_argument(prompt: &str, shell: Option<&str>, platform: Platform) -> String {
+    let keeps_double_quotes = filled(shell).map_or(!platform.is_windows(), is_unix_like_shell);
+    if keeps_double_quotes {
+        quote_multiline_arg(prompt, shell, platform)
+    } else {
+        quote_multiline_arg(&prompt.replace('"', "'"), shell, platform)
+    }
 }
 
 #[cfg(test)]

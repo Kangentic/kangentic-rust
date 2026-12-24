@@ -86,8 +86,15 @@ impl GrokTuiParser {
         let carried = self.tail.len();
         let carried_was_cut = self.tail_cut;
         let scan = std::mem::take(&mut self.tail) + &strip_ansi_control_codes(data);
-        self.tail = js::last_units(&scan, TAIL).to_owned();
-        self.tail_cut |= self.tail.len() != scan.len();
+        let kept = js::last_units(&scan, TAIL);
+        if kept.len() < scan.len() {
+            // A cut inside an emoji leaves half of it in the original, and that is a character of the line too.
+            let half = if js::length(kept) < TAIL { "\u{fffd}" } else { "" };
+            self.tail = [half, kept].concat();
+            self.tail_cut = true;
+        } else {
+            self.tail.clone_from(&scan);
+        }
 
         let shown = read_occupancy(&scan, carried);
         // `readTuiModelFromPermission(...)`: the model stands before the way it asks for approval.

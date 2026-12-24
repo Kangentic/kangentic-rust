@@ -104,12 +104,16 @@ fn waits_for_the_file_of_a_session() {
         ("grok-locate-win32", WINDOWS, r"C:\shop\App"),
     ] {
         each_case(fixture, |case| {
-            let machine = Computer::of(platform, case).machine;
+            let computer = Computer::of(platform, case);
+            let (adapter, machine) = (grok_on(&computer), computer.machine);
             let (id, place) = (case.argument::<String>(0), stored_place_of(case, 1));
             let attempts: Option<u32> = case.argument(2);
             let (located, waits) = finish_paused(async {
                 let started = Instant::now();
-                let located = locate_grok_updates_file(&machine, &id, cwd, place.as_ref(), attempts).await;
+                let located = match attempts {
+                    None => adapter.locate_new_session_history(&id, cwd, place.as_ref()).await,
+                    _ => locate_grok_updates_file(&machine, &id, cwd, place.as_ref(), attempts).await,
+                };
                 (located, waits_since(started))
             });
             case.assert_returns(&json!({ "result": located, "waits": waits }));
@@ -121,6 +125,10 @@ fn waits_for_the_file_of_a_session() {
 fn sees_that_a_typed_text_became_a_message() {
     each_case("grok-submitted", |case| {
         let adapter = grok_on(&Computer::of(LINUX, case));
+        case.assert_returns(&adapter.is_command_submitted(&case.argument::<SubmissionContext>(1)));
+    });
+    each_case("grok-submitted-win32", |case| {
+        let adapter = grok_on(&Computer::of(WINDOWS, case));
         case.assert_returns(&adapter.is_command_submitted(&case.argument::<SubmissionContext>(1)));
     });
 }
@@ -403,27 +411,38 @@ fn answers_a_question() {
 #[test]
 fn names_a_task() {
     each_case("grok-summarize", |case| {
-        let computer = Computer::of(LINUX, case);
-        let disk = Arc::clone(&computer.disk);
-        let at_start = move |arguments: &[String], _| {
-            for id in [session_of(arguments, "-s"), "other"] {
-                disk.put(&format!("/home/dev/.grok/sessions/%2Fp/{id}/x"), "x");
-            }
-            Map::new()
-        };
-        let started = computer.print_from_cli_with(case.argument::<Printed>(1), at_start);
-        let options = AnswerOptions {
-            model: case.argument(2),
-            effort: case.argument(3),
-            ..AnswerOptions::default()
-        };
-        let prompt: String = case.argument(0);
-        let title = finish(grok_on(&computer).summarize(&prompt, CLI, "/p", options));
-        let result = match title {
-            Ok(title) => json!({ "title": title }),
-            Err(error) => json!({ "failed": error.to_string() }),
-        };
-        case.assert_returns(&json!({ "result": result, "started": with_recorded_session(&started, "-s") }));
-        case.assert_files(&computer.disk.files());
+        check_name(case, LINUX, CLI, "/p", "/home/dev/.grok/sessions/%2Fp");
     });
+    each_case("grok-summarize-distro", |case| {
+        let sessions = "//wsl.localhost/Ubuntu/home/dev/.grok/sessions/%2Fmnt%2Fc%2Fshop";
+        let cli = r"\\wsl.localhost\Ubuntu\usr\bin\grok";
+        check_name(case, WINDOWS, cli, r"C:\shop", sessions);
+    });
+}
+
+/// Names a task as the recording does. The session of the run has to be gone from `sessions` after it.
+fn check_name(case: &Case, platform: Platform, cli: &str, cwd: &str, sessions: &str) {
+    let computer = Computer::of(platform, case);
+    let disk = Arc::clone(&computer.disk);
+    let sessions = sessions.to_owned();
+    let at_start = move |arguments: &[String], _| {
+        for id in [session_of(arguments, "-s"), "other"] {
+            disk.put(&format!("{sessions}/{id}/x"), "x");
+        }
+        Map::new()
+    };
+    let started = computer.print_from_cli_with(case.argument::<Printed>(1), at_start);
+    let options = AnswerOptions {
+        model: case.argument(2),
+        effort: case.argument(3),
+        ..AnswerOptions::default()
+    };
+    let prompt: String = case.argument(0);
+    let title = finish(grok_on(&computer).summarize(&prompt, cli, cwd, options));
+    let result = match title {
+        Ok(title) => json!({ "title": title }),
+        Err(error) => json!({ "failed": error.to_string() }),
+    };
+    case.assert_returns(&json!({ "result": result, "started": with_recorded_session(&started, "-s") }));
+    case.assert_files(&computer.disk.files());
 }

@@ -9,7 +9,7 @@ use kangentic_agent_common::agent::wsl_hook_transport::{
     WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, WslHookCopyError, WslHookPaths, copy_wsl_hook_script_into,
     prepare_wsl_hook_transport,
 };
-use kangentic_agent_common::shared::paths::{is_unix_like_shell, quote_arg, quote_multiline_arg};
+use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::git_exclude::{SettingsTrackingLedger, ensure_local_git_excludes};
 use kangentic_agent_launch::hooks::{
     KANGENTIC_MCP_BRIDGE_SCRIPT_ENV, KangenticMcpServer, McpServerInput, background_shell_hint_command_for,
@@ -24,7 +24,7 @@ use super::hooks::{
     settings_path, strip_kangentic_entries,
 };
 use crate::json::{Record, members_of, parse_record};
-use crate::text::filled;
+use crate::text::{filled, prompt_argument};
 use crate::{AgentServices, SpawnCommandOptions};
 
 /// The script in a folder's `.kangentic` for a Gemini in a distro or on a host.
@@ -40,11 +40,6 @@ pub enum GeminiCommandError {
     Script(#[from] WslHookCopyError),
     #[error(transparent)]
     Hooks(#[from] GeminiHooksError),
-}
-
-/// `shouldWriteMergedSettings(options)`
-pub(super) fn writes_settings(options: &SpawnCommandOptions) -> bool {
-    filled(options.events_output_path.as_deref()).is_some() || options.mcp_connection().is_some()
 }
 
 /// `buildGeminiEnv(options)`: the folder's settings name these variables, so the token is in no file.
@@ -83,7 +78,7 @@ impl Launch<'_> {
         let program = target.map_or(options.agent_path.as_str(), CliTarget::linux_cli_path);
         let mut parts = vec![quoted(program)];
 
-        if writes_settings(options) {
+        if options.writes_folder_files() {
             self.seed_git_excludes();
             self.write_merged_settings()?;
         }
@@ -119,13 +114,7 @@ impl Launch<'_> {
             if options.non_interactive {
                 parts.push("-p".to_owned());
             }
-            let keeps_double_quotes = filled(shell).map_or(!platform.is_windows(), is_unix_like_shell);
-            let prompt = if keeps_double_quotes {
-                prompt.to_owned()
-            } else {
-                prompt.replace('"', "'")
-            };
-            parts.push(quote_multiline_arg(&prompt, shell, platform));
+            parts.push(prompt_argument(prompt, shell, platform));
         }
         Ok(parts.join(" "))
     }

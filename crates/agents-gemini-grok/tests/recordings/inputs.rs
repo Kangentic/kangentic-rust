@@ -160,8 +160,9 @@ pub fn first_page() -> TranscriptPageReadRequest {
 
 /// How often the work slept for half a second.
 pub fn waits_since(started: Instant) -> Vec<u32> {
-    let halves = started.elapsed().as_millis() / 500;
-    vec![500; usize::try_from(halves).unwrap()]
+    let waited = usize::try_from(started.elapsed().as_millis()).unwrap();
+    assert_eq!(waited % 500, 0, "it slept for {waited} ms");
+    vec![500; waited / 500]
 }
 
 /// The session a run is told to be, after `flag`.

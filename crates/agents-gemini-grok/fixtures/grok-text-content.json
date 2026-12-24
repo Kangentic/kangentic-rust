@@ -8,6 +8,8 @@
     {"input":["plain"],"output":["plain","plain"]},
     {"input":[" <user_query>\r\nspaced\r\n</user_query> "],"output":[" <user_query>\r\nspaced\r\n</user_query> ","spaced"]},
     {"input":["<user_query>\n/code-review\n</user_query>"],"output":["<user_query>\n/code-review\n</user_query>","/code-review"]},
+    {"input":["<user_query>\none\r\ntwo\n</user_query>"],"output":["<user_query>\none\r\ntwo\n</user_query>","one\r\ntwo"]},
+    {"input":["<user_query>\r\none\r\n\r\ntwo\r\n</user_query>"],"output":["<user_query>\r\none\r\n\r\ntwo\r\n</user_query>","one\r\n\r\ntwo"]},
     {"input":["<user_query>\na\n</user_query> b"],"output":["<user_query>\na\n</user_query> b","<user_query>\na\n</user_query> b"]},
     {"input":["<timestamp>Monday, Aug 24, 2026, 3:16 PM (UTC+8)</timestamp>\n<user_query>\nrun the tests\n</user_query>"],"output":["<timestamp>Monday, Aug 24, 2026, 3:16 PM (UTC+8)</timestamp>\n<user_query>\nrun the tests\n</user_query>","<timestamp>Monday, Aug 24, 2026, 3:16 PM (UTC+8)</timestamp>\n<user_query>\nrun the tests\n</user_query>"]},
     {"input":["<timestamp>Monday, Aug 24, 2026, 3:16 PM (UTC+8)</timestamp>\ntyped"],"output":["<timestamp>Monday, Aug 24, 2026, 3:16 PM (UTC+8)</timestamp>\ntyped","<timestamp>Monday, Aug 24, 2026, 3:16 PM (UTC+8)</timestamp>\ntyped"]},

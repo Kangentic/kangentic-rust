@@ -1,6 +1,6 @@
 //! `gemini-adapter.ts`, `detector.ts` and `status-parser.ts`: Gemini, as the app sees any agent.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::agent_detector::{
@@ -32,11 +32,10 @@ use serde_json::Value;
 
 use super::answer_stream::{extract_gemini_answer, gemini_answer_events, remove_gemini_chat};
 use super::capabilities::discover_gemini_capabilities;
-use super::command::{GeminiCommandError, Launch, gemini_environment, writes_settings};
+use super::command::{GeminiCommandError, Launch, gemini_environment};
 use super::conversation_gone::prove_gemini_conversation_gone;
 use super::hooks::remove_gemini_hooks;
 use super::model_name::{gemini_model_display_name, model_from_gemini_command};
-use super::relocation::migrate_gemini_project_data;
 use super::session_history::{ChatFileSearch, GeminiSessions, gemini_host_chat_search};
 use super::startup::identify_gemini_user_setup_failure;
 use super::subagents::{parse_gemini_subagent_usage, stat_gemini_subagent_transcripts};
@@ -52,7 +51,7 @@ use crate::text::filled;
 use crate::{
     ActivityDetection, AgentServices, AnswerError, AnswerOptions, Machine, OnAnswerEvent,
     ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, SessionIdSearch, SettingsChangeSpec,
-    SpawnCommandOptions, SubagentTranscriptSignature, TranscriptSource, blocking,
+    SpawnCommandOptions, SubagentTranscriptSignature, TranscriptSource, blocking, lock,
 };
 
 /// How often a new session's chat file is looked for. Gemini writes it with the first message.
@@ -65,6 +64,9 @@ pub struct GeminiAdapter {
     trust: Arc<GeminiTrust>,
     tracking: SettingsTrackingLedger,
     hook_holds: SharedFolderHolds,
+    /// Taken to start and to end a session. The original does either in one go, so the end of one never takes out the
+    /// hooks another is about to hold.
+    folder_files: Mutex<()>,
     sessions: GeminiSessions,
     usage: GeminiUsageCursors,
 }
@@ -126,6 +128,7 @@ impl GeminiAdapter {
                 ".gemini",
             ),
             hook_holds: SharedFolderHolds::new(machine.platform),
+            folder_files: Mutex::default(),
             sessions: GeminiSessions::new(machine.clone()),
             usage: GeminiUsageCursors::new(),
             services,
@@ -224,7 +227,7 @@ impl GeminiAdapter {
 
     /// `onProjectRelocated(oldPath, newPath)`
     pub fn on_project_relocated(&self, old_path: &str, new_path: &str) {
-        migrate_gemini_project_data(self.machine(), old_path, new_path);
+        self.trust.migrate_project(old_path, new_path);
     }
 
     /// `buildCommand(options)`. It also writes the folder's settings.
@@ -232,13 +235,14 @@ impl GeminiAdapter {
     /// # Errors
     /// When they cannot be written, or the user's own hold a hook that is not in Gemini's shape.
     pub fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, GeminiCommandError> {
+        let _folder_files = lock(&self.folder_files);
         let launch = Launch {
             services: &self.services,
             tracking: &self.tracking,
             options,
         };
         let command = launch.build()?;
-        if writes_settings(options) {
+        if options.writes_folder_files() {
             self.hook_holds
                 .retain(options.pty_session_id.as_deref(), &options.cwd);
         }
@@ -259,6 +263,7 @@ impl GeminiAdapter {
 
     /// `removeHooks(directory, sessionId)`: takes the hooks out once no session of the folder needs them.
     pub fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
+        let _folder_files = lock(&self.folder_files);
         let folder = self.hook_holds.release(session_id, directory);
         if let Some(folder) = folder.filter(|folder| !folder.is_empty()) {
             let machine = self.machine();

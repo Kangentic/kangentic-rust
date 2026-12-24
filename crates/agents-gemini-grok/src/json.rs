@@ -1,21 +1,32 @@
 //! `JSON.parse`, and the checks the originals make on what it gives.
 
-use kangentic_agent_common::agent::cli_print::parse_json_line;
+use std::sync::LazyLock;
+
+use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js::in_property_order;
 use serde_json::{Map, Value};
 
 pub(crate) type Record = Map<String, Value>;
 
-/// `JSON.parse(text)`, or `None` where it throws. Half an emoji in an object reads as U+FFFD.
+/// `JSON.parse(text)`, or `None` where it throws. Half an emoji reads as U+FFFD.
 /// A number too large for a double is refused here, where the original reads it as infinity.
 pub(crate) fn parse(text: &str) -> Option<Value> {
+    // A whole emoji, half of one, or any other escape, so that no half is looked for behind an escaped backslash.
+    static ESCAPE: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            r"\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|(u[dD][89a-fA-F][0-9a-fA-F]{2})|[\s\S])",
+            "g",
+        )
+    });
     serde_json::from_str(text).ok().or_else(|| {
-        let start = text.trim_start_matches([' ', '\t', '\r', '\n']);
-        // `parse_json_line` would also skip what `JSON.parse` refuses before the object.
-        start
-            .starts_with('{')
-            .then(|| parse_json_line(start))?
-            .map(Value::Object)
+        if !text.contains("\\u") {
+            return None;
+        }
+        let whole = ESCAPE.replace_all_with(text, |escape| {
+            let is_half = escape.get(1).is_some();
+            if is_half { r"\ufffd" } else { &escape[0] }.to_owned()
+        });
+        serde_json::from_str(&whole).ok()
     })
 }
 

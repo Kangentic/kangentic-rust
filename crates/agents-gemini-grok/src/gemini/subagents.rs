@@ -6,6 +6,7 @@ use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::conversation::stream_jsonl_records;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde_json::Value;
 
@@ -14,7 +15,6 @@ use super::home::gemini_chats_directory;
 use super::transcript::{locate_gemini_transcript_file, reported_gemini_chat_file, turn_usage_from_tokens};
 use crate::disk::{modified_ms, names_in};
 use crate::json::{Record, filled_text, list, object, text};
-use crate::text::parse_date;
 use crate::{Machine, ParsedSubagentUsage, SubagentTranscriptSignature, SubagentUsageTurn};
 
 /// `part.replace(/[^a-zA-Z0-9_-]/g, '_')`, which writes two for an emoji.
@@ -165,7 +165,7 @@ impl Subagent {
             if total == 0.0 {
                 return None;
             }
-            let ts = text(reply, "timestamp").and_then(|text| parse_date(text, zone));
+            let ts = text(reply, "timestamp").and_then(|text| js::parse_date(text, zone));
             Some(SubagentUsageTurn {
                 turn_uuid: format!("{}:{key}", self.id),
                 subagent_id: self.id.clone(),

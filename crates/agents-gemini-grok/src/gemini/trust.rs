@@ -9,6 +9,7 @@ use kangentic_shared_domain::js;
 use serde_json::Value;
 
 use super::home::gemini_home_directory;
+use super::relocation::migrate_gemini_project_data;
 use crate::json::{Record, parse_record};
 use crate::{Machine, lock};
 
@@ -17,7 +18,8 @@ const TRUSTED: &str = "TRUST_FOLDER";
 const DENIED: &str = "DO_NOT_TRUST";
 const ANSWERED: [&str; 3] = [TRUSTED, "TRUST_PARENT", DENIED];
 
-/// Gemini's file of trusted folders, which one caller at a time changes. The app has one.
+/// Gemini's file of trusted folders, which one caller at a time changes, a project that moves included. The app has
+/// one.
 pub struct GeminiTrust {
     machine: Machine,
     /// `withGeminiTrustLock`
@@ -25,13 +27,24 @@ pub struct GeminiTrust {
 }
 
 /// A path as two of them are compared.
-fn comparable(path: &str, platform: Platform) -> String {
+pub(super) fn comparable(path: &str, platform: Platform) -> String {
     let forward = to_forward_slash(path);
     let trimmed = forward.trim_end_matches('/');
     if platform.is_windows() {
         trimmed.to_lowercase()
     } else {
         trimmed.to_owned()
+    }
+}
+
+/// `String(level)`, as far as it can spell a level: a list of one is written as what it holds.
+fn spelled(level: &Value) -> Option<&str> {
+    match level {
+        Value::Array(items) => match items.as_slice() {
+            [item] => spelled(item),
+            _ => None,
+        },
+        level => level.as_str(),
     }
 }
 
@@ -83,7 +96,7 @@ impl GeminiTrust {
         let path = self.file(place);
         let key = self.key_of(worktree, place);
         let mut entries = self.entries(&path).unwrap_or_default();
-        let level = entries.get(&key).and_then(Value::as_str);
+        let level = entries.get(&key).and_then(spelled);
         let is_answered = level.is_some_and(|level| ANSWERED.contains(&level));
         // The nearest folder does not win: either answer on any folder above is enough to leave the file alone.
         let is_covered = entries.iter().any(|(folder, level)| {
@@ -122,5 +135,12 @@ impl GeminiTrust {
         if let Err(error) = self.write(&path, entries) {
             tracing::error!("[gemini] Failed to drop folder trust for a removed worktree {error}");
         }
+    }
+
+    /// [`migrate_gemini_project_data`], which writes the same file. The original does all of it in one go, so nothing
+    /// changes the file, and no other project moves, meanwhile.
+    pub fn migrate_project(&self, old_path: &str, new_path: &str) {
+        let _changing = lock(&self.changing);
+        migrate_gemini_project_data(&self.machine, old_path, new_path);
     }
 }

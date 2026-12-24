@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
+use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
@@ -32,6 +33,12 @@ fn reads_a_conversation() {
         let machine = Computer::of(LINUX, case).machine;
         let most = case.argument::<Option<u64>>(1);
         let most = most.unwrap_or(LIMITS.parse_window_bytes);
+        case.assert_returns(&parse_gemini_transcript(&machine, "c-1", FILE, most));
+    });
+    each_case("gemini-transcript-new-york", |case| {
+        let mut machine = Computer::of(LINUX, case).machine;
+        machine.time_zone = TimeZone::get("America/New_York").unwrap();
+        let most = LIMITS.parse_window_bytes;
         case.assert_returns(&parse_gemini_transcript(&machine, "c-1", FILE, most));
     });
     each_case("gemini-transcript-windows", |case| {
@@ -161,6 +168,9 @@ fn finds_the_session_of_a_launch() {
     each_case("gemini-capture", |case| {
         check_capture(case, Computer::of(LINUX, case))
     });
+    each_case("gemini-capture-win32", |case| {
+        check_capture(case, Computer::of(WINDOWS, case));
+    });
     // Its chat was written before the launch, whatever it says of itself.
     each_case("gemini-capture-old", |case| {
         let computer = Computer::of(LINUX, case);
@@ -174,6 +184,8 @@ fn finds_the_session_of_a_launch() {
 fn check_capture(case: &Case, computer: Computer) {
     let sessions = GeminiSessions::new(computer.machine);
     let cli_target = stored_place_of(case, 2);
+    let is_patient = case.argument::<Option<bool>>(3).unwrap_or(false);
+    let max_attempts = (!is_patient).then_some(2);
     let ((result, waits), lines) = logged(|| {
         finish_paused(async {
             let started = Instant::now();
@@ -181,7 +193,7 @@ fn check_capture(case: &Case, computer: Computer) {
                 spawned_at_ms: case.argument(1),
                 cwd: "/work/Shop".to_owned(),
                 cli_target: cli_target.clone(),
-                max_attempts: Some(2),
+                max_attempts,
                 should_continue: None,
                 claimed_session_ids: None,
             };
@@ -192,7 +204,7 @@ fn check_capture(case: &Case, computer: Computer) {
                 agent_session_id: id.clone(),
                 cwd: search.cwd,
                 cli_target: search.cli_target,
-                max_attempts: Some(2),
+                max_attempts,
             };
             let located = [sessions.locate(&search).await, sessions.locate(&search).await];
             (json!([id, located]), waits_since(started))
@@ -203,12 +215,17 @@ fn check_capture(case: &Case, computer: Computer) {
 
 #[test]
 fn proves_that_a_conversation_is_gone() {
-    each_case("gemini-gone", |case| {
-        let adapter = GeminiAdapter::new(Computer::of(LINUX, case).services());
-        let reported: Vec<String> = case.argument(0);
-        let id = "7d21b8e4-5a63-4f0c-b19d-3e8a2c6f4b70";
-        case.assert_returns(&adapter.prove_conversation_gone(id, &reported, "/work/shop", None));
-    });
+    for (fixture, platform, cwd) in [
+        ("gemini-gone", LINUX, "/work/shop"),
+        ("gemini-gone-win32", WINDOWS, r"C:\work\shop"),
+    ] {
+        each_case(fixture, |case| {
+            let adapter = GeminiAdapter::new(Computer::of(platform, case).services());
+            let (reported, place): (Vec<String>, _) = (case.argument(0), place_of(case, 2));
+            let id = "7d21b8e4-5a63-4f0c-b19d-3e8a2c6f4b70";
+            case.assert_returns(&adapter.prove_conversation_gone(id, &reported, cwd, place.as_ref()));
+        });
+    }
 }
 
 /// The command, and with it the settings of a session.
@@ -336,6 +353,12 @@ fn trusts_the_folder_of_a_task() {
             let (folder, place) = (case.argument::<String>(0), place_of(case, 1));
             finish(adapter.ensure_trust(&folder, place.as_ref()));
             case.assert_files(&computer.disk.files());
+            // Git is asked whether a folder's settings are the project's, but not for a folder on a host.
+            let settings = platform.join(&[&folder, ".gemini", "settings.json"]);
+            computer.disk.put(&settings, "{}");
+            finish(adapter.ensure_trust(&folder, place.as_ref()));
+            let is_on_host = place.as_ref().is_some_and(CliPlace::is_ssh);
+            assert_eq!(computer.runs.asked().is_empty(), is_on_host);
         });
     }
     for (fixture, platform) in [
@@ -436,6 +459,8 @@ fn check_answer(case: &Case) {
     let mut seen = json!({ "result": result, "started": with_recorded_session(&started, "--session-id") });
     if asked.in_distro {
         seen["relays"] = json!(computer.relays.noted());
+    } else {
+        assert!(computer.relays.noted().is_empty());
     }
     case.assert_returns(&seen);
     case.assert_files(&computer.disk.files());
@@ -450,23 +475,31 @@ fn answers_a_question() {
 #[test]
 fn names_a_task() {
     each_case("gemini-summarize", |case| {
-        let computer = Computer::of(LINUX, case);
-        let started = computer.print_from_cli(case.argument::<Printed>(1));
-        let adapter = GeminiAdapter::new(computer.services());
-        let options = AnswerOptions {
-            model: case.argument(2),
-            ..AnswerOptions::default()
-        };
-        let prompt: String = case.argument(0);
-        let title = finish(adapter.summarize(&prompt, "/usr/bin/gemini", "/p", options));
-        let result = match title {
-            Ok(title) => json!({ "title": title }),
-            Err(error) => json!({ "failed": error.to_string() }),
-        };
-        case.assert_returns(
-            &json!({ "result": result, "started": with_recorded_session(&started, "--session-id") }),
-        );
+        check_name(case, LINUX, "/usr/bin/gemini", "/p");
     });
+    each_case("gemini-summarize-distro", |case| {
+        let cli = r"\\wsl.localhost\Ubuntu\usr\bin\gemini";
+        check_name(case, WINDOWS, cli, r"C:\Shop");
+    });
+}
+
+fn check_name(case: &Case, platform: Platform, cli: &str, cwd: &str) {
+    let computer = Computer::of(platform, case);
+    let started = computer.print_from_cli(case.argument::<Printed>(1));
+    let adapter = GeminiAdapter::new(computer.services());
+    let options = AnswerOptions {
+        model: case.argument(2),
+        ..AnswerOptions::default()
+    };
+    let prompt: String = case.argument(0);
+    let title = finish(adapter.summarize(&prompt, cli, cwd, options));
+    let result = match title {
+        Ok(title) => json!({ "title": title }),
+        Err(error) => json!({ "failed": error.to_string() }),
+    };
+    case.assert_returns(
+        &json!({ "result": result, "started": with_recorded_session(&started, "--session-id") }),
+    );
 }
 
 #[test]

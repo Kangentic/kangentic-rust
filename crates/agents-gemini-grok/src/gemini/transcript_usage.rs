@@ -16,7 +16,6 @@ use serde_json::Value;
 use super::answer_stream::as_gemini_message;
 use super::transcript::turn_usage_from_tokens;
 use crate::json::{Record, filled_text, list, object, parse_record, text};
-use crate::text::parse_date;
 use crate::{Machine, lock};
 
 const CURSOR_LIMIT: usize = 16;
@@ -54,6 +53,7 @@ struct Cursor {
 }
 
 /// A cursor, and how much memory it is taken to need.
+#[derive(Default)]
 struct Held {
     cursor: Arc<Mutex<Cursor>>,
     bytes: u64,
@@ -144,8 +144,11 @@ impl GeminiUsageCursors {
 
     /// Reads what was added to the file, and shows the whole. Two reads of one file come after one another.
     fn read<Seen>(&self, machine: &Machine, path: &str, view: impl FnOnce(&Cursor) -> Seen) -> Option<Seen> {
-        let held = lock(&self.by_path).get(path).map(|held| Arc::clone(&held.cursor));
-        let shared = held.unwrap_or_default();
+        let shared = {
+            let mut by_path = lock(&self.by_path);
+            let held = by_path.entry(path.to_owned()).or_default();
+            Arc::clone(&held.cursor)
+        };
         let mut cursor = lock(&shared);
         if cursor.advance(machine, path).is_err() {
             // What was read may be half of a change, so the next read starts anew.
@@ -214,9 +217,11 @@ impl Cursor {
     }
 
     fn calls_in(&self, window: CallWindow) -> impl Iterator<Item = &Call> {
-        let since_ms = window.since_ms.unwrap_or(f64::NEG_INFINITY);
+        let bound = |given: Option<f64>| given.filter(|bound| bound.is_finite());
+        let (since_ms, until_ms) = (bound(window.since_ms), bound(window.until_ms));
+        let since_ms = since_ms.unwrap_or(f64::NEG_INFINITY);
         // A call without a time counts only where nothing ends the window.
-        let is_before_end = move |call: &Call| window.until_ms.is_none_or(|until| call.time_ms < until);
+        let is_before_end = move |call: &Call| until_ms.is_none_or(|until| call.time_ms < until);
         self.calls
             .iter()
             .filter(move |call| call.time_ms >= since_ms && is_before_end(call))
@@ -260,7 +265,7 @@ impl Cursor {
                 self.anonymous_tokens.output += tokens.output;
             }
         }
-        let time_of = |record: &Record| parse_date(text(record, "timestamp")?, zone);
+        let time_of = |record: &Record| js::parse_date(text(record, "timestamp")?, zone);
         let calls = list(message, "toolCalls").into_iter().flatten();
         for call in calls.filter_map(Value::as_object) {
             let id = filled_text(call, "id");

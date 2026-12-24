@@ -6,14 +6,14 @@ use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliTarget;
 use kangentic_agent_common::agent::hook_utils::EVENTS_PATH_ENVIRONMENT_VARIABLE;
 use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
-use kangentic_agent_common::shared::paths::{is_unix_like_shell, quote_arg, quote_multiline_arg};
+use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;
 use kangentic_agent_launch::hooks::{McpServerInput, kangentic_mcp_server, mcp_bridge_script_env};
 use kangentic_shared_domain::js;
 
 use super::hooks::write_grok_hooks_file;
 use super::mcp_config::{GrokMcpBlock, grok_config_path, write_grok_mcp_config};
-use crate::text::filled;
+use crate::text::{filled, prompt_argument};
 use crate::{AgentServices, SpawnCommandOptions};
 
 /// Why there is no command to start Grok with: the script a Grok elsewhere reaches the app through could not be
@@ -21,11 +21,6 @@ use crate::{AgentServices, SpawnCommandOptions};
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
 pub struct GrokCommandError(#[from] io::Error);
-
-/// Whether a launch writes files into the folder.
-pub(super) fn wires_folder(options: &SpawnCommandOptions) -> bool {
-    filled(options.events_output_path.as_deref()).is_some() || options.mcp_connection().is_some()
-}
 
 /// `buildGrokEnv(options)`: the folder's files name these variables, so the token is in no file.
 pub(super) fn grok_environment(
@@ -92,13 +87,7 @@ pub(super) fn build_grok_command(
     }
     // A resumed session is typed its prompt.
     if let Some(prompt) = filled(options.prompt.as_deref()).filter(|_| !is_resume) {
-        let keeps_double_quotes = filled(shell).map_or(!platform.is_windows(), is_unix_like_shell);
-        let prompt = if keeps_double_quotes {
-            prompt.to_owned()
-        } else {
-            prompt.replace('"', "'")
-        };
-        let prompt = quote_multiline_arg(&prompt, shell, platform);
+        let prompt = prompt_argument(prompt, shell, platform);
         if options.non_interactive {
             parts.extend(["-p".to_owned(), prompt]);
             parts.extend(["--output-format", "plain"].map(str::to_owned));
@@ -114,7 +103,7 @@ fn seed_git_excludes(services: &AgentServices, options: &SpawnCommandOptions) {
     let machine = &services.machine;
     let (disk, platform) = (&*machine.disk, machine.platform);
     let mut patterns = Vec::new();
-    if wires_folder(options) {
+    if options.writes_folder_files() {
         patterns.push(".kangentic/");
     }
     if filled(options.events_output_path.as_deref()).is_some() {

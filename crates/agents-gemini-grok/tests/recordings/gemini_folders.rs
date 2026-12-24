@@ -5,13 +5,15 @@ use std::io::ErrorKind;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_agents_gemini_grok::ParsedSubagentUsage;
+use kangentic_agent_common::files::Files;
+use kangentic_agent_launch::conversation::CallWindow;
 use kangentic_agents_gemini_grok::gemini::*;
+use kangentic_agents_gemini_grok::{ParsedSubagentUsage, SessionIdSearch};
 use serde_json::{Value, json};
 use tokio::time::{Instant, sleep};
 
 use crate::computer::{Computer, LINUX};
-use crate::fake_disk::FakeDisk;
+use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
 use crate::finish_paused;
 
 const ID: &str = "7d21b8e4-5a63-4f0c-b19d-3e8a2c6f4b70";
@@ -165,8 +167,133 @@ fn proves_nothing_from_a_locked_folder() {
         prove_gemini_conversation_gone(&computer.machine, ID, &reported, CWD, None)
     };
     assert!(is_gone());
+    // Neither does a file in the place of the folder say that there is a chat, nor a folder behind a link without it.
+    computer
+        .disk
+        .put(&format!("{GEMINI}/tmp/no-folder/chats"), "not a folder");
+    let elsewhere = "/data/linked-project";
+    computer.disk.put_folder(&format!("{elsewhere}/chats"));
+    computer
+        .disk
+        .put_link(&format!("{GEMINI}/tmp/linked-project"), elsewhere);
+    assert!(is_gone());
     computer.disk.fail("list", &locked, ErrorKind::PermissionDenied);
     assert!(!is_gone());
+    computer.disk.repair();
+    computer.disk.put(&format!("{elsewhere}/chats/{CHAT}"), "");
+    assert!(!is_gone());
+}
+
+/// `parseGeminiSubagentUsage` and `statGeminiSubagentTranscripts`: a file that cannot be read is left out, and the
+/// answer says that something is missing. The folder has the session's id with other characters replaced.
+#[test]
+fn says_that_a_subagent_could_not_be_read() {
+    let computer = computer();
+    let folder = format!("{}/a_b__c", chats());
+    let answer = json!({ "id": "g1", "type": "gemini", "tokens": { "input": 5, "output": 2, "cached": 0 } });
+    for name in ["one", "two"] {
+        let path = format!("{folder}/{name}.jsonl");
+        computer.disk.put(&path, lines(std::slice::from_ref(&answer)));
+    }
+    let id = "a.b\u{1F680}c";
+    let usage = || parse_gemini_subagent_usage(&computer.machine, id, CWD, None, None);
+    let count = || {
+        let signature = stat_gemini_subagent_transcripts(&computer.machine, id, CWD, None, None);
+        signature.map(|signature| signature.file_count)
+    };
+    assert_eq!(usage().source_path, folder);
+    assert!(usage().complete);
+    assert_eq!(count(), Some(2));
+    for call in ["read", "stat"] {
+        let path = format!("{folder}/one.jsonl");
+        computer.disk.fail(call, &path, ErrorKind::PermissionDenied);
+    }
+    let partial = usage();
+    assert!(partial.directory_present && !partial.complete);
+    assert_eq!(turn_names(&partial), ["two:g1"]);
+    assert_eq!(count(), Some(1));
+}
+
+/// A chat whose first answer used this many tokens. Its last line is longer than what is compared of a file, so the
+/// file looks as if it only grew.
+fn chat_using(input: u32) -> String {
+    let tokens = json!({ "input": input, "output": 1, "cached": 0 });
+    lines(&[
+        json!({ "id": "a", "type": "gemini", "tokens": tokens }),
+        json!({ "id": "b", "type": "user", "content": "x".repeat(80) }),
+    ])
+}
+
+fn input_tokens(cursors: &GeminiUsageCursors, computer: &Computer, path: &str) -> Option<f64> {
+    let usage = cursors.usage(&computer.machine, path)?;
+    Some(usage.input_tokens.get())
+}
+
+/// `advanceCursor`: what is known of a chat holds while its file only grows, by its number, time, size and last bytes.
+#[test]
+fn reads_a_chat_again_that_was_written_anew() {
+    let torn_end = chat_using(200).replace("xx\"", "yy\"");
+    for (path, text, changed_at_ms, inode, expected) in [
+        ("/s/chat.jsonl", chat_using(200), 1_000, 1, 100.0),
+        ("/s/chat.jsonl", chat_using(200), 2_000, 1, 100.0),
+        ("/s/chat.jsonl", chat_using(200), 500, 1, 200.0),
+        ("/s/chat.jsonl", chat_using(200), 1_000, 2, 200.0),
+        ("/s/chat.jsonl", torn_end, 2_000, 1, 200.0),
+        ("/s/chat.jsonl", chat_using(20), 2_000, 1, 20.0),
+    ] {
+        let (computer, cursors) = (computer(), GeminiUsageCursors::new());
+        computer.disk.put_at(path, chat_using(100), 1_000, 1);
+        assert_eq!(input_tokens(&cursors, &computer, path), Some(100.0));
+        computer.disk.put_at(path, text, changed_at_ms, inode);
+        let read = input_tokens(&cursors, &computer, path);
+        assert_eq!(read, Some(expected), "changed at {changed_at_ms}, file {inode}");
+    }
+}
+
+/// `callsInWindow`: an end that is no finite number is no end, so a call without a time still counts.
+#[test]
+fn takes_an_endless_window_as_an_open_one() {
+    let (computer, cursors) = (computer(), GeminiUsageCursors::new());
+    let path = "/s/chat.jsonl";
+    let call = json!({ "id": "a", "type": "gemini", "toolCalls": [{ "id": "t", "name": "ls" }] });
+    computer.disk.put(path, lines(&[call]));
+    let count = |since_ms, until_ms| {
+        let window = CallWindow { since_ms, until_ms };
+        cursors.tool_counts(&computer.machine, path, window).is_some()
+    };
+    assert!(count(None, None));
+    assert!(count(Some(f64::NAN), Some(f64::INFINITY)));
+    assert!(count(Some(f64::INFINITY), Some(f64::NAN)));
+    assert!(!count(None, Some(1.0)));
+}
+
+/// The same: what could not be read is forgotten, and so is the chat that was asked for longest ago of 17.
+#[test]
+fn forgets_what_it_knew_of_a_chat() {
+    let path = "/s/chat.jsonl";
+    let changed_chat = || {
+        let (computer, cursors) = (computer(), GeminiUsageCursors::new());
+        computer.disk.put_at(path, chat_using(100), 1_000, 1);
+        assert_eq!(input_tokens(&cursors, &computer, path), Some(100.0));
+        computer.disk.put_at(path, chat_using(200), 2_000, 1);
+        (computer, cursors)
+    };
+    for call in ["stat", "read"] {
+        let (computer, cursors) = changed_chat();
+        computer.disk.fail(call, path, ErrorKind::PermissionDenied);
+        assert_eq!(input_tokens(&cursors, &computer, path), None);
+        computer.disk.repair();
+        assert_eq!(input_tokens(&cursors, &computer, path), Some(200.0));
+    }
+    for (others, expected) in [(15, 100.0), (16, 200.0)] {
+        let (computer, cursors) = changed_chat();
+        for other in 0..others {
+            let other = format!("/s/{other}.jsonl");
+            computer.disk.put(&other, chat_using(1));
+            assert_eq!(input_tokens(&cursors, &computer, &other), Some(1.0));
+        }
+        assert_eq!(input_tokens(&cursors, &computer, path), Some(expected));
+    }
 }
 
 /// `renames the slug directories and updates the registry value when the new slug is free`
@@ -221,6 +348,26 @@ fn waits_for_the_chat_of_a_session() {
         let located = adapter.locate_new_session_history(ID, CWD, None).await;
         assert_eq!(located.as_deref(), Some(path.as_str()));
         assert_eq!(started.elapsed(), Duration::from_millis(1_500));
+
+        // The search by the time of a launch finds it once it says when it began.
+        let started_at = json!({ "sessionId": ID, "startTime": "2026-01-01T00:00:00.000Z" });
+        computer.disk.put(&path, lines(&[started_at]));
+        let search = SessionIdSearch {
+            spawned_at_ms: RECORDED_AT_MS,
+            cwd: CWD.to_owned(),
+            cli_target: None,
+            max_attempts: None,
+            should_continue: None,
+            claimed_session_ids: None,
+        };
+        let captured = adapter.session_id_from_filesystem(&search).await;
+        assert_eq!(captured.as_deref(), Some(ID));
+        // The file it found is remembered, but not once it is gone.
+        computer.disk.remove_file(&path).unwrap();
+        let plain = format!("{}/session-{ID}.jsonl", chats());
+        computer.disk.put(&plain, "{}\n");
+        let located = adapter.locate_new_session_history(ID, CWD, None).await;
+        assert_eq!(located, Some(plain));
 
         // One that never comes is given up on after 60 looks.
         let started = Instant::now();

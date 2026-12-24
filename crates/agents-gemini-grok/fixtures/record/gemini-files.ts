@@ -39,7 +39,14 @@ const conversation = [
 const rewound = conversation + [{ $rewindTo: 'g2' }, { id: 'after', type: 'user', content: 'after', timestamp: at(30) }].map(line).join('');
 const cleared = conversation + [{ $rewindTo: 'unknown' }, { id: 'after', type: 'user', content: 'after', timestamp: at(30) }].map(line).join('');
 const legacy = JSON.stringify({ sessionId: ID, startTime: at(0), messages: [{ type: 'user', content: 'no id' }, { id: 'g1', type: 'gemini', timestamp: at(1), content: 'answer', tokens, toolCalls: [call('c1', { result: output('x') })] }, 5] });
-const texts: (string | null)[] = [null, '', '\n\n', realSession, realRewind, conversation, conversation.replaceAll('\n', '\r\n'), conversation.slice(0, -40), rewound, cleared, legacy, `${legacy}\n`, JSON.stringify(JSON.parse(legacy), null, 2), '{"messages":5}', '{"messages":[1}', line({ type: 'user', content: 'x'.repeat(5000) }) + conversation, `${JSON.stringify({ messages: [{ type: 'user', content: 'y'.repeat(5000) }] })}`];
+/** Patches with no updates, of ids that are no text, and of an order that names a message twice. */
+const patched = [
+  { id: 'a', type: 'gemini', content: 'first', tokens, toolCalls: [call(5), call(undefined), call('t')] }, { id: 'b', type: 'user', content: 'second' }, { id: 'c', type: 'user', content: 'third' }, { type: 'gemini', content: 'no id', tokens }, { type: 'gemini', content: 'no id', tokens },
+  { $patch: { id: 'b', content: 'changed', updates: [] } }, { $patch: { id: 'a', content: null, toolCalls: [{ id: 5, result: output('five') }, { result: output('no id') }, { id: 't', result: output('t') }], removeIds: ['c', 'c'], orderIds: ['b', 'a', 'b'] } }, { id: 'd', type: 'user', content: 'fourth' }, { $patch: { orderIds: ['d', 'a', 'none', 'd'] } },
+].map(line).join('');
+const texts: (string | null)[] = [null, '', '\n\n', realSession, realRewind, conversation, conversation.replaceAll('\n', '\r\n'), conversation.slice(0, -40), rewound, cleared, legacy, `${legacy}\n`, JSON.stringify(JSON.parse(legacy), null, 2), '{"messages":5}', '{"messages":[1}', line({ type: 'user', content: 'x'.repeat(5000) }) + conversation, `${JSON.stringify({ messages: [{ type: 'user', content: 'y'.repeat(5000) }] })}`, patched];
+/** Times that name no zone. */
+const unzoned = line({ id: 'u', type: 'user', content: 'x', timestamp: '2026-10-01T09:00:00' }) + line({ id: 'g', type: 'gemini', content: 'y', timestamp: '2026-10-01' });
 const FILE = '/s/chat.jsonl';
 const oneFile = (text: string | null): Files => (text === null ? { '/s/x': '' } : { [FILE]: text });
 const shown = (entries: Parameters<typeof inEntryOrder>[0][]) => entries.map(inEntryOrder).map(withToolInput);
@@ -98,12 +105,12 @@ const totalFiles = (text: string | null, name: string): Files => (text === null 
 // Where a session's chat is, for each way the app asks.
 const chatAt = (root: string, folder: string, name: string) => `${root}/.gemini/tmp/${folder}/chats/${name}`;
 const brief = [conversation.split('\n')[2], conversation.split('\n')[8]].join('\n') + '\n';
-const placed = (root: string): Files => ({ [chatAt(root, 'shop', `${CHAT}.jsonl`)]: brief, [chatAt(root, 'shop', `${OTHER}.json`)]: legacy, [chatAt(root, 'moved', `${CHAT}.jsonl`)]: line({ id: 'u', type: 'user', content: 'moved' }), [chatAt(root, 'odd', 'session-plain id.jsonl')]: '', [chatAt(root, 'shop', `${ID}/one.jsonl`)]: 'four', [chatAt(root, 'shop', `${ID}/two.jsonl`)]: 'sixsix', [chatAt(root, 'shop', `${ID}/notes.txt`)]: 'x', [chatAt(root, 'moved', `${ID}/three.jsonl`)]: 'x', [chatAt(root, 'odd', 'x/readme')]: '' });
+const placed = (root: string): Files => ({ [chatAt(root, 'shop', `${CHAT}.jsonl`)]: brief, [chatAt(root, 'shop', `${OTHER}.json`)]: legacy, [chatAt(root, 'moved', `${CHAT}.jsonl`)]: line({ id: 'u', type: 'user', content: 'moved' }), [chatAt(root, 'odd', 'session-plain id.jsonl')]: '', [chatAt(root, 'odd', 'session-a-longer-id.jsonl')]: brief, [chatAt(root, 'shop', `${ID}/one.jsonl`)]: 'four', [chatAt(root, 'shop', `${ID}/two.jsonl`)]: 'sixsix', [chatAt(root, 'shop', `${ID}/notes.txt`)]: 'x', [chatAt(root, 'moved', `${ID}/three.jsonl`)]: 'x', [chatAt(root, 'odd', 'x/readme')]: '' });
 const allPlaces = (): Files => Object.assign({}, ...[null, ...(process.platform === 'win32' ? [wsl(), ssh] : [])].map((place) => placed(homeAt(place))));
 const page: TranscriptPageReadRequest = { direction: 'after', cursor: 'j:0', maxBytes: 65_536 };
 type Look = [id: string, cwd: string, place: CliPlace | null, reported: string | null];
 const looks = (cwds: string[], places: (CliPlace | null)[], root: (place: CliPlace | null) => string): Look[] => places.flatMap((place) => [
-  ...[ID, 'bbbbbbbb-1', '', 'plain id', 'x'].flatMap((id) => cwds.map((cwd): Look => [id, cwd, place, null])),
+  ...[ID, 'bbbbbbbb-1', '', 'plain id', 'a-longer-id', 'x'].flatMap((id) => cwds.map((cwd): Look => [id, cwd, place, null])),
   ...[chatAt(root(place), 'moved', `${CHAT}.jsonl`), chatAt(root(place), 'moved', `${OTHER}.jsonl`), chatAt(root(place), 'gone', `${CHAT}.jsonl`), 'relative.jsonl', ''].flatMap((reported) => [cwds[0], '/nowhere'].map((cwd): Look => [ID, cwd, place, reported])),
 ]);
 const reads = on(async (...[id, cwd, place, reported]: Look) => {
@@ -129,10 +136,10 @@ const starts: Record<string, Files> = {
   empty: { other: '' }, jsonl: { 'session-a.jsonl': line(header(ID, START)) + line({ type: 'user' }) }, crlf: { 'session-a.jsonl': `${line(header(ID, START)).trim()}\r\n{}` }, legacy: { 'session-a.json': pretty({ ...header(ID, START), messages: [] }) }, late: { 'session-a.jsonl': line(header(ID, '2026-01-01T00:01:00.000Z')) }, early: { 'session-a.jsonl': line(header(ID, '2025-12-31T23:59:00.000Z')) }, edges: { 'session-a.jsonl': line(header('a', '2025-12-31T23:59:29.999Z')), 'session-b.jsonl': line(header('b', '2026-01-01T00:00:30.001Z')), 'session-c.jsonl': line(header('c', '2026-01-01T00:00:30.000Z')) },
   names: { 'a.jsonl': line(header('a', START)), 'session-b.txt': line(header('b', START)), 'session-c.jsonlx': line(header('c', START)), 'Session-d.json': line(header('d', START)) }, broken: { 'session-a.jsonl': '{', 'session-b.jsonl': '', 'session-c.jsonl': line([1]), 'session-d.jsonl': line(header(5, START)), 'session-e.jsonl': line(header('e', 'never')), 'session-f.jsonl': line(header('', START)) },
 };
-const capture = (fileTime: number) => on(async (_name: string, spawnedAt: number, place: CliPlace | null) => {
+const capture = (fileTime: number) => on(async (_name: string, spawnedAt: number, place: CliPlace | null, isPatient?: boolean) => {
   clearDiscoveredSessionPaths();
   const cliTarget = toStoredCliTarget(place) ?? null;
-  const given = { cwd: '/work/Shop', cliTarget, maxAttempts: 2 };
+  const given = { cwd: '/work/Shop', cliTarget, ...(isPatient ? {} : { maxAttempts: 2 }) };
   return logging(() => waiting(async () => {
     const id = await GeminiSessionHistoryParser.captureSessionIdFromFilesystem({ ...given, spawnedAt: new Date(spawnedAt) });
     const located = id === null ? null : [await GeminiSessionHistoryParser.locate({ ...given, agentSessionId: id }), await GeminiSessionHistoryParser.locate({ ...given, agentSessionId: id })];
@@ -141,14 +148,20 @@ const capture = (fileTime: number) => on(async (_name: string, spawnedAt: number
 }, { fileTime });
 
 const TMP = '/home/dev/.gemini/tmp';
-const captured = (name: string): Files => (name === 'none' ? { '/x': '' } : Object.fromEntries(Object.entries(starts[name]).map(([file, text]) => [`${TMP}/shop/chats/${file}`, text])));
+const captured = (name: string, _spawnedAt: number, place: CliPlace | null): Files => (name === 'none' ? { '/x': '' } : Object.fromEntries(Object.entries(starts[name]).map(([file, text]) => [`${place?.kind === 'wsl' ? `${homeAt(place)}/.gemini/tmp` : TMP}/shop/chats/${file}`, text])));
+type Capture = [name: string, spawnedAt: number, place: CliPlace | null, isPatient?: boolean];
 
 // Whether a conversation is gone for good.
-type Gone = [reported: string[], left: string[]];
+type Gone = [reported: string[], left: string[], place?: CliPlace];
 const gone: Gone[] = [
   [[`${TMP}/shop/chats/${CHAT}.jsonl`], [`${TMP}/other/chats/${OTHER}.jsonl`]], [[`${TMP}/shop/chats/${CHAT}.jsonl`], [`${TMP}/shop/chats/${CHAT}.jsonl`]], [[`${TMP}/old/chats/${CHAT}.jsonl`], [`${TMP}/shop/chats/session-other-7d21b8e4.jsonl`]], [[`${TMP}/shop/chats/${CHAT}.jsonl`], [`${TMP}/other/chats/${CHAT}.json`]], [[], [`${TMP}/other/x`]], [[`chats/${CHAT}.jsonl`, `${TMP}/shop/chats/${OTHER}.jsonl`], [`${TMP}/other/x`]], [['x', `${TMP}/shop/chats/${CHAT}.jsonl`], [`${TMP}/bin/x`, `${TMP}/file`]],
   [[`${TMP}/shop/chats/${CHAT}.jsonl`], ['/elsewhere']], [[`${TMP}/shop/talks/${CHAT}.jsonl`], [`${TMP}/other/x`]], [[`/home/dev/.gemini/things/shop/chats/${CHAT}.jsonl`], ['/home/dev/.gemini/things/other/x']], [['/a/b.jsonl', `${TMP}/shop/chats/${CHAT}.jsonl`], [`${TMP}/other/x`]], [[`${TMP}/shop/chats/${CHAT}.jsonl`], Array.from({ length: 40 }, (_, index) => `${TMP}/p${String(index).padStart(2, '0')}/chats/${index === 35 ? CHAT : OTHER}.jsonl`)],
+  [[`${TMP}/shop/chats/${CHAT}.jsonl`], [`${TMP}/shop/chats`, `${TMP}/other/chats/${OTHER}.jsonl`]],
 ];
+const DISTRO_TMP = '//wsl.localhost/Ubuntu/home/dev/.gemini/tmp';
+const goneInDistro = (): Gone[] => [OTHER, CHAT].flatMap((left) => ['shop', 'other'].map((project): Gone => [[`${TMP}/shop/chats/${CHAT}.jsonl`], [`${DISTRO_TMP}/${project}/chats/${left}.jsonl`], wsl()]));
+const isGone = (cwd: string) => on((reportedPaths: string[], _left: string[], place?: CliPlace) => new GeminiAdapter().proveConversationGone({ agentSessionId: ID, reportedPaths, cwd, place }));
+const leftFiles = (_reported: string[], left: string[]) => Object.fromEntries(left.map((file) => [file, '']));
 
 // The hooks, the server and the exclude list of a launch.
 const own = (event: string) => ({ name: `kangentic-${event}`, type: 'command', command: `node event-bridge.cjs ../.kangentic/e.jsonl ${event}` });
@@ -179,6 +192,8 @@ const sessions: Partial<SpawnCommandOptions>[] = [
   events, { ...events, ...server }, { ...events, ...server, mcpServerEnabled: undefined }, { ...events, ...server, mcpServerEnabled: false }, { ...events, ...server, mcpServerToken: '' }, { ...events, ...server, mcpServerUrl: 'http://127.0.0.1:4100/mcp/p' }, server, { ...server, mcpServerUrl: '' }, { statusOutputPath: `${session}/status.json` }, { ...events, ...server, projectRoot: '/root' }, { ...events, projectRoot: '', model: 'm', prompt: 'x', permissionMode: 'plan' }, { ...events, eventsOutputPath: '' },
 ];
 const rootSettings = pretty({ from: 'project', mcpServers: { shared: 1 } });
+/** Hooks as a list, and hooks that are not in Gemini's shape. */
+const oddHooks = [[[]], [[{ hooks: [own('idle')] }]], [[{ hooks: [own('idle')] }], [{ hooks: [users] }, { hooks: [own('idle')] }], []], [[{ hooks: [own('idle')] }], 5], [[null]], { AfterAgent: [null] }, { AfterAgent: [{ hooks: [null] }] }].map((hooks) => pretty({ hooks, mcpServers: { kangentic: {} } }));
 /** The user's settings, and a repository to exclude the app's files in. */
 const ownFiles = (_given: Partial<SpawnCommandOptions>, _place: CliPlace | null, settings: string | null): Files => {
   const [cwd, root] = process.platform === 'win32' ? ['C:/shop', 'C:/root'] : ['/p', '/root'];
@@ -211,7 +226,7 @@ const trusts = (folder: string, places: (CliPlace | null)[]): Trust[] => {
   const path = slashed(folder);
   const parent = path.slice(0, path.lastIndexOf('/'));
   const texts = [
-    null, '{', '[]', 'null', '{}', ...['TRUST_FOLDER', 'TRUST_PARENT', 'DO_NOT_TRUST', 'other', 5].flatMap((level) => [JSON.stringify({ '/other': 'DO_NOT_TRUST', [path]: level, '5': 'TRUST_FOLDER' }), JSON.stringify({ [parent]: level, z: 1 })]), JSON.stringify({ [folder]: 'TRUST_FOLDER', [`${path}/`]: 'TRUST_FOLDER', [path.toLowerCase()]: 'TRUST_FOLDER', [`${path}x`]: 'TRUST_FOLDER', '/mnt/c/Shop/App/': 'TRUST_FOLDER', '/home/dev/shop/x': 'TRUST_PARENT' }),
+    null, '{', '[]', 'null', '{}', ...['TRUST_FOLDER', 'TRUST_PARENT', 'DO_NOT_TRUST', 'other', 5].flatMap((level) => [JSON.stringify({ '/other': 'DO_NOT_TRUST', [path]: level, '5': 'TRUST_FOLDER' }), JSON.stringify({ [parent]: level, z: 1 })]), ...[['DO_NOT_TRUST'], [['TRUST_PARENT']], ['other'], ['TRUST_FOLDER', 1], []].map((level) => JSON.stringify({ [path]: level })), JSON.stringify({ [folder]: 'TRUST_FOLDER', [`${path}/`]: 'TRUST_FOLDER', [path.toLowerCase()]: 'TRUST_FOLDER', [`${path}x`]: 'TRUST_FOLDER', '/mnt/c/Shop/App/': 'TRUST_FOLDER', '/home/dev/shop/x': 'TRUST_PARENT' }),
     JSON.stringify({ [`${parent}/Ap`]: 'TRUST_FOLDER' }), JSON.stringify({ [parent]: 'TRUST_FOLDER', [path]: 'other' }), JSON.stringify({ '': 'TRUST_FOLDER' }), JSON.stringify({ '/mnt/c/shop': 'TRUST_FOLDER', '/mnt/c/Shop': 'DO_NOT_TRUST' }),
   ];
   return places.flatMap((place) => [...texts.map((text): Trust => [folder, place, text]), ...[`${path}/`, `${folder}2`, path.toLowerCase()].map((name): Trust => [name, place, texts[texts.length - 5]])]);
@@ -267,13 +282,15 @@ const ask = on((asked: Asked, printed: Printed) => {
   });
   return inDistro ? besideDistro(run).then(({ result, relays }) => ({ ...result, relays })) : run();
 });
-const summarize = on((prompt: string, printed: Printed, model: string | null) => withCli(printed, async () => {
+const summarizeWith = (cli: string, cwd: string) => (prompt: string, printed: Printed, model: string | null) => withCli(printed, async () => {
   try {
-    return { title: await new GeminiAdapter().summarize(prompt, '/usr/bin/gemini', '/p', model === null ? undefined : { model } as never) };
+    return { title: await new GeminiAdapter().summarize(prompt, cli, cwd, model === null ? undefined : { model } as never) };
   } catch (error) {
     return { failed: (error as Error).message };
   }
-}));
+});
+const summarize = on(summarizeWith('/usr/bin/gemini', '/p'));
+const summarizeInDistro = on((...named: [string, Printed, string | null]) => besideDistro(() => summarizeWith('\\\\wsl.localhost\\Ubuntu\\usr\\bin\\gemini', 'C:\\Shop')(...named)).then(({ result }) => result));
 
 // The chat of such a run, whatever Gemini named its project.
 type Removal = [cwd: string, id: string, place: CliPlace | null, projects: unknown];
@@ -288,23 +305,27 @@ const removalFiles = (_cwd: string, _id: string, place: CliPlace | null, project
 
 export default {
   'gemini-transcript': { platform: linux, now: NOW, files: oneFile, call: whole, inputs: texts.flatMap((text): [string | null, number | null][] => [[text, null], [text, 2500], [text, 300]]) },
+  'gemini-transcript-new-york': { platform: linux, now: NOW, timeZone: 'America/New_York', files: oneFile, call: whole, inputs: [[unzoned, null]] as [string | null, number | null][] },
   'gemini-transcript-windows': { platform: linux, now: NOW, files: oneFile, call: inWindows, inputs: texts.map((text): [string | null, [number, number][]] => [text, windowsFor(text)]) },
   'gemini-transcript-pages': { platform: linux, now: NOW, files: oneFile, call: inPages, inputs: texts.map((text): [string | null, TranscriptPageReadRequest[]] => [text, requestsFor(text)]) },
   'gemini-totals': {
     platform: linux, files: totalFiles, call: totals,
-    inputs: [...texts.map((text): Totals => [text, FILE, betweens]), ...[legacy, conversation, '{', '', '[]'].map((text): Totals => [text, '/s/chat.json', betweens]), [conversation, FILE, betweens, conversation + line({ id: 'new', type: 'gemini', tokens, toolCalls: [call('n1', { timestamp: at(40), result: output('x') })] }), conversation.slice(0, 900), conversation.replaceAll('900', '100')], [conversation.slice(0, -300), FILE, betweens, conversation], [legacy, '/s/chat.json', betweens, legacy.replace('900', '901')]],
+    inputs: [...texts.map((text): Totals => [text, FILE, betweens]), ...[legacy, conversation, '{', '', '[]'].map((text): Totals => [text, '/s/chat.json', betweens]), [conversation, FILE, betweens, conversation + line({ id: 'new', type: 'gemini', tokens, toolCalls: [call('n1', { timestamp: at(40), result: output('x') })] }), conversation.slice(0, 900), conversation.replaceAll('900', '100')], [conversation.slice(0, -300), FILE, betweens, conversation], [legacy, '/s/chat.json', betweens, legacy.replace('900', '901')], [legacy, '/s/chat.json', betweens, legacy.replace('900', '90'), '{'],
+      ...[conversation.replaceAll('900', '100'), conversation.replaceAll('900', '100') + brief, conversation.replace('not json', 'NOT JSON') + brief].map((next): Totals => [conversation, FILE, betweens, next]), [patched, FILE, betweens, patched + patched]],
   },
   'gemini-reads-linux': { platform: linux, now: NOW, files: () => allPlaces(), call: reads, inputs: looks(['/work/Shop', '/work/odd', '/nowhere'], [null], () => '/home/dev') },
   'gemini-reads-win32': { platform: windows, now: NOW, files: () => allPlaces(), call: reads, inputs: [...looks(['C:\\work\\Shop', 'C:\\odd'], [null], () => 'C:/Users/dev'), ...looks(['C:\\work\\Shop'], [wsl()], () => '/home/dev'), ...looks(['C:\\work\\Shop'], [ssh], () => '/home/dev')] },
-  'gemini-capture-old': { platform: linux, files: captured, call: capture(JANUARY - 30_001), inputs: [['jsonl', JANUARY, null]] as [string, number, CliPlace | null][] },
-  'gemini-capture': { platform: linux, files: captured, call: capture(JANUARY), inputs: [...['none', ...Object.keys(starts)].map((name): [string, number, null] => [name, JANUARY, null]), ['jsonl', JANUARY + 30_000, null], ['jsonl', JANUARY + 30_001, null], ['jsonl', JANUARY, ssh]] as [string, number, CliPlace | null][] },
-  'gemini-gone': { platform: linux, files: (_reported: string[], left: string[]) => Object.fromEntries(left.map((file) => [file, ''])), call: on((reportedPaths: string[], _left: string[]) => new GeminiAdapter().proveConversationGone({ agentSessionId: ID, reportedPaths, cwd: '/work/shop' })), inputs: gone },
+  'gemini-capture-old': { platform: linux, files: captured, call: capture(JANUARY - 30_001), inputs: [['jsonl', JANUARY, null]] as Capture[] },
+  'gemini-capture-win32': { platform: windows, files: (...given: Capture) => ({ 'C:/x': '', ...captured(...given) }), call: capture(JANUARY), inputs: [['jsonl', JANUARY, wsl()], ['none', JANUARY, wsl()]] as Capture[] },
+  'gemini-capture': { platform: linux, files: captured, call: capture(JANUARY), inputs: [...['none', ...Object.keys(starts)].map((name): [string, number, null] => [name, JANUARY, null]), ['jsonl', JANUARY + 30_000, null], ['jsonl', JANUARY + 30_001, null], ['jsonl', JANUARY, ssh], ['jsonl', JANUARY, null, true], ['none', JANUARY, null, true]] as Capture[] },
+  'gemini-gone': { platform: linux, files: leftFiles, call: isGone('/work/shop'), inputs: gone },
+  'gemini-gone-win32': { platform: windows, files: leftFiles, call: isGone('C:\\work\\shop'), inputs: goneInDistro() },
   'gemini-command-linux': { platform: linux, files: { '/p/a': '' }, call: build, inputs: builds as unknown as Parameters<typeof build>[] },
   'gemini-command-win32': { platform: windows, files: { 'C:/p/a': '' }, call: build, inputs: [...builds, [{ shell: 'bash', prompt: 'a "b"', readableDirectories: directories }, wsl(), null], [{ shell: 'bash', readableDirectories: ['C:\\shop\\x', 'D:\\y'] }, ssh, null]] as unknown as Parameters<typeof build>[] },
   'gemini-session-linux': { platform: linux, files: ownFiles as never, call: build, inputs: [...sessions.flatMap((given): Build[] => [[given, null, null], [given, null, saved]]), ...settingsTexts.map((text): Build => [{ ...events, ...server }, null, text])] as unknown as Parameters<typeof build>[] },
   'gemini-session-win32': { platform: windows, files: ownFiles as never, call: build, inputs: [...sessions.map((given): Build => [inside(given), null, saved]), ...sessions.flatMap((given) => [wsl(), mirrored(wsl()), ssh].map((place): Build => [{ ...inside(given), shell: 'bash' }, place, saved]))] as unknown as Parameters<typeof build>[] },
   'gemini-session-life': { platform: linux, files: { '/p/a': '', '/q/a': '', '/w/a': '', '/root/.gemini/settings.json': rootSettings }, call: life, inputs: lives },
-  'gemini-hooks-remove': { platform: linux, files: (text: string | null) => (text === null ? { '/p/a': '' } : { '/p/.gemini/settings.json': text }), call: async (_text: string | null) => (await logging(() => removeHooks('/p'))).lines.map((line) => line.replace(/(?<=\.json): .*/s, '')), inputs: [...settingsTexts, 'null', '5'].map((text): [string | null] => [text]) },
+  'gemini-hooks-remove': { platform: linux, files: (text: string | null) => (text === null ? { '/p/a': '' } : { '/p/.gemini/settings.json': text }), call: async (_text: string | null) => (await logging(() => removeHooks('/p'))).lines.map((line) => line.replace(/(?<=\.json): .*/s, '')), inputs: [...settingsTexts, 'null', '5', ...oddHooks].map((text): [string | null] => [text]) },
   'gemini-trust-ensure-linux': { platform: linux, files: trustFiles, call: trust('ensure'), inputs: trusts('/Shop/App', [null]) },
   'gemini-trust-ensure-win32': { platform: windows, files: trustFiles, call: trust('ensure'), inputs: trusts('C:\\Shop\\App', [null, wsl(), ssh]) },
   'gemini-trust-remove-linux': { platform: linux, files: trustFiles, call: trust('remove'), inputs: trusts('/Shop/App', [null]) },
@@ -319,6 +340,7 @@ export default {
   },
   'gemini-ask-distro': { platform: windows, now: NOW, files: { 'C:/Shop/a': '', [chatAt('//wsl.localhost/Ubuntu/home/dev', 'Shop', `${OTHER}.jsonl`)]: 'x' }, call: ask, inputs: [[{ inDistro: true, model: 'm' }, { stdout: said }]] as [Asked, Printed][] },
   'gemini-summarize': { platform: linux, now: NOW, files: { '/p/a': '' }, call: summarize, inputs: [['Fix\n the login', { stdout: said }, null], ['a', { stdout: said }, 'gemini-2.5-flash'], ['a', { stdout: 'no json' }, null]] as [string, Printed, string | null][] },
+  'gemini-summarize-distro': { platform: windows, now: NOW, files: { 'C:/Shop/a': '' }, call: summarizeInDistro, inputs: [['a', { stdout: said }, 'm']] as [string, Printed, string | null][] },
   'gemini-remove-chat-linux': { platform: linux, files: removalFiles, call: on((cwd: string, id: string, place: CliPlace | null, _projects: unknown) => removeGeminiChat(cwd, id, place)), inputs: removals('/work/Shop', [null]) },
   'gemini-remove-chat-win32': { platform: windows, files: removalFiles, call: on((cwd: string, id: string, place: CliPlace | null, _projects: unknown) => removeGeminiChat(cwd, id, place)), inputs: removals('C:\\Shop', [null, wsl(), ssh]) },
 };

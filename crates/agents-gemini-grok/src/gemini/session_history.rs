@@ -18,7 +18,7 @@ use super::home::{gemini_chats_directory, gemini_home_directory};
 use super::model_name::gemini_model_display_name;
 use crate::disk::{modified_ms, names_in};
 use crate::json::{Record, list, object, parse, parse_record, text};
-use crate::text::{lines, parse_date};
+use crate::text::lines;
 use crate::{Machine, SessionIdSearch, SessionReading, blocking, lock};
 
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
@@ -211,7 +211,7 @@ fn read_session_start(machine: &Machine, path: &str) -> Option<(String, i64)> {
     let first_line = lines(&content).next().unwrap_or_default();
     [content.as_str(), first_line].into_iter().find_map(|candidate| {
         let record = parse_record(candidate)?;
-        let started_at_ms = parse_date(text(&record, "startTime")?, &machine.time_zone)?;
+        let started_at_ms = js::parse_date(text(&record, "startTime")?, &machine.time_zone)?;
         Some((text(&record, "sessionId")?.to_owned(), started_at_ms))
     })
 }

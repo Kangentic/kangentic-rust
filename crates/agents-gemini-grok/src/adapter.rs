@@ -86,6 +86,11 @@ impl SpawnCommandOptions {
         self.cli_target.as_ref().map(CliTarget::place)
     }
 
+    /// Whether a launch writes files into the folder: the app's hooks, its server, or both.
+    pub(crate) fn writes_folder_files(&self) -> bool {
+        filled(self.events_output_path.as_deref()).is_some() || self.mcp_connection().is_some()
+    }
+
     /// Whether a hint about background commands may name the tool that marks one.
     pub(crate) fn offers_mark_background_service(&self, services: &AgentServices) -> bool {
         let server = SessionMcpServer {

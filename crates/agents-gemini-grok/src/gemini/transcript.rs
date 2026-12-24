@@ -3,6 +3,8 @@
 //! Older versions of Gemini wrote one JSON document. The newer ones add a line for each message, and lines that change,
 //! remove or reorder the messages before them.
 
+use std::collections::{HashMap, HashSet};
+
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target};
 use kangentic_agent_launch::conversation::{
@@ -19,7 +21,7 @@ use serde_json::Value;
 use super::home::gemini_chats_directory;
 use super::session_history::{ChatFileName, find_chat_file};
 use crate::json::{Record, as_javascript_holds_it, filled_text, list, object, parse_record, text};
-use crate::text::{filled, parse_date};
+use crate::text::filled;
 use crate::{Machine, ParsedTranscriptWindow};
 
 /// A message without an id is named by the number of its line, so lines are counted.
@@ -276,27 +278,24 @@ impl<'a> Conversation<'a> {
     }
 
     fn patch(&mut self, patch: &Record, position: u64) {
+        // The patch itself is the first change, and what it lists comes after.
+        self.patch_message(patch, position, 0);
         let updates = list(patch, "updates").into_iter().flatten();
-        for (index, update) in updates.map(Value::as_object).enumerate() {
-            // The patch itself is the first change, and what it lists comes after.
-            if index == 0 {
-                self.patch_message(patch, position, 0);
-            }
-            if let Some(update) = update {
+        for (index, update) in updates.enumerate() {
+            if let Some(update) = update.as_object() {
                 self.patch_message(update, position, index + 1);
             }
         }
-        if list(patch, "updates").is_none_or(Vec::is_empty) {
-            self.patch_message(patch, position, 0);
-        }
         let ids = |key| list(patch, key).into_iter().flatten().filter_map(Value::as_str);
-        for id in ids("removeIds") {
-            self.kept.shift_remove(id);
+        let removed: HashSet<&str> = ids("removeIds").collect();
+        if !removed.is_empty() {
+            self.kept.retain(|id, _| !removed.contains(id.as_str()));
         }
-        for id in ids("orderIds") {
-            if let Some((id, kept)) = self.kept.shift_remove_entry(id) {
-                self.kept.insert(id, kept);
-            }
+        // Each one goes to the end in turn, so the last place an id has in the list counts.
+        let places: HashMap<&str, usize> = ids("orderIds").zip(0..).collect();
+        if !places.is_empty() {
+            self.kept
+                .sort_by_cached_key(|id, _| places.get(id.as_str()).copied());
         }
     }
 
@@ -380,7 +379,7 @@ fn is_same_id(left: Option<&Value>, right: Option<&Value>) -> bool {
 
 /// The time a record names.
 fn date_of(machine: &Machine, record: &Record) -> Option<i64> {
-    parse_date(text(record, "timestamp")?, &machine.time_zone)
+    js::parse_date(text(record, "timestamp")?, &machine.time_zone)
 }
 
 fn has_tool_result(call: &Record) -> bool {

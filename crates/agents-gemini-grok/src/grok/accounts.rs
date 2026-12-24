@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 use super::session_paths::grok_home_directory;
 use crate::json::{Record, filled_text, is_truthy, object, parse, parse_record, text};
-use crate::text::{filled, parse_date};
+use crate::text::filled;
 use crate::{Machine, blocking};
 
 const AUTH_PATH_VARIABLE: &str = "GROK_AUTH_PATH";
@@ -54,7 +54,7 @@ pub fn parse_grok_billing(machine: &Machine, result: &Value) -> Option<Vec<RateL
     let period = object(config, "currentPeriod").unwrap_or(&no_period);
     let time_of = |of_period: &str, of_config: &str| {
         let written = text(period, of_period).or_else(|| text(config, of_config))?;
-        parse_date(written, &machine.time_zone).map(|time| time as f64)
+        js::parse_date(written, &machine.time_zone).map(|time| time as f64)
     };
     let start = time_of("start", "billingPeriodStart");
     let end = time_of("end", "billingPeriodEnd");

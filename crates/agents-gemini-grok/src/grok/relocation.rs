@@ -18,7 +18,7 @@ use crate::disk::names_in;
 
 /// `migrateGrokProjectData(oldProjectPath, newProjectPath)`: only for a Grok on this computer, as in the original.
 ///
-/// Kept from the original: it takes no turn with `GrokTrust`, which writes the same file of trusted folders.
+/// The app calls it through `GrokTrust::migrate_project`, because both write the file of trusted folders.
 pub fn migrate_grok_project_data(machine: &Machine, old_path: &str, new_path: &str) {
     let mover = Mover {
         machine,

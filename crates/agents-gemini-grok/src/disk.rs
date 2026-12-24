@@ -47,6 +47,11 @@ pub(crate) fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
     let _ = files.remove_tree(path);
 }
 
+/// `fs.rm(path, { recursive: true, force: true })`, for a file or a folder. `remove_tree` alone takes no file.
+pub(crate) fn remove_file_or_tree(files: &(impl Files + ?Sized), path: &str) -> io::Result<()> {
+    files.remove_file(path).or_else(|_| files.remove_tree(path))
+}
+
 /// `stat.mtimeMs`, worked out as Node does.
 pub(crate) fn modified_ms(stat: &FileStat) -> f64 {
     const NS_PER_SECOND: i128 = 1_000_000_000;

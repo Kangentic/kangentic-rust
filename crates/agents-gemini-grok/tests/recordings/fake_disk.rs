@@ -25,8 +25,6 @@ struct Failing {
     /// The start and the end of the path, or all of it.
     path: (String, Option<String>),
     kind: ErrorKind,
-    /// How often it still fails. `None` is always.
-    left: Option<usize>,
 }
 
 impl Failing {
@@ -35,7 +33,7 @@ impl Failing {
             (start, Some(end)) => path.starts_with(start.as_str()) && path.ends_with(end.as_str()),
             (whole, None) => path == whole,
         };
-        self.call == call && is_path && self.left != Some(0)
+        self.call == call && is_path
     }
 }
 
@@ -47,14 +45,15 @@ struct State {
     links: BTreeMap<String, String>,
     /// What a call about a path fails with.
     failing: Vec<Failing>,
-    /// When a path was made, where that is not when it changed.
-    created: BTreeMap<String, i64>,
-    calls: Vec<String>,
 }
 
-#[derive(Debug, Default)]
+/// A kind of call, its path, and what happens before it is answered.
+type Interruption = (&'static str, String, Box<dyn FnOnce() + Send>);
+
+#[derive(Default)]
 pub struct FakeDisk {
     state: Mutex<State>,
+    interruption: Mutex<Option<Interruption>>,
 }
 
 /// The path as the files are kept, with no `/` at its end.
@@ -151,24 +150,25 @@ impl FakeDisk {
         state.links.insert(key(path), key(target));
     }
 
-    /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename` or `remove`.
+    /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename` or `remove`. One `*` in
+    /// the path stands for any text.
     pub fn fail(&self, call: &'static str, path: &str, kind: ErrorKind) {
-        self.fail_times(call, path, kind, None);
-    }
-
-    /// The same, for the next few calls only. One `*` in the path stands for any text.
-    pub fn fail_times(&self, call: &'static str, path: &str, kind: ErrorKind, left: Option<usize>) {
         let path = match key(path).split_once('*') {
             Some((start, end)) => (start.to_owned(), Some(end.to_owned())),
             None => (key(path), None),
         };
-        let failing = Failing {
-            call,
-            path,
-            kind,
-            left,
-        };
+        let failing = Failing { call, path, kind };
         self.state.lock().unwrap().failing.push(failing);
+    }
+
+    /// Nothing fails any more.
+    pub fn repair(&self) {
+        self.state.lock().unwrap().failing.clear();
+    }
+
+    /// Does something else right before the next call of this kind about this path is answered.
+    pub fn before(&self, call: &'static str, path: &str, act: impl FnOnce() + Send + 'static) {
+        *self.interruption.lock().unwrap() = Some((call, key(path), Box::new(act)));
     }
 
     /// Every file, as `Case::assert_files` takes them.
@@ -184,11 +184,14 @@ impl FakeDisk {
 
     /// The files, once a call about this path does not fail.
     fn call(&self, call: &'static str, path: &str) -> io::Result<MutexGuard<'_, State>> {
-        let mut state = self.state.lock().unwrap();
-        state.calls.push(call.to_owned());
         let path = key(path);
-        if let Some(failing) = state.failing.iter_mut().find(|entry| entry.is_about(call, &path)) {
-            failing.left = failing.left.map(|left| left - 1);
+        let is_awaited = |awaited: &mut Interruption| awaited.0 == call && awaited.1 == path;
+        let interruption = self.interruption.lock().unwrap().take_if(is_awaited);
+        if let Some((_, _, act)) = interruption {
+            act();
+        }
+        let state = self.state.lock().unwrap();
+        if let Some(failing) = state.failing.iter().find(|entry| entry.is_about(call, &path)) {
             return error(failing.kind);
         }
         Ok(state)
@@ -325,9 +328,16 @@ impl Files for FakeDisk {
     fn remove_file(&self, path: &str) -> io::Result<()> {
         let mut state = self.call("remove", path)?;
         let path = state.resolved(path);
-        let removed = state.files.remove(&path);
+        if state.files.remove(&path).is_none() {
+            let is_folder = state.has_folder(&path);
+            return error(if is_folder {
+                ErrorKind::PermissionDenied
+            } else {
+                ErrorKind::NotFound
+            });
+        }
         state.folders.insert(State::parent_of(&path).to_owned());
-        removed.map_or_else(|| error(ErrorKind::NotFound), |_| Ok(()))
+        Ok(())
     }
 
     fn remove_directory(&self, path: &str) -> io::Result<()> {
@@ -341,12 +351,18 @@ impl Files for FakeDisk {
     fn remove_tree(&self, path: &str) -> io::Result<()> {
         let mut state = self.call("remove", path)?;
         let (path, inside) = (key(path), format!("{}/", key(path)));
-        state
-            .files
-            .retain(|file, _| *file != path && !file.starts_with(&inside));
+        // As `fs::remove_dir_all`, which removes no file.
+        if state.files.contains_key(&path) {
+            return error(ErrorKind::NotADirectory);
+        }
+        if !state.has_folder(&path) {
+            return Ok(());
+        }
+        state.files.retain(|file, _| !file.starts_with(&inside));
         state
             .folders
             .retain(|folder| *folder != path && !folder.starts_with(&inside));
+        state.folders.insert(State::parent_of(&path).to_owned());
         Ok(())
     }
 
@@ -378,9 +394,7 @@ impl Files for FakeDisk {
 impl FileTimes for FakeDisk {
     fn created_ms(&self, path: &str) -> io::Result<Option<i64>> {
         self.stat(path)?;
-        let state = self.call("created", path)?;
-        let created = state.created.get(&state.resolved(path));
-        Ok(Some(created.copied().unwrap_or(RECORDED_AT_MS)))
+        Ok(Some(RECORDED_AT_MS))
     }
 
     fn set_changed_ms(&self, path: &str, now_ms: i64) -> io::Result<()> {
@@ -403,6 +417,9 @@ impl Disk for FakeDisk {
     fn entries_in(&self, folder: &str) -> io::Result<Vec<(String, EntryKind)>> {
         let state = self.call("list", folder)?;
         let folder = state.resolved(folder);
+        if state.files.contains_key(&folder) {
+            return error(ErrorKind::NotADirectory);
+        }
         if !state.has_folder(&folder) {
             return error(ErrorKind::NotFound);
         }

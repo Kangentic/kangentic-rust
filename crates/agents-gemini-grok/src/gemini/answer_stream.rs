@@ -7,8 +7,9 @@ use kangentic_shared_domain::js;
 use serde_json::Value;
 
 use super::home::gemini_home_directory;
+use super::trust::comparable;
 use crate::Machine;
-use crate::disk::names_in;
+use crate::disk::{names_in, remove_file_or_tree};
 use crate::json::{Record, filled_text, object, parse_record, text};
 use crate::text::lines;
 
@@ -74,21 +75,11 @@ pub fn extract_gemini_answer(stdout: &str) -> Result<String, AnswerFailed> {
     Ok(js::trim(&since_last_tool).to_owned())
 }
 
-fn registry_key(path: &str, platform: Platform) -> String {
-    let forward = path.replace('\\', "/");
-    let forward = forward.trim_end_matches('/');
-    if platform.is_windows() {
-        forward.to_lowercase()
-    } else {
-        forward.to_owned()
-    }
-}
-
 /// What Gemini's registry calls a project. `Some(None)` is a name that is no text, for which the original throws.
 fn registered_slug(registry: &Record, cwd: &str, platform: Platform) -> Option<Option<String>> {
-    let wanted = registry_key(cwd, platform);
+    let wanted = comparable(cwd, platform);
     let mut projects = object(registry, "projects")?.iter();
-    let (_, slug) = projects.find(|(path, _)| registry_key(path, platform) == wanted)?;
+    let (_, slug) = projects.find(|(path, _)| comparable(path, platform) == wanted)?;
     Some(slug.as_str().map(str::to_owned))
 }
 
@@ -117,7 +108,7 @@ pub fn remove_gemini_chat(machine: &Machine, cwd: &str, session_id: &str, place:
         |name: &String| name == session_id || name.starts_with("session-") && name.contains(short_id);
     for name in names.iter().filter(|name| is_of_run(name)) {
         // The answer is already there, so a chat that stays does no harm.
-        let _ = disk.remove_tree(&platform.join(&[&chats, name]));
+        let _ = remove_file_or_tree(disk, &platform.join(&[&chats, name]));
     }
 }
 

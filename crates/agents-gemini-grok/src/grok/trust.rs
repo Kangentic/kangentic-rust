@@ -10,10 +10,11 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::folders::{RewriteOptions, atomic_write_file_with_backup};
 use kangentic_shared_domain::js;
 
+use super::relocation::migrate_grok_project_data;
 use super::session_paths::grok_home_directory;
 use crate::{Machine, lock};
 
-/// Grok's file of trusted folders, which one caller at a time changes. The app has one.
+/// Grok's file of trusted folders, which one caller at a time changes, a project that moves included. The app has one.
 pub struct GrokTrust {
     machine: Machine,
     /// `withTrustStoreLock`
@@ -230,5 +231,12 @@ impl GrokTrust {
             };
             atomic_write_file_with_backup(disk, &path, &kept.join("\n"), options);
         }
+    }
+
+    /// [`migrate_grok_project_data`], which writes the same file. The original does all of it in one go, so nothing
+    /// changes the file, and no other project moves, meanwhile.
+    pub fn migrate_project(&self, old_path: &str, new_path: &str) {
+        let _changing = lock(&self.changing);
+        migrate_grok_project_data(&self.machine, old_path, new_path);
     }
 }

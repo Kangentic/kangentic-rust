@@ -123,8 +123,8 @@ pub struct Computer {
     pub runs: Runs,
     /// What became of the relays of runs, as `besideDistro` of `record/computer.ts` notes it.
     pub relays: Relays,
-    /// The program a look at `PATH` finds.
-    on_path: Option<String>,
+    /// Whether the distro of the recording answers.
+    pub has_distro: bool,
 }
 
 pub fn home_of(platform: Platform) -> &'static str {
@@ -169,7 +169,7 @@ impl Computer {
             off_main,
             runs,
             relays: Relays::default(),
-            on_path: None,
+            has_distro: true,
         }
     }
 
@@ -191,9 +191,16 @@ impl Computer {
     }
 
     pub fn services(&self) -> AgentServices {
-        let clock = Arc::clone(&self.machine.clock);
+        let (clock, has_distro) = (Arc::clone(&self.machine.clock), self.has_distro);
         let distros = Arc::new(WslDistros::new(
-            Arc::new(|arguments: Vec<String>, _| Box::pin(std::future::ready(distro_says(&arguments)))),
+            Arc::new(move |arguments: Vec<String>, _| {
+                let answer = if has_distro {
+                    distro_says(&arguments)
+                } else {
+                    failed("not-started")
+                };
+                Box::pin(std::future::ready(answer))
+            }),
             Arc::clone(&clock),
         ));
         let (off_main, platform) = (Arc::clone(&self.off_main), self.platform);
@@ -221,11 +228,8 @@ impl Computer {
         let mut detection =
             DetectionServices::new(self.disk.clone(), off_main, distros, targets, clock, platform);
         detection.environment = environment;
-        let on_path = self.on_path.clone();
-        detection.look_up = Arc::new(move |name| {
-            let found = on_path.clone().filter(|path| path.ends_with(&format!("/{name}")));
-            Box::pin(async { found.into_iter().collect() })
-        });
+        // `PATH` has none of the programs.
+        detection.look_up = Arc::new(|_| Box::pin(async { Vec::new() }));
         AgentServices {
             machine: self.machine.clone(),
             detection: Arc::new(detection),

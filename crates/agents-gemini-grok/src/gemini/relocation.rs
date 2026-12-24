@@ -41,7 +41,7 @@ fn in_style_of(template: &str, path: &str, platform: Platform) -> String {
 /// `migrateGeminiProjectData(oldProjectPath, newProjectPath)`: only for a Gemini on this computer, as in the
 /// original.
 ///
-/// Kept from the original: it takes no turn with `GeminiTrust`, which writes the same file of trusted folders.
+/// The app calls it through `GeminiTrust::migrate_project`, because both write the file of trusted folders.
 pub fn migrate_gemini_project_data(machine: &Machine, old_path: &str, new_path: &str) {
     let platform = machine.platform;
     let mover = Mover {

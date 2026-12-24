@@ -37,10 +37,9 @@ use kangentic_shared_types::{
 };
 
 use super::capabilities::GrokCapabilities;
-use super::command::{GrokCommandError, build_grok_command, grok_environment, wires_folder};
+use super::command::{GrokCommandError, build_grok_command, grok_environment};
 use super::hooks::remove_grok_hooks_file;
 use super::mcp_config::{GrokMcpBlock, remove_grok_mcp_config, write_grok_mcp_config};
-use super::relocation::migrate_grok_project_data;
 use super::session_history::{GrokModels, GrokSessionReading};
 use super::session_paths::{
     grok_agent_host_transcript_path, grok_chat_history_path, grok_session_directory,
@@ -60,7 +59,8 @@ use crate::json::{parse_record, text};
 use crate::text::filled;
 use crate::{
     ActivityDetection, AgentServices, AnswerError, AnswerOptions, Machine, OnAnswerEvent, ParsedTranscript,
-    ParsedTranscriptWindow, SettingsChangeSpec, SpawnCommandOptions, TranscriptSource, blocking, lock,
+    ParsedTranscriptWindow, Retrieval, SettingsChangeSpec, SpawnCommandOptions, TranscriptSource, blocking,
+    lock,
 };
 
 /// What every run without a terminal is told not to do.
@@ -106,6 +106,9 @@ pub struct GrokAdapter {
     detector: AgentDetector,
     trust: Arc<GrokTrust>,
     wiring_holds: SharedFolderHolds,
+    /// Taken to start and to end a session, and to write the config of an answer. The original does each in one go, so
+    /// the end of one session never takes out the files another is about to hold.
+    folder_files: Arc<Mutex<()>>,
     models: Arc<GrokModels>,
     capabilities: GrokCapabilities,
     tails: TranscriptTailCache,
@@ -174,6 +177,7 @@ impl GrokAdapter {
             detector: AgentDetector::new(config, Arc::clone(&services.detection)),
             trust: Arc::new(GrokTrust::new(machine.clone())),
             wiring_holds: SharedFolderHolds::new(platform),
+            folder_files: Arc::default(),
             models: Arc::new(GrokModels::new(machine.clone())),
             capabilities: GrokCapabilities::default(),
             tails: TranscriptTailCache::default(),
@@ -276,7 +280,7 @@ impl GrokAdapter {
 
     /// `onProjectRelocated(oldPath, newPath)`
     pub fn on_project_relocated(&self, old_path: &str, new_path: &str) {
-        migrate_grok_project_data(self.machine(), old_path, new_path);
+        self.trust.migrate_project(old_path, new_path);
     }
 
     /// `kangenticMcpBlockedReason(workingDirectory, place)`: why Grok would not load the app's tools in a folder.
@@ -302,8 +306,9 @@ impl GrokAdapter {
     /// # Errors
     /// When the script a Grok elsewhere reaches the app through cannot be written.
     pub fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, GrokCommandError> {
+        let _folder_files = lock(&self.folder_files);
         let command = build_grok_command(&self.services, options)?;
-        if wires_folder(options) {
+        if options.writes_folder_files() {
             self.wiring_holds
                 .retain(options.pty_session_id.as_deref(), &options.cwd);
         }
@@ -324,6 +329,7 @@ impl GrokAdapter {
 
     /// `removeHooks(directory, sessionId)`: takes the app's files out once no session of the folder needs them.
     pub fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
+        let _folder_files = lock(&self.folder_files);
         let folder = self.wiring_holds.release(session_id, directory);
         if let Some(folder) = folder.filter(|folder| !folder.is_empty()) {
             let (disk, platform) = (&*self.machine().disk, self.machine().platform);
@@ -546,23 +552,25 @@ impl GrokAdapter {
             cli_target,
             ..CliStart::default()
         };
-        if options.retrieval.is_none() {
+        let Some(retrieval) = options.retrieval.clone() else {
             if place.is_some() {
                 let disk = Arc::clone(&self.machine().disk);
                 blocking(move || disk.create_directories(&answer_home)).await?;
             }
             return self.run_answer(prompt, start, options).await;
-        }
+        };
         let run_directory = options.run_directory.clone();
         // A run elsewhere needs a folder of its own for the bridge to the app's server.
         // Kept from the original: an empty folder gets one too, but the prompt still goes to the empty one.
         if place.is_some() && filled(run_directory.as_deref()).is_none() {
             let answers = &self.services.answers;
-            let run = |directory: String| self.search_and_answer(prompt, start, options, directory);
+            let run =
+                |directory: String| self.search_and_answer(prompt, start, options, retrieval, directory);
             return answers.with_answer_run_directory(run).await;
         }
         let directory = run_directory.unwrap_or(answer_home);
-        self.search_and_answer(prompt, start, options, directory).await
+        self.search_and_answer(prompt, start, options, retrieval, directory)
+            .await
     }
 
     /// Runs with the app's search, from a folder of the run.
@@ -571,17 +579,16 @@ impl GrokAdapter {
         prompt: &str,
         mut start: CliStart,
         options: AnswerOptions,
+        retrieval: Retrieval,
         directory: String,
     ) -> Result<String, AnswerError> {
-        let Some(retrieval) = options.retrieval.clone() else {
-            return self.run_answer(prompt, start, options).await;
-        };
         let place = start.cli_target.as_ref().map(CliTarget::place).cloned();
         let (disk, platform) = (Arc::clone(&self.machine().disk), self.machine().platform);
         let (trust, start_relay) = (
             Arc::clone(&self.trust),
             Arc::clone(&self.services.start_run_relay),
         );
+        let folder_files = Arc::clone(&self.folder_files);
         let answer_home = start.cwd.clone();
         let prepare = move || -> std::io::Result<_> {
             let input = McpServerInput {
@@ -593,7 +600,9 @@ impl GrokAdapter {
             let server = kangentic_mcp_server(&*disk, platform, input)?;
             // Grok loads the servers of a folder only where it is trusted.
             trust.ensure_folder(&answer_home, place.as_ref());
+            let writing = lock(&folder_files);
             write_grok_mcp_config(&*disk, platform, &answer_home, GrokMcpBlock::for_server(&server));
+            drop(writing);
             let mut env = RunVariables::from_iter([
                 (KANGENTIC_MCP_URL_ENV.to_owned(), Some(retrieval.url)),
                 (KANGENTIC_MCP_TOKEN_ENV.to_owned(), Some(retrieval.token)),

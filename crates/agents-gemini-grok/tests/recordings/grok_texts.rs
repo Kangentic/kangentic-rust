@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agents_gemini_grok::grok::*;
@@ -63,6 +64,11 @@ fn reads_an_account() {
     each_case("grok-billing", |case| {
         let result = value_argument(case, 0).unwrap_or_default();
         case.assert_returns(&parse_grok_billing(&machine(), &result));
+    });
+    each_case("grok-billing-new-york", |case| {
+        let mut machine = machine();
+        machine.time_zone = TimeZone::get("America/New_York").unwrap();
+        case.assert_returns(&parse_grok_billing(&machine, &case.argument(0)));
     });
     for (fixture, platform) in [
         ("grok-account-facts-linux", LINUX),

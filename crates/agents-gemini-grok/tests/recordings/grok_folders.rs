@@ -13,12 +13,12 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::accounts::{IdleUsageReading, UsageReadError};
 use kangentic_agents_copilot_kimi_cursor::cursor::cursor_project_slug;
 use kangentic_agents_gemini_grok::grok::*;
-use kangentic_shared_types::TranscriptEntry;
+use kangentic_shared_types::{Number, TranscriptEntry};
 use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::time::Instant;
 
-use crate::computer::{Computer, LIMITS, LINUX};
+use crate::computer::{Computer, LIMITS, LINUX, WINDOWS};
 use crate::fake_disk::FakeDisk;
 use crate::finish_paused;
 use crate::grok_texts::accounts_on;
@@ -76,6 +76,11 @@ fn takes_the_tokens_of_the_last_turn() {
     let torn = with_updates(&[completed(json!(10), 1), garbled, completed(json!(200), 30)]);
     assert_eq!(usage_of(&torn), tokens(200, 30));
 
+    // Only the end of a turn counts, whatever else has tokens.
+    let other = json!({ "sessionUpdate": "retry_state", "usage": { "inputTokens": 9, "outputTokens": 9 } });
+    let followed = with_updates(&[completed(json!(100), 20), update_line(&other)]);
+    assert_eq!(usage_of(&followed), tokens(100, 20));
+
     // The file newer versions write counts only when no turn of the older one does.
     let total = |input: u32, output: u32| json!({ "totalInputTokens": input, "totalOutputTokens": output });
     let usage_path = |computer: &Computer| grok_agent_host_usage_path(&computer.machine, ID, None);
@@ -116,6 +121,27 @@ fn counts_each_tool_call_once() {
             "toolBreakdown": [stat("grep", 3), stat("read_file", 1), stat("edit_file", 1)],
         })
     );
+    // Without an id every call counts. One without a name has that of its title, or is just a tool.
+    let unnamed =
+        json!({ "sessionUpdate": "tool_call", "_meta": { "x.ai/tool": { "name": "" } }, "title": "grep" });
+    let blank = json!({ "sessionUpdate": "tool_call", "toolCallId": "", "title": "" });
+    let lines = [
+        &unnamed,
+        &unnamed,
+        &unnamed,
+        &blank,
+        &json!({ "sessionUpdate": "tool_call" }),
+    ]
+    .map(update_line);
+    let without_ids = with_updates(&lines);
+    let counts = || json!(grok_transcript_tool_counts(&without_ids.machine, ID, CWD, None));
+    let expected = json!({ "toolCallCount": 5, "toolBreakdown": [stat("grep", 3), stat("tool", 2)] });
+    assert_eq!(counts(), expected);
+    // Half a file gives no answer.
+    let path = grok_updates_path(&without_ids.machine, CWD, ID, None);
+    without_ids.disk.fail("read", &path, ErrorKind::PermissionDenied);
+    assert_eq!(counts(), Value::Null);
+
     let without_calls = with_updates(&[completed(json!(1), 1)]);
     let counts = grok_transcript_tool_counts(&without_calls.machine, ID, CWD, None);
     assert_eq!(counts, None);
@@ -319,12 +345,13 @@ impl ChildHandle for AgentRun {
         let message: Value = serde_json::from_slice(chunk).unwrap();
         self.messages.lock().unwrap().push(message.clone());
         for reply in (self.reply)(&message) {
-            let event = match reply.as_i64() {
-                Some(code) => ChildEvent::Exit(ExitStatus {
-                    code: Some(code),
+            let event = match &reply {
+                Value::Number(code) => ChildEvent::Exit(ExitStatus {
+                    code: code.as_i64(),
                     signal: None,
                 }),
-                None => ChildEvent::Stdout(format!("{reply}\n").into_bytes()),
+                Value::String(part) => ChildEvent::Stdout(part.clone().into_bytes()),
+                reply => ChildEvent::Stdout(format!("{reply}\n").into_bytes()),
             };
             self.events.send(event).unwrap();
         }
@@ -345,7 +372,8 @@ impl ChildHandle for AgentRun {
     }
 }
 
-/// Plays each CLI that is started. `reply` gives what it writes for a message, where a number is the code it ends with.
+/// Plays each CLI that is started. `reply` gives what it writes for a message: a line, a text as it is, or a number,
+/// which is the code it ends with.
 fn play(
     off_main: &OffMain,
     reply: impl Fn(&Value) -> Vec<Value> + Send + Sync + 'static,
@@ -459,6 +487,57 @@ fn has_no_answer_when_grok_gives_none() {
     assert!(matches!(answer, Err(UsageReadError::Unreadable(_))));
 }
 
+/// `readGrokBilling`: a line may come in parts, two may come at once, and what is not an answer is passed over.
+#[test]
+fn reads_the_answer_of_grok_from_its_lines() {
+    let config = json!({ "config": { "creditUsagePercent": 12 } });
+    let last = format!(
+        "garbage\n\n[2]\n{}\n{}\n",
+        json!({ "id": "2", "result": 5 }),
+        json!({ "id": 2, "error": 0, "result": config }),
+    );
+    let (answer, run, _) = ask_for_usage(None, move |message| match message["id"].as_u64() {
+        Some(1) => vec![json!("{\"id\":"), json!("1,\"error\":\"\"}\n")],
+        _ => vec![json!(last)],
+    });
+    assert_eq!(json!(answer.unwrap().unwrap().windows)[0]["usedPercentage"], 12);
+    assert_eq!(sent_ids(&run), [1, 2]);
+
+    for nothing in [json!({ "id": 2 }), json!({ "id": 2, "result": null })] {
+        assert!(ask_for_usage(None, answers_billing(nothing)).0.unwrap().is_none());
+    }
+    for (result, kind) in [
+        (json!(5), "number"),
+        (json!("x"), "string"),
+        (json!(true), "boolean"),
+        (json!([1]), "object"),
+    ] {
+        let answer = ask_for_usage(None, answers_billing(json!({ "id": 2, "result": result }))).0;
+        assert!(matches!(answer, Err(UsageReadError::Unreadable(error)) if error.keys == kind));
+    }
+}
+
+/// `loadModelsCacheMemo`: the file is read again once its time is another.
+#[test]
+fn reads_the_models_again_when_their_file_changed() {
+    let computer = computer();
+    let models = GrokModels::new(computer.machine.clone());
+    let write = |text: &str, changed_at_ms| {
+        let path = format!("{HOME}/models_cache.json");
+        computer.disk.put_at(&path, text, changed_at_ms, 1);
+    };
+    let offer = |name: &str| json!({ "models": { "g": { "info": { "name": name } } } }).to_string();
+    write(&offer("First"), 1_000);
+    assert_eq!(models.display_name("g"), "First");
+    write(&offer("Second"), 1_000);
+    assert_eq!(models.display_name("g"), "First");
+    write(&offer("Second"), 2_000);
+    assert_eq!(models.display_name("g"), "Second");
+    write("{", 3_000);
+    assert_eq!(models.display_name("g"), "g");
+    assert_eq!(models.context_window("g").map(Number::new), None);
+}
+
 /// The two places a login can be: `GROK_AUTH_PATH`, or the file in Grok's own folder. An account has its own.
 #[test]
 fn reads_the_login_of_a_home() {
@@ -472,6 +551,9 @@ fn reads_the_login_of_a_home() {
     assert_eq!(email_of(&computer, None).as_deref(), Some("own@example.com"));
     let second = email_of(&computer, Some("/accounts/2"));
     assert_eq!(second.as_deref(), Some("second@example.com"));
+    let support = accounts_on(&computer, "/tmp").support();
+    let identity = crate::finish((support.identify)("/usr/bin/grok", Some("/accounts/2")));
+    assert_eq!(identity.unwrap().email, second);
     let computer = computer.with_variable("GROK_AUTH_PATH", " /data/auth.json ");
     assert_eq!(email_of(&computer, None).as_deref(), Some("set@example.com"));
 }
@@ -480,14 +562,15 @@ fn reads_the_login_of_a_home() {
 /// and Grok's own folder is looked in when `PATH` has none.
 #[test]
 fn finds_the_cli() {
-    for (path, given, version) in [
-        ("/opt/grok", Some("/opt/grok"), "grok 1.0.45 (abc)\n"),
-        ("/home/dev/.grok/bin/grok", None, "grok 1.0.45\n"),
-        ("/opt/grok", Some("/opt/grok"), "2026.08.01-5f3e2d1\n"),
+    for (platform, path, given, version) in [
+        (LINUX, "/opt/grok", Some("/opt/grok"), "grok 1.0.45 (abc)\n"),
+        (LINUX, "/home/dev/.grok/bin/grok", None, "grok 1.0.45\n"),
+        (WINDOWS, r"C:\Users\dev\.grok\bin\grok.exe", None, "grok 1.0.45\n"),
+        (LINUX, "/opt/grok", Some("/opt/grok"), "2026.08.01-5f3e2d1\n"),
     ] {
         let disk = FakeDisk::default();
         disk.put(path, "#!");
-        let computer = Computer::with_programs(LINUX, disk, move |_| printed(version));
+        let computer = Computer::with_programs(platform, disk, move |_| printed(version));
         let adapter = GrokAdapter::new(computer.services());
         let info = crate::finish(adapter.detect(given, DetectOptions::default()));
         let expected = version.starts_with("grok").then_some("1.0.45");
