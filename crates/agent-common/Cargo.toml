@@ -12,15 +12,25 @@ sources = [
     "src/main/agent/shared/agent-detector.ts",
     "src/main/agent/shared/agent-probe-store.ts",
     "src/main/agent/shared/agent-reply.ts",
+    "src/main/agent/shared/agent-session-id.ts",
     "src/main/agent/shared/answer-run-directory.ts",
     "src/main/agent/shared/answer-session/stdin-json-session.ts",
+    "src/main/agent/shared/appended-system-prompt.ts",
+    "src/main/agent/shared/artifact-publishing.ts",
     "src/main/agent/shared/auto-name.ts",
+    "src/main/agent/shared/background-shell-hint-hook.ts",
+    "src/main/agent/shared/bridge-utils.ts",
+    "src/main/agent/shared/browser-policy-hook.ts",
     "src/main/agent/shared/cli-identity.ts",
     "src/main/agent/shared/cli-print.ts",
     "src/main/agent/shared/cli-target.ts",
+    "src/main/agent/shared/directive-builders.ts",
     "src/main/agent/shared/exec-version.ts",
+    "src/main/agent/shared/hook-utils.ts",
+    "src/main/agent/shared/mcp-relay-env.ts",
     "src/main/agent/shared/npm-shim-target.ts",
     "src/main/agent/shared/wsl-distro.ts",
+    "src/main/agent/shared/wsl-hook-transport.ts",
     "src/main/shared/abort-utils.ts",
     "src/main/shared/cached-singleton.ts",
     "src/main/shared/child-env.ts",
@@ -49,8 +59,10 @@ sources = [
     "src/main/utility-process/stderr-tail.ts",
 ]
 open = [
+    { name = "BACKGROUND_HOLD_ID", from = "src/main/activity-engine/background-shell/background-hold-id.ts" },
     { name = "AgentInfo", from = "src/main/agent/agent-adapter.ts" },
     { name = "AnswerSession", from = "src/main/agent/agent-adapter.ts" },
+    { name = "CommandOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "DetectOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "ANSWER_STREAM_OUTPUT_BUDGET", from = "src/main/agent/shared/cli-answer.ts" },
     { name = "ANSWER_TIMEOUT_MS", from = "src/main/agent/shared/cli-answer.ts" },
@@ -85,6 +97,7 @@ open = [
 workspace = true
 
 [dependencies]
+base64.workspace = true
 fancy-regex.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true

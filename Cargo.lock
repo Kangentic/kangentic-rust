@@ -2240,6 +2240,7 @@ dependencies = [
 name = "kangentic-agent-common"
 version = "0.74.0"
 dependencies = [
+ "base64",
  "fancy-regex",
  "futures-util",
  "indexmap",

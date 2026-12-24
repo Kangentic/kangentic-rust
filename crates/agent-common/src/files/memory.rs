@@ -22,6 +22,7 @@ struct Entries {
     /// The owner and the mode of a path.
     owners: BTreeMap<String, (u32, u32)>,
     refused_temp_directories: u32,
+    refused_writes: BTreeSet<String>,
 }
 
 impl Entries {
@@ -105,6 +106,11 @@ impl MemoryFiles {
 
     pub fn refuse_to_read(&self, path: &str) {
         lock(&self.entries).unreadable.insert(key(path));
+    }
+
+    /// The next write to the file ends as on a full disk: an error, and an empty file.
+    pub fn refuse_next_write(&self, path: &str) {
+        lock(&self.entries).refused_writes.insert(key(path));
     }
 
     pub fn link(&self, path: &str, target: &str) {
@@ -212,7 +218,12 @@ impl Files for MemoryFiles {
     }
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
-        lock(&self.entries).put(key(path), contents.to_vec())
+        let mut entries = lock(&self.entries);
+        if entries.refused_writes.remove(&key(path)) {
+            entries.put(key(path), Vec::new())?;
+            return Err(io::ErrorKind::StorageFull.into());
+        }
+        entries.put(key(path), contents.to_vec())
     }
 
     fn copy(&self, from: &str, to: &str) -> io::Result<()> {
