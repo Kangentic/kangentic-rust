@@ -1,0 +1,148 @@
+[package]
+name = "kangentic-ui-common"
+description = "The components every screen is built from: buttons, menus, tooltips, pickers and dialogs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = [
+    { name = "InfoTip", from = "src/renderer/components/settings/settings-card.tsx" },
+    { name = "INPUT_CLASS", from = "src/renderer/components/settings/shared.tsx" },
+    { name = "useDevicePixelRatio", from = "src/renderer/hooks/useDevicePixelRatio.ts" },
+    { name = "useEffectiveCombo", from = "src/renderer/hooks/useKeybinding.ts" },
+    { name = "useLinkOpener", from = "src/renderer/hooks/useLinkOpener.ts" },
+    { name = "usePopoverPosition", from = "src/renderer/hooks/usePopoverPosition.ts" },
+    { name = "useSpinnerWait", from = "src/renderer/hooks/useSpinnerWait.ts" },
+    { name = "useSuggestionMenu", from = "src/renderer/hooks/useSuggestionMenu.ts" },
+    { name = "resolveTerminalBackground", from = "src/renderer/hooks/useTerminal.ts" },
+    { name = "resolveTerminalForeground", from = "src/renderer/hooks/useTerminal.ts" },
+    { name = "choosePrPillForm", from = "src/renderer/lib/pr-pill-fit.ts" },
+    { name = "prCardPresentation", from = "src/renderer/lib/pr-state.ts" },
+    { name = "prMergeReadinessTooltip", from = "src/renderer/lib/pr-state.ts" },
+    { name = "prPillPresentation", from = "src/renderer/lib/pr-state.ts" },
+    { name = "prStatePresentation", from = "src/renderer/lib/pr-state.ts" },
+    { name = "useConfigStore", from = "src/renderer/stores/config-store.ts" },
+    { name = "usePrSignInStore", from = "src/renderer/stores/pr-sign-in-store.ts" },
+    { name = "useSessionStore", from = "src/renderer/stores/session-store.ts" },
+]
+partial = [
+    { path = "src/renderer/utils/swimlane-icons.tsx", left = "nothing: ui-helpers-text has the names, this crate the elements" },
+]
+sources = [
+    "src/renderer/components/ActivityMark.tsx",
+    "src/renderer/components/BrandMark.tsx",
+    "src/renderer/components/ButtonGroup.tsx",
+    "src/renderer/components/CenteredSpinner.tsx",
+    "src/renderer/components/ChoiceCard.tsx",
+    "src/renderer/components/ColumnPicker.tsx",
+    "src/renderer/components/CountBadge.tsx",
+    "src/renderer/components/DescriptionMentionMenu.tsx",
+    "src/renderer/components/DisclosureSection.tsx",
+    "src/renderer/components/ExternalLinkButton.tsx",
+    "src/renderer/components/Field.tsx",
+    "src/renderer/components/FilterPopover.tsx",
+    "src/renderer/components/GlyphPicker.tsx",
+    "src/renderer/components/HeaderActionButton.tsx",
+    "src/renderer/components/HostAddressInput.tsx",
+    "src/renderer/components/IconBadge.tsx",
+    "src/renderer/components/IconSlot.tsx",
+    "src/renderer/components/IsolatedBadge.tsx",
+    "src/renderer/components/KebabMenu.tsx",
+    "src/renderer/components/LabelInput.tsx",
+    "src/renderer/components/LaunchOverlay.tsx",
+    "src/renderer/components/LinkListMenu.tsx",
+    "src/renderer/components/MultiSelectDropdown.tsx",
+    "src/renderer/components/NumberStepper.tsx",
+    "src/renderer/components/OptionalTag.tsx",
+    "src/renderer/components/OverlayPopover.tsx",
+    "src/renderer/components/Pill.tsx",
+    "src/renderer/components/PrLink.tsx",
+    "src/renderer/components/ProjectsPicker.tsx",
+    "src/renderer/components/SegmentedControl.tsx",
+    "src/renderer/components/SettingText.tsx",
+    "src/renderer/components/StackChevron.tsx",
+    "src/renderer/components/SuggestionMenu.tsx",
+    "src/renderer/components/Tabs.tsx",
+    "src/renderer/components/TemplateVariablePicker.tsx",
+    "src/renderer/components/ToggleCard.tsx",
+    "src/renderer/components/ToolbarSearchFilter.tsx",
+    "src/renderer/components/Tooltip.tsx",
+    "src/renderer/components/VendorMark.tsx",
+    "src/renderer/components/agent-marks.ts",
+    "src/renderer/components/artifact-platform-marks.ts",
+    "src/renderer/components/backlog/PriorityBadge.tsx",
+    "src/renderer/components/backlog/PriorityMeter.tsx",
+    "src/renderer/components/backlog/TaskPills.tsx",
+    "src/renderer/components/backlog/priority-labels.ts",
+    "src/renderer/components/field-focus-requests.ts",
+    "src/renderer/components/host-address.ts",
+    "src/renderer/components/issue-links/IssueChip.tsx",
+    "src/renderer/components/issue-links/issue-links-focus.ts",
+    "src/renderer/components/layout/app-chrome.ts",
+    "src/renderer/components/link-pill-classes.ts",
+    "src/renderer/hooks/useOverlayPhase.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-core-link = { path = "../core-link" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-kit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "AddEventListenerOptions",
+    "AnimationEvent",
+    "ClipboardEvent",
+    "Comment",
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "DomTokenList",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusEvent",
+    "FontFaceSet",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlTextAreaElement",
+    "KeyboardEvent",
+    "MouseEvent",
+    "Node",
+    "NodeList",
+    "Performance",
+    "PointerEvent",
+    "ResizeObserver",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+    "UiEvent",
+    "WheelEvent",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true

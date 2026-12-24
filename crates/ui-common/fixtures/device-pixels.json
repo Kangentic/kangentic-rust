@@ -1,0 +1,33 @@
+{
+  "sources": ["src/renderer/components/ButtonGroup.tsx","src/renderer/components/CenteredSpinner.tsx","src/renderer/components/CountBadge.tsx","src/renderer/components/DisclosureSection.tsx","src/renderer/components/ExternalLinkButton.tsx","src/renderer/components/Field.tsx","src/renderer/components/HeaderActionButton.tsx","src/renderer/components/IconBadge.tsx","src/renderer/components/IconSlot.tsx","src/renderer/components/Pill.tsx","src/renderer/components/SegmentedControl.tsx","src/renderer/components/SettingText.tsx","src/renderer/components/StackChevron.tsx","src/renderer/components/Tabs.tsx","src/renderer/components/ToggleCard.tsx","src/renderer/components/Tooltip.tsx","src/renderer/components/VendorMark.tsx","src/renderer/components/agent-marks.ts","src/renderer/components/artifact-platform-marks.ts","src/renderer/components/backlog/PriorityMeter.tsx","src/renderer/components/host-address.ts","src/renderer/hooks/useDevicePixelRatio.ts","src/renderer/hooks/useKeybinding.ts","src/renderer/hooks/useSpinnerWait.ts","src/renderer/stores/config-store.ts","src/renderer/stores/hmr-store-pin.ts","src/renderer/stores/project-cache.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/keybindings.ts","src/renderer/utils/rebind-state.ts","src/renderer/utils/renderer-failure.ts","src/renderer/utils/spinner-wait.ts","src/renderer/utils/tab-focus.ts","src/renderer/utils/tooltip.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/model-id.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[1,1],"output":1},
+    {"input":[1,1.25],"output":0.8},
+    {"input":[1,1.5],"output":1.3333333333333333},
+    {"input":[1,1.75],"output":1.1428571428571428},
+    {"input":[1,2],"output":1},
+    {"input":[1,2.5],"output":1.2},
+    {"input":[1,3],"output":1},
+    {"input":[2,1],"output":2},
+    {"input":[2,1.25],"output":2.4},
+    {"input":[2,1.5],"output":2},
+    {"input":[2,1.75],"output":2.2857142857142856},
+    {"input":[2,2],"output":2},
+    {"input":[2,2.5],"output":2},
+    {"input":[2,3],"output":2},
+    {"input":[3,1],"output":3},
+    {"input":[3,1.25],"output":3.2},
+    {"input":[3,1.5],"output":3.3333333333333335},
+    {"input":[3,1.75],"output":2.857142857142857},
+    {"input":[3,2],"output":3},
+    {"input":[3,2.5],"output":3.2},
+    {"input":[3,3],"output":3},
+    {"input":[10,1],"output":10},
+    {"input":[10,1.25],"output":10.4},
+    {"input":[10,1.5],"output":10},
+    {"input":[10,1.75],"output":10.285714285714286},
+    {"input":[10,2],"output":10},
+    {"input":[10,2.5],"output":10},
+    {"input":[10,3],"output":10}
+  ]
+}

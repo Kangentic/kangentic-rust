@@ -1,0 +1,444 @@
+//! What the components ask of the page. No decisions in here.
+//!
+//! A test runs natively, where there is no page. There [`window`] is `None`, and the rest does nothing.
+//!
+//! What a browser calls back runs outside Dioxus, where a signal cannot be written. So each `call` here is
+//! run in the component that handed it over.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use dioxus::core::{Runtime, current_scope_id};
+use dioxus::prelude::*;
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
+use wasm_bindgen::prelude::*;
+use wasm_bindgen::{JsCast, JsValue};
+use web_sys::{
+    AddEventListenerOptions, Document, Element as WebElement, EventTarget, HtmlElement, ResizeObserver,
+    Window,
+};
+
+#[must_use]
+pub fn window() -> Option<Window> {
+    if cfg!(target_family = "wasm") {
+        web_sys::window()
+    } else {
+        None
+    }
+}
+
+#[must_use]
+pub fn document() -> Option<Document> {
+    window()?.document()
+}
+
+/// Milliseconds since the page was loaded.
+#[must_use]
+pub fn now() -> f64 {
+    window()
+        .and_then(|window| window.performance())
+        .map_or(0.0, |performance| performance.now())
+}
+
+/// Width and height of the window.
+#[must_use]
+pub fn window_size() -> (f64, f64) {
+    let size =
+        |value: Result<JsValue, JsValue>| value.ok().and_then(|value| value.as_f64()).unwrap_or_default();
+    window().map_or((0.0, 0.0), |window| {
+        (size(window.inner_width()), size(window.inner_height()))
+    })
+}
+
+/// The element that has the keyboard.
+#[must_use]
+pub fn focused() -> Option<WebElement> {
+    document()?.active_element()
+}
+
+/// Gives the keyboard to an element. The page tells its focus listeners before this returns, so hold no
+/// signal and no cell while you call it.
+pub fn focus(element: &WebElement) {
+    if let Some(element) = element.dyn_ref::<HtmlElement>() {
+        // Fails only for an element that is not in a page.
+        let _ = element.focus();
+    }
+}
+
+/// Runs `call` in the component that is drawn or handled now, whenever the browser asks for it.
+fn here<Input: 'static>(mut call: impl FnMut(Input) + 'static) -> impl FnMut(Input) + 'static {
+    let place = Runtime::try_current().map(|runtime| (Rc::downgrade(&runtime), current_scope_id()));
+    move |input| match &place {
+        Some((runtime, scope)) => {
+            if let Some(runtime) = runtime.upgrade() {
+                runtime.in_scope(*scope, || call(input));
+            }
+        }
+        None => call(input),
+    }
+}
+
+/// Listens until it is dropped. A handler may drop its own listener.
+pub struct Listener {
+    target: EventTarget,
+    name: &'static str,
+    is_capture: bool,
+    handler: Closure<dyn FnMut(web_sys::Event)>,
+}
+
+impl Listener {
+    fn new(
+        target: &EventTarget,
+        name: &'static str,
+        is_capture: bool,
+        call: impl FnMut(web_sys::Event) + 'static,
+    ) -> Self {
+        let handler = Closure::<dyn FnMut(web_sys::Event)>::new(here(call));
+        let options = AddEventListenerOptions::new();
+        options.set_capture(is_capture);
+        // Chromium takes a wheel or a touch listener on the window as passive unless it is told.
+        options.set_passive(false);
+        // Fails only for a handler that is not a function.
+        let _ = target.add_event_listener_with_callback_and_add_event_listener_options(
+            name,
+            handler.as_ref().unchecked_ref(),
+            &options,
+        );
+        Self {
+            target: target.clone(),
+            name,
+            is_capture,
+            handler,
+        }
+    }
+
+    /// Before any element hears it: `addEventListener(name, call, true)`.
+    pub fn capture(
+        target: &EventTarget,
+        name: &'static str,
+        call: impl FnMut(web_sys::Event) + 'static,
+    ) -> Self {
+        Self::new(target, name, true, call)
+    }
+
+    /// `addEventListener(name, call)`.
+    pub fn bubble(
+        target: &EventTarget,
+        name: &'static str,
+        call: impl FnMut(web_sys::Event) + 'static,
+    ) -> Self {
+        Self::new(target, name, false, call)
+    }
+}
+
+impl Drop for Listener {
+    fn drop(&mut self) {
+        let _ = self.target.remove_event_listener_with_callback_and_bool(
+            self.name,
+            self.handler.as_ref().unchecked_ref(),
+            self.is_capture,
+        );
+    }
+}
+
+/// Calls back once. [`Timeout`] is the one for a component.
+pub fn set_timeout(milliseconds: f64, call: impl FnOnce() + 'static) -> u32 {
+    let call = Closure::once_into_js(call);
+    let id = window().and_then(|window| {
+        #[expect(clippy::cast_possible_truncation, reason = "the browser takes 32 bits")]
+        let milliseconds = milliseconds as i32;
+        window
+            .set_timeout_with_callback_and_timeout_and_arguments_0(call.unchecked_ref(), milliseconds)
+            .ok()
+    });
+    id.unwrap_or_default().cast_unsigned()
+}
+
+pub fn clear_timeout(id: u32) {
+    if let Some(window) = window() {
+        window.clear_timeout_with_handle(id.cast_signed());
+    }
+}
+
+/// Calls back once, unless it is dropped first.
+#[must_use = "it is called off when it is dropped"]
+pub struct Timeout {
+    id: i32,
+    _call: Closure<dyn FnMut()>,
+}
+
+impl Timeout {
+    pub fn new(milliseconds: i32, call: impl FnOnce() + 'static) -> Option<Self> {
+        let window = window()?;
+        let mut call = Some(call);
+        let mut call = here(move |()| {
+            if let Some(call) = call.take() {
+                call();
+            }
+        });
+        let call = Closure::<dyn FnMut()>::new(move || call(()));
+        let id = window
+            .set_timeout_with_callback_and_timeout_and_arguments_0(
+                call.as_ref().unchecked_ref(),
+                milliseconds,
+            )
+            .ok()?;
+        Some(Self { id, _call: call })
+    }
+}
+
+impl Drop for Timeout {
+    fn drop(&mut self) {
+        if let Some(window) = window() {
+            window.clear_timeout_with_handle(self.id);
+        }
+    }
+}
+
+/// Calls back before the next frame, unless it is dropped first.
+#[must_use = "it is called off when it is dropped"]
+pub struct Frame {
+    id: i32,
+    _call: Closure<dyn FnMut()>,
+}
+
+impl Frame {
+    pub fn new(call: impl FnOnce() + 'static) -> Option<Self> {
+        let window = window()?;
+        let mut call = Some(call);
+        let mut call = here(move |()| {
+            if let Some(call) = call.take() {
+                call();
+            }
+        });
+        let call = Closure::<dyn FnMut()>::new(move || call(()));
+        let id = window
+            .request_animation_frame(call.as_ref().unchecked_ref())
+            .ok()?;
+        Some(Self { id, _call: call })
+    }
+}
+
+impl Drop for Frame {
+    fn drop(&mut self) {
+        if let Some(window) = window() {
+            // Fails only for a frame that never was.
+            let _ = window.cancel_animation_frame(self.id);
+        }
+    }
+}
+
+/// Calls back when an element it watches changes size, and once right after it starts to watch one.
+#[must_use = "it stops watching when it is dropped"]
+pub struct SizeWatch {
+    observer: ResizeObserver,
+    _call: Closure<dyn FnMut()>,
+}
+
+impl SizeWatch {
+    pub fn new(call: impl FnMut() + 'static) -> Option<Self> {
+        window()?;
+        let mut call = here({
+            let mut call = call;
+            move |()| call()
+        });
+        let call = Closure::<dyn FnMut()>::new(move || call(()));
+        let observer = ResizeObserver::new(call.as_ref().unchecked_ref()).ok()?;
+        Some(Self {
+            observer,
+            _call: call,
+        })
+    }
+
+    pub fn watch(&self, element: &WebElement) {
+        self.observer.observe(element);
+    }
+}
+
+impl Drop for SizeWatch {
+    fn drop(&mut self) {
+        self.observer.disconnect();
+    }
+}
+
+/// An element a component keeps to measure or focus: React's `useRef`. It is empty until the element is
+/// in the page.
+#[derive(Clone, Default)]
+pub struct ElementRef(Rc<Cell<Option<WebElement>>>);
+
+impl PartialEq for ElementRef {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl ElementRef {
+    #[must_use]
+    pub fn get(&self) -> Option<WebElement> {
+        let element = self.0.take();
+        self.0.set(element.clone());
+        element
+    }
+
+    pub fn set(&self, element: Option<WebElement>) {
+        self.0.set(element);
+    }
+
+    /// For `onmounted`.
+    pub fn keep(&self, event: &MountedEvent) {
+        if let Some(element) = mounted(event) {
+            self.0.set(Some(element));
+        }
+    }
+
+    /// Whether a node is in the element.
+    #[must_use]
+    pub fn contains(&self, node: Option<&web_sys::Node>) -> bool {
+        node.is_some() && self.get().is_some_and(|element| element.contains(node))
+    }
+}
+
+/// [`ElementRef`] for one component.
+pub fn use_element_ref() -> ElementRef {
+    use_hook(ElementRef::default)
+}
+
+/// The element an `onmounted` is about.
+#[must_use]
+pub fn mounted(event: &MountedEvent) -> Option<WebElement> {
+    event.downcast::<WebElement>().cloned()
+}
+
+/// Listens on the document before any element does, for as long as `active`.
+pub fn use_document_capture(active: bool, name: &'static str, call: impl FnMut(web_sys::Event) + 'static) {
+    let call = use_callback(call);
+    let listener = use_hook(|| Rc::new(RefCell::new(None::<Listener>)));
+    use_effect(use_reactive!(|active| {
+        let document = document().filter(|_| active);
+        *listener.borrow_mut() =
+            document.map(|document| Listener::capture(&document, name, move |event| call.call(event)));
+    }));
+}
+
+/// Calls `close` for a press outside all of these elements. A menu that was moved to the end of the page
+/// is outside its button, so name both.
+pub fn use_outside_press<const COUNT: usize>(
+    active: bool,
+    inside: [&ElementRef; COUNT],
+    mut close: impl FnMut() + 'static,
+) {
+    let inside = inside.map(Clone::clone);
+    use_document_capture(active, "mousedown", move |event| {
+        let target = target_node(&event);
+        if !inside.iter().any(|element| element.contains(target.as_ref())) {
+            close();
+        }
+    });
+}
+
+/// Calls `close` for Escape, before a dialog under the menu hears it.
+pub fn use_escape(active: bool, mut close: impl FnMut(&web_sys::Event) + 'static) {
+    use_document_capture(active, "keydown", move |event| {
+        let key = event
+            .dyn_ref::<web_sys::KeyboardEvent>()
+            .map(web_sys::KeyboardEvent::key);
+        if key.as_deref() == Some("Escape") {
+            close(&event);
+        }
+    });
+}
+
+/// The elements in `element` that match, in the order of the page.
+#[must_use]
+pub fn all_in(element: &WebElement, selector: &str) -> Vec<WebElement> {
+    let Ok(found) = element.query_selector_all(selector) else {
+        return Vec::new();
+    };
+    let nodes = (0..found.length()).filter_map(|index| found.get(index));
+    nodes.filter_map(|node| node.dyn_into().ok()).collect()
+}
+
+/// Scrolls what is around the element just far enough to show it.
+pub fn scroll_to_nearest(element: &WebElement) {
+    let options = web_sys::ScrollIntoViewOptions::new();
+    options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+    options.set_inline(web_sys::ScrollLogicalPosition::Nearest);
+    element.scroll_into_view_with_scroll_into_view_options(&options);
+}
+
+/// Starts each animation of the element at the page's time zero, so it is in step with every other.
+pub fn start_animations_together(element: &WebElement) {
+    let element = JsValue::from(element);
+    let ask = js_sys::Reflect::get(&element, &"getAnimations".into()).ok();
+    let list = ask.and_then(|ask| ask.dyn_ref::<js_sys::Function>()?.call0(&element).ok());
+    let start_time = JsValue::from("startTime");
+    for animation in list.iter().flat_map(|list| js_sys::Array::from(list).to_vec()) {
+        let started = js_sys::Reflect::get(&animation, &start_time).ok();
+        if started.and_then(|started| started.as_f64()) != Some(0.0) {
+            // Fails only on a frozen object, which an animation is not.
+            let _ = js_sys::Reflect::set(&animation, &start_time, &JsValue::from(0));
+        }
+    }
+}
+
+/// Which of Ctrl, Cmd, Alt and Shift were held for a click.
+#[must_use]
+pub fn click_modifiers(event: &MouseEvent) -> ClickModifiers {
+    let held = event.modifiers();
+    ClickModifiers {
+        ctrl_key: held.ctrl(),
+        meta_key: held.meta(),
+        alt_key: held.alt(),
+        shift_key: held.shift(),
+    }
+}
+
+/// The browser's own event behind one of Dioxus.
+pub trait WebEvent {
+    fn web(&self) -> Option<web_sys::Event>;
+}
+
+macro_rules! web_event {
+    ($($data:ty => $web:ty),* $(,)?) => {$(
+        impl WebEvent for Event<$data> {
+            fn web(&self) -> Option<web_sys::Event> {
+                self.data().downcast::<$web>().map(|event| event.clone().into())
+            }
+        }
+    )*};
+}
+
+web_event! {
+    AnimationData => web_sys::AnimationEvent,
+    ClipboardData => web_sys::Event,
+    DragData => web_sys::DragEvent,
+    FocusData => web_sys::FocusEvent,
+    FormData => web_sys::Event,
+    KeyboardData => web_sys::KeyboardEvent,
+    MouseData => web_sys::MouseEvent,
+    PointerData => web_sys::PointerEvent,
+    WheelData => web_sys::WheelEvent,
+}
+
+/// React's `event.stopPropagation()`: no element above hears the event, and no listener on the document or
+/// the window that is not in the capture phase. Dioxus' own reaches only the elements.
+pub fn stop<Data: ?Sized + 'static>(event: &Event<Data>)
+where
+    Event<Data>: WebEvent,
+{
+    event.stop_propagation();
+    if let Some(event) = event.web() {
+        event.stop_propagation();
+    }
+}
+
+/// Whether the event came from the element that listens, or from something in it.
+#[must_use]
+pub fn is_within(event: &web_sys::Event, element: &WebElement) -> bool {
+    target_node(event).is_some_and(|target| element.contains(Some(&target)))
+}
+
+#[must_use]
+pub fn target_node(event: &web_sys::Event) -> Option<web_sys::Node> {
+    event.target().and_then(|target| target.dyn_into().ok())
+}
