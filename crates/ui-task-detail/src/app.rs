@@ -1,0 +1,100 @@
+//! What a task's window needs of the rest of the app. Whoever starts a window of the system gives one
+//! [`TaskDetailApp`] to its components: the board's window, and the window a task has to itself.
+
+use std::ops::Deref;
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use kangentic_core_link::Request;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::SerializedWorkspaceWindowKind;
+use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
+use kangentic_ui_hooks::use_cross_project_page::AppPages;
+use kangentic_ui_hooks::window::HooksWindow;
+use kangentic_ui_kit::link::Core;
+use kangentic_ui_stores::backlog::Backlog;
+use kangentic_ui_stores::config::ConfigState;
+use kangentic_ui_stores::projects::ProjectsState;
+use kangentic_ui_stores::sessions::SessionReplica;
+use kangentic_ui_stores::{Board, Running, Store, start};
+use kangentic_ui_stores_board::Sessions;
+use kangentic_ui_stores_board::screen::ask;
+
+/// The parts of a [`TaskDetailApp`].
+pub struct TaskDetailParts {
+    pub core: Core,
+    pub window: Rc<dyn HooksWindow>,
+    pub board: Board,
+    pub backlog: Backlog,
+    /// The panels of a task's window.
+    pub sessions: Sessions,
+    /// The sessions themselves. It has the same store as [`Self::sessions`].
+    pub replica: SessionReplica,
+    pub configs: Store<ConfigState>,
+    pub projects: Store<ProjectsState>,
+    pub pages: AppPages,
+    /// The terminals this window shows, for whoever copies what one of them has on screen.
+    pub captures: Rc<TerminalCaptures>,
+    pub elsewhere: Rc<dyn Elsewhere>,
+}
+
+/// The app, as a task's window sees it. A clone is the same one.
+#[derive(Clone)]
+pub struct TaskDetailApp(Rc<TaskDetailParts>);
+
+impl PartialEq for TaskDetailApp {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Deref for TaskDetailApp {
+    type Target = TaskDetailParts;
+
+    fn deref(&self) -> &TaskDetailParts {
+        &self.0
+    }
+}
+
+/// Gives the app to every component below.
+pub fn use_task_detail_app_provider(app: impl FnOnce() -> TaskDetailApp) -> TaskDetailApp {
+    use_context_provider(app)
+}
+
+#[must_use]
+pub fn use_task_detail_app() -> TaskDetailApp {
+    use_context::<TaskDetailApp>()
+}
+
+impl TaskDetailApp {
+    #[must_use]
+    pub fn new(parts: TaskDetailParts) -> Self {
+        Self(Rc::new(parts))
+    }
+
+    /// Runs work up to its first wait at once, and the rest whether or not anybody waits for it. It goes on when
+    /// the component that started it is gone.
+    pub fn start<T: 'static>(&self, work: impl Future<Output = T> + 'static) -> Running<T> {
+        start(|rest| self.window.spawn(rest), work)
+    }
+
+    /// Asks the core at once. Drop what comes back when no answer is needed.
+    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+        ask(&self.core, |rest| self.window.spawn(rest), message)
+    }
+}
+
+/// A window inside this one, as `useWindowStore` lists it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenWindow {
+    pub kind: SerializedWorkspaceWindowKind,
+    /// The task or the session it shows.
+    pub anchor: String,
+    pub z_index: i64,
+}
+
+/// What crates that are not here yet own. `open` in `Cargo.toml` names each original.
+pub trait Elsewhere {
+    /// `useWindowStore.getState().windows`, in the order they were opened.
+    fn open_windows(&self) -> Vec<OpenWindow>;
+}

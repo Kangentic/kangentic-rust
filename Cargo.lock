@@ -5290,6 +5290,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-task-detail"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "dioxus-ssr",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-artifact-viewer",
+ "kangentic-core-link",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-ui-common",
+ "kangentic-ui-helpers-board",
+ "kangentic-ui-helpers-text",
+ "kangentic-ui-hooks",
+ "kangentic-ui-kit",
+ "kangentic-ui-stores",
+ "kangentic-ui-stores-board",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-ui-windows"
 version = "0.74.0"
 dependencies = [

@@ -1,0 +1,52 @@
+[package]
+name = "kangentic-ui-task-detail"
+description = "The window of a task: its header, its tabs, its edit form, its finished view and its git menu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = [
+    { name = "useWindowStore", from = "src/renderer/window-manager/store/window-store.ts" },
+]
+sources = [
+    "src/renderer/components/dialogs/task-detail/BoardTaskDetailHost.tsx",
+    "src/renderer/components/dialogs/task-detail/adjacent-swimlane.ts",
+    "src/renderer/components/dialogs/task-detail/completed/agent-kind-labels.ts",
+    "src/renderer/components/dialogs/task-detail/completed/route-timeline-layout.ts",
+    "src/renderer/components/dialogs/task-detail/description-content.ts",
+    "src/renderer/components/dialogs/task-detail/open-completed-task.ts",
+    "src/renderer/components/dialogs/task-detail/open-task-conversation.ts",
+    "src/renderer/components/dialogs/task-detail/open-task-pop-out.ts",
+    "src/renderer/components/dialogs/task-detail/task-detail-host.tsx",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
+kangentic-core-link = { path = "../core-link" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true
