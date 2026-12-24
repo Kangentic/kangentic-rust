@@ -1,0 +1,6 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[],"output":["https://kangentic.com",[["gettingStarted","https://kangentic.com/getting-started/"],["mobile","https://kangentic.com/mobile/"],["mobilePairing","https://kangentic.com/mobile/pairing/"],["relay","https://kangentic.com/relay/"],["mcpServer","https://kangentic.com/mcp-server/"],["workflows","https://kangentic.com/features/workflows/"],["columnsAndAutomations","https://kangentic.com/features/columns-and-automations/"]]]}
+  ]
+}

@@ -1,0 +1,479 @@
+//! Columns.
+
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::json::{present, required};
+use crate::text_enum::string_enum;
+use crate::{AutomationTaskFilter, Number, OrUnknown, PermissionMode};
+
+string_enum! {
+    pub enum SwimlaneRole {
+        Todo = "todo",
+        Done = "done",
+    }
+}
+
+string_enum! {
+    /// Which session track a task runs on when it enters a column. - 'main' (default): the task's
+    /// main conversation (Anthropic's "main agent"), resumed as the task moves between normal
+    /// columns. - 'isolated': this column's own separate, independently-resumable session, keyed by
+    /// the swimlane id (an "isolated context").
+    pub enum SessionTarget {
+        Main = "main",
+        Isolated = "isolated",
+    }
+}
+
+string_enum! {
+    /// What a column does with its target session track on entry. - 'create_or_resume' (default):
+    /// resume the track's session if one exists for this (task, target), else spawn a fresh one. -
+    /// 'always_spawn_new': always spawn a fresh session on entry, retiring the prior session for
+    /// that (task, target).
+    pub enum SessionSpawnStrategy {
+        CreateOrResume = "create_or_resume",
+        AlwaysSpawnNew = "always_spawn_new",
+    }
+}
+
+string_enum! {
+    /// Who answers a plan column's plan approval prompt (Claude's ExitPlanMode). - 'manual'
+    /// (default): the user approves each plan in the agent's terminal. - 'automatic': Kangentic
+    /// approves it, for an agent that declares `supportsPlanAutoApproval`.
+    pub enum PlanApproval {
+        Automatic = "automatic",
+        Manual = "manual",
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Swimlane {
+    pub id: String,
+    pub name: String,
+    /// Free-form description of the column's purpose.
+    #[serde(deserialize_with = "required")]
+    pub description: Option<String>,
+    #[serde(deserialize_with = "required")]
+    pub role: Option<OrUnknown<SwimlaneRole>>,
+    pub position: Number,
+    pub color: String,
+    #[serde(deserialize_with = "required")]
+    pub icon: Option<String>,
+    pub is_archived: bool,
+    pub is_ghost: bool,
+    #[serde(deserialize_with = "required")]
+    pub permission_mode: Option<OrUnknown<PermissionMode>>,
+    pub auto_spawn: bool,
+    #[serde(deserialize_with = "required")]
+    pub auto_command: Option<String>,
+    /// When this column's auto_command fires (see AutoCommandMode).
+    pub auto_command_mode: OrUnknown<AutoCommandMode>,
+    /// Whether the column's built-in "Send first message" row is on
+    /// (src/shared/automations/first-message.ts).
+    pub first_message_enabled: bool,
+    /// That row's message, with template variables.
+    #[serde(deserialize_with = "required")]
+    pub first_message: Option<String>,
+    /// That row's Condition Task lines, checked in code against the task.
+    #[serde(deserialize_with = "required")]
+    pub first_message_filter: Option<AutomationTaskFilter>,
+    /// That row's Condition Agent evaluation, asked in the enter group's one Condition call.
+    #[serde(deserialize_with = "required")]
+    pub first_message_condition: Option<String>,
+    #[serde(deserialize_with = "required")]
+    pub plan_exit_target_id: Option<String>,
+    /// Who approves a plan in this column (see PlanApproval).
+    pub plan_approval: OrUnknown<PlanApproval>,
+    #[serde(deserialize_with = "required")]
+    pub agent_override: Option<String>,
+    /// Free-form model identifier (e.g. "opus", "sonnet", "claude-opus-4-7").
+    #[serde(deserialize_with = "required")]
+    pub model_override: Option<String>,
+    /// Adapter-specific effort/reasoning level (e.g. Claude's "low" | "medium" | "high" | "xhigh" |
+    /// "max").
+    #[serde(deserialize_with = "required")]
+    pub effort_override: Option<String>,
+    pub handoff_context: bool,
+    /// Which session track a task runs on in this column (see SessionTarget).
+    pub session_target: OrUnknown<SessionTarget>,
+    /// What to do with that track on entry (see SessionSpawnStrategy).
+    pub session_spawn_strategy: OrUnknown<SessionSpawnStrategy>,
+    /// How many agents run in this column at once.
+    #[serde(deserialize_with = "required")]
+    pub max_agents: Option<Number>,
+    pub created_at: String,
+}
+
+string_enum! {
+    /// When a column's `auto_command` is delivered to the agent.
+    pub enum AutoCommandMode {
+        Immediate = "immediate",
+        Deferred = "deferred",
+    }
+}
+
+string_enum! {
+    /// Terminal state of one auto_command delivery.
+    pub enum AutoCommandState {
+        Confirmed = "confirmed",
+        Unconfirmed = "unconfirmed",
+        Escalated = "escalated",
+        Failed = "failed",
+        Cancelled = "cancelled",
+    }
+}
+
+/// Payload of the `task:autoCommandResult` push event.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoCommandResultNotice {
+    pub task_id: String,
+    pub task_title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    pub state: OrUnknown<AutoCommandState>,
+    /// The command text that was attempted.
+    pub command: String,
+    /// Set when `state` is 'failed'; already user-facing prose.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Unsent text that was cleared off the prompt to make room, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discarded_draft: Option<String>,
+    /// True when delivery interrupted a turn the agent was in the middle of.
+    pub interrupted_turn: bool,
+    /// True when delivery only succeeded by restarting the session.
+    pub escalated: bool,
+}
+
+string_enum! {
+    pub enum ActionType {
+        CreateWorktree = "create_worktree",
+        SpawnAgent = "spawn_agent",
+        SendCommand = "send_command",
+        CreatePr = "create_pr",
+        RunScript = "run_script",
+        CleanupWorktree = "cleanup_worktree",
+        KillSession = "kill_session",
+        Webhook = "webhook",
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Action {
+    pub id: String,
+    pub name: String,
+    pub r#type: OrUnknown<ActionType>,
+    pub config_json: String,
+    pub created_at: String,
+}
+
+string_enum! {
+    pub enum ActionConfigWorkingDir {
+        Worktree = "worktree",
+        Project = "project",
+    }
+}
+
+string_enum! {
+    pub enum ActionConfigMethod {
+        Get = "GET",
+        Post = "POST",
+        Put = "PUT",
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionConfig {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_branch: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy_files: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompt_template: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub non_interactive: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub working_dir: Option<OrUnknown<ActionConfigWorkingDir>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub method: Option<OrUnknown<ActionConfigMethod>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub headers: Option<IndexMap<String, String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SwimlaneTransition {
+    pub id: String,
+    pub from_swimlane_id: String,
+    pub to_swimlane_id: String,
+    pub action_id: String,
+    pub execution_order: Number,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SwimlaneCreateInput {
+    pub name: String,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub description: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub icon: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub permission_mode: Option<Option<OrUnknown<PermissionMode>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_spawn: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub auto_command: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_command_mode: Option<OrUnknown<AutoCommandMode>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_message_enabled: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub first_message: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub first_message_filter: Option<Option<AutomationTaskFilter>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub first_message_condition: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub plan_exit_target_id: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_approval: Option<OrUnknown<PlanApproval>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub agent_override: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub model_override: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub effort_override: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handoff_context: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_target: Option<OrUnknown<SessionTarget>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_spawn_strategy: Option<OrUnknown<SessionSpawnStrategy>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub max_agents: Option<Option<Number>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_archived: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SwimlaneUpdateInput {
+    pub id: String,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub plan_exit_target_id: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub description: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub icon: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position: Option<Number>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_archived: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_ghost: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub permission_mode: Option<Option<OrUnknown<PermissionMode>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_spawn: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub auto_command: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_command_mode: Option<OrUnknown<AutoCommandMode>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_message_enabled: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub first_message: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub first_message_filter: Option<Option<AutomationTaskFilter>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub first_message_condition: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_approval: Option<OrUnknown<PlanApproval>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub agent_override: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub model_override: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub effort_override: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handoff_context: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_target: Option<OrUnknown<SessionTarget>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_spawn_strategy: Option<OrUnknown<SessionSpawnStrategy>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub max_agents: Option<Option<Number>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ActionCreateInput {
+    pub name: String,
+    pub r#type: OrUnknown<ActionType>,
+    pub config_json: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ActionUpdateInput {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<OrUnknown<ActionType>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config_json: Option<String>,
+}
+
+impl SwimlaneRole {
+    /// The role a stored value names, or `None`, which means a custom column. The database column is plain
+    /// text and has held roles that no longer exist.
+    #[must_use]
+    pub fn normalize(value: &Value) -> Option<Self> {
+        value.as_str()?.parse().ok()
+    }
+
+    /// Whether a column with this role never starts an agent by itself, whatever its `auto_spawn` says.
+    #[must_use]
+    pub const fn never_auto_spawns(self) -> bool {
+        match self {
+            Self::Todo | Self::Done => true,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kangentic_port_fixtures::load;
+
+    #[test]
+    fn normalizes_a_role() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "normalize-swimlane-role") {
+            case.assert_returns(&SwimlaneRole::normalize(&case.argument(0)));
+        }
+    }
+
+    #[test]
+    fn never_starts_an_agent_in_the_same_columns() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "never-auto-spawn-roles") {
+            let roles: Vec<SwimlaneRole> = SwimlaneRole::ALL
+                .iter()
+                .copied()
+                .filter(|role| role.never_auto_spawns())
+                .collect();
+            case.assert_returns(&roles);
+        }
+    }
+}

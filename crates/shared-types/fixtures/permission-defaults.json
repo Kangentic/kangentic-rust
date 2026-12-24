@@ -1,0 +1,6 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[],"output":["claude","acceptEdits",[{"mode":"plan","label":"Plan (Read-Only)"},{"mode":"dontAsk","label":"Don't Ask (Deny Unless Allowed)"},{"mode":"default","label":"Default (Allowlist)"},{"mode":"acceptEdits","label":"Accept Edits"},{"mode":"auto","label":"Auto (Classifier)"},{"mode":"bypassPermissions","label":"Bypass (Unsafe)"}]]}
+  ]
+}

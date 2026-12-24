@@ -1,0 +1,17 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[[],"plan"],"output":"Plan (Read-Only)"},
+    {"input":[[],"dontAsk"],"output":"Don't Ask (Deny Unless Allowed)"},
+    {"input":[[],"default"],"output":"Default (Allowlist)"},
+    {"input":[[],"acceptEdits"],"output":"Accept Edits"},
+    {"input":[[],"auto"],"output":"Auto (Classifier)"},
+    {"input":[[],"bypassPermissions"],"output":"Bypass (Unsafe)"},
+    {"input":[[{"mode":"plan","label":"claude plan"},{"mode":"default","label":"claude default"},{"mode":"acceptEdits","label":"claude acceptEdits"},{"mode":"from-a-newer-version","label":"claude from-a-newer-version"}],"plan"],"output":"claude plan"},
+    {"input":[[{"mode":"plan","label":"claude plan"},{"mode":"default","label":"claude default"},{"mode":"acceptEdits","label":"claude acceptEdits"},{"mode":"from-a-newer-version","label":"claude from-a-newer-version"}],"auto"],"output":"Auto (Classifier)"},
+    {"input":[[{"mode":"plan","label":"claude plan"},{"mode":"default","label":"claude default"},{"mode":"acceptEdits","label":"claude acceptEdits"},{"mode":"from-a-newer-version","label":"claude from-a-newer-version"}],"from-a-newer-version"],"output":"claude from-a-newer-version"},
+    {"input":[[{"mode":"default","label":"codex default"},{"mode":"bypassPermissions","label":"codex bypassPermissions"}],"nobody knows this"],"output":"nobody knows this"},
+    {"input":[[{"mode":"plan","label":""}],"plan"],"output":""},
+    {"input":[[],""],"output":""}
+  ]
+}

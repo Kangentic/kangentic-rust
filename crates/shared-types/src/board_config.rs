@@ -1,0 +1,361 @@
+//! `kangentic.json`, the board file a team shares.
+
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::json::present;
+use crate::{
+    ActionConfig, ActionType, AutoCommandMode, BoardPromptEntry, Number, OrUnknown, PermissionMode,
+    PlanApproval, SessionSpawnStrategy, SessionTarget, SwimlaneRole, TextMatchSource,
+};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardColumnConfig {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<OrUnknown<SwimlaneRole>>,
+    /// Free-form description of the column's purpose.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub description: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_spawn: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub permission_mode: Option<Option<OrUnknown<PermissionMode>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub agent_override: Option<Option<String>>,
+    /// Adapter-specific model identifier passed at spawn time (e.g. Claude `--model`).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub model_override: Option<Option<String>>,
+    /// Adapter-specific effort/reasoning level passed at spawn time (e.g. Claude `--effort`).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub effort_override: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handoff_context: Option<bool>,
+    /// Which session track this column runs a task on (see SessionTarget).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_target: Option<OrUnknown<SessionTarget>>,
+    /// What to do with that track on entry (see SessionSpawnStrategy).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_spawn_strategy: Option<OrUnknown<SessionSpawnStrategy>>,
+    /// Who approves a plan in this column (see PlanApproval).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_approval: Option<OrUnknown<PlanApproval>>,
+    /// How many agents run in this column at once (see `Swimlane.max_agents`).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub max_agents: Option<Option<Number>>,
+    /// What happens when a task enters this column, when its agent finishes a turn here, and when
+    /// the task leaves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub automations: Option<BoardColumnAutomations>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_exit_target: Option<String>,
+    /// LEGACY.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub auto_command: Option<Option<String>>,
+    /// LEGACY companion to `autoCommand`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_command_mode: Option<OrUnknown<AutoCommandMode>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum BoardTextMatch {
+    Text(String),
+    List(Vec<String>),
+    BoardTextMatchCondition(BoardTextMatchCondition),
+}
+
+/// A `kangentic.json` row's Condition, as written: a Text match, an Agent evaluation, or both
+/// (format version 2), and every kind written must hold.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum BoardAutomationCondition {
+    Text {
+        text: BoardTextMatch,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
+    },
+    Agent {
+        agent: String,
+    },
+}
+
+/// A `kangentic.json` row's Task lines (format version 2): priority level NAMES and labels.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct BoardAutomationFilter {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub priorities: Option<BoardFilterList>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub labels: Option<BoardFilterList>,
+}
+
+/// One kind of a written filter: a bare list is With.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct BoardFilterListObject {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub with: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub without: Option<Vec<String>>,
+}
+
+/// One kind of a written filter: a bare list is With.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum BoardFilterList {
+    List(Vec<String>),
+    BoardFilterListObject(BoardFilterListObject),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum BoardTextPatterns {
+    Text(String),
+    List(Vec<String>),
+}
+
+/// The long form of a `condition.text`: whose message it reads, and its patterns.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoardTextMatchCondition {
+    pub from: OrUnknown<TextMatchSource>,
+    pub patterns: BoardTextPatterns,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum BoardAutomationConfigCondition {
+    Text(String),
+    BoardAutomationCondition(BoardAutomationCondition),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardAutomationConfig {
+    pub name: String,
+    pub r#type: String,
+    /// Omitted means enabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// The Condition's Task lines: priority level names and labels, each list matching any of its
+    /// values (format version 2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter: Option<BoardAutomationFilter>,
+    /// When the row runs, one kind of two, the way the Edit automation dialog's Condition card
+    /// holds one: `{ "agent": "..." }`, prose the Automation agent judges, or `{ "text": "..." |
+    /// ["...", ...] }`, a Text match checked in code against the last line the agent writes when
+    /// its turn ends (one pattern per item, `*` a wildcard, a leading `!` meaning not; `onTurnEnd`
+    /// rows only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub condition: Option<BoardAutomationConfigCondition>,
+    /// The most times the row may run on one task, across visits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_runs: Option<Number>,
+    /// The Text match key older builds wrote, read only: one pattern, a leading `!` ignored as it
+    /// was then.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub final_line: Option<String>,
+    /// Every other key the object holds.
+    #[serde(flatten)]
+    pub rest: Map<String, Value>,
+}
+
+/// A column's built-in "Send first message" row in kangentic.json (format 3).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct BoardFirstMessageConfig {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// The row's Condition Task lines, as a row's `filter` writes them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter: Option<BoardAutomationFilter>,
+    /// The row's Condition Agent evaluation, as a row writes an Evaluation-only Condition.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub condition: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardColumnAutomations {
+    /// The built-in row a task's first agent in the column opens on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_message: Option<BoardFirstMessageConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on_enter: Option<Vec<BoardAutomationConfig>>,
+    /// Each time the agent working in the column finishes a turn there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on_turn_end: Option<Vec<BoardAutomationConfig>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on_exit: Option<Vec<BoardAutomationConfig>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoardActionConfig {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub name: String,
+    pub r#type: OrUnknown<ActionType>,
+    pub config: ActionConfig,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoardTransitionConfig {
+    pub from: String,
+    pub to: String,
+    pub actions: Vec<String>,
+}
+
+/// A command the task window's header and menu run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ShortcutConfig {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    pub command: String,
+}
+
+/// One column's strategy delta inside a Board Profile.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardProfileEntry {
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub agent_override: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub model_override: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub effort_override: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub permission_mode: Option<Option<OrUnknown<PermissionMode>>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub auto_command: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_command_mode: Option<OrUnknown<AutoCommandMode>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_spawn: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handoff_context: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_target: Option<OrUnknown<SessionTarget>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_spawn_strategy: Option<OrUnknown<SessionSpawnStrategy>>,
+    /// Name of the target column (NOT a uuid), matching `BoardColumnConfig.planExitTarget`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_exit_target: Option<String>,
+}
+
+/// A named alternate ladder of per-column STRATEGY settings, so a task can ride different
+/// horsepower per column (e.g. Planning in Opus xhigh, Executing in Opus high, Merge in Sonnet
+/// high) without changing the shared board for everyone else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoardProfile {
+    /// UUID, assigned on write-back (mirrors `ShortcutConfig.id`).
+    pub id: String,
+    /// Unique display name.
+    pub name: String,
+    /// Per-column deltas, keyed by swimlane uuid.
+    pub columns: IndexMap<String, BoardProfileEntry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardConfig {
+    pub version: Number,
+    pub columns: Vec<BoardColumnConfig>,
+    /// LEGACY, read-only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actions: Option<Vec<BoardActionConfig>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transitions: Option<Vec<BoardTransitionConfig>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shortcuts: Option<Vec<ShortcutConfig>>,
+    /// Saved prompts: the user's own, and starters holding only what differs from the shipped ones
+    /// (`src/shared/board/board-prompts.ts`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompts: Option<Vec<BoardPromptEntry>>,
+    /// Named alternate strategy ladders (see BoardProfile).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profiles: Option<Vec<BoardProfile>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_base_branch: Option<String>,
+    /// The project's Stop script: a shell command Kangentic runs in a task's folder after an idle
+    /// pause, and before a terminal transition's reap, when the task left something running
+    /// (`src/main/stop-script/`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stop_script: Option<String>,
+    /// How to serve the app from a task's worktree, for its Design agent to capture
+    /// (`src/main/design-serve/`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub serve: Option<BoardServeConfig>,
+    #[serde(rename = "_modifiedBy", skip_serializing_if = "Option::is_none")]
+    pub modified_by: Option<String>,
+}
+
+/// A project's serve command (`BoardConfig.serve`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoardServeConfig {
+    /// A shell command run in the task's worktree; `{{port}}` is the reserved port.
+    pub command: String,
+    /// The page the Browser pane opens once the port listens; `{{port}}` is the same port.
+    pub url: String,
+}

@@ -1,0 +1,8 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[{"id":"text 4","label":"text 5","iconKind":"session","usedPercentage":0,"resetsAt":0}],"output":0},
+    {"input":[{"id":"text 4","label":"text 5","iconKind":"session","usedPercentage":0,"resetsAt":0,"generation":0}],"output":0},
+    {"input":[{"id":"text 4","label":"text 5","iconKind":"session","usedPercentage":0,"resetsAt":0,"generation":3}],"output":3}
+  ]
+}

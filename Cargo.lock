@@ -500,6 +500,8 @@ checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
  "hashbrown",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -631,6 +633,18 @@ version = "0.74.0"
 dependencies = [
  "junction",
  "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "kangentic-shared-types"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-port-fixtures",
+ "proptest",
+ "serde",
+ "serde_json",
  "thiserror",
 ]
 

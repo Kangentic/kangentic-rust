@@ -1,0 +1,32 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["prompt"],"output":"thinking"},
+    {"input":["tool_start"],"output":"thinking"},
+    {"input":["tool_end"],"output":null},
+    {"input":["idle"],"output":"idle"},
+    {"input":["interrupted"],"output":"idle"},
+    {"input":["turn_failed"],"output":"idle"},
+    {"input":["turn_retrying"],"output":null},
+    {"input":["session_start"],"output":null},
+    {"input":["session_end"],"output":null},
+    {"input":["subagent_start"],"output":"thinking"},
+    {"input":["subagent_stop"],"output":null},
+    {"input":["notification"],"output":null},
+    {"input":["idle_hint"],"output":null},
+    {"input":["compact"],"output":"thinking"},
+    {"input":["teammate_idle"],"output":null},
+    {"input":["task_completed"],"output":null},
+    {"input":["config_change"],"output":null},
+    {"input":["worktree_create"],"output":"thinking"},
+    {"input":["worktree_remove"],"output":null},
+    {"input":["background_shell_start"],"output":"thinking"},
+    {"input":["background_shell_end"],"output":null},
+    {"input":["model_start"],"output":null},
+    {"input":["model_end"],"output":null},
+    {"input":["tool_selection_start"],"output":null},
+    {"input":["plan_approval_sent"],"output":null},
+    {"input":["plan_auto_approved"],"output":null},
+    {"input":["tool_approval_sent"],"output":null}
+  ]
+}

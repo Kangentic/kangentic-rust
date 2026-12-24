@@ -1,0 +1,30 @@
+[package]
+name = "kangentic-shared-types"
+description = "The types, defaults and message names the whole app shares"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = ["src/shared/docs-links.ts", "src/shared/ipc-channels.ts", "src/shared/types.ts"]
+# Defined here, because DEFAULT_CONFIG needs them. The files they come from belong to shared-domain,
+# which uses these instead of a second copy.
+open = [
+    { name = "DEFAULT_AGENT_ACCOUNTS_CONFIG", from = "src/shared/agent/agent-accounts.ts" },
+    { name = "COMMAND_RAIL_DEFAULT_WIDTH_PX", from = "src/shared/command-terminal/command-terminal-rail.ts" },
+    { name = "PREVIOUS_TERMINAL_DEFAULTS", from = "src/shared/terminal/terminal-native-defaults.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true

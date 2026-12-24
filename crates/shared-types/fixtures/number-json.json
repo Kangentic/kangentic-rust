@@ -1,0 +1,15 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[0],"output":"0"},
+    {"input":[1],"output":"1"},
+    {"input":[-1],"output":"-1"},
+    {"input":[1.5],"output":"1.5"},
+    {"input":[-0.25],"output":"-0.25"},
+    {"input":[0.1],"output":"0.1"},
+    {"input":[0.00001],"output":"0.00001"},
+    {"input":[123456.789],"output":"123456.789"},
+    {"input":[1000000000000000],"output":"1000000000000000"},
+    {"input":[9007199254740991],"output":"9007199254740991"}
+  ]
+}

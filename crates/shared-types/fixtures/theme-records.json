@@ -1,0 +1,17 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["dark"],"output":["#18181b","#e4e4e7","dark"]},
+    {"input":["light"],"output":["#f5f5f4","#292524","light"]},
+    {"input":["rust"],"output":["#2d2017","#ded4c8","dark"]},
+    {"input":["clay"],"output":["#f6f1e8","#332e27","light"]},
+    {"input":["moon"],"output":["#1a1d2e","#c6c8d0","dark"]},
+    {"input":["forest"],"output":["#1a2318","#c6cac4","dark"]},
+    {"input":["ocean"],"output":["#0f1923","#c0c6ce","dark"]},
+    {"input":["ember"],"output":["#1f1a17","#ccc8c4","dark"]},
+    {"input":["sand"],"output":["#f5f0e8","#3d3228","light"]},
+    {"input":["mint"],"output":["#eef5f0","#1e3028","light"]},
+    {"input":["sky"],"output":["#edf3f8","#1a2a3a","light"]},
+    {"input":["peach"],"output":["#f8f0ec","#3a2520","light"]}
+  ]
+}

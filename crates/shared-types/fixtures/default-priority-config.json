@@ -1,0 +1,6 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[],"output":[["None","#6b7280"],["Low","#3b82f6"],["Medium","#eab308"],["High","#f97316"],["Urgent","#ef4444"]]}
+  ]
+}

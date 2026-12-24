@@ -1,0 +1,6 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[],"output":{"fontFamily":"Menlo, Consolas, \"Courier New\", monospace","fontSize":14,"cursorStyle":"block"}}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["SelectFolderOptions",["{\"title\":\"text 0\",\"buttonLabel\":\"text 1\",\"message\":\"text 2\",\"defaultPath\":\"text 3\"}","{}"]],"output":["{\"title\":\"text 0\",\"buttonLabel\":\"text 1\",\"message\":\"text 2\",\"defaultPath\":\"text 3\"}","{}"]},
+    {"input":["SelectFileOptions",["{\"title\":\"text 4\",\"defaultPath\":\"text 5\",\"buttonLabel\":\"text 6\"}","{}"]],"output":["{\"title\":\"text 4\",\"defaultPath\":\"text 5\",\"buttonLabel\":\"text 6\"}","{}"]},
+    {"input":["NotificationInput",["{\"title\":\"text 7\",\"body\":\"text 8\",\"projectId\":\"text 9\",\"taskId\":\"text 0\",\"event\":\"onSpawnStalled\"}","{\"title\":\"text 1\",\"body\":\"text 2\",\"projectId\":\"text 3\",\"taskId\":\"text 4\"}"]],"output":["{\"title\":\"text 7\",\"body\":\"text 8\",\"projectId\":\"text 9\",\"taskId\":\"text 0\",\"event\":\"onSpawnStalled\"}","{\"title\":\"text 1\",\"body\":\"text 2\",\"projectId\":\"text 3\",\"taskId\":\"text 4\"}"]},
+    {"input":["CustomSoundPick",["{\"status\":\"picked\",\"fileName\":\"text 5\"}","{\"status\":\"picked\",\"fileName\":\"text 6\"}","{\"status\":\"cancelled\"}","{\"status\":\"refused\",\"reason\":\"text 7\"}","{\"status\":\"refused\",\"reason\":\"text 8\"}"]],"output":["{\"status\":\"picked\",\"fileName\":\"text 5\"}","{\"status\":\"picked\",\"fileName\":\"text 6\"}","{\"status\":\"cancelled\"}","{\"status\":\"refused\",\"reason\":\"text 7\"}","{\"status\":\"refused\",\"reason\":\"text 8\"}"]}
+  ]
+}
