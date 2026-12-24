@@ -59,6 +59,8 @@ struct App {
     ended: Arc<Mutex<Vec<String>>>,
     tasks: Mutex<HashMap<String, Option<String>>>,
     is_open: Mutex<bool>,
+    /// A shell whose start ends right after somebody looked for it.
+    late: Mutex<Option<Session>>,
     is_remote: Mutex<bool>,
     place: Mutex<Option<SpawnRemote>>,
 }
@@ -69,7 +71,12 @@ impl ShellSessions for App {
     }
 
     fn live_shell_pane(&self, project_id: &str, owner: &ShellPaneOwner) -> Option<Session> {
-        find_live_shell_pane_session(&ShellSessions::list(self), project_id, owner).cloned()
+        let live = find_live_shell_pane_session(&ShellSessions::list(self), project_id, owner).cloned();
+        self.sessions
+            .lock()
+            .unwrap()
+            .extend(self.late.lock().unwrap().take());
+        live
     }
 
     fn shell_panes_of_task(&self, task_id: &str) -> Vec<String> {
@@ -178,6 +185,7 @@ fn app(sessions: Vec<Session>) -> (Arc<App>, ShellPaneService) {
             Some("/mock/worktree".to_owned()),
         )])),
         is_open: Mutex::new(true),
+        late: Mutex::default(),
         is_remote: Mutex::new(false),
         place: Mutex::default(),
     });
@@ -321,6 +329,15 @@ async fn starts_one_shell_for_two_presses() {
     assert_eq!(app.spawned().len(), 1);
     assert_eq!(service.start(PROJECT, &task("task-2")).await.unwrap().id, "live");
     assert_eq!(app.spawned().len(), 1);
+}
+
+#[tokio::test]
+async fn finds_a_shell_whose_start_ended_just_now() {
+    let (app, service) = app(Vec::new());
+    let owner = task("task-1");
+    *app.late.lock().unwrap() = Some(session("late", json!({ "shellFor": owner })));
+    assert_eq!(service.start(PROJECT, &owner).await.unwrap().id, "late");
+    assert!(app.spawned().is_empty());
 }
 
 #[tokio::test]

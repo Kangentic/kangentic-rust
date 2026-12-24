@@ -197,7 +197,12 @@ impl Inner {
             Timer::AskEveryProject,
             "",
             self.until_branch_full_reads(),
-            Self::request_every_project,
+            |service| {
+                let asking = Arc::clone(service);
+                service
+                    .runtime
+                    .spawn(async move { asking.request_every_project().await });
+            },
         );
         let service = Arc::downgrade(self);
         parts.events.listen(Arc::new(move |event| {

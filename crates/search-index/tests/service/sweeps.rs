@@ -320,6 +320,38 @@ async fn copies_the_conversations_of_a_project_that_is_opened_with_indexing_off(
     );
 }
 
+/// The jobs run on threads of their own here, as in the app, and one must not overtake what its caller sends.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sends_in_the_order_of_the_original_on_many_threads() {
+    let position = |app: &App, method| app.worker.methods().iter().position(|sent| *sent == method);
+    for _ in 0..10 {
+        let app = App::new(&["project"]);
+        app.desk.is_slow.store(true, Ordering::Relaxed);
+        app.set("indexingEnabled", false);
+        app.opens("project");
+        let archive = loop {
+            if let Some(archive) = position(&app, "archive.sweep") {
+                break archive;
+            }
+            tokio::task::yield_now().await;
+        };
+        assert!(position(&app, "transcripts.convertLegacy") < Some(archive));
+        assert!(position(&app, "transcripts.convertLegacy").is_some());
+
+        app.set("indexingEnabled", true);
+        app.worker.forget();
+        app.work.on_written("project", true);
+        let sweep = loop {
+            if let Some(sweep) = position(&app, "index.sweep") {
+                break sweep;
+            }
+            tokio::task::yield_now().await;
+        };
+        assert!(position(&app, "graph.requestRegionNames") < Some(sweep));
+        assert!(position(&app, "graph.requestRegionNames").is_some());
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn skips_a_project_that_was_left_before_its_turn() {
     let app = App::new(&["one", "two"]);

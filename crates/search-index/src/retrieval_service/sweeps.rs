@@ -270,8 +270,10 @@ impl Inner {
     fn sweep_opened_project(self: &Arc<Self>, project: Project) {
         let project_id = project.id.clone();
         if !self.is_indexing_enabled() {
-            self.schedule_archive_sweep(project_id);
+            // The original queues the archive sweep first, but no job of its chain starts before this returns.
+            // Here one may, on another thread, and the conversion has to reach the worker before it.
             self.upgrade_project_storage(&project.id);
+            self.schedule_archive_sweep(project_id);
             return;
         }
         if self.is_semantic_enabled() {

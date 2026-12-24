@@ -13,7 +13,7 @@ use tokio::runtime::Handle;
 use tokio::sync::watch;
 use uuid::Uuid;
 
-use crate::app::{Caught, KnownProjects};
+use crate::app::{Caught, KnownProjects, path_exists};
 use crate::connection::lock;
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -129,7 +129,7 @@ async fn outcome_of(mut outcome: watch::Receiver<Option<Started>>) -> Started {
 }
 
 impl Inner {
-    fn place_of(
+    async fn place_of(
         &self,
         project_id: &str,
         project_path: String,
@@ -153,7 +153,9 @@ impl Inner {
             .ok_or(ShellPaneError::TaskGone)?;
         let worktree = match task.worktree_path.filter(|path| !path.is_empty()) {
             // Only the server can say that a folder there is gone.
-            Some(path) if self.is_remote(project_id)? || self.files.exists(&path) => Some(path),
+            Some(path) if self.is_remote(project_id)? || path_exists(&self.files, path.clone()).await => {
+                Some(path)
+            }
             _ => None,
         };
         Ok(ShellPlace {
@@ -168,11 +170,15 @@ impl Inner {
     }
 
     async fn spawn(&self, project_id: &str, owner: &ShellPaneOwner) -> Started {
+        // Another start may have ended after its caller looked, and before this one was noted.
+        if let Some(live) = self.sessions.live_shell_pane(project_id, owner) {
+            return Ok(live);
+        }
         let project_path = self.places.project_path(project_id)?;
         let project_path = project_path
             .filter(|path| !path.is_empty())
             .ok_or(ShellPaneError::ProjectNotOpen)?;
-        let place = self.place_of(project_id, project_path.clone(), owner)?;
+        let place = self.place_of(project_id, project_path.clone(), owner).await?;
         let remote = self.places.shell_remote(&project_path, &place.cwd).await?;
         let input = shell_input(project_id, owner, place, remote);
         let shell = self.sessions.spawn(input).await?;

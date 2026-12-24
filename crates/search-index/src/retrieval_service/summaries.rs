@@ -17,7 +17,7 @@ use super::{
     SUMMARY_PUSH_DEBOUNCE, SummaryWork, SummaryWriter,
 };
 use crate::answer_run::{AnswerRun, AnswerRunError, AnswerRunFor, OnUsage};
-use crate::app::Caught;
+use crate::app::{Caught, path_exists};
 use crate::calls::{CallError, CallTimeout, call};
 use crate::connection::lock;
 
@@ -123,8 +123,9 @@ impl SummaryWork for Work {
 
     fn on_written(&self, project_id: &str, caught_up: bool) {
         if let Some(service) = self.0.upgrade() {
-            service.queue_record_sweeps(project_id);
+            // Sent before the sweep, which may start on another thread as soon as it is queued.
             service.parts.graph.request_region_names(project_id, caught_up);
+            service.queue_record_sweeps(project_id);
         }
     }
 
@@ -275,12 +276,14 @@ impl Inner {
         self.runtime.spawn(async move {
             let resolved = service.resolve_summary_run(&project_id).await;
             let choice = resolved.ok().flatten().as_ref().map(choice_of);
-            service.take_refreshed_choice(generation, project_id, choice);
+            service
+                .take_refreshed_choice(generation, project_id, choice)
+                .await;
             drop(refreshing);
         });
     }
 
-    fn take_refreshed_choice(
+    async fn take_refreshed_choice(
         self: &Arc<Self>,
         generation: u64,
         project_id: String,
@@ -303,7 +306,7 @@ impl Inner {
         };
         // Every pass before this one found no writer. Before the launch's own request, that one covers all.
         if newly_found && self.may_read_whole_branches() {
-            self.request_every_project();
+            self.request_every_project().await;
         }
     }
 
@@ -352,7 +355,7 @@ impl Inner {
     }
 
     /// The open project comes first. One whose folder is gone is left out.
-    pub(super) fn request_every_project(self: &Arc<Self>) {
+    pub(super) async fn request_every_project(&self) {
         if self.is_disposed() || !self.summaries_enabled() {
             return;
         }
@@ -362,7 +365,8 @@ impl Inner {
             .into_iter()
             .partition(|project| Some(&project.id) == open.as_ref());
         for project in first.into_iter().chain(others) {
-            if self.parts.files.exists(&project.path) {
+            let is_there = path_exists(&self.parts.files, project.path).await;
+            if is_there && !self.is_disposed() {
                 self.summary_scheduler.request(&project.id);
             }
         }

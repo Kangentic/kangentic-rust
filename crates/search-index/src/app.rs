@@ -1,7 +1,9 @@
 //! What this crate asks of the app around it (`IpcContext`).
 
 use std::path::Path;
+use std::sync::Arc;
 
+use kangentic_agent_common::files::Files;
 use kangentic_app_config::config::{ConfigManager, app_config};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AppConfig, Project};
@@ -38,4 +40,11 @@ pub trait KnownProjects: Send + Sync {
     fn get(&self, project_id: &str) -> Result<Option<Project>, Caught>;
 
     fn open_project_id(&self) -> Option<String>;
+}
+
+/// `fs.existsSync(path)`, off the threads that run tasks. False also when the runtime ends first.
+pub(crate) async fn path_exists(files: &Arc<dyn Files>, path: String) -> bool {
+    let files = Arc::clone(files);
+    let look = tokio::task::spawn_blocking(move || files.exists(&path));
+    look.await.unwrap_or(false)
 }

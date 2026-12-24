@@ -246,6 +246,16 @@ pub struct Desk {
     pub list_fails: AtomicBool,
     /// No single project can be read.
     pub get_fails: AtomicBool,
+    /// A read takes long enough for a job on another thread to start.
+    pub is_slow: AtomicBool,
+}
+
+impl Desk {
+    fn read(&self) {
+        if self.is_slow.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
 }
 
 pub fn project(id: &str) -> Project {
@@ -259,6 +269,7 @@ pub fn project(id: &str) -> Project {
 
 impl SearchSettings for Desk {
     fn app(&self) -> AppConfig {
+        self.read();
         let knowledge_graph = self.knowledge_graph.lock().unwrap().clone();
         AppConfig {
             knowledge_graph: Some(serde_json::from_value(knowledge_graph).unwrap()),
@@ -273,6 +284,7 @@ impl SearchSettings for Desk {
 
 impl KnownProjects for Desk {
     fn list(&self) -> Result<Vec<Project>, Caught> {
+        self.read();
         if self.list_fails.load(Ordering::Relaxed) {
             return Err(caught("the registry could not be read"));
         }
@@ -748,6 +760,7 @@ impl App {
             open: Mutex::new(projects.first().copied()),
             list_fails: AtomicBool::new(false),
             get_fails: AtomicBool::new(false),
+            is_slow: AtomicBool::new(false),
         });
         let worker = Arc::new(Worker::default());
         let calls: Arc<dyn RetrievalCalls> = worker.clone();
