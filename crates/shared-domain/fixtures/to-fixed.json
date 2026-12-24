@@ -1,0 +1,29 @@
+{
+  "sources": ["packages/protocol/src/pairing/relay-address.ts","src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/conversation/conversation-event.ts","src/shared/conversation/conversation-history.ts","src/shared/conversation/tool-diff.ts","src/shared/conversation/transcript-format.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts","src/shared/dictation/model-licenses.ts","src/shared/git/git-minimum-version.ts","src/shared/git/git-utils.ts","src/shared/git/git-work-state.ts","src/shared/git/image-preview.ts","src/shared/git/pr-url.ts","src/shared/git/refresh-intervals.ts","src/shared/git/worktree-choice.ts","src/shared/git/worktree-refusals.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts","src/shared/issue-links/issue-reference.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/mobile-bridge/relay.ts","src/shared/notifications/notification-constants.ts","src/shared/notifications/notification-settings.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/pty/pty-host.ts","src/shared/pty/round-trip-input.ts","src/shared/release/announcements.ts","src/shared/release/release-urls.ts","src/shared/release/version-compare.ts","src/shared/remote/host-held.ts","src/shared/templates/task-template-vars.ts","src/shared/templates/template-escape.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-link-limits.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/terminal/terminal-paste.ts","src/shared/terminal/xterm-unicode11.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":[0],"output":["0","0.0","0.00","0.000"]},
+    {"input":[0.5],"output":["1","0.5","0.50","0.500"]},
+    {"input":[1.5],"output":["2","1.5","1.50","1.500"]},
+    {"input":[2.5],"output":["3","2.5","2.50","2.500"]},
+    {"input":[0.05],"output":["0","0.1","0.05","0.050"]},
+    {"input":[0.15],"output":["0","0.1","0.15","0.150"]},
+    {"input":[0.25],"output":["0","0.3","0.25","0.250"]},
+    {"input":[0.75],"output":["1","0.8","0.75","0.750"]},
+    {"input":[1.005],"output":["1","1.0","1.00","1.005"]},
+    {"input":[1.25],"output":["1","1.3","1.25","1.250"]},
+    {"input":[1.125],"output":["1","1.1","1.13","1.125"]},
+    {"input":[1.375],"output":["1","1.4","1.38","1.375"]},
+    {"input":[1.0625],"output":["1","1.1","1.06","1.063"]},
+    {"input":[8.345],"output":["8","8.3","8.35","8.345"]},
+    {"input":[10.235],"output":["10","10.2","10.23","10.235"]},
+    {"input":[1234.5678],"output":["1235","1234.6","1234.57","1234.568"]},
+    {"input":[0.0005],"output":["0","0.0","0.00","0.001"]},
+    {"input":[0.0001],"output":["0","0.0","0.00","0.000"]},
+    {"input":[-1.25],"output":["-1","-1.3","-1.25","-1.250"]},
+    {"input":[-0.5],"output":["-1","-0.5","-0.50","-0.500"]},
+    {"input":[-2.5],"output":["-3","-2.5","-2.50","-2.500"]},
+    {"input":[99.95],"output":["100","100.0","99.95","99.950"]},
+    {"input":[1000000000000000],"output":["1000000000000000","1000000000000000.0","1000000000000000.00","1000000000000000.000"]},
+    {"input":[123456789.125],"output":["123456789","123456789.1","123456789.13","123456789.125"]}
+  ]
+}

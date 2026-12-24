@@ -6,6 +6,7 @@ mod agents;
 mod browser;
 mod command_terminal;
 mod config;
+mod conversation;
 mod git;
 mod i18n;
 mod js;

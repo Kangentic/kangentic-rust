@@ -18,6 +18,14 @@ fn compares_texts_as_electron_does() {
 }
 
 #[test]
+fn writes_numbers_with_fixed_digits() {
+    each_case("to-fixed", |case| {
+        let value = case.argument::<kangentic_shared_types::Number>(0).get();
+        case.assert_returns(&[0, 1, 2, 3].map(|digits| js::to_fixed(value, digits)));
+    });
+}
+
+#[test]
 fn reads_and_writes_dates() {
     each_case("date-parse", |case| {
         case.assert_returns(&js::parse_date(&case.argument::<String>(0)));

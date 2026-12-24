@@ -1,0 +1,30 @@
+{
+  "sources": ["packages/protocol/src/pairing/relay-address.ts","src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/conversation/conversation-event.ts","src/shared/conversation/conversation-history.ts","src/shared/conversation/tool-diff.ts","src/shared/conversation/transcript-format.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts","src/shared/dictation/model-licenses.ts","src/shared/git/git-minimum-version.ts","src/shared/git/git-utils.ts","src/shared/git/git-work-state.ts","src/shared/git/image-preview.ts","src/shared/git/pr-url.ts","src/shared/git/refresh-intervals.ts","src/shared/git/worktree-choice.ts","src/shared/git/worktree-refusals.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts","src/shared/issue-links/issue-reference.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/mobile-bridge/relay.ts","src/shared/notifications/notification-constants.ts","src/shared/notifications/notification-settings.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/pty/pty-host.ts","src/shared/pty/round-trip-input.ts","src/shared/release/announcements.ts","src/shared/release/release-urls.ts","src/shared/release/version-compare.ts","src/shared/remote/host-held.ts","src/shared/templates/task-template-vars.ts","src/shared/templates/template-escape.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-link-limits.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/terminal/terminal-paste.ts","src/shared/terminal/xterm-unicode11.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":[null],"output":[null,null]},
+    {"input":[1],"output":[null,null]},
+    {"input":["plan"],"output":[null,null]},
+    {"input":[[]],"output":[null,null]},
+    {"input":[["a"]],"output":[null,null]},
+    {"input":[{}],"output":[null,null]},
+    {"input":[{"file_path":"/a.ts","old_string":"x","new_string":"y"}],"output":[{"filePath":"/a.ts","hunks":[{"oldText":"x","newText":"y"}]},null]},
+    {"input":[{"old_string":"","new_string":""}],"output":[{"filePath":null,"hunks":[{"oldText":"","newText":""}]},null]},
+    {"input":[{"file_path":1,"old_string":"x","new_string":"y"}],"output":[{"filePath":null,"hunks":[{"oldText":"x","newText":"y"}]},null]},
+    {"input":[{"file_path":"/a.ts","old_string":"x"}],"output":[null,null]},
+    {"input":[{"file_path":"/a.ts","old_string":"x","content":"y"}],"output":[{"filePath":"/a.ts","hunks":[{"oldText":"","newText":"y"}]},null]},
+    {"input":[{"file_path":"/a.ts","edits":[{"old_string":"x","new_string":"y"},{"old_string":1,"new_string":"z"},null,[],{"other":true},{"old_string":"p","new_string":"q"}]}],"output":[{"filePath":"/a.ts","hunks":[{"oldText":"x","newText":"y"},{"oldText":"p","newText":"q"}]},null]},
+    {"input":[{"file_path":"/a.ts","edits":[],"content":"x"}],"output":[null,null]},
+    {"input":[{"edits":[{"old_string":"x","new_string":"y"}]}],"output":[{"filePath":null,"hunks":[{"oldText":"x","newText":"y"}]},null]},
+    {"input":[{"edits":"x","file_path":"a","content":"b"}],"output":[{"filePath":"a","hunks":[{"oldText":"","newText":"b"}]},null]},
+    {"input":[{"file_path":"/a.ts","content":"hello"}],"output":[{"filePath":"/a.ts","hunks":[{"oldText":"","newText":"hello"}]},null]},
+    {"input":[{"file_path":"","content":"hello"}],"output":[null,null]},
+    {"input":[{"content":"hello"}],"output":[null,null]},
+    {"input":[{"file_path":"/a.ts","content":""}],"output":[{"filePath":"/a.ts","hunks":[{"oldText":"","newText":""}]},null]},
+    {"input":[{"pattern":"x"}],"output":[null,null]},
+    {"input":[{"plan":"## Context\nShip it.","planFilePath":"p.md"}],"output":[null,"## Context\nShip it."]},
+    {"input":[{"plan":"  \n"}],"output":[null,null]},
+    {"input":[{"plan":"﻿"}],"output":[null,null]},
+    {"input":[{"plan":42}],"output":[null,null]},
+    {"input":[{"plan":"x","file_path":"a.md","content":"y"}],"output":[{"filePath":"a.md","hunks":[{"oldText":"","newText":"y"}]},null]}
+  ]
+}

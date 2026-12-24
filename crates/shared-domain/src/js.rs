@@ -39,6 +39,18 @@ pub fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
+/// `text.trimStart()`
+#[must_use]
+pub fn trim_start(text: &str) -> &str {
+    text.trim_start_matches(is_space)
+}
+
+/// `text.trimEnd()`
+#[must_use]
+pub fn trim_end(text: &str) -> &str {
+    text.trim_end_matches(is_space)
+}
+
 /// `text.length`
 #[must_use]
 pub fn length(text: &str) -> usize {
@@ -54,6 +66,17 @@ pub fn first_units(text: &str, units: usize) -> &str {
         taken > units
     });
     end.map_or(text, |(index, _)| &text[..index])
+}
+
+/// `text.slice(text.length - units)`, without the half an emoji a cut can leave at the start.
+#[must_use]
+pub fn last_units(text: &str, units: usize) -> &str {
+    let mut taken = 0;
+    let start = text.char_indices().rev().find(|(_, character)| {
+        taken += character.len_utf16();
+        taken > units
+    });
+    start.map_or(text, |(index, character)| &text[index + character.len_utf8()..])
 }
 
 /// `text.replace(/\s+/g, ' ')`
@@ -95,6 +118,22 @@ pub fn is_digits(text: &str) -> bool {
 pub fn round(value: f64) -> f64 {
     let floor = value.floor();
     if value - floor >= 0.5 { floor + 1.0 } else { floor }
+}
+
+/// `value.toFixed(digits)`, for a value below 10^21. A half goes away from zero, where Rust takes the even
+/// digit.
+#[must_use]
+pub fn to_fixed(value: f64, digits: u8) -> String {
+    let doubled_step = 2_f64.powi(i32::from(digits) + 1);
+    let longer = format!("{value:.*}", usize::from(digits) + 1);
+    // Only a value with this few binary digits can lie exactly between two results.
+    let is_half = longer.ends_with('5') && (value * doubled_step).fract() == 0.0;
+    let value = match is_half {
+        true if value > 0.0 => value.next_up(),
+        true => value.next_down(),
+        false => value,
+    };
+    format!("{value:.*}", usize::from(digits))
 }
 
 /// `Number.parseInt(text, 10)`: the whole number the text starts with, after spaces. `None` for `NaN`.

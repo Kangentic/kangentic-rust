@@ -17,6 +17,7 @@ pub mod agent;
 pub mod browser;
 pub mod command_terminal;
 pub mod config;
+pub mod conversation;
 pub mod dictation;
 pub mod git;
 pub mod i18n;
