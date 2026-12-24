@@ -24,6 +24,7 @@ export const samples = {
   SshHostKeyProbe: [
     { hostname: 'text 3', port: 1.5, keyType: 'text 4', fingerprint: 'text 5', previousFingerprint: 'text 6' },
     { hostname: 'text 7', port: 0, keyType: 'text 8', fingerprint: 'text 9' },
+    { hostname: 'text 7', port: 0, keyType: 'text 8', fingerprint: 'text 9', previousFingerprint: null },
   ] satisfies SshHostKeyProbe[],
   SshSignIn: [
     { method: 'config' },
@@ -59,6 +60,7 @@ export const samples = {
   SshHostCreateInput: [
     { name: 'text 8', destination: 'text 9', key_path: 'text 0', key_created: true },
     { name: 'text 1', destination: 'text 2' },
+    { name: 'text 1', destination: 'text 2', key_path: null },
   ] satisfies SshHostCreateInput[],
   SshClearHostDataResult: [
     { foldersLeft: [{ path: 'text 3', reported: true }] },

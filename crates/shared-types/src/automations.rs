@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{AutoCommandMode, Is, Number, OrUnknown};
+use crate::{AutoCommandMode, Is, Number, OrUnknown, Secret};
 
 string_enum! {
     /// An automation type id.
@@ -57,7 +57,7 @@ pub struct AutomationConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub headers: Option<IndexMap<String, String>>,
+    pub headers: Option<IndexMap<String, Secret>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

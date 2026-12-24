@@ -511,6 +511,12 @@ pub struct KnowledgeGraphSnapshotWire {
     /// Stale projections are still served: a slightly old map beats a blank one.
     pub stale: bool,
     pub semantic_available: bool,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub projection: Option<Option<KnowledgeGraphProjection>>,
     /// Identifies `projection` (its signature and the region names laid over it); null with no map.
     #[serde(
         default,
@@ -518,12 +524,6 @@ pub struct KnowledgeGraphSnapshotWire {
         skip_serializing_if = "Option::is_none"
     )]
     pub projection_key: Option<Option<String>>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub projection: Option<Option<KnowledgeGraphProjection>>,
     /// The map as JSON, when the reader's key did not match.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub projection_json: Option<String>,
@@ -713,7 +713,7 @@ pub struct SummaryChoiceCount {
 }
 
 string_enum! {
-    /// Registry of local embedding models for conversation memory.
+    /// Which local embedding model a setting means: the better one, or the smaller one.
     pub enum EmbeddingTier {
         Best = "best",
         Light = "light",

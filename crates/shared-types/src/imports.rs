@@ -41,9 +41,6 @@ pub struct ImportSource {
     pub repository: String,
     pub url: String,
     pub created_at: String,
-    /// A label put on every backlog item this source imports, on top of the item's own labels.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub task_label: Option<String>,
     /// What the source names, for a provider whose one source type covers more than one kind (a
     /// GitLab project or group).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -52,6 +49,9 @@ pub struct ImportSource {
     /// GitLab), so two servers with the same path read apart.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
+    /// A label put on every backlog item this source imports, on top of the item's own labels.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task_label: Option<String>,
 }
 
 string_enum! {

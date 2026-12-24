@@ -24,10 +24,12 @@ export const samples = {
   SwimlaneCreateInput: [
     { name: 'text 7', description: 'text 8', color: 'text 9', icon: 'text 0', permission_mode: 'auto', auto_spawn: true, auto_command: 'text 1', auto_command_mode: 'deferred', first_message_enabled: true, first_message: 'text 2', first_message_filter: { priorities: { with: [1.5], without: [] }, labels: { with: ['text 3'], without: [] } }, first_message_condition: 'text 4', plan_exit_target_id: 'text 5', plan_approval: 'manual', agent_override: 'text 6', model_override: 'text 7', effort_override: 'text 8', handoff_context: true, session_target: 'isolated', session_spawn_strategy: 'always_spawn_new', max_agents: 1.5, is_archived: true },
     { name: 'text 9' },
+    { name: 'text 9', description: null, icon: null, permission_mode: null, auto_command: null, first_message: null, first_message_filter: null, first_message_condition: null, plan_exit_target_id: null, agent_override: null, model_override: null, effort_override: null, max_agents: null },
   ] satisfies SwimlaneCreateInput[],
   SwimlaneUpdateInput: [
     { id: 'text 0', plan_exit_target_id: 'text 1', name: 'text 2', description: 'text 3', color: 'text 4', icon: 'text 5', position: 1.5, is_archived: true, is_ghost: true, permission_mode: 'auto', auto_spawn: true, auto_command: 'text 6', auto_command_mode: 'deferred', first_message_enabled: true, first_message: 'text 7', first_message_filter: { priorities: { with: [1.5], without: [] }, labels: { with: ['text 8'], without: [] } }, first_message_condition: 'text 9', plan_approval: 'manual', agent_override: 'text 0', model_override: 'text 1', effort_override: 'text 2', handoff_context: true, session_target: 'isolated', session_spawn_strategy: 'always_spawn_new', max_agents: 1.5 },
     { id: 'text 3' },
+    { id: 'text 3', plan_exit_target_id: null, description: null, icon: null, permission_mode: null, auto_command: null, first_message: null, first_message_filter: null, first_message_condition: null, agent_override: null, model_override: null, effort_override: null, max_agents: null },
   ] satisfies SwimlaneUpdateInput[],
   ActionCreateInput: [
     { name: 'text 4', type: 'webhook', config_json: 'text 5' },

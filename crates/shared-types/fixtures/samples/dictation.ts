@@ -18,6 +18,7 @@ export const samples = {
   DictationStartOptions: [
     { engineMode: 'remote', modelId: 'text 0', liveModelId: 'text 1', mode: 'custom', language: 'text 2' },
     { engineMode: 'auto', language: 'text 3' },
+    { engineMode: 'auto', modelId: null, liveModelId: null, language: 'text 3' },
   ] satisfies DictationStartOptions[],
   DictationStartResult: [
     { dictationSessionId: 'text 4', engineId: 'chunked-offline', modelId: 'text 5', needsDownload: true, sentenceCaseFinal: true },

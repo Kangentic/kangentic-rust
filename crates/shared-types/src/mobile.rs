@@ -54,7 +54,7 @@ pub struct MobileBridgeStatus {
 }
 
 string_enum! {
-    /// Mirrors.
+    /// The state of one relay connection, the same words as `TransportState` in `@kangentic/protocol`.
     pub enum MobileBridgeTransportState {
         Idle = "idle",
         Connecting = "connecting",
@@ -115,7 +115,8 @@ pub struct MobilePairingSasPayload {
     pub phone_static_public_key_hex: String,
 }
 
-/// Fired once the phone's sealed confirm frame opens and the device is auto-enrolled - see.
+/// Fired once the phone's sealed confirm frame opens and the device is auto-enrolled. What that frame does
+/// and does not prove is in `pairing/confirm.ts` of `@kangentic/protocol`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MobilePairingConfirmedPayload {

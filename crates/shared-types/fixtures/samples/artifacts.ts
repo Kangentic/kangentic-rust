@@ -1,5 +1,5 @@
 import type { ArtifactPickedElement, ViewerFit, ViewerRect, ViewerVersionRef } from '../../../../src/shared/artifacts/artifact-viewer-protocol';
-import type { ArtifactBoardSize, ArtifactBuildEndedEvent, ArtifactImageInput, ArtifactImportFileInput, ArtifactImportProgress, ArtifactLinkCopy, ArtifactNoteInput, ArtifactNoteRect, ArtifactNoteSender, ArtifactPublishEndedEvent, ArtifactPublishFailure, ArtifactPublishing, ArtifactSendInput, ArtifactSendResult, ArtifactsPlace, HostFile, LocalArtifact, LocalArtifactKind, LocalArtifactOriginal, LocalArtifactOriginalKind, LocalArtifactPublished, LocalArtifactPublishedForm, LocalArtifactSummary, LocalArtifactUrls, LocalArtifactVersion, LocalArtifactsChangedEvent, TaskArtifact, TaskArtifactChanges, TaskArtifactInput, TaskArtifactNameFrom, TaskArtifactSource } from '../../../../src/shared/types';
+import type { ArtifactBoardSize, ArtifactBuildEndedEvent, ArtifactImageInput, ArtifactImportFileInput, ArtifactImportProgress, ArtifactLinkCopy, ArtifactNoteInput, ArtifactNoteRect, ArtifactNoteSender, ArtifactPublishEndedEvent, ArtifactPublishFailure, ArtifactPublishing, ArtifactSendInput, ArtifactSendResult, ArtifactsPlace, LocalArtifact, LocalArtifactKind, LocalArtifactOriginal, LocalArtifactOriginalKind, LocalArtifactPublished, LocalArtifactPublishedForm, LocalArtifactSummary, LocalArtifactUrls, LocalArtifactVersion, LocalArtifactsChangedEvent, TaskArtifact, TaskArtifactChanges, TaskArtifactInput, TaskArtifactNameFrom, TaskArtifactSource } from '../../../../src/shared/types';
 
 export const samples = {
   TaskArtifact: [
@@ -11,7 +11,7 @@ export const samples = {
     { kind: 'web', bytes: 0, savedAt: 'text 7' },
   ] satisfies LocalArtifactOriginal[],
   ArtifactLinkCopy: [
-    { outcome: 'saved', artifact: { id: 'text 8', taskId: 'text 9', name: 'text 0', kind: 'canvas', original: { kind: 'file', url: 'text 1', file: 'text 2', readable: 'text 3', captured: true, provisional: true, standIn: true, bytes: 1.5, savedAt: 'text 4' }, versions: [{ number: 1.5, savedAt: 'text 5', bytes: 1.5, pdf: 'text 6', prompt: [], promptFrom: [], promptFromUnknown: true, savedInLane: 'text 7' }], nextVersion: 1.5, createdAt: 'text 8', updatedAt: 'text 9', nameChosen: true, pendingPrompt: ['text 0'], pendingPromptFrom: ['task_agent'], pendingPromptFromUnknown: true, published: { url: 'text 1', version: 1.5, form: 'canvas', files: ['text 2'], accountId: 'text 3', publishedAt: 'text 4' } } },
+    { outcome: 'saved', artifact: { id: 'text 8', taskId: 'text 9', name: 'text 0', nameChosen: true, kind: 'canvas', original: { kind: 'file', url: 'text 1', file: 'text 2', readable: 'text 3', captured: true, provisional: true, standIn: true, bytes: 1.5, savedAt: 'text 4' }, versions: [{ number: 1.5, savedAt: 'text 5', bytes: 1.5, pdf: 'text 6', prompt: [], promptFrom: [], promptFromUnknown: true, savedInLane: 'text 7' }], nextVersion: 1.5, pendingPrompt: ['text 0'], pendingPromptFrom: ['task_agent'], pendingPromptFromUnknown: true, published: { url: 'text 1', version: 1.5, form: 'canvas', files: ['text 2'], accountId: 'text 3', publishedAt: 'text 4' }, createdAt: 'text 8', updatedAt: 'text 9' } },
     { outcome: 'saved', artifact: { id: 'text 5', taskId: 'text 6', name: 'text 7', kind: 'page', original: null, versions: [], nextVersion: 0, createdAt: 'text 8', updatedAt: 'text 9' } },
     { outcome: 'unopened' },
   ] satisfies ArtifactLinkCopy[],
@@ -20,7 +20,7 @@ export const samples = {
     { number: 0, savedAt: 'text 4', bytes: 0 },
   ] satisfies LocalArtifactVersion[],
   LocalArtifact: [
-    { id: 'text 5', taskId: 'text 6', name: 'text 7', kind: 'canvas', original: { kind: 'file', url: 'text 8', file: 'text 9', readable: 'text 0', captured: true, provisional: true, standIn: true, bytes: 1.5, savedAt: 'text 1' }, versions: [{ number: 1.5, savedAt: 'text 2', bytes: 1.5, pdf: 'text 3', prompt: ['text 4'], promptFrom: ['task_agent'], promptFromUnknown: true, savedInLane: 'text 5' }], nextVersion: 1.5, createdAt: 'text 6', updatedAt: 'text 7', nameChosen: true, pendingPrompt: ['text 8'], pendingPromptFrom: ['task_agent'], pendingPromptFromUnknown: true, published: { url: 'text 9', version: 1.5, form: 'canvas', files: ['text 0'], accountId: 'text 1', publishedAt: 'text 2' } },
+    { id: 'text 5', taskId: 'text 6', name: 'text 7', nameChosen: true, kind: 'canvas', original: { kind: 'file', url: 'text 8', file: 'text 9', readable: 'text 0', captured: true, provisional: true, standIn: true, bytes: 1.5, savedAt: 'text 1' }, versions: [{ number: 1.5, savedAt: 'text 2', bytes: 1.5, pdf: 'text 3', prompt: ['text 4'], promptFrom: ['task_agent'], promptFromUnknown: true, savedInLane: 'text 5' }], nextVersion: 1.5, pendingPrompt: ['text 8'], pendingPromptFrom: ['task_agent'], pendingPromptFromUnknown: true, published: { url: 'text 9', version: 1.5, form: 'canvas', files: ['text 0'], accountId: 'text 1', publishedAt: 'text 2' }, createdAt: 'text 6', updatedAt: 'text 7' },
     { id: 'text 3', taskId: 'text 4', name: 'text 5', kind: 'page', original: null, versions: [], nextVersion: 0, createdAt: 'text 6', updatedAt: 'text 7' },
   ] satisfies LocalArtifact[],
   LocalArtifactPublished: [
@@ -51,13 +51,10 @@ export const samples = {
     { number: 1.5, path: 'text 4' },
     { number: 0, path: 'text 5' },
   ] satisfies ArtifactImageInput[],
-  HostFile: [
-    { path: 'text 6', shellName: 'text 7' },
-    { path: 'text 8', shellName: 'text 9' },
-  ] satisfies HostFile[],
   ArtifactSendInput: [
     { kind: 'edit', artifactId: 'text 0', version: 'original', notes: [{ number: 1.5, text: 'text 1', board: 1.5, boardTitle: 'text 2', selector: 'text 3', elementText: 'text 4', rect: { x: 1.5, y: 1.5, width: 1.5, height: 1.5 }, drawn: [{ x: 1.5, y: 1.5, width: 1.5, height: 1.5 }], boardSize: { width: 1.5, height: 1.5 }, version: 'original' }], images: [{ number: 1.5, path: 'text 5' }], capturePngBase64: 'text 6' },
     { kind: 'notes', artifactId: 'text 7', version: 0, notes: [] },
+    { kind: 'notes', artifactId: 'text 7', version: null, notes: [] },
   ] satisfies ArtifactSendInput[],
   ArtifactSendResult: [
     { outcome: 'held', sessionId: 'text 8', imagesNotSent: [1.5] },
@@ -80,6 +77,7 @@ export const samples = {
   LocalArtifactsChangedEventShows: [
     { version: 'original' },
     { version: 0 },
+    { version: null },
   ] satisfies NonNullable<LocalArtifactsChangedEvent['shows']>[],
   LocalArtifactsChangedEvent: [
     { projectId: 'text 2', taskId: 'text 3', artifactId: 'text 4', version: 1.5, closes: true, opens: true, shows: { version: 'original' } },
@@ -100,6 +98,7 @@ export const samples = {
   TaskArtifactInput: [
     { url: 'text 7', name: 'text 8', nameFrom: 'link', accountId: 'text 9' },
     { url: 'text 0' },
+    { url: 'text 0', name: null },
   ] satisfies TaskArtifactInput[],
   TaskArtifactChangesRenameItem: [
     { url: 'text 1', name: 'text 2' },

@@ -1,7 +1,8 @@
 //! The Browser pane.
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::Number;
@@ -116,7 +117,7 @@ pub type BrowserAnnotationStroke = Vec<BrowserAnnotationPoint>;
 
 /// One thing an annotation points at: an element the user selected, or a drawing (one or more
 /// strokes that touch).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BrowserAnnotationItem {
     Element {
@@ -130,6 +131,32 @@ pub enum BrowserAnnotationItem {
     /// One with another tag, or with fields that do not fit its tag, kept as it was read.
     #[serde(untagged)]
     Unknown(Value),
+}
+
+/// Writes `id` before `kind`, as the original builds an item. A derived tag always comes first.
+impl Serialize for BrowserAnnotationItem {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut item = match self {
+            Self::Element { .. } | Self::Drawing { .. } => {
+                serializer.serialize_struct("BrowserAnnotationItem", 3)?
+            }
+            Self::Unknown(value) => return value.serialize(serializer),
+        };
+        match self {
+            Self::Element { id, element } => {
+                item.serialize_field("id", id)?;
+                item.serialize_field("kind", "element")?;
+                item.serialize_field("element", element)?;
+            }
+            Self::Drawing { id, strokes } => {
+                item.serialize_field("id", id)?;
+                item.serialize_field("kind", "drawing")?;
+                item.serialize_field("strokes", strokes)?;
+            }
+            Self::Unknown(_) => {}
+        }
+        item.end()
+    }
 }
 
 /// One annotation: a note and everything it points at.

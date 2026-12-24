@@ -20,8 +20,9 @@ export const samples = {
     { selector: 'text 5', tagName: 'text 6', classes: [], rect: { x: 0, y: 0, width: 0, height: 0 }, computedStyles: {}, outerHTML: 'text 7', ancestors: [] },
   ] satisfies BrowserPickedElement[],
   BrowserCaptureInput: [
-    { sessionId: 'text 8', taskId: 'text 9', projectId: 'text 0', cwd: 'text 1', url: 'text 2', pngBase64: 'text 3', annotations: [{ number: 1.5, note: 'text 4', url: 'text 5', onPage: true, inViewport: true, items: [{ kind: 'drawing', id: 'text 6', strokes: [] }], captureId: 'text 7' }], viewport: { width: 1.5, height: 1.5, scrollX: 1.5, scrollY: 1.5 }, selectedText: 'text 8', note: 'text 9' },
+    { sessionId: 'text 8', taskId: 'text 9', projectId: 'text 0', cwd: 'text 1', url: 'text 2', pngBase64: 'text 3', annotations: [{ number: 1.5, note: 'text 4', url: 'text 5', onPage: true, inViewport: true, items: [{ id: 'text 6', kind: 'drawing', strokes: [] }], captureId: 'text 7' }], viewport: { width: 1.5, height: 1.5, scrollX: 1.5, scrollY: 1.5 }, selectedText: 'text 8', note: 'text 9' },
     { sessionId: 'text 0', taskId: 'text 1', cwd: 'text 2', url: 'text 3', pngBase64: 'text 4', annotations: [], viewport: null, selectedText: 'text 5', note: 'text 6' },
+    { sessionId: 'text 0', taskId: 'text 1', projectId: null, cwd: 'text 2', url: 'text 3', pngBase64: 'text 4', annotations: [], viewport: null, selectedText: 'text 5', note: 'text 6' },
   ] satisfies BrowserCaptureInput[],
   BrowserAnnotationPoint: [
     { x: 1.5, y: 1.5 },
@@ -32,17 +33,17 @@ export const samples = {
     [],
   ] satisfies BrowserAnnotationStroke[],
   BrowserAnnotationItem: [
-    { kind: 'element', id: 'text 7', element: { selector: 'text 8', tagName: 'text 9', id: 'text 0', classes: ['text 1'], testId: 'text 2', ariaLabel: 'text 3', role: 'text 4', accessibleName: 'text 5', text: 'text 6', rect: { x: 1.5, y: 1.5, width: 1.5, height: 1.5 }, computedStyles: { b: 'text 7', a: 'text 8' }, outerHTML: 'text 9', ancestors: [{ tagName: 'text 0', id: 'text 1', classes: [], testId: 'text 2', role: 'text 3' }] } },
-    { kind: 'element', id: 'text 4', element: { selector: 'text 5', tagName: 'text 6', classes: [], rect: { x: 0, y: 0, width: 0, height: 0 }, computedStyles: {}, outerHTML: 'text 7', ancestors: [] } },
-    { kind: 'drawing', id: 'text 8', strokes: [[{ x: 1.5, y: 1.5 }]] },
-    { kind: 'drawing', id: 'text 9', strokes: [] },
+    { id: 'text 7', kind: 'element', element: { selector: 'text 8', tagName: 'text 9', id: 'text 0', classes: ['text 1'], testId: 'text 2', ariaLabel: 'text 3', role: 'text 4', accessibleName: 'text 5', text: 'text 6', rect: { x: 1.5, y: 1.5, width: 1.5, height: 1.5 }, computedStyles: { b: 'text 7', a: 'text 8' }, outerHTML: 'text 9', ancestors: [{ tagName: 'text 0', id: 'text 1', classes: [], testId: 'text 2', role: 'text 3' }] } },
+    { id: 'text 4', kind: 'element', element: { selector: 'text 5', tagName: 'text 6', classes: [], rect: { x: 0, y: 0, width: 0, height: 0 }, computedStyles: {}, outerHTML: 'text 7', ancestors: [] } },
+    { id: 'text 8', kind: 'drawing', strokes: [[{ x: 1.5, y: 1.5 }]] },
+    { id: 'text 9', kind: 'drawing', strokes: [] },
   ] satisfies BrowserAnnotationItem[],
   BrowserAnnotation: [
-    { id: 'text 0', note: 'text 1', url: 'text 2', items: [{ kind: 'drawing', id: 'text 3', strokes: [[{ x: 1.5, y: 1.5 }]] }], captureId: 'text 4' },
+    { id: 'text 0', note: 'text 1', url: 'text 2', items: [{ id: 'text 3', kind: 'drawing', strokes: [[{ x: 1.5, y: 1.5 }]] }], captureId: 'text 4' },
     { id: 'text 5', note: 'text 6', url: 'text 7', items: [], captureId: null },
   ] satisfies BrowserAnnotation[],
   BrowserAnnotationDraft: [
-    { version: 1, annotations: [{ id: 'text 8', note: 'text 9', url: 'text 0', items: [{ kind: 'drawing', id: 'text 1', strokes: [] }], captureId: 'text 2' }], activeId: 'text 3' },
+    { version: 1, annotations: [{ id: 'text 8', note: 'text 9', url: 'text 0', items: [{ id: 'text 1', kind: 'drawing', strokes: [] }], captureId: 'text 2' }], activeId: 'text 3' },
     { version: 1, annotations: [], activeId: null },
   ] satisfies BrowserAnnotationDraft[],
   BrowserAnnotationViewport: [
@@ -50,7 +51,7 @@ export const samples = {
     { width: 0, height: 0, scrollX: 0, scrollY: 0 },
   ] satisfies BrowserAnnotationViewport[],
   BrowserAnnotationSendInput: [
-    { number: 1.5, note: 'text 4', url: 'text 5', onPage: true, inViewport: true, items: [{ kind: 'drawing', id: 'text 6', strokes: [[{ x: 1.5, y: 1.5 }]] }], captureId: 'text 7' },
+    { number: 1.5, note: 'text 4', url: 'text 5', onPage: true, inViewport: true, items: [{ id: 'text 6', kind: 'drawing', strokes: [[{ x: 1.5, y: 1.5 }]] }], captureId: 'text 7' },
     { number: 0, note: 'text 8', url: 'text 9', onPage: false, inViewport: false, items: [], captureId: null },
   ] satisfies BrowserAnnotationSendInput[],
   CommandTerminalBrowserState: [

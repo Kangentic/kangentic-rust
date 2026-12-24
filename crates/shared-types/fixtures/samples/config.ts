@@ -17,6 +17,7 @@ export const samples = {
   ArtifactsConfig: [
     { onDone: 'delete', designAgent: { agent: 'text 6', model: 'text 7', effort: 'text 8', permissionMode: 'auto' }, drawerHeight: 1.5, designGuideChanges: [{ id: 'text 9', at: 'text 0', text: 'text 1', after: 'text 2' }] },
     {  },
+    { drawerHeight: null },
   ] satisfies ArtifactsConfig[],
   DesignGuideChange: [
     { id: 'text 3', at: 'text 4', text: 'text 5', after: 'text 6' },
@@ -33,6 +34,7 @@ export const samples = {
   DesignAgentConfig: [
     { agent: 'text 8', model: 'text 9', effort: 'text 0', permissionMode: 'auto' },
     {  },
+    { agent: null, model: null, effort: null, permissionMode: null },
   ] satisfies DesignAgentConfig[],
   OnboardingBaseline: [
     { defaultAgent: 'text 1', defaultModel: 'text 2', defaultEffort: 'text 3', permissionMode: 'auto', swimlaneSignature: 'text 4' },
@@ -89,18 +91,22 @@ export const samples = {
   AppConfigKnowledgeGraph: [
     { indexingEnabled: true, enabled: true, localModel: 'text 9', acceleration: 'cpu', agent: 'text 0', model: 'text 1', effort: 'text 2', taskSummaries: true, sourceCode: true },
     {  },
+    { agent: null, model: null, effort: null },
   ] satisfies NonNullable<AppConfig['knowledgeGraph']>[],
   AppConfigAutomation: [
     { agent: 'text 3', model: 'text 4', effort: 'text 5' },
     {  },
+    { agent: null, model: null, effort: null },
   ] satisfies NonNullable<AppConfig['automation']>[],
   AppConfigWorkflows: [
     { agent: 'text 6', model: 'text 7', effort: 'text 8', agentPrompt: 'text 9', agentPaneWidth: 1.5 },
     {  },
+    { agent: null, model: null, effort: null, agentPrompt: null, agentPaneWidth: null },
   ] satisfies NonNullable<AppConfig['workflows']>[],
   AppConfigDictation: [
     { enabled: true, engineMode: 'remote', modelId: 'text 0', language: 'text 1', autoSubmit: true, releaseBufferMs: 1.5, experience: 'live', liveModelId: 'text 2', mode: 'custom', remote: { url: 'text 3', apiKey: 'text 4', model: 'text 5' } },
     {  },
+    { modelId: null, liveModelId: null },
   ] satisfies NonNullable<AppConfig['dictation']>[],
   AppConfigMobileBridge: [
     { enabled: true, relayUrl: 'text 6', relayMode: 'custom' },
@@ -125,6 +131,7 @@ export const samples = {
   DictationConfig: [
     { enabled: true, engineMode: 'remote', modelId: 'text 1', language: 'text 2', autoSubmit: true, releaseBufferMs: 1.5, experience: 'live', liveModelId: 'text 3', mode: 'custom', remote: { url: 'text 4', apiKey: 'text 5', model: 'text 6' } },
     {  },
+    { modelId: null, liveModelId: null },
   ] satisfies DictationConfig[],
   SerializedWorkspaceWindowGeometry: [
     { x: 1.5, y: 1.5, w: 1.5, h: 1.5 },

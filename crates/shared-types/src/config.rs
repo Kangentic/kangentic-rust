@@ -1,5 +1,7 @@
 //! The app's settings and their defaults.
 
+use std::fmt;
+
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -7,11 +9,12 @@ use serde_json::{Map, Value};
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
 use crate::{
-    AgentAccountOrderMode, AgentAccountsConfig, AgentExecutionServer, AgentProjectExecution,
-    CommandTerminalPanelGeometry, CommandTerminalPanelPlaces, CommandTerminalRailState, DictationEngineMode,
-    DictationMode, DictationRemoteEndpoint, GitDiffScope, KnowledgeGraphAcceleration,
-    LegacyBoardPromptLibrary, MonitorGroupBy, MonitorLayout, MonitorSort, MonitorView, Number, OrUnknown,
-    PermissionMode, TerminalColorOverrides, ThemeMode, UsageStatsScopeKind, UsageTimePeriod,
+    AgentAccountsConfig, AgentExecutionServer, AgentProjectExecution, COMMAND_RAIL_DEFAULT_WIDTH_PX,
+    CommandTerminalPanelGeometry, CommandTerminalPanelPlaces, CommandTerminalRailState,
+    DEFAULT_PRIORITY_CONFIG, DictationEngineMode, DictationMode, DictationRemoteEndpoint, GitDiffScope,
+    KnowledgeGraphAcceleration, LegacyBoardPromptLibrary, MonitorGroupBy, MonitorLayout, MonitorSort,
+    MonitorView, Number, OrUnknown, PermissionMode, TerminalColorOverrides, ThemeMode, UsageStatsScopeKind,
+    UsageTimePeriod,
 };
 
 string_enum! {
@@ -1066,9 +1069,18 @@ string_enum! {
 /// Whatever saves `config.json` has to hold the file as this too, and read an [`AppConfig`] from it. The
 /// original merges the file over the defaults and writes the merged object back, so a key it does not know
 /// stays in the file. An [`AppConfig`] has no place for one.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+///
+/// `Debug` shows only the top-level keys, because a setting can hold a password or an API key.
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ConfigPatch(pub Map<String, Value>);
+
+impl fmt::Debug for ConfigPatch {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let keys: Vec<&String> = self.0.keys().collect();
+        formatter.debug_tuple("ConfigPatch").field(&keys).finish()
+    }
+}
 
 /// The version of [`SerializedWorkspace`]. A layout saved at another version is not restored.
 pub const WORKSPACE_SCHEMA_VERSION: Number = Number::new(1.0);
@@ -1144,12 +1156,12 @@ impl Default for AppConfig {
             },
             terminal: AppConfigTerminal {
                 shell: None,
-                font_family: "Menlo, Consolas, \"Courier New\", monospace".to_owned(),
-                font_size: Number::from(14),
+                font_family: PREVIOUS_TERMINAL_DEFAULTS.font_family.to_owned(),
+                font_size: PREVIOUS_TERMINAL_DEFAULTS.font_size,
                 show_preview: false,
                 panel_height: Number::from(250),
                 panel_collapsed: false,
-                cursor_style: TerminalCursorStyle::Block.into(),
+                cursor_style: PREVIOUS_TERMINAL_DEFAULTS.cursor_style.into(),
                 colors: TerminalColorOverrides {
                     background: None,
                     foreground: None,
@@ -1168,10 +1180,7 @@ impl Default for AppConfig {
                 execution_servers: IndexMap::new(),
                 execution: IndexMap::new(),
                 launch_options: IndexMap::new(),
-                accounts: AgentAccountsConfig {
-                    order_mode: AgentAccountOrderMode::Automatic.into(),
-                    auto_switch_at_limit: true,
-                },
+                accounts: AgentAccountsConfig::default(),
             },
             sidebar: AppConfigSidebar {
                 width: Number::from(400),
@@ -1258,28 +1267,13 @@ impl Default for AppConfig {
                 cooldown_seconds: Number::from(10),
             },
             backlog: AppConfigBacklog {
-                priorities: vec![
-                    AppConfigBacklogPriority {
-                        label: "None".to_owned(),
-                        color: "#6b7280".to_owned(),
-                    },
-                    AppConfigBacklogPriority {
-                        label: "Low".to_owned(),
-                        color: "#3b82f6".to_owned(),
-                    },
-                    AppConfigBacklogPriority {
-                        label: "Medium".to_owned(),
-                        color: "#eab308".to_owned(),
-                    },
-                    AppConfigBacklogPriority {
-                        label: "High".to_owned(),
-                        color: "#f97316".to_owned(),
-                    },
-                    AppConfigBacklogPriority {
-                        label: "Urgent".to_owned(),
-                        color: "#ef4444".to_owned(),
-                    },
-                ],
+                priorities: DEFAULT_PRIORITY_CONFIG
+                    .iter()
+                    .map(|level| AppConfigBacklogPriority {
+                        label: level.label.to_owned(),
+                        color: level.color.to_owned(),
+                    })
+                    .collect(),
                 label_colors: IndexMap::new(),
             },
             browser: Some(AppConfigBrowser {
@@ -1327,7 +1321,7 @@ impl Default for AppConfig {
             command_terminal_panel: None,
             command_terminal_panel_by_shape: IndexMap::new(),
             command_terminal_rail: CommandTerminalRailState {
-                width: Number::from(300),
+                width: COMMAND_RAIL_DEFAULT_WIDTH_PX,
                 collapsed: false,
             },
             command_terminal_open_project_id: None,

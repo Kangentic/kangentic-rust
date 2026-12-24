@@ -26,6 +26,7 @@ export const samples = {
   SessionsSpawnInput: [
     { projectId: 'text 5', taskId: 'text 6', agentName: 'text 7', id: 'text 8', command: 'text 9', cwd: 'text 0', mintedAgentSessionId: true, agentCliVersion: 'text 1', agentCliPath: 'text 2', resumeEvidence: { turns: 'no', agentReport: 'none', transcript: 'unknown', cwd: 'unknown', account: 'none', transcriptFolder: 'unknown', transcriptMessages: 'unknown', goneCheck: 'error', previousEnd: 'queued' }, env: { b: 'text 3', a: 'text 4' }, statusOutputPath: 'text 5', eventsOutputPath: 'text 6', resuming: true, resumedBy: 'recovery', transient: true, workflowId: 'text 7', shellFor: { kind: 'command-terminal', slot: 'text 8' }, designAgentFor: 'text 9', designAgentLastTurnMs: 1.5, processTag: 'text 0', commandTerminalSlot: 'text 1', commandTerminalBranch: 'text 2', accountId: 'text 3', accountKind: 'key-file', permissionMode: 'auto', exitSequence: [{ delayMs: 1.5 }], agentSessionId: 'text 4', isolatedSwimlaneId: 'text 5', cols: 1.5, rows: 1.5, restoredGrid: { cols: 1.5, rows: 1.5 }, hasUserInput: true, shell: 'text 6', cliTarget: { kind: 'ssh', hostId: 'text 7', home: 'text 8', shellName: 'text 9', localHome: 'text 0', roots: [{ local: 'text 1', host: 'text 2' }], linuxCliPath: 'text 3' }, remote: { hostId: 'text 4', cwd: 'text 5', shellName: 'text 6' }, seedIdle: true, hiddenUntilAdopted: true, inputInAlternateScreen: true },
     { projectId: 'text 7', taskId: 'text 8', command: 'text 9', cwd: 'text 0' },
+    { projectId: 'text 7', taskId: 'text 8', command: 'text 9', cwd: 'text 0', agentCliVersion: null, agentCliPath: null, resumeEvidence: null, workflowId: null, shellFor: null, designAgentFor: null, designAgentLastTurnMs: null, commandTerminalSlot: null, commandTerminalBranch: null, accountId: null, accountKind: null, permissionMode: null, agentSessionId: null, isolatedSwimlaneId: null, cliTarget: null },
   ] satisfies NonNullable<Parameters<NonNullable<NonNullable<ElectronAPI['sessions']>['spawn']>>[0]>[],
   SessionsKillTransientOptions: [
     { respawn: true },
@@ -70,6 +71,7 @@ export const samples = {
   WorkflowsUpdateTaskInput: [
     { title: 'text 4', description: 'text 5', labels: ['text 6'], priority: 1.5, projectId: 'text 7', base_branch: 'text 8', use_worktree: 1.5, run_mode: 'agent_override', profile_id: 'text 9', agent_override: 'text 0', model_override: 'text 1', effort_override: 'text 2', permission_mode: 'auto' },
     {  },
+    { projectId: null, base_branch: null, use_worktree: null, profile_id: null, agent_override: null, model_override: null, effort_override: null, permission_mode: null },
   ] satisfies NonNullable<Parameters<NonNullable<NonNullable<ElectronAPI['workflows']>['updateTask']>>[3]>[],
   TaskDetailOwnershipSyncOwnedEntry: [
     { projectId: 'text 3', taskId: 'text 4' },
@@ -98,6 +100,8 @@ export const samples = {
     { unchanged: true, revision: 0 },
     { sessionId: 'text 0', taskId: 'text 1', taskTitle: 'text 2', agentName: 'text 3', startedAt: 'text 4', sessionStatus: 'orphaned', source: 'none', sourcePath: 'text 5', degraded: true, unavailableReason: 'file_missing', sessions: [{ sessionId: 'text 6', agentSessionId: 'text 7', agentName: 'text 8', startedAt: 'text 9', exitedAt: 'text 0', isolatedSwimlaneId: 'text 1', status: 'orphaned' }], revision: 1.5, archivedAgentName: 'text 2', conversations: [{ conversationId: 'text 3', totalPosition: 1.5, tailStartPosition: 1.5, pageable: true, hasTimestamps: true }], delta: true, baseRevision: 1.5, length: 1.5, upserts: [[1.5, { kind: 'system', uuid: 'text 4', ts: 1.5, tsPrecision: 'minute', subtype: 'truncated', text: 'text 5', origin: { conversationId: 'text 6', position: 1.5 }, earlierHistory: { conversationId: 'text 7', cursor: 'text 8', position: 1.5 } }]] },
     { sessionId: 'text 9', taskId: null, taskTitle: 'text 0', agentName: 'text 1', startedAt: 'text 2', sessionStatus: null, source: 'live', sourcePath: null, degraded: false, sessions: [], revision: 0, delta: true, baseRevision: 0, length: 0, upserts: [] },
+    { sessionId: 'text 6', taskId: null, taskTitle: 'text 7', agentName: 'text 8', startedAt: 'text 9', sessionStatus: null, source: 'live', sourcePath: null, entries: [], degraded: false, sessions: [], revision: 0, archivedAgentName: null },
+    { sessionId: 'text 9', taskId: null, taskTitle: 'text 0', agentName: 'text 1', startedAt: 'text 2', sessionStatus: null, source: 'live', sourcePath: null, degraded: false, sessions: [], revision: 0, archivedAgentName: null, delta: true, baseRevision: 0, length: 0, upserts: [] },
   ] satisfies NonNullable<Awaited<ReturnType<NonNullable<NonNullable<ElectronAPI['transcripts']>['get']>>>>[],
 };
 

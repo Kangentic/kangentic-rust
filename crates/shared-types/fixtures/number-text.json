@@ -1,5 +1,5 @@
 {
-  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
     {"input":[0],"output":"0"},
     {"input":[1],"output":"1"},

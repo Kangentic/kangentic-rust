@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{Is, Number, OrUnknown, PRCreateBlock, PRState};
+use crate::{Bytes, Is, Number, OrUnknown, PRCreateBlock, PRState};
 
 string_enum! {
     /// Which diff a Changes panel comment was written on.
@@ -62,11 +62,11 @@ string_enum! {
 pub struct GitDiffFileEntry {
     pub path: String,
     pub status: GitDiffStatus,
+    pub insertions: Number,
+    pub deletions: Number,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub old_path: Option<String>,
     pub binary: bool,
-    pub insertions: Number,
-    pub deletions: Number,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -453,7 +453,7 @@ pub struct GitFileImageInput {
 pub enum GitImageSide {
     Bytes {
         size: Number,
-        bytes: Vec<u8>,
+        bytes: Bytes,
         fingerprint: String,
     },
     TooLarge {

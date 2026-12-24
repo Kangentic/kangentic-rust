@@ -12,6 +12,7 @@ export const samples = {
   Project: [
     { id: 'text 7', name: 'text 8', path: 'text 9', github_url: 'text 0', default_agent: 'text 1', default_model: 'text 2', default_effort: 'text 3', group_id: 'text 4', position: 1.5, remote: { hostId: 'text 5', path: 'text 6' }, last_opened: 'text 7', created_at: 'text 8' },
     { id: 'text 9', name: 'text 0', path: 'text 1', github_url: null, default_agent: 'text 2', default_model: null, default_effort: null, group_id: null, position: 0, last_opened: 'text 3', created_at: 'text 4' },
+    { id: 'text 9', name: 'text 0', path: 'text 1', github_url: null, default_agent: 'text 2', default_model: null, default_effort: null, group_id: null, position: 0, remote: null, last_opened: 'text 3', created_at: 'text 4' },
   ] satisfies Project[],
   ProjectSearchEntry: [
     { path: 'text 5', kind: 'directory', parentPath: 'text 6' },
@@ -48,6 +49,7 @@ export const samples = {
   ProjectCreateInput: [
     { name: 'text 7', path: 'text 8', remote: { hostId: 'text 9', path: 'text 0' }, github_url: 'text 1', default_agent: 'text 2', default_model: 'text 3', default_effort: 'text 4' },
     { name: 'text 5', path: 'text 6' },
+    { name: 'text 5', path: 'text 6', remote: null, default_model: null, default_effort: null },
   ] satisfies ProjectCreateInput[],
   ProjectOpenByPathOverrides: [
     { name: 'text 7', defaultAgent: 'text 8' },

@@ -1,5 +1,7 @@
 //! An agent's conversation, as the viewer shows it.
 
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -443,25 +445,9 @@ string_enum! {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case", rename_all_fields = "camelCase")]
 pub enum TranscriptPageResponse {
-    Ok {
-        conversation_id: String,
-        /// Identifies the source the cursors belong to; it changes when the file is rewritten.
-        source_token: String,
-        start_cursor: String,
-        end_cursor: String,
-        start_position: Number,
-        end_position: Number,
-        total_position: Number,
-        reached_start: bool,
-        reached_end: bool,
-        entries: Vec<TranscriptEntry>,
-    },
-    Reset {
-        conversation_id: String,
-    },
-    Unavailable {
-        reason: TranscriptPageUnavailableReason,
-    },
+    Ok(TranscriptHistoryPage),
+    Reset { conversation_id: String },
+    Unavailable { reason: TranscriptPageUnavailableReason },
     Superseded,
     Busy,
 }
@@ -628,21 +614,23 @@ pub struct ConversationSessionMeta {
 impl TranscriptDeltaResponse {
     /// The conversation after this delta, from the entries the caller held at `base_revision`.
     ///
+    /// It takes both, so the entries that did not change are moved and never copied. A caller that still
+    /// needs its own list clones it first.
+    ///
     /// An entry past the end of the list is dropped. JavaScript would leave a gap before it, and the reader
     /// never sends one, because it sends every new entry in order.
     #[must_use]
-    pub fn apply(&self, held: &[TranscriptEntry]) -> Vec<TranscriptEntry> {
+    pub fn apply(self, mut held: Vec<TranscriptEntry>) -> Vec<TranscriptEntry> {
         let count = |number: Number| number.as_i64().and_then(|whole| usize::try_from(whole).ok());
-        let kept = count(self.length).unwrap_or_default().min(held.len());
-        let mut entries = held[..kept].to_vec();
-        for (index, entry) in &self.upserts {
-            match count(*index) {
-                Some(index) if index < entries.len() => entries[index] = entry.clone(),
-                Some(index) if index == entries.len() => entries.push(entry.clone()),
+        held.truncate(count(self.length).unwrap_or_default());
+        for (index, entry) in self.upserts {
+            match count(index) {
+                Some(index) if index < held.len() => held[index] = entry,
+                Some(index) if index == held.len() => held.push(entry),
                 _ => {}
             }
         }
-        entries
+        held
     }
 }
 
@@ -650,20 +638,30 @@ impl TranscriptEntry {
     /// What an entry is told apart by. One record can hold several entries under its uuid, so a tool result
     /// is also named by the call it answers.
     #[must_use]
-    pub fn key(&self) -> String {
+    pub fn key(&self) -> Cow<'_, str> {
         match self {
             Self::ToolResult {
                 uuid, tool_use_id, ..
-            } => format!("{uuid}\0{tool_use_id}"),
-            Self::User { uuid, .. } | Self::Assistant { uuid, .. } | Self::System { uuid, .. } => {
-                uuid.clone()
+            } => format!("{uuid}\0{tool_use_id}").into(),
+            Self::User { uuid, .. } | Self::Assistant { uuid, .. } | Self::System { uuid, .. } => uuid.into(),
+            Self::Unknown(entry) if entry.get("kind").and_then(Value::as_str) == Some("tool_result") => {
+                format!("{}\0{}", text_of(entry, "uuid"), text_of(entry, "toolUseId")).into()
             }
             Self::Unknown(entry) => entry
                 .get("uuid")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
-                .to_owned(),
+                .into(),
         }
+    }
+}
+
+/// The text a JavaScript template gives a key: a missing one reads `undefined`.
+fn text_of<'a>(entry: &'a Value, key: &str) -> Cow<'a, str> {
+    match entry.get(key) {
+        None => "undefined".into(),
+        Some(Value::String(text)) => text.into(),
+        Some(other) => other.to_string().into(),
     }
 }
 
@@ -676,10 +674,12 @@ mod tests {
     fn applies_a_delta() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "apply-transcript-delta") {
             let held: Vec<TranscriptEntry> = case.argument(0);
-            case.assert_returns(&case.argument::<TranscriptDeltaResponse>(1).apply(&held));
+            case.assert_returns(&case.argument::<TranscriptDeltaResponse>(1).apply(held));
         }
     }
 
+    /// Not recorded, because this is where `apply` differs from the original on purpose: JavaScript would
+    /// answer a list with gaps in it.
     #[test]
     fn drops_an_entry_past_the_end() {
         let case = &load(env!("CARGO_MANIFEST_DIR"), "apply-transcript-delta")[0];
@@ -688,7 +688,7 @@ mod tests {
         for (index, _) in &mut delta.upserts {
             *index = Number::from(9);
         }
-        assert_eq!(delta.apply(&case.argument::<Vec<TranscriptEntry>>(0)), []);
+        assert_eq!(delta.apply(case.argument(0)), []);
     }
 
     #[test]

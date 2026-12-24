@@ -20,6 +20,7 @@ export const samples = {
   DevSeedKnowledgeGraphDemoPlanProjectTask: [
     { key: 'text 8', title: 'text 9', description: 'text 0', labels: ['text 1'], displayId: 1.5, done: true, archived: true, lane: 'text 2', branchName: 'text 3', baseBranch: 'text 4', worktreePath: 'text 5' },
     { key: 'text 6', title: 'text 7', description: 'text 8', labels: [], displayId: 0, done: false, archived: false },
+    { key: 'text 6', title: 'text 7', description: 'text 8', labels: [], displayId: 0, done: false, archived: false, branchName: null, baseBranch: null, worktreePath: null },
   ] satisfies NonNullable<NonNullable<DevSeedKnowledgeGraphDemoPlan['projects']>[number]['tasks']>[number][],
   DevSeedKnowledgeGraphDemoPlanProjectBacklogItem: [
     { title: 'text 9', description: 'text 0', priority: 1.5, labels: ['text 1'] },

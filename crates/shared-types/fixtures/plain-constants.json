@@ -1,5 +1,5 @@
 {
-  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
     {"input":[],"output":{"UNNAMED_FORK_REPOSITORY":"(unnamed fork)","RATE_LIMIT_RESET_EPSILON_SECONDS":60,"ACTIVITY_TAB":"__all__","WORKSPACE_SCHEMA_VERSION":1,"MAX_DEVICE_NAME_LENGTH":64,"BROWSER_PANE_OPEN_TIMEOUT_MS":10000,"BROWSER_PANE_REASON_MAX_LENGTH":80,"COMMAND_RAIL_DEFAULT_WIDTH_PX":300,"DEFAULT_AGENT_ACCOUNTS_CONFIG":{"orderMode":"automatic","autoSwitchAtLimit":true}}}
   ]

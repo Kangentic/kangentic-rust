@@ -20,21 +20,21 @@ export const samples = {
     { custom: [] },
   ] satisfies LegacyBoardPromptLibrary[],
   OwnPromptEntry: [
-    { id: 'text 9', name: 'text 0', icon: 'text 1', message: 'text 2' },
+    { id: 'text 9', name: 'text 0', message: 'text 2', icon: 'text 1' },
     { id: 'text 3', name: 'text 4', message: 'text 5' },
   ] satisfies OwnPromptEntry[],
   StarterPromptEntry: [
-    { starter: 'suggest-prompts', removed: true, name: 'text 6', icon: 'text 7', message: 'text 8' },
+    { starter: 'suggest-prompts', name: 'text 6', icon: 'text 7', message: 'text 8', removed: true },
     { starter: 'review-board' },
   ] satisfies StarterPromptEntry[],
   BoardPromptEntry: [
-    { id: 'text 9', name: 'text 0', icon: 'text 1', message: 'text 2' },
+    { id: 'text 9', name: 'text 0', message: 'text 2', icon: 'text 1' },
     { id: 'text 3', name: 'text 4', message: 'text 5' },
-    { starter: 'suggest-prompts', removed: true, name: 'text 6', icon: 'text 7', message: 'text 8' },
+    { starter: 'suggest-prompts', name: 'text 6', icon: 'text 7', message: 'text 8', removed: true },
     { starter: 'review-board' },
   ] satisfies BoardPromptEntry[],
   BoardPromptFiles: [
-    { team: [{ starter: 'suggest-prompts', removed: true, name: 'text 9', icon: 'text 0', message: 'text 1' }], local: [{ starter: 'suggest-prompts', removed: true, name: 'text 2', icon: 'text 3', message: 'text 4' }] },
+    { team: [{ starter: 'suggest-prompts', name: 'text 9', icon: 'text 0', message: 'text 1', removed: true }], local: [{ starter: 'suggest-prompts', name: 'text 2', icon: 'text 3', message: 'text 4', removed: true }] },
     { team: [], local: [] },
   ] satisfies BoardPromptFiles[],
   BoardPromptInput: [
@@ -54,7 +54,7 @@ export const samples = {
     { kind: 'add-starter', starterId: 'review-board' },
   ] satisfies BoardPromptChange[],
   BoardPromptChangeResult: [
-    { ok: true, files: { team: [{ starter: 'suggest-prompts', removed: true, name: 'text 2', icon: 'text 3', message: 'text 4' }], local: [{ starter: 'suggest-prompts', removed: true, name: 'text 5', icon: 'text 6', message: 'text 7' }] } },
+    { ok: true, files: { team: [{ starter: 'suggest-prompts', name: 'text 2', icon: 'text 3', message: 'text 4', removed: true }], local: [{ starter: 'suggest-prompts', name: 'text 5', icon: 'text 6', message: 'text 7', removed: true }] } },
     { ok: true, files: { team: [], local: [] } },
     { ok: false, reason: 'invalid' },
     { ok: false, reason: 'duplicate-name', existingId: 'text 8' },

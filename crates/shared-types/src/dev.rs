@@ -3,8 +3,8 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::Number;
 use crate::json::{present, required};
+use crate::{Number, Secret};
 
 /// Summary of a dev test-harness git-change seed (see DEV_SEED_GIT_CHANGES).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -170,7 +170,7 @@ pub struct DevSeedKnowledgeGraphDemoResult {
     /// The MCP server's per-launch token, sent as `X-Kangentic-Token`, or null when the server is
     /// off.
     #[serde(deserialize_with = "required")]
-    pub mcp_token: Option<String>,
+    pub mcp_token: Option<Secret>,
 }
 
 /// Summary of a dev test-harness usage-data seed (see DEV_SEED_USAGE_DATA).

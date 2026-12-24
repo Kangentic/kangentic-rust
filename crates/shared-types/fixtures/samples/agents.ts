@@ -42,6 +42,7 @@ export const samples = {
   AgentDetectionInfo: [
     { name: 'text 4', displayName: 'text 5', found: true, path: 'text 6', version: 'text 7', cliTarget: { kind: 'ssh', hostId: 'text 8', home: 'text 9', shellName: 'text 0', localHome: 'text 1', roots: [{ local: 'text 2', host: 'text 3' }], linuxCliPath: 'text 4' }, detectionError: 'text 5', unsupportedTarget: true, supportsWslCli: true, hostId: 'text 6', hostStatus: 'unknown', unsupportedOnHost: true, authenticated: true, permissions: [{ mode: 'auto', label: 'text 7' }], defaultPermission: 'auto', liveTelemetryUnsupported: { unavailableLabel: 'text 8', unavailableTitle: 'text 9' }, reportsRateLimits: true, pastedImageNativeExtensions: ['text 0'], pastedImageReferenceTemplate: 'text 1', supportsSummarize: true, reportsTurnEnd: true, reportsUserMessages: true, supportsAnswerFromContext: true, answerCapabilities: { streaming: true, search: true, model: true, effort: true, defaultEffort: 'text 2' }, kangenticMcp: 'shared-folder', designModel: 'text 3', designEffort: 'text 4', supportsWorkflowAgent: true, supportsPlanAutoApproval: true, publishesArtifacts: true, capabilities: { supportsModelOverride: true, models: ['text 5'], modelDisplayNames: { b: 'text 6', a: 'text 7' }, effortLevels: ['text 8'], effortLevelsByModel: { b: ['text 9'], a: ['text 0'] }, sessionEffortFollowsModel: true, modelAliases: [{ id: 'text 1', resolvesTo: 'text 2' }], permissions: [{ mode: 'auto', label: 'text 3' }] }, remoteExecution: { urlPlaceholder: 'text 4', authKind: 'none', workingDirectoryScope: 'server-bound', remoteModeCaveat: 'text 5' }, launchOptions: [{ id: 'text 6', label: 'text 7', description: 'text 8', default: true }] },
     { name: 'text 9', displayName: 'text 0', found: false, path: null, version: null, permissions: [], defaultPermission: 'default' },
+    { name: 'text 9', displayName: 'text 0', found: false, path: null, version: null, authenticated: null, permissions: [], defaultPermission: 'default' },
   ] satisfies AgentDetectionInfo[],
   PastedImageCapability: [
     { pastedImageNativeExtensions: ['text 1'], pastedImageReferenceTemplate: 'text 2' },
@@ -92,6 +93,7 @@ export const samples = {
   AgentSummarizeInput: [
     { prompt: 'text 2', projectId: 'text 3', taskId: 'text 4' },
     { prompt: 'text 5' },
+    { prompt: 'text 5', projectId: null, taskId: null },
   ] satisfies AgentSummarizeInput[],
   AgentSummarizeResult: [
     { ok: true, title: 'text 6' },

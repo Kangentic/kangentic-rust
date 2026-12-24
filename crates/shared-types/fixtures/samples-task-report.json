@@ -1,5 +1,5 @@
 {
-  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
     {"input":["TaskReportColumn",["{\"swimlaneId\":\"text 4\",\"name\":\"text 5\",\"color\":\"text 6\",\"icon\":\"text 7\",\"role\":\"done\"}","{\"swimlaneId\":\"text 8\",\"name\":\"text 9\",\"color\":\"text 0\",\"icon\":null,\"role\":null}"]],"output":["{\"swimlaneId\":\"text 4\",\"name\":\"text 5\",\"color\":\"text 6\",\"icon\":\"text 7\",\"role\":\"done\"}","{\"swimlaneId\":\"text 8\",\"name\":\"text 9\",\"color\":\"text 0\",\"icon\":null,\"role\":null}"]},
     {"input":["TaskReportActivitySplit",["{\"activeMs\":1.5,\"waitingMs\":1.5}","{\"activeMs\":null,\"waitingMs\":null}"]],"output":["{\"activeMs\":1.5,\"waitingMs\":1.5}","{\"activeMs\":null,\"waitingMs\":null}"]},

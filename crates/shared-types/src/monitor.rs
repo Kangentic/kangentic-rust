@@ -1,4 +1,4 @@
-//! The Agent Monitor.
+//! The Agent Monitor, and the task details it and the other windows open.
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};

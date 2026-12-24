@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{Number, ProjectFolderLeft};
+use crate::{Number, ProjectFolderLeft, Secret};
 
 string_enum! {
     /// Which machine a path, URL, pid or port in a tool's answer belongs to: the host an agent
@@ -127,7 +127,7 @@ pub struct SshHostKeyProbe {
 pub enum SshSignIn {
     Config,
     KeyFile { key_file_path: String },
-    CreateKey { password: String },
+    CreateKey { password: Secret },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

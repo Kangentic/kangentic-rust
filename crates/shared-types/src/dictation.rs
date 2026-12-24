@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{Number, OrUnknown};
+use crate::{Bytes, Number, OrUnknown, Secret};
 
 string_enum! {
     /// Concrete transcription engine ids.
@@ -88,7 +88,7 @@ pub struct DictationRemoteEndpoint {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub api_key: Option<String>,
+    pub api_key: Option<Secret>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
 }
@@ -308,7 +308,7 @@ pub struct DictationHoldTrace {
 pub struct DictationAudioChunk {
     pub dictation_session_id: String,
     pub seq: Number,
-    pub pcm: Vec<u8>,
+    pub pcm: Bytes,
 }
 
 string_enum! {

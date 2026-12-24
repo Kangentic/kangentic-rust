@@ -16,6 +16,7 @@ export const samples = {
   AutomationWriteInput: [
     { id: 'text 9', name: 'text 0', type: 'spawn_agent', trigger: 'exit', enabled: true, config: { url: 'text 1', method: 'PUT', body: 'text 2', headers: { b: 'text 3', a: 'text 4' }, message: 'text 5', mode: 'deferred', command: 'text 6', script: 'text 7', timeoutMinutes: 1.5, workingDir: 'project', title: 'text 8', targetColumn: 'text 9', agent: 'text 0', promptTemplate: 'text 1', nonInteractive: true }, condition: 'text 2', final_line: 'text 3', text_match_source: 'user', filter: { priorities: { with: [1.5], without: [] }, labels: { with: ['text 4'], without: [] } }, max_runs: 1.5 },
     { name: 'text 5', type: 'send_message', trigger: 'enter', enabled: false, config: {  }, final_line: null, text_match_source: 'agent', filter: null },
+    { name: 'text 5', type: 'send_message', trigger: 'enter', enabled: false, config: {  }, condition: null, final_line: null, text_match_source: 'agent', filter: null, max_runs: null },
   ] satisfies AutomationWriteInput[],
   AutomationRunFailure: [
     { runId: 'text 6', automationId: 'text 7', automationName: 'text 8', columnName: 'text 9', taskId: 'text 0', taskTitle: 'text 1', projectId: 'text 2', status: 'interrupted', detail: 'text 3', runAgainOffered: false },
@@ -24,6 +25,7 @@ export const samples = {
   AutomationRun: [
     { id: 'text 1', automation_id: 'text 2', automation_name: 'text 3', type: 'spawn_agent', task_id: 'text 4', swimlane_id: 'text 5', trigger: 'exit', status: 'interrupted', detail: 'text 6', attempts: 1.5, started_at: 'text 7', finished_at: 'text 8', condition_met: true, condition_reason: 'text 9', final_line_met: true, final_line_reason: 'text 0', check: { callId: 'text 1', agent: 'text 2', model: 'text 3', modelReported: true, effort: 'text 4', inputTokens: 1.5, cacheCreationInputTokens: 1.5, cacheReadInputTokens: 1.5, outputTokens: 1.5, costUsd: 1.5, durationMs: 1.5, outcome: 'timed_out', rowsAnswered: 1.5 } },
     { id: 'text 5', automation_id: 'text 6', automation_name: 'text 7', type: 'send_message', task_id: 'text 8', swimlane_id: 'text 9', trigger: 'enter', status: 'running', detail: null, attempts: 0, started_at: 'text 0', finished_at: null, condition_met: null, condition_reason: null, final_line_met: null, final_line_reason: null },
+    { id: 'text 5', automation_id: 'text 6', automation_name: 'text 7', type: 'send_message', task_id: 'text 8', swimlane_id: 'text 9', trigger: 'enter', status: 'running', detail: null, attempts: 0, started_at: 'text 0', finished_at: null, condition_met: null, condition_reason: null, final_line_met: null, final_line_reason: null, check: null },
   ] satisfies AutomationRun[],
   AutomationRunCheck: [
     { callId: 'text 1', agent: 'text 2', model: 'text 3', modelReported: true, effort: 'text 4', inputTokens: 1.5, cacheCreationInputTokens: 1.5, cacheReadInputTokens: 1.5, outputTokens: 1.5, costUsd: 1.5, durationMs: 1.5, outcome: 'timed_out', rowsAnswered: 1.5 },

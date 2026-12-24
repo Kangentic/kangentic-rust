@@ -1,0 +1,12 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[1.5,0.25],"output":["1.75","1.25","0.375","6","-1.5"]},
+    {"input":[0.1,0.2],"output":["0.30000000000000004","-0.1","0.020000000000000004","0.5","-0.1"]},
+    {"input":[-3,7],"output":["4","-10","-21","-0.42857142857142855","3"]},
+    {"input":[1,0],"output":["1","1","0","Infinity","-1"]},
+    {"input":[0,0],"output":["0","0","0","NaN","0"]},
+    {"input":[9007199254740991,1],"output":["9007199254740992","9007199254740990","9007199254740991","9007199254740991","-9007199254740991"]},
+    {"input":[1e+308,1e+308],"output":["Infinity","0","Infinity","1","-1e+308"]}
+  ]
+}

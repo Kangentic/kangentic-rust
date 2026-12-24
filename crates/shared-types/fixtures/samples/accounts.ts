@@ -8,6 +8,7 @@ export const samples = {
   AgentAccount: [
     { id: 'text 1', agent: 'text 2', kind: 'key-file', folderPath: 'text 3', keyFilePath: 'text 4', keyNames: ['text 5'], email: 'text 6', orgId: 'text 7', plan: 'text 8', status: 'replaced', position: 1.5, historyPrivate: true, lastUsage: [{ id: 'text 9', label: 'text 0', iconKind: 'period', usedPercentage: 1.5, resetsAt: 1.5, agent: 'text 1', accountId: 'text 2', windowDurationSeconds: 1.5, generation: 1.5 }], lastUsageAt: 'text 3', absentWindowIds: ['text 4'], refusedAt: 'text 5', refusalText: 'text 6', hiddenAt: 'text 7', createdAt: 'text 8' },
     { id: 'text 9', agent: 'text 0', kind: 'default', folderPath: null, keyFilePath: null, keyNames: [], email: null, orgId: null, plan: null, status: 'ok', position: 0, historyPrivate: false, lastUsage: null, lastUsageAt: null, absentWindowIds: [], refusedAt: null, refusalText: null, createdAt: 'text 1' },
+    { id: 'text 9', agent: 'text 0', kind: 'default', folderPath: null, keyFilePath: null, keyNames: [], email: null, orgId: null, plan: null, status: 'ok', position: 0, historyPrivate: false, lastUsage: null, lastUsageAt: null, absentWindowIds: [], refusedAt: null, refusalText: null, hiddenAt: null, createdAt: 'text 1' },
   ] satisfies AgentAccount[],
   AgentUsageWindowShape: [
     { id: 'text 2', label: 'text 3', iconKind: 'period', windowDurationSeconds: 1.5 },

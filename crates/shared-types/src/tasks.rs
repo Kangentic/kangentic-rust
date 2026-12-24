@@ -271,6 +271,12 @@ pub struct TaskDetailViewState {
     /// What is typed in an artifact's fields and not sent, per artifact id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artifacts_typed: Option<IndexMap<String, Value>>,
+    /// Selected commit OID in the Changes panel's history browser.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changes_selected_commit: Option<String>,
+    /// Manually-set commit-history region height (px) in the Changes panel's vertical split.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changes_history_height: Option<Number>,
     /// Changes panel split-vs-expanded mode.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changes_view_mode: Option<OrUnknown<TaskDetailViewStateChangesViewMode>>,
@@ -289,29 +295,12 @@ pub struct TaskDetailViewState {
     /// Manually-set file-tree width (px) in the Changes panel.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changes_file_tree_width: Option<Number>,
-    /// Selected commit OID in the Changes panel's history browser.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub changes_selected_commit: Option<String>,
-    /// Manually-set commit-history region height (px) in the Changes panel's vertical split.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub changes_history_height: Option<Number>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TaskAttachment {
     pub id: String,
     pub task_id: String,
-    pub filename: String,
-    pub file_path: String,
-    pub media_type: String,
-    pub size_bytes: Number,
-    pub created_at: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct BacklogAttachment {
-    pub id: String,
-    pub backlog_task_id: String,
     pub filename: String,
     pub file_path: String,
     pub media_type: String,
@@ -707,46 +696,6 @@ pub enum TaskSetRuntimeOverrideResult {
         ok: Is<false>,
         reason: String,
     },
-}
-
-/// Input for `IPC.SESSION_INJECT_SETTINGS`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SessionInjectSettingsInput {
-    pub session_id: String,
-    pub agent: String,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub model: Option<Option<String>>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub effort: Option<Option<String>>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub current_model: Option<Option<String>>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub current_effort: Option<Option<String>>,
-}
-
-/// Result of `IPC.SESSION_INJECT_SETTINGS`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SessionInjectSettingsResult {
-    Ok { ok: Is<true>, injected: bool },
-    Failed { ok: Is<false>, reason: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

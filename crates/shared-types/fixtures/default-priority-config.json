@@ -1,6 +1,6 @@
 {
-  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
-    {"input":[],"output":[["None","#6b7280"],["Low","#3b82f6"],["Medium","#eab308"],["High","#f97316"],["Urgent","#ef4444"]]}
+    {"input":[],"output":[{"label":"None","color":"#6b7280"},{"label":"Low","color":"#3b82f6"},{"label":"Medium","color":"#eab308"},{"label":"High","color":"#f97316"},{"label":"Urgent","color":"#ef4444"}]}
   ]
 }

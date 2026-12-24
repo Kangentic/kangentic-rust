@@ -1,22 +1,24 @@
 import type { GitActionResult, GitActionStep, GitActionTarget, GitCommitInput, GitCreatePullRequestInput, GitDiscardFileInput, GitDraftInput, GitDraftKind, GitDraftResult, GitFileSnapshot, GitStageFilesInput, GitWorkPrHead, GitWorkState, GitWorkStateInput } from '../../../../src/shared/git/git-work-state';
-import type { ChangesCommentInput, ChangesCommentResult, ChangesCommentView, ChangesFileGroup, GitBlameInput, GitBlameLine, GitBlameResult, GitBranchChoice, GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphCommit, GitCommitGraphInput, GitCommitGraphResult, GitDiffFileEntry, GitDiffFilesInput, GitDiffFilesResult, GitDiffRange, GitDiffScope, GitDiffStatus, GitFileContentInput, GitFileContentResult, GitFileHistoryCommit, GitFileHistoryInput, GitFileHistoryResult, GitFileImageInput, GitLastCommit, GitPendingChangesInput, GitPendingChangesResult, GitResolveRefFailure, GitResolveRefResult, GitTaskChangesEmptyReason, GitTaskChangesFile, GitTaskChangesInput, GitTaskChangesResult, GitWorktreeHeadInput, GitWorktreeHeadResult } from '../../../../src/shared/types';
+import type { ChangesCommentInput, ChangesCommentResult, ChangesCommentView, ChangesFileGroup, GitBlameInput, GitBlameLine, GitBlameResult, GitBranchChoice, GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphCommit, GitCommitGraphInput, GitCommitGraphResult, GitDiffFileEntry, GitDiffFilesInput, GitDiffFilesResult, GitDiffRange, GitDiffScope, GitDiffStatus, GitFileContentInput, GitFileContentResult, GitFileHistoryCommit, GitFileHistoryInput, GitFileHistoryResult, GitFileImageInput, GitImageContentResult, GitImageSide, GitLastCommit, GitPendingChangesInput, GitPendingChangesResult, GitResolveRefFailure, GitResolveRefResult, GitTaskChangesEmptyReason, GitTaskChangesFile, GitTaskChangesInput, GitTaskChangesResult, GitWorktreeHeadInput, GitWorktreeHeadResult } from '../../../../src/shared/types';
 
 export const samples = {
   ChangesCommentInput: [
     { file: 'text 0', lines: 'text 1', view: 'commit', commit: 'text 2', diff: 'text 3', comment: 'text 4' },
     { file: 'text 5', lines: 'text 6', view: 'working', diff: 'text 7', comment: 'text 8' },
+    { file: 'text 5', lines: 'text 6', view: 'working', commit: null, diff: 'text 7', comment: 'text 8' },
   ] satisfies ChangesCommentInput[],
   ChangesCommentResult: [
     { outcome: 'held' },
     { outcome: 'sent' },
   ] satisfies ChangesCommentResult[],
   GitDiffFileEntry: [
-    { path: 'text 9', status: 'U', oldPath: 'text 0', binary: true, insertions: 1.5, deletions: 1.5 },
-    { path: 'text 1', status: 'A', binary: false, insertions: 0, deletions: 0 },
+    { path: 'text 9', status: 'U', insertions: 1.5, deletions: 1.5, oldPath: 'text 0', binary: true },
+    { path: 'text 1', status: 'A', insertions: 0, deletions: 0, binary: false },
   ] satisfies GitDiffFileEntry[],
   GitPendingChangesInput: [
     { checkPath: 'text 2', taskId: 'text 3', autoCleanup: true, prNumber: 1.5, prState: 'closed', prUrl: 'text 4', prHeadShas: ['text 5'] },
     { checkPath: 'text 6' },
+    { checkPath: 'text 6', prNumber: null, prState: null, prUrl: null, prHeadShas: null },
   ] satisfies GitPendingChangesInput[],
   GitPendingChangesResult: [
     { hasPendingChanges: true, uncommittedFileCount: 1.5, unpushedCommitCount: 1.5, currentBranch: 'text 7' },
@@ -49,10 +51,12 @@ export const samples = {
   GitCommitGraphCommit: [
     { hash: 'text 2', shortHash: 'text 3', parents: ['text 4'], authorName: 'text 5', authorTimestamp: 'text 6', subject: 'text 7', webUrl: 'text 8' },
     { hash: 'text 9', shortHash: 'text 0', parents: [], authorName: 'text 1', authorTimestamp: 'text 2', subject: 'text 3' },
+    { hash: 'text 9', shortHash: 'text 0', parents: [], authorName: 'text 1', authorTimestamp: 'text 2', subject: 'text 3', webUrl: null },
   ] satisfies GitCommitGraphCommit[],
   GitCommitGraphResult: [
     { commits: [{ hash: 'text 4', shortHash: 'text 5', parents: ['text 6'], authorName: 'text 7', authorTimestamp: 'text 8', subject: 'text 9', webUrl: 'text 0' }], tipHash: 'text 1', baseHash: 'text 2', mergeBaseHash: 'text 3', currentBranch: 'text 4', truncated: true, webProviderName: 'text 5' },
     { commits: [], tipHash: null, baseHash: null, mergeBaseHash: null, currentBranch: null, truncated: false },
+    { commits: [], tipHash: null, baseHash: null, mergeBaseHash: null, currentBranch: null, truncated: false, webProviderName: null },
   ] satisfies GitCommitGraphResult[],
   GitDiffRange: [
     { base: 'text 6', head: 'text 7' },
@@ -79,7 +83,7 @@ export const samples = {
     { projectPath: 'text 2', baseBranch: 'text 3' },
   ] satisfies GitDiffFilesInput[],
   GitDiffFilesResult: [
-    { files: [{ path: 'text 4', status: 'U', oldPath: 'text 5', binary: true, insertions: 1.5, deletions: 1.5 }], totalInsertions: 1.5, totalDeletions: 1.5 },
+    { files: [{ path: 'text 4', status: 'U', insertions: 1.5, deletions: 1.5, oldPath: 'text 5', binary: true }], totalInsertions: 1.5, totalDeletions: 1.5 },
     { files: [], totalInsertions: 0, totalDeletions: 0 },
   ] satisfies GitDiffFilesResult[],
   GitFileContentInput: [
@@ -98,6 +102,17 @@ export const samples = {
     { worktreePath: 'text 5', projectPath: 'text 6', baseBranch: 'text 7', filePath: 'text 8', status: 'U', oldPath: 'text 9', scope: 'branch', commitOid: 'text 0', range: { base: 'text 1', head: 'text 2' }, knownFingerprints: { original: 'text 3', modified: 'text 4' } },
     { projectPath: 'text 5', baseBranch: 'text 6', filePath: 'text 7', status: 'A' },
   ] satisfies GitFileImageInput[],
+  // The 'bytes' side is missing: the original never writes a Uint8Array as JSON (see Bytes in src/json.rs).
+  GitImageSide: [
+    { kind: 'too-large', size: 1.5, fingerprint: 'text 1' },
+    { kind: 'lfs-pointer', size: 0, fingerprint: 'text 2' },
+    { kind: 'unchanged', fingerprint: 'text 3' },
+    { kind: 'unreadable' },
+  ] satisfies GitImageSide[],
+  GitImageContentResult: [
+    { original: { kind: 'unchanged', fingerprint: 'text 4' }, modified: { kind: 'too-large', size: 1.5, fingerprint: 'text 5' } },
+    { original: null, modified: null },
+  ] satisfies GitImageContentResult[],
   GitFileHistoryInput: [
     { worktreePath: 'text 8', projectPath: 'text 9', filePath: 'text 0', maxCommits: 1.5 },
     { projectPath: 'text 1', filePath: 'text 2' },
@@ -190,6 +205,7 @@ export const samples = {
   GitWorkStateInput: [
     { worktreePath: 'text 2', projectPath: 'text 3', baseBranch: 'text 4', cutFromBranch: 'text 5', pushedBranch: 'text 6', prMerged: true, prHead: { sha: 'text 7', localSha: 'text 8', branch: 'text 9', repository: 'text 0', maintainerCanPush: true } },
     { projectPath: 'text 1', baseBranch: 'text 2' },
+    { projectPath: 'text 1', baseBranch: 'text 2', cutFromBranch: null, pushedBranch: null, prHead: null },
   ] satisfies GitWorkStateInput[],
   GitWorkState: [
     { branch: 'text 3', onBaseBranch: true, uncommittedFileCount: 1.5, stagedFileCount: 1.5, conflictedFileCount: 1.5, unpushedCommitCount: 1.5, aheadOfBaseCount: 1.5, addsNothingToBase: true, hasRemote: true, pushTarget: 'text 4', pushRepository: 'text 5', pushBlockedBy: 'text 6', pullRequestAhead: true, canCreatePullRequest: true, createPullRequestBlocked: { kind: 'sign-in-read-only', provider: 'text 7' } },

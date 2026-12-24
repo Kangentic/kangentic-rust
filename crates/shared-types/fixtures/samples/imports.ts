@@ -2,7 +2,7 @@ import type { ExternalIssue, ExternalSource, FileAttachmentRef, ImportCacheQuery
 
 export const samples = {
   ImportSource: [
-    { id: 'text 1', source: 'script', label: 'text 2', repository: 'text 3', url: 'text 4', createdAt: 'text 5', taskLabel: 'text 6', scopeKind: 'group', host: 'text 7' },
+    { id: 'text 1', source: 'script', label: 'text 2', repository: 'text 3', url: 'text 4', createdAt: 'text 5', scopeKind: 'group', host: 'text 7', taskLabel: 'text 6' },
     { id: 'text 8', source: 'github_issues', label: 'text 9', repository: 'text 0', url: 'text 1', createdAt: 'text 2' },
   ] satisfies ImportSource[],
   ExternalIssue: [

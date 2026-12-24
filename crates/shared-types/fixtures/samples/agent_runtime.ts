@@ -5,6 +5,7 @@ export const samples = {
     { type: 'paste' },
     { type: 'command-injection', text: 'text 0', agentSessionId: 'text 1', cwd: 'text 2', cliTarget: { kind: 'ssh', hostId: 'text 3', home: 'text 4', shellName: 'text 5', localHome: 'text 6', roots: [{ local: 'text 7', host: 'text 8' }], linuxCliPath: 'text 9' }, transcriptPath: 'text 0', sentAt: 1.5, mode: 'submitted' },
     { type: 'command-injection', text: 'text 1' },
+    { type: 'command-injection', text: 'text 1', cliTarget: null, transcriptPath: null },
   ] satisfies SubmissionContext[],
   RemoteTranscriptSnapshot: [
     { file: 'text 2', args: ['text 3'], cwd: 'text 4', localPath: 'text 5' },
@@ -40,7 +41,7 @@ export const samples = {
     { cost: { totalCostUsd: 1.5, totalDurationMs: 1.5 }, toolCallCount: 1.5, model: { id: 'text 0', displayName: 'text 1', effort: 'text 2', reportedByAgent: true }, sessionId: 'text 3', firstCaptureSessionId: 'text 4', transcriptPath: 'text 5', rateLimits: [{ id: 'text 6', label: 'text 7', iconKind: 'period', usedPercentage: 1.5, resetsAt: 1.5, agent: 'text 8', accountId: 'text 9', windowDurationSeconds: 1.5, generation: 1.5 }], contextWindow: { usedPercentage: 1.5, usedTokens: 1.5, cacheTokens: 1.5, totalInputTokens: 1.5, totalOutputTokens: 1.5, contextWindowSize: 1.5 } },
     {  },
   ] satisfies SessionUsagePatch[],
-  ExitSequenceStepObject: [
+  ExitSequencePause: [
     { delayMs: 1.5 },
     { delayMs: 0 },
   ] satisfies ExitSequenceStep[],
@@ -82,6 +83,7 @@ export const samples = {
   SpawnSessionInput: [
     { id: 'text 4', taskId: 'text 5', projectId: 'text 6', command: 'text 7', cwd: 'text 8', startPath: 'shell_pane', openingPrompt: 'none', sessionIdCreation: 'not_asked', mintedAgentSessionId: true, agentCliVersion: 'text 9', agentCliPath: 'text 0', resumeEvidence: { turns: 'no', agentReport: 'none', transcript: 'unknown', cwd: 'unknown', account: 'none', transcriptFolder: 'unknown', transcriptMessages: 'unknown', goneCheck: 'error', previousEnd: 'queued' }, env: { b: 'text 1', a: 'text 2' }, statusOutputPath: 'text 3', eventsOutputPath: 'text 4', resuming: true, resumedBy: 'recovery', transient: true, workflowId: 'text 5', shellFor: { kind: 'command-terminal', slot: 'text 6' }, designAgentFor: 'text 7', designAgentLastTurnMs: 1.5, processTag: 'text 8', commandTerminalSlot: 'text 9', commandTerminalBranch: 'text 0', agentName: 'text 1', accountId: 'text 2', accountKind: 'key-file', permissionMode: 'auto', exitSequence: [{ delayMs: 1.5 }], agentSessionId: 'text 3', isolatedSwimlaneId: 'text 4', cols: 1.5, rows: 1.5, restoredGrid: { cols: 1.5, rows: 1.5 }, hasUserInput: true, shell: 'text 5', cliTarget: { kind: 'ssh', hostId: 'text 6', home: 'text 7', shellName: 'text 8', localHome: 'text 9', roots: [{ local: 'text 0', host: 'text 1' }], linuxCliPath: 'text 2' }, remote: { hostId: 'text 3', cwd: 'text 4', shellName: 'text 5' }, seedIdle: true, hiddenUntilAdopted: true, inputInAlternateScreen: true },
     { taskId: 'text 6', projectId: 'text 7', command: 'text 8', cwd: 'text 9', startPath: 'board' },
+    { taskId: 'text 6', projectId: 'text 7', command: 'text 8', cwd: 'text 9', startPath: 'board', agentCliVersion: null, agentCliPath: null, resumeEvidence: null, workflowId: null, shellFor: null, designAgentFor: null, designAgentLastTurnMs: null, commandTerminalSlot: null, commandTerminalBranch: null, accountId: null, accountKind: null, permissionMode: null, agentSessionId: null, isolatedSwimlaneId: null, cliTarget: null },
   ] satisfies SpawnSessionInput[],
 };
 

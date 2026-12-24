@@ -155,6 +155,9 @@ pub struct LocalArtifact {
     pub id: String,
     pub task_id: String,
     pub name: String,
+    /// Set once a person or an agent named it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name_chosen: Option<bool>,
     pub kind: OrUnknown<LocalArtifactKind>,
     #[serde(deserialize_with = "required")]
     pub original: Option<LocalArtifactOriginal>,
@@ -162,11 +165,6 @@ pub struct LocalArtifact {
     pub versions: Vec<LocalArtifactVersion>,
     /// The number the next save takes.
     pub next_version: Number,
-    pub created_at: String,
-    pub updated_at: String,
-    /// Set once a person or an agent named it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name_chosen: Option<bool>,
     /// Notes sent since the last new version, which takes them as its `prompt`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_prompt: Option<Vec<String>>,
@@ -179,6 +177,8 @@ pub struct LocalArtifact {
     /// Where the Design agent last published it, and which version that was.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub published: Option<LocalArtifactPublished>,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
 string_enum! {
@@ -294,15 +294,6 @@ pub struct ArtifactImageInput {
     pub path: String,
 }
 
-/// A file copied to the host a terminal's session runs on.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HostFile {
-    pub path: String,
-    /// The host's shell, whose quoting the pasted path takes.
-    pub shell_name: String,
-}
-
 string_enum! {
     pub enum ArtifactSendInputKind {
         Notes = "notes",
@@ -317,8 +308,9 @@ pub struct ArtifactSendInput {
     pub kind: ArtifactSendInputKind,
     /// The artifact the message is about.
     pub artifact_id: String,
-    /// The version the notes were written on.
-    pub version: ViewerVersionRef,
+    /// The version the notes were written on, or null with none.
+    #[serde(deserialize_with = "required")]
+    pub version: Option<ViewerVersionRef>,
     pub notes: Vec<ArtifactNoteInput>,
     /// Images pasted or dropped into the message box.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -390,7 +382,9 @@ pub struct ArtifactsPlace {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LocalArtifactsChangedEventShows {
-    pub version: ViewerVersionRef,
+    /// Null when the agent named none.
+    #[serde(deserialize_with = "required")]
+    pub version: Option<ViewerVersionRef>,
 }
 
 /// A local artifact was saved or deleted.

@@ -6,8 +6,8 @@ use serde_json::{Map, Value};
 
 use crate::json::present;
 use crate::{
-    ActionConfig, ActionType, AutoCommandMode, BoardPromptEntry, Number, OrUnknown, PermissionMode,
-    PlanApproval, SessionSpawnStrategy, SessionTarget, SwimlaneRole, TextMatchSource,
+    ActionConfig, ActionType, AutoCommandMode, Number, OrUnknown, OrValue, PermissionMode, PlanApproval,
+    SessionSpawnStrategy, SessionTarget, SwimlaneRole, TextMatchSource,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,8 +25,13 @@ pub struct BoardColumnConfig {
         skip_serializing_if = "Option::is_none"
     )]
     pub description: Option<Option<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub icon: Option<String>,
+    /// Null in `kangentic.local.json` clears the team file's icon.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub icon: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -81,9 +86,16 @@ pub struct BoardColumnConfig {
     /// the task leaves.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub automations: Option<BoardColumnAutomations>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub plan_exit_target: Option<String>,
-    /// LEGACY.
+    /// Name of the target column. Null in `kangentic.local.json` clears the team file's.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub plan_exit_target: Option<Option<String>>,
+    /// LEGACY. The column's message to its agent, before automations existed. Read on apply and
+    /// converted into a `send_message` automation on the column's On enter group, and never written
+    /// any more.
     #[serde(
         default,
         deserialize_with = "present",
@@ -105,8 +117,11 @@ pub enum BoardTextMatch {
 
 /// A `kangentic.json` row's Condition, as written: a Text match, an Agent evaluation, or both
 /// (format version 2), and every kind written must hold.
+///
+/// It refuses a key it does not know, because the row would run with a weaker Condition than the file gave
+/// it. [`BoardAutomationConfig::condition`] keeps such a one as it was read.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
+#[serde(untagged, deny_unknown_fields)]
 pub enum BoardAutomationCondition {
     Text {
         text: BoardTextMatch,
@@ -120,6 +135,7 @@ pub enum BoardAutomationCondition {
 
 /// A `kangentic.json` row's Task lines (format version 2): priority level NAMES and labels.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BoardAutomationFilter {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub priorities: Option<BoardFilterList>,
@@ -129,6 +145,7 @@ pub struct BoardAutomationFilter {
 
 /// One kind of a written filter: a bare list is With.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BoardFilterListObject {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub with: Option<Vec<String>>,
@@ -153,6 +170,7 @@ pub enum BoardTextPatterns {
 
 /// The long form of a `condition.text`: whose message it reads, and its patterns.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BoardTextMatchCondition {
     pub from: OrUnknown<TextMatchSource>,
     pub patterns: BoardTextPatterns,
@@ -176,14 +194,14 @@ pub struct BoardAutomationConfig {
     /// The Condition's Task lines: priority level names and labels, each list matching any of its
     /// values (format version 2).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub filter: Option<BoardAutomationFilter>,
+    pub filter: Option<OrValue<BoardAutomationFilter>>,
     /// When the row runs, one kind of two, the way the Edit automation dialog's Condition card
     /// holds one: `{ "agent": "..." }`, prose the Automation agent judges, or `{ "text": "..." |
     /// ["...", ...] }`, a Text match checked in code against the last line the agent writes when
     /// its turn ends (one pattern per item, `*` a wildcard, a leading `!` meaning not; `onTurnEnd`
     /// rows only).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub condition: Option<BoardAutomationConfigCondition>,
+    pub condition: Option<OrValue<BoardAutomationConfigCondition>>,
     /// The most times the row may run on one task, across visits.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_runs: Option<Number>,
@@ -205,7 +223,7 @@ pub struct BoardFirstMessageConfig {
     pub message: Option<String>,
     /// The row's Condition Task lines, as a row's `filter` writes them.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub filter: Option<BoardAutomationFilter>,
+    pub filter: Option<OrValue<BoardAutomationFilter>>,
     /// The row's Condition Agent evaluation, as a row writes an Evaluation-only Condition.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<String>,
@@ -218,12 +236,12 @@ pub struct BoardColumnAutomations {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_message: Option<BoardFirstMessageConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub on_enter: Option<Vec<BoardAutomationConfig>>,
+    pub on_enter: Option<Vec<OrValue<BoardAutomationConfig>>>,
     /// Each time the agent working in the column finishes a turn there.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub on_turn_end: Option<Vec<BoardAutomationConfig>>,
+    pub on_turn_end: Option<Vec<OrValue<BoardAutomationConfig>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub on_exit: Option<Vec<BoardAutomationConfig>>,
+    pub on_exit: Option<Vec<OrValue<BoardAutomationConfig>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -317,25 +335,33 @@ pub struct BoardProfile {
     pub description: Option<String>,
 }
 
+/// A board file.
+///
+/// People edit it by hand, so a row that does not fit its type is kept as it was read ([`OrValue`]), and
+/// the rest of the file still loads.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BoardConfig {
     pub version: Number,
-    pub columns: Vec<BoardColumnConfig>,
+    pub columns: Vec<OrValue<BoardColumnConfig>>,
     /// LEGACY, read-only.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub actions: Option<Vec<BoardActionConfig>>,
+    pub actions: Option<Vec<OrValue<BoardActionConfig>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub transitions: Option<Vec<BoardTransitionConfig>>,
+    pub transitions: Option<Vec<OrValue<BoardTransitionConfig>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub shortcuts: Option<Vec<ShortcutConfig>>,
+    pub shortcuts: Option<Vec<OrValue<ShortcutConfig>>>,
     /// Saved prompts: the user's own, and starters holding only what differs from the shipped ones
     /// (`src/shared/board/board-prompts.ts`).
+    ///
+    /// Raw JSON: `normalizeBoardPromptEntries` takes whatever the file holds, an object or an entry with no
+    /// `id` included, and makes the [`BoardPromptEntry`](crate::BoardPromptEntry) list. The export copies the
+    /// value back as written.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub prompts: Option<Vec<BoardPromptEntry>>,
+    pub prompts: Option<Value>,
     /// Named alternate strategy ladders (see BoardProfile).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub profiles: Option<Vec<BoardProfile>>,
+    pub profiles: Option<Vec<OrValue<BoardProfile>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_base_branch: Option<String>,
     /// The project's Stop script: a shell command Kangentic runs in a task's folder after an idle

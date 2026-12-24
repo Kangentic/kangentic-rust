@@ -156,24 +156,30 @@ pub struct PopOutAdoption {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kangentic_port_fixtures::load;
 
     #[test]
-    fn writes_each_kind_under_its_own_name() {
-        let task = PopOutTaskParams {
-            task_id: "a".to_owned(),
-            project_id: "b".to_owned(),
-        };
-        for descriptor in [
-            PopOutDescriptor::Stats {},
-            PopOutDescriptor::KnowledgeGraph {},
-            PopOutDescriptor::Changes(task.clone()),
-            PopOutDescriptor::Shell(task),
-            PopOutDescriptor::Workflows(PopOutWorkflowsParams::default()),
-        ] {
+    fn names_the_kind_each_sample_was_written_under() {
+        let cases = load(env!("CARGO_MANIFEST_DIR"), "samples-pop-out");
+        let case = cases
+            .iter()
+            .find(|case| case.argument::<String>(0) == "PopOutDescriptor")
+            .unwrap();
+        let mut seen = Vec::new();
+        for text in case.argument::<Vec<String>>(1) {
+            let kind = serde_json::from_str::<PopOutDescriptor>(&text).unwrap().kind();
             assert_eq!(
-                serde_json::to_value(&descriptor).unwrap()["kind"],
-                descriptor.kind().as_str()
+                serde_json::from_str::<Value>(&text).unwrap()["kind"],
+                kind.as_str()
             );
+            if !seen.contains(&kind) {
+                seen.push(kind);
+            }
         }
+        assert_eq!(
+            seen.len(),
+            PopOutKind::ALL.len(),
+            "no sample of some kind: {seen:?}"
+        );
     }
 }

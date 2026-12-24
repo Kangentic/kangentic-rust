@@ -44,6 +44,17 @@ pub struct BacklogTask {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BacklogAttachment {
+    pub id: String,
+    pub backlog_task_id: String,
+    pub filename: String,
+    pub file_path: String,
+    pub media_type: String,
+    pub size_bytes: Number,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BacklogTaskCreateInputPendingAttachment {
     pub filename: String,
     pub data: String,
@@ -126,13 +137,35 @@ pub struct BacklogDemoteInput {
     pub labels: Option<Vec<String>>,
 }
 
-/// The priority levels a board starts with, as a label and a color. A task's priority is an index into it.
-pub const DEFAULT_PRIORITY_CONFIG: [(&str, &str); 5] = [
-    ("None", "#6b7280"),
-    ("Low", "#3b82f6"),
-    ("Medium", "#eab308"),
-    ("High", "#f97316"),
-    ("Urgent", "#ef4444"),
+/// One of [`DEFAULT_PRIORITY_CONFIG`]'s levels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct DefaultPriority {
+    pub label: &'static str,
+    pub color: &'static str,
+}
+
+/// The priority levels a board starts with. A task's priority is an index into it.
+pub const DEFAULT_PRIORITY_CONFIG: [DefaultPriority; 5] = [
+    DefaultPriority {
+        label: "None",
+        color: "#6b7280",
+    },
+    DefaultPriority {
+        label: "Low",
+        color: "#3b82f6",
+    },
+    DefaultPriority {
+        label: "Medium",
+        color: "#eab308",
+    },
+    DefaultPriority {
+        label: "High",
+        color: "#f97316",
+    },
+    DefaultPriority {
+        label: "Urgent",
+        color: "#ef4444",
+    },
 ];
 
 #[cfg(test)]

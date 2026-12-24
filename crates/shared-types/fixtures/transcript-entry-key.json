@@ -1,5 +1,5 @@
 {
-  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
     {"input":[{"kind":"user","uuid":"text 2","ts":1.5,"tsPrecision":"minute","text":"text 3","origin":{"conversationId":"text 4","position":1.5},"interrupt":true}],"output":"text 2"},
     {"input":[{"kind":"user","uuid":"text 5","ts":0,"text":"text 6"}],"output":"text 5"},
@@ -12,6 +12,10 @@
     {"input":[{"kind":"tool_result","uuid":"a","ts":2,"toolUseId":"call-1","content":"done"}],"output":"a\u0000call-1"},
     {"input":[{"kind":"tool_result","uuid":"a","ts":2,"toolUseId":"call-2","content":"done"}],"output":"a\u0000call-2"},
     {"input":[{"kind":"user","uuid":"a","ts":1,"text":"a"}],"output":"a"},
-    {"input":[{"kind":"user","uuid":"","ts":1,"text":""}],"output":""}
+    {"input":[{"kind":"user","uuid":"","ts":1,"text":""}],"output":""},
+    {"input":[{"kind":"tool_result","uuid":"a","toolUseId":"call-1"}],"output":"a\u0000call-1"},
+    {"input":[{"kind":"tool_result","uuid":"a"}],"output":"a\u0000undefined"},
+    {"input":[{"kind":"tool_result","toolUseId":"call-1"}],"output":"undefined\u0000call-1"},
+    {"input":[{"kind":"tool_result"}],"output":"undefined\u0000undefined"}
   ]
 }

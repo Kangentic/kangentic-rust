@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{ActivityState, Number, OrUnknown, PermissionMode, SessionUsage};
+use crate::{ActivityState, Is, Number, OrUnknown, PermissionMode, SessionUsage};
 
 /// Payload of the `task:conversationExpired` push event: a resume found that the agent had deleted
 /// the conversation (Claude Code removes transcripts older than its `cleanupPeriodDays`), so the
@@ -204,17 +204,23 @@ string_enum! {
 }
 
 string_enum! {
-    /// Why a start never reached an agent. - `never-started`: the shell ran, and the agent never
-    /// reported that it started. - `folder-missing`: the folder the agent starts in is gone. -
-    /// `worktree-missing`: the task's worktree is gone.
+    /// Why a start never reached an agent.
     pub enum StartBlockedReason {
+        /// The shell ran, and the agent never reported that it started.
         NeverStarted = "never-started",
+        /// The folder the agent starts in is gone.
         FolderMissing = "folder-missing",
+        /// The task's worktree is gone. Resume recreates it.
         WorktreeMissing = "worktree-missing",
+        /// The task's worktree folder on its SSH host is not provably the task's, so Resume is refused.
         WorktreeTaken = "worktree-taken",
+        /// The terminal itself could not start.
         SpawnFailed = "spawn-failed",
+        /// The command is too long for its shell, or for a `.cmd` shim the launch could not read past.
         PromptTooLong = "prompt-too-long",
+        /// A `.cmd` shim the launch could not read past, whose arguments hold an operator cmd would act on.
         ShimUnreadable = "shim-unreadable",
+        /// An SSH host refused the start because a terminal of the task still runs there.
         HostTerminalLive = "host-terminal-live",
     }
 }
@@ -627,3 +633,52 @@ pub struct SpawnTransientSessionResult {
 
 /// The bottom panel's Activity tab, where a session id would be.
 pub const ACTIVITY_TAB: &str = "__all__";
+
+/// A file copied to the host a terminal's session runs on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostFile {
+    pub path: String,
+    /// The host's shell, whose quoting the pasted path takes.
+    pub shell_name: String,
+}
+
+/// Input for `IPC.SESSION_INJECT_SETTINGS`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionInjectSettingsInput {
+    pub session_id: String,
+    pub agent: String,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub model: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub effort: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub current_model: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub current_effort: Option<Option<String>>,
+}
+
+/// Result of `IPC.SESSION_INJECT_SETTINGS`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SessionInjectSettingsResult {
+    Ok { ok: Is<true>, injected: bool },
+    Failed { ok: Is<false>, reason: String },
+}

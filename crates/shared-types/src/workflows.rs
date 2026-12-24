@@ -52,31 +52,6 @@ pub struct WorkflowTaskRunSettings {
 /// One planned task in a workflow that has not started.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorkflowDraftTask {
-    /// The base branch a user explicitly chose for this task.
-    #[serde(deserialize_with = "required")]
-    pub base_branch: Option<String>,
-    #[serde(deserialize_with = "required")]
-    pub use_worktree: Option<Number>,
-    /// Which of the two run modes the user chose (see `TaskRunMode`).
-    pub run_mode: OrUnknown<TaskRunMode>,
-    /// The Board Profile (`kangentic.json` `profiles`) whose per-column strategy deltas this task
-    /// follows as it moves across the board.
-    #[serde(deserialize_with = "required")]
-    pub profile_id: Option<String>,
-    /// Per-task agent override set at task creation.
-    #[serde(deserialize_with = "required")]
-    pub agent_override: Option<String>,
-    /// Per-task model override set via the ContextBar popover or locked on first spawn or on
-    /// leaving To Do (see `lockAdvancedOverridesOnFirstSpawn`).
-    #[serde(deserialize_with = "required")]
-    pub model_override: Option<String>,
-    /// Per-task effort override set via the ContextBar popover or locked on first spawn or on
-    /// leaving To Do (see `lockAdvancedOverridesOnFirstSpawn`).
-    #[serde(deserialize_with = "required")]
-    pub effort_override: Option<String>,
-    /// Per-task permission mode override.
-    #[serde(deserialize_with = "required")]
-    pub permission_mode: Option<OrUnknown<PermissionMode>>,
     pub key: String,
     pub title: String,
     pub description: String,
@@ -102,6 +77,31 @@ pub struct WorkflowDraftTask {
     /// Its own plan approval, or null to follow its plan columns.
     #[serde(deserialize_with = "required")]
     pub plan_approval: Option<OrUnknown<PlanApproval>>,
+    /// The base branch a user explicitly chose for this task.
+    #[serde(deserialize_with = "required")]
+    pub base_branch: Option<String>,
+    #[serde(deserialize_with = "required")]
+    pub use_worktree: Option<Number>,
+    /// Which of the two run modes the user chose (see `TaskRunMode`).
+    pub run_mode: OrUnknown<TaskRunMode>,
+    /// The Board Profile (`kangentic.json` `profiles`) whose per-column strategy deltas this task
+    /// follows as it moves across the board.
+    #[serde(deserialize_with = "required")]
+    pub profile_id: Option<String>,
+    /// Per-task agent override set at task creation.
+    #[serde(deserialize_with = "required")]
+    pub agent_override: Option<String>,
+    /// Per-task model override set via the ContextBar popover or locked on first spawn or on
+    /// leaving To Do (see `lockAdvancedOverridesOnFirstSpawn`).
+    #[serde(deserialize_with = "required")]
+    pub model_override: Option<String>,
+    /// Per-task effort override set via the ContextBar popover or locked on first spawn or on
+    /// leaving To Do (see `lockAdvancedOverridesOnFirstSpawn`).
+    #[serde(deserialize_with = "required")]
+    pub effort_override: Option<String>,
+    /// Per-task permission mode override.
+    #[serde(deserialize_with = "required")]
+    pub permission_mode: Option<OrUnknown<PermissionMode>>,
 }
 
 /// "blocked waits for blocker", by draft keys.

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
 use crate::{
-    AgentAccountKind, Is, Number, OrUnknown, PermissionMode, RateLimitWindow, SessionUsageCost,
+    AgentAccountKind, Is, Number, OrUnknown, PermissionMode, RateLimitWindow, Secret, SessionUsageCost,
     SessionUsageModel, ShellPaneOwner, SpawnRemote, StoredCliTarget,
 };
 
@@ -95,7 +95,7 @@ pub struct RemoteTranscriptSearch {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum RemoteTranscriptFile {
-    Text(String),
+    Path(String),
     RemoteTranscriptSearch(RemoteTranscriptSearch),
 }
 
@@ -248,10 +248,10 @@ pub struct SessionUsagePatch {
     pub context_window: Option<SessionUsagePatchContextWindow>,
 }
 
-/// One step of an agent's exit sequence: keys to write, or a pause before the keys after it.
+/// A pause before the next keys of an exit sequence.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ExitSequenceStepObject {
+pub struct ExitSequencePause {
     pub delay_ms: Number,
 }
 
@@ -259,8 +259,8 @@ pub struct ExitSequenceStepObject {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ExitSequenceStep {
-    Text(String),
-    ExitSequenceStepObject(ExitSequenceStepObject),
+    Keys(String),
+    Pause(ExitSequencePause),
 }
 
 string_enum! {
@@ -591,7 +591,7 @@ pub struct SpawnSessionInput {
     )]
     pub resume_evidence: Option<Option<ResumeEvidenceSummary>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub env: Option<IndexMap<String, String>>,
+    pub env: Option<IndexMap<String, Secret>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status_output_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

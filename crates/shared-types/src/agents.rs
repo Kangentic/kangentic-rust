@@ -2,11 +2,10 @@
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{AgentPermissionEntry, Is, Number, OrUnknown, PermissionMode};
+use crate::{AgentPermissionEntry, Is, Number, OrUnknown, PermissionMode, Secret, SecretValue};
 
 /// Adapter-declared affordance shown by ContextBar when the agent CLI exposes no live-telemetry
 /// channel (no statusFile / sessionHistory / streamOutput pipeline can be wired).
@@ -372,12 +371,12 @@ pub enum AgentExecutionServerAuth {
     #[serde(rename = "none")]
     None,
     #[serde(rename = "basic")]
-    Basic { username: String, password: String },
+    Basic { username: String, password: Secret },
     #[serde(rename = "bearerEnv")]
     BearerEnv { env_var_name: String },
     /// One with another tag, or with fields that do not fit its tag, kept as it was read.
     #[serde(untagged)]
-    Unknown(Value),
+    Unknown(SecretValue),
 }
 
 /// Global, agent-keyed server identity - "where does this agent's remote server live and how do I

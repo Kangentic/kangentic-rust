@@ -7,7 +7,7 @@ use crate::json::{present, required};
 use crate::text_enum::string_enum;
 use crate::{
     AgentAccountKind, DevSeedKnowledgeGraphRealResult, DevSeedKnowledgeGraphRealUnavailable,
-    ExitSequenceStep, ExternalSource, Number, OrUnknown, PermissionMode, ResumeEvidenceSummary,
+    ExitSequenceStep, ExternalSource, Number, OrUnknown, PermissionMode, ResumeEvidenceSummary, Secret,
     SessionResumer, ShellPaneOwner, SpawnRemote, SpawnSessionInputRestoredGrid, StoredCliTarget, TaskRunMode,
     TranscriptDeltaResponse, TranscriptGetResponse, TranscriptUnchangedResponse,
 };
@@ -102,7 +102,7 @@ pub struct SessionsSpawnInput {
     )]
     pub resume_evidence: Option<Option<ResumeEvidenceSummary>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub env: Option<IndexMap<String, String>>,
+    pub env: Option<IndexMap<String, Secret>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status_output_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

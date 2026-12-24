@@ -55,9 +55,9 @@ pub struct LegacyBoardPromptLibrary {
 pub struct OwnPromptEntry {
     pub id: String,
     pub name: String,
+    pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
-    pub message: String,
 }
 
 string_enum! {
@@ -74,20 +74,21 @@ string_enum! {
 pub struct StarterPromptEntry {
     pub starter: OrUnknown<PromptStarterId>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub removed: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub removed: Option<bool>,
 }
 
+/// A saved prompt. An entry with a `starter` is a starter, whatever else it holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum BoardPromptEntry {
-    OwnPromptEntry(OwnPromptEntry),
     StarterPromptEntry(StarterPromptEntry),
+    OwnPromptEntry(OwnPromptEntry),
 }
 
 /// The `prompts` list of each board file.
@@ -180,4 +181,18 @@ pub enum BoardPromptChangeResult {
         ok: Is<false>,
         reason: BoardPromptChangeResultStaleReason,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kangentic_port_fixtures::load;
+
+    #[test]
+    fn reads_a_board_file_s_prompts_and_writes_them_as_the_original_does() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "saved-prompts") {
+            let entries: Vec<BoardPromptEntry> = serde_json::from_str(&case.argument::<String>(0)).unwrap();
+            case.assert_returns(&serde_json::to_string(&entries).unwrap());
+        }
+    }
 }

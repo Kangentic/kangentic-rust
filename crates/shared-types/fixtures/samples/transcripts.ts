@@ -58,10 +58,12 @@ export const samples = {
   TranscriptGetRequest: [
     { sessionId: 'text 3', projectId: 'text 4', knownRevision: 1.5 },
     { sessionId: 'text 5' },
+    { sessionId: 'text 5', projectId: null },
   ] satisfies TranscriptGetRequest[],
   TranscriptGetResponse: [
     { sessionId: 'text 6', taskId: 'text 7', taskTitle: 'text 8', agentName: 'text 9', startedAt: 'text 0', sessionStatus: 'orphaned', source: 'none', sourcePath: 'text 1', entries: [{ kind: 'system', uuid: 'text 2', ts: 1.5, tsPrecision: 'minute', subtype: 'truncated', text: 'text 3', origin: { conversationId: 'text 4', position: 1.5 }, earlierHistory: { conversationId: 'text 5', cursor: 'text 6', position: 1.5 } }], degraded: true, unavailableReason: 'file_missing', sessions: [{ sessionId: 'text 7', agentSessionId: 'text 8', agentName: 'text 9', startedAt: 'text 0', exitedAt: 'text 1', isolatedSwimlaneId: 'text 2', status: 'orphaned' }], revision: 1.5, archivedAgentName: 'text 3', conversations: [{ conversationId: 'text 4', totalPosition: 1.5, tailStartPosition: 1.5, pageable: true, hasTimestamps: true }] },
     { sessionId: 'text 5', taskId: null, taskTitle: 'text 6', agentName: 'text 7', startedAt: 'text 8', sessionStatus: null, source: 'live', sourcePath: null, entries: [], degraded: false, sessions: [], revision: 0 },
+    { sessionId: 'text 5', taskId: null, taskTitle: 'text 6', agentName: 'text 7', startedAt: 'text 8', sessionStatus: null, source: 'live', sourcePath: null, entries: [], degraded: false, sessions: [], revision: 0, archivedAgentName: null },
   ] satisfies TranscriptGetResponse[],
   ConversationExtent: [
     { conversationId: 'text 9', totalPosition: 1.5, tailStartPosition: 1.5, pageable: true, hasTimestamps: true },
@@ -70,6 +72,7 @@ export const samples = {
   TranscriptPageRequest: [
     { projectId: 'text 1', conversationId: 'text 2', direction: 'around', cursor: 'text 3', position: 1.5, untilPosition: 1.5, sourceToken: 'text 4', requestKey: 'text 5' },
     { conversationId: 'text 6', direction: 'before' },
+    { projectId: null, conversationId: 'text 6', direction: 'before' },
   ] satisfies TranscriptPageRequest[],
   TranscriptHistoryPage: [
     { conversationId: 'text 7', sourceToken: 'text 8', startCursor: 'text 9', endCursor: 'text 0', startPosition: 1.5, endPosition: 1.5, totalPosition: 1.5, reachedStart: true, reachedEnd: true, entries: [{ kind: 'system', uuid: 'text 1', ts: 1.5, tsPrecision: 'minute', subtype: 'truncated', text: 'text 2', origin: { conversationId: 'text 3', position: 1.5 }, earlierHistory: { conversationId: 'text 4', cursor: 'text 5', position: 1.5 } }] },
@@ -88,6 +91,7 @@ export const samples = {
   TranscriptLocateRequest: [
     { projectId: 'text 5', sessionId: 'text 6', turnUuid: 'text 7', requestKey: 'text 8', turnTs: 1.5, chunkId: 1.5 },
     { sessionId: 'text 9', turnUuid: 'text 0' },
+    { projectId: null, sessionId: 'text 9', turnUuid: 'text 0', turnTs: null, chunkId: null },
   ] satisfies TranscriptLocateRequest[],
   TranscriptLocateResponse: [
     { status: 'found', page: { conversationId: 'text 1', sourceToken: 'text 2', startCursor: 'text 3', endCursor: 'text 4', startPosition: 1.5, endPosition: 1.5, totalPosition: 1.5, reachedStart: true, reachedEnd: true, entries: [{ kind: 'system', uuid: 'text 5', ts: 1.5, tsPrecision: 'minute', subtype: 'truncated', text: 'text 6', origin: { conversationId: 'text 7', position: 1.5 }, earlierHistory: { conversationId: 'text 8', cursor: 'text 9', position: 1.5 } }] } },
@@ -102,6 +106,7 @@ export const samples = {
   TranscriptTimelineRequest: [
     { projectId: 'text 4', conversationId: 'text 5', requestKey: 'text 6' },
     { conversationId: 'text 7' },
+    { projectId: null, conversationId: 'text 7' },
   ] satisfies TranscriptTimelineRequest[],
   TranscriptTimelineResponseOkSample: [
     { position: 1.5, ts: 1.5 },
@@ -122,10 +127,12 @@ export const samples = {
   TranscriptDeltaResponse: [
     { sessionId: 'text 0', taskId: 'text 1', taskTitle: 'text 2', agentName: 'text 3', startedAt: 'text 4', sessionStatus: 'orphaned', source: 'none', sourcePath: 'text 5', degraded: true, unavailableReason: 'file_missing', sessions: [{ sessionId: 'text 6', agentSessionId: 'text 7', agentName: 'text 8', startedAt: 'text 9', exitedAt: 'text 0', isolatedSwimlaneId: 'text 1', status: 'orphaned' }], revision: 1.5, archivedAgentName: 'text 2', conversations: [{ conversationId: 'text 3', totalPosition: 1.5, tailStartPosition: 1.5, pageable: true, hasTimestamps: true }], delta: true, baseRevision: 1.5, length: 1.5, upserts: [[1.5, { kind: 'system', uuid: 'text 4', ts: 1.5, tsPrecision: 'minute', subtype: 'truncated', text: 'text 5', origin: { conversationId: 'text 6', position: 1.5 }, earlierHistory: { conversationId: 'text 7', cursor: 'text 8', position: 1.5 } }]] },
     { sessionId: 'text 9', taskId: null, taskTitle: 'text 0', agentName: 'text 1', startedAt: 'text 2', sessionStatus: null, source: 'live', sourcePath: null, degraded: false, sessions: [], revision: 0, delta: true, baseRevision: 0, length: 0, upserts: [] },
+    { sessionId: 'text 9', taskId: null, taskTitle: 'text 0', agentName: 'text 1', startedAt: 'text 2', sessionStatus: null, source: 'live', sourcePath: null, degraded: false, sessions: [], revision: 0, archivedAgentName: null, delta: true, baseRevision: 0, length: 0, upserts: [] },
   ] satisfies TranscriptDeltaResponse[],
   ConversationSessionMeta: [
     { sessionId: 'text 3', agentSessionId: 'text 4', agentName: 'text 5', startedAt: 'text 6', exitedAt: 'text 7', isolatedSwimlaneId: 'text 8', status: 'orphaned' },
     { sessionId: 'text 9', agentName: 'text 0', startedAt: 'text 1', exitedAt: null, isolatedSwimlaneId: null, status: 'running' },
+    { sessionId: 'text 9', agentSessionId: null, agentName: 'text 0', startedAt: 'text 1', exitedAt: null, isolatedSwimlaneId: null, status: 'running' },
   ] satisfies ConversationSessionMeta[],
 };
 

@@ -1,5 +1,6 @@
 import { DEFAULT_AGENT_ACCOUNTS_CONFIG } from '../../../src/shared/agent/agent-accounts';
 import { COMMAND_RAIL_DEFAULT_WIDTH_PX } from '../../../src/shared/command-terminal/command-terminal-rail';
+import { normalizeBoardPromptEntries } from '../../../src/shared/board/board-prompts';
 import { DOCS_BASE_URL, DOCS_URLS } from '../../../src/shared/docs-links';
 import {
   IPC,
@@ -74,6 +75,24 @@ export default {
   'number-text': { call: String, inputs: [...numbers, 1e-7, -1.5e-9, 1e20, 1e21, 1.25e25].map((value) => [value]) },
   'number-json': { call: (value: number) => JSON.stringify(value), inputs: numbers.slice(0, 10).map((value) => [value]) },
 
+  // JSON holds none of these, so each goes in as its text.
+  'number-special': {
+    call: (text: string) => [String(Number(text)), JSON.stringify(Number(text))],
+    inputs: ['-0', 'NaN', 'Infinity', '-Infinity'].map((text) => [text]),
+  },
+  'number-arithmetic': {
+    call: (left: number, right: number) => [left + right, left - right, left * right, left / right, -left].map(String),
+    inputs: [
+      [1.5, 0.25],
+      [0.1, 0.2],
+      [-3, 7],
+      [1, 0],
+      [0, 0],
+      [2 ** 53 - 1, 1],
+      [1e308, 1e308],
+    ],
+  },
+
   'union-values': {
     call: (name: string, folder: string) => modules[folder].values[name],
     inputs: Object.entries(modules).flatMap(([folder, { values }]) => Object.keys(values).map((name) => [name, folder])),
@@ -114,7 +133,7 @@ export default {
 
   'default-config': constant(JSON.stringify(types.DEFAULT_CONFIG)),
   'previous-terminal-defaults': constant(PREVIOUS_TERMINAL_DEFAULTS),
-  'default-priority-config': constant(types.DEFAULT_PRIORITY_CONFIG.map(({ label, color }) => [label, color])),
+  'default-priority-config': constant(types.DEFAULT_PRIORITY_CONFIG),
   'permission-defaults': constant([types.DEFAULT_AGENT, types.DEFAULT_PERMISSION, types.DEFAULT_PERMISSIONS]),
   // A config file edited by hand, or written by a newer version.
   'edited-config': {
@@ -144,7 +163,45 @@ export default {
       // A known tag whose fields do not fit.
       ['AgentExecutionServerAuth', { kind: 'basic', username: 'a' }],
       ['SerializedTileNode', { kind: 'leaf', taskId: 1 }],
+      // A board file edited by hand. The original skips or repairs the one bad value and reads the rest.
+      ...[{ text: 5, agent: 'a' }, { agent: 'a', newKind: 1 }, { judge: 'a' }, 5, { text: { from: 'user', patterns: 'a', flags: 'i' } }].map(
+        (condition) => ['BoardAutomationConfig', { name: 'a', type: 'notify', condition }],
+      ),
+      ...[{ labels: 'bug' }, { labels: { with: ['a'], newKey: 1 } }, { owners: ['a'] }, ['bug']].map((filter) => [
+        'BoardAutomationConfig',
+        { name: 'a', type: 'notify', filter },
+      ]),
+      ['BoardColumnAutomations', { onEnter: [{ type: 'notify' }, { name: 'a' }, 'text', null] }],
+      [
+        'BoardConfig',
+        {
+          version: 3,
+          columns: [{ name: 'a' }, { name: 5 }],
+          actions: [{ name: 'a' }],
+          transitions: [{ from: 'a' }],
+          shortcuts: [{ label: 'a' }],
+          prompts: { note: 'not a list' },
+          profiles: [{ name: 'no id', columns: {} }],
+        },
+      ],
+      [
+        'BoardConfig',
+        { version: 3, columns: [5], actions: [5], transitions: [5], shortcuts: [5], prompts: [{}, { name: 'no id', message: 'b' }], profiles: [{}] },
+      ],
+      // The type says `string`, and the original writes null to clear what the team file sets.
+      ['BoardColumnConfig', { id: 'a', name: 'Review', icon: null, planExitTarget: null }],
     ].map(([name, value]) => [name, JSON.stringify(value)]),
+  },
+
+  // The prompts of a board file. An entry with a starter is that starter, whatever else it holds.
+  'saved-prompts': {
+    call: (text: string) => JSON.stringify(normalizeBoardPromptEntries(JSON.parse(text))),
+    inputs: [
+      [{ id: 'a', name: 'b', message: 'c', icon: 'd' }],
+      [{ starter: 'review-board', name: 'b', icon: 'd', message: 'c', removed: true }],
+      [{ starter: 'review-board', id: 'a', name: 'b', message: 'c' }],
+      [{ starter: 'review-board' }, { id: 'a', name: 'b', message: 'c' }],
+    ].map((entries) => [JSON.stringify(entries)]),
   },
 
   'event-type-activity': {
@@ -223,6 +280,10 @@ export default {
       [result('a', 'call-2')],
       [user('a')],
       [user('')],
+      // A tool result whose other fields do not fit.
+      ...[{ uuid: 'a', toolUseId: 'call-1' }, { uuid: 'a' }, { toolUseId: 'call-1' }, {}].map((entry) => [
+        { kind: 'tool_result', ...entry } as TranscriptEntry,
+      ]),
     ],
   },
 };

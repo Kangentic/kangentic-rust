@@ -208,17 +208,14 @@ pub struct CrashRecord {
 }
 
 string_enum! {
-    /// One reading of main's file descriptor table (`src/main/diagnostics/descriptor-table.ts`):
-    /// the lowest free descriptor number, `'full'` when the open itself ran out of slots, or null
-    /// when unknown.
+    /// The reading when the open itself ran out of slots.
     pub enum DescriptorReadingValueFull {
         Full = "full",
     }
 }
 
-/// One reading of main's file descriptor table (`src/main/diagnostics/descriptor-table.ts`): the
-/// lowest free descriptor number, `'full'` when the open itself ran out of slots, or null when
-/// unknown.
+/// A known [`DescriptorReading`]: the lowest free descriptor number, or `'full'` when the open itself ran
+/// out of slots.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum DescriptorReadingValue {
@@ -379,17 +376,11 @@ pub struct IpcLogEntryError {
 pub struct IpcLogEntry {
     pub ts: String,
     pub channel: String,
-    /// Captured args array, a redaction placeholder, or an over-cap truncation marker.
-    pub args: IpcLogEntryArgs,
-    /// Handler round-trip time in ms.
-    pub duration_ms: Number,
-    /// When set, the handler threw, or (for an outbound push) the push was dropped because the
-    /// renderer window was destroyed.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<IpcLogEntryError>,
     /// Traffic direction.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direction: Option<IpcLogEntryDirection>,
+    /// Captured args array, a redaction placeholder, or an over-cap truncation marker.
+    pub args: IpcLogEntryArgs,
     /// Captured result, a redaction placeholder, or an over-cap truncation marker.
     #[serde(
         default,
@@ -397,6 +388,12 @@ pub struct IpcLogEntry {
         skip_serializing_if = "Option::is_none"
     )]
     pub result: Option<Value>,
+    /// Handler round-trip time in ms.
+    pub duration_ms: Number,
+    /// When set, the handler threw, or (for an outbound push) the push was dropped because the
+    /// renderer window was destroyed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<IpcLogEntryError>,
 }
 
 /// Per-project worktree summary.

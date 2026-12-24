@@ -1,5 +1,5 @@
 {
-  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
     {"input":[],"output":[{"id":"dark","label":"Graphite"},{"id":"rust","label":"Rust","group":"kangentic"},{"id":"moon","label":"Moon"},{"id":"forest","label":"Forest"},{"id":"ocean","label":"Ocean"},{"id":"ember","label":"Ember"},{"id":"light","label":"Paper"},{"id":"clay","label":"Clay","group":"kangentic"},{"id":"sand","label":"Sand"},{"id":"mint","label":"Mint"},{"id":"sky","label":"Sky"},{"id":"peach","label":"Peach"}]}
   ]

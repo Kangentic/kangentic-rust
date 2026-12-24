@@ -2,9 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Is;
 use crate::json::required;
 use crate::text_enum::string_enum;
+use crate::{Is, Secret};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AsanaAuthStatus {
@@ -63,7 +63,7 @@ pub struct BoardConnectPrefill {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AsanaSetPatInput {
-    pub token: String,
+    pub token: Secret,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -98,7 +98,7 @@ pub struct LinearAuthStatus {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LinearSetApiKeyInput {
-    pub api_key: String,
+    pub api_key: Secret,
 }
 
 /// The answer to a Connect: saved, cancelled, or Linear's own message for why not.
@@ -196,7 +196,7 @@ pub struct JiraConnectInput {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
     /// The API token, personal access token or password.
-    pub secret: String,
+    pub secret: Secret,
 }
 
 string_enum! {
@@ -257,8 +257,8 @@ pub struct TrelloConnectInput {
     pub kind: TrelloConnectKind,
     /// The user's own key.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub api_key: Option<String>,
-    pub token: String,
+    pub api_key: Option<Secret>,
+    pub token: Secret,
 }
 
 string_enum! {
@@ -303,7 +303,7 @@ pub struct TrelloOpenApprovalInput {
     pub kind: TrelloConnectKind,
     /// The user's own key, for `own-key`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub api_key: Option<String>,
+    pub api_key: Option<Secret>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -396,7 +396,7 @@ pub enum GitLabDetectServerResult {
 pub struct GitLabConnectTokenInput {
     /// A host, a base URL, or any link on the server.
     pub site: String,
-    pub token: String,
+    pub token: Secret,
 }
 
 string_enum! {
@@ -505,7 +505,7 @@ pub enum BitbucketDetectServerResult {
 pub struct BitbucketConnectTokenInput {
     /// A host, a base URL, or any link on the server.
     pub site: String,
-    pub token: String,
+    pub token: Secret,
     /// Bitbucket Cloud only: the Atlassian account email an API token is sent with.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,

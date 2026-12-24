@@ -1,4 +1,4 @@
-import type { ConversationExpiredNotice, HandoffRecord, PerToolStat, PtyResizeOrigin, QueueColumnLine, QueueSnapshot, QueueTask, SentSessionMessage, SentSessionMessageAgent, SentSessionMessageStatus, Session, SessionDisplayState, SessionRecord, SessionRecordStatus, SessionResizeResult, SessionStatus, SessionSummary, ShellPaneOwner, SpawnRemote, SpawnTransientSessionInput, SpawnTransientSessionResult, SpawnWarningKind, StartBlockedReason, SuspendedBy } from '../../../../src/shared/types';
+import type { ConversationExpiredNotice, HandoffRecord, HostFile, PerToolStat, PtyResizeOrigin, QueueColumnLine, QueueSnapshot, QueueTask, SentSessionMessage, SentSessionMessageAgent, SentSessionMessageStatus, Session, SessionDisplayState, SessionInjectSettingsInput, SessionInjectSettingsResult, SessionRecord, SessionRecordStatus, SessionResizeResult, SessionStatus, SessionSummary, ShellPaneOwner, SpawnRemote, SpawnTransientSessionInput, SpawnTransientSessionResult, SpawnWarningKind, StartBlockedReason, SuspendedBy } from '../../../../src/shared/types';
 
 export const samples = {
   ConversationExpiredNotice: [
@@ -14,10 +14,12 @@ export const samples = {
   Session: [
     { id: 'text 9', taskId: 'text 0', projectId: 'text 1', pid: 1.5, status: 'suspended', shell: 'text 2', cwd: 'text 3', startedAt: 'text 4', exitCode: 1.5, resuming: true, transient: true, workflowId: 'text 5', shellFor: { kind: 'command-terminal', slot: 'text 6' }, designAgentFor: 'text 7', commandTerminalSlot: 'text 8', commandTerminalBranch: 'text 9', commandTerminalLabel: 'text 0', commandTerminalNamedByUser: true, commandTerminalRespawn: true, hasUserInput: true, startStalled: true, designAgentName: 'text 1', designAgentTurnStartedAt: 'text 2', designAgentLastTurnMs: 1.5, permissionMode: 'auto', startBlockedReason: 'host-terminal-live', suspendedBy: 'low_memory', isolatedSwimlaneId: 'text 3', agentSessionId: 'text 4', accountId: 'text 5' },
     { id: 'text 6', taskId: 'text 7', projectId: 'text 8', pid: null, status: 'running', shell: 'text 9', cwd: 'text 0', startedAt: 'text 1', exitCode: null, resuming: false, agentSessionId: null },
+    { id: 'text 6', taskId: 'text 7', projectId: 'text 8', pid: null, status: 'running', shell: 'text 9', cwd: 'text 0', startedAt: 'text 1', exitCode: null, resuming: false, workflowId: null, shellFor: null, designAgentFor: null, commandTerminalSlot: null, commandTerminalBranch: null, commandTerminalLabel: null, designAgentName: null, permissionMode: null, startBlockedReason: null, suspendedBy: null, isolatedSwimlaneId: null, agentSessionId: null },
   ] satisfies Session[],
   SessionRecord: [
     { id: 'text 2', task_id: 'text 3', session_type: 'text 4', isolated_swimlane_id: 'text 5', start_head_sha: 'text 6', agent_session_id: 'text 7', command: 'text 8', cwd: 'text 9', permission_mode: 'text 0', prompt: 'text 1', status: 'orphaned', exit_code: 1.5, started_at: 'text 2', suspended_at: 'text 3', exited_at: 'text 4', suspended_by: 'low_memory', launch_failed_at: 'text 5', agent_never_ran_at: 'text 6', conversation_missing_at: 'text 7', prompt_owed_swimlane_id: 'text 8', owed_messages: 'text 9', queued_at: 'text 0', start_blocked_reason: 'host-terminal-live', total_cost_usd: 1.5, total_input_tokens: 1.5, total_output_tokens: 1.5, model_id: 'text 1', model_display_name: 'text 2', used_percentage: 1.5, applied_model: 'text 3', applied_effort: 'text 4', total_duration_ms: 1.5, tool_call_count: 1.5, lines_added: 1.5, lines_removed: 1.5, files_changed: 1.5, tool_breakdown: 'text 5', compaction_count: 1.5, last_pty_cols: 1.5, last_pty_rows: 1.5, result_tokens_read_at: 'text 6', transcript_path: 'text 7', cli_target: 'text 8', account_id: 'text 9', open_turn: 'text 0', carried_owner_turn: 'text 1' },
     { id: 'text 2', task_id: 'text 3', session_type: 'text 4', isolated_swimlane_id: null, start_head_sha: null, agent_session_id: null, command: 'text 5', cwd: 'text 6', permission_mode: null, prompt: null, status: 'running', exit_code: null, started_at: 'text 7', suspended_at: null, exited_at: null, suspended_by: null, launch_failed_at: null, agent_never_ran_at: null, conversation_missing_at: null, prompt_owed_swimlane_id: null, owed_messages: null, queued_at: null, start_blocked_reason: null, total_cost_usd: null, total_input_tokens: null, total_output_tokens: null, model_id: null, model_display_name: null, used_percentage: null, applied_model: null, applied_effort: null, total_duration_ms: null, tool_call_count: null, lines_added: null, lines_removed: null, files_changed: null, tool_breakdown: null, compaction_count: 0, last_pty_cols: null, last_pty_rows: null, result_tokens_read_at: null, transcript_path: null, cli_target: null },
+    { id: 'text 2', task_id: 'text 3', session_type: 'text 4', isolated_swimlane_id: null, start_head_sha: null, agent_session_id: null, command: 'text 5', cwd: 'text 6', permission_mode: null, prompt: null, status: 'running', exit_code: null, started_at: 'text 7', suspended_at: null, exited_at: null, suspended_by: null, launch_failed_at: null, agent_never_ran_at: null, conversation_missing_at: null, prompt_owed_swimlane_id: null, owed_messages: null, queued_at: null, start_blocked_reason: null, total_cost_usd: null, total_input_tokens: null, total_output_tokens: null, model_id: null, model_display_name: null, used_percentage: null, applied_model: null, applied_effort: null, total_duration_ms: null, tool_call_count: null, lines_added: null, lines_removed: null, files_changed: null, tool_breakdown: null, compaction_count: 0, last_pty_cols: null, last_pty_rows: null, result_tokens_read_at: null, transcript_path: null, cli_target: null, account_id: null, open_turn: null, carried_owner_turn: null },
   ] satisfies SessionRecord[],
   PerToolStat: [
     { toolName: 'text 8', callCount: 1.5, totalDurationMs: 1.5, interruptedCount: 1.5, waitedCount: 1.5, costUsd: 1.5, inputTokens: 1.5, outputTokens: 1.5, resultTokens: 1.5 },
@@ -81,6 +83,21 @@ export const samples = {
     { session: { id: 'text 6', taskId: 'text 7', projectId: 'text 8', pid: 1.5, status: 'suspended', shell: 'text 9', cwd: 'text 0', startedAt: 'text 1', exitCode: 1.5, resuming: true, transient: true, workflowId: 'text 2', shellFor: { kind: 'command-terminal', slot: 'text 3' }, designAgentFor: 'text 4', commandTerminalSlot: 'text 5', commandTerminalBranch: 'text 6', commandTerminalLabel: 'text 7', commandTerminalNamedByUser: true, commandTerminalRespawn: true, hasUserInput: true, startStalled: true, designAgentName: 'text 8', designAgentTurnStartedAt: 'text 9', designAgentLastTurnMs: 1.5, permissionMode: 'auto', startBlockedReason: 'host-terminal-live', suspendedBy: 'low_memory', isolatedSwimlaneId: 'text 0', agentSessionId: 'text 1', accountId: 'text 2' }, slot: 'text 3', branch: 'text 4', checkoutError: 'text 5', promptDeliveryError: true },
     { session: { id: 'text 6', taskId: 'text 7', projectId: 'text 8', pid: null, status: 'running', shell: 'text 9', cwd: 'text 0', startedAt: 'text 1', exitCode: null, resuming: false, agentSessionId: null }, slot: 'text 2', branch: 'text 3' },
   ] satisfies SpawnTransientSessionResult[],
+  HostFile: [
+    { path: 'text 6', shellName: 'text 7' },
+    { path: 'text 8', shellName: 'text 9' },
+  ] satisfies HostFile[],
+  SessionInjectSettingsInput: [
+    { sessionId: 'text 7', agent: 'text 8', model: 'text 9', effort: 'text 0', currentModel: 'text 1', currentEffort: 'text 2' },
+    { sessionId: 'text 3', agent: 'text 4' },
+    { sessionId: 'text 3', agent: 'text 4', model: null, effort: null, currentModel: null, currentEffort: null },
+  ] satisfies SessionInjectSettingsInput[],
+  SessionInjectSettingsResult: [
+    { ok: true, injected: true },
+    { ok: true, injected: false },
+    { ok: false, reason: 'text 5' },
+    { ok: false, reason: 'text 6' },
+  ] satisfies SessionInjectSettingsResult[],
 };
 
 export const values = {

@@ -15,7 +15,7 @@ fn read_and_check<T: Serialize + DeserializeOwned>(case: &Case) -> T {
 #[test]
 fn an_unknown_value_is_kept() {
     let cases = load(env!("CARGO_MANIFEST_DIR"), "unknown-values");
-    assert_eq!(cases.len(), 8);
+    assert_eq!(cases.len(), 21);
     for case in &cases {
         let name: String = case.argument(0);
         let is_unknown = match name.as_str() {
@@ -30,6 +30,35 @@ fn an_unknown_value_is_kept() {
             "SerializedTileNode" => matches!(read_and_check(case), SerializedTileNode::Unknown(_)),
             "TranscriptEntry" => matches!(read_and_check(case), TranscriptEntry::Unknown(_)),
             "TranscriptBlock" => matches!(read_and_check(case), TranscriptBlock::Unknown(_)),
+            "BoardAutomationConfig" => {
+                let row: BoardAutomationConfig = read_and_check(case);
+                row.filter.is_some_and(|filter| filter.read().is_none())
+                    || row.condition.is_some_and(|condition| condition.read().is_none())
+            }
+            "BoardConfig" => {
+                let board: BoardConfig = read_and_check(case);
+                let rows_kept = [
+                    board.columns.iter().any(|row| row.read().is_none()),
+                    board.actions.iter().flatten().any(|row| row.read().is_none()),
+                    board.transitions.iter().flatten().any(|row| row.read().is_none()),
+                    board.shortcuts.iter().flatten().any(|row| row.read().is_none()),
+                    board.profiles.iter().flatten().any(|row| row.read().is_none()),
+                ];
+                rows_kept == [true; 5]
+            }
+            "BoardColumnAutomations" => {
+                let automations: BoardColumnAutomations = read_and_check(case);
+                automations
+                    .on_enter
+                    .unwrap()
+                    .iter()
+                    .all(|row| row.read().is_none())
+            }
+            // Both keys are there and null, which clears what the team file sets.
+            "BoardColumnConfig" => {
+                let column: BoardColumnConfig = read_and_check(case);
+                column.icon == Some(None) && column.plan_exit_target == Some(None)
+            }
             _ => false,
         };
         assert!(is_unknown, "{name} was not read as unknown");

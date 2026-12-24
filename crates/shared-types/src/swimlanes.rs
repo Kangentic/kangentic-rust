@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{AutomationTaskFilter, Number, OrUnknown, PermissionMode};
+use crate::{AutomationTaskFilter, Number, OrUnknown, PermissionMode, Secret};
 
 string_enum! {
     pub enum SwimlaneRole {
@@ -16,33 +16,32 @@ string_enum! {
 }
 
 string_enum! {
-    /// Which session track a task runs on when it enters a column. - 'main' (default): the task's
-    /// main conversation (Anthropic's "main agent"), resumed as the task moves between normal
-    /// columns. - 'isolated': this column's own separate, independently-resumable session, keyed by
-    /// the swimlane id (an "isolated context").
+    /// Which session track a task runs on when it enters a column.
     pub enum SessionTarget {
+        /// The default: the task's main conversation, resumed as the task moves between normal columns.
         Main = "main",
+        /// This column's own separate session, resumed on its own and keyed by the swimlane id.
         Isolated = "isolated",
     }
 }
 
 string_enum! {
-    /// What a column does with its target session track on entry. - 'create_or_resume' (default):
-    /// resume the track's session if one exists for this (task, target), else spawn a fresh one. -
-    /// 'always_spawn_new': always spawn a fresh session on entry, retiring the prior session for
-    /// that (task, target).
+    /// What a column does with its target session track on entry.
     pub enum SessionSpawnStrategy {
+        /// The default: resume the track's session if one exists for this (task, target), else spawn a
+        /// fresh one.
         CreateOrResume = "create_or_resume",
+        /// Always spawn a fresh session on entry, retiring the prior one for that (task, target).
         AlwaysSpawnNew = "always_spawn_new",
     }
 }
 
 string_enum! {
-    /// Who answers a plan column's plan approval prompt (Claude's ExitPlanMode). - 'manual'
-    /// (default): the user approves each plan in the agent's terminal. - 'automatic': Kangentic
-    /// approves it, for an agent that declares `supportsPlanAutoApproval`.
+    /// Who answers a plan column's plan approval prompt (Claude's ExitPlanMode).
     pub enum PlanApproval {
+        /// Kangentic approves it, for an agent that declares `supportsPlanAutoApproval`.
         Automatic = "automatic",
+        /// The default: the user approves each plan in the agent's terminal.
         Manual = "manual",
     }
 }
@@ -210,7 +209,7 @@ pub struct ActionConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub headers: Option<IndexMap<String, String>>,
+    pub headers: Option<IndexMap<String, Secret>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

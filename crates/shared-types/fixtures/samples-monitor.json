@@ -1,5 +1,5 @@
 {
-  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
     {"input":["MonitorLastEvent",["{\"type\":\"tool_approval_sent\",\"detail\":\"text 9\"}","{\"type\":\"prompt\",\"detail\":null}"]],"output":["{\"type\":\"tool_approval_sent\",\"detail\":\"text 9\"}","{\"type\":\"prompt\",\"detail\":null}"]},
     {"input":["MonitorRowWorkflow",["{\"id\":\"text 0\",\"title\":\"text 1\",\"colorSlot\":1.5}","{\"id\":\"text 2\",\"title\":\"text 3\",\"colorSlot\":0}"]],"output":["{\"id\":\"text 0\",\"title\":\"text 1\",\"colorSlot\":1.5}","{\"id\":\"text 2\",\"title\":\"text 3\",\"colorSlot\":0}"]},

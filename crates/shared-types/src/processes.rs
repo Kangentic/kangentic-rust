@@ -1,4 +1,4 @@
-//! Processes a task or the app left running, and their memory.
+//! Processes a task or the app left running.
 
 use serde::{Deserialize, Serialize};
 

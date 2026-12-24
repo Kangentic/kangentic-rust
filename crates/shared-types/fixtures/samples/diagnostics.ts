@@ -4,6 +4,7 @@ export const samples = {
   HostMemorySample: [
     { ts: 'text 2', platform: 'linux', commitLimitBytes: 1.5, commitRemainingBytes: 1.5, physicalTotalBytes: 1.5, physicalFreeBytes: 1.5, physicalAvailableBytes: 1.5, swapTotalBytes: 1.5, swapFreeBytes: 1.5, memoryPressureLevel: 1.5, memoryFreePercent: 1.5, appCommitBytes: 1.5, liveSessionCount: 1.5 },
     { ts: 'text 3', platform: 'linux', commitLimitBytes: null, commitRemainingBytes: null, physicalTotalBytes: 0, physicalFreeBytes: 0, physicalAvailableBytes: null },
+    { ts: 'text 3', platform: 'linux', commitLimitBytes: null, commitRemainingBytes: null, physicalTotalBytes: 0, physicalFreeBytes: 0, physicalAvailableBytes: null, swapTotalBytes: null, swapFreeBytes: null, memoryPressureLevel: null, memoryFreePercent: null, appCommitBytes: null, liveSessionCount: null },
   ] satisfies HostMemorySample[],
   CrashNotice: [
     { kind: 'window', crashedAt: 'text 4' },
@@ -87,7 +88,7 @@ export const samples = {
     { name: 'text 8', message: 'text 9' },
   ] satisfies NonNullable<IpcLogEntry['error']>[],
   IpcLogEntry: [
-    { ts: 'text 0', channel: 'text 1', args: { truncated: true, serializedChars: 1.5, atLeast: true, preview: 'text 2' }, durationMs: 1.5, error: { name: 'text 3', message: 'text 4' }, direction: 'out', result: { any: [1, null] } },
+    { ts: 'text 0', channel: 'text 1', direction: 'out', args: { truncated: true, serializedChars: 1.5, atLeast: true, preview: 'text 2' }, result: { any: [1, null] }, durationMs: 1.5, error: { name: 'text 3', message: 'text 4' } },
     { ts: 'text 5', channel: 'text 6', args: [], durationMs: 0 },
   ] satisfies IpcLogEntry[],
   WorktreeRecord: [

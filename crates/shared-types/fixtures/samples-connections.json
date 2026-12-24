@@ -1,5 +1,5 @@
 {
-  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
   "cases": [
     {"input":["AsanaAuthStatus",["{\"connected\":true,\"email\":\"text 6\",\"message\":\"text 7\"}","{\"connected\":false}"]],"output":["{\"connected\":true,\"email\":\"text 6\",\"message\":\"text 7\"}","{\"connected\":false}"]},
     {"input":["JiraAuthStatus",["{\"connected\":true,\"account\":\"text 8\",\"reason\":\"ambiguous-site\",\"site\":\"text 9\",\"prefill\":{\"site\":\"text 0\",\"method\":\"text 1\",\"email\":\"text 2\",\"username\":\"text 3\"},\"signInAvailable\":true}","{\"connected\":false,\"signInAvailable\":false}"]],"output":["{\"connected\":true,\"account\":\"text 8\",\"reason\":\"ambiguous-site\",\"site\":\"text 9\",\"prefill\":{\"site\":\"text 0\",\"method\":\"text 1\",\"email\":\"text 2\",\"username\":\"text 3\"},\"signInAvailable\":true}","{\"connected\":false,\"signInAvailable\":false}"]},

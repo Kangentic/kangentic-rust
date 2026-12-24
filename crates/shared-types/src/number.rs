@@ -15,8 +15,8 @@ const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 ///
 /// It is an `f64`, as in JavaScript, and writes itself to JSON the way `JSON.stringify` does: a whole
 /// number has no `.0`, `-0` is `0`, and `NaN` and the infinities are `null`. Two ranges get another text for
-/// the same value: from 1e-6 up to 1e-5 (`1e-6`, not `0.000001`), and whole numbers from 2^53 up to 1e21
-/// (`1e+16`, not `10000000000000000`).
+/// the same value: from 1e-6 up to 1e-5 (`1e-6`, not `0.000001`), and whole numbers past 2^53 - 1 and below
+/// 1e21 (`1e+16`, not `10000000000000000`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd)]
 pub struct Number(f64);
 
@@ -36,12 +36,12 @@ impl Number {
         self.0
     }
 
-    /// The number as an `i64`, when it is whole and at most 2^53 either way.
+    /// The number as an `i64`, when it is whole and below 2^53 either way.
     #[must_use]
     pub fn as_i64(self) -> Option<i64> {
         #[expect(
             clippy::cast_possible_truncation,
-            reason = "whole and within 2^53, so it is exact"
+            reason = "whole and below 2^53, so it is exact"
         )]
         (self.0.fract() == 0.0 && self.0.abs() <= MAX_SAFE_INTEGER).then_some(self.0 as i64)
     }
@@ -203,12 +203,29 @@ mod tests {
             let number: Number = case.argument(0);
             case.assert_returns(&serde_json::to_string(&number).unwrap());
         }
-        assert_eq!(serde_json::to_string(&Number::new(-0.0)).unwrap(), "0");
-        assert_eq!(serde_json::to_string(&Number::new(f64::NAN)).unwrap(), "null");
-        assert_eq!(
-            serde_json::to_string(&Number::new(f64::INFINITY)).unwrap(),
-            "null"
-        );
+    }
+
+    #[test]
+    fn writes_the_values_json_cannot_hold_as_the_original_does() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "number-special") {
+            let number = Number::new(case.argument::<String>(0).parse().unwrap());
+            case.assert_returns(&(number.to_string(), serde_json::to_string(&number).unwrap()));
+        }
+    }
+
+    #[test]
+    fn calculates_as_javascript_does() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "number-arithmetic") {
+            let (left, right): (Number, Number) = (case.argument(0), case.argument(1));
+            let (mut added, mut taken) = (left, left);
+            added += right;
+            taken -= right;
+            assert_eq!([left, right].into_iter().sum::<Number>(), added);
+            case.assert_returns(
+                &[added, taken, left * right, left / right, -left].map(|number| number.to_string()),
+            );
+            assert_eq!((left + right, left - right), (added, taken));
+        }
     }
 
     proptest! {

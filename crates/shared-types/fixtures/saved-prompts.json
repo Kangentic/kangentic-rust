@@ -1,0 +1,9 @@
+{
+  "sources": ["src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/ipc-channels.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["[{\"id\":\"a\",\"name\":\"b\",\"message\":\"c\",\"icon\":\"d\"}]"],"output":"[{\"id\":\"a\",\"name\":\"b\",\"message\":\"c\",\"icon\":\"d\"}]"},
+    {"input":["[{\"starter\":\"review-board\",\"name\":\"b\",\"icon\":\"d\",\"message\":\"c\",\"removed\":true}]"],"output":"[{\"starter\":\"review-board\",\"name\":\"b\",\"icon\":\"d\",\"message\":\"c\",\"removed\":true}]"},
+    {"input":["[{\"starter\":\"review-board\",\"id\":\"a\",\"name\":\"b\",\"message\":\"c\"}]"],"output":"[{\"starter\":\"review-board\",\"name\":\"b\",\"message\":\"c\"}]"},
+    {"input":["[{\"starter\":\"review-board\"},{\"id\":\"a\",\"name\":\"b\",\"message\":\"c\"}]"],"output":"[{\"starter\":\"review-board\"},{\"id\":\"a\",\"name\":\"b\",\"message\":\"c\"}]"}
+  ]
+}

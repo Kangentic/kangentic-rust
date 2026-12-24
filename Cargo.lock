@@ -640,6 +640,7 @@ dependencies = [
 name = "kangentic-shared-types"
 version = "0.74.0"
 dependencies = [
+ "base64",
  "indexmap",
  "kangentic-port-fixtures",
  "proptest",

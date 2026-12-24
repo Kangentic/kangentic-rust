@@ -17,6 +17,10 @@
 //! | `field?: T \| null` | `Option<Option<T>>`: `None` is a missing key, `Some(None)` is `null` |
 //! | `Record<string, T>` | `IndexMap<String, T>`, which keeps its order |
 //! | `true` or `false` as a type | [`Is`] |
+//! | `field?: true` or `field?: false` | `Option<bool>`, so a file that holds the other value still loads |
+//! | `Uint8Array` or `ArrayBuffer` | [`Bytes`], as base64 text |
+//! | a password, a token or an API key | [`Secret`], which `Debug` does not print |
+//! | a row of a file people edit by hand | [`OrValue`] around the struct, which keeps a row that does not fit |
 //! | `unknown` | `serde_json::Value` |
 //! | an object type written inside another | a struct named after the path to it, such as [`AppConfigTerminal`] |
 //!
@@ -27,6 +31,10 @@
 //!
 //! A struct drops a key it does not have, where the original's object would carry it along. Code that writes
 //! a file back holds the file as JSON, as [`ConfigPatch`] does for the settings.
+//!
+//! A struct also refuses a field of another type, where the original reads a stored object one field at a time
+//! and skips a bad one. So code that reads an [`AutomationConfig`], a [`TaskDetailViewState`] or a settings
+//! file takes it as JSON first, drops the fields that do not fit, and then reads the struct.
 //!
 //! No files, no threads and no clock: the screens use this crate too.
 #![expect(
@@ -41,7 +49,7 @@ mod number;
 mod text_enum;
 
 pub use docs_links::*;
-pub use json::Is;
+pub use json::{Bytes, Is, OrValue, Secret, SecretValue};
 pub use number::Number;
 pub use text_enum::{OrUnknown, StringEnum, UnknownText};
 
