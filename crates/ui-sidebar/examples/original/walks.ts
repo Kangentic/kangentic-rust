@@ -191,7 +191,7 @@ const parts: Walk[] = [
     { focus: 'patterns-line@3' }, { select: [2, 2] }, { key: 'ArrowUp' }, { click: 'insert' },
   ]),
   small('patterns', 'pastes', { value: 'one two' }, [
-    { focus: 'patterns-line' }, { select: [3, 4] }, { pasteText: 'no break' }, { pasteText: 'x\r\n\u{1f600}y\rz' }, { click: 'insert' }, { pasteText: '\n' },
+    { focus: 'patterns-line' }, { select: [3, 4] }, { paste: 'no break' }, { paste: 'x\r\n\u{1f600}y\rz' }, { click: 'insert' }, { paste: '\n' },
   ]),
   small('patterns', 'the caret after a key', { value: 'Ready for *' }, [
     { click: 'insert' }, { click: 'insert' }, { focus: 'patterns-line' }, { select: [5, 6] }, { key: 'Enter' }, { keyUp: 'Enter' }, { click: 'insert' }, { click: 'insert' },
@@ -200,4 +200,170 @@ const parts: Walk[] = [
   small('patterns', 'off', { value: 'a\nb', disabled: true, tip: true }),
 ];
 
-export const walks: Walk[] = [...parts, ...shown, ...search, ...menus, ...activity, ...drags];
+const lane = (name: string, position: number, more: object = {}) => ({
+  id: name.toLowerCase(), name, description: null, role: null, position, color: '#3b82f6', icon: null, is_archived: false, is_ghost: false, permission_mode: null,
+  auto_spawn: true, auto_command: null, auto_command_mode: 'immediate', first_message_enabled: true, first_message: null, first_message_filter: null,
+  first_message_condition: null, plan_exit_target_id: null, plan_approval: 'manual', agent_override: null, model_override: null, effort_override: null,
+  handoff_context: false, session_target: 'main', session_spawn_strategy: 'create_or_resume', max_agents: null, created_at: '2026-11-02T09:00:00.000Z', ...more,
+});
+const executing = lane('Executing', 2);
+const todo = lane('To Do', 0, { role: 'todo', auto_spawn: false });
+const quiet = lane('Quiet', 4, { auto_spawn: false });
+const row = (name: string, type: string, trigger: string, config: object = {}, more: object = {}) => ({
+  id: name.toLowerCase().replaceAll(' ', '-'), name, type, trigger, enabled: true, config, condition: null, final_line: null, text_match_source: 'agent', filter: null, max_runs: null, ...more,
+});
+const none = { with: [], without: [] };
+const guarded = {
+  condition: 'The review is clean', filter: { priorities: { with: [3], without: [0] }, labels: { with: ['bug'], without: ['ui'] } }, max_runs: 3,
+};
+const choices = [
+  { value: 'Planning', name: 'Planning', color: '#a855f7', icon: 'map', role: null }, { value: 'Testing', name: 'Testing', color: '#22c55e', icon: 'flask-conical', role: null },
+  { value: 'Done', name: 'Done', color: null, icon: null, role: 'done' },
+];
+const backlog: State = { backlog: { labelColors: { bug: '#ef4444', docs: '#3b82f6', ui: '#22c55e' } } };
+const card = (name: string) => `edit-automation-card-${name}`;
+const line = (id: string) => `edit-automation-condition-line-${id}`;
+const add = (kind: string): Step[] => [{ click: 'edit-automation-add-condition' }, { click: `edit-automation-add-condition-${kind}` }, { wait: 50 }];
+const edit = (name: string, draft: object, steps: Step[] = [], more: object = {}): Walk =>
+  small('editAutomation', name, { draft, column: executing, columns: choices, automationAgentReady: true, isNew: false, takenNames: ['Taken'], ...more }, steps, { state: backlog });
+const done: Step = { click: 'edit-automation-done' };
+const variable = (field: string, index = 0): Step => ({ click: `css:[data-testid="${field}-variable-menu"] button@${index}` });
+
+const dialogs: Walk[] = [
+  edit('a new one', row('Notify', 'notify', 'enter', { title: 'Ready' }), [
+    { focus: 'edit-automation-name' }, { type: 'taken' }, { key: 'Mod+s' }, { select: [0, 5] }, { type: ' ' }, { key: 'Mod+s' }, { select: [0, 1] }, { type: 'Ping' }, done, { key: 'Mod+s' }, { click: 'edit-automation-cancel' },
+  ], { isNew: true }),
+  edit('the switches', row('Script', 'run_script', 'enter', { script: 'npm ci' }), [
+    { click: card('condition-header') }, { wait: 300 }, { click: card('condition-switch') }, ...add('evaluation'), { type: 'The review is clean' }, { click: card('condition-switch') }, { wait: 300 },
+    { click: card('condition-switch') }, { click: card('frequency-header') }, { wait: 300 }, { click: card('frequency-switch') }, { click: 'edit-automation-max-runs-increment' }, { click: card('frequency-switch') }, done,
+    { click: card('frequency-switch') }, done,
+  ]),
+  edit('opens and closes', row('Ship it', 'move_to_column', 'turn_end', {}, { final_line: 'Done', max_runs: 1 }), [
+    { moveOn: card('frequency') }, { wait: 300 }, { moveOn: card('action-header') }, { wait: 300 }, { click: card('action-header') }, { wait: 300 }, { click: card('action') }, { wait: 300 }, { click: card('action-body') },
+    { click: card('condition-switch') }, { click: card('frequency-switch') }, { click: card('trigger-header-row') }, { wait: 300 }, { click: card('frequency-body') }, done,
+  ]),
+  edit('the most runs', row('Ping', 'notify', 'enter', {}, { max_runs: 3 }), [
+    { click: card('frequency-header') }, { wait: 300 }, { focus: 'edit-automation-max-runs-value' }, { type: '7' }, { key: 'ArrowUp' }, { key: 'ArrowDown' }, { key: 'ArrowDown' }, { focus: 'edit-automation-name' }, done,
+    { click: 'edit-automation-max-runs-decrement' }, done,
+  ]),
+  edit('the trigger', row('Webhook', 'webhook', 'enter', { url: 'https://example.com', method: 'PUT', body: '{"task": "{{title}}"}', headers: { Accept: 'text/plain', 'X-Key': 'a: b' } }), [
+    { click: card('trigger-header') }, { wait: 300 }, { click: 'edit-automation-trigger-exit' }, { key: 'ArrowLeft' }, { click: 'edit-automation-trigger-turn_end' }, done,
+  ]),
+  edit('a webhook', row('Webhook', 'webhook', 'enter', { url: 'https://example.com', method: 'POST', body: '', headers: { Accept: 'text/plain' } }), [
+    { choose: ['automation-config-method', 'GET'] }, { focus: 'automation-config-headers' }, { type: 'X' }, { paste: 'X-Key: 1' }, { focus: 'automation-config-url' }, { select: [8, 15] },
+    { click: 'automation-config-url-variable-trigger' }, { wait: 200 }, variable('automation-config-url'), { wait: 200 }, { type: '/x' },
+    { focus: 'automation-config-body' }, { type: 'Hello {{' }, { keyUp: '{' }, { key: 'Enter' }, { click: 'automation-config-body-variable-trigger' }, { wait: 200 }, variable('automation-config-body', 1), { wait: 200 }, done,
+  ]),
+  edit('only some triggers', row('Move', 'move_to_column', 'turn_end'), [
+    { click: card('trigger-header') }, { wait: 300 }, { moveOn: 'edit-automation-trigger-enter' }, { wait: 500 }, { click: 'edit-automation-trigger-exit' },
+  ]),
+  edit('changes the type', row('Script', 'run_script', 'enter', { script: 'npm ci' }), [
+    { click: 'edit-automation-type' }, { wait: 200 }, { key: 'ArrowDown' }, { key: 'Escape' }, { wait: 200 }, { click: 'edit-automation-type' }, { wait: 200 }, { click: 'text:Move to column' }, { wait: 200 }, done,
+    { click: 'edit-automation-type' }, { wait: 200 }, { click: 'edit-automation-type-option@1' }, { wait: 200 }, done, { moveOn: 'css:[aria-label="About Type"]' }, { wait: 500 },
+  ]),
+  edit('the types of To Do', row('Script', 'notify', 'enter'), [{ click: 'edit-automation-type' }, { wait: 200 }], { column: todo }),
+  edit('a type its column cannot run', row('Move', 'move_to_column', 'turn_end'), [
+    { click: 'edit-automation-type' }, { wait: 200 }, { click: 'text:Run script' }, { wait: 200 }, { click: card('trigger-header') }, { wait: 300 }, { moveOn: 'edit-automation-trigger-turn_end' }, { wait: 500 }, done,
+  ], { column: quiet }),
+  edit('an agent that tells no turn end', row('Notify', 'notify', 'turn_end'), [{ click: card('trigger-header') }, { wait: 300 }, { moveOn: 'edit-automation-trigger-turn_end' }, { wait: 500 }], { reportsTurnEnd: false }),
+  edit('the delivery', row('Summarize', 'send_message', 'turn_end', { message: 'Summarize {{title}}\nand {{nothing}}', mode: 'deferred' }), [
+    { moveOn: 'auto-command-mode-immediate' }, { wait: 500 }, { click: 'auto-command-mode-immediate' }, { click: card('trigger-header') }, { wait: 300 }, { click: 'edit-automation-trigger-enter' }, { click: card('action-header') }, { wait: 300 },
+    { click: 'auto-command-mode-immediate' }, done, { focus: 'automation-config-message' }, { type: 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten' },
+  ]),
+  edit('the column of a move', row('Move', 'move_to_column', 'turn_end', { message: '' }), [
+    { focus: 'automation-config-targetColumn' }, { key: 'ArrowDown' }, { wait: 200 }, { key: 'ArrowDown' }, { key: 'Enter' }, { wait: 200 }, { key: 'ArrowDown' }, { wait: 200 }, { key: 'Tab' }, { wait: 200 }, done,
+    { click: 'automation-config-targetColumn' }, { wait: 200 }, { click: 'text:Next column' }, { wait: 200 }, done,
+  ]),
+  edit('a column that is gone', row('Move', 'move_to_column', 'turn_end', { targetColumn: 'Gone' }), [{ click: 'automation-config-targetColumn' }, { wait: 200 }]),
+  edit('a legacy one', row('Agent', 'spawn_agent', 'enter', { agent: 'claude', promptTemplate: '{{title}}' }), [{ click: 'edit-automation-type' }, { wait: 200 }]),
+];
+
+const condition = { click: card('condition-header') };
+const conditions: Walk[] = [
+  edit('its first condition', row('Ping', 'notify', 'enter'), [condition, { wait: 300 }, { click: 'edit-automation-add-condition' }, { wait: 200 }, { key: 'Escape' }, { wait: 200 }, ...add('labels'), { key: 'Escape' }, { type: 'bug' }, { key: 'Enter' }, done]),
+  edit('all kinds', row('Ping', 'notify', 'turn_end'), [
+    condition, { wait: 300 }, { click: 'edit-automation-add-condition' }, { wait: 200 }, { click: 'edit-automation-add-condition-priority' }, { wait: 50 }, { key: 'Escape' }, { click: 'edit-automation-add-condition' }, { wait: 200 },
+    { click: 'edit-automation-add-condition-reply' }, { wait: 50 }, { click: 'edit-automation-add-condition' }, { wait: 200 }, { press: 'page' }, { wait: 200 }, { click: line('reply-remove') }, ...add('prompt'), { type: '*signed off*' },
+    ...add('evaluation'), { type: 'Clean' }, done, { moveOn: line('prompt') }, { wait: 500 }, { moveOn: line('prompt-remove') }, { wait: 500 }, { moveOn: 'edit-automation-condition-info' }, { wait: 500 },
+  ]),
+  edit('nothing is left to add', row('Ping', 'notify', 'enter', {}, { condition: '' }), [condition, { wait: 300 }, ...add('priority'), { key: 'Escape' }, ...add('labels'), { key: 'Escape' }, ...add('priority'), { key: 'Escape' }, ...add('labels'), { key: 'Escape' }, done]),
+  edit('without', row('Not UI bugs', 'notify', 'enter', {}, { filter: { priorities: none, labels: { with: ['bug'], without: [] } } }), [
+    condition, { wait: 300 }, { click: line('labels-mode-without') }, done, { click: line('labels-without-mode-with') }, ...add('labels'), { type: 'ui' }, { key: 'Enter' }, { key: 'Escape' }, { moveOn: line('labels-mode-without') }, { wait: 500 },
+    { click: line('labels-mode-without') }, done, { click: line('labels-remove') }, done, { click: line('labels-without-mode-with') }, done,
+  ]),
+  edit('priorities', row('Urgent', 'notify', 'enter', {}, { filter: { priorities: { with: [3], without: [] }, labels: none } }), [
+    condition, { wait: 300 }, { click: 'edit-automation-condition-priority' }, { wait: 200 }, { click: 'text:Urgent' }, { wait: 200 }, done, { focus: 'edit-automation-condition-priority' }, { type: 'zz' }, { key: 'Enter' },
+    { focus: 'edit-automation-name' }, { focus: 'edit-automation-condition-priority' }, { type: 'low' }, { key: 'Enter' }, { key: 'Backspace' }, done,
+  ]),
+  edit('an evaluation with no agent', row('Ping', 'notify', 'turn_end', {}, { condition: 'Clean', final_line: 'Ready for *' }), [condition, { wait: 300 }, { click: 'edit-automation-open-settings' }, done], { automationAgentReady: false }),
+  edit('a reply away from a turn end', row('Verdict', 'notify', 'turn_end', {}, { final_line: 'Verdict: Ready' }), [
+    { click: card('trigger-header') }, { click: 'edit-automation-trigger-enter' }, condition, { wait: 300 }, { click: 'edit-automation-add-condition' }, { wait: 200 }, { press: 'page' }, done,
+    { click: card('trigger-header') }, { click: 'edit-automation-trigger-turn_end' }, condition, { wait: 300 }, done,
+  ]),
+  edit('variables of the conditions', row('Both', 'notify', 'turn_end', {}, { condition: 'Clean', final_line: '*green*' }), [
+    condition, { wait: 300 }, { click: 'edit-automation-final-line-variable-trigger' }, { wait: 200 }, variable('edit-automation-final-line'), { wait: 200 },
+    { click: 'edit-automation-condition-variable-trigger' }, { wait: 200 }, variable('edit-automation-condition', 2), { wait: 200 }, done,
+  ]),
+  edit('an agent that tells no prompts', row('Both', 'notify', 'turn_end', {}, { final_line: 'ok', text_match_source: 'user' }), [condition, { wait: 300 }, { click: line('prompt-remove') }, { click: 'edit-automation-add-condition' }, { wait: 200 }], { reportsUserMessages: false }),
+];
+
+const first = (name: string, props: object, steps: Step[] = []): Walk => small('firstMessage', name, { message: null, filter: null, condition: null, automationAgentReady: true, ...props }, steps, { state: backlog });
+const messages: Walk[] = [
+  first('the default one', {}, [
+    { click: 'first-message-done' }, { click: 'first-message-card-trigger-header' }, { click: 'first-message-card-condition-switch' }, { wait: 300 }, { click: 'edit-automation-add-condition' }, { wait: 200 },
+    { click: 'edit-automation-add-condition-labels' }, { wait: 50 }, { type: 'ui' }, { key: 'Enter' }, { key: 'Escape' }, { click: line('labels-mode-without') }, { key: 'Mod+s' },
+  ]),
+  first('reworded', { message: 'Go {{title}}', filter: guarded.filter, condition: 'Clean' }, [
+    { click: 'first-message-message-variable-trigger' }, { wait: 200 }, { press: 'page' }, { wait: 200 }, { click: 'first-message-done' }, { click: 'first-message-reset' }, { click: 'first-message-card-condition-switch' }, { wait: 300 }, { click: 'first-message-done' },
+    { key: 'Escape' }, { wait: 300 },
+  ]),
+];
+
+const firstRow = { enabled: true, message: null, filter: null, condition: null, dirty: false };
+const pane = (name: string, drafts: object[], steps: Step[] = [], more: object = {}, rest: Partial<Walk> = {}): Walk =>
+  small('automations', name, { column: executing, drafts, ...more }, steps, { state: backlog, width: 560, ...rest });
+const at = (index: number) => `column-automation-row@${index}`;
+const four = [row('One', 'notify', 'enter', { title: 'Ready' }), row('Two', 'run_script', 'enter', { script: 'npm ci' }), row('Three', 'webhook', 'enter', { url: 'https://example.com' }), row('Out', 'notify', 'exit'), row('Bye', 'notify', 'exit')];
+const pick = (index: number, ...to: [number, number][]): Step[] => [{ down: index ? at(index) : 'column-automation-row' }, { moveTo: [0, 5] }, ...to.map((moveTo) => ({ moveTo }))];
+const many = Array.from({ length: 9 }, (_, index) => row(`Row ${index}`, 'notify', 'enter'));
+const panes: Walk[] = [
+  pane('empty', [], [{ click: 'column-automation-add' }, { click: 'column-automation-add@2' }]),
+  pane('rows', [
+    row('A name that is far too long for the row it stands in and so is cut', 'send_message', 'enter', { message: 'Hello\nthere', mode: 'deferred' }, guarded), row('Script', 'run_script', 'enter', { script: 'npm ci' }, { enabled: false }),
+    row('Old', 'spawn_agent', 'enter', { agent: 'claude' }), row('Move', 'move_to_column', 'turn_end', { targetColumn: 'Testing', message: 'Go' }, { final_line: '*green*', max_runs: 1 }), row('Empty', 'webhook', 'exit'),
+  ], [
+    { moveOn: 'column-automation-row-sentence' }, { wait: 500 }, { moveOn: 'column-automation-condition-mark' }, { wait: 500 }, { moveOn: 'column-automation-edit' }, { wait: 500 }, { click: 'column-automation-row' }, { click: 'column-automation-edit@1' },
+    { click: 'column-automation-delete@2' }, { click: 'column-automation-enabled@1' }, { click: 'column-automation-enabled@1' }, { click: at(3) },
+  ], { dirty: ['script', 'move'] }),
+  pane('the first message', [row('One', 'notify', 'enter')], [
+    { click: 'column-first-message-row' }, { click: 'column-first-message-enabled' }, { click: 'column-first-message-edit' }, { moveOn: 'column-first-message-builtin' }, { wait: 500 },
+  ], { firstMessage: { ...firstRow, dirty: true } }),
+  pane('a reworded first message', [], [{ moveOn: 'column-first-message-reset' }, { wait: 500 }, { click: 'column-first-message-reset' }, { moveOn: 'column-first-message-sentence' }, { wait: 500 }], {
+    firstMessage: { ...firstRow, enabled: false, message: 'Go {{title}}\nnow', filter: guarded.filter, condition: 'Clean' },
+  }),
+  pane('read only', four, [{ click: 'column-automation-row' }, { click: 'column-automation-enabled' }, { click: 'column-first-message-row' }], { readOnly: true, firstMessage: firstRow }),
+  pane('To Do', [row('Say', 'send_message', 'enter', { message: 'Hi' }), row('Notify', 'notify', 'enter'), row('Turn', 'notify', 'turn_end')], [{ moveOn: 'column-automation-enabled' }, { wait: 500 }, { click: 'column-automation-enabled' }], { column: todo }),
+  pane('no agent', [row('Say', 'send_message', 'enter', { message: 'Hi' })], [], { column: quiet }),
+  pane('an agent that tells little', [row('Turn', 'notify', 'turn_end', {}, { final_line: 'ok', text_match_source: 'user' })], [{ moveOn: 'column-automation-enabled' }, { wait: 500 }], { reportsTurnEnd: true, reportsUserMessages: false }),
+  pane('drags down', four, [...pick(0, [0, 40], [0, 70]), { up: true }, { wait: 300 }]),
+  pane('drags up', four, [...pick(2, [0, -40], [30, -120], [0, -300]), { up: true }, { wait: 300 }], { firstMessage: firstRow }),
+  pane('stops in its group', four, [...pick(1, [0, 60], [0, 400]), { up: true }, { wait: 300 }]),
+  pane('gives a drag up', four, [...pick(0, [0, 70]), { key: 'Escape' }, { up: true }, { wait: 300 }]),
+  pane('a lone row', [four[0], four[3]], [...pick(0, [0, 30]), { up: true }]),
+  pane('drags by the keyboard', four, [{ focus: 'column-automation-add' }, { key: 'Tab' }, { focus: 'column-automation-row' }, { key: ' ' }, { wait: 50 }, { key: 'ArrowDown' }, { wait: 300 }, { key: ' ' }, { wait: 300 }]),
+  pane('drags in a short list', many, [...pick(1, [0, 60], [0, 100]), { wait: 2000 }, { up: true }, { wait: 300 }], { height: 300 }, { moves: true }),
+];
+
+const picker = (name: string, props: object, steps: Step[]): Walk =>
+  small('addAutomation', name, { column: executing, trigger: 'enter', otherColumns: [], ...props }, [{ click: 'anchor' }, { wait: 200 }, ...steps], { state: backlog, width: 560 });
+const others = [
+  { column: lane('Planning', 1), drafts: [row('Say', 'send_message', 'enter', { message: 'Hi there', mode: 'deferred' }, guarded), row('Out', 'run_script', 'exit', { script: 'npm ci' })] }, { column: lane('Testing', 3), drafts: [row('Move', 'move_to_column', 'turn_end')] },
+];
+const pickers: Walk[] = [
+  picker('searches', { otherColumns: others }, [{ type: 'mo' }, { type: ' PLAN ' }, { type: 'nothing' }, { key: 'Escape' }]),
+  picker('picks a type', { trigger: 'turn_end' }, [{ click: 'column-automation-picker-type' }, { click: 'column-automation-picker-type@4' }, { press: 'page' }]),
+  picker('picks a copy', { otherColumns: others }, [{ click: 'column-automation-picker-copy' }, { click: 'anchor' }]),
+  picker('types it cannot run', { column: todo, otherColumns: others }, [{ click: 'column-automation-picker-type' }, { click: 'column-automation-picker-type@3' }]),
+];
+
+export const walks: Walk[] = [...parts, ...dialogs, ...conditions, ...messages, ...panes, ...pickers, ...shown, ...search, ...menus, ...activity, ...drags];

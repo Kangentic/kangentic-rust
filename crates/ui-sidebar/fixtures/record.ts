@@ -2,7 +2,8 @@
 import '../../ui-hooks/fixtures/record/hooks';
 import '../../../scripts/port-record-page';
 import automationDrafts from './record/automation-drafts';
+import conditions from './record/conditions';
 import markup from './record/markup';
 import sidebarDrop from './record/sidebar-drop';
 
-export default { ...automationDrafts, ...markup, ...sidebarDrop };
+export default { ...automationDrafts, ...conditions, ...markup, ...sidebarDrop };

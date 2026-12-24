@@ -11,12 +11,16 @@ use serde_json::Value;
 
 use crate::drawn::drawn;
 use crate::load;
-use crate::shared::FakeApp;
 use crate::shared::draws::{Draw, Help, fill};
+use crate::shared::{self, FakeApp};
 
-struct Around;
+struct Around {
+    app: FakeApp,
+}
 
-impl Outside for Around {}
+impl Outside for Around {
+    shared::board_manager_outside!();
+}
 
 #[derive(Clone)]
 struct Given {
@@ -33,7 +37,11 @@ impl PartialEq for Given {
 
 #[component]
 fn Shows(given: Given) -> Element {
-    use_outside_provider(|| Rc::new(Around));
+    use_outside_provider(|| {
+        Rc::new(Around {
+            app: given.app.clone(),
+        })
+    });
     given.app.provide();
     provide_drag_help(Rc::new(Help));
     let tell = use_callback(|_| {});

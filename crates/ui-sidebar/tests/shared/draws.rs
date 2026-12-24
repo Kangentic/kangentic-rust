@@ -4,7 +4,10 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_content::automations::describe::{AutomationRowMark, AutomationRowMarkKind};
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{AutomationTaskFilter, AutomationTrigger, Number, Swimlane};
+use kangentic_ui_common::column_picker::ColumnPickerChoice;
+use kangentic_ui_common::page::use_element_ref;
+use kangentic_ui_common::swimlane_icons::ColumnIcon;
 use kangentic_ui_common::tab_focus::tab_focus;
 use kangentic_ui_helpers_board::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
@@ -12,7 +15,15 @@ use kangentic_ui_helpers_board::dnd_accessibility::{
 };
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
 use kangentic_ui_kit::icon::{BOT, ZAP};
+use kangentic_ui_sidebar::board_manager::add_automation_picker::{AddAutomationPicker, ColumnDrafts};
+use kangentic_ui_sidebar::board_manager::automation_drafts::{AutomationDraft, move_row, set_enabled};
 use kangentic_ui_sidebar::board_manager::automation_icons::{AutomationIcon, AutomationMarks};
+use kangentic_ui_sidebar::board_manager::automations_pane::{
+    AutomationMove, AutomationsPane, FirstMessageRowState,
+};
+use kangentic_ui_sidebar::board_manager::edit_automation_dialog::{
+    EditAutomationDialog, FirstMessageDialog, FirstMessageEdit,
+};
 use kangentic_ui_sidebar::board_manager::form_layout::{
     DisabledSectionNotice, GroupHeading, SECTION_FULL_SPAN, SECTION_GRID_CLASS, SectionCard, SettingField,
 };
@@ -36,6 +47,11 @@ pub fn given<T: DeserializeOwned + Default>(props: &Value, name: &str) -> T {
         Some(value) => serde_json::from_value(value.clone()).unwrap(),
         None => T::default(),
     }
+}
+
+/// One the walk has to give.
+fn needed<T: DeserializeOwned>(props: &Value, name: &str) -> T {
+    serde_json::from_value(props[name].clone()).unwrap()
 }
 
 fn rows<Row: DeserializeOwned>(state: &Value, name: &str) -> Shared<Vec<Shared<Row>>> {
@@ -68,6 +84,15 @@ pub fn fill(app: &FakeApp, state: &Value) {
         }
         if has("activity") {
             sessions.session_activity = Shared::new(given(state, "activity"));
+        }
+    });
+    stores.configs.set(|configs| {
+        if has("backlog") {
+            let mut config = serde_json::to_value(&*configs.config).unwrap();
+            for (name, value) in state["backlog"].as_object().unwrap() {
+                config["backlog"][name] = value.clone();
+            }
+            configs.config = Shared::new(serde_json::from_value(config).unwrap());
         }
     });
     stores.hosts.set(|ssh| {
@@ -240,10 +265,160 @@ fn ProfileName(tell: Tell, props: Rc<Value>) -> Element {
     }
 }
 
+fn choice(column: &Value) -> ColumnPickerChoice {
+    ColumnPickerChoice {
+        value: given(column, "value"),
+        name: given(column, "name"),
+        color: given(column, "color"),
+        icon: ColumnIcon {
+            icon: given(column, "icon"),
+            role: given(column, "role"),
+        },
+    }
+}
+
+#[component]
+fn EditAutomation(tell: Tell, props: Rc<Value>) -> Element {
+    let columns: Vec<Value> = given(&props, "columns");
+    rsx! {
+        EditAutomationDialog {
+            draft: needed::<AutomationDraft>(&props, "draft"),
+            column: needed::<Swimlane>(&props, "column"),
+            reports_turn_end: given::<Option<bool>>(&props, "reportsTurnEnd"),
+            reports_user_messages: given::<Option<bool>>(&props, "reportsUserMessages"),
+            columns: columns.iter().map(choice).collect::<Vec<_>>(),
+            automation_agent_ready: given::<bool>(&props, "automationAgentReady"),
+            onopenautomationsettings: move |()| tell.call(("settings", Value::Null)),
+            is_new: given::<bool>(&props, "isNew"),
+            taken_names: given::<Vec<String>>(&props, "takenNames"),
+            ondone: move |draft: AutomationDraft| tell.call(("done", json!(draft))),
+            oncancel: move |()| tell.call(("cancel", Value::Null)),
+        }
+    }
+}
+
+#[component]
+fn FirstMessage(tell: Tell, props: Rc<Value>) -> Element {
+    rsx! {
+        FirstMessageDialog {
+            message: given::<Option<String>>(&props, "message"),
+            filter: given::<Option<AutomationTaskFilter>>(&props, "filter"),
+            condition: given::<Option<String>>(&props, "condition"),
+            automation_agent_ready: given::<bool>(&props, "automationAgentReady"),
+            onopenautomationsettings: move |()| tell.call(("settings", Value::Null)),
+            ondone: move |edit: FirstMessageEdit| {
+                let FirstMessageEdit { message, filter, condition } = edit;
+                tell.call(("done", json!({ "message": message, "filter": filter, "condition": condition })));
+            },
+            oncancel: move |()| tell.call(("cancel", Value::Null)),
+        }
+    }
+}
+
+#[component]
+fn Automations(tell: Tell, props: Rc<Value>) -> Element {
+    let mut drafts = use_signal(|| given::<Vec<AutomationDraft>>(&props, "drafts"));
+    let first: Option<Value> = given(&props, "firstMessage");
+    let mut is_first_on = use_signal(|| first.as_ref().is_some_and(|first| given(first, "enabled")));
+    let first_message = first.map(|first| FirstMessageRowState {
+        enabled: is_first_on(),
+        message: given(&first, "message"),
+        filter: given(&first, "filter"),
+        condition: given(&first, "condition"),
+        dirty: given(&first, "dirty"),
+        onedit: EventHandler::new(move |()| tell.call(("editFirst", Value::Null))),
+        ontoggle: EventHandler::new(move |is_on| {
+            tell.call(("toggleFirst", json!(is_on)));
+            is_first_on.set(is_on);
+        }),
+        onreset: EventHandler::new(move |()| tell.call(("resetFirst", Value::Null))),
+    });
+    let height = given::<Option<f64>>(&props, "height")
+        .map(|height| format!(";height:{height}px"))
+        .unwrap_or_default();
+    rsx! {
+        div { style: "display:flex;flex-direction:column{height}",
+            AutomationsPane {
+                column: needed::<Swimlane>(&props, "column"),
+                reports_turn_end: given::<Option<bool>>(&props, "reportsTurnEnd"),
+                reports_user_messages: given::<Option<bool>>(&props, "reportsUserMessages"),
+                drafts: drafts(),
+                read_only: given::<bool>(&props, "readOnly"),
+                dirty_ids: given::<Vec<String>>(&props, "dirty"),
+                onadd: move |(trigger, button): (AutomationTrigger, kangentic_ui_common::page::ElementRef)| {
+                    let button = button.get().and_then(|button| button.get_attribute("data-testid"));
+                    tell.call(("add", json!([trigger, button])));
+                },
+                onedit: move |draft: AutomationDraft| tell.call(("edit", json!(draft.id))),
+                ondelete: move |draft: AutomationDraft| tell.call(("delete", json!(draft.id))),
+                ontoggle: move |(draft, is_on): (AutomationDraft, bool)| {
+                    tell.call(("toggle", json!([draft.id, is_on])));
+                    let next = set_enabled(&drafts.peek(), &draft.id, is_on);
+                    drafts.set(next);
+                },
+                onreorder: move |moved: AutomationMove| {
+                    tell.call(("reorder", json!([moved.id, moved.trigger, moved.index])));
+                    let next = move_row(&drafts.peek(), &moved.id, moved.trigger, moved.index);
+                    drafts.set(next);
+                },
+                first_message,
+            }
+        }
+    }
+}
+
+#[component]
+fn AddAutomation(tell: Tell, props: Rc<Value>) -> Element {
+    let anchor = use_element_ref();
+    let mut open = use_signal(|| false);
+    let others: Vec<Value> = given(&props, "otherColumns");
+    let others = others.iter().map(|other| ColumnDrafts {
+        column: needed(other, "column"),
+        drafts: needed(other, "drafts"),
+    });
+    let kept = anchor.clone();
+    rsx! {
+        button {
+            onmounted: move |event| kept.keep(&event),
+            r#type: "button",
+            "data-testid": "anchor",
+            onclick: move |_| open.toggle(),
+            style: "width:100%",
+            "Add"
+        }
+        if open() {
+            AddAutomationPicker {
+                anchor,
+                column: needed::<Swimlane>(&props, "column"),
+                trigger: needed::<AutomationTrigger>(&props, "trigger"),
+                other_columns: others.collect::<Vec<_>>(),
+                onpicktype: move |automation_type| tell.call(("type", json!(automation_type))),
+                onpickcopy: move |draft: AutomationDraft| tell.call(("copy", json!(draft.id))),
+                onclose: move |()| {
+                    tell.call(("close", Value::Null));
+                    open.set(false);
+                },
+            }
+        }
+    }
+}
+
 /// Every walk's component. Its page has given it all it asks for.
 #[component]
 pub fn Draw(name: String, props: Rc<Value>, tell: Tell) -> Element {
     match name.as_str() {
+        "addAutomation" => rsx! {
+            AddAutomation { props, tell }
+        },
+        "automations" => rsx! {
+            Automations { props, tell }
+        },
+        "editAutomation" => rsx! {
+            EditAutomation { props, tell }
+        },
+        "firstMessage" => rsx! {
+            FirstMessage { props, tell }
+        },
         "layout" => rsx! {
             Layout {}
         },

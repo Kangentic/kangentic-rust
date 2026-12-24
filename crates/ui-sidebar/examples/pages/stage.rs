@@ -8,7 +8,6 @@ use dioxus::prelude::*;
 use js_sys::{Object, Promise, Reflect};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation};
-use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::outside::{
     DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, Outside, SuggestionMenuOptions,
     SuggestionMenuState, use_outside_provider,
@@ -19,9 +18,7 @@ use kangentic_ui_helpers_board::open::{TimedToastInput, ToastVariant as ShownVar
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::icon_registry::IconCatalogSource;
 use kangentic_ui_hooks::window::HooksWindow;
-use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::provide_drag_help;
-use kangentic_ui_kit::icon::INFO;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::Screens;
@@ -280,23 +277,7 @@ impl Outside for Around {
         toasts.add_toast(NewToast::timed(variant, toast.title, message));
     }
 
-    fn info_tip(&self, label: &str, text: &str) -> Element {
-        let name = format!("About {label}");
-        rsx! {
-            Tooltip {
-                label: text,
-                draw: move |tip: Vec<Attribute>| rsx! {
-                    button {
-                        r#type: "button",
-                        "aria-label": name.clone(),
-                        class: "flex flex-shrink-0 rounded text-fg-faint hover:text-fg-tertiary focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-help",
-                        ..tip,
-                        Icon { icon: INFO, size: 13.0 }
-                    }
-                },
-            }
-        }
-    }
+    shared::board_manager_outside!();
 }
 
 #[component]

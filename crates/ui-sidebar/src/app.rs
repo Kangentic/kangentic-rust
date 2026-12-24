@@ -74,6 +74,17 @@ pub struct SelectField {
     pub options: Element,
 }
 
+/// A switch of the settings.
+pub struct ToggleSwitchField {
+    pub checked: bool,
+    pub onchange: EventHandler<bool>,
+    pub disabled: bool,
+    pub aria_label: String,
+    pub test_id: String,
+    /// Its tip while it is disabled.
+    pub disabled_reason: Option<String>,
+}
+
 /// The components that crates which are not here yet own. `open` in `Cargo.toml` names each original.
 pub trait Elsewhere {
     /// `<CommandTerminalIcon>`
@@ -81,4 +92,7 @@ pub trait Elsewhere {
 
     /// `<Select>`
     fn select(&self, field: SelectField) -> Element;
+
+    /// `<ToggleSwitch>`
+    fn toggle_switch(&self, field: ToggleSwitchField) -> Element;
 }

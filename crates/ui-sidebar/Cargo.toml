@@ -8,6 +8,11 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx",
+    "src/renderer/components/dialogs/board-manager/AutomationTypePicker.tsx",
+    "src/renderer/components/dialogs/board-manager/AutomationsPane.tsx",
+    "src/renderer/components/dialogs/board-manager/ConditionList.tsx",
+    "src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx",
     "src/renderer/components/dialogs/board-manager/PatternLinesField.tsx",
     "src/renderer/components/dialogs/board-manager/ProfileBar.tsx",
     "src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx",
@@ -38,6 +43,7 @@ sources = [
 open = [
     { name = "CommandTerminalIcon", from = "src/renderer/components/command-bar/CommandTerminalIcon.tsx" },
     { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
+    { name = "ToggleSwitch", from = "src/renderer/components/settings/shared.tsx" },
 ]
 
 [lints]
@@ -64,7 +70,7 @@ serde_json.workspace = true
 tracing.workspace = true
 uuid = { workspace = true, features = ["js"] }
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "Node", "Window"] }
+web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "DomRect", "KeyboardEvent", "Node", "Window"] }
 
 [dev-dependencies]
 # What an example page needs to run by itself.

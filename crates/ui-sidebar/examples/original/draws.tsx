@@ -4,12 +4,17 @@
  */
 import { useRef, useState, type ReactNode } from 'react';
 import { Bot, Zap } from 'lucide-react';
+import { AddAutomationPicker } from '../../../../src/renderer/components/dialogs/board-manager/AddAutomationPicker';
+import { moveRow, replaceRow, setEnabled, type AutomationDraft } from '../../../../src/renderer/components/dialogs/board-manager/automation-drafts';
+import { AutomationsPane } from '../../../../src/renderer/components/dialogs/board-manager/AutomationsPane';
+import { EditAutomationDialog, FirstMessageDialog, type AutomationTemplatePickerProps } from '../../../../src/renderer/components/dialogs/board-manager/EditAutomationDialog';
 import { AutomationIcon, AutomationMarks } from '../../../../src/renderer/components/dialogs/board-manager/automation-icons';
 import { DisabledSectionNotice, GroupHeading, SECTION_FULL_SPAN, SECTION_GRID_CLASS, SectionCard, SettingField } from '../../../../src/renderer/components/dialogs/board-manager/form-layout';
 import { PatternLinesField } from '../../../../src/renderer/components/dialogs/board-manager/PatternLinesField';
 import { ProfileBar } from '../../../../src/renderer/components/dialogs/board-manager/ProfileBar';
 import { ProfileNameDialog } from '../../../../src/renderer/components/dialogs/board-manager/ProfileNameDialog';
 import { TextMatchPatternsTip } from '../../../../src/renderer/components/dialogs/board-manager/TextMatchPatternsTip';
+import { TemplateVariablePicker } from '../../../../src/renderer/components/TemplateVariablePicker';
 import { ProjectSidebar } from '../../../../src/renderer/components/sidebar/ProjectSidebar';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
@@ -27,6 +32,7 @@ export function fill(state: State) {
   if (has('paused')) useProjectStore.getState().applyPausedTasks(state.paused as never);
   if (has('sessions')) useSessionStore.setState({ sessions: state.sessions as never });
   if (has('activity')) useSessionStore.setState({ sessionActivity: state.activity as never });
+  if (has('backlog')) useConfigStore.setState(({ config }) => ({ config: { ...config, backlog: { ...config.backlog, ...state.backlog as object } } }));
   if (has('hosts')) useSshStore.setState({ hosts: state.hosts as never });
 }
 
@@ -107,7 +113,91 @@ function ProfileName({ props, tell }: { props: Props; tell: Tell }) {
   );
 }
 
+/** As the board manager has it, which does not export its own. */
+function VariablePicker({ onInsert, exclude, disabled, testId }: AutomationTemplatePickerProps) {
+  return <TemplateVariablePicker context="automation" onInsert={onInsert} exclude={exclude} disabled={disabled} testId={testId} />;
+}
+
+function EditAutomation({ props, tell }: { props: Props; tell: Tell }) {
+  return (
+    <EditAutomationDialog
+      {...props as { draft: never; column: never; columns: never; isNew: boolean; takenNames: string[]; automationAgentReady: boolean }}
+      onOpenAutomationSettings={() => tell('settings')()}
+      templatePicker={VariablePicker}
+      onDone={tell('done')}
+      onCancel={() => tell('cancel')()}
+    />
+  );
+}
+
+function FirstMessage({ props, tell }: { props: Props; tell: Tell }) {
+  return (
+    <FirstMessageDialog
+      {...props as { message: null; filter: null; condition: null; automationAgentReady: boolean }}
+      onOpenAutomationSettings={() => tell('settings')()}
+      templatePicker={VariablePicker}
+      onDone={tell('done')}
+      onCancel={() => tell('cancel')()}
+    />
+  );
+}
+
+function Automations({ props, tell }: { props: Props; tell: Tell }) {
+  const [drafts, setDrafts] = useState(props.drafts as AutomationDraft[]);
+  const first = props.firstMessage as { enabled: boolean } | undefined;
+  const [isFirstOn, setFirstOn] = useState(first?.enabled ?? false);
+  const dirty = (props.dirty ?? []) as string[];
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: props.height as number | undefined }}>
+      <AutomationsPane
+        column={props.column as never}
+        reportsTurnEnd={props.reportsTurnEnd as boolean | undefined}
+        reportsUserMessages={props.reportsUserMessages as boolean | undefined}
+        drafts={drafts}
+        readOnly={props.readOnly === true}
+        isDirty={({ id }) => dirty.includes(id)}
+        onAdd={(trigger, anchor) => tell('add')([trigger, anchor.dataset.testid])}
+        onEdit={({ id }) => tell('edit')(id)}
+        onDelete={({ id }) => tell('delete')(id)}
+        onToggle={(draft, enabled) => { tell('toggle')([draft.id, enabled]); setDrafts(setEnabled(drafts, draft.id, enabled)); }}
+        onReorder={(id, trigger, index) => { tell('reorder')([id, trigger, index]); setDrafts(moveRow(drafts, id, trigger, index)); }}
+        firstMessage={first && {
+          ...first as unknown as { message: null; filter: null; condition: null; dirty: boolean },
+          enabled: isFirstOn,
+          onEdit: () => tell('editFirst')(),
+          onToggle: (enabled) => { tell('toggleFirst')(enabled); setFirstOn(enabled); },
+          onReset: () => tell('resetFirst')(),
+        }}
+      />
+    </div>
+  );
+}
+
+function AddAutomation({ props, tell }: { props: Props; tell: Tell }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <button type="button" data-testid="anchor" onClick={(event) => setAnchor(anchor ? null : event.currentTarget)} style={{ width: '100%' }}>Add</button>
+      {anchor && (
+        <AddAutomationPicker
+          anchor={anchor}
+          column={props.column as never}
+          trigger={props.trigger as 'enter'}
+          otherColumns={props.otherColumns as never}
+          onPickType={tell('type')}
+          onPickCopy={({ id }) => tell('copy')(id)}
+          onClose={() => { tell('close')(); setAnchor(null); }}
+        />
+      )}
+    </>
+  );
+}
+
 export const DRAWS: Record<string, (given: { props: Props; tell: Tell }) => ReactNode> = {
+  addAutomation: AddAutomation,
+  automations: Automations,
+  editAutomation: EditAutomation,
+  firstMessage: FirstMessage,
   layout: Layout,
   marks: ({ props }) => <div className="flex gap-2"><AutomationMarks marks={props.marks as never} /></div>,
   patterns: Patterns,

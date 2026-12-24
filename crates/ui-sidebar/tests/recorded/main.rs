@@ -6,6 +6,7 @@
 )]
 
 mod automation_drafts;
+mod conditions;
 #[path = "../../../ui-dialogs/tests/drawn/mod.rs"]
 mod drawn;
 mod markup;
