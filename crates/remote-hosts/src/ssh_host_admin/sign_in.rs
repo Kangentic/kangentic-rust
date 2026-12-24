@@ -1,11 +1,11 @@
 //! How this app signs in to a host: set the first time, changed with a way back, and taken off again.
 
-use std::time::Duration;
-
 use super::{
     Disk, HostError, KEYS_ASIDE_SUFFIX, Result, SshHost, SshHostAdmin, SshSignIn, host_key_directory,
     is_not_a_directory, is_not_found, key_path_of, remove_key_command, ssh_args_for, trim, words_or,
 };
+
+use crate::disk::remove_tree_patiently;
 
 const SIGN_IN_PROOF_TIMEOUT_MS: u64 = 30_000;
 const TAKE_KEY_OFF_TIMEOUT_MS: u64 = 30_000;
@@ -117,20 +117,6 @@ impl SshHostAdmin {
         self.deps.setup.on_disk("rm", path, remove).await
     }
 
-    /// `fs.rm(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })`
-    async fn remove_tree_patiently(&self, path: &str) -> Result<()> {
-        const HELD: [&str; 5] = ["EBUSY", "EMFILE", "ENFILE", "ENOTEMPTY", "EPERM"];
-        for retry in 1..=3 {
-            match self.remove_tree(path).await {
-                Err(error) if error.code().is_some_and(|code| HELD.contains(&code)) => {
-                    tokio::time::sleep(Duration::from_millis(200 * retry)).await;
-                }
-                removed => return removed,
-            }
-        }
-        self.remove_tree(path).await
-    }
-
     /// The new sign-in is proven, so the old key goes. A failure leaves files, and is logged.
     pub(super) async fn commit_sign_in_change(&self, change: &SignInChange) {
         let platform = self.deps.setup.platform;
@@ -158,7 +144,7 @@ impl SshHostAdmin {
             .rows
             .set_key(&host.id, host.key_path.as_deref(), host.key_created)?;
         // Kept bug: when a step below fails, the row names keys that are still aside. The next change settles it.
-        self.remove_tree_patiently(&change.key_directory).await?;
+        remove_tree_patiently(&self.deps.setup.disk, &change.key_directory).await?;
         if change.had_keys {
             (self.deps.rename_folder)(&change.aside, &change.key_directory).await?;
         }
@@ -218,8 +204,7 @@ impl SshHostAdmin {
 
     async fn try_take_key_off(&self, destination: &str, key_path: &str) -> Result<()> {
         let setup = &self.deps.setup;
-        let read = |disk: &dyn Disk, path: &str| disk.read_text(path);
-        let public_key = setup.on_disk("open", &format!("{key_path}.pub"), read).await?;
+        let public_key = setup.read_text(&format!("{key_path}.pub")).await?;
         let mut args = ssh_args_for(destination, Some(key_path))?;
         args.push(remove_key_command(trim(&public_key))?);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();

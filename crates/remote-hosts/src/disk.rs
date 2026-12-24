@@ -2,8 +2,13 @@
 
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::sync::Arc;
+use std::time::Duration;
 
-use kangentic_agent_common::files::{Files, SystemFiles};
+use kangentic_agent_common::files::{EntryKind, Files, SystemFiles};
+
+use crate::blocking;
+use crate::error::{HostError, Result};
 
 #[cfg(test)]
 mod memory;
@@ -22,6 +27,34 @@ pub trait Disk: Files {
     fn open_to_read(&self, path: &str) -> io::Result<Box<dyn DiskFile>>;
     /// `fs.open(path, 'r+')`. With `create` a file that is not there is made.
     fn open_to_write(&self, path: &str, create: bool) -> io::Result<Box<dyn WritableFile>>;
+}
+
+/// Why `fs.readFile(path)` failed, in Node's words. Node opens a folder too, so there it is the read that fails.
+pub(crate) fn read_error(disk: &dyn Disk, error: &io::Error, path: &str) -> HostError {
+    match disk.stat(path) {
+        Ok(stat) if stat.kind == EntryKind::Directory => {
+            HostError::open_file(&io::ErrorKind::IsADirectory.into(), "read")
+        }
+        _ => HostError::file(error, "open", path),
+    }
+}
+
+/// `fs.rm(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })`
+pub(crate) async fn remove_tree_patiently(disk: &Arc<dyn Disk>, path: &str) -> Result<()> {
+    const HELD: [&str; 5] = ["EBUSY", "EMFILE", "ENFILE", "ENOTEMPTY", "EPERM"];
+    let mut retry = 0;
+    loop {
+        let (now, asked) = (disk.clone(), path.to_owned());
+        let removed = blocking(move || now.remove_tree(&asked)).await;
+        let Err(error) = removed.map_err(|error| HostError::file(&error, "rm", path)) else {
+            return Ok(());
+        };
+        retry += 1;
+        if retry > 3 || !error.code().is_some_and(|code| HELD.contains(&code)) {
+            return Err(error);
+        }
+        tokio::time::sleep(Duration::from_millis(200 * retry)).await;
+    }
 }
 
 /// A file open for writes at any place in it, which closes when it is dropped.
@@ -109,3 +142,23 @@ fn with_mode(options: &mut OpenOptions, mode: u32) {
 
 #[cfg(not(unix))]
 const fn with_mode(_options: &mut OpenOptions, _mode: u32) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Node waits 200, 400 and 600 ms, and gives up at the fourth refusal.
+    #[tokio::test(start_paused = true)]
+    async fn a_folder_that_is_held_gets_three_more_tries() {
+        for (held, waited, is_gone) in [(0, 0, true), (3, 1200, true), (4, 1200, false)] {
+            let memory = Arc::new(MemoryDisk::default());
+            memory.create_directories("/a/b").unwrap();
+            memory.hold("/a", held);
+            let (disk, began) = (memory.clone() as Arc<dyn Disk>, tokio::time::Instant::now());
+            let removed = remove_tree_patiently(&disk, "/a").await;
+            assert_eq!(removed.is_ok(), is_gone);
+            assert_eq!(memory.exists("/a/b"), !is_gone);
+            assert_eq!(began.elapsed(), Duration::from_millis(waited));
+        }
+    }
+}

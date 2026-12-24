@@ -19,7 +19,6 @@ use kangentic_remote_link::protocol::messages::{
     HelperMethod, HelperSnapshot, HostCommandRequest, HostCommandResult, HostProgramInfo, RemoteSessionRoute,
     RetireIfIdleResult,
 };
-use kangentic_shared_domain::js::first_units;
 use kangentic_shared_domain::release::compare_versions;
 use serde::Deserialize;
 use tokio::sync::oneshot;
@@ -27,7 +26,7 @@ use tokio::sync::oneshot;
 use crate::error::{HostError, Result};
 use crate::report::{ReportSource, Reporter};
 use crate::timers::Timers;
-use crate::{Clock, Log, lock, start};
+use crate::{Clock, Log, lock, short_id, start};
 
 mod swap;
 #[cfg(test)]
@@ -244,6 +243,16 @@ impl HostState {
         let begins = matches!(progress.phase, HostPhase::Idle | HostPhase::Watching);
         if begins {
             progress.phase = HostPhase::Swapping;
+        }
+        begins
+    }
+
+    /// Whether the wait for its agents may begin, and then it has.
+    fn begin_watch(&self) -> bool {
+        let mut progress = lock(&self.progress);
+        let begins = progress.phase == HostPhase::Idle;
+        if begins {
+            progress.phase = HostPhase::Watching;
         }
         begins
     }
@@ -530,11 +539,13 @@ impl Updater {
             let (Some(updater), Some(host)) = (updater.upgrade(), waiting.upgrade()) else {
                 return;
             };
-            if host.phase() != HostPhase::Watching || updater.is_disposed() {
+            let is_over = updater.is_disposed() || !updater.is_current(&id, &host);
+            if host.phase() != HostPhase::Watching || is_over {
                 return;
             }
             match updater.can_swap(&id) {
-                Ok(true) => drop(tokio::spawn(updater.swap(id))),
+                // The starts are held before this returns.
+                Ok(true) => start(&updater.swap(id, host).boxed().shared()),
                 Ok(false) => {}
                 Err(error) => updater.report_check(&id, &error),
             }
@@ -629,10 +640,14 @@ impl Updater {
         };
         self.log(&format!("{runs}: {when}"));
         if live_sessions == 0 && self.deps.sessions.held_sessions(host_id).is_empty() {
-            self.clone().swap(host_id.to_owned()).await;
+            let host = self.host_or_new(&mut lock(&self.state), host_id);
+            self.clone().swap(host_id.to_owned(), host).await;
             return Ok(());
         }
-        self.set_phase(&host, HostPhase::Watching);
+        if !host.begin_watch() {
+            return Ok(());
+        }
+        self.sync_session_listener();
         self.recheck(host_id)
     }
 
@@ -668,24 +683,41 @@ impl Updater {
         suspended: &mut SuspendedSet,
         started_at: u64,
     ) {
-        let is_connected = self.link_of(host_id).is_connected;
-        if self.is_disposed() || (!is_connected && !self.is_current(host_id, owner)) {
-            suspended.give_up_terminals();
-            self.log(&format!(
-                "the agents of host {} stay paused: the host was removed or the app is quitting",
-                short_id(host_id)
-            ));
-            return;
+        let next = {
+            // Held until what waits is noted: a link that comes back, a removal and a quit each look for it
+            // after they took this lock.
+            let state = lock(&self.state);
+            let is_connected = state.links.get(host_id).is_some_and(|link| link.is_connected);
+            let current = state.hosts.get(host_id);
+            let is_current = current.is_some_and(|current| Arc::ptr_eq(current, owner));
+            if state.is_disposed || (!is_connected && !is_current) {
+                AfterStop::GiveUp
+            } else if is_connected {
+                lock(&owner.progress).pending_resume = None;
+                AfterStop::Resume
+            } else {
+                lock(&owner.progress).pending_resume = Some(suspended.clone());
+                AfterStop::Wait
+            }
+        };
+        match next {
+            AfterStop::GiveUp => {
+                suspended.give_up_terminals();
+                self.log(&format!(
+                    "the agents of host {} stay paused: the host was removed or the app is quitting",
+                    short_id(host_id)
+                ));
+                return;
+            }
+            AfterStop::Wait => {
+                self.log(&format!(
+                    "the agents of host {} resume once its link is back",
+                    short_id(host_id)
+                ));
+                return;
+            }
+            AfterStop::Resume => {}
         }
-        if !is_connected {
-            lock(&owner.progress).pending_resume = Some(suspended.clone());
-            self.log(&format!(
-                "the agents of host {} resume once its link is back",
-                short_id(host_id)
-            ));
-            return;
-        }
-        lock(&owner.progress).pending_resume = None;
         if !suspended.tasks.is_empty()
             && let Err(error) = self.deps.sessions.resume_tasks(suspended.tasks.clone()).await
         {
@@ -704,8 +736,12 @@ impl Updater {
     }
 }
 
-fn short_id(host_id: &str) -> String {
-    first_units(host_id, 8).to_string()
+/// What becomes of the agents an update stopped.
+enum AfterStop {
+    Resume,
+    /// Until the link is back.
+    Wait,
+    GiveUp,
 }
 
 /// The host's version, when it is older than the app's.

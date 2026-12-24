@@ -18,6 +18,8 @@ struct Entries {
     modes: BTreeMap<String, u32>,
     /// The calls that fail, each with the path it fails on.
     refused: BTreeSet<(&'static str, String)>,
+    /// The folders another program holds, each with how many more removals that stops.
+    held: BTreeMap<String, u32>,
 }
 
 impl Entries {
@@ -109,6 +111,11 @@ impl MemoryDisk {
         lock(&self.entries).refused.insert((call, key(path)));
     }
 
+    /// The next removals of the folder fail as they do while another program uses it.
+    pub fn hold(&self, path: &str, removals: u32) {
+        lock(&self.entries).held.insert(key(path), removals);
+    }
+
     /// The mode the path was made with, if one was given.
     pub fn mode_of(&self, path: &str) -> Option<u32> {
         lock(&self.entries).modes.get(&key(path)).copied()
@@ -139,12 +146,12 @@ impl Files for MemoryDisk {
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        let missing = || io::Error::from(io::ErrorKind::NotFound);
-        lock(&self.entries)
-            .files
-            .get(&key(path))
-            .cloned()
-            .ok_or_else(missing)
+        let (entries, path) = (lock(&self.entries), key(path));
+        let contents = entries.files.get(&path).cloned();
+        contents.ok_or_else(|| match entries.kind(&path) {
+            Ok(_) => io::ErrorKind::IsADirectory.into(),
+            Err(missing) => missing,
+        })
     }
 
     fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>> {
@@ -218,6 +225,10 @@ impl Files for MemoryDisk {
         };
         let mut entries = lock(&self.entries);
         entries.check("rm", &path)?;
+        if let Some(removals) = entries.held.get_mut(&path).filter(|removals| **removals > 0) {
+            *removals -= 1;
+            return Err(io::ErrorKind::ResourceBusy.into());
+        }
         entries.files.retain(|entry, _| !inside(entry));
         entries.directories.retain(|entry| !inside(entry));
         Ok(())

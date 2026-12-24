@@ -32,7 +32,7 @@ use crate::ssh_client::assert_safe_destination;
 use crate::ssh_config_hosts::read_ssh_config_hosts;
 use crate::ssh_setup::keys::{KEYS_ASIDE_SUFFIX, host_key_directory, remove_key_command};
 use crate::ssh_setup::{HostKeyProbe, SshSetup, words_or};
-use crate::{Log, blocking, lock, share};
+use crate::{Log, blocking, lock, share, short_id};
 
 mod folders;
 mod sign_in;
@@ -152,11 +152,6 @@ fn assert_host_name(name: &str) -> Result<()> {
     Err(HostError::refusal(format!(
         "Give the host a name of 1 to {MAX_HOST_NAME_LENGTH} characters."
     )))
-}
-
-/// The start of a host's id, for the log.
-pub(crate) fn short_id(host_id: &str) -> String {
-    host_id.chars().take(8).collect()
 }
 
 fn shown_key(probe: HostKeyProbe, previous_fingerprint: Option<Option<String>>) -> SshHostKeyProbe {
@@ -398,7 +393,10 @@ impl SshHostAdmin {
             ));
         }
         {
-            lock(&self.adding).insert(address.clone());
+            let was_free = lock(&self.adding).insert(address.clone());
+            if address_changed && !was_free {
+                return Err(being_added(destination));
+            }
             let _changed = self.free_later(address);
             if address_changed {
                 setup.trust_host_key(destination, fingerprint).await?;

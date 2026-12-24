@@ -3,12 +3,13 @@
 
 use std::io;
 
+use kangentic_app_config::disk::errno_name;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::host_installer::{
     HostInstallError, HostInstallErrorCode, HostInstallStep, InstallHostError,
 };
 use kangentic_remote_link::link::host_unreachable::{HOST_UNREACHABLE_ERROR_NAME, HostUnreachableError};
-use kangentic_remote_link::node_error::{file_error, two_file_error};
+use kangentic_remote_link::node_error::{file_error, text_of};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 
@@ -97,16 +98,31 @@ impl HostError {
     /// A failed look at this computer's disk, in Node's words.
     #[must_use]
     pub fn file(error: &io::Error, call: &str, path: &str) -> Self {
-        Self::of_call(call, file_error(error, call, Some(path)))
+        Self::of_call(error, call, &format!("{call} '{path}'"))
+    }
+
+    /// A failed call on a file that is open already, for which Node names no path. A folder that is read as a
+    /// file fails here too, because Node can open it.
+    #[must_use]
+    pub fn open_file(error: &io::Error, call: &str) -> Self {
+        Self::of_call(error, call, call)
     }
 
     /// A failed `rename`, in Node's words.
     #[must_use]
     pub fn rename(error: &io::Error, from: &str, to: &str) -> Self {
-        Self::of_call("rename", two_file_error(error, "rename", from, to))
+        Self::of_call(error, "rename", &format!("rename '{from}' -> '{to}'"))
     }
 
-    fn of_call(call: &str, error: RemoteError) -> Self {
+    fn of_call(error: &io::Error, call: &str, what: &str) -> Self {
+        // Windows has more numbers than Rust has kinds, and a refused call is EPERM to Node there.
+        let error = if cfg!(windows) && error.raw_os_error().is_some() {
+            let code = errno_name(error);
+            let words = text_of(code).unwrap_or("unknown error");
+            RemoteError::new(format!("{code}: {words}, {what}")).with_code(code)
+        } else {
+            file_error(error, what, None)
+        };
         Self {
             syscall: Some(call.to_owned()),
             ..error.into()
@@ -168,6 +184,40 @@ impl From<InstallHostError> for HostError {
                     .into()
             },
             InstallHostError::Other(error) => error.into(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What Node 24 says for the same refusals.
+    #[test]
+    fn a_refusal_of_the_system_has_nodes_code() {
+        let cases = if cfg!(windows) {
+            [
+                (5, "EPERM: operation not permitted"),
+                (32, "EBUSY: resource busy or locked"),
+                (59, "UNKNOWN: unknown error"),
+            ]
+        } else {
+            [
+                (1, "EPERM: operation not permitted"),
+                (13, "EACCES: permission denied"),
+                (16, "EBUSY: resource busy or locked"),
+            ]
+        };
+        for (number, words) in cases {
+            let refused = io::Error::from_raw_os_error(number);
+            let error = HostError::file(&refused, "open", "a");
+            assert_eq!(error.message(), format!("{words}, open 'a'"));
+            assert_eq!(error.code(), words.split(':').next());
+            let error = HostError::rename(&refused, "a", "b");
+            assert_eq!(error.message(), format!("{words}, rename 'a' -> 'b'"));
+            assert_eq!(error.syscall.as_deref(), Some("rename"));
+            let error = HostError::open_file(&refused, "write");
+            assert_eq!(error.message(), format!("{words}, write"));
         }
     }
 }

@@ -14,6 +14,7 @@ use futures_util::FutureExt;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::agent::cli_target::{SshCliPlace, local_path_to_host, root_path_to_host};
 use kangentic_agent_common::agent::wsl_hook_transport::{WslHookPaths, wsl_hook_paths};
+use kangentic_agent_common::shared::paths::to_forward_slash;
 use kangentic_agent_common::{Platform, SharedAnswer};
 use kangentic_agent_launch::launch::is_plain_relative_path;
 use kangentic_pty_lifecycle::remote_sessions::RemoteLauncher;
@@ -22,16 +23,17 @@ use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, HostFileSearch, HostFileWrite, HostWriteResult, RemoveFilesResult,
     WatchedFile,
 };
-use kangentic_shared_domain::js::{first_units, length, trim};
-use kangentic_shared_types::{Number, RemoteResumeSeed, RemoteTranscriptFile};
+use kangentic_shared_domain::js::{length, trim};
+use kangentic_shared_types::{RemoteResumeSeed, RemoteTranscriptFile};
 use tokio::sync::watch;
 
 use crate::disk::Disk;
 use crate::error::{HostError, Result};
+use crate::host_transfer::command;
 use crate::remote_host_service::{RemoteHostService, WatchFilesAnswer};
 use crate::report::{ReportSource, Reporter};
 use crate::timers::Timers;
-use crate::{Clock, Log, begin, blocking, lock, share, start};
+use crate::{Clock, Log, begin, blocking, lock, share, short_id, start};
 
 mod exports;
 mod hooks;
@@ -249,6 +251,8 @@ struct Entry {
     timers: Timers,
     /// Everything of the session is off the host.
     released: Once,
+    /// Held while an export is put in its place. The state is locked after it, never before.
+    promoting: Mutex<()>,
     state: Mutex<EntryState>,
 }
 
@@ -263,7 +267,6 @@ struct EntryState {
     last_failure: Option<String>,
     stored_records: IndexSet<String>,
     claim_queue: IndexSet<String>,
-    is_claiming: bool,
     // The tails.
     tails: Tails,
     next_tail_key: u64,
@@ -291,13 +294,9 @@ impl Entry {
     }
 
     /// The start of the id, for the log.
-    fn short_id(&self) -> String {
-        short(self.session_id())
+    fn short_id(&self) -> &str {
+        short_id(self.session_id())
     }
-}
-
-fn short(session_id: &str) -> String {
-    first_units(session_id, 8).to_owned()
 }
 
 #[derive(Default)]
@@ -635,6 +634,7 @@ impl Relay {
             launcher_path: pushed.launcher_path,
             timers: Timers::default(),
             released: Once::default(),
+            promoting: Mutex::default(),
             state: Mutex::new(EntryState {
                 closed: false,
                 release_done: None,
@@ -644,7 +644,6 @@ impl Relay {
                 last_failure: None,
                 stored_records: IndexSet::new(),
                 claim_queue: IndexSet::new(),
-                is_claiming: false,
                 tails: pushed.tails,
                 next_tail_key: pushed.next_tail_key,
                 tail_update: None,
@@ -689,7 +688,7 @@ impl Relay {
         let (host_id, session_id) = (&registration.host_id, &registration.session_id);
         let folder = &registration.local_session_directory;
         let to_host = |path: &str| local_path_to_host(path, &registration.place.roots, platform);
-        pushed.hooks_directory = to_posix(&wsl_hook_paths(&to_host(folder), platform).directory);
+        pushed.hooks_directory = to_forward_slash(&wsl_hook_paths(&to_host(folder), platform).directory);
 
         let mut files = Vec::new();
         for name in ["settings.json", "mcp.json"] {
@@ -706,9 +705,12 @@ impl Relay {
                 .chain(relative.split('/'))
                 .collect();
             let path = platform.join(&parts);
-            files.extend(self.file_to_send(&path, to_posix(&to_host(&path)), 0o600).await?);
+            files.extend(
+                self.file_to_send(&path, to_forward_slash(&to_host(&path)), 0o600)
+                    .await?,
+            );
         }
-        let script = to_posix(&to_host(&local_hooks.script));
+        let script = to_forward_slash(&to_host(&local_hooks.script));
         files.extend(self.file_to_send(&local_hooks.script, script, 0o755).await?);
         pushed.paths.extend(files.iter().map(|file| file.path.clone()));
         let folders = HOOK_FOLDERS.map(|name| format!("{}/{name}", pushed.hooks_directory));
@@ -727,7 +729,7 @@ impl Relay {
                 pushed.launcher_path = Some(launcher.file_path.clone());
             }
         }
-        let status_file = to_posix(&to_host(&registration.status_output_path));
+        let status_file = to_forward_slash(&to_host(&registration.status_output_path));
         let watched = self
             .deps
             .files
@@ -787,11 +789,12 @@ impl Relay {
                 pushed.tails.clear();
                 self.log(&format!(
                     "could not tail the transcript for {}: {}",
-                    short(session_id),
+                    short_id(session_id),
                     error.message()
                 ));
-                // The host may tail after all, when only its answer was lost.
-                tokio::spawn(self.deps.files.unwatch_files(host_id, session_id));
+                // The host may tail after all, when only its answer was lost. It is asked now, before a later
+                // watch of the session.
+                tokio::spawn(begin(self.deps.files.unwatch_files(host_id, session_id)));
             }
         }
     }
@@ -849,7 +852,7 @@ impl Relay {
             self.report(&error, "resume_seed");
             self.log(&format!(
                 "could not bring the earlier conversation over for {}, so it starts empty: {}",
-                short(&registration.session_id),
+                short_id(&registration.session_id),
                 error.message()
             ));
         }
@@ -917,7 +920,7 @@ impl Relay {
         if let Err(error) = removed.await {
             self.log(&format!(
                 "could not remove the session files from the host for {}: {}",
-                short(session_id),
+                short_id(session_id),
                 error.message()
             ));
         }
@@ -926,13 +929,9 @@ impl Relay {
 
 fn host_command(file: String, args: Vec<String>, cwd: Option<String>) -> HostCommandRequest {
     HostCommandRequest {
-        file,
         args,
         cwd,
-        env: None,
-        stdin: None,
-        stdin_close_after_reply_id: None,
-        timeout_ms: Number::new(SNAPSHOT_TIMEOUT_MS),
+        ..command(&file, &[], SNAPSHOT_TIMEOUT_MS)
     }
 }
 
@@ -953,10 +952,6 @@ fn failure_of(result: &HostCommandResult, what: &str) -> String {
         }
         line => line.to_owned(),
     }
-}
-
-fn to_posix(host_path: &str) -> String {
-    host_path.replace('\\', "/")
 }
 
 #[cfg(test)]

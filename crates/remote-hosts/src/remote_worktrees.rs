@@ -17,7 +17,7 @@ use kangentic_shared_domain::git::{stored_worktree_choice, task_uses_worktree};
 use kangentic_shared_domain::js::{first_units, trim};
 use kangentic_shared_types::{Task, WorktreeSkipReason};
 
-use crate::disk::Disk;
+use crate::disk::{Disk, remove_tree_patiently};
 use crate::error::{HostError, Result};
 use crate::host_paths::RemoteProjectLookup;
 use crate::host_transfer::{CommandAccessOf, HostCommandAccess, StopCheck, command};
@@ -165,9 +165,10 @@ enum OwnerState {
     NotOurs(NotOurs),
 }
 
-/// The words of a script that failed.
+/// The words of a script that failed. An empty `KG:error:` line is no failure in the original.
 fn failure_text(answer: &ScriptAnswer) -> Option<String> {
     Some(match answer.failure.as_ref()? {
+        ScriptFailure::Said(error) if error.is_empty() => return None,
         ScriptFailure::NotRun(error) | ScriptFailure::Said(error) => error.clone(),
         ScriptFailure::TimedOut => "Git on the host took too long to answer.".to_owned(),
         ScriptFailure::Exited { stderr, .. } if !stderr.is_empty() => stderr.clone(),
@@ -446,7 +447,11 @@ impl HostWorktrees {
             ));
             RemoteWorktreeRemoval::NotOurs
         } else if error.is_some() || !says(&answer.lines, "removed") {
-            let why = error.unwrap_or_else(|| "the host did not confirm it".to_owned());
+            // An empty `KG:error:` line gives an empty reason, as in the original.
+            let why = error.unwrap_or_else(|| match answer.failure {
+                Some(_) => String::new(),
+                None => "the host did not confirm it".to_owned(),
+            });
             (self.log)(&format!(
                 "[WORKTREE] could not remove {host_path} on the host: {why}"
             ));
@@ -454,9 +459,8 @@ impl HostWorktrees {
         } else {
             RemoteWorktreeRemoval::Removed
         };
-        let (disk, path) = (self.disk.clone(), worktree_path.to_owned());
         // An empty folder that is left here does no harm.
-        let _ = blocking(move || disk.remove_tree(&path)).await;
+        let _ = remove_tree_patiently(&self.disk, worktree_path).await;
         removal
     }
 }

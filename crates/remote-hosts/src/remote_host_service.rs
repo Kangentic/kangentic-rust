@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::future::ready;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use indexmap::{IndexMap, IndexSet};
@@ -35,6 +35,7 @@ use kangentic_shared_types::{Number, SpawnRemote, SshHost};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use tokio::sync::oneshot;
 
 use crate::error::{HostError, Result};
 use crate::host_transfer::command;
@@ -214,6 +215,9 @@ impl Default for EndSessions {
 struct Service {
     deps: RemoteHostServiceDeps,
     state: Mutex<State>,
+    /// Held while the links are asked to add or remove a host, so that a disconnect during a connect asks last.
+    /// The state is locked after it, never before.
+    sending: Mutex<()>,
 }
 
 #[derive(Clone)]
@@ -222,8 +226,11 @@ pub struct RemoteHostService(Arc<Service>);
 impl RemoteHostService {
     #[must_use]
     pub fn new(deps: RemoteHostServiceDeps) -> Self {
-        let state = Mutex::default();
-        Self(Arc::new(Service { deps, state }))
+        Self(Arc::new(Service {
+            deps,
+            state: Mutex::default(),
+            sending: Mutex::default(),
+        }))
     }
 
     pub fn note_link_state(&self, host_id: &str, state: RemoteLinkState) {
@@ -301,21 +308,21 @@ impl RemoteHostService {
     /// Installs the program where it is missing and starts the link. It goes on when nobody waits for it, and
     /// one that is under way is shared. After a disconnect in the middle of one, the next waits its turn.
     pub fn connect(&self, host_id: &str) -> SharedAnswer<Result<()>> {
-        {
-            let mut held = lock(&self.0.state);
-            if let Some(answer) = self.connect_under_way(&mut held, host_id) {
-                return answer;
-            }
-        }
-        // Not under the lock, because it starts at once and takes the lock itself.
-        let installing = begin(self.clone().install(host_id.to_owned()));
-        let mut held = lock(&self.0.state);
+        self.connect_from(lock(&self.0.state), host_id)
+    }
+
+    fn connect_from(&self, mut held: MutexGuard<'_, State>, host_id: &str) -> Connecting {
         if let Some(answer) = self.connect_under_way(&mut held, host_id) {
             return answer;
         }
+        let (begun, installing) = oneshot::channel::<Later<Result<()>>>();
         let (service, id) = (self.clone(), host_id.to_owned());
         let connecting = share(async move {
-            let outcome = installing.await;
+            let outcome = match installing.await {
+                Ok(installing) => installing.await,
+                // Only a panic below keeps the install from being sent.
+                Err(_) => Err(HostError::new("The connect did not begin.")),
+            };
             let mut held = lock(&service.0.state);
             held.connecting.remove(&id);
             let was_dropped = held.dropped_while_connecting.remove(&id);
@@ -331,6 +338,9 @@ impl RemoteHostService {
             outcome
         });
         held.connecting.insert(host_id.to_owned(), connecting.clone());
+        // The connect is known before its install begins, which starts at once and takes the lock itself.
+        drop(held);
+        let _ = begun.send(Box::pin(begin(self.clone().install(host_id.to_owned()))));
         connecting
     }
 
@@ -346,8 +356,12 @@ impl RemoteHostService {
         let reconnect = share(async move {
             // Its failure is told to the one who asked for it.
             let _ = running.await;
-            lock(&service.0.state).queued_reconnects.remove(&id);
-            service.connect(&id).await
+            let connecting = {
+                let mut held = lock(&service.0.state);
+                held.queued_reconnects.remove(&id);
+                service.connect_from(held, &id)
+            };
+            connecting.await
         });
         held.queued_reconnects
             .insert(host_id.to_owned(), reconnect.clone());
@@ -395,7 +409,14 @@ impl RemoteHostService {
             connection,
             sessions,
         };
-        (deps.send)(request).await?;
+        let added = {
+            let _in_order = lock(&self.0.sending);
+            if self.was_dropped(&host_id) {
+                return Ok(());
+            }
+            begin((deps.send)(request))
+        };
+        added.await?;
         let mut held = lock(&self.0.state);
         if !held.dropped_while_connecting.contains(&host_id) {
             held.connected.insert(host_id);
@@ -427,6 +448,7 @@ impl RemoteHostService {
 
     /// The host counts as gone before this returns. The answer comes once its link is.
     pub fn disconnect(&self, host_id: &str) -> Later<Result<()>> {
+        let _in_order = lock(&self.0.sending);
         {
             let mut held = lock(&self.0.state);
             if held.connecting.contains_key(host_id) {

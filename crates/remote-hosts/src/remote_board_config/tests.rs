@@ -1,4 +1,5 @@
 use super::*;
+use kangentic_app_config::config::{HostTeamProblem, log_has_details_reason, team_not_applied_warning};
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -18,11 +19,11 @@ fn names_the_team_file_on_the_host() {
 fn says_what_the_original_says() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "team-messages") {
         case.assert_returns(&[
-            HOST_TEAM_UNREACHABLE_REASON.english().to_string(),
-            HOST_TEAM_TOO_LARGE_REASON.english().to_string(),
-            HOST_TEAM_PENDING_REASON.english().to_string(),
-            HOST_TEAM_WRITE_FAILED_REASON.english().to_string(),
-            LOG_HAS_DETAILS_REASON.english().to_string(),
+            HostTeamProblem::Unreachable.reason().english(),
+            HostTeamProblem::TooLarge.reason().english(),
+            HostTeamProblem::Pending.reason().english(),
+            HostTeamProblem::WriteFailed.reason().english(),
+            log_has_details_reason().english(),
             team_not_applied_warning("Why.").english(),
         ]);
     }

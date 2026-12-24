@@ -42,8 +42,12 @@ fn is_held_by_another_installation(detail: Option<&str>) -> bool {
 /// Told the id of a host whose status changed.
 pub type StatusListener = Arc<dyn Fn(&str) + Send + Sync>;
 
+/// By the host's id.
+type Statuses = HashMap<String, HostConnectionStatus>;
+
 struct Book {
-    statuses: Mutex<HashMap<String, HostConnectionStatus>>,
+    /// The timers are set and canceled while this is held.
+    statuses: Mutex<Statuses>,
     /// One for each host whose outage is not old enough yet.
     outages: Timers,
     /// One for each held host that said hello.
@@ -75,73 +79,98 @@ impl HostStatusBook {
     }
 
     pub fn set(&self, host_id: &str, state: SshHostConnectionState, detail: Option<&str>) {
-        self.0.connected_holds.cancel(host_id);
-        {
-            let mut statuses = lock(&self.0.statuses);
-            let previous = statuses.get(host_id);
-            let same_state = previous.filter(|previous| previous.state == state);
-            if same_state.is_some_and(|previous| previous.detail.as_deref() == detail) {
-                return;
-            }
-            let since = same_state.map_or_else(|| self.now(), |previous| previous.since.clone());
-            let status = HostConnectionStatus {
-                state,
-                detail: detail.map(str::to_owned),
-                since,
-            };
-            statuses.insert(host_id.to_owned(), status);
+        self.change(host_id, |statuses| self.apply(statuses, host_id, state, detail));
+    }
+
+    /// Looks and writes under one lock, the timers included, and then tells of a change.
+    fn change(&self, host_id: &str, decide: impl FnOnce(&mut Statuses) -> bool) {
+        let has_changed = decide(&mut lock(&self.0.statuses));
+        if has_changed {
+            (self.0.on_change)(host_id);
         }
+    }
+
+    /// Whether the status is another one now.
+    fn apply(
+        &self,
+        statuses: &mut Statuses,
+        host_id: &str,
+        state: SshHostConnectionState,
+        detail: Option<&str>,
+    ) -> bool {
+        self.0.connected_holds.cancel(host_id);
+        let previous = statuses.get(host_id);
+        let same_state = previous.filter(|previous| previous.state == state);
+        if same_state.is_some_and(|previous| previous.detail.as_deref() == detail) {
+            return false;
+        }
+        let since = same_state.map_or_else(|| self.now(), |previous| previous.since.clone());
+        let status = HostConnectionStatus {
+            state,
+            detail: detail.map(str::to_owned),
+            since,
+        };
+        statuses.insert(host_id.to_owned(), status);
         self.update_outage_timer(host_id, state);
-        (self.0.on_change)(host_id);
+        true
     }
 
     /// What the link says of itself. Set [`HostStatusBook::set`] aside for what the user asked for.
     pub fn note_link(&self, host_id: &str, state: SshHostConnectionState, detail: Option<&str>) {
+        self.change(host_id, |statuses| {
+            self.apply_link(statuses, host_id, state, detail)
+        });
+    }
+
+    fn apply_link(
+        &self,
+        statuses: &mut Statuses,
+        host_id: &str,
+        state: SshHostConnectionState,
+        detail: Option<&str>,
+    ) -> bool {
         if is_held_by_another_installation(detail) {
-            self.set(
-                host_id,
-                SshHostConnectionState::Unreachable,
-                text_of_link_detail(detail),
-            );
-            return;
+            let unreachable = SshHostConnectionState::Unreachable;
+            return self.apply(statuses, host_id, unreachable, text_of_link_detail(detail));
         }
-        let unreachable = self
-            .get(host_id)
+        let unreachable = statuses
+            .get_mut(host_id)
             .filter(|previous| previous.state == SshHostConnectionState::Unreachable);
         let Some(previous) = unreachable else {
-            self.set(host_id, state, detail);
-            return;
+            return self.apply(statuses, host_id, state, detail);
         };
         match state {
             SshHostConnectionState::Connected
                 if is_held_by_another_installation(previous.detail.as_deref()) =>
             {
                 self.arm_connected_hold(host_id);
+                false
             }
             // The link dials on. The host stays unreachable, with each new reason, until it connects.
             SshHostConnectionState::Connecting | SshHostConnectionState::Reconnecting => {
                 self.0.connected_holds.cancel(host_id);
-                if detail.is_some() && detail != previous.detail.as_deref() {
-                    let detail = detail.map(str::to_owned);
-                    let status = HostConnectionStatus { detail, ..previous };
-                    lock(&self.0.statuses).insert(host_id.to_owned(), status);
-                    (self.0.on_change)(host_id);
+                let has_changed = detail.is_some() && detail != previous.detail.as_deref();
+                if has_changed {
+                    previous.detail = detail.map(str::to_owned);
                 }
+                has_changed
             }
-            _ => self.set(host_id, state, detail),
+            _ => self.apply(statuses, host_id, state, detail),
         }
     }
 
     pub fn remove(&self, host_id: &str) {
+        let mut statuses = lock(&self.0.statuses);
         self.0.outages.cancel(host_id);
         self.0.connected_holds.cancel(host_id);
-        lock(&self.0.statuses).remove(host_id);
+        statuses.remove(host_id);
     }
 
     pub fn dispose(&self) {
+        let mut statuses = lock(&self.0.statuses);
         self.0.outages.cancel_all();
         self.0.connected_holds.cancel_all();
-        lock(&self.0.statuses).clear();
+        statuses.clear();
     }
 
     fn now(&self) -> String {
@@ -154,14 +183,12 @@ impl HostStatusBook {
         if self.0.connected_holds.is_armed(host_id) {
             return;
         }
-        let work = self.later(host_id, |book, host_id| {
-            let is_still_held = book.get(host_id).is_some_and(|current| {
+        let work = self.later(host_id, |book, statuses, host_id| {
+            let is_still_held = statuses.get(host_id).is_some_and(|current| {
                 current.state == SshHostConnectionState::Unreachable
                     && is_held_by_another_installation(current.detail.as_deref())
             });
-            if is_still_held {
-                book.set(host_id, SshHostConnectionState::Connected, None);
-            }
+            is_still_held && book.apply(statuses, host_id, SshHostConnectionState::Connected, None)
         });
         self.0.connected_holds.arm(host_id, REFUSAL_AFTER_HELLO, work);
     }
@@ -174,23 +201,34 @@ impl HostStatusBook {
         if self.0.outages.is_armed(host_id) {
             return;
         }
-        let work = self.later(host_id, |book, host_id| {
-            let waiting = book.get(host_id).filter(|current| is_waiting(current.state));
-            if let Some(current) = waiting {
-                let detail = current.detail.as_deref().unwrap_or(HOST_CONNECTION_NOT_UP);
-                book.set(host_id, SshHostConnectionState::Unreachable, Some(detail));
-            }
+        let work = self.later(host_id, |book, statuses, host_id| {
+            let current = statuses.get(host_id);
+            let Some(current) = current.filter(|current| is_waiting(current.state)).cloned() else {
+                return false;
+            };
+            let detail = current.detail.as_deref().unwrap_or(HOST_CONNECTION_NOT_UP);
+            book.apply(
+                statuses,
+                host_id,
+                SshHostConnectionState::Unreachable,
+                Some(detail),
+            )
         });
         self.0.outages.arm(host_id, self.0.unreachable_after, work);
     }
 
     /// Work for a timer, which does not keep the book alive.
-    fn later(&self, host_id: &str, work: fn(&Self, &str)) -> impl FnOnce() + Send + 'static {
+    fn later(
+        &self,
+        host_id: &str,
+        work: fn(&Self, &mut Statuses, &str) -> bool,
+    ) -> impl FnOnce() + Send + 'static {
         let book: Weak<Book> = Arc::downgrade(&self.0);
         let host_id = host_id.to_owned();
         move || {
             if let Some(book) = book.upgrade() {
-                work(&Self(book), &host_id);
+                let book = Self(book);
+                book.change(&host_id, |statuses| work(&book, statuses, &host_id));
             }
         }
     }

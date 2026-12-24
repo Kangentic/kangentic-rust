@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use futures_util::FutureExt;
 use kangentic_agent_common::SharedAnswer;
+use kangentic_shared_domain::js::first_units;
 
 pub mod connect_retry;
 pub mod disk;
@@ -59,6 +60,11 @@ pub type Log = Arc<dyn Fn(&str) + Send + Sync>;
 /// Lock a mutex. A panic under it is the panic's own problem: nothing here leaves half a change behind.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The start of an id, for the log: `id.slice(0, 8)`.
+pub(crate) fn short_id(id: &str) -> &str {
+    first_units(id, 8)
 }
 
 /// Starts the work, which goes on when nobody waits for it. Everyone who asks gets the one answer.

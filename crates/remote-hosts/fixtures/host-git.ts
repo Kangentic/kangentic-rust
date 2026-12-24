@@ -44,7 +44,7 @@ const FIRST = 96 * 1024;
 const PULL = 144 * 1024;
 const OID = '0123456789abcdef0123456789abcdef01234567';
 const noAnswer: Reply[] = [
-  { throws: 'the link is down' }, { error: 'spawn sh ENOENT' }, { error: '', timedOut: true }, said('KG:error:no-home\n', { code: 3 }), said('KG:size:0', { code: 1, stderr: ' sh: not found \n' }), said('', { code: 127 }), said('', { code: null }), said('some banner\n'), said(''),
+  { throws: 'the link is down' }, { error: 'spawn sh ENOENT' }, { error: '', timedOut: true }, said('KG:error:no-home\n', { code: 3 }), said('KG:error:\n', { code: 3 }), said('KG:error:\n'), said('KG:size:0', { code: 1, stderr: ' sh: not found \n' }), said('', { code: 127 }), said('', { code: null }), said('some banner\n'), said(''),
 ];
 const badRuns: Reply[] = [
   said('KG:code:\nKG:size:0\n'), said('KG:code:-1\nKG:size:0\n'), said('KG:code:0\n'), said('KG:code:0\nKG:size:x\n'), said('KG:code:0\nKG:size:3\nKG:out:AAA=\n'), said('KG:code:0\nKG:size:0\n'), said('banner\n  KG:code:128 \r\nKG:err:ZmF0YWw6IP/DqQ==\r\nKG:size:0\r\nKG:id:git-1-2\r\nKG:out:\r\n'),
@@ -94,7 +94,7 @@ const worktree = (folder: string): string => `${SHELL}/.kangentic/worktrees/${fo
 const TASK: RemoteWorktreeTask = { id: 'abcdef12-0000-4000-8000-000000000000', title: 'Fix login bug', display_id: 7, worktree_path: null };
 type WorktreeCall =
   | { do: 'ensure'; task?: Partial<RemoteWorktreeTask>; enabled?: boolean; base?: string; stopAfter?: number }
-  | { do: 'owner' | 'remove'; path: string; owner: WorktreeOwner }
+  | { do: 'owner' | 'remove'; path: string; owner: WorktreeOwner; stands?: boolean }
   | { do: 'pending'; path: string; owner: WorktreeOwner | null };
 
 async function runWorktree(call: WorktreeCall, replies: Reply[]): Promise<unknown> {
@@ -103,6 +103,10 @@ async function runWorktree(call: WorktreeCall, replies: Reply[]): Promise<unknow
   const { report } = remoteHostReporter;
   remoteHostReporter.report = ((error: unknown, options: unknown) => { told.push({ report: [describeError(error), options] }); return false; }) as never;
   const worktrees = new HostWorktrees({ hostRepoPath: REPO, shellFolder: SHELL, runCommand: (request) => access.runCommand(request), log: (line) => { told.push({ log: line }); } });
+  if ('stands' in call && call.stands) {
+    fs.mkdirSync(`${call.path}/src`, { recursive: true });
+    fs.writeFileSync(`${call.path}/src/a.ts`, 'a');
+  }
   const work = async (): Promise<unknown> => {
     switch (call.do) {
       case 'ensure': {
@@ -144,7 +148,7 @@ const worktreeCalls: Array<[WorktreeCall, Reply[]]> = [
   [ensure({}, { stopAfter: 0 }), [made()]], [ensure({}, { stopAfter: 1 }), [made('7-abcdef12'), said('KG:removed\n')]], [ensure({}, { stopAfter: 1 }), [said('KG:skip:not-a-repo\n')]], [ensure({}, { stopAfter: 1 }), [made('8')]], [ensure({}, { stopAfter: 1 }), [{ throws: 'gone' }]], [ensure({}, { stopAfter: 1 }), [said('KG:created\nKG:folder:7\n', { code: 1 }), { throws: 'gone' }]],
   ...states.map((state): [WorktreeCall, Reply[]] => [{ do: 'owner', ...at() }, [said(`KG:owner:${state}\n`)]]), ...noAnswer.map((reply): [WorktreeCall, Reply[]] => [{ do: 'owner', path: worktree('7'), owner: { id: 'a', branch: null } }, [reply]]), [{ do: 'owner', ...at(`${SHELL}/src`) }, [{}]],
   [{ do: 'pending', ...at() }, [said('KG:uncommitted:3\nKG:branch:fix-login\n')]], [{ do: 'pending', path: worktree('7'), owner: null }, [said('KG:uncommitted:0\nKG:branch:\n')]], [{ do: 'pending', ...at() }, [said('KG:uncommitted:\n')]], ...noAnswer.map((reply): [WorktreeCall, Reply[]] => [{ do: 'pending', ...at() }, [reply]]), [{ do: 'pending', ...at(SHELL) }, [{}]],
-  [{ do: 'remove', ...at() }, [said('KG:removed\n')]], ...['other-task', 'other-branch', 'husk', 'x'].map((state): [WorktreeCall, Reply[]] => [{ do: 'remove', ...at() }, [said(`KG:not-ours:${state}\n`)]]), ...noAnswer.map((reply): [WorktreeCall, Reply[]] => [{ do: 'remove', path: worktree('7'), owner: { id: 'a', branch: null } }, [reply]]),
+  [{ do: 'remove', ...at() }, [said('KG:removed\n')]], [{ do: 'remove', ...at(), stands: true }, [said('KG:removed\n')]], [{ do: 'remove', ...at(), stands: true }, [said('KG:not-ours:other-task\n')]], [{ do: 'remove', ...at(), stands: true }, [{ throws: 'the link is down' }]], ...['other-task', 'other-branch', 'husk', 'x'].map((state): [WorktreeCall, Reply[]] => [{ do: 'remove', ...at() }, [said(`KG:not-ours:${state}\n`)]]), ...noAnswer.map((reply): [WorktreeCall, Reply[]] => [{ do: 'remove', path: worktree('7'), owner: { id: 'a', branch: null } }, [reply]]),
   [{ do: 'remove', ...at() }, [said('KG:not-ours:husk\n', { code: 1 })]], [{ do: 'remove', ...at(`${SHELL}/src`) }, [{}]], [{ do: 'remove', ...at(SHELL) }, [{}]],
 ];
 

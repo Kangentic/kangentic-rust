@@ -9,9 +9,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use base64::Engine;
-use base64::alphabet;
-use base64::engine::DecodePaddingMode;
-use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, STANDARD_NO_PAD};
+use base64::engine::general_purpose::STANDARD_NO_PAD;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over};
@@ -24,8 +22,9 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::blocking;
-use crate::disk::Disk;
+use crate::disk::{Disk, read_error};
 use crate::error::{HostError, Result};
+use crate::script_answer::from_base64;
 use crate::ssh_client::{assert_safe_destination, native_path_from_ssh};
 
 pub mod keys;
@@ -230,35 +229,10 @@ pub struct HostKeyProbe {
     pub known_hosts_line: String,
 }
 
-/// `Buffer.from(text, 'base64')`: either alphabet, up to the first `=`, passing over anything else.
-pub(crate) fn decode_base64(text: &str) -> Vec<u8> {
-    const FORGIVING: GeneralPurpose = GeneralPurpose::new(
-        &alphabet::STANDARD,
-        GeneralPurposeConfig::new()
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(DecodePaddingMode::Indifferent),
-    );
-    let digit = |character| match character {
-        '-' => Some('+'),
-        '_' => Some('/'),
-        '+' | '/' | 'A'..='Z' | 'a'..='z' | '0'..='9' => Some(character),
-        _ => None,
-    };
-    let mut digits: String = text
-        .chars()
-        .take_while(|character| *character != '=')
-        .filter_map(digit)
-        .collect();
-    if digits.len() % 4 == 1 {
-        digits.pop();
-    }
-    FORGIVING.decode(digits).unwrap_or_default()
-}
-
 /// A key's fingerprint, as `ssh-keygen -l` prints it.
 #[must_use]
 pub fn fingerprint_of(base64_key: &str) -> String {
-    let digest = Sha256::digest(decode_base64(base64_key));
+    let digest = Sha256::digest(from_base64(base64_key));
     format!("SHA256:{}", STANDARD_NO_PAD.encode(digest))
 }
 
@@ -309,6 +283,16 @@ impl SshSetup {
         let (disk, asked) = (self.disk.clone(), path.to_owned());
         let done = blocking(move || work(&*disk, &asked)).await;
         done.map_err(|error| HostError::file(&error, call, path))
+    }
+
+    /// `fs.readFile(path, 'utf8')`
+    pub(crate) async fn read_text(&self, path: &str) -> Result<String> {
+        let (disk, asked) = (self.disk.clone(), path.to_owned());
+        let read = blocking(move || {
+            let text = disk.read_text(&asked);
+            text.map_err(|error| read_error(&*disk, &error, &asked))
+        });
+        read.await
     }
 
     /// `fs.rm(path, { force: true })`
@@ -448,9 +432,7 @@ impl SshSetup {
             "exit",
         ];
         self.ssh(&args, &[], 30_000).await?;
-        let read = self
-            .on_disk("open", &known, |disk, path| disk.read_text(path))
-            .await;
+        let read = self.read_text(&known).await;
         let token = known_hosts_token(&target.hostname, target.port);
         let Some(entry) = pick_known_hosts_entry(&read.unwrap_or_default(), &token) else {
             let port = match target.port {
@@ -520,10 +502,7 @@ impl SshSetup {
         let make = |disk: &dyn Disk, path: &str| disk.create_private_directories(path);
         self.on_disk("mkdir", &self.platform.dirname(file), make).await?;
         // A file that cannot be read counts as empty, as in the original. The line is only added to it.
-        let read = self
-            .on_disk("open", file, |disk, path| disk.read_text(path))
-            .await;
-        let existing = read.unwrap_or_default();
+        let existing = self.read_text(file).await.unwrap_or_default();
         if lines(&existing).any(|line| trim(line) == known_hosts_line) {
             return Ok(());
         }

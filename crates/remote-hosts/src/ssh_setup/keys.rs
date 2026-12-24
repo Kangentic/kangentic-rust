@@ -10,11 +10,10 @@ use kangentic_remote_link::link::ssh_run::posix_shell_command;
 use kangentic_shared_domain::js::{is_space, trim};
 use serde::Serialize;
 
-use super::{
-    OWNER_ONLY_FILE, OWNER_ONLY_PROGRAM, ProgramFile, SshSetup, decode_base64, scratch_folder, words_or,
-};
+use super::{OWNER_ONLY_FILE, OWNER_ONLY_PROGRAM, ProgramFile, SshSetup, scratch_folder, words_or};
 use crate::disk::Disk;
 use crate::error::{HostError, Result};
+use crate::script_answer::from_base64;
 use crate::ssh_client::assert_safe_destination;
 
 /// What the folder of a host's old keys has after its name while a new key is tried.
@@ -62,7 +61,7 @@ pub fn is_encrypted_openssh_key(content: &str) -> bool {
     let Some((body, _)) = body else {
         return false;
     };
-    let blob = decode_base64(&body.replace(is_space, ""));
+    let blob = from_base64(&body.replace(is_space, ""));
     let Some((length, rest)) = blob.strip_prefix(MAGIC).and_then(<[u8]>::split_first_chunk) else {
         return false;
     };
@@ -163,8 +162,7 @@ impl SshSetup {
             let words = words_or(&result.stderr, "ssh-keygen could not make a key.");
             return Err(HostError::refusal(words));
         }
-        let read = |disk: &dyn Disk, path: &str| disk.read_text(path);
-        let printed = self.on_disk("open", &public_key_path, read).await?;
+        let printed = self.read_text(&public_key_path).await?;
         let public_key = trim(&printed).to_owned();
         if !is_valid_public_key(&public_key) {
             return Err(HostError::new(
@@ -180,11 +178,7 @@ impl SshSetup {
     async fn read_usable_private_key(&self, source_path: &str) -> Result<String> {
         static PRIVATE_KEY: LazyLock<JsRegex> =
             LazyLock::new(|| JsRegex::new("-----BEGIN [A-Z ]*PRIVATE KEY-----", ""));
-        let read = |disk: &dyn Disk, path: &str| disk.read_text(path);
-        let content = self
-            .on_disk("open", source_path, read)
-            .await?
-            .replace("\r\n", "\n");
+        let content = self.read_text(source_path).await?.replace("\r\n", "\n");
         if !PRIVATE_KEY.is_match(&content) {
             return Err(HostError::refusal("That file is not a private key."));
         }

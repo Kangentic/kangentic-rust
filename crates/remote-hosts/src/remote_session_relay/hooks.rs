@@ -187,16 +187,14 @@ impl Relay {
 
     /// Takes a record that is stored here off the host, together with the others of the next moment.
     fn queue_claim(self: &Arc<Self>, entry: &Arc<Entry>, name: String) {
-        {
-            let mut state = lock(&entry.state);
-            state.claim_queue.insert(name);
-            if std::mem::replace(&mut state.is_claiming, true) {
-                return;
-            }
+        // Held, so that two records of one moment set one timer.
+        let mut state = lock(&entry.state);
+        state.claim_queue.insert(name);
+        if entry.timers.is_armed(CLAIMS) {
+            return;
         }
         let (relay, claimed) = (self.clone(), entry.clone());
         entry.timers.arm(CLAIMS, CLAIM_BATCH, move || {
-            lock(&claimed.state).is_claiming = false;
             tokio::spawn(async move { relay.flush_claims(&claimed).await });
         });
     }

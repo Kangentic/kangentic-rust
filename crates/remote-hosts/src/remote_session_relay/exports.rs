@@ -11,7 +11,7 @@ use kangentic_shared_types::{Number, RemoteTranscriptFile, RemoteTranscriptSnaps
 use serde::Serialize;
 
 use super::tails::staged_path;
-use super::{Entry, Relay, SNAPSHOT, failure_of, host_command};
+use super::{Entry, EntryState, Relay, SNAPSHOT, failure_of, host_command};
 use crate::error::{HostError, Result};
 use crate::{blocking, lock, share};
 
@@ -191,14 +191,15 @@ impl Relay {
     }
 
     async fn snapshot_tick(self: Arc<Self>, entry: &Arc<Entry>) {
-        let is_due = {
-            let state = lock(&entry.state);
-            state.agent_session_id.is_some() && state.snapshot_running.is_none()
+        let running = {
+            let mut state = lock(&entry.state);
+            let is_due =
+                !state.closed && state.agent_session_id.is_some() && state.snapshot_running.is_none();
+            is_due.then(|| self.start_snapshot(entry, &mut state))
         };
-        let bytes = if is_due {
-            self.run_snapshot(entry).await
-        } else {
-            None
+        let bytes = match running {
+            Some(running) => running.await,
+            None => None,
         };
         let delay_ms = bytes.map_or(SNAPSHOT_MIN_INTERVAL_MS, next_snapshot_delay_ms);
         let delay = Duration::try_from_secs_f64(delay_ms.trunc() / 1000.0).unwrap_or(Duration::MAX);
@@ -207,8 +208,16 @@ impl Relay {
 
     /// Exports the conversation, and gives the size of the export.
     pub(super) fn run_snapshot(self: &Arc<Self>, entry: &Arc<Entry>) -> SharedAnswer<Option<f64>> {
+        self.start_snapshot(entry, &mut lock(&entry.state))
+    }
+
+    /// `state` is the entry's own, so that no two exports of it start in the same moment.
+    fn start_snapshot(
+        self: &Arc<Self>,
+        entry: &Arc<Entry>,
+        state: &mut EntryState,
+    ) -> SharedAnswer<Option<f64>> {
         let (relay, exported) = (self.clone(), entry.clone());
-        let mut state = lock(&entry.state);
         let running = share(async move {
             let bytes = match relay.export_and_tail(&exported).await {
                 Ok(bytes) => bytes,
@@ -347,6 +356,11 @@ impl Relay {
 
     /// Puts a whole export where its readers look.
     pub(super) fn promote_snapshot(&self, entry: &Entry, local_path: &str) -> bool {
+        let _one_at_a_time = lock(&entry.promoting);
+        self.move_in_place(entry, local_path)
+    }
+
+    fn move_in_place(&self, entry: &Entry, local_path: &str) -> bool {
         let staged = staged_path(local_path);
         let renamed = self.deps.disk.rename(&staged, local_path);
         {
@@ -372,9 +386,10 @@ impl Relay {
     }
 
     pub(super) fn retry_promotion(&self, entry: &Entry) {
+        let _one_at_a_time = lock(&entry.promoting);
         let snapshot = lock(&entry.state).snapshot.clone();
         if let Some(snapshot) = snapshot.filter(|snapshot| snapshot.pending_promotion) {
-            self.promote_snapshot(entry, &snapshot.spec.local_path);
+            self.move_in_place(entry, &snapshot.spec.local_path);
         }
     }
 

@@ -1,6 +1,7 @@
 //! The files on a host a session copies while they grow.
 
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
@@ -9,11 +10,11 @@ use kangentic_agent_common::agent::cli_target::{mirror_path_to_host, root_path_t
 use kangentic_remote_link::protocol::messages::{HostFileSearch, PtyEvent, WatchedFile};
 use kangentic_shared_types::{RemoteTranscriptFile, RemoteTranscriptSearch};
 
-use super::{Entry, Relay, RemoteSessionRegistration, RemoteSessionRelay, short};
+use super::{Entry, Relay, RemoteSessionRegistration, RemoteSessionRelay};
 use crate::error::{HostError, Result};
 use crate::remote_host_service::WatchFilesAnswer;
-use crate::ssh_setup::decode_base64;
-use crate::{lock, share};
+use crate::script_answer::from_base64;
+use crate::{lock, share, short_id};
 
 /// `Number.MAX_SAFE_INTEGER`
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
@@ -41,7 +42,8 @@ impl FileChunkEvent {
         Some(Self {
             session_id: event.text("sessionId")?.to_owned(),
             key: event.text("key")?.to_owned(),
-            offset: number("offset")?,
+            // No number is no offset, which the relay logs.
+            offset: number("offset").unwrap_or(f64::NAN),
             reset: event
                 .get("reset")
                 .and_then(serde_json::Value::as_bool)
@@ -78,6 +80,9 @@ pub(super) struct Tail {
     pub local_path: String,
     pub kind: TailKind,
     search: Option<RemoteTranscriptSearch>,
+    /// The host sends the file again from its start when a drop lost a piece.
+    restarts: AtomicBool,
+    /// Held while a piece is written, so only a thread that may block takes it.
     progress: Mutex<TailProgress>,
 }
 
@@ -86,8 +91,6 @@ struct TailProgress {
     started: bool,
     /// Where the next piece of a staged export goes.
     staged_end: Option<u64>,
-    /// The host sends the file again from its start when a drop lost a piece.
-    restarts: bool,
     write_failed: bool,
 }
 
@@ -100,6 +103,7 @@ impl Tail {
             local_path,
             kind,
             search: None,
+            restarts: AtomicBool::default(),
             progress: Mutex::default(),
         }
     }
@@ -117,7 +121,8 @@ impl Tail {
 
 pub(super) fn note_restarts(tails: &Tails, answer: &WatchFilesAnswer) {
     for tail in tails.values() {
-        lock(&tail.progress).restarts = answer.restarts == Some(true);
+        tail.restarts
+            .store(answer.restarts == Some(true), Ordering::Relaxed);
     }
 }
 
@@ -218,7 +223,8 @@ impl Relay {
         let disk = &self.deps.disk;
         let is_snapshot = tail.kind == TailKind::Snapshot;
         let starts_over = event.reset || offset == 0;
-        if !is_snapshot && progress.restarts && !progress.write_failed && !starts_over {
+        let restarts = tail.restarts.load(Ordering::Relaxed);
+        if !is_snapshot && restarts && !progress.write_failed && !starts_over {
             let size = match disk.stat(&tail.local_path) {
                 Ok(stat) => stat.size,
                 Err(error)
@@ -240,15 +246,12 @@ impl Relay {
         } else {
             tail.local_path.clone()
         };
-        let failed = |call: &'static str| {
-            let target = &target;
-            move |error: io::Error| HostError::file(&error, call, target)
-        };
+        let failed = |call: &'static str| move |error: io::Error| HostError::open_file(&error, call);
         let folder = self.deps.platform.dirname(&target);
         let made = disk.create_directories(&folder);
         made.map_err(|error| HostError::file(&error, "mkdir", &folder))?;
         let opened = disk.open_to_write(&target, !is_snapshot || starts_over);
-        let mut file = opened.map_err(failed("open"))?;
+        let mut file = opened.map_err(|error| HostError::file(&error, "open", &target))?;
         let is_first = tail.kind == TailKind::File && !progress.started;
         let is_stale = match event.size {
             Some(size) if is_first => as_number(file.size().map_err(failed("fstat"))?) > size,
@@ -263,7 +266,7 @@ impl Relay {
             file.empty().map_err(failed("ftruncate"))?;
         }
         progress.started = true;
-        let bytes = decode_base64(&event.data);
+        let bytes = from_base64(&event.data);
         if !bytes.is_empty() {
             file.write_at(offset, &bytes).map_err(failed("write"))?;
         }
@@ -309,7 +312,7 @@ impl Relay {
             self.log(&format!(
                 "not tailing {} for {}: it is in neither the mirror of the host's home nor the project's folder",
                 platform.basename(local_path),
-                short(&registration.session_id)
+                short_id(&registration.session_id)
             ));
         }
         on_host
@@ -346,7 +349,7 @@ impl Relay {
     pub(super) fn warn_no_search(&self, session_id: &str) {
         self.log(&format!(
             "the host's program cannot search for a transcript, so the one of {} is not copied. Restart the program on the host.",
-            short(session_id)
+            short_id(session_id)
         ));
     }
 

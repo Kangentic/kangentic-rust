@@ -11,13 +11,14 @@ use kangentic_shared_types::Number;
 use super::{
     HeldRemoteSession, HeldSessionKind, HostPhase, HostState, LinkGoal, PROGRAM_UPDATE_STEP_ERROR_NAME,
     ProgramUpdateStage, Release, Restartability, StillEligible, SuspendOutcome, SuspendedSet, TerminalEnd,
-    Updater, older_version, short_id,
+    Updater, older_version,
 };
 use crate::error::{HostError, Result};
-use crate::lock;
+use crate::host_transfer::command;
 use crate::program_update_scripts::{LIST_CHILDREN_SCRIPT, STOP_DAEMON_SCRIPT, WAIT_FOR_EXIT_SCRIPT};
+use crate::{lock, short_id};
 
-const SCRIPT_TIMEOUT_MS: i64 = 20_000;
+const SCRIPT_TIMEOUT_MS: f64 = 20_000.0;
 /// `Number.MAX_SAFE_INTEGER`
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
@@ -53,16 +54,9 @@ fn names_a_program_folder(version: &str) -> bool {
 }
 
 fn script(script: &str, name: &str, args: impl IntoIterator<Item = String>) -> HostCommandRequest {
-    let fixed = ["-c", script, name].map(str::to_owned);
-    HostCommandRequest {
-        file: "sh".to_owned(),
-        args: fixed.into_iter().chain(args).collect(),
-        cwd: None,
-        env: None,
-        stdin: None,
-        stdin_close_after_reply_id: None,
-        timeout_ms: SCRIPT_TIMEOUT_MS.into(),
-    }
+    let mut request = command("sh", &["-c", script, name], SCRIPT_TIMEOUT_MS);
+    request.args.extend(args);
+    request
 }
 
 struct Swap {
@@ -76,8 +70,7 @@ struct Swap {
 }
 
 impl Updater {
-    pub(super) async fn swap(self: Arc<Self>, host_id: String) {
-        let host = self.host_or_new(&mut lock(&self.state), &host_id);
+    pub(super) async fn swap(self: Arc<Self>, host_id: String, host: Arc<HostState>) {
         if !host.begin_swap() {
             return;
         }
@@ -102,7 +95,7 @@ impl Swap {
         self.updater.log(line);
     }
 
-    fn short_id(&self) -> String {
+    fn short_id(&self) -> &str {
         short_id(&self.host_id)
     }
 

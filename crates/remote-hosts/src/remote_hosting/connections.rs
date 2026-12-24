@@ -10,7 +10,6 @@ use kangentic_remote_link::Later;
 use kangentic_remote_link::link::host_installer::{HostInstallError, HostInstallErrorCode, HostInstallStep};
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, is_runtime_defect};
-use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::SshHostConnectionState;
 
 use super::app_version;
@@ -25,7 +24,7 @@ use crate::remote_host_service::{HOST_PROGRAM_MISSING_ERROR_NAME, ListAssets, Re
 use crate::report::{ReportSource, Reporter};
 use crate::ssh_host_admin::HostRows;
 use crate::timers::Timers;
-use crate::{Log, lock, share, start};
+use crate::{Log, lock, share, short_id, start};
 
 /// How long a version of the program lies unused on a host before it goes. Two computers can share an
 /// account there, and neither may take the other's away.
@@ -63,11 +62,6 @@ impl HeldHosts {
             lock(&held).remove(&host_id);
         })
     }
-}
-
-/// The first eight characters of a host's id, for the log.
-fn short(host_id: &str) -> &str {
-    first_units(host_id, 8)
 }
 
 /// Whether the failure is this app's own, and not the network, the sign-in or a host it does not support.
@@ -163,7 +157,7 @@ impl Connections {
         if let Err(error) = self.service.program_info(host_id).await {
             self.log(&format!(
                 "could not read the program version of {}: {error}",
-                short(host_id)
+                short_id(host_id)
             ));
         }
     }
@@ -205,7 +199,7 @@ impl Connections {
         if let Err(error) = pruned.await {
             self.log(&format!(
                 "could not tidy old program versions on {}: {error}",
-                short(host_id)
+                short_id(host_id)
             ));
         }
     }
@@ -291,7 +285,10 @@ impl Connections {
                 .report(ReportSource::Host, error, "connect_install", None);
         }
         let message = error.message();
-        self.log(&format!("host {} was not connected: {message}", short(host_id)));
+        self.log(&format!(
+            "host {} was not connected: {message}",
+            short_id(host_id)
+        ));
         self.status
             .set(host_id, SshHostConnectionState::Unreachable, Some(message));
         let Some(attempt) = attempt.filter(|_| is_transient_connect_failure(message)) else {
@@ -322,7 +319,7 @@ impl Connections {
             Err(error) => {
                 self.log(&format!(
                     "host {} is not tried again, because its row could not be read: {error}",
-                    short(host_id)
+                    short_id(host_id)
                 ));
                 self.reporter
                     .report(ReportSource::Host, &error, "connect_retry", None);

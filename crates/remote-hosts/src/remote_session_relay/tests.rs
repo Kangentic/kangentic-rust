@@ -4,7 +4,7 @@ use kangentic_agent_common::files::Files;
 use kangentic_analytics_push::analytics::handled_report::RanForBucket;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{
-    RemoteTranscriptSearch, RemoteTranscriptSnapshot, StoredCliTarget, StoredSshCliTarget,
+    Number, RemoteTranscriptSearch, RemoteTranscriptSnapshot, StoredCliTarget, StoredSshCliTarget,
     StoredSshCliTargetKind,
 };
 use serde::Deserialize;
@@ -133,7 +133,7 @@ enum RelayStep {
     Chunk {
         session: String,
         key: String,
-        offset: f64,
+        offset: Option<f64>,
         text: String,
         size: Option<u64>,
         #[serde(default)]
@@ -568,9 +568,12 @@ impl Run {
                 reset,
             } => {
                 let mut event = json!({
-                    "type": "fileChunk", "sessionId": session, "key": key, "offset": offset, "reset": reset,
+                    "type": "fileChunk", "sessionId": session, "key": key, "reset": reset,
                     "data": base64::engine::general_purpose::STANDARD.encode(text),
                 });
+                if let Some(offset) = offset {
+                    event["offset"] = offset.into();
+                }
                 if let Some(size) = size {
                     event["size"] = size.into();
                 }

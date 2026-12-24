@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_git_core::remote_git::RemoteGitResolver;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
@@ -160,11 +161,6 @@ fn app_version(assets: &ListAssets) -> Option<String> {
     first
         .map(|asset| asset.version)
         .filter(|version| !version.is_empty())
-}
-
-fn is_same_path(left: &str, right: &str, platform: Platform) -> bool {
-    let [left, right] = [left, right].map(|path| platform.resolve(&[path]));
-    left == right || platform.is_windows() && left.to_lowercase() == right.to_lowercase()
 }
 
 /// `remoteOfProjectPath`, over every project.

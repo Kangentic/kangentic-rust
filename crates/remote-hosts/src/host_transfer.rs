@@ -542,7 +542,7 @@ impl Source<'_> {
                 })
                 .await;
                 *file = Some(open);
-                let chunk = read.map_err(|error| HostError::file(&error, "read", path))?;
+                let chunk = read.map_err(|error| HostError::open_file(&error, "read"))?;
                 if chunk.len() as u64 != length {
                     return Err(transfer_error(format!("{path} changed while it was being sent.")));
                 }

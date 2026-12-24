@@ -311,7 +311,7 @@ async fn fetch_verified(program: &Arc<Program>, platform: Platform, options: &Do
         disk.write_with_mode(&partial, &bytes, 0o600)
             .map_err(|error| HostError::file(&error, "open", &partial))?;
         disk.rename(&partial, &destination)
-            .map_err(|error| HostError::file(&error, "rename", &partial))?;
+            .map_err(|error| HostError::rename(&error, &partial, &destination))?;
         Ok(true)
     });
     if kept.await? {

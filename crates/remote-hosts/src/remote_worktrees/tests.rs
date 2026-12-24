@@ -55,6 +55,9 @@ enum WorktreeCall {
     Remove {
         path: String,
         owner: WorktreeOwner,
+        /// There is a folder here with a file in it.
+        #[serde(default)]
+        stands: bool,
     },
     Pending {
         path: String,
@@ -141,7 +144,7 @@ async fn call_worktrees(
             let pending = worktrees.pending_changes(&path, owner.as_ref()).await?;
             json!({ "uncommittedFileCount": pending.uncommitted_file_count, "currentBranch": pending.current_branch })
         }
-        WorktreeCall::Remove { path, owner } => match worktrees.remove_worktree(&path, &owner).await {
+        WorktreeCall::Remove { path, owner, .. } => match worktrees.remove_worktree(&path, &owner).await {
             RemoteWorktreeRemoval::Removed => "removed".into(),
             RemoteWorktreeRemoval::NotOurs => "not-ours".into(),
             RemoteWorktreeRemoval::Failed => "failed".into(),
@@ -154,7 +157,15 @@ async fn replay(case: &Case) {
     let host = Arc::new(FakeHost::new(case.argument::<Vec<Reply>>(1)));
     let (disk, told) = (Arc::new(MemoryDisk::new(case.files())), Told::default());
     let worktrees = worktrees(Arc::new(FakeAccess(host.clone())), disk.clone(), &told);
-    let outcome = call_worktrees(&worktrees, &host, &told, case.argument(0)).await;
+    let call = case.argument(0);
+    if let WorktreeCall::Remove {
+        path, stands: true, ..
+    } = &call
+    {
+        disk.create_directories(&format!("{path}/src")).unwrap();
+        disk.write(&format!("{path}/src/a.ts"), b"a").unwrap();
+    }
+    let outcome = call_worktrees(&worktrees, &host, &told, call).await;
     let mut result = outcome_of(&outcome);
     let is_here = |folder: &&str| disk.exists(&format!("{SHELL}/.kangentic/worktrees/{folder}"));
     let here: Vec<_> = ["7", "7-abcdef12", "old"].into_iter().filter(is_here).collect();

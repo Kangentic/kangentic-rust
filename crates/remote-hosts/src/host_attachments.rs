@@ -2,17 +2,17 @@
 
 use std::collections::HashSet;
 use std::convert::Infallible;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::map_with_concurrency::map_with_concurrency;
 use tokio::time::Instant;
 
-use crate::blocking;
-use crate::disk::Disk;
+use crate::disk::{Disk, read_error};
 use crate::error::{HostError, Result};
 use crate::host_transfer::{HOST_NOT_AVAILABLE, ProjectHosts, StopCheck, host_file_sizes, write_host_bytes};
+use crate::{blocking, lock};
 
 /// How long all the copies of one prompt may take.
 pub const COPY_BUDGET: Duration = Duration::from_secs(120);
@@ -57,11 +57,17 @@ pub async fn copy_attachments_to_host(
         Err(error) => return Ok(all_failed(error.message())),
     };
     let ends_at = Instant::now() + budget;
+    let reason = Mutex::new(None);
+    // `AbortSignal.any`: what stopped the copies first stays the reason.
     let stop = || {
+        let mut reason = lock(&reason);
         let is_over = || {
             (Instant::now() >= ends_at).then(|| HostError::new("The operation was aborted due to timeout"))
         };
-        signal.and_then(|signal| signal()).or_else(is_over)
+        if reason.is_none() {
+            *reason = signal.and_then(|signal| signal()).or_else(is_over);
+        }
+        reason.clone()
     };
     let failures = map_with_concurrency(local_paths, COPY_CONCURRENCY, |local_path, index| {
         let (host_path, on_host) = (&host_paths[index], sizes_on_host[index]);
@@ -81,7 +87,19 @@ pub async fn copy_attachments_to_host(
             Ok::<_, Infallible>(failure)
         }
     });
-    match failures.await {
+    let copied = async {
+        tokio::pin!(failures);
+        tokio::select! {
+            biased;
+            copied = &mut failures => copied,
+            () = tokio::time::sleep_until(ends_at) => {
+                // Looked at now: a caller's stop that comes later is not the first.
+                let _ = stop();
+                failures.await
+            }
+        }
+    };
+    match copied.await {
         Ok(failures) => Ok(failures.into_iter().flatten().collect()),
         Err(never) => match never {},
     }
@@ -97,8 +115,11 @@ async fn local_size(disk: &Arc<dyn Disk>, path: &str) -> Option<u64> {
 
 async fn local_bytes(disk: &Arc<dyn Disk>, path: &str) -> Result<Vec<u8>> {
     let (disk, asked) = (disk.clone(), path.to_owned());
-    let read = blocking(move || disk.read(&asked)).await;
-    read.map_err(|error| HostError::file(&error, "open", path))
+    let read = blocking(move || {
+        let bytes = disk.read(&asked);
+        bytes.map_err(|error| read_error(&*disk, &error, &asked))
+    });
+    read.await
 }
 
 /// The attachment lines of a prompt, with a note in place of each file that did not arrive.

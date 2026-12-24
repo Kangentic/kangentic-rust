@@ -38,7 +38,7 @@ type RelayStep = { together?: boolean } & (
   | { do: 'release' | 'settled'; as: string; session: string }
   | { do: 'id'; session: string; id: string }
   | { do: 'hook'; session: string; folder: 'inbox' | 'requests' | 'status'; name: string; content: string; claim?: boolean; times?: number }
-  | { do: 'chunk'; session: string; key: string; offset: number; text: string; size?: number; reset?: boolean }
+  | { do: 'chunk'; session: string; key: string; offset?: number; text: string; size?: number; reset?: boolean }
   | { do: 'dispose' }
   | AnswerStep<Method>
   | { do: 'advance'; ms: number }
@@ -221,7 +221,7 @@ const settings: RelayStep = { do: 'here', path: `${S1}/settings.json`, text: '{"
 const register = (extra: Partial<Registering> = {}): RelayStep => ({ do: 'register', as: 'register s1', session: 's1', ...extra });
 const release: RelayStep = { do: 'release', as: 'release s1', session: 's1' };
 const advance = (ms: number): RelayStep => ({ do: 'advance', ms });
-const chunk = (offset: number, text: string, size?: number, more: { key?: string; session?: string; reset?: boolean } = {}): RelayStep => ({ do: 'chunk', session: 's1', key: '0', offset, text, ...(size === undefined ? {} : { size }), ...more });
+const chunk = (offset: number | undefined, text: string, size?: number, more: { key?: string; session?: string; reset?: boolean } = {}): RelayStep => ({ do: 'chunk', session: 's1', key: '0', ...(offset === undefined ? {} : { offset }), text, ...(size === undefined ? {} : { size }), ...more });
 const hook = (folder: 'inbox' | 'requests' | 'status', name: string, claim?: boolean, more: { content?: string; times?: number; session?: string } = {}): RelayStep => ({ do: 'hook', session: 's1', folder, name, content: 'K1\nidle\n\n{}', ...(claim === undefined ? {} : { claim }), ...more });
 const answered = (method: Method, value: unknown, always?: boolean): RelayStep => ({ do: 'answer', method, value, ...(always ? { always } : {}) });
 const throwing = (method: Method, throws: string, always?: boolean): RelayStep => ({ do: 'answer', method, throws, ...(always ? { always } : {}) });
@@ -269,6 +269,8 @@ const RELAYS: RelayStep[][] = [
   [register(), hook('inbox', INBOX, true), hook('inbox', INBOX, true), advance(50), hook('inbox', INBOX, true), advance(50)],
   [register(), hook('inbox', INBOX, true), together(hook('inbox', '1700000000000000000-6.rec', true)), throwing('removeFiles', 'the link is down'), advance(50), advance(100), hook('inbox', '1700000000000000000-7.rec', true), advance(50)],
   [register(), hook('inbox', INBOX, true), release],
+  [register(), hook('inbox', INBOX, true), hold('unwatchHooks'), release, hook('inbox', '1700000000000000000-6.rec', true), advance(50), free, advance(50)],
+  [register(), hook('inbox', INBOX, true), hold('removeFiles'), release, hook('inbox', '1700000000000000000-6.rec', true), advance(50), free, free, advance(50)],
   [register(), hook('inbox', INBOX, true), { do: 'dispose' }, advance(50)],
   [register(), hook('inbox', INBOX), hook('requests', REQUEST), advance(100)],
   [register(), ...['../../x.rec', '1700000000000000000-5.req', '170000000000000000-5.rec', '1700000000000000000-.rec', '1700000000000000000-5.rec\n', 'x1700000000000000000-5.rec', '1700000000000000000-5xrec'].map((name) => hook('inbox', name, true)), hook('requests', INBOX), hook('status', 'other.json'), advance(50)],
@@ -298,11 +300,13 @@ const RELAYS: RelayStep[][] = [
   [register({ files: [COPY] }), chunk(0, 'abc'), chunk(3, 'X', undefined, { reset: true }), chunk(-1, 'X'), chunk(1.5, 'X'), chunk(10, 'X', 5), chunk(2 ** 53, 'X'), chunk(0, '', 0, { reset: true })],
   [register({ files: [COPY] }), chunk(0, 'abc', 9), chunk(6, 'ghi', 9), chunk(0, 'abc', 9), chunk(3, 'def', 9)],
   [register({ files: [COPY] }), chunk(5, 'late', 9)],
+  [register({ files: [COPY] }), chunk(undefined, 'X', 9), chunk(0, 'abc', 9)],
   [answered('watchFiles', { watching: true, sizes: {} }), register({ files: [COPY] }), chunk(0, 'abc', 9), chunk(6, 'ghi', 9)],
   [register({ files: [COPY] }), { do: 'refuse', path: COPY }, chunk(0, 'abc', 9), { do: 'allow', path: COPY }, chunk(3, 'def', 9)],
   [register({ files: ['/elsewhere/abc.jsonl', COPY, `${S1}/state/events.jsonl`] }), chunk(0, 'x'), chunk(0, 'y', 1, { key: '1' }), chunk(0, 'z', 1, { key: '2' }), chunk(0, 'w', 1, { key: '9' }), chunk(0, 'v', 1, { session: 's9' })],
   [throwing('watchFiles', 'the answer was lost'), register({ files: [COPY] }), chunk(0, 'x')],
   [register({ files: [COPY], reattach: true }), chunk(0, 'x', 1, { key: String(START_MS) }), chunk(0, 'y', 1)],
+  [hold('watchFiles'), throwing('watchFiles', 'the answer was lost'), register({ files: [COPY], transcripts: { files: ['~/.agent/{id}.jsonl'] } }), id('def'), free, free, chunk(0, 'x'), chunk(0, 'y', 1, { key: '1' })],
   // A file the host looks for.
   [register({ files: [SEARCH, COPY] }), chunk(0, 'x', 1)],
   [register({ files: [{ ...SEARCH, localPath: '/elsewhere/copy.jsonl' }, { ...SEARCH, directory: '/elsewhere' }] })],

@@ -21,11 +21,11 @@ use kangentic_remote_link::protocol::messages::{HostFileWrite, PathPresence};
 use kangentic_shared_domain::js::trim;
 use serde::de::IgnoredAny;
 
-use crate::disk::Disk;
+use crate::disk::{Disk, read_error};
 use crate::error::{HostError, Result};
 use crate::host_files::{HostFiles, HostFilesOf};
 use crate::report::{ReportSource, Reporter};
-use crate::{Clock, Log, blocking, lock, share};
+use crate::{Clock, Log, blocking, lock, share, short_id};
 
 #[cfg(test)]
 mod tests;
@@ -182,7 +182,6 @@ impl Drop for LineTurn {
 
 struct Pulled {
     files: Arc<dyn HostFiles>,
-    host_id: String,
     roots: Vec<SshRoot>,
     working_directory: String,
     tracked: Vec<TrackedFile>,
@@ -220,7 +219,7 @@ impl HostFileSyncs {
             Ok(sync) => sync,
             Err(error) => return ready(Err(error)).boxed().shared(),
         };
-        let ahead = self.turns_ahead(&sync.keys());
+        let ahead = turns_ahead(&lock(&self.0.state), &sync.keys());
         share(async move {
             join_all(ahead).await;
             let tracked = 0..sync.pulled.tracked.len();
@@ -292,7 +291,6 @@ impl HostFileSyncs {
             syncs: self.clone(),
             pulled: Arc::new(Pulled {
                 files: (self.0.deps.files)(&place.host_id),
-                host_id: place.host_id.clone(),
                 roots: place.roots.clone(),
                 tracked: tracked.collect::<Result<_>>()?,
                 working_directory,
@@ -300,19 +298,13 @@ impl HostFileSyncs {
         })
     }
 
-    fn turns_ahead(&self, keys: &IndexSet<FileKey>) -> Vec<Turn> {
-        let state = lock(&self.0.state);
-        let turn_of = |key| state.turns.get(key).map(|(_, turn)| turn.clone());
-        keys.iter().filter_map(turn_of).collect()
-    }
-
     /// Joins the line of each file. What is ahead has to end first.
     fn join_line(&self, keys: IndexSet<FileKey>) -> (Vec<Turn>, LineTurn) {
-        let ahead = self.turns_ahead(&keys);
         let (end, ended) = tokio::sync::oneshot::channel();
         let turn = ended.map(|_| ()).boxed().shared();
         let id = self.next_id();
         let mut state = lock(&self.0.state);
+        let ahead = turns_ahead(&state, &keys);
         for key in &keys {
             state.turns.insert(key.clone(), (id, turn.clone()));
         }
@@ -418,7 +410,7 @@ impl HostFileSyncs {
                     .report(ReportSource::Host, &error, "restore_files", None);
                 (deps.log)(&format!(
                     "{LOG_TAG} could not restore the host's files for session {}: {}",
-                    first_eight(&session_id),
+                    short_id(&session_id),
                     error.message()
                 ));
             }
@@ -426,8 +418,9 @@ impl HostFileSyncs {
     }
 }
 
-fn first_eight(id: &str) -> &str {
-    kangentic_shared_domain::js::first_units(id, 8)
+fn turns_ahead(state: &SyncState, keys: &IndexSet<FileKey>) -> Vec<Turn> {
+    let turn_of = |key| state.turns.get(key).map(|(_, turn)| turn.clone());
+    keys.iter().filter_map(turn_of).collect()
 }
 
 /// Ends a start's pull when the start fails, as `withHostFilePull` does: its edits are nobody's any more.
@@ -773,11 +766,6 @@ impl HostFileSync {
         ));
         Ok(())
     }
-
-    #[must_use]
-    pub fn host_id(&self) -> &str {
-        &self.pulled.host_id
-    }
 }
 
 /// `None` when there is no file.
@@ -785,6 +773,6 @@ fn read_text(disk: &dyn Disk, path: &str) -> Result<Option<String>> {
     match disk.read(path) {
         Ok(contents) => Ok(Some(String::from_utf8_lossy(&contents).into_owned())),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(HostError::file(&error, "open", path)),
+        Err(error) => Err(read_error(disk, &error, path)),
     }
 }

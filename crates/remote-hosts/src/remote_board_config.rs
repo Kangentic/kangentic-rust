@@ -1,34 +1,14 @@
-//! `src/main/remote/remote-board-config.ts`: the team's `kangentic.json` of a project on a host.
+//! `src/main/remote/remote-board-config.ts`: the team's `kangentic.json` of a project on a host. How often it is
+//! read and what is said about it is in `kangentic_app_config::config`.
 
 use kangentic_app_config::config::TEAM_FILE;
-use kangentic_i18n::{Message, Text, msg, text};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{HostFileWrite, HostWriteResult, ReadFileResult};
-use std::time::Duration;
 
 use crate::error::{HostError, Result};
 use crate::remote_host_service::RemoteHostService;
 
 pub const HOST_TEAM_FILE_MAX_BYTES: usize = 1_000_000;
-pub const HOST_TEAM_POLL: Duration = Duration::from_secs(2);
-pub const HOST_TEAM_TOO_LARGE_POLL: Duration = Duration::from_secs(30);
-pub const HOST_TEAM_RESEND_MAX: Duration = Duration::from_secs(60);
-
-pub const HOST_TEAM_UNREACHABLE_REASON: Message = msg!("The host is not connected.");
-pub const HOST_TEAM_TOO_LARGE_REASON: Message =
-    msg!("kangentic.json is 1 MB or larger, more than Kangentic reads from a host.");
-pub const HOST_TEAM_PENDING_REASON: Message = msg!("kangentic.json has not been read from the host yet.");
-pub const HOST_TEAM_WRITE_FAILED_REASON: Message =
-    msg!("Writing kangentic.json to the host failed. The log has the details.");
-pub const LOG_HAS_DETAILS_REASON: Message = msg!("The log has the details.");
-
-#[must_use]
-pub fn team_not_applied_warning(reason: &str) -> Text {
-    text!(
-        "kangentic.json could not be applied, so the board loaded from the local database. {reason}",
-        reason = reason
-    )
-}
 
 /// The files of a host, as far as the team file needs them.
 pub trait RemoteTeamFileHost: Send + Sync {
