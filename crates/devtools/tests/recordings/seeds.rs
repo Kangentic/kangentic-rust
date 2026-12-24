@@ -34,16 +34,21 @@ use crate::preview_clones::{Agents, git, repository, text};
 
 /// Keeps what the worker was asked for.
 #[derive(Default)]
-struct Index {
+pub struct Index {
     calls: Mutex<Vec<String>>,
-    documents: Mutex<Vec<WriteDocuments>>,
+    /// The project each of those calls named.
+    projects: Mutex<Vec<String>>,
+    pub documents: Mutex<Vec<WriteDocuments>>,
     mirrors: Mutex<Vec<MirrorIndex>>,
-    turns: Mutex<Vec<(String, Vec<SeededTurns>)>>,
+    pub turns: Mutex<Vec<(String, Vec<SeededTurns>)>>,
+    /// Runs in the middle of a write.
+    meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Index {
-    fn note(&self, call: &str) {
+    fn note(&self, call: &str, project_id: &str) {
         self.calls.lock().unwrap().push(call.to_owned());
+        self.projects.lock().unwrap().push(project_id.to_owned());
     }
 
     fn calls(&self) -> Vec<String> {
@@ -59,13 +64,16 @@ const WRITTEN: WrittenChunks = WrittenChunks {
 #[async_trait]
 impl SeedIndex for Index {
     async fn write_documents(&self, write: WriteDocuments) -> Result<WrittenChunks, HostError> {
-        self.note("write");
+        self.note("write", &write.project_id);
+        if let Some(act) = self.meanwhile.lock().unwrap().take() {
+            act();
+        }
         self.documents.lock().unwrap().push(write);
         Ok(WRITTEN)
     }
 
     async fn mirror_index(&self, mirror: MirrorIndex) -> Result<WrittenChunks, HostError> {
-        self.note("mirror");
+        self.note("mirror", &mirror.project_id);
         self.mirrors.lock().unwrap().push(mirror);
         Ok(WRITTEN)
     }
@@ -75,33 +83,33 @@ impl SeedIndex for Index {
         Ok(())
     }
 
-    async fn build_graph_now(&self, _: &str) -> Result<(), HostError> {
-        self.note("build");
+    async fn build_graph_now(&self, project_id: &str) -> Result<(), HostError> {
+        self.note("build", project_id);
         Ok(())
     }
 
-    async fn sweep_tasks(&self, _: &str) -> Result<(), HostError> {
-        self.note("sweep");
+    async fn sweep_tasks(&self, project_id: &str) -> Result<(), HostError> {
+        self.note("sweep", project_id);
         Ok(())
     }
 
-    async fn purge_commits(&self, _: &str) -> Result<(), HostError> {
-        self.note("purge");
+    async fn purge_commits(&self, project_id: &str) -> Result<(), HostError> {
+        self.note("purge", project_id);
         Ok(())
     }
 
-    fn mark_dirty(&self, _: &str) {
-        self.note("dirty");
+    fn mark_dirty(&self, project_id: &str) {
+        self.note("dirty", project_id);
     }
 
-    fn refresh_records(&self, _: &str) {
-        self.note("refresh");
+    fn refresh_records(&self, project_id: &str) {
+        self.note("refresh", project_id);
     }
 }
 
 #[derive(Default)]
-struct App {
-    project: Mutex<Option<CurrentProject>>,
+pub struct App {
+    pub project: Mutex<Option<CurrentProject>>,
     mcp_is_on: bool,
 }
 
@@ -140,26 +148,28 @@ impl Chance for Steps {
     }
 }
 
-struct Rig {
-    test: TestData,
-    app: Arc<App>,
-    index: Arc<Index>,
-    clones: PreviewClones,
-    seeds: Seeds,
+pub struct Rig {
+    pub test: TestData,
+    pub app: Arc<App>,
+    pub index: Arc<Index>,
+    pub off_main: Arc<OffMain>,
+    pub clones: PreviewClones,
+    pub seeds: Seeds,
 }
 
 impl Rig {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self::with(false, None)
     }
 
     fn with(mcp_is_on: bool, real_app: Option<RealApp>) -> Self {
         let test = TestData::new();
         let platform = Platform::current();
+        let off_main = Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None));
         let clones = PreviewClones::new(PreviewCloneParts {
             app: test.data.clone(),
             git: PreviewGit {
-                off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
+                off_main: Arc::clone(&off_main),
                 environment: process_environment(),
                 platform,
             },
@@ -186,13 +196,14 @@ impl Rig {
             test,
             app,
             index,
+            off_main,
             clones,
             seeds,
         }
     }
 
     /// Makes a project and puts it on screen.
-    fn open(&self, name: &str) -> Project {
+    pub fn open(&self, name: &str) -> Project {
         let project = self.test.add_project(name);
         *self.app.project.lock().unwrap() = Some(CurrentProject {
             id: project.id.clone(),
@@ -202,7 +213,7 @@ impl Rig {
     }
 
     /// The rows of a query in a project's database, each as a list.
-    fn rows(&self, project_id: &str, query: &str) -> Value {
+    pub fn rows(&self, project_id: &str, query: &str) -> Value {
         rows(&self.test.data.databases.project(project_id).unwrap(), query)
     }
 
@@ -220,7 +231,7 @@ fn rows(connection: &Connection, query: &str) -> Value {
             Ok(match row.get(column)? {
                 rusqlite::types::Value::Null => Value::Null,
                 rusqlite::types::Value::Integer(number) => json!(number),
-                rusqlite::types::Value::Real(number) => json!(number),
+                rusqlite::types::Value::Real(number) => json!(Number::new(number)),
                 rusqlite::types::Value::Text(text) => json!(text),
                 rusqlite::types::Value::Blob(bytes) => json!(bytes),
             })
@@ -334,7 +345,7 @@ async fn seeds_a_graph_of_made_up_conversations() {
         })
     );
     assert_eq!(rig.index.calls(), ["write", "build", "dirty"]);
-    assert_eq!(write.project_id, project.id);
+    assert_eq!(*rig.index.projects.lock().unwrap(), vec![project.id.clone(); 3]);
 
     // The newest conversations wait for the embedding, and each waits with its last chunks.
     let waiting = |document: usize| -> Vec<bool> {
@@ -388,6 +399,27 @@ async fn seeds_a_graph_of_made_up_conversations() {
     );
 }
 
+/// The documents go to the project the seed began in. The graph is built for the one on screen by then.
+#[tokio::test]
+async fn builds_the_graph_of_the_project_that_is_open_after_the_write() {
+    let rig = Rig::new();
+    let next = rig.open("next");
+    let began = rig.open("began");
+    let (app, switched) = (Arc::clone(&rig.app), next.id.clone());
+    *rig.index.meanwhile.lock().unwrap() = Some(Box::new(move || {
+        let project = CurrentProject {
+            id: switched,
+            path: next.path,
+        };
+        *app.project.lock().unwrap() = Some(project);
+    }));
+    let seed = options(json!({ "documentCount": 1, "chunksPerDocument": 1 }));
+    rig.seeds.knowledge_graph(&seed).await.unwrap();
+    assert_eq!(rig.index.calls(), ["write", "build", "dirty"]);
+    let projects = rig.index.projects.lock().unwrap().clone();
+    assert_eq!(projects, [began.id, next.id.clone(), next.id]);
+}
+
 #[tokio::test]
 async fn goes_on_with_a_conversation_until_the_project_changes() {
     let rig = Rig::new();
@@ -425,6 +457,12 @@ async fn goes_on_with_a_conversation_until_the_project_changes() {
     let expected = json!([[started.session_id, started.task_id, title]]);
     assert_eq!(rig.rows(&first.id, query), expected);
 
+    // No turns still add their empty line.
+    let before = fs::read_to_string(path).unwrap();
+    let nothing = rig.seeds.large_conversation(Number::from(0)).await.unwrap();
+    assert_eq!((nothing.turns_added, nothing.total_turns), (0.into(), 5.into()));
+    assert_eq!(fs::read_to_string(path).unwrap(), format!("{before}\n"));
+
     rig.open("two");
     let other = rig.seeds.large_conversation(Number::from(1)).await.unwrap();
     assert_ne!(other.file_path, started.file_path);
@@ -433,6 +471,39 @@ async fn goes_on_with_a_conversation_until_the_project_changes() {
         fs::read_to_string(&other.file_path)
             .unwrap()
             .contains("dev-seed-2-0-user")
+    );
+
+    // Back in the first project, a new conversation begins.
+    let on_screen = CurrentProject {
+        id: first.id.clone(),
+        path: first.path.clone(),
+    };
+    *rig.app.project.lock().unwrap() = Some(on_screen);
+    let again = rig.seeds.large_conversation(Number::from(1)).await.unwrap();
+    assert_ne!(again.file_path, started.file_path);
+    let text = fs::read_to_string(&again.file_path).unwrap();
+    assert!(text.contains("dev-seed-3-0-user"));
+}
+
+#[tokio::test]
+async fn starts_a_conversation_only_on_a_board_with_a_to_do_column() {
+    let rig = Rig::new();
+    let refusal = async || {
+        let refused = rig.seeds.large_conversation(Number::from(1)).await;
+        refused.unwrap_err().to_string()
+    };
+    assert_eq!(
+        refusal().await,
+        "Open a project first to seed a large conversation"
+    );
+    let project = rig.open("one");
+    let database = rig.test.data.databases.project(&project.id).unwrap();
+    let forget = "UPDATE swimlanes SET role = NULL WHERE role = 'todo'";
+    assert_eq!(database.execute(forget, []).unwrap(), 1);
+    drop(database);
+    assert_eq!(
+        refusal().await,
+        "No To Do column to seed a large conversation task into"
     );
 }
 
@@ -593,9 +664,26 @@ fn refuses_a_demo_plan_before_it_writes_anything() {
         &|bad| bad["columnAgents"] = json!({ "Code Review": "no-such-agent" }),
         "Sample bad: the plan names agent \"no-such-agent\" on Code Review, and no adapter is registered for it",
     );
+    // JavaScript puts a name that is a whole number first, and the tasks are looked at before the agents.
+    refuse(
+        &|bad| bad["columnAgents"] = json!({ "QA": "claude", "7": "claude" }),
+        "Sample bad: the plan names a column \"7\" the new board does not have",
+    );
+    let two_faults = |bad: &mut Value| {
+        bad["columnAgents"] = json!({ "QA": "claude" });
+        bad["tasks"][2]["lane"] = json!("Staging");
+        bad["sessions"][0]["agent"] = json!("no-such-agent");
+    };
+    refuse(
+        &two_faults,
+        "Sample bad: the plan names a column \"Staging\" the new board does not have",
+    );
     // The port's own: a project outside the test folder.
-    let outside = text(&rig.test.folder.path().join("outside"));
-    refuse(&|bad| bad["path"] = json!(outside), "");
+    let outside = rig.test.folder.path().join("outside");
+    let guard = rig.test.data.databases.paths().check_project(&outside);
+    let refusal = guard.unwrap_err().to_string();
+    assert!(!refusal.is_empty());
+    refuse(&|bad| bad["path"] = json!(text(&outside)), &refusal);
 }
 
 #[test]
@@ -607,6 +695,7 @@ fn registers_the_projects_of_a_demo_plan() {
     placed["tasks"][0]["branchName"] = json!("placed-review");
     placed["tasks"][0]["baseBranch"] = json!("main");
     placed["tasks"][0]["worktreePath"] = json!("/placed-worktree");
+    placed["tasks"][2]["branchName"] = json!("only-a-branch");
     // Done wins over a column.
     placed["tasks"][1]["lane"] = json!("Merge");
     let plan = plan(&[planned(&rig, "plain"), placed]);
@@ -655,7 +744,16 @@ fn registers_the_projects_of_a_demo_plan() {
                 null
             ],
             open,
-            [3, "Done", "[]", "Done", 0, null, null, null],
+            [
+                3,
+                "Done",
+                "[]",
+                "Done",
+                0,
+                is_placed.then_some("only-a-branch"),
+                null,
+                null
+            ],
         ]);
         assert_eq!(rig.rows(id, tasks), expected);
 
@@ -776,6 +874,104 @@ fn real_app(install: &TestData, project: &Project) -> RealApp {
         data_folder: text(&install.folder.path().join("data")),
         working_folder: text(&checkout),
     }
+}
+
+/// Conversations of tasks that are odd in one way each.
+#[tokio::test]
+async fn copies_what_is_odd_in_another_install() {
+    let (install, source) = real_install();
+    chunks(&install, &source);
+    let database = install.data.databases.project(&source.id).unwrap();
+    let change = |sql: &str| database.execute_batch(sql).unwrap();
+    // An index of an earlier version.
+    change("DROP TABLE memory_vec_conversation; CREATE TABLE memory_chunks_vec (id)");
+    change(
+        "UPDATE sessions SET applied_model = 'applied', total_cost_usd = NULL, total_duration_ms = 90 WHERE id = 's-first'",
+    );
+    for (document, session, task, ts) in [
+        ("d-same-task", "s-again", "t-first", 40),
+        ("d-gone-task", "s-gone", "t-gone", 7),
+        ("d-empty-task", "", "", 6),
+    ] {
+        let insert = "INSERT INTO memory_chunks (corpus, doc_id, session_id, task_id, seq, text, content_hash, role, token_estimate, created_at, ts_end, embedded_model)
+                      VALUES ('conversation', ?, ?, ?, 0, 'text', 'hash', 'user', 1, 'x', ?, 'small@384')";
+        let row = rusqlite::params![document, session, task, ts];
+        database.execute(insert, row).unwrap();
+    }
+
+    let rig = Rig::with(false, Some(real_app(&install, &source)));
+    let project = rig.open("one");
+    let target = rig.test.data.databases.project(&project.id).unwrap();
+    let own = "INSERT INTO tasks (id, title, description, swimlane_id, position, display_id, created_at, updated_at)
+               SELECT 'own-' || value, 'Own ' || value, '', (SELECT id FROM swimlanes WHERE role = 'todo'), value, value, 'x', 'x'
+               FROM (SELECT 5 AS value UNION SELECT 6)";
+    target.execute(own, []).unwrap();
+    drop(target);
+
+    for (dimensions, is_there) in [("none", false), ("0", false), ("384", true)] {
+        change(&format!(
+            "UPDATE memory_meta SET value = '{dimensions}' WHERE key = 'vec_dims'"
+        ));
+        if !is_there {
+            let answer = unavailable(&rig, json!({})).await;
+            assert!(answer.starts_with("The real project has no embedded index"));
+        }
+    }
+    // The id finds it, and a name of blanks is none.
+    for selector in [source.id.as_str(), "  "] {
+        let limited = options(json!({ "sourceProject": selector, "documentLimit": 0 }));
+        let answer = rig.seeds.knowledge_graph_from_real_index(limited).await;
+        let answer = serde_json::to_value(answer.unwrap()).unwrap();
+        let expected = "The real project has no embedded conversations to mirror";
+        assert_eq!(answer, json!({ "unavailable": expected }));
+    }
+
+    let whole = options(json!({ "embeddingBacklog": 0 }));
+    rig.seeds.knowledge_graph_from_real_index(whole).await.unwrap();
+    // The board's own come after those that were copied, in their order.
+    let tasks = "SELECT display_id, title FROM tasks ORDER BY display_id";
+    let expected = json!([
+        [5, "Shipped"],
+        [7, "Quiet"],
+        [12, "First"],
+        [13, "Own 5"],
+        [14, "Own 6"],
+        [15, "Conversations with no task"],
+        [16, "Untitled task"],
+        [17, "Conversations with no task"],
+    ]);
+    assert_eq!(rig.rows(&project.id, tasks), expected);
+    let sessions = "SELECT s.agent_session_id, t.display_id, s.applied_model, s.model_display_name, s.total_cost_usd, s.total_duration_ms
+                    FROM sessions s JOIN tasks t ON t.id = s.task_id WHERE s.agent_session_id IS NOT NULL ORDER BY s.rowid";
+    let expected = json!([
+        ["d-new", 5, null, null, null, null],
+        ["d-same-task", 12, null, null, null, null],
+        ["d-loose", 15, null, null, null, null],
+        ["d-old", 12, "applied", "applied", 0, 90],
+        ["d-gone-task", 16, null, null, null, null],
+        ["d-empty-task", 17, null, null, null, null],
+    ]);
+    assert_eq!(rig.rows(&project.id, sessions), expected);
+
+    let mirror = rig.index.mirrors.lock().unwrap().remove(0);
+    let asked = rig.rows(
+        &project.id,
+        "SELECT agent_session_id, id, task_id FROM sessions WHERE agent_session_id IS NOT NULL ORDER BY rowid",
+    );
+    let documents = mirror.documents.iter().map(|document| {
+        assert_eq!(document.pending, 0);
+        json!([
+            document.doc_id,
+            document.preview_session_id,
+            document.preview_task_id
+        ])
+    });
+    assert_eq!(Value::from_iter(documents), asked);
+    assert_eq!(
+        (mirror.project_id, mirror.source_name, mirror.model_tag),
+        (project.id, "Real".to_owned(), "small@384".to_owned())
+    );
+    assert_eq!(mirror.dimensions, 384.0);
 }
 
 async fn unavailable(rig: &Rig, seed: Value) -> String {

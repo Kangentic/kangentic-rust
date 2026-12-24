@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
-use kangentic_browser_driver::EvaluateOptions;
+use kangentic_browser_driver::{EvaluateOptions, PageDriver};
 use kangentic_diagnostics::append_queue::AppendQueue;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use tokio::task::JoinHandle;
@@ -135,19 +135,24 @@ async fn poll_renderer(journal: Arc<LagJournal>, page: MainPage) {
     timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         timer.tick().await;
-        let Some(driver) = page().filter(|driver| driver.is_attached()) else {
-            continue;
-        };
-        let answer = driver.evaluate(TAKE_RENDERER_RECORDS, EvaluateOptions::default());
-        // A page that threw or that has no recorder yet.
-        let Ok(records) = answer.await else { continue };
-        if !records["spikes"].is_array() || !records["longFrames"].is_array() {
-            continue;
+        if let Some(driver) = page().filter(PageDriver::is_attached) {
+            // On its own: a page that never answers holds up no later poll, and one that answers after the
+            // stop is still written down.
+            tokio::spawn(take_renderer_records(Arc::clone(&journal), driver));
         }
-        match serde_json::from_value::<RendererLagRecords>(records) {
-            Ok(records) => journal.record_renderer(&records),
-            Err(error) => tracing::warn!("[lag-journal] could not read the renderer records: {error}"),
-        }
+    }
+}
+
+async fn take_renderer_records(journal: Arc<LagJournal>, driver: PageDriver) {
+    let answer = driver.evaluate(TAKE_RENDERER_RECORDS, EvaluateOptions::default());
+    // A page that threw or that has no recorder yet.
+    let Ok(records) = answer.await else { return };
+    if !records["spikes"].is_array() || !records["longFrames"].is_array() {
+        return;
+    }
+    match serde_json::from_value::<RendererLagRecords>(records) {
+        Ok(records) => journal.record_renderer(&records),
+        Err(error) => tracing::warn!("[lag-journal] could not read the renderer records: {error}"),
     }
 }
 

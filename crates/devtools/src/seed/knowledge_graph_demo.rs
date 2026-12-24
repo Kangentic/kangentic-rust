@@ -8,12 +8,13 @@ use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_database::DEFAULT_SWIMLANES;
 use kangentic_db_repositories::{BacklogRepository, SessionRepository, SwimlaneRepository, TaskRepository};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     DevSeedKnowledgeGraphDemoPlan, DevSeedKnowledgeGraphDemoPlanProject,
     DevSeedKnowledgeGraphDemoPlanProjectTask, DevSeedKnowledgeGraphDemoResult,
     DevSeedKnowledgeGraphDemoResultProject, Number, Secret, SwimlaneRole,
 };
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 
 use super::{EndedSession, SeedApp, SeedError, Seeds, create_task, input, refused, with_role};
 use crate::app_data::AppData;
@@ -108,15 +109,19 @@ fn check_board(outside: &dyn SeedApp, planned: &PlannedProject) -> Result<(), Se
         }
     }
     let is_unknown = |lane: &&String| DEFAULT_SWIMLANES.iter().all(|known| known.name != **lane);
-    let column_agents = || planned.column_agents.iter().flatten();
+    // JavaScript puts a column that is named like a whole number first.
+    let agents = planned.column_agents.iter().flatten();
+    let agents: Map<String, Value> = agents.map(|(lane, agent)| (lane.clone(), json!(agent))).collect();
+    let agents = js::in_property_order(&agents);
     let mut lanes = planned.tasks.iter().filter_map(|task| task.lane.as_ref());
     let unknown = lanes.find(is_unknown);
-    if let Some(lane) = unknown.or_else(|| column_agents().map(|(lane, _)| lane).find(is_unknown)) {
+    if let Some(lane) = unknown.or_else(|| agents.iter().map(|(lane, _)| *lane).find(is_unknown)) {
         return Err(refused(format!(
             "{name}: the plan names a column \"{lane}\" the new board does not have"
         )));
     }
-    for (lane, agent) in column_agents() {
+    for (lane, agent) in agents {
+        let agent = agent.as_str().unwrap_or_default();
         if outside.session_type(agent).is_none() {
             return Err(refused(format!(
                 "{name}: the plan names agent \"{agent}\" on {lane}, and no adapter is registered for it"

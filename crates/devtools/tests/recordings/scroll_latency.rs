@@ -1,4 +1,9 @@
 //! The report of a terminal's round trips, and the route that drives a terminal for it.
+//!
+//! The report is recorded. The route is not: it asks Electron for the processor times, which the recorder
+//! refuses, and the original has no test of it. What is expected of it follows from
+//! `respondScrollLatency`, and the numbers from its constants: a window ends 500 ms after the drive, a
+//! profile may take 15 s longer than it lasts, and a delay window counts 10 s longer.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -43,6 +48,8 @@ struct FakeHost {
     asked: Mutex<Vec<String>>,
     profile: Result<String, HostError>,
     reading: Result<HostRoundTripReading, HostError>,
+    /// The questions that fail.
+    refuses: &'static [&'static str],
 }
 
 impl FakeHost {
@@ -50,12 +57,20 @@ impl FakeHost {
         let at = self.clock.since_start();
         self.asked.lock().unwrap().push(format!("{at} {question}"));
     }
+
+    fn allow(&self, question: &str) -> Result<(), HostError> {
+        match self.refuses.contains(&question) {
+            true => Err(HostError("the host is gone".to_owned())),
+            false => Ok(()),
+        }
+    }
 }
 
 #[async_trait]
 impl HostDiagnostics for FakeHost {
     async fn lag_report(&self) -> Result<Value, HostError> {
         self.note("lag".to_owned());
+        self.allow("lag")?;
         let calls = if self.clock.since_start() == 0 { 2 } else { 5 };
         Ok(json!({
             "recentSpikes": [{ "at": "2026-01-01T00:00:00.040Z", "lagMs": 90 }, { "at": "2025-01-01T00:00:00.000Z", "lagMs": 91 }],
@@ -67,7 +82,7 @@ impl HostDiagnostics for FakeHost {
 
     async fn arm_round_trip_probe(&self, duration_ms: Number) -> Result<(), HostError> {
         self.note(format!("arm {duration_ms}"));
-        Ok(())
+        self.allow("arm")
     }
 
     async fn read_round_trip_probe(&self) -> Result<HostRoundTripReading, HostError> {
@@ -99,8 +114,17 @@ struct Run {
 }
 
 impl Run {
-    /// Asks the route, with a page that answers each expression that contains a key with its value.
     async fn of(body: Value, answers: &[(&'static str, Value)], host: FakeHost) -> Self {
+        Self::on(memory(&BTreeMap::new()), body, answers, host).await
+    }
+
+    /// Asks the route, with a page that answers each expression that contains a key with its value.
+    async fn on(
+        files: Arc<MemoryFiles>,
+        body: Value,
+        answers: &[(&'static str, Value)],
+        host: FakeHost,
+    ) -> Self {
         let answers = answers.to_vec();
         let page = Arc::new(FakePage::new(move |method, params| {
             let expression = params["expression"].as_str().unwrap_or_default();
@@ -111,7 +135,7 @@ impl Run {
                 _ => Ok(json!({})),
             }
         }));
-        let (host, files) = (Arc::new(host), memory(&BTreeMap::new()));
+        let host = Arc::new(host);
         let parts = ScrollLatencyParts {
             host: Arc::clone(&host) as Arc<dyn HostDiagnostics>,
             processor_times: Arc::clone(&host) as Arc<dyn ProcessorTimes>,
@@ -162,6 +186,7 @@ fn host() -> FakeHost {
         asked: Mutex::default(),
         profile: Ok(profile.to_string()),
         reading: Ok(serde_json::from_value(reading).unwrap()),
+        refuses: &[],
     }
 }
 
@@ -336,4 +361,64 @@ async fn says_why_it_cannot_drive() {
 
     let failed = Run::of(json!({}), &[], host()).await;
     assert!(failed.reply.unwrap_err().contains("nothing answers"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn answers_with_what_could_be_read() {
+    // Neither side says what held it up.
+    let silent = FakeHost {
+        refuses: &["lag"],
+        ..host()
+    };
+    let mut answers = mounted();
+    answers.retain(|(part, _)| *part != "__kangenticLagReport");
+    let run = Run::of(json!({ "durationMs": 1e9 }), &answers, silent).await;
+    let answer = run.body();
+    assert_eq!(answer["hostStalls"], Value::Null);
+    let no_frames = json!({ "count": 0, "maxMs": 0, "heaviest": [] });
+    assert_eq!(answer["rendererLongFrames"], no_frames);
+    // The longest a request may take.
+    assert_eq!(answer["window"]["durationMs"], 110_500);
+    assert!(
+        run.host
+            .asked
+            .lock()
+            .unwrap()
+            .contains(&"0 arm 110500".to_owned())
+    );
+
+    // The five longest of seven frames.
+    let frame = |duration_ms: u32| json!({ "at": "2026-01-01T00:00:00.100Z", "durationMs": duration_ms });
+    let frames = [60, 90, 70, 65, 80, 75, 85].map(frame);
+    answers.push(("__kangenticLagReport", json!({ "recentLongFrames": frames })));
+    let run = Run::of(json!({}), &answers, host()).await;
+    let long = &run.body()["rendererLongFrames"];
+    assert_eq!((&long["count"], &long["maxMs"]), (&json!(7), &json!(90)));
+    let heaviest = [90, 85, 80, 75, 70].map(frame);
+    assert_eq!(long["heaviest"], json!(heaviest));
+}
+
+#[tokio::test(start_paused = true)]
+async fn needs_the_probe_and_not_the_profile() {
+    let refusing = FakeHost {
+        refuses: &["arm"],
+        ..host()
+    };
+    let run = Run::of(json!({}), &mounted(), refusing).await;
+    assert!(run.reply.unwrap_err().contains("the host is gone"));
+
+    // A profile that cannot be saved is summarised all the same.
+    let ask = json!({ "durationMs": 500, "profileHost": true });
+    let files = memory(&BTreeMap::new());
+    files.hold("/config/stall-profiles/pty-host-capture-2026-01-01T00-00-01-000Z.cpuprofile");
+    let run = Run::on(files, ask.clone(), &mounted(), host()).await;
+    let profile = &run.body()["hostProfile"];
+    assert_eq!((&profile["file"], &profile["busyMs"]), (&Value::Null, &json!(1)));
+
+    let broken = FakeHost {
+        profile: Ok("no profile".to_owned()),
+        ..host()
+    };
+    let run = Run::of(ask, &mounted(), broken).await;
+    assert!(run.body()["hostProfile"]["error"].is_string());
 }

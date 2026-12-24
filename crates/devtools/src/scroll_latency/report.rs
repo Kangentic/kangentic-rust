@@ -14,6 +14,8 @@ use kangentic_shared_types::Number;
 use kangentic_ui_helpers_text::scroll_latency_probe::RendererRoundTripStage;
 use serde::{Deserialize, Serialize};
 
+use crate::rounded_tenth;
+
 /// A mouse report comes at most this long after the wheel that made it.
 const WHEEL_MATCH_MS: f64 = 100.0;
 /// A pause this long ends an answer.
@@ -89,11 +91,11 @@ pub fn latency_stats(values: impl IntoIterator<Item = f64>) -> LatencyStats {
     let total: f64 = sorted.iter().sum();
     LatencyStats {
         count: sorted.len(),
-        p50_ms: Some(tenth(*percentile(0.5))),
-        p95_ms: Some(tenth(*percentile(0.95))),
-        p99_ms: Some(tenth(*percentile(0.99))),
-        max_ms: Some(tenth(*max)),
-        mean_ms: Some(tenth(total / count(sorted.len()))),
+        p50_ms: Some(rounded_tenth(*percentile(0.5))),
+        p95_ms: Some(rounded_tenth(*percentile(0.95))),
+        p99_ms: Some(rounded_tenth(*percentile(0.99))),
+        max_ms: Some(rounded_tenth(*max)),
+        mean_ms: Some(rounded_tenth(total / count(sorted.len()))),
     }
 }
 
@@ -224,10 +226,6 @@ pub struct ScrollLatencyReport {
     pub host_flush_timer: Option<FlushTimerLatency>,
     pub host_event_loop_delay: Option<EventLoopDelaySummary>,
     pub dropped_events: DroppedEvents,
-}
-
-fn tenth(value: f64) -> Number {
-    Number::new(js::round(value * 10.0) / 10.0)
 }
 
 fn thousandth(value: f64) -> Number {
@@ -507,7 +505,7 @@ impl HostSide {
 fn max_gap(mut times: Vec<f64>) -> Option<Number> {
     times.sort_by(f64::total_cmp);
     let gaps = times.windows(2).map(|pair| pair[1] - pair[0]);
-    gaps.reduce(f64::max).map(tenth)
+    gaps.reduce(f64::max).map(rounded_tenth)
 }
 
 #[derive(Default)]
@@ -766,7 +764,7 @@ fn flush_timer(host: &HostRoundTripReading) -> FlushTimerLatency {
     FlushTimerLatency {
         requested_ms: FLUSH_INTERVAL_MS,
         waited: latency_stats(waited(false)),
-        fired_after_20_ms_share: (timers > 0).then(|| tenth(count(late) / count(timers))),
+        fired_after_20_ms_share: (timers > 0).then(|| rounded_tenth(count(late) / count(timers))),
         prompt_flushes: latency_stats(waited(true)),
     }
 }

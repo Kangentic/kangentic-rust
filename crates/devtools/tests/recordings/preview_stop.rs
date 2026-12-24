@@ -71,7 +71,7 @@ enum Mode {
     Exits(u64),
 }
 
-type Listing = dyn Fn(bool, i64) -> Vec<HostProcessInfo> + Send + Sync;
+type Listing = dyn Fn(bool, i64) -> Result<Vec<HostProcessInfo>, HostError> + Send + Sync;
 
 /// A list of processes made from whether the launcher lives and how long it has been gone.
 struct Scripted {
@@ -87,11 +87,11 @@ impl ProcessListing for Scripted {
     async fn list(&self) -> Result<Vec<HostProcessInfo>, HostError> {
         *self.calls.lock().unwrap() += 1;
         if self.alive.has(DEV) {
-            return Ok((self.rows)(true, 0));
+            return (self.rows)(true, 0);
         }
         let now = self.clock.since_start();
         let gone_at = *self.gone_at.lock().unwrap().get_or_insert(now);
-        Ok((self.rows)(false, now - gone_at))
+        (self.rows)(false, now - gone_at)
     }
 }
 
@@ -167,7 +167,14 @@ impl Rig {
         self
     }
 
-    fn listing(mut self, rows: impl Fn(bool, i64) -> Vec<HostProcessInfo> + Send + Sync + 'static) -> Self {
+    fn listing(self, rows: impl Fn(bool, i64) -> Vec<HostProcessInfo> + Send + Sync + 'static) -> Self {
+        self.asking(move |lives, gone_for| Ok(rows(lives, gone_for)))
+    }
+
+    fn asking(
+        mut self,
+        rows: impl Fn(bool, i64) -> Result<Vec<HostProcessInfo>, HostError> + Send + Sync + 'static,
+    ) -> Self {
         let listing = Arc::new(Scripted {
             alive: Arc::clone(&self.alive),
             clock: self.clock,
@@ -439,4 +446,42 @@ async fn ends_with_the_launcher_when_there_is_no_list() {
         (&json!("stopped"), &Value::Null)
     );
     assert!(rig.calls() > 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn waits_for_no_tree_it_cannot_see() {
+    let preview = || rig().launch(WORKTREE, 5174, DEV, Mode::Stops(100));
+    let failed = || HostError("the host is gone".to_owned());
+    let without_launcher = |_, _| vec![row(OWN, PARENT, "node"), row(SHELL, 9, "cmd")];
+    for (case, rig) in [
+        // The list is empty, or fails, once the launcher is gone.
+        (
+            "empties",
+            preview().listing(|lives, _| if lives { usual(true) } else { Vec::new() }),
+        ),
+        (
+            "fails",
+            preview().asking(move |lives, _| if lives { Ok(usual(true)) } else { Err(failed()) }),
+        ),
+        ("always fails", preview().asking(move |_, _| Err(failed()))),
+        ("without the launcher", preview().listing(without_launcher)),
+    ] {
+        let result = rig.stop_one().await;
+        let ended = (&result["outcome"], &result["tree"]);
+        assert_eq!(ended, (&json!("stopped"), &Value::Null), "{case}");
+    }
+}
+
+/// A process can be listed before the one that started it.
+#[tokio::test(start_paused = true)]
+async fn finds_the_child_of_a_child_wherever_it_is_listed() {
+    let mut rig = rig()
+        .launch(WORKTREE, 5174, DEV, Mode::Stops(100))
+        .listing(|lives, _| {
+            let below = [row(300, LATE_CHILD, "electron"), row(LATE_CHILD, DEV, "node")];
+            [below.to_vec(), usual(lives)].concat()
+        });
+    rig.stops.bounds.tree_ms = 100;
+    let result = rig.stop_one().await;
+    assert_eq!(result["tree"]["leftovers"], json!(["electron 300", "node 201"]));
 }

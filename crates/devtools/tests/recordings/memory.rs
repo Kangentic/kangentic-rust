@@ -69,6 +69,12 @@ impl MemoryFiles {
         self.0.lock().unwrap().held.insert(key(path));
     }
 
+    /// Gives a file another time.
+    pub fn touch(&self, path: &str, modified_ns: i128) {
+        let mut entries = self.0.lock().unwrap();
+        entries.files.get_mut(&key(path)).unwrap().modified_ns = modified_ns;
+    }
+
     /// Every file, path to text, for `Case::assert_files`.
     pub fn left(&self) -> BTreeMap<String, String> {
         let entries = self.0.lock().unwrap();
@@ -190,7 +196,9 @@ impl Files for MemoryFiles {
     }
 
     fn create_directories(&self, path: &str) -> io::Result<()> {
-        self.0.lock().unwrap().folders.insert(key(path));
+        let mut entries = self.0.lock().unwrap();
+        entries.refuse_held(&key(path))?;
+        entries.folders.insert(key(path));
         Ok(())
     }
 

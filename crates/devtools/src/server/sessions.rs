@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use super::app::CommandOutcome;
 use super::ask::{Answer, Ask, string, text};
 use super::inspector::Inspector;
+use crate::loose::{in_words, is_truthy};
 use crate::reply::{Reply, Unexpected};
 use crate::{blocking, file_time};
 
@@ -74,6 +75,11 @@ fn from_base64(text: &str) -> Vec<u8> {
     bytes
 }
 
+fn unknown_project(id: &str) -> Reply {
+    let detail = format!("Project {id} is not registered in this preview.");
+    Reply::error(404, "unknown-project", &detail)
+}
+
 impl Inspector {
     /// `GET /pty-pipeline`
     pub(super) async fn pty_pipeline(&self) -> Answer {
@@ -107,6 +113,10 @@ impl Inspector {
             return Err(Reply::error(503, "no-ipc-context", detail));
         };
         let project_id = match body.get("projectId").filter(|id| !id.is_null()) {
+            // No project has an id that is not text.
+            Some(id) if !id.is_string() && is_truthy(Some(id)) => {
+                return Err(unknown_project(&in_words(Some(id))));
+            }
             Some(id) => id.as_str().map(str::to_owned),
             None => self.app.project_id(),
         };
@@ -117,10 +127,7 @@ impl Inspector {
         let params = body.get("params").filter(|params| !params.is_null());
         let params = params.cloned().unwrap_or_else(|| json!({}));
         match context.commands.run(&project_id, command, params).await {
-            CommandOutcome::UnknownProject => {
-                let detail = format!("Project {project_id} is not registered in this preview.");
-                Err(Reply::error(404, "unknown-project", &detail))
-            }
+            CommandOutcome::UnknownProject => Err(unknown_project(&project_id)),
             CommandOutcome::UnknownCommand => {
                 let detail = format!("Unknown command: {command}.");
                 Err(Reply::error(400, "unknown-command", &detail))

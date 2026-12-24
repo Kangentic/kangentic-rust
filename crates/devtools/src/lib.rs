@@ -22,6 +22,7 @@ pub mod app_data;
 pub mod artifact_picture;
 pub mod cookie_jars;
 pub mod lag;
+mod loose;
 pub mod preview;
 pub mod reply;
 pub mod scroll_latency;
@@ -38,6 +39,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use jiff::Timestamp;
 use kangentic_browser_driver::PageDriver;
 use kangentic_shared_domain::js;
+use kangentic_shared_types::Number;
 
 /// The page of the main window, while there is one.
 pub type MainPage = Arc<dyn Fn() -> Option<PageDriver> + Send + Sync>;
@@ -57,6 +59,11 @@ pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send 
             Err(_) => std::future::pending().await,
         },
     }
+}
+
+/// `Math.round(value * 10) / 10`
+pub(crate) fn rounded_tenth(value: f64) -> Number {
+    Number::new(js::round(value * 10.0) / 10.0)
 }
 
 /// `new Date(ms).toISOString()`

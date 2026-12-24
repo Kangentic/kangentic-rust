@@ -10,7 +10,7 @@ use kangentic_diagnostics::host_memory_census::HostMemoryCensusTaker;
 use serde_json::{Value, json};
 
 use super::app::{InspectedApp, InspectedSessions, MainWindow};
-use super::ask::{Answer, Ask};
+use super::ask::{Answer, Ask, RequestBody};
 use super::logs::Logs;
 use super::page::{self, evaluate};
 use super::terminal::FrameRows;
@@ -45,6 +45,11 @@ pub struct InspectionParts {
     pub profile_directory: String,
 }
 
+/// Whether a request ends the app.
+pub(super) fn is_quit(method: &str, target: &str) -> bool {
+    Ask::new(method, target).is_ok_and(|ask| ask.route == "POST /quit")
+}
+
 /// Answers the requests of one start of the server.
 pub struct Inspector {
     pub(super) app: Arc<dyn InspectedApp>,
@@ -61,15 +66,18 @@ impl Inspector {
 
     /// `handleRequest(request, response)`. `target` is the path and the query.
     ///
-    /// `POST /quit` is only answered here. The server ends the app once the answer is out.
-    pub async fn answer(&self, method: &str, target: &str, body: Vec<u8>) -> Reply {
-        match Ask::new(method, target, body) {
-            Ok(ask) => self.dispatch(&ask).await.unwrap_or_else(|refusal| refusal),
+    /// `POST /quit` is only answered here. The server ends the app once the answer is out, see [`is_quit`].
+    pub async fn answer(&self, method: &str, target: &str, body: impl Into<RequestBody>) -> Reply {
+        match Ask::new(method, target) {
+            Ok(ask) => self
+                .dispatch(&ask, body.into())
+                .await
+                .unwrap_or_else(|refusal| refusal),
             Err(error) => error.into(),
         }
     }
 
-    async fn dispatch(&self, ask: &Ask) -> Answer {
+    async fn dispatch(&self, ask: &Ask, body: RequestBody) -> Answer {
         match ask.route.as_str() {
             "GET /info" => return Ok(self.info()),
             "GET /process-metrics" => return Ok(Reply::ok(&self.app.process_metrics())),
@@ -90,7 +98,7 @@ impl Inspector {
             "GET /console" => return self.console(ask),
             "POST /cookie-jar-list" | "POST /cookie-jar-copy" => {
                 self.require_unsafe("Settings → Developer → Allow Unsafe Operations is off (gates the cookie-jar rig; cookie values are credentials).")?;
-                let body = ask.json()?;
+                let body = body.json().await?;
                 let jars = &self.parts.cookie_jars;
                 return Ok(match ask.route.ends_with("list") {
                     true => jars.list(&body).await,
@@ -99,7 +107,7 @@ impl Inspector {
             }
             "POST /workflow-agent-launch" => {
                 self.require_unsafe("Settings → Developer → Allow Unsafe Operations is off (gates the workflow agent launch; it carries the MCP token).")?;
-                let (body, context) = (ask.json()?, self.app.context());
+                let (body, context) = (body.json().await?, self.app.context());
                 let launch = blocking(move || {
                     let app = context
                         .as_ref()
@@ -110,7 +118,7 @@ impl Inspector {
             }
             "POST /artifact-picture" => {
                 self.require_unsafe("Settings → Developer → Allow Unsafe Operations is off (gates the artifact picture; it reads any project).")?;
-                let body = ask.json()?;
+                let body = body.json().await?;
                 let app = self
                     .app
                     .context()
@@ -118,10 +126,10 @@ impl Inspector {
                 return respond_artifact_picture(&body, app).await;
             }
             "POST /quit" => return Ok(Reply::ok(&json!({ "ok": true }))),
-            "POST /cpu-profile" => return self.cpu_profile(ask).await,
+            "POST /cpu-profile" => return self.cpu_profile(body).await,
             "POST /block-main" => {
                 self.require_unsafe("Settings → Developer → Allow Unsafe Operations is off (gates /block-main; it freezes the main process).")?;
-                return self.block_main(ask).await;
+                return self.block_main(body).await;
             }
             _ => {}
         }
@@ -144,7 +152,7 @@ impl Inspector {
                     profile_directory: self.parts.profile_directory.clone(),
                 };
                 // A body that does not read is the same as none here.
-                let body = ask.body().unwrap_or_default();
+                let body = body.read().await.unwrap_or_default();
                 Ok(parts.respond(&body, page).await?)
             }
             "GET /screenshot-element" => page::screenshot_element(&window, ask).await,
@@ -158,7 +166,7 @@ impl Inspector {
             "GET /react-tree" => page::react_tree(page, ask).await,
             "GET /react-recent-renders" => page::react_recent_renders(page, ask).await,
             "GET /mutations" => page::mutations(page, ask).await,
-            _ if ask.is_post => self.post(&window, ask, &ask.json()?).await,
+            _ if ask.is_post => self.post(&window, ask, &body.json().await?).await,
             route => Err(Reply::error(404, "unknown-route", route)),
         }
     }

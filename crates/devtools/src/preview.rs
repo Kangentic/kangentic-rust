@@ -5,6 +5,8 @@ pub mod instances;
 pub mod lockfile;
 pub mod stop;
 
+use kangentic_agent_common::Platform;
+
 /// A task, as far as the title of a preview needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorktreeTask {
@@ -28,9 +30,25 @@ pub fn preview_task_label(
     })
 }
 
+/// The names of a folder in the order Node gives them. It sorts them itself, but for Windows, which hands them
+/// out in the order of the disk.
+fn in_node_order(mut names: Vec<String>, platform: Platform) -> Vec<String> {
+    if !platform.is_windows() {
+        names.sort_unstable();
+    }
+    names
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sorts_the_names_of_a_folder_where_node_does() {
+        let sorted = |platform| in_node_order(["b", "a10", "B", "a2"].map(str::to_owned).to_vec(), platform);
+        assert_eq!(sorted(Platform::Linux), ["B", "a10", "a2", "b"]);
+        assert_eq!(sorted(Platform::Windows), ["b", "a10", "B", "a2"]);
+    }
 
     /// The titles `tests/unit/preview-task-title.test.ts` expects. How the task is found is not tested here.
     #[test]

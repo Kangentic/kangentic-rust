@@ -12,7 +12,10 @@ use reqwest::redirect::Policy;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::in_node_order;
 use super::lockfile::{Lockfiles, PreviewLockfile};
+use crate::blocking;
+use crate::loose::parse_json;
 
 /// How long a preview may be silent before it counts as not answering.
 const PING_TIMEOUT: Duration = Duration::from_millis(250);
@@ -73,7 +76,7 @@ impl Previews {
         let mut records = Vec::new();
         for project in projects {
             for worktree in project.worktrees {
-                let lockfile = self.lockfiles.read(&worktree.path);
+                let lockfile = self.read(worktree.path.clone()).await;
                 let lockfile_status = self.status_of(lockfile.as_ref()).await;
                 records.push(PreviewInstanceRecord {
                     worktree,
@@ -90,8 +93,10 @@ impl Previews {
     /// `findRespondingPreviews(projectPath)`: the previews of a project and of its tasks that answer.
     pub async fn responding(&self, project_path: &str) -> Vec<PreviewLockfile> {
         let mut responding = Vec::new();
-        for root in [vec![project_path.to_owned()], self.task_worktrees(project_path)].concat() {
-            if let Some(lockfile) = self.lockfiles.read(&root)
+        let (previews, path) = (self.clone(), project_path.to_owned());
+        let tasks = blocking(move || previews.task_worktrees(&path)).await;
+        for root in [vec![project_path.to_owned()], tasks].concat() {
+            if let Some(lockfile) = self.read(root).await
                 && self.status_of(Some(&lockfile)).await == PreviewLockfileStatus::Responding
             {
                 responding.push(lockfile);
@@ -103,14 +108,20 @@ impl Previews {
     /// `fetchPreviewInfo(port)`: what the server says about itself. `None` when it says nothing usable.
     pub async fn info(&self, port: u16) -> Option<Value> {
         let body = self.servers.info(&port.to_string()).await?;
-        serde_json::from_str(&String::from_utf8_lossy(&body)).ok()
+        let info: Option<Value> = parse_json(&String::from_utf8_lossy(&body)).ok()?;
+        info
+    }
+
+    async fn read(&self, root: String) -> Option<PreviewLockfile> {
+        let lockfiles = self.lockfiles.clone();
+        blocking(move || lockfiles.read(&root)).await
     }
 
     fn task_worktrees(&self, project_path: &str) -> Vec<String> {
         let (files, platform) = (&self.lockfiles.files, self.lockfiles.platform);
         let root = worktrees_root_for(project_path, platform);
         match files.names_in(&root) {
-            Ok(names) => (names.iter())
+            Ok(names) => (in_node_order(names, platform).iter())
                 .map(|name| platform.join(&[&root, name]))
                 .filter(|path| (files.link_stat(path)).is_ok_and(|stat| stat.kind == EntryKind::Directory))
                 .collect(),
@@ -127,7 +138,9 @@ impl Previews {
         let Some(lockfile) = lockfile else {
             return PreviewLockfileStatus::Absent;
         };
-        if self.lockfiles.is_alive(lockfile) && self.servers.answers(&lockfile.port.to_string()).await {
+        let (lockfiles, asked) = (self.lockfiles.clone(), lockfile.clone());
+        let is_alive = blocking(move || lockfiles.is_alive(&asked)).await;
+        if is_alive && self.servers.answers(&lockfile.port.to_string()).await {
             PreviewLockfileStatus::Responding
         } else {
             PreviewLockfileStatus::Stale

@@ -1,10 +1,14 @@
 //! A request, and the ways the original reads its parts.
 
+use std::pin::Pin;
+
+use bytes::Bytes;
 use kangentic_browser_driver::{CommandError, DriverError};
 use kangentic_shared_domain::js;
 use serde_json::{Map, Value};
 use url::Url;
 
+use crate::loose::{in_words, is_truthy, parse_json};
 use crate::reply::{Reply, Unexpected};
 
 /// The reply of a route. An `Err` is a reply too, one that ended the route early.
@@ -28,25 +32,55 @@ impl From<CommandError> for Reply {
     }
 }
 
-/// A request to the server, with its body read to the end.
+/// The body of a request. It is read only when a route asks for it, so a refusal does not wait for it.
+pub struct RequestBody(Pin<Box<dyn Future<Output = Option<Bytes>> + Send>>);
+
+impl From<Vec<u8>> for RequestBody {
+    fn from(body: Vec<u8>) -> Self {
+        Self::new(async { Some(body.into()) })
+    }
+}
+
+impl RequestBody {
+    /// `read` gives `None` when the body breaks off.
+    pub fn new(read: impl Future<Output = Option<Bytes>> + Send + 'static) -> Self {
+        Self(Box::pin(read))
+    }
+
+    /// `readJsonBody(request)`: a blank body is an empty object. `None` for text that is not JSON, and also
+    /// for `null`, which the original cannot tell from it.
+    pub(super) async fn read(self) -> Option<Value> {
+        let body = self.0.await?;
+        let text = String::from_utf8_lossy(&body);
+        if js::trim(&text).is_empty() {
+            return Some(Value::Object(Map::new()));
+        }
+        parse_json(&text).ok().filter(|value: &Value| !value.is_null())
+    }
+
+    pub(super) async fn json(self) -> Result<Value, Reply> {
+        let invalid = || Reply::error(400, "invalid-json", "Request body must be valid JSON.");
+        self.read().await.ok_or_else(invalid)
+    }
+}
+
+/// What a request asks.
 #[derive(Clone)]
 pub(crate) struct Ask {
     /// The method and the path.
     pub route: String,
     pub is_post: bool,
     url: Url,
-    body: Vec<u8>,
 }
 
 impl Ask {
-    pub fn new(method: &str, target: &str, body: Vec<u8>) -> Result<Self, Unexpected> {
+    pub fn new(method: &str, target: &str) -> Result<Self, Unexpected> {
         let url = Url::parse("http://127.0.0.1").and_then(|base| base.join(target));
         let url = url.map_err(|_| Unexpected("Invalid URL".to_owned()))?;
         Ok(Self {
             route: format!("{method} {}", url.path()),
             is_post: method == "POST",
             url,
-            body,
         })
     }
 
@@ -79,23 +113,6 @@ impl Ask {
         let missing = || Reply::error(400, "missing-selector", "selector query parameter is required.");
         self.text("selector").ok_or_else(missing)
     }
-
-    /// `readJsonBody(request)`: a blank body is an empty object. `None` for text that is not JSON, and also
-    /// for `null`, which the original cannot tell from it.
-    pub fn body(&self) -> Option<Value> {
-        let text = String::from_utf8_lossy(&self.body);
-        if js::trim(&text).is_empty() {
-            return Some(Value::Object(Map::new()));
-        }
-        serde_json::from_str(&text)
-            .ok()
-            .filter(|value: &Value| !value.is_null())
-    }
-
-    pub fn json(&self) -> Result<Value, Reply> {
-        let invalid = || Reply::error(400, "invalid-json", "Request body must be valid JSON.");
-        self.body().ok_or_else(invalid)
-    }
 }
 
 /// `clampNumber(value, defaultValue, max)`
@@ -114,21 +131,23 @@ pub(crate) fn text<'body>(body: &'body Value, name: &str) -> Option<&'body str> 
     string(body, name).filter(|value| !value.is_empty())
 }
 
-/// `String(value)`
-pub(crate) fn in_words(value: Option<&Value>) -> String {
-    match value {
-        None => "undefined".to_owned(),
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Object(_)) => "[object Object]".to_owned(),
-        Some(Value::Array(items)) => {
-            let word = |item: &Value| match item {
-                Value::Null => String::new(),
-                item => in_words(Some(item)),
-            };
-            items.iter().map(word).collect::<Vec<_>>().join(",")
-        }
-        Some(value) => js::stringify(value),
+/// A selector that is given. The driver of the original cuts the space off it first, which fails on anything
+/// that is not text.
+pub(crate) fn given_selector<'body>(
+    body: &'body Value,
+    name: &str,
+) -> Result<Option<&'body str>, Unexpected> {
+    match body.get(name) {
+        Some(Value::String(selector)) if !selector.is_empty() => Ok(Some(selector)),
+        value if is_truthy(value) => Err(Unexpected("selector.trim is not a function".to_owned())),
+        _ => Ok(None),
     }
+}
+
+/// A member that says something, in words.
+pub(crate) fn given_words(body: &Value, name: &str) -> Option<String> {
+    let value = body.get(name).filter(|value| is_truthy(Some(value)))?;
+    Some(in_words(Some(value)))
 }
 
 /// `value.name` of a value that can be `null`, which throws.
@@ -146,13 +165,9 @@ mod tests {
 
     use super::*;
 
-    fn ask(target: &str, body: &str) -> Ask {
-        Ask::new("GET", target, body.as_bytes().to_vec()).unwrap()
-    }
-
     #[test]
     fn reads_the_first_parameter_of_a_name() {
-        let ask = ask("/dom?selector=a%20b+c&selector=d&empty=", "");
+        let ask = Ask::new("GET", "/dom?selector=a%20b+c&selector=d&empty=").unwrap();
         assert_eq!(ask.route, "GET /dom");
         assert_eq!(ask.parameter("selector").as_deref(), Some("a b c"));
         assert_eq!(ask.parameter("empty").as_deref(), Some(""));
@@ -160,21 +175,13 @@ mod tests {
         assert_eq!(ask.parameter("none"), None);
     }
 
-    #[test]
-    fn a_body_of_null_counts_as_broken() {
-        assert_eq!(ask("/", " \n").body(), Some(json!({})));
-        assert_eq!(ask("/", "5").body(), Some(json!(5)));
-        assert_eq!(ask("/", "null").body(), None);
-        assert_eq!(ask("/", "{").body(), None);
-    }
-
-    #[test]
-    fn puts_any_value_in_words() {
-        let words = |value: Value| in_words(Some(&value));
-        assert_eq!(in_words(None), "undefined");
-        assert_eq!(words(json!(null)), "null");
-        assert_eq!(words(json!(1.5)), "1.5");
-        assert_eq!(words(json!({ "a": 1 })), "[object Object]");
-        assert_eq!(words(json!(["a", null, [1, true]])), "a,,1,true");
+    #[tokio::test]
+    async fn a_body_of_null_counts_as_broken() {
+        let read = async |body: &str| RequestBody::from(body.as_bytes().to_vec()).read().await;
+        assert_eq!(read(" \n").await, Some(json!({})));
+        assert_eq!(read("5").await, Some(json!(5)));
+        assert_eq!(read("null").await, None);
+        assert_eq!(read("{").await, None);
+        assert_eq!(RequestBody::new(async { None }).read().await, None);
     }
 }

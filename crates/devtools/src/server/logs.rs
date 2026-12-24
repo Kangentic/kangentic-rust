@@ -7,6 +7,7 @@ use kangentic_shared_domain::js;
 use serde_json::Value;
 
 use super::ask::{Answer, Ask, member};
+use crate::loose::{is_below, is_truthy, parse_json};
 use crate::reply::{Reply, Unexpected};
 
 /// Where the logs are. Reading them blocks.
@@ -83,7 +84,7 @@ impl Logs<'_> {
     fn lines(&self, path: &str) -> Vec<Value> {
         let text = self.files.read_text(path).unwrap_or_default();
         let lines = text.split('\n').filter(|line| !js::trim(line).is_empty());
-        lines.filter_map(|line| serde_json::from_str(line).ok()).collect()
+        lines.filter_map(|line| parse_json(line).ok()).collect()
     }
 
     /// `GET /logs`
@@ -112,10 +113,10 @@ impl Logs<'_> {
                 .files
                 .read_text(&self.platform.join(&[&directory, name]))
                 .ok()?;
-            let record: Value = serde_json::from_str(&text).ok()?;
+            let record: Value = parse_json(&text).ok()?;
             if let Some(since) = &since {
-                let at = member(&record, "ts").ok()?.and_then(Value::as_str);
-                if at.is_some_and(|at| !at.is_empty() && js::compare_units(at, since).is_lt()) {
+                let at = member(&record, "ts").ok()?;
+                if at.is_some_and(|at| is_truthy(Some(at)) && is_below(at, since)) {
                     return None;
                 }
             }

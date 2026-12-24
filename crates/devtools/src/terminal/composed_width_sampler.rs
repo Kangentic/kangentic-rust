@@ -16,7 +16,7 @@ use tokio::task::AbortHandle;
 
 use super::composed_width::{composed_matches_pty, measure_composed_cols};
 use super::trace::TerminalTraceEvent;
-use crate::lock;
+use crate::{blocking, lock};
 
 /// Long enough for an agent to draw again after the last resize of a drag.
 pub const COMPOSED_SAMPLE_DELAY: Duration = Duration::from_secs(1);
@@ -144,7 +144,8 @@ async fn sample(source: &dyn ComposedSampleSource, session_id: &str) -> Option<C
         .find(|dimensions| dimensions.session_id == session_id)
         .filter(|dimensions| dimensions.in_alt_screen)?;
     let pty_cols = dimensions.pty_cols.map(f64::from);
-    let measured = measure_composed_cols(&source.raw_scrollback(session_id).await.ok()?, pty_cols);
+    let scrollback = source.raw_scrollback(session_id).await.ok()?;
+    let measured = blocking(move || measure_composed_cols(&scrollback, pty_cols)).await;
     Some(ComposedSample {
         composed_cols: measured.composed_cols,
         sample_count: measured.sample_count,
@@ -159,6 +160,10 @@ async fn sample(source: &dyn ComposedSampleSource, session_id: &str) -> Option<C
 /// The cases of `tests/unit/composed-width-sampler.test.ts`.
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use tokio::sync::Notify;
+
     use super::*;
     use crate::terminal::trace::{TerminalTraceProcess, TerminalTraceSource};
 
@@ -182,6 +187,11 @@ mod tests {
     struct Fake {
         sessions: Vec<(ComposedSampleDimensions, Option<String>)>,
         raw_reads: Mutex<Vec<String>>,
+        /// How many of them gave a text, so how many samples there will be.
+        answered: AtomicUsize,
+        /// Holds a read until it is told to go on.
+        gate: Option<Notify>,
+        has_no_dimensions: bool,
     }
 
     impl Fake {
@@ -208,6 +218,9 @@ mod tests {
         async fn terminal_dimensions(
             &self,
         ) -> Result<Vec<ComposedSampleDimensions>, Box<dyn Error + Send + Sync>> {
+            if self.has_no_dimensions {
+                return Err("pty host restarting".into());
+            }
             Ok(self
                 .sessions
                 .iter()
@@ -217,10 +230,15 @@ mod tests {
 
         async fn raw_scrollback(&self, session_id: &str) -> Result<String, Box<dyn Error + Send + Sync>> {
             lock(&self.raw_reads).push(session_id.to_owned());
+            if let Some(gate) = &self.gate {
+                gate.notified().await;
+            }
             let session = (self.sessions.iter()).find(|(dimensions, _)| dimensions.session_id == session_id);
-            session
-                .and_then(|(_, raw)| raw.clone())
-                .ok_or_else(|| "pty host restarting".into())
+            let raw = session.and_then(|(_, raw)| raw.clone());
+            if raw.is_some() {
+                self.answered.fetch_add(1, Ordering::Relaxed);
+            }
+            raw.ok_or_else(|| "pty host restarting".into())
         }
     }
 
@@ -262,13 +280,18 @@ mod tests {
         fn recorded(&self) -> Vec<(String, ComposedSample)> {
             lock(&self.recorded).clone()
         }
-    }
 
-    /// Lets the timers run whose time has come. Nothing really waits, because the clock is stopped.
-    async fn wait(milliseconds: u64) {
-        tokio::time::sleep(Duration::from_millis(milliseconds)).await;
-        for _ in 0..10 {
-            tokio::task::yield_now().await;
+        /// Lets the timers run whose time has come, and what they started. Nothing really waits, because the
+        /// clock is stopped.
+        async fn wait(&self, milliseconds: u64) {
+            tokio::time::sleep(Duration::from_millis(milliseconds)).await;
+            for _ in 0..10 {
+                tokio::task::yield_now().await;
+            }
+            // The measuring has a thread of its own.
+            while lock(&self.recorded).len() < self.source.answered.load(Ordering::Relaxed) {
+                tokio::task::yield_now().await;
+            }
         }
     }
 
@@ -291,7 +314,7 @@ mod tests {
         let run = Run::new(source);
         for session_id in ["behind", "glued", "followed", "unknown"] {
             run.traced(session_id, "pty-resize");
-            wait(1000).await;
+            run.wait(1000).await;
         }
         let recorded = run.recorded();
         let read = |index: usize| {
@@ -325,15 +348,15 @@ mod tests {
                 .with("b", PANEL, Some(rows(210, 6)));
         let run = Run::new(source);
         run.traced("a", "pty-resize");
-        wait(999).await;
+        run.wait(999).await;
         run.traced("a", "pty-resize");
-        wait(500).await;
+        run.wait(500).await;
         run.traced("b", "pty-resize");
-        wait(499).await;
+        run.wait(499).await;
         assert_eq!(run.recorded(), []);
-        wait(1).await;
+        run.wait(1).await;
         assert_eq!(run.recorded().len(), 1);
-        wait(500).await;
+        run.wait(500).await;
         assert_eq!(run.recorded().len(), 2);
         assert_eq!(*lock(&run.source.raw_reads), ["a", "b"]);
     }
@@ -353,14 +376,45 @@ mod tests {
         run.traced("gone", "pty-resize");
         run.traced("traced", "settle");
         run.traced("traced", "composed-sample");
-        wait(2000).await;
+        run.wait(2000).await;
         assert_eq!(*lock(&run.source.raw_reads), Vec::<String>::new());
         run.traced("unreadable", "pty-resize");
-        wait(1000).await;
+        run.wait(1000).await;
         assert_eq!(*lock(&run.source.raw_reads), ["unreadable"]);
         run.traced("traced", "pty-resize");
         run.sampler.dispose();
-        wait(2000).await;
+        run.wait(2000).await;
+        assert_eq!(run.recorded(), []);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_sample_that_began_is_recorded_whatever_comes_after() {
+        let source = Fake {
+            gate: Some(Notify::new()),
+            ..Fake::default()
+        };
+        let run = Run::new(source.with("a", PANEL, Some(rows(210, 6))));
+        run.traced("a", "pty-resize");
+        run.wait(1000).await;
+        assert_eq!(*lock(&run.source.raw_reads), ["a"]);
+        run.traced("a", "pty-resize");
+        run.sampler.dispose();
+        run.source.gate.as_ref().unwrap().notify_one();
+        run.wait(2000).await;
+        assert_eq!(run.recorded().len(), 1);
+        assert_eq!(*lock(&run.source.raw_reads), ["a"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn takes_the_next_sample_after_one_that_had_no_dimensions() {
+        let source = Fake {
+            has_no_dimensions: true,
+            ..Fake::default()
+        };
+        let run = Run::new(source.with("a", PANEL, Some(rows(210, 6))));
+        run.traced("a", "pty-resize");
+        run.wait(1000).await;
+        assert_eq!(*lock(&run.source.raw_reads), Vec::<String>::new());
         assert_eq!(run.recorded(), []);
     }
 
@@ -383,7 +437,7 @@ mod tests {
             recorded: Arc::default(),
         };
         run.traced("a", "pty-resize");
-        wait(1000).await;
+        run.wait(1000).await;
         assert_eq!(*lock(&asked), 1);
     }
 }

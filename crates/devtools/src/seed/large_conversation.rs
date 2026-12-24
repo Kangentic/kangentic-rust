@@ -95,7 +95,7 @@ impl Run {
         format!("dev-seed-{}-{seq}-{suffix}", self.index)
     }
 
-    /// A line of the file, `second` seconds after the turn began.
+    /// A line of the file, `at` seconds after the run began.
     fn line(&self, kind: &str, uuid: String, at: i64, rest: Value) -> String {
         let mut line = json!({ "type": kind });
         if let (Some(line), Value::Object(mut rest)) = (line.as_object_mut(), rest) {
@@ -222,6 +222,8 @@ impl Seeds {
                 let locate =
                     |id: &str, cwd: &str| locate_claude_transcript_file(id, cwd, None, &home, platform);
                 let seed = current_seed(&mut conversation, &app, &project, &iso_string(now_ms), locate)?;
+                // Added to only once the lines are written, so two clicks that overlap write the same turn
+                // numbers. The original does.
                 let start = seed.turns.load(Ordering::Relaxed);
                 (seed, conversation_lines(turns, conversation.runs, start, now_ms))
             };

@@ -18,6 +18,7 @@ use serde_json::{Map, Value};
 
 use super::journal::{LAUNCH_FILE_SUFFIX, RUN_FILE_SUFFIX};
 use crate::iso_string;
+use crate::loose::parse_json;
 
 /// How many launches stay on disk.
 pub const KEEP_LAUNCHES: usize = 30;
@@ -98,7 +99,7 @@ fn started_at_of(launch_id: &str) -> String {
 
 /// A line with every member its type needs. A type nobody knows needs none.
 fn journal_line(text: &str) -> Option<Map<String, Value>> {
-    let Ok(Value::Object(line)) = serde_json::from_str(text) else {
+    let Ok(Value::Object(line)) = parse_json(text) else {
         return None;
     };
     // An array counts as a record too.

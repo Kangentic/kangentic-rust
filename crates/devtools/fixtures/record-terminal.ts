@@ -65,6 +65,14 @@ export default {
       [`${ALT}\x1b😀${rule(50)}`],
       [`${ALT}\x1b${'😀'.repeat(41)}`],
       [`${ALT}${'─'.repeat(30)}\x7f${'─'.repeat(30)}`],
+      // A half that is left behind is no U+FFFD.
+      [`${ALT}\x1b😀${'\uFFFD'.repeat(39)}`],
+      // A switch of the screen drops what came before it, and a clear only when enough comes after it.
+      [ALT + rule(306, 3) + ALT + rule(120, 3)],
+      [ALT + rule(306, 3) + '\x1b[2J' + rule(200, 3) + '\x1b[2J' + rule(120, 3)],
+      [ALT + rule(306, 3) + '\x1b[2J' + rule(120, 2)],
+      // Many widths, and one of them often.
+      [ALT + erase(5000, 10) + manyWidths],
       // The cut falls between the halves of a pair.
       ['😀'.repeat(24577) + 'x'.repeat(1)],
       ['x' + '😀'.repeat(24577)],

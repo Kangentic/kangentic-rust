@@ -22,6 +22,7 @@ use kangentic_devtools::lag::journal::{
 };
 use kangentic_devtools::lag::reader::{KEEP_LAUNCHES, LagJournalReport, LagJournals, ReadLaunch};
 use kangentic_devtools::lag::stall_profiler::{StallProfileSummary, StallProfiler, StallProfilerParts};
+use kangentic_devtools::server::app::InspectedApp;
 use kangentic_diagnostics::append_queue::{AppendFiles, AppendQueue};
 use kangentic_diagnostics::clock::MeasuringClock;
 use kangentic_diagnostics::event_loop_lag::{
@@ -35,6 +36,7 @@ use tokio::time::sleep;
 use crate::fakes::{FakePage, attached_driver};
 use crate::load;
 use crate::memory::MemoryFiles;
+use crate::server_scene::Stage;
 
 /// 2026-11-24T04:00:00.000Z
 const LAUNCH: i64 = 1_795_492_800_000;
@@ -54,8 +56,15 @@ impl MeasuringClock for HandClock {
         self.0.load(Ordering::SeqCst)
     }
 
+    /// Since the launch.
     fn elapsed_ms(&self) -> f64 {
-        0.0
+        f64::from(i32::try_from((self.0.load(Ordering::SeqCst) - LAUNCH).max(0)).unwrap())
+    }
+}
+
+impl HandClock {
+    fn stall(&self, milliseconds: i64) {
+        self.0.fetch_add(milliseconds, Ordering::SeqCst);
     }
 }
 
@@ -90,8 +99,10 @@ async fn writes_the_journal_as_the_original_does() {
         let monitor = Arc::new(LagMonitor::new(Arc::clone(&clock) as Arc<dyn MeasuringClock>));
         let queue = AppendQueue::new(Arc::clone(&files) as Arc<dyn AppendFiles>, Handle::current());
         let mut options = LagJournalOptions::new(DIRECTORY.to_owned(), Platform::Linux, LAUNCH, 4242);
-        options.launch_window_ms = 10_000;
-        options.max_run_file_bytes = case.argument(0);
+        if let Some(limit) = case.argument(0) {
+            options.launch_window_ms = 10_000;
+            options.max_run_file_bytes = limit;
+        }
         let journal = LagJournal::new(
             options,
             queue.clone(),
@@ -188,6 +199,17 @@ fn lists_finds_and_prunes_launches() {
 }
 
 #[test]
+fn a_launch_was_last_written_when_its_newest_file_was() {
+    let id = "2026-11-24T04-00-00-000Z-1";
+    let path = |suffix: &str| format!("{DIRECTORY}/{id}{suffix}");
+    let all = [".launch.jsonl", ".jsonl", ".jsonl.1"].map(|suffix| (path(suffix), String::new()));
+    let files = Arc::new(MemoryFiles::new(&all.into()));
+    files.touch(&path(".jsonl"), 1_795_492_805_250_999_999);
+    let launches = journals(&files, DIRECTORY).list(None).unwrap();
+    assert_eq!(launches[0].last_write_at, "2026-11-24T04:00:05.250Z");
+}
+
+#[test]
 fn leaves_a_launch_whose_file_is_open_out_of_what_it_removed() {
     let names = ["2026-11-24T04-00-00-000Z-1", "2026-11-24T04-01-00-000Z-2"];
     let file = |id: &str| (format!("{DIRECTORY}/{id}.launch.jsonl"), String::new());
@@ -280,6 +302,11 @@ fn reads_a_launch_back() {
     let ranged = read(&files, &ranged);
     assert_eq!(lags(&ranged), [82, 83, 84, 85]);
     assert_eq!(ranged.counts["spike"], 4);
+    let open = ReadLaunch {
+        until: Some(String::new()),
+        ..ReadLaunch::default()
+    };
+    assert_eq!(lags(&read(&files, &open)).len(), 6);
     let capped = ReadLaunch {
         since: Some(String::new()),
         until: None,
@@ -288,6 +315,22 @@ fn reads_a_launch_back() {
     let capped = read(&files, &capped);
     assert_eq!(lags(&capped), [85, 86]);
     assert_eq!((capped.counts["spike"], capped.truncated), (6, true));
+
+    // How the launch started and ended is kept whatever is asked, and 500 of the rest without a number.
+    let mut lines: Vec<String> = (0..501).map(|lag_ms| spike_line(1, lag_ms)).collect();
+    lines.extend(first[..2].iter().cloned());
+    lines.push(first[11].clone());
+    let files = [(".launch.jsonl", lines.join("\n"))];
+    let all = read(&files, &ReadLaunch::default());
+    assert_eq!((all.spikes.len(), all.truncated), (500, true));
+    assert_eq!(all.spikes[0]["lagMs"], 1);
+    let late = ReadLaunch {
+        since: Some("2027".to_owned()),
+        ..ReadLaunch::default()
+    };
+    let late = read(&files, &late);
+    assert!(late.launch.is_some() && late.startup.is_some() && late.exit.is_some());
+    assert_eq!((late.spikes.len(), late.first_record_at), (0, None));
 }
 
 #[test]
@@ -367,9 +410,18 @@ impl Timeline {
     }
 }
 
+fn facts() -> LagJournalLaunchFacts {
+    let facts = json!({
+        "versions": {}, "platform": "win32", "arch": "x64", "ephemeralPreview": false, "diagnostics": {},
+    });
+    serde_json::from_value(facts).unwrap()
+}
+
 /// The host with everything around it, as `tests/unit/lag-journal-host.test.ts` sets it up.
 struct Hosted {
     host: LagJournalHost,
+    profiler: Arc<StallProfiler>,
+    clock: Arc<HandClock>,
     monitor: Arc<LagMonitor>,
     timeline: Arc<Timeline>,
     files: Arc<MemoryFiles>,
@@ -385,27 +437,29 @@ impl Hosted {
         monitor.relay_slow_sync_spans(Some(Arc::new(|_, _| ())));
         let queue = AppendQueue::new(Arc::clone(&files) as Arc<dyn AppendFiles>, Handle::current());
         let timeline = Arc::new(Timeline::default());
+        let profiler = Arc::new(StallProfiler::new(StallProfilerParts {
+            profiles: None,
+            monitor: Arc::clone(&monitor),
+            clock: Arc::clone(&clock) as Arc<dyn MeasuringClock>,
+            files: Arc::clone(&files) as Arc<dyn Files>,
+            platform: Platform::Linux,
+            directory: "/config/stall-profiles".to_owned(),
+        }));
         let host = LagJournalHost::new(LagJournalHostParts {
             monitor: Arc::clone(&monitor),
-            stall_profiler: Arc::new(StallProfiler::new(StallProfilerParts {
-                profiles: None,
-                monitor: Arc::clone(&monitor),
-                clock: Arc::clone(&clock) as Arc<dyn MeasuringClock>,
-                files: Arc::clone(&files) as Arc<dyn Files>,
-                platform: Platform::Linux,
-                directory: "/config/stall-profiles".to_owned(),
-            })),
+            stall_profiler: Arc::clone(&profiler),
             startup: Arc::clone(&timeline) as Arc<dyn StartupTimeline>,
             page,
             queue: queue.clone(),
             files: Arc::clone(&files) as Arc<dyn Files>,
-            clock,
+            clock: Arc::clone(&clock) as Arc<dyn Clock>,
         });
-        let facts = json!({ "versions": {}, "platform": "win32", "arch": "x64", "ephemeralPreview": false, "diagnostics": {} });
         let options = LagJournalOptions::new(DIRECTORY.to_owned(), Platform::Linux, LAUNCH, 4242);
-        host.start(options, &serde_json::from_value(facts).unwrap());
+        host.start(options, &facts());
         Self {
             host,
+            profiler,
+            clock,
             monitor,
             timeline,
             files,
@@ -502,6 +556,70 @@ async fn the_host_collects_what_the_window_recorded() {
         assert_eq!(asked, times);
         assert_eq!((report.spikes, report.long_frames), (vec![], vec![]));
     }
+}
+
+/// The first time, the page never answers.
+#[tokio::test(start_paused = true)]
+async fn the_host_asks_the_window_again_whatever_became_of_the_last_time() {
+    let records = |lag_ms: u32| {
+        let records = json!({ "spikes": [{ "at": at(19), "lagMs": lag_ms }], "longFrames": [] });
+        json!({ "result": { "value": records } })
+    };
+    let stage = Stage::of(json!({ "rules": [
+        { "on": "Runtime.evaluate", "never": true, "times": 1 },
+        { "on": "Runtime.evaluate", "value": records(120), "times": 1 },
+        { "on": "Runtime.evaluate", "value": records(130), "afterMs": 2_000 },
+    ] }))
+    .await;
+    let driver = stage.app.main_window().unwrap().page;
+    let hosted = Hosted::start(Arc::new(move || Some(driver.clone())), &BTreeMap::new());
+    let lags = || -> Vec<Value> {
+        let spikes = hosted.read().spikes.into_iter();
+        spikes.map(|spike| spike["lagMs"].clone()).collect()
+    };
+    sleep(Duration::from_millis(60_500)).await;
+    assert_eq!(lags(), [120]);
+    // What the page still works on when the journal stops is written down.
+    sleep(Duration::from_secs(30)).await;
+    hosted.host.stop("quit");
+    sleep(Duration::from_secs(60)).await;
+    assert_eq!(lags(), [120, 130]);
+    assert_eq!(stage.page.sent("Runtime.evaluate").len(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_host_starts_once_with_what_was_there_before() {
+    let hosted = Hosted::start(Arc::new(|| None), &BTreeMap::new());
+    hosted.monitor.record_sync_span("db:open", 40.0);
+    let start = || {
+        let options = LagJournalOptions::new(DIRECTORY.to_owned(), Platform::Linux, LAUNCH + 1, 5);
+        hosted.host.start(options, &facts());
+    };
+    start();
+    assert_eq!(hosted.host.location().unwrap().1, launch_id_of(LAUNCH, 4242));
+
+    hosted.host.stop("quit");
+    start();
+    hosted.queue.wait_until_written();
+    let journals = journals(&hosted.files, DIRECTORY);
+    let report = journals.read(&launch_id_of(LAUNCH + 1, 5), &ReadLaunch::default());
+    assert_eq!(report.unwrap().spans[0]["label"], "db:open");
+}
+
+/// Without a CPU profiler, which is how the app runs it.
+#[tokio::test(start_paused = true)]
+async fn the_host_writes_down_a_stall() {
+    let hosted = Hosted::start(Arc::new(|| None), &BTreeMap::new());
+    hosted.profiler.start();
+    sleep(Duration::from_millis(1_500)).await;
+    hosted.clock.stall(200);
+    sleep(Duration::from_secs(2)).await;
+    while hosted.read().stalls.is_empty() {
+        tokio::task::yield_now().await;
+    }
+    hosted.profiler.stop();
+    let stalls = hosted.read().stalls;
+    assert_eq!((stalls.len(), &stalls[0]["maxDelayMs"]), (1, &json!(200)));
 }
 
 #[tokio::test(start_paused = true)]

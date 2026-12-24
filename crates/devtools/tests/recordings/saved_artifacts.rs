@@ -6,13 +6,14 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
@@ -39,7 +40,16 @@ use kangentic_shared_types::{LocalArtifact, Project};
 use serde_json::{Value, json};
 
 use crate::artifact_picture::Board;
-use crate::fakes::Virtual;
+use crate::fakes::START;
+
+/// A second later each time it is asked, so nothing is made at the same time.
+struct Ticking(AtomicI64);
+
+impl Clock for Ticking {
+    fn now_ms(&self) -> i64 {
+        self.0.fetch_add(1000, Ordering::SeqCst)
+    }
+}
 
 /// Fails the test on every report.
 struct NoReports;
@@ -204,7 +214,7 @@ impl Stage {
         let board = Board::new();
         let project = board.project();
         let machine = Machine {
-            clock: Arc::new(Virtual::new()),
+            clock: Arc::new(Ticking(AtomicI64::new(START))),
             random: Arc::new(SystemRandom),
         };
         let hosts = ProjectHosts {
@@ -301,6 +311,41 @@ async fn seeds_an_artifact_of_every_sample() {
     assert_eq!(*changes.lock().unwrap(), ids);
     let indexed = stage.board.task().local_artifacts.unwrap();
     assert_eq!(indexed.len(), entries.len());
+}
+
+/// The order is that of `seedArtifacts`: the files and then the folders, both from Z to A without regard to
+/// case, and the versions of a folder by their number.
+#[tokio::test]
+async fn seeds_in_the_order_the_overview_turns_around() {
+    let stage = Stage::new();
+    let worktree = tempfile::tempdir().unwrap();
+    let samples = worktree.path().join("tests/fixtures/artifact-samples");
+    for (path, text) in [
+        ("Alpha.md", "a"),
+        ("beta.md", "b"),
+        ("Card.md", "c"),
+        ("Another board/v1/index.html", "<p>1</p>"),
+        ("board/v10/index.html", "<p>10</p>"),
+        ("board/v2/index.html", "<p>2</p>"),
+        ("board/notes/index.html", "<p>no version</p>"),
+    ] {
+        let path = samples.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let mut seeds = stage.seeds(&Arc::new(App::default()));
+    seeds.worktree = worktree.path().to_string_lossy().into_owned();
+    seeds.seed(&stage.project.id, &stage.board.task_id).await.unwrap();
+
+    let held = stage.held().await;
+    let names: Vec<_> = held.iter().map(|artifact| artifact.name.as_str()).collect();
+    assert_eq!(names, ["Card", "beta", "Alpha", "board", "Another board"]);
+    let folder = Path::new(&stage.project.path).join(".kangentic/artifacts");
+    let folder = folder.join(&stage.board.task_id).join(&held[3].id);
+    let version = |number: u32| fs::read_to_string(folder.join(format!("v{number}/index.html")));
+    assert!(version(1).unwrap().contains("<p>2</p>"));
+    assert!(version(2).unwrap().contains("<p>10</p>"));
+    assert!(version(3).is_err());
 }
 
 #[tokio::test]

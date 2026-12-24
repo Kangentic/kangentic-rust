@@ -355,6 +355,61 @@ fn summarises_back_to_the_check_before_the_stall() {
 }
 
 #[test]
+fn summarises_at_least_the_last_three_seconds() {
+    // 4 s busy, 2.8 s busy, and 0.1 s idle after each.
+    let samples: Vec<u64> = [vec![4; 40], vec![2], vec![4; 28], vec![2]].concat();
+    let harness = Harness::started(Options {
+        text: profile_of(&samples, 100_000).to_string(),
+        ..Options::default()
+    });
+    harness.check(150.0);
+    let summary = &harness.profiler.summaries()[0];
+    assert_eq!(summary.profile.longest_busy_run_ms, Some(Number::new(2_800.0)));
+}
+
+#[test]
+fn takes_a_delay_little_longer_than_its_own_work_for_its_own() {
+    for (delay_ms, saves) in [(122.0, 1), (122.5, 2)] {
+        let harness = Harness::started(Options {
+            stop_ms: 90,
+            ..Options::default()
+        });
+        harness.check(200.0);
+        harness.check(delay_ms);
+        harness.quiet_checks(5);
+        assert_eq!(harness.saves(), saves, "{delay_ms}");
+    }
+}
+
+#[test]
+fn keeps_the_last_fifty_stalls() {
+    let harness = Harness::started(Options::default());
+    for index in 0..52 {
+        harness.check_after(f64::from(100 + index), SAVE_COOLDOWN_MS);
+    }
+    let summaries = harness.profiler.summaries();
+    let ends = [&summaries[0], &summaries[49]].map(|summary| summary.max_delay_ms.get());
+    assert_eq!((summaries.len(), ends), (50, [102.0, 151.0]));
+}
+
+#[tokio::test(start_paused = true)]
+async fn starts_again_after_a_roll_that_failed() {
+    let harness = Harness::new(Options {
+        stop_fails_for: Some(0),
+        ..Options::default()
+    });
+    harness.profiler.start();
+    harness.check_after(0.0, ROLL_MS);
+    assert!(!harness.profiler.is_running());
+    harness.profiler.start();
+    assert!(harness.profiler.is_running());
+    // The timers of the first start are gone.
+    assert_eq!(lock(&harness.profiler.timers).len(), 2);
+    assert_eq!(lock(&harness.counts).live, 2);
+    harness.profiler.stop();
+}
+
+#[test]
 fn reports_a_stall_whose_profile_could_not_be_written_or_read() {
     let harness = Harness::started(Options::default());
     // A file where the folder has to be.
@@ -532,4 +587,22 @@ async fn captures_a_profile_when_it_is_asked_for_one() {
         "{file}"
     );
     assert!(fs::exists(file).unwrap());
+
+    let started = Instant::now();
+    assert_eq!(
+        harness.profiler.capture(1e9).await.unwrap().duration_ms,
+        120_000.0
+    );
+    assert_eq!(started.elapsed(), Duration::from_secs(120));
+
+    // A profile that cannot be saved is summarised all the same, and one that does not read is an error.
+    let harness = Harness::new(Options::default());
+    fs::write(harness.folder.path().join("profiles"), "").unwrap();
+    let capture = harness.profiler.capture(100.0).await.unwrap();
+    assert_eq!((capture.file, capture.profile.top_frames.len()), (None, 1));
+    let harness = Harness::new(Options {
+        text: "not JSON".to_owned(),
+        ..Options::default()
+    });
+    assert!(harness.profiler.capture(100.0).await.is_err());
 }

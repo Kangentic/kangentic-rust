@@ -76,6 +76,8 @@ struct Held {
     frames: BTreeMap<String, Option<String>>,
     pipeline: Vec<SessionPipelineStats>,
     activity: IndexMap<String, Value>,
+    /// Reads that fail.
+    broken: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -289,6 +291,15 @@ struct Sessions {
     ingested: Mutex<Vec<Value>>,
 }
 
+impl Sessions {
+    fn read<T>(&self, name: &str, value: T) -> Result<T, Unexpected> {
+        match self.held.broken.iter().any(|broken| broken == name) {
+            true => Err(Unexpected("pty host restarting".to_owned())),
+            false => Ok(value),
+        }
+    }
+}
+
 #[async_trait]
 impl InspectedSessions for Sessions {
     fn session_ids(&self) -> Vec<String> {
@@ -296,11 +307,11 @@ impl InspectedSessions for Sessions {
     }
 
     async fn terminal_dimensions(&self) -> Result<Vec<SessionDimensions>, Unexpected> {
-        Ok(self.held.rows.clone())
+        self.read("dimensions", self.held.rows.clone())
     }
 
     async fn raw_scrollback(&self, session_id: &str) -> Result<String, Unexpected> {
-        Ok(self.held.raw.get(session_id).cloned().unwrap_or_default())
+        self.read("raw", self.held.raw.get(session_id).cloned().unwrap_or_default())
     }
 
     async fn serialized_frame(&self, session_id: &str) -> Result<String, Unexpected> {
@@ -312,7 +323,7 @@ impl InspectedSessions for Sessions {
     }
 
     async fn pipeline_stats(&self) -> Result<Vec<SessionPipelineStats>, Unexpected> {
-        Ok(self.held.pipeline.clone())
+        self.read("pipeline", self.held.pipeline.clone())
     }
 
     fn activity_stats(&self, session_id: &str) -> Value {

@@ -7,10 +7,11 @@ use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
 use super::app::MainWindow;
-use super::ask::{Answer, clamp_number, in_words, member, string, text};
+use super::ask::{Answer, clamp_number, given_selector, member, string};
 use super::input::{click_button, hidden_page_note, wait_ms};
 use super::inspector::Inspector;
 use super::page::capture_own_window;
+use crate::loose::{in_words, is_truthy};
 use crate::reply::{Reply, Unexpected};
 
 /// The steps a hidden page is noted on.
@@ -32,6 +33,7 @@ impl Inspector {
         };
         let mut trace = Vec::new();
         for (index, step) in steps.iter().enumerate() {
+            // A step of `null` fails the whole script here, as in the original.
             let kind = member(step, "type")?;
             let started_at = Instant::now();
             let mut outcome = self.run_step(window, step, kind).await;
@@ -78,12 +80,13 @@ impl Inspector {
         let only = |name: &str, value: Value| Ok(StepOutput::from_iter([(name.to_owned(), value)]));
         match kind.and_then(Value::as_str).unwrap_or_default() {
             "click" => {
-                let Some(selector) = text(step, "selector") else {
+                if !is_truthy(step.get("selector")) {
                     return failed("click step requires `selector`.");
-                };
+                }
                 let Some(button) = click_button(step.get("button")) else {
                     return failed("click step `button` must be left, right or middle.");
                 };
+                let selector = given_selector(step, "selector")?.unwrap_or_default();
                 let pressed_at = self.parts.clock.now_ms();
                 let click = page.click(selector, SelectorMatch::First, button);
                 if !click.await.map_err(Unexpected::from)? {
@@ -99,7 +102,7 @@ impl Inspector {
                 let Some(typed) = string(step, "text") else {
                     return failed("type step requires `text`.");
                 };
-                if let Some(selector) = text(step, "selector") {
+                if let Some(selector) = given_selector(step, "selector")? {
                     let click = page.click(selector, SelectorMatch::First, ClickButton::Left);
                     if !click.await.map_err(Unexpected::from)? {
                         return failed(format!("No element matched {selector}."));
@@ -109,8 +112,10 @@ impl Inspector {
                 nothing
             }
             "keypress" => {
-                let Some(keys) = text(step, "keys") else {
-                    return failed("keypress step requires `keys`.");
+                let keys = match step.get("keys") {
+                    Some(Value::String(keys)) if !keys.is_empty() => keys,
+                    keys if is_truthy(keys) => return failed("combo.split is not a function"),
+                    _ => return failed("keypress step requires `keys`."),
                 };
                 if !page.press_chord(keys).await.map_err(Unexpected::from)? {
                     return failed(format!("Unknown key combo: {keys}."));
@@ -118,9 +123,11 @@ impl Inspector {
                 nothing
             }
             "drag" => {
-                let (Some(from), Some(to)) = (text(step, "fromSelector"), text(step, "toSelector")) else {
+                if !is_truthy(step.get("fromSelector")) || !is_truthy(step.get("toSelector")) {
                     return failed("drag step requires `fromSelector` + `toSelector`.");
-                };
+                }
+                let side = |name| given_selector(step, name).map(Option::unwrap_or_default);
+                let (from, to) = (side("fromSelector")?, side("toSelector")?);
                 let drag = page.drag(from, to, None, SelectorMatch::First);
                 if !drag.await.map_err(Unexpected::from)? {
                     return failed("drag selectors did not match.");

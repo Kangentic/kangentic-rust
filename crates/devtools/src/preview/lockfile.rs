@@ -14,9 +14,10 @@ use kangentic_browser_driver::{ShotFiles, ShotFolder};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::iso_string;
+use crate::loose::parse_json;
 
 const LOCKFILE_NAME: &str = "preview.lock";
 
@@ -31,6 +32,9 @@ pub struct PreviewLockfile {
     pub project_id: String,
     pub started_at: String,
     pub kangentic_version: String,
+    /// What another version of the app wrote besides.
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
 }
 
 /// What this preview writes about itself.
@@ -72,6 +76,7 @@ impl Lockfiles {
             project_id: options.project_id.to_owned(),
             started_at: iso_string(self.clock.now_ms()),
             kangentic_version: options.kangentic_version.to_owned(),
+            other: Map::new(),
         };
         let text = js::stringify_pretty(&serde_json::to_value(record).unwrap_or_default());
         let _ = (self.files).write(&self.path(options.project_root), text.as_bytes());
@@ -87,7 +92,7 @@ impl Lockfiles {
     #[must_use]
     pub fn read(&self, project_root: &str) -> Option<PreviewLockfile> {
         let text = self.files.read_text(&self.path(project_root)).ok()?;
-        let record: Value = serde_json::from_str(&text).ok()?;
+        let record: Value = parse_json(&text).ok()?;
         // Serde would also take the values from a list.
         serde_json::from_value(record.is_object().then_some(record)?).ok()
     }

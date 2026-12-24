@@ -32,6 +32,7 @@ use super::{
 };
 use crate::app_data::AppData;
 use crate::blocking;
+use crate::loose::number_of;
 
 const WORKTREE_MARKER: &str = "/.kangentic/worktrees/";
 /// Every conversation.
@@ -273,7 +274,7 @@ fn read_index(source: &Connection, limit: Option<Number>) -> Result<SourceIndex,
             |row| row.get(0),
         )
         .optional()?;
-    let dimensions = dimensions.and_then(|text| js::trim(&text).parse::<f64>().ok());
+    let dimensions = dimensions.map(|text| number_of(&text));
     let has_vectors = source
         .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name IN ('memory_chunks_vec', 'memory_vec_conversation')")?
         .exists([])?;
@@ -425,8 +426,8 @@ impl Board<'_> {
         }
         let source = source_id.and_then(|id| self.source.get(id));
         let fallback = match source_id {
-            Some(_) => "Untitled task",
-            None => "Conversations with no task",
+            Some(id) if !id.is_empty() => "Untitled task",
+            _ => "Conversations with no task",
         };
         let title = source.map_or(fallback, |source| &source.title);
         let description = source.map(|source| source.description.as_str());

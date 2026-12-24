@@ -16,6 +16,7 @@ mod preview_clones;
 mod preview_stop;
 mod saved_artifacts;
 mod scroll_latency;
+mod seed_runs;
 mod seeds;
 mod server;
 mod server_scene;

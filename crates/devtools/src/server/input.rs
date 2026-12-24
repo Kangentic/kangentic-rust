@@ -10,9 +10,10 @@ use kangentic_shared_types::Number;
 use serde_json::{Map, Value, json};
 use tokio::time::sleep;
 
-use super::ask::{Answer, clamp_number, in_words, string, text};
+use super::ask::{Answer, clamp_number, given_selector, given_words, string};
 use super::inspector::Inspector;
 use crate::blocking;
+use crate::loose::{in_words, is_truthy, number};
 use crate::reply::Reply;
 
 /// How long a native menu may take to open after the press.
@@ -88,17 +89,6 @@ pub(super) async fn type_text(page: &PageDriver, body: &Value) -> Answer {
     sent(page, done()).await
 }
 
-/// What `if (value)` asks.
-fn is_truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(value)) => *value,
-        Some(Value::Number(number)) => number.as_f64() != Some(0.0),
-        Some(Value::String(text)) => !text.is_empty(),
-        Some(Value::Array(_) | Value::Object(_)) => true,
-    }
-}
-
 /// `POST /keypress` with `{ keys }`
 pub(super) async fn press_keys(page: &PageDriver, body: &Value) -> Answer {
     let Some(keys) = string(body, "keys") else {
@@ -111,14 +101,15 @@ pub(super) async fn press_keys(page: &PageDriver, body: &Value) -> Answer {
     sent(page, done()).await
 }
 
-/// `POST /drag` with `{ fromSelector, toSelector, steps }`. A part of a step does not count here.
+/// `POST /drag` with `{ fromSelector, toSelector, steps }`. The original goes on to a part of a
+/// step, and makes no move at all for steps that are no number. The driver here counts whole ones, from two.
 pub(super) async fn drag(page: &PageDriver, body: &Value) -> Answer {
     let (Some(from), Some(to)) = (string(body, "fromSelector"), string(body, "toSelector")) else {
         let detail = "`fromSelector` and `toSelector` are required.";
         return Err(Reply::error(400, "missing-selectors", detail));
     };
-    let steps = body.get("steps").and_then(Value::as_f64);
-    let steps = steps.map(|steps| steps as u32);
+    let steps = body.get("steps").filter(|steps| !steps.is_null());
+    let steps = steps.map(|steps| number(steps) as u32);
     if !page.drag(from, to, steps, SelectorMatch::First).await? {
         return Err(no_element("Drag source or target selector did not match."));
     }
@@ -237,14 +228,14 @@ impl Inspector {
         let interval_ms = clamp_number(body.get("intervalMs"), 100.0, 1_000.0);
         let now = || Number::from(self.parts.clock.now_ms()).get();
         let deadline = now() + timeout_ms;
-        let (selector, wanted) = (text(body, "selector"), text(body, "domText"));
+        let (selector, wanted) = (given_selector(body, "selector")?, given_words(body, "domText"));
         while now() < deadline {
             if selector.is_none() && wanted.is_none() {
                 let detail = "Provide either `selector` or `domText`.";
                 return Err(Reply::error(400, "missing-condition", detail));
             }
             let html = page.outer_html(selector.unwrap_or("body")).await?;
-            if html.is_some_and(|html| wanted.is_none_or(|wanted| html.contains(wanted))) {
+            if html.is_some_and(|html| wanted.as_ref().is_none_or(|wanted| html.contains(wanted))) {
                 return Ok(Reply::ok(&json!({ "ok": true, "matchedAt": self.now() })));
             }
             wait_ms(interval_ms).await;

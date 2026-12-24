@@ -12,7 +12,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
-use kangentic_agent_common::files::Files;
+use kangentic_agent_common::files::{EntryKind, Files, is_not_found};
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over, variable};
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -26,6 +26,7 @@ use serde_json::{Map, Value, json};
 use tokio::time::sleep;
 
 use crate::app_data::AppData;
+use crate::loose::parse_json;
 use crate::{blocking, iso_string};
 
 /// The cheapest model and effort: a preview shows the app, and an agent in it need not do good work.
@@ -259,7 +260,8 @@ impl PreviewClones {
         if self.exists(git_folder).await {
             return Ok(());
         }
-        self.clear(folder, root).await?;
+        let (files, platform) = (&self.parts.files, self.parts.git.platform);
+        clear(files, platform, folder, root).await?;
         let args = ["clone", "--no-checkout", "--local", worktree, folder].map(str::to_owned);
         let mut attempt = 1;
         loop {
@@ -275,7 +277,7 @@ impl PreviewClones {
                 "[DEV] Preview clone attempt {attempt} of {CLONE_ATTEMPTS} failed, retrying: {error}"
             );
             sleep(CLONE_RETRY_DELAY).await;
-            if let Err(clear_error) = self.clear(folder, root).await {
+            if let Err(clear_error) = clear(files, platform, folder, root).await {
                 // Git would refuse the folder, so this is the error that says something.
                 tracing::warn!("[DEV] Could not clear the failed preview clone: {clear_error}");
                 return Err(error.into());
@@ -287,30 +289,6 @@ impl PreviewClones {
     async fn exists(&self, path: String) -> bool {
         let files = Arc::clone(&self.parts.files);
         blocking(move || files.exists(&path)).await
-    }
-
-    /// `clearPreviewCloneFolder(cloneDir)`. It removes only what is directly in the folder of the clones.
-    async fn clear(&self, folder: &str, root: &str) -> Result<(), PreviewCloneError> {
-        if !self.exists(folder.to_owned()).await {
-            return Ok(());
-        }
-        let platform = self.parts.git.platform;
-        if platform.dirname(&platform.resolve(&[folder])) != platform.resolve(&[root]) {
-            return Err(PreviewCloneError::NotAClone {
-                folder: folder.to_owned(),
-                root: root.to_owned(),
-            });
-        }
-        let mut retries = 0;
-        loop {
-            let (files, folder) = (Arc::clone(&self.parts.files), folder.to_owned());
-            match blocking(move || files.remove_tree(&folder)).await {
-                Ok(()) => return Ok(()),
-                Err(error) if retries == REMOVE_RETRIES => return Err(error.into()),
-                Err(_) => retries += 1,
-            }
-            sleep(REMOVE_RETRY_DELAY * retries).await;
-        }
     }
 
     /// `checkoutTeamConfig(cloneDir)`: the board of the worktree's last commit.
@@ -367,11 +345,45 @@ impl PreviewClones {
     }
 }
 
+/// `clearPreviewCloneFolder(cloneDir)`. It removes only what is directly in the folder of the clones.
+async fn clear(
+    files: &Arc<dyn Files>,
+    platform: Platform,
+    folder: &str,
+    root: &str,
+) -> Result<(), PreviewCloneError> {
+    let (looking, path) = (Arc::clone(files), folder.to_owned());
+    if !blocking(move || looking.exists(&path)).await {
+        return Ok(());
+    }
+    if platform.dirname(&platform.resolve(&[folder])) != platform.resolve(&[root]) {
+        return Err(PreviewCloneError::NotAClone {
+            folder: folder.to_owned(),
+            root: root.to_owned(),
+        });
+    }
+    let mut retries = 0;
+    loop {
+        let (files, folder) = (Arc::clone(files), folder.to_owned());
+        let removed = blocking(move || match files.link_stat(&folder)?.kind {
+            EntryKind::Directory => files.remove_tree(&folder),
+            _ => files.remove_file(&folder),
+        });
+        match removed.await {
+            Ok(()) => return Ok(()),
+            Err(error) if is_not_found(&error) => return Ok(()),
+            Err(error) if retries == REMOVE_RETRIES => return Err(error.into()),
+            Err(_) => retries += 1,
+        }
+        sleep(REMOVE_RETRY_DELAY * retries).await;
+    }
+}
+
 /// The text of `kangentic.local.json` for this board: every column on the cheap model, and on some a few
 /// automations to look at. `None` when the board has no column with an id, because a column the team's file
 /// does not know would be added as a new one.
 fn cheap_overrides(team: &str) -> io::Result<Option<String>> {
-    let team: Value = serde_json::from_str(team).map_err(io::Error::other)?;
+    let team: Value = parse_json(team).map_err(io::Error::other)?;
     let Some(columns) = team.get("columns").and_then(Value::as_array) else {
         return Ok(None);
     };

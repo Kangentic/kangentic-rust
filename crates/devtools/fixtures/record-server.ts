@@ -33,6 +33,8 @@ interface Sessions {
   frames?: Record<string, string | null>;
   pipeline?: Json[];
   activity?: Record<string, Json>;
+  /** Reads that fail: `dimensions`, `raw`, `pipeline`. */
+  broken?: string[];
 }
 
 interface Scene {
@@ -57,7 +59,7 @@ interface Scene {
 
 const START = Date.parse('2026-01-01T00:00:00.000Z');
 /** No scene takes longer. */
-const LONGEST_MS = 20_000;
+const LONGEST_MS = 70_000;
 
 type Route = (options: object, window: BrowserWindow | null, url: URL, response: object) => unknown;
 /** The original server. It looks for files while it loads, so it loads inside a case, where files are in memory. */
@@ -158,16 +160,20 @@ async function answer(scene: Scene): Promise<object> {
     ring.splice(0, ring.length, ...(scene.trace ?? []));
 
     const held = scene.sessions;
+    const read = <Value>(name: string, value: Value): Value => {
+      if (held?.broken?.includes(name)) throw new Error('pty host restarting');
+      return value;
+    };
     const sessions = held && {
       listSessions: () => Object.keys(held.activity ?? {}).map((id) => ({ id })),
-      getTerminalDimensions: async () => held.rows ?? [],
-      getRawScrollback: async (id: string) => held.raw?.[id] ?? '',
+      getTerminalDimensions: async () => read('dimensions', held.rows ?? []),
+      getRawScrollback: async (id: string) => read('raw', held.raw?.[id] ?? ''),
       getSerializedFrame: async (id: string) => {
         const frame = held.frames?.[id];
         if (typeof frame !== 'string') throw new Error(`no frame of ${id}`);
         return frame;
       },
-      getPipelineStats: async () => held.pipeline ?? [],
+      getPipelineStats: async () => read('pipeline', held.pipeline ?? []),
       write: (id: string, data: string) => { written.push([id, data]); },
       telemetry: {
         activityEngine: { getStatsSnapshot: (id: string) => held.activity?.[id] ?? null },
@@ -293,6 +299,7 @@ const LINES = [
 ];
 const CONSOLE: Scene[] = [
   get('/console', { noWindow: true }),
+  ...['', '?limit=600'].map((query) => get(`/console${query}`, { console: Array.from({ length: 510 }, (_, index) => ({ afterMs: 0, message: { level: 'log', text: String(index) } })) })),
   ...['', '?limit=1', '?limit=0', '?level=all', '?level=error', '?level=', '?since=2026-01-01T00:00:00.015Z', '?since=2027'].map((query) => get(`/console${query}`, { console: LINES })),
 ];
 
@@ -346,6 +353,12 @@ const INPUT: Scene[] = [
   post('/wait', { selector: '#a', timeoutMs: 250 }, lost()),
   post('/wait', { selector: '#a', domText: 'never', timeoutMs: 12.5, intervalMs: 0 }, FORM),
   post('/wait', { selector: '#a', timeoutMs: 5, intervalMs: 0.5 }, lost()),
+  // The defaults, and the most a request gets.
+  post('/wait', { selector: '#a', intervalMs: 5000 }, lost()),
+  post('/wait', { selector: '#a', timeoutMs: 600_000, intervalMs: 5000 }, lost()),
+  // Values of another type. Each counts for what it says, except where the page needs text.
+  ...[{ domText: 5 }, { domText: ['set'] }, { selector: 5 }, { selector: 0, domText: false }, { selector: '#a', domText: 0 }].map((body) => post('/wait', { ...body, timeoutMs: 150 }, FORM)),
+  ...['5', true, [], null].map((steps) => post('/drag', { fromSelector: '#a', toSelector: '#b', steps }, FORM)),
 ];
 
 const script = (steps: Json, more: Partial<Scene> = {}, members: { [key: string]: Json } = {}): Scene => post('/script', { steps, ...members }, more);
@@ -360,6 +373,12 @@ const SCRIPT: Scene[] = [
   ], lost(HIDDEN), { abortOnError: false }),
   ...[true, null, 0].map((abortOnError) => script([{ type: 'jump' }, { type: 'wait', ms: 1 }], {}, { abortOnError })),
   script([{ type: 'wait', ms: 1 }, null]),
+  script([
+    { type: 'click', selector: 5 }, { type: 'click', selector: '' }, { type: 'click', selector: [], button: 'up' }, { type: 'type', selector: 5, text: 'x' }, { type: 'type', selector: 0, text: 'x' },
+    { type: 'type', selector: '#a', text: 5 }, { type: 'keypress', keys: 5 }, { type: 'keypress', keys: '' }, { type: 'keypress', keys: 0 }, { type: 'drag', fromSelector: 5, toSelector: '#b' },
+    { type: 'drag', fromSelector: '#a', toSelector: '' }, { type: { a: 1 } }, { type: [1, 2] }, { type: true },
+  ], found(HIDDEN), { abortOnError: false }),
+  script([{ type: 'wait', ms: 60_000 }]),
   script([{ type: 'click', selector: '#a', button: 'right' }, { type: 'click', selector: '#a', button: 'middle' }], { ...found(HIDDEN), ...mouse('mouseReleased', 3) }),
   script([{ type: 'eval' }, { type: 'eval', expression: 'a' }, { type: 'eval', expression: 'b' }, { type: 'eval', expression: 'c' }], { ...on(says('"a"', { x: 1 }), says('"b"', null), throws('"c"', 'Error: no')), isUnsafe: true }, { abortOnError: false }),
 ];
@@ -410,6 +429,10 @@ const TERMINALS: Scene[] = [
   }),
   get('/terminal-forensics?sessionId=it%27s%20%22a%22', { sessions: { frames: { 'it\'s "a"': 'x'.repeat(85) } } }),
   get('/terminal-forensics?sessionId=a', { sessions: { rows: [row('a', { ptyCols: null, ptyRows: null })], frames: { a: '' } } }),
+  get('/pty-pipeline', { sessions: { broken: ['pipeline'] } }),
+  ...['dimensions', 'raw', 'pipeline'].flatMap((name) => ['/terminal-state', '/terminal-forensics?sessionId=a'].map((path) => get(path, { sessions: { rows: [row('a')], frames: { a: '' }, broken: [name] } }))),
+  get('/terminal-forensics?sessionId=a', { sessions: { rows: [row('a')], raw: { a: 'x' }, frames: { a: null } } }),
+  get('/terminal-forensics?sessionId=a', { sessions: { rows: [row('a', { ptyCols: 10, ptyRows: 2 })], frames: { a: 'one\r\ntwo\r\nthree\r\nfour' } } }),
   ...['4', '5', '6', '0', '9999999'].map((units) => get(`/terminal-forensics?sessionId=a&rawTailBytes=${units}`, { sessions: { raw: { a: 'start🙂end🙂🙂' }, frames: { a: '🙂' } } })),
 ];
 
@@ -420,6 +443,7 @@ const POSTED: Scene[] = [
   post('/command', { command: 'list_tasks', projectId: '' }, { projects: ['a'], projectId: 'a' }),
   post('/command', { command: 'list_tasks', projectId: null }, { projects: [], projectId: 'a' }),
   post('/command', { command: 'list_tasks', projectId: 'b' }, { projects: ['a'], projectId: 'a' }),
+  ...[5, true, ['a'], 0, false].map((projectId) => post('/command', { command: 'list_tasks', projectId }, { projects: ['a'], projectId: 'a' })),
   post('/pty-input', { sessionId: 'a', keys: 'x' }),
   post('/pty-input', { keys: 'x' }, { sessions: {} }),
   post('/pty-input', { sessionId: 'a' }, { sessions: {} }),
@@ -464,9 +488,38 @@ const LOG_SCENES: Scene[] = [
   ...['', '?limit=2', `?since=${at(3)}`].map((query) => logs(`/crashes${query}`)),
 ];
 
+// What the two files above do not hold: more lines than an answer takes, and values of another type.
+const MANY = Array.from({ length: 2100 }, (_, index) => ({ n: index }));
+LOG_SCENES.push(
+  ...['', '?limit=5000'].map((query) => get(`/logs${query}`, { root: '/repo', files: { [`${LOGS}/2026-01-01.log`]: lines(...MANY.slice(0, query ? 2100 : 210)) } })),
+  ...['', '?limit=51'].map((query) => get(`/crashes${query}`, { root: '/repo', files: Object.fromEntries(MANY.slice(0, 55).map((record, index) => [`${LOGS}/crashes/${100 + index}.json`, JSON.stringify(record)])) })),
+  ...['?since=2026', '?since=soon'].map((query) => get(`/crashes${query}`, {
+    root: '/repo', files: Object.fromEntries([5, 1e13, true, [2027], ['2025'], { at: 1 }, 0, null, '2027'].map((ts, index) => [`${LOGS}/crashes/${index}.json`, JSON.stringify({ ts, index })])),
+  })),
+);
+
 const recording = (scenes: Scene[]): object => ({ call: answer, inputs: scenes.map((scene) => [scene]), files: (scene: Scene) => scene.files ?? {}, platform: 'linux' });
 
+/** How JavaScript takes a value whose type nobody checked. JSON has no `NaN`, so the number is a text here. */
+function looseValue(text: string, since: string): unknown {
+  let value: any;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return [String(Number(value)), Boolean(value), value < since, value];
+}
+
 export default {
+  'loose-value': {
+    call: looseValue,
+    inputs: [
+      ...['0x1F', '0b101', '0o17', '0x', '1e2', ' 5 ', '\n7\t', 'Infinity', '-Infinity', 'infinity', 'NaN', '', ' ', '1_0', '.', '.5', '5.', '-0x10', '+3', '--3', '5px', '2026', 'b'].map((value) => [JSON.stringify(value), '2026']),
+      ...['5', '-1.5', '0', '-0', 'true', 'false', 'null', '[]', '[5]', '[1,2]', '["0x10"]', '[null]', '{}', '{"a":1}'].flatMap((text) => ['2026', '', 'soon', '[p'].map((since) => [text, since])),
+      ...['"\\ud83d"', '{"a":"x\\ud83dy\\ud83d\\ude00","b":"\\\\ud83d"}', '["\\ud83d\\ud83d\\ude00","\\"\\\\\\udc00"]', '"\\ud83d', '"\\uZZZZ"', ''].map((text) => [text, '']),
+    ],
+  },
   'server-page': recording([...PAGE, ...CONSOLE]),
   'server-input': recording(INPUT),
   'server-script': recording(SCRIPT),

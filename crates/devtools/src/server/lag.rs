@@ -9,11 +9,12 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-use super::ask::{Answer, Ask};
+use super::ask::{Answer, Ask, RequestBody};
 use super::inspector::Inspector;
 use crate::lag::budget::{DiagnosticsVerdict, JudgedReport, evaluate_diagnostics_budget};
 use crate::lag::reader::ReadLaunch;
 use crate::lag::stall_profiler::StallProfileSummary;
+use crate::loose::number_of;
 use crate::reply::{Reply, Unexpected};
 use crate::{blocking, iso_string};
 
@@ -124,7 +125,7 @@ impl Inspector {
             return Err(Reply::error(503, "journal-not-started", detail));
         };
         let limit = ask.parameter("limit");
-        let limit = limit.and_then(|limit| js::trim(&limit).parse::<f64>().ok());
+        let limit = limit.map(|limit| number_of(&limit));
         let limit = limit.filter(|limit| limit.is_finite() && *limit > 0.0 && limit.fract() == 0.0);
         let options = ReadLaunch {
             since: ask.parameter("since"),
@@ -168,15 +169,15 @@ impl Inspector {
     }
 
     /// `POST /cpu-profile` with `{ durationMs }`
-    pub(super) async fn cpu_profile(&self, ask: &Ask) -> Answer {
-        let duration_ms = number(ask, "durationMs").unwrap_or(DEFAULT_PROFILE_MS);
+    pub(super) async fn cpu_profile(&self, body: RequestBody) -> Answer {
+        let duration_ms = number(body, "durationMs").await.unwrap_or(DEFAULT_PROFILE_MS);
         let capture = self.parts.stall_profiler.capture(duration_ms).await;
         Ok(Reply::ok(&capture.map_err(Unexpected::from)?))
     }
 
     /// `POST /block-main` with `{ ms }`: freezes the app, so that a stall can be made on demand.
-    pub(super) async fn block_main(&self, ask: &Ask) -> Answer {
-        let requested_ms = number(ask, "ms").map_or(DEFAULT_BLOCK_MAIN_MS, js::round);
+    pub(super) async fn block_main(&self, body: RequestBody) -> Answer {
+        let requested_ms = number(body, "ms").await.map_or(DEFAULT_BLOCK_MAIN_MS, js::round);
         let requested_ms = requested_ms.clamp(1.0, MAX_BLOCK_MAIN_MS);
         let wanted = Duration::from_secs_f64(requested_ms / 1000.0);
         let (tell, told) = oneshot::channel();
@@ -202,6 +203,6 @@ impl Inspector {
 }
 
 /// A number of the body. These two routes go on when the body does not read.
-fn number(ask: &Ask, name: &str) -> Option<f64> {
-    ask.body()?.get(name)?.as_f64()
+async fn number(body: RequestBody, name: &str) -> Option<f64> {
+    body.read().await?.get(name)?.as_f64()
 }

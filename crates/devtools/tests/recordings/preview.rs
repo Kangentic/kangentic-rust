@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kangentic_devtools::preview::instances::{
@@ -8,7 +8,7 @@ use kangentic_devtools::preview::instances::{
 };
 use kangentic_devtools::preview::lockfile::{PreviewLockfile, WriteLockfile};
 use kangentic_shared_types::Number;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -60,6 +60,24 @@ fn writes_a_lockfile_and_empties_the_screenshots() {
     assert_eq!(lockfiles.read("/repo").unwrap().project_id, "proj-uuid-1");
 }
 
+/// Without a folder for the lockfile, `writeLockfile` gives up before it empties the screenshots.
+#[test]
+fn leaves_everything_when_there_can_be_no_lockfile() {
+    let shot = "/repo/.kangentic/devtools-shots/old.png".to_owned();
+    let files = memory(&BTreeMap::from([(shot, "png".to_owned())]));
+    files.hold("/repo/.kangentic");
+    let before = files.left();
+    lockfiles(&files, Arc::default(), 0).write(WriteLockfile {
+        project_root: "/repo",
+        port: 1,
+        worktree_path: "/repo",
+        project_id: "project-1",
+        pid: 1,
+        kangentic_version: "1.0.0",
+    });
+    assert_eq!(files.left(), before);
+}
+
 fn lockfile(root: &str, pid: f64, port: u16) -> PreviewLockfile {
     PreviewLockfile {
         pid: Number::new(pid),
@@ -69,6 +87,7 @@ fn lockfile(root: &str, pid: f64, port: u16) -> PreviewLockfile {
         project_id: "project-1".to_owned(),
         started_at: "2026-11-05T00:00:00.000Z".to_owned(),
         kangentic_version: "1.0.0".to_owned(),
+        other: Map::new(),
     }
 }
 
@@ -154,6 +173,9 @@ async fn finds_the_previews_of_a_project_that_answer() {
     );
     let both = roots(&[(task, 10.0, 5000), ("/project", 10.0, 5000)]).await;
     assert_eq!(both, (vec!["/project".to_owned(), task.to_owned()], 2));
+    let earlier = "/project/.kangentic/worktrees/Task-b";
+    let tasks = roots(&[(task, 10.0, 5000), (earlier, 10.0, 5000)]).await;
+    assert_eq!(tasks, (vec![earlier.to_owned(), task.to_owned()], 2));
     // A process that is gone is not asked, and a port that is silent does not count.
     assert_eq!(
         roots(&[("/project", 11.0, 5000), (task, 10.0, 5001)]).await,
@@ -203,9 +225,9 @@ async fn lists_every_worktree_with_what_its_lockfile_says() {
     );
 }
 
-/// A server on this computer that gives every request `answer`, or takes it and stays silent.
+/// A server on this computer that gives every request `answer`, after a while.
 /// It only listens on a free port of this computer.
-async fn serve(answer: Option<&'static str>) -> u16 {
+async fn serve(answer: &'static str, after: Duration) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
@@ -215,10 +237,9 @@ async fn serve(answer: Option<&'static str>) -> u16 {
                 let mut request = [0; 1024];
                 let read = stream.read(&mut request).await.unwrap();
                 assert!(request[..read].starts_with(b"GET /info HTTP/1.1\r\n"));
-                match answer {
-                    Some(answer) => stream.write_all(answer.as_bytes()).await.unwrap(),
-                    None => tokio::time::sleep(Duration::from_secs(60)).await,
-                }
+                tokio::time::sleep(after).await;
+                // Whoever asked may be gone by now.
+                let _ = stream.write_all(answer.as_bytes()).await;
             });
         }
     });
@@ -227,20 +248,22 @@ async fn serve(answer: Option<&'static str>) -> u16 {
 
 #[tokio::test]
 async fn asks_a_real_server_for_its_info() {
-    let ok = serve(Some("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n{\"pid\":7}")).await;
-    let no_json = serve(Some("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi")).await;
-    let missing = serve(Some("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}")).await;
-    let silent = serve(None).await;
+    const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n{\"pid\":7}";
+    let at_once = Duration::ZERO;
+    let ok = serve(OK, at_once).await;
+    let no_json = serve("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi", at_once).await;
+    let null = serve("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnull", at_once).await;
+    let missing = serve("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}", at_once).await;
+    let slow = serve(OK, Duration::from_secs(3)).await;
     let (mut previews, _) = previews(&[]);
     let servers = Arc::new(LocalPreviewServers::new().unwrap());
     previews.servers = Arc::clone(&servers) as Arc<dyn PreviewServers>;
 
     assert_eq!(previews.info(ok).await, Some(json!({ "pid": 7 })));
     assert_eq!(previews.info(no_json).await, None);
+    assert_eq!(previews.info(null).await, None);
     assert_eq!(previews.info(missing).await, None);
     assert!(servers.answers(&no_json.to_string()).await);
     assert!(!servers.answers(&missing.to_string()).await);
-    let started = Instant::now();
-    assert!(!servers.answers(&silent.to_string()).await);
-    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(!servers.answers(&slow.to_string()).await);
 }

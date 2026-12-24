@@ -10,9 +10,10 @@ use kangentic_shared_types::Number;
 use serde_json::{Value, json};
 
 use super::app::MainWindow;
-use super::ask::{Answer, Ask, in_words};
+use super::ask::{Answer, Ask};
 use super::inspector::Inspector;
 use super::logs::newest;
+use crate::loose::in_words;
 use crate::reply::{Reply, Unexpected};
 
 const READ_RENDERER_STATE: &str = "(() => {

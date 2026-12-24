@@ -68,6 +68,7 @@ function busy(seed: number, input: 'mouse' | 'key'): [RendererRoundTripReading, 
   ];
 }
 
+type Report = [RendererRoundTripReading, HostRoundTripReading | null, string | null, 'mouse' | 'key'];
 const frames = Array.from({ length: 40 }, (_, tick) => tick * 50);
 const stats = (count: number, totalMs: number) => ({ count, totalMs, maxMs: totalMs, atLeastMs: {} });
 const DRIVES: unknown[] = [
@@ -112,6 +113,28 @@ export default {
       [reading(frames.flatMap((at) => [...seen([[at + 2, 'arrive', 10]]), ...(at < 500 || at >= 1300 ? seen([[at + 2, 'arrive', 10]], OTHER) : [])])),
         host(frames.flatMap((at) => [...held([[at, 'flush', 10]]), ...held([[at, 'flush', 10]], OTHER)])), null, 'mouse'],
       [reading([]), host([], { flushTimers: [16, 16.5, 31, 31.2, 20].map((actualMs, index) => ({ at: index, sessionId: SESSION, requestedMs: 16, actualMs })) }), 'gone', 'mouse'],
+      // Only the host saw it.
+      [reading([]), host(held([[1, 'write', 11, 'mouse'], [5, 'data', 10], [6, 'flush', 10]], OTHER)), null, 'mouse'],
+      // A pause of 30 ms belongs to the answer, a longer one ends it.
+      ...[30, 30.5].map((pause): Report => [
+        reading(seen([[100, 'send'], [110, 'arrive', 10], [110 + pause, 'arrive', 20], [111 + pause, 'parsed'], [112 + pause, 'painted']])),
+        host(held([[100, 'write', 11, 'mouse'], [105, 'data', 10], [105 + pause, 'data', 20], [106 + pause, 'flush', 30]])), null, 'mouse']),
+      // Everything at the same moment as what it follows.
+      [reading(seen([[100, 'send'], [100, 'arrive', 5], [120, 'send'], [130, 'arrive', 10], [130, 'parsed'], [130, 'painted'], [140, 'send'], [140, 'arrive', 7], [150, 'arrive', 7]])),
+        host(held([[100, 'write', 11, 'mouse'], [100, 'data', 5], [120, 'write', 11, 'mouse'], [125, 'data', 5], [125, 'flush', 5], [140, 'write', 11, 'mouse'], [140, 'data', 5], [145, 'data', 5], [145, 'flush', 5]])), null, 'mouse'],
+      // A key counts for 2 s, and is slow from 50 ms on.
+      ...[2000, 2000.5].map((age): Report => [reading(seen([[5000 - age, 'key'], [5000, 'send', 1, 'key'], [5005, 'arrive', 9], [5006, 'parsed'], [5007, 'painted']])), null, null, 'key']),
+      ...[50, 49.9].map((wait): Report => [reading(seen([[100, 'key'], [100, 'send', 1, 'key'], [105, 'arrive', 9], [106, 'parsed'], [100 + wait, 'painted']])), null, null, 'key']),
+      // A wheel counts for 100 ms.
+      [reading(seen([[10, 'report', 11], [100, 'wheel'], [100, 'report', 11], [200, 'report', 11], [200.5, 'report', 11], [201, 'send', 11]])), null, null, 'mouse'],
+      // Painted with 5 and 95 percent there, and with a little less and more.
+      ...[5, 4.9].map((edge): Report => [reading(seen([[100, 'send'], [110, 'arrive', edge], [112, 'painted'], [118, 'arrive', 100 - 2 * edge], [122, 'painted'], [128, 'arrive', edge], [129, 'painted']])), null, null, 'mouse']),
+      // Two paints 4 ms apart are one frame.
+      ...[4, 4.5].map((apart): Report => [reading(seen([[100, 'send'], [110, 'arrive', 50], [112, 'painted'], [112 + apart, 'painted'], [120, 'arrive', 50]])), null, null, 'mouse']),
+      // Parsed and never painted, and two pieces of one size.
+      [reading(seen([[100, 'send'], [110, 'arrive', 10], [111, 'parsed'], [115, 'arrive', 10], [117, 'parsed']])), null, null, 'mouse'],
+      // As many flushes in both sessions, and an answer that came after the next input only.
+      [reading(seen([[1, 'arrive', 1]])), host([...held([[100, 'write', 11, 'mouse'], [110, 'write', 11, 'mouse'], [110, 'data', 9], [111, 'flush', 9]]), ...held([[112, 'flush', 9]], OTHER)]), null, 'mouse'],
       [...busy(11, 'mouse'), null, 'mouse'],
       [...busy(12, 'key'), null, 'key'],
       [...busy(13, 'mouse'), OTHER, 'mouse'],

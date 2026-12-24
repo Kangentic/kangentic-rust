@@ -11,16 +11,16 @@ use kangentic_shared_types::Number;
 use serde::Serialize;
 
 /// How much of the end of the output is read, in UTF-16 units.
-pub const TAIL_UNITS: usize = 48 * 1024;
+const TAIL_UNITS: usize = 48 * 1024;
 /// A run narrower than this says nothing about the width.
-pub const MIN_SIGNAL_COLUMNS: f64 = 40.0;
+const MIN_SIGNAL_COLUMNS: f64 = 40.0;
 /// How many runs have to follow the last clear for the output before it to be left out.
-pub const MIN_WINDOW_SAMPLES: usize = 3;
-pub const MATCH_TOLERANCE_COLUMNS: f64 = 2.0;
+const MIN_WINDOW_SAMPLES: usize = 3;
+const MATCH_TOLERANCE_COLUMNS: f64 = 2.0;
 /// How many rows one run can be.
-pub const MAX_WRAP_MULTIPLE: u32 = 6;
+const MAX_WRAP_MULTIPLE: u32 = 6;
 /// How many different widths are compared. The ones seen first go.
-pub const MAX_FOLD_CANDIDATES: usize = 1024;
+const MAX_FOLD_CANDIDATES: usize = 1024;
 
 /// A width that scores this near the best is as good as the best.
 const NEAR_TIE_RATIO: f64 = 0.9;
@@ -90,9 +90,10 @@ fn after_last<'units>(units: &'units [u16], marker: &str) -> Option<&'units [u16
 /// The columns of every run of one character and every erased span that is wide enough to count.
 fn width_candidates(window: &[u16]) -> Vec<f64> {
     let mut candidates = Vec::new();
-    let mut run: Option<(char, u32)> = None;
-    let close = |run: &mut Option<(char, u32)>, candidates: &mut Vec<f64>| {
-        if let Some((character, length)) = run.take() {
+    // The code point of the run, what it is drawn as, and how often it came.
+    let mut run: Option<(u32, char, u32)> = None;
+    let close = |run: &mut Option<(u32, char, u32)>, candidates: &mut Vec<f64>| {
+        if let Some((_, character, length)) = run.take() {
             let columns = f64::from(length) * f64::from(wcwidth_v11(character));
             if columns >= MIN_SIGNAL_COLUMNS {
                 candidates.push(columns);
@@ -111,17 +112,16 @@ fn width_candidates(window: &[u16]) -> Vec<f64> {
             index += 1;
             continue;
         }
-        // An escape can skip the first half of a pair. The half left behind is a character of its own, and
-        // never one of a run.
-        let character = char::decode_utf16(window[index..].iter().copied())
-            .next()
-            .and_then(Result::ok)
-            .unwrap_or(char::REPLACEMENT_CHARACTER);
+        // An escape can skip the first half of a pair. The half left behind is a character of its own.
+        let (code_point, character) = match char::decode_utf16(window[index..].iter().copied()).next() {
+            Some(Ok(character)) => (u32::from(character), character),
+            _ => (u32::from(unit), char::REPLACEMENT_CHARACTER),
+        };
         match &mut run {
-            Some((last, length)) if *last == character => *length += 1,
+            Some((last, _, length)) if *last == code_point => *length += 1,
             _ => {
                 close(&mut run, &mut candidates);
-                run = Some((character, 1));
+                run = Some((code_point, character, 1));
             }
         }
         index += character.len_utf16();

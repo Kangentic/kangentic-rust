@@ -20,10 +20,8 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, MissedTickBehavior, interval, interval_at, sleep};
 
-use super::cpu_profile::{
-    CpuProfile, CpuProfiles, ProfileError, ProfileSummary, RunningProfile, rounded_tenth,
-};
-use crate::{file_time, iso_string, lock};
+use super::cpu_profile::{CpuProfile, CpuProfiles, ProfileError, ProfileSummary, RunningProfile};
+use crate::{file_time, iso_string, lock, rounded_tenth};
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 /// A delay from here on is a stall.

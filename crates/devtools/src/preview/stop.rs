@@ -23,6 +23,7 @@ use regex::Regex;
 use serde::Serialize;
 use tokio::time::sleep;
 
+use super::in_node_order;
 use crate::blocking;
 use crate::scroll_latency::HostError;
 
@@ -225,6 +226,7 @@ impl PreviewStops {
         blocking(move || {
             let folder = stops.platform.join(&[&worktree, ".kangentic"]);
             let names = stops.files.names_in(&folder).unwrap_or_default();
+            let names = in_node_order(names, stops.platform);
             let running = names.iter().filter_map(|name| {
                 let port = PID_FILE.as_ref()?.captures(name)?;
                 let port = Number::new(js::parse_int(&port[1])?);

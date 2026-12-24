@@ -88,7 +88,7 @@ export default {
     files,
     platform: 'linux',
     now: '2026-11-05T12:34:56.789Z',
-    inputs: [[45, 1, 0], [10, 2, 195], [3, 1, 399], [0, 1, 0]],
+    inputs: [[45, 1, 0], [10, 2, 195], [3, 1, 399], [0, 1, 0], [1, 1, 120]],
   },
   'seed-usage-profile': {
     call: usageProfile,

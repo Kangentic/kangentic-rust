@@ -23,7 +23,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use http::header::{CONNECTION, CONTENT_TYPE, HeaderValue};
-use http::{Method, Request, Response, StatusCode};
+use http::{Request, Response, StatusCode};
 use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper::server::conn::http1;
@@ -34,6 +34,8 @@ use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use self::app::InspectedApp;
+pub use self::ask::RequestBody;
+use self::inspector::is_quit;
 pub use self::inspector::{InspectionParts, Inspector};
 pub use self::terminal::{FrameRows, frame_rows};
 use crate::lock;
@@ -120,10 +122,13 @@ async fn accept_connections(listener: TcpListener, inspector: Arc<Inspector>, cl
 }
 
 async fn serve_connection(stream: TcpStream, inspector: Arc<Inspector>, closed: CancellationToken) {
-    let quits = Arc::new(AtomicBool::new(false));
-    let service = service_fn(|request| {
-        let (inspector, quits) = (Arc::clone(&inspector), Arc::clone(&quits));
-        async move { Ok::<_, Infallible>(respond(inspector, request, &quits).await) }
+    let quits = AtomicBool::new(false);
+    let service = service_fn(|request: Request<Incoming>| {
+        let is_quit = is_quit(request.method().as_str(), &request.uri().to_string());
+        // Before the answer, because who asked may hang up without it.
+        quits.fetch_or(is_quit, Ordering::Relaxed);
+        let inspector = Arc::clone(&inspector);
+        async move { Ok::<_, Infallible>(respond(inspector, request, is_quit).await) }
     });
     let mut http = http1::Builder::new();
     let connection = http
@@ -138,7 +143,7 @@ async fn serve_connection(stream: TcpStream, inspector: Arc<Inspector>, closed: 
         }
     }
     // Only now, so that who asked has the answer before the app is gone.
-    if quits.load(Ordering::Acquire) {
+    if quits.load(Ordering::Relaxed) {
         inspector.app.quit();
     }
 }
@@ -146,14 +151,12 @@ async fn serve_connection(stream: TcpStream, inspector: Arc<Inspector>, closed: 
 async fn respond(
     inspector: Arc<Inspector>,
     request: Request<Incoming>,
-    quits: &AtomicBool,
+    is_quit: bool,
 ) -> Response<Full<Bytes>> {
-    let is_quit = request.method() == Method::POST && request.uri().path() == "/quit";
     let (head, body) = request.into_parts();
     // A task of its own, so that a route goes on to its end when who asked hangs up.
     let answer = tokio::spawn(async move {
-        // A body that breaks off reads as text that is not JSON.
-        let body = (body.collect().await).map_or_else(|_| b"{".to_vec(), |body| body.to_bytes().to_vec());
+        let body = RequestBody::new(async { Some(body.collect().await.ok()?.to_bytes()) });
         let target = head.uri.to_string();
         inspector.answer(head.method.as_str(), &target, body).await
     });
@@ -166,7 +169,6 @@ async fn respond(
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
     if is_quit {
         headers.insert(CONNECTION, HeaderValue::from_static("close"));
-        quits.store(true, Ordering::Release);
     }
     response
 }

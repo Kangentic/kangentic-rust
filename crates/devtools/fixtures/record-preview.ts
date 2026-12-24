@@ -1,5 +1,5 @@
 // `writeLockfile` asks Electron for the version of the app, which a recording cannot answer. Its cases are in
-// src/preview/lockfile.rs.
+// tests/recordings/preview.rs.
 import fs from 'node:fs';
 import { readLockfile, removeLockfile } from '../../../src/devtools/main/lockfile';
 
@@ -27,6 +27,9 @@ const lockfiles: Record<string, string> = {
   twice: `{"pid":"x",${JSON.stringify(whole).slice(1)}`,
   textPid: JSON.stringify({ ...whole, pid: '4242' }),
   noPort: JSON.stringify(without('port')),
+  // What another version may add, and values nobody checks.
+  more: JSON.stringify({ ...whole, port: 70000, channel: 'beta', extra: { a: [1, null] } }),
+  halfEmoji: JSON.stringify({ ...whole, projectId: '\ud83d' }),
   noVersion: JSON.stringify(without('kangenticVersion')),
 };
 

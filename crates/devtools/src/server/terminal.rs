@@ -123,6 +123,7 @@ struct MainGrid {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+/// Both in UTF-16 units, whatever their names say.
 struct RawOutput {
     total_bytes: usize,
     tail_bytes: usize,

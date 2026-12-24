@@ -46,12 +46,12 @@ type Step = { now: number } & (
   | { exit: string }
 );
 
-/** Runs the steps, each written before the next, and leaves the files. */
-async function writeJournal(maxRunFileBytes: number, steps: Step[]): Promise<string> {
+/** Runs the steps, each written before the next, and leaves the files. `null` keeps the original's own limits. */
+async function writeJournal(maxRunFileBytes: number | null, steps: Step[]): Promise<string> {
   resetForTest();
   let now = 0;
   const journal = new LagJournal({
-    directory: '/config/logs/lag', launchStartedAtMs: LAUNCH, pid: 4242, now: () => LAUNCH + now, launchWindowMs: 10_000, maxRunFileBytes,
+    directory: '/config/logs/lag', launchStartedAtMs: LAUNCH, pid: 4242, now: () => LAUNCH + now, ...(maxRunFileBytes === null ? {} : { launchWindowMs: 10_000, maxRunFileBytes }),
   });
   for (const step of steps) {
     now = step.now;
@@ -171,7 +171,8 @@ export default {
       ]],
       // The file turns over.
       [200, [100, 200, 300, 400].map((lagMs) => ({ now: 20_000, lag: spike(lagMs), from: null }))],
-    ] as Array<[number, Step[]]>,
+      [null, [299_999, 300_000].map((now) => ({ now, lag: quiet, from: null }))],
+    ] as Array<[number | null, Step[]]>,
   },
   'launch-id-of': { call: launchIdOf, inputs: [[LAUNCH, 4242], [LAUNCH + 123, 1]] },
   'lag-journal-directory': { call: lagJournalDirectory, platform: 'win32', inputs: [['C:\\Users\\dev\\kangentic']] },
@@ -246,6 +247,8 @@ export default {
         [stall('2026-11-24T04:27:10.000Z', 300)],
         [stall('2026-11-24T04:27:10.001Z', 300)],
         [stall('2026-11-24T04:26:00.000Z', 300), stall('2026-11-24T04:27:11.000Z', 300)],
+        // Out of order.
+        [stall('2026-11-24T04:27:03.345Z', 90), stall('2026-11-24T04:27:09.000Z', 200), stall('2026-11-24T04:27:01.000Z', 300)],
         [],
       ].map((stalls) => [judged({}, [marked(197, 'stall-profiler')]), stalls]),
       [judged({}, [marked(16.8, 'stall-profiler'), marked(75, 'stall-profiler'), marked(300, 'scroll-latency'), marked(300)]), [stall('2026-11-24T04:20:00.000Z', 90)]],

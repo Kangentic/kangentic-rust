@@ -1,40 +1,53 @@
 //! The cases of `tests/unit/preview-git-isolation.test.ts`, `preview-clone-fill-marker.test.ts` and
 //! `preview-team-config-checkout.test.ts`, with git in repositories of the test's own.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
-use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_common::process::SystemProcesses;
-use kangentic_agent_common::shared::child_env::process_environment;
+use kangentic_agent_common::shared::child_env::{child_process_env_over, process_environment, variable};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
     ExecCommand, ExecError, ExecOutput, HostExecRequest,
 };
 use kangentic_devtools::preview::clones::{PreviewAgents, PreviewCloneParts, PreviewClones, PreviewGit};
 use kangentic_shared_types::Project;
-use tokio::time::Instant;
+use tokio::time::{Instant, sleep, timeout};
 
-use crate::fakes::TestData;
+use crate::fakes::{TestData, memory};
 
 /// Every folder an agent was told of.
 #[derive(Default)]
-pub struct Agents(Mutex<Vec<String>>);
+pub struct Agents {
+    told: Mutex<Vec<String>>,
+    /// Whether the agent's settings take no folder.
+    refuse: AtomicBool,
+}
 
 #[async_trait]
 impl PreviewAgents for Agents {
     async fn ensure_trust(&self, agent: &str, folder: &str) -> Result<(), String> {
-        self.0.lock().unwrap().push(format!("trust {agent} {folder}"));
-        Ok(())
+        self.told.lock().unwrap().push(format!("trust {agent} {folder}"));
+        match self.refuse.load(Ordering::SeqCst) {
+            true => Err("the settings are locked".to_owned()),
+            false => Ok(()),
+        }
     }
 
     async fn decline_external_instruction_imports(&self, agent: &str, folder: &str) -> Result<(), String> {
-        self.0.lock().unwrap().push(format!("decline {agent} {folder}"));
+        self.told
+            .lock()
+            .unwrap()
+            .push(format!("decline {agent} {folder}"));
         Err("a clone is made all the same".to_owned())
     }
 }
@@ -116,6 +129,17 @@ impl Rig {
         }
     }
 
+    /// The same with other files and another environment for git.
+    fn clones_with(&self, files: Arc<dyn Files>) -> PreviewClones {
+        PreviewClones::new(PreviewCloneParts {
+            app: self.test.data.clone(),
+            git: self.git.clone(),
+            agents: Arc::clone(&self.agents) as Arc<dyn PreviewAgents>,
+            files,
+            clock: Arc::new(SystemClock),
+        })
+    }
+
     fn folder(&self, name: &str) -> PathBuf {
         Path::new(&self.clones.root().unwrap()).join(name)
     }
@@ -169,7 +193,7 @@ async fn makes_a_project_of_a_clone_and_fills_it_once() {
         format!("trust claude {}", first.path),
         format!("decline claude {}", first.path),
     ];
-    assert_eq!(*rig.agents.0.lock().unwrap(), told);
+    assert_eq!(*rig.agents.told.lock().unwrap(), told);
 
     let second = rig.clones.create(&worktree).await.unwrap();
     let names = |projects: Vec<Project>| -> Vec<String> {
@@ -200,13 +224,7 @@ async fn makes_a_project_of_a_clone_and_fills_it_once() {
     let input = serde_json::from_value(input).unwrap();
     let twice = rig.test.data.with_projects(|projects| projects.create(&input));
     let twice = twice.unwrap();
-    let relaunched = PreviewClones::new(PreviewCloneParts {
-        app: rig.test.data.clone(),
-        git: rig.git.clone(),
-        agents: Arc::clone(&rig.agents) as Arc<dyn PreviewAgents>,
-        files: Arc::new(SystemFiles),
-        clock: Arc::new(SystemClock),
-    });
+    let relaunched = rig.clones_with(Arc::new(SystemFiles));
     let adopted = relaunched.create(&worktree).await.unwrap();
     // The first of the list stays, which is the newest.
     assert_eq!(adopted.id, twice.id);
@@ -295,4 +313,101 @@ async fn tries_a_clone_three_times_with_a_wait_between() {
     let project = rig.clones.create(&text(&rig.worktree)).await.unwrap();
     assert_eq!(project.name, "Project 2");
     assert!(!Path::new(&project.path).join("kangentic.local.json").exists());
+}
+
+// runs-here: it starts only git, in repositories of its own.
+#[tokio::test]
+async fn fills_a_new_project_in_the_background() {
+    let rig = Rig::new();
+    // A plain file is in the way of the clone, and the agent takes no folder.
+    fs::create_dir_all(rig.clones.root().unwrap()).unwrap();
+    fs::write(rig.folder("project-1"), "a file").unwrap();
+    rig.agents.refuse.store(true, Ordering::SeqCst);
+    let project = rig.clones.create_and_fill(&text(&rig.worktree)).await.unwrap();
+    // One that refuses is asked nothing more.
+    let told = [format!("trust claude {}", project.path)];
+    assert_eq!(*rig.agents.told.lock().unwrap(), told);
+    let marker = Path::new(&project.path)
+        .join(".git")
+        .join("kangentic-preview-filled");
+    let filled = async {
+        while !marker.exists() {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(Duration::from_secs(60), filled).await.unwrap();
+    assert_eq!(read(Path::new(&project.path).join("tracked.txt")), "committed\n");
+}
+
+// runs-here: git is a closure here, and only the repository of the test is made with a real one.
+#[tokio::test(start_paused = true)]
+async fn names_the_failed_clone_when_what_it_left_cannot_be_cleared() {
+    let rig = Rig::new();
+    let files = memory(&BTreeMap::new());
+    let (left, attempts) = (Arc::clone(&files), Arc::new(AtomicUsize::default()));
+    let counted = Arc::clone(&attempts);
+    rig.answer(move |args| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        let folder = args.last().unwrap();
+        left.write(folder, b"a part").unwrap();
+        left.hold(folder);
+        Err("fatal: the clone".to_owned())
+    });
+    let clones = rig.clones_with(files);
+    let started = Instant::now();
+    let error = clones.create(&text(&rig.worktree)).await.unwrap_err();
+    assert_eq!(error.to_string(), "fatal: the clone");
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    // The wait for the next attempt, and five more tries that each wait 200 ms longer.
+    assert_eq!(started.elapsed(), Duration::from_secs(4 + 3));
+}
+
+// runs-here: git is a closure here, and only the repository of the test is made with a real one.
+#[tokio::test]
+async fn fills_again_when_the_marker_was_not_written() {
+    let rig = Rig::new();
+    let resets = Arc::new(AtomicUsize::default());
+    let counted = Arc::clone(&resets);
+    rig.answer(move |args| {
+        assert_eq!(args[2..], ["reset", "--hard", "HEAD"]);
+        counted.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    });
+    // It has no `.git` for the marker.
+    let folder = rig.test.folder.path().join("bare");
+    fs::create_dir_all(&folder).unwrap();
+    for times in [1, 2] {
+        rig.clones.fill(&text(&folder)).await;
+        assert_eq!(resets.load(Ordering::SeqCst), times);
+    }
+}
+
+/// The order of `runPreviewGit`: what the app was started with, then the folder above the clone.
+// runs-here: git is a closure here, and only the repository of the test is made with a real one.
+#[tokio::test]
+async fn keeps_the_ceilings_the_app_was_started_with() {
+    let mut rig = Rig::new();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&seen);
+    let executor = move |request: HostExecRequest, _| {
+        let environment = request.options.env.unwrap();
+        let ceiling = variable(&environment, "GIT_CEILING_DIRECTORIES", Platform::current());
+        kept.lock().unwrap().push(ceiling.unwrap().to_owned());
+        Box::pin(async { Ok(ExecOutput::default()) }) as _
+    };
+    rig.off_main.set_executor(Some(Arc::new(executor)));
+    let folder = rig.test.folder.path().join("clones").join("one");
+    let above = text(folder.parent().unwrap());
+    let separator = if cfg!(windows) { ";" } else { ":" };
+    for (inherited, expected) in [
+        ("/outer", format!("/outer{separator}{above}")),
+        ("", above.clone()),
+    ] {
+        rig.git.environment = child_process_env_over(
+            &process_environment(),
+            [("GIT_CEILING_DIRECTORIES", Some(inherited))],
+        );
+        rig.git.run(&text(&folder), &["status"], &[]).await.unwrap();
+        assert_eq!(seen.lock().unwrap().pop(), Some(expected));
+    }
 }

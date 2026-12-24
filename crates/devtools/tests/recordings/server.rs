@@ -12,10 +12,12 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::run_state::Tags;
+use kangentic_devtools::lag::cpu_profile::{CpuProfiles, ProfileError, RunningProfile};
 use kangentic_devtools::lag::journal::{LagJournalOptions, lag_journal_directory};
+use kangentic_devtools::lag::stall_profiler::{StallProfiler, StallProfilerParts};
 use kangentic_devtools::reply::Reply;
-use kangentic_devtools::server::InspectionServer;
 use kangentic_devtools::server::app::InspectedApp;
+use kangentic_devtools::server::{InspectionParts, InspectionServer};
 use kangentic_diagnostics::host_memory_census::{
     CensusReports, CensusTaskStanding, HostMemoryCensusOptions, HostMemoryCensusRequester,
     HostMemoryCensusSendRecord, HostMemoryCensusTaker,
@@ -25,6 +27,8 @@ use kangentic_pty_output::process_tag::census::{CensusSum, HostMemoryCensus};
 use kangentic_shared_types::ProcessMetricsProcess;
 use reqwest::Client;
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout};
 
 use crate::fakes::{START, Virtual};
@@ -121,6 +125,16 @@ async fn answers_without_a_window_what_needs_none() {
     let reply = asks("POST /artifact-picture", "{}").await;
     assert_eq!(refusal(&reply), (503, "no-ipc-context"));
     assert_eq!(asks("GET /process-metrics", "").await.status, 200);
+    for ask in ["GET /pty-pipeline", "GET /engine-state", "GET /terminal-state"] {
+        assert_eq!(
+            refusal(&asks(ask, "").await),
+            (503, "no-session-manager"),
+            "{ask}"
+        );
+    }
+    for ask in ["GET /logs", "GET /crashes", "GET /ipc-log", "GET /console"] {
+        assert_eq!(asks(ask, "").await.text(), "[]", "{ask}");
+    }
     let owners = asks("GET /store-state?store=detailOwners", "").await;
     assert_eq!(
         *body(&owners),
@@ -142,6 +156,128 @@ async fn answers_without_a_window_what_needs_none() {
         "POST /scroll-latency",
     ] {
         assert_eq!(refusal(&asks(ask, "{").await), (503, "no-main-window"), "{ask}");
+    }
+}
+
+/// Each of these has an answer of its own, so none is taken for another.
+#[tokio::test(start_paused = true)]
+async fn hands_a_request_to_the_route_it_names() {
+    let nodes = json!({ "nodes": [{ "nodeId": "1" }] });
+    let scene = json!({
+        "isUnsafe": true, "projects": [], "root": "/repo", "sessions": { "activity": { "a": {}, "b": {} } },
+        "rules": [{ "on": "Accessibility.getFullAXTree", "value": nodes, "times": 1 },
+                  { "on": "Accessibility.getFullAXTree", "refuse": "gone" }],
+    });
+    let stage = Stage::of(scene).await;
+    let asks = async |ask: &str, body: Value| stage.ask(ask, &body.to_string()).await;
+    let jar =
+        json!({ "partition": "persist:a", "sourcePartition": "persist:a", "targetPartition": "persist:b" });
+    let reply = asks("POST /cookie-jar-list", jar.clone()).await;
+    assert_eq!(refusal(&reply), (500, "cookie-jar-failed"));
+    let reply = asks("POST /cookie-jar-copy", jar).await;
+    assert_eq!(refusal(&reply), (400, "missing-domains"));
+    let launch = json!({ "projectId": "none", "workflowId": "wf-1" });
+    let reply = asks("POST /workflow-agent-launch", launch).await;
+    assert_eq!(refusal(&reply), (404, "unknown-project"));
+    let reply = asks("POST /artifact-picture", json!({})).await;
+    assert_eq!(refusal(&reply), (400, "missing-field"));
+
+    assert_eq!(*body(&stage.ask("GET /accessibility-tree", "").await), nodes);
+    let reply = stage.ask("GET /accessibility-tree", "").await;
+    assert_eq!(*body(&reply), json!({ "nodes": [] }));
+
+    let info = stage.ask("GET /info", "").await;
+    let info = body(&info);
+    assert_eq!(info["sessionIds"], json!(["a", "b"]));
+    assert_eq!(
+        (&info["mainWindowAttached"], &info["worktreePath"]),
+        (&json!(true), &json!("/repo"))
+    );
+}
+
+/// Profiles that hold nothing.
+struct Blank;
+
+impl CpuProfiles for Blank {
+    fn start(&self) -> Result<Box<dyn RunningProfile>, ProfileError> {
+        Ok(Box::new(Self))
+    }
+}
+
+impl RunningProfile for Blank {
+    fn stop(self: Box<Self>) -> Result<String, ProfileError> {
+        Ok(r#"{"nodes":[]}"#.to_owned())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn profiles_the_app_on_demand() {
+    let mut stage = Stage::of(json!({ "noWindow": true })).await;
+    let refused = stage.ask("POST /cpu-profile", "{}").await;
+    assert_eq!(refusal(&refused), (500, "internal-error"));
+
+    let InspectionParts { files, monitor, .. } = stage.parts.clone();
+    stage.parts.stall_profiler = Arc::new(StallProfiler::new(StallProfilerParts {
+        profiles: Some(Arc::new(Blank)),
+        monitor,
+        clock: Arc::new(Virtual::new()),
+        files,
+        platform: Platform::Linux,
+        directory: "/config/stall-profiles".to_owned(),
+    }));
+    for (asked, took_ms) in [
+        (r#"{"durationMs":250}"#, 250),
+        ("{", 10_000),
+        ("null", 10_000),
+        (r#"{"durationMs":"250"}"#, 10_000),
+    ] {
+        let reply = stage.ask("POST /cpu-profile", asked).await;
+        assert_eq!(body(&reply)["durationMs"], took_ms, "{asked}");
+        assert_eq!(body(&reply)["topFrames"], json!([]));
+    }
+}
+
+/// A half of an emoji, which JavaScript keeps, is U+FFFD here.
+#[tokio::test(start_paused = true)]
+async fn takes_a_body_that_was_cut_inside_an_emoji() {
+    let stage = Stage::of(json!({ "sessions": {} })).await;
+    let reply = stage
+        .ask("POST /pty-input", r#"{"sessionId":"a","keys":"x\ud83d"}"#)
+        .await;
+    assert_eq!(*body(&reply), json!({ "ok": true }));
+}
+
+#[tokio::test(start_paused = true)]
+async fn drops_files_with_the_paths_of_windows() {
+    let form = json!([
+        { "on": "DOM.getDocument", "value": { "root": { "nodeId": 1 } } },
+        { "on": "DOM.querySelector", "value": { "nodeId": 0 } },
+    ]);
+    let mut stage = Stage::of(json!({ "rules": form, "files": { "C:/files/a.png": "x" } })).await;
+    stage.parts.platform = Platform::Windows;
+    let drop = |path: &str| json!({ "selector": "#a", "paths": [path] }).to_string();
+    for path in ["a.png", "C:a.png", "C:\\files\\b.png"] {
+        let reply = stage.ask("POST /drop-files", &drop(path)).await;
+        assert_eq!(refusal(&reply), (400, "path-not-found"), "{path}");
+        assert!(detail(&reply).ends_with(path));
+    }
+    let reply = stage.ask("POST /drop-files", &drop("C:\\files\\a.png")).await;
+    assert_eq!(refusal(&reply), (404, "selector-not-found"));
+}
+
+/// How much of the output comes along when it is long. The limits are the original's.
+#[tokio::test(start_paused = true)]
+async fn hands_out_the_end_of_a_long_output() {
+    let scene = json!({ "sessions": { "raw": { "a": "x".repeat(300_000) }, "frames": { "a": "" } } });
+    let stage = Stage::of(scene).await;
+    for (query, units) in [("", 48 * 1024), ("&rawTailBytes=999999", 256 * 1024)] {
+        let ask = format!("GET /terminal-forensics?sessionId=a{query}");
+        let reply = stage.ask(&ask, "").await;
+        let raw = &body(&reply)["raw"];
+        assert_eq!(
+            (&raw["totalBytes"], &raw["tailBytes"]),
+            (&json!(300_000), &json!(units))
+        );
     }
 }
 
@@ -217,8 +353,40 @@ async fn copies_what_a_session_did() {
     assert_eq!(file("pty-chunks.jsonl"), "older\nnewer\n");
     assert_eq!(file("transitions.json"), "{\n  \"reason\": \"x\"\n}");
     let meta: Value = serde_json::from_str(file("meta.json")).unwrap();
-    assert_eq!(meta["capturedAt"], "2026-01-01T00:00:00.000Z");
-    assert_eq!(meta["copied"], copied);
+    let note = "Bundled by kangentic_devtools_capture_trace. Replay via tests/unit/activity-engine-trace-replay.test.ts:replayBundle.";
+    let expected = json!({
+        "capturedAt": "2026-01-01T00:00:00.000Z", "sessionId": "a", "kangenticVersion": "0.0.0",
+        "copied": copied, "skipped": ["status-deltas.jsonl"], "note": note,
+    });
+    assert_eq!(meta, expected);
+
+    // An older part counts only for the two files that turn over. A copy that fails is left out.
+    let scene = json!({
+        "root": "/repo",
+        "sessions": {},
+        "files": {
+            format!("{folder}/events.jsonl.1"): "older\n",
+            format!("{folder}/status-deltas.jsonl.1"): "older\n",
+            format!("{folder}/pty-chunks.jsonl"): "newer\n",
+        },
+    });
+    let stage = Stage::of(scene).await;
+    stage.files.hold(&format!("{target}/pty-chunks.jsonl"));
+    let reply = stage.ask("POST /capture-trace", r#"{"sessionId":"a"}"#).await;
+    assert_eq!(body(&reply)["copied"], json!(["status-deltas.jsonl"]));
+    assert_eq!(
+        body(&reply)["skipped"],
+        json!(["events.jsonl", "pty-chunks.jsonl"])
+    );
+    assert_eq!(stage.files.left()[&format!("{target}/transitions.json")], "null");
+    let reply = stage.ask("POST /capture-trace", r#"{"sessionId":"b"}"#).await;
+    assert_eq!(
+        (refusal(&reply), detail(&reply)),
+        (
+            (404, "no-session-dir"),
+            "No session directory at /repo/.kangentic/sessions/b."
+        )
+    );
 }
 
 /// The start of a jpeg of 1280 by 720.
@@ -358,6 +526,49 @@ async fn takes_the_picture_a_request_describes() {
     assert_eq!(refusal(&reply), (500, "screenshot-failed"));
     let reply = stage.ask("GET /screenshot-element", "").await;
     assert_eq!(refusal(&reply), (400, "missing-selector"));
+    let reply = stage.ask("GET /screenshot-element?selector=p", "").await;
+    assert_eq!(
+        (refusal(&reply), detail(&reply)),
+        (
+            (500, "screenshot-failed"),
+            "Element clip capture returned no data."
+        )
+    );
+
+    let stage = Stage::of(window_that(
+        json!([{ "on": "DOM.querySelector", "value": { "nodeId": 0 } }]),
+    ))
+    .await;
+    let reply = stage.ask("GET /screenshot-element?selector=p", "").await;
+    assert_eq!(refusal(&reply), (404, "selector-not-found"));
+    let stage = Stage::of(window_that(json!([]))).await;
+    stage.ask("GET /screenshot-element?selector=p", "").await;
+    assert_eq!(captures(&stage)[0]["format"], "png");
+}
+
+/// A picture over its limit is taken again, smaller.
+#[tokio::test(start_paused = true)]
+async fn keeps_a_picture_below_the_limit_of_the_request() {
+    let data = format!("{JPEG}{}", "A".repeat(8_000));
+    let large = json!([{ "on": "Page.captureScreenshot", "value": { "data": data } }]);
+    for (query, fits) in [
+        ("", true),
+        ("maxBytes=6100", true),
+        ("maxBytes=500", false),
+        ("maxKb=6", true),
+        ("maxKb=5", false),
+        // A bug of the original: `maxBytes` counts in kilobytes when `maxKb` is there too.
+        ("maxBytes=500&maxKb=1", true),
+        ("maxBytes=0", true),
+        ("maxBytes=abc&maxKb=5", true),
+        ("maxBytes=&maxKb=5", true),
+    ] {
+        for ask in ["/screenshot?", "/screenshot-element?selector=p&"] {
+            let stage = Stage::of(window_that(large.clone())).await;
+            stage.ask(&format!("GET {ask}{query}"), "").await;
+            assert_eq!(captures(&stage).len() == 1, fits, "{ask}{query}");
+        }
+    }
 }
 
 fn start_journal(stage: &Stage) {
@@ -453,6 +664,8 @@ async fn holds_the_app_up_on_demand() {
     for (asked, requested_ms) in [
         (r#"{"ms":40}"#, 40),
         (r#"{"ms":0}"#, 1),
+        (r#"{"ms":-5}"#, 1),
+        (r#"{"ms":40.5}"#, 41),
         (r#"{"ms":"soon"}"#, 150),
         ("{", 150),
     ] {
@@ -543,12 +756,7 @@ async fn serves_this_computer_until_it_is_stopped() {
     let quit = client.post(address("/quit")).send().await.unwrap();
     assert_eq!(quit.status(), 200);
     assert_eq!(quit.text().await.unwrap(), r#"{"ok":true}"#);
-    let has_quit = async {
-        while stage.app.times_quit.load(Ordering::SeqCst) == 0 {
-            sleep(Duration::from_millis(5)).await;
-        }
-    };
-    timeout(Duration::from_secs(10), has_quit).await.unwrap();
+    until(|| stage.app.times_quit.load(Ordering::SeqCst) == 1).await;
 
     server.stop();
     let is_gone = async {
@@ -558,4 +766,70 @@ async fn serves_this_computer_until_it_is_stopped() {
     };
     timeout(Duration::from_secs(10), is_gone).await.unwrap();
     assert_eq!(stage.app.times_quit.load(Ordering::SeqCst), 1);
+}
+
+/// Waits for what another task does, and fails the test when it does not come.
+async fn until(is_so: impl Fn() -> bool) {
+    let wait = async {
+        while !is_so() {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    timeout(Duration::from_secs(10), wait).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn quits_for_one_who_hangs_up_before_the_answer() {
+    let stage = Stage::of(json!({ "noWindow": true })).await;
+    let server = InspectionServer::new(stage.inspected(), stage.parts.clone());
+    let port = server.start().unwrap();
+    for (path, times_quit) in [("/quit", 1), ("/x/../quit?now", 2)] {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let request = format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\n\r\n");
+        stream.write_all(request.as_bytes()).await.unwrap();
+        drop(stream);
+        until(|| stage.app.times_quit.load(Ordering::SeqCst) == times_quit).await;
+    }
+}
+
+/// The body never comes, and what refuses the request does not read it.
+#[tokio::test(flavor = "multi_thread")]
+async fn refuses_a_request_before_its_body_is_there() {
+    let stage = Stage::of(json!({ "noWindow": true })).await;
+    let server = InspectionServer::new(stage.inspected(), stage.parts.clone());
+    let port = server.start().unwrap();
+    for (path, kind) in [("/block-main", "eval-disabled"), ("/click", "no-main-window")] {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let request = format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 100\r\n\r\n");
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        let mut part = [0; 1024];
+        while !answer.contains(kind) {
+            let read = timeout(Duration::from_secs(10), stream.read(&mut part));
+            let length = read.await.unwrap().unwrap();
+            assert_ne!(length, 0, "{path}: {answer}");
+            answer.push_str(std::str::from_utf8(&part[..length]).unwrap());
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_route_goes_on_when_the_server_stops() {
+    let rules = json!([
+        { "on": "DOM.getDocument", "value": { "root": { "nodeId": 1 } } },
+        { "on": "DOM.querySelector", "value": { "nodeId": 5 }, "afterMs": 200 },
+        { "on": "DOM.getBoxModel", "value": { "model": {
+            "content": [0, 0, 9, 0, 9, 9, 0, 9], "padding": [], "border": [], "margin": [], "width": 9, "height": 9,
+        } } },
+    ]);
+    let stage = Stage::of(json!({ "rules": rules })).await;
+    let server = InspectionServer::new(stage.inspected(), stage.parts.clone());
+    let port = server.start().unwrap();
+    let client = Client::builder().no_proxy().build().unwrap();
+    let click = client.post(format!("http://127.0.0.1:{port}/click"));
+    let asked = tokio::spawn(click.body(r##"{"selector":"#a"}"##).send());
+    until(|| !stage.page.sent("DOM.querySelector").is_empty()).await;
+    server.stop();
+    assert!(asked.await.unwrap().is_err());
+    until(|| !stage.page.sent("Input.dispatchMouseEvent").is_empty()).await;
 }

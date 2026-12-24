@@ -10,6 +10,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
 
+use crate::rounded_tenth;
+
 const TOP_FRAMES: usize = 8;
 const STACK_DEPTH: usize = 12;
 const IDLE: &str = "(idle)";
@@ -110,10 +112,6 @@ pub struct BusyProfileSummary {
     pub sampled_ms: Number,
     pub busy_ms: Number,
     pub top_frames: Vec<StallFrame>,
-}
-
-pub(super) fn rounded_tenth(value: f64) -> Number {
-    Number::new(js::round(value * 10.0) / 10.0)
 }
 
 /// The own time of each function, by name and place, with the first node it was seen in.
