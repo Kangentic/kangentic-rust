@@ -18,7 +18,9 @@ sources = [
     "src/renderer/stores/pop-out-store.ts",
     "src/renderer/stores/pr-sign-in-store.ts",
     "src/renderer/stores/project-cache.ts",
+    "src/renderer/stores/project-store.ts",
     "src/renderer/stores/session-lifecycle-hooks.ts",
+    "src/renderer/stores/ssh-store.ts",
     "src/renderer/stores/toast-store.ts",
     "src/renderer/stores/updater-store.ts",
 ]
@@ -29,6 +31,7 @@ open = [
     { name = "describeIpcError", from = "src/renderer/lib/ipc-error.ts" },
     { name = "describePlanStillRefused", from = "src/renderer/lib/account-toasts.ts" },
     { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "nextProjectToOpen", from = "src/renderer/utils/next-project.ts" },
     { name = "readPanelPlaces", from = "src/renderer/utils/command-terminal-panel.ts" },
     { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
 ]

@@ -25,7 +25,9 @@ pub mod open;
 pub mod pop_out;
 pub mod pr_sign_in;
 pub mod project_cache;
+pub mod projects;
 pub mod session_lifecycle_hooks;
+pub mod ssh;
 pub mod toasts;
 pub mod updater;
 

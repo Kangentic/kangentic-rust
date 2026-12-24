@@ -10,6 +10,8 @@ use kangentic_ui_stores::leftover_processes::{LeftoverProcesses, LeftoverProcess
 use kangentic_ui_stores::mobile::{Mobile, MobileState};
 use kangentic_ui_stores::pop_out::{PopOutState, PopOuts};
 use kangentic_ui_stores::pr_sign_in::{PrSignInState, PrSignIns};
+use kangentic_ui_stores::projects::{Projects, ProjectsState};
+use kangentic_ui_stores::ssh::{SshHosts, SshState};
 use kangentic_ui_stores::toasts::{Toasts, ToastsState};
 use kangentic_ui_stores::updater::{Updater, UpdaterState};
 use kangentic_ui_stores::{Shared, State, Store, Subscription};
@@ -17,7 +19,7 @@ use serde_json::{Map, Value};
 
 use crate::fake_window::FakeWindow;
 use crate::play::{Arguments, Gave, Shown, fields, read, settings_of};
-use crate::{settings, small_stores};
+use crate::{projects, settings, small_stores};
 
 /// Lists the stores once: how the stage holds each, and how its changes are written.
 macro_rules! stage {
@@ -95,6 +97,9 @@ stage! {
         Shown { differences: &["config", "globalConfig"], ..Shown::default() };
     toasts "toasts": Toasts, ToastsState, Shown { rows: Some(settings::toast_rows), ..Shown::default() };
     accounts "accounts": Accounts, AccountsState, ordered(&[]);
+    projects "projects": Projects, ProjectsState,
+        Shown { ordered: &["pausedTasksByProject"], rows: Some(projects::project_rows), ..Shown::default() };
+    ssh "ssh": SshHosts, SshState, ordered(&[]);
 }
 
 /// Puts what a scenario starts with in the fields of a state, by their names in the original.
@@ -123,7 +128,9 @@ impl Stage {
         let config = Configs::new(Store::new(settings), window.clone());
         let toasts = Toasts::new(Store::default(), window.clone(), config.clone());
         window.toasts.replace(Some(toasts.clone()));
-        Self {
+        let projects = Projects::new(Store::default(), window.clone(), config.clone());
+        window.projects.replace(Some(projects.clone()));
+        let stage = Self {
             agent_drive: Store::default(),
             announcements: Announcements::new(Store::default(), window.clone()),
             leftover_processes: LeftoverProcesses::new(Store::default(), window.clone()),
@@ -138,13 +145,18 @@ impl Stage {
             config,
             toasts,
             accounts: Accounts::new(Store::default(), window.clone()),
+            ssh: SshHosts::new(Store::default(), window.clone(), projects.clone()),
+            projects,
             window: window.clone(),
-        }
+        };
+        projects::log_ended_terminals(&stage);
+        stage
     }
 
     pub fn act(&self, name: &str, arguments: &Arguments) -> Gave {
         small_stores::act(self, name, arguments)
             .or_else(|| settings::act(self, name, arguments))
+            .or_else(|| projects::act(self, name, arguments))
             .unwrap_or_else(|| panic!("no action {name}"))
     }
 }

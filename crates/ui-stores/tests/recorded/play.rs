@@ -172,7 +172,9 @@ pub fn play(case: &Case) {
 
     let settled: Rc<RefCell<Vec<Value>>> = Rc::default();
     let mut parts = Vec::new();
-    for step in scenario["steps"].as_array().unwrap() {
+    let list = |key: &str| scenario[key].as_array().cloned().unwrap_or_default();
+    let steps_before = list("before");
+    for step in steps_before.iter().chain(&list("steps")) {
         let before = stage.now();
         if let Some(name) = step["do"].as_str() {
             let arguments = Arguments(step["with"].as_array().cloned().unwrap_or_default());
@@ -220,5 +222,6 @@ pub fn play(case: &Case) {
         }
         parts.push(Value::Object(part));
     }
+    parts.drain(..steps_before.len());
     case.assert_returns(&parts);
 }

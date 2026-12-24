@@ -42,6 +42,8 @@ export interface Scenario {
   start?: Record<string, Data>;
   /** What the settings hold besides the defaults when it starts, project and global alike. */
   settings?: Data;
+  /** Steps to where the scenario starts. What they do is not written down. */
+  before?: Step[];
   /** Answers that come at once. A call that is not here waits for an `answer` or a `fail` step. */
   replies?: Data;
   steps: Step[];
@@ -138,8 +140,9 @@ export function playOn(parts: Record<string, Part>) {
 
     const outcome: unknown[] = [];
     try {
-      for (const step of scenario.steps) {
-        const before = Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, dataOf(part.store.getState())]));
+      const before = scenario.before ?? [];
+      for (const step of [...before, ...scenario.steps]) {
+        const earlier = Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, dataOf(part.store.getState())]));
         resetRendererFailureReports();
         settled.length = 0;
         if ('do' in step) {
@@ -177,8 +180,8 @@ export function playOn(parts: Record<string, Part>) {
         await settle();
         const changed: Data = {};
         for (const [name, part] of Object.entries(parts)) {
-          const fields = Object.entries(dataOf(part.store.getState())).filter(([field, value]) => !Object.is(before[name][field], value));
-          if (fields.length > 0) changed[name] = Object.fromEntries(fields.sort(([left], [right]) => (left < right ? -1 : 1)).map(([field, value]) => [field, shown(part, field, value, before[name][field])]));
+          const fields = Object.entries(dataOf(part.store.getState())).filter(([field, value]) => !Object.is(earlier[name][field], value));
+          if (fields.length > 0) changed[name] = Object.fromEntries(fields.sort(([left], [right]) => (left < right ? -1 : 1)).map(([field, value]) => [field, shown(part, field, value, earlier[name][field])]));
         }
         outcome.push({
           ...(log.length > 0 ? { log } : {}),
@@ -187,6 +190,7 @@ export function playOn(parts: Record<string, Part>) {
         });
         log = [];
       }
+      outcome.splice(0, before.length);
     } finally {
       Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout, Date: real.Date });
       crypto.randomUUID = real.randomUUID;

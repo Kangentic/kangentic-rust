@@ -355,7 +355,7 @@ impl Configs {
     }
 
     /// Changes a setting here at once, and sends it to be saved.
-    fn save_both(&self, key: &str, value: Value, change: impl Fn(&mut AppConfig)) {
+    pub(crate) fn save_both(&self, key: &str, value: Value, change: impl Fn(&mut AppConfig)) {
         self.set(|state| state.change_both(change));
         drop(self.window().set_config(&patch(key, value)));
     }

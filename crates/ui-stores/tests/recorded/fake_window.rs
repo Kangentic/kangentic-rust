@@ -8,6 +8,7 @@ use std::task::{Context, Poll, Waker};
 use futures_util::future::{LocalBoxFuture, poll_fn};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
+use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::toasts::{Callback, NewToast, Toasts};
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
 use serde::de::DeserializeOwned;
@@ -32,6 +33,7 @@ pub struct FakeWindow {
     pub next_id: Cell<u64>,
     /// Where the toasts of the other stores go, as in the app.
     pub toasts: RefCell<Option<Toasts>>,
+    pub projects: RefCell<Option<Projects>>,
 }
 
 impl FakeWindow {
@@ -46,13 +48,24 @@ impl FakeWindow {
             now: Cell::new(1_777_622_400_000),
             next_id: Cell::new(0),
             toasts: RefCell::default(),
+            projects: RefCell::default(),
         }
     }
 
+    /// A call whose last arguments are left out when they are `null`, as `undefined` ones are.
     pub fn call<T: DeserializeOwned + 'static>(&self, name: &str, mut arguments: Vec<Value>) -> Answer<T> {
         while arguments.last().is_some_and(Value::is_null) {
             arguments.pop();
         }
+        self.call_with_null(name, arguments)
+    }
+
+    /// A call for which `null` as the last argument says something.
+    pub fn call_with_null<T: DeserializeOwned + 'static>(
+        &self,
+        name: &str,
+        arguments: Vec<Value>,
+    ) -> Answer<T> {
         let mut entry = vec![json!("call"), json!(name)];
         entry.extend(arguments.into_iter().map(plain));
         self.log.borrow_mut().push(entry.into());
@@ -172,7 +185,12 @@ impl Window for FakeWindow {
     }
 
     fn current_project(&self) -> Option<OpenProject> {
-        None
+        let projects = self.projects.borrow().clone().unwrap();
+        let open = projects.get().current_project.clone();
+        open.map(|project| OpenProject {
+            id: project.id.clone(),
+            path: project.path.clone(),
+        })
     }
 
     fn add_toast(&self, toast: Toast) {
