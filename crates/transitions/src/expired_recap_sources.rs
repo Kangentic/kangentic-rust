@@ -3,36 +3,34 @@
 
 use std::convert::Infallible;
 use std::fmt::Display;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use kangentic_agent_launch::prompt::{ExpiredConversationRecapSources, RecapGitState};
 use kangentic_git_core::{Git, GitError};
+use kangentic_search_index::calls::{CallTimeout, RetrievalCalls, RetrievalRequest, call};
+use kangentic_search_index::retrieval_service::ReadTaskSummary;
 use kangentic_shared_domain::js;
+use serde::Serialize;
 
-const ARCHIVE_WAIT: Duration = Duration::from_millis(1_500);
+const WORKER_WAIT: Duration = Duration::from_millis(1_500);
 const GIT_WAIT: Duration = Duration::from_secs(3);
 const MAX_COMMITS: usize = 20;
 const MAX_CHANGES: usize = 30;
 
-/// The worker that keeps a copy of the conversations (`retrievalClient`).
-pub trait ConversationArchive: Send + Sync {
-    type Failure: Display + Send;
+/// `transcript.recapTail`: the end of a conversation, at most so many characters of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadRecapTail {
+    pub project_id: String,
+    pub agent_session_id: String,
+    pub max_chars: usize,
+}
 
-    /// `summary.forTask`
-    fn task_summary(
-        &self,
-        project_id: &str,
-        task_id: &str,
-    ) -> impl Future<Output = Result<Option<String>, Self::Failure>> + Send;
-
-    /// `transcript.recapTail`
-    fn conversation_tail(
-        &self,
-        project_id: &str,
-        agent_session_id: &str,
-        max_chars: usize,
-    ) -> impl Future<Output = Result<Option<String>, Self::Failure>> + Send;
+impl RetrievalRequest for ReadRecapTail {
+    const METHOD: &'static str = "transcript.recapTail";
+    type Answer = Option<String>;
 }
 
 /// Runs git in a folder, and gives what it wrote.
@@ -52,33 +50,32 @@ impl GitRuns for Git {
 
 /// The sources for one recap. Each read has a wait of its own, and one that fails or takes too long has nothing
 /// to say. The original lets such a read run on, and here it is dropped: it changes nothing.
-pub struct ExpiredRecapSources<Archive, Runs> {
-    archive: Archive,
+pub struct ExpiredRecapSources<Runs> {
+    worker: Arc<dyn RetrievalCalls>,
     git: Runs,
     project_id: String,
-    /// The archive did not answer in time, so it is not asked again.
-    archive_is_slow: AtomicBool,
+    /// The worker did not answer in time, so it is not asked again.
+    worker_is_slow: AtomicBool,
 }
 
-impl<Archive: ConversationArchive, Runs: GitRuns> ExpiredRecapSources<Archive, Runs> {
-    pub fn new(archive: Archive, git: Runs, project_id: String) -> Self {
+impl<Runs: GitRuns> ExpiredRecapSources<Runs> {
+    pub fn new(worker: Arc<dyn RetrievalCalls>, git: Runs, project_id: String) -> Self {
         Self {
-            archive,
+            worker,
             git,
             project_id,
-            archive_is_slow: AtomicBool::new(false),
+            worker_is_slow: AtomicBool::new(false),
         }
     }
 
-    async fn ask_archive(
-        &self,
-        read: impl Future<Output = Result<Option<String>, Archive::Failure>>,
-    ) -> Option<String> {
-        if self.archive_is_slow.load(Ordering::Relaxed) {
+    /// The request keeps the wait of its own, because one that runs out of it restarts the worker for everybody.
+    async fn ask_worker(&self, request: &impl RetrievalRequest<Answer = Option<String>>) -> Option<String> {
+        if self.worker_is_slow.load(Ordering::Relaxed) {
             return None;
         }
-        let Ok(answer) = tokio::time::timeout(ARCHIVE_WAIT, read).await else {
-            self.archive_is_slow.store(true, Ordering::Relaxed);
+        let read = call(&*self.worker, request, CallTimeout::Interactive);
+        let Ok(answer) = tokio::time::timeout(WORKER_WAIT, read).await else {
+            self.worker_is_slow.store(true, Ordering::Relaxed);
             return None;
         };
         answer.unwrap_or_else(|error| {
@@ -132,14 +129,15 @@ fn split_lines(output: &str) -> Vec<String> {
     lines.filter(|line| !line.is_empty()).map(str::to_owned).collect()
 }
 
-impl<Archive: ConversationArchive, Runs: GitRuns> ExpiredConversationRecapSources
-    for ExpiredRecapSources<Archive, Runs>
-{
+impl<Runs: GitRuns> ExpiredConversationRecapSources for ExpiredRecapSources<Runs> {
     type Failure = Infallible;
 
     async fn read_task_summary(&self, task_id: &str) -> Result<Option<String>, Infallible> {
-        let read = self.archive.task_summary(&self.project_id, task_id);
-        Ok(self.ask_archive(read).await)
+        let request = ReadTaskSummary {
+            project_id: self.project_id.clone(),
+            task_id: task_id.to_owned(),
+        };
+        Ok(self.ask_worker(&request).await)
     }
 
     async fn read_conversation_tail(
@@ -147,10 +145,12 @@ impl<Archive: ConversationArchive, Runs: GitRuns> ExpiredConversationRecapSource
         agent_session_id: &str,
         max_chars: usize,
     ) -> Result<Option<String>, Infallible> {
-        let read = self
-            .archive
-            .conversation_tail(&self.project_id, agent_session_id, max_chars);
-        Ok(self.ask_archive(read).await)
+        let request = ReadRecapTail {
+            project_id: self.project_id.clone(),
+            agent_session_id: agent_session_id.to_owned(),
+            max_chars,
+        };
+        Ok(self.ask_worker(&request).await)
     }
 
     async fn read_git_state(

@@ -4395,6 +4395,7 @@ dependencies = [
  "kangentic-pty-output",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
+ "kangentic-search-index",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",

@@ -16,9 +16,11 @@ use kangentic_agent_common::agent::host_files::{
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts};
 use kangentic_agent_launch::prompt::ExpiredConversationRecapSources;
 use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_app_config::outside::Later;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{RepositoryError, SessionRepository};
 use kangentic_port_fixtures::Case;
+use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_shared_types::{
     ConversationGoneRefusal, Number, ResumeTranscriptFacts, SessionRecord, SessionStartReport, SessionUsage,
     StoredCliTarget, SuspendedBy,
@@ -26,7 +28,7 @@ use kangentic_shared_types::{
 use kangentic_transitions::agent::{
     Agent, Asked, BackgroundMove, ConversationProof, GoneConversation, ResumePromptDelivery, StatusFile,
 };
-use kangentic_transitions::expired_recap_sources::{ConversationArchive, ExpiredRecapSources, GitRuns};
+use kangentic_transitions::expired_recap_sources::{ExpiredRecapSources, GitRuns};
 use kangentic_transitions::project_rows::ProjectRows;
 use kangentic_transitions::resume_conversation_guard::{
     Lineage, LineageRecord, ResumeConversation, ResumeConversationVerdict, assess_resume_conversation,
@@ -736,36 +738,46 @@ fn collects_the_sessions_of_a_conversation() {
 #[derive(Clone, Default)]
 struct Slow {
     after: Duration,
+    read: Option<String>,
     fails: bool,
     asked: Arc<Mutex<Vec<Value>>>,
 }
 
 impl Slow {
-    async fn answer(&self, asked: Value) -> Result<String, String> {
+    async fn answer(&self, asked: Value) -> Result<Option<String>, String> {
         self.asked.lock().unwrap().push(asked);
         sleep(self.after).await;
         if self.fails {
             return Err("no worker".to_owned());
         }
-        Ok("read".to_owned())
+        Ok(self.read.clone())
     }
 }
 
-impl ConversationArchive for Slow {
-    type Failure = String;
-
-    async fn task_summary(&self, project_id: &str, task_id: &str) -> Result<Option<String>, String> {
-        self.answer(json!([project_id, task_id])).await.map(Some)
+impl RetrievalCalls for Slow {
+    fn send(
+        &self,
+        method: &'static str,
+        params: Value,
+        timeout: CallTimeout,
+    ) -> Later<Result<Value, CallError>> {
+        let options = match timeout {
+            CallTimeout::Interactive => Value::Null,
+            other => json!(format!("{other:?}")),
+        };
+        let slow = self.clone();
+        Box::pin(async move {
+            let answer = slow.answer(json!([method, params, options])).await;
+            answer.map(Value::from).map_err(CallError::Unavailable)
+        })
     }
 
-    async fn conversation_tail(
-        &self,
-        project_id: &str,
-        agent_session_id: &str,
-        max_chars: usize,
-    ) -> Result<Option<String>, String> {
-        let asked = json!([project_id, agent_session_id, max_chars]);
-        self.answer(asked).await.map(Some)
+    fn notify_running(&self, method: &'static str, _: Value) {
+        panic!("{method} waits for its answer");
+    }
+
+    fn unavailable_reason(&self) -> Option<String> {
+        None
     }
 }
 
@@ -774,7 +786,7 @@ impl GitRuns for Slow {
 
     async fn run(&self, _: &str, args: &[&str]) -> Result<String, String> {
         if args.contains(&"HEAD") {
-            self.answer(json!(args)).await
+            self.answer(json!(args)).await.map(Option::unwrap_or_default)
         } else {
             Ok(String::new())
         }
@@ -787,10 +799,11 @@ fn stops_waiting_for_a_recap_read() {
         let (after, wait, fails): (u64, u64, bool) = (case.argument(0), case.argument(1), case.argument(2));
         let slow = Slow {
             after: Duration::from_millis(after),
+            read: Some("read".to_owned()),
             fails,
             ..Slow::default()
         };
-        let sources = ExpiredRecapSources::new(slow.clone(), slow.clone(), "project-1".to_owned());
+        let sources = ExpiredRecapSources::new(Arc::new(slow.clone()), slow.clone(), "project-1".to_owned());
         wait_for(async {
             let started = Instant::now();
             let is_git = wait == 3_000;
@@ -801,24 +814,34 @@ fn stops_waiting_for_a_recap_read() {
                 sources.read_task_summary("task-1").await.unwrap()
             };
             let waited = started.elapsed().as_millis();
-            let before = slow.asked.lock().unwrap().len();
-            // Once the archive was too slow it is not asked again.
-            let tail = sources
-                .read_conversation_tail("conversation-1", 40)
-                .await
-                .unwrap();
-            let asked = slow.asked.lock().unwrap().clone();
-            let timed_out = if is_git {
-                after > wait
-            } else {
-                asked.len() == before
-            };
-            if timed_out && !is_git {
-                assert_eq!(tail, None);
-            } else {
-                assert_eq!(asked.last(), Some(&json!(["project-1", "conversation-1", 40])));
-            }
+            let timed_out = after > wait;
             case.assert_returns(&json!([waited, { "value": value, "timedOut": timed_out }]));
+        });
+    }
+}
+
+#[test]
+fn asks_the_search_worker_for_a_recap() {
+    for case in cases("recap-worker") {
+        let worker = Slow {
+            after: Duration::from_millis(case.argument(0)),
+            read: case.argument(1),
+            fails: case.argument(2),
+            ..Slow::default()
+        };
+        let sources =
+            ExpiredRecapSources::new(Arc::new(worker.clone()), worker.clone(), "project-1".to_owned());
+        wait_for(async {
+            let answers = [
+                sources.read_task_summary("task-1").await.unwrap(),
+                sources
+                    .read_conversation_tail("conversation-1", 40)
+                    .await
+                    .unwrap(),
+                sources.read_task_summary("task-2").await.unwrap(),
+            ];
+            let asked = worker.asked.lock().unwrap().clone();
+            case.assert_returns(&json!({ "asked": asked, "answers": answers }));
         });
     }
 }
@@ -848,7 +871,7 @@ fn reads_the_branch_for_a_recap() {
             answers: case.argument(1),
             asked: Mutex::default(),
         };
-        let sources = ExpiredRecapSources::new(Slow::default(), &git, String::new());
+        let sources = ExpiredRecapSources::new(Arc::new(Slow::default()), &git, String::new());
         let state = wait_for(sources.read_git_state(CWD, &base)).unwrap();
         let state = state.map(
             |state| json!({ "branch": state.branch, "commits": state.commits, "changes": state.changes }),

@@ -42,7 +42,6 @@ open = [
     { name = "hasGuardBesidesTaskLines", from = "src/main/automations/row-guards.ts" },
     { name = "rowMatchesTaskFilter", from = "src/main/automations/row-guards.ts" },
     { name = "stopBackgroundSessionOnAccount", from = "src/main/accounts/account-background-stop.ts" },
-    { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "isSlashCommand", from = "src/main/pty/slash-command.ts" },
     { name = "handlerStepReporter", from = "src/main/ipc/helpers/handler-step-report.ts" },
@@ -105,6 +104,7 @@ kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
+kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

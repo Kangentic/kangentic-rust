@@ -6,7 +6,8 @@ import { placeIdentity, serializeCliTarget, type CliPlace } from '../../../../sr
 import { sessionStartOfLine } from '../../../../src/main/agent/shared/session-start-hook';
 import { setRemoteGitResolver, type RemoteGitRunner } from '../../../../src/main/git/remote-git';
 import { SessionRepository } from '../../../../src/main/db/repositories/session-repository';
-import { readRecapGitState, within } from '../../../../src/main/transition-engine/expired-recap-sources';
+import { retrievalClient } from '../../../../src/main/retrieval/retrieval-client';
+import { createExpiredRecapSources, readRecapGitState, within } from '../../../../src/main/transition-engine/expired-recap-sources';
 import {
   assessResumeConversationWithEvidence,
   folderOnlyRecord,
@@ -569,6 +570,32 @@ async function withinStory(after: number, wait: number, fails: boolean): Promise
   return answer;
 }
 
+/** What the search worker is asked for a summary, a tail and a summary again, when it answers each after a while. */
+async function workerStory(after: number, answer: string | null, fails: boolean): Promise<unknown> {
+  const time = new VirtualTime();
+  const restore = time.install();
+  const askWorker = retrievalClient.call;
+  const asked: unknown[] = [];
+  const answers: unknown[] = [];
+  retrievalClient.call = ((method: string, params: unknown, options?: unknown) => new Promise((resolve, reject) => {
+    asked.push([method, params, options ?? null]);
+    setTimeout(() => (fails ? reject(new Error('no worker')) : resolve(answer)), after);
+  })) as typeof retrievalClient.call;
+  try {
+    const sources = createExpiredRecapSources('project-1');
+    void (async () => {
+      answers.push(await sources.readTaskSummary('task-1'));
+      answers.push(await sources.readConversationTail('conversation-1', 40));
+      answers.push(await sources.readTaskSummary('task-2'));
+    })();
+    await time.advanceAsync(10_000);
+  } finally {
+    retrievalClient.call = askWorker;
+    restore();
+  }
+  return { asked, answers };
+}
+
 export const recordings = {
   'session-lifecycle': lifecycle,
   'queued-record-kind': {
@@ -616,6 +643,10 @@ export const recordings = {
       ['main', { 'rev-parse --abbrev-ref HEAD': ' \n', ...changes('') }],
       ['main', {}],
     ],
+  },
+  'recap-worker': {
+    call: workerStory,
+    inputs: [[1, 'read', false], [1, null, false], [1_499, 'read', false], [1_501, 'read', false], [5, null, true], [1_501, null, true]],
   },
   'recap-wait': {
     call: withinStory,
