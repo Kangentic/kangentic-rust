@@ -1,9 +1,8 @@
 //! What is kept of a Design agent: its conversation, its usage, and its sessions after they ended. The cases
 //! are the ones of `design-agent-conversation.test.ts` and `design-agent-usage.test.ts`.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{
     CliPlace, CliTargets, SshCliPlace, WslCliPlace, WslShellSpec, WslTags,
@@ -14,12 +13,10 @@ use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, Sig
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOutput;
-use kangentic_agent_launch::launch::ConversationResume;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::DesignAgentUsageRepository;
-use kangentic_diagnostics::artifacts::ArtifactError;
 use kangentic_diagnostics::artifacts::design_agent_conversation::{
     DesignAgentConversation, DesignAgentConversations, REPORT_SOURCE,
 };
@@ -27,11 +24,11 @@ use kangentic_diagnostics::artifacts::design_agent_record::{
     design_agent_session_records, find_design_agent_session_record,
 };
 use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
-use kangentic_diagnostics::artifacts::outside::{ArtifactAgent, DesignAdapter};
 use kangentic_shared_types::{Number, Session, SessionUsage};
 use serde_json::json;
 
 use crate::artifact_app::{FakeAgent, FakeAgents, FakeDatabases, FakeSessions, PROJECT, Reports, session};
+use crate::design_agent_app::{DesignerFacts, FakeDesigner};
 use crate::load;
 
 #[test]
@@ -74,7 +71,7 @@ fn answers_for_sessions_that_ended() {
 }
 
 /// Nothing here may start a program.
-struct NoProcesses;
+pub struct NoProcesses;
 
 impl Processes for NoProcesses {
     fn spawn(&self, command: &str, _args: &[String], _options: &SpawnOptions) -> Child {
@@ -209,73 +206,9 @@ fn keeps_a_conversation_on_its_own_task() {
     assert_eq!(stages, ["conversation_record", "conversation_forget"]);
 }
 
-/// An agent that has the conversation, has lost it, or cannot say.
-struct Historian {
-    name: &'static str,
-    takes_ids: bool,
-    history: Result<Option<&'static str>, &'static str>,
-    asked: Mutex<Vec<String>>,
-}
-
-#[async_trait]
-impl ArtifactAgent for Historian {
-    fn session_type(&self) -> String {
-        "agent".to_owned()
-    }
-
-    fn reads_transcripts(&self) -> bool {
-        false
-    }
-
-    fn publishes_artifacts(&self) -> bool {
-        false
-    }
-
-    fn remote_cli_name(&self) -> Option<String> {
-        None
-    }
-
-    async fn is_installed(&self, _override_path: Option<&str>) -> Result<bool, ArtifactError> {
-        Ok(true)
-    }
-}
-
-#[async_trait]
-impl DesignAdapter for Historian {
-    fn name(&self) -> &str {
-        self.name
-    }
-
-    fn conversation_resume(&self) -> ConversationResume {
-        ConversationResume {
-            supports_caller_session_id: self.takes_ids,
-            ..ConversationResume::default()
-        }
-    }
-
-    async fn locate_session_history_file(
-        &self,
-        agent_session_id: &str,
-        cwd: &str,
-        _place: Option<&CliPlace>,
-    ) -> Result<Option<String>, ArtifactError> {
-        let mut asked = self.asked.lock().unwrap();
-        asked.push(format!("{agent_session_id} in {cwd}"));
-        match self.history {
-            Ok(file) => Ok(file.map(str::to_owned)),
-            Err(message) => Err(Caught::named("Error", message).into()),
-        }
-    }
-}
-
 #[tokio::test]
 async fn resumes_only_what_the_agent_still_has() {
-    let there = || Historian {
-        name: "claude",
-        takes_ids: true,
-        history: Ok(Some("/home/dev/conversation-1.jsonl")),
-        asked: Mutex::default(),
-    };
+    let there = DesignerFacts::default;
     let stored_in = |place: &str| DesignAgentConversation {
         cli_target: Some(place.to_owned()),
         ..conversation()
@@ -284,19 +217,19 @@ async fn resumes_only_what_the_agent_still_has() {
         stored_in(r#"{"kind":"wsl","distro":"Ubuntu"}"#),
         stored_in(r#"{"kind":"ssh","hostId":"host-1"}"#),
     );
-    let gone = || Historian {
+    let gone = || DesignerFacts {
         history: Ok(None),
         ..there()
     };
-    let other = Historian {
+    let other = DesignerFacts {
         name: "codex",
         ..there()
     };
-    let takes_no_id = Historian {
+    let takes_no_id = DesignerFacts {
         takes_ids: false,
         ..there()
     };
-    let broken = Historian {
+    let broken = DesignerFacts {
         history: Err("EACCES"),
         ..there()
     };
@@ -313,14 +246,15 @@ async fn resumes_only_what_the_agent_still_has() {
         (host, gone(), Some(ssh()), true, false),
     ];
     let keeper = keeper();
-    for (index, (conversation, agent, place, resumes, asks)) in cases.into_iter().enumerate() {
+    for (index, (conversation, facts, place, resumes, asks)) in cases.into_iter().enumerate() {
+        let agent = FakeDesigner::new(facts);
         let answer = keeper
             .conversations
             .can_resume(&conversation, &agent, "/work", place.as_ref());
         assert_eq!(answer.await, resumes, "case {index}");
         let asked = asks.then(|| "conversation-1 in /work".to_owned());
         assert_eq!(
-            *agent.asked.lock().unwrap(),
+            *agent.lookups.lock().unwrap(),
             Vec::from_iter(asked),
             "case {index}"
         );

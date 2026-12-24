@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTargets, is_same_cli_place};
 use kangentic_agent_launch::launch::can_resume_conversation_by_id;
-use kangentic_analytics_push::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
+use kangentic_analytics_push::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ReportLevel,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_types::Number;
@@ -20,8 +22,18 @@ pub const REPORT_SOURCE: &str = "design_agent";
 
 /// Reports a failure with the step it happened in.
 pub(super) fn report_stage(reporter: &ChokepointReporter, error: &ArtifactError, stage: &str) {
+    report_at(reporter, error, stage, ReportLevel::default());
+}
+
+/// Reports a failure the user does not see.
+pub(super) fn report_warning(reporter: &ChokepointReporter, error: &ArtifactError, stage: &str) {
+    report_at(reporter, error, stage, ReportLevel::Warning);
+}
+
+fn report_at(reporter: &ChokepointReporter, error: &ArtifactError, stage: &str, level: ReportLevel) {
     let details = ChokepointDetails {
         tags: [("stage".to_owned(), stage.to_owned())].into(),
+        level,
         ..ChokepointDetails::default()
     };
     reporter.report(&error.caught(), details);

@@ -1,5 +1,7 @@
 //! Why something about an artifact or a Design agent did not happen.
 
+use std::io;
+
 use kangentic_analytics_push::analytics::caught::{Caught, Facts};
 use kangentic_database::{sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
@@ -79,6 +81,13 @@ impl From<RepositoryError> for ArtifactError {
             ),
             other => named("Error", None, other.to_string()),
         }
+    }
+}
+
+impl From<io::Error> for ArtifactError {
+    #[track_caller]
+    fn from(error: io::Error) -> Self {
+        Self::Failed(Caught::named("Error", &error.to_string()))
     }
 }
 

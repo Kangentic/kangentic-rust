@@ -1,10 +1,13 @@
 //! The parts of the app the artifacts ask, as fakes a test fills in.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use async_trait::async_trait;
+use futures_util::future::{BoxFuture, ready};
+use indexmap::IndexMap;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics_push::analytics::run_state::Tags;
@@ -17,7 +20,8 @@ use kangentic_diagnostics::artifacts::outside::{
     Agents, Announcements, ArtifactAgent, DesignerSessions, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_shared_types::{
-    AppConfig, ArtifactsConfig, Number, Project, Session, SessionStatus, SessionUsage,
+    ActivityState, AppConfig, ArtifactsConfig, Number, Project, ProjectRemote, Session, SessionStatus,
+    SessionUsage, SpawnSessionInput, StoredCliTarget,
 };
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -42,7 +46,8 @@ pub fn session(id: &str, project_id: &str) -> Session {
     .unwrap()
 }
 
-/// One project's database, and projects that have none or whose database does not open.
+/// The database of every project whose id starts as [`PROJECT`]'s does, and projects that have none or whose
+/// database does not open.
 pub struct FakeDatabases {
     connection: Mutex<Connection>,
     broken: Mutex<HashMap<String, ArtifactError>>,
@@ -89,7 +94,7 @@ impl ProjectDatabases for FakeDatabases {
         if let Some(error) = self.broken.lock().unwrap().get(project_id) {
             return Err(error.clone());
         }
-        if project_id == PROJECT {
+        if project_id.starts_with("project-") {
             work(&self.connection.lock().unwrap());
         }
         Ok(())
@@ -100,10 +105,41 @@ impl ProjectDatabases for FakeDatabases {
     }
 }
 
+type Always<T> = Box<dyn Fn(&FakeSessions, &str) -> T + Send + Sync>;
+
+/// What a session answers to one question: first each answer that was lined up, then always the same.
+#[derive(Default)]
+pub struct Answers<T> {
+    once: Mutex<VecDeque<BoxFuture<'static, T>>>,
+    always: Mutex<Option<Always<T>>>,
+}
+
+impl<T: Send + 'static> Answers<T> {
+    pub fn once(&self, answer: impl Future<Output = T> + Send + 'static) {
+        self.once.lock().unwrap().push_back(Box::pin(answer));
+    }
+
+    pub fn always(&self, answer: impl Fn(&FakeSessions, &str) -> T + Send + Sync + 'static) {
+        *self.always.lock().unwrap() = Some(Box::new(answer));
+    }
+
+    fn next(&self, sessions: &FakeSessions, session_id: &str, otherwise: T) -> BoxFuture<'static, T> {
+        if let Some(answer) = self.once.lock().unwrap().pop_front() {
+            return answer;
+        }
+        let always = self.always.lock().unwrap();
+        let answer = always.as_ref().map(|answer| answer(sessions, session_id));
+        Box::pin(ready(answer.unwrap_or(otherwise)))
+    }
+}
+
+/// What is done as a session is killed.
+type OnKill = Box<dyn Fn(&str) + Send + Sync>;
+
 /// The sessions, what each answers, and what was asked.
 #[derive(Default)]
 pub struct FakeSessions {
-    pub rows: Mutex<HashMap<String, Session>>,
+    pub rows: Mutex<IndexMap<String, Session>>,
     pub tasks: Mutex<HashMap<String, String>>,
     pub agents: Mutex<HashMap<String, String>>,
     /// `None` cannot be read.
@@ -112,6 +148,22 @@ pub struct FakeSessions {
     pub project_questions: Mutex<u32>,
     pub usage: Mutex<HashMap<String, SessionUsage>>,
     pub tool_calls: Mutex<u32>,
+    /// What was done to the sessions, and each wait for an agent, in order.
+    pub calls: Mutex<Vec<String>>,
+    pub spawned: Mutex<Vec<SpawnSessionInput>>,
+    /// How a session comes out of its spawn, when not running.
+    pub spawn_status: Mutex<Option<SessionStatus>>,
+    pub agent_ready: Answers<bool>,
+    pub input_ready: Answers<bool>,
+    pub startup_drawn: Answers<()>,
+    pub agent_left: Answers<bool>,
+    pub exits: Answers<()>,
+    pub on_kill: Mutex<Option<OnKill>>,
+    pub activities: Mutex<HashMap<String, ActivityState>>,
+    pub draft: Mutex<Option<String>>,
+    pub is_open: AtomicBool,
+    pub runs_in_background: AtomicBool,
+    pub cli_target: Mutex<Option<StoredCliTarget>>,
 }
 
 impl FakeSessions {
@@ -119,6 +171,23 @@ impl FakeSessions {
         let mut row = session(id, PROJECT);
         change(&mut row);
         self.rows.lock().unwrap().insert(id.to_owned(), row);
+    }
+
+    fn log(&self, call: String) {
+        self.calls.lock().unwrap().push(call);
+    }
+
+    /// The calls that start like this, without their start.
+    pub fn called(&self, start: &str) -> Vec<String> {
+        let calls = self.calls.lock().unwrap();
+        let rest = calls
+            .iter()
+            .filter_map(|call| call.strip_prefix(start)?.strip_prefix(' '));
+        rest.map(str::to_owned).collect()
+    }
+
+    pub fn change(&self, id: &str, change: impl FnOnce(&mut Session)) {
+        change(self.rows.lock().unwrap().get_mut(id).unwrap());
     }
 
     pub fn work_on(&self, id: &str, task_id: &str) {
@@ -163,7 +232,114 @@ impl Sessions for FakeSessions {
     }
 }
 
+#[async_trait]
 impl DesignerSessions for FakeSessions {
+    fn list(&self) -> Vec<Session> {
+        self.log("list".to_owned());
+        self.rows.lock().unwrap().values().cloned().collect()
+    }
+
+    fn activity(&self, session_id: &str) -> Option<ActivityState> {
+        self.activities.lock().unwrap().get(session_id).copied()
+    }
+
+    fn pending_draft(&self, _session_id: &str) -> Option<String> {
+        self.draft.lock().unwrap().clone()
+    }
+
+    fn has_background_shells(&self, _session_id: &str) -> bool {
+        self.runs_in_background.load(Ordering::Relaxed)
+    }
+
+    fn is_task_open(&self, _session_id: &str) -> bool {
+        self.is_open.load(Ordering::Relaxed)
+    }
+
+    fn cli_target(&self, _session_id: &str) -> Option<StoredCliTarget> {
+        self.cli_target.lock().unwrap().clone()
+    }
+
+    async fn has_agent_left(&self, session_id: &str) -> bool {
+        self.log(format!("agent_left {session_id}"));
+        self.agent_left.next(self, session_id, false).await
+    }
+
+    async fn await_agent_ready(&self, session_id: &str, ceiling: Duration) -> bool {
+        self.log(format!("agent_ready {session_id} {}", ceiling.as_millis()));
+        self.agent_ready.next(self, session_id, true).await
+    }
+
+    async fn await_input_ready(&self, session_id: &str, wait: Duration) -> bool {
+        self.log(format!("input_ready {session_id} {}", wait.as_millis()));
+        self.input_ready.next(self, session_id, true).await
+    }
+
+    async fn await_startup_drawn(&self, session_id: &str) {
+        self.log(format!("startup_drawn {session_id}"));
+        self.startup_drawn.next(self, session_id, ()).await;
+    }
+
+    fn set_start_stalled(&self, session_id: &str, is_stalled: bool) {
+        self.log(format!("stalled {session_id} {is_stalled}"));
+        self.change(session_id, |session| session.start_stalled = Some(is_stalled));
+    }
+
+    fn mark_idle_authoritative(&self, session_id: &str) {
+        self.log(format!("idle_authoritative {session_id}"));
+    }
+
+    fn note_exited_at_start(&self, session_id: &str, is_unwatched: bool) {
+        let is_held = self.get(session_id).is_some();
+        self.log(format!("exited_at_start {session_id} {is_unwatched} {is_held}"));
+    }
+
+    fn note_stalled_at_start(&self, session_id: &str, is_unwatched: bool) {
+        self.log(format!("stalled_at_start {session_id} {is_unwatched}"));
+    }
+
+    async fn shell(&self) -> String {
+        "bash".to_owned()
+    }
+
+    async fn spawn(&self, input: SpawnSessionInput) -> Result<Session, ArtifactError> {
+        let id = input.id.clone().unwrap();
+        let mut row = session(&id, &input.project_id);
+        row.task_id = input.task_id.clone();
+        row.status = self
+            .spawn_status
+            .lock()
+            .unwrap()
+            .unwrap_or(SessionStatus::Running);
+        row.cwd = input.cwd.clone();
+        row.design_agent_for = input.design_agent_for.clone();
+        row.agent_session_id = input.agent_session_id.clone().flatten();
+        row.account_id = input.account_id.clone().flatten();
+        row.has_user_input = input.has_user_input;
+        row.design_agent_last_turn_ms = input.design_agent_last_turn_ms.flatten();
+        let name = input.agent_name.clone().unwrap();
+        self.agents.lock().unwrap().insert(id.clone(), name);
+        self.rows.lock().unwrap().insert(id, row.clone());
+        self.spawned.lock().unwrap().push(input);
+        Ok(row)
+    }
+
+    fn kill(&self, session_id: &str) {
+        self.log(format!("kill {session_id}"));
+        if let Some(on_kill) = &*self.on_kill.lock().unwrap() {
+            on_kill(session_id);
+        }
+    }
+
+    fn await_exit(&self, session_id: &str) -> BoxFuture<'static, ()> {
+        self.log(format!("await_exit {session_id}"));
+        self.exits.next(self, session_id, ())
+    }
+
+    fn remove(&self, session_id: &str) {
+        self.log(format!("remove {session_id}"));
+        self.rows.lock().unwrap().shift_remove(session_id);
+    }
+
     fn usage(&self, session_id: &str) -> Option<SessionUsage> {
         self.usage.lock().unwrap().get(session_id).cloned()
     }
@@ -213,11 +389,28 @@ impl Announcements for FakeAnnouncements {
 pub struct FakeProjects {
     pub any: bool,
     pub current: Option<String>,
+    /// The folder of every project whose id starts as [`PROJECT`]'s does. With none there is no project.
+    pub path: Option<String>,
+    pub remote: Option<ProjectRemote>,
 }
 
 impl Projects for FakeProjects {
-    fn get(&self, _project_id: &str) -> Result<Option<Project>, ArtifactError> {
-        Ok(None)
+    fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
+        let path = self.path.as_ref().filter(|_| project_id.starts_with("project-"));
+        Ok(path.map(|path| Project {
+            id: project_id.to_owned(),
+            name: "App".to_owned(),
+            path: path.clone(),
+            github_url: None,
+            default_agent: "claude".to_owned(),
+            default_model: None,
+            default_effort: None,
+            group_id: None,
+            position: 0.into(),
+            remote: Some(self.remote.clone()),
+            last_opened: String::new(),
+            created_at: String::new(),
+        }))
     }
 
     fn has_any(&self) -> Result<bool, ArtifactError> {
