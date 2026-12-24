@@ -22,6 +22,7 @@ pub mod board_prompts;
 pub mod bounded;
 pub mod conversation;
 pub mod css;
+pub mod disk;
 pub mod issue_links;
 pub mod launch;
 pub mod plan_approval;

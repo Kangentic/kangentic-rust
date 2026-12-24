@@ -6,6 +6,7 @@ mod answer;
 mod approval;
 mod conversation;
 mod css;
+mod fake_disk;
 mod issues;
 mod launch;
 mod owner;
@@ -15,6 +16,7 @@ mod prompts;
 mod task_vars;
 mod terminal;
 mod terminal_namer;
+mod transcripts;
 
 use std::future::Future;
 

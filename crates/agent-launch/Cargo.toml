@@ -19,6 +19,7 @@ sources = [
     "src/main/agent/shared/execution-target.ts",
     "src/main/agent/shared/expired-conversation-recap.ts",
     "src/main/agent/shared/first-message-scan.ts",
+    "src/main/agent/shared/jsonl-history-page.ts",
     "src/main/agent/shared/launch-options.ts",
     "src/main/agent/shared/message-preview.ts",
     "src/main/agent/shared/plain-record.ts",
@@ -30,11 +31,14 @@ sources = [
     "src/main/agent/shared/session-start-hook.ts",
     "src/main/agent/shared/slice-keeping-pairs.ts",
     "src/main/agent/shared/startup-screen.ts",
+    "src/main/agent/shared/submitted-text-verifier.ts",
     "src/main/agent/shared/summarize-rate-limit.ts",
     "src/main/agent/shared/task-template-resolvers.ts",
     "src/main/agent/shared/template-utils.ts",
+    "src/main/agent/shared/tool-call-cursor.ts",
     "src/main/agent/shared/transcript-anchor.ts",
     "src/main/agent/shared/transcript-reader-capability.ts",
+    "src/main/agent/shared/transcript-tail-cache.ts",
     "src/main/agent/shared/transcript-truncation.ts",
     "src/main/agent/shared/tui-status-bar.ts",
     "src/main/agent/shared/user-setup-failure.ts",
@@ -59,6 +63,9 @@ open = [
     { name = "WORKFLOW_NEEDS_OWNER_LINE", from = "src/main/workflows/workflow-needs-owner.ts" },
     { name = "WORKFLOW_NO_CHANGES_LINE", from = "src/main/workflows/workflow-no-changes.ts" },
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+    { name = "TranscriptPageReadRequest", from = "src/main/agent/agent-adapter.ts" },
+    { name = "TranscriptPageReadResult", from = "src/main/agent/agent-adapter.ts" },
+    { name = "placeFromStored", from = "src/main/agent/shared/cli-target.ts" },
     { name = "OwnerReply", from = "src/main/agent/shared/agent-reply.ts" },
     { name = "parseJsonLine", from = "src/main/agent/shared/cli-print.ts" },
     { name = "pickStringField", from = "src/main/agent/shared/cli-print.ts" },
@@ -67,6 +74,7 @@ open = [
     { name = "runNamingCall", from = "src/main/automations/automation-agent.ts" },
     { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
     { name = "designGuideBlock", from = "src/main/artifacts/design-guide-block.ts" },
+    { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
     { name = "connectedGitLabSites", from = "src/main/boards/adapters/gitlab/credential-store.ts" },
     { name = "warmGitLabCredentialCache", from = "src/main/boards/adapters/gitlab/credential-store.ts" },
     { name = "boardRegistry", from = "src/main/boards/board-registry.ts" },
@@ -124,11 +132,14 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
 indexmap.workspace = true
+jiff.workspace = true
 regex.workspace = true
 # JavaScript's own regular expressions, so the original's patterns stand here as they were written.
 regress = { version = "0.12", features = ["utf16"] }
 serde.workspace = true
 serde_json.workspace = true
+# A page of a conversation names its file by the hash the original uses.
+sha1 = "0.11"
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
