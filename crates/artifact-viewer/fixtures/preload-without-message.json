@@ -1,0 +1,18 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/diagnostics/renderer-crash-capture.ts","src/preload/local-fonts.ts","src/preload/preload.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts","src/shared/i18n/locales.ts","src/shared/ipc-channels.ts","src/shared/pop-out/pop-out-arg.ts"],
+  "cases": [
+    {"input":["sessions.write"],"output":"function"},
+    {"input":["sessions.onData"],"output":"function"},
+    {"input":["sessions.ackData"],"output":"function"},
+    {"input":["font.getAvailable"],"output":"function"},
+    {"input":["popOut.getDescriptor"],"output":"function"},
+    {"input":["popOut.warmKind"],"output":"object"},
+    {"input":["analytics.errorReportingEnabled"],"output":"boolean"},
+    {"input":["language.getBootLocale"],"output":"function"},
+    {"input":["platform"],"output":"string"},
+    {"input":["arch"],"output":"string"},
+    {"input":["webUtils.getPathForFile"],"output":"function"},
+    {"input":["dev.isEphemeralPreview"],"output":"boolean"},
+    {"input":["dev.previewTaskTitle"],"output":"object"}
+  ]
+}

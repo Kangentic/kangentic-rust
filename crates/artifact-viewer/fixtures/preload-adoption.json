@@ -1,0 +1,7 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/diagnostics/renderer-crash-capture.ts","src/preload/local-fonts.ts","src/preload/preload.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts","src/shared/i18n/locales.ts","src/shared/ipc-channels.ts","src/shared/pop-out/pop-out-arg.ts"],
+  "cases": [
+    {"input":[null],"output":{"answer":null,"popOut":null}},
+    {"input":[{"descriptor":{"kind":"browser","params":{"taskId":"task-1","projectId":"project-1"}},"seed":{"a":1}}],"output":{"answer":{"descriptor":{"kind":"browser","params":{"taskId":"task-1","projectId":"project-1"}},"seed":{"a":1}},"popOut":{"kind":"browser","params":{"taskId":"task-1","projectId":"project-1"}}}}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/diagnostics/renderer-crash-capture.ts","src/preload/local-fonts.ts","src/preload/preload.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts","src/shared/i18n/locales.ts","src/shared/ipc-channels.ts","src/shared/pop-out/pop-out-arg.ts"],
+  "cases": [
+    {"input":[7,true,"typing",false],"output":{"heard":[7,true,"typing"],"sent":[{"kind":"Send","channel":"browser:agentInputArmed","given":[7]}]}},
+    {"input":[7,true,{"$js":"undefined"},false],"output":{"heard":[7,true,null],"sent":[{"kind":"Send","channel":"browser:agentInputArmed","given":[7]}]}},
+    {"input":[7,true,null,true],"output":{"heard":[7,true,null],"sent":[{"kind":"Send","channel":"browser:agentInputArmed","given":[7]}]}},
+    {"input":[7,false,"typing",false],"output":{"heard":[7,false,"typing"],"sent":[]}},
+    {"input":[7,false,null,true],"output":{"heard":[7,false,null],"sent":[]}}
+  ]
+}

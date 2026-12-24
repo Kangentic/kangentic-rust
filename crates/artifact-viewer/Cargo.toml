@@ -13,6 +13,13 @@ sources = [
     "src/artifact-viewer/mark-math.ts",
     "src/artifact-viewer/view-math.ts",
     "src/artifact-viewer/viewer.ts",
+    "src/preload/buffered-push.ts",
+    "src/preload/diagnostics/renderer-crash-capture.ts",
+    "src/preload/guest-preload.ts",
+    "src/preload/local-fonts.ts",
+    "src/preload/passkey-conditional-shim.ts",
+    "src/preload/pty-port-client.ts",
+    "src/preload/push-callback-guard.ts",
 ]
 
 [lints]
@@ -23,15 +30,22 @@ name = "artifact-viewer-page"
 path = "src/main.rs"
 
 [dependencies]
+kangentic-core-link = { path = "../core-link" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
+# One ask for the fonts, shared by all who ask at once.
+# By the Rust project, with 405 million downloads in 90 days as of December 2026.
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
 # `fma`, so a glide is the number V8 gives on every system, WebAssembly included.
 # By the Rust project, with 235 million downloads in 90 days as of December 2026.
 libm = "0.2"
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 
 # The browser, for the page itself. All three are the wasm-bindgen project's, with 165 million downloads
 # of web-sys in 90 days as of December 2026.
@@ -43,6 +57,7 @@ wasm-bindgen = "0.2.130"
 version = "0.3.107"
 features = [
     "AddEventListenerOptions",
+    "CanvasRenderingContext2d",
     "CssStyleDeclaration",
     "Document",
     "DomRect",
@@ -53,6 +68,7 @@ features = [
     "HtmlCollection",
     "HtmlElement",
     "HtmlButtonElement",
+    "HtmlCanvasElement",
     "HtmlIFrameElement",
     "HtmlImageElement",
     "KeyboardEvent",
@@ -68,6 +84,7 @@ features = [
     "ResizeObserver",
     "Response",
     "Text",
+    "TextMetrics",
     "Url",
     "UrlSearchParams",
     "WheelEvent",

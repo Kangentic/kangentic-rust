@@ -2364,7 +2364,11 @@ name = "kangentic-artifact-viewer"
 version = "0.74.0"
 dependencies = [
  "base64 0.23.1",
+ "futures-util",
+ "indexmap",
  "js-sys",
+ "kangentic-core-link",
+ "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
@@ -2372,6 +2376,7 @@ dependencies = [
  "libm",
  "serde",
  "serde_json",
+ "thiserror 2.0.24",
  "wasm-bindgen",
  "wasm-bindgen-cli-support",
  "web-sys",
