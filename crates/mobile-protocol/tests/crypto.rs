@@ -26,7 +26,7 @@ use kangentic_mobile_protocol::pairing::confirm::{open_pairing_confirm, seal_pai
 use kangentic_mobile_protocol::version::PROTOCOL_VERSION;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use support::{CountingRandom, bytes, cases, hex, unhex};
+use support::{CountingRandom, bytes, cases, hex, recorded_key, unhex};
 
 fn array<const N: usize>(bytes: &[u8]) -> [u8; N] {
     bytes.try_into().unwrap()
@@ -100,8 +100,15 @@ fn sealed_messages() {
         );
     }
     for case in cases("aead-open") {
+        let counter = case.argument::<String>(1).parse().unwrap();
         case.assert_result(
-            &aead_decrypt(&array(&bytes(&case, 0)), 0, &bytes(&case, 2), &bytes(&case, 3)).map(hex),
+            &aead_decrypt(
+                &array(&bytes(&case, 0)),
+                counter,
+                &bytes(&case, 2),
+                &bytes(&case, 3),
+            )
+            .map(hex),
         );
     }
     for case in cases("xaead") {
@@ -111,7 +118,8 @@ fn sealed_messages() {
         case.assert_returns(&json!({ "sealed": hex(sealed), "opened": hex(opened) }));
     }
     for case in cases("xaead-open") {
-        case.assert_result(&xaead_decrypt(&[1; 32], &[2; 24], &[], &bytes(&case, 0)).map(hex));
+        let (key, nonce) = (array(&bytes(&case, 0)), array(&bytes(&case, 1)));
+        case.assert_result(&xaead_decrypt(&key, &nonce, &bytes(&case, 2), &bytes(&case, 3)).map(hex));
     }
 }
 
@@ -135,11 +143,6 @@ impl RandomSource for Fixed {
     }
 }
 
-/// The recorder's `key(start)`.
-fn counting_key(start: usize) -> [u8; 32] {
-    std::array::from_fn(|index| u8::try_from((start + index * 7) & 0xff).unwrap())
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct HandshakeSetup {
@@ -148,6 +151,7 @@ struct HandshakeSetup {
     desktop: String,
     phone_expects: Option<String>,
     desktop_expects: Option<String>,
+    phone_expects_public: Option<String>,
     phone_token: Option<String>,
     desktop_token: Option<String>,
     phone_version: Option<String>,
@@ -158,10 +162,13 @@ struct HandshakeSetup {
 fn sides(setup: &HandshakeSetup) -> HashMap<&'static str, Handshake> {
     let pair = |secret: &str| X25519KeyPair::from_secret_key(array(&unhex(secret)));
     let version = |version: &Option<String>| version.clone().unwrap_or(PROTOCOL_VERSION.to_owned());
-    let phone_random = Arc::new(Fixed(counting_key(101)));
-    let desktop_random = Arc::new(Fixed(counting_key(202)));
+    let phone_random = Arc::new(Fixed(recorded_key(101)));
+    let desktop_random = Arc::new(Fixed(recorded_key(202)));
     let (phone, desktop) = (pair(&setup.phone), pair(&setup.desktop));
-    let phone_expects = pair(setup.phone_expects.as_ref().unwrap_or(&setup.desktop)).public_key;
+    let phone_expects = setup.phone_expects_public.as_ref().map_or_else(
+        || pair(setup.phone_expects.as_ref().unwrap_or(&setup.desktop)).public_key,
+        |public_key| array(&unhex(public_key)),
+    );
     let desktop_expects = pair(setup.desktop_expects.as_ref().unwrap_or(&setup.phone)).public_key;
     let (phone_version, desktop_version) = (version(&setup.phone_version), version(&setup.desktop_version));
     let (phone, desktop) = if setup.pattern == "KK" {
@@ -212,18 +219,31 @@ fn sides(setup: &HandshakeSetup) -> HashMap<&'static str, Handshake> {
     HashMap::from([("phone", phone), ("desktop", desktop)])
 }
 
-fn step_result(side: &Handshake, text: Result<Vec<u8>, CryptoError>) -> Value {
+fn step_result(side: &mut Handshake, text: Result<Vec<u8>, CryptoError>) -> Value {
     let text = match text {
         Ok(text) => text,
         Err(error) => return json!({ "error": error.to_string() }),
     };
-    let finished = side.finished().map(|mut finished| {
+    let finished = side.take_finished().map(|mut finished| {
+        let mut first = || {
+            hex(finished
+                .initiator_to_responder
+                .encrypt_with_ad(&[1], &[2, 3])
+                .unwrap())
+        };
+        let mut second = |plaintext| {
+            hex(finished
+                .responder_to_initiator
+                .encrypt_with_ad(&[], &[plaintext])
+                .unwrap())
+        };
         json!({
             "chainingKey": hex(finished.chaining_key),
-            "firstSeals": hex(finished.initiator_to_responder.encrypt_with_ad(&[1], &[2, 3]).unwrap()),
-            "secondSeals": hex(finished.responder_to_initiator.encrypt_with_ad(&[], &[4]).unwrap()),
+            "firstSeals": [first(), first()],
+            "secondSeals": [second(4), second(5)],
         })
     });
+    assert!(side.take_finished().is_none(), "the keys were given out twice");
     json!({
         "text": hex(text),
         "hash": hex(side.handshake_hash()),
@@ -275,10 +295,11 @@ fn handshakes() {
 fn a_failed_handshake_is_used_up() {
     let setup = HandshakeSetup {
         pattern: "KK".into(),
-        phone: hex(counting_key(1)),
-        desktop: hex(counting_key(50)),
+        phone: hex(recorded_key(1)),
+        desktop: hex(recorded_key(50)),
         phone_expects: None,
         desktop_expects: None,
+        phone_expects_public: None,
         phone_token: None,
         desktop_token: None,
         phone_version: None,
@@ -293,7 +314,7 @@ fn a_failed_handshake_is_used_up() {
     assert_eq!(desktop.read_message(&bad), Err(CryptoError::InvalidTag));
     assert_eq!(desktop.read_message(&good), Err(CryptoError::NoMoreMessages));
     assert_eq!(desktop.write_message(&[]), Err(CryptoError::NoMoreMessages));
-    assert!(desktop.finished().is_none());
+    assert!(desktop.take_finished().is_none());
 }
 
 fn stream_step(pair: &mut SecretstreamPair, frames: &mut Vec<Vec<u8>>, step: &Value) -> Value {
@@ -346,7 +367,7 @@ fn streams() {
         case.assert_returns(&results);
     }
     for case in cases("secretstream-long-run") {
-        let mut send = derive_secretstream_pair(&counting_key(77), true).send;
+        let mut send = derive_secretstream_pair(&recorded_key(77), true).send;
         let last = (0..case.argument::<usize>(0))
             .map(|_| send.seal(&[0], FrameTag::Message).unwrap())
             .last();
@@ -370,17 +391,18 @@ fn codes_and_slots() {
 #[test]
 fn the_phones_yes() {
     for case in cases("pairing-confirm") {
-        let mut phone = CipherState::new(array(&bytes(&case, 0)));
-        let mut desktop = phone.clone();
-        let frame = seal_pairing_confirm(&mut phone).unwrap();
+        let cipher = || CipherState::new(array(&bytes(&case, 0)));
+        let mut desktop = cipher();
+        let frame = seal_pairing_confirm(&mut cipher()).unwrap();
         let mut flipped = frame.clone();
         flipped[3] ^= 1;
         let mut tried: Vec<Vec<u8>> = case
             .argument::<Vec<String>>(1)
             .iter()
-            .map(|change| match change.as_str() {
-                "flip" => flipped.clone(),
-                other => unhex(other),
+            .map(|change| match (change.as_str(), change.strip_prefix("says ")) {
+                ("flip", _) => flipped.clone(),
+                (_, Some(text)) => cipher().encrypt_with_ad(&[], text.as_bytes()).unwrap(),
+                (bytes, None) => unhex(bytes),
             })
             .collect();
         tried.extend([frame.clone(), frame.clone()]);

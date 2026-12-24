@@ -98,11 +98,11 @@ impl Dh for CheckedDh {
     fn priv_len(&self) -> usize {
         self.0.priv_len()
     }
-    fn set(&mut self, privkey: &[u8]) {
-        self.0.set(privkey);
+    fn set(&mut self, private_key: &[u8]) {
+        self.0.set(private_key);
     }
-    fn generate(&mut self, rng: &mut dyn Random) -> Result<(), snow::Error> {
-        self.0.generate(rng)
+    fn generate(&mut self, random: &mut dyn Random) -> Result<(), snow::Error> {
+        self.0.generate(random)
     }
     fn pubkey(&self) -> &[u8] {
         self.0.pubkey()
@@ -110,8 +110,8 @@ impl Dh for CheckedDh {
     fn privkey(&self) -> &[u8] {
         self.0.privkey()
     }
-    fn dh(&self, pubkey: &[u8], out: &mut [u8]) -> Result<(), snow::Error> {
-        self.0.dh(pubkey, out)?;
+    fn dh(&self, public_key: &[u8], out: &mut [u8]) -> Result<(), snow::Error> {
+        self.0.dh(public_key, out)?;
         if first_32(out) == [0; 32] {
             return Err(snow::Error::Dh);
         }
@@ -122,8 +122,8 @@ impl Dh for CheckedDh {
 struct SuppliedRandom(Arc<dyn RandomSource>);
 
 impl Random for SuppliedRandom {
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), snow::Error> {
-        self.0.fill(dest).map_err(|_| snow::Error::Rng)
+    fn try_fill_bytes(&mut self, bytes: &mut [u8]) -> Result<(), snow::Error> {
+        self.0.fill(bytes).map_err(|_| snow::Error::Rng)
     }
 }
 
@@ -162,12 +162,14 @@ pub struct FinishedHandshake {
 
 /// One side of a handshake: two messages, one each way.
 ///
-/// Any failure uses it up. Start a new one for the next try.
+/// Any failure uses it up. Start a new one for the next try. The hash and the other side's key say nothing
+/// after a failure, and can differ from what the original has then.
 pub struct Handshake {
     noise: snow::HandshakeState,
     protocol: &'static str,
     last: LastDerivation,
     failed: bool,
+    keys_taken: bool,
 }
 
 struct Setup<'a> {
@@ -212,6 +214,7 @@ impl Handshake {
             protocol: setup.protocol,
             last,
             failed: false,
+            keys_taken: false,
         })
     }
 
@@ -317,12 +320,14 @@ impl Handshake {
         self.noise.get_remote_static()?.try_into().ok()
     }
 
-    /// The keys, once both messages are through.
+    /// The keys, once both messages are through. They are given out once, because two copies would seal two
+    /// messages under one nonce.
     #[must_use]
-    pub fn finished(&self) -> Option<FinishedHandshake> {
-        if self.failed || !self.noise.is_handshake_finished() {
+    pub fn take_finished(&mut self) -> Option<FinishedHandshake> {
+        if self.failed || self.keys_taken || !self.noise.is_handshake_finished() {
             return None;
         }
+        self.keys_taken = true;
         let Derivation {
             chaining_key,
             outputs: [initiator_to_responder, responder_to_initiator],

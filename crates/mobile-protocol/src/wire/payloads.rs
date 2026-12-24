@@ -4,13 +4,16 @@
 //! The answers have parsers too, for the phone's side. Both sides refuse a bad part, and the parsers drop
 //! what they do not know, so one side can be newer than the other.
 
+use std::fmt;
+
 use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
 use super::base64url::base64_url_decode;
 use super::record::{
-    Fields, PayloadError, Record, count_from_one, filled_text, named, record, safe_whole, text, texts, whole,
+    Fields, PayloadError, Record, count_from_one, filled_text, named, record, required_list, safe_whole,
+    text, texts, whole,
 };
 use crate::capabilities::verbs::CapabilityVerb;
 use crate::crypto::primitives::AEAD_KEY_LENGTH;
@@ -53,11 +56,6 @@ fn list<T>(
     read: impl FnMut(&Value) -> Result<T, PayloadError>,
 ) -> Result<Vec<T>, PayloadError> {
     values.iter().map(read).collect()
-}
-
-fn required_list<'a>(payload: &'a Record, field: &str, error: &str) -> Result<&'a [Value], PayloadError> {
-    let values = payload.get(field).and_then(Value::as_array);
-    values.map(Vec::as_slice).ok_or_else(|| PayloadError::new(error))
 }
 
 fn optional_list<'a>(
@@ -249,7 +247,8 @@ pub fn parse_transcript_window_response(payload: &Value) -> Result<TranscriptWin
 // === read-board ===
 
 wire_enum! {
-    /// `Sessions` is the short form: only the tasks with an agent, and a count for each column.
+    /// `Sessions` is the short form: only the tasks with an agent, with one starting, or paused with an offer
+    /// to resume, and a count for each column.
     ReadBoardView {
         Full = "full",
         Sessions = "sessions",
@@ -1598,7 +1597,7 @@ wire_enum! {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegisterPushRequest {
     pub action: RegisterPushAction,
@@ -1615,6 +1614,19 @@ pub struct RegisterPushRequest {
     /// The phone can remove a notification that is settled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accepts_clears: Option<bool>,
+}
+
+/// Leaves the token and the key out, so they cannot reach a log.
+impl fmt::Debug for RegisterPushRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RegisterPushRequest")
+            .field("action", &self.action)
+            .field("platform", &self.platform)
+            .field("categories", &self.categories)
+            .field("accepts_clears", &self.accepts_clears)
+            .finish_non_exhaustive()
+    }
 }
 
 /// # Errors

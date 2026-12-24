@@ -57,6 +57,8 @@ interface HandshakeSetup {
   /** What the phone takes for the desktop's secret, and the other way round. */
   phoneExpects?: string;
   desktopExpects?: string;
+  /** The key the phone takes for the desktop's, as it is and not made from a secret. */
+  phoneExpectsPublic?: string;
   phoneToken?: string;
   desktopToken?: string;
   phoneVersion?: string;
@@ -80,7 +82,7 @@ function runHandshake(setup: HandshakeSetup, steps: string[][]): unknown {
       initiator: phoneInitiates,
       prologue: encodeProtocolVersion(setup.phoneVersion),
       s: phone,
-      rs: x25519PublicKeyFrom(unhex(setup.phoneExpects ?? setup.desktop)),
+      rs: setup.phoneExpectsPublic !== undefined ? unhex(setup.phoneExpectsPublic) : x25519PublicKeyFrom(unhex(setup.phoneExpects ?? setup.desktop)),
       ...(setup.phoneToken !== undefined ? { psk: unhex(setup.phoneToken) } : {}),
       generateEphemeral: () => keyPair(key(101)),
     }),
@@ -116,8 +118,9 @@ function runHandshake(setup: HandshakeSetup, steps: string[][]): unknown {
         finished: split.split
           ? {
               chainingKey: hex(side.getChainingKey()),
-              firstSeals: hex(split.split[0].encryptWithAd(unhex('01'), unhex('0203'))),
-              secondSeals: hex(split.split[1].encryptWithAd(unhex(''), unhex('04'))),
+              // Two each, because the second has another nonce.
+              firstSeals: ['0203', '0203'].map((plaintext) => hex(split.split![0].encryptWithAd(unhex('01'), unhex(plaintext)))),
+              secondSeals: ['04', '05'].map((plaintext) => hex(split.split![1].encryptWithAd(unhex(''), unhex(plaintext)))),
             }
           : null,
       };
@@ -133,7 +136,7 @@ const wholeHandshake = [['phone', 'write', ''], ['desktop', 'read'], ['desktop',
 const desktopReads = (...changes: string[][]): string[][] => [['phone', 'write', 'aabb'], ...changes, ['desktop', 'read']];
 const phoneReads = (...changes: string[][]): string[][] => [...wholeHandshake.slice(0, 3), ...changes, ['phone', 'read'], ['phone', 'read'], ['phone', 'write', '']];
 
-/** The public keys that give every secret key the same all-zero answer, in every form they can arrive in. */
+/** Public keys that give every secret key the same all-zero answer. The last is the first with its top bit set. */
 const lowOrderKeys = [
   '00'.repeat(32),
   `01${'00'.repeat(31)}`,
@@ -144,6 +147,13 @@ const lowOrderKeys = [
   `ee${'ff'.repeat(30)}7f`,
   `${'00'.repeat(31)}80`,
 ];
+
+/** The key with its top bit the other way. The bit is ignored, so it is the same key in another form. */
+const otherTopBit = (publicKey: string): string => {
+  const bytes = unhex(publicKey);
+  bytes[31] ^= 0x80;
+  return hex(bytes);
+};
 
 const signingSecret = '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60';
 const signingPublic = 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';
@@ -169,7 +179,7 @@ const cryptoRecordings = {
       ['a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4', 'e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c'],
       // The top bit of a public key is ignored.
       ['a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4', 'e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1ccc'],
-      ...lowOrderKeys.map((peer) => [key(1), peer]),
+      ...lowOrderKeys.flatMap((peer) => [[key(1), peer], [key(1), otherTopBit(peer)]]),
       [key(1), ''], [key(1), '00'.repeat(31)], ['', key(2)], ['00', '00'],
     ],
   },
@@ -198,7 +208,10 @@ const cryptoRecordings = {
   'aead-open': {
     call: (secret: string, counter: string, associatedData: string, ciphertext: string) =>
       hex(aeadDecrypt(unhex(secret), BigInt(counter), unhex(associatedData), unhex(ciphertext))),
-    inputs: ['', '00', '00'.repeat(15), '00'.repeat(16), '00'.repeat(40), hex(aeadEncrypt(unhex(key(1)), 0n, unhex(''), unhex('aabb')))].map((ciphertext) => [key(1), '0', '', ciphertext]),
+    inputs: [
+      ...['', '00', '00'.repeat(15), '00'.repeat(16), '00'.repeat(40), hex(aeadEncrypt(unhex(key(1)), 0n, unhex(''), unhex('aabb')))].map((ciphertext) => [key(1), '0', '', ciphertext]),
+      ...[['5', '01'], ['0', '01'], ['5', '02']].map(([counter, associatedData]) => [key(1), counter, associatedData, hex(aeadEncrypt(unhex(key(1)), 5n, unhex('01'), unhex('aabb')))]),
+    ],
   },
   xaead: {
     call: (secret: string, nonce: string, associatedData: string, plaintext: string) => {
@@ -217,8 +230,13 @@ const cryptoRecordings = {
     ],
   },
   'xaead-open': {
-    call: (ciphertext: string) => hex(xaeadDecrypt(unhex(key(1)), unhex(key(2).slice(0, 48)), unhex(''), unhex(ciphertext))),
-    inputs: [[''], ['00'.repeat(15)], ['00'.repeat(16)], ['00'.repeat(40)]],
+    call: (secret: string, nonce: string, associatedData: string, ciphertext: string) =>
+      hex(xaeadDecrypt(unhex(secret), unhex(nonce), unhex(associatedData), unhex(ciphertext))),
+    inputs: [
+      ...['', '00'.repeat(15), '00'.repeat(16), '00'.repeat(40)].map((ciphertext) => [key(1), key(2).slice(0, 48), '', ciphertext]),
+      ...[[key(1), key(2), '01'], [key(3), key(2), '01'], [key(1), key(3), '01'], [key(1), key(2), '02']].map(([secret, nonce, associatedData]) =>
+        [secret, nonce.slice(0, 48), associatedData, hex(xaeadEncrypt(unhex(key(1)), unhex(key(2).slice(0, 48)), unhex('01'), unhex('aabb')))]),
+    ],
   },
   'hex-to-bytes': {
     call: hexToBytes,
@@ -241,6 +259,8 @@ const cryptoRecordings = {
         [session, phoneReads(['wire', 'set', peer + '00'.repeat(16)])],
         [pairing, desktopReads(['wire', 'set', peer + '00'.repeat(64)])],
       ]),
+      // The phone finds out as it writes. A session's phone has the key from its roster, a pairing one from the QR code.
+      ...lowOrderKeys.slice(0, 3).flatMap((phoneExpectsPublic) => [session, pairing].map((setup) => [{ ...setup, phoneExpectsPublic }, [['phone', 'write', '']]])),
       [pairing, wholeHandshake],
       [pairing, [['phone', 'write', 'aabbcc'], ['desktop', 'read'], ['desktop', 'write', allBytes], ['phone', 'read'], ['desktop', 'read'], ['phone', 'write', '']]],
       [{ ...pairing, desktopToken: key(10) }, desktopReads()],
@@ -305,15 +325,27 @@ const cryptoRecordings = {
   'pairing-slot-id': { call: (token: string) => derivePairingSlotId(unhex(token)), inputs: [[key(1)], [key(2)]] },
   'pairing-confirm': {
     call: (secret: string, changes: string[]) => {
-      const phone = new CipherState();
-      const desktop = new CipherState();
-      phone.initializeKey(unhex(secret));
-      desktop.initializeKey(unhex(secret));
-      const frame = hex(sealPairingConfirm(phone));
-      // A bad frame costs nothing, and the same good one opens only once.
-      return { frame, opened: [...changes, frame, frame].map((change) => openPairingConfirm(desktop, unhex(change === 'flip' ? flip(frame, 3) : change))) };
+      const cipher = (): CipherState => {
+        const state = new CipherState();
+        state.initializeKey(unhex(secret));
+        return state;
+      };
+      const desktop = cipher();
+      const frame = hex(sealPairingConfirm(cipher()));
+      const changed = (change: string): string => {
+        if (change === 'flip') return flip(frame, 3);
+        // Another text under the right key.
+        if (change.startsWith('says ')) return hex(cipher().encryptWithAd(unhex(''), new TextEncoder().encode(change.slice(5))));
+        return change;
+      };
+      // A frame that does not open costs nothing, and the same good one opens only once.
+      return { frame, opened: [...changes, frame, frame].map((change) => openPairingConfirm(desktop, unhex(changed(change)))) };
     },
-    inputs: [[key(4), []], [key(4), ['', '00', 'flip', '00'.repeat(44)]]],
+    inputs: [
+      [key(4), []], [key(4), ['', '00', 'flip', '00'.repeat(44)]],
+      // These open, so each uses up the good frame's turn.
+      ...['says kangentic-pairing-confirm-v2', 'says kangentic-pairing-confirm-v', 'says kangentic-pairing-confirm-v1 ', 'says '].map((change) => [key(4), [change]]),
+    ],
   },
 };
 

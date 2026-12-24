@@ -102,7 +102,7 @@ const messages: unknown[] = [
   { type: 'capability-response', requestId: 'r-1', ok: false, code: 'a-newer-code' }, ...events.map((event) => ({ type: 'event', event })),
 ];
 
-/** A JSON text as a frame, sent as it is. */
+/** The object with one member left out, which is what `JSON.stringify` makes of `undefined`. */
 const without = (value: Record<string, unknown>, field: string): Record<string, unknown> => ({ ...value, [field]: undefined });
 const badMessages: unknown[] = [
   {}, { type: 5 }, { type: 'later' }, { type: 'heartbeat', extra: 1 }, { ...request, extra: 1 }, { ...response, extra: 1 },
@@ -111,6 +111,12 @@ const badMessages: unknown[] = [
   ...['requestId', 'ok', 'payload', 'error', 'code'].flatMap((field) => [without(response, field), { ...response, [field]: 5 }, { ...response, [field]: null }]),
   { type: 'event' }, { type: 'event', event: null }, { type: 'event', event: [] }, { type: 'event', event: {} }, { type: 'event', event: { kind: 5 } },
   { type: 'event', event: { kind: 'later', payload: 1 } }, { type: 'event', event: { kind: 'diff', taskId: 't-1', projectId: 'p-1', payload: null } }, { type: 'event', event: { kind: 'diff', payload: null } },
+  // Two faults at once: the one the original looks for first is the one it names.
+  { ...request, requestId: 5, verb: 5 }, { ...request, verb: 5, payload: undefined }, { ...request, verb: 'run-shell', payload: undefined },
+  { ...response, requestId: 5, ok: 5 }, { ...response, ok: 5, error: 5 }, { ...response, error: 5, code: 5 },
+  { type: 'event', event: { kind: 5 } }, { type: 'event', event: { kind: 'later' } }, { type: 'event', event: { kind: 'terminal', payload: 1 } },
+  { type: 'event', event: { kind: 'terminal', sessionId: 5 } }, { type: 'event', event: { kind: 'board', taskId: 5, payload: 1 } },
+  { type: 'event', event: { kind: 'diff', taskId: 5, projectId: 5, payload: null } }, { type: 'event', event: { kind: 'diff', taskId: 't-1', projectId: 5, payload: null } },
   // What the payload holds is not checked here.
   { type: 'event', event: { ...terminalEvent, payload: 5, extra: true } },
   ...(events as Record<string, unknown>[]).flatMap((event) => ['kind', 'sessionId', 'taskId', 'projectId', 'payload'].flatMap((field) =>
@@ -133,6 +139,16 @@ function messageOfSize(size: number, packs: boolean): BridgeMessage {
 }
 
 const message = (error: unknown): string => (error as Error).message;
+
+/** Whether the frame is read. When it is not, the text is the library's or the engine's own. */
+const isRead = (frame: number[]): boolean => {
+  try {
+    framing.decodeMessage(Uint8Array.from(frame));
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export default {
   'message-constants': {
@@ -171,6 +187,7 @@ export default {
       uri([...qrHead, ...length(513), ...new Uint8Array(600)]), uri([...qrHead, ...length(0xffffffff)]), uri([...qrHead, ...length(0), ...length(0xffffffff)]),
       uri([...qrHead, ...length(0), ...length(0), ...length(0xffffffff)]), uri([...qrHead, ...length(0), ...length(0), ...length(0)]),
       uri([...qrHead, ...length(4), 0xef, 0xbb, 0xbf, 0x61, ...length(1), 0xff, ...length(0)]),
+      uri([...qrHead, ...length(512), ...new Uint8Array(512).fill(97), ...length(0), ...length(0)]),
     ].map((text) => [text]),
   },
   'roster-entry': {
@@ -200,6 +217,9 @@ export default {
     call: (expiresAt: string | null, at: string) => isRosterEntryExpired({ ...deviceOf(device), signature: new Uint8Array(), expiresAt }, new Date(at)),
     inputs: [
       null, '', 'soon', '2026-07-14T00:00:00.000Z', '2026-07-14T00:00:00.001Z', '2026-07-13T23:59:59.999Z', '2026-07-14', '2026-07-15', '2026-07-14T02:00:00+02:00', '2026-07-14T02:00:00.001+02:00',
+      // Forms another date library may take, and JavaScript does not.
+      '20260713', '2026-07-13T', '2026-07-13+00:00', '2026-07-13T00:00:00[UTC]', '2026-07-13T00:00:00Z[UTC]', '20260713T000000Z', '2026-07-13T000000Z', '2026-07-13T00Z', '2026-07-13T00:00Z',
+      '2026-07-13T00:00:00+02', '2026-07-13T00:00:00+0200', '2026-07-13T00:00:00,5Z', '2026-13-01',
     ].map((expiresAt) => [expiresAt, now]),
   },
   'find-roster-device': {
@@ -259,19 +279,31 @@ export default {
       deflateFrame(utf8('{"type":"heartbeat"}   {}'), heartbeat.length), deflateFrame(utf8('5')), deflateFrame(utf8('[]')),
     ].map((frame) => [frame]),
   },
-  'decode-corrupt-frame': {
-    /** Only that it fails. The text is the library's or the engine's own. */
-    call: (frame: number[]) => {
-      try {
-        framing.decodeMessage(Uint8Array.from(frame));
-        return true;
-      } catch {
-        return false;
-      }
+  'frame-limit': {
+    /** A heartbeat with white space up to this many bytes. */
+    call: (size: number) => {
+      const [head, tail] = ['{"type":"heartbeat"', '}'];
+      return framing.decodeMessage(utf8(head + ' '.repeat(size - head.length - tail.length) + tail));
     },
+    inputs: [[framing.MAX_FRAME_LENGTH], [framing.MAX_FRAME_LENGTH + 1]],
+  },
+  'decode-corrupt-frame': {
+    call: isRead,
     inputs: [
       deflateFrame(heartbeat).slice(0, -3), deflateFrame(heartbeat).slice(0, 6), deflateFrame(heartbeat, 5), [1, 5, 0, 0, 0, 7], [1, 5, 0, 0, 0, 255, 255, 255], [...utf8('{')], [...utf8('{"type":"heartbeat"')],
       [...utf8('{"type":"heartbeat"}x')], [...utf8('{"type":"heart\u0001"}')], deflateFrame(heartbeat),
+    ].map((frame) => [frame]),
+  },
+  'decode-hand-made-frame': {
+    /** Packed by hand, one stored block each. The port answers the other way on all three. */
+    call: isRead,
+    inputs: [
+      // The block says 30 bytes, and holds the 20 the frame declares.
+      [1, 20, 0, 0, 0, 1, 30, 0, 225, 255, ...heartbeat],
+      // The only block is not marked as the last.
+      [1, 20, 0, 0, 0, 0, 20, 0, 235, 255, ...heartbeat],
+      // The check of the block's length is wrong.
+      [1, 20, 0, 0, 0, 1, 20, 0, 0, 0, ...heartbeat],
     ].map((frame) => [frame]),
   },
   'message-size': {

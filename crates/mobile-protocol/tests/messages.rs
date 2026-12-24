@@ -26,7 +26,7 @@ use kangentic_mobile_protocol::wire::messages::{BridgeMessage, CapabilityErrorCo
 use kangentic_port_fixtures::Case;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use support::{CountingRandom, bytes, cases, hex, unhex};
+use support::{CountingRandom, bytes, cases, hex, recorded_key, unhex};
 
 fn array<const N: usize>(text: &str) -> [u8; N] {
     unhex(text).try_into().unwrap()
@@ -94,6 +94,20 @@ fn pairing_qr_codes() {
     }
 }
 
+#[test]
+fn a_qr_payload_does_not_show_its_token() {
+    let payload = PairingQrPayload {
+        desktop_static_public_key: [1; 32],
+        pairing_token: [0xab; 32],
+        relay_address: "wss://relay.example.com".to_owned(),
+        expires_at: String::new(),
+        protocol_version: "3".to_owned(),
+    };
+    let shown = format!("{payload:?}");
+    assert!(shown.contains("wss://relay.example.com"));
+    assert!(!shown.contains("171"), "{shown}");
+}
+
 // === The roster ===
 
 #[derive(Deserialize)]
@@ -137,9 +151,7 @@ fn roster_entries() {
             Err(error) => json!({ "error": error.to_string() }),
         };
         let own = Ed25519KeyPair::from_secret_key(secret.try_into().unwrap()).public_key;
-        // The recorder's `key(9)`.
-        let other: [u8; 32] = std::array::from_fn(|index| u8::try_from((9 + index * 7) & 0xff).unwrap());
-        let other = Ed25519KeyPair::from_secret_key(other).public_key;
+        let other = Ed25519KeyPair::from_secret_key(recorded_key(9)).public_key;
         case.assert_returns(&json!({
             "signingBytes": hex(device.signing_bytes()),
             "signature": hex(entry.signature),
@@ -201,10 +213,6 @@ fn finding_a_roster_device() {
 
 /// The clock and the keys of the recordings: `key(3)` for the push key, `key(1)` for the phone.
 const NOW_MS: f64 = 1_783_987_200_000.0;
-
-fn recorded_key(start: usize) -> [u8; 32] {
-    std::array::from_fn(|index| u8::try_from((start + index * 7) & 0xff).unwrap())
-}
 
 #[test]
 fn sealing_a_push() {
@@ -328,8 +336,15 @@ fn decoding_frames() {
     for case in cases("decode-corrupt-frame") {
         case.assert_returns(&decode_message(&case.argument::<Vec<u8>>(0)).is_ok());
     }
-    let too_long = decode_message(&vec![b'{'; MAX_FRAME_LENGTH + 1]).unwrap_err();
-    assert_eq!(too_long.to_string(), "Bridge message frame exceeds 1048576 bytes");
+    // The two libraries differ on these, and no sender makes them. See `unpack`.
+    for case in cases("decode-hand-made-frame") {
+        case.assert_returns(&decode_message(&case.argument::<Vec<u8>>(0)).is_err());
+    }
+    for case in cases("frame-limit") {
+        let (head, tail) = (r#"{"type":"heartbeat""#, "}");
+        let padding = " ".repeat(case.argument::<usize>(0) - head.len() - tail.len());
+        case.assert_result(&decode_message([head, &padding, tail].concat().as_bytes()));
+    }
 }
 
 /// The recorder's `messageOfSize`.

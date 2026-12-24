@@ -42,8 +42,8 @@ impl From<FrameTag> for u8 {
     }
 }
 
-/// One direction of a session.
-#[derive(Clone)]
+/// One direction of a session. It cannot be cloned, for the same reason as a
+/// [`CipherState`](super::cipher_state::CipherState).
 pub struct SecretstreamState {
     key: [u8; AEAD_KEY_LENGTH],
     nonce_header: [u8; XCHACHA_NONCE_LENGTH],
@@ -103,7 +103,6 @@ impl SecretstreamState {
 }
 
 /// Both directions, as one side sees them.
-#[derive(Clone)]
 pub struct SecretstreamPair {
     pub send: SecretstreamState,
     pub receive: SecretstreamState,

@@ -97,6 +97,10 @@ pub fn encode_message_failure<Event: Serialize>(message: &BridgeMessage<Event>) 
 }
 
 /// Unpacks to exactly `declared` bytes. As in the original, a stream that holds more is cut there.
+///
+/// The two libraries part ways on streams that only a hand can make. This one reads a stream that breaks off
+/// after the declared length, which the original refuses. It refuses one whose last block is not marked as the
+/// last, and a stored block with a wrong check of its length, which the original reads.
 fn unpack(packed: &[u8], declared: usize) -> Result<Vec<u8>, DecodeError> {
     let mut json = vec![0; declared];
     match decompress_slice_iter_to_slice(&mut json, std::iter::once(packed), false, true) {

@@ -35,14 +35,16 @@ function changed(sample: JsonValue, [path, ...value]: Change): JsonValue {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** The `kind` of every transcript entry and every activity reason. */
+const kindsWithUnknownMembers: unknown[] = ['user', 'assistant', 'tool_result', 'system', 'idle', 'permission', 'tool', 'subagent', 'background-shell', 'turn-active'];
 /**
- * The value with the members of each object that has a `kind` in the order of their names. Those are the
- * transcript entries and the activity reasons, where the port writes a member it does not know last.
+ * The value with the members of each transcript entry and activity reason in the order of their names.
+ * The port writes a member it does not know last in those.
  */
 const sorted = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sorted);
   if (!isObject(value)) return value;
-  const keys = 'kind' in value ? Object.keys(value).sort() : Object.keys(value);
+  const keys = kindsWithUnknownMembers.includes(value.kind) ? Object.keys(value).sort() : Object.keys(value);
   return Object.fromEntries(keys.map((key) => [key, sorted(value[key])]));
 };
 const same = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
@@ -73,14 +75,49 @@ function paths(value: JsonValue, at: Path = []): Path[] {
 
 const otherValues: JsonValue[] = [null, true, false, '', 'other', 0, -1, 1.5, 9007199254740992, [], ['a'], [1], {}];
 
-/** Each place taken out, each place set to every other value, and an unknown member in each object. */
+/**
+ * Each place taken out, each place set to every other value, an unknown member in each object, and a bad
+ * second item in each list of objects.
+ */
 function allChanges(sample: JsonValue): Change[] {
   const at = (path: Path): JsonValue => path.reduce<JsonValue>((value, step) => (value as Record<string | number, JsonValue>)[step], sample);
   return paths(sample).flatMap((path): Change[] => [
     ...(typeof path[path.length - 1] === 'string' ? [[path] as Change] : []),
     ...otherValues.map((value): Change => [path, value]),
     ...(isObject(at(path)) ? [[[...path, 'unknownMember'], { nested: [1] }] as Change] : []),
+    ...badSecondItems(at(path)).map((list): Change => [path, list]),
   ]);
+}
+
+/** A list of objects with one more item: no object, and an object with nothing in it. */
+function badSecondItems(list: JsonValue): JsonValue[] {
+  return Array.isArray(list) && isObject(list[0]) ? [5, {}].map((item) => [list[0], item]) : [];
+}
+
+/**
+ * The errors of a parser in the order it looks for them. Every member starts out wrong. The one behind
+ * the error is put right, which brings up the next error, until nothing changes any more.
+ */
+function checkOrder(parse: Parser, sample: Record<string, JsonValue>): string[] {
+  const errorOf = (wrong: string[]): string | null => {
+    const members = Object.entries(sample).map(([name, value]) => [name, wrong.includes(name) ? (isObject(value) ? 5 : {}) : value]);
+    try {
+      parse(Object.fromEntries(members) as JsonValue);
+      return null;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+  const errors: string[] = [];
+  let wrong = Object.keys(sample);
+  for (;;) {
+    const error = errorOf(wrong);
+    if (error === null) return errors;
+    errors.push(error);
+    const behind = wrong.find((name) => errorOf(wrong.filter((other) => other !== name)) !== error);
+    if (behind === undefined) return errors;
+    wrong = wrong.filter((name) => name !== behind);
+  }
 }
 
 const usage = {
@@ -267,23 +304,33 @@ const singles: [parser: string, ...values: unknown[]][] = [
     { projects: [{ id: 'p', name: 'n', color: '#12345' }] }, { projects: [{ id: 'p', name: 'n', color: '#12345g' }] }, { projects: [{ id: 'p', name: 'n', color: '#1234567' }] },
     { projects: [{ id: 'p', name: 'n', color: '#123456\n' }] }, { projects: [{ id: 'p', name: 'n', groupId: null }], groups: [{ id: 'g' }, { id: 'g', name: 'n', position: 1 }] },
     { ...snapshot, grantedCapabilities: ['run-shell', 'move-task'], priorities: [null, 5, { label: 5 }, { label: 'a', color: 'red' }], taskCountsByColumnId: { a: 1.5, b: -1, c: 0, d: 'x' } },
-    { projectId: 'p-1', archivedTasks: [], archivedTotalCount: 1, summariesByTaskId: { a: summary, b: {}, c: null } }],
+    { projectId: 'p-1', archivedTasks: [], archivedTotalCount: 1, summariesByTaskId: { a: summary, b: {}, c: null } },
+    // What a list holds is read after other members are checked, and before some of them.
+    { projectId: 'p-1', archivedTasks: [5] }, { projectId: 'p-1', archivedTasks: [5], archivedTotalCount: 1, summariesByTaskId: 5 },
+    { ...snapshot, columns: [5], priorities: 5 }, { ...snapshot, columns: [5], tasks: [5] }, { ...snapshot, tasks: [5], backlog: [5] }, { ...snapshot, backlog: [5], projectColor: 5 },
+    { ...snapshot, projectColor: 5, taskCountsByColumnId: 5 }, { ...snapshot, taskCountsByColumnId: 5, commandTerminals: [5] },
+    { projects: [{ id: 'p', name: 'n' }, { id: 'q', name: 'n', color: 'red' }] }],
   ['parseReadDiffResponsePayload', { files: null, ...diffContent }],
   ['parseReadStreamResponsePayload', { scrollback: '', activity: { state: null, reason: null }, awaitedPromptId: null }],
   ['parsePullRequestChecksResponsePayload', ...['passed', 'pending', 'skipped', 'later'].map((status) => ({ pullRequestChecks: { checks: [{ id: '', name: '', group: null, url: '', status }], checksPageUrl: null } }))],
+  ['parsePullRequestChecksResponsePayload', { pullRequestChecks: { checks: [5], checksPageUrl: 5 } }],
   ['parseUploadAttachmentBeginResponsePayload', ...[262143, 262144, 262145, 9007199254740991].map((pieceBytes) => ({ uploadId: 'up-1', pieceBytes }))],
   ['parsePushClearEntries', [clearEntry, { ...clearEntry, category: 'later' }, null, { ...clearEntry, sessionKind: 'later' }]],
   ['parsePushEnvelopePlaintext', ...PUSH_CATEGORIES.map((category) => ({ ...envelope, category }))],
   ['parseTranscriptEntriesWire', ...['compaction', 'command', 'command_output', 'session_boundary', 'later'].map((subtype) => [{ ...entries.system, subtype }])],
   ['parseTaskReportWire', ...['no-commits', 'indexing-off', 'not-in-clone', 'later'].map((emptyReason) => ({ taskId: 't-1', route: [], changes: { files: [], emptyReason } }))],
   ['parseTaskReportWire', ...['pending', 'off', 'indexing-off', 'written', 'later'].map((kind) => ({ taskId: 't-1', route: [], summaryState: { kind } })), { taskId: 't-1', route: [], changes: { files: [] }, commits: [] }],
+  // In the second column, so the error has to name both places.
+  ['parseTaskReportWire', { ...report, route: [report.route[0], { ...report.route[0], visits: [report.route[0].visits[0], 5] }] }, { ...report, route: [5], commits: [5] },
+    { ...report, commits: [5], taskId: 5 }, { ...report, taskId: 5, route: 5 }, { ...report, route: 5, changes: 5 }],
   ['isBridgeEvent', { kind: 'diff', taskId: 't-1', projectId: 'p-1', payload: null }, { kind: 'later', payload: null }],
   ['read-diff', { projectId: 'p-1' }, { projectId: 'p-1', action: 'pull-request-checks' }],
   ['read-board', {}],
   ['send-user-message', { sessionId: 's-1', text: '', uploadIds: Array(10).fill('up') }, { sessionId: 's-1', text: '', uploadIds: Array(11).fill('up') },
+    { sessionId: 's-1', text: '', uploadIds: ['', ...Array(10).fill('up')] }, { action: 'pull-request-problems', taskId: 't-1', projectId: 'p-1', uploadIds: [], text: '' },
     ...['sessionId', 'text', 'uploadIds'].map((field) => ({ action: 'pull-request-problems', taskId: 't-1', projectId: 'p-1', [field]: null }))],
   ['interactive-terminal', { sessionId: 's-1', data: 'ls' }],
-  ['register-push', { action: 'register', expoPushToken: 'token' }, { action: 'register', pushKeyBase64: pushKey }, { action: 'unregister', pushKeyBase64: 'AAAA' }, { action: 'unregister', pushKeyBase64: '!' },
+  ['register-push', { action: 'register' }, { action: 'register', expoPushToken: 'token' }, { action: 'register', pushKeyBase64: pushKey }, { action: 'unregister', pushKeyBase64: 'AAAA' }, { action: 'unregister', pushKeyBase64: '!' },
     { action: 'unregister', categories: ['later', 'turn-complete'] }],
 ];
 
@@ -329,6 +376,12 @@ export default {
       ...CAPABILITY_VERBS.flatMap((verb) => [null, 'text', [], {}].map((value) => [verb, value])),
       ...Object.keys(parsers).flatMap((name) => [null, 'text', 5, [], {}].map((value) => [name, value])),
     ],
+  },
+  'payload-check-order': {
+    call: (name: string, sample: Record<string, JsonValue>) => checkOrder(parserFor(name), sample),
+    // One error has no order.
+    inputs: samples.filter(([, sample]) => isObject(sample)).map(([name, sample]): [string, JsonValue] => [name, plain(sample)])
+      .filter(([name, sample]) => checkOrder(parserFor(name), sample as Record<string, JsonValue>).length > 1),
   },
   'payload-constants': {
     call: () => ({

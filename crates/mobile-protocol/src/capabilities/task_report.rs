@@ -4,7 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::events::payloads::{DiffFile, DiffFileStatus};
-use crate::wire::record::{Fields, PayloadError, Record, named, record, text};
+use crate::wire::record::{Fields, PayloadError, Record, named, record, required_list, text};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -98,10 +98,12 @@ fn read_list<T>(
         .collect()
 }
 
-fn require_list<'a>(report: &'a Record, field: &str, context: &str) -> Result<&'a [Value], PayloadError> {
-    let list = report.get(field).and_then(Value::as_array);
-    list.map(Vec::as_slice)
-        .ok_or_else(|| PayloadError::new(format!("{context} is missing an array \"{field}\"")))
+fn list_in<'a>(report: &'a Record, field: &str, context: &str) -> Result<&'a [Value], PayloadError> {
+    required_list(
+        report,
+        field,
+        &format!("{context} is missing an array \"{field}\""),
+    )
 }
 
 /// The count sent, or how many are listed.
@@ -115,7 +117,7 @@ fn count_of<T>(report: &Record, field: &str, listed: &[T]) -> f64 {
 fn route_column(value: &Value, index: usize) -> Result<TaskReportRouteColumn, PayloadError> {
     let context = format!("task report route column {index}");
     let column = record(value, &context)?;
-    let visits = read_list(require_list(column, "visits", &context)?, |visit, index| {
+    let visits = read_list(list_in(column, "visits", &context)?, |visit, index| {
         let context = format!("{context} visit {index}");
         let visit = record(visit, &context)?;
         Ok(TaskReportVisit {
@@ -167,7 +169,7 @@ fn changes(value: Option<&Value>) -> Result<Option<TaskReportChanges>, PayloadEr
         Some(Value::Object(changes)) => changes,
         Some(_) => return Err(PayloadError::new("task report changes must be an object or null")),
     };
-    let files = read_list(require_list(changes, "files", "task report changes")?, file)?;
+    let files = read_list(list_in(changes, "files", "task report changes")?, file)?;
     let totals = changes
         .get("totals")
         .and_then(Value::as_object)
@@ -215,7 +217,7 @@ pub fn parse_task_report(payload: &Value) -> Result<TaskReport, PayloadError> {
         task_id: report.string("taskId", context)?,
         started_at: report.lenient("startedAt", text),
         ended_at: report.lenient("endedAt", text),
-        route: read_list(require_list(report, "route", context)?, route_column)?,
+        route: read_list(list_in(report, "route", context)?, route_column)?,
         commit_count: commits
             .as_deref()
             .map(|commits| count_of(report, "commitCount", commits)),

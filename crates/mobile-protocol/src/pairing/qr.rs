@@ -3,6 +3,8 @@
 //! It only starts the pairing: the desktop's public key, a token that works once and not for long, the
 //! relay's address and the protocol version. Anyone can make one, so every part has a size limit.
 
+use std::fmt;
+
 use crate::crypto::primitives::X25519_KEY_LENGTH;
 use crate::pairing::relay_address::MAX_RELAY_ADDRESS_LENGTH;
 use crate::wire::base64url::{Base64UrlError, base64_url_decode, base64_url_encode};
@@ -15,7 +17,7 @@ const PAYLOAD_VERSION: u8 = 1;
 const MAX_PAYLOAD_LENGTH: usize = 4096;
 const LENGTH_PREFIX: usize = 4;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PairingQrPayload {
     pub desktop_static_public_key: [u8; X25519_KEY_LENGTH],
     pub pairing_token: [u8; PAIRING_TOKEN_LENGTH],
@@ -24,6 +26,19 @@ pub struct PairingQrPayload {
     pub expires_at: String,
     /// Lets the phone name a version difference before it tries. The handshake is what refuses one.
     pub protocol_version: String,
+}
+
+/// Leaves the token out, so it cannot reach a log.
+impl fmt::Debug for PairingQrPayload {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PairingQrPayload")
+            .field("desktop_static_public_key", &self.desktop_static_public_key)
+            .field("relay_address", &self.relay_address)
+            .field("expires_at", &self.expires_at)
+            .field("protocol_version", &self.protocol_version)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

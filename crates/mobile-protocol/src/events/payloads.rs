@@ -1,7 +1,8 @@
 //! What the desktop sends about a session, a board and a diff, and how the phone reads it.
 //!
 //! The desktop builds these types and writes them as JSON. The parsers are the phone's: they check what
-//! arrived, and read a part an older desktop leaves out as its default.
+//! arrived, and read a part an older desktop leaves out as its default. Only [`parse_terminal_dimensions`]
+//! runs on the desktop too, for a phone that resizes a terminal.
 //!
 //! Numbers the original only checks for being a number are `f64`, as they are there.
 
@@ -126,21 +127,32 @@ fn take<T>(rest: &mut Record, field: &str, read: impl FnOnce(&Value) -> Option<T
     Some(taken)
 }
 
-fn transcript_block(value: &Value) -> Option<TranscriptBlock> {
-    let mut unknown = value.as_object()?.clone();
-    let kind = take(&mut unknown, "type", text)?;
+/// As [`take`], for a text. It is moved and not copied, since it can be a whole tool result.
+fn take_text(rest: &mut Record, field: &str) -> Option<String> {
+    rest.get(field)?.as_str()?;
+    match rest.shift_remove(field) {
+        Some(Value::String(text)) => Some(text),
+        _ => None,
+    }
+}
+
+fn transcript_block(value: Value) -> Option<TranscriptBlock> {
+    let Value::Object(mut unknown) = value else {
+        return None;
+    };
+    let kind = take_text(&mut unknown, "type")?;
     Some(match kind.as_str() {
         "text" => TranscriptBlock::Text {
-            text: take(&mut unknown, "text", text)?,
+            text: take_text(&mut unknown, "text")?,
             unknown,
         },
         "thinking" => TranscriptBlock::Thinking {
-            text: take(&mut unknown, "text", text)?,
+            text: take_text(&mut unknown, "text")?,
             unknown,
         },
         "tool_use" => TranscriptBlock::ToolUse {
-            id: take(&mut unknown, "id", text)?,
-            name: take(&mut unknown, "name", text)?,
+            id: take_text(&mut unknown, "id")?,
+            name: take_text(&mut unknown, "name")?,
             input: unknown.shift_remove("input")?,
             unknown,
         },
@@ -161,32 +173,33 @@ fn turn_usage(value: &Value) -> Option<TranscriptTurnUsage> {
 
 fn transcript_entry(value: &Value) -> Option<TranscriptEntry> {
     let mut unknown = value.as_object()?.clone();
-    let uuid = take(&mut unknown, "uuid", text)?;
+    let uuid = take_text(&mut unknown, "uuid")?;
     let ts = take(&mut unknown, "ts", Value::as_f64)?;
-    let kind = take(&mut unknown, "kind", text)?;
+    let kind = take_text(&mut unknown, "kind")?;
     Some(match kind.as_str() {
         "user" => TranscriptEntry::User {
             uuid,
             ts,
-            text: take(&mut unknown, "text", text)?,
+            text: take_text(&mut unknown, "text")?,
             unknown,
         },
         "assistant" => TranscriptEntry::Assistant {
             uuid,
             ts,
-            model: take(&mut unknown, "model", text),
-            agent_name: take(&mut unknown, "agentName", text),
+            model: take_text(&mut unknown, "model"),
+            agent_name: take_text(&mut unknown, "agentName"),
             usage: take(&mut unknown, "usage", turn_usage),
-            blocks: take(&mut unknown, "blocks", |blocks| {
-                blocks.as_array()?.iter().map(transcript_block).collect()
-            })?,
+            blocks: match unknown.shift_remove("blocks")? {
+                Value::Array(blocks) => blocks.into_iter().map(transcript_block).collect::<Option<_>>()?,
+                _ => return None,
+            },
             unknown,
         },
         "tool_result" => TranscriptEntry::ToolResult {
             uuid,
             ts,
-            tool_use_id: take(&mut unknown, "toolUseId", text)?,
-            content: take(&mut unknown, "content", text)?,
+            tool_use_id: take_text(&mut unknown, "toolUseId")?,
+            content: take_text(&mut unknown, "content")?,
             is_error: take(&mut unknown, "isError", Value::as_bool),
             unknown,
         },
@@ -194,7 +207,7 @@ fn transcript_entry(value: &Value) -> Option<TranscriptEntry> {
             uuid,
             ts,
             subtype: take(&mut unknown, "subtype", named(TranscriptSystemSubtype::from_wire))?,
-            text: take(&mut unknown, "text", text)?,
+            text: take_text(&mut unknown, "text")?,
             unknown,
         },
         _ => return None,
@@ -373,7 +386,7 @@ fn take_since(rest: &mut Record) -> Option<Option<f64>> {
 #[must_use]
 pub fn parse_activity_reason(value: &Value) -> Option<ActivityReason> {
     let mut unknown = value.as_object()?.clone();
-    let kind = take(&mut unknown, "kind", text)?;
+    let kind = take_text(&mut unknown, "kind")?;
     Some(match kind.as_str() {
         "idle" => ActivityReason::Idle {
             since: take_since(&mut unknown)?,
@@ -411,7 +424,8 @@ pub fn parse_activity_reason(value: &Value) -> Option<ActivityReason> {
     })
 }
 
-/// Whether `value` is a reason with nothing in it to drop. [`parse_activity_reason`] is the forgiving one.
+/// Whether `value` is a reason. A wait kind that is not known makes it none, where
+/// [`parse_activity_reason`] drops that member. Neither minds a `stopped` that is not `true`.
 #[must_use]
 pub fn is_activity_reason(value: &Value) -> bool {
     let known_wait = || {
@@ -688,7 +702,8 @@ pub struct BoardTaskIssueLink {
 pub const BOARD_TASK_ISSUE_LINKS_MAX: usize = 20;
 pub const BOARD_TASK_ISSUE_LINK_URL_MAX_LENGTH: usize = 2048;
 
-/// A task as its card shows it. From `spawn_progress` on, `None` can also mean an older desktop.
+/// A task as its card shows it. For `pr_merge_readiness`, and from `spawn_progress` on, `None` can also mean
+/// an older desktop.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BoardTask {
     pub id: String,

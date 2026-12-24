@@ -133,6 +133,10 @@ pub fn ed25519_sign(
 
 /// Whether `public_key` signed `message`. A key or signature that is no point on the curve is a no.
 ///
+/// The original's library multiplies by the curve's cofactor (ZIP 215), and this one does not, so a key or a
+/// signature built by hand can pass there and fail here. One made by signing gets the same answer from both,
+/// and the desktop checks only the roster file it signs itself.
+///
 /// # Errors
 /// When the signature is not 64 bytes, or the key not 32.
 pub fn ed25519_verify(signature: &[u8], message: &[u8], public_key: &[u8]) -> Result<bool, CryptoError> {
@@ -161,28 +165,35 @@ fn chacha_nonce(counter: u64) -> [u8; 12] {
     nonce
 }
 
+const fn payload<'a>(associated_data: &'a [u8], message: &'a [u8]) -> Payload<'a, 'a> {
+    Payload {
+        msg: message,
+        aad: associated_data,
+    }
+}
+
 fn seal<C: Aead>(
     cipher: &C,
     nonce: &chacha20poly1305::aead::Nonce<C>,
-    aad: &[u8],
-    msg: &[u8],
+    associated_data: &[u8],
+    message: &[u8],
 ) -> Result<Vec<u8>, CryptoError> {
     cipher
-        .encrypt(nonce, Payload { msg, aad })
+        .encrypt(nonce, payload(associated_data, message))
         .map_err(|_| CryptoError::MessageTooLong)
 }
 
 fn open<C: Aead>(
     cipher: &C,
     nonce: &chacha20poly1305::aead::Nonce<C>,
-    aad: &[u8],
-    msg: &[u8],
+    associated_data: &[u8],
+    message: &[u8],
 ) -> Result<Vec<u8>, CryptoError> {
-    if msg.len() < AEAD_TAG_LENGTH {
+    if message.len() < AEAD_TAG_LENGTH {
         return Err(CryptoError::ShortCiphertext);
     }
     cipher
-        .decrypt(nonce, Payload { msg, aad })
+        .decrypt(nonce, payload(associated_data, message))
         .map_err(|_| CryptoError::InvalidTag)
 }
 

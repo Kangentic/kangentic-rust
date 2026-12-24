@@ -64,6 +64,16 @@ pub(crate) fn record<'a>(value: &'a Value, subject: &str) -> Result<&'a Record, 
         .ok_or_else(|| PayloadError::new(format!("{subject} must be an object")))
 }
 
+/// The member as a list, or `error` when it is missing or is no list.
+pub(crate) fn required_list<'a>(
+    payload: &'a Record,
+    field: &str,
+    error: &str,
+) -> Result<&'a [Value], PayloadError> {
+    let values = payload.get(field).and_then(Value::as_array);
+    values.map(Vec::as_slice).ok_or_else(|| PayloadError::new(error))
+}
+
 pub(crate) trait Fields {
     /// The member, or `None` when it is missing or `read` refuses it.
     fn lenient<T>(&self, field: &str, read: impl FnOnce(&Value) -> Option<T>) -> Option<T>;

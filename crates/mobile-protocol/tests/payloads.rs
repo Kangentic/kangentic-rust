@@ -164,7 +164,21 @@ fn same(left: &Value, right: &Value) -> bool {
     }
 }
 
-/// The recorder's own `sorted`: only an object with a `kind` has its members put in the order of their names.
+/// The recorder's own list: the `kind` of every transcript entry and every activity reason.
+const KINDS_WITH_UNKNOWN_MEMBERS: [&str; 10] = [
+    "user",
+    "assistant",
+    "tool_result",
+    "system",
+    "idle",
+    "permission",
+    "tool",
+    "subagent",
+    "background-shell",
+    "turn-active",
+];
+
+/// The recorder's own `sorted`: only those have their members put in the order of their names.
 fn sorted(value: Value) -> Value {
     match value {
         Value::Array(items) => items.into_iter().map(sorted).collect(),
@@ -173,7 +187,8 @@ fn sorted(value: Value) -> Value {
                 .into_iter()
                 .map(|(key, member)| (key, sorted(member)))
                 .collect();
-            if members.contains_key("kind") {
+            let kind = members.get("kind").and_then(Value::as_str);
+            if kind.is_some_and(|kind| KINDS_WITH_UNKNOWN_MEMBERS.contains(&kind)) {
                 members.sort_keys();
             }
             Value::Object(members)
@@ -241,6 +256,50 @@ fn single_values() {
     for case in cases("payload-singles") {
         case.assert_result(&parse(&case.argument::<String>(0), &case.argument(1)));
     }
+}
+
+/// The recorder's own `checkOrder`: the errors in the order the parser looks for them.
+fn check_order(name: &str, sample: &Map<String, Value>) -> Vec<String> {
+    let error_of = |wrong: &[&String]| {
+        let members = sample.iter().map(|(member, value)| {
+            let value = match (wrong.contains(&member), value) {
+                (false, value) => value.clone(),
+                (true, Value::Object(_)) => json!(5),
+                (true, _) => json!({}),
+            };
+            (member.clone(), value)
+        });
+        parse(name, &members.collect()).err()
+    };
+    let mut errors = Vec::new();
+    let mut wrong: Vec<&String> = sample.keys().collect();
+    while let Some(error) = error_of(&wrong) {
+        let behind = (0..wrong.len()).find(|index| {
+            let mut fewer = wrong.clone();
+            fewer.remove(*index);
+            error_of(&fewer).as_ref() != Some(&error)
+        });
+        errors.push(error);
+        let Some(behind) = behind else { break };
+        wrong.remove(behind);
+    }
+    errors
+}
+
+#[test]
+fn errors_come_in_the_originals_order() {
+    for case in cases("payload-check-order") {
+        case.assert_returns(&check_order(&case.argument::<String>(0), &case.argument(1)));
+    }
+}
+
+#[test]
+fn a_push_registration_does_not_show_its_token_or_key() {
+    let key = "A".repeat(43);
+    let request = json!({ "action": "register", "expoPushToken": "the-token", "pushKeyBase64": key });
+    let shown = format!("{:?}", parse_register_push_request(&request).unwrap());
+    assert!(shown.contains("Register"));
+    assert!(!shown.contains("the-token") && !shown.contains(&key), "{shown}");
 }
 
 #[test]

@@ -5,7 +5,8 @@ use super::primitives::{AEAD_KEY_LENGTH, aead_decrypt, aead_encrypt};
 
 /// A key and the number of messages it has carried. The handshake library keeps its own while the
 /// handshake runs, so one without a key, which passes everything through, does not exist here.
-#[derive(Clone)]
+///
+/// It cannot be cloned: two that go on from the same count would seal two messages under one nonce.
 pub struct CipherState {
     key: [u8; AEAD_KEY_LENGTH],
     nonce: u64,
@@ -59,11 +60,12 @@ mod tests {
 
     #[test]
     fn never_uses_the_reserved_nonce() {
-        let mut state = CipherState {
+        let at_the_last_nonce = || CipherState {
             key: [7; 32],
             nonce: u64::MAX - 1,
         };
-        let sealed = state.clone().encrypt_with_ad(b"", b"last").unwrap();
+        let sealed = at_the_last_nonce().encrypt_with_ad(b"", b"last").unwrap();
+        let mut state = at_the_last_nonce();
         assert_eq!(state.decrypt_with_ad(b"", &sealed).unwrap(), b"last");
         assert_eq!(state.encrypt_with_ad(b"", b""), Err(CryptoError::NonceExhausted));
         assert_eq!(

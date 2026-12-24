@@ -1,9 +1,13 @@
 {
   "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/task-report.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/crypto/noise/cipher-state.ts","packages/protocol/src/crypto/noise/handshake-state.ts","packages/protocol/src/crypto/noise/patterns.ts","packages/protocol/src/crypto/noise/symmetric-state.ts","packages/protocol/src/crypto/primitives.ts","packages/protocol/src/crypto/push-clear.ts","packages/protocol/src/crypto/push-envelope.ts","packages/protocol/src/crypto/sas.ts","packages/protocol/src/crypto/secretstream.ts","packages/protocol/src/crypto/slot.ts","packages/protocol/src/events/event.ts","packages/protocol/src/events/payloads.ts","packages/protocol/src/pairing/confirm.ts","packages/protocol/src/pairing/qr.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/roster/roster.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/framing.ts","packages/protocol/src/wire/json-value.ts","packages/protocol/src/wire/payloads.ts","packages/protocol/src/wire/session-frame.ts"],
   "cases": [
-    {"input":[""],"threw":"\"ciphertext\" expected length >= tagLength=16"},
-    {"input":["000000000000000000000000000000"],"threw":"\"ciphertext\" expected length >= tagLength=16"},
-    {"input":["00000000000000000000000000000000"],"threw":"invalid tag"},
-    {"input":["00000000000000000000000000000000000000000000000000000000000000000000000000000000"],"threw":"invalid tag"}
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","020910171e252c333a41484f565d646b727980878e959ca3","",""],"threw":"\"ciphertext\" expected length >= tagLength=16"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","020910171e252c333a41484f565d646b727980878e959ca3","","000000000000000000000000000000"],"threw":"\"ciphertext\" expected length >= tagLength=16"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","020910171e252c333a41484f565d646b727980878e959ca3","","00000000000000000000000000000000"],"threw":"invalid tag"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","020910171e252c333a41484f565d646b727980878e959ca3","","00000000000000000000000000000000000000000000000000000000000000000000000000000000"],"threw":"invalid tag"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","020910171e252c333a41484f565d646b727980878e959ca3","01","4c3e407190cffac7317e78c448eed7843cdc"],"output":"aabb"},
+    {"input":["030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc","020910171e252c333a41484f565d646b727980878e959ca3","01","4c3e407190cffac7317e78c448eed7843cdc"],"threw":"invalid tag"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","030a11181f262d343b424950575e656c737a81888f969da4","01","4c3e407190cffac7317e78c448eed7843cdc"],"threw":"invalid tag"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","020910171e252c333a41484f565d646b727980878e959ca3","02","4c3e407190cffac7317e78c448eed7843cdc"],"threw":"invalid tag"}
   ]
 }

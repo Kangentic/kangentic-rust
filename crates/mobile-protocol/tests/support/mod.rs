@@ -25,6 +25,11 @@ pub fn bytes(case: &Case, index: usize) -> Vec<u8> {
     unhex(&case.argument::<String>(index))
 }
 
+/// The recorder's `key(start)`: 32 bytes that count up by 7.
+pub fn recorded_key(start: usize) -> [u8; 32] {
+    std::array::from_fn(|index| u8::try_from((start + index * 7) & 0xff).unwrap())
+}
+
 /// Random bytes that count up from 1, as in the recordings.
 pub struct CountingRandom(AtomicU8);
 

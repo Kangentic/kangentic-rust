@@ -88,9 +88,9 @@ impl RosterDevice {
 
     /// Whether the phone's time is up. A date that cannot be read is never up, as in the original.
     ///
-    /// Read are a date with a time and an offset, and a date alone, which starts at midnight UTC. The app
-    /// writes only the first. The original's engine also takes older forms, such as `Jul 1 2026`, and a
-    /// day past the month's end.
+    /// Read are `YYYY-MM-DD` with a time and an offset, and alone, which is midnight UTC. The app writes only
+    /// the first. The original's engine also reads a time with no offset, as local time, the hour 24, older
+    /// forms such as `Jul 1 2026`, and a day past the month's end.
     #[must_use]
     pub fn is_expired(&self, now: Timestamp) -> bool {
         self.expires_at
@@ -100,11 +100,22 @@ impl RosterDevice {
     }
 }
 
+/// `jiff` reads more forms than JavaScript does, so those are turned away first.
 fn read_date(text: &str) -> Option<Timestamp> {
-    text.parse().ok().or_else(|| {
-        let date: Date = text.parse().ok()?;
-        TimeZone::UTC.to_timestamp(date.at(0, 0, 0, 0)).ok()
-    })
+    let (day, time) = text.split_at_checked("YYYY-MM-DD".len())?;
+    let date: Date = day.parse().ok()?;
+    if date.to_string() != day {
+        return None;
+    }
+    if time.is_empty() {
+        return TimeZone::UTC.to_timestamp(date.at(0, 0, 0, 0)).ok();
+    }
+    let has_minutes = time.as_bytes().get("T00".len()) == Some(&b':');
+    let offset_has_minutes = !matches!(time.as_bytes(), [.., b'+' | b'-', _, _]);
+    if !has_minutes || !offset_has_minutes || time.contains(['[', ',']) {
+        return None;
+    }
+    text.parse().ok()
 }
 
 impl RosterDeviceEntry {

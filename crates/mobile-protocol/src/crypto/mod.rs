@@ -15,7 +15,8 @@ pub mod slot;
 use random::RandomError;
 
 /// Why something could not be encrypted, decrypted, signed or agreed. The texts are the original's, the
-/// ones its cryptography library raises included.
+/// ones its cryptography library raises included. Only `MessageTooLong`, `Random` and `Handshake` have
+/// texts of their own, because the original has no such errors.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CryptoError {
     #[error("{label} must be {expected} bytes, got {got}")]
