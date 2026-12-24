@@ -3,7 +3,9 @@
 use std::cell::{Cell, RefCell};
 
 use dioxus::prelude::*;
-use kangentic_ui_stores_board::screen::{Life, SESSIONS, show_store, use_effect_on, use_shown};
+use kangentic_ui_stores_board::screen::{
+    Life, SESSIONS, show_store, use_effect_after_children, use_effect_on, use_shown,
+};
 use kangentic_ui_stores_board::{SessionState, Store, Subscription};
 
 thread_local! {
@@ -96,6 +98,45 @@ fn an_effect_runs_again_only_for_another_value() {
     assert_eq!(show("a"), [""; 0]);
     assert_eq!(show("b"), ["end a", "start b"]);
     assert_eq!(show(""), ["end b"]);
+}
+
+fn heard_until_dropped(name: &str, part: &str) -> Subscription {
+    hear(format!("start {part} {name}"));
+    let end = format!("end {part} {name}");
+    Subscription::new(move || hear(end))
+}
+
+#[component]
+fn Outer() -> Element {
+    let name = NAME.with_borrow(Clone::clone);
+    use_effect_after_children(name.clone(), |name| heard_until_dropped(name, "last"));
+    use_effect_on(name.clone(), |name| heard_until_dropped(name, "first"));
+    use_effect_on(name.clone(), |name| heard_until_dropped(name, "second"));
+    rsx! { Inner { name } }
+}
+
+#[test]
+fn effects_end_before_any_starts_and_can_wait_for_the_children() {
+    let mut dom = VirtualDom::new(Outer);
+    NAME.set("a".to_owned());
+    dom.rebuild_in_place();
+    settle(&mut dom);
+    assert_eq!(
+        heard(),
+        ["start first a", "start second a", "start a", "start last a"]
+    );
+    NAME.set("b".to_owned());
+    dom.mark_dirty(ScopeId::APP);
+    settle(&mut dom);
+    let ends = ["end last a", "end first a", "end second a"];
+    let starts = [
+        "start first b",
+        "start second b",
+        "end a",
+        "start b",
+        "start last b",
+    ];
+    assert_eq!(heard(), [&ends[..], &starts[..]].concat());
 }
 
 #[test]

@@ -1524,6 +1524,9 @@ dependencies = [
  "keyboard-types 0.7.0",
  "lazy-js-bundle",
  "rustversion",
+ "serde",
+ "serde_json",
+ "serde_repr",
  "tracing",
 ]
 
@@ -1958,6 +1961,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1a05365e3b1c6d1650318537c7460c6923f1abdd272ad6842baa2b509957a06"
 dependencies = [
  "num-traits",
+ "serde",
 ]
 
 [[package]]
@@ -4376,6 +4380,7 @@ name = "kangentic-ui-stores-board"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-html",
  "dioxus-ssr",
  "futures-util",
  "indexmap",
@@ -4394,6 +4399,8 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.24",
  "tracing",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -4434,6 +4441,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b750dcadc39a09dbadd74e118f6dd6598df77fa01df0cfcdc52c28dece74528a"
 dependencies = [
  "bitflags 2.13.2",
+ "serde",
 ]
 
 [[package]]

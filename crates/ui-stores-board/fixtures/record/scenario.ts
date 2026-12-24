@@ -29,7 +29,7 @@ import * as panelModule from '../../../../src/renderer/stores/session-store/task
 import type { Session } from '../../../../src/shared/types';
 import { BASES, isRow, shrink, grow } from './rows';
 
-type Data = Record<string, unknown>;
+export type Data = Record<string, unknown>;
 
 export interface Scenario {
   about: string;
@@ -61,16 +61,16 @@ export type Step =
 export type Actions = Record<string, (...args: never[]) => unknown>;
 
 const isData = (value: unknown): boolean => typeof value !== 'function';
-const dataOf = (state: object): Data => Object.fromEntries(Object.entries(state).filter(([, value]) => isData(value)));
+export const dataOf = (state: object): Data => Object.fromEntries(Object.entries(state).filter(([, value]) => isData(value)));
 
-const emptyBoard = dataOf(useBoardStore.getInitialState());
-const emptySessions = dataOf(useSessionStore.getInitialState());
+export const emptyBoard = dataOf(useBoardStore.getInitialState());
+export const emptySessions = dataOf(useSessionStore.getInitialState());
 /** What both states hold before anything happened. */
 export const startState = (): unknown => ({ board: emptyBoard, sessions: emptySessions });
-const realSessionActions = { ...useSessionStore.getInitialState() };
+export const realSessionActions = { ...useSessionStore.getInitialState() };
 
 /** The state's own form of a value: lists of rows as they are, `$map` and `$set` as a Map and a Set. */
-function revive(value: unknown): unknown {
+export function revive(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(revive);
   if (typeof value !== 'object' || value === null) return value;
   if ('$map' in value) return new Map(Object.entries((value as { $map: Data }).$map).map(([key, member]) => [key, revive(member)]));
@@ -79,7 +79,7 @@ function revive(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, revive(member)]));
 }
 
-function shown(value: unknown, before: unknown): unknown {
+export function shown(value: unknown, before: unknown): unknown {
   if (Array.isArray(value)) {
     const known = Array.isArray(before) ? before : [];
     return value.map((item) => (isRow(item) && known.includes(item) ? `=${(item as { id: string }).id}` : shown(item, undefined)));
@@ -94,13 +94,13 @@ function shown(value: unknown, before: unknown): unknown {
 }
 
 /** A message to the main process is read by its keys, so their order says nothing. */
-function sorted(value: unknown): unknown {
+export function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted);
   if (typeof value !== 'object' || value === null || Object.getPrototypeOf(value) !== Object.prototype) return value;
   return Object.fromEntries(Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1)).map(([key, member]) => [key, sorted(member)]));
 }
 
-function changes(before: Data, now: Data): Data {
+export function changes(before: Data, now: Data): Data {
   const changed: Data = {};
   for (const [key, value] of Object.entries(now)) {
     if (Object.is(before[key], value)) continue;

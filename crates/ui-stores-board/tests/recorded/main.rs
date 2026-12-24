@@ -8,6 +8,7 @@
 mod board;
 mod fake_window;
 mod play;
+mod pop_out;
 mod rows;
 mod sessions;
 

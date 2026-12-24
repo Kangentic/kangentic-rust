@@ -86,13 +86,13 @@ macro_rules! fill {
     };
 }
 
-fn members(value: &Value) -> Map<String, Value> {
+pub fn members(value: &Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-fn start_sessions(start: &Value) -> SessionState {
-    let mut state = SessionState::default();
-    fill!(state, members(start);
+/// Puts the fields that a scenario names in the session state.
+pub fn fill_sessions(state: &mut SessionState, fields: &Value) {
+    fill!(state, members(fields);
         sessions "sessions",
         active_session_id "activeSessionId",
         session_activity "sessionActivity",
@@ -108,15 +108,20 @@ fn start_sessions(start: &Value) -> SessionState {
         shell_open_entities "shellOpenEntities",
         shell_view_mode "shellViewMode",
         artifacts_link "artifactsLink",
+        command_bar_visible "commandBarVisible",
+        pending_open_command_terminal "_pendingOpenCommandTerminal",
+        mounted_shell_panes "mountedShellPanes",
+        hydrated_detail_view_tasks "hydratedDetailViewTasks",
     );
-    let sessions = state.sessions.to_vec();
-    set_sessions(&mut state, sessions);
-    state
+    if fields.get("sessions").is_some() {
+        let sessions = state.sessions.to_vec();
+        set_sessions(state, sessions);
+    }
 }
 
-fn start_board(start: &Value) -> BoardState {
-    let mut state = BoardState::default();
-    fill!(state, members(start);
+/// Puts the fields that a scenario names in the board.
+pub fn fill_board(state: &mut BoardState, fields: &Value) {
+    fill!(state, members(fields);
         tasks "tasks",
         swimlanes "swimlanes",
         archived_tasks "archivedTasks",
@@ -124,6 +129,12 @@ fn start_board(start: &Value) -> BoardState {
         older_label_counts "olderLabelCounts",
         hydrated "hydrated",
     );
+}
+
+/// The state a scenario starts with.
+pub fn started<S: Default>(fill: impl FnOnce(&mut S, &Value), start: &Value) -> S {
+    let mut state = S::default();
+    fill(&mut state, start);
     state
 }
 
@@ -142,7 +153,7 @@ fn rows_since<T: Serialize>(now: &Rows<T>, before: &Rows<T>) -> Value {
         .collect()
 }
 
-fn session_changes(now: &SessionState, before: &SessionState) -> Map<String, Value> {
+pub fn session_changes(now: &SessionState, before: &SessionState) -> Map<String, Value> {
     let mut written = json!(now);
     now.changes_since(before)
         .into_iter()
@@ -216,7 +227,7 @@ pub fn play_all(cases: &[Case], act: impl Fn(&Stage, &str, &Arguments) -> Gave) 
 
 fn play(case: &Case, act: impl Fn(&Stage, &str, &Arguments) -> Gave) {
     let scenario: Value = case.argument(0);
-    let session_store = Store::new(start_sessions(&scenario["sessions"]));
+    let session_store = Store::new(started(fill_sessions, &scenario["sessions"]));
     let window = Rc::new(FakeWindow::new(session_store.clone(), &scenario));
     let first_project = json!({ "id": "project-1", "path": "/repo" });
     window
@@ -224,7 +235,7 @@ fn play(case: &Case, act: impl Fn(&Stage, &str, &Arguments) -> Gave) {
         .replace(project(scenario.get("project").unwrap_or(&first_project)));
     let stage = Stage {
         board: Board::new(
-            Store::new(start_board(&scenario["board"])),
+            Store::new(started(fill_board, &scenario["board"])),
             session_store.clone(),
             window.clone(),
         ),

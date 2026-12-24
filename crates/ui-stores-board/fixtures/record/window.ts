@@ -8,15 +8,22 @@
 import { i18n } from '@lingui/core';
 import { compileMessage } from '@lingui/message-utils/compileMessage';
 
-export const main: { call: (name: string, args: unknown[]) => unknown } = { call: () => undefined };
+export const main: {
+  call: (name: string, args: unknown[]) => unknown;
+  /** What the preload gives back at once, by its method. */
+  facts: Record<string, unknown>;
+} = { call: () => undefined, facts: {} };
 
 const group = (groupName: string) => new Proxy({}, {
-  get: (_target, method) => (...args: unknown[]) => main.call(`${groupName}.${String(method)}`, args),
+  get: (_target, method) => {
+    const name = `${groupName}.${String(method)}`;
+    return name in main.facts ? main.facts[name] : (...args: unknown[]) => main.call(name, args);
+  },
 });
 const groups = new Map<string, unknown>();
 const electronAPI = new Proxy({}, {
   get: (_target, name) => {
-    if (name === 'platform') return 'win32';
+    if (name === 'platform') return (globalThis as { recordPlatform?: string }).recordPlatform ?? 'win32';
     const key = String(name);
     if (!groups.has(key)) groups.set(key, group(key));
     return groups.get(key);

@@ -5,7 +5,9 @@
 use std::sync::LazyLock;
 
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerPoint;
-use kangentic_shared_types::{ArtifactBoardSize, Number, ViewerRect, ViewerVersionRef};
+use kangentic_shared_types::{
+    ArtifactBoardSize, GitFileContentResult, Number, ViewerRect, ViewerVersionRef,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::Shared;
@@ -76,4 +78,49 @@ impl ArtifactNotesDraft {
     pub fn is_empty(&self) -> bool {
         self.notes.is_empty() && self.pending.is_none()
     }
+}
+
+/// One side of an image that changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+pub enum DiffImageSide {
+    Image {
+        size: Number,
+        data_url: String,
+        width: Number,
+        height: Number,
+    },
+    TooLarge {
+        size: Number,
+    },
+    LfsPointer {
+        size: Number,
+    },
+    Undecodable {
+        size: Number,
+    },
+    Unreadable,
+}
+
+/// What each side was when it was read, so that the next read can leave out one that is still the same.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiffImageFingerprints {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffImageContent {
+    pub original: Option<DiffImageSide>,
+    pub modified: Option<DiffImageSide>,
+    pub fingerprints: DiffImageFingerprints,
+}
+
+/// Both sides of a file that changed. An SVG has both a text and an image.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffContent {
+    pub text: GitFileContentResult,
+    pub image: Option<DiffImageContent>,
 }

@@ -168,7 +168,7 @@ impl FakeWindow {
 }
 
 /// A message to the main process is read by its keys, so their order says nothing.
-fn sorted(value: Value) -> Value {
+pub fn sorted(value: Value) -> Value {
     match value {
         Value::Array(items) => items.into_iter().map(sorted).collect(),
         Value::Object(members) => {

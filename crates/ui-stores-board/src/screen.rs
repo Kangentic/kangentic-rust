@@ -9,7 +9,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::{Runtime, RuntimeGuard, queue_effect};
+use dioxus::core::{Runtime, RuntimeGuard, current_scope_id, has_context, queue_effect};
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::{Failure, Request};
@@ -23,13 +23,32 @@ pub static BOARD: GlobalSignal<Rc<BoardState>> = Signal::global(Rc::default);
 /// The sessions, as the screens draw them.
 pub static SESSIONS: GlobalSignal<Rc<SessionState>> = Signal::global(Rc::default);
 
+/// Where the screens run. A key, a timer or a message comes from outside, and whatever reads a signal or calls a
+/// [`Callback`] then has to go in first.
+#[derive(Clone)]
+pub struct Screens(Rc<Runtime>);
+
+impl Screens {
+    /// Those of the component, or of the effect, that calls it.
+    #[must_use]
+    pub fn here() -> Self {
+        Self(Runtime::current())
+    }
+
+    /// Is inside until what comes back is dropped.
+    #[must_use = "dropping it goes out again"]
+    pub fn enter(&self) -> RuntimeGuard {
+        RuntimeGuard::new(Rc::clone(&self.0))
+    }
+}
+
 /// Puts a store's state in `shown` now and after every change, until what comes back is dropped.
 ///
 /// Call it where the screens run. A change can come from a timer or a message, where no screen runs, so it
 /// brings the screens' runtime along.
 #[must_use = "dropping it stops the screens from hearing of a change"]
 pub fn show_store<S: State>(store: &Store<S>, shown: &'static GlobalSignal<Rc<S>>) -> Subscription {
-    let runtime = Runtime::current();
+    let screens = Screens::here();
     let signal = shown.signal();
     let show = move |state| {
         let mut signal = signal;
@@ -38,7 +57,7 @@ pub fn show_store<S: State>(store: &Store<S>, shown: &'static GlobalSignal<Rc<S>
     show(store.get());
     let source = store.clone();
     store.subscribe(move |_, _| {
-        let _screens = RuntimeGuard::new(Rc::clone(&runtime));
+        let _screens = screens.enter();
         // A listener before this one may have changed the store again.
         show(source.get());
     })
@@ -62,24 +81,68 @@ pub fn use_picked<Of: Clone + PartialEq + 'static, Part: Clone + PartialEq + 'st
 }
 
 /// Runs `effect` once the component is drawn, and again whenever `of` is another value. What it gives back is
-/// dropped before the next run and when the component goes away.
+/// dropped before the next run and when the component goes away. When more than one effect of a component runs
+/// again, all of them end before the first one starts.
 ///
 /// It is React's `useEffect` with a list of dependencies. What it reads does not make it run again, which
 /// `use_effect` of dioxus does.
+///
+/// The effects of a component run before those of the components inside it, and in React after them. Where that
+/// matters, take [`use_effect_after_children`].
 pub fn use_effect_on<Of: Clone + PartialEq + 'static, Ends: 'static>(
     of: Of,
     effect: impl FnOnce(&Of) -> Ends + 'static,
 ) {
+    use_effect_in_turn(of, effect, |run| run());
+}
+
+/// [`use_effect_on`], after the effects of everything inside the component that is drawn with it.
+pub fn use_effect_after_children<Of: Clone + PartialEq + 'static, Ends: 'static>(
+    of: Of,
+    effect: impl FnOnce(&Of) -> Ends + 'static,
+) {
+    // A task gets its turn when no effect is left.
+    use_effect_in_turn(of, effect, |run| {
+        spawn(async move { run() });
+    });
+}
+
+/// Ends the effects of one component that are about to run again.
+#[derive(Clone, Default)]
+struct Ending(Rc<RefCell<Vec<Subscription>>>);
+
+impl Ending {
+    fn end_all(&self) {
+        // In the order they were added, with nothing borrowed.
+        let ending = self.0.take();
+        drop(ending);
+    }
+}
+
+fn use_effect_in_turn<Of: Clone + PartialEq + 'static, Ends: 'static>(
+    of: Of,
+    effect: impl FnOnce(&Of) -> Ends + 'static,
+    start: impl FnOnce(Box<dyn FnOnce()>) + 'static,
+) {
     let last = use_hook(|| Rc::new(RefCell::new(None::<Of>)));
     let ends = use_hook(|| Rc::new(Cell::new(None::<Ends>)));
+    let ending = use_hook(|| has_context().unwrap_or_else(|| provide_context(Ending::default())));
     if last.borrow().as_ref() == Some(&of) {
         return;
     }
     last.replace(Some(of.clone()));
-    queue_effect(move || {
-        drop(ends.take());
+    let scope = current_scope_id();
+    let old = Rc::clone(&ends);
+    ending
+        .0
+        .borrow_mut()
+        .push(Subscription::new(move || drop(old.take())));
+    let run = move || {
+        ending.end_all();
         ends.set(Some(effect(&of)));
-    });
+    };
+    // An effect runs in no component of its own, and needs one to start a task.
+    queue_effect(move || Runtime::current().in_scope(scope, || start(Box::new(run))));
 }
 
 /// Whether the effect or the window that started some work is still there, and what ends with it: an
