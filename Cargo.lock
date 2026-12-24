@@ -2387,6 +2387,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-app-config"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "junction",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-run-guard",
+ "kangentic-shared-content",
+ "kangentic-shared-types",
+ "parking_lot",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-artifact-viewer"
 version = "0.74.0"
 dependencies = [

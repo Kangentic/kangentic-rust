@@ -3,8 +3,85 @@
 //! `SQLite` lets one connection write at a time. A plain `BEGIN` takes the lock at the first write,
 //! and one that has read by then cannot wait for it. `SQLite` fails it at once with `SQLITE_BUSY`.
 //! `BEGIN IMMEDIATE` takes the lock first, where the busy timeout applies, so the transaction waits.
+//!
+//! Three things can be told of a transaction. Each is set once for the whole process, as in the original,
+//! because the repositories open their transactions themselves.
+
+use std::sync::{Arc, PoisonError, RwLock};
+use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
+
+/// What runs after a commit: [`set_after_commit_hook`].
+pub type AfterCommitHook = Arc<dyn Fn(&Connection) + Send + Sync>;
+
+/// Who is told how long a transaction held the write lock: [`set_write_hold_observer`].
+pub type WriteHoldObserver = Arc<dyn Fn(&Connection, Duration) + Send + Sync>;
+
+/// Who is told the time of each part of a transaction: [`set_transaction_timer`].
+pub type TransactionTimer = Arc<dyn Fn(TransactionSpan, Duration) + Send + Sync>;
+
+/// A timed part of a transaction. The two mean different things: a long hold makes another process wait, and a
+/// long wait means that this one did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransactionSpan {
+    /// How long `BEGIN` waited for another connection. A wait below a millisecond is not told.
+    LockWait,
+    /// How long this connection held the lock, from the start of the body to the end of the commit.
+    Transaction,
+}
+
+impl TransactionSpan {
+    /// The name the original records it under.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::LockWait => "db:lock-wait",
+            Self::Transaction => "db:transaction",
+        }
+    }
+}
+
+const SHORTEST_WAIT_TOLD: Duration = Duration::from_millis(1);
+
+struct Watchers {
+    after_commit: Option<AfterCommitHook>,
+    write_hold: Option<WriteHoldObserver>,
+    timer: Option<TransactionTimer>,
+}
+
+static WATCHERS: RwLock<Watchers> = RwLock::new(Watchers {
+    after_commit: None,
+    write_hold: None,
+    timer: None,
+});
+
+fn set_watcher(set: impl FnOnce(&mut Watchers)) {
+    set(&mut WATCHERS.write().unwrap_or_else(PoisonError::into_inner));
+}
+
+/// A copy, so that no lock is held while a watcher runs. It may write to the database itself.
+fn watcher<T: Clone>(read: impl FnOnce(&Watchers) -> &Option<T>) -> Option<T> {
+    read(&WATCHERS.read().unwrap_or_else(PoisonError::into_inner)).clone()
+}
+
+/// Set what runs after each outermost transaction committed and gave the write lock back, or None for nothing.
+/// The search worker paces its checkpoints with it.
+pub fn set_after_commit_hook(hook: Option<AfterCommitHook>) {
+    set_watcher(|watchers| watchers.after_commit = hook);
+}
+
+/// Set who is told, after each outermost transaction committed, how long it held the write lock. The search
+/// worker keeps its background writes to a share of the lock with it.
+pub fn set_write_hold_observer(observer: Option<WriteHoldObserver>) {
+    set_watcher(|watchers| watchers.write_hold = observer);
+}
+
+/// Set who is told the time of every transaction's parts, inner and failed ones included, while something
+/// measures what holds a thread up (`isTimingSyncWork` and `recordSyncSpan` of the original).
+pub fn set_transaction_timer(timer: Option<TransactionTimer>) {
+    set_watcher(|watchers| watchers.timer = timer);
+}
 
 /// Run `body` in a transaction that holds the write lock from its start. Inside another transaction
 /// it is a savepoint, so only its own writes are undone when it fails.
@@ -17,6 +94,40 @@ pub fn write_transaction<T, E>(
     connection: &Connection,
     body: impl FnOnce(&Connection) -> Result<T, E>,
 ) -> Result<T, E>
+where
+    E: From<rusqlite::Error>,
+{
+    let asked_at = Instant::now();
+    let mut locked_at = None;
+    let result = run(connection, |connection| {
+        locked_at = Some(Instant::now());
+        body(connection)
+    });
+    let ended_at = Instant::now();
+    // The lock was never taken when the body did not run.
+    let locked_at = locked_at.unwrap_or(ended_at);
+    let held = ended_at.duration_since(locked_at);
+
+    if let Some(timer) = watcher(|watchers| &watchers.timer) {
+        let waited = locked_at.duration_since(asked_at);
+        if waited >= SHORTEST_WAIT_TOLD {
+            timer(TransactionSpan::LockWait, waited);
+        }
+        timer(TransactionSpan::Transaction, held);
+    }
+    // An inner transaction is a part of the outer one, which is told once.
+    if result.is_ok() && connection.is_autocommit() {
+        if let Some(observer) = watcher(|watchers| &watchers.write_hold) {
+            observer(connection, held);
+        }
+        if let Some(hook) = watcher(|watchers| &watchers.after_commit) {
+            hook(connection);
+        }
+    }
+    result
+}
+
+fn run<T, E>(connection: &Connection, body: impl FnOnce(&Connection) -> Result<T, E>) -> Result<T, E>
 where
     E: From<rusqlite::Error>,
 {

@@ -1,0 +1,60 @@
+[package]
+name = "kangentic-app-config"
+description = "Settings files, kangentic.json, the open databases, and the power holds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/config/data-dir-failure.ts",
+  "src/main/config/paths.ts",
+  "src/main/config/write-failure-notice.ts",
+  "src/main/db/attachment-filename.ts",
+  "src/main/db/database.ts",
+  "src/main/db/db-report.ts",
+  "src/main/db/global-db-dialog.ts",
+  "src/main/db/recorded-pty-grid.ts",
+  "src/main/db/soft-db.ts",
+  "src/main/db/sqlite-error.ts",
+  "src/main/db/statement-cache.ts",
+  "src/main/db/string-list.ts",
+  "src/main/db/table-exists.ts",
+  "src/main/db/transaction.ts",
+  "src/main/db/write-lock-probe.ts",
+]
+open = [
+  { name = "reportHandledError", from = "src/main/analytics/error-reporting.ts" },
+  { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+  { name = "isTimingSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "recordSyncSpan", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-run-guard.workspace = true
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-types = { path = "../shared-types" }
+parking_lot = { version = "0.12", features = ["arc_lock"] }
+rusqlite.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+rusqlite = { workspace = true, features = ["hooks"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+junction = "1"

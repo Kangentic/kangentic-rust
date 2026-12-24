@@ -5,6 +5,7 @@
 //!   those of 0.74.0 is refused and left as it is.
 //! - [`write_transaction`] is how every change is written. The app and the port can write one file at
 //!   the same time, because both take the write lock first and wait for it.
+//!   [`set_after_commit_hook`], [`set_write_hold_observer`] and [`set_transaction_timer`] are told of it.
 //! - [`DatabaseError`], [`sqlite_code`] and [`is_busy`] give an error the text and the name the app
 //!   gives it.
 
@@ -22,5 +23,8 @@ pub use connection::{
 pub use error::{DatabaseError, Differences, is_busy, sqlite_code, sqlite_message};
 pub use schema::DatabaseKind;
 pub use stamps::{Stamps, SystemStamps};
-pub use transaction::write_transaction;
+pub use transaction::{
+    AfterCommitHook, TransactionSpan, TransactionTimer, WriteHoldObserver, set_after_commit_hook,
+    set_transaction_timer, set_write_hold_observer, write_transaction,
+};
 pub use upkeep::{DEFAULT_SWIMLANES, DefaultSwimlane, LINEAGE_DELTA_SET_SQL};

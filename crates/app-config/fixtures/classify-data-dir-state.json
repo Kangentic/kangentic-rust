@@ -1,0 +1,31 @@
+{
+  "sources": ["src/main/analytics/crash-notice.ts","src/main/analytics/error-reporting.ts","src/main/analytics/focus-clock.ts","src/main/analytics/native-crash-event.ts","src/main/analytics/redact-event-paths.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/config/data-dir-failure.ts","src/main/config/paths.ts","src/main/config/write-failure-notice.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/main/quit-cause.ts","src/main/shared/git-file-pointer.ts","src/main/shared/project-roots.ts","src/main/shutdown-deadline.ts","src/main/shutdown-state.ts","src/main/utility-process/stderr-tail.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":["Z:\\kangentic\\data",[],[],"win32"],"output":"drive_missing"},
+    {"input":["Z:\\kangentic\\data",["Z:\\"],[],"win32"],"output":"other"},
+    {"input":["C:\\Users\\dev\\data",["C:\\","C:\\Users","C:\\Users\\dev","C:\\Users\\dev\\data"],[],"win32"],"output":"other"},
+    {"input":["C:\\Users\\dev\\data",["C:\\","C:\\Users"],["C:\\Users\\dev"],"win32"],"output":"dangling_link"},
+    {"input":["C:\\Users\\dev\\data",["C:\\","C:\\Users"],["C:\\Users\\dev\\data"],"win32"],"output":"other"},
+    {"input":["C:/Users/dev",["C:\\","C:\\Users"],["C:\\Users\\dev"],"win32"],"output":"dangling_link"},
+    {"input":["C:\\Users\\.\\gone\\..\\dev\\\\",["C:\\","C:\\Users"],["C:\\Users\\dev"],"win32"],"output":"dangling_link"},
+    {"input":["C:\\..\\dev",["C:\\"],["C:\\dev"],"win32"],"output":"dangling_link"},
+    {"input":["C:\\data<x",["C:\\"],[],"win32"],"output":"invalid_path"},
+    {"input":["C:\\data>x",["C:\\"],[],"win32"],"output":"invalid_path"},
+    {"input":["C:\\data:x",["C:\\"],[],"win32"],"output":"invalid_path"},
+    {"input":["C:\\data\"x",["C:\\"],[],"win32"],"output":"invalid_path"},
+    {"input":["C:\\data|x",["C:\\"],[],"win32"],"output":"invalid_path"},
+    {"input":["C:\\data?x",["C:\\"],[],"win32"],"output":"invalid_path"},
+    {"input":["C:\\data*x",["C:\\"],[],"win32"],"output":"invalid_path"},
+    {"input":["Z:\\bad|name",[],[],"win32"],"output":"invalid_path"},
+    {"input":["\\\\server\\share\\data",[],[],"win32"],"output":"drive_missing"},
+    {"input":["\\\\server\\share\\data",["\\\\server\\share\\"],["\\\\server\\share\\data"],"win32"],"output":"dangling_link"},
+    {"input":["\\\\server\\share\\data\\more",["\\\\server\\share\\","\\\\server\\share\\data"],["\\\\server\\share\\data\\more"],"win32"],"output":"dangling_link"},
+    {"input":["/data/kangentic",[],[],"linux"],"output":"drive_missing"},
+    {"input":["/data/kangentic",["/"],["/data"],"linux"],"output":"dangling_link"},
+    {"input":["/data/kangentic",["/","/data"],[],"linux"],"output":"other"},
+    {"input":["/data/../other/./kangentic/",["/","/other"],["/other/kangentic"],"linux"],"output":"dangling_link"},
+    {"input":["/data/what?",["/","/data"],["/data/what?"],"linux"],"output":"dangling_link"},
+    {"input":["/data/a\\b",["/","/data"],["/data/a\\b"],"linux"],"output":"dangling_link"},
+    {"input":["/",["/"],[],"linux"],"output":"other"}
+  ]
+}
