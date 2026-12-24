@@ -1,0 +1,7 @@
+{
+  "sources": ["src/renderer/utils/terminal-query-replies.ts","src/shared/terminal/xterm-unicode11.ts"],
+  "cases": [
+    {"input":[[255,128,0]],"output":"rgb:ffff/8080/0000"},
+    {"input":[[0,7,16]],"output":"rgb:0000/0707/1010"}
+  ]
+}

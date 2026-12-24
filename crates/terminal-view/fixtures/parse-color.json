@@ -1,0 +1,28 @@
+{
+  "sources": ["src/renderer/utils/terminal-query-replies.ts","src/shared/terminal/xterm-unicode11.ts"],
+  "cases": [
+    {"input":["rgb:ff/80/00"],"output":[255,128,0]},
+    {"input":["rgb:f/8/0"],"output":[255,136,0]},
+    {"input":["rgb:fff/801/000"],"output":[255,128,0]},
+    {"input":["rgb:ffff/8001/0000"],"output":[255,128,0]},
+    {"input":["RGB:FF/80/00"],"output":[255,128,0]},
+    {"input":["rgb:ff/8/00"],"output":null},
+    {"input":["rgb:ff/80"],"output":null},
+    {"input":["rgb:ff/80/00/11"],"output":null},
+    {"input":["rgb:gg/80/00"],"output":null},
+    {"input":["#f80"],"output":[240,128,0]},
+    {"input":["#ff8000"],"output":[255,128,0]},
+    {"input":["#fff800000"],"output":[255,128,0]},
+    {"input":["#ffff80000000"],"output":[255,128,0]},
+    {"input":["#FF8000"],"output":[255,128,0]},
+    {"input":["#ff80"],"output":null},
+    {"input":["#"],"output":null},
+    {"input":[""],"output":null},
+    {"input":["red"],"output":null},
+    {"input":["rgba:ff/80/00/ff"],"output":null},
+    {"input":[" #ff8000"],"output":null},
+    {"input":["#7f7f7f"],"output":[127,127,127]},
+    {"input":["rgb:7/7/7"],"output":[119,119,119]},
+    {"input":["rgb:7ff/7ff/7ff"],"output":[127,127,127]}
+  ]
+}

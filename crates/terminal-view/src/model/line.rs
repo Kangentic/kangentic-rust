@@ -1,0 +1,415 @@
+//! One line of cells.
+//!
+//! Follows `common/buffer/BufferLine.ts` of xterm.js.
+//! Copyright (c) 2018 The xterm.js authors. MIT License.
+
+/// Bits of a cell's `content`: the width (2), the joined mark (1) and the code point (21).
+pub mod content {
+    pub const CODEPOINT_MASK: u32 = 0x1F_FFFF;
+    pub const IS_COMBINED: u32 = 0x20_0000;
+    pub const HAS_CONTENT_MASK: u32 = 0x3F_FFFF;
+    pub const WIDTH_MASK: u32 = 0xC0_0000;
+    pub const WIDTH_SHIFT: u32 = 22;
+}
+
+/// Bits shared by a cell's `fg` and `bg`: how the low 24 bits name a color.
+pub mod color {
+    pub const RGB_MASK: u32 = 0xFF_FFFF;
+    pub const MODE_MASK: u32 = 0x300_0000;
+    pub const PALETTE_16: u32 = 0x100_0000;
+    pub const PALETTE_256: u32 = 0x200_0000;
+    pub const RGB: u32 = 0x300_0000;
+}
+
+/// Style bits of a cell's `fg`.
+pub mod fg_flag {
+    pub const INVERSE: u32 = 0x400_0000;
+    pub const BOLD: u32 = 0x800_0000;
+    pub const UNDERLINE: u32 = 0x1000_0000;
+    pub const BLINK: u32 = 0x2000_0000;
+    pub const INVISIBLE: u32 = 0x4000_0000;
+    pub const STRIKETHROUGH: u32 = 0x8000_0000;
+}
+
+/// Style bits of a cell's `bg`.
+pub mod bg_flag {
+    pub const ITALIC: u32 = 0x400_0000;
+    pub const DIM: u32 = 0x800_0000;
+    pub const HAS_EXTENDED: u32 = 0x1000_0000;
+    pub const PROTECTED: u32 = 0x2000_0000;
+    pub const OVERLINE: u32 = 0x4000_0000;
+}
+
+/// What few cells carry: the underline's style and color in xterm's packing, and a link's number.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Extended {
+    pub underline: u32,
+    pub link: u32,
+}
+
+/// The color and style new cells take.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Attributes {
+    pub fg: u32,
+    pub bg: u32,
+    pub extended: Extended,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Cell {
+    pub content: u32,
+    pub fg: u32,
+    pub bg: u32,
+}
+
+/// Values for the few columns that need one, in column order. An entry can outlive its cell, so it is
+/// read only when the cell's own bits say it has one.
+#[derive(Clone, Debug)]
+struct Sparse<T>(Vec<(usize, T)>);
+
+impl<T> Sparse<T> {
+    const fn new() -> Self {
+        Self(Vec::new())
+    }
+
+    fn get(&self, column: usize) -> Option<&T> {
+        let index = self.0.binary_search_by_key(&column, |entry| entry.0).ok()?;
+        self.0.get(index).map(|entry| &entry.1)
+    }
+
+    fn set(&mut self, column: usize, value: T) {
+        match self.0.binary_search_by_key(&column, |entry| entry.0) {
+            Ok(index) => self.0[index].1 = value,
+            Err(index) => self.0.insert(index, (column, value)),
+        }
+    }
+
+    fn cut(&mut self, columns: usize) {
+        self.0.retain(|entry| entry.0 < columns);
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Line {
+    cells: Vec<Cell>,
+    combined: Sparse<String>,
+    extended: Sparse<Extended>,
+    /// The line continues the one above it.
+    pub is_wrapped: bool,
+}
+
+impl Line {
+    #[must_use]
+    pub fn new(columns: usize, attributes: &Attributes, is_wrapped: bool) -> Self {
+        let mut line = Self {
+            cells: vec![Cell::default(); columns],
+            combined: Sparse::new(),
+            extended: Sparse::new(),
+            is_wrapped,
+        };
+        line.fill(attributes, false);
+        line
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.cells.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.cells.is_empty()
+    }
+
+    #[must_use]
+    pub fn cells(&self) -> &[Cell] {
+        &self.cells
+    }
+
+    fn content(&self, column: usize) -> u32 {
+        self.cells.get(column).map_or(0, |cell| cell.content)
+    }
+
+    #[must_use]
+    pub fn width(&self, column: usize) -> u32 {
+        self.content(column) >> content::WIDTH_SHIFT
+    }
+
+    #[must_use]
+    pub fn has_content(&self, column: usize) -> bool {
+        self.content(column) & content::HAS_CONTENT_MASK != 0
+    }
+
+    fn is_protected(&self, column: usize) -> bool {
+        self.cells
+            .get(column)
+            .is_some_and(|cell| cell.bg & bg_flag::PROTECTED != 0)
+    }
+
+    #[must_use]
+    pub fn extended(&self, column: usize) -> Extended {
+        match self.cells.get(column) {
+            Some(cell) if cell.bg & bg_flag::HAS_EXTENDED != 0 => {
+                self.extended.get(column).copied().unwrap_or_default()
+            }
+            _ => Extended::default(),
+        }
+    }
+
+    /// Adds the cell's text to `text`. An empty cell adds nothing.
+    pub fn push_text(&self, column: usize, text: &mut String) {
+        let content = self.content(column);
+        if content & content::IS_COMBINED != 0 {
+            text.push_str(self.combined.get(column).map_or("", String::as_str));
+        } else if content & content::CODEPOINT_MASK != 0 {
+            text.push(
+                char::from_u32(content & content::CODEPOINT_MASK).unwrap_or(char::REPLACEMENT_CHARACTER),
+            );
+        }
+    }
+
+    /// Writes one cell. A column past the end is ignored, as a write past a typed array is.
+    pub fn set(&mut self, column: usize, code: u32, width: u32, attributes: &Attributes) {
+        let Some(cell) = self.cells.get_mut(column) else {
+            return;
+        };
+        *cell = Cell {
+            content: code | (width << content::WIDTH_SHIFT),
+            fg: attributes.fg,
+            bg: attributes.bg,
+        };
+        if attributes.bg & bg_flag::HAS_EXTENDED != 0 {
+            self.extended.set(column, attributes.extended);
+        }
+    }
+
+    pub fn set_blank(&mut self, column: usize, attributes: &Attributes) {
+        self.set(column, 0, 1, attributes);
+    }
+
+    /// Joins a combining character to the one already in the cell.
+    pub fn add_codepoint(&mut self, column: usize, code: char, width: u32) {
+        let Some(cell) = self.cells.get_mut(column) else {
+            return;
+        };
+        if cell.content & content::IS_COMBINED != 0 {
+            let mut text = self.combined.get(column).cloned().unwrap_or_default();
+            text.push(code);
+            self.combined.set(column, text);
+        } else if let Some(first) =
+            char::from_u32(cell.content & content::CODEPOINT_MASK).filter(|first| *first != '\0')
+        {
+            self.combined.set(column, String::from_iter([first, code]));
+            cell.content = (cell.content & !content::CODEPOINT_MASK) | content::IS_COMBINED;
+        } else {
+            cell.content = u32::from(code) | (1 << content::WIDTH_SHIFT);
+        }
+        if width != 0 {
+            cell.content = (cell.content & !content::WIDTH_MASK) | (width << content::WIDTH_SHIFT);
+        }
+    }
+
+    fn move_within(&mut self, from: usize, to: usize) {
+        let cell = self.cells[from];
+        if cell.content & content::IS_COMBINED != 0 {
+            let text = self.combined.get(from).cloned().unwrap_or_default();
+            self.combined.set(to, text);
+        }
+        if cell.bg & bg_flag::HAS_EXTENDED != 0 {
+            let extended = self.extended.get(from).copied().unwrap_or_default();
+            self.extended.set(to, extended);
+        }
+        self.cells[to] = cell;
+    }
+
+    pub fn insert_cells(&mut self, column: usize, count: usize, attributes: &Attributes) {
+        let length = self.len();
+        let column = column % length;
+        if column > 0 && self.width(column - 1) == 2 {
+            self.set_blank(column - 1, attributes);
+        }
+        if count < length - column {
+            for index in (0..length - column - count).rev() {
+                self.move_within(column + index, column + count + index);
+            }
+            for index in column..column + count {
+                self.set_blank(index, attributes);
+            }
+        } else {
+            for index in column..length {
+                self.set_blank(index, attributes);
+            }
+        }
+        if self.width(length - 1) == 2 {
+            self.set_blank(length - 1, attributes);
+        }
+    }
+
+    pub fn delete_cells(&mut self, column: usize, count: usize, attributes: &Attributes) {
+        let length = self.len();
+        let column = column % length;
+        if count < length - column {
+            for index in column..length - count {
+                self.move_within(index + count, index);
+            }
+            for index in length - count..length {
+                self.set_blank(index, attributes);
+            }
+        } else {
+            for index in column..length {
+                self.set_blank(index, attributes);
+            }
+        }
+        if column > 0 && self.width(column - 1) == 2 {
+            self.set_blank(column - 1, attributes);
+        }
+        if self.width(column) == 0 && !self.has_content(column) {
+            self.set_blank(column, attributes);
+        }
+    }
+
+    pub fn replace_cells(
+        &mut self,
+        start: usize,
+        end: usize,
+        attributes: &Attributes,
+        respect_protect: bool,
+    ) {
+        let keeps = |line: &Self, column: usize| respect_protect && line.is_protected(column);
+        if start > 0 && self.width(start - 1) == 2 && !keeps(self, start - 1) {
+            self.set_blank(start - 1, attributes);
+        }
+        if end > 0 && end < self.len() && self.width(end - 1) == 2 && !keeps(self, end) {
+            self.set_blank(end, attributes);
+        }
+        for column in start..end.min(self.len()) {
+            if !keeps(self, column) {
+                self.set_blank(column, attributes);
+            }
+        }
+    }
+
+    pub fn resize(&mut self, columns: usize, attributes: &Attributes) {
+        let length = self.len();
+        if columns > length {
+            self.cells.resize(columns, Cell::default());
+            for column in length..columns {
+                self.set_blank(column, attributes);
+            }
+        } else if columns < length {
+            self.cells.truncate(columns);
+            self.combined.cut(columns);
+            self.extended.cut(columns);
+            if columns > 0 && self.width(columns - 1) == 2 {
+                self.set_blank(columns - 1, attributes);
+            }
+        }
+    }
+
+    pub fn fill(&mut self, attributes: &Attributes, respect_protect: bool) {
+        if !respect_protect {
+            self.combined.0.clear();
+            self.extended.0.clear();
+        }
+        for column in 0..self.len() {
+            if !respect_protect || !self.is_protected(column) {
+                self.set_blank(column, attributes);
+            }
+        }
+    }
+
+    /// Makes this a blank line of `columns` cells, in the memory it already has.
+    pub(super) fn recycle(&mut self, columns: usize, attributes: &Attributes, is_wrapped: bool) {
+        self.cells.resize(columns, Cell::default());
+        self.fill(attributes, false);
+        self.is_wrapped = is_wrapped;
+    }
+
+    /// Writes the plain characters at the start of `run`, up to `room` of them. Returns how many.
+    pub(super) fn write_ascii(
+        &mut self,
+        column: usize,
+        run: &[char],
+        room: usize,
+        attributes: &Attributes,
+    ) -> usize {
+        let cells = self.cells.get_mut(column..).unwrap_or_default();
+        let mut written = 0;
+        for (cell, code) in cells.iter_mut().zip(run).take(room) {
+            if !matches!(code, ' '..='~') {
+                break;
+            }
+            *cell = Cell {
+                content: u32::from(*code) | (1 << content::WIDTH_SHIFT),
+                fg: attributes.fg,
+                bg: attributes.bg,
+            };
+            written += 1;
+        }
+        if attributes.bg & bg_flag::HAS_EXTENDED != 0 {
+            (column..column + written).for_each(|index| self.extended.set(index, attributes.extended));
+        }
+        written
+    }
+
+    /// The numbers of the links on this line.
+    pub(super) fn links(&self) -> impl Iterator<Item = u32> + '_ {
+        self.extended
+            .0
+            .iter()
+            .map(|(_, extended)| extended.link)
+            .filter(|link| *link != 0)
+    }
+
+    /// The column after the last cell with text in it.
+    #[must_use]
+    pub fn trimmed_len(&self) -> usize {
+        let last = self
+            .cells
+            .iter()
+            .rposition(|cell| cell.content & content::HAS_CONTENT_MASK != 0);
+        last.map_or(0, |column| column + self.width(column) as usize)
+    }
+
+    /// Copies one cell from another line. A column past either end is ignored.
+    pub(super) fn copy_cell_from(&mut self, source: &Self, from: usize, to: usize) {
+        let (Some(cell), Some(target)) = (source.cells.get(from), self.cells.get_mut(to)) else {
+            return;
+        };
+        *target = *cell;
+        if cell.content & content::IS_COMBINED != 0 {
+            self.combined
+                .set(to, source.combined.get(from).cloned().unwrap_or_default());
+        }
+        if cell.bg & bg_flag::HAS_EXTENDED != 0 {
+            self.extended
+                .set(to, source.extended.get(from).copied().unwrap_or_default());
+        }
+    }
+
+    pub(super) fn copy_cell_within(&mut self, from: usize, to: usize) {
+        if from < self.len() && to < self.len() {
+            self.move_within(from, to);
+        }
+    }
+
+    /// The text from `start` up to `end`. An empty cell reads as a space.
+    #[must_use]
+    pub fn text(&self, trim_right: bool, start: usize, end: Option<usize>) -> String {
+        let mut end = end.unwrap_or(self.len());
+        if trim_right {
+            end = end.min(self.trimmed_len());
+        }
+        let mut text = String::new();
+        let mut column = start;
+        while column < end {
+            if self.has_content(column) {
+                self.push_text(column, &mut text);
+            } else {
+                text.push(' ');
+            }
+            column += (self.width(column) as usize).max(1);
+        }
+        text
+    }
+}

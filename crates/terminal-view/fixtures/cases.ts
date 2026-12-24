@@ -1,0 +1,150 @@
+// What the grid is tested with: random programs from a seed, and one case per habit of xterm.
+import type { Step } from './drive';
+
+export type GridCase = [size: [number, number], scrollback: number, steps: Step[]];
+
+/** The same numbers for the same seed (mulberry32). */
+function randomFrom(seed: number): (limit: number) => number {
+  let state = seed >>> 0;
+  return (limit) => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) % limit;
+  };
+}
+
+const ESC = '\x1b';
+const CSI = `${ESC}[`;
+const OSC = `${ESC}]`;
+const WORDS = ['a', 'bc', 'word ', 'longer text ', '日本', '語', '한글', '✅', '🎉', 'e\u0301', '\u0301', '👩\u200d💻', '❤\ufe0f', '│', '─', '\u00ad', '\u200b', '~`q'];
+const COLORS = ['31', '1;32', '0', '', '7', '4', '4:3', '21', '58;5;9', '58;2;1;2;3', '58:2::4:5:6', '59', '38;5;200', '48;2;10;20;30', '38:2::7:8:9', '41', '92', '103', '9;53', '2;3', '22', '24', '27;29', '39;49', '55', '5;8', '25;28', '38;5', '48;2;1', '4:0'];
+const PRIVATE = [1, 3, 6, 7, 9, 12, 25, 45, 47, 66, 1000, 1002, 1003, 1004, 1006, 1016, 1047, 1048, 1049, 2004, 2026];
+const LINKS = ['http://a.test', 'id=x;http://a.test', 'id=y:z=1;http://b.test/;c'];
+const ESCAPES = ['7', '8', 'D', 'E', 'H', 'M', '=', '>', '(0', '(B', ')0', '#8', 'n', 'o', '~', '}', '|'];
+const CONTROLS = ['\r\n', '\r\n', '\n', '\r', '\b', '\t', '\x0b', '\x0c', '\x0e', '\x0f', '\x07', '\x7f', '\x84', '\x85', '\x88'];
+
+/** One seeded program. `kind` leans it to one of the places where two terminals drift apart. */
+export function randomCase(seed: number, kind: 'any' | 'resize' | 'edit' | 'screens', length: number): GridCase {
+  const random = randomFrom(seed);
+  const pick = <Item>(items: Item[]): Item => items[random(items.length)];
+  const size = (): [number, number] => [2 + random(24), 2 + random(9)];
+  const start = size();
+  // Never 0 for good: the app only passes through 0, to drop the history.
+  const scrollback = pick([1, 3, 10, 40]);
+  const number = (): string => pick(['', '0', '1', '1', '2', '3', '5', '9', '40']);
+  const sequence = (): string => {
+    switch (random(16)) {
+      case 0: case 1: return `${CSI}${pick(COLORS)}m`;
+      case 2: return `${CSI}${number()};${number()}H`;
+      case 3: return `${CSI}${number()}${pick(['A', 'B', 'C', 'D', 'E', 'F', 'G', '`', 'a', 'd', 'e'])}`;
+      case 4: return `${CSI}${pick(['', '0', '1', '2', '3'])}J`;
+      case 5: return `${CSI}${pick(['', '0', '1', '2'])}K`;
+      case 6: return `${CSI}${number()}${pick(['@', 'P', 'X', 'L', 'M', 'S', 'T'])}`;
+      case 7: return `${CSI}${number()}${pick(['b', 'I', 'Z', "'}", "'~", ' @', ' A'])}`;
+      case 8: return `${CSI}${number()};${number()}r`;
+      case 9: return `${CSI}?${pick(PRIVATE)}${pick(['h', 'h', 'l'])}`;
+      case 10: return `${CSI}${pick(['4h', '4l', '20h', '20l', 's', 'u', '!p', '0g', '3g', '1"q', '0"q', '?0J', '?2J', '?0K', '?2K', '5 q', '2 q', '0 q'])}`;
+      case 11: return `${OSC}8;${pick(LINKS)}\x07`;
+      case 12: return `${OSC}8;;${ESC}\\`;
+      case 13: return `${ESC}${pick(ESCAPES)}`;
+      case 14: return random(12) === 0 ? `${ESC}c` : `${CSI}${pick(['6n', '5n', '?6n', 'c', '>c', '?25$p', '?7$p', '4$p', '?1049$p'])}`;
+      default: return `${OSC}${pick(['0;title', '2;other', '4;1;?', '10;?'])}${ESC}\\`;
+    }
+  };
+  const text = (): string => (random(4) === 0 ? pick(WORDS).repeat(1 + random(12)) : pick(WORDS));
+  const editing = (): string => `${CSI}${number()}${pick(['@', 'P', 'X', 'L', 'M', 'S', 'T', 'b', 'A', 'D', 'C', 'B'])}`;
+  const screens = (): string => pick([`${CSI}?1049h`, `${CSI}?1049l`, `${CSI}?47h`, `${CSI}?47l`, `${CSI}?1047h`, `${CSI}?1047l`, `${CSI}?1048h`, `${CSI}?1048l`, `${ESC}7`, `${ESC}8`, `${CSI}s`, `${CSI}u`]);
+  const steps: Step[] = [];
+  let written = '';
+  const flush = (): void => {
+    if (written) steps.push(written);
+    written = '';
+  };
+  for (let index = 0; index < length; index += 1) {
+    const choice = random(20);
+    if (kind === 'resize' && choice < 4) { flush(); steps.push({ size: size() }); }
+    else if (kind === 'edit' && choice < 6) written += editing();
+    else if (kind === 'screens' && choice < 5) written += screens();
+    else if (choice < 11) written += text();
+    else if (choice < 15) written += pick(CONTROLS);
+    else if (choice < 19) written += kind === 'resize' && random(3) !== 0 ? text() : sequence();
+    else if (random(4) === 0) { flush(); steps.push({ size: size() }); }
+    else if (random(3) === 0) { flush(); steps.push({ scroll: random(9) - 5 }); }
+    else if (random(5) === 0) { flush(); steps.push({ history: 0 }, { history: scrollback }); }
+    else flush();
+  }
+  flush();
+  return [start, scrollback, steps];
+}
+
+/** What two terminals are known to do differently, one case each. */
+export const HABITS: Record<string, GridCase> = {
+  'a full row waits to wrap': [[5, 3], 10, ['abcde', `${CSI}K`]],
+  'delete after a full row': [[5, 3], 10, ['abcde', `${CSI}2P`, 'x']],
+  'erase after a full row': [[5, 3], 10, ['abcde', `${CSI}2X`, 'x']],
+  'insert after a full row': [[5, 3], 10, ['abcde', `${CSI}2@`, 'x']],
+  'tab after a full row': [[20, 3], 10, ['a'.repeat(20), '\tx']],
+  'clear below after a full row': [[5, 3], 10, ['12345\r\n67890\r\nabcde', `${CSI}1;5H`, 'z', `${CSI}J`]],
+  'clear all keeps history': [[5, 3], 10, ['1\r\n2\r\n3\r\n4\r\n5', `${CSI}2J`]],
+  'clear history': [[5, 3], 10, ['1\r\n2\r\n3\r\n4\r\n5', `${CSI}3J`, 'x']],
+  'history dropped by the page': [[5, 3], 10, ['1\r\n2\r\n3\r\n4\r\n5', { scroll: -1 }, { history: 0 }, { history: 10 }, '\r\n6\r\n7']],
+  'less history': [[5, 3], 10, ['1\r\n2\r\n3\r\n4\r\n5\r\n6', { history: 1 }, '\r\n7']],
+  'clear above unmarks a wrapped line': [[5, 3], 10, ['1\r\n2\r\n3\r\nabcdefgh', `${CSI}1J`]],
+  'delete lines at the top': [[5, 4], 10, ['1\r\n2\r\n3\r\n4', `${CSI}H${CSI}2M`]],
+  'scroll up inside margins': [[5, 4], 10, ['1\r\n2\r\n3\r\n4', `${CSI}2;3r${CSI}S`]],
+  'line feed at the margin keeps history': [[5, 4], 10, [`${CSI}1;3r`, '1\r\n2\r\n3\r\n4\r\n5']],
+  'reverse index at the margin': [[5, 4], 10, ['1\r\n2\r\n3\r\n4', `${CSI}2;3r${CSI}2H${ESC}M`, 'x']],
+  'origin mode': [[8, 6], 10, [`${CSI}2;5r${CSI}?6h`, 'a', `${CSI}2;2H`, 'b', `${CSI}A`, 'c', `${CSI}6n`]],
+  'repeat a letter': [[8, 3], 10, ['ab', `${CSI}4b`, '日', `${CSI}2b`]],
+  'repeat a joined letter': [[8, 3], 10, ['e\u0301', `${CSI}3b`]],
+  'repeat after a move does nothing': [[8, 3], 10, ['ab', `${CSI}H`, `${CSI}4b`]],
+  'repeat over the row end': [[4, 3], 10, ['a', `${CSI}9b`]],
+  'saved cursor and a resize': [[10, 5], 10, ['1\r\n2\r\nabcdefgh', `${ESC}7`, { size: [5, 3] }, `${ESC}8`, 'x']],
+  'saved cursor keeps the color': [[10, 5], 10, [`${CSI}31m${ESC}7${CSI}0;1m${CSI}4;4H${ESC}8`, 'x']],
+  'saved cursor on each screen': [[10, 5], 10, [`${CSI}2;2H${ESC}7${CSI}?1049h${CSI}4;4H${ESC}7${CSI}?1049l${ESC}8`, 'x']],
+  'second screen starts at the same place': [[10, 4], 10, ['ab\r\ncd', `${CSI}?47h`, 'x', `${CSI}?47l`, 'y']],
+  'second screen has no history': [[6, 3], 10, [`${CSI}?1049h`, '1\r\n2\r\n3\r\n4\r\n5']],
+  'second screen is resized with the first': [[8, 4], 10, ['abcdefghij\r\nk', `${CSI}?1049h`, 'second one', { size: [5, 3] }]],
+  'second screen left after a resize': [[8, 4], 10, ['abcdefghij\r\nk', `${CSI}?1049h`, 'second one', { size: [5, 3] }, `${CSI}?1049l`, 'x']],
+  'narrower': [[10, 4], 20, ['abcdefghij klm\r\nshort\r\n', { size: [4, 4] }]],
+  'narrower and back': [[10, 4], 20, ['abcdefghij klm\r\nshort\r\n', { size: [4, 4] }, { size: [10, 4] }]],
+  'narrower with wide letters': [[10, 4], 20, ['日本語日本語日\r\nx', { size: [5, 4] }]],
+  'wider joins a wrapped line': [[5, 5], 20, ['abcdefghijklm\r\nx', { size: [8, 5] }]],
+  'wider with wide letters': [[5, 5], 20, ['日本語日本語日\r\nx', { size: [9, 5] }]],
+  'fewer rows': [[6, 6], 20, ['1\r\n2\r\n3\r\n4\r\n5', { size: [6, 3] }]],
+  'fewer rows with room below': [[6, 6], 20, ['1\r\n2', { size: [6, 3] }]],
+  'more rows bring history back': [[6, 3], 20, ['1\r\n2\r\n3\r\n4\r\n5', { size: [6, 5] }]],
+  'narrower past the history limit': [[12, 3], 3, ['abcdefghijkl\r\nmnopqrstuvwx\r\nyz', { size: [3, 3] }]],
+  'scrolled up while output comes': [[6, 3], 20, ['1\r\n2\r\n3\r\n4\r\n5\r\n', { scroll: -2 }, '6\r\n7\r\n']],
+  'scrolled up at the history limit': [[6, 3], 3, ['1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n', { scroll: -2 }, '7\r\n8\r\n9\r\n']],
+  'wide letter at the last column': [[5, 3], 10, ['abcd日x']],
+  'wide letter with no wrapping': [[5, 3], 10, [`${CSI}?7l`, 'abcd日x']],
+  'overwrite half of a wide letter': [[6, 3], 10, ['日本', `${CSI}2G`, 'x', `${CSI}3G`, 'y']],
+  'insert mode with wide letters': [[7, 3], 10, ['ab日本', `${CSI}G${CSI}4h`, 'x', '語']],
+  'joined emoji': [[9, 3], 10, ['👩\u200d💻x❤\ufe0fy🇳🇱']],
+  'mark on an empty cell': [[5, 3], 10, [`${CSI}3G`, '\u0301x']],
+  'line drawing letters': [[12, 3], 10, [`${ESC}(0lqwqk${ESC}(Bx`]],
+  'erase with a color': [[6, 3], 10, [`${CSI}44m${CSI}2J${CSI}2;2H${CSI}K`, 'a\r\nb\r\nc\r\nd']],
+  'keep protected cells': [[8, 3], 10, [`a${CSI}1"qkeep${CSI}0"qb`, `${CSI}?2J`, `${CSI}2;1H`, `${CSI}1J`]],
+  'full reset': [[8, 3], 10, [`${CSI}31m${CSI}?1049h${CSI}2;3r`, 'abc', `${ESC}c`, 'x']],
+  'soft reset': [[8, 3], 10, [`${CSI}31m${CSI}?6h${CSI}2;3r${CSI}4h`, 'abc', `${CSI}!p`, 'x']],
+  'fill with E': [[4, 3], 10, [`ab${ESC}#8`]],
+  'back over a wrapped line': [[5, 3], 10, [`${CSI}?45h`, 'abcdefg', '\b\b\b\bx']],
+  'a code split over writes': [[8, 3], 10, ['a\x1b', '[3', '1mb', `${OSC}0;ti`, 'tle\x07c']],
+  'a code cancelled part way': [[8, 3], 10, [`${CSI}3\x18a${CSI}3\x1ab`]],
+  'queries': [[8, 3], 10, [`ab${CSI}c${CSI}>c${CSI}5n${CSI}6n${CSI}?6n${CSI}?1$p${CSI}?7$p${CSI}4$p${CSI}20$p${CSI}?9999$p`]],
+  'status strings': [[8, 3], 10, [`${ESC}P$qm${ESC}\\${ESC}P$qr${ESC}\\${ESC}P$q q${ESC}\\${ESC}P$q"p${ESC}\\${ESC}P$q"q${ESC}\\${ESC}P$qx${ESC}\\`]],
+  'silenced queries': [[8, 3], 10, [`${CSI}>q${CSI}>0q${CSI}?996n${CSI}?u${CSI}18t`]],
+  'titles and bells': [[8, 3], 10, [`${OSC}0;one\x07${OSC}2;two ; more${ESC}\\\x07`]],
+  'links': [[12, 3], 10, [`${OSC}8;;http://a.test\x07ab${OSC}8;;\x07c${OSC}8;id=1;http://a.test\x07d\r\n${OSC}8;id=1;http://a.test\x07e`]],
+  'narrower over a full ring': [[15, 10], 3, ['rd word e│longer text e\x0b日本💻語', { size: [2, 3] }]],
+  'narrower over a full ring that started over': [[2, 8], 3, ['語語語', { size: [20, 8] }, '👩💻👩👩💻👩💻\x0b글日本日本日本日本日本日本', { size: [2, 8] }]],
+  'narrower with lines taken off the end': [[25, 8], 40, [`${ESC}#8`, { size: [7, 6] }]],
+  'history dropped sets the tabs again': [[14, 6], 40, [`${CSI}3g`, { history: 0 }, '\t']],
+  'history dropped on the second screen': [[4, 5], 10, [`${CSI}?1049h${CSI}2;4r`, 'abc', { history: 0 }, { history: 10 }, 'defg']],
+  'second screen opened after fewer rows': [[18, 8], 1, ['\n', { size: [10, 2] }, `${CSI}?1049h1\r\n2\r\n3\r\n4\r\n5`, { size: [20, 5] }, 'x']],
+  'second screen with rows past its lines': [[25, 2], 1, [{ size: [14, 9] }, { size: [19, 4] }, `${CSI}9B${CSI}?1047h${ESC}D${CSI}9Ac`, { size: [8, 9] }, `${CSI}J`]],
+  'a wrap onto a row that is not there': [[2, 8], 3, [{ size: [3, 4] }, `✅x${CSI}?1047hword word wwo\f\x0b${CSI}?1049h${ESC}#8`, { size: [11, 7] }, `${CSI}u本`, { size: [2, 10] }, '🎉']],
+  'one column wide letters': [[2, 3], 10, ['日a日', { size: [3, 3] }]],
+};
