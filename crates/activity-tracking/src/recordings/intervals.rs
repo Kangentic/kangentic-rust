@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use jiff::tz::TimeZone;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_shared_types::{ActivityReason, ActivityState, ActivityStatsSnapshotRecentTransition, Session};
 use rusqlite::{Connection, params};
@@ -30,7 +31,7 @@ fn given(result: Result<impl Serialize, IntervalError>) -> Value {
     }
 }
 
-fn run_store(database: &Connection, step: &Step) -> Value {
+fn run_store(database: &Connection, step: &Step, zone: &TimeZone) -> Value {
     let store = ActivityIntervalStore::new(database);
     match step.method.as_str() {
         "session" => {
@@ -50,7 +51,7 @@ fn run_store(database: &Connection, step: &Step) -> Value {
         }
         "hasOpenInterval" => given(store.has_open_interval(&step.text(0))),
         "closeIntervalsLeftOpen" => {
-            given(store.close_intervals_left_open(&step.argument::<HashSet<String>>(0)))
+            given(store.close_intervals_left_open(&step.argument::<HashSet<String>>(0), zone))
         }
         "getForTask" => given(store.for_task(&step.text(0), step.argument(1))),
         "getForSession" => given(store.for_session(&step.text(0))),
@@ -61,13 +62,19 @@ fn run_store(database: &Connection, step: &Step) -> Value {
 
 #[test]
 fn keeps_intervals_in_the_database() {
-    for case in load("interval-store") {
-        let database = project_database();
-        let answers: Vec<Value> = steps(&case)
-            .iter()
-            .map(|step| run_store(&database, step))
-            .collect();
-        case.assert_returns(&answers);
+    for (fixture, zone) in [
+        ("interval-store", "UTC"),
+        ("interval-store-new-york", "America/New_York"),
+    ] {
+        let zone = TimeZone::get(zone).unwrap();
+        for case in load(fixture) {
+            let database = project_database();
+            let answers: Vec<Value> = steps(&case)
+                .iter()
+                .map(|step| run_store(&database, step, &zone))
+                .collect();
+            case.assert_returns(&answers);
+        }
     }
 }
 
@@ -101,7 +108,7 @@ fn sweeps_a_project_once() {
                 json!("2026-01-01T00:00:00.000Z"),
             ],
         };
-        assert_eq!(run_store(&database, &step), Value::Null);
+        assert_eq!(run_store(&database, &step, &TimeZone::UTC), Value::Null);
     };
     let is_open = |session_id: &str| {
         let store = ActivityIntervalStore::new(&database);
@@ -110,14 +117,24 @@ fn sweeps_a_project_once() {
     let mut sweep = IntervalSweep::default();
     open("one");
     open("live");
-    sweep.run("project", &database, &HashSet::from(["live".to_owned()]));
+    sweep.run(
+        "project",
+        &database,
+        &HashSet::from(["live".to_owned()]),
+        &TimeZone::UTC,
+    );
     assert!(!is_open("one"));
     assert!(is_open("live"));
 
     open("two");
-    sweep.run("project", &database, &HashSet::<String>::new());
+    sweep.run("project", &database, &HashSet::<String>::new(), &TimeZone::UTC);
     assert!(is_open("two"));
-    sweep.run("another project", &database, &HashSet::<String>::new());
+    sweep.run(
+        "another project",
+        &database,
+        &HashSet::<String>::new(),
+        &TimeZone::UTC,
+    );
     assert!(!is_open("two"));
 }
 
@@ -128,7 +145,7 @@ fn does_not_sweep_again_after_a_failure() {
     let database = project_database();
     let store = ActivityIntervalStore::new(&database);
     let mut sweep = IntervalSweep::default();
-    sweep.run("project", &broken, &HashSet::<String>::new());
+    sweep.run("project", &broken, &HashSet::<String>::new(), &TimeZone::UTC);
     let step = Step {
         method: "openInterval".to_owned(),
         values: vec![
@@ -139,8 +156,8 @@ fn does_not_sweep_again_after_a_failure() {
             json!("2026-01-01T00:00:00.000Z"),
         ],
     };
-    run_store(&database, &step);
-    sweep.run("project", &database, &HashSet::<String>::new());
+    run_store(&database, &step, &TimeZone::UTC);
+    sweep.run("project", &database, &HashSet::<String>::new(), &TimeZone::UTC);
     assert!(store.has_open_interval("one").unwrap());
 }
 

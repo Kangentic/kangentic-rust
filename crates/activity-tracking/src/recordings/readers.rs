@@ -27,6 +27,7 @@ impl KnownCommands {
                 "git push -u origin other-branch" => Some("other-branch"),
                 "git push origin HEAD:été-🙂" => Some("été-🙂"),
                 long if long.starts_with("git push origin whole") => Some("whole"),
+                long if long.ends_with(" origin edge") && long.encode_utf16().count() < 2000 => Some("edge"),
                 _ => None,
             }
             .map(str::to_owned);
@@ -47,7 +48,11 @@ impl CommandReader for KnownCommands {
     }
 
     fn pushed_branch(&self, command: &str, possibly_truncated: bool) -> Option<String> {
-        assert_eq!(possibly_truncated, command.len() >= 2000, "{command}");
+        assert_eq!(
+            possibly_truncated,
+            command.encode_utf16().count() >= 2000,
+            "{command}"
+        );
         self.branches[command].clone()
     }
 

@@ -139,33 +139,32 @@ fn counts_and_times_tool_calls() {
     assert_scripts("tool-calls", run_usage);
 }
 
-/// Logs in memory. A log of `None` is there and cannot be looked at, and one that ends on `cut off` stops
-/// before its end.
+/// Logs in memory. One that ends on `cut off` stops before its end.
 #[derive(Default)]
 struct FakeLogs {
-    files: BTreeMap<String, Option<String>>,
+    files: BTreeMap<String, Result<String, io::ErrorKind>>,
     looked_at: RefCell<Vec<String>>,
 }
 
 impl FakeLogs {
-    fn text(&self, file: &Path) -> Option<&Option<String>> {
+    fn text(&self, file: &Path) -> Result<String, io::ErrorKind> {
         let name = file.to_string_lossy().replace('\\', "/");
         self.looked_at.borrow_mut().push(name.clone());
-        self.files.get(&name)
+        self.files
+            .get(&name)
+            .cloned()
+            .unwrap_or(Err(io::ErrorKind::NotFound))
     }
 }
 
 impl EventLogs for FakeLogs {
     fn check(&self, file: &Path) -> io::Result<()> {
-        match self.text(file) {
-            Some(Some(_)) => Ok(()),
-            Some(None) => Err(io::ErrorKind::PermissionDenied.into()),
-            None => Err(io::ErrorKind::NotFound.into()),
-        }
+        self.text(file)?;
+        Ok(())
     }
 
     fn read_records(&self, file: &Path, on_record: &mut dyn FnMut(&Map<String, Value>)) -> bool {
-        let text = self.text(file).cloned().flatten().unwrap();
+        let text = self.text(file).unwrap();
         for line in text.lines() {
             if line == "cut off" {
                 return false;
@@ -184,7 +183,7 @@ fn counts_the_calls_of_a_log_again() {
         let records: Vec<Value> = case.argument(0);
         let lines: Vec<String> = records.iter().map(Value::to_string).collect();
         let logs = FakeLogs {
-            files: BTreeMap::from([("/sessions/one/events.jsonl".to_owned(), Some(lines.join("\n")))]),
+            files: BTreeMap::from([("/sessions/one/events.jsonl".to_owned(), Ok(lines.join("\n")))]),
             ..FakeLogs::default()
         };
         let result = replay_tool_breakdowns(&logs, Path::new("/sessions"), &["one".to_owned()]);
@@ -199,13 +198,20 @@ fn says_which_logs_it_could_not_read() {
 {"ts":5,"type":"tool_end","tool":"Bash"}"#;
     let logs = FakeLogs {
         files: BTreeMap::from([
-            ("/s/whole/events.jsonl".to_owned(), Some(call.to_owned())),
-            ("/s/cut/events.jsonl".to_owned(), Some(format!("{call}\ncut off"))),
-            ("/s/locked/events.jsonl".to_owned(), None),
+            ("/s/whole/events.jsonl".to_owned(), Ok(call.to_owned())),
+            ("/s/cut/events.jsonl".to_owned(), Ok(format!("{call}\ncut off"))),
+            (
+                "/s/locked/events.jsonl".to_owned(),
+                Err(io::ErrorKind::PermissionDenied),
+            ),
+            (
+                "/s/file/events.jsonl".to_owned(),
+                Err(io::ErrorKind::NotADirectory),
+            ),
         ]),
         ..FakeLogs::default()
     };
-    let ids = ["whole", "cut", "locked", "gone", "../whole", ""].map(str::to_owned);
+    let ids = ["whole", "cut", "locked", "file", "gone", "../whole", ""].map(str::to_owned);
     let result = replay_tool_breakdowns(&logs, Path::new("/s"), &ids);
     assert_eq!(result.breakdowns.keys().collect::<Vec<_>>(), ["whole"]);
     assert_eq!(result.breakdowns["whole"][0].total_duration_ms, 4.0);

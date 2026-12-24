@@ -56,9 +56,14 @@ struct Shells {
     unnamed: u32,
 }
 
+type ListDone = Box<dyn FnOnce(Vec<ProcessInfo>)>;
+type HeldList = (ListDone, Vec<ProcessInfo>);
+
 /// The computer and the engine: facts a story sets, and the calls the watcher made back.
 struct World {
     clock: Rc<ManualClock>,
+    /// The list that is on its way until the step `release`.
+    held: RefCell<Option<HeldList>>,
     facts: RefCell<HashMap<String, Value>>,
     shells: RefCell<HashMap<String, Shells>>,
     calls: RefCell<Vec<Value>>,
@@ -105,13 +110,18 @@ impl ProcessProbe for World {
                 .any(|info| info.pid == pid)
     }
 
-    fn list_all(&self, done: Box<dyn FnOnce(Vec<ProcessInfo>)>) {
+    fn list_all(&self, done: ListDone) {
         self.note(json!(["list"]));
-        done(if self.fact("fails") {
+        let all = if self.fact("fails") {
             Vec::new()
         } else {
             self.fact("processes")
-        });
+        };
+        if self.fact("held") {
+            *self.held.borrow_mut() = Some((done, all));
+        } else {
+            done(all);
+        }
     }
 
     fn dispose(&self) {
@@ -207,7 +217,7 @@ impl BgShellHost for World {
     }
 }
 
-/// 82 stories. Besides the answers, this proves that every kind of call was made at least once.
+/// 133 stories. Besides the answers, this proves that every kind of call was made at least once.
 #[test]
 fn bg_shell_watcher() {
     let mut kinds: HashMap<String, usize> = HashMap::new();
@@ -215,6 +225,7 @@ fn bg_shell_watcher() {
         let (clock, timers) = ManualClock::with_timers();
         let world = Rc::new(World {
             clock,
+            held: RefCell::default(),
             facts: RefCell::default(),
             shells: RefCell::default(),
             calls: RefCell::default(),
@@ -231,6 +242,12 @@ fn bg_shell_watcher() {
         for step in steps(&case) {
             match step.method.as_str() {
                 "advance" => world.clock.advance(&timers, step.argument(0)),
+                "release" => {
+                    let held = world.held.take();
+                    if let Some((done, all)) = held {
+                        done(all);
+                    }
+                }
                 "set" if step.text(0) == "shells" => *world.shells.borrow_mut() = step.argument(1),
                 "set" => {
                     world.facts.borrow_mut().insert(step.text(0), step.argument(1));

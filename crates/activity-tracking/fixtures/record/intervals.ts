@@ -58,6 +58,20 @@ const storeScript = (dice: Dice): Step[] => [
   ['getActivityTotals', null, null],
 ];
 
+/** Ends with no zone, or with no time at all. A session that began before its end is told from one that did not. */
+const zonelessScript: Step[] = ['2026-01-02', '2026-01-02T05:00:02', '2026-01-02T10:00:02', '2026-01-02T05:00:02.250Z'].flatMap((end, index): Step[] => {
+  const sessionId = `zoneless-${index}`;
+  const opened = (startedMs: number): OpenIntervalInput => ({
+    sessionId, taskId: null, disposition: 'idle', state: 'idle', previousState: 'thinking', enterTrigger: 'x', startedMs, reasonKind: null,
+  });
+  return [
+    ['session', sessionId, index % 2 === 0 ? end : null, index % 2 === 0 ? null : end],
+    ['openInterval', opened(Date.parse('2026-01-01T23:00:00.000Z')), NOW],
+    ['closeIntervalsLeftOpen', []],
+    ['getForSession', sessionId],
+  ];
+});
+
 const runStore = (script: Step[]) => {
   const database = projectDatabase();
   const store = new ActivityIntervalStore(database);
@@ -184,6 +198,7 @@ const runRecorder = (script: Step[]) => withTime((time) => {
 
 export default {
   'interval-store': { call: runStore, now: NOW, inputs: rolled(30, storeScript) },
+  'interval-store-new-york': { call: runStore, now: NOW, timeZone: 'America/New_York', inputs: [[zonelessScript]] },
   'interval-odd-row': { call: oddRow, now: NOW, inputs: [[]] },
   'interval-recorder': { call: runRecorder, inputs: rolled(60, recorderScript) },
 };

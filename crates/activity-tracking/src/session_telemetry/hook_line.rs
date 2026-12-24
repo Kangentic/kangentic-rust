@@ -4,15 +4,16 @@ use std::fmt;
 
 use serde::de::{Deserializer, Error, IgnoredAny, MapAccess, Visitor};
 
-/// A line's `hookContext`, when it is a text.
+/// A line's `hookContext`, when it is a text and the line is whole.
 ///
 /// The hook script cuts that text at 2,048 UTF-16 units, which can leave half an emoji at its end.
 /// `JSON.parse` reads the half and Rust text cannot hold it, so it becomes U+FFFD here.
 pub(super) fn hook_context_of(line: &str) -> Option<String> {
+    // Read as bytes, a text may hold a line break or a tab as it is. `JSON.parse` refuses that, and so does
+    // this first look.
+    serde_json::from_str::<IgnoredAny>(line).ok()?;
     let mut reader = serde_json::Deserializer::from_str(line);
-    let context = reader.deserialize_map(LineVisitor).ok()?;
-    reader.end().ok()?;
-    context
+    reader.deserialize_map(LineVisitor).ok()?
 }
 
 struct LineVisitor;
@@ -56,7 +57,15 @@ impl Visitor<'_> for TextVisitor {
     }
 
     fn visit_bytes<Failure: Error>(self, bytes: &[u8]) -> Result<Text, Failure> {
-        Ok(Text(String::from_utf8_lossy(bytes).into_owned()))
+        let mut text = String::with_capacity(bytes.len());
+        for chunk in bytes.utf8_chunks() {
+            text.push_str(chunk.valid());
+            // Half an emoji is three bytes that are not UTF-8, in a chunk each. The first of them is 0xED.
+            if chunk.invalid().first() == Some(&0xED) {
+                text.push(char::REPLACEMENT_CHARACTER);
+            }
+        }
+        Ok(Text(text))
     }
 }
 
@@ -79,6 +88,8 @@ mod tests {
             "",
             r#"{"hookContext":"cut"#,
             r#"{"hookContext":"a"} b"#,
+            "{\"hookContext\":\"a\tb\"}",
+            "{\"hookContext\":\"a\",\"detail\":\"a\tb\"}",
         ] {
             assert_eq!(hook_context_of(other), None, "{other}");
         }
@@ -87,7 +98,6 @@ mod tests {
     #[test]
     fn reads_a_payload_that_was_cut_inside_an_emoji() {
         let line = r#"{"other":"\udc00","hookContext":"id \ud83d\ude42 \ud83d"}"#;
-        let context = hook_context_of(line).unwrap();
-        assert!(context.starts_with("id 🙂 \u{FFFD}"), "{context}");
+        assert_eq!(hook_context_of(line).as_deref(), Some("id 🙂 \u{FFFD}"));
     }
 }

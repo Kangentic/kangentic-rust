@@ -4,6 +4,7 @@ use std::error::Error;
 
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     LiveSessionRow, Number, ProjectUsageSummary, SubagentUsageTotals, UsageCustomWindow, UsageDashboardStats,
     UsageDashboardStatsLiveLedgerBaseline, UsageDashboardStatsSkippedProject, UsageDayDrill, UsageStatsScope,
@@ -461,7 +462,7 @@ impl<Host: UsageStatsHost> UsageStatsService<Host> {
             .filter_map(|row| row.agent.clone())
             .filter(|agent| !self.host.reports_subagent_usage(agent))
             .collect();
-        subagent_blind_agents.sort_by(|first, second| first.encode_utf16().cmp(second.encode_utf16()));
+        subagent_blind_agents.sort_by(|first, second| js::compare_units(first, second));
         let turn_groups = &current.turn_groups;
         let all_projects = matches!(request.scope, UsageStatsScope::All);
         UsageDashboardStats {

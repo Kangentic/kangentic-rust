@@ -304,10 +304,10 @@ pub fn fold_cost_series(
 
 /// The model's slice, which is new at the end when there is none.
 fn slice_of(slices: &mut Vec<CostSeriesModelSlice>, model_id: Option<String>) -> &mut CostSeriesModelSlice {
-    let key = |id: &Option<String>| id.clone().unwrap_or_default();
+    let wanted = model_id.as_deref().unwrap_or_default();
     let index = slices
         .iter()
-        .position(|slice| key(&slice.model_id) == key(&model_id))
+        .position(|slice| slice.model_id.as_deref().unwrap_or_default() == wanted)
         .unwrap_or(slices.len());
     if index == slices.len() {
         slices.push(CostSeriesModelSlice {

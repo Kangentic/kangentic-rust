@@ -3,9 +3,10 @@
 //! A moment is an `f64` of milliseconds since 1970, and `NaN` is an invalid `Date`. Moments before the
 //! year -9999 or after the year 9999 are invalid here, where JavaScript goes on to the year 275760.
 
-use jiff::civil::{Date, DateTime};
+use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
+use kangentic_shared_domain::js;
 
 /// What `toISOString()` throws for an invalid `Date`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -21,8 +22,8 @@ fn timestamp(epoch_ms: f64) -> Option<Timestamp> {
 }
 
 #[expect(clippy::cast_precision_loss, reason = "a moment is within 2^53")]
-fn epoch_ms(moment: Timestamp) -> f64 {
-    moment.as_millisecond() as f64
+const fn moment_of(epoch_ms: i64) -> f64 {
+    epoch_ms as f64
 }
 
 /// `new Date(epochMs).toISOString()`.
@@ -30,32 +31,13 @@ fn epoch_ms(moment: Timestamp) -> f64 {
 /// # Errors
 /// When the moment is not a valid `Date`.
 pub fn iso_text(epoch_ms: f64) -> Result<String, InvalidTime> {
-    let moment = timestamp(epoch_ms).ok_or(InvalidTime)?;
-    let moment = TimeZone::UTC.to_datetime(moment);
-    let year = moment.year();
-    let year = if year < 0 {
-        format!("-{:06}", year.unsigned_abs())
-    } else {
-        format!("{year:04}")
-    };
-    Ok(format!("{year}{}", moment.strftime("-%m-%dT%H:%M:%S%.3fZ")))
+    timestamp(epoch_ms).map(js::to_iso_string).ok_or(InvalidTime)
 }
 
-/// `Date.parse(text)`, for a date, or a date and a time, as a database row holds it. A time with no zone is
-/// local, a date alone is UTC, and any other text is `NaN`. JavaScript reads more forms than these.
+/// [`js::parse_date`], with `NaN` for a text that is no date.
 #[must_use]
 pub fn parse_date(text: &str, zone: &TimeZone) -> f64 {
-    let read = || -> Option<f64> {
-        if let Ok(moment) = text.parse::<Timestamp>() {
-            return Some(epoch_ms(moment));
-        }
-        if text.len() == "2026-01-01".len() {
-            let date: Date = text.parse().ok()?;
-            return Some(local_moment(date.at(0, 0, 0, 0), &TimeZone::UTC));
-        }
-        Some(local_moment(text.parse().ok()?, zone))
-    };
-    read().unwrap_or(f64::NAN)
+    js::parse_date(text, zone).map_or(f64::NAN, moment_of)
 }
 
 /// A clock change skips an hour or has it twice. JavaScript then takes the offset from before the change
@@ -63,7 +45,7 @@ pub fn parse_date(text: &str, zone: &TimeZone) -> f64 {
 fn local_moment(local: DateTime, zone: &TimeZone) -> f64 {
     zone.to_ambiguous_timestamp(local)
         .compatible()
-        .map_or(f64::NAN, epoch_ms)
+        .map_or(f64::NAN, |moment| moment_of(moment.as_millisecond()))
 }
 
 /// A `Date` in local time: `getFullYear()`, `getMonth()`, `getDate()`, `getHours()`.
@@ -99,23 +81,15 @@ impl LocalTime {
     /// Midnight `days` after this day: `new Date(year, month, day + days)`.
     #[must_use]
     pub fn day_plus(&self, days: i64) -> f64 {
-        self.moment(
-            self.midnight(self.start_of_hour.date())
-                .checked_add(days.days())
-                .ok(),
-        )
+        let midnight = self.start_of_hour.date().at(0, 0, 0, 0);
+        self.moment(midnight.checked_add(days.days()).ok())
     }
 
     /// Midnight on the first of the month, `months` after this one: `new Date(year, month + months, 1)`.
     #[must_use]
     pub fn month_plus(&self, months: i64) -> f64 {
-        let first = self.midnight(self.start_of_hour.date().first_of_month());
+        let first = self.start_of_hour.date().first_of_month().at(0, 0, 0, 0);
         self.moment(first.checked_add(months.months()).ok())
-    }
-
-    #[expect(clippy::unused_self, reason = "reads as a part of the calls above")]
-    fn midnight(&self, date: Date) -> DateTime {
-        date.at(0, 0, 0, 0)
     }
 
     fn moment(&self, local: Option<DateTime>) -> f64 {

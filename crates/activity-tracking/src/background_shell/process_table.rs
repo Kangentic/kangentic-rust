@@ -3,23 +3,29 @@
 //! Starting `PowerShell` takes up to a second, so one stays open and answers each question. A question that
 //! fails gives an empty list, and the next one starts a new program.
 
-use std::io::{self, ErrorKind};
+use std::io;
 use std::process::Stdio;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
-use tokio::sync::{Mutex, watch};
+use tokio::sync::watch;
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use super::process_tree::{ProcessInfo, parse_posix_ps, parse_windows_csv, walk_descendants};
+use super::process_tree::{ProcessInfo, parse_posix_ps, parse_windows_csv};
 
 /// How long one question may take.
 const PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
 
 /// The `PowerShell` programs to try, in order.
 const POWERSHELLS: [&str; 2] = ["pwsh.exe", "powershell.exe"];
+
+/// The Windows errors after which the next program is not tried: too many open files, administrator rights
+/// needed, and a file the system cannot access. Node reports these as an event, and the original goes on
+/// only after a missing program there. It goes on after every error Node throws, such as access denied.
+const FINAL_START_ERRORS: [i32; 3] = [4, 740, 1920];
 
 /// Starts a program with its input and output connected, and its errors dropped.
 pub trait ProgramStarter {
@@ -48,8 +54,38 @@ pub trait RunningProgram: Send {
 /// The list of processes, from one `PowerShell` that stays open.
 pub struct WindowsProcessTable<Starter: ProgramStarter> {
     starter: Starter,
-    session: Mutex<Option<PowerShellSession<Starter::Program>>>,
+    open: Mutex<OpenProgram<Starter::Program>>,
     disposed: watch::Sender<bool>,
+}
+
+/// The program that stays open.
+enum OpenProgram<Program> {
+    None,
+    Waiting(PowerShellSession<Program>),
+    /// The question that is under way holds it.
+    Answering,
+}
+
+/// Says that the open program answers a question. When that ends with no program put back, there is none.
+struct Answering<'table, Starter: ProgramStarter>(&'table WindowsProcessTable<Starter>);
+
+impl<Starter: ProgramStarter> Answering<'_, Starter> {
+    /// Keeps the program for the next question.
+    fn put_back(self, session: PowerShellSession<Starter::Program>) {
+        let mut open = self.0.open();
+        if !*self.0.disposed.borrow() {
+            *open = OpenProgram::Waiting(session);
+        }
+    }
+}
+
+impl<Starter: ProgramStarter> Drop for Answering<'_, Starter> {
+    fn drop(&mut self) {
+        let mut open = self.0.open();
+        if matches!(*open, OpenProgram::Answering) {
+            *open = OpenProgram::None;
+        }
+    }
 }
 
 struct PowerShellSession<Program> {
@@ -79,7 +115,7 @@ impl<Starter: ProgramStarter> WindowsProcessTable<Starter> {
     pub fn new(starter: Starter) -> Self {
         Self {
             starter,
-            session: Mutex::new(None),
+            open: Mutex::new(OpenProgram::None),
             disposed: watch::Sender::new(false),
         }
     }
@@ -96,26 +132,46 @@ impl<Starter: ProgramStarter> WindowsProcessTable<Starter> {
         answer.unwrap_or_default()
     }
 
-    async fn ask(&self) -> Option<Vec<ProcessInfo>> {
-        let mut session = self.session.try_lock().ok()?;
-        // Taken out, so a program that does not answer is ended, by dropping it.
-        if let Some(mut open) = session.take()
-            && !open.program.has_ended()
-        {
-            let answer = timeout(PROBE_TIMEOUT, open.ask()).await.ok()??;
-            *session = Some(open);
-            return Some(answer);
-        }
-        drop(session);
+    fn open(&self) -> MutexGuard<'_, OpenProgram<Starter::Program>> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 
-        // Nothing is locked while a program starts, so a second question then starts one of its own, as in
-        // the original. The program that answers last stays, and the other one is ended.
+    async fn ask(&self) -> Option<Vec<ProcessInfo>> {
+        match self.take_open() {
+            OpenProgram::Answering => return None,
+            OpenProgram::Waiting(mut session) => {
+                let answering = Answering(self);
+                let answer = timeout(PROBE_TIMEOUT, session.ask()).await.ok()??;
+                answering.put_back(session);
+                return Some(answer);
+            }
+            OpenProgram::None => {}
+        }
+
+        // A second question while a program starts starts one of its own, as in the original. The program
+        // that answers last stays, unless the other one answers a question at that moment.
         let mut opened = self.open_program()?;
         let answer = timeout(PROBE_TIMEOUT, opened.ask()).await.ok()??;
-        if let Ok(mut session) = self.session.try_lock() {
-            *session = Some(opened);
+        let mut open = self.open();
+        if !matches!(*open, OpenProgram::Answering) && !*self.disposed.borrow() {
+            *open = OpenProgram::Waiting(opened);
         }
         Some(answer)
+    }
+
+    /// Takes the open program out for a question. One that has ended counts as none.
+    fn take_open(&self) -> OpenProgram<Starter::Program> {
+        let mut open = self.open();
+        let mut taken = std::mem::replace(&mut *open, OpenProgram::Answering);
+        if let OpenProgram::Waiting(session) = &mut taken
+            && session.program.has_ended()
+        {
+            taken = OpenProgram::None;
+        }
+        if matches!(taken, OpenProgram::None) {
+            *open = OpenProgram::None;
+        }
+        taken
     }
 
     fn open_program(&self) -> Option<PowerShellSession<Starter::Program>> {
@@ -131,27 +187,24 @@ impl<Starter: ProgramStarter> WindowsProcessTable<Starter> {
                         output: String::new(),
                     });
                 }
-                // The original tries the next one after any other error.
-                Err(error) if matches!(error.kind(), ErrorKind::PermissionDenied | ErrorKind::WouldBlock) => {
-                    return None;
+                Err(error) => {
+                    let code = error.raw_os_error();
+                    if code.is_some_and(|code| FINAL_START_ERRORS.contains(&code)) {
+                        return None;
+                    }
                 }
-                Err(_) => {}
             }
         }
         None
     }
 
-    /// What `root_pid` started, and what those started.
-    pub async fn list_descendants(&self, root_pid: u32) -> Vec<ProcessInfo> {
-        walk_descendants(&self.list_all().await, root_pid)
-    }
-
     /// Ends the program, and the question that is open. Nothing is asked again.
     pub fn dispose(&self) {
         self.disposed.send_replace(true);
-        // An open question holds the lock, and ends its program itself.
-        if let Ok(mut session) = self.session.try_lock() {
-            *session = None;
+        // A question that is under way holds its program, and ends it itself.
+        let mut open = self.open();
+        if matches!(*open, OpenProgram::Waiting(_)) {
+            *open = OpenProgram::None;
         }
     }
 }
@@ -198,11 +251,6 @@ impl<Starter: ProgramStarter> PosixProcessTable<Starter> {
             output.push_str(&String::from_utf8_lossy(&piece));
         }
         program.succeeded().await.then(|| parse_posix_ps(&output))
-    }
-
-    /// What `root_pid` started, and what those started.
-    pub async fn list_descendants(&self, root_pid: u32) -> Vec<ProcessInfo> {
-        walk_descendants(&self.list_all().await, root_pid)
     }
 }
 
@@ -280,8 +328,11 @@ mod tests {
         End,
     }
 
-    /// A program and what it does, or why it does not start.
-    type Start = Result<Vec<Reply>, ErrorKind>;
+    /// A program and what it does, or the system's error when it does not start.
+    type Start = Result<Vec<Reply>, i32>;
+
+    const FILE_NOT_FOUND: i32 = 2;
+    const ACCESS_DENIED: i32 = 5;
 
     /// Hands out programs that were written down before, and keeps a log.
     #[derive(Clone, Default)]
@@ -314,7 +365,8 @@ mod tests {
 
         fn start(&self, program: &str, arguments: &[&str]) -> io::Result<FakeProgram> {
             self.log.lock().unwrap().push(format!("start {program}"));
-            let replies = self.programs.lock().unwrap().pop_front().unwrap()?;
+            let start = self.programs.lock().unwrap().pop_front().unwrap();
+            let replies = start.map_err(io::Error::from_raw_os_error)?;
             let script = arguments.last().unwrap();
             let sentinel = script
                 .split("Write-Output '")
@@ -383,7 +435,7 @@ mod tests {
         ])]);
         let table = WindowsProcessTable::new(script.clone());
         assert_eq!(pids(&table.list_all().await), [100, 300]);
-        assert_eq!(pids(&table.list_descendants(200).await), [100]);
+        assert_eq!(pids(&table.list_all().await), [100]);
         assert_eq!(script.log(), ["start pwsh.exe", "write Q", "write Q"]);
         table.dispose();
         table.dispose();
@@ -392,26 +444,24 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn the_older_powershell_is_tried_only_when_the_newer_is_not_installed() {
-        let missing = || Err(ErrorKind::NotFound);
-        let script = Script::new([missing(), Ok(vec![Reply::Print(NODE)]), missing(), missing()]);
-        let table = WindowsProcessTable::new(script.clone());
-        assert_eq!(pids(&table.list_all().await), [100]);
-        assert_eq!(
-            script.log(),
-            ["start pwsh.exe", "start powershell.exe", "write Q"]
-        );
-        let table = WindowsProcessTable::new(script);
-        assert!(table.list_all().await.is_empty());
-
-        let script = Script::new([Err(ErrorKind::PermissionDenied)]);
-        assert!(
-            WindowsProcessTable::new(script.clone())
-                .list_all()
-                .await
-                .is_empty()
-        );
-        assert_eq!(script.log(), ["start pwsh.exe"]);
+    async fn the_older_powershell_is_tried_when_the_newer_does_not_start() {
+        for error in [FILE_NOT_FOUND, ACCESS_DENIED] {
+            let script = Script::new([Err(error), Ok(vec![Reply::Print(NODE)]), Err(error), Err(error)]);
+            let table = WindowsProcessTable::new(script.clone());
+            assert_eq!(pids(&table.list_all().await), [100]);
+            assert_eq!(
+                script.log(),
+                ["start pwsh.exe", "start powershell.exe", "write Q"]
+            );
+            let table = WindowsProcessTable::new(script);
+            assert!(table.list_all().await.is_empty());
+        }
+        for error in FINAL_START_ERRORS {
+            let script = Script::new([Err(error)]);
+            let table = WindowsProcessTable::new(script.clone());
+            assert!(table.list_all().await.is_empty());
+            assert_eq!(script.log(), ["start pwsh.exe"]);
+        }
     }
 
     #[tokio::test(start_paused = true)]
@@ -477,10 +527,10 @@ mod tests {
             Ok(vec![rows.clone()]),
             Ok(vec![rows.clone(), Reply::End, Reply::Hang]),
             Ok(vec![rows, Reply::Hang]),
-            Err(ErrorKind::NotFound),
+            Err(FILE_NOT_FOUND),
         ]);
         let table = PosixProcessTable::new(script.clone());
-        assert_eq!(pids(&table.list_descendants(10).await), [20]);
+        assert_eq!(pids(&table.list_all().await), [10, 20]);
         for _ in 0..3 {
             assert!(table.list_all().await.is_empty());
         }

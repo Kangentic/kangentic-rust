@@ -19,13 +19,17 @@ use crate::{
     ShellEndSource, TurnEngine,
 };
 
+type States = IndexMap<String, Map<String, Value>>;
+
 pub(super) struct ReplayedEngine {
     this: Weak<Self>,
     timers: Rc<Timers>,
     host: Rc<dyn ActivityEngineHost>,
     entries: RefCell<VecDeque<Vec<Value>>>,
     played: RefCell<usize>,
-    states: RefCell<IndexMap<String, Map<String, Value>>>,
+    states: RefCell<States>,
+    /// The states as the original had them at the last entry.
+    original: RefCell<States>,
     armed: RefCell<HashMap<String, TimerId>>,
 }
 
@@ -46,6 +50,7 @@ impl ReplayedEngine {
             entries: RefCell::new(trace.into()),
             played: RefCell::default(),
             states: RefCell::default(),
+            original: RefCell::default(),
             armed: RefCell::default(),
         })
     }
@@ -75,8 +80,13 @@ impl ReplayedEngine {
         entry
     }
 
+    /// What the engine itself changed, in both.
     fn apply(&self, changes: &Value) {
-        let mut states = self.states.borrow_mut();
+        Self::change(&mut self.states.borrow_mut(), changes);
+        Self::change(&mut self.original.borrow_mut(), changes);
+    }
+
+    fn change(states: &mut States, changes: &Value) {
         for (session_id, fields) in changes.as_object().into_iter().flatten() {
             match fields {
                 Value::Object(fields) => {
@@ -90,14 +100,10 @@ impl ReplayedEngine {
         }
     }
 
-    /// What the original's owner wrote into a state itself, which the port has done by now.
+    /// What the original's owner wrote into a state itself, which the port has done by now, and nothing else.
     fn assert_applied(&self, changes: &Value) {
-        let states = self.states.borrow();
-        for (session_id, fields) in changes.as_object().into_iter().flatten() {
-            for (name, value) in fields.as_object().unwrap() {
-                assert_eq!(&states[session_id][name], value, "{session_id}.{name}");
-            }
-        }
+        Self::change(&mut self.original.borrow_mut(), changes);
+        assert_eq!(*self.states.borrow(), *self.original.borrow());
     }
 
     fn call(&self, name: &str, arguments: Value) -> Value {

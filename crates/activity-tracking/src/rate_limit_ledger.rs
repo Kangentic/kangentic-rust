@@ -84,7 +84,6 @@ pub struct RateLimitLedger {
 impl RateLimitLedger {
     /// The windows of one report, each with its generation.
     pub fn stamp(&mut self, session_id: &str, windows: Vec<RateLimitWindow>) -> Vec<RateLimitWindow> {
-        self.reports.entry(session_id.to_owned()).or_default();
         let stamp = |mut window: RateLimitWindow| {
             window.generation = Some(self.observe(session_id, &window));
             window

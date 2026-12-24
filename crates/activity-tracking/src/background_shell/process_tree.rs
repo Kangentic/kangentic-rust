@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use kangentic_shared_domain::js;
 use serde::{Deserialize, Serialize};
 
 /// One process.
@@ -146,13 +147,16 @@ fn csv_fields(line: &str) -> Vec<String> {
 }
 
 /// `Number.parseInt(text, 10)`, for a number a process can have.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the range is checked"
+)]
 fn leading_number(text: &str) -> Option<u32> {
-    let text = text.trim_start();
-    let text = text.strip_prefix('+').unwrap_or(text);
-    let end = text
-        .find(|character: char| !character.is_ascii_digit())
-        .unwrap_or(text.len());
-    text[..end].parse().ok()
+    let number = js::parse_int(text)?;
+    (0.0..=f64::from(u32::MAX))
+        .contains(&number)
+        .then_some(number as u32)
 }
 
 /// Reads what `ps -A -o pid=,ppid=,comm=` writes.
@@ -164,8 +168,7 @@ pub fn parse_posix_ps(output: &str) -> Vec<ProcessInfo> {
 fn posix_row(line: &str) -> Option<ProcessInfo> {
     let (pid, rest) = line.trim().split_once(char::is_whitespace)?;
     let (ppid, path) = rest.trim_start().split_once(char::is_whitespace)?;
-    let is_number = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
-    if !is_number(pid) || !is_number(ppid) {
+    if !js::is_digits(pid) || !js::is_digits(ppid) {
         return None;
     }
     let path = path.trim();

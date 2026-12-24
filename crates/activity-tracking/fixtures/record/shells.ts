@@ -28,6 +28,8 @@ interface World {
   files: Record<string, OutputFileSample>;
   terminated: string[];
   ledger: string[];
+  /** A list of processes waits for the step `release`. */
+  held: boolean;
 }
 
 /** One session's facts, changed the way they change in the app: a shell starts, its process shows a little
@@ -36,7 +38,7 @@ class Story {
   private nextPid = 100;
   private nextShell = 1;
   readonly world: World = {
-    roots: {}, alive: [], processes: [], fails: false, shells: {}, tools: {}, candidates: [], files: {}, terminated: [], ledger: [],
+    roots: {}, alive: [], processes: [], fails: false, shells: {}, tools: {}, candidates: [], files: {}, terminated: [], ledger: [], held: false,
   };
   readonly steps: Step[] = [];
 
@@ -75,6 +77,17 @@ class Story {
     for (let helper = dice.pick([0, 0, 1, 2]); helper > 0; helper -= 1) this.start(agent, 'cmd');
     this.set('roots', 'alive', 'shells', 'tools', 'processes');
     this.steps.push(['registerSession', sessionId]);
+  }
+
+  hold(): void {
+    this.world.held = true;
+    this.set('held');
+  }
+
+  release(): void {
+    this.world.held = false;
+    this.set('held');
+    this.steps.push(['release']);
   }
 
   private startShell(sessionId: string): void {
@@ -206,12 +219,106 @@ const quietStory = (dice: Dice): Step[] => {
   return told.steps;
 };
 
+/** Sessions come and go, and shells start and end, while a list of processes is on its way. */
+const heldStory = (dice: Dice): Step[] => {
+  const told = new Story(dice);
+  const sessionIds = ['one', 'two'];
+  for (const sessionId of sessionIds) told.open(sessionId);
+  for (let step = 0; step < 60; step += 1) {
+    const sessionId = dice.pick(sessionIds);
+    const roll = dice.below(100);
+    if (roll < 15) told.hold();
+    else if (roll < 35) told.release();
+    else if (roll < 42) for (const each of sessionIds) told.steps.push(['unregisterSession', each]);
+    else if (roll < 52) told.steps.push(['registerSession', sessionId]);
+    else if (roll < 65) told.steps.push(['advance', 2000]);
+    else told.next(sessionId);
+  }
+  told.release();
+  told.steps.push(['advance', 10_000]);
+  return told.steps;
+};
+
+const row = (pid: number, ppid: number, comm: string): ProcessInfo => ({ pid, ppid, comm });
+const TERMINAL = [row(10, 1, 'pwsh'), row(11, 10, 'claude')];
+
+/** One session with these processes, watched for one cycle. */
+const watched = (processes: ProcessInfo[] = TERMINAL): Step[] => [
+  ['set', 'roots', { one: 10 }], ['set', 'alive', [10]], ['set', 'processes', processes], ['registerSession', 'one'], ['advance', 2000],
+];
+
+const cycles = (count: number): Step[] => Array.from({ length: count }, () => ['advance', 6000]);
+
+/** Two quiet shells with no known process, of which one ends and later the other: only so many are given up as
+ *  are missing, the quietest first. With `tracked`, a third quiet shell has a known process and never is. */
+const fewMissing = (tracked: boolean, wrote: 'first' | 'second'): Step[] => {
+  const kept = tracked ? ['kept'] : [];
+  const processes = [...TERMINAL, ...(tracked ? [row(12, 11, 'bash')] : [])];
+  const files = Object.fromEntries([...kept, 'first', 'second'].map((shellId) => [shellId, { sizeBytes: 5, mtimeMs: 5 }]));
+  const both = [row(13, 11, 'bash'), row(14, 11, 'bash')];
+  return [
+    ...watched(),
+    ['set', 'files', files],
+    ['set', 'processes', processes], ['set', 'shells', { one: { named: kept, unnamed: 0 } }],
+    ...kept.map((shellId): Step => ['noteBackgroundShellStarted', 'one', shellId, false]),
+    ['advance', 2000],
+    ['set', 'processes', [...processes, ...both]], ['set', 'shells', { one: { named: [...kept, 'first', 'second'], unnamed: 0 } }],
+    ['noteBackgroundShellStarted', 'one', 'first', false], ['noteBackgroundShellStarted', 'one', 'second', false],
+    ...cycles(5),
+    ['set', 'files', { ...files, [wrote]: { sizeBytes: 6, mtimeMs: 5 } }],
+    ...cycles(35),
+    ['set', 'processes', [...processes, both[1]]],
+    ...cycles(6),
+    ['set', 'processes', processes],
+    ...cycles(6),
+  ];
+};
+
+/** A shell's process ends while its id is a number: only an id that starts with 1 to 9 names a process. */
+const namedByNumber = (shellId: string): Step[] => [
+  ...watched(),
+  ['set', 'processes', [...TERMINAL, row(101, 11, 'bash'), row(102, 11, 'bash')]], ['set', 'shells', { one: { named: [shellId], unnamed: 1 } }],
+  ['noteBackgroundShellStarted', 'one', shellId, false],
+  ...cycles(2),
+  ['set', 'processes', [...TERMINAL, row(102, 11, 'bash')]],
+  ...cycles(3),
+];
+
+/** A file that gets shorter is quiet, and grows again from there. The shell itself is not to be seen. */
+const shrinkingFile: Step[] = [
+  ...watched(),
+  ['set', 'files', { quiet: { sizeBytes: 10, mtimeMs: 10 } }], ['set', 'shells', { one: { named: ['quiet'], unnamed: 0 } }],
+  ['noteBackgroundShellStarted', 'one', 'quiet', false],
+  ...cycles(1),
+  ...[[5, 10], [8, 10], [8, 4], [8, 7], [8, 7]].flatMap(([sizeBytes, mtimeMs]): Step[] => [
+    ['set', 'files', { quiet: { sizeBytes, mtimeMs } }], ...cycles(1),
+  ]),
+];
+
+/** The terminal runs and the list does not have it, so the list counts for nothing. */
+const listWithoutTerminal: Step[] = [
+  ...watched([...TERMINAL, row(12, 11, 'cmd')]),
+  ['set', 'shells', { one: { named: [], unnamed: 1 } }], ['set', 'candidates', ['one']],
+  ['set', 'processes', [row(11, 10, 'claude')]],
+  ...cycles(4),
+  ['set', 'processes', TERMINAL],
+  ...cycles(4),
+];
+
+const noTerminal: Step[] = [['set', 'roots', { one: 0 }], ['registerSession', 'one'], ['noteBackgroundShellStarted', 'one', 'b1', false], ['advance', 70_000]];
+
+const ODD_STORIES = [
+  fewMissing(false, 'first'), fewMissing(false, 'second'), fewMissing(true, 'first'), fewMissing(true, 'second'),
+  ...['101', '0101', '+101', '101 '].map(namedByNumber), shrinkingFile, listWithoutTerminal, noTerminal,
+].map((told): [Step[]] => [told]);
+
 /** Runs a story. Each step gives the calls the watcher made back, with their times, and how often it listed the processes. */
 async function watch(steps: Step[]): Promise<unknown[]> {
   const time = new VirtualTime();
   const restore = time.install();
   let calls: unknown[] = [];
   let facts: Partial<World> = {};
+  let release = (): void => {};
   const note = (name: string) => (...values: unknown[]) => { calls.push([name, ...values, time.now]); };
   const shellsOf = (sessionId: string) => facts.shells?.[sessionId] ?? { named: [], unnamed: 0 };
   // The engine drops a shell when it hears of its end, before the watcher counts again.
@@ -223,7 +330,12 @@ async function watch(steps: Step[]): Promise<unknown[]> {
   const watcher = new BgShellWatcher({
     probe: {
       isAlive: (pid) => (facts.alive ?? []).includes(pid) || (facts.processes ?? []).some((info) => info.pid === pid),
-      listAllProcesses: async () => { note('list')(); return facts.fails ? [] : structuredClone(facts.processes ?? []); },
+      listAllProcesses: async () => {
+        note('list')();
+        const all = facts.fails ? [] : structuredClone(facts.processes ?? []);
+        if (facts.held) await new Promise<void>((resolve) => { release = resolve; });
+        return all;
+      },
       listDescendants: async () => [],
       dispose: note('disposeProbe'),
     },
@@ -259,6 +371,7 @@ async function watch(steps: Step[]): Promise<unknown[]> {
     for (const [method, ...values] of steps) {
       calls = [];
       if (method === 'advance') await time.advanceAsync(values[0] as number);
+      else if (method === 'release') release();
       else if (method === 'set') facts = { ...facts, [values[0] as string]: structuredClone(values[1]) };
       else if (method === 'noteBackgroundShellStarted') {
         watcher.noteBackgroundShellStarted(values[0] as string, values[1] as string, { movedFromForeground: values[2] as boolean });
@@ -305,6 +418,6 @@ export default {
   },
   'bg-shell-watcher': {
     call: watch,
-    inputs: [...rolled(70, story), ...rolled(12, quietStory)],
+    inputs: [...rolled(70, story), ...rolled(12, quietStory), ...rolled(40, heldStory), ...ODD_STORIES],
   },
 };

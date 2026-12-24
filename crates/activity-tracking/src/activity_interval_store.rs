@@ -201,13 +201,15 @@ impl<'db> ActivityIntervalStore<'db> {
     }
 
     /// Ends what the last quit or crash left running, for every session that is not in `live`, and says how
-    /// many rows that was. An interval ends when its session did, or where it began when nobody knows.
+    /// many rows that was. An interval ends when its session did, or where it began when nobody knows. An end
+    /// written without a zone is one in `zone`, the computer's own.
     ///
     /// # Errors
     /// When the database cannot be read or written. The rows before that one stay ended.
     pub fn close_intervals_left_open(
         &self,
         live: &HashSet<String, impl BuildHasher>,
+        zone: &TimeZone,
     ) -> Result<usize, IntervalError> {
         struct LeftOpen {
             id: i64,
@@ -239,7 +241,6 @@ impl<'db> ActivityIntervalStore<'db> {
                 SET ended_ms = ?, ended_at = ?, duration_ms = ? - started_ms, exit_trigger = ?
               WHERE id = ? AND ended_ms IS NULL",
         )?;
-        let zone = TimeZone::system();
         let mut closed = 0;
         for row in left_open {
             if live.contains(&row.session_id) {
@@ -248,7 +249,7 @@ impl<'db> ActivityIntervalStore<'db> {
             let session_end = row
                 .suspended_at
                 .or(row.exited_at)
-                .map_or(f64::NAN, |text| parse_date(&text, &zone));
+                .map_or(f64::NAN, |text| parse_date(&text, zone));
             let ended_ms = if session_end >= row.started_ms {
                 session_end
             } else {
@@ -343,11 +344,17 @@ pub struct IntervalSweep {
 
 impl IntervalSweep {
     /// A failure is logged and not tried again.
-    pub fn run(&mut self, project_id: &str, db: &Connection, live: &HashSet<String, impl BuildHasher>) {
+    pub fn run(
+        &mut self,
+        project_id: &str,
+        db: &Connection,
+        live: &HashSet<String, impl BuildHasher>,
+        zone: &TimeZone,
+    ) {
         if !self.swept.insert(project_id.to_owned()) {
             return;
         }
-        match ActivityIntervalStore::new(db).close_intervals_left_open(live) {
+        match ActivityIntervalStore::new(db).close_intervals_left_open(live, zone) {
             Ok(0) => {}
             Ok(closed) => tracing::info!(
                 "[activity-intervals] Closed {closed} activity interval(s) left open by the last quit or crash."

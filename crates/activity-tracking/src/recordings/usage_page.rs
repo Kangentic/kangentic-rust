@@ -26,11 +26,12 @@ use crate::usage_stats::{
     resolve_all_time_bucket_kinds, resolve_bucketing, resolve_previous_window,
 };
 
-const ZONES: [(&str, &str); 4] = [
+const ZONES: [(&str, &str); 5] = [
     ("utc", "UTC"),
     ("new-york", "America/New_York"),
     ("kolkata", "Asia/Kolkata"),
     ("lord-howe", "Australia/Lord_Howe"),
+    ("santiago", "America/Santiago"),
 ];
 
 fn zone(name: &str) -> TimeZone {

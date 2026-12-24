@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{AgentTool, EventType, SessionEvent};
 
 /// Reads a shell command. The pull request adapters and the git code know how.
@@ -77,7 +78,7 @@ impl PushCommandDetector {
         commands: &dyn CommandReader,
     ) -> Option<String> {
         if let Some(command) = started_command(event) {
-            let possibly_truncated = command.encode_utf16().count() >= commands.hook_detail_cap();
+            let possibly_truncated = js::length(command) >= commands.hook_detail_cap();
             let branch = commands
                 .pushed_branch(command, possibly_truncated)
                 .filter(|branch| !branch.is_empty());

@@ -20,6 +20,7 @@ const KINDS: ChartBucketKind[] = ['fiveMinutes', 'halfHour', 'hour', 'day', 'wee
 const PERIODS: UsageTimePeriod[] = ['live', 'today', 'week', 'month', 'all'];
 const ZONES = {
   utc: 'UTC', 'new-york': 'America/New_York', kolkata: 'Asia/Kolkata', 'lord-howe': 'Australia/Lord_Howe',
+  santiago: 'America/Santiago',
 };
 const HOUR = 3_600_000;
 
@@ -29,6 +30,11 @@ const MOMENTS = [
   '2026-06-15T12:00:00.000Z', '2026-06-22T00:00:00.000Z', '2026-10-03T15:40:00.000Z', '2026-11-01T05:30:00.000Z',
   '2026-11-01T06:30:00.000Z', '2028-02-29T18:29:00.000Z',
 ].map((text) => Date.parse(text));
+
+/** In Santiago the clocks change at midnight, so one day in September begins at 1:00. */
+const ZONED_MOMENTS = [
+  ...MOMENTS, ...['2026-04-05T03:30:00.000Z', '2026-09-06T03:30:00.000Z', '2026-09-06T12:00:00.000Z'].map((text) => Date.parse(text)),
+];
 
 const at = <T>(now: number, run: () => T): T => {
   mock.timers.enable({ apis: ['Date'], now });
@@ -248,6 +254,28 @@ const page = (dice: Dice): [number, Project[], PageRequest] => {
   return [now, Array.from({ length: 3 }, (_, index) => project(index, now - length, now)(dice)), request];
 };
 
+/** A page of all time over projects that change as `change` says. */
+const oddPage = (change: (target: Project) => void) => (dice: Dice): [number, Project[], PageRequest] => {
+  const [now, projects, request] = page(dice);
+  for (const target of projects) {
+    delete target.missing;
+    delete target.fails;
+    change(target);
+  }
+  const liveSessions = projects.map(({ id }): LiveSessionRow => ({ ...liveSession(dice), projectId: id }));
+  return [now, projects, { ...request, scope: { kind: 'all' }, period: 'all', drill: null, customWindow: null, liveSessions }];
+};
+
+const startedAt = (text: string) => oddPage(({ answers }) => {
+  for (const sums of answers.getUsageTotals) Object.assign(sums as object, { minSessionStartedAt: text, maxSessionStartedAt: text });
+  answers.listTurnGroups = [[], []];
+});
+
+const failingSums = (unavailable: boolean) => oddPage((target) => {
+  target.answers.countSessionsRepresented = [1];
+  if (target.id !== 'p2') target.fails = { read: 'sumSessionsRepresented', call: 0, unavailable };
+});
+
 const readPage = async (now: number, projects: Project[], request: PageRequest) => {
   mock.timers.enable({ apis: ['Date'], now });
   const calls: unknown[] = [];
@@ -287,13 +315,18 @@ const zoned = <Input extends unknown[]>(name: string, call: (...input: Input) =>
 /** `rolled` for a call with several arguments. */
 const several = <Input>(count: number, make: (dice: Dice) => Input): Input[] => rolled(count, make).map(([input]) => input);
 
+const oddPages = [startedAt('soon'), startedAt('2026-01-02T10:00:00'), failingSums(false), failingSums(true)].flatMap((make) => several(1, make));
+
 const SPANS: Array<[number, number]> = [0, 1, 90, 90.0001, 91].map((days) => [0, days * 24 * HOUR]);
 
 export default {
-  ...zoned('bucketing', (now: number, period: UsageTimePeriod) => at(now, () => resolveBucketing(period, now)), MOMENTS.flatMap((now) => PERIODS.map((period): [number, UsageTimePeriod] => [now, period]))),
-  ...zoned('previous-window', resolvePreviousWindow, MOMENTS.flatMap((now) => PERIODS.flatMap((period) => [false, true].map((drill): [UsageTimePeriod, number, boolean] => [period, now, drill])))),
-  ...zoned('bucket-times', bucketTimes, MOMENTS.flatMap((moment) => KINDS.flatMap((kind) => [0, HOUR].map((after): [number, ChartBucketKind] => [moment + after, kind])))),
-  ...zoned('bucket-starts', buildBucketStarts, several(25, (dice): [number, number, ChartBucketKind] => [...range(dice), dice.pick(KINDS)])),
+  ...zoned('bucketing', (now: number, period: UsageTimePeriod) => at(now, () => resolveBucketing(period, now)), ZONED_MOMENTS.flatMap((now) => PERIODS.map((period): [number, UsageTimePeriod] => [now, period]))),
+  ...zoned('previous-window', resolvePreviousWindow, ZONED_MOMENTS.flatMap((now) => PERIODS.flatMap((period) => [false, true].map((drill): [UsageTimePeriod, number, boolean] => [period, now, drill])))),
+  ...zoned('bucket-times', bucketTimes, ZONED_MOMENTS.flatMap((moment) => KINDS.flatMap((kind) => [0, HOUR].map((after): [number, ChartBucketKind] => [moment + after, kind])))),
+  ...zoned('bucket-starts', buildBucketStarts, [
+    ...several(25, (dice): [number, number, ChartBucketKind] => [...range(dice), dice.pick(KINDS)]),
+    ...KINDS.map((kind): [number, number, ChartBucketKind] => [Date.parse('2026-09-05T12:00:00.000Z'), Date.parse('2026-09-07T12:00:00.000Z'), kind]),
+  ]),
   'all-time-buckets': { call: resolveAllTimeBucketKinds, inputs: [...SPANS, [5, 0]] },
   'usage-series': { call: series, timeZone: 'America/New_York', inputs: several(20, seriesInput) },
   'usage-window-totals': { call: mergeUsageTotals, inputs: [[[]], ...rolled(15, (dice) => list(dice, 4, totals))] },
@@ -312,6 +345,6 @@ export default {
     call: (rows: Parameters<typeof foldDesignAgentUsage>[0]) => orderedDesign(foldDesignAgentUsage(rows)),
     inputs: rolled(20, (dice) => list(dice, 14, designRow)),
   },
-  'usage-page-utc': { call: readPage, inputs: several(80, page) },
-  'usage-page-new-york': { call: readPage, timeZone: 'America/New_York', inputs: several(40, page) },
+  'usage-page-utc': { call: readPage, inputs: [...several(80, page), ...oddPages] },
+  'usage-page-new-york': { call: readPage, timeZone: 'America/New_York', inputs: [...several(40, page), ...oddPages] },
 };

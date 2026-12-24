@@ -89,7 +89,7 @@ impl TraceRecorder {
         }
     }
 
-    /// The session's terminal printed `length` characters.
+    /// The session's terminal printed `length` UTF-16 units.
     pub fn terminal_output(&self, session_id: &str, length: usize) {
         self.record(session_id, TERMINAL_FILE, |ts| TerminalLine { ts, length });
     }

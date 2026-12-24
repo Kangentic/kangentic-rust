@@ -175,8 +175,9 @@ impl Timers {
                 Some((id, Task::Once(callback))) => callback(id),
                 Some((id, Task::Every(period, callback))) => {
                     self.queue.borrow_mut().running = Some(id);
-                    callback();
+                    // Counted from here, so a slow callback does not move the next one, as in Node.
                     let deadline = self.deadline(period);
+                    callback();
                     let mut queue = self.queue.borrow_mut();
                     if queue.running.take() == Some(id) {
                         queue.insert(id, deadline, Task::Every(period, callback));
@@ -310,6 +311,20 @@ mod tests {
         clock.advance(&timers, 100);
         assert_eq!(log.take(), ["once"]);
         assert_eq!(timers.next_deadline(), None);
+    }
+
+    /// Node runs a 200 ms interval with a callback of 60 ms at 205, 408, 623, 839 and 1040.
+    #[test]
+    fn a_slow_callback_does_not_move_the_next_one() {
+        let (clock, timers) = ManualClock::with_timers();
+        let ran: Rc<RefCell<Vec<Duration>>> = Rc::default();
+        let (time, log) = (clock.clone(), ran.clone());
+        timers.every(ms(10), move || {
+            log.borrow_mut().push(time.elapsed());
+            time.elapsed.set(time.elapsed() + ms(4));
+        });
+        clock.advance(&timers, 35);
+        assert_eq!(*ran.borrow(), [ms(10), ms(20), ms(30)]);
     }
 
     #[test]

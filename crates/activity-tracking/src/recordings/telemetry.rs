@@ -478,7 +478,7 @@ fn traces(fixture: &str) -> Vec<Value> {
     cases.iter().map(|case| case["output"]["trace"].clone()).collect()
 }
 
-/// 68 stories. Besides the answers, this proves that every kind of call was made at least once, and that
+/// 69 stories. Besides the answers, this proves that every kind of call was made at least once, and that
 /// the telemetry was called again from inside its own calls.
 #[test]
 fn session_telemetry() {

@@ -21,6 +21,7 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, UNIX_EPOCH};
 
 use indexmap::IndexMap;
+use kangentic_shared_domain::js;
 
 use super::process_tree::{
     ProcessIndexByParent, ProcessInfo, has_no_non_console_descendants, topmost_shells,
@@ -76,10 +77,14 @@ pub struct SystemOutputFiles;
 impl OutputFiles for SystemOutputFiles {
     fn sample(&self, file: &Path) -> Option<OutputFileSample> {
         let metadata = fs::metadata(file).ok()?;
-        let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+        // A time before 1970 is negative.
+        let modified = match metadata.modified().ok()?.duration_since(UNIX_EPOCH) {
+            Ok(after) => after.as_secs_f64(),
+            Err(before) => -before.duration().as_secs_f64(),
+        };
         Some(OutputFileSample {
             size_bytes: metadata.len(),
-            mtime_ms: modified.as_secs_f64() * 1000.0,
+            mtime_ms: modified * 1000.0,
         })
     }
 }
@@ -299,7 +304,7 @@ impl<'list> SessionTree<'list> {
 
 /// Some agents name a background shell by its process id.
 fn process_id_of(shell_id: &str) -> Option<u32> {
-    let is_number = shell_id.bytes().all(|byte| byte.is_ascii_digit()) && !shell_id.starts_with('0');
+    let is_number = js::is_digits(shell_id) && !shell_id.starts_with('0');
     is_number.then(|| shell_id.parse().ok()).flatten()
 }
 
@@ -857,4 +862,23 @@ fn quiet_shells(session: &SessionWatch, named_ids: &[String], missing: u32) -> V
     quiet.sort_by_key(|(cycles, _)| std::cmp::Reverse(*cycles));
     quiet.truncate(missing as usize);
     quiet.into_iter().map(|(_, shell_id)| shell_id.clone()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_dated_before_1970_has_a_negative_time() {
+        let path = std::env::temp_dir().join(format!("output-{}", uuid::Uuid::new_v4()));
+        let file = fs::File::create(&path).unwrap();
+        let moments = [Duration::from_millis(1500), Duration::ZERO].map(|before| {
+            file.set_modified(UNIX_EPOCH - before).unwrap();
+            SystemOutputFiles.sample(&path).unwrap().mtime_ms
+        });
+        drop(file);
+        fs::remove_file(&path).unwrap();
+        assert_eq!(moments, [-1500.0, 0.0]);
+        assert_eq!(SystemOutputFiles.sample(&path), None);
+    }
 }

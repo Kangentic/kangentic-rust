@@ -32,6 +32,11 @@ export function rolled<T>(count: number, make: (dice: Dice) => T): Array<[T]> {
   return Array.from({ length: count }, (_, index) => [make(new Dice(index + 1))]);
 }
 
+/** A script of `count` steps. */
+export const steps = (count: number, step: (dice: Dice, index: number) => Step) => (
+  (dice: Dice): Step[] => Array.from({ length: count }, (_, index) => step(dice, index))
+);
+
 /** Calls each step on `target` in order and returns what each one answered, `undefined` as `null`. */
 export function drive(target: object, steps: Step[]): unknown[] {
   return steps.map(([method, ...values]) => {

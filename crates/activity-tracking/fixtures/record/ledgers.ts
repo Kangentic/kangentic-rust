@@ -4,15 +4,11 @@ import { RateLimitLedger, withRateLimitAgent } from '../../../../src/main/activi
 import { isReplayableEvent } from '../../../../src/main/activity-engine/tool-breakdown-replay';
 import { UsageAccumulator } from '../../../../src/main/activity-engine/usage-accumulator';
 import type { PerToolStat, RateLimitWindow, SessionEvent, SessionUsage } from '../../../../src/shared/types';
-import { drive, event, orderedUsage, orderedWindow, rolled, type Dice, type Step } from './helpers';
+import { drive, event, orderedUsage, orderedWindow, rolled, steps, type Dice, type Step } from './helpers';
 
 const SESSIONS = ['one', 'one', 'two', 'three'];
 const TOOLS = ['Bash', 'Read', 'mcp__docs__search', '', undefined];
 const SHELLS = ['b1a2b3c4', 'bash_1', 'b9z8y7x6', 'npm run dev', '', undefined];
-
-const steps = (count: number, step: (dice: Dice, index: number) => Step) => (
-  (dice: Dice) => Array.from({ length: count }, (_, index) => step(dice, index))
-);
 
 const WORK_TYPES = [
   'tool_start', 'tool_start', 'tool_start', 'tool_end', 'tool_end', 'background_shell_start', 'background_shell_start',
@@ -48,6 +44,14 @@ const workStep = (dice: Dice, index: number): Step => {
 const workScript = (dice: Dice) => (
   steps(40, workStep)(dice).flatMap((step): Step[] => [step, ['get', step[1]]])
 );
+
+/** A subagent that starts in the moment the turn ends, and one that starts after it. */
+const subagentsAtTheEnd: Step[] = [
+  ['observe', 'one', event('subagent_start', { subagentId: 's1' }, 1000)],
+  ['observe', 'one', event('subagent_start', { subagentId: 's2' }, 1001)],
+  ['observe', 'one', event('idle', {}, 1000)],
+  ['get', 'one'],
+];
 
 const RESETS = [1000, 1000, 1000, 1030, 1060, 1061, 1100, 5000, 0];
 
@@ -122,6 +126,16 @@ const usageStep = (dice: Dice): Step => {
   if (roll < 96) return ['getSessionUsage', sessionId];
   return dice.chance(0.6) ? ['removeSession', sessionId] : ['getSessionUsage', 'nobody'];
 };
+
+/** A context window that is exactly full, and one token over. */
+const fullWindow: Step[] = [
+  ['setSessionUsage', 'one', { model: { id: 'gpt-6', displayName: 'GPT' }, contextWindow: { usedTokens: 200_000, contextWindowSize: 200_000 } }],
+  ['setSessionUsage', 'two', { model: { id: 'gpt-6', displayName: 'GPT' }, contextWindow: { usedTokens: 200_000 } }],
+  ['recordKnownWindow', 'gpt-6', 200_000],
+  ['setSessionUsage', 'one', { contextWindow: { usedTokens: 200_001 } }],
+  ['recordKnownWindow', 'gpt-6', 200_000],
+  ['setSessionUsage', 'one', { contextWindow: { usedTokens: 200_000 } }],
+];
 
 const TOOL_TYPES = [
   'tool_start', 'tool_start', 'tool_start', 'tool_start', 'tool_end', 'tool_end', 'tool_end', 'interrupted', 'idle', 'idle',
@@ -217,7 +231,7 @@ const replay = (records: Array<Record<string, unknown>>) => {
 };
 
 export default {
-  'open-work': { call: (script: Step[]) => drive(new OpenWorkLedger(), script), inputs: rolled(30, workScript) },
+  'open-work': { call: (script: Step[]) => drive(new OpenWorkLedger(), script), inputs: [...rolled(30, workScript), [subagentsAtTheEnd]] },
   'rate-limits': { call: driveWindows, inputs: rolled(40, steps(40, windowStep)) },
   'rate-limit-agent': {
     call: (held: SessionUsage, agentName?: string, accountId?: string | null) => orderedUsage(withRateLimitAgent(held, agentName, accountId)),
@@ -225,7 +239,7 @@ export default {
       [held, ['claude', 'codex', '', undefined][index % 4], ['work', '', null, undefined, 'home'][index % 5]]
     )),
   },
-  'usage-reports': { call: driveUsageCache, inputs: rolled(40, steps(30, usageStep)) },
+  'usage-reports': { call: driveUsageCache, inputs: [...rolled(40, steps(30, usageStep)), [fullWindow]] },
   'tool-calls': { call: driveUsage, inputs: [...rolled(40, toolScript), [manyCalls]] },
   'replayed-tool-calls': { call: replay, inputs: rolled(40, (dice) => Array.from({ length: 30 }, (_, index) => logRecord(dice, index))) },
 };

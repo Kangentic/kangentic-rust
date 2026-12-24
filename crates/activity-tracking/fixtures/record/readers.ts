@@ -5,7 +5,7 @@ import { PlanModeTrail } from '../../../../src/main/activity-engine/plan-mode-tr
 import { PushCommandDetector } from '../../../../src/main/activity-engine/push-command-detector';
 import { parsePushedBranch } from '../../../../src/main/git/push-command';
 import type { SessionEvent } from '../../../../src/shared/types';
-import { drive, event, rolled, usage, type Dice, type Step } from './helpers';
+import { drive, event, rolled, steps, usage, type Dice, type Step } from './helpers';
 
 const SESSIONS = ['one', 'two'];
 const IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'é🙂'];
@@ -57,26 +57,49 @@ const commandStep = (dice: Dice): Step => {
   return ['detect', sessionId, event('tool_start', { tool: dice.pick(['Bash', 'Bash', 'Bash', 'Read']), detail: dice.pick(COMMANDS), toolId })];
 };
 
-const steps = (count: number, step: (dice: Dice, index: number) => Step) => (
-  (dice: Dice) => Array.from({ length: count }, (_, index) => step(dice, index))
-);
+/** A push that ends a command of so many UTF-16 units. From 2000 on its name may be cut. */
+const pushOfLength = (units: number, padding: string): string => {
+  const [start, end] = ['echo ', ' && git push origin edge'];
+  return start + padding.repeat(units - start.length - end.length) + end;
+};
+const EDGE_COMMANDS = [pushOfLength(1999, 'y'), pushOfLength(2000, 'y'), pushOfLength(1999, 'é'), pushOfLength(2000, 'é')];
+
+const edgeCommands: Step[] = EDGE_COMMANDS.flatMap((detail): Step[] => [
+  ['detect', 'one', event('tool_start', { tool: 'Bash', detail })],
+  ['hasPending', 'one'],
+  ['detect', 'one', event('tool_end', { tool: 'Bash' })],
+]);
+
+/** More changes than are kept, asked about around the oldest ones. */
+const manyPlanChanges: Step[] = [
+  ...Array.from({ length: 41 }, (_, index): Step => ['note', 'one', event('prompt', { planMode: index % 2 === 0 }), index * 10]),
+  ...[0, 10, 80, 90, 99, 100, 110, 400].map((at): Step => ['hadLeftPlanModeBy', 'one', at]),
+  ['reportedPlanMode', 'one'],
+];
+
+/** More ids than are kept, held and confirmed. */
+const manyIds: Step[] = [
+  ...IDS.slice(0, 10).map((id): Step => ['admit', 'one', id, usage({ sessionId: id })]),
+  ...IDS.slice(0, 10).map((id): Step => ['confirm', 'one', id, undefined]),
+  ...IDS.slice(0, 10).map((id): Step => ['admit', 'one', id, usage({ sessionId: id })]),
+];
 
 export default {
   'conversation-switch-gate': {
     call: (list: Step[]) => drive(new ConversationSwitchGate(), list),
-    inputs: rolled(30, steps(60, switchStep)),
+    inputs: [...rolled(30, steps(60, switchStep)), [manyIds]],
   },
   'plan-mode-trail': {
     call: (list: Step[]) => drive(new PlanModeTrail(), list),
-    inputs: rolled(20, steps(120, planStep)),
+    inputs: [...rolled(20, steps(120, planStep)), [manyPlanChanges]],
   },
   'push-command-detector': {
     call: (list: Step[]) => drive(new PushCommandDetector(), list),
-    inputs: rolled(20, steps(60, commandStep)),
+    inputs: [...rolled(20, steps(60, commandStep)), [edgeCommands]],
   },
   // What the test's stand-in for the git code answers.
   'pushed-branch': {
     call: (command: string) => parsePushedBranch(command),
-    inputs: COMMANDS.filter((command) => command !== undefined).map((command) => [command]),
+    inputs: [...COMMANDS, ...EDGE_COMMANDS].filter((command) => command !== undefined).map((command) => [command]),
   },
 };

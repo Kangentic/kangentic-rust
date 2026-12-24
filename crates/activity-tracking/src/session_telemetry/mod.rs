@@ -938,6 +938,8 @@ impl SessionTelemetry {
         if events.is_empty() {
             return;
         }
+        // Kept bug: a session that is removed by one of these events still reports the rest of them, and this
+        // log is no longer its own by then.
         let log = self.event_log(session_id);
         let reads_output_first = suppresses_pty
             && self
@@ -956,6 +958,7 @@ impl SessionTelemetry {
             self.read_event(session_id, &event, reads_output_first);
             self.follow_event(session_id, &event);
         }
+        // Kept bug: the log is cut here and nowhere else, so it is longer within a batch.
         let length = log.borrow().len();
         if length > MAX_EVENTS_PER_SESSION {
             let newest = log.borrow()[length - MAX_EVENTS_PER_SESSION..].to_vec();

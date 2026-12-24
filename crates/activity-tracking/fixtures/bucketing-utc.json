@@ -50,6 +50,21 @@
     {"input":[1835461740000,"today"],"output":{"period":"today","sinceIso":"2028-02-29T00:00:00.000Z","sinceMs":1835395200000,"tokenBucketKind":"halfHour","costBucketKind":"hour"}},
     {"input":[1835461740000,"week"],"output":{"period":"week","sinceIso":"2028-02-28T00:00:00.000Z","sinceMs":1835308800000,"tokenBucketKind":"day","costBucketKind":"day"}},
     {"input":[1835461740000,"month"],"output":{"period":"month","sinceIso":"2028-02-01T00:00:00.000Z","sinceMs":1832976000000,"tokenBucketKind":"day","costBucketKind":"day"}},
-    {"input":[1835461740000,"all"],"output":{"period":"all","sinceIso":null,"sinceMs":null,"tokenBucketKind":"week","costBucketKind":"week"}}
+    {"input":[1835461740000,"all"],"output":{"period":"all","sinceIso":null,"sinceMs":null,"tokenBucketKind":"week","costBucketKind":"week"}},
+    {"input":[1775359800000,"live"],"output":{"period":"live","sinceIso":"2026-04-05T01:30:00.000Z","sinceMs":1775352600000,"tokenBucketKind":"fiveMinutes","costBucketKind":"day"}},
+    {"input":[1775359800000,"today"],"output":{"period":"today","sinceIso":"2026-04-05T00:00:00.000Z","sinceMs":1775347200000,"tokenBucketKind":"halfHour","costBucketKind":"hour"}},
+    {"input":[1775359800000,"week"],"output":{"period":"week","sinceIso":"2026-03-30T00:00:00.000Z","sinceMs":1774828800000,"tokenBucketKind":"day","costBucketKind":"day"}},
+    {"input":[1775359800000,"month"],"output":{"period":"month","sinceIso":"2026-04-01T00:00:00.000Z","sinceMs":1775001600000,"tokenBucketKind":"day","costBucketKind":"day"}},
+    {"input":[1775359800000,"all"],"output":{"period":"all","sinceIso":null,"sinceMs":null,"tokenBucketKind":"week","costBucketKind":"week"}},
+    {"input":[1788665400000,"live"],"output":{"period":"live","sinceIso":"2026-09-06T01:30:00.000Z","sinceMs":1788658200000,"tokenBucketKind":"fiveMinutes","costBucketKind":"day"}},
+    {"input":[1788665400000,"today"],"output":{"period":"today","sinceIso":"2026-09-06T00:00:00.000Z","sinceMs":1788652800000,"tokenBucketKind":"halfHour","costBucketKind":"hour"}},
+    {"input":[1788665400000,"week"],"output":{"period":"week","sinceIso":"2026-08-31T00:00:00.000Z","sinceMs":1788134400000,"tokenBucketKind":"day","costBucketKind":"day"}},
+    {"input":[1788665400000,"month"],"output":{"period":"month","sinceIso":"2026-09-01T00:00:00.000Z","sinceMs":1788220800000,"tokenBucketKind":"day","costBucketKind":"day"}},
+    {"input":[1788665400000,"all"],"output":{"period":"all","sinceIso":null,"sinceMs":null,"tokenBucketKind":"week","costBucketKind":"week"}},
+    {"input":[1788696000000,"live"],"output":{"period":"live","sinceIso":"2026-09-06T10:00:00.000Z","sinceMs":1788688800000,"tokenBucketKind":"fiveMinutes","costBucketKind":"day"}},
+    {"input":[1788696000000,"today"],"output":{"period":"today","sinceIso":"2026-09-06T00:00:00.000Z","sinceMs":1788652800000,"tokenBucketKind":"halfHour","costBucketKind":"hour"}},
+    {"input":[1788696000000,"week"],"output":{"period":"week","sinceIso":"2026-08-31T00:00:00.000Z","sinceMs":1788134400000,"tokenBucketKind":"day","costBucketKind":"day"}},
+    {"input":[1788696000000,"month"],"output":{"period":"month","sinceIso":"2026-09-01T00:00:00.000Z","sinceMs":1788220800000,"tokenBucketKind":"day","costBucketKind":"day"}},
+    {"input":[1788696000000,"all"],"output":{"period":"all","sinceIso":null,"sinceMs":null,"tokenBucketKind":"week","costBucketKind":"week"}}
   ]
 }
