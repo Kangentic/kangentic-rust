@@ -1,0 +1,14 @@
+{
+  "sources": ["src/renderer/components/browser/BrowserEmptyState.utils.ts","src/renderer/components/browser/annotations/annotation-model.ts","src/renderer/components/browser/browser-badge-kind.ts","src/renderer/components/browser/browser-url-resolution.ts"],
+  "cases": [
+    {"input":["http://task.example.com/","http://project.example.com/"],"output":{"effectiveUrl":"http://task.example.com/","source":"task"}},
+    {"input":["http://task.example.com/",""],"output":{"effectiveUrl":"http://task.example.com/","source":"task"}},
+    {"input":["http://task.example.com/",null],"output":{"effectiveUrl":"http://task.example.com/","source":"task"}},
+    {"input":["","http://project.example.com/"],"output":{"effectiveUrl":"","source":"project"}},
+    {"input":["",""],"output":{"effectiveUrl":"","source":"none"}},
+    {"input":["",null],"output":{"effectiveUrl":"","source":"none"}},
+    {"input":[null,"http://project.example.com/"],"output":{"effectiveUrl":"http://project.example.com/","source":"project"}},
+    {"input":[null,""],"output":{"effectiveUrl":"","source":"none"}},
+    {"input":[null,null],"output":{"effectiveUrl":null,"source":"none"}}
+  ]
+}

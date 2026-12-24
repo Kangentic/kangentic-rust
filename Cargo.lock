@@ -5023,6 +5023,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-browser"
+version = "0.74.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-ui-common",
+ "kangentic-ui-stores-board",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "kangentic-ui-common"
 version = "0.74.0"
 dependencies = [

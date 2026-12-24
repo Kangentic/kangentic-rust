@@ -1,0 +1,11 @@
+{
+  "sources": ["src/renderer/components/browser/BrowserEmptyState.utils.ts","src/renderer/components/browser/annotations/annotation-model.ts","src/renderer/components/browser/browser-badge-kind.ts","src/renderer/components/browser/browser-url-resolution.ts"],
+  "cases": [
+    {"input":[{"$js":"undefined"},false],"output":"idle"},
+    {"input":[{"$js":"undefined"},true],"output":"running"},
+    {"input":["crashed",false],"output":"problems"},
+    {"input":["crashed",true],"output":"problems"},
+    {"input":["out-of-memory",false],"output":"problems"},
+    {"input":["out-of-memory",true],"output":"problems"}
+  ]
+}
