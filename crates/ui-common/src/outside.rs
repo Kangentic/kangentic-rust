@@ -7,15 +7,20 @@
 
 use std::rc::Rc;
 
+use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_shared_types::{
     AppConfigBacklogPriority, DEFAULT_PRIORITY_CONFIG, DefaultPriority, PRMergeReadiness, PRState,
+    RendererErrorContext,
 };
 use kangentic_ui_helpers_board::keybindings::ClickModifiers;
+use kangentic_ui_helpers_board::open::TimedToastInput;
+use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::icon_registry::IconCatalogSource;
 use kangentic_ui_kit::IconData;
 use kangentic_ui_kit::icon::GIT_PULL_REQUEST;
@@ -37,6 +42,45 @@ pub trait Outside {
         effective_combo(action_id, None).to_owned()
     }
 
+    /// Calls `handle` when the user presses a shortcut. A hook: `useKeybinding`. It keeps the key from the
+    /// page and from every listener after it, as the original does unless told otherwise.
+    fn use_keybinding(
+        &self,
+        _action_id: &'static str,
+        _options: KeybindingOptions,
+        _handle: Callback<web_sys::Event>,
+    ) {
+    }
+
+    /// The window's open overlays: `src/renderer/utils/overlay-gate.ts`. There is one for the whole window.
+    fn overlay_gate(&self) -> OverlayGate {
+        OverlayGate::default()
+    }
+
+    /// `useToastStore().addToast`
+    fn add_toast(&self, _toast: TimedToastInput) {}
+
+    /// What the user reads of a failed request: `describeIpcError(error)`.
+    fn describe_ipc_error(&self, error: &CaughtError) -> String {
+        error.message.clone()
+    }
+
+    /// `asSentence(reason)`
+    fn as_sentence(&self, reason: &str) -> String {
+        reason.to_owned()
+    }
+
+    /// Reports an error a boundary caught: `reportCaughtRenderError`, which reads `boundaryReportTags`.
+    fn report_boundary_error(&self, _error: &CapturedError, _tags: &RendererErrorContext) {}
+
+    /// The window's own page is gone, so no terminal is in view: `syncFocusedTerminals(new Set())`.
+    fn no_terminal_is_focused(&self) {}
+
+    /// Whether the app can start itself again, which only a development build can.
+    fn can_restart_app(&self) -> bool {
+        false
+    }
+
     /// Screen pixels in one of the page: `useDevicePixelRatio`.
     fn device_pixel_ratio(&self) -> f64 {
         page::window().map_or(1.0, |window| window.device_pixel_ratio())
@@ -49,6 +93,16 @@ pub trait Outside {
             color: level.color.to_owned(),
         };
         DEFAULT_PRIORITY_CONFIG.iter().map(level).collect()
+    }
+
+    /// The color of each label that has one: `config.backlog.labelColors`.
+    fn label_colors(&self) -> IndexMap<String, String> {
+        IndexMap::new()
+    }
+
+    /// Every label a task or a backlog item has: `useAllExistingLabels`.
+    fn all_existing_labels(&self) -> Vec<String> {
+        Vec::new()
     }
 
     /// Where the icons are that a user can pick. The window asks once.
@@ -160,6 +214,16 @@ pub trait Outside {
     fn info_tip(&self, _label: &str, _text: &str) -> Element {
         VNode::empty()
     }
+}
+
+/// How a shortcut listens: `UseKeybindingOptions`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeybindingOptions {
+    pub enabled: bool,
+    /// Before the elements hear the key.
+    pub capture: bool,
+    /// On the document and not on the window.
+    pub on_document: bool,
 }
 
 #[derive(Clone, PartialEq)]

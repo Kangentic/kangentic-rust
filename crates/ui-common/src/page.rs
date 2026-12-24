@@ -311,12 +311,26 @@ pub fn mounted(event: &MountedEvent) -> Option<WebElement> {
 
 /// Listens on the document before any element does, for as long as `active`.
 pub fn use_document_capture(active: bool, name: &'static str, call: impl FnMut(web_sys::Event) + 'static) {
+    use_document_listener(active, name, true, call);
+}
+
+/// Listens on the document after every element, for as long as `active`.
+pub fn use_document_bubble(active: bool, name: &'static str, call: impl FnMut(web_sys::Event) + 'static) {
+    use_document_listener(active, name, false, call);
+}
+
+fn use_document_listener(
+    active: bool,
+    name: &'static str,
+    is_capture: bool,
+    call: impl FnMut(web_sys::Event) + 'static,
+) {
     let call = use_callback(call);
     let listener = use_hook(|| Rc::new(RefCell::new(None::<Listener>)));
     use_effect(use_reactive!(|active| {
         let document = document().filter(|_| active);
-        *listener.borrow_mut() =
-            document.map(|document| Listener::capture(&document, name, move |event| call.call(event)));
+        *listener.borrow_mut() = document
+            .map(|document| Listener::new(&document, name, is_capture, move |event| call.call(event)));
     }));
 }
 
@@ -339,13 +353,32 @@ pub fn use_outside_press<const COUNT: usize>(
 /// Calls `close` for Escape, before a dialog under the menu hears it.
 pub fn use_escape(active: bool, mut close: impl FnMut(&web_sys::Event) + 'static) {
     use_document_capture(active, "keydown", move |event| {
-        let key = event
-            .dyn_ref::<web_sys::KeyboardEvent>()
-            .map(web_sys::KeyboardEvent::key);
-        if key.as_deref() == Some("Escape") {
+        if is_key(&event, "Escape") {
             close(&event);
         }
     });
+}
+
+/// Whether it is this key, by its name in `KeyboardEvent.key`.
+#[must_use]
+pub fn is_key(event: &web_sys::Event, name: &str) -> bool {
+    let event = event.dyn_ref::<web_sys::KeyboardEvent>();
+    event.is_some_and(|event| event.key() == name)
+}
+
+/// Runs `call` once the page has what is being drawn now.
+pub fn after_this(call: impl FnOnce() + 'static) {
+    if window().is_some() {
+        wasm_bindgen_futures::spawn_local(async move { call() });
+    }
+}
+
+/// Loads the page again: `window.location.reload()`.
+pub fn reload() {
+    if let Some(window) = window() {
+        // Fails only for a page that may not leave its address.
+        let _ = window.location().reload();
+    }
 }
 
 /// The elements in `element` that match, in the order of the page.
