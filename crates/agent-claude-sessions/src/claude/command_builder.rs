@@ -649,6 +649,7 @@ impl ClaudeCommandLines {
             session_start_context_command,
         };
 
+        // A setting that is text comes in letter by letter, as in the original.
         let mut all = spread(truthy(base.get("hooks")));
         let lists = all
             .iter()
@@ -669,9 +670,13 @@ impl ClaudeCommandLines {
             )?,
         };
         for (event, entries) in built {
-            // What is no list stands in the way only where the app adds an entry.
-            if truthy(all.get(&event)).is_some_and(|known| items_of(known).is_none()) {
-                return Err(ClaudeCommandError::NotAList(format!("hooks.{event}")));
+            // What is no list stands in the way only where the app adds an entry, and stays as it is where it adds none.
+            if let Some(known) = truthy(all.get(&event)) {
+                match items_of(known) {
+                    None => return Err(ClaudeCommandError::NotAList(format!("hooks.{event}"))),
+                    Some(items) if items.len() == entries.len() => continue,
+                    Some(_) => {}
+                }
             }
             all.insert(event, Value::Array(entries));
         }

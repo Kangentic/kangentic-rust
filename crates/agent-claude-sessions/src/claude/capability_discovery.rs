@@ -52,7 +52,7 @@ pub fn discover_historical_models(machine: &Machine, home: &str) -> Option<Vec<S
                 let model = message.and_then(|message| message.get("model")?.as_str());
                 // Claude writes `<synthetic>` for an answer no model gave.
                 let is_model =
-                    |model: &&str| !model.is_empty() && !(model.starts_with('<') && model.ends_with('>'));
+                    |model: &&str| !(model.is_empty() || model.starts_with('<') && model.ends_with('>'));
                 models.extend(model.filter(is_model).map(str::to_owned));
             }
         }

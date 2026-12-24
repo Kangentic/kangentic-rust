@@ -8,14 +8,22 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/adapters/claude/capability-discovery.ts",
+    "src/main/agent/adapters/claude/claude-adapter.ts",
+    "src/main/agent/adapters/claude/command-builder.ts",
     "src/main/agent/adapters/claude/conversation-gone.ts",
+    "src/main/agent/adapters/claude/detector.ts",
     "src/main/agent/adapters/claude/history-view.ts",
+    "src/main/agent/adapters/claude/index.ts",
+    "src/main/agent/adapters/claude/model-list-handshake.ts",
+    "src/main/agent/adapters/claude/model-picker-probe.ts",
     "src/main/agent/adapters/claude/permission-rejection-transcript.ts",
     "src/main/agent/adapters/claude/project-relocation.ts",
     "src/main/agent/adapters/claude/queued-user-messages.ts",
     "src/main/agent/adapters/claude/remote-trust.ts",
     "src/main/agent/adapters/claude/resume-transcript.ts",
     "src/main/agent/adapters/claude/session-history-parser.ts",
+    "src/main/agent/adapters/claude/slash-command-verifier.ts",
     "src/main/agent/adapters/claude/startup-failure.ts",
     "src/main/agent/adapters/claude/subscription-fallback.ts",
     "src/main/agent/adapters/claude/tool-results-written.ts",
@@ -48,6 +56,8 @@ open = [
     { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
     { name = "SummarizeOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "AnswerSessionInput", from = "src/main/agent/agent-adapter.ts" },
+    { name = "HungTurnSpec", from = "src/main/agent/agent-adapter.ts" },
+    { name = "CommandVerifier", from = "src/main/transition-engine/terminal-submit-scheduler.ts" },
     { name = "HYPERLINK_ENV_KEY", from = "src/main/pty/hyperlink-env.ts" },
     { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
 ]

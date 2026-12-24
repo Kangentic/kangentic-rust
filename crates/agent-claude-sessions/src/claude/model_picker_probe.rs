@@ -19,6 +19,7 @@ use kangentic_agent_claude::claude::safe_mode::{ClaudeCliVersions, SAFE_MODE_FLA
 use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, RunVariables};
 use kangentic_agent_common::agent::npm_shim_target::is_windows_batch_shim;
+use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_pty::{
     OffMainPty, OffMainPtyOptions, OffMainPtySpawner, PtyArguments, PtyEvent,
@@ -32,7 +33,7 @@ use kangentic_shared_types::{ModelAliasOption, Number};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::model_list_handshake::{ClaudeModelList, read_claude_model_list};
+use super::model_list_handshake::{ClaudeModelList, ModelListError, read_claude_model_list};
 use super::trust_manager::ClaudeTrust;
 use crate::{blocking, held, pattern};
 
@@ -124,9 +125,9 @@ pub fn probe_screen_tail(screen_text: &str) -> Vec<String> {
     let shown = tail.iter().map(|line| {
         let line = redact_paths(js::trim_end(line));
         let line = EMAIL.replace_all(&line, "<email>");
-        let line = WELCOME_NAME.replace_all(&line, "$1 <name>");
+        let line = WELCOME_NAME.replace_all_with(&line, |found| format!("{} <name>", &found[1]));
         let line = API_KEY.replace_all(&line, "<api-key>");
-        let line = API_KEY_VALUE.replace_all(&line, "$1<api-key>");
+        let line = API_KEY_VALUE.replace_all_with(&line, |found| format!("{}<api-key>", &found[1]));
         js::first_units(&line, SCREEN_TAIL_LINE_CHARS).to_owned()
     });
     shown.collect()
@@ -149,7 +150,11 @@ fn write_log(headline: &str, screen_text: Option<&str>) {
 
 /// An error for the log. A path in it may name the user.
 fn describe_error(error: &impl Display) -> String {
-    let text = redact_paths(&format!("Error: {error}"));
+    describe_named("Error", error)
+}
+
+fn describe_named(name: &str, error: &impl Display) -> String {
+    let text = redact_paths(&format!("{name}: {error}"));
     js::first_units(&text, SCREEN_TAIL_LINE_CHARS).to_owned()
 }
 
@@ -572,7 +577,12 @@ impl ClaudeModels {
                 handshake_timeout,
                 handshake_exit_grace,
             );
-            list.await.map_err(|error| describe_error(&error))
+            list.await.map_err(|error| match &error {
+                ModelListError::Failed(NodeError { code: Some(code), .. }) => {
+                    describe_named(&format!("Error({code})"), &error)
+                }
+                _ => describe_error(&error),
+            })
         };
         match asked.await {
             Ok(list) => Some(ProbeOutcome { list, complete: true }),

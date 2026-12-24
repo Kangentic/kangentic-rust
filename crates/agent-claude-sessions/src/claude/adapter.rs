@@ -1,8 +1,28 @@
 //! `claude-adapter.ts`: how the app starts Claude, and what it knows of the sessions it started.
 //!
-//! What only hands a call on is not here again. The caller finds it in the module that does the work: what a status file
-//! and a hook say in `kangentic_agent_claude::claude::status_parser`, the answers about a terminal that ended in
-//! [`super::startup_failure`], and the view of the whole history in [`super::history_view`].
+//! What only hands a call on is not here again. The caller finds it in the module that does the work.
+//!
+//! In this crate:
+//! - `runtime.sessionHistory`: [`super::session_history_parser`]
+//! - `runtime.permissionPrompts`: [`super::permission_rejection_transcript`], with [`ClaudeAdapter::locator`]
+//! - `runtime.historyView`: [`super::history_view`]
+//! - `proveConversationGone`, `proveConversationGoneOnHost`, `runningHomeMayHoldConversation`:
+//!   [`super::conversation_gone`]
+//! - `describeResumeTranscript`: [`super::resume_transcript`]
+//! - `describeStartupFailure`, `identifyUserSetupFailure`, `namesMissingConversation`, `namesStartupScreen`,
+//!   `promptHoldingKeys`: [`super::startup_failure`]
+//! - `declineExternalInstructionImports`, `sweepRemovedFolderTrust`: [`ClaudeAdapter::trust`]
+//! - `summarize`, `answerFromContext`, `openAnswerSession`: [`ClaudeAdapter::answers`]
+//!
+//! In `kangentic_agent_claude::claude`:
+//! - `runtime.statusFile`: `status_parser`, and `background_sessions` for `confirmsBackgroundMove`
+//! - `locateSessionHistoryFile`, `locateResumeHistoryFile`: `find` and `find_resume` of [`ClaudeAdapter::locator`]
+//! - `resolveResumableSessionId`, `backgroundSessionOf`: `background_sessions`
+//! - `configuredModelFromCommand`, `modelDisplayName`: `model_display_name`
+//! - `mayApprovePlanTool`: `plan_tool_approval`
+//! - `fileChangeTools`: `file_change_tools`
+//!
+//! `interpolateTemplate` is `kangentic_agent_launch::prompt::interpolate_template`.
 
 use std::collections::HashSet;
 use std::fmt;
