@@ -50,13 +50,19 @@ const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|nbsp|amp);/g, (e
 /** On a dialog that is still fading in, which ends by the clock and not by a step. */
 const FADES = new Set(['overlay-backdrop-in', 'overlay-content-in']);
 
+const cleaned = (key: string, value: string) => {
+  if (key === 'class') return value.split(/\s+/).filter((name) => name && !FADES.has(name)).join(' ');
+  return key === 'style' ? value.replace(/;+$/, '') : value;
+};
+
 /** `pieces` of `../../fixtures/record/markup.ts`, for the markup of a page. */
 const pieces = (html: string): string[] => (html.replace(/<!--.*?-->/g, '').match(/<[^>]*>|[^<]+/g) ?? []).flatMap((piece) => {
   if (!piece.startsWith('<')) return [plain(piece)];
   if (/^<\/(path|rect|circle|line|polyline|polygon|ellipse|input|img|br|col)>$/.test(piece)) return [];
   const name = /^<\/?[\w-]+/.exec(piece)?.[0] ?? '';
   const attributes = [...piece.matchAll(/([\w:-]+)="([^"]*)"/g)]
-    .map(([, key, value]) => `${key.toLowerCase()}=${key === 'class' ? plain(value).split(/\s+/).filter((name) => name && !FADES.has(name)).join(' ') : plain(value)}`)
+    .filter(([, key]) => key !== 'data-dioxus-id')
+    .map(([, key, value]) => `${key.toLowerCase()}=${cleaned(key, plain(value))}`)
     .sort();
   return [[name, ...attributes].join(' | ')];
 });
@@ -103,9 +109,20 @@ const act = (stage: Stage, step: Step) => {
   else stage.show('null');
 };
 
+/** Takes every fade to its end, and a wheel that turns to its start. */
+const still = () => {
+  for (const animation of document.getAnimations()) {
+    if (animation.effect?.getComputedTiming().endTime === Infinity) {
+      animation.pause();
+      animation.currentTime = 0;
+    } else animation.finish();
+  }
+};
+
 const STYLES = ['color', 'backgroundColor', 'borderTopColor', 'borderTopWidth', 'fontSize', 'fontWeight', 'fontFamily', 'lineHeight', 'opacity', 'cursor', 'display', 'overflowX'] as const;
 
 const look = (stage: Stage, withBoxes: boolean): Seen => {
+  if (withBoxes) still();
   const markup = drawn().flatMap((element) => {
     // React keeps the attribute in step with what is typed. The property is what shows in both.
     for (const field of element.querySelectorAll('input')) {

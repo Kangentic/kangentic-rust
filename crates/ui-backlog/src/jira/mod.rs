@@ -362,7 +362,7 @@ impl JiraConnect {
         })
     }
 
-    fn site_field(&self) -> Element {
+    fn site_field(&self, auto_focus: bool) -> Element {
         let connect = self.clone();
         rsx! {
             ConnectField {
@@ -375,7 +375,7 @@ impl JiraConnect {
                     connect.detect(&site, false);
                 },
                 placeholder: "your-site.atlassian.net",
-                auto_focus: !self.has_initial_site,
+                auto_focus,
                 test_id: "jira-connect-site-input",
             }
         }
@@ -466,7 +466,7 @@ impl JiraConnect {
             ConnectStep {
                 title: rsx! { {t!("Paste it here")} },
                 content: rsx! {
-                    {self.site_field()}
+                    {self.site_field(!self.has_initial_site)}
                     ConnectField {
                         id: second.id,
                         label: second.label,
@@ -500,16 +500,20 @@ impl JiraConnect {
 
     fn password_fields(&self) -> Element {
         let connect = self.clone();
+        // The original asks for the focus in more than one of these, and the last one on the page gets it. Here
+        // the first would, so only one asks.
+        let on_secret = self.has_initial_site;
+        let on_username = !on_secret && self.username.read().is_empty();
         rsx! {
             div { class: "flex flex-col gap-2 text-sm",
-                {self.site_field()}
+                {self.site_field(!on_secret && !on_username)}
                 ConnectField {
                     id: "jira-connect-username",
                     label: t!("Username"),
                     value: self.username.read().clone(),
                     onchange: self.type_in(self.username),
                     placeholder: t!("Your Jira username"),
-                    auto_focus: self.username.read().is_empty(),
+                    auto_focus: on_username,
                     test_id: "jira-connect-username-input",
                 }
                 ConnectField {
@@ -520,7 +524,7 @@ impl JiraConnect {
                     onenter: move |()| connect.connect(),
                     placeholder: t!("Your Jira password"),
                     secret: true,
-                    auto_focus: self.has_initial_site,
+                    auto_focus: on_secret,
                     test_id: "jira-connect-secret-input",
                 }
                 ConnectFootnote {}
