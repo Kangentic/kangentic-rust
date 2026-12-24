@@ -1,0 +1,40 @@
+[package]
+name = "kangentic-activity-tracking"
+description = "What each agent is doing, its background shells, and the usage totals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/activity-engine/background-shell/background-hold-id.ts",
+  "src/main/activity-engine/conversation-switch-gate.ts",
+  "src/main/activity-engine/plan-mode-trail.ts",
+  "src/main/activity-engine/pr-command-detector.ts",
+  "src/main/activity-engine/push-command-detector.ts",
+  "src/main/usage-stats/leg-deltas.ts",
+  "src/main/usage-stats/period-cutoff.ts",
+  "src/main/usage-stats/tool-call-totals.ts",
+]
+open = [
+  { name = "matchesPRCommand", from = "src/main/pr/pr-registry.ts" },
+  { name = "parsePushedBranch", from = "src/main/git/push-command.ts" },
+  { name = "HOOK_DETAIL_CAP", from = "src/main/git/push-command.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-types = { path = "../shared-types" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true

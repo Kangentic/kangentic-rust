@@ -2027,6 +2027,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-activity-tracking"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-types",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "kangentic-browser-driver"
 version = "0.74.0"
 dependencies = [

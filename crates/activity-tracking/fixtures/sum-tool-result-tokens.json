@@ -1,0 +1,10 @@
+{
+  "sources": ["src/main/activity-engine/conversation-switch-gate.ts","src/main/activity-engine/plan-mode-trail.ts","src/main/activity-engine/push-command-detector.ts","src/main/git/git-command-error.ts","src/main/git/push-command.ts","src/main/usage-stats/leg-deltas.ts","src/main/usage-stats/period-cutoff.ts","src/main/usage-stats/tool-call-totals.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[[]],"output":null},
+    {"input":[[null]],"output":null},
+    {"input":[[null,null]],"output":null},
+    {"input":[[null,{}]],"output":{}},
+    {"input":[[{"Bash":1.5,"Read":2},null,{"Read":3,"Édit":0}]],"output":{"Bash":1.5,"Read":5,"Édit":0}}
+  ]
+}
