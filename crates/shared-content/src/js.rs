@@ -2,7 +2,8 @@
 
 use std::sync::OnceLock;
 
-use regress::Regex;
+use kangentic_shared_types::Number;
+use regress::{Match, Regex};
 use serde_json::Value;
 
 /// A character `\s` matches and `trim()` removes.
@@ -13,6 +14,11 @@ pub(crate) fn is_space(character: char) -> bool {
 /// `text.trim()`.
 pub(crate) fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
+}
+
+/// `text.trimEnd()`.
+pub(crate) fn trim_end(text: &str) -> &str {
+    text.trim_end_matches(is_space)
 }
 
 /// `text.replace(/\s+/g, ' ')`.
@@ -79,6 +85,31 @@ pub(crate) fn max(left: f64, right: f64) -> f64 {
     } else {
         left.max(right)
     }
+}
+
+/// `Math.round(value)`: half goes up, toward positive infinity.
+pub(crate) fn round(value: f64) -> f64 {
+    let below = value.floor();
+    if value - below >= 0.5 { below + 1.0 } else { below }
+}
+
+/// `value.toFixed(2)`: a value exactly between two cents goes away from zero, where Rust picks the even one.
+pub(crate) fn to_fixed_2(value: f64) -> String {
+    if !value.is_finite() || value.abs() >= 1e21 {
+        return Number::new(value).to_string();
+    }
+    // `(-0).toFixed(2)` has no sign.
+    let value = if value == 0.0 { 0.0 } else { value };
+    let eighths = value * 8.0;
+    if eighths.fract() != 0.0 || eighths % 2.0 == 0.0 {
+        return format!("{value:.2}");
+    }
+    // An odd number of eighths ends in 125, 375, 625 or 875, so the last digit kept never carries.
+    let mut written = format!("{value:.3}");
+    written.pop();
+    let last = written.pop().and_then(|digit| digit.to_digit(10));
+    written.push_str(&last.map_or(0, |digit| digit + 1).to_string());
+    written
 }
 
 /// The text, unless it is missing or empty: what `if (text)` asks.
@@ -168,6 +199,19 @@ impl Pattern {
     pub(crate) fn capture<'text>(&self, text: &'text str, group: usize) -> Option<&'text str> {
         let found = self.regex().find(text)?;
         found.group(group).map(|range| &text[range])
+    }
+
+    /// `text.replace(pattern, ...)`, for a pattern with the `g` flag.
+    pub(crate) fn replace_all(&self, text: &str, written: impl Fn(&str, &Match) -> String) -> String {
+        let mut replaced = String::with_capacity(text.len());
+        let mut start = 0;
+        for found in self.regex().find_iter(text) {
+            replaced.push_str(&text[start..found.start()]);
+            replaced.push_str(&written(text, &found));
+            start = found.end();
+        }
+        replaced.push_str(&text[start..]);
+        replaced
     }
 
     /// `text.split(pattern)`, for a pattern with no groups that never matches nothing.

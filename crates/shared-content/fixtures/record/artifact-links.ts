@@ -184,6 +184,8 @@ const links = [
   `${FIGMA}#`,
   `${FIGMA}/?a=1#b`,
   'http://user:secret@example.org:8080/a/../b/./c?x=1&y=é#z ü',
+  'http://example.org:443/x',
+  'https://example.org:443/x',
   'https://user:secret@example.org:443/a',
   'https://example.org/a^b|c\'d`e{f}g"h<i>j',
   'https://example.org/?a^b|c\'d`e{f}g"h<i>j',

@@ -10,6 +10,10 @@ mod js;
 mod text_enum;
 
 pub mod artifacts;
+pub mod board;
+pub mod error_reporting;
+pub mod retrieval;
+pub mod usage_stats;
 
 #[cfg(test)]
 mod samples;

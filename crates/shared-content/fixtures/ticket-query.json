@@ -1,0 +1,15 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts","src/shared/board/board-profile-references.ts","src/shared/board/board-prompts.ts","src/shared/board/image-fidelity.ts","src/shared/board/label-palette.ts","src/shared/board/label-usage.ts","src/shared/board/restore-lane-order.ts","src/shared/board/task-description-limit.ts","src/shared/board/task-move-origin.ts","src/shared/board/ticket-query.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/retrieval/answer-agent.ts","src/shared/retrieval/embedding-models.ts","src/shared/retrieval/embedding-runtime-gaps.json","src/shared/retrieval/embedding-runtime.ts","src/shared/retrieval/index-summary.ts","src/shared/retrieval/knowledge-graph-task-fields.ts","src/shared/retrieval/task-summaries.ts","src/shared/usage-stats/background-call-jobs.ts"],
+  "cases": [
+    {"input":["#529"],"output":"529"},
+    {"input":[" #0529\n"],"output":"0529"},
+    {"input":["529"],"output":null},
+    {"input":["#"],"output":null},
+    {"input":["#52a"],"output":null},
+    {"input":["# 529"],"output":null},
+    {"input":["##5"],"output":null},
+    {"input":[""],"output":null},
+    {"input":["#٥"],"output":null},
+    {"input":["﻿#7"],"output":"7"}
+  ]
+}

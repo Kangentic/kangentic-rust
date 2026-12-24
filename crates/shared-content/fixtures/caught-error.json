@@ -1,0 +1,26 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts","src/shared/board/board-profile-references.ts","src/shared/board/board-prompts.ts","src/shared/board/image-fidelity.ts","src/shared/board/label-palette.ts","src/shared/board/label-usage.ts","src/shared/board/restore-lane-order.ts","src/shared/board/task-description-limit.ts","src/shared/board/task-move-origin.ts","src/shared/board/ticket-query.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/retrieval/answer-agent.ts","src/shared/retrieval/embedding-models.ts","src/shared/retrieval/embedding-runtime-gaps.json","src/shared/retrieval/embedding-runtime.ts","src/shared/retrieval/index-summary.ts","src/shared/retrieval/knowledge-graph-task-fields.ts","src/shared/retrieval/task-summaries.ts","src/shared/usage-stats/background-call-jobs.ts"],
+  "cases": [
+    {"input":[{"name":"Error","message":"x"}],"output":["Error",null,null,null,null,false]},
+    {"input":[{"name":"TypeError"}],"output":["TypeError",null,null,null,null,true]},
+    {"input":[{"name":"RangeError"}],"output":["RangeError",null,null,null,null,true]},
+    {"input":[{"name":"ReferenceError"}],"output":["ReferenceError",null,null,null,null,true]},
+    {"input":[{"name":"SyntaxError"}],"output":["SyntaxError",null,null,null,null,false]},
+    {"input":[{"name":""}],"output":["Error",null,null,null,null,false]},
+    {"input":[{"name":"My error"}],"output":["Error",null,null,null,null,false]},
+    {"input":[{"name":"$_a1"}],"output":["$_a1",null,null,null,null,false]},
+    {"input":[{"name":"1a"}],"output":["Error",null,null,null,null,false]},
+    {"input":[{"name":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"output":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",null,null,null,null,false]},
+    {"input":[{"name":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"output":["Error",null,null,null,null,false]},
+    {"input":[{"name":"Error\n"}],"output":["Error",null,null,null,null,false]},
+    {"input":[{"name":"Error","code":"ENOENT","errno":-4058,"syscall":"open"}],"output":["Error","ENOENT",null,"ENOENT","open",false]},
+    {"input":[{"name":"Error","code":"enoent","errno":-4058,"syscall":"spawn git"}],"output":["Error",null,-4058,"-4058",null,false]},
+    {"input":[{"name":"Error","code":5,"errno":0,"syscall":"lstat_x"}],"output":["Error",null,0,"0","lstat_x",false]},
+    {"input":[{"name":"Error","code":"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE","errno":1.5,"syscall":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"output":["Error",null,null,null,null,false]},
+    {"input":[{"name":"Error","errno":9007199254740991}],"output":["Error",null,9007199254740991,"9007199254740991",null,false]},
+    {"input":[{"name":"Error","errno":9007199254740992}],"output":["Error",null,null,null,null,false]},
+    {"input":[{"message":"a string"}],"output":["NonError",null,null,null,null,false]},
+    {"input":[{"code":"EBUSY","errno":16}],"output":["NonError","EBUSY",null,"EBUSY",null,false]},
+    {"input":[{"errno":16,"syscall":"read"}],"output":["NonError",null,16,"16","read",false]}
+  ]
+}
