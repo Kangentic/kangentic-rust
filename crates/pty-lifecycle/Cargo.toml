@@ -52,6 +52,9 @@ open = [
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "sessionManagerReporter", from = "src/main/pty/session-manager-report.ts" },
   { name = "PasteEngine", from = "src/main/pty/paste-engine.ts" },
+  { name = "PasteOptions", from = "src/main/pty/paste-engine.ts" },
+  { name = "PasteOnlyOptions", from = "src/main/pty/paste-engine.ts" },
+  { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
   { name = "waitForOutputSettle", from = "src/main/pty/output-settle.ts" },
   { name = "waitUntilAutomatedKeysClear", from = "src/main/pty/automated-keys-guard.ts" },
   # Defined here, because the held keys name it. `pty-sessions` uses this one.
@@ -72,6 +75,9 @@ open = [
   { name = "isRemoteLinkRefusal", from = "src/main/pty/agent-launch-report.ts" },
   { name = "placeTagOf", from = "src/main/pty/agent-launch-report.ts" },
   { name = "preflightTagsOf", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "LaunchTags", from = "src/main/pty/agent-launch-report.ts" },
+  # Defined here, because a failed start names it. `pty-sessions` uses this one.
+  { name = "LaunchPlace", from = "src/main/pty/agent-launch-report.ts" },
   { name = "SessionRegistry", from = "src/main/pty/session-registry.ts" },
   { name = "ManagedSession", from = "src/main/pty/session-registry.ts" },
   { name = "toSession", from = "src/main/pty/session-registry.ts" },
