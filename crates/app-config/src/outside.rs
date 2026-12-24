@@ -11,6 +11,7 @@ use indexmap::IndexMap;
 use kangentic_database::{DatabaseError, OpenFailure, sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_shared_types::{ActivityState, Session};
 use serde_json::Value;
 
 use crate::config::{BoardFileError, DataFolderError};
@@ -75,6 +76,39 @@ pub type SyncWorkTimer = Arc<dyn Fn(&'static str, Duration) + Send + Sync>;
 /// Whether the app is quitting (`isShuttingDown`).
 pub trait ShutdownState: Send + Sync {
     fn is_shutting_down(&self) -> bool;
+}
+
+/// The sessions of this app (`SessionManager`).
+pub trait SessionEvents: Send + Sync {
+    /// Every session it knows. A listener calls this, so an event is told with no lock held.
+    fn list_sessions(&self) -> Vec<Session>;
+
+    /// Tells `listener` each event, in order, until the result is dropped.
+    fn listen(&self, listener: Box<dyn Fn(SessionEvent<'_>) + Send + Sync>) -> Box<dyn Send + Sync>;
+}
+
+/// The events of `SessionManager` this crate listens to.
+#[derive(Debug, Clone, Copy)]
+pub enum SessionEvent<'a> {
+    Activity {
+        session_id: &'a str,
+        activity: ActivityState,
+    },
+    /// `session-changed`
+    Changed {
+        session_id: &'a str,
+        session: &'a Session,
+    },
+    Exit {
+        session_id: &'a str,
+    },
+    /// `session-removed`
+    Removed {
+        session_id: &'a str,
+    },
+    /// The process that runs the terminals is gone.
+    PtyHostLost,
+    PtyHostRestarted,
 }
 
 /// What the original would read off the error: its class, its message, its code and its system call.
