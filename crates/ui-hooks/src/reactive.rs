@@ -92,6 +92,12 @@ impl<D: PartialEq> Effect<D> {
         self.0.replace(Some((with, running)));
     }
 
+    /// Ends what runs. The next [`Self::update`] starts it again.
+    pub fn end(&self) {
+        let running = self.0.take();
+        drop(running);
+    }
+
     fn runs_with(&self, with: &D) -> bool {
         self.0.borrow().as_ref().is_some_and(|(known, _)| known == with)
     }
@@ -104,9 +110,24 @@ pub fn use_effect_with<D: PartialEq + 'static>(
     start: impl FnOnce(&D) -> Option<Subscription> + 'static,
 ) {
     let effect = use_hook(|| Rc::new(Effect::default()));
-    if !effect.runs_with(&with) {
-        queue_effect(move || effect.update(with, start));
+    // Another drawing can come before this one's turn, so what runs now says nothing yet.
+    queue_effect(move || effect.update(with, start));
+}
+
+/// Keeps what `compute` gave until `with` is another value: `useMemo` with its list.
+pub fn use_memo_with<D: PartialEq + 'static, T: Clone + 'static>(
+    with: D,
+    compute: impl FnOnce(&D) -> T,
+) -> T {
+    let kept = use_hook(|| Rc::new(RefCell::new(None::<(D, T)>)));
+    if let Some((known, value)) = &*kept.borrow()
+        && *known == with
+    {
+        return value.clone();
     }
+    let value = compute(&with);
+    kept.replace(Some((with, value.clone())));
+    value
 }
 
 /// A single value as a store, for what a hook keeps by itself: `useState`, where more than one place reads it.

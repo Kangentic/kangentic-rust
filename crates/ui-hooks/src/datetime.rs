@@ -243,7 +243,8 @@ impl LocalTime {
         }
     }
 
-    /// `5 minutes ago` or `in 2 hours`, rounded to the nearest whole unit. So 59.6 seconds are "60 seconds ago".
+    /// `5 minutes ago` or `in 2 hours`, rounded to the nearest whole unit. The original picks the unit before it
+    /// rounds, so 59.6 seconds are "60 seconds ago".
     #[must_use]
     pub fn format_relative_time<'a>(&self, moment: impl Into<Moment<'a>>) -> String {
         let Some(time) = self.milliseconds(moment.into()) else {

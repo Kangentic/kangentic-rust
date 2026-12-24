@@ -21,17 +21,17 @@ use kangentic_ui_helpers_board::dictation_target::{
 use kangentic_ui_helpers_board::open::{
     PersistentToastInput, TimedToastInput, Toasts, TransientSessionEntry,
 };
-use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_text::page::Microtasks as _;
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::use_command_bar::{
-    CommandBar, CommandBarDrawn, CommandBarPage, CommandBarWindow, OpenPanel,
+    CommandBar, CommandBarDrawn, CommandBarPage, CommandBarWindow, OpenPanel, use_command_bar,
 };
 use kangentic_ui_hooks::use_cross_project_page::{AppPages, CrossProjectPage};
 use kangentic_ui_hooks::use_cycle_shortcuts::{
-    CYCLE_ACTIONS, CycleHost, CycleOptions, CyclePage, CyclePanel, CycleShortcuts, CycleWindow, TerminalFocus,
+    CYCLE_ACTIONS, CycleHost, CycleOptions, CyclePage, CyclePanel, CycleShortcuts, CycleWindow,
+    TerminalFocus, use_cycle_shortcuts,
 };
 use kangentic_ui_hooks::use_keybinding::{Keybinding, KeybindingOptions};
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
@@ -47,6 +47,7 @@ use serde_json::{Value, json};
 use crate::check;
 use crate::keys::{set_global_config, shortcuts};
 use crate::play::{FakeWindow, maybe_text, play, read};
+use crate::reactive::draw_twice;
 
 fn command_terminals_of(project_id: &str) -> PopOutDescriptor {
     PopOutDescriptor::CommandTerminal(PopOutProjectParams {
@@ -88,6 +89,29 @@ struct BarHost {
     pages: AppPages,
     is_settings_open: Rc<Cell<bool>>,
     is_enter_skipped: Rc<Cell<bool>>,
+}
+
+impl BarHost {
+    fn new(window: &Rc<FakeWindow>) -> Self {
+        Self {
+            window: Rc::clone(window),
+            sessions: Store::default(),
+            projects: Store::default(),
+            pages: pages_of(window),
+            is_settings_open: Rc::default(),
+            is_enter_skipped: Rc::default(),
+        }
+    }
+
+    fn page(&self) -> CommandBarPage {
+        CommandBarPage {
+            window: Rc::new(self.clone()),
+            timers: Rc::clone(&self.window) as _,
+            sessions: self.sessions.clone(),
+            projects: self.projects.clone(),
+            pages: self.pages.clone(),
+        }
+    }
 }
 
 impl Toasts for BarHost {
@@ -152,10 +176,13 @@ impl PromptHost for BarHost {
     }
 }
 
-impl HooksWindow for BarHost {
+impl Spawn for BarHost {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        HooksWindow::spawn(&*self.window, work);
+        self.window.spawn(work);
     }
+}
+
+impl HooksWindow for BarHost {
     fn current_project_id(&self) -> Option<String> {
         self.projects.get().current_id().map(str::to_owned)
     }
@@ -223,7 +250,7 @@ impl CommandBarWindow for BarHost {
         });
         // An async function of the original runs up to its first wait at once.
         if start.as_mut().poll(&mut Context::from_waker(Waker::noop())) == Poll::Pending {
-            HooksWindow::spawn(self, start);
+            self.spawn(start);
         }
     }
     fn toast_no_terminal_for_board_prompt(&self) {
@@ -231,7 +258,7 @@ impl CommandBarWindow for BarHost {
     }
 }
 
-fn pages_of(window: &Rc<FakeWindow>) -> AppPages {
+pub fn pages_of(window: &Rc<FakeWindow>) -> AppPages {
     let mut pages = AppPages {
         usage: Store::default(),
         monitor: Store::default(),
@@ -296,14 +323,7 @@ impl DrawnBar {
 fn the_command_terminal_panel() {
     check("components/command-bar", |case| {
         let window = Rc::new(FakeWindow::default());
-        let host = BarHost {
-            window: Rc::clone(&window),
-            sessions: Store::default(),
-            projects: Store::default(),
-            pages: pages_of(&window),
-            is_settings_open: Rc::default(),
-            is_enter_skipped: Rc::default(),
-        };
+        let host = BarHost::new(&window);
         host.projects
             .set(|state| state.current_project = Some(project("a")));
         let drawn = DrawnBar {
@@ -344,14 +364,7 @@ fn the_command_terminal_panel() {
             let text = |at: usize| values[at].as_str().unwrap();
             match name {
                 "mount" => {
-                    let page = CommandBarPage {
-                        window: Rc::new(host.clone()),
-                        timers: Rc::clone(&window) as _,
-                        sessions: host.sessions.clone(),
-                        projects: host.projects.clone(),
-                        pages: host.pages.clone(),
-                    };
-                    drawn.bar.replace(Some(CommandBar::new(page)));
+                    drawn.bar.replace(Some(CommandBar::new(host.page())));
                     let keybinding = Keybinding::new(shortcuts(&window), "commandBar.toggle");
                     let toggles = bar();
                     keybinding.update(Rc::new(move |_| toggles.toggle()), KeybindingOptions::default());
@@ -453,6 +466,35 @@ fn cycle_windows(windows: &Windows, usual_kind: &str) -> Vec<CycleWindow> {
 }
 
 impl CycleWorld {
+    fn new(window: &Rc<FakeWindow>) -> Rc<Self> {
+        Rc::new(Self {
+            window: Rc::clone(window),
+            sessions: Store::default(),
+            projects: Store::default(),
+            board: RefCell::default(),
+            command: RefCell::default(),
+            is_command_layer_mounted: Cell::new(false),
+            is_board_view: Cell::new(true),
+            transient: RefCell::default(),
+            restored: Rc::default(),
+            next_listener: Cell::new(0),
+            focus: RefCell::default(),
+        })
+    }
+
+    fn page(self: &Rc<Self>) -> CyclePage {
+        CyclePage {
+            host: Rc::clone(self) as _,
+            focus: Rc::clone(self) as _,
+            timers: Rc::clone(&self.window) as _,
+            frames: Rc::clone(&self.window) as _,
+            sessions: self.sessions.clone(),
+            projects: self.projects.clone(),
+            pop_outs: Store::default(),
+            overlays: Rc::default(),
+        }
+    }
+
     fn restored(&self, project_id: &str) {
         let listeners = self.restored.borrow().clone();
         listeners.iter().for_each(|(_, listener)| listener(project_id));
@@ -461,7 +503,7 @@ impl CycleWorld {
 
 impl Spawn for CycleWorld {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        HooksWindow::spawn(&*self.window, work);
+        self.window.spawn(work);
     }
 }
 
@@ -629,19 +671,7 @@ fn the_shortcuts_that_step() {
     check("cycle-shortcuts", |case| {
         let start: Value = case.argument(0);
         let window = Rc::new(FakeWindow::default());
-        let world = Rc::new(CycleWorld {
-            window: Rc::clone(&window),
-            sessions: Store::default(),
-            projects: Store::default(),
-            board: RefCell::default(),
-            command: RefCell::default(),
-            is_command_layer_mounted: Cell::new(false),
-            is_board_view: Cell::new(true),
-            transient: RefCell::default(),
-            restored: Rc::default(),
-            next_listener: Cell::new(0),
-            focus: RefCell::default(),
-        });
+        let world = CycleWorld::new(&window);
         let open_project = |id: &Value| {
             world.projects.set(|state| {
                 let mut projects = state.projects.iter();
@@ -683,19 +713,9 @@ fn the_shortcuts_that_step() {
             },
             is_overlay_showing: false,
         });
-        let overlays = Rc::<OverlayGate>::default();
-        let overlay = overlays.create_overlay_entry();
-        let pop_outs = Store::default();
-        let page = CyclePage {
-            host: Rc::clone(&world) as _,
-            focus: Rc::clone(&world) as _,
-            timers: Rc::clone(&window) as _,
-            frames: Rc::clone(&window) as _,
-            sessions: world.sessions.clone(),
-            projects: world.projects.clone(),
-            pop_outs: Store::clone(&pop_outs),
-            overlays,
-        };
+        let page = world.page();
+        let overlay = page.overlays.create_overlay_entry();
+        let pop_outs = page.pop_outs.clone();
         let cycles = CycleShortcuts::new(page, options.borrow().clone());
         let keys = shortcuts(&window);
         let own = json!({ "hotkeyOverrides": { "session.cyclePrev": "F1", "session.cycleAllPrev": "F2" } });
@@ -763,9 +783,7 @@ fn the_shortcuts_that_step() {
             }
             "view" => world.is_board_view.set(values[0] == "board"),
             "popped" => {
-                pop_outs.set(|state: &mut kangentic_ui_stores::pop_out::PopOutState| {
-                    state.set_open(popped_out(&values[0]));
-                });
+                pop_outs.set(|state| state.set_open(popped_out(&values[0])));
             }
             "state" => {
                 for (name, value) in values[0].as_object().unwrap() {
@@ -804,4 +822,34 @@ fn the_shortcuts_that_step() {
         drop(hides);
         answers
     });
+}
+
+#[test]
+fn the_hooks_of_the_panels_are_drawn() {
+    let window = Rc::new(FakeWindow::default());
+    let page = BarHost::new(&window).page();
+    let keys = shortcuts(&window);
+    draw_twice(
+        |dom| dom.with_root_context(page).with_root_context(keys),
+        || drop(use_command_bar()),
+    );
+
+    let page = CycleWorld::new(&window).page();
+    let keys = shortcuts(&window);
+    draw_twice(
+        |dom| dom.with_root_context(page).with_root_context(keys),
+        || {
+            use_cycle_shortcuts(CycleOptions {
+                open_command_bar: Rc::new(|| {}),
+                close_command_bar: Rc::new(|| {}),
+                panel: CyclePanel {
+                    is_rendered: true,
+                    is_collapsed: false,
+                    is_force_collapsed: false,
+                    on_toggle_collapse: Rc::new(|| {}),
+                },
+                is_overlay_showing: false,
+            });
+        },
+    );
 }

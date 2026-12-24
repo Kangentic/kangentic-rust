@@ -50,6 +50,7 @@ const playPushes = (open: string | null, steps: Step[]) => play(steps, ({ note, 
   useBacklogStore.setState({ loadBacklog: () => note('backlog') } as never);
   useConfigStore.setState({ loadConfig: () => note('config') } as never);
   let waits: string | null = null;
+  let click: (() => void) | undefined;
   useSessionStore.setState({
     requestHideCommandBar: () => undefined,
     setDetailTaskId: (id: string) => note('opens', useProjectStore.getState().currentProject?.id, id),
@@ -59,6 +60,7 @@ const playPushes = (open: string | null, steps: Step[]) => play(steps, ({ note, 
   useToastStore.setState({
     addToast: (({ onOpen, ...toast }: { onOpen?: () => void }) => {
       note('toast', toast);
+      click = onOpen;
       onOpen?.();
       return 'toast';
     }) as never,
@@ -68,6 +70,8 @@ const playPushes = (open: string | null, steps: Step[]) => play(steps, ({ note, 
   const mounted = mount(useAgentDrivenInvalidation, undefined);
   return {
     push,
+    /** A click on the last toast, some time after it came. */
+    click: () => click?.(),
     project: setProject,
     begin: coalescer.beginBoardDrag,
     end: coalescer.endBoardDrag,
@@ -195,6 +199,11 @@ export default {
       ['a', [['push', ...pushed[0], 'a'], ['wait', 200], ['push', ...pushed[0], 'a'], ['wait', 200], ['push', ...pushed[1], 'a'], ['wait', 50], ['wait', 200]]],
       ['a', [['push', ...pushed[0], 'a'], ['wait', 100], ['project', 'b'], ['wait', 150], ['push', ...pushed[1], 'a'], ['stale']]],
       ['a', [['begin'], ['push', ...pushed[0], 'a'], ['push', 'backlog.onLabelColorsChanged'], ['wait', 250], ['end']]],
+      // It goes while a drag holds its reload back.
+      ['a', [['begin'], ['push', ...pushed[0], 'a'], ['wait', 250], ['unmount'], ['end']]],
+      // A toast opens its task in the project that was open when it came.
+      ...[[], ['a'], ['']].map((target) => ['a', [['push', ...pushed[0], ...target], ['project', 'b'], ['click']]]),
+      [null, [['push', ...pushed[1]], ['project', 'b'], ['click']]],
       ['a', [['push', ...pushed[0], 'a'], ['unmount'], ['wait', 250], ['push', ...pushed[0], 'a'], ['push', 'backlog.onLabelColorsChanged'], ['stale']]],
     ],
   },
@@ -249,6 +258,9 @@ export default {
       [focused(['a-one']), [M, ['workflows', false, 'agent'], ['workflows', true, 'agent'], ['workflows', true, 'other'], ['workflows', true, null], ['workflows', false, null]]],
       // A change that the lists do not depend on.
       [focused(['a-one']), [M, ['state', { detailTaskId: 'x' }], ['state', { dialogSessionIds: ['a-two'] }], ['state', { dialogSessionIds: ['a-two'] }], ['state', { sessionActivity: { 'a-one': 'idle' } }]]],
+      // What a window shows is told by its session in the board and by its slot in the Command Terminal.
+      [focused(['a-one', 'a-two']), [M, ['state', { dialogSessionIds: ['a-one'] }], ['board windows', [detail('one')]], ['board windows', [detail('one', { anchor: 'other' })]], ['board windows', [detail('one', { anchor: 'other', sessionId: null })]]]],
+      [focused(['a-terminal-1']), [M, ['state', { transientSessions: Object.fromEntries(transient('a', 1)), commandBarVisible: true }], ['terminal windows', [slot(1)]], ['terminal windows', [slot(1, { sessionId: 'a-terminal-1' })]], ['terminal windows', [slot(1, { sessionId: 'a-terminal-1', kind: 'conversation' })]]]],
       [focused([...many.slice(0, 9).map(({ id }) => id)], { sessions: many, panel: false }), [
         ['board windows', many.map((one, index) => ({ id: `window-${index}`, anchor: one.taskId, sessionId: one.id, zIndex: index }))], M, ['graph', true], ['terminal', 'a-n9'], ['close', 'a-n9'], ['close', 'a-n5'],
         ['board windows', many.slice(0, 4).map((one, index) => ({ id: `window-${index}`, anchor: one.taskId, sessionId: one.id, zIndex: index }))], ['graph', false], ['unmount'], ['close', 'a-n0'], ['terminal', 'a-n5'],

@@ -4,6 +4,8 @@ use kangentic_shared_domain::js::to_fixed;
 use kangentic_shared_types::Number;
 
 /// `512 B`, `3 KB`, `1.3 MB`, `24 MB` or `1.50 GB`.
+///
+/// The original picks the unit before it rounds, so just under 1 MB is "1024 KB".
 #[must_use]
 pub fn format_bytes(bytes: f64) -> String {
     if bytes < 1024.0 {

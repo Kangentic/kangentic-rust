@@ -23,8 +23,8 @@ use web_sys::HtmlElement;
 
 use crate::page_element::SizedElement;
 use crate::panel_drag::{PanelCursor, PanelDrag, press_point, start_panel_drag};
-use crate::reactive::{Effect, use_store};
-use crate::window::HooksWindow;
+use crate::reactive::{Effect, use_effect_with, use_store};
+use crate::window::{HooksWindow, later};
 
 /// The sessions as plain rows, for the functions that know no store.
 pub(crate) fn plain_sessions(state: &SessionState) -> Vec<Session> {
@@ -188,13 +188,6 @@ impl<Element> Clone for TerminalResize<Element> {
     fn clone(&self) -> Self {
         Self(Rc::clone(&self.0))
     }
-}
-
-/// Runs `run` later, unless what comes back is dropped first.
-fn later(timers: &Rc<dyn Timers>, delay_ms: f64, run: impl FnOnce() + 'static) -> Subscription {
-    let timer = timers.set_timeout(delay_ms, Box::new(run));
-    let timers = Rc::clone(timers);
-    Subscription::new(move || timers.clear_timeout(timer))
 }
 
 fn terminal_patch(key: &str, value: Value) -> ConfigPatch {
@@ -374,6 +367,15 @@ impl<Element: SizedElement> TerminalResize<Element> {
         self.change(|state| state.collapsed = is_collapsed);
     }
 
+    /// The panel goes. A drag that is not over still sizes it and saves the height, as in the original, so the
+    /// timers and the column cannot wait for the last clone to be dropped.
+    pub fn leave(&self) {
+        self.0.snap.end();
+        self.0.column.end();
+        let waiting = self.0.content_timer.take();
+        drop(waiting);
+    }
+
     /// The user took the panel's edge.
     #[must_use]
     pub fn begin_resize(&self, pressed: Point) -> PanelDrag {
@@ -423,13 +425,15 @@ impl ResizablePanel {
 /// The height of the bottom panel, and whether it is collapsed: `useTerminalResize`. The layout calls it once.
 #[must_use]
 pub fn use_terminal_resize(given: TerminalPanelGiven<HtmlElement>) -> ResizablePanel {
+    let page = use_context::<TerminalPanelPage>();
     let controls = use_hook(|| {
         let redraw = schedule_update();
-        let page = use_context::<TerminalPanelPage>();
         TerminalResize::new(page, &given, Rc::new(move || redraw()))
     });
     // The first settings that are read are taken in by the drawing that this asks for.
     use_store(&controls.0.page.config, |config| config.config_loaded);
+    let leaves = controls.clone();
+    use_effect_with((), move |()| Some(Subscription::new(move || leaves.leave())));
     let shown = controls.draw(&given);
     let draws = controls.clone();
     queue_effect(move || draws.after_draw(&given, shown));

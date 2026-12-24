@@ -65,6 +65,7 @@ const result = { ok: true, agent: 'claude', accountName: 'two@example.com', move
 const seconds = (offset: number): number => (now + offset) / 1000;
 const accountInputs = [
   ['switched', switched, title], ['switched', switched, null], ['switched', switched, ''], ['switched', { ...switched, accountName: null }, null], ['switched', { ...switched, reason: 'no-subscription' }, title], ['switched', { ...switched, agent: 'new-agent', accountName: null }, title],
+  ['switched', { ...switched, accountName: '' }, title], ['following', { agent: 'claude', accountName: '' }, null], ['stillRefused', { outcome: 'refused', agent: 'claude', accountName: '' }, null], ['switchResult', { ...result, accountName: '' }, null],
   ['refusedWaiting', null, title], ['refusedWaiting', null, null],
   ...[{ agent: 'claude', accountName: 'a@example.com' }, { agent: 'claude', accountName: null }, { agent: null, accountName: null }, { agent: null, accountName: 'a@example.com' }].map((found) => ['stillRefused', { outcome: 'refused', ...found }, null]),
   ...[

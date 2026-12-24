@@ -9,6 +9,7 @@ use kangentic_shared_types::{
     AgentSummarizeInput, AgentSummarizeResult, AppConfig, ConfigPatch, ConversationExpiredNotice, Session,
     SessionEvent, SessionUsage, Task, TaskDetailBundle,
 };
+use kangentic_ui_helpers_board::page::Spawn as _;
 use kangentic_ui_helpers_text::page::{Microtasks, Timers};
 use kangentic_ui_hooks::auto_name_scheduler::{AutoNameStores, AutoNameWindow, AutoNames};
 use kangentic_ui_hooks::conversation_expired_toast::{
@@ -16,7 +17,7 @@ use kangentic_ui_hooks::conversation_expired_toast::{
 };
 use kangentic_ui_hooks::knowledge_graph_support::{Computer, knowledge_graph_unavailable_tag};
 use kangentic_ui_hooks::session_update_coalescer::{ReloadKey, SessionBatches, SessionUpdates};
-use kangentic_ui_hooks::window::{Answer, HooksWindow, WindowFocus};
+use kangentic_ui_hooks::window::{Answer, WindowFocus};
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::project_cache::{BoardSnapshot, ProjectCache, ProjectSnapshot};
 use kangentic_ui_stores::sessions::SessionState;

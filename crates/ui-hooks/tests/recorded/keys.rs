@@ -17,21 +17,26 @@ use kangentic_ui_helpers_text::rebind_state::RebindCapture;
 use kangentic_ui_helpers_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
 use kangentic_ui_helpers_text::terminal_links::link_targets::TerminalLinkBrowser;
 use kangentic_ui_hooks::input::{InputEvent, InputTarget};
-use kangentic_ui_hooks::use_browser_mouse_navigation::MouseNavigation;
-use kangentic_ui_hooks::use_cross_project_page::{AppPages, CrossProjectPage};
+use kangentic_ui_hooks::use_browser_mouse_navigation::{MouseNavigation, use_browser_mouse_navigation};
+use kangentic_ui_hooks::use_cross_project_page::{
+    AppPages, CrossProjectPage, use_app_page_showing, use_cross_project_page_showing,
+};
 use kangentic_ui_hooks::use_description_mentions::{
-    DescriptionMentions, MentionField, MentionInputs, MentionPage,
+    DescriptionMentions, MentionField, MentionInputs, MentionPage, use_description_mentions,
 };
 use kangentic_ui_hooks::use_keybinding::{
-    Handler, Keybinding, KeybindingOptions, Shortcuts, When, combo_of, formatted_combo,
+    Handler, Keybinding, KeybindingOptions, Shortcuts, When, combo_of, formatted_combo, use_effective_combo,
+    use_formatted_combo, use_keybinding,
 };
-use kangentic_ui_hooks::use_link_opener::{LinkOpener, Links};
+use kangentic_ui_hooks::use_link_opener::{LinkOpener, Links, use_link_opener};
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::{Shared, Store};
 use serde_json::{Value, json};
 
 use crate::check;
+use crate::panels::pages_of;
 use crate::play::{FakeWindow, input_kind, maybe_text, play, read};
+use crate::reactive::draw_twice;
 
 /// Sets some of the person's own settings over the usual ones.
 pub fn set_global_config(config: &Store<ConfigState>, own: &Value) {
@@ -64,14 +69,16 @@ fn shortcuts_run() {
         // The shortcut, and what draws it again.
         type Drawn = (Keybinding, Handler, KeybindingOptions);
         let bound: RefCell<Option<Drawn>> = RefCell::default();
+        // The ones of other components.
+        let others: RefCell<Vec<Drawn>> = RefCell::default();
         let draw = || {
-            if let Some((keybinding, handler, options)) = &*bound.borrow() {
+            for (keybinding, handler, options) in bound.borrow().iter().chain(&*others.borrow()) {
                 keybinding.update(Rc::clone(handler), options.clone());
             }
         };
         let steps: Vec<Vec<Value>> = case.argument(0);
         play(&window, &steps, |name, values| match name {
-            "mount" | "draw" => {
+            "mount" | "mount too" | "draw" => {
                 let options = &values[2];
                 let flag = |name: &str, usual: bool| options[name].as_bool().unwrap_or(usual);
                 let (label, notes) = (values[1].clone(), Rc::clone(&window));
@@ -96,10 +103,17 @@ fn shortcuts_run() {
                     chorded_press: flag("chordedPress", false),
                     when: flag("asks", false).then_some(when),
                 };
-                let known = bound.take().map(|(keybinding, ..)| keybinding);
+                let is_other = name == "mount too";
+                let known = if is_other { None } else { bound.take() };
+                let known = known.map(|(keybinding, ..)| keybinding);
                 let action: &'static str = values[0].as_str().unwrap().to_owned().leak();
                 let keybinding = known.unwrap_or_else(|| Keybinding::new(shortcuts.clone(), action));
-                bound.replace(Some((keybinding, handler, options)));
+                let drawn = (keybinding, handler, options);
+                if is_other {
+                    others.borrow_mut().push(drawn);
+                } else {
+                    bound.replace(Some(drawn));
+                }
                 draw();
                 window.note_listeners();
             }
@@ -203,17 +217,21 @@ impl BrowserNavigationTarget for Pane {
     }
 }
 
+fn mouse_navigation(window: &Rc<FakeWindow>) -> MouseNavigation {
+    MouseNavigation {
+        config: Store::default(),
+        rebind: Rc::<RebindCapture>::default(),
+        panes: Rc::<BrowserNavigationTargets>::default(),
+        pages: Rc::<PageBacks>::default(),
+        page: Rc::clone(window) as _,
+    }
+}
+
 #[test]
 fn the_buttons_of_a_mouse() {
     check("mouse-navigation", |case| {
         let window = Rc::new(FakeWindow::default());
-        let navigation = MouseNavigation {
-            config: Store::default(),
-            rebind: Rc::<RebindCapture>::default(),
-            panes: Rc::<BrowserNavigationTargets>::default(),
-            pages: Rc::<PageBacks>::default(),
-            page: Rc::clone(&window) as _,
-        };
+        let navigation = mouse_navigation(&window);
         let follows = Rc::clone(&window);
         let running = navigation.clone().start(Box::new(move |hear| {
             follows.follow(
@@ -283,18 +301,22 @@ impl MentionField for Field {
     }
 }
 
+fn mention_page(window: &Rc<FakeWindow>) -> MentionPage {
+    let searches = Rc::clone(window);
+    MentionPage {
+        search: Rc::new(move |input| searches.call("projects.searchEntries", &[json!(input)])),
+        timers: Rc::clone(window) as _,
+        frames: Rc::clone(window) as _,
+        spawn: Rc::clone(window) as _,
+        page: Rc::clone(window) as _,
+    }
+}
+
 #[test]
 fn the_menu_of_files() {
     check("mentions", |case| {
         let window = Rc::new(FakeWindow::default());
-        let searches = Rc::clone(&window);
-        let page = MentionPage {
-            search: Rc::new(move |input| searches.call("projects.searchEntries", &[json!(input)])),
-            timers: Rc::clone(&window) as _,
-            frames: Rc::clone(&window) as _,
-            spawn: Rc::clone(&window) as _,
-            page: Rc::clone(&window) as _,
-        };
+        let page = mention_page(&window);
         let field = Rc::new(Field {
             window: Rc::clone(&window),
             value: RefCell::default(),
@@ -439,28 +461,32 @@ impl TerminalLinkBrowser for TaskPane {
     }
 }
 
+fn links(window: &Rc<FakeWindow>) -> Links {
+    let opens = Rc::clone(window);
+    Links {
+        browsers: TaskLinkBrowsers::new(
+            Rc::new(NoSessions),
+            Rc::new(NoSessions),
+            Rc::clone(window) as _,
+            Rc::clone(window) as _,
+            Rc::new(RendererFailures::new(String::new)),
+        ),
+        config: Store::default(),
+        sessions: Store::default(),
+        pop_outs: Store::default(),
+        projects: Store::default(),
+        open_external: Rc::new(move |url| {
+            drop(opens.call::<()>("shell.openExternal", &[json!(url)]));
+        }),
+        is_mac: false,
+    }
+}
+
 #[test]
 fn the_links_of_a_task() {
     check("links", |case| {
         let window = Rc::new(FakeWindow::default());
-        let opens = Rc::clone(&window);
-        let links = Links {
-            browsers: TaskLinkBrowsers::new(
-                Rc::new(NoSessions),
-                Rc::new(NoSessions),
-                Rc::clone(&window) as _,
-                Rc::clone(&window) as _,
-                Rc::new(RendererFailures::new(String::new)),
-            ),
-            config: Store::default(),
-            sessions: Store::default(),
-            pop_outs: Store::default(),
-            projects: Store::default(),
-            open_external: Rc::new(move |url| {
-                drop(opens.call::<()>("shell.openExternal", &[json!(url)]));
-            }),
-            is_mac: false,
-        };
+        let links = links(&window);
         let task: RefCell<Option<String>> = RefCell::default();
         let opener = || LinkOpener::new(&links, task.borrow().as_deref());
         let panes = RefCell::new(HashMap::new());
@@ -513,4 +539,91 @@ fn an_event_of_a_test_has_no_page() {
         }),
     );
     assert!(heard.get());
+}
+
+/// The original reads once, as it loads, whether it runs on a Mac, so no recording can change it.
+#[test]
+fn a_mac_has_its_own_keys() {
+    let window = Rc::new(FakeWindow::default());
+    let mut keys = shortcuts(&window);
+    keys.is_mac = true;
+    let own = json!({ "hotkeyOverrides": { "commandBar.toggle": "Mod+J" } });
+    set_global_config(&keys.config, &own);
+    let keybinding = Keybinding::new(keys.clone(), "commandBar.toggle");
+    let notes = Rc::clone(&window);
+    keybinding.update(
+        Rc::new(move |_| notes.note(json!(["runs"]))),
+        KeybindingOptions::default(),
+    );
+    let press = |held: &str| {
+        let mut event = json!({
+            "key": "j", "code": "KeyJ", "ctrlKey": false, "metaKey": false, "altKey": false,
+            "shiftKey": false, "repeat": false,
+        });
+        event[held] = true.into();
+        window.send("keydown", &event);
+        window.take_lines()
+    };
+    assert!(press("ctrlKey").is_empty());
+    assert_eq!(press("metaKey").last(), Some(&json!(["runs"])));
+    draw_twice(
+        |dom| dom.with_root_context(keys),
+        || assert_eq!(use_formatted_combo("commandBar.toggle"), "\u{2318}J"),
+    );
+}
+
+#[test]
+fn the_hooks_of_keys_are_drawn() {
+    let window = Rc::new(FakeWindow::default());
+    let keys = shortcuts(&window);
+    draw_twice(
+        |dom| dom.with_root_context(keys),
+        || {
+            use_keybinding("browser.reload", |_| {}, KeybindingOptions::default());
+            assert_eq!(use_effective_combo(None), "");
+            assert_eq!(use_effective_combo(Some("browser.reload")), "F5");
+            assert_eq!(use_formatted_combo("browser.reload"), "F5");
+        },
+    );
+
+    let pages = pages_of(&window);
+    draw_twice(
+        |dom| dom,
+        move || {
+            assert!(!use_cross_project_page_showing(&pages));
+            assert!(!use_app_page_showing(&pages));
+        },
+    );
+
+    let navigation = mouse_navigation(&window);
+    draw_twice(
+        |dom| dom,
+        move || {
+            let guest_buttons = || Box::new(|_| kangentic_ui_stores::Subscription::new(|| {})) as _;
+            use_browser_mouse_navigation(|| navigation.clone(), guest_buttons);
+        },
+    );
+
+    let page = mention_page(&window);
+    let inputs = MentionInputs {
+        value: String::new(),
+        search_cwd: None,
+        disabled: false,
+        field: Rc::new(Field {
+            window: Rc::clone(&window),
+            value: RefCell::default(),
+            is_gone: Cell::new(false),
+        }),
+    };
+    draw_twice(
+        |dom| dom,
+        move || assert!(!use_description_mentions(&page, inputs.clone()).menu().is_open),
+    );
+
+    let links = links(&window);
+    draw_twice(|dom| dom, move || drop(use_link_opener(&links, Some("t1"))));
+
+    window.take_lines();
+    window.note_listeners();
+    assert_eq!(window.take_lines(), [json!(["listeners", []])]);
 }

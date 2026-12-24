@@ -17,7 +17,7 @@ use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::input::{Handler, InputEvent, InputKind, InputPage, InputTarget};
 use kangentic_ui_hooks::window::{Answer, HooksWindow, WindowFocus};
 use kangentic_ui_stores::Subscription;
-use kangentic_ui_stores::toasts::{NewToast, ToastStay};
+use kangentic_ui_stores::toasts::{Callback, NewToast, ToastStay};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use tracing::{Event, Metadata, Subscriber, span};
@@ -105,6 +105,8 @@ pub struct FakeWindow {
     focus: Listeners,
     pushes: Pushes,
     inputs: Rc<RefCell<Vec<InputListener>>>,
+    /// What a click on the last toast does.
+    on_open: RefCell<Option<Callback>>,
 }
 
 /// The value with sorted keys, and without the ones that are missing.
@@ -176,6 +178,7 @@ impl FakeWindow {
             InputKind::PointerUp,
             InputKind::PointerCancel,
             InputKind::MouseDown,
+            InputKind::MouseMove,
             InputKind::MouseUp,
         ];
         let kind = kinds.into_iter().find(|kind| kind.name() == name).unwrap();
@@ -192,7 +195,7 @@ impl FakeWindow {
             input: match kind {
                 InputKind::KeyDown | InputKind::KeyUp => SentInput::Key(read(fields)),
                 InputKind::PointerDown | InputKind::MouseDown => pointer(PointerEventKind::Down),
-                InputKind::PointerMove => pointer(PointerEventKind::Move),
+                InputKind::PointerMove | InputKind::MouseMove => pointer(PointerEventKind::Move),
                 InputKind::PointerUp | InputKind::MouseUp => pointer(PointerEventKind::Up),
                 InputKind::PointerCancel => pointer(PointerEventKind::Cancel),
             },
@@ -229,7 +232,12 @@ impl FakeWindow {
             .inputs
             .borrow()
             .iter()
-            .filter(|known| !matches!(known.kind, InputKind::MouseDown | InputKind::MouseUp))
+            .filter(|known| {
+                !matches!(
+                    known.kind,
+                    InputKind::MouseDown | InputKind::MouseMove | InputKind::MouseUp
+                )
+            })
             .map(|known| {
                 let target = match known.target {
                     InputTarget::Window => "window",
@@ -308,6 +316,14 @@ impl FakeWindow {
 
     pub fn focus(&self) {
         tell(&self.focus);
+    }
+
+    /// Clicks on the last toast.
+    pub fn click_toast(&self) {
+        let on_open = self.on_open.borrow().clone();
+        if let Some(on_open) = on_open {
+            on_open.run();
+        }
     }
 
     /// Gives what asks for `draw`, which then runs once when everything else of the moment is done.
@@ -426,10 +442,6 @@ impl WindowFocus for FakeWindow {
 }
 
 impl HooksWindow for FakeWindow {
-    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        self.work.borrow_mut().push(work);
-    }
-
     fn current_project_id(&self) -> Option<String> {
         self.project.borrow().clone()
     }
@@ -439,20 +451,23 @@ impl HooksWindow for FakeWindow {
         if toast.variant == kangentic_ui_stores::window::ToastVariant::Error {
             line["reported"] = toast.reported.into();
         }
-        if let ToastStay::Timed {
-            duration_ms: Some(duration_ms),
-        } = toast.stay
-        {
-            line["durationMs"] = json!(duration_ms);
+        match toast.stay {
+            ToastStay::Timed { duration_ms: None } => {}
+            ToastStay::Timed { duration_ms } => line["durationMs"] = json!(duration_ms),
+            ToastStay::Persistent { .. } => line["persistent"] = true.into(),
+        }
+        for (name, text) in [("titleTag", toast.title_tag), ("since", toast.since)] {
+            if let Some(text) = text {
+                line[name] = text.into();
+            }
         }
         self.note(json!(["toast", line]));
-        if let Some(on_open) = toast.on_open {
-            on_open.run();
-        }
+        self.on_open.replace(toast.on_open);
+        self.click_toast();
     }
 
-    fn open_task(&self, _project_id: &str, task_id: &str) {
-        self.note(json!(["opens", task_id]));
+    fn open_task(&self, project_id: &str, task_id: &str) {
+        self.note(json!(["opens", project_id, task_id]));
     }
 
     /// The time the recordings hold the clock at.

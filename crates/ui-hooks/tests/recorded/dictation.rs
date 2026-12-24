@@ -18,8 +18,11 @@ use kangentic_ui_helpers_text::page_back_registry::PageBacks;
 use kangentic_ui_hooks::audio_capture::Microphone;
 use kangentic_ui_hooks::use_dictation::{
     Dictation, DictationActions, DictationCore, DictationPage, HearsText, ResolveTarget, to_preview_case,
+    use_dictation,
 };
-use kangentic_ui_hooks::use_dictation_chip_position::{ChipPosition, ChipPositionPage, ChipTarget};
+use kangentic_ui_hooks::use_dictation_chip_position::{
+    ChipPosition, ChipPositionPage, ChipTarget, use_dictation_chip_position,
+};
 use kangentic_ui_hooks::window::Answer;
 use kangentic_ui_stores::dictation::{
     AnchorRect, DictationState, DictationTargetKind, Element as ShownElement, GuestAnchor,
@@ -31,6 +34,7 @@ use crate::check;
 use crate::fake_page::{FakeElement, FakePage};
 use crate::keys::{Pane, set_global_config, shortcuts};
 use crate::play::{FakeWindow, maybe_text, play, read};
+use crate::reactive::draw_twice;
 
 /// The page of the scenes in `fixtures/components/dictation.ts`.
 fn page() -> Value {
@@ -516,4 +520,41 @@ fn the_script_of_the_microphone_is_the_originals() {
     let own = include_str!("../../src/pcm-worklet.js");
     let lines = |script: &str| script.lines().map(str::to_owned).collect::<Vec<_>>();
     assert_eq!(lines(own), lines(&original));
+}
+
+#[test]
+fn the_hooks_of_dictation_are_drawn() {
+    let window = Rc::new(FakeWindow::default());
+    let parts = DictationPage {
+        page: FakePage::new(page()),
+        core: Rc::new(Main(Rc::clone(&window))),
+        microphone: Rc::new(FakeMicrophone {
+            window: Rc::clone(&window),
+            open: Rc::default(),
+        }),
+        timers: Rc::clone(&window) as _,
+        spawner: Rc::clone(&window) as _,
+        shortcuts: shortcuts(&window),
+        dictation: Store::default(),
+        resolve_target: Rc::new(|| None),
+        panes: Rc::default(),
+        pages: Rc::default(),
+        actions: DictationActions::<FakePage>::default(),
+        is_pop_out_window: false,
+    };
+    draw_twice(|dom| dom.with_root_context(parts), use_dictation::<FakePage>);
+    window.take_lines();
+    window.note_listeners();
+    assert_eq!(window.take_lines(), [json!(["listeners", []])]);
+
+    let chip = ChipPositionPage {
+        page: FakePage::new(page()),
+        terminals: TerminalAnchors::<FakeElement>::default(),
+        frames: Rc::clone(&window) as _,
+        dictation: Store::default(),
+    };
+    draw_twice(
+        |dom| dom.with_root_context(chip),
+        || assert!(use_dictation_chip_position::<FakePage>(None).is_none()),
+    );
 }

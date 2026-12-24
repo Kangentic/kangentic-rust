@@ -6,6 +6,7 @@
     {"input":[[["begin"],["reload","board","a"],["reload","backlog","b"],["reload","board","c"],["reload","config","d"],["reload","applyConfig","e"],["end"]]],"output":[[],[],[],[],[],[],[["reload","c"],["reload","b"],["reload","d"],["reload","e"]]]},
     {"input":[[["together",["usage","s1",1],["event","s1",10],["usage","s2",2],["usage","s1",3],["event","s2",11],["event","s1",12]],["usage","s1",4],["event","s1",13]]],"output":[[["taken"],["usage",[["s1",3],["s2",2]]],["events",[["s1",10],["s2",11],["s1",12]]]],[["usage",[["s1",4]]]],[["events",[["s1",13]]]]]},
     {"input":[[["begin"],["usage","s1",1],["event","s1",10],["reload","board","a"],["end"]]],"output":[[],[["usage",[["s1",1]]]],[["events",[["s1",10]]]],[],[["reload","a"]]]},
+    {"input":[[["begin"],["reload","board","a"],["usage","s1",1],["event","s1",10],["end"]]],"output":[[],[],[["usage",[["s1",1]]]],[["events",[["s1",10]]]],[["reload","a"]]]},
     {"input":[[["begin with usage","s1",5]]],"output":[[["usage",[["s1",5]]],["over"]]]},
     {"input":[[["begin"],["reload","board","a"],["wait",29999],["wait",1],["active"],["reload","board","b"],["end"]]],"output":[[],[],[],[["warning"],["reload","a"]],[["active",false]],[["reload","b"]],[]]},
     {"input":[[["begin"],["end"],["begin"],["reload","board","a"],["wait",30000]]],"output":[[],[],[],[],[["warning"],["reload","a"]]]},

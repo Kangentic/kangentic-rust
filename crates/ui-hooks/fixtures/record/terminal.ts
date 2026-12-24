@@ -87,6 +87,7 @@ const playPanel = (start: PanelStart, steps: Step[]) => play(steps.flatMap((step
       container.moving = property === null ? [] : [{ finished: Promise.resolve() }, { transitionProperty: property, finished }];
     },
     settles: (how: 'finished' | 'cancelled') => { container.moving = []; settle?.[how](); },
+    sessions: (sessions: Session[]) => useSessionStore.setState({ sessions }),
     unmount: () => mounted.unmount(),
     look: () => note('panel', Object.fromEntries(SHOWN.map((name) => [name, mounted.result()[name]])), (arrivalClaim as { sessionId: string } | null)?.sessionId ?? null),
   };
@@ -116,6 +117,8 @@ const panels: [PanelStart, Step[]][] = [
   [panel({ collapsed: true }), [frame, ['moves', 'height'], ['toggle'], ['wait', 50], ['toggle'], ['settles', 'cancelled'], ['wait', 300]]],
   [panel({ collapsed: true }), [frame, ['moves', 'height'], ['toggle'], ['given', { force: true }], ['settles', 'finished'], ['wait', 300], ['given', { force: false }]]],
   [panel({ collapsed: true }), [frame, ['moves', 'height'], ['toggle'], ['unmount'], ['settles', 'finished']]],
+  // A second toggle in the middle of the first one's move.
+  [panel(), [frame, ['toggle'], ['wait', 100], ['moves', 'height'], ['toggle'], ['wait', 300], ['settles', 'finished']]],
   // Held collapsed: the user's own choice stays, and a toggle claims no keyboard.
   [panel(), [frame, ['given', { force: true }], ['wait', 300], ['toggle'], ['given', { force: false }], ['toggle']]],
   [panel({ collapsed: true }), [frame, ['given', { force: true }], ['toggle'], ['wait', 300], ['given', { force: false }]]],
@@ -123,6 +126,7 @@ const panels: [PanelStart, Step[]][] = [
   // Which terminal takes the keyboard.
   [panel({ collapsed: true, sessions: [] }), [['toggle']]],
   [panel({ collapsed: true, project: 'b' }), [['toggle'], ['toggle'], ['toggle']]],
+  [panel({ collapsed: true }), [['toggle'], ['toggle'], ['sessions', []], ['toggle']]],
   [panel({ collapsed: true, project: null }), [['toggle']]],
   // Another project: the height is there at once for a while, and a second switch starts the while again.
   [panel(), [frame, ['given', { key: 'b:settled' }], ['wait', 249], ['wait', 1]]],
@@ -139,6 +143,7 @@ const panels: [PanelStart, Step[]][] = [
   // The saved height counts when it is another one, and not too small.
   [panel(), [['given', { height: 320 }], ['given', { height: 99 }], ['given', { height: 100 }], ['given', { height: 100 }]]],
   [panel({ height: 60 }), [frame, ['press', 500], ['move', 500], ['up']]],
+  [panel(), [['column', 900], ['given', { height: 600 }]]],
   // A drag of the edge, inside the column.
   [panel(), [frame, ['press', 600], ['move', 560], ['move', 500], ['up'], ['move', 400], ['up'], ['given', {}], ['given', { height: 250 }], ['toggle']]],
   [panel(), [frame, ['press', 600], ['move', 0], ['move', 599.5], ['move', 900], ['up']]],
@@ -150,6 +155,8 @@ const panels: [PanelStart, Step[]][] = [
   // The column shrinks and grows.
   [panel({ height: 400 }), [['column', 900], ['column', 600], ['column', 600], ['column', 900], ['column', 200], ['column', 100], ['column', 0]]],
   [panel({ height: 400 }), [['column', 600], ['press', 500], ['move', 0], ['up'], ['unmount'], ['column', 300]]],
+  // It goes during a drag, which still ends when the button is let go.
+  [panel(), [frame, ['press', 600], ['move', 550], ['unmount'], ['column', 300], ['up'], ['wait', 1000]]],
   [panel({ height: 400, column: 500 }), [['column', 500], ['column', 501]]],
 ];
 
@@ -224,11 +231,15 @@ const playRatio = (start: number, answers: boolean, steps: Step[]) => play(steps
   });
   const leaves = new Map<string, () => void>();
   endings.push(() => { for (const leave of leaves.values()) leave(); });
-  return {
-    enter: (name: string, leaver: string | null = null) => leaves.set(name, subscribeToDevicePixelRatio(() => {
+  const enter = (name: string, leaver: string | null = null, joiner: string | null = null): void => {
+    leaves.set(name, subscribeToDevicePixelRatio(() => {
       note('hears', name, readDevicePixelRatio());
       if (leaver !== null) leaves.get(leaver)?.();
-    })),
+      if (joiner !== null && !leaves.has(joiner)) enter(joiner);
+    }));
+  };
+  return {
+    enter,
     leave: (name: string) => leaves.get(name)?.(),
     ratio: (ratio: number) => { globals.devicePixelRatio = ratio; for (const { hear } of [...queries]) hear(); },
     look: () => note('is', readDevicePixelRatio()),
@@ -242,6 +253,9 @@ const ratios: [number, boolean, Step[]][] = [
   // One that leaves while the others hear of it.
   [1, true, [['enter', 'a', 'b'], ['enter', 'b'], ['enter', 'c'], ['ratio', 2], ['ratio', 3]]],
   [1, true, [['enter', 'a', 'a'], ['ratio', 2], ['ratio', 3]]],
+  // One that comes while the others hear of it.
+  [1, true, [['enter', 'a', null, 'c'], ['enter', 'b'], ['ratio', 2], ['ratio', 3]]],
+  [1, true, [['enter', 'a', 'a', 'c'], ['ratio', 2], ['ratio', 3]]],
 ];
 
 const bools = [false, true];

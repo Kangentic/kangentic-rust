@@ -7,7 +7,7 @@ use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores_board::board::BoardState;
 
-use crate::use_label_usage::use_label_usage;
+use crate::use_label_usage::use_counted_labels;
 
 /// The names, in the order of their characters: capital letters first.
 #[must_use]
@@ -24,5 +24,5 @@ pub fn use_all_existing_labels(
     board: &Store<BoardState>,
     config: &Store<ConfigState>,
 ) -> Vec<String> {
-    all_existing_labels(&use_label_usage(backlog, board, config))
+    use_counted_labels(backlog, board, config, |counts| all_existing_labels(&counts))
 }

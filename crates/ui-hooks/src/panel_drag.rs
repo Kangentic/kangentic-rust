@@ -7,7 +7,8 @@ use dioxus::prelude::{InteractionLocation as _, MouseEvent};
 use kangentic_ui_kit::drag::Point;
 use kangentic_ui_stores::Subscription;
 use wasm_bindgen::JsCast as _;
-use wasm_bindgen::prelude::Closure;
+
+use crate::input::{BrowserInput, InputEvent, InputKind, InputPage as _, InputTarget};
 
 /// The page around the panel.
 pub trait PanelDragPage {
@@ -90,16 +91,8 @@ fn document() -> Option<web_sys::Document> {
     web_sys::window()?.document()
 }
 
-fn listen(name: &'static str, run: impl Fn(web_sys::Event) + 'static) -> Subscription {
-    let Some(document) = document() else {
-        return Subscription::new(|| ());
-    };
-    let handler = Closure::<dyn Fn(web_sys::Event)>::new(run);
-    // Fails only for a handler that is not a function.
-    let _ = document.add_event_listener_with_callback(name, handler.as_ref().unchecked_ref());
-    Subscription::new(move || {
-        let _ = document.remove_event_listener_with_callback(name, handler.as_ref().unchecked_ref());
-    })
+fn listen(kind: InputKind, run: impl Fn(&dyn InputEvent) + 'static) -> Subscription {
+    BrowserInput.listen(InputTarget::Document, kind, false, Rc::new(run))
 }
 
 impl PanelDragPage for BrowserPanelDrag {
@@ -111,14 +104,16 @@ impl PanelDragPage for BrowserPanelDrag {
     }
 
     fn on_mouse_move(&self, run: Box<dyn Fn(Point)>) -> Subscription {
-        listen("mousemove", move |event| {
-            if let Some(event) = event.dyn_ref::<web_sys::MouseEvent>() {
+        listen(InputKind::MouseMove, move |event| {
+            let event = event.page_event().and_then(|event| event.dyn_ref());
+            if let Some(event) = event {
+                let event: &web_sys::MouseEvent = event;
                 run(Point::new(event.client_x().into(), event.client_y().into()));
             }
         })
     }
 
     fn on_mouse_up(&self, run: Box<dyn Fn()>) -> Subscription {
-        listen("mouseup", move |_| run())
+        listen(InputKind::MouseUp, move |_| run())
     }
 }

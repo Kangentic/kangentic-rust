@@ -10,19 +10,25 @@ use kangentic_shared_types::{
     AgentDetectionInfo, GitWorkState, GitWorkStateInput, LeftoverStopOutcome, Number, ProjectEnsureGitResult,
     ProjectPathProbe, SelectFolderOptions,
 };
-use kangentic_ui_hooks::use_add_project::{AddProject, AddProjectWindow};
-use kangentic_ui_hooks::use_agent_capability_resolution::AgentCapabilityResolution;
-use kangentic_ui_hooks::use_all_existing_labels::all_existing_labels;
+use kangentic_ui_helpers_board::page::Spawn as _;
+use kangentic_ui_hooks::use_add_project::{AddProject, AddProjectWindow, use_add_project};
+use kangentic_ui_hooks::use_agent_capability_resolution::{
+    AgentCapabilityResolution, use_agent_capability_resolution,
+};
+use kangentic_ui_hooks::use_all_existing_labels::{all_existing_labels, use_all_existing_labels};
 use kangentic_ui_hooks::use_git_work_state::{
-    GitWorkBadge, GitWorkStateRequest, GitWorkStates, GitWorkWindow, is_working,
+    GitWorkBadge, GitWorkStateRequest, GitWorkStates, GitWorkWindow, is_working, use_git_work_state,
 };
 use kangentic_ui_hooks::use_known_models::{
-    known_models, model_aliases, model_context_windows, model_display_names,
+    known_models, model_aliases, model_context_windows, model_display_names, use_known_models,
+    use_model_aliases, use_model_context_windows, use_model_display_names,
 };
-use kangentic_ui_hooks::use_label_usage::LabelledItems;
-use kangentic_ui_hooks::use_leftover_recheck::{LeftoverRecheckPage, recheck_leftovers};
-use kangentic_ui_hooks::use_live_usage_aggregate::LiveUsageAggregate;
-use kangentic_ui_hooks::window::{Answer, HooksWindow};
+use kangentic_ui_hooks::use_label_usage::{LabelledItems, use_label_usage};
+use kangentic_ui_hooks::use_leftover_recheck::{
+    LeftoverRecheckPage, recheck_leftovers, use_leftover_recheck,
+};
+use kangentic_ui_hooks::use_live_usage_aggregate::{LiveUsageAggregate, use_live_usage_aggregate};
+use kangentic_ui_hooks::window::Answer;
 use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::leftover_processes::{LeftoverProcesses, LeftoverProcessesWindow};
@@ -36,6 +42,7 @@ use serde_json::{Value, json};
 
 use super::check;
 use super::play::{FakeWindow, maybe_text, play, read};
+use super::reactive::draw_twice;
 use super::samples::{backlog_task, task};
 
 #[test]
@@ -246,7 +253,7 @@ struct StoreWindow(Rc<FakeWindow>);
 
 impl Window for StoreWindow {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        HooksWindow::spawn(&*self.0, work);
+        self.0.spawn(work);
     }
     fn now(&self) -> i64 {
         unreachable!()
@@ -394,4 +401,57 @@ fn a_project_is_added_as_it_was() {
             other => unreachable!("{other}"),
         })
     });
+}
+
+#[test]
+fn the_hooks_of_data_are_drawn() {
+    let window = Rc::new(FakeWindow::default());
+    let adding = AddProject {
+        window: Rc::<FakeWindow>::clone(&window),
+        ssh: Store::default(),
+    };
+    draw_twice(
+        |dom| dom.with_root_context(adding),
+        || use_add_project().start_local_add_project(),
+    );
+
+    let recheck = LeftoverRecheckPage {
+        leftovers: LeftoverProcesses::new(Store::default(), Rc::new(StoreWindow(Rc::clone(&window)))),
+        toasts: Store::default(),
+        timers: Rc::<FakeWindow>::clone(&window),
+        clock: Rc::<FakeWindow>::clone(&window),
+        spawn: Rc::<FakeWindow>::clone(&window),
+    };
+    draw_twice(|dom| dom.with_root_context(recheck), use_leftover_recheck);
+
+    let sessions = Store::<SessionState>::default();
+    let request = checkout(&json!({
+        "worktreePath": "/work/a", "projectPath": "/work", "baseBranch": "main", "prMerged": false, "onHost": false,
+    }));
+    let states = GitWorkStates::new(Rc::<FakeWindow>::clone(&window), window);
+    let of_badge = sessions.clone();
+    draw_twice(
+        |dom| dom.with_root_context(states),
+        move || assert!(use_git_work_state(&of_badge, request.clone(), true).is_none()),
+    );
+
+    let (backlog, board, config) = (Store::default(), Store::default(), Store::default());
+    draw_twice(
+        |dom| dom,
+        move || {
+            assert_eq!(use_label_usage(&backlog, &board, &config).iter().count(), 0);
+            assert!(use_all_existing_labels(&backlog, &board, &config).is_empty());
+            let agent = Some("claude");
+            assert!(use_known_models(&config, agent).is_empty());
+            assert!(use_model_aliases(&config, agent).is_empty());
+            assert!(use_model_display_names(&config, agent).is_empty());
+            assert!(use_model_context_windows(&config, agent).is_empty());
+            assert!(
+                use_agent_capability_resolution(&config, agent, None)
+                    .info
+                    .is_none()
+            );
+            let _ = use_live_usage_aggregate(&sessions, IndexSet::new());
+        },
+    );
 }

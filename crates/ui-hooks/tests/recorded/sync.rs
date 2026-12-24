@@ -11,6 +11,7 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_helpers_board::Registration;
 use kangentic_ui_helpers_board::focused_terminals::FocusedTerminals;
+use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_helpers_text::parked_terminals::ParkedTerminals;
@@ -19,15 +20,19 @@ use kangentic_ui_helpers_text::terminal_webgl::{
     WebglAttachments,
 };
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
-use kangentic_ui_hooks::use_agent_drive_veil::{AgentDriveVeil, AgentDriveVeilDrawn, AgentDriveVeilPage};
+use kangentic_ui_hooks::use_agent_drive_veil::{
+    AgentDriveVeil, AgentDriveVeilDrawn, AgentDriveVeilPage, use_agent_drive_veil,
+};
 use kangentic_ui_hooks::use_agent_driven_invalidation::{
     AgentChange, AgentPush, AgentPushPage, AgentPushWindow, follow_agent_pushes,
+    use_agent_driven_invalidation,
 };
 use kangentic_ui_hooks::use_focused_sessions_sync::{
     FocusedSessions, FocusedSessionsPage, FocusedSessionsWindow, TerminalWindow, TerminalsOnScreen,
+    use_focused_sessions_sync,
 };
 use kangentic_ui_hooks::use_mobile_terminal_streams_sync::{
-    MobileStreamsPage, MobileStreamsWindow, follow_mobile_terminal_streams,
+    MobileStreamsPage, MobileStreamsWindow, follow_mobile_terminal_streams, use_mobile_terminal_streams_sync,
 };
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_stores::project_cache::ProjectCache;
@@ -40,6 +45,8 @@ use serde_json::{Value, json};
 use crate::check;
 use crate::panels::project;
 use crate::play::{FakeWindow, maybe_text, play, read};
+use crate::reactive::draw_twice;
+use crate::samples::session;
 use crate::sessions::{updates_of, warm_projects};
 
 impl MobileStreamsWindow for FakeWindow {
@@ -84,16 +91,19 @@ fn a_phones_terminals_are_known() {
 
 type HearsPush = Rc<dyn Fn(AgentPush)>;
 
-/// The window an agent's changes come to. It says which project a toast opens its task in.
+/// The window an agent's changes come to.
 struct PushWindow {
     window: Rc<FakeWindow>,
     hears: Rc<RefCell<Option<HearsPush>>>,
 }
 
-impl HooksWindow for PushWindow {
+impl Spawn for PushWindow {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        HooksWindow::spawn(&*self.window, work);
+        self.window.spawn(work);
     }
+}
+
+impl HooksWindow for PushWindow {
     fn current_project_id(&self) -> Option<String> {
         self.window.current_project_id()
     }
@@ -101,7 +111,7 @@ impl HooksWindow for PushWindow {
         self.window.add_toast(toast);
     }
     fn open_task(&self, project_id: &str, task_id: &str) {
-        self.window.note(json!(["opens", project_id, task_id]));
+        self.window.open_task(project_id, task_id);
     }
     fn local_time(&self) -> kangentic_ui_hooks::datetime::LocalTime {
         self.window.local_time()
@@ -184,6 +194,7 @@ fn an_agents_changes_load_the_board_again() {
                     hear(agent_push(values));
                 }
             }
+            "click" => window.click_toast(),
             "project" => drop(window.project.replace(maybe_text(&values[0]))),
             "begin" => updates.begin_board_drag(),
             "end" => updates.end_board_drag(),
@@ -262,6 +273,9 @@ fn a_driven_pane_shows_its_mark() {
             sessions: Store::default(),
             drives: Store::default(),
         };
+        let running = [json!({ "id": "s1" }), json!({ "id": "s2" })];
+        let running: Vec<Session> = running.iter().map(session).collect();
+        page.sessions.set(|state| state.sessions = rows(running).into());
         if let Some(activity) = start.get("activity") {
             page.sessions.set(|state| state.session_activity = read(activity));
         }
@@ -448,30 +462,35 @@ fn set_state(state: &mut SessionState, name: &str, value: &Value) {
     }
 }
 
+fn focused_sessions_page(window: &Rc<FakeWindow>) -> (FocusedSessionsPage, Rc<TerminalPage>) {
+    let trace = Rc::new(TerminalTrace::new(false, Rc::clone(window) as _));
+    let failures = Rc::new(RendererFailures::new(String::new));
+    let terminals = Rc::new(TerminalPage {
+        window: Rc::clone(window),
+        windows: Windows::default(),
+    });
+    let page = FocusedSessionsPage {
+        window: Rc::clone(&terminals) as _,
+        board: Store::<BoardState>::default(),
+        config: Store::default(),
+        projects: Store::default(),
+        sessions: Store::default(),
+        workflows: Store::default(),
+        workflows_page: Store::default(),
+        webgl: WebglAttachments::new(Rc::clone(window) as _, Rc::clone(&trace), failures),
+        parked: Rc::new(ParkedTerminals::new(Rc::clone(&trace))),
+        focused: Rc::new(FocusedTerminals::new(trace)),
+    };
+    (page, terminals)
+}
+
 #[test]
 fn the_terminals_on_screen_get_their_output() {
     check("focused-sessions", |case| {
         let start: Value = case.argument(0);
         let window = Rc::new(FakeWindow::default());
-        let trace = Rc::new(TerminalTrace::new(false, Rc::clone(&window) as _));
-        let failures = Rc::new(RendererFailures::new(String::new));
-        let webgl = WebglAttachments::new(Rc::clone(&window) as _, Rc::clone(&trace), failures);
-        let terminals = Rc::new(TerminalPage {
-            window: Rc::clone(&window),
-            windows: Windows::default(),
-        });
-        let page = FocusedSessionsPage {
-            window: Rc::clone(&terminals) as _,
-            board: Store::<BoardState>::default(),
-            config: Store::default(),
-            projects: Store::default(),
-            sessions: Store::default(),
-            workflows: Store::default(),
-            workflows_page: Store::default(),
-            webgl: webgl.clone(),
-            parked: Rc::new(ParkedTerminals::new(Rc::clone(&trace))),
-            focused: Rc::new(FocusedTerminals::new(trace)),
-        };
+        let (page, terminals) = focused_sessions_page(&window);
+        let webgl = page.webgl.clone();
         page.sessions
             .set(|state| state.sessions = sessions_of(&start["sessions"]));
         let open_project = |id: Option<String>| {
@@ -579,4 +598,46 @@ fn the_terminals_on_screen_get_their_output() {
             other => panic!("no step {other}"),
         })
     });
+}
+
+#[test]
+fn the_hooks_that_keep_up_are_drawn() {
+    let window = Rc::new(FakeWindow::default());
+    let streams = MobileStreamsPage {
+        window: Rc::clone(&window) as _,
+        sessions: Store::default(),
+    };
+    draw_twice(
+        |dom| dom.with_root_context(streams),
+        use_mobile_terminal_streams_sync,
+    );
+
+    let pushes = AgentPushPage {
+        window: Rc::new(PushWindow {
+            window: Rc::clone(&window),
+            hears: Rc::default(),
+        }),
+        timers: Rc::clone(&window) as _,
+        updates: updates_of(&window),
+        projects: ProjectCache::default(),
+    };
+    draw_twice(|dom| dom.with_root_context(pushes), use_agent_driven_invalidation);
+
+    let veil = AgentDriveVeilPage {
+        timers: Rc::clone(&window) as _,
+        sessions: Store::default(),
+        drives: Store::default(),
+    };
+    draw_twice(
+        |dom| dom.with_root_context(veil),
+        || {
+            let _ = use_agent_drive_veil(Some("s1"), false);
+        },
+    );
+
+    let (focused, _) = focused_sessions_page(&window);
+    draw_twice(
+        |dom| dom.with_root_context(focused),
+        || use_focused_sessions_sync(true),
+    );
 }

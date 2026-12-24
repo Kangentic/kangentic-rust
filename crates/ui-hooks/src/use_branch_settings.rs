@@ -2,7 +2,7 @@
 //!
 //! It reads no store. A task's form can show a task of a project that is not open, so the caller names the project.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -22,7 +22,7 @@ use kangentic_ui_stores::Subscription;
 
 use crate::reactive::{Effect, Live, use_live};
 use crate::use_base_ref_kind::{BaseRefKind, BaseRefRow, BaseRefs, short_ref_label};
-use crate::window::HooksWindow;
+use crate::window::{HooksWindow, until_dropped};
 
 /// How long a slug in a branch name can be: the default of `slugify`.
 const SLUG_LENGTH: usize = 20;
@@ -131,13 +131,6 @@ fn branch_name_error(
 fn first_non_empty<'a>(texts: &[&'a str]) -> &'a str {
     let mut texts = texts.iter().copied();
     texts.find(|text| !text.is_empty()).unwrap_or_default()
-}
-
-/// Ends the wait for an answer when it is dropped.
-fn until_dropped() -> (Rc<Cell<bool>>, Subscription) {
-    let is_over = Rc::new(Cell::new(false));
-    let ends = Rc::clone(&is_over);
-    (is_over, Subscription::new(move || ends.set(true)))
 }
 
 impl BranchSettings {
@@ -275,7 +268,8 @@ impl BranchSettings {
 /// The state of a Branch row: `useBranchSettings`. `initial` counts when it is drawn the first time.
 #[must_use]
 pub fn use_branch_settings(initial: BranchChoice, options: &BranchSettingsOptions) -> BranchSettingsState {
-    let settings = use_hook(|| BranchSettings::new(use_context(), initial));
+    let page = use_context::<BranchSettingsPage>();
+    let settings = use_hook(|| BranchSettings::new(page, initial));
     let _ = use_live(&settings.0.form);
     let _ = use_live(&settings.0.base_ref.resolved);
     let state = settings.draw(options);

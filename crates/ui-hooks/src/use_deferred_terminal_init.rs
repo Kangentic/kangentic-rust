@@ -175,10 +175,8 @@ pub fn use_deferred_terminal_init<MadeWith: PartialEq + 'static>(
     build: impl Fn() + 'static,
     callbacks: TerminalInitCallbacks,
 ) -> Rc<Cell<bool>> {
-    let init = use_hook(|| {
-        let queue = use_context::<Rc<TerminalInitQueue>>();
-        Rc::new(DeferredTerminalInit::<HtmlElement, MadeWith>::new(queue))
-    });
+    let queue = use_context::<Rc<TerminalInitQueue>>();
+    let init = use_hook(|| Rc::new(DeferredTerminalInit::<HtmlElement, MadeWith>::new(queue)));
     let is_initialized = init.is_initialized();
     queue_effect(move || init.after_draw(pane, made_with, Box::new(build), callbacks));
     is_initialized

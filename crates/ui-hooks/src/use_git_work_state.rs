@@ -330,9 +330,10 @@ pub fn use_git_work_state(
     request: Option<GitWorkStateRequest>,
     enabled: bool,
 ) -> Option<GitWorkState> {
+    let states = use_context::<GitWorkStates>();
     let badge = use_hook(|| {
         let redraw = schedule_update();
-        Rc::new(GitWorkBadge::new(use_context(), Rc::new(move || redraw())))
+        Rc::new(GitWorkBadge::new(states, Rc::new(move || redraw())))
     });
     let request = request.filter(|_| enabled);
     let asked = request.clone();

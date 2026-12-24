@@ -9,19 +9,22 @@ use kangentic_i18n::Message;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{GitResolveRefResult, ProjectPathProbe};
 use kangentic_ui_helpers_board::git_branches::{BranchSource, BranchesAnswer, GitBranches};
+use kangentic_ui_helpers_board::page::Spawn as _;
 use kangentic_ui_helpers_text::project_probe::{ProjectPaths, ProjectProbes};
 use kangentic_ui_hooks::use_base_ref_kind::{
-    BaseRefKind, BaseRefRow, BaseRefWindow, BaseRefs, short_ref_label,
+    BaseRefKind, BaseRefRow, BaseRefWindow, BaseRefs, short_ref_label, use_base_ref_kind,
 };
 use kangentic_ui_hooks::use_branch_settings::{
     BranchChoice, BranchSettings, BranchSettingsOptions, BranchSettingsPage, BranchSettingsState,
+    use_branch_settings,
 };
-use kangentic_ui_hooks::window::{Answer, HooksWindow as _};
+use kangentic_ui_hooks::window::Answer;
 use kangentic_ui_stores::Subscription;
 use serde_json::{Value, json};
 
 use super::check;
 use super::play::{FakeWindow, maybe_text, play, read};
+use super::reactive::draw_twice;
 
 impl BaseRefWindow for FakeWindow {
     fn resolve_ref(
@@ -153,30 +156,33 @@ fn a_base_names_what_it_did() {
 struct DrawnRow {
     settings: BranchSettings,
     options: RefCell<BranchSettingsOptions>,
-    shown: RefCell<Option<BranchSettingsState>>,
+    shown: Rc<RefCell<Option<BranchSettingsState>>>,
     following: OnceCell<[Subscription; 2]>,
+}
+
+fn branch_settings_page(window: &Rc<FakeWindow>) -> BranchSettingsPage {
+    BranchSettingsPage {
+        window: Rc::<FakeWindow>::clone(window),
+        branches: Rc::new(GitBranches::new(
+            Rc::<FakeWindow>::clone(window),
+            Rc::<FakeWindow>::clone(window),
+            Rc::<FakeWindow>::clone(window),
+        )),
+        probes: ProjectProbes::new(
+            Rc::<FakeWindow>::clone(window),
+            Rc::<FakeWindow>::clone(window),
+            Rc::<FakeWindow>::clone(window),
+        ),
+        base_refs: BaseRefs::new(Rc::<FakeWindow>::clone(window)),
+    }
 }
 
 impl DrawnRow {
     fn mount(window: &Rc<FakeWindow>, choice: BranchChoice, options: BranchSettingsOptions) -> Rc<Self> {
-        let page = BranchSettingsPage {
-            window: Rc::<FakeWindow>::clone(window),
-            branches: Rc::new(GitBranches::new(
-                Rc::<FakeWindow>::clone(window),
-                Rc::<FakeWindow>::clone(window),
-                Rc::<FakeWindow>::clone(window),
-            )),
-            probes: ProjectProbes::new(
-                Rc::<FakeWindow>::clone(window),
-                Rc::<FakeWindow>::clone(window),
-                Rc::<FakeWindow>::clone(window),
-            ),
-            base_refs: BaseRefs::new(Rc::<FakeWindow>::clone(window)),
-        };
         let row = Rc::new(Self {
-            settings: BranchSettings::new(page, choice),
+            settings: BranchSettings::new(branch_settings_page(window), choice),
             options: RefCell::new(options),
-            shown: RefCell::default(),
+            shown: Rc::default(),
             following: OnceCell::new(),
         });
         let draws: Weak<Self> = Rc::downgrade(&row);
@@ -227,6 +233,8 @@ fn a_branch_row_shows_what_it_did() {
         let window = Rc::new(FakeWindow::default());
         window.project.replace(Some("a".to_owned()));
         let row: RefCell<Option<Rc<DrawnRow>>> = RefCell::default();
+        // What was drawn last stays when the row goes.
+        let last_shown = RefCell::default();
         play(&window, &steps, |name, values| {
             if name == "mount" {
                 let mut options = BranchSettingsOptions {
@@ -240,21 +248,28 @@ fn a_branch_row_shows_what_it_did() {
                 let change = values.first().cloned().unwrap_or_else(|| json!({}));
                 change_options(&mut options, &change);
                 let initial = change.get("initial").map(choice).unwrap_or_default();
-                row.replace(Some(DrawnRow::mount(&window, initial, options)));
+                let mounted = DrawnRow::mount(&window, initial, options);
+                last_shown.replace(Rc::clone(&mounted.shown));
+                row.replace(Some(mounted));
                 return;
             }
-            let row = row.borrow().clone().unwrap();
+            let own_row = || row.borrow().clone().unwrap();
             match name {
+                "unmount" => drop(row.take()),
                 "options" => {
+                    let row = own_row();
                     change_options(&mut row.options.borrow_mut(), &values[0]);
                     row.draw();
                 }
-                "base" => row.settings.set_base_branch(values[0].as_str().unwrap()),
-                "name" => row.settings.set_custom_branch_name(values[0].as_str().unwrap()),
-                "worktree" => row.settings.set_use_worktree(values[0].as_bool()),
-                "reset" => row.settings.reset(choice(&values[0])),
+                "base" => own_row().settings.set_base_branch(values[0].as_str().unwrap()),
+                "name" => own_row()
+                    .settings
+                    .set_custom_branch_name(values[0].as_str().unwrap()),
+                "worktree" => own_row().settings.set_use_worktree(values[0].as_bool()),
+                "reset" => own_row().settings.reset(choice(&values[0])),
                 "look" => {
-                    let shown = row.shown.borrow();
+                    let shown = Rc::clone(&last_shown.borrow());
+                    let shown = shown.borrow();
                     let shown = shown.as_ref().unwrap();
                     let error = shown.branch_name_error.map(Message::show);
                     window.note(json!(["shown", {
@@ -276,4 +291,26 @@ fn a_branch_row_shows_what_it_did() {
             }
         })
     });
+}
+
+#[test]
+fn the_hooks_of_a_branch_are_drawn() {
+    let window = Rc::new(FakeWindow::default());
+    let page = branch_settings_page(&window);
+    let refs = page.base_refs.clone();
+    draw_twice(
+        |dom| dom.with_root_context(refs),
+        || assert_eq!(use_base_ref_kind("v1", None, true), None),
+    );
+    draw_twice(
+        |dom| dom.with_root_context(page),
+        || {
+            let options = BranchSettingsOptions {
+                default_base_branch: "main".to_owned(),
+                ..BranchSettingsOptions::default()
+            };
+            let shown = use_branch_settings(BranchChoice::default(), &options);
+            assert_eq!(shown.default_base_branch, "main");
+        },
+    );
 }

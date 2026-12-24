@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::prelude::{use_context, use_hook};
+use dioxus::prelude::use_context;
 use kangentic_ui_stores::Subscription;
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen::prelude::Closure;
@@ -83,12 +83,16 @@ impl DevicePixelRatio {
     fn left(&self) {
         self.stop_watching();
         self.watch();
-        let subscribers: Vec<_> = self.0.subscribers.borrow().clone();
-        for (id, notify) in subscribers {
-            let is_there = self.0.subscribers.borrow().iter().any(|(known, _)| *known == id);
-            if is_there {
-                notify();
-            }
+        // One that comes while they are told is told too, and one that goes is not.
+        let after = |last: Option<u64>| {
+            let subscribers = self.0.subscribers.borrow();
+            let mut rest = subscribers.iter().filter(|(id, _)| Some(*id) > last);
+            rest.next().cloned()
+        };
+        let mut next = after(None);
+        while let Some((id, notify)) = next {
+            notify();
+            next = after(Some(id));
         }
     }
 
@@ -121,7 +125,7 @@ impl DevicePixelRatio {
 /// The window's device pixel ratio, kept up to date: `useDevicePixelRatio`.
 #[must_use]
 pub fn use_device_pixel_ratio() -> f64 {
-    let ratio = use_hook(use_context::<DevicePixelRatio>);
+    let ratio = use_context::<DevicePixelRatio>();
     let read = ratio.clone();
     use_followed(|changed| vec![ratio.subscribe(changed)], move || read.get())
 }

@@ -637,7 +637,8 @@ impl CycleShortcuts {
 /// layout around every page.
 pub fn use_cycle_shortcuts(options: CycleOptions) {
     let first = options.clone();
-    let cycles = use_hook(|| CycleShortcuts::new(use_context::<CyclePage>(), first));
+    let page = use_context::<CyclePage>();
+    let cycles = use_hook(|| CycleShortcuts::new(page, first));
     cycles.set_options(options);
     let ends = cycles.clone();
     use_effect_with((), move |()| Some(Subscription::new(move || ends.cancel())));

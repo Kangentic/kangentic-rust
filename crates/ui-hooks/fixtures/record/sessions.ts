@@ -101,10 +101,15 @@ const world = (change: Partial<World> = {}): World => ({
 const elsewhere = world({ project: 'project-2', tasks: [task({ id: 'other-task', title: 'Unrelated' })] });
 
 const setProject = (id: string | null) => useProjectStore.setState({ currentProject: (id === null ? null : { id }) as never });
-/** Writes each toast down, with the task a click on it opens. */
+/** Writes each toast down, with the project and the task a click on it opens. */
 const noteToasts = (note: (...line: unknown[]) => void): void => {
-  useBoardStore.setState({ setDetailTaskId: (id: string) => note('opens', id) } as never);
-  useSessionStore.setState({ setDetailTaskId: (id: string) => note('opens', id), requestHideCommandBar: () => undefined } as never);
+  let waits: string | null = null;
+  useSessionStore.setState({
+    setDetailTaskId: (id: string) => note('opens', useProjectStore.getState().currentProject?.id, id),
+    setPendingOpenTaskId: (id: string | null) => { waits = id; },
+    requestHideCommandBar: () => undefined,
+  } as never);
+  useProjectStore.setState({ openProject: (id: string) => { note('opens', id, waits); return Promise.resolve('opened'); } } as never);
   useToastStore.setState({
     addToast: (({ onOpen, ...toast }: { onOpen?: () => void }) => {
       note('toast', toast);
@@ -165,6 +170,7 @@ export default {
       [['begin'], ['reload', 'board', 'a'], ['reload', 'backlog', 'b'], ['reload', 'board', 'c'], ['reload', 'config', 'd'], ['reload', 'applyConfig', 'e'], ['end']],
       [['together', ['usage', 's1', 1], ['event', 's1', 10], ['usage', 's2', 2], ['usage', 's1', 3], ['event', 's2', 11], ['event', 's1', 12]], ['usage', 's1', 4], ['event', 's1', 13]],
       [['begin'], ['usage', 's1', 1], ['event', 's1', 10], ['reload', 'board', 'a'], ['end']],
+      [['begin'], ['reload', 'board', 'a'], ['usage', 's1', 1], ['event', 's1', 10], ['end']],
       [['begin with usage', 's1', 5]],
       [['begin'], ['reload', 'board', 'a'], ['wait', 29_999], ['wait', 1], ['active'], ['reload', 'board', 'b'], ['end']],
       [['begin'], ['end'], ['begin'], ['reload', 'board', 'a'], ['wait', 30_000]],
@@ -192,6 +198,8 @@ export default {
       [world(), [['schedule', {}], ['wait', 30_000], ['answer', SUMMARIZE, { ok: false, reason: 'not signed in' }], ['activity', 'idle']]],
       [world(), [['schedule', {}], ['wait', 30_000], ['answer', SUMMARIZE, { ok: true, title: '' }], ['activity', 'idle']]],
       ...['idle', 'permission'].map((state) => [world({ activity: { 'session-1': state }, archived: [task({ id: 'done', title: 'Done' })] }), [...toTitle, ['answer', UPDATE, saved], ['look']]]),
+      // The task is on the board and among the archived ones.
+      [world({ activity: { 'session-1': 'idle' }, archived: [task()] }), [...toTitle, ['answer', UPDATE, saved], ['look']]],
       [world({ activity: {} }), [...toTitle, ['activity', 'idle']]],
       [world(), [...toTitle, ['churn'], ['activity', 'idle'], ['activity', 'thinking'], ['activity', 'idle'], ['answer', UPDATE, saved], ['look']]],
       [world(), [...toTitle, ['tasks', [task({ title: 'Named by the user' })]], ['activity', 'idle'], ['look']]],
@@ -223,6 +231,7 @@ export default {
     inputs: ([
       [['show', 'project-1'], ['answer', TAKE, []]],
       [['show', 'project-1'], ['answer', TAKE, [notice(), notice({ taskId: 'task-2', taskTitle: 'Another', lastActiveAt: '2026-08-16T14:00:00.000Z' }), notice({ taskId: 'task-3', lastActiveAt: '2025-08-16T14:00:00.000Z' })]]],
+      [['show', 'project-1'], ['answer', TAKE, [notice({ projectId: 'project-2' })]]],
       [['show', 'project-1'], ['fail', TAKE, 'ipc closed']],
       [['show', 'project-1'], ['project', 'project-2'], ['answer', TAKE, [notice()]]],
       [['show', 'project-1'], ['project', null], ['answer', TAKE, [notice()]]],

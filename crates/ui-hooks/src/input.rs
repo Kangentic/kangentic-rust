@@ -28,6 +28,7 @@ pub enum InputKind {
     PointerCancel,
     /// What the page sends after `PointerDown`, for what it hit to act on.
     MouseDown,
+    MouseMove,
     MouseUp,
 }
 
@@ -43,6 +44,7 @@ impl InputKind {
             Self::PointerUp => "pointerup",
             Self::PointerCancel => "pointercancel",
             Self::MouseDown => "mousedown",
+            Self::MouseMove => "mousemove",
             Self::MouseUp => "mouseup",
         }
     }
@@ -123,6 +125,7 @@ impl BrowserEvent {
             InputKind::PointerUp => pointer(PointerEventKind::Up)?,
             InputKind::PointerCancel => pointer(PointerEventKind::Cancel)?,
             InputKind::MouseDown => mouse(PointerEventKind::Down)?,
+            InputKind::MouseMove => mouse(PointerEventKind::Move)?,
             InputKind::MouseUp => mouse(PointerEventKind::Up)?,
         };
         Some(Self { event, input })

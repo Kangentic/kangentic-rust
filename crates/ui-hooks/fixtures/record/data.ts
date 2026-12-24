@@ -108,6 +108,9 @@ const gitWork: Step[][] = [
   // Another key of the same folder keeps the badge, and another folder does not.
   [...shownA, ['show', 'a', checkout({ pushedBranch: 'pushed' })], ['wait', 0], ['answer', WORK, work('two')], ['show', 'a', checkout({ pushedBranch: 'pushed', prMerged: true })], ['show', 'a', checkout({ worktreePath: '/repo/other' })], ['wait', 0], ['answer', WORK, work('three')]],
   [...shownA, ['show', 'b', checkout({ prHead: head })], ['wait', 0], ['answer', WORK, work('two')], ['show', 'b', checkout({ prHead: { ...head, sha: 'ccc' } })], ['show', 'b', checkout({ prHead: { ...head, maintainerCanPush: null } })], ['show', 'b', checkout()], ['wait', 5000]],
+  // Each part of what is asked makes it another question.
+  [['show', 'a', checkout({ prHead: head })], ...[{ localSha: 'ddd' }, { branch: 'other' }, { repository: 'other/repo' }, { maintainerCanPush: false }, { maintainerCanPush: null }].map((change, index): Step => ['show', `head ${index}`, checkout({ prHead: { ...head, ...change } })]),
+    ['show', 'cut', checkout({ cutFromBranch: 'next' })], ['show', 'pushed', checkout({ pushedBranch: 'fix' })], ['wait', 0], ...['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((name): Step => ['answer', WORK, work(name)])],
   // Not on screen, and nothing to ask.
   [['show', 'a', checkout(), false], ['wait', 0], ['show', 'a', checkout()], ['wait', 0], ['answer', WORK, work('one')], ['show', 'a', checkout(), false], ['wait', 5000], ['show', 'a', checkout()], ['wait', 0], ['show', 'a', null], ['answer', WORK, work('two')]],
   // A read that is asked for while one runs.
@@ -162,6 +165,8 @@ const baseRefs: Step[][] = [
   [['show', 'row', 'r6', 'a', false], ['show', 'row', 'r6', 'a'], ['show', 'row', 'r6', 'a', false], ['answer', REF, named('tag')], ['show', 'row', 'r6', 'a'], ['show', 'row', '  ', 'a'], ['show', 'row', '', null]],
   [['show', 'row', 'r7', null], ['answer', REF, missing], ['show', 'row', 'r7', null], ['project', 'b'], ['show', 'row', 'r7', null], ['answer', REF, named('tag')], ['project', 'a'], ['show', 'row', 'r7', null], ['fail', REF, 'gone']],
   [['show', 'row', 'r8', 'a'], ['hide', 'row'], ['answer', REF, named('tag')], ['show', 'row', 'r8', 'a']],
+  // No id is not the open project's.
+  [['ask', 'one', 'r9', ''], ['ask', 'two', 'r9', null], ['answer', REF, named('tag')], ['answer', REF, named('branch')], ['ask', 'three', 'r9', 'a'], ['ask', 'four', 'r9', '']],
 ];
 
 const leftover = (id: string, change: object = {}) => ({ id, taskId: 'task-a', taskTitle: 'Fix login', pid: 40000, label: 'node (vite)', outcome: 'kept', reason: null, place: 'worktree', ...change });
@@ -197,6 +202,8 @@ const rechecks: Step[][] = [
   // A list that opens asks at once, beside a question that runs.
   [['mount'], ...oneToast, ['wait', 5000], ['leftover', { reports: { older, fresh }, openReportId: 'older' }], ['answer', CHECK, []], ['wait', 60000], ['answer', CHECK, []], ['wait', 30000]],
   [['mount'], ['leftover', { reports: { older }, openReportId: 'older', stopStates: { p3: 'stopping', p4: 'stopped' } }], ['leftover', { stopStates: { p3: 'failed', p4: 'stopped' } }], ['wait', 30000]],
+  // From one open list straight to another.
+  [['mount'], ['leftover', { reports: { older, fresh }, openReportId: 'older' }], ['answer', CHECK, ['p3']], ['wait', 1000], ['leftover', { openReportId: 'fresh' }], ['wait', 30000]],
   // A toast whose programs are all gone closes.
   [['mount'], ['toasts', 't1', 't2', 't3'], ['leftover', { reports: { fresh, older }, reportToasts: { fresh: 't1', older: 't2', gone: 't3' } }], ['leftover', { stopStates: { p1: 'stopped' } }], ['leftover', { stopStates: { p1: 'stopped', p3: 'ended', p4: 'ended' } }], ['wait', 60000]],
   [['leftover', { reports: { older }, openReportId: 'older' }], ['mount'], ['wait', 29999], ['leftover', { openReportId: null }], ['leftover', { openReportId: 'older' }], ['answer', CHECK, []], ['wait', 30000]],
@@ -235,6 +242,7 @@ const adds: Step[][] = [
   [...picked, ['answer', GIT, { ok: true, created: true, error: null }], ['answer', ADD, { id: 'new' }]],
   [...picked, ['answer', GIT, { ok: true, created: true, error: null }], ['answer', ADD, null]],
   [...picked, ['answer', GIT, { ok: false, created: false, error: 'git is not installed' }], ['answer', ADD, { id: 'new' }]],
+  [...picked, ['answer', GIT, { ok: false, created: false, error: 'git is not installed' }], ['answer', ADD, null]],
   [...picked, ['fail', GIT, 'gone'], ['answer', ADD, { id: 'new' }]],
 ];
 
@@ -244,7 +252,7 @@ export default {
     call: models,
     inputs: [
       ['claude', [claude], { claude: ['claude-haiku-5-5', 'claude-fable-5-2', 'a-10', 'a-9', 'B-1', 'b-1'] }, { claude: { 'claude-opus-5-6': 1000000 } }],
-      ['claude', [listed()], {}, {}], ['claude', [], { claude: ['only-cached'] }, {}], ['codex', [claude], { claude: ['x-1'] }, { claude: { 'x-1': 5 } }], [null, [claude], { claude: ['x-1'] }, {}], ['', [claude], {}, {}],
+      ['claude', [listed()], {}, {}], ['claude', [], { claude: ['only-cached'] }, {}], ['codex', [claude], { claude: ['x-1'] }, { claude: { 'x-1': 5 } }], [null, [claude], { claude: ['x-1'] }, {}], ['', [claude], {}, {}], ['', [claude], { '': ['x-1'] }, { '': { 'x-1': 5 } }],
       ['claude', [listed({ capabilities: { modelAliases: [] } })], {}, {}],
     ],
   },

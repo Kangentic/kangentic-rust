@@ -3,8 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::queue_effect;
-use dioxus::prelude::{use_context, use_hook};
+use dioxus::prelude::use_context;
 use indexmap::IndexSet;
 use kangentic_ui_helpers_board::page::{Clock, Spawn};
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
@@ -13,6 +12,7 @@ use kangentic_ui_stores::toasts::ToastsState;
 use kangentic_ui_stores::{Store, Subscription};
 
 use crate::leftover_processes::{Recheck, recheck_delay_ms, report_has_settled, rows_to_recheck};
+use crate::reactive::use_effect_with;
 
 /// What the questions work with. The root makes one and gives it as a context.
 #[derive(Clone)]
@@ -141,12 +141,6 @@ pub fn recheck_leftovers(page: LeftoverRecheckPage) -> Subscription {
 
 /// `useLeftoverRecheck`. One component calls it, the layout around every page.
 pub fn use_leftover_recheck() {
-    let running = use_hook(|| Rc::new(RefCell::new(None)));
     let page = use_context::<LeftoverRecheckPage>();
-    if running.borrow().is_none() {
-        queue_effect(move || {
-            let questions = recheck_leftovers(page);
-            running.replace(Some(questions));
-        });
-    }
+    use_effect_with((), move |()| Some(recheck_leftovers(page)));
 }

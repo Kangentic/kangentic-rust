@@ -168,11 +168,23 @@ const dictations: Step[][] = [
   [...by(), down, ['answer', MIC, 'granted'], up, down, ['fail', START, 'no'], ['answer', MIC, 'granted']],
   [...by(), down, ...started(), up, ['answer', STOP, 'Quick'], ['answer', SUBMIT, null], down, ['answer', OPEN, null], ...started('d2'), ['answer', OPEN, null]],
   [...by(), down, ...started(), up, ['answer', STOP, 'Quick'], ['answer', SUBMIT, null], down, ['fail', OPEN, 'no'], ['answer', MIC, 'granted']],
+  // Thrown away after the key is up: while the last words are waited for, and while they are asked for.
+  ...[['act', 'cancel'], ['act', 'clear'], ['settings', { enabled: false }, 'F8']].flatMap((away): Step[][] => [
+    [...at('field'), up, away as Step, ['answer', CANCEL, null], ['wait', 250]],
+    [...at('field'), up, away as Step, ['wait', 250], ['answer', STOP, 'One'], ['answer', CANCEL, null]],
+    [...at('field'), up, ['wait', 250], away as Step, ['answer', CANCEL, null], ['answer', STOP, 'One']],
+    [...at('field'), up, ['wait', 250], away as Step, ['fail', STOP, 'gone'], ['answer', CANCEL, null]],
+  ]),
+  // A new press while the end of the last one is still out.
+  [...by(), ...records(), ['act', 'cancel'], down, ...started('d2'), ['answer', OPEN, null], ['partial', 'd2', 'ONE'], ['answer', CANCEL, null], ['partial', 'd2', 'ONE TWO'], up, ['wait', 250]],
+  [...by(), ...records(), ['act', 'cancel'], down, ['answer', CANCEL, null], ...started('d2'), ['answer', OPEN, null], ['partial', 'd2', 'ONE'], up, ['wait', 250]],
   // The keys.
   [...by(), down, ['send', 'keydown', key('F8', { repeat: true })], ['send', 'keyup', key('F9')], ['rebinding', true], up, down, ['rebinding', false], down, down, ['send', 'keydown', key('F8', { repeat: true })]],
   [...by(), ...records(), ['send', 'keydown', key('F8', { repeat: true })], down, down, ['send', 'keydown', key('F8', { repeat: true })], ['wait', 250], down],
   [...by(), ['blur'], up, ...records(), ['wait', 1234.4], ['blur'], ['blur']],
   [...by(), ['settings', { enabled: true }, 'F9'], ['listeners'], down, ['send', 'keydown', key('F9')], up, ['send', 'keyup', key('F9')], ['settings', { enabled: true }], ['listeners'], ['settings', { enabled: true }, ''], ['listeners']],
+  // The modifier goes up before its key.
+  [...by({}, 'Ctrl+J'), ['send', 'keydown', key('j', { code: 'KeyJ', ctrlKey: true })], ...started(), ['answer', OPEN, null], ['send', 'keyup', key('Control', { code: 'ControlLeft' })], ['send', 'keyup', key('j', { code: 'KeyJ' })], ['wait', 250]],
   // Turned off, or gone with the window.
   [['settings', {}], ['mount'], down, ['progress', 'downloading'], ['settings', { enabled: true }, 'F8'], ['listeners'], ['progress', 'downloading'], ['progress', 'done'], ['settings', { enabled: false }, 'F8'], ['listeners'], ['progress', 'downloading']],
   [...by(), ...records(), ['settings', { enabled: false }, 'F8'], ['answer', CANCEL, null]],
@@ -180,16 +192,21 @@ const dictations: Step[][] = [
   [...by(), down, ['settings', { enabled: false }, 'F8'], ['answer', MIC, 'granted']],
   [...by(), ['unmount'], down],
   [...by(), down, ['unmount'], ['answer', MIC, 'granted']],
+  [...by(), down, ['answer', MIC, 'granted'], ['unmount'], ['answer', START, result()]],
+  [...by(), down, ...started(), ['unmount'], ['answer', OPEN, null], ['answer', CANCEL, null]],
   [...by(), ...records(), ['unmount'], ['sound', 1], ['partial', 'd1', 'ONE']],
   [...by(), ...records(), up, ['unmount'], ['wait', 250]],
   [...by(), down, ['answer', MIC, 'denied'], ['unmount']],
   // Loading the models ahead.
   [['settings', { enabled: true, engineMode: 'hybrid', modelId: 'm', liveModelId: 'l', mode: 'custom', language: 'de' }, 'F8'], ['mount'], ['wait', 300], ['loaded'], ['wait', 299], ['wait', 1], ['settings', { enabled: true, language: 'fr' }, 'F8'], ['wait', 200], ['settings', { enabled: true, language: 'es' }, 'F8'], ['wait', 300],
     ['settings', { enabled: true, language: 'es', autoSubmit: false }, 'F8'], ['wait', 300], down, ['answer', MIC, 'granted'], ['settings', { enabled: false }, 'F8'], ['settings', { enabled: true }, 'F8'], ['unmount'], ['wait', 300]],
+  [['settings', { enabled: true }, 'F8'], ['mount'], ['loaded'], ['wait', 300], ...[{ engineMode: 'hybrid' }, { engineMode: 'hybrid', modelId: 'm' }, { engineMode: 'hybrid', modelId: 'm', liveModelId: 'l' }, { engineMode: 'hybrid', modelId: 'm', liveModelId: 'l', mode: 'custom' }].flatMap((own): Step[] => [['settings', { enabled: true, ...own }, 'F8'], ['wait', 300]])],
   [['settings', {}], ['mount'], ['loaded']],
   [['popped out'], ['settings', { enabled: true }, 'F8'], ['loaded'], ['mount'], ['wait', 300], ['settings', { enabled: false }, 'F8']],
   // The button of a mouse: a click goes back, a hold talks.
   [...by({}, null), ...panes, press, ['send', 'mousedown', mouse(3, 8)], ['send', 'mousedown', mouse(0, 1)], ...started(), ['answer', OPEN, null], ['partial', 'd1', 'ONE'], ['wait', 199], release, ['send', 'mouseup', mouse(3, 0)], ['answer', CANCEL, null], ['wait', 10], press, release, ['answer', MIC, 'granted']],
+  // The page's own click on that button is taken only while the button talks.
+  [...by({}, null), ['send', 'mousedown', mouse(3, 8)], ['settings', { enabled: false }], ['send', 'mousedown', mouse(3, 8)], ['settings', { enabled: true }], ['send', 'mousedown', mouse(3, 8)], ['unmount'], ['send', 'mousedown', mouse(3, 8)]],
   [...by({}, null), ...panes, press, ...started(), ['answer', OPEN, null], ['partial', 'd1', 'ONE\nTWO'], ['wait', 199], ['partial', 'd1', 'ONE TWO'], ['wait', 1], ['partial', 'd1', 'ONE TWO THREE'], release, ['wait', 250], ['answer', STOP, 'One']],
   [...by({}, null), press, ...started(), ['wait', 200], ['partial', 'd1', 'ONE'], ['send', 'pointercancel', mouse(-1, 0, { pointerType: 'touch' })], ['send', 'pointercancel', mouse(-1, 0)]],
   [...by({}, null), press, ['wait', 200], ...started(), ['send', 'pointermove', mouse(-1, 8)], ['send', 'pointermove', mouse(0, 9)], ['send', 'pointermove', mouse(-1, 0)]],

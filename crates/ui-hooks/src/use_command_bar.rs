@@ -355,7 +355,8 @@ impl CommandBar {
 /// page.
 #[must_use]
 pub fn use_command_bar() -> CommandBar {
-    let bar = use_hook(|| CommandBar::new(use_context::<CommandBarPage>()));
+    let page = use_context::<CommandBarPage>();
+    let bar = use_hook(|| CommandBar::new(page));
     let page = bar.page();
     let project_id = use_store(&page.projects, |projects| {
         projects

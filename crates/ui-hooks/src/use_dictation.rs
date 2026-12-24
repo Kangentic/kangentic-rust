@@ -53,7 +53,7 @@ use crate::input::{Handler, InputEvent, InputKind, InputTarget};
 use crate::ipc_error::{pattern, rejection_message};
 use crate::reactive::{Effect, use_store};
 use crate::use_keybinding::{Keybinding, KeybindingOptions, Shortcuts};
-use crate::window::Answer;
+use crate::window::{Answer, later};
 
 /// A mouse button held shorter than this is a click: one step back or forward, and no dictation.
 const NAVIGATION_TAP_MS: f64 = 200.0;
@@ -1071,10 +1071,8 @@ impl<P: DictationPlace> Dictation<P> {
 
     fn prewarm_later(&self, options: &DictationStartOptions) -> Subscription {
         let (core, options) = (Rc::clone(self.core()), options.clone());
-        let warm = Box::new(move || core.prewarm(Some(&options)));
-        let timers = Rc::clone(&self.page().timers);
-        let timer = timers.set_timeout(PREWARM_DELAY_MS, warm);
-        Subscription::new(move || timers.clear_timeout(timer))
+        let warm = move || core.prewarm(Some(&options));
+        later(&self.page().timers, PREWARM_DELAY_MS, warm)
     }
 
     /// Does what follows from a drawing: the effects of the original, in their order. Call it again when the
@@ -1205,7 +1203,8 @@ impl<P: DictationPlace> Drop for Mounted<P> {
 
 /// Push-to-talk for this window: `useDictation`. One component calls it, and draws nothing itself.
 pub fn use_dictation<P: DictationPlace>() {
-    let mounted = use_hook(|| Rc::new(Mounted(Dictation::new(use_context::<DictationPage<P>>()))));
+    let page = use_context::<DictationPage<P>>();
+    let mounted = use_hook(|| Rc::new(Mounted(Dictation::new(page))));
     let config = &mounted.0.page().shortcuts.config;
     // Draws again when one of them changes.
     use_store(config, |config| {

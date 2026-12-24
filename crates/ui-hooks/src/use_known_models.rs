@@ -63,7 +63,8 @@ pub fn model_display_names(state: &ConfigState, agent: Option<&str>) -> IndexMap
 /// How many tokens each model takes, as far as a session said it.
 #[must_use]
 pub fn model_context_windows(state: &ConfigState, agent: Option<&str>) -> IndexMap<String, Number> {
-    let windows = agent.and_then(|agent| state.config.discovered_context_windows_by_agent.get(agent));
+    let name = agent.filter(|agent| !agent.is_empty());
+    let windows = name.and_then(|name| state.config.discovered_context_windows_by_agent.get(name));
     windows.cloned().unwrap_or_default()
 }
 

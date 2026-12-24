@@ -175,6 +175,8 @@ const cycles: [World, Step[]][] = [
     ['next'], frame, frame, ['focus', 'w2', true], ['next'], frame, frame, ['state', { commandBarVisible: true }], ['terminal windows', [slot('w1', 1), slot('w2', 2), slot('w3', 3)], { expandedWindowId: 'w3' }], ['focus', 'w3', true], ['next'], frame, frame, ['next'], frame, frame, ['next'], frame, frame]],
   [world({ sessions: [terminal('a', 1), terminal('a', 2, { status: 'exited' })] }), [['next'], ['wait', 2990], ['wait', 20], ['layer', true], ['terminal windows', [slot('w1', 1), slot('w2', 2)]], ['wait', 50], ['focus', 'w2', false], ['next'], frame, frame]],
   [world({ sessions: [A1, terminal('a', 1)] }), [['visible', true], ['layer', true], ['terminal windows', [slot('w1', 1)], { focusedWindowId: 'w1' }], ['state', transient(terminal('a', 1))], ['next'], frame]],
+  // The terminals of the other project come first in the list.
+  [world({ sessions: [terminal('b', 1), A1, A2, terminal('a', 1)] }), [['visible', true], ['layer', true], ['terminal windows', [slot('w1', 1)]], ['focus', 'w1', true], ['previous'], frame, frame]],
   // Another project. It lands once that project's windows are back.
   [world(), [['state', { activeSessionId: A2.id }], ['previous of all'], frame, ['previous of all'], ['next of all'], ['restored', 'a'], ['project', 'b'], ['restored', 'b'], ['answer', OPEN, 'opened'], frame, frame]],
   [world({ sessions: [A1, B1] }), [['next of all'], ['answer', OPEN, 'opened'], ['restored', 'b'], ['restored', 'b'], frame, ['next']]],
@@ -189,6 +191,9 @@ const cycles: [World, Step[]][] = [
   // Projects.
   [world({ projects: inGroups, groups }), [['next project'], ['next project'], ['answer', OPEN, 'opened'], ['next project'], ['answer', OPEN, 'opened'], ['answer', OPEN, 'opened'], ['next project', { repeat: true }], ['previous project'], ['project', 'b'], ['answer', OPEN, 'opened'], ['previous project']]],
   [world(), [['next project'], ['next project'], ['answer', OPEN, 'opened'], ['answer', OPEN, 'opened'], ['next of all'], ['next project'], ['project', 'b'], ['restored', 'b'], frame]],
+  // One step after another kind of step, before the first one has landed.
+  [world({ sessions: [A1, B1] }), [['next of all'], ['next project'], ['answer', OPEN, 'opened'], ['answer', OPEN, 'opened'], ['project', 'b'], ['restored', 'b'], frame]],
+  [world({ sessions: [A1, B1] }), [['next project'], ['next of all'], ['next project']]],
   [world({ projects: [project('a')] }), [['next project'], ['project', null], ['next project'], ['answer', OPEN, 'failed'], ['previous project']]],
 ];
 

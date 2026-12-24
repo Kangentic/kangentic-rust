@@ -142,6 +142,8 @@ const bars: Step[][] = [
   [['mount'], ['page', 'stats', true], ['queue', 'b', 'p1'], ['open'], ['answer', RESTORE, true]],
   [['mount'], ['terminals', terminal('a', 1), terminal('a', 2, { status: 'queued' }), terminal('a', 3, { status: 'exited' }), terminal('b', 1), agent('a', 'one')], ['launch', 'a', 'p1'], ['launch', 'a', 'p2'], ['launch', 'a', 'p3']],
   [['mount'], ['terminals', terminal('a', 1), terminal('a', 2), terminal('a', 3), terminal('a', 4)], ['launch', 'a', 'p1'], ['project', null], ['launch', 'a', 'p1']],
+  // A prompt that waits for another project takes no slot of this one.
+  [['mount'], ['terminals', terminal('a', 1), terminal('a', 2), terminal('a', 3)], ['queue', 'b', 'p9'], ['launch', 'a', 'p1'], ['launch', 'a', 'p2']],
   [['popped', ['a']], ['mount'], ['launch', 'a', 'p1'], ['popped', []], ['answer', SPAWN, started('a')], ['answer', RESTORE, true]],
   [['popped', ['a']], ['mount'], ['launch', 'a', 'p1'], ['answer', SPAWN, started('a', 2, { checkoutError: 'It has changes.' })], ['answer', FOCUS, true], ['answer', FOCUS, false], ['close']],
 ];
@@ -172,6 +174,7 @@ const playBranches = (steps: Step[]) => play(steps, ({ note }) => {
     name: (name: string) => settings.result().setCustomBranchName(name),
     worktree: (choice: boolean | null) => settings.result().setUseWorktree(choice),
     reset: (next: UseBranchSettingsOptions['initial']) => settings.result().reset(next),
+    unmount: () => settings.unmount(),
     look: () => {
       const { branchHint, ...shown } = settings.result();
       const hint = branchHint as { props: { children: unknown } } | null;
@@ -200,6 +203,12 @@ const branchRows: Step[][] = [
   [['mount', { active: false }], ['options', { probesFolder: true }], ['answer', PROBE, probe({ hasCommits: false })], ['base', 'w4'], ['options', { active: true }], ['answer', REF, ref('tag')], ['options', { active: false, probesFolder: false }], ['answer', BRANCHES, [branch('taken')]], ['name', 'taken']],
   [['mount', { probesFolder: false }], ['options', { probesFolder: true, projectPath: null }], ['options', { projectPath: '' }], ['options', { projectPath: '/one' }], ['options', { projectPath: '/two' }], ['answer', PROBE, probe({ hasCommits: false })], ['answer', PROBE, probe({ isGitRepo: false })]],
   [['mount', { projectId: 'a' }], ['name', 'taken'], ['options', { projectId: 'b' }], ['answer', BRANCHES, [branch('taken')]], ['answer', BRANCHES, [branch('main')]], ['base', 'w5'], ['answer', REF, ref('branch')]],
+  // A question that fails after one that was answered.
+  [...drawn(), ['name', 'taken'], ['options', { projectId: 'b' }], ['fail', BRANCHES, 'gone']],
+  [['mount'], ['answer', PROBE, probe({ hasCommits: false })], ['options', { projectPath: '/two' }], ['fail', PROBE, 'gone']],
+  // It goes while its questions are out.
+  [['mount'], ['unmount'], ['answer', BRANCHES, [branch('taken')]], ['answer', PROBE, probe({ hasCommits: false })]],
+  [...drawn({ initial: { baseBranch: 'w7', customBranchName: '', useWorktree: false } }), ['unmount'], ['answer', REF, ref('tag')]],
   [...drawn({ initial: { baseBranch: 'w6', customBranchName: 'mine', useWorktree: false } }), ['options', { initial: { baseBranch: '', customBranchName: 'other', useWorktree: true } }], ['reset', { baseBranch: '', customBranchName: 'taken', useWorktree: null }]],
 ];
 

@@ -45,6 +45,8 @@ const playShortcut = (steps: Step[]) => play(steps, ({ note, send, noteListeners
   return {
     mount: (action: string, name: string, options: Options) => { mounted = mount(bind, { action, name, options }); noteListeners(); },
     draw: (action: string, name: string, options: Options) => { mounted?.update({ action, name, options }); noteListeners(); },
+    /** Another component with a shortcut of its own, which stays. */
+    'mount too': (action: string, name: string, options: Options) => { mount(bind, { action, name, options }); noteListeners(); },
     unmount: () => { mounted?.unmount(); noteListeners(); },
     listeners: noteListeners,
     keys: (own: Record<string, string>) => setGlobalConfig({ hotkeyOverrides: own }),
@@ -71,6 +73,11 @@ const shortcuts: { steps: Step[] }[] = [
   // Without keys nothing listens, until the person sets some. Fixed keys stay as they are.
   { steps: [['mount', 'session.cyclePrev', 'a', {}], ['keys', { 'session.cyclePrev': 'F9' }], ['listeners'], ['send', 'keydown', key('F9')]] },
   { steps: [['mount', 'browser.reload', 'a', {}], ['keys', { 'browser.reload': 'F9' }], ['send', 'keydown', key('F9')], ['send', 'keydown', f5]] },
+  // An action with a second key keeps it beside a mouse button of the person's own.
+  { steps: [['mount', 'changes.nextChange', 'a', {}], ['send', 'keydown', key('F7')], ['keys', { 'changes.nextChange': 'Mouse:Middle' }], ['listeners'], ['send', 'pointerdown', pointer(1, 4)], ['send', 'keydown', key('F7')]] },
+  // Two at once.
+  { steps: [['mount', 'browser.reload', 'a', {}], ['mount too', 'commandBar.toggle', 'b', {}], ['mount too', 'browser.reload', 'c', { target: 'document', stopPropagation: false }], ['send', 'keydown', f5], ['send', 'keydown', key('P', { code: 'KeyP', ctrlKey: true, shiftKey: true })],
+    ['keys', { 'browser.reload': 'F9', 'commandBar.toggle': 'F9' }], ['send', 'keydown', key('F9')], ['unmount'], ['send', 'keydown', f5], ['send', 'keydown', key('F9')]] },
   { steps: [['mount', 'not.known', 'a', {}], ['send', 'keydown', f5]] },
   // A second button while the first is down comes as a move.
   { steps: [['mount', 'dictation.pushToTalk', 'a', {}], ['send', 'pointerdown', pointer(3, 8)], ['send', 'pointermove', pointer(3, 9)], ['send', 'pointerdown', pointer(3, 9)]] },
@@ -204,6 +211,10 @@ const mentions: { steps: Step[] }[] = [
   { steps: [['mount', { value: '', mentionSearchCwd: '/work' }], ['type', '@x'], ['key', 'ArrowDown'], ['key', 'ArrowUp'], ['key', 'Enter'], ['key', 'Tab'], ['menu']] },
   // Escape closes the menu of this mention, until the mention is another one.
   { steps: [...open, ['press', 'a'], ['press', 'Escape'], ['menu'], ['select', 8], ['menu'], ['press', 'Escape'], ['type', 'see @srcs'], ['menu'], ['press', 'Escape'], ['type', 'see @src'], ['menu'], ['press', 'Escape'], ['select', 2], ['select', 8], ['menu']] },
+  // It stays closed while the field is off.
+  { steps: [...open, ['press', 'Escape'], ['draw', { mentionSearchCwd: null }], ['select', 8], ['menu'], ['draw', { mentionSearchCwd: '/work' }], ['select', 8], ['menu']] },
+  // Places in the text are counted as the page counts them.
+  { steps: [['mount', { value: '', mentionSearchCwd: '/work' }], ['type', '\u00e9\u{1F600} @src and \u4f60', 8], ['wait', 120], ['answer', search, found('src/\u00e9.ts')], ['menu'], ['pick', 0], ['wait', 16], ['menu']] },
   { steps: [...open, ['blur'], ['menu'], ['select', 8], ['menu'], ['select', 4, 8], ['menu'], ['select', 8], ['reset'], ['menu']] },
   { steps: [...open, ['draw', { disabled: true }], ['menu'], ['type', 'see @srcx'], ['menu'], ['draw', { disabled: false }], ['menu'], ['type', 'see @src'], ['menu']] },
   { steps: [...open, ['draw', { mentionSearchCwd: '/other' }], ['menu'], ['wait', 120], ['answer', search, found('o')], ['menu'], ['draw', { mentionSearchCwd: null }], ['menu'], ['type', 'see @srcx'], ['menu']] },

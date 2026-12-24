@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
-use kangentic_ui_hooks::reactive::{Effect, Live, Whole, use_effect_with, use_live, use_store};
+use kangentic_ui_hooks::reactive::{
+    Effect, Live, Whole, use_effect_with, use_live, use_memo_with, use_store,
+};
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::{Store, Subscription};
 
@@ -48,6 +50,39 @@ fn settle(dom: &mut VirtualDom) {
         dom.process_events();
         dom.render_immediate(&mut NoOpMutations);
     }
+}
+
+#[derive(Clone)]
+struct OneHook {
+    hook: Rc<dyn Fn()>,
+    draws: Rc<Cell<u32>>,
+}
+
+#[expect(non_snake_case, reason = "a component")]
+fn WithOneHook() -> Element {
+    let OneHook { hook, draws } = use_context();
+    hook();
+    draws.set(draws.get() + 1);
+    rsx! {}
+}
+
+/// Draws a component that calls `hook`, draws it again, and takes it away. `provide` gives the contexts.
+///
+/// `dioxus` catches a panic of a component and goes on, so this counts the drawings that came to their end.
+pub fn draw_twice(provide: impl FnOnce(VirtualDom) -> VirtualDom, hook: impl Fn() + 'static) {
+    let draws = Rc::new(Cell::new(0));
+    let one_hook = OneHook {
+        hook: Rc::new(hook),
+        draws: Rc::clone(&draws),
+    };
+    let mut dom = provide(VirtualDom::new(WithOneHook).with_root_context(one_hook));
+    dom.rebuild_in_place();
+    assert_eq!(draws.get(), 1, "the first drawing did not come to its end");
+    settle(&mut dom);
+    let before = draws.get();
+    dom.mark_dirty(ScopeId::APP);
+    settle(&mut dom);
+    assert!(draws.get() > before, "the second drawing did not come to its end");
 }
 
 #[test]
@@ -112,4 +147,56 @@ fn an_effect_can_update_itself_while_it_starts() {
         None
     });
     assert_eq!(runs.get(), 1);
+}
+
+#[expect(non_snake_case, reason = "a component")]
+fn GoesBack() -> Element {
+    let scene = use_context::<Scene>();
+    let prefix = use_live(&scene.prefix);
+    if prefix == "b" {
+        // It is drawn with the old value again before what waits for the drawing runs.
+        scene.prefix.set(|Whole(prefix)| *prefix = "a".to_owned());
+    }
+    use_effect_with(prefix, move |prefix| {
+        scene.note(format!("starts {prefix}"));
+        None
+    });
+    rsx! {}
+}
+
+#[test]
+fn an_effect_ends_up_with_what_was_drawn_last() {
+    let scene = Scene::default();
+    scene.prefix.set(|Whole(prefix)| *prefix = "a".to_owned());
+    let mut dom = VirtualDom::new(GoesBack).with_root_context(scene.clone());
+    dom.rebuild_in_place();
+    settle(&mut dom);
+    assert_eq!(scene.lines.take(), ["starts a"]);
+    scene.prefix.set(|Whole(prefix)| *prefix = "b".to_owned());
+    settle(&mut dom);
+    assert_eq!(scene.lines.take(), ["starts b", "starts a"]);
+}
+
+#[test]
+fn a_memo_is_computed_once_for_a_value() {
+    let given = Rc::new(Cell::new(1));
+    let computed = Rc::new(Cell::new(0));
+    let (gives, counts) = (Rc::clone(&given), Rc::clone(&computed));
+    let hook = move || {
+        let doubled = use_memo_with(gives.get(), |with| {
+            counts.set(counts.get() + 1);
+            with * 2
+        });
+        assert_eq!(doubled, gives.get() * 2);
+    };
+    draw_twice(|dom| dom, hook.clone());
+    assert_eq!(computed.take(), 1);
+    draw_twice(
+        |dom| dom,
+        move || {
+            hook();
+            given.set(given.get() + 1);
+        },
+    );
+    assert_eq!(computed.get(), 2);
 }

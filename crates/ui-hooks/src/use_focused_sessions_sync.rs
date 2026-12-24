@@ -76,6 +76,33 @@ pub struct FocusedSessionsPage {
     pub focused: Rc<FocusedTerminals>,
 }
 
+/// A window of the board. It is the same one as long as the parts the original compares are the same.
+#[derive(Debug, Clone)]
+struct BoardWindow(TerminalWindow);
+
+impl PartialEq for BoardWindow {
+    fn eq(&self, other: &Self) -> bool {
+        fn key(BoardWindow(window): &BoardWindow) -> (&str, &str, WindowKind, WindowState, i32) {
+            let session_id = window.session_id.as_deref().unwrap_or_default();
+            (&window.id, session_id, window.kind, window.state, window.z_index)
+        }
+        key(self) == key(other)
+    }
+}
+
+/// The same for a window of the Command Terminal, whose session comes from its slot.
+#[derive(Debug, Clone)]
+struct CommandWindow(TerminalWindow);
+
+impl PartialEq for CommandWindow {
+    fn eq(&self, other: &Self) -> bool {
+        fn key(CommandWindow(window): &CommandWindow) -> (&str, &str, WindowState, i32) {
+            (&window.id, &window.anchor, window.state, window.z_index)
+        }
+        key(self) == key(other)
+    }
+}
+
 /// What is on screen. The lists are sent again when any of it is another value.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerminalsOnScreen {
@@ -88,8 +115,8 @@ pub struct TerminalsOnScreen {
     transient_session_ids: Vec<String>,
     workflow_agent_session_id: Option<String>,
     shell_pane_session_ids: Vec<String>,
-    board_windows: Vec<TerminalWindow>,
-    command_windows: Vec<TerminalWindow>,
+    board_windows: Vec<BoardWindow>,
+    command_windows: Vec<CommandWindow>,
     project_id: Option<String>,
 }
 
@@ -115,8 +142,13 @@ impl TerminalsOnScreen {
             ),
             workflow_agent_session_id: agent_pane.filter(|_| is_workflows_page_open),
             shell_pane_session_ids: mounted_shell_pane_ids(&sessions),
-            board_windows: page.window.board_windows(),
-            command_windows: page.window.command_windows(),
+            board_windows: page.window.board_windows().into_iter().map(BoardWindow).collect(),
+            command_windows: page
+                .window
+                .command_windows()
+                .into_iter()
+                .map(CommandWindow)
+                .collect(),
             project_id,
         }
     }
@@ -136,20 +168,24 @@ impl TerminalsOnScreen {
             let session = find_session_for_task(&sessions.sessions, task_id);
             session.map(|session| session.id.clone())
         };
-        let board = self.board_windows.iter().enumerate().map(|(order, managed)| {
-            let session_id = match managed.kind {
-                WindowKind::TaskDetail => of_task(&managed.anchor),
-                _ => managed.session_id.clone(),
-            };
-            window(order, managed, TerminalLayer::Board, session_id)
-        });
+        let board = self
+            .board_windows
+            .iter()
+            .enumerate()
+            .map(|(order, BoardWindow(managed))| {
+                let session_id = match managed.kind {
+                    WindowKind::TaskDetail => of_task(&managed.anchor),
+                    _ => managed.session_id.clone(),
+                };
+                window(order, managed, TerminalLayer::Board, session_id)
+            });
         // A panel that is closed has no terminals in the page.
         let command = self.project_id.iter().filter(|_| self.is_command_bar_visible);
         let command = command.flat_map(|project_id| {
             self.command_windows
                 .iter()
                 .enumerate()
-                .map(move |(order, managed)| {
+                .map(move |(order, CommandWindow(managed))| {
                     let key = transient_key(project_id, &managed.anchor);
                     let entry = sessions.transient_sessions.get(&key);
                     let session_id = entry.map(|entry| entry.session_id.clone());

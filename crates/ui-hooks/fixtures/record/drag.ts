@@ -172,6 +172,8 @@ const playBoard = (start: BoardStart, steps: Step[]) => play(steps.flatMap((step
       mounted.update(props());
     },
     lands: (lanes: Record<string, string[]>) => mounted.result().settleDropHandoff(new Map(Object.entries(lanes).map(([lane, ids]) => [lane, ids.map((id) => taskSample(id))])), tasks),
+    /** The board asks to be read again, which waits for the end of a drag. */
+    reload: () => coalescer.enqueueReload('board', () => note('reloaded')),
     leave: () => mounted.unmount(),
     look: () => {
       const { activeTask, modifiers, dropAnimation, sortableColumnIds } = mounted.result();
@@ -332,6 +334,10 @@ const boardScenes: Array<[BoardStart, Step[]]> = [
   [board(), [start('column:plan'), ['targets', board().targets.filter((target) => target.type === 'task')], to(220), DROP]],
   [board({ lanes: [{ id: 'plan' }, { id: 'work' }] }), [start('column:plan'), to(220), DROP]],
   [board(), [start('column:plan'), ['targets', [{ id: 'column:gone', rect: { left: 0, top: 0, width: 9, height: 9 }, type: 'column' }]], to(0), DROP]],
+  // What came during the drag goes on at its end.
+  [board(), [start('a'), ['reload'], to(220), DROP]],
+  [board(), [start('a'), ['reload'], to(220), ['cancel']]],
+  [board(), [start('a'), ['reload'], ['leave']]],
   // A drop that failed.
   [board(), [start('a'), to(220), DROP, ['wait', 2000], start('a'), to(660), DROP]],
 ];

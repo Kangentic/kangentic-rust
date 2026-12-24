@@ -6,15 +6,18 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{ConfigPatch, Session};
+use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_text::terminal_init_queue::TerminalInitQueue;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::page_element::SizedElement;
 use kangentic_ui_hooks::panel_drag::PanelDrag;
-use kangentic_ui_hooks::use_deferred_terminal_init::{DeferredTerminalInit, TerminalInitCallbacks};
-use kangentic_ui_hooks::use_device_pixel_ratio::{DevicePixelRatio, PixelRatioPage};
+use kangentic_ui_hooks::use_deferred_terminal_init::{
+    DeferredTerminalInit, TerminalInitCallbacks, use_deferred_terminal_init,
+};
+use kangentic_ui_hooks::use_device_pixel_ratio::{DevicePixelRatio, PixelRatioPage, use_device_pixel_ratio};
 use kangentic_ui_hooks::use_terminal_resize::{
     TerminalPanel, TerminalPanelGiven, TerminalPanelPage, TerminalPanelWindow, TerminalResize,
-    resolve_content_action,
+    resolve_content_action, use_terminal_resize,
 };
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::drag::Point;
@@ -27,6 +30,7 @@ use serde_json::{Value, json};
 
 use crate::check;
 use crate::play::{FakeWindow, maybe_text, play, read};
+use crate::reactive::draw_twice;
 
 type Watcher = (u32, Rc<dyn Fn(f64)>);
 type Watchers = Rc<RefCell<Vec<Watcher>>>;
@@ -122,10 +126,13 @@ struct PanelHost {
     claim: RefCell<Option<String>>,
 }
 
-impl HooksWindow for PanelHost {
+impl Spawn for PanelHost {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        HooksWindow::spawn(&*self.window, work);
+        self.window.spawn(work);
     }
+}
+
+impl HooksWindow for PanelHost {
     fn current_project_id(&self) -> Option<String> {
         self.window.current_project_id()
     }
@@ -161,6 +168,7 @@ struct Layout {
     window: Rc<FakeWindow>,
     host: Rc<PanelHost>,
     config: Store<ConfigState>,
+    sessions: Store<SessionState>,
     props: RefCell<PanelProps>,
     column: Option<Sized>,
     container: Sized,
@@ -223,6 +231,10 @@ impl Layout {
                 self.config.set(|config| config.config_loaded = true);
                 self.draw();
             }
+            "sessions" => {
+                let sessions: Vec<Session> = read(&values[0]);
+                self.sessions.set(|state| state.sessions = rows(sessions).into());
+            }
             "toggle" => self.panel().toggle_collapse(),
             "press" => {
                 let drag = self.panel().begin_resize(Point::new(0.0, number()));
@@ -247,8 +259,9 @@ impl Layout {
                 waits.into_iter().for_each(|run| run());
             }
             "unmount" => {
-                let panel = self.panel.take();
-                drop(panel);
+                if let Some(panel) = self.panel.take() {
+                    panel.leave();
+                }
             }
             "look" => {
                 let claim = self.host.claim.borrow().clone();
@@ -275,7 +288,7 @@ fn the_panel_keeps_its_height_and_its_terminal() {
         config.set(|config| config.config_loaded = start.loaded);
         let page = TerminalPanelPage {
             window: Rc::clone(&host) as _,
-            sessions,
+            sessions: sessions.clone(),
             config: config.clone(),
             timers: Rc::clone(&window) as _,
             frames: Rc::clone(&window) as _,
@@ -283,6 +296,7 @@ fn the_panel_keeps_its_height_and_its_terminal() {
         let layout = Rc::new(Layout {
             host,
             config,
+            sessions,
             props: RefCell::new(start.props),
             column: start.column.map(|height| Sized::new(&window, 1.0, height)),
             container: Sized::new(&window, 1.0, 1.0),
@@ -444,6 +458,39 @@ impl PixelRatioPage for Screen {
     }
 }
 
+/// Who follows the pixels, by name.
+struct Subscribers {
+    window: Rc<FakeWindow>,
+    ratio: DevicePixelRatio,
+    all: RefCell<HashMap<String, Subscription>>,
+}
+
+impl Subscribers {
+    /// When it hears of a change it takes `leaver` away, and then brings `joiner` in.
+    fn enter(self: &Rc<Self>, name: String, leaver: Option<String>, joiner: Option<String>) {
+        let (subscribers, own_name) = (Rc::downgrade(self), name.clone());
+        let subscription = self.ratio.subscribe(Rc::new(move || {
+            let subscribers = subscribers.upgrade().unwrap();
+            let ratio = subscribers.ratio.get();
+            subscribers.window.note(json!(["hears", own_name, ratio]));
+            if let Some(leaver) = &leaver {
+                subscribers.leave(leaver);
+            }
+            if let Some(joiner) = &joiner
+                && !subscribers.all.borrow().contains_key(joiner)
+            {
+                subscribers.enter(joiner.clone(), None, None);
+            }
+        }));
+        self.all.borrow_mut().insert(name, subscription);
+    }
+
+    fn leave(&self, name: &str) {
+        let subscription = self.all.borrow_mut().remove(name);
+        drop(subscription);
+    }
+}
+
 #[test]
 fn one_query_follows_the_pixels_for_everybody() {
     check("device-pixel-ratio", |case| {
@@ -456,27 +503,18 @@ fn one_query_follows_the_pixels_for_everybody() {
             queries: Rc::clone(&queries),
             next_id: Cell::new(0),
         }));
-        let subscribers: Rc<RefCell<HashMap<String, Subscription>>> = Rc::default();
-        let leave = |subscribers: &RefCell<HashMap<String, Subscription>>, name: &str| {
-            let subscription = subscribers.borrow_mut().remove(name);
-            drop(subscription);
-        };
+        let subscribers = Rc::new(Subscribers {
+            window: Rc::clone(&window),
+            ratio: ratio.clone(),
+            all: RefCell::default(),
+        });
         let steps: Vec<Vec<Value>> = case.argument(2);
         play(&window, &steps, |name, values| match name {
             "enter" => {
-                let subscriber: String = read(&values[0]);
-                let leaver = values.get(1).and_then(maybe_text);
-                let (hears, reads, all) = (Rc::clone(&window), ratio.clone(), Rc::downgrade(&subscribers));
-                let own_name = subscriber.clone();
-                let subscription = ratio.subscribe(Rc::new(move || {
-                    hears.note(json!(["hears", own_name, reads.get()]));
-                    if let (Some(leaver), Some(all)) = (&leaver, all.upgrade()) {
-                        leave(&all, leaver);
-                    }
-                }));
-                subscribers.borrow_mut().insert(subscriber, subscription);
+                let given = |place: usize| values.get(place).and_then(maybe_text);
+                subscribers.enter(read(&values[0]), given(1), given(2));
             }
-            "leave" => leave(&subscribers, values[0].as_str().unwrap()),
+            "leave" => subscribers.leave(values[0].as_str().unwrap()),
             "ratio" => {
                 value.set(read(&values[0]));
                 let queries = queries.borrow().clone();
@@ -486,4 +524,57 @@ fn one_query_follows_the_pixels_for_everybody() {
             other => panic!("no step {other}"),
         })
     });
+}
+
+#[test]
+fn the_hooks_of_a_terminal_are_drawn() {
+    let window = Rc::new(FakeWindow::default());
+    let panel = TerminalPanelPage {
+        window: Rc::new(PanelHost {
+            window: Rc::clone(&window),
+            claim: RefCell::default(),
+        }),
+        sessions: Store::default(),
+        config: Store::default(),
+        timers: Rc::clone(&window) as _,
+        frames: Rc::clone(&window) as _,
+    };
+    let given = TerminalPanelGiven {
+        saved_height: 250.0,
+        saved_collapsed: false,
+        content_column: None,
+        container: None,
+        is_force_collapsed: false,
+        switch_key: None,
+    };
+    draw_twice(
+        |dom| dom.with_root_context(panel),
+        move || assert_eq!(use_terminal_resize(given.clone()).shown.height, 250.0),
+    );
+
+    let queue = TerminalInitQueue::new(
+        Rc::clone(&window) as _,
+        Rc::clone(&window) as _,
+        Rc::default(),
+        Box::new(|| false),
+    );
+    draw_twice(
+        |dom| dom.with_root_context(queue),
+        || {
+            let is_built = use_deferred_terminal_init(None, (), || {}, TerminalInitCallbacks::default());
+            assert!(!is_built.get());
+        },
+    );
+
+    let ratio = DevicePixelRatio::new(Box::new(Screen {
+        window,
+        ratio: Rc::new(Cell::new(2.0)),
+        answers: true,
+        queries: Queries::default(),
+        next_id: Cell::new(0),
+    }));
+    draw_twice(
+        |dom| dom.with_root_context(ratio),
+        || assert_eq!(use_device_pixel_ratio(), 2.0),
+    );
 }

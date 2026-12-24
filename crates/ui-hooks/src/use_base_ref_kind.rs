@@ -1,6 +1,6 @@
 //! What a task's base names: a branch, a tag or a commit.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -15,7 +15,7 @@ use kangentic_ui_stores::Subscription;
 use serde::Serialize;
 
 use crate::reactive::{Effect, Live, use_live};
-use crate::window::{Answer, HooksWindow};
+use crate::window::{Answer, HooksWindow, until_dropped};
 
 /// What a base names, as the main process answered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -176,8 +176,7 @@ impl BaseRefRow {
         self.asks.update(drawn, |asked| {
             let Asked { key, project_id } = asked.clone()?;
             let answer = self.refs.resolve(&key.reference, project_id.as_deref(), false);
-            let is_over = Rc::new(Cell::new(false));
-            let (ends, resolved) = (Rc::clone(&is_over), self.resolved.clone());
+            let ((is_over, asking), resolved) = (until_dropped(), self.resolved.clone());
             self.refs.0.window.spawn(Box::pin(async move {
                 // A main process that does not answer leaves it unknown.
                 if let Ok(result) = answer.await
@@ -186,7 +185,7 @@ impl BaseRefRow {
                     resolved.set(|now| now.0 = Some(Resolved { key, result }));
                 }
             }));
-            Some(Subscription::new(move || ends.set(true)))
+            Some(asking)
         });
     }
 }
@@ -195,7 +194,8 @@ impl BaseRefRow {
 /// empty base, and for one that names nothing. It looks only at this computer, in the open project without an id.
 #[must_use]
 pub fn use_base_ref_kind(reference: &str, project_id: Option<&str>, enabled: bool) -> Option<BaseRefKind> {
-    let row = use_hook(|| Rc::new(BaseRefRow::new(use_context())));
+    let refs = use_context::<BaseRefs>();
+    let row = use_hook(|| Rc::new(BaseRefRow::new(refs)));
     let _ = use_live(&row.resolved);
     let kind = row.draw(reference, project_id, enabled);
     queue_effect(move || row.after_draw());

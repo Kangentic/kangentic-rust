@@ -182,7 +182,8 @@ impl<P: DictationPlace> Following<P> {
 /// Where the chip stands now: `useDictationChipPosition`. `chip` is `None` until it is drawn.
 #[must_use]
 pub fn use_dictation_chip_position<P: DictationPlace>(chip: Option<P::Element>) -> Option<ChipPlacement> {
-    let position = use_hook(|| Rc::new(ChipPosition::new(use_context::<ChipPositionPage<P>>())));
+    let page = use_context::<ChipPositionPage<P>>();
+    let position = use_hook(|| Rc::new(ChipPosition::new(page)));
     let target = use_store(&position.inner.page.dictation, ChipTarget::read);
     let follows = Rc::clone(&position);
     queue_effect(move || follows.after_draw(chip, target));

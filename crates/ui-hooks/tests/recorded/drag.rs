@@ -13,19 +13,19 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_helpers_board::column_run_groups::ColumnRunGroups;
 use kangentic_ui_helpers_board::open::{PersistentToastInput, TimedToastInput, Toasts};
-use kangentic_ui_helpers_board::page::StyledElement as _;
+use kangentic_ui_helpers_board::page::{Spawn, StyledElement as _};
 use kangentic_ui_helpers_text::open::{OpeningToast, OpeningToasts};
 use kangentic_ui_helpers_text::workflow_refusal::{TaskSessionNow, WorkflowStores};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDrag, PanelDragPage, follow_panel_drag};
-use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
+use kangentic_ui_hooks::session_update_coalescer::{ReloadKey, SessionUpdates};
 use kangentic_ui_hooks::task_split_ratio::{
     clamp_split_ratio, displayed_split_ratio, split_ratio_from_pointer,
 };
 use kangentic_ui_hooks::use_backlog_drag_drop::{BacklogDrag, compute_slot_reorder};
 use kangentic_ui_hooks::use_board_drag_drop::{
     BoardDrag, BoardDragDrawn, BoardDragPage, BoardDragWindow, ClassedElement, DrawnRunGroups, DropBoard,
-    sortable_column_ids,
+    sortable_column_ids, use_board_drag_drop,
 };
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_kit::drag::collision::Target;
@@ -40,6 +40,7 @@ use serde_json::{Value, json};
 
 use crate::fake_page::{FakeElement, FakePage};
 use crate::play::{FakeWindow, play, read};
+use crate::reactive::draw_twice;
 use crate::samples::{backlog_task, session, swimlane, task};
 use crate::sessions::updates_of;
 use crate::{check, samples};
@@ -266,10 +267,13 @@ struct BoardWorld {
     auto_cleanup: bool,
 }
 
-impl HooksWindow for BoardWorld {
+impl Spawn for BoardWorld {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        HooksWindow::spawn(&*self.window, work);
+        self.window.spawn(work);
     }
+}
+
+impl HooksWindow for BoardWorld {
     fn current_project_id(&self) -> Option<String> {
         self.window.current_project_id()
     }
@@ -427,6 +431,7 @@ fn link_focus(task_id: String) -> Shared<LinkFocus> {
 struct BoardScene {
     window: Rc<FakeWindow>,
     world: Rc<BoardWorld>,
+    context: BoardDragPage,
     drag: BoardDrag,
     page: FakePage,
     updates: SessionUpdates,
@@ -490,11 +495,12 @@ impl BoardScene {
             toasts: Rc::clone(&world) as _,
             updates: updates.clone(),
         };
-        let drag = BoardDrag::new(context, run_groups);
+        let drag = BoardDrag::new(context.clone(), run_groups);
         drag.draw(drawn.clone());
         Self {
             window,
             world,
+            context,
             drag,
             page,
             updates,
@@ -593,6 +599,11 @@ impl BoardScene {
                 let tasks = self.drawn.borrow().tasks.clone();
                 self.drag.settle_drop_handoff(shows, &tasks);
             }
+            "reload" => {
+                let window = Rc::clone(&self.window);
+                let reload = move || window.note(json!(["reloaded"]));
+                self.updates.enqueue_reload(ReloadKey::Board, reload);
+            }
             "leave" => self.drag.leave(),
             "look" => self.look(),
             other => unreachable!("{other}"),
@@ -607,4 +618,19 @@ fn a_card_or_column_goes_where_it_is_dropped() {
         let steps = with_looks(case.argument(1));
         play(&scene.window, &steps, |name, values| scene.act(name, values))
     });
+}
+
+#[test]
+fn the_drag_of_the_board_is_drawn() {
+    let cases = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "board-drag");
+    let scene = BoardScene::new(cases[0].argument(0));
+    let drawn = scene.drawn.take();
+    let groups = DrawnRunGroups::default();
+    draw_twice(
+        |dom| dom.with_root_context(scene.context),
+        move || {
+            let drag = use_board_drag_drop(drawn.clone(), &groups);
+            assert!(drag.active_task().is_none());
+        },
+    );
 }

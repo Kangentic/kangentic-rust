@@ -151,6 +151,7 @@ pub trait DropElements {
 
 impl<Doc: Page<Element: ClassedElement>> DropElements for Doc {
     fn mark_column(&self, lane_id: &str, is_over: bool) {
+        // The original puts the id into the selector as it is, so an id with a quote in it finds no column.
         let Some(column) = self.query(&format!("[data-swimlane-id=\"{lane_id}\"]")) else {
             return;
         };
@@ -1068,7 +1069,8 @@ impl BoardDrag {
 /// is dragged, or none.
 #[must_use]
 pub fn use_board_drag_drop(drawn: BoardDragDrawn, run_groups: &DrawnRunGroups) -> BoardDrag {
-    let drag = use_hook(|| BoardDrag::new(use_context::<BoardDragPage>(), Rc::clone(run_groups)));
+    let page = use_context::<BoardDragPage>();
+    let drag = use_hook(|| BoardDrag::new(page, Rc::clone(run_groups)));
     drag.draw(drawn);
     let _ = use_live(&drag.0.active_task);
     let leaves = drag.clone();
