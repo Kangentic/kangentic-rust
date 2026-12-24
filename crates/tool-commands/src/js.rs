@@ -1,9 +1,9 @@
 //! What JavaScript does and Rust does not, beside what `kangentic_shared_domain::js` has.
 
 use kangentic_i18n::{Locale, format_number};
-use kangentic_shared_domain::js::{first_units, in_property_order, length, round, trim};
+use kangentic_shared_domain::js::{first_units, in_property_order, length, round, stringify, trim};
 use kangentic_shared_types::Number;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 /// `Number(text)`. `None` for `NaN`.
 pub(crate) fn to_number(text: &str) -> Option<f64> {
@@ -116,4 +116,48 @@ pub(crate) fn cut(text: &str, units: usize) -> String {
         kept.push(char::REPLACEMENT_CHARACTER);
     }
     kept
+}
+
+/// `JSON.stringify(text.slice(0, units) + end)`, where `end` is plain text. Half a character is written as its
+/// escape, `\ud83d`, as the original does.
+pub(crate) fn quoted_cut(text: &str, units: usize, end: &str) -> String {
+    let kept = first_units(text, units);
+    let split = text.get(kept.len()..).unwrap_or_default().chars().next();
+    let half = split
+        .filter(|_| length(kept) < units)
+        .map_or_else(String::new, |split| {
+            format!("\\u{:04x}", split.encode_utf16(&mut [0; 2])[0])
+        });
+    let quoted = stringify(&json!(kept));
+    let open = quoted.strip_suffix('"').unwrap_or(&quoted);
+    format!("{open}{half}{end}\"")
+}
+
+/// `Object.entries(value)`: a list has its places as keys, a text the places of its characters, and any other value
+/// that is no object has nothing.
+pub(crate) fn entries(value: &Value) -> Map<String, Value> {
+    match value {
+        Value::Object(_) => match rewritten(value) {
+            Value::Object(members) => members,
+            _ => Map::new(),
+        },
+        Value::Array(items) => {
+            let items = items.iter().enumerate();
+            items
+                .map(|(place, item)| (place.to_string(), rewritten(item)))
+                .collect()
+        }
+        Value::String(text) => {
+            let units = text.encode_utf16().enumerate();
+            units
+                .map(|(place, unit)| (place.to_string(), json!(String::from_utf16_lossy(&[unit]))))
+                .collect()
+        }
+        _ => Map::new(),
+    }
+}
+
+/// The text, unless it is missing or empty. JavaScript takes an empty one for none.
+pub(crate) fn filled(text: Option<&String>) -> Option<&str> {
+    text.map(String::as_str).filter(|text| !text.is_empty())
 }

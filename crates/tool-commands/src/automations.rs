@@ -22,7 +22,7 @@ use kangentic_shared_content::automations::manifest::{
     automation_move_target_name, automation_moves_task, automation_trigger_label, can_column_run,
     is_retired_action_type, is_type_offered_on_trigger, stable_automation_types, system_column_never_runs,
 };
-use kangentic_shared_domain::js::{first_units, length, stringify, to_fixed, trim};
+use kangentic_shared_domain::js::{in_property_order, length, stringify, to_fixed, trim};
 use kangentic_shared_types::{
     AutomationConfig, AutomationRun, AutomationRunAgainResult, AutomationRunCheck, AutomationTrigger,
     AutomationType, AutomationWriteInput, BackgroundCallOutcome, ColumnAutomation, Number, OrUnknown,
@@ -35,7 +35,7 @@ use crate::column_resolver::{ANY_COLUMN, has_role, list_active_swimlanes, resolv
 use crate::columns::board_file_note;
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
-use crate::js::{number_of, to_text};
+use crate::js::{entries, number_of, quoted_cut, to_text};
 use crate::params::Params;
 use crate::response::CommandResponse;
 use crate::running_work_guard::{needs_running_work_check, refuse_running_work, teardown_of_column};
@@ -170,17 +170,24 @@ fn serialize_row(row: &ColumnAutomation, column_name: &str, levels: &[PriorityLe
     ] {
         shown.insert(name.to_owned(), value);
     }
-    if let Value::Object(mut config) = json!(row.config) {
-        // In the order of the type's fields, which is the one the original wrote them in.
-        let fields = row.r#type.known().map(|known| automation_manifest(known).fields);
-        for field in fields.unwrap_or_default() {
-            if let Some(value) = config.shift_remove(field.key) {
-                shown.insert(field.key.to_owned(), value);
-            }
-        }
-        shown.extend(config);
-    }
+    shown.extend(config_in_order(row));
     Value::Object(shown)
+}
+
+/// A row's settings in the order of its type's fields, which is the one the original wrote them in.
+pub(crate) fn config_in_order(row: &ColumnAutomation) -> Map<String, Value> {
+    let Value::Object(mut config) = json!(row.config) else {
+        return Map::new();
+    };
+    let mut in_order = Map::new();
+    let fields = row.r#type.known().map(|known| automation_manifest(known).fields);
+    for field in fields.unwrap_or_default() {
+        if let Some(value) = config.shift_remove(field.key) {
+            in_order.insert(field.key.to_owned(), value);
+        }
+    }
+    in_order.extend(config);
+    in_order
 }
 
 /// `set_automations`
@@ -419,14 +426,22 @@ fn system_column_refusal(
     )
 }
 
-/// `readConfig`: the values of the type's own fields. One of the wrong type, which the tool list lets no agent
-/// send, is left out. The original saves it as it is.
+/// `readConfig`: the values of the type's own fields. The original saves each as it came.
+///
+/// An agent sends a webhook's headers as text, one line for each, and the original never reads the lines: as it sends
+/// the webhook it spreads the text, which makes a header of every character, `0: A`. That map is what is saved here,
+/// because the shared type holds no text. The webhook that goes out is the same. Any other value of the wrong type,
+/// which the tool list lets no agent send, is left out.
 fn read_config(entry: &Map<String, Value>, automation_type: AutomationType) -> AutomationConfig {
     let config_of = |values: Map<String, Value>| serde_json::from_value(Value::Object(values));
     let mut values = Map::new();
     for field in automation_manifest(automation_type).fields {
         if let Some(value) = entry.get(field.key) {
-            let alone = Map::from_iter([(field.key.to_owned(), value.clone())]);
+            let value = match value {
+                Value::String(_) if field.key == "headers" => Value::Object(entries(value)),
+                value => value.clone(),
+            };
+            let alone = Map::from_iter([(field.key.to_owned(), value)]);
             if config_of(alone.clone()).is_ok_and(|_: AutomationConfig| true) {
                 values.extend(alone);
             }
@@ -485,7 +500,8 @@ pub(crate) fn read_condition_param(
             if let Some(value) = kinds.get("text") {
                 let mut patterns = Some(value);
                 if let Value::Object(long_form) = value {
-                    let extra = long_form.keys().find(|key| *key != "from" && *key != "patterns");
+                    let mut keys = in_property_order(long_form).into_iter().map(|(key, _)| key);
+                    let extra = keys.find(|key| *key != "from" && *key != "patterns");
                     if let Some(extra) = extra {
                         return Err(format!(
                             "condition.text has an unknown key \"{extra}\"; its long form is {{ \"from\": \"agent\" | \"user\", \"patterns\": pattern or [patterns] }}."
@@ -570,10 +586,9 @@ fn check_text_match(
         .split('\n')
         .find(|line| length(line) > TEXT_MATCH_MAX_PATTERN_LENGTH);
     if let Some(line) = too_long {
-        let start = json!(format!("{}...", first_units(line, 40)));
         return Err(format!(
             "{field} pattern {} is longer than {TEXT_MATCH_MAX_PATTERN_LENGTH} characters; shorten it.",
-            stringify(&start)
+            quoted_cut(line, 40, "...")
         ));
     }
     if let Some(pattern) = unmatchable_pattern(Some(text_match)) {
@@ -597,7 +612,7 @@ fn named_task(selector: &Value, context: &CommandContext, database: &Connection)
     }
 }
 
-/// `clampLimit`
+/// `clampLimit`. The original rounds down after it looked for a limit above 0, so one below 1 reads no runs.
 fn clamp_limit(raw: Option<&Value>) -> u32 {
     match raw.and_then(number_of) {
         #[expect(
@@ -756,10 +771,11 @@ pub(crate) async fn run_automation(params: Params<'_>, context: &CommandContext)
     let wanted = key(automation_name);
     let Some(automation) = rows.iter().find(|row| key(&row.name) == wanted) else {
         let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+        let names = names.join(", ");
         let has = if names.is_empty() {
             " It has none.".to_owned()
         } else {
-            format!(" It has: {}.", names.join(", "))
+            format!(" It has: {names}.")
         };
         return decline(format!(
             "\"{}\" has no automation named \"{automation_name}\".{has}",

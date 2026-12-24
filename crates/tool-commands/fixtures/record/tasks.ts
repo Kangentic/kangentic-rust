@@ -26,6 +26,7 @@ const createSteps: Step[] = [
   create({ artifacts: [FIGMA] }), create({ artifacts: [{ url: FIGMA, name: ' Flow ' }, 'https://a.dev/x', FIGMA], automationsDisabled: true }), create({ artifacts: ['nope'] }), create({ artifacts: 'x' }), create({ artifacts: [] }),
   create({ prUrl: PR }), create({ prUrl: PR, prNumber: 7 }), create({ prNumber: 9 }), create({ prUrl: 'https://a.dev/x' }), create({ prUrl: '' }), create({ prUrl: PR }, { pullRequest: { status: 'linked', sql: ["UPDATE tasks SET pr_state = 'open' WHERE title = 'New' AND pr_number = 12"] } }), create({ prUrl: PR }, { pullRequest: { error: 'No answer.' } }),
   create({ branchName: 'free' }), create({ branchName: 'held' }, { holders: { held: '/a/.kangentic/worktrees/3' } }), create({ branchName: 'held' }, { noGit: true }), create({ branchName: 'held' }, { noGit: false, branchError: { host: false, message: 'git broke' } }), create({ branchName: 'held' }, { branchError: { host: true, message: 'The link is down.' } }), create({ branchName: 'held', column: 'Nowhere' }),
+  create({ title: long(199) + '\u{1F600}' }),
 ];
 const fileSteps = (command: string, params: Values): Step[] => [
   [command, { ...params, attachments: [{ filePath: 'C:/files/a.txt' }] }], [command, { ...params, attachments: [{ filePath: 'C:\\files\\b.PNG', filename: 'shot.png' }, { filePath: 'C:/files/none.txt' }, { filePath: 'C:/files' }] }],
@@ -51,6 +52,7 @@ const updateSteps: Step[] = [
   ['sql', "UPDATE tasks SET session_id = 's1' WHERE id = 't1'"], update({ model: 'n' }), update({ runMode: 'column_settings' }), update({ automationsDisabled: true }), update({ automationsDisabled: true }, { holdRefusals: { t1: 'It is in a workflow.' } }), update({ automationsDisabled: false }), update({ automationsDisabled: 'no' }), update({ automationsDisabled: null }),
   update({ prUrl: PR }), ['sql', "UPDATE tasks SET pr_state = 'open', pr_merge_readiness = 'ready', pr_head_sha = 'x' WHERE id = 't1'"], update({ prUrl: PR }), update({ prUrl: PR, prNumber: 12 }), update({ prNumber: 12 }), ['sql', "UPDATE tasks SET pr_state = 'open', pr_merge_readiness = 'ready' WHERE id = 't1'"], update({ prUrl: 'https://github.com/a/b/pull/13' }), update({ prUrl: 'https://a.dev/x' }), update({ prUrl: PR, prNumber: 5 }), update({ prUrl: '' }), update({ prUrl: '  ', prNumber: 0 }),
   update({ prNumber: 4 }, { pullRequest: { status: 'linked', sql: ["UPDATE tasks SET pr_state = 'merged' WHERE id = 't1'"] } }), update({ title: 'Every one', description: 'd', prUrl: PR, prNumber: 1, agent: 'claude', priority: 1, labels: ['z'], baseBranch: 'b', useWorktree: true, model: 'q', effort: 'low', permissionMode: 'default', profile: 'Careful', runMode: 'agent_override', automationsDisabled: false }, { pullRequest: { status: 'not-found' } }),
+  update({ title: long(199) + '\u{1F600}' }), update({ runMode: null }), update({ runMode: null, title: 'Lost' }), update({ runMode: null, profile: null }), update({ runMode: null, profile: 'fast' }), update({ runMode: null, model: 'z' }), update({ runMode: null, effort: null }), update({ runMode: null, permissionMode: 'plan' }),
 ];
 const planSteps: Step[] = [
   update({ planApproval: 'sometimes' }), update({ planApproval: 'automatic' }), update({ planApproval: 5 }), ['sql', "UPDATE tasks SET workflow_id = 'w1' WHERE id = 't1'", "UPDATE tasks SET workflow_id = 'w2', workflow_project_id = 'b' WHERE id = 't2'"],
@@ -59,6 +61,10 @@ const planSteps: Step[] = [
 const editSteps: Step[] = [
   update({ descriptionEdits: [{ find: 'one', replace: '1' }] }), update({ descriptionEdits: [{ find: 'nowhere', replace: '' }] }), update({ descriptionEdits: [{ find: 'two', replace: '2' }, { find: 'e', replace: 'x' }], title: 'Lost' }), update({ appendDescription: '\nMore.' }), update({ appendDescription: '' }), update({ appendDescription: '', title: 'T' }),
   update({ descriptionEdits: [{ find: '1', replace: '1' }] }), update({ descriptionEdits: [{ find: '1', replace: 'one' }], appendDescription: ' End' }), update({ description: long(27_501) }), update({ description: long(27_500) }), update({ appendDescription: 'y' }), update({ description: 7 }), update({ description: '' }),
+];
+/** What a phone can send. */
+const looseEdits: Step[] = [
+  update({ descriptionEdits: [{ find: 'one' }] }), update({ descriptionEdits: [{ find: 'two', replace: null }] }), update({ descriptionEdits: [{ find: 'three', replace: 5 }] }), update({ descriptionEdits: [{ find: 'four', replace: ['a', 'b'] }] }), ...[5, true, 0, false, ['x']].map((appendDescription) => update({ appendDescription })),
 ];
 const NOTED: World = { rows: { a: describedBy('one two three') }, states: { t1: 'running' }, disk: DISK, ...byAgent('t2') };
 const noteSteps: Step[] = [
@@ -77,7 +83,7 @@ const link = (params: Values, changes?: World): Step => ['link_pr', { taskId: 't
 const found = (sql?: string, more: Values = {}): World => ({ pullRequest: { status: 'linked', ...(sql ? { sql: [`UPDATE tasks SET ${sql} WHERE id = 't1'`] } : {}), ...more } as World['pullRequest'] });
 const answered = (status: string, message?: string, more: Values = {}): World => ({ pullRequest: { status, message, ...more } as World['pullRequest'] });
 const linkSteps: Step[] = [
-  ['link_pr', {}], link({ taskId: 'nope' }), link({}), ...[5, '--force', 'a b', ' ', '-x', 'é'].map((branch) => link({ branch })), link({ branch: '' }), link({ branch: null }), link({ branch: ' feature/x ' }), link({ branch: 'feature/x' }), link({ branch: 'main' }, { baseBranch: 'main' }), ['sql', "UPDATE tasks SET resolved_base_branch = 'dev' WHERE id = 't1'"], link({ branch: 'dev' }), link({ branch: 'main' }), ['sql', "UPDATE tasks SET base_branch = 'top', branch_name = 'mine' WHERE id = 't1'"], link({ branch: 'top' }), link({ branch: 'dev' }), link({ branch: 'mine' }),
+  ['link_pr', {}], link({ taskId: 'nope' }), link({}), ...[5, '--force', 'a b', ' ', '-x', 'é', ['x', 1], { b: 1, 2: 'é' }, true].map((branch) => link({ branch })), link({ branch: '' }), link({ branch: null }), link({ branch: ' feature/x ' }), link({ branch: 'feature/x' }), link({ branch: 'main' }, { baseBranch: 'main' }), ['sql', "UPDATE tasks SET resolved_base_branch = 'dev' WHERE id = 't1'"], link({ branch: 'dev' }), link({ branch: 'main' }), ['sql', "UPDATE tasks SET base_branch = 'top', branch_name = 'mine' WHERE id = 't1'"], link({ branch: 'top' }), link({ branch: 'dev' }), link({ branch: 'mine' }),
   link({}, found(`pr_url = '${PR}', pr_number = 12, pr_state = 'open', pr_merge_readiness = 'ready'`)), link({}, answered('unchanged')), link({}, found("pr_state = 'merged'")), link({}, found("pr_state = NULL, pr_merge_readiness = 'blocked'")), link({}, answered('linked', undefined, { noTask: true })),
   link({}, answered('resolver-unavailable')), link({}, answered('resolver-unavailable', 'Install gh.')), link({}, answered('transient-error')), link({}, answered('transient-error', 'Slow.')), link({}, answered('no-anchor')), link({}, answered('not-found')), link({}, { pullRequest: { error: 'It broke.' } }),
   ['sql', "UPDATE tasks SET pr_number = NULL, pr_url = NULL, worktree_path = '/a/w', head_sha = '0123456789' WHERE id = 't1'"], link({}, answered('not-found')), link({}, answered('not-found', undefined, { noTask: true })), link({ taskId: 't2' }),
@@ -154,15 +160,15 @@ const detach = (attachmentId: unknown): Step => ['remove_attachment', { attachme
 
 const relocate = (params: Values, changes?: World): Step => ['move_task_to_project', params, changes];
 const RELOCATED: World = {
-  disk: { '/a/.kangentic/tasks/t1/a.txt': 'one', '/a/w/.git': 'x' },
+  disk: { '/a/.kangentic/tasks/t1/a.txt': 'one', '/a/w/.git': 'x', '/a/.kangentic/tasks/t10/kept.txt': 'kept' },
   rows: { b: [task('b1', 1, { swimlane_id: B_TO_DO })], a: [LOOSE,
     task('t1', 4, { description: 'What', labels: '["ui"]', priority: 2, automations_disabled: 1, created_at: '2026-01-01T00:00:00.000Z', worktree_path: '/a/gone', artifacts: JSON.stringify([{ url: FIGMA, name: 'Flow', source: 'publish', name_from: 'publish', account_id: 'acc', added_at: 't' }, { url: 'https://a.dev/x', name: null, source: 'user', added_at: 't' }]), dismissed_artifacts: '["https://b.dev/"]' }),
     taskFile('f1', 't1', 'a.txt'), session('s1', 't1'), issueLink('t1', 0, { url: 'https://github.com/a/b/issues/2', display_id: '#2' }), task('t2', 5), task('t3', 6), taskFile('f2', 't3', 'lost.txt'), task('t4', 7, { swimlane_id: EXECUTING }), task('t5', 8, { swimlane_id: 'gone' }), task('t6', 9, { session_id: 's1' }), task('t7', 10, { worktree_path: '/a/w' }),
-    task('t8', 11, { local_artifacts: JSON.stringify([{ id: 'x', name: 'X', kind: 'canvas', latestVersion: 1, originalKind: null, originalUrl: null, published: null, createdAt: 't', updatedAt: 't' }]) }), task('t9', 12),
+    task('t8', 11, { local_artifacts: JSON.stringify([{ id: 'x', name: 'X', kind: 'canvas', latestVersion: 1, originalKind: null, originalUrl: null, published: null, createdAt: 't', updatedAt: 't' }]) }), task('t9', 12), task('t10', 13), taskFile('f3', 't10', 'kept.txt'), taskFile('f4', 't10', 'one.txt'), taskFile('f5', 't10', 'two.txt'),
   ] },
 };
 const relocateSteps: Step[] = [
-  relocate({ taskId: '' }), relocate({ taskId: 'nope' }), relocate({ taskId: 't9' }, { inWorkflow: ['t9'] }), ...['t4', 't5', 't6', 't7', 't8', 't3'].map((taskId) => relocate({ taskId })), relocate({ taskId: 't2', column: 'Nowhere' }), relocate({ taskId: 't2', column: 'Done' }), relocate({ taskId: 't2', column: 'executing' }), relocate({ taskId: '#4', column: null }),
+  relocate({ taskId: '' }), relocate({ taskId: 'nope' }), relocate({ taskId: 't9' }, { inWorkflow: ['t9'] }), ...['t4', 't5', 't6', 't7', 't8', 't3'].map((taskId) => relocate({ taskId })), relocate({ taskId: 't2', column: 'Nowhere' }), relocate({ taskId: 't2', column: 'Done' }), relocate({ taskId: 't2', column: 'executing' }), relocate({ taskId: '#4', column: null }), relocate({ taskId: 't10' }),
 ];
 
 const edit = (find: string, replace: string) => ({ find, replace });
@@ -170,19 +176,20 @@ type Options = Parameters<typeof computeUpdatedDescription>[1];
 const descriptions: Array<[string, Options]> = [
   ['a b', {}], ['a b', { edits: null, append: null }], ['a b', { edits: [edit('a', 'c'), edit('c', 'd')], append: '!' }], ['a a', { edits: [edit('a', '')] }], ['aaa', { edits: [edit('aa', 'b')] }], ['a', { edits: [edit('', 'b')] }], ['a', { edits: [edit(long(201, 'é'), '')] }], ['a', { edits: [edit(`${long(199)}"\n`, '')] }], ['a', { edits: [edit(long(200, '"\n\\'), 'x')] }],
   ['ab cb', { edits: [edit('ab', 'x'), edit('b', 'y')] }], ['a$', { edits: [edit('$', '$&$1')] }], [long(27_499), { append: 'x' }], [long(27_499), { append: 'xy' }], [long(27_499), { append: '😀' }], [long(30_000), { edits: [], append: '' }], [`${long(30_000)}y`, { edits: [edit('y', '')] }], [`${long(30_000)}y`, { edits: [edit('y', 'z')] }], [`${long(30_000)}y`, { edits: [edit('y', 'zz')] }], [long(30_000), { append: 'x' }],
+  ['a', { edits: [edit(long(199) + '\u{1F600}', '')] }],
 ];
 
 export const tasks = {
   'tasks-create': scenarios([[{ priorities: SCALE, profiles: PROFILES }, createSteps], [{ disk: DISK }, fileSteps('create_task', { title: 'Files', useWorktree: null })], [{ remote: HOST, host: null }, hostSteps('create_task', { title: 'Files', useWorktree: null })]]),
   'tasks-update': scenarios([
-    [{ priorities: SCALE, profiles: PROFILES, rows: { a: describedBy('Old') } }, updateSteps], [{ rows: { a: describedBy('') } }, planSteps], [{ rows: { a: describedBy('one two three') } }, editSteps], [NOTED, noteSteps],
+    [{ priorities: SCALE, profiles: PROFILES, rows: { a: describedBy('Old') } }, updateSteps], [{ rows: { a: describedBy('') } }, planSteps], [{ rows: { a: describedBy('one two three') } }, editSteps], [{ rows: { a: describedBy('one two three four') } }, looseEdits], [NOTED, noteSteps],
     [{ rows: { a: [task('t1', 1), task('t2', 2, { artifacts: held(50) })] } }, artifactSteps], [{ disk: DISK, rows: { a: describedBy('') } }, [...fileSteps('update_task', { taskId: 't1' }), ...fileSteps('update_task', { taskId: 't2', title: 'With files' })]], [{ remote: HOST, host: null, rows: { a: describedBy('') } }, hostSteps('update_task', { taskId: 't1' })],
   ]),
   'tasks-link-pr': scenarios([[LINKED, linkSteps]]),
   'tasks-link-issue': scenarios([[{ ...LINKED, issues: { '#5': resolved(5), '#6': resolved(6, { title: null }), '#7': { ok: false, refusal: 'not-found', message: 'It is a pull request.' } as unknown as ResolveIssueLinkResult, '#8': resolved(5, { url: 'https://github.com/A/B/issues/5' }) } }, issueSteps]]),
-  'tasks-move': scenarios([[{ rows: { a: BOARD } }, within], [{ rows: { a: BOARD } }, across], [{ ...OWN, rows: { a: BOARD } }, own], [STALE, stale], [LIMITED, limited], [{ rows: { a: BOARD } }, guard]]),
+  'tasks-move': scenarios([[{ rows: { a: BOARD } }, within], [{ rows: { a: BOARD } }, across], [{ ...OWN, rows: { a: BOARD } }, own], [STALE, stale], [LIMITED, limited], [{ rows: { a: BOARD } }, [19_999, 19_998].map((units) => move({ column: 'Testing', message: long(units) + '\u{1F600}' }))], [{ rows: { a: BOARD } }, guard]]),
   'tasks-reorder': scenarios([[{ rows: { a: [...BOARD, ...MANY] } }, reorderSteps]]),
-  'tasks-delete': scenarios([[DELETED, deleteSteps], [DELETED, [['remove_attachment', {}], detach(''), detach('nope'), detach('f1'), detach('f3'), detach('g1'), detach('f1')]]]),
+  'tasks-delete': scenarios([[DELETED, deleteSteps], [DELETED, [['remove_attachment', {}], detach(''), detach('nope'), detach('f1'), detach('f3'), detach('g1'), detach('f1'), detach(5), detach(0), detach(null)]]]),
   'tasks-to-project': scenarios([[RELOCATED, relocateSteps], [{ rows: { a: [task('t1', 1)], b: [`UPDATE swimlanes SET name = 'Later' WHERE id = '${B_EXECUTING}'`] } }, [relocate({ taskId: 't1', column: 'later' })]]]),
   'updated-description': { call: computeUpdatedDescription, inputs: descriptions },
 };

@@ -52,6 +52,7 @@ const FIND: Step[] = [
   current({ branch: 'LOGIN-page' }), current({ branch: 'login' }), current({ branch: 'again', cwd: '/a/.kangentic/worktrees/login-page' }), current({ cwd: '/a' }), current({ cwd: '/a/' }), current({ cwd: '/a', branch: 'nope' }), current({ cwd: '' }),
   current({}, { caller: { callerTaskId: 't5' } }), current({ cwd: '/a/src' }), current({ cwd: '/a' }), current({ branch: 'nope' }), current({ branch: 'old' }), current({ cwd: '/x' }, { caller: { callerTaskId: 'gone' } }),
   ['sql', "UPDATE tasks SET session_id = 's5' WHERE id = 't5'"], current({ cwd: '/a' }), ['sql', `UPDATE swimlanes SET is_archived = 1 WHERE id = '${EXECUTING}'`, "UPDATE swimlanes SET role = NULL WHERE role = 'done'"], current({ cwd: '/a' }), find({ displayId: 12 }), find({ displayId: 5 }),
+  current({ cwd: '/a' }, { caller: { callerTaskId: 't5' } }), current({ cwd: '/a/' }), ...[5, ['active'], true, 0].map((status) => search({ query: 'login', status })),
 ];
 
 const REMOTE = { hostId: 'host-1', path: '/home/dev/a' };

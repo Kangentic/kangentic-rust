@@ -19,9 +19,9 @@ const handoff = (handoffId: string, taskId: string, values: Values = {}) => row(
 const HANDOFFS: World = { rows: { a: [
   task('t1', 1), task('t2', 2), task('t3', 3), task('t4', 4), session('s1', 't1'), session('s2', 't2', { cli_target: 'ssh:host-1' }), session('s3', 't3'),
   handoff('h', 't1', { from_session_id: 's1', session_history_path: '/old' }), handoff('hh', 't1', { from_session_id: 's1', to_session_id: 's3', session_history_path: '/a/.kangentic/sessions/x.jsonl' }),
-  handoff('hhh', 't2', { from_session_id: 's2', session_history_path: '/a/.kangentic/remote/x.jsonl' }), handoff('hhhh', 't3', { session_history_path: '' }), handoff('hhhhh', 't4'),
+  handoff('hhh', 't2', { from_session_id: 's2', session_history_path: '/a/.kangentic/remote/x.jsonl' }), handoff('hhhh', 't3', { session_history_path: '' }), handoff('hhhhh', 't4'), task('t5', 5),
 ] } };
-const handoffSteps: Step[] = [{}, { taskId: '' }, { taskId: 'nope' }, { taskId: 't1' }, { taskId: '1' }, { taskId: '#2' }, { taskId: 't3' }, { taskId: 't4' }].map((params) => ['get_handoff_context', params]);
+const handoffSteps: Step[] = [...[{}, { taskId: '' }, { taskId: 'nope' }, { taskId: 't1' }, { taskId: '1' }, { taskId: '#2' }, { taskId: 't3' }, { taskId: 't4' }, { taskId: 't5' }].map((params): Step => ['get_handoff_context', params]), ['sql', 'DROP TABLE handoffs'], ['get_handoff_context', { taskId: 't1' }]];
 
 const lease = (port: number, taskId = 't1') => ({ port, projectId: 'a', taskId });
 const reserve = (params: Values, changes?: World): Step => ['reserve_dev_ports', params, changes];
@@ -41,7 +41,7 @@ export const agents = {
     interval('d1', 'active', { agent: 'design', task_id: 't1' }), interval('d2', 'idle', { agent: 'design', task_id: 't2', ...ended(7) }), interval('s9', 'active', { task_id: null }), interval('s9', 'odd', { task_id: null, ...ended(3) }),
   ] } }, [
     activity({}), activity({ taskId: '' }), activity({ taskId: 'nope' }), activity({ taskId: 't1' }), activity({ taskId: '#1', agent: 'design' }), activity({ taskId: 't2' }), activity({ taskId: 't2', agent: 'design' }), activity({ taskId: 't3' }), activity({ taskId: 't1', agent: 'other' }),
-    activity({ sessionId: 's1' }), activity({ sessionId: 's9', taskId: 't1' }), activity({ sessionId: 'nope' }), activity({ sessionId: '', taskId: 't3' }), activity({ agent: 'design' }), activity({ agent: 'design' }, { caller: { callerTaskId: 't2' } }), activity({}), activity({ taskId: '', agent: 'design' }),
+    activity({ sessionId: 's1' }), activity({ sessionId: 's9', taskId: 't1' }), activity({ sessionId: 'nope' }), activity({ sessionId: '', taskId: 't3' }), activity({ agent: 'design' }), activity({ agent: 'design' }, { caller: { callerTaskId: 't2' } }), activity({}), activity({ taskId: '', agent: 'design' }), activity({ sessionId: '', agent: 'design' }), activity({ sessionId: 5 }), activity({ sessionId: 0, taskId: 't3' }),
   ]]]),
   handoffs: scenarios([[HANDOFFS, handoffSteps], [{ ...HANDOFFS, remote: { ...REMOTE, hostId: 'host-1' } }, handoffSteps]]),
   'dev-ports': scenarios([

@@ -83,7 +83,7 @@ const HISTORY: World = {
 };
 const historySteps: Step[] = [
   history({}), history({ taskId: '' }), history({ taskId: 'nope' }), history({ taskId: 't2' }), history({ taskId: 't3' }), history({ taskId: 't1' }), history({ taskId: '#1' }, { located: { '0123456789😀': '/files/one.jsonl', remote: '/mirror/host-1/.codex/r.jsonl', wsl: '/files/empty.jsonl' } }),
-  history({ taskId: 't4' }), history({ taskId: 't5' }), history({ taskId: 't1' }, { located: { '0123456789😀': '/files/long.jsonl', remote: '/mirror/host-1/gone' } }), history({ taskId: 't1' }, { located: { '0123456789😀': { error: 'No folder.' } } }),
+  history({ taskId: 't4' }), history({ taskId: 't5' }), history({ taskId: 't1' }, { located: { '0123456789😀': '/files/long.jsonl', remote: '/mirror/host-1/gone' } }), history({ taskId: 't1' }, { located: { '0123456789😀': { error: 'No folder.' } } }), history({ taskId: 't1' }, { located: { '0123456789😀': '/files/none.jsonl', remote: '/mirror/host-1/none' } }), history({ taskId: 't4' }),
 ];
 
 const detail = (column?: unknown): Step => ['get_column_detail', column === undefined ? {} : { column }];
@@ -93,7 +93,7 @@ const COLUMN: World = { rows: { a: [
   update(EXECUTING, `agent_override = 'codex', model_override = 'big', effort_override = 'high', max_agents = 2, handoff_context = 1, first_message = 'Go {{title}}', first_message_filter = '{"priorities":[1,3],"labels":{"with":["ui"],"without":["x"]}}', first_message_condition = 'It is ready.'`),
   update(CODE_REVIEW, `session_target = 'isolated', session_spawn_strategy = 'always_spawn_new', auto_spawn = 0, first_message_enabled = 0, plan_exit_target_id = 'gone'`), update(TESTING, 'is_archived = 1, is_ghost = 1'),
   automation('a1', EXECUTING, { max_runs: 1, condition: 'It is done.' }), automation('a2', EXECUTING, { position: 1, enabled: 0, final_line: '["Ready*","!Blocked"]', max_runs: 2 }), automation('a3', EXECUTING, { trigger: 'enter', type: 'send_message', config_json: '{"message":"/code-review"}' }),
-  automation('a4', EXECUTING, { position: 2, final_line: 'ship it', text_match_source: 'user', condition: 'x' }), automation('a5', EXECUTING, { trigger: 'exit', type: 'notify', config_json: '{"title":"Left"}', final_line: 'ignored' }),
+  automation('a4', EXECUTING, { position: 2, final_line: 'ship it', text_match_source: 'user', condition: 'x' }), automation('a5', EXECUTING, { trigger: 'exit', type: 'notify', config_json: '{"title":"Left","body":"Gone"}', final_line: 'ignored' }),
   task('t1', 1, { swimlane_id: EXECUTING, position: 1 }), task('t2', 2, { swimlane_id: EXECUTING, position: 0 }), task('t3', 3, { swimlane_id: DONE, archived_at: NOW }), task('t4', 4, { swimlane_id: TESTING }),
   ...Array.from({ length: 52 }, (_, index) => task(`p${index}`, index + 10, { swimlane_id: PLANNING, position: index })),
 ] }, groups: { t1: 'holding', t2: 'parked' } };
@@ -141,7 +141,7 @@ const query = (sql?: unknown): Step => ['query_db', sql === undefined ? {} : { s
 const querySteps: Step[] = [
   query(), query(' '), query('SELECT id, title, labels, archived_at FROM tasks ORDER BY id'), query(' SELECT 1 AS one, 2.5 AS half, NULL AS none, \'a|b\\c\nd\' AS text ; '), query('SELECT id FROM tasks WHERE 0'), query('SELECT description FROM tasks WHERE id = \'t1\''), query('SELECT id, description FROM tasks ORDER BY id'),
   query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 150) SELECT i FROM n'), query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100) SELECT i FROM n'), query('PRAGMA user_version'), query('SELECT 1 AS a, 2 AS a'), query('SELECT name FROM pragma_table_info(\'task_moves\') ORDER BY cid'), query('EXPLAIN QUERY PLAN SELECT 1'), query('SELECT 1e21 AS big, 1.0 AS whole, -0.5 AS less, 1e-7 AS small, 9007199254740991 AS most'),
-  query('SELECT \'é😀\' AS "ключ", 1 AS "2", 3 AS "1"'),
+  query('SELECT \'é😀\' AS "ключ", 1 AS "2", 3 AS "1"'), query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 101) SELECT i FROM n'), query('SELECT 9e999 AS most, -9e999 AS least'),
 ];
 
 const files = (params: Values, changes?: World): Step => ['get_session_files', params, changes];
@@ -160,12 +160,12 @@ const picked: Values[] = [
 ];
 const lines = [
   '{"type":"prompt","ts":1000}', '{"hook_event_name":"Stop","type":"prompt","timestamp":"2000"}', ' {"event":"idle","time":"1970-01-01T00:00:03.000Z"} \r', '', 'not json', '{"type":"prompt","ts":null,"time":4000}', '{"type":5,"ts":5000}', '{"type":"tool","ts":"never"}', '{"type":"epoch","ts":"1970-01-01T00:00:00Z"}', '[1,2]', '"text"', '5', '0', 'null', 'true', 'false', '""',
-  '\ufeff{"type":"marked","ts":9000}', '\u00a0', '{"type":"é😀","ts":"","b":1,"a":2}', '{"type":"prompt","ts":7000.5}', '{"2":1,"1":2,"type":"last"}',
+  '\ufeff{"type":"marked","ts":9000}', '\u00a0', '{"type":"é😀","ts":"","b":1,"a":2}', '{"type":"prompt","ts":7000.5}', '{"2":1,"1":2,"type":"last"}', '{"type":"","ts":8000}',
 ];
 const EVENTS: World = { rows: FILES.rows, disk: { '/a/.kangentic/sessions/s1/events.jsonl': lines.join('\n'), '/a/.kangentic/sessions/s2/events.jsonl': '', '/a/.kangentic/sessions/s3/events.jsonl': { text: `{"type":"many","pad":"${'x'.repeat(480)}"}\n`, times: 2100, end: '{"type":"end","ts":1}\n' }, '/a/.kangentic/sessions/dd3/events.jsonl': '{"type":"drew"}\n' } };
 const eventSteps: Step[] = [
   events({ sessionId: 's1' }), events({ sessionId: 's2' }), events({ sessionId: 's3', tail: 2 }), events({ sessionId: 's3', eventTypes: ['end'] }), events({ sessionId: 's4' }), events({ taskId: 't1' }), events({ taskId: 'nope' }), events({ sessionId: 'dd3' }), events({ taskId: 't2', agent: 'design' }),
-  ...([{ tail: 2 }, { tail: 0 }, { tail: -5 }, { tail: 1.9 }, { tail: 1e9 }, { tail: '2' }, { since: 2000 }, { since: 0 }, { since: -1 }, { since: '5' }, { eventTypes: ['prompt'] }, { eventTypes: ['Stop', 'idle', 5] }, { eventTypes: [] }, { eventTypes: [5] }, { eventTypes: 'prompt' }, { eventTypes: ['prompt'], since: 1500, tail: 1 }, { eventTypes: ['none'] }] as Values[]).map((more) => events({ sessionId: 's1', ...more })),
+  ...([{ tail: 2 }, { tail: 0 }, { tail: -5 }, { tail: 1.9 }, { tail: 1e9 }, { tail: '2' }, { since: 2000 }, { since: 0 }, { since: -1 }, { since: '5' }, { eventTypes: ['prompt'] }, { eventTypes: ['Stop', 'idle', 5] }, { eventTypes: [] }, { eventTypes: [5] }, { eventTypes: 'prompt' }, { eventTypes: ['prompt'], since: 1500, tail: 1 }, { eventTypes: ['none'] }, { eventTypes: [''] }, { eventTypes: ['', 'last'] }] as Values[]).map((more) => events({ sessionId: 's1', ...more })),
 ];
 
 export const sessions = {

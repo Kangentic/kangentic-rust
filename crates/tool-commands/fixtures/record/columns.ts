@@ -32,6 +32,8 @@ const updateSteps: Step[] = [
   update({ column: 'To Do', name: 'Inbox' }), update({ column: 'Inbox', firstMessage: 'x' }), update({ column: 'done', firstMessageEnabled: null }), update({ column: 'Done', description: 'The end' }), update({ column: 'Inbox', autoCommand: 'Hello' }),
   executing({ color: '#1' }), update({ column: 'Executing', color: '#2' }, { notSaved: 'The file is newer.' }), executing({ autoCommand: 'Three' }), update({ column: 'Executing', color: '#3' }, { notSaved: '' }),
   executing({ autoCommand: 'Four' }), listed({ column: 'Executing' }),
+  executing({ name: 'n'.repeat(99) + '\u{1F600}', description: 'd'.repeat(999) + '\u{1F600}', modelOverride: 'm'.repeat(199) + '\u{1F600}', effortOverride: 'e'.repeat(49) + '\u{1F600}', firstMessage: 'f'.repeat(3999) + '\u{1F600}' }), update({ column: `${'n'.repeat(99)}\ufffd`, name: 'Executing' }),
+  executing({ sessionTarget: 'isolated', sessionSpawnStrategy: 'create_or_resume' }), executing({ sessionTarget: 'isolated' }), ['sql', `UPDATE swimlanes SET session_target = 'main', session_spawn_strategy = 'later' WHERE id = '${EXECUTING}'`], executing({ sessionTarget: 'isolated' }),
 ];
 
 const createSteps: Step[] = [
@@ -42,6 +44,7 @@ const createSteps: Step[] = [
     .map(([name, value]) => create({ name: 'Lost', [name as string]: value })),
   create({ name: 'Zero', position: 0 }), create({ name: 'Two', position: 2 }), create({ name: 'Text', position: '3' }), create({ name: 'Blank', position: '' }), create({ name: 'Far', position: 1e30 }),
   create({ name: 'Unsaved', autoCommand: 'Hi' }, { notSaved: 'The file is newer.' }), ['list_columns'],
+  create({ name: 'o'.repeat(99) + '\u{1F600}', description: 'd'.repeat(999) + '\u{1F600}', modelOverride: 'm'.repeat(199) + '\u{1F600}', effortOverride: 'e'.repeat(49) + '\u{1F600}', firstMessage: 'f'.repeat(3999) + '\u{1F600}' }),
 ];
 const noRoles: Step[] = [create({ name: 'Zero', position: 0 }), create({ name: 'Far', position: 99 }), create({ name: 'Last' }), ['list_columns']];
 
@@ -124,6 +127,7 @@ const startSteps: Step[] = [
   on(' FINISH ', '#1'), on('tell', 1, { run: ran({ detail: 'Shown.', status: 'skipped' }) }), on('tell', 't1', { run: ran({ detail: '' }) }), on('tell', 't1', { run: { ok: false, error: 'The task has left.' } }), on('later', 't1', { run: ran() }),
   on('finish', 't1', { caller: { callerTaskId: 't9', callerKind: 'agent' } }), on('reset', 't1'), on('next', 't1'), on('lost', 't1'), on('tell', 't1'), on('later', 't1'), on('finish', 't2'), on('finish', 't3'), on('tell', 't3'),
   on('finish', 't1', { caller: { callerTaskId: 't1', callerKind: 'agent' } }), on('finish', 't3'),
+  ['sql', "DELETE FROM column_automations WHERE id <> 'r1'", "UPDATE column_automations SET name = ''"], on('x', 't1'),
 ];
 
 const conditions: unknown[] = [
@@ -131,6 +135,7 @@ const conditions: unknown[] = [
   { text: 'Ready' }, { text: '' }, { text: [] }, { text: [' a ', '', 'b\nc'] }, { text: null }, { text: 5 }, { text: ['a', 5] }, { text: '!' }, { text: ['ok', '...'] }, { text: '!!é' }, { text: '*' }, { text: Array.from({ length: 21 }, (_, index) => `p${index}`) }, { text: Array.from({ length: 20 }, (_, index) => `p${index}`) },
   { text: 'y'.repeat(501) }, { text: 'y'.repeat(500) }, { text: '"é"'.repeat(200) }, { text: 'a', agent: 'b' }, { text: {} }, { text: { from: 'agent' } }, { text: { from: 'user', patterns: ['a', 'b'] } }, { text: { from: 'agent', patterns: 'a' } }, { text: { from: 'me', patterns: 'a' } }, { text: { from: 'user', patterns: 5 } },
   { text: { from: 'user', patterns: '' } }, { text: { from: 'user', patterns: 'a', more: 1 } }, { text: { from: 'user', patterns: '--' } }, { agent: 'a', text: 5 },
+  { text: `${'y'.repeat(39)}${'\u{1F600}'.repeat(300)}` }, { text: { from: 'user', patterns: 'a', more: 1, 7: 1 } },
 ];
 const finalLines: unknown[] = [null, '', ' Ready ', '!Ready', '!', 5, ['a'], { text: 'a' }, 'a\nb', 'z'.repeat(501)];
 

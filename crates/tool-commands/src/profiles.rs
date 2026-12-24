@@ -12,7 +12,7 @@ use crate::column_enums::{enum_words, parse_enum_param};
 use crate::column_resolver::list_active_swimlanes;
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
-use crate::js::to_text;
+use crate::js::{entries, is_truthy, rewritten, to_text};
 use crate::params::Params;
 use crate::response::CommandResponse;
 
@@ -132,6 +132,9 @@ fn translate_columns_to_ids(raw_columns: &Values, context: &CommandContext) -> R
                 maps.names.join(", ")
             ));
         };
+        if raw_entry.is_null() {
+            return Err(type_error("Cannot convert undefined or null to object"));
+        }
         for (retired, guidance) in RETIRED_ENTRY_FIELDS {
             if raw_entry.get(retired).is_some() {
                 return decline(format!(
@@ -159,15 +162,21 @@ fn translate_columns_to_ids(raw_columns: &Values, context: &CommandContext) -> R
     Ok(columns)
 }
 
-fn columns_of(profile: &Values) -> Values {
-    let columns = profile.get("columns").and_then(Value::as_object);
-    columns.cloned().unwrap_or_default()
+/// JavaScript's own error, which ends the original's command before anything is saved.
+fn type_error(message: &str) -> CommandError {
+    CommandError::App(message.into())
+}
+
+/// `profile.columns ?? {}`
+fn columns_of(profile: &Values) -> Value {
+    let columns = profile.get("columns").filter(|columns| !columns.is_null());
+    columns.cloned().unwrap_or_else(|| json!({}))
 }
 
 /// The profile with its settings keyed by the name of each column that is still there.
 fn render_profile(profile: &Values, name_by_id: &IndexMap<String, String>) -> Value {
     let mut columns = Map::new();
-    for (id, entry) in columns_of(profile) {
+    for (id, entry) in entries(&columns_of(profile)) {
         if let Some(name) = name_by_id.get(&id).filter(|name| !name.is_empty()) {
             columns.insert(name.clone(), entry);
         }
@@ -175,9 +184,8 @@ fn render_profile(profile: &Values, name_by_id: &IndexMap<String, String>) -> Va
     let mut rendered = Map::new();
     rendered.insert("id".to_owned(), json!(text(profile, "id")));
     rendered.insert("name".to_owned(), json!(text(profile, "name")));
-    let description = text(profile, "description");
-    if !description.is_empty() {
-        rendered.insert("description".to_owned(), json!(description));
+    if let Some(description) = profile.get("description").filter(|text| is_truthy(text)) {
+        rendered.insert("description".to_owned(), description.clone());
     }
     rendered.insert("columns".to_owned(), Value::Object(columns));
     Value::Object(rendered)
@@ -216,24 +224,22 @@ pub(crate) fn create_board_profile(params: Params<'_>, context: &CommandContext)
     if find(&profiles, &name).is_some() {
         return name_taken(&name);
     }
-    let raw_columns = params.object("columns").cloned().unwrap_or_default();
+    let raw_columns = params.value("columns").map(entries).unwrap_or_default();
     let columns = translate_columns_to_ids(&raw_columns, context)?;
     let mut created = Map::new();
     // The board's settings give it an id.
     created.insert("id".to_owned(), json!(""));
     created.insert("name".to_owned(), json!(name));
-    if let Some(description) = params.filled("description") {
-        created.insert("description".to_owned(), json!(description));
+    // The original keeps what it was given, whatever its type.
+    if let Some(description) = params.given("description").filter(|text| is_truthy(text)) {
+        created.insert("description".to_owned(), rewritten(description));
     }
     created.insert("columns".to_owned(), Value::Object(columns));
     profiles.push(created);
     settings.set_board_profiles(profiles)?;
     let saved = settings.board_profiles();
     let id = find(&saved, &name).map(|profile| text(profile, "id"));
-    let names: Vec<&String> = in_property_order(&raw_columns)
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect();
+    let names: Vec<&String> = raw_columns.keys().collect();
     Ok(CommandResponse::told(
         format!("Created profile \"{name}\"."),
         json!({ "id": id, "name": name, "columns": names }),
@@ -260,7 +266,11 @@ fn target_of(params: Params<'_>, context: &CommandContext) -> Result<(Vec<Values
 pub(crate) fn update_board_profile(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
     let (mut profiles, target) = target_of(params, context)?;
     let id = text(&target, "id");
-    let new_name = params.text("name").map(trim);
+    let new_name = match params.value("name") {
+        None => None,
+        Some(Value::String(name)) => Some(trim(name)),
+        Some(_) => return Err(type_error("newName.trim is not a function")),
+    };
     if let Some(new_name) = new_name {
         if new_name.is_empty() {
             return decline("Profile name cannot be empty.");
@@ -270,25 +280,27 @@ pub(crate) fn update_board_profile(params: Params<'_>, context: &CommandContext)
         }
     }
     let mut columns = columns_of(&target);
-    if let Some(raw_columns) = params.object("columns") {
-        let translated = translate_columns_to_ids(raw_columns, context)?;
-        if params.given("replaceColumns") == Some(&Value::Bool(true)) {
-            columns = translated;
+    if let Some(raw_columns) = params.given("columns").filter(|columns| is_truthy(columns)) {
+        let translated = translate_columns_to_ids(&entries(raw_columns), context)?;
+        columns = if params.given("replaceColumns") == Some(&Value::Bool(true)) {
+            Value::Object(translated)
         } else {
-            columns.extend(translated);
-        }
+            let mut merged = entries(&columns);
+            merged.extend(translated);
+            Value::Object(merged)
+        };
     }
     let mut updated = target.clone();
     if let Some(new_name) = new_name {
         updated.insert("name".to_owned(), json!(new_name));
     }
-    if params.given("description").is_some() {
-        updated.insert("description".to_owned(), json!(params.text("description")));
+    if let Some(description) = params.given("description") {
+        updated.insert("description".to_owned(), rewritten(description));
     }
-    if text(&updated, "description").is_empty() {
+    if !updated.get("description").is_some_and(is_truthy) {
         updated.shift_remove("description");
     }
-    updated.insert("columns".to_owned(), Value::Object(columns));
+    updated.insert("columns".to_owned(), columns);
     for profile in &mut profiles {
         if text(profile, "id") == id {
             profile.clone_from(&updated);

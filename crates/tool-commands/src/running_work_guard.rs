@@ -1,8 +1,11 @@
 //! Keeps an agent from ending another agent's work: `running-work-guard.ts`.
 
+use std::fmt::Display;
+
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task};
+use kangentic_workflow_core::list_of;
 
 use crate::app::{TaskRunningWork, TaskWorktreeRead};
 use crate::column_resolver::has_role;
@@ -35,17 +38,9 @@ pub(crate) fn needs_running_work_check(context: &CommandContext, task: &Task) ->
 }
 
 /// `1 commit`, `2 commits`
-pub(crate) fn counted(count: u64, noun: &str) -> String {
-    let ending = if count == 1 { "" } else { "s" };
+pub(crate) fn counted<Count: Display + PartialEq + From<u8>>(count: Count, noun: &str) -> String {
+    let ending = if count == Count::from(1) { "" } else { "s" };
     format!("{count} {noun}{ending}")
-}
-
-/// `a, b and c`
-pub(crate) fn list_of(items: &[String]) -> String {
-    match items {
-        [first @ .., last] if !first.is_empty() => format!("{} and {last}", first.join(", ")),
-        items => items.concat(),
-    }
 }
 
 fn work_at_risk(work: &TaskRunningWork, teardown: &RunningWorkTeardown) -> Vec<String> {

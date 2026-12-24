@@ -149,7 +149,7 @@ pub(crate) async fn create_task(params: Params<'_>, context: &CommandContext) ->
                 attachments.add(context.project_path(), &task.id, file)?;
                 Ok(())
             };
-            add_attachments(&prepared, &*context.app.files, "create_task", add).note
+            add_attachments(&prepared, &context.app, "create_task", add).note
         });
         (task, note.unwrap_or_default())
     };
@@ -181,6 +181,7 @@ pub(crate) async fn create_task(params: Params<'_>, context: &CommandContext) ->
         } else {
             "artifacts"
         };
+        // The original starts this with a period too, so a paused task reads "are paused.. It has".
         message += &format!(". It has {} {noun}.", task.artifacts.len());
     }
     message += &branch_note;

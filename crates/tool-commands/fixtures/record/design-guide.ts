@@ -28,4 +28,7 @@ const terminalSteps: Step[] = [
 const LONG = Array.from({ length: 11 }, (_, index) => added(index, `Rule ${index}. ${'x'.repeat(1180)}`));
 const longSteps: Step[] = [guide({}, { ...by(undefined, { callerTaskId: null }), ...owner('owner', LONG) }), guide({ action: 'replace', target: 'Rule 3.' }), guide({ action: 'drop', target: 'rule 4.' }), ['design_guide', { action: 'read' }]];
 
-export const designGuide = { 'design-guide': scenarios([[WORLD, noteSteps], [WORLD, terminalSteps], [WORLD, longSteps]]) };
+/** A guide that is too long already may still get shorter. */
+const shrinking: Step[] = [guide({ action: 'replace', target: 'Rule 3.', rule: `Shorter. ${'y'.repeat(900)}` }, { ...by(undefined, { callerTaskId: null }), ...owner('owner', LONG) }), guide({ action: 'replace', target: 'Shorter.', rule: `Longer. ${'z'.repeat(1000)}` })];
+
+export const designGuide = { 'design-guide': scenarios([[WORLD, noteSteps], [WORLD, terminalSteps], [WORLD, longSteps], [WORLD, shrinking]]) };

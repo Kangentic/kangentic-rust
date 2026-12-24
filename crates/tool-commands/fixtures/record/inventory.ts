@@ -1,5 +1,5 @@
 // The columns and the tasks of a board.
-import { DONE, EXECUTING, PLANNING, TESTING, automation, scenarios, task } from './world';
+import { CODE_REVIEW, DONE, EXECUTING, MERGE, PLANNING, TESTING, automation, scenarios, task } from './world';
 
 export const inventory = {
   inventory: scenarios([
@@ -10,6 +10,7 @@ export const inventory = {
           `UPDATE swimlanes SET description = '  Runs
              the   work. ' WHERE id = '${EXECUTING}'`, `UPDATE swimlanes SET description = ' ', session_target = 'isolated' WHERE id = '${TESTING}'`,
           automation('back', TESTING, { config_json: '{"targetColumn":"Executing"}' }), automation('on', EXECUTING),
+          automation('blocked', CODE_REVIEW, { config_json: '{"targetColumn":"Executing"}', final_line: 'Blocked' }), automation('land', MERGE, { config_json: '{"targetColumn":"Done"}', final_line: 'land it', text_match_source: 'user' }),
         ],
       },
       states: { t2: 'running', t3: 'queued' }, groups: { t3: 'holding', t2: 'inLine' },

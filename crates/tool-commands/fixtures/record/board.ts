@@ -23,6 +23,12 @@ const profileSteps: Step[] = [
   create({ name: 'refused' }, { fileRefusal: 'The file is broken.' }), update({ profile: 'New', name: 'x' }), remove({ profile: 'New' }),
 ];
 
+/** A phone can send any JSON, and so can a board's file hold any. */
+const looseSteps: Step[] = [
+  create({ name: 'five', columns: 5 }), create({ name: 'yes', columns: true }), create({ name: 'no', columns: false }), create({ name: 'text', columns: 'x' }), create({ name: 'blank', columns: '' }), create({ name: 'listed', columns: ['Executing'] }), create({ name: 'odd entries', description: 5, columns: { Executing: 5, Planning: [], Merge: 'x' } }), create({ name: 'zero', description: 0 }), create({ name: 'many', description: ['a'] }), listed,
+  update({ profile: 'p1', columns: 5 }), update({ profile: 'p1', columns: 'x' }), update({ profile: 'p1', columns: 0 }), update({ profile: 'p1', columns: '', replaceColumns: true }), update({ profile: 'p1', description: 7 }), update({ profile: 'p1', name: 'Heavier' }), listed, update({ profile: 'p1', description: false }), update({ profile: 'p1', columns: [], replaceColumns: true }), listed,
+];
+
 const own = (promptId: string, name: string, body = 'Do it.', icon = 'bug') => ({ id: promptId, name, body, icon });
 const PROMPTS: World = { prompts: { team: [own('team-1', 'Review É'), own('team-2', 'Ship')], local: [own('mine', 'Mine', 'A\nB')] } };
 const prompt = (params: Values, changes?: World): Step => ['create_prompt', params, changes];
@@ -46,6 +52,6 @@ const starters: Step[] = [
 ];
 
 export const board = {
-  profiles: scenarios([[PROFILES, profileSteps], [{}, [listed, update({ profile: 'x' }), create({ name: 'First', columns: { Executing: { modelOverride: 'm' } } }), listed]]]),
-  prompts: scenarios([[PROMPTS, promptSteps], [{ prompts: { team: [{ starter: 'review-board' }, { starter: 'review-backlog' }], local: [] } }, starters], [{ prompts: { team: [], local: [] } }, [shown, drop({ prompt: 'x' }), prompt({ name: 'First', message: 'x' })]]]),
+  profiles: scenarios([[PROFILES, profileSteps], [PROFILES, looseSteps], [{}, [listed, update({ profile: 'x' }), create({ name: 'First', columns: { Executing: { modelOverride: 'm' } } }), listed]]]),
+  prompts: scenarios([[PROMPTS, promptSteps], [PROMPTS, [[], {}, false, 0].flatMap((icon) => [prompt({ name: 'a', message: 'x', icon }), change({ prompt: 'mine', icon })])], [{ prompts: { team: [{ starter: 'review-board' }, { starter: 'review-backlog' }], local: [] } }, starters], [{ prompts: { team: [], local: [] } }, [shown, drop({ prompt: 'x' }), prompt({ name: 'First', message: 'x' })]]]),
 };

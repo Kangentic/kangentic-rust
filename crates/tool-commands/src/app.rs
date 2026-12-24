@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_accounts::task_switch::TaskAccountSwitchResult;
 use kangentic_activity_tracking::usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
@@ -28,6 +29,7 @@ use kangentic_diagnostics::artifacts::outside::Agents;
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_pty_host::dev_ports::{DevPortLedger, DevPortRange, PortProbe};
+use kangentic_pull_requests::linking::PrLinkResult;
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_remote_hosts::host_transfer::HostAccess;
 use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
@@ -38,9 +40,8 @@ use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
     AppConfigBacklogPriority, AutomationRunAgainResult, BoardPromptChange, BoardPromptChangeResult,
-    BoardPromptFiles, GitTaskChangesResult, Number, OrUnknown, PRLinkStatus, PRMergeReadiness, PRState,
-    PlanApproval, ResolveIssueLinkResult, Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskReport,
-    UsageDashboardStats, UsageStatsScope, UsageTimePeriod, Workflow,
+    BoardPromptFiles, GitTaskChangesResult, PlanApproval, ResolveIssueLinkResult, Swimlane, SwimlaneRole,
+    Task, TaskMoveInput, TaskReport, UsageDashboardStats, UsageStatsScope, UsageTimePeriod, Workflow,
 };
 use kangentic_workflow_core::app::Databases;
 use kangentic_workflow_core::{TaskOnBoard, Workflows};
@@ -196,43 +197,17 @@ pub trait Automations {
     ) -> LocalBoxFuture<'a, Result<AutomationRunAgainResult, CommandError>>;
 }
 
-/// Why a session stays on its account.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum AccountSwitchRefusal {
-    Unavailable,
-    NoSession,
-    NoAccounts,
-    StaysOnAccount,
-    UnknownAccount,
-    NotSignedIn,
-    NoSubscription,
-    /// When the account has usage again, in seconds since 1970, if that is known.
-    Full {
-        frees_at: Option<Number>,
-    },
-    AlreadyOnAccount,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct RefusedAccountSwitch {
-    pub reason: AccountSwitchRefusal,
-    /// The names of the accounts that can run now.
-    pub runnable: Vec<String>,
-    /// The account the session runs on.
-    pub current: Option<String>,
-}
-
 /// The accounts agents run on.
 pub trait Accounts {
-    /// `switchTaskAccount`: moves the task's session when its turn ends. The name of the account it goes to.
+    /// `switchTaskAccount`: moves the task's session when its turn ends.
     ///
     /// # Errors
-    /// The outer one when the switch itself failed.
+    /// When the switch itself failed. One that is refused is an answer.
     fn switch_task<'a>(
         &'a self,
         task_id: &'a str,
         account: &'a str,
-    ) -> LocalBoxFuture<'a, Result<Result<String, RefusedAccountSwitch>, CommandError>>;
+    ) -> LocalBoxFuture<'a, Result<TaskAccountSwitchResult, CommandError>>;
 }
 
 /// `readRunGroups`: which tasks hold an agent, wait for one or are paused.
@@ -574,14 +549,6 @@ pub enum PullRequestLookup {
     LinkPass,
 }
 
-/// `PRLinkResult`
-#[derive(Debug, Clone)]
-pub struct PullRequestLink {
-    pub status: PRLinkStatus,
-    pub task: Option<Task>,
-    pub message: Option<String>,
-}
-
 /// The pull requests of a project.
 pub trait PullRequests {
     /// `linkPRForTask`, forced, with the project's own options: its folder, its default base branch, and whether
@@ -598,17 +565,10 @@ pub trait PullRequests {
         lookup: PullRequestLookup,
         keep_on_not_found: bool,
         linked: &'a dyn Fn(&Task),
-    ) -> LocalBoxFuture<'a, Result<PullRequestLink, CommandError>>;
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, CommandError>>;
 
     /// `isConnectorPullRequestUrl`
     fn is_pull_request_url(&self, url: &str) -> bool;
-
-    /// `prReadinessNote`: `, merge ready`, or nothing.
-    fn readiness_note(
-        &self,
-        state: Option<&OrUnknown<PRState>>,
-        readiness: Option<&OrUnknown<PRMergeReadiness>>,
-    ) -> String;
 
     /// `linkPromotedPullRequest`: links the pull request a backlog item was imported from to its task. The task
     /// when it did.

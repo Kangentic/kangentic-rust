@@ -7,20 +7,18 @@ use base64::engine::general_purpose::STANDARD;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_db_repositories::{TaskRepository, attachment_from_bytes};
+use kangentic_pull_requests::linking::PrLinkResult;
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
-use kangentic_shared_types::{
-    OrUnknown, PRMergeReadiness, PRState, PlanApproval, ResolveIssueLinkResult, Swimlane, Task,
-    TaskMoveInput, Workflow,
-};
+use kangentic_shared_types::{PlanApproval, ResolveIssueLinkResult, Swimlane, Task, TaskMoveInput, Workflow};
 use kangentic_workflow_core::TaskOnBoard;
 use serde_json::{Value, json};
 
 use super::{Said, World};
 use crate::app::{
-    BranchReadError, Branches, CommandReports, IssueLinks, MovedSettings, PullRequestLink, PullRequestLookup,
-    PullRequests, TaskChanges, TaskMoveOptions, TaskWorkflows,
+    BranchReadError, Branches, CommandReports, IssueLinks, MovedSettings, PullRequestLookup, PullRequests,
+    TaskChanges, TaskMoveOptions, TaskWorkflows,
 };
 use crate::{CommandError, StagedAttachment};
 
@@ -329,7 +327,7 @@ impl PullRequests for World {
         lookup: PullRequestLookup,
         keep_on_not_found: bool,
         linked: &'a dyn Fn(&Task),
-    ) -> LocalBoxFuture<'a, Result<PullRequestLink, CommandError>> {
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, CommandError>> {
         Box::pin(async move {
             let caller = match lookup {
                 PullRequestLookup::Agent => "agent",
@@ -353,7 +351,7 @@ impl PullRequests for World {
             if let (Some(_), Some(found)) = (&sql, &found) {
                 linked(found);
             }
-            Ok(PullRequestLink {
+            Ok(PrLinkResult {
                 status: serde_json::from_value(answer["status"].clone()).unwrap(),
                 task: found.filter(|_| answer["noTask"] != json!(true)),
                 message: answer["message"].as_str().map(str::to_owned),
@@ -367,18 +365,6 @@ impl PullRequests for World {
             .any(|part| url.contains(part))
             && !url.contains("//a.dev/")
             && !url.contains("//git.a.dev/")
-    }
-
-    fn readiness_note(
-        &self,
-        state: Option<&OrUnknown<PRState>>,
-        readiness: Option<&OrUnknown<PRMergeReadiness>>,
-    ) -> String {
-        let over = state.is_some_and(|state| ["merged", "closed"].contains(&state.as_str()));
-        match readiness {
-            Some(readiness) if !over => format!(", merge {}", readiness.as_str()),
-            _ => String::new(),
-        }
     }
 
     fn link_promoted<'a>(

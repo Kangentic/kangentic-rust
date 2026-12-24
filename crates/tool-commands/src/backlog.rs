@@ -1,7 +1,7 @@
 //! The backlog: `backlog-commands.ts`.
 
 use kangentic_db_repositories::{NewAttachment, attachment_from_bytes};
-use kangentic_shared_domain::js::{first_units, length, trim};
+use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_types::{
     BacklogAttachment, BacklogTask, BacklogTaskCreateInput, BacklogTaskUpdateInput, Number, Swimlane, Task,
 };
@@ -12,7 +12,7 @@ use crate::background::start;
 use crate::column_resolver::{ColumnChoice, resolve_column};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
-use crate::js::{count, to_text};
+use crate::js::{count, cut, rewritten, to_text};
 use crate::label_and_priority::{
     checked_priority, keep_label_colors, label_list, priority_name, priority_scale_of, split_label_entries,
 };
@@ -26,9 +26,7 @@ pub(crate) const TITLE_MAX_LENGTH: usize = 200;
 
 /// `String(value ?? '').slice(0, units)`
 pub(crate) fn cut_text(value: Option<&Value>, units: usize) -> String {
-    value.map_or_else(String::new, |value| {
-        first_units(&to_text(Some(value)), units).to_owned()
-    })
+    value.map_or_else(String::new, |value| cut(&to_text(Some(value)), units))
 }
 
 pub(crate) fn list_backlog(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
@@ -128,7 +126,7 @@ pub(crate) async fn create_backlog_task(
                 attachments.add(context.project_path(), &item.id, file)?;
                 Ok(())
             };
-            add_attachments(&prepared, &*context.app.files, "create_backlog_task", add).note
+            add_attachments(&prepared, &context.app, "create_backlog_task", add).note
         });
         (item, note.unwrap_or_default())
     };
@@ -164,7 +162,7 @@ pub(crate) async fn update_backlog_item(
         "[update_backlog_item] received args: descriptionLength {description_length:?}, labels {}",
         json!(raw_labels)
     );
-    let Some(item_id) = params.filled("itemId") else {
+    let Some(item_id) = params.id("itemId") else {
         return decline("itemId is required");
     };
     let scale = priority_scale_of(context);
@@ -175,8 +173,8 @@ pub(crate) async fn update_backlog_item(
     let (updated, changed_fields, added, note) = {
         let database = context.database()?;
         let backlog = context.backlog(&database);
-        let Some(existing) = backlog.get_by_id(item_id)? else {
-            return not_found(item_id);
+        let Some(existing) = backlog.get_by_id(&item_id)? else {
+            return not_found(&item_id);
         };
         let title = params
             .value("title")
@@ -198,7 +196,7 @@ pub(crate) async fn update_backlog_item(
                 attachments.add(context.project_path(), &existing.id, file)?;
                 Ok(())
             };
-            add_attachments(prepared, &*context.app.files, "update_backlog_item", add)
+            add_attachments(prepared, &context.app, "update_backlog_item", add)
         });
         let added = added.unwrap_or_default();
         if added.added > 0 {
@@ -253,14 +251,14 @@ pub(crate) async fn update_backlog_item(
 }
 
 pub(crate) fn delete_backlog_item(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
-    let Some(item_id) = params.filled("itemId") else {
+    let Some(item_id) = params.id("itemId") else {
         return decline("itemId is required");
     };
     let item = {
         let database = context.database()?;
         let backlog = context.backlog(&database);
-        let Some(item) = backlog.get_by_id(item_id)? else {
-            return not_found(item_id);
+        let Some(item) = backlog.get_by_id(&item_id)? else {
+            return not_found(&item_id);
         };
         context
             .backlog_attachments(&database)
@@ -281,7 +279,10 @@ pub(crate) fn promote_backlog(params: Params<'_>, context: &CommandContext) -> R
         .and_then(Value::as_array)
         .into_iter()
         .flatten();
-    let ids: Vec<&str> = ids.filter_map(Value::as_str).collect();
+    // The original looks for a number and for null too, and finds nothing. SQLite's library throws for the others.
+    let ids: Vec<&Value> = ids
+        .filter(|id| id.is_string() || id.is_number() || id.is_null())
+        .collect();
     if ids.is_empty() {
         return decline("At least one backlog task ID is required");
     }
@@ -293,10 +294,14 @@ pub(crate) fn promote_backlog(params: Params<'_>, context: &CommandContext) -> R
     let column = resolve_column(&context.swimlanes(&database), params.text("column"), choice)?.swimlane;
     drop(database);
     let mut promoted: Vec<Task> = Vec::new();
-    let mut not_found: Vec<&str> = Vec::new();
+    let mut not_found: Vec<Value> = Vec::new();
     for id in ids {
-        let Some((item, task)) = promote(id, &column, context)? else {
-            not_found.push(id);
+        let found = match id.as_str() {
+            Some(id) => promote(id, &column, context)?,
+            None => None,
+        };
+        let Some((item, task)) = found else {
+            not_found.push(rewritten(id));
             continue;
         };
         context.app.task_changes.created(&task, &column.name, &column.id);
@@ -322,7 +327,11 @@ pub(crate) fn promote_backlog(params: Params<'_>, context: &CommandContext) -> R
         lines.join("\n")
     );
     if !not_found.is_empty() {
-        message += &format!("\n\nNot found: {}", not_found.join(", "));
+        let ids = not_found.iter().map(|id| match id {
+            Value::Null => String::new(),
+            id => to_text(Some(id)),
+        });
+        message += &format!("\n\nNot found: {}", ids.collect::<Vec<_>>().join(", "));
     }
     let tasks = promoted
         .iter()

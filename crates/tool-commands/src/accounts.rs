@@ -1,11 +1,12 @@
 //! Moves a task's session to another account: `account-commands.ts`.
 
+use kangentic_accounts::task_switch::{SwitchRefusal, TaskAccountSwitchResult};
 use kangentic_shared_domain::js::{to_iso_string, trim};
 use kangentic_shared_types::Number;
 
-use crate::app::{AccountSwitchRefusal, RefusedAccountSwitch};
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
+use crate::js::filled;
 use crate::params::Params;
 use crate::response::CommandResponse;
 
@@ -25,34 +26,32 @@ fn time_text(seconds: Number) -> Option<String> {
     Some(to_iso_string(time))
 }
 
-fn refusal_message(refused: &RefusedAccountSwitch, requested: &str) -> String {
-    let current = refused
-        .current
-        .as_ref()
-        .filter(|current| !current.is_empty())
-        .map_or_else(String::new, |current| format!(" This session runs as {current}."));
-    let runnable = runnable_line(&refused.runnable);
-    match refused.reason {
-        AccountSwitchRefusal::Unavailable => {
-            "Accounts are not available in this Kangentic process.".to_owned()
-        }
-        AccountSwitchRefusal::NoSession => "This task has no running agent session to switch.".to_owned(),
-        AccountSwitchRefusal::NoAccounts => {
-            "This agent has no accounts to switch between in Kangentic.".to_owned()
-        }
-        AccountSwitchRefusal::StaysOnAccount => format!(
+fn refusal_message(
+    reason: SwitchRefusal,
+    runnable: &[String],
+    current: Option<&String>,
+    requested: &str,
+) -> String {
+    let current =
+        filled(current).map_or_else(String::new, |current| format!(" This session runs as {current}."));
+    let runnable = runnable_line(runnable);
+    match reason {
+        SwitchRefusal::Unavailable => "Accounts are not available in this Kangentic process.".to_owned(),
+        SwitchRefusal::NoSession => "This task has no running agent session to switch.".to_owned(),
+        SwitchRefusal::NoAccounts => "This agent has no accounts to switch between in Kangentic.".to_owned(),
+        SwitchRefusal::StaysOnAccount => format!(
             "This agent's conversations stay on the account that started them, so the session cannot move.{current}"
         ),
-        AccountSwitchRefusal::UnknownAccount => {
+        SwitchRefusal::UnknownAccount => {
             format!("No listed account is named \"{requested}\".{current}{runnable}")
         }
-        AccountSwitchRefusal::NotSignedIn => format!(
+        SwitchRefusal::NotSignedIn => format!(
             "\"{requested}\" is listed but cannot run now (signed out, or replaced in its folder). Ask the user to choose Sign in on its row in Settings > Accounts.{runnable}"
         ),
-        AccountSwitchRefusal::NoSubscription => format!(
+        SwitchRefusal::NoSubscription => format!(
             "\"{requested}\" has no subscription the agent can use (its plan lapsed or the provider refuses it), so it cannot run now. The user brings it back with Try again on its row in Settings > Accounts once the plan is renewed.{runnable}"
         ),
-        AccountSwitchRefusal::Full { frees_at } => {
+        SwitchRefusal::Full { frees_at } => {
             let until = frees_at.and_then(time_text).map_or_else(
                 || " until its full usage window resets".to_owned(),
                 |time| format!(" until {time}"),
@@ -61,7 +60,7 @@ fn refusal_message(refused: &RefusedAccountSwitch, requested: &str) -> String {
                 "\"{requested}\" has no usage left{until}, so this session would hit its limit again at once.{runnable}"
             )
         }
-        AccountSwitchRefusal::AlreadyOnAccount => {
+        SwitchRefusal::AlreadyOnAccount => {
             format!("This session already runs as \"{requested}\". Nothing to switch.")
         }
     }
@@ -79,9 +78,13 @@ pub(crate) async fn switch_account(params: Params<'_>, context: &CommandContext)
         );
     };
     match context.app.accounts.switch_task(task_id, requested).await? {
-        Ok(account_name) => Ok(CommandResponse::message(format!(
+        TaskAccountSwitchResult::Switched { account_name, .. } => Ok(CommandResponse::message(format!(
             "Switching to {account_name}. End your turn now: when it ends, Kangentic restarts this session on that account and resumes this conversation with a message that names the account."
         ))),
-        Err(refused) => decline(refusal_message(&refused, requested)),
+        TaskAccountSwitchResult::Refused {
+            reason,
+            runnable,
+            current,
+        } => decline(refusal_message(reason, &runnable, current.as_ref(), requested)),
     }
 }

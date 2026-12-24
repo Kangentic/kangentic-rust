@@ -22,7 +22,7 @@ use crate::artifact_params::format_artifact_lines;
 use crate::column_resolver::{is_done, list_active_swimlanes, role_of};
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
-use crate::js::{count, to_text};
+use crate::js::{count, filled, is_truthy, to_text};
 use crate::label_and_priority::{priority_name, priority_scale_of};
 use crate::params::Params;
 use crate::response::CommandResponse;
@@ -54,10 +54,6 @@ pub(crate) fn add_worktree_fields(entry: &mut Map<String, Value>, task: &Task, p
     if paths.location() == ValueLocation::Host {
         entry.insert("localWorktreePath".to_owned(), json!(own));
     }
-}
-
-fn filled(text: Option<&String>) -> Option<&String> {
-    text.filter(|text| !text.is_empty())
 }
 
 /// `- "Title" [Column] | branch: x | #12, id: ...`
@@ -215,7 +211,12 @@ pub(crate) fn search_tasks(params: Params<'_>, context: &CommandContext) -> Resu
         Some(query) => to_text(Some(query)).to_lowercase(),
         None => String::new(),
     };
-    let status = params.filled("status").unwrap_or("all");
+    // The original looks at the board for these three words only, so any other status finds no task and does not
+    // say so.
+    let status = match params.given("status").filter(|status| is_truthy(status)) {
+        Some(status) => status.as_str().unwrap_or_default(),
+        None => "all",
+    };
     let scope = match params.text("scope") {
         Some("board") => SearchScope::Board,
         Some("backlog") => SearchScope::Backlog,
@@ -519,14 +520,15 @@ pub(crate) async fn get_current_task(
         .map(|folder| format!("/{folder}"));
     let board = BoardTasks::read(context, &*context.database()?)?;
     let is_match = |task: &&Task| {
-        let worktree = filled(task.worktree_path.as_ref()).map(|path| normalize_path(path));
+        let worktree = filled(task.worktree_path.as_ref()).map(normalize_path);
         let in_worktree = worktree.is_some_and(|path| {
             cwd.as_ref() == Some(&path) || folder.as_ref().is_some_and(|folder| path.ends_with(folder))
         });
-        let task_branch = filled(task.branch_name.as_ref()).map(|name| name.to_lowercase());
+        let task_branch = filled(task.branch_name.as_ref()).map(str::to_lowercase);
         in_worktree || (branch.is_some() && task_branch == branch)
     };
     let mut matches: Vec<Task> = board.tasks.iter().filter(is_match).cloned().collect();
+    // The original compares the texts, so `/a/` is not the project folder `/a`.
     let is_project_folder = cwd
         .as_ref()
         .is_some_and(|cwd| *cwd == normalize_path(&paths.shell_folder));

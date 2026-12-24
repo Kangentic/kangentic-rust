@@ -140,7 +140,6 @@ impl Disk {
         if let Some(bytes) = entries.files.get(&path) {
             return Ok(bytes.clone());
         }
-        // Windows refuses to open a folder as a file.
         entries.kind(&path)?;
         Err(io::ErrorKind::IsADirectory.into())
     }
@@ -176,7 +175,12 @@ impl AttachmentFiles for Disk {
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        self.bytes(path)
+        // What Windows says of a folder.
+        let refused = |error: io::Error| match error.kind() {
+            io::ErrorKind::IsADirectory => io::ErrorKind::PermissionDenied.into(),
+            _ => error,
+        };
+        self.bytes(path).map_err(refused)
     }
 
     fn size(&self, path: &str) -> io::Result<u64> {

@@ -34,10 +34,10 @@ fn find_prompt<'a>(prompts: &'a [BoardPrompt], selector: &str) -> Option<&'a Boa
 
 /// `checkIcon`
 fn checked_icon(icon: Option<&Value>) -> Result<Option<String>> {
-    let text = to_text(icon);
-    if icon.is_none() || text.is_empty() {
+    let Some(icon) = icon.filter(|icon| **icon != "") else {
         return Ok(None);
-    }
+    };
+    let text = to_text(Some(icon));
     let name = trim(&text);
     if is_known_icon_name(name) {
         return Ok(Some(name.to_owned()));

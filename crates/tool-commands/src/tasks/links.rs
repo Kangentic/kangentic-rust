@@ -3,6 +3,7 @@
 use std::cell::Cell;
 
 use kangentic_git_core::push_command::is_safe_branch_name;
+use kangentic_pull_requests::readiness_note::pr_readiness_note;
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
 use kangentic_shared_domain::git::{pr_number_from_url, pull_request_url_without_suffix};
 use kangentic_shared_domain::issue_links::{
@@ -18,12 +19,9 @@ use super::{forget_pull_request, no_change, task_named, unlink_issues};
 use crate::app::PullRequestLookup;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
+use crate::js::{filled, rewritten};
 use crate::params::Params;
 use crate::response::CommandResponse;
-
-fn filled(text: Option<&String>) -> Option<&str> {
-    text.map(String::as_str).filter(|text| !text.is_empty())
-}
 
 /// `describeSearchedAnchors`: what a pull request was looked for by.
 fn searched_anchors(task: &Task) -> String {
@@ -52,7 +50,8 @@ fn pushed_branch<'a>(params: Params<'a>, task: &Task, context: &CommandContext) 
         && !is_safe_branch_name(branch)
     {
         return decline(format!(
-            "branch {given} is not a valid git branch name. Pass the remote branch the work was pushed to, for example \"feature/my-change\"."
+            "branch {} is not a valid git branch name. Pass the remote branch the work was pushed to, for example \"feature/my-change\".",
+            rewritten(given)
         ));
     }
     let own_base = filled(task.base_branch.as_ref()).or(filled(task.resolved_base_branch.as_ref()));
@@ -149,9 +148,7 @@ pub(crate) async fn link_pr(params: Params<'_>, context: &CommandContext) -> Res
     };
     let title = &task.title;
     match result.status {
-        PRLinkStatus::Linked | PRLinkStatus::Unchanged => {
-            Ok(linked_answer(title, result.task.as_ref(), context))
-        }
+        PRLinkStatus::Linked | PRLinkStatus::Unchanged => Ok(linked_answer(title, result.task.as_ref())),
         PRLinkStatus::ResolverUnavailable => decline(
             result
                 .message
@@ -181,10 +178,10 @@ pub(crate) async fn link_pr(params: Params<'_>, context: &CommandContext) -> Res
     }
 }
 
-fn linked_answer(title: &str, task: Option<&Task>, context: &CommandContext) -> CommandResponse {
+fn linked_answer(title: &str, task: Option<&Task>) -> CommandResponse {
     let state = task.and_then(|task| task.pr_state.as_ref());
     let readiness = task.and_then(|task| task.pr_merge_readiness.as_ref());
-    let readiness = context.app.pull_requests.readiness_note(state, readiness);
+    let readiness = pr_readiness_note(state, readiness);
     let number = match task {
         // The original writes its missing values out here.
         None => "undefined".to_owned(),

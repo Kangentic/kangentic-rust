@@ -47,14 +47,12 @@ sources = [
 ]
 open = [
   { name = "DeliveredCapture", from = "src/main/agent/mcp-http/browser-capture-file.ts" },
-  { name = "PRResolveOptions", from = "src/main/pr/shared/pr-connector.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "isConnectorPullRequestUrl", from = "src/main/pr/pr-registry.ts" },
   { name = "linkPRForTask", from = "src/main/pr/pr-linking.ts" },
   { name = "linkPromotedPullRequest", from = "src/main/pr/promoted-pull-request.ts" },
   { name = "mcpCommandReporter", from = "src/main/agent/mcp-http/tool-reporting.ts" },
   { name = "planStart", from = "src/main/workflows/workflow-service.ts" },
-  { name = "prReadinessNote", from = "src/main/pr/pr-readiness-note.ts" },
   { name = "readTaskChanges", from = "src/main/ipc/handlers/git-diff.ts" },
   { name = "readTaskReport", from = "src/main/ipc/helpers/task-report.ts" },
   { name = "resolveProjectId", from = "src/main/workflows/workflow-service.ts" },
@@ -71,6 +69,7 @@ async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
@@ -85,6 +84,7 @@ kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-host = { path = "../pty-host" }
+kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-search-index = { path = "../search-index" }

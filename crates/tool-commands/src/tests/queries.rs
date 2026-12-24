@@ -21,6 +21,7 @@ fn a_query_that_fails_says_why() {
         ("DELETE FROM tasks", no_data),
         ("PRAGMA query_only = OFF", no_data),
         ("SELECT * FROM nope", "no such table: nope"),
+        ("SELECT nope FROM tasks", "no such column: nope"),
         ("SELEC 1", "near \"SELEC\": syntax error"),
         ("SELECT ?", "Too few parameter values were provided"),
         ("SELECT :id", "Missing named parameters"),
@@ -52,4 +53,42 @@ fn a_project_can_be_written_again_after_a_query() {
     ]);
     assert_eq!(answers[0]["success"], json!(false));
     assert_eq!(answers[1]["success"], json!(true));
+}
+
+#[test]
+fn a_second_statement_is_refused_before_it_does_anything() {
+    let foreign_keys = || {
+        (
+            "query_db",
+            json!({ "sql": "SELECT foreign_keys FROM pragma_foreign_keys" }),
+        )
+    };
+    let answers = answers(&[
+        foreign_keys(),
+        (
+            "query_db",
+            json!({ "sql": "SELECT 1; PRAGMA foreign_keys = OFF" }),
+        ),
+        ("query_db", json!({ "sql": "SELECT 1; SELECT * FROM nope" })),
+        (
+            "query_db",
+            json!({ "sql": "SELECT 1 AS n; -- one\n /* more */ ;" }),
+        ),
+        // The first try puts a query between brackets, and this one closes them.
+        (
+            "query_db",
+            json!({ "sql": "SELECT 1); PRAGMA foreign_keys = OFF; --" }),
+        ),
+        foreign_keys(),
+    ]);
+    assert_eq!(answers[0]["data"], json!([{ "foreign_keys": 1 }]));
+    assert_eq!(answers[5], answers[0]);
+    assert_eq!(
+        answers[4]["error"],
+        json!("Query failed: near \")\": syntax error")
+    );
+    let refusal = "Query failed: The supplied SQL string contains more than one statement";
+    assert_eq!(answers[1]["error"], json!(refusal));
+    assert_eq!(answers[2]["error"], json!(refusal));
+    assert_eq!(answers[3]["data"], json!([{ "n": 1 }]));
 }

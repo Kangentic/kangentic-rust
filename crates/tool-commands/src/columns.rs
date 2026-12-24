@@ -13,7 +13,7 @@ use kangentic_shared_content::automations::final_line_match::AGENT_CONDITION_MAX
 use kangentic_shared_content::automations::first_message::{
     normalize_first_message, normalize_first_message_condition,
 };
-use kangentic_shared_domain::js::{first_units, length, trim};
+use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_domain::sessions::snap_spawn_strategy_to_target;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
@@ -24,11 +24,12 @@ use kangentic_transitions::column_strategy::{RowGuards, resolve_column_message};
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
+use crate::backlog::cut_text;
 use crate::column_enums::{enum_words, parse_enum_param};
 use crate::column_resolver::{ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
-use crate::js::{is_truthy, number_of, to_text};
+use crate::js::{cut, is_truthy, number_of, to_text};
 use crate::params::Params;
 use crate::response::CommandResponse;
 
@@ -48,15 +49,10 @@ pub(crate) fn board_file_note(not_saved_reason: Option<&str>) -> String {
     }
 }
 
-/// `String(value).slice(0, units)`
-fn cut(value: &Value, units: usize) -> String {
-    first_units(&to_text(Some(value)), units).to_owned()
-}
-
 /// A setting that `null` clears. `None` when it is not given.
 fn clearable(params: Params<'_>, name: &str, units: usize) -> Option<Option<String>> {
     let value = params.given(name)?;
-    Some((!value.is_null()).then(|| cut(value, units)))
+    Some((!value.is_null()).then(|| cut_text(Some(value), units)))
 }
 
 /// A setting that takes one of a few words.
@@ -90,8 +86,10 @@ fn plan_exit_target(target: &Value, context: &CommandContext, database: &Connect
     }
 }
 
-/// The strategy that goes with a new target, when the column has another target now.
+/// The strategy that goes with a new target, when the column has another target now. One that a newer version wrote
+/// stays.
 fn snapped_strategy(column: &Swimlane, next: SessionTarget) -> Option<SessionSpawnStrategy> {
+    let current = column.session_spawn_strategy.known()?;
     if column.session_target == next {
         return None;
     }
@@ -99,8 +97,8 @@ fn snapped_strategy(column: &Swimlane, next: SessionTarget) -> Option<SessionSpa
         SessionTarget::Main => SessionTarget::Isolated,
         SessionTarget::Isolated => SessionTarget::Main,
     };
-    let snapped = snap_spawn_strategy_to_target(previous, next, SessionSpawnStrategy::CreateOrResume);
-    (column.session_spawn_strategy != snapped).then_some(snapped)
+    let snapped = snap_spawn_strategy_to_target(previous, next, current);
+    (snapped != current).then_some(snapped)
 }
 
 /// What the arguments say about a column's first message. `None` for each part that is not given.
@@ -137,8 +135,8 @@ impl FirstMessageParams {
             None => None,
             Some(Value::Null) => Some(None),
             Some(Value::String(text)) => {
-                let text = first_units(text, MESSAGE_MAX);
-                let message = normalize_first_message(Some(text), DEFAULT_SPAWN_PROMPT_TEMPLATE);
+                let text = cut(text, MESSAGE_MAX);
+                let message = normalize_first_message(Some(&text), DEFAULT_SPAWN_PROMPT_TEMPLATE);
                 Some(message.map(str::to_owned))
             }
             Some(_) => return decline("firstMessage must be text, or null for the default."),
@@ -289,7 +287,7 @@ pub(crate) fn update_column(params: Params<'_>, context: &CommandContext) -> Res
     let mut changed = Vec::new();
 
     if let Some(name) = params.value("name") {
-        updates.name = Some(cut(name, NAME_MAX));
+        updates.name = Some(cut_text(Some(name), NAME_MAX));
         changed.push("name");
     }
     updates.description = clearable(params, "description", DESCRIPTION_MAX);
@@ -460,7 +458,7 @@ pub(crate) fn create_column(params: Params<'_>, context: &CommandContext) -> Res
     if raw_name.is_empty() {
         return decline("name is required");
     }
-    let name = first_units(raw_name, NAME_MAX);
+    let name = cut(raw_name, NAME_MAX);
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
     let existing = swimlanes.list()?;
@@ -476,7 +474,10 @@ pub(crate) fn create_column(params: Params<'_>, context: &CommandContext) -> Res
     }
 
     // `null` is the same as nothing here.
-    let text = |name: &str, units: usize| params.value(name).map(|value| cut(value, units));
+    let text = |name: &str, units: usize| {
+        let value = params.value(name);
+        value.map(|value| cut_text(Some(value), units))
+    };
     let message = text("autoCommand", MESSAGE_MAX);
     let message_mode: Option<OrUnknown<AutoCommandMode>> = word(params, "autoCommandMode")?;
     let permission_mode = word(params, "permissionMode")?;
@@ -499,7 +500,7 @@ pub(crate) fn create_column(params: Params<'_>, context: &CommandContext) -> Res
     let plan_approval = word(params, "planApproval")?;
     let position = position_param(params, &existing)?;
     let input = SwimlaneCreateInput {
-        name: name.to_owned(),
+        name,
         description: text("description", DESCRIPTION_MAX).map(Some),
         color: text("color", usize::MAX),
         icon: text("icon", usize::MAX).map(Some),

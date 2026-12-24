@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use indexmap::IndexMap;
+use kangentic_accounts::task_switch::{SwitchRefusal, TaskAccountSwitchResult};
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_analytics_push::analytics::handled_report::RanForBucket;
@@ -59,9 +60,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::app::{
-    AccountSwitchRefusal, Accounts, App, Automations, BacklogDisplay, Columns, Knowledge, ProjectSettings,
-    Prompts, RefusedAccountSwitch, RemoteProject, RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead,
-    TaskRemoval, TaskRunningWork, TaskWorktreeRead,
+    Accounts, App, Automations, BacklogDisplay, Columns, Knowledge, ProjectSettings, Prompts, RemoteProject,
+    RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead, TaskRemoval, TaskRunningWork, TaskWorktreeRead,
 };
 use crate::{
     Caller, CommandContext, CommandError, Values, local_artifacts_move_refusal, move_task_to_project, run,
@@ -428,31 +428,34 @@ impl Accounts for World {
         &'a self,
         task_id: &'a str,
         account: &'a str,
-    ) -> LocalBoxFuture<'a, Result<Result<String, RefusedAccountSwitch>, CommandError>> {
+    ) -> LocalBoxFuture<'a, Result<TaskAccountSwitchResult, CommandError>> {
         Box::pin(async move {
             self.note_wait(json!(["switch-account", task_id, account])).await;
             let result: Value = self.part("account");
             if result["ok"] == json!(true) {
-                return Ok(Ok(result["accountName"].as_str().unwrap().to_owned()));
+                return Ok(TaskAccountSwitchResult::Switched {
+                    account_name: result["accountName"].as_str().unwrap().to_owned(),
+                    agent: "claude".to_owned(),
+                });
             }
-            Ok(Err(RefusedAccountSwitch {
+            Ok(TaskAccountSwitchResult::Refused {
                 reason: match result["reason"].as_str().unwrap_or("unavailable") {
-                    "unavailable" => AccountSwitchRefusal::Unavailable,
-                    "no-session" => AccountSwitchRefusal::NoSession,
-                    "no-accounts" => AccountSwitchRefusal::NoAccounts,
-                    "stays-on-account" => AccountSwitchRefusal::StaysOnAccount,
-                    "unknown-account" => AccountSwitchRefusal::UnknownAccount,
-                    "not-signed-in" => AccountSwitchRefusal::NotSignedIn,
-                    "no-subscription" => AccountSwitchRefusal::NoSubscription,
-                    "full" => AccountSwitchRefusal::Full {
+                    "unavailable" => SwitchRefusal::Unavailable,
+                    "no-session" => SwitchRefusal::NoSession,
+                    "no-accounts" => SwitchRefusal::NoAccounts,
+                    "stays-on-account" => SwitchRefusal::StaysOnAccount,
+                    "unknown-account" => SwitchRefusal::UnknownAccount,
+                    "not-signed-in" => SwitchRefusal::NotSignedIn,
+                    "no-subscription" => SwitchRefusal::NoSubscription,
+                    "full" => SwitchRefusal::Full {
                         frees_at: result["freesAt"].as_f64().map(Number::new),
                     },
-                    "already-on-account" => AccountSwitchRefusal::AlreadyOnAccount,
+                    "already-on-account" => SwitchRefusal::AlreadyOnAccount,
                     other => panic!("no reason {other}"),
                 },
                 runnable: serde_json::from_value(result["runnable"].clone()).unwrap_or_default(),
                 current: result["current"].as_str().map(str::to_owned),
-            }))
+            })
         })
     }
 }
@@ -871,7 +874,7 @@ pub(super) fn on_one_thread<T>(work: impl Future<Output = T>) -> T {
     tokio::task::LocalSet::new().block_on(&runtime, work)
 }
 
-/// What the commands answer, one after the other, in a world that says nothing.
+/// What the commands answer, one after the other, in a world that says nothing. Of one that failed, the error.
 pub(super) fn answers(commands: &[(&str, Value)]) -> Vec<Value> {
     let app = TestApp::new(Map::new());
     on_one_thread(async {
@@ -879,7 +882,7 @@ pub(super) fn answers(commands: &[(&str, Value)]) -> Vec<Value> {
         let mut answers = Vec::new();
         for (command, params) in commands {
             let mut entry = app.step(command, params.as_object().unwrap()).await;
-            answers.push(entry.remove("answer").unwrap());
+            answers.push(entry.remove("answer").or_else(|| entry.remove("threw")).unwrap());
         }
         answers
     })

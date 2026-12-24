@@ -75,6 +75,9 @@ const saving = scenarios([
     ...['review', 'auto', 'column', 'x', '', 5, null].map((planApproval) => entry({ planApproval })), ...['opus', 'claude opus 5.6', ' Sonnet 5.6 ', 'gpt-5'].map((modelOverride) => entry({ modelOverride })), ...['XHigh', 'max', 'odd one'].map((effortOverride) => entry({ effortOverride })),
     entry({ skip: 'x', labels: 'x', description: 5 }), entry({ useWorktree: 1, planApproval: 'x', runMode: 'x' }),
   ]],
+  [{ ...BOARD, flow: { create: { revision: 1, draft: draft('one', 'two') }, tasks: {} } }, [
+    save({ tasks: [{ ...FULL, planApproval: 'automatic' }, { key: 'two', title: 'Two', planApproval: 'manual' }], links: [{ blocker: 'one', blocked: 'two' }] }), save({ tasks: [{ ...FULL, planApproval: 'manual', project: null, priority: 0 }] }),
+  ]],
   [{ ...BOARD, flow: { create: { draft: draft('one', 'two') }, tasks: { w1: [
     view('one', { planApproval: approval(), boardWait: ['Code Review', 'Merge'], wait: ['Executing'], defaultRouteGates: GATES }), view('two', { planApproval: approval({ value: 'auto', columnValue: 'auto' }), planWait: ['Planning'], board: 'Site', defaultRouteGates: GATES.slice(1) }),
   ] } } }, [

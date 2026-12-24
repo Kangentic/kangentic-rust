@@ -155,7 +155,11 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
     let title = params.value("title");
     let new_description = params.value("description").map(|text| to_text(Some(text)));
     let edits = edits_of(params.value("descriptionEdits"));
-    let append = params.text("appendDescription");
+    let append = params.value("appendDescription").map(|text| {
+        // `0` and `false` append nothing.
+        let text = Some(text).filter(|text| is_truthy(text));
+        text.map_or_else(String::new, |text| to_text(Some(text)))
+    });
     let pr_url = params.value("prUrl").map(|url| to_text(Some(url)));
     let pr_number = params.value("prNumber");
     let labels = label_list(params.value("labels"))?.map(split_label_entries);
@@ -166,7 +170,7 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
         "[update_task] received args: descriptionLength {:?}, descriptionEditsCount {:?}, appendLength {:?}, labels {:?}",
         new_description.as_deref().map(length),
         edits.as_ref().map(Vec::len),
-        append.map(length),
+        append.as_deref().map(length),
         labels.as_ref().map(|labels| &labels.names),
     );
     let Some(task_id) = params.filled("taskId") else {
@@ -198,7 +202,7 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
         update.description = Some(replacement.clone());
     } else if edits.is_some() || append.is_some() {
         let edits = edits.as_deref().unwrap_or_default();
-        let text = updated_description(&task.description, edits, append)?;
+        let text = updated_description(&task.description, edits, append.as_deref())?;
         update.description = Some(text).filter(|text| *text != task.description);
     }
     let description_changed = update.description.is_some();
@@ -228,6 +232,7 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
         cleared_or_missing => cleared_or_missing,
     };
     update.run_mode = params.text("runMode").map(OrUnknown::from_text);
+    let clears_run_mode = params.given("runMode") == Some(&Value::Null);
     update.automations_disabled = is_paused;
     artifacts.check(&task)?;
     let artifact_notes = already_linked_notes(&task.artifacts, &artifacts.add, &artifacts.remove);
@@ -244,7 +249,7 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
         Some(plan_approval) => Some(set_plan_approval(context, &task, plan_approval)?),
     };
     let plan_approval_changed = approved.is_some();
-    let changes_row = update != no_change(&task.id);
+    let changes_row = clears_run_mode || update != no_change(&task.id);
     let changed = [
         ("title", update.title.is_some()),
         ("description", description_changed),
@@ -259,7 +264,7 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
         ("effort", update.effort_override.is_some()),
         ("permissionMode", update.permission_mode.is_some()),
         ("profile", update.profile_id.is_some()),
-        ("runMode", update.run_mode.is_some()),
+        ("runMode", clears_run_mode || update.run_mode.is_some()),
         ("automationsDisabled", update.automations_disabled.is_some()),
         ("planApproval", plan_approval_changed),
     ];
@@ -267,6 +272,13 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
     let mut changed_fields: Vec<&str> = changed.map(|(field, _)| field).collect();
     let links_pull_request = !link_unchanged && names_pull_request(&update);
 
+    // The original writes the null, and the table refuses it. A profile or a setting of the task's own in the same
+    // call decides the mode instead.
+    if clears_run_mode && !decides_run_mode(&update) {
+        return Err(CommandError::App(
+            "NOT NULL constraint failed: tasks.run_mode".into(),
+        ));
+    }
     let (updated, added) = {
         let database = context.database()?;
         let tasks = context.tasks(&database);
@@ -281,7 +293,7 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
                 attachments.add(context.project_path(), &task.id, file)?;
                 Ok(())
             };
-            add_attachments(prepared, &*context.app.files, "update_task", add)
+            add_attachments(prepared, &context.app, "update_task", add)
         });
         if added.is_some() {
             updated = tasks.get_by_id(&task.id)?.unwrap_or(updated);
@@ -322,7 +334,7 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
                 .into_iter()
                 .map(|edit| edit.replace)
                 .collect(),
-            appended: append.map(str::to_owned),
+            appended: append,
         },
     });
     let edit_note = note_edit_by_another(context, &task, &updated, description, added.added)?;
@@ -387,6 +399,14 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
         data["artifacts"] = json!(updated.artifacts);
     }
     Ok(CommandResponse::told(message, data))
+}
+
+fn decides_run_mode(update: &TaskUpdateInput) -> bool {
+    let sets = |setting: &Option<Option<String>>| matches!(setting, Some(Some(_)));
+    sets(&update.profile_id)
+        || sets(&update.model_override)
+        || sets(&update.effort_override)
+        || matches!(update.permission_mode, Some(Some(_)))
 }
 
 /// Whether the update names the pull request that is linked, whose state is known.

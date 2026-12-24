@@ -31,7 +31,7 @@ use crate::label_and_priority::keep_label_colors;
 use crate::params::Params;
 use crate::response::CommandResponse;
 use crate::running_work_guard::{
-    RunningWorkTeardown, approve_running_work, needs_running_work_check, refuse_unapproved_reset,
+    RunningWorkTeardown, approve_running_work, counted, needs_running_work_check, refuse_unapproved_reset,
 };
 
 /// One of the commands about workflows. `None` when the command is not one.
@@ -257,12 +257,6 @@ async fn save_workflow(params: Params<'_>, context: &CommandContext) -> Result<C
     );
     let data = json!({ "id": id, "revision": revision });
     Ok(CommandResponse::told(message, data))
-}
-
-/// `1 task`, `2 tasks`
-fn counted(count: usize, noun: &str) -> String {
-    let ending = if count == 1 { "" } else { "s" };
-    format!("{count} {noun}{ending}")
 }
 
 async fn start_workflow(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {

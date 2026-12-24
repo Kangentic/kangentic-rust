@@ -67,6 +67,7 @@ const NOTED = { pendingPrompt: [LONG_NOTE, ' Option\n 2 '], pendingPromptFrom: [
 const laneSteps: Step[] = [
   plan({}, by('drawer')), again(), movedTo(EXECUTING, 'Build "it"'), again(), again({}, { turns: { 's1-session': 5 } }), again(), files(held(A, { versions: [version(1, { savedInLane: PLANNING })], ...NOTED })), again({ artifactId: A }), again({ artifactId: A }, { turns: {}, noteError: 'No agent.' }),
   files(held(B, {})), again({ artifactId: B }, by('drawer')), again({ artifactId: A }, by('task_agent')), movedTo(PLANNING), again({ artifactId: A }, by('drawer')),
+  ['sql', 'PRAGMA foreign_keys = OFF', "UPDATE tasks SET swimlane_id = 'lost' WHERE id = 't1'"], again({ artifactId: A }),
 ];
 
 const DECISIONS = manifest(

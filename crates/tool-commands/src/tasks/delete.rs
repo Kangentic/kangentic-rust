@@ -62,9 +62,10 @@ fn delete(task: &Task, context: &CommandContext) -> Result<CommandResponse> {
 }
 
 pub(crate) fn remove_attachment(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
-    let Some(id) = params.filled("attachmentId") else {
+    let Some(id) = params.id("attachmentId") else {
         return decline("attachmentId is required");
     };
+    let id = &*id;
     let database = context.database()?;
     let attachments = context.attachments(&database);
     if let Some(attachment) = attachments.get_by_id(id)? {

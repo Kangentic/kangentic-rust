@@ -339,7 +339,7 @@ pub(crate) async fn get_session_events(
         types.is_empty()
             || kind
                 .and_then(Value::as_str)
-                .is_some_and(|kind| types.contains(kind))
+                .is_some_and(|kind| !kind.is_empty() && types.contains(kind))
     };
     let mut total_lines = 0;
     let mut events = Vec::new();

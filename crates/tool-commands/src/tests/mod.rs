@@ -1,5 +1,6 @@
 //! Compares the commands with recordings of the original.
 
+mod arguments;
 mod links;
 mod queries;
 mod rules;

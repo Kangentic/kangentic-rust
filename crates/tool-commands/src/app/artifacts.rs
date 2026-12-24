@@ -263,7 +263,8 @@ pub trait PictureFolder {
     /// `savePicture`
     ///
     /// # Errors
-    /// When the file cannot be written.
+    /// When the file cannot be written. The agent reads the original's message when it did not reach the host, so
+    /// that one has to be [`CommandError::Declined`]. An `ArtifactError` becomes one by itself.
     fn save(&self, png: Vec<u8>) -> LocalBoxFuture<'_, Result<DeliveredPicture, CommandError>>;
 }
 
@@ -299,10 +300,19 @@ impl<Conversations: TerminalConversations> DesignGuide for SavedDesignGuide<Conv
 
     fn save(&self, summary: &str, edit: GuideEdit<'_>) -> Result<bool, CommandError> {
         edit(&self.store.stored())?;
-        // Settings can save an edit of its own right here. One that leaves no place for this one is kept as it is.
-        Ok(self
+        // Settings can save an edit of its own right here, and it can leave no place for this one. What is there
+        // stays then, and the agent hears why.
+        let mut refusal = None;
+        let is_saved = self
             .store
-            .save_agent_change(summary, |current| edit(&current).unwrap_or(current)))
+            .save_agent_change(summary, |current| match edit(&current) {
+                Ok(changed) => changed,
+                Err(error) => {
+                    refusal = Some(error);
+                    current
+                }
+            });
+        refusal.map_or(Ok(is_saved), Err)
     }
 
     fn source_of<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, DesignGuideSource> {

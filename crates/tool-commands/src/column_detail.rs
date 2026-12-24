@@ -14,19 +14,17 @@ use kangentic_shared_types::{
 };
 use serde_json::{Value, json};
 
+use crate::automations::config_in_order;
 use crate::column_resolver::{column_named, has_role, is_board_column, is_done, names_of};
 use crate::column_task_order::column_tasks_in_order;
 use crate::columns::message_of;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
+use crate::js::filled;
 use crate::params::Params;
 use crate::response::CommandResponse;
 
 const TASK_LIMIT: usize = 50;
-
-fn filled(text: Option<&String>) -> Option<&String> {
-    text.filter(|text| !text.is_empty())
-}
 
 /// When a row runs, as an agent reads it.
 fn guards_of(row: &ColumnAutomation) -> Vec<String> {
@@ -226,7 +224,7 @@ pub(crate) fn get_column_detail(params: Params<'_>, context: &CommandContext) ->
                 "trigger": row.trigger,
                 "position": row.position,
                 "enabled": row.enabled,
-                "config": row.config,
+                "config": config_in_order(row),
             })
         })
         .collect();

@@ -64,18 +64,77 @@ impl Cell {
 type Cells = IndexMap<String, Cell>;
 
 /// SQLite's own words for an error.
-fn words_of(error: &Error, sql: &str) -> String {
+fn words_of(error: &Error) -> String {
     match error {
         Error::Empty => "The supplied SQL string contains no statements".to_owned(),
-        Error::MultipleStatement => MORE_THAN_ONE.to_owned(),
-        // What stands after the first statement does not read as one.
-        Error::SqlInputError { sql: failed, .. } if failed.len() < sql.len() => MORE_THAN_ONE.to_owned(),
         Error::SqlInputError { msg, .. } => msg.clone(),
         error => error.to_string(),
     }
 }
 
 const MORE_THAN_ONE: &str = "The supplied SQL string contains more than one statement";
+
+/// The one call to SQLite itself.
+mod first_statement {
+    use std::ffi::{c_char, c_int};
+    use std::ptr;
+
+    use rusqlite::{Connection, ffi};
+
+    /// How many bytes of the text its first statement takes. `None` when that is no statement SQLite can read.
+    pub(super) fn length(connection: &Connection, sql: &str) -> Option<usize> {
+        let bytes = c_int::try_from(sql.len()).ok()?;
+        let start = sql.as_ptr().cast::<c_char>();
+        let mut statement = ptr::null_mut();
+        let mut rest = ptr::null();
+        // SAFETY: the handle is open for as long as the borrow lasts. `start` has `bytes` readable bytes, and SQLite
+        // reads no more than that. Both results are written to variables that outlive the call.
+        let code = unsafe {
+            ffi::sqlite3_prepare_v3(
+                connection.handle(),
+                start,
+                bytes,
+                0,
+                &raw mut statement,
+                &raw mut rest,
+            )
+        };
+        if code != ffi::SQLITE_OK || statement.is_null() {
+            return None;
+        }
+        // SAFETY: the statement was made above, and nothing else has it.
+        unsafe { ffi::sqlite3_finalize(statement) };
+        rest.addr().checked_sub(start.addr())
+    }
+}
+
+/// Whether more than comments follows the first statement, as `better-sqlite3` looks for it. The text ends at a zero
+/// byte for it.
+fn holds_more(rest: &str) -> bool {
+    let mut rest = rest.split('\0').next().unwrap_or_default();
+    loop {
+        rest = rest.trim_start_matches([' ', ';', '\t', '\n', '\u{b}', '\u{c}', '\r']);
+        let after = if let Some(comment) = rest.strip_prefix("/*") {
+            comment.split_once("*/")
+        } else if let Some(comment) = rest.strip_prefix("--") {
+            comment.split_once('\n')
+        } else {
+            return !rest.is_empty();
+        };
+        rest = after.map_or("", |(_, after)| after);
+    }
+}
+
+/// `db.prepare(sql)`. `rusqlite` also reads what follows the first statement, and SQLite carries out many a `PRAGMA`
+/// while it reads it. So the rest is looked at as text, and never given to SQLite.
+fn prepare<'a>(database: &'a Connection, sql: &str) -> std::result::Result<Statement<'a>, String> {
+    let first = first_statement::length(database, sql).and_then(|length| sql.split_at_checked(length));
+    let (first, rest) = first.unwrap_or((sql, ""));
+    if holds_more(rest) {
+        return Err(MORE_THAN_ONE.to_owned());
+    }
+    database.prepare(first).map_err(|error| words_of(&error))
+}
 
 /// Why a statement cannot run as it is: the library checks this before it asks SQLite.
 fn refusal(statement: &Statement<'_>) -> Option<&'static str> {
@@ -93,8 +152,8 @@ fn refusal(statement: &Statement<'_>) -> Option<&'static str> {
 
 /// `db.prepare(sql).all()`
 fn all(database: &Connection, sql: &str) -> std::result::Result<Vec<Cells>, String> {
-    let words = |error: Error| words_of(&error, sql);
-    let mut statement = database.prepare(sql).map_err(words)?;
+    let words = |error: Error| words_of(&error);
+    let mut statement = prepare(database, sql)?;
     if let Some(refusal) = refusal(&statement) {
         return Err(refusal.to_owned());
     }
@@ -151,7 +210,7 @@ fn data_of(row: &Cells) -> Map<String, Value> {
 
 fn read(sql: &str, context: &CommandContext) -> std::result::Result<Vec<Cells>, String> {
     let database = context.database().map_err(|error| error.to_string())?;
-    let _guard = ReadOnly::new(&database).map_err(|error| words_of(&error, ""))?;
+    let _guard = ReadOnly::new(&database).map_err(|error| words_of(&error))?;
     let capped = format!(
         "SELECT * FROM ({}) LIMIT {}",
         without_last_semicolon(sql),

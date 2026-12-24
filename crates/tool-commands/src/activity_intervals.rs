@@ -25,8 +25,8 @@ pub(crate) fn get_activity_intervals(
         Some("design") => IntervalAgent::Design,
         _ => IntervalAgent::Task,
     };
-    let (intervals, scope, task_agent, only_design) = if let Some(session_id) = params.filled("sessionId") {
-        let intervals = store.for_session(session_id).map_err(failed)?;
+    let (intervals, scope, task_agent, only_design) = if let Some(session_id) = params.id("sessionId") {
+        let intervals = store.for_session(&session_id).map_err(failed)?;
         (intervals, format!("session {session_id}"), None, false)
     } else {
         let own_task = || {

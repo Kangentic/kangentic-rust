@@ -25,10 +25,12 @@ const listSteps: Step[] = [
 const createSteps: Step[] = [
   ['create_backlog_task', {}], create({ title: ' ' }), create({}), create({ title: long(250, 'é'), description: long(10_050) }), create({ title: 5, description: 6 }), ...[0, 2, 3, -1, null].map((priority) => create({ priority })), create({ labels: 5 }), create({ labels: ['a', { name: 'b', color: '#00ff00' }] }), create({ labels: null }),
   create({ attachments: attach }), create({ attachments: [] }), create({}, { staged: [{ path: 'up.txt', text: 'phone' }] }),
+  create({ title: long(199) + '\u{1F600}', description: long(9_999) + '\u{1F600}' }, { staged: [] }),
 ];
 const updateSteps: Step[] = [
   ['update_backlog_item', {}], update({ itemId: '' }), update({ itemId: 'nope', title: 'x' }), update({}), update({ title: 'Renamed' }), update({ title: long(250) }), update({ description: long(10_050) }), update({ title: 5, description: 6 }), update({ title: '', description: '' }), ...[0, 2, 3].map((priority) => update({ priority })), update({ labels: 'x' }), update({ labels: ['a', { name: 'b', color: '#00ff00' }] }), update({ labels: [] }),
   update({ attachments: [] }), update({ attachments: attach }), update({ attachments: [attach[1]] }), update({ attachments: attach, title: 'Both', priority: 1 }), update({ title: 'None', attachments: [attach[1], { filePath: 'C:/files' }] }), update({}, { staged: [{ path: 'up.txt', name: 'Up.txt', text: 'phone' }] }),
+  update({ title: long(199) + '\u{1F600}', description: long(9_999) + '\u{1F600}' }, { staged: [] }), update({ itemId: 5, title: 'x' }), update({ itemId: 0, title: 'x' }),
 ];
 const promoteSteps: Step[] = [
   ['promote_backlog', {}], promote([]), promote(['nope']), promote(['nope', 'i4'], 'Nowhere'), promote(['i4'], 'Done'), promote(['nope', 'i4', 'i4', 'gone']), promote(['i1', 'i2'], ' executing '), promote(['i3']),
@@ -40,9 +42,9 @@ export const backlog = {
   'backlog-list': scenarios([[{ priorities: SCALE, rows: { a: ITEMS } }, listSteps], [{}, [listed({}), listed({ query: 'x' })]]]),
   'backlog-create': scenarios([[{ priorities: SCALE, disk: { 'C:/files/a.txt': 'file' } }, createSteps], [{ remote: HOST, host: null }, [create({ attachments: onHost }), create({ attachments: onHost }, hostFiles)]]]),
   'backlog-update': scenarios([[{ ...FILES, priorities: SCALE }, updateSteps], [{ ...FILES, remote: HOST, ...hostFiles }, [update({ attachments: onHost })]]]),
-  'backlog-delete': scenarios([[FILES, [{}, { itemId: '' }, { itemId: 'nope' }, { itemId: 'i1' }, { itemId: 'i2' }, { itemId: 'i1' }].map((params): Step => ['delete_backlog_item', params])]]),
+  'backlog-delete': scenarios([[FILES, [{}, { itemId: '' }, { itemId: 'nope' }, { itemId: 'i1' }, { itemId: 'i2' }, { itemId: 'i1' }, { itemId: 5 }, { itemId: 0 }].map((params): Step => ['delete_backlog_item', params])]]),
   'backlog-promote': scenarios([
-    [FILES, promoteSteps], [{ ...FILES, promoted: { sql: `UPDATE tasks SET pr_url = '${PR}', pr_number = 12 WHERE external_id = '12'` }, pullRequest: { status: 'linked', sql: ["UPDATE tasks SET pr_state = 'open' WHERE pr_number = 12"] } }, [promote(['i3', 'i4'])]],
+    [FILES, promoteSteps], [FILES, [promote([5]), promote([5, 'i4', null, 1.5])]], [{ ...FILES, promoted: { sql: `UPDATE tasks SET pr_url = '${PR}', pr_number = 12 WHERE external_id = '12'` }, pullRequest: { status: 'linked', sql: ["UPDATE tasks SET pr_state = 'open' WHERE pr_number = 12"] } }, [promote(['i3', 'i4'])]],
     [{ ...FILES, promoted: { error: 'The table is locked.' } }, [promote(['i3'])]], [{ rows: { a: [row('backlog_tasks', { id: 'only', title: 'Only', description: 'd', priority: 0, labels: '[]', position: 0, created_at: 't', updated_at: 't' })] } }, [promote(['only'], '')]],
   ]),
 };

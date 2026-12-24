@@ -336,6 +336,9 @@ fn the_end_of_a_large_file_starts_at_a_whole_line() {
     // A cut right after a line end still drops the first line, as the original does.
     assert_eq!(read(13), tail("third\n", true));
     assert_eq!(read(1), tail("", true));
+    // With no line end in it, all that was read stays.
+    std::fs::write(&path, "one line, no end...").unwrap();
+    assert_eq!(read(6), tail("end...", true));
     let none = path_of("none");
     let missing = on_one_thread(read_bounded_tail(&ThisDisk, &none, 5)).unwrap_err();
     let expected = format!("ENOENT: no such file or directory, stat '{none}'");
