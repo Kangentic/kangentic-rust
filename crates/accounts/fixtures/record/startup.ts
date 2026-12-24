@@ -14,6 +14,7 @@ import { closeProjectDb, getProjectDb } from '../../../../src/main/db/database';
 import { SessionRepository } from '../../../../src/main/db/repositories/session-repository';
 import { SwimlaneRepository } from '../../../../src/main/db/repositories/swimlane-repository';
 import { TaskRepository } from '../../../../src/main/db/repositories/task-repository';
+import { setRemoteGitResolver, type RemoteGitRunner } from '../../../../src/main/git/remote-git';
 import { setRemoteWorktreeResolver, type RemoteWorktreeBackend } from '../../../../src/main/git/remote-worktree';
 import { registerMoveController, releaseMoveController } from '../../../../src/main/ipc/handlers/task-move-controllers';
 import { registerResumeController, releaseResumeController } from '../../../../src/main/ipc/handlers/session-resume-controllers';
@@ -71,6 +72,8 @@ interface World {
   host: string | null;
   /** Whose the worktree is there. */
   hostOwner: 'ours' | 'not-ours' | 'gone';
+  /** The commit a branch is at in the repository. */
+  branchSha: string | null;
   /** The sessions that run on the host. */
   alive: string[];
   adopts: boolean;
@@ -119,6 +122,7 @@ const world = (): World => ({
   account: null,
   host: null,
   hostOwner: 'ours',
+  branchSha: null,
   alive: [],
   adopts: true,
   planMode: null,
@@ -266,6 +270,11 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
     setRemoteWorktreeResolver((path) => (facts.host === null ? null : {
       worktreeOwnership: (worktree: string, owner: unknown) => outside.later('ownership', [path, worktree, owner], () => facts.hostOwner),
     } as unknown as RemoteWorktreeBackend));
+    // The commit of a branch is all that is asked of git.
+    setRemoteGitResolver((directory) => ({
+      run: (args: readonly string[]) => outside.later('branchSha', [directory, String(args.at(-1)).replace('refs/heads/', '')], () => (
+        facts.branchSha === null ? { code: 1, stdout: Buffer.from(''), stderr: '' } : { code: 0, stdout: Buffer.from(`${facts.branchSha}\n`), stderr: '' })),
+    } as unknown as RemoteGitRunner));
     setAccountService({
       resolveForSpawn: (...values: unknown[]) => outside.later('account', values.map((value) => (value === undefined ? 'none' : value)), () => facts.account),
       // A lookup that fails is reported and the session starts without an account. The service's own recordings cover the report.
@@ -315,14 +324,14 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
         onOwedPromptReplayed: (replay) => outside.now('replayed', [replay], () => undefined),
         onMessagesOwed: (owed) => outside.now('owed', [owed], () => undefined),
       }),
-      prepare: async (taskId: string, laneId: string | null, resume: StartupResume | null, more: { cwd?: string; base?: string; bare?: boolean; hasRecord?: boolean } = {}) => {
+      prepare: async (taskId: string, laneId: string | null, resume: StartupResume | null, more: { cwd?: string; base?: string; hasRecord?: boolean } = {}) => {
         const task = new TaskRepository(db).getById(taskId) as Task;
         const lane = laneId === null ? null : new SwimlaneRepository(db).getById(laneId) ?? null;
         const { agent, model, effort } = facts.defaults;
         const prepared = await prepareAgentSpawn({
           task, swimlane: lane, cwd: more.cwd ?? REPO, projectId: PROJECT, projectPath: REPO, effectiveConfig: config(),
           projectDefaultAgent: agent, projectDefaultModel: model, projectDefaultEffort: effort, resolvedShell: facts.shell, mcpServerHandle: server(), resume,
-          ...(more.bare ? {} : { sessionRepo: new SessionRepository(db), recapSources }),
+          sessionRepo: new SessionRepository(db), recapSources,
           boardDefaultBaseBranch: more.base ?? null, hasSessionRecord: more.hasRecord ?? resume !== null, tasks: new TaskRepository(db), boardProfiles: facts.profiles as never,
         });
         if (!prepared.ok) return prepared;
@@ -386,6 +395,7 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
     setAccountService(null);
     setRemoteLaunchResolver(null);
     setRemoteWorktreeResolver(null);
+    setRemoteGitResolver(null);
     setPlanApprovalModeResolver(null);
     onKangenticText(null);
     closeProjectDb(PROJECT);
@@ -453,7 +463,7 @@ const autoCases: Case[] = [
   [oneTask({}, ended), { spawned: 'queued' }, [AUTO]],
   [oneTask({}, ended), { spawned: 'exited' }, [AUTO]],
   [oneTask({}, ended), { spawned: 'aborted' }, [AUTO]],
-  ...['getShell', 'shell', 'config', 'detect', 'trust', 'createId', 'account', 'command', 'env', 'spawn', 'reannounce', 'release'].map((name): Case => [oneTask({}, ended), {}, [{ fail: name }, AUTO, AUTO]]),
+  ...['shell', 'config', 'detect', 'trust', 'createId', 'account', 'command', 'env', 'spawn', 'reannounce', 'release'].map((name): Case => [oneTask({}, ended), {}, [{ fail: name }, AUTO, AUTO]]),
   [oneTask({}, ended), { cliPaths: { claude: null } }, [AUTO]],
   [oneTask({}, ended), { config: { agent: { cliPaths: { claude: '/opt/claude' } } } }, [AUTO]],
   [oneTask({ agent: 'nobody' }, ended), {}, [AUTO]],
@@ -496,6 +506,7 @@ const autoCases: Case[] = [
   [oneTask({ worktree_path: LOST, branch_name: 'x', session_id: 'was' }, ended), {}, [AUTO]],
   [oneTask({ worktree_path: LOST }, ended), { config: { git: { worktreesEnabled: false } } }, [AUTO]],
   [oneTask({ worktree_path: LOST, use_worktree: 0, resolved_base_branch: 'main' }, ended), {}, [AUTO]],
+  ...['a'.repeat(40), null].map((branchSha): Case => [oneTask({ worktree_path: LOST, branch_name: 'x', use_worktree: 0, head_sha: 'b'.repeat(40) }, ended), { branchSha }, [AUTO]]),
   [oneTask({ worktree_path: LOST }, ended), { config: remoteServer('http://server') }, [AUTO]],
   [oneTask({ worktree_path: TREE }, ended), { host: 'host-1' }, [AUTO]],
   [oneTask({ worktree_path: TREE }, ended), { host: 'host-1', hostOwner: 'gone' }, [AUTO]],
@@ -627,7 +638,7 @@ const gone = { transcript_path: '/home/dev/gone.jsonl', ...turns, suspended_at: 
 const recap = { summary: 'It was half done.', tail: 'User: go on', git: { branch: 'x', commits: ['abc One'], changes: ['M a.ts'] } };
 const provesGone = agentsWith('claude', { gone: true });
 const prepareCases: Case[] = [
-  [oneTask(), {}, [prepare(null), prepare(old()), prepare(old(), { bare: true }), prepare(old(), { cwd: TREE, base: 'dev' })]],
+  [oneTask(), {}, [prepare(null), prepare(old()), prepare(old(), { cwd: TREE, base: 'dev' })]],
   [oneTask(), {}, [prepare({ agentSessionId: 'talk-old' }), prepare(old({ recordCwd: '/other' })), prepare(null, {}, 'a', null), prepare(old({ sessionType: undefined }))]],
   ...['acceptEdits', 'default', 'plan', 'bypassPermissions'].map((mode): Case => [oneTask({ permission_mode: mode }), {}, [prepare(null), prepare(old({ recordPermissionMode: mode })), prepare(old({ recordPermissionMode: null }))]]),
   ...['plan', 'bypassPermissions'].map((planMode): Case => [oneTask({ permission_mode: 'plan' }), { planMode }, [prepare(null)]]),
@@ -638,7 +649,7 @@ const prepareCases: Case[] = [
   [oneTask({}, { ...gone, transcript_path: '/home/dev/here.jsonl' }), {}, [prepare(old())]],
   [oneTask({}, gone), {}, [prepare(old()), prepare(old({ owedPrompt: 'Go on.' }))]],
   [oneTask({}, gone), agentsWith('claude', { gone: 'refused' }), [prepare(old())]],
-  [oneTask({}, gone), provesGone, [{ fail: 'gone' }, prepare(old()), prepare(old(), { bare: true })]],
+  [oneTask({}, gone), provesGone, [{ fail: 'gone' }, prepare(old()), prepare(old())]],
   [oneTask({}, gone), { ...provesGone, recap }, [prepare(old()), prepare(old(), { base: 'dev', cwd: TREE }), prepare(old({ owedPrompt: 'Go on.' }))]],
   [oneTask({ base_branch: 'release', description: 'Do it.' }, gone), { ...provesGone, recap, config: { git: { defaultBaseBranch: 'trunk' } } }, [prepare(old(), { base: 'dev' })]],
   [oneTask({}, gone), { ...provesGone, recap, config: { git: { defaultBaseBranch: 'trunk' } } }, [prepare(old())]],
@@ -655,7 +666,7 @@ const prepareCases: Case[] = [
   [oneTask({}, { session_type: 'codex_agent' }, { agent_override: 'codex' }), {}, [prepare(old({ sessionType: 'codex_agent', owedPrompt: 'Go on.' }))]],
   [oneTask({}, { session_type: 'gemini_agent' }, { agent_override: 'gemini' }), {}, [prepare(old({ sessionType: 'gemini_agent', owedPrompt: 'Go on.' })), prepare(old({ sessionType: 'gemini_agent' })), prepare(null)]],
   // The record of another agent.
-  [oneTask({}, {}, { agent_override: 'codex' }), {}, [prepare(old()), prepare(old(), { bare: true })]],
+  [oneTask({}, {}, { agent_override: 'codex' }), {}, [prepare(old())]],
   [[oneTask({}, {}, { agent_override: 'codex' }), record('own', 'a', { session_type: 'codex_agent', ...ended }), record('side', 'a', { session_type: 'codex_agent', isolated_swimlane_id: 'doing' })].join('\n'), {}, [
     prepare(old()), prepare(old({ owedPrompt: 'Go on.' })), prepare(old({ isolatedSwimlaneId: 'doing' })), prepare(old({ isolatedSwimlaneId: 'other' })),
   ]],
