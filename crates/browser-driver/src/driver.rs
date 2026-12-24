@@ -53,28 +53,28 @@ impl Inner {
     }
 
     fn hear(&self, connection_number: u64, event: &PageEvent) {
-        let listening = {
-            let connection = self.connection();
-            if connection.number != connection_number {
-                return;
-            }
-            connection.listening.clone()
-        };
+        let mut connection = self.connection();
+        if connection.number != connection_number {
+            return;
+        }
         match event {
             PageEvent::Message {
                 session,
                 method,
                 params,
             } => {
+                let listening = connection.listening.clone();
+                drop(connection);
                 for listener in &listening {
                     listener.handle(session, method, params);
                 }
             }
+            // All under the lock, so none of it can reach a connection made meanwhile.
             PageEvent::Detached => {
-                for listener in &listening {
+                for listener in &connection.listening {
                     listener.lock().connection_ended();
                 }
-                self.connection().current = None;
+                connection.current = None;
             }
         }
     }
@@ -191,12 +191,10 @@ impl PageDriver {
         connection
             .listening
             .retain(|listener| !Arc::ptr_eq(listener, &session));
-        let subscription = connection.subscription.take();
-        let still_listening = connection.listening.clone();
-        drop(connection);
-        drop(subscription);
+        // Under the lock, because dropping it closes the connection, and that must not be a new one's.
+        connection.subscription = None;
         // A session the browser ended earlier hears of this end too.
-        for listener in still_listening {
+        for listener in &connection.listening {
             listener.lock().connection_ended();
         }
     }

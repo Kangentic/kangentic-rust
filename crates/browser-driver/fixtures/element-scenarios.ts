@@ -35,10 +35,22 @@ const strict = { strict: true };
 const loose = { strict: false };
 const queryFields = { includeHtml: true, includeAttributes: false, limit: 100, htmlMaxChars: 1024 };
 
+/** What the page's own code builds, with every field it can have. */
+const queryResult = {
+  selector: 'li',
+  kind: 'css',
+  total: 3,
+  returned: 2,
+  truncated: true,
+  elements: [
+    { index: 0, tag: 'li', box: { x: 1.5, y: 2, width: 3, height: 4, top: 2, right: 4.5, bottom: 6, left: 1.5 }, attributes: { id: 'a', class: '' }, outerHTML: '<li id="a"', outerHTMLTruncated: true },
+    { index: 1, tag: 'li', box: { x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 } },
+  ],
+};
+
 export const elements: Scenario[] = [
   one([css(5)], 'resolveSelectorPublic', '  .save  '),
   one([css(0)], 'resolveSelectorPublic', '.save'),
-  one([refused('DOM.getDocument')].concat(css(5)), 'resolveSelectorPublic', '.save'),
   { replies: [refused('DOM.getDocument', 'gone')], steps: [attach, { call: 'resolveSelectorPublic', args: ['.save'] }] },
   one([refused('DOM.querySelector', 'DOM Error while querying')], 'resolveSelectorPublic', '..save'),
   one([node, numbered], 'resolveSelectorPublic', 'text="Save"'),
@@ -53,6 +65,11 @@ export const elements: Scenario[] = [
   one([node, refused('DOM.requestNode', 'No node')], 'resolveSelectorPublic', 'text=Save'),
   one([node, numbered, { on: 'Runtime.releaseObject', refuse: 'no', afterMs: 30 }], 'resolveSelectorPublic', 'text=Save'),
 
+  // A lookup the page refuses is an error, not an element that is not there.
+  ...['getOuterHtml', 'getBoundingBox', 'getComputedStyle'].map((call): Scenario => ({
+    replies: [refused('DOM.getDocument', 'gone')],
+    steps: [attach, { call, args: ['b'] }, later],
+  })),
   one([css(5), { on: 'DOM.getOuterHTML', value: { outerHTML: '<b>x</b>' } }], 'getOuterHtml', 'b'),
   one([css(5), { on: 'DOM.getOuterHTML', value: { outerHTML: '' } }], 'getOuterHtml', 'b'),
   one([css(5)], 'getOuterHtml', 'b'),
@@ -64,6 +81,7 @@ export const elements: Scenario[] = [
   one([css(0), laidOut(10, 20)], 'getBoundingBox', 'b'),
   one([css(5), refused('DOM.getBoxModel', 'Could not compute box model.')], 'getBoundingBox', 'b'),
   one([css(5)], 'getBoundingBox', 'b'),
+  one([css(5), { on: 'DOM.getBoxModel', value: [] }], 'getBoundingBox', 'b'),
   one([css(5), { on: 'CSS.getComputedStyleForNode', value: { computedStyle: [{ name: 'color', value: 'red' }, { name: 'width', value: 'auto' }, { name: 'color', value: 'blue' }] } }], 'getComputedStyle', 'b'),
   one([css(5), refused('CSS.getComputedStyleForNode')], 'getComputedStyle', 'b'),
   one([css(5)], 'getComputedStyle', 'b'),
@@ -78,9 +96,10 @@ export const elements: Scenario[] = [
   one([refused('Page.getLayoutMetrics')], 'getLayoutMetrics'),
   one([metrics({ cssLayoutViewport: { clientWidth: 740, clientHeight: 749 } }), refused('Runtime.evaluate')], 'getLayoutMetrics'),
 
-  one([evaluated({ result: { value: { total: 0, elements: [] } } })], 'queryAllElements', 'li', queryFields),
+  one([evaluated({ result: { value: queryResult } })], 'queryAllElements', 'li', queryFields),
   one([evaluated({ result: { type: 'object' }, exceptionDetails: { text: 'Uncaught', exception: { description: "SyntaxError: '..' is not a valid selector." } } })], 'queryAllElements', '..', queryFields),
   one([evaluated({ result: {} })], 'runtimeEvaluate', 'void 0'),
+  one([], 'runtimeEvaluate', '1'),
   one([evaluated({ result: { value: false } })], 'runtimeEvaluate', 'false', { awaitPromise: false }),
   one([evaluated({ result: { value: 0 } })], 'runtimeEvaluate', '0', { awaitPromise: false, returnByValue: false }),
   one([evaluated({ result: {}, exceptionDetails: { text: 'Uncaught' } })], 'runtimeEvaluate', 'throw 1'),
@@ -128,6 +147,9 @@ export const mouse: Scenario[] = [
   one([evaluated({ result: {}, exceptionDetails: { text: 'Uncaught' } }), ...clickable], 'hoverSelector', '..save', strict),
   one([evaluated({ result: { type: 'object', subtype: 'null', value: null } })], 'hoverSelector', '.save', strict),
   one([refused('Runtime.evaluate', 'gone')], 'hoverSelector', '.save', strict),
+  // The page's object is let go of here too, and a refusal of that changes nothing.
+  { replies: [node, refused('DOM.getDocument', 'gone'), numbered], steps: [attach, { call: 'clickAtCenterOfSelector', args: ['.save', strict] }, later] },
+  one([node, numbered, laidOut(10, 20), { on: 'Runtime.releaseObject', refuse: 'no', afterMs: 30 }], 'clickAtCenterOfSelector', '.save', strict),
 
   one([metrics({ cssLayoutViewport: { clientWidth: 741, clientHeight: 749 } }), evaluated({ result: { value: 1 } })], 'scrollBy', { deltaY: 600 }),
   one([metrics({ cssLayoutViewport: { clientWidth: 740, clientHeight: 749 } }), evaluated({ result: { value: 1 } })], 'scrollBy', { selector: '', deltaX: -40 }),
@@ -146,6 +168,7 @@ export const mouse: Scenario[] = [
   one([css(5), { on: 'DOM.resolveNode', value: { object: { objectId: 'o2' } } }, described()], 'selectOptionOnSelector', 'select', { value: 'x' }),
   one([css(5), { on: 'DOM.resolveNode', value: { object: { objectId: 'o2' } } }, refused('Runtime.callFunctionOn')], 'selectOptionOnSelector', 'select', { value: 'x' }),
   one([css(5), { on: 'DOM.resolveNode', value: { object: {} } }], 'selectOptionOnSelector', 'select', { value: 'x' }),
+  one([css(5), { on: 'DOM.resolveNode', value: { object: { objectId: '' } } }], 'selectOptionOnSelector', 'select', { value: 'x' }),
   one([css(5), refused('DOM.resolveNode')], 'selectOptionOnSelector', 'select', { value: 'x' }),
   one([css(0)], 'selectOptionOnSelector', 'select', { value: 'x' }),
   one([several, described({ total: 2, candidates: [candidate('#one')] })], 'selectOptionOnSelector', 'select', { value: 'x' }, strict),
@@ -163,6 +186,7 @@ export const mouse: Scenario[] = [
 
   one(clickable, 'dropFilesOnSelector', '.drop', ['C:\\Users\\dev\\a file.png', '/tmp/é.txt']),
   one([css(0)], 'dropFilesOnSelector', '.drop', ['a']),
+  one([several, described({ total: 2, candidates: [candidate('#one')] })], 'dropFilesOnSelector', '.drop', ['a'], strict),
   one([...clickable, { on: 'Input.dispatchDragEvent', times: 1 }, refused('Input.dispatchDragEvent', 'gone')], 'dropFilesOnSelector', '.drop', ['a']),
 
   // An observe tool never touches the page, however it gets here.
@@ -198,6 +222,9 @@ export const keyboard: Scenario[] = [
   one([refused('Input.dispatchKeyEvent', 'gone')], 'typeText', 'ab'),
   observed([], 'typeText', 'ab'),
   observed([], 'dispatchKeypress', 'Enter'),
+  // With no key to send there is nothing to refuse.
+  observed([], 'typeText', ''),
+  observed([], 'dispatchKeypress', 'Hyper+a'),
   // Refused as an observe tool's first, whoever has the keyboard.
   { steps: [attach, { hostHasKeyboard: true }, { call: 'typeText', args: ['a'], tier: 'observe' }, { call: 'typeText', args: ['a'], tier: 'interact' }] },
 ];

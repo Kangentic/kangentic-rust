@@ -157,7 +157,7 @@ const ZOOM_AGREEMENT_TOLERANCE: f64 = 0.01;
 /// The most pixels a capture of this pane can hold, as recorded.
 #[must_use]
 pub fn surface_pixel_bound(surface: &GuestCaptureSurface) -> Size {
-    // Down, not to the nearest: a bound one pixel past the real pane tiles a strip along that edge.
+    // Down, not to the nearest, because a bound one pixel past the real pane tiles a strip along that edge.
     Size {
         width: js::max(1.0, (surface.widget.width * surface.display_scale).floor()),
         height: js::max(1.0, (surface.widget.height * surface.display_scale).floor()),

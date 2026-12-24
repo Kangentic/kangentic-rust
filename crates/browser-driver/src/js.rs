@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use serde::Serializer;
 use serde_json::Value;
 
-/// Whole numbers past this no longer have a `i64` that is exact in both languages.
+/// 2^53. Past it a JavaScript number no longer tells every whole number from the next.
 const LARGEST_EXACT_WHOLE: f64 = 9_007_199_254_740_992.0;
 
 /// A number as `JSON.stringify` writes it: `1.0` is `1`, and `NaN` and the infinities are `null`.

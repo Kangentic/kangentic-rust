@@ -31,6 +31,10 @@ tokio::task_local! {
 
 /// Runs a tool's body under its tier. Work the driver starts for that body keeps the tier, on whatever
 /// task it runs.
+///
+/// A body that moves work to a task of its own has to use [`crate::start`]. The original's tier follows
+/// any work the body begins, but a plain `tokio::spawn` loses this one, and an observe tool could then act
+/// on the page.
 pub async fn run_with_drive_tier<Body: Future>(tier: DriveTier, body: Body) -> Body::Output {
     ACTIVE_DRIVE_TIER.scope(tier, body).await
 }

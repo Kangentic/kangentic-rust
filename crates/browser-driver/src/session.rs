@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use indexmap::IndexMap;
 use jiff::Timestamp;
@@ -168,7 +168,6 @@ pub(crate) struct Session {
     page: Arc<dyn Page>,
     machine: Arc<dyn Machine>,
     runtime: Handle,
-    itself: Weak<Session>,
     /// Turns true once the page said it hands its dialogs to us, or refused to.
     pub(crate) interception_ready: watch::Receiver<bool>,
     state: Mutex<SessionState>,
@@ -367,11 +366,10 @@ impl Session {
         runtime: Handle,
         interception_ready: watch::Receiver<bool>,
     ) -> Arc<Self> {
-        Arc::new_cyclic(|itself| Self {
+        Arc::new(Self {
             page,
             machine,
             runtime,
-            itself: itself.clone(),
             interception_ready,
             state: Mutex::new(SessionState::default()),
         })
@@ -386,7 +384,7 @@ impl Session {
     }
 
     /// One event, handled whole before the next.
-    pub(crate) fn handle(&self, session: &str, method: &str, params: &Value) {
+    pub(crate) fn handle(self: &Arc<Self>, session: &str, method: &str, params: &Value) {
         let mut state = self.lock();
         match method {
             "Console.messageAdded" => state.log_line(self.machine.now(), params),
@@ -442,7 +440,7 @@ impl Session {
         let answered = self.page.send("", "Page.handleJavaScriptDialog", Some(answer));
         self.runtime.spawn(async move {
             if answered.await.is_err() {
-                // Nothing left to try: the dialog stays up.
+                // Nothing is left to try, and the dialog stays up.
                 tracing::warn!("[browser-cdp] could not answer a JavaScript dialog; the pane may be blocked");
             }
         });
@@ -450,7 +448,7 @@ impl Session {
 
     /// Sends every paused request on, now or after its rule's delay. One never sent on hangs the page's
     /// load with nothing on screen to say why.
-    fn request_paused(&self, state: &mut SessionState, session: &str, params: &Value) {
+    fn request_paused(self: &Arc<Self>, state: &mut SessionState, session: &str, params: &Value) {
         let Some(request_id) = id(params, "requestId") else {
             return;
         };
@@ -476,12 +474,10 @@ impl Session {
             let entered = self.runtime.enter();
             let waited = sleep(delay);
             drop(entered);
-            let (itself, key, cancelled) = (self.itself.clone(), key.clone(), Arc::clone(&cancelled));
+            // The timer keeps the session, as the original's does. One left running goes off after a detach too.
+            let (this, key, cancelled) = (Arc::clone(self), key.clone(), Arc::clone(&cancelled));
             self.runtime.spawn(async move {
                 waited.await;
-                let Some(this) = itself.upgrade() else {
-                    return;
-                };
                 let mut state = this.lock();
                 if !cancelled.load(Ordering::Relaxed) {
                     state.pending_holds.shift_remove(&key);
@@ -527,16 +523,14 @@ impl Session {
 
     /// Sets a new frame up a moment later, never inside the event that announces it. In the original,
     /// commands sent to a frame from inside that event left it paused, and the page's load with it.
-    fn configure_frame_soon(&self, frame: String) {
+    fn configure_frame_soon(self: &Arc<Self>, frame: String) {
         let entered = self.runtime.enter();
         let waited = sleep(js::timeout(0.0));
         drop(entered);
-        let itself = self.itself.clone();
+        let this = Arc::clone(self);
         self.runtime.spawn(async move {
             waited.await;
-            if let Some(this) = itself.upgrade() {
-                this.configure_frame(&frame);
-            }
+            this.configure_frame(&frame);
         });
     }
 }

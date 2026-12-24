@@ -115,7 +115,7 @@ pub struct Screenshot {
     #[serde(flatten)]
     pub image: ScreenshotImage,
     /// As the original has it, this is what was asked for last. When a retry got no image, that is `jpeg`
-    /// over the bytes of the PNG before it.
+    /// over the bytes of the PNG before it, and a file gets the name of a `.jpg`.
     pub format: ImageFormat,
     pub byte_length: usize,
     pub width: u32,
@@ -407,6 +407,9 @@ impl PageDriver {
 
     /// What a viewport screenshot of this page returns right now, or `None` when the page cannot answer. It
     /// can hold the page drawing and wait for its zoom. With a state in hand, ask [`viewport_capture_of`].
+    ///
+    /// As the original has it, nothing limits the reads. A page that goes silent during the wait is held
+    /// drawing until its connection ends.
     pub fn describe_viewport_capture(
         &self,
         surface: Option<GuestCaptureSurface>,

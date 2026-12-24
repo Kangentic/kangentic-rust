@@ -1,4 +1,5 @@
 // What a screenshot decides without a frame: its texts, its files, and what it reads from the page.
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { CaptureHoldDiagnostics } from '../../../src/main/browser/cdp/cdp';
 import { decodeImageDimensions, isCpuLimitedTimeout, ScreenshotNotComposited } from '../../../src/main/browser/cdp/cdp';
@@ -72,7 +73,7 @@ const timeouts: CaptureHoldDiagnostics[] = [];
 for (const window of windows) {
   for (const pageAnswered of ['yes', 'no', 'unknown'] as const) {
     for (const pageLoading of ['yes', 'no'] as const) {
-      for (const documentCommits of ['none', 'over_cap'] as const) {
+      for (const documentCommits of ['none', 'restarted', 'over_cap'] as const) {
         for (const cpuSpeedLimit of ['50-74', '<50'] as const) {
           timeouts.push({ ...window, hostHold: 'settled', guestHold: 'none', cpuSpeedLimit, documentCommits, pageLoading, pageAnswered });
         }
@@ -189,6 +190,8 @@ export const pageStates: Scenario[] = [
   { replies: [reading(FULL_READING, { afterMs: 5200 })], steps: [attach, { call: 'settledPageState', args: [null, false] }, { advance: 5300 }] },
   { replies: [reading(FULL_READING, { afterMs: 20 })], steps: [attach, { call: 'describeViewportCapture', args: [pane(740, 749) as never] }, { advance: 50 }] },
   { replies: [reading(null)], steps: [attach, { call: 'describeViewportCapture', args: [null] }] },
+  // It has no limit of its own, so a slow page is waited for.
+  { replies: [reading(FULL_READING, { afterMs: 5200 })], steps: [attach, { call: 'describeViewportCapture', args: [pane(740, 749) as never] }, { advance: 5300 }] },
 ];
 
 function savedShot(root: string, format: 'png' | 'jpeg'): string | null {
@@ -207,6 +210,12 @@ const saving = {
   files: (root: string) => crowded(root.replaceAll('\\', '/')),
   platform: 'win32',
 };
+
+/** Its path as written, separators and all. */
+function savedPath(root: string): string | null {
+  configureScreenshotProjectRoot(() => root);
+  return persistShot(Buffer.from('image'), 'png')?.filePath ?? null;
+}
 
 const odd = ' b#?%[]^|~{}"<>`é😀;@&=+$,!()*\'x.png';
 
@@ -253,6 +262,14 @@ export const captureRecordings = {
   },
   'save-shot': { ...saving, now: '2026-01-02T00:00:00.000Z' },
   'save-shot-a-day-later': { ...saving, now: '2026-01-02T00:00:00.001Z' },
+  // A root given on the command line is taken as it was typed.
+  'save-shot-odd-root': {
+    call: savedPath,
+    inputs: [['C:\\Users\\dev\\x\\..\\my app'], ['C:/Users/dev/./app/'], ['C:\\..\\dev'], ['//server/share/p'], ['//server/share/../p']],
+    files: (root: string) => crowded(path.win32.normalize(`${root}/x/..`).replaceAll('\\', '/')),
+    platform: 'win32',
+    now: '2026-01-02T00:00:00.000Z',
+  },
   // What the original calls on the path it saved to. Node writes one form per system.
   'file-url': {
     call: (path: string, windows: boolean): string => pathToFileURL(path, { windows }).toString(),

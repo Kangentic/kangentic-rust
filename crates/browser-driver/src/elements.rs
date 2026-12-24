@@ -246,7 +246,7 @@ impl PageDriver {
     pub(crate) async fn box_of(&self, node: NodeId) -> Option<BoxModel> {
         let params = json!({ "nodeId": node });
         let mut reply = self.send("DOM.getBoxModel", Some(params)).await.ok()?;
-        serde_json::from_value(reply["model"].take()).ok()
+        serde_json::from_value(reply.get_mut("model")?.take()).ok()
     }
 
     /// The first match's computed style, or `None` when nothing matches or the page will not say.

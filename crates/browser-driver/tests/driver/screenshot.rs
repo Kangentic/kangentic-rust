@@ -4,6 +4,7 @@
 //! The notes and the plain texts are in the recordings `capture-note` and `capture-refusal`.
 
 use std::fs::{self, File};
+use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
@@ -15,9 +16,9 @@ use kangentic_browser_driver::capture_bounds::{CssRect, GuestCaptureSurface, Siz
 use kangentic_browser_driver::page_read::PAGE_READ_TIMEOUT;
 use kangentic_browser_driver::{
     CaptureEmulation as Emulation, CaptureExceedsSurfaceError, CaptureOvershoot as Overshoot,
-    CaptureReplan as Replan, DEFAULT_INLINE_BYTE_CEILING, DeviceMetrics, DiskShotFiles, DriverError,
-    ElementScreenshot, FileReason, ImageFormat, PageDriver, RefusedTarget, Screenshot, ScreenshotImage,
-    ScreenshotOptions, ShotFolder, WindowState, prune_shots,
+    CaptureReplan as Replan, DEFAULT_INLINE_BYTE_CEILING, DevTools, DeviceMetrics, DiskShotFiles,
+    DriverError, ElementScreenshot, FileReason, ImageFormat, PageDriver, RefusedTarget, Screenshot,
+    ScreenshotImage, ScreenshotOptions, ShotFile, ShotFiles, ShotFolder, WindowState, prune_shots,
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -46,6 +47,8 @@ struct Stage {
     has_layout: bool,
     /// Left, top, width and height of the element a selector finds.
     element: Option<[f64; 4]>,
+    /// The corners the page gives for it, when they are not those of `element`. `null` refuses.
+    corners: Option<Value>,
     /// The parameters of every capture.
     requests: Vec<Value>,
     capture_takes: u64,
@@ -147,7 +150,14 @@ fn reply(stage: &mut Stage, method: &str, params: &Value) -> ReplyRule {
         "DOM.getBoxModel" => {
             let [x, y, width, height] = stage.element.unwrap();
             let (right, bottom) = (x + width, y + height);
-            let quad = [x, y, right, y, right, bottom, x, bottom];
+            let upright = json!([x, y, right, y, right, bottom, x, bottom]);
+            let quad = stage.corners.clone().unwrap_or(upright);
+            if quad.is_null() {
+                return ReplyRule {
+                    refuse: Some("Could not compute box model.".into()),
+                    ..ReplyRule::default()
+                };
+            }
             answer(json!({ "model": {
                 "content": quad, "padding": quad, "border": quad, "margin": quad,
                 "width": width, "height": height,
@@ -191,6 +201,7 @@ impl Studio {
             silent: None,
             has_layout: true,
             element: None,
+            corners: None,
             requests: Vec::new(),
             capture_takes: 0,
             picture: Box::new(picture),
@@ -351,6 +362,63 @@ async fn lowers_the_quality_until_the_image_fits() {
     }
 }
 
+/// The quality the caller named is where the retries start from.
+#[tokio::test(start_paused = true)]
+async fn starts_from_the_quality_it_was_given() {
+    type Asked = (&'static str, Option<i64>);
+    let cases: [(ImageFormat, Option<i64>, &[Asked]); 3] = [
+        (
+            ImageFormat::Jpeg,
+            None,
+            &[
+                ("jpeg", None),
+                ("jpeg", Some(55)),
+                ("jpeg", Some(40)),
+                ("jpeg", Some(35)),
+            ],
+        ),
+        (
+            ImageFormat::Jpeg,
+            Some(90),
+            &[
+                ("jpeg", Some(90)),
+                ("jpeg", Some(75)),
+                ("jpeg", Some(60)),
+                ("jpeg", Some(45)),
+                ("jpeg", Some(35)),
+            ],
+        ),
+        // Already under the lowest, so the next thing to go is pixels.
+        (
+            ImageFormat::Png,
+            Some(30),
+            &[("png", Some(30)), ("jpeg", Some(30))],
+        ),
+    ];
+    for (format, quality, expected) in cases {
+        let studio = Studio::of_lengths(&[500_000]);
+        let options = ScreenshotOptions {
+            format,
+            quality,
+            ..budget(200_000, unbounded())
+        };
+        studio.viewport(options).await.unwrap().unwrap();
+        let stage = studio.stage();
+        // The rest keep the quality and ask for fewer pixels.
+        assert_eq!(stage.requests.len(), expected.len() + 3);
+        let last = *expected.last().unwrap();
+        for (index, request) in stage.requests.iter().enumerate() {
+            let asked = (
+                request["format"].as_str().unwrap(),
+                request.get("quality").and_then(Value::as_i64),
+            );
+            assert_eq!(asked, expected.get(index).copied().unwrap_or(last));
+            assert_eq!(request.get("clip").is_some(), index >= expected.len());
+        }
+        assert_near(stage.clip(expected.len())["scale"].as_f64().unwrap(), 0.8);
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn gives_up_pixels_last_and_then_writes_a_file() {
     let project = tempfile::tempdir().unwrap();
@@ -422,6 +490,104 @@ async fn writes_a_file_past_the_inline_ceiling() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn weighs_the_budget_against_the_ceiling() {
+    // A budget of nothing is no budget.
+    let studio = Studio::of_lengths(&[500_000]);
+    let shot = studio.viewport(budget(0, unbounded())).await.unwrap().unwrap();
+    assert!(is_inline(&shot));
+    assert_eq!(shot.retries, 0);
+
+    // The lower of the two starts the retries. Past both, the ceiling is what the agent hears of.
+    for (max_bytes, inline_ceiling) in [(1_000_000, 100_000), (100_000, 150_000)] {
+        let project = tempfile::tempdir().unwrap();
+        let studio = Studio::of_lengths(&[200_000]);
+        let folder = ShotFolder::new(project.path(), Arc::new(DiskShotFiles));
+        studio.page.change(|state| state.shot_folder = Some(folder));
+        let options = ScreenshotOptions {
+            inline_ceiling,
+            ..budget(max_bytes, unbounded())
+        };
+        let shot = studio.viewport(options).await.unwrap().unwrap();
+        assert_eq!(shot.retries, 7);
+        assert!(matches!(
+            shot.image,
+            ScreenshotImage::File {
+                reason: FileReason::OverInlineCeiling,
+                ..
+            }
+        ));
+    }
+}
+
+/// The agent reads this, so the names and their order are the original's.
+#[tokio::test(start_paused = true)]
+async fn describes_an_image_in_a_file() {
+    let project = tempfile::tempdir().unwrap();
+    let studio = Studio::of_lengths(&[200_000]);
+    studio.stage().element = Some([10.0, 20.0, 80.0, 40.0]);
+    let folder = ShotFolder::new(project.path(), Arc::new(DiskShotFiles));
+    studio.page.change(|state| state.shot_folder = Some(folder));
+    let options = ScreenshotOptions {
+        inline_ceiling: 100_000,
+        ..unbounded()
+    };
+    let mut described = json!(studio.element(options).await.unwrap().unwrap());
+    let path = described["filePath"].take();
+    assert!(Path::new(path.as_str().unwrap()).is_file());
+    let address = described["fileUri"].take();
+    assert!(address.as_str().unwrap().starts_with("file:///"));
+    let expected = concat!(
+        r#"{"mode":"file","filePath":null,"fileUri":null,"reason":"over-inline-ceiling","format":"jpeg","#,
+        r#""byteLength":200000,"width":1280,"height":720,"viewportWidth":1280,"viewportHeight":720,"#,
+        r#""deviceScaleFactor":1,"pixelsPerCssPixel":0.5,"metricsAvailable":true,"scale":0.5,"fullPage":false,"#,
+        r#""elementClip":{"selector":".panel","box":{"x":10,"y":20,"width":80,"height":40}},"retries":7,"note":null}"#
+    );
+    assert_eq!(described.to_string(), expected);
+}
+
+/// A disk that is full or read-only.
+struct BrokenDisk {
+    has_folder: bool,
+}
+
+impl ShotFiles for BrokenDisk {
+    fn create_folder(&self, _: &Path) -> io::Result<()> {
+        self.has_folder
+            .then_some(())
+            .ok_or_else(|| io::ErrorKind::PermissionDenied.into())
+    }
+    fn files(&self, _: &Path) -> io::Result<Vec<ShotFile>> {
+        Ok(Vec::new())
+    }
+    fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {
+        assert!(self.has_folder, "nothing is written without a folder");
+        Err(io::ErrorKind::StorageFull.into())
+    }
+    fn remove(&self, _: &Path) -> io::Result<()> {
+        Ok(())
+    }
+    fn remove_folder(&self, _: &Path) -> io::Result<()> {
+        Ok(())
+    }
+    fn random(&self) -> [u8; 3] {
+        [0; 3]
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn hands_over_an_image_it_cannot_write() {
+    for has_folder in [false, true] {
+        let studio = Studio::of_lengths(&[500_000]);
+        let folder = ShotFolder::new(Path::new("project"), Arc::new(BrokenDisk { has_folder }));
+        studio.page.change(|state| state.shot_folder = Some(folder));
+        let shot = studio.viewport(budget(200_000, unbounded())).await;
+        let shot = shot.unwrap().unwrap();
+        assert!(is_inline(&shot));
+        assert_eq!(shot.byte_length, 500_000);
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn keeps_the_last_image_when_a_retry_gets_none() {
     let studio = Studio::new(|_| None);
     assert_eq!(
@@ -438,8 +604,14 @@ async fn keeps_the_last_image_when_a_retry_gets_none() {
         .await
         .unwrap()
         .unwrap();
-    assert!(!is_inline(&shot));
-    assert_eq!(shot.byte_length, 500_000);
+    assert_eq!((shot.byte_length, shot.retries), (500_000, 1));
+    // A bug of the original, kept: the PNG is called a JPEG, in the answer and on disk.
+    assert_eq!(shot.format, ImageFormat::Jpeg);
+    let ScreenshotImage::File { file_path, .. } = shot.image else {
+        panic!("the image was handed over");
+    };
+    assert_eq!(Path::new(&file_path).extension().unwrap(), "jpg");
+    assert!(fs::read(&file_path).unwrap().starts_with(b"\x89PNG"));
 }
 
 #[tokio::test(start_paused = true)]
@@ -454,6 +626,22 @@ async fn asks_for_the_plain_viewport_when_the_page_cannot_describe_itself() {
     let stage = studio.stage();
     assert_eq!(stage.requests.len(), 8);
     assert!(stage.requests.iter().all(|request| request.get("clip").is_none()));
+}
+
+/// The page's own density still tells the agent how to turn a place in the image into one on the page.
+#[tokio::test(start_paused = true)]
+async fn takes_the_density_from_the_layout_when_there_is_no_plan() {
+    let studio = Studio::of_lengths(&[100]);
+    {
+        let mut stage = studio.stage();
+        stage.reading = None;
+        stage.on_reading = Some(Box::new(|stage| {
+            stage.reading = Some(page_of(1280.0, 720.0, 2.0, (1280.0, 2000.0)));
+        }));
+    }
+    let shot = studio.viewport(unbounded()).await.unwrap().unwrap();
+    assert_eq!(studio.stage().readings, 1);
+    assert_near(shot.pixels_per_css_pixel, 2.0);
 }
 
 #[tokio::test(start_paused = true)]
@@ -492,6 +680,32 @@ async fn names_the_element_it_took() {
         height: 40.0,
     };
     assert_eq!(clip.bounds, bounds);
+
+    // A turned element is cut out by the box around its corners.
+    studio.stage().corners = Some(json!([50, 0, 100, 50, 50, 100, 0, 50]));
+    let shot = studio.element(unbounded()).await.unwrap().unwrap();
+    let around = CssRect {
+        x: 0.0,
+        y: 0.0,
+        width: 100.0,
+        height: 100.0,
+    };
+    assert_eq!(shot.element_clip.unwrap().bounds, around);
+
+    // One the page gives no box for counts as not there.
+    let taken = studio.stage().requests.len();
+    for corners in [json!([0, 0, 10, 0, 10, 10]), Value::Null] {
+        studio.stage().corners = Some(corners);
+        let found = studio.driver.screenshot_element(".panel", unbounded()).await;
+        assert_eq!(found.unwrap(), ElementScreenshot::SelectorNotFound);
+    }
+    assert_eq!(studio.stage().requests.len(), taken);
+
+    // It is there, and the page sends no image.
+    let studio = Studio::new(|_| None);
+    studio.stage().element = Some([10.0, 20.0, 80.0, 40.0]);
+    let found = studio.driver.screenshot_element(".panel", unbounded()).await;
+    assert_eq!(found.unwrap(), ElementScreenshot::NoImage);
 }
 
 /// An image Chromium filled by repeating the pane reads as a broken page.
@@ -600,6 +814,13 @@ async fn tells_a_sized_request_from_the_connection_when_the_page_says_nothing() 
     assert!(studio.driver.clear_device_metrics().await);
     let found = refusal(shot.await).diagnostics;
     assert_eq!((found.clipped, found.emulation), (false, Emulation::On));
+
+    // With no session there is nobody to say that no override is on.
+    let studio = tiled();
+    studio.driver.detach();
+    let _answers = studio.page.listen(Box::new(|_| ())).unwrap();
+    let found = refusal(studio.viewport(in_pane()).await).diagnostics;
+    assert_eq!((found.clipped, found.emulation), (false, Emulation::Unknown));
 }
 
 /// A page busy in its own code answers no read, so the call has to end by itself.
@@ -905,6 +1126,19 @@ async fn refuses_on_the_first_image_when_there_is_no_second() {
     assert_eq!(
         refusal(studio.viewport(in_pane()).await).diagnostics.replan,
         Replan::None
+    );
+    assert_eq!(studio.stage().requests.len(), 1);
+
+    // It stopped answering, which is what the agent has to hear.
+    let studio = Studio::trailing(|stage| {
+        stage.silent = Some("reading");
+        sized(stage)
+    })
+    .await;
+    let result = studio.viewport(in_pane()).await;
+    assert!(
+        matches!(result, Err(DriverError::PageNotAnswering(_))),
+        "{result:?}"
     );
     assert_eq!(studio.stage().requests.len(), 1);
 

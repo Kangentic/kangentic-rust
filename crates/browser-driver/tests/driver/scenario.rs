@@ -9,6 +9,7 @@ use jiff::Timestamp;
 use kangentic_browser_driver::capture_bounds::Point;
 use kangentic_browser_driver::page_read::ReadDeadline;
 use kangentic_browser_driver::selector::SelectorMatch;
+use kangentic_browser_driver::types::QueryAllResult;
 use kangentic_browser_driver::{
     ClickButton, CommandError, DriveTier, DriverError, EvaluationError, KeyPress, PageDriver, SelectOutcome,
     run_with_drive_tier,
@@ -187,7 +188,14 @@ impl Player {
             "getComputedStyle" => self.note_result(driver.computed_style(selector)),
             "getAccessibilityTree" => self.note(driver.accessibility_tree()),
             "getLayoutMetrics" => self.note(driver.layout_metrics()),
-            "queryAllElements" => self.note(enveloped(driver.query_all(selector, &argument(arguments, 1)))),
+            "queryAllElements" => {
+                let found = driver.query_all(selector, &argument(arguments, 1));
+                // Read and written again, so the types name every field as the page does.
+                self.note(enveloped(async {
+                    let found: QueryAllResult = serde_json::from_value(found.await?).unwrap();
+                    Ok(json!(found))
+                }));
+            }
             "runtimeEvaluate" => {
                 let options = arguments
                     .get(1)

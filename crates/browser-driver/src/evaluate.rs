@@ -65,9 +65,14 @@ impl PageDriver {
                     .unwrap_or("evaluation error");
                 return Err(EvaluationError(reason.to_owned()));
             }
-            Ok(reply
-                .pointer_mut("/result/value")
-                .map_or(Value::Null, Value::take))
+            // Chromium always sends a result. Without one the original's own code threw, and this is what the
+            // agent read.
+            let Some(result) = reply.get_mut("result") else {
+                return Err(EvaluationError(
+                    "Cannot read properties of undefined (reading 'value')".to_owned(),
+                ));
+            };
+            Ok(result.get_mut("value").map_or(Value::Null, Value::take))
         })
     }
 

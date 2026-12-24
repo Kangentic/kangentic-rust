@@ -197,7 +197,7 @@ impl Attempts {
         let reply = self
             .driver
             .send("Page.captureScreenshot", Some(self.params.clone()));
-        // Not a counted reference: what waits belongs to the capture, and must not keep it.
+        // Not a counted reference, because what waits belongs to the capture and must not keep it.
         let this = Arc::downgrade(self);
         let wait = async move {
             let outcome = reply.await;

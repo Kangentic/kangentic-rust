@@ -1,4 +1,4 @@
-//! The page a driver works on, as traits. The real one for Windows is in the Browser pane's crate.
+//! The page a driver works on, as traits. The Browser pane's crate will hold the real one for Windows.
 //!
 //! [`DevTools`] is the protocol: send a command, hear an event. [`Surface`], [`Host`] and [`Page`] are
 //! the few things the original asked Electron for beside it. [`Machine`] is what it asked the rest of the
@@ -15,6 +15,8 @@
 //!   protocol is not connected is refused,
 //! - a command goes out when `send` is called, whether or not anybody polls or keeps its [`Reply`],
 //! - `send` may be called from inside a listener,
+//! - neither [`DevTools::listen`] nor the drop of its [`Subscription`] calls the listener from inside the
+//!   call. The driver holds a lock there that the listener takes,
 //! - a [`Reply`] still pending when its connection ends, from either side or with the page, resolves with
 //!   an error, as Electron's debugger does it. A [`FrameReply`] ends when its surface is destroyed. Work
 //!   that waits for one holds the page, so an answer that never comes would keep it for good,
@@ -234,6 +236,6 @@ pub trait Machine: Send + Sync {
     fn host_gap_mark(&self) -> HostGapMark;
 
     /// Where a screenshot too big to hand over goes: what `configureScreenshotProjectRoot` was given.
-    /// `None` while there is no project root, and the image is then handed over after all.
+    /// `None` while there is no project root or an empty one, and the image is then handed over after all.
     fn shot_folder(&self) -> Option<ShotFolder>;
 }

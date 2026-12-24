@@ -33,9 +33,6 @@ impl<Output> Started<Output> {
             state: State::Ended(Some(output)),
         }
     }
-
-    /// Leaves the work running with nobody waiting for its answer.
-    pub fn detach(self) {}
 }
 
 // The state is only ever moved out of, never pinned.
@@ -111,7 +108,7 @@ mod tests {
             counted.fetch_add(1, Ordering::SeqCst);
         });
         assert_eq!(steps.load(Ordering::SeqCst), 1);
-        work.detach();
+        drop(work);
         sleep(Duration::from_millis(6)).await;
         assert_eq!(steps.load(Ordering::SeqCst), 2);
     }

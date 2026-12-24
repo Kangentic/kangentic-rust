@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
@@ -73,7 +73,12 @@ impl ShotFiles for DiskShotFiles {
                 modified: Timestamp::try_from(entry.metadata().ok()?.modified().ok()?).ok()?,
             })
         });
-        Ok(readable.collect())
+        let mut files: Vec<_> = readable.collect();
+        // Node hands them over by name there. On Windows both take the order of the file system.
+        if cfg!(unix) {
+            files.sort_by(|left, right| left.name.cmp(&right.name));
+        }
+        Ok(files)
     }
 
     fn write(&self, file: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -112,12 +117,7 @@ pub struct ShotFolder {
 impl ShotFolder {
     pub fn new(project_root: &Path, files: Arc<dyn ShotFiles>) -> Self {
         Self {
-            // Taken apart and put together again, so every separator is this system's own.
-            folder: project_root
-                .components()
-                .collect::<PathBuf>()
-                .join(".kangentic")
-                .join("devtools-shots"),
+            folder: normalized(project_root).join(".kangentic").join("devtools-shots"),
             files,
         }
     }
@@ -149,6 +149,30 @@ impl ShotFolder {
         // Nothing to clear is the usual case, and a leftover is pruned after a day.
         let _ = self.files.remove_folder(&self.folder);
     }
+}
+
+/// `root` as Node's `path.join` writes it, with this system's own separators and every `..` followed.
+fn normalized(root: &Path) -> PathBuf {
+    let mut folder = PathBuf::new();
+    for part in root.components() {
+        match part {
+            // `//server/share` is read as a network folder, and keeps the slashes it was written with.
+            Component::Prefix(prefix) => {
+                folder.push(prefix.as_os_str().to_string_lossy().replace('/', "\\"));
+            }
+            Component::CurDir => {}
+            Component::ParentDir => match folder.components().next_back() {
+                Some(Component::Normal(_)) => {
+                    folder.pop();
+                }
+                // Nothing is above the root.
+                Some(Component::RootDir) => {}
+                _ => folder.push(".."),
+            },
+            Component::RootDir | Component::Normal(_) => folder.push(part),
+        }
+    }
+    folder
 }
 
 /// Keeps the newest 100 files in `folder`, none older than a day. `is_own_file` limits both to the files one
@@ -280,6 +304,20 @@ mod tests {
                 assert_eq!(saved.file_uri, file_url(&saved.file_path));
                 case.assert_files(&files.0.lock().unwrap());
             }
+        }
+    }
+
+    /// Only Windows reads these roots the way they were recorded.
+    #[cfg(windows)]
+    #[test]
+    fn follows_a_root_as_it_was_typed() {
+        for case in cases("save-shot-odd-root") {
+            let files = Arc::new(MemoryFiles(Mutex::new(case.files().clone())));
+            let folder = ShotFolder::new(Path::new(&case.argument::<String>(0)), Arc::clone(&files) as _);
+            let now = "2026-01-02T00:00:00.000Z".parse().unwrap();
+            let saved = folder.save(now, b"image", ImageFormat::Png).unwrap();
+            case.assert_returns(&saved.file_path);
+            case.assert_files(&files.0.lock().unwrap());
         }
     }
 

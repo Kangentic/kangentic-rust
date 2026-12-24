@@ -232,6 +232,8 @@ async fn holds_a_page_with_its_own_window_only_while_that_is_minimized() {
         assert!(state.frames.len() > 3);
         assert!(state.frames.iter().all(|frame| frame.options == AS_HIDDEN));
     });
+    drop(hold);
+    pane.assert_let_go().await;
 }
 
 #[tokio::test(start_paused = true)]
@@ -323,6 +325,31 @@ async fn stops_starting_over_past_the_cap() {
         assert_eq!(pane.captures_sent(), sent);
         pane.assert_let_go().await;
     }
+}
+
+/// The question goes out after the capture, so it never holds one up, and once more halfway.
+#[tokio::test(start_paused = true)]
+async fn asks_the_page_beside_a_capture() {
+    let pane = Pane::capturing(VISIBLE, |_| never());
+    timeout_of(pane.shoot()).await;
+    let commands = pane.page.commands();
+    let is_capture = |command: &Value| command["method"] == "Page.captureScreenshot";
+    let capture = commands.iter().position(is_capture).unwrap();
+    let question = |at: u64| {
+        json!({
+            "at": at, "session": "", "method": "Runtime.evaluate",
+            "params": { "expression": "1", "returnByValue": true },
+        })
+    };
+    let expected = [
+        json!({
+            "at": 0, "session": "", "method": "Page.captureScreenshot",
+            "params": { "format": "png", "captureBeyondViewport": false },
+        }),
+        question(0),
+        question(2500),
+    ];
+    assert_eq!(commands[capture..], expected);
 }
 
 /// The agent is told what to do next from these.

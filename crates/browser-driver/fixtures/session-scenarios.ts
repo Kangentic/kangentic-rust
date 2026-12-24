@@ -82,6 +82,13 @@ export const attaching: Scenario[] = [
       paused('r2', 'http://a/api'), { advance: 100 },
     ],
   },
+  // An end that comes from the browser reaches the old session and the new one, and stops what both hold.
+  {
+    steps: [
+      attach, hold(['api', 50]), { drop: true }, attach, hold(['api', 50]), paused('r1', 'http://a/api'), { drop: true }, attach, { advance: 60 },
+      { read: ['attached'] },
+    ],
+  },
 ];
 
 export const pageEvents: Scenario[] = [
@@ -161,6 +168,8 @@ export const throttling: Scenario[] = [
   { steps: [attach, hold(['api', 5000]), paused('r1', 'http://a/api'), paused('r2', 'http://a/api'), { advance: 10 }, hold(), throttle, { advance: 5000 }] },
   // A request paused again under the same id keeps both timers, as the original does.
   { steps: [attach, hold(['api', 50]), paused('r1', 'http://a/api'), { advance: 20 }, paused('r1', 'http://a/api'), { advance: 30 }, throttle, { advance: 20 }, throttle] },
+  // Nothing stops that first timer, not even our own detach. It goes off on the next connection.
+  { steps: [attach, hold(['api', 50]), paused('r1', 'http://a/api'), { advance: 20 }, paused('r1', 'http://a/api'), detach, attach, { advance: 60 }, throttle] },
   { replies: [{ on: 'Fetch.continueRequest', refuse: 'gone' }], steps: [attach, hold(['api', 10]), paused('r1', 'http://a/api'), paused('r2', 'http://a/other'), { advance: 10 }, throttle] },
   { steps: [attach, hold(['api', 50]), paused('r1', 'http://a/api'), { drop: true }, { advance: 60 }] },
   { steps: [attach, hold(['api', 50]), paused('r1', 'http://a/api'), detach, { advance: 60 }] },
@@ -182,6 +191,11 @@ export const frames: Scenario[] = [
   { steps: [attach, setCpu(4), frame('f1'), frameGone('f1'), { advance: 1 }, throttle] },
   { steps: [attach, setCpu(4), frame('f1'), { destroy: true }, { advance: 1 }] },
   { steps: [attach, setCpu(4), frame('f1'), detach, { advance: 1 }] },
+  { steps: [attach, setCpu(4), frame('f1'), detach, attach, { advance: 1 }, throttle] },
+  // Holds set after a frame came reach it too.
+  { steps: [attach, setCpu(4), frame('f1'), { advance: 1 }, hold(['api', 100]), throttle] },
+  // A frame inside a frame is let go through that one.
+  { replies: [{ on: 'Fetch.disable', afterMs: 20 }], steps: [attach, hold(['api', 100]), frame('f1'), { advance: 1 }, hold(), frame('f2', 'f1'), { advance: 1 }, throttle, { advance: 30 }, throttle] },
   { steps: [attach, setCpu(4), frame('f1'), { drop: true }, throttle, attach, { advance: 1 }, throttle] },
   // A frame takes the frames inside it along.
   { steps: [attach, hold(['api', 50]), frame('f1'), frame('f2', 'f1'), frame('f3', 'f2'), frame('f4'), { advance: 1 }, paused('r1', 'http://a/api', 'f3'), paused('r1', 'http://a/api', 'f4'), paused('r1', 'http://a/api'), throttle, frameGone('f1'), throttle, frameGone('f1'), { advance: 60 }, throttle] },
@@ -211,6 +225,9 @@ export const passkeys: Scenario[] = [
   { replies: [slowInstall], steps: [attach, install, remove, { advance: 5 }, install, armed, { advance: 30 }, armed, remove] },
   { replies: [slowInstall], steps: [attach, install, remove, { destroy: true }, { advance: 25 }] },
   { replies: [slowInstall], steps: [attach, install, remove, { drop: true }, { advance: 25 }] },
+  { replies: [slowInstall], steps: [attach, install, remove, { drop: true }, attach, { advance: 25 }, armed] },
+  // Whoever waits for an install under way hears that it failed.
+  { replies: [{ ...slowInstall, refuse: 'no', times: 1 }], steps: [attach, install, { advance: 5 }, install, { advance: 25 }, armed, install, armed] },
   { steps: [attach, install, { destroy: true }, remove, armed] },
   { replies: [{ on: 'WebAuthn.disable', refuse: 'gone' }], steps: [attach, install, remove, armed] },
   { replies: [{ ...slowInstall, refuse: 'no', times: 1 }], steps: [attach, install, remove, install, { advance: 25 }, armed, remove] },
