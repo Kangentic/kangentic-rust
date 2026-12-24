@@ -31,6 +31,7 @@ export interface Agent extends OutputAgent {
   reportsStart?: boolean;
   graceful?: boolean;
   hooksRunNode?: boolean;
+  releases?: boolean;
   pauseLoses?: boolean;
   usage?: Partial<SessionUsage>;
   endKeys?: string;
@@ -85,6 +86,7 @@ function managerAgentOf(agent: Agent | undefined, log: Log): AgentParser | undef
     ...base,
     name: agent.name ?? 'claude',
     reportsAgentStart: agent.reportsStart === true,
+    ...(isSet('releases') ? { removeHooks: (folder: string, sessionId: string) => log('agent', 'removeHooks', folder, sessionId) } : {}),
     ...(isSet('hooksRunNode') ? { hooksRunNode: agent.hooksRunNode } : {}),
     ...(isSet('graceful') ? { consoleCloseIsGraceful: () => agent.graceful } : {}),
     ...(isSet('pauseLoses') ? { pauseLosesConversation: () => agent.pauseLoses } : {}),
@@ -375,6 +377,7 @@ export const recordings = {
   'manager-remote': told(STORIES.remote),
   'manager-slow-starts': told(STORIES.slowStarts),
   'manager-limits': told(STORIES.limits),
+  'manager-starts': told(STORIES.starts),
   'manager-windows': { ...told(STORIES.windows), platform: 'win32' as const },
   'manager-lists': told(Array.from({ length: 40 }, (_, seed) => listOf(seed + 1, 60))),
 };

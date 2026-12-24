@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use kangentic_activity_tracking::{ActivitySource, SessionParser};
 use kangentic_agent_launch::hooks::HookNodeState;
+use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdStrategy;
@@ -37,6 +38,7 @@ pub struct FakeAgent {
     reports_start: bool,
     graceful: bool,
     hooks_run_node: bool,
+    releases: bool,
     pause_loses: bool,
     usage: Option<SessionUsagePatch>,
     end_keys: String,
@@ -134,6 +136,13 @@ impl AgentParser for FakeAgent {
 
     fn hooks_run_node(&self) -> bool {
         self.hooks_run_node
+    }
+
+    fn remove_hooks(&self, directory: &str, session_id: &str) -> Result<(), Caught> {
+        if self.releases {
+            self.note(json!(["agent", "removeHooks", directory, session_id]));
+        }
+        Ok(())
     }
 
     fn pause_loses_conversation(&self) -> bool {

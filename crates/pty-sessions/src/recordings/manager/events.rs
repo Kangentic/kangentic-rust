@@ -110,7 +110,7 @@ pub fn values_of(event: &ManagerEvent) -> Value {
             session,
             refused,
         } => json!([session_id, session, {
-            "error": "AgentStartRefusedError", "message": refused.to_string(),
+            "error": refused.name(), "message": refused.to_string(),
         }]),
         ManagerEvent::SessionResumed(resumed) => json!([resumed]),
         ManagerEvent::PtyResize {

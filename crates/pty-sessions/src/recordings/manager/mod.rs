@@ -838,6 +838,11 @@ fn a_limit_counts_to_the_millisecond() {
 }
 
 #[test]
+fn a_start_is_refused_or_takes_over_as_in_the_original() {
+    assert_all_play("manager-starts", Platform::Linux);
+}
+
+#[test]
 fn sessions_on_windows_and_inside_wsl_go_as_in_the_original() {
     assert_all_play("manager-windows", Platform::Windows);
 }

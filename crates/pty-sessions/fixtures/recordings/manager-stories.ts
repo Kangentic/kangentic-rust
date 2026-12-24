@@ -391,6 +391,37 @@ const limits: Story[] = [
   ...[29_999, 30_000, 119_999, 120_000].map((after): Story => ({ agent: hooks, answers: { listProcesses: [WITH_AGENT], getRawScrollback: [{ value: 'loading' }] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(after), ['answers', 'getRawScrollback', [{ value: typedLine + NOT_FOUND }]], host(seen(ONE)), wait(1), look(), wait(10_000), look()] })),
 ];
 
+const STILL_LIVE: Step = ['settler', { outcome: 'still_live', ranForMs: 5_000, liveSessionIds: ['session-8'] }];
+const DESIGN = { designAgentFor: TASKS[0], taskId: 'design-1' };
+/** Starts that are refused, that fail or that take a grid over, and agents on a host that go quiet. */
+const starts: Story[] = [
+  // What an agent's command left in the folder is taken away.
+  { agent: { ...hooks, releases: true }, steps: [spawn(ONE), upAndRunning(ONE), look(), exit(ONE, 1), look()] },
+  { agent: { ...hooks, releases: true }, answers: { spawn: [{ fails: 'no pty' }] }, steps: [spawn(ONE), look(), call('setMaxConcurrent', 0), other(TWO, { hiddenUntilAdopted: true }), ['quit'], other(THREE), look(ONE, TWO, THREE)] },
+  // A host refuses a Command Terminal, a task with a paused session, and one from the line.
+  { agent: hooks, answers: { spawn: [REFUSED] }, steps: [['relay', {}], STILL_LIVE, spawn(ONE, { ...there, ...terminal }), look()] },
+  { agent: hooks, answers: { spawn: [STARTED, REFUSED] }, steps: [['relay', {}], STILL_LIVE, spawn(ONE, there), upAndRunning(ONE), call('suspend', ONE, {}), exit(ONE, 1), wait(3_000), look(), spawn(TWO, there), look(ONE, TWO)] },
+  ...[[], ['agent-start-refused']].map((hears): Story => ({ agent: hooks, hears, answers: { spawn: [STARTED, REFUSED] }, steps: [['relay', {}], STILL_LIVE, call('setMaxConcurrent', 1), spawn(ONE, there), other(TWO, there), look(ONE, TWO), call('kill', ONE), exit(ONE, 1), wait(3_000), look(ONE, TWO)] })),
+  // The folder is gone: of a Command Terminal, a task with no session, one with a paused session, and one from the line.
+  { agent: hooks, steps: [spawn(ONE, { ...terminal, cwd: '/gone' }), look(), spawn(ONE, { cwd: '/gone' }), look(), spawn(TWO, { cwd: '/gone', inputInAlternateScreen: true }), look(ONE, TWO)] },
+  { agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), call('suspend', ONE, {}), wait(3_000), exit(ONE, 1), look(), spawn(TWO, { cwd: '/gone' }), look(ONE, TWO)] },
+  ...[[], ['agent-start-refused']].map((hears): Story => ({ agent: hooks, hears, steps: [call('setMaxConcurrent', 1), spawn(ONE), other(TWO, { cwd: '/gone' }), look(ONE, TWO), call('kill', ONE), exit(ONE, 1), wait(3_000), look(ONE, TWO)] })),
+  // The next session of a task takes the grid of one that was paused, and not of one that ended.
+  ...[[exit(ONE, 1)], [call('suspend', ONE, {}), wait(3_000), exit(ONE, 1)], [call('kill', ONE), wait(3_000), exit(ONE, 1)]].map((end): Story => ({ agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), call('resize', ONE, 100, 40), ...end, spawn(TWO), look(ONE, TWO)] })),
+  // Grids nobody can read.
+  ...[{ cols: 1, rows: 40 }, { cols: 100, rows: 2 }, { cols: 2, rows: 40 }].map((restoredGrid): Story => ({ agent: hooks, steps: [spawn(ONE, { restoredGrid }), look()] })),
+  // A Design agent whose shell ended by itself, which nobody has told of yet.
+  { agent: { activity: 'hooks' }, steps: [spawn(ONE, DESIGN), host(seen(ONE), line(ONE)), wait(100), exit(ONE, 1, 3), call('noteDesignAgentExitedAtStart', ONE, false), wait(5_000), look()] },
+  // The agent of a task and that of a Command Terminal say goodbye, here and on a host, and the shell stays.
+  ...[{}, terminal].flatMap((kind): Story[] => [
+    { agent: hooks, answers: { listProcesses: [SHELL_ONLY] }, steps: [spawn(ONE, kind), upAndRunning(ONE), wait(500), host(stream(ONE, [{ type: 'session_end' }])), call('retireAgentlessSession', ONE), wait(100), look(), wait(10_000), look()] },
+    { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...kind }), upAndRunning(ONE), wait(500), host(stream(ONE, [{ type: 'session_end' }])), wait(10_000), look()] },
+  ]),
+  // A silent agent on a host is told of once: later when its line ran late, never when it was stopped.
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE)), wait(100_000), host(line(ONE)), wait(50_000), look(), wait(20_000), look()] },
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE)), wait(1_000), call('kill', ONE), wait(3_000), exit(ONE, 1), wait(200_000), look()] },
+];
+
 /** What is typed, whose account it is, and what a Design agent works on. */
 const typed: Story[] = [
   {
@@ -523,4 +554,4 @@ const late: Story[] = [
   { agent: hooks, answers: { stopReportedProcess: [{ fails: 'timeout' }] }, steps: [['stops', 9, 'k'], wait(10), ['late', { ...STOPPED, outcome: 'ended' }], wait(10), call('stopProcessByCreationTime', 9, 5), wait(10), ['late', STOPPED], wait(10)] },
 ];
 
-export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, slowStarts, limits, windows };
+export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, slowStarts, limits, starts, windows };
