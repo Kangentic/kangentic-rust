@@ -4964,9 +4964,11 @@ name = "kangentic-ui-backlog"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-html",
  "dioxus-ssr",
  "futures-util",
  "indexmap",
+ "js-sys",
  "kangentic-core-link",
  "kangentic-i18n",
  "kangentic-port-fixtures",
@@ -4981,6 +4983,7 @@ dependencies = [
  "kangentic-ui-stores-board",
  "serde",
  "serde_json",
+ "tracing",
  "wasm-bindgen",
  "web-sys",
 ]

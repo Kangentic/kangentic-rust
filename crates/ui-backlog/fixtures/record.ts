@@ -1,7 +1,8 @@
 // What the plain functions of the originals answer. What draws, or reads a text, is in `record-markup.mts`.
 import { draftAddIssueLink, draftRemoveIssueLink, hasIssueLinkChanges, previewIssueLinks } from '../../../src/renderer/components/issue-links/issue-link-draft';
 import { labelFromSourceText } from '../../../src/renderer/components/backlog/import-source-label';
-import type { TaskIssueLink, TaskIssueLinkChanges } from '../../../src/shared/types';
+import { groupBoardsByWorkspace } from '../../../src/renderer/components/trello/group-boards';
+import type { TaskIssueLink, TaskIssueLinkChanges, TrelloBoardSummary } from '../../../src/shared/types';
 
 const link = (number: number, title: string | null = null): TaskIssueLink => ({
   url: `https://github.com/acme/web/issues/${number}`, tracker: 'github', issue_id: String(number), display_id: `#${number}`, repository: 'acme/web', title,
@@ -15,6 +16,8 @@ const url = (number: number) => link(number).url;
 
 /** A draft goes to the main process as a message, where the order of its two lists says nothing. */
 const inOrder = (draft: TaskIssueLinkChanges) => ({ ...('add' in draft && { add: draft.add }), ...('remove' in draft && { remove: draft.remove }) });
+
+const board = (id: string, workspaceName: string | null): TrelloBoardSummary => ({ id, shortLink: `link-${id}`, name: `Board ${id}`, url: `https://trello.com/b/link-${id}`, workspaceName });
 
 const texts = [
   'https://github.com/acme/web.git', 'https://github.com/acme/WEB.GIT', 'acme/web', 'https://gitlab.com/acme/web/-/issues', 'https://acme.atlassian.net/jira/software/projects/WEB/boards/12',
@@ -53,6 +56,10 @@ export default {
   'has-issue-link-changes': {
     call: hasIssueLinkChanges,
     inputs: [[{}], [{ add: [], remove: [] }], [{ add: [link(1)] }], [{ remove: [url(1)] }], [{ add: [], remove: [url(1)] }]],
+  },
+  'group-boards-by-workspace': {
+    call: groupBoardsByWorkspace,
+    inputs: [[[board('A', 'Acme'), board('B', null), board('C', 'Acme'), board('D', 'Marketing'), board('E', null), board('F', 'acme'), board('G', '')]], [[]]],
   },
   'label-from-source-text': { call: labelFromSourceText, inputs: texts.map((value) => [value]) },
 };

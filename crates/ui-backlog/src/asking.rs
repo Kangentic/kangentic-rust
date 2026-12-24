@@ -54,3 +54,22 @@ pub fn use_life() -> Life {
     });
     life
 }
+
+/// `setState` of the original: it does nothing once the component is gone, where `Signal::set` panics.
+pub trait Show<T> {
+    fn show(self, value: T);
+}
+
+impl<T: 'static> Show<T> for Signal<T> {
+    fn show(self, value: T) {
+        if let Ok(mut shown) = self.try_write_unchecked() {
+            *shown = value;
+        }
+    }
+}
+
+/// The screen a dialog was opened from, for a dialog that tells it something after it has closed itself. The
+/// screen provides it with `use_context_provider`. Its handlers have to come from `use_callback`, because one
+/// written in `rsx!` goes with the dialog.
+#[derive(Clone)]
+pub struct Host(pub Life);

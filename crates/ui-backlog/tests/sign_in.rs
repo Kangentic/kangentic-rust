@@ -132,28 +132,25 @@ impl Page {
     }
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "what a start answers")]
-fn saved() -> Answer {
-    Ok(BrowserSignInAnswer {
+fn saved() -> BrowserSignInAnswer {
+    BrowserSignInAnswer {
         ok: true,
         ..BrowserSignInAnswer::default()
-    })
+    }
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "what a start answers")]
-fn failed(error: &str) -> Answer {
-    Ok(BrowserSignInAnswer {
+fn failed(error: &str) -> BrowserSignInAnswer {
+    BrowserSignInAnswer {
         error: Some(error.to_owned()),
         ..BrowserSignInAnswer::default()
-    })
+    }
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "what a start answers")]
-fn cancelled() -> Answer {
-    Ok(BrowserSignInAnswer {
+fn cancelled() -> BrowserSignInAnswer {
+    BrowserSignInAnswer {
         cancelled: true,
         ..BrowserSignInAnswer::default()
-    })
+    }
 }
 
 #[test]
@@ -173,14 +170,14 @@ fn a_saved_sign_in_counts_while_the_dialog_is_there() {
     let mut page = Page::new();
     let (later, running) = page.run();
     page.act(BrowserSignIn::end);
-    later.answer(saved());
+    later.answer(Ok(saved()));
     assert_eq!(page.outcome(running), Some(BrowserSignInOutcome::Stale));
 
     let mut page = Page::new();
     let (later, running) = page.run();
     page.act(BrowserSignIn::cancel);
     assert_eq!(page.cancels(), 1);
-    later.answer(saved());
+    later.answer(Ok(saved()));
     assert_eq!(page.outcome(running), Some(BrowserSignInOutcome::Saved));
 }
 
@@ -190,15 +187,15 @@ fn an_answer_the_dialog_moved_past_is_stale() {
         let mut page = Page::new();
         let (later, running) = page.run();
         page.act(BrowserSignIn::cancel);
-        later.answer(answer);
+        later.answer(Ok(answer));
         assert_eq!(page.outcome(running), Some(BrowserSignInOutcome::Stale));
     }
 
     let mut page = Page::new();
     let (first, first_running) = page.run();
     let (second, second_running) = page.run();
-    first.answer(failed("x"));
-    second.answer(failed("y"));
+    first.answer(Ok(failed("x")));
+    second.answer(Ok(failed("y")));
     assert_eq!(page.outcome(first_running), Some(BrowserSignInOutcome::Stale));
     let failure = BrowserSignInOutcome::Failed(Some("y".to_owned()));
     assert_eq!(page.outcome(second_running), Some(failure));
@@ -209,14 +206,14 @@ fn an_answer_that_counts_says_how_it_ended() {
     let mut page = Page::new();
     let (later, running) = page.run();
     assert_eq!(page.outcome(running), None, "nobody has answered");
-    later.answer(failed("x"));
+    later.answer(Ok(failed("x")));
 
     for (answer, outcome) in [
         (failed("x"), BrowserSignInOutcome::Failed(Some("x".to_owned()))),
         (cancelled(), BrowserSignInOutcome::Cancelled),
     ] {
         let (later, running) = page.run();
-        later.answer(answer);
+        later.answer(Ok(answer));
         assert_eq!(page.outcome(running), Some(outcome));
     }
 }
@@ -225,7 +222,7 @@ fn an_answer_that_counts_says_how_it_ended() {
 fn a_sign_in_is_cancelled_once_and_only_while_it_waits() {
     let mut page = Page::new();
     let (later, running) = page.run();
-    later.answer(saved());
+    later.answer(Ok(saved()));
     assert_eq!(page.outcome(running), Some(BrowserSignInOutcome::Saved));
     page.act(BrowserSignIn::cancel);
     assert_eq!(page.cancels(), 0);

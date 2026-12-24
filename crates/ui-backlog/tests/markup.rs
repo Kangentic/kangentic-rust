@@ -1,7 +1,11 @@
 //! What each component draws first beside what the original draws with the same props. `fixtures/record/markup.ts`
 //! has the same cases by the same names.
 
-#![expect(clippy::panic, reason = "a case nobody draws fails its test")]
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a case that does not read as expected fails its test"
+)]
 
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;

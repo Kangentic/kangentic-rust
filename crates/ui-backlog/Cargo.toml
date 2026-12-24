@@ -11,19 +11,24 @@ open = [
     { name = "LinearSetupDialog", from = "src/renderer/components/linear/LinearSetupDialog.tsx" },
     { name = "LinearTeamPicker", from = "src/renderer/components/linear/LinearTeamPicker.tsx" },
 ]
-partial = [
-    { path = "src/renderer/components/backlog/import-providers.tsx", left = "the Connect dialogs and pickers it names" },
-]
 sources = [
+    "src/renderer/components/asana/AsanaSetupDialog.tsx",
     "src/renderer/components/backlog/ImportSubmenu.tsx",
+    "src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx",
     "src/renderer/components/backlog/connect/ConnectParts.tsx",
     "src/renderer/components/backlog/connect/useBrowserSignIn.ts",
+    "src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx",
+    "src/renderer/components/backlog/import-providers.tsx",
     "src/renderer/components/backlog/import-source-label.ts",
     "src/renderer/components/icons/GitHubIcon.tsx",
     "src/renderer/components/issue-links/IssueKebabItems.tsx",
     "src/renderer/components/issue-links/IssuesField.tsx",
     "src/renderer/components/issue-links/issue-link-draft.ts",
     "src/renderer/components/issue-links/pending-issue-lookups.ts",
+    "src/renderer/components/jira/JiraConnectDialog.tsx",
+    "src/renderer/components/trello/TrelloBoardPicker.tsx",
+    "src/renderer/components/trello/TrelloSetupDialog.tsx",
+    "src/renderer/components/trello/group-boards.ts",
 ]
 
 [lints]
@@ -42,6 +47,7 @@ kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
+tracing.workspace = true
 wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
@@ -59,8 +65,11 @@ features = [
 [dev-dependencies]
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has events that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
 dioxus-ssr.workspace = true
 indexmap.workspace = true
+js-sys.workspace = true
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-port-fixtures.workspace = true

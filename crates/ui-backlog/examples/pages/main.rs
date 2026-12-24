@@ -4,6 +4,8 @@
 mod issues;
 #[path = "../../../ui-common/examples/pages/outside.rs"]
 mod outside;
+mod stage;
+mod walks;
 
 use std::rc::Rc;
 
@@ -24,10 +26,16 @@ fn app() -> Element {
         issues::answer(&fake);
         Core::new(fake)
     });
-    let pages = vec![Page {
-        name: "issues",
-        show: issues::Issues,
-    }];
+    let pages = vec![
+        Page {
+            name: "issues",
+            show: issues::Issues,
+        },
+        Page {
+            name: "walks",
+            show: walks::Walks,
+        },
+    ];
     rsx! {
         Pages { pages }
     }

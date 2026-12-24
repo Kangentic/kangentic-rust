@@ -1,0 +1,210 @@
+/**
+ * The original's components, to compare the port's with. `?page=issues` has the cases of `../pages/issues.rs`, and
+ * `?page=walks` the stage `walk.ts` plays on. TypeScript, because the original is. `npx vite --port 5199` serves
+ * it at `/crates/ui-backlog/examples/original/index.html`.
+ */
+import { useState, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { i18n } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
+import { Globe, KeyRound } from 'lucide-react';
+import '../../../../src/renderer/index.css';
+import { activateLocale } from '../../../../src/renderer/i18n';
+import type { ImportSource, IssueLinkRefusal, Task, TaskIssueLink, TaskIssueLinkChanges } from '../../../../src/shared/types';
+import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
+import { KebabMenu } from '../../../../src/renderer/components/KebabMenu';
+import {
+  ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote, ConnectOpenLink, ConnectSteps, ConnectStepText, ConnectWaiting,
+} from '../../../../src/renderer/components/backlog/connect/ConnectParts';
+import { ImportSubmenuBack, ImportSubmenuHeader } from '../../../../src/renderer/components/backlog/ImportSubmenu';
+import { PROVIDERS, type ProviderSetupDialogProps } from '../../../../src/renderer/components/backlog/import-providers';
+import { IssueKebabItems } from '../../../../src/renderer/components/issue-links/IssueKebabItems';
+import { IssuesField } from '../../../../src/renderer/components/issue-links/IssuesField';
+import { AsanaSetupDialog } from '../../../../src/renderer/components/asana/AsanaSetupDialog';
+import { BitbucketConnectDialog } from '../../../../src/renderer/components/backlog/bitbucket/BitbucketConnectDialog';
+import { GitLabConnectDialog } from '../../../../src/renderer/components/backlog/gitlab/GitLabConnectDialog';
+import { JiraConnectDialog } from '../../../../src/renderer/components/jira/JiraConnectDialog';
+import { TrelloBoardPicker } from '../../../../src/renderer/components/trello/TrelloBoardPicker';
+import { TrelloSetupDialog } from '../../../../src/renderer/components/trello/TrelloSetupDialog';
+import type { Stage, Walk } from './walk';
+
+const nothing = () => {};
+
+function Case({ name, children }: { name: string; children: ReactNode }) {
+  return <section data-case={name} style={{ width: 480, padding: 12 }}>{children}</section>;
+}
+
+const link = (number: string, title: string | null): TaskIssueLink => ({
+  url: `https://github.com/acme/web/issues/${number}`, tracker: 'github', issue_id: number, display_id: `#${number}`, repository: 'acme/web', title,
+});
+const saved: TaskIssueLink[] = [
+  link('1089', 'The menu closes when the pointer leaves it'),
+  { url: 'https://linear.app/acme/issue/ENG-7', tracker: 'linear', issue_id: 'ENG-7', display_id: 'ENG-7', repository: 'acme', title: null },
+];
+
+function Editing({ issueLinks }: { issueLinks: TaskIssueLink[] }) {
+  const [changes, setChanges] = useState<TaskIssueLinkChanges>({});
+  return <IssuesField taskId="t" projectId="p" issueLinks={issueLinks} changes={changes} onChange={setChanges} />;
+}
+
+function Kebab({ issueLinks }: { issueLinks: TaskIssueLink[] }) {
+  return (
+    <KebabMenu>
+      {(close) => <IssueKebabItems task={{ id: 't', issue_links: issueLinks } as Task} close={close} onLinkIssue={nothing} />}
+    </KebabMenu>
+  );
+}
+
+function Issues() {
+  const [text, setText] = useState('');
+  const icon = <KeyRound size={14} />;
+  return (
+    <main data-gallery="true" style={{ height: '100vh', overflowY: 'auto' }}>
+      <Case name="no-issues"><Editing issueLinks={[]} /></Case>
+      <Case name="issues"><Editing issueLinks={saved} /></Case>
+      <Case name="kebab-one"><Kebab issueLinks={[link('1089', null)]} /></Case>
+      <Case name="kebab-many"><Kebab issueLinks={saved} /></Case>
+      <Case name="choices">
+        <ConnectChoices
+          onChoose={nothing}
+          choices={[
+            { id: 'browser', icon: <Globe size={16} />, label: 'Browser', sublabel: 'Say yes there', accent: true, testId: 'choose-browser' },
+            { id: 'token', icon, label: 'Token', sublabel: 'Paste one', testId: 'choose-token' },
+          ]}
+        />
+      </Case>
+      <Case name="steps">
+        <ConnectSteps
+          steps={[
+            { title: 'Create a token', content: <><ConnectStepText>Do it there</ConnectStepText><ConnectOpenLink href="https://example.com" label="Open settings" testId="open" /></> },
+            {
+              title: 'Paste it',
+              content: (
+                <>
+                  <ConnectField id="token" label="Token" value={text} onChange={setText} placeholder="abc" secret testId="token" />
+                  <ConnectError message="It said no" testId="error" />
+                  <ConnectFootnote />
+                </>
+              ),
+            },
+          ]}
+        />
+      </Case>
+      <Case name="waiting"><ConnectWaiting message="Approve it in the browser" onReopen={nothing} testIdPrefix="jira" /></Case>
+      <Case name="footers">
+        <ConnectFooter onCancel={nothing} testIdPrefix="one" />
+        <ConnectFooter onBack={nothing} onCancel={nothing} onConnect={nothing} submitting testIdPrefix="two" />
+      </Case>
+      <Case name="submenu">
+        <ImportSubmenuHeader icon={icon} heading="GitLab" trailing={icon} />
+        <ImportSubmenuBack onBack={nothing} />
+      </Case>
+    </main>
+  );
+}
+
+const REFUSALS: Record<string, IssueLinkRefusal> = { own: 'own-pull-request', remote: 'no-remote', missing: 'not-found' };
+window.electronAPI.tasks.resolveIssueLink = async (text) => {
+  const trimmed = text.trim();
+  if (trimmed === 'throw') throw new Error('The network is down');
+  if (trimmed.startsWith('#')) return { ok: true, link: link(trimmed.slice(1), 'Found') };
+  return { ok: false, refusal: REFUSALS[trimmed] ?? 'not-an-issue', message: '' };
+};
+
+// The stage of the walks. Main answers nothing by itself.
+let heard: unknown[] = [];
+const waiting: { channel: string; resolve: (value: unknown) => void; reject: (error: Error) => void }[] = [];
+const held = (channel: string, names: string[]) => (...values: unknown[]) => {
+  heard.push(['asked', channel, Object.fromEntries(names.flatMap((name, index) => (values[index] === undefined ? [] : [[name, values[index]]])))]);
+  return new Promise<never>((resolve, reject) => { waiting.push({ channel, resolve: resolve as (value: unknown) => void, reject }); });
+};
+const next = (channel: string) => {
+  const index = waiting.findIndex((call) => call.channel === channel);
+  return index < 0 ? undefined : waiting.splice(index, 1)[0];
+};
+const told = (what: string) => (value?: unknown) => { heard.push(value === undefined ? ['told', what] : ['told', what, value]); };
+
+function holdMain() {
+  const { backlog, shell } = window.electronAPI;
+  const server = (area: 'gitlab' | 'bitbucket') => ({
+    detectServer: held(`boards:${area}:detectServer`, ['siteOrUrl']),
+    connectToken: held(`boards:${area}:connectToken`, ['input']),
+    signIn: held(`boards:${area}:signIn`, ['site']),
+    reopenSignIn: held(`boards:${area}:reopenSignIn`, []),
+    cancelSignIn: held(`boards:${area}:cancelSignIn`, []),
+  });
+  Object.assign(shell, { openExternal: held('shell:openExternal', ['url']) });
+  Object.assign(backlog.asana, { setPat: held('boards:asana:setPat', ['input']) });
+  Object.assign(backlog.jira, {
+    authStatus: held('boards:jira:authStatus', ['target']),
+    detectSite: held('boards:jira:detectSite', ['siteOrUrl']),
+    connect: held('boards:jira:connect', ['input']),
+    signIn: held('boards:jira:signIn', ['input']),
+    reopenSignIn: held('boards:jira:reopenSignIn', []),
+    cancelSignIn: held('boards:jira:cancelSignIn', []),
+  });
+  Object.assign(backlog.trello, {
+    authStatus: held('boards:trello:authStatus', []),
+    connect: held('boards:trello:connect', ['input']),
+    openApproval: held('boards:trello:openApproval', ['input']),
+    signIn: held('boards:trello:signIn', []),
+    reopenSignIn: held('boards:trello:reopenSignIn', []),
+    cancelSignIn: held('boards:trello:cancelSignIn', []),
+    listBoards: held('boards:trello:listBoards', []),
+  });
+  Object.assign(backlog.gitlab, server('gitlab'));
+  Object.assign(backlog.bitbucket, server('bitbucket'));
+}
+
+const DIALOGS: Record<string, React.ComponentType<ProviderSetupDialogProps>> = {
+  asana: AsanaSetupDialog, jira: JiraConnectDialog, trello: TrelloSetupDialog, gitlab: GitLabConnectDialog, bitbucket: BitbucketConnectDialog,
+};
+
+function Walked({ walk }: { walk: Walk }) {
+  const Dialog = DIALOGS[walk.draw];
+  if (Dialog) return <Dialog {...walk.props} onClose={() => told('close')()} onSaved={() => told('saved')()} />;
+  const props = walk.props as { existingSources?: ImportSource[]; busy?: boolean; error?: string } | undefined;
+  return (
+    <div style={{ width: 300 }}>
+      <TrelloBoardPicker
+        provider={PROVIDERS.find((provider) => provider.id === 'trello')!}
+        existingSources={props?.existingSources ?? []}
+        onPick={told('pick')}
+        onOpenExisting={(source) => told('open')(source.id)}
+        onBack={() => told('back')()}
+        onAuthFailed={told('auth-failed')}
+        busy={props?.busy ?? false}
+        error={props?.error ?? null}
+      />
+    </div>
+  );
+}
+
+function Walks() {
+  const [shown, setShown] = useState<{ walk: Walk | null; turn: number }>({ walk: null, turn: 0 });
+  const stage: Stage = {
+    show: (walk) => {
+      if (walk !== 'null') waiting.length = 0;
+      flushSync(() => setShown(({ turn }) => ({ walk: JSON.parse(walk), turn: turn + 1 })));
+    },
+    answer: (channel, value) => next(channel)?.resolve(JSON.parse(value)),
+    refuse: (channel, message) => next(channel)?.reject(new Error(message)),
+    heard: () => {
+      resetRendererFailureReports();
+      return JSON.stringify(heard.splice(0));
+    },
+  };
+  Object.assign(window, { stage });
+  return <main data-walk="true">{shown.walk && <Walked key={shown.turn} walk={shown.walk} />}</main>;
+}
+
+const query = new URLSearchParams(location.search);
+document.documentElement.className = `theme-${query.get('theme') ?? 'night'}`;
+const isWalks = query.get('page') === 'walks';
+if (isWalks) {
+  holdMain();
+  setRendererFailureSink((_, { area, op }) => { heard.push(['reported', area, op]); });
+}
+await activateLocale('en');
+createRoot(document.getElementById('root')!).render(<I18nProvider i18n={i18n}>{isWalks ? <Walks /> : <Issues />}</I18nProvider>);

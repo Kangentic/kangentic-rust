@@ -1,5 +1,5 @@
 {
-  "sources": ["src/renderer/components/backlog/import-source-label.ts","src/renderer/components/issue-links/issue-link-draft.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/issue-links/issue-reference.ts"],
+  "sources": ["src/renderer/components/backlog/import-source-label.ts","src/renderer/components/issue-links/issue-link-draft.ts","src/renderer/components/trello/group-boards.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/issue-links/issue-reference.ts"],
   "cases": [
     {"input":[{}],"output":false},
     {"input":[{"add":[],"remove":[]}],"output":false},

@@ -11,12 +11,19 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CIRCLE_DOT, CLOUD, SQUARE_KANBAN, TERMINAL};
 use kangentic_ui_kit::link::Core;
 
+use crate::asana::AsanaSetupDialog;
 use crate::asking::ask;
+use crate::bitbucket::BitbucketConnectDialog;
 use crate::github_icon::GitHubIcon;
+use crate::gitlab::GitLabConnectDialog;
+use crate::jira::JiraConnectDialog;
+use crate::linear::{LinearSetupDialog, LinearTeamPicker};
 use crate::messages::{
     AskAsanaAuthStatus, AskBitbucketAuthStatus, AskGitLabAuthStatus, AskJiraAuthStatus, AskLinearAuthStatus,
     AskTrelloAuthStatus,
 };
+use crate::trello::trello_board_picker::TrelloBoardPicker;
+use crate::trello::trello_setup_dialog::TrelloSetupDialog;
 
 /// What a dialog that connects a tracker is given.
 #[derive(Props, Clone, PartialEq)]
@@ -71,6 +78,32 @@ pub enum SignInKind {
     GitLab,
     Bitbucket,
     Trello,
+}
+
+impl SignInKind {
+    /// The dialog that connects it.
+    pub fn draw_setup_dialog(self, props: ProviderSetupDialogProps) -> Element {
+        match self {
+            Self::Asana => rsx! {
+                AsanaSetupDialog { ..props }
+            },
+            Self::Jira => rsx! {
+                JiraConnectDialog { ..props }
+            },
+            Self::Linear => rsx! {
+                LinearSetupDialog { ..props }
+            },
+            Self::GitLab => rsx! {
+                GitLabConnectDialog { ..props }
+            },
+            Self::Bitbucket => rsx! {
+                BitbucketConnectDialog { ..props }
+            },
+            Self::Trello => rsx! {
+                TrelloSetupDialog { ..props }
+            },
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,6 +178,19 @@ impl ProviderAuth {
 pub enum SourcePicker {
     LinearTeam,
     TrelloBoard,
+}
+
+impl SourcePicker {
+    pub fn draw(self, props: SourcePickerProps) -> Element {
+        match self {
+            Self::LinearTeam => rsx! {
+                LinearTeamPicker { ..props }
+            },
+            Self::TrelloBoard => rsx! {
+                TrelloBoardPicker { ..props }
+            },
+        }
+    }
 }
 
 /// A name that is the same in every language, or a text.

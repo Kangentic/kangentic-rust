@@ -1,5 +1,10 @@
 //! The plain functions beside what the originals answered.
 
+#![expect(
+    clippy::expect_used,
+    reason = "markup that does not read as expected fails its test"
+)]
+
 use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{ImportSource, OrUnknown, TaskIssueLinkChanges};
@@ -11,6 +16,7 @@ use kangentic_ui_backlog::import_source_label::label_from_source_text;
 use kangentic_ui_backlog::issue_links::issue_link_draft::{
     draft_add_issue_link, draft_remove_issue_link, has_issue_link_changes, preview_issue_links,
 };
+use kangentic_ui_backlog::trello::group_boards::group_boards_by_workspace;
 use serde_json::{Value, json};
 
 mod drawn;
@@ -40,6 +46,13 @@ fn a_draft_of_issue_links_changes_as_in_the_original() {
 fn a_new_source_is_named_after_its_link() {
     for case in load(HERE, "label-from-source-text") {
         case.assert_returns(&label_from_source_text(&case.argument::<String>(0)));
+    }
+}
+
+#[test]
+fn boards_stand_under_their_workspace() {
+    for case in load(HERE, "group-boards-by-workspace") {
+        case.assert_returns(&group_boards_by_workspace(&case.argument::<Vec<_>>(0)));
     }
 }
 

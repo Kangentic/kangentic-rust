@@ -5,6 +5,8 @@
 //!
 //! - [`asking`] asks the core for something that goes on when the screen that asked is gone.
 //! - [`linear`] is what the crate with the Linear screens hands over.
+//! - [`rich`] draws a text with bright words in it.
+//! - [`connect::server_connect`] is what the dialogs for GitLab and for Bitbucket have in common.
 //!
 //! What a task's window takes from here:
 //!
@@ -15,12 +17,18 @@
 //!   that connect a tracker are made of. Their properties are [`import_providers::ProviderSetupDialogProps`], and
 //!   those of a list of teams or boards [`import_providers::SourcePickerProps`].
 
+pub mod asana;
 pub mod asking;
+pub mod bitbucket;
 pub mod connect;
 pub mod github_icon;
+pub mod gitlab;
 pub mod import_providers;
 pub mod import_source_label;
 pub mod import_submenu;
 pub mod issue_links;
+pub mod jira;
 pub mod linear;
 pub mod messages;
+pub mod rich;
+pub mod trello;

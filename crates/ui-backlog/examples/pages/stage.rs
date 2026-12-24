@@ -1,0 +1,223 @@
+//! What `../original/walk.ts` plays on, made of the port's components: the stage of `../original/main.tsx`.
+//! `tests/walks.rs` plays the same walks on it with no browser.
+
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::future::Future;
+use std::pin::Pin;
+use std::rc::Rc;
+use std::task::{Context, Poll, Waker};
+
+use dioxus::prelude::*;
+use kangentic_core_link::Failure;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{BoardConnectPrefill, ImportSource};
+use kangentic_ui_backlog::asking::{Host, use_life};
+use kangentic_ui_backlog::import_providers::{
+    PROVIDERS, ProviderSetupDialogProps, SignInKind, SourcePicker, SourcePickerProps,
+};
+use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside_provider};
+use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+#[derive(Default)]
+struct Given {
+    answer: Option<Result<Value, Failure>>,
+    waker: Option<Waker>,
+}
+
+/// An answer somebody gives by hand.
+#[derive(Clone, Default)]
+struct Later(Rc<RefCell<Given>>);
+
+impl Future for Later {
+    type Output = Result<Value, Failure>;
+
+    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        let mut given = self.0.borrow_mut();
+        given.waker = Some(context.waker().clone());
+        given.answer.take().map_or(Poll::Pending, Poll::Ready)
+    }
+}
+
+/// A core that answers nothing by itself, and all that was asked, told and reported.
+#[derive(Clone, Default)]
+pub struct HeldCore {
+    heard: Rc<RefCell<Vec<Value>>>,
+    waiting: Rc<RefCell<VecDeque<(&'static str, Later)>>>,
+}
+
+impl HeldCore {
+    fn hear(&self, what: Value) {
+        self.heard.borrow_mut().push(what);
+    }
+
+    /// Answers the oldest request that waits on this channel.
+    pub fn answer(&self, channel: &str, answer: Result<Value, Failure>) {
+        let next = {
+            let mut waiting = self.waiting.borrow_mut();
+            let place = waiting.iter().position(|(asked, _)| *asked == channel);
+            place.and_then(|place| waiting.remove(place))
+        };
+        let Some((_, Later(given))) = next else {
+            return;
+        };
+        let waker = {
+            let mut given = given.borrow_mut();
+            given.answer = Some(answer);
+            given.waker.take()
+        };
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+
+    /// What happened since the last call.
+    pub fn heard(&self) -> Vec<Value> {
+        self.heard.take()
+    }
+}
+
+impl CoreLink for HeldCore {
+    fn request(&self, name: &'static str, params: Value) -> Answer {
+        self.hear(json!(["asked", name, params]));
+        let later = Later::default();
+        self.waiting.borrow_mut().push_back((name, later.clone()));
+        Box::pin(later)
+    }
+
+    fn follow(&self, _topic: &'static str, _hear: Box<dyn FnMut(RawUpdate)>) -> Following {
+        Following::new(|| {})
+    }
+}
+
+/// What is outside, with its reports heard.
+struct Reporting {
+    outside: Rc<dyn Outside>,
+    core: HeldCore,
+}
+
+impl Outside for Reporting {
+    fn overlay_gate(&self) -> OverlayGate {
+        self.outside.overlay_gate()
+    }
+
+    fn use_keybinding(
+        &self,
+        action_id: &'static str,
+        options: KeybindingOptions,
+        handle: Callback<web_sys::Event>,
+    ) {
+        self.outside.use_keybinding(action_id, options, handle);
+    }
+
+    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _error: &CaughtError) {
+        self.core.hear(json!(["reported", area, operation]));
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WalkProps {
+    initial_error: Option<String>,
+    prefill: Option<BoardConnectPrefill>,
+    notice: Option<String>,
+    existing_sources: Vec<ImportSource>,
+    busy: bool,
+    error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Walk {
+    pub name: String,
+    pub draw: String,
+    #[serde(default)]
+    pub props: WalkProps,
+}
+
+/// The walk that shows, and how many were shown before it.
+pub static SHOWN: GlobalSignal<(Option<Walk>, usize)> = Signal::global(|| (None, 0));
+
+/// Shows a walk, which starts with nothing asked, or nothing.
+pub fn show(core: &HeldCore, walk: Option<Walk>) {
+    if walk.is_some() {
+        core.waiting.borrow_mut().clear();
+    }
+    let mut shown = SHOWN.write();
+    *shown = (walk, shown.1 + 1);
+}
+
+/// Draws the walk that shows, and hears what it tells.
+#[component]
+pub fn Stage() -> Element {
+    let core = use_context::<HeldCore>();
+    let life = use_life();
+    use_context_provider(|| Host(life));
+    let outside = use_hook(try_consume_context::<Rc<dyn Outside>>);
+    use_outside_provider(|| {
+        Rc::new(Reporting {
+            outside: outside.unwrap_or_else(|| Rc::new(Nowhere)),
+            core: core.clone(),
+        })
+    });
+    use_core_provider(|| Core::new(core.clone()));
+    let told = use_callback(move |what: Value| core.hear(what));
+    let onclose = use_callback(move |()| told.call(json!(["told", "close"])));
+    let onsaved = use_callback(move |()| told.call(json!(["told", "saved"])));
+    let onpick = use_callback(move |url: String| told.call(json!(["told", "pick", url])));
+    let onopenexisting =
+        use_callback(move |source: ImportSource| told.call(json!(["told", "open", source.id])));
+    let onback = use_callback(move |()| told.call(json!(["told", "back"])));
+    let onauthfailed = use_callback(move |error: String| told.call(json!(["told", "auth-failed", error])));
+
+    let (walk, turn) = SHOWN();
+    let drawn = walk.map(|walk| {
+        let props = walk.props;
+        let kind = match walk.draw.as_str() {
+            "asana" => SignInKind::Asana,
+            "jira" => SignInKind::Jira,
+            "trello" => SignInKind::Trello,
+            "gitlab" => SignInKind::GitLab,
+            "bitbucket" => SignInKind::Bitbucket,
+            _ => {
+                let provider = PROVIDERS.iter().find(|provider| provider.id == "trello");
+                let picker = provider.map(|provider| {
+                    SourcePicker::TrelloBoard.draw(SourcePickerProps {
+                        provider,
+                        existing_sources: props.existing_sources,
+                        onpick,
+                        onopenexisting,
+                        onback,
+                        onauthfailed,
+                        busy: props.busy,
+                        error: props.error,
+                    })
+                });
+                return rsx! {
+                    div { style: "width: 300px;", {picker} }
+                };
+            }
+        };
+        kind.draw_setup_dialog(ProviderSetupDialogProps {
+            onclose,
+            onsaved,
+            initial_error: props.initial_error,
+            prefill: props.prefill,
+            notice: props.notice,
+        })
+    });
+    rsx! {
+        main { "data-walk": "true",
+            for drawn in drawn {
+                Fragment { key: "{turn}", {drawn} }
+            }
+        }
+    }
+}
+
+/// An app with nothing around the stage.
+struct Nowhere;
+
+impl Outside for Nowhere {}
