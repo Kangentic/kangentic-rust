@@ -7,9 +7,11 @@
 //! The original reads `process.platform`. A function here takes a [`Platform`], and the app passes
 //! [`Platform::current`].
 
+pub mod agent;
 pub mod clock;
 pub mod files;
 pub mod js;
+pub mod js_regex;
 pub mod node_path;
 pub mod platform;
 pub mod process;

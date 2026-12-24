@@ -1,9 +1,8 @@
 //! `stderr-tail.ts`: the last of what a worker printed, kept to explain why it died.
 
-use std::collections::HashMap;
 use std::io::Write as _;
 use std::mem;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::FutureExt;
@@ -11,6 +10,7 @@ use futures_util::future::BoxFuture;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::oneshot;
 
+use crate::js_regex::either_case;
 use crate::text_decoder::Utf8Decoder;
 use crate::text_enum::text_enum;
 use crate::{Platform, js, lock};
@@ -339,47 +339,6 @@ fn character_pattern(character: char, case_insensitive: bool) -> String {
     }
     let form_space = if character == ' ' { r"|\+" } else { "" };
     format!("(?:{literal}|{encoded}{form_space})")
-}
-
-/// What a character is compared as under JavaScript's `i` flag without its `u` flag: its capital, unless
-/// that takes several characters or turns a letter outside ASCII into one inside it.
-fn canonical(character: char) -> char {
-    let mut upper = character.to_uppercase();
-    match (upper.next(), upper.next()) {
-        (Some(single), None)
-            if u32::from(character) <= 0xFFFF
-                && u32::from(single) <= 0xFFFF
-                && (character.is_ascii() || !single.is_ascii()) =>
-        {
-            single
-        }
-        _ => character,
-    }
-}
-
-/// Every character that is the same as this one under the `i` flag, itself first. Rust's own flag also takes
-/// the Kelvin sign for a `k`.
-fn either_case(character: char) -> Vec<char> {
-    static SAME: LazyLock<HashMap<char, Vec<char>>> = LazyLock::new(|| {
-        let mut same: HashMap<char, Vec<char>> = HashMap::new();
-        for character in '\0'..='\u{FFFF}' {
-            let capital = canonical(character);
-            if capital != character {
-                same.entry(capital).or_default().push(character);
-            }
-        }
-        same
-    });
-    let capital = canonical(character);
-    let mut all = vec![character];
-    let others = SAME.get(&capital).into_iter().flatten().copied();
-    all.extend(
-        [capital]
-            .into_iter()
-            .chain(others)
-            .filter(|other| *other != character),
-    );
-    all
 }
 
 /// `redactHomeDirectory(text, homeDirectory, caseInsensitive)`

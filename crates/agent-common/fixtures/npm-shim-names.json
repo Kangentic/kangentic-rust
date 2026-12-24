@@ -1,0 +1,14 @@
+{
+  "sources": ["src/main/agent/shared/npm-shim-target.ts","src/main/diagnostics/event-loop-lag.ts","src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/main/utility-process/event-loop-watchdog.ts","src/main/utility-process/late-timer.ts","src/main/utility-process/stderr-tail.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["gemini.CMD"],"output":[true,true]},
+    {"input":["gemini.cmd"],"output":[true,true]},
+    {"input":["tool.bat"],"output":[true,true]},
+    {"input":["gemini.ps1"],"output":[false,true]},
+    {"input":["claude.EXE"],"output":[false,false]},
+    {"input":["gemini"],"output":[false,false]},
+    {"input":["gemini.js"],"output":[false,false]},
+    {"input":["gemini.cmd.bak"],"output":[false,false]},
+    {"input":["a.cmd\n"],"output":[false,false]}
+  ]
+}

@@ -36,6 +36,22 @@ pub struct FileStat {
     pub owner: Option<u32>,
 }
 
+/// Whether Node calls the error `ENOENT`. Windows has more ways to say it than Rust's own kind covers.
+#[must_use]
+pub fn is_not_found(error: &io::Error) -> bool {
+    // ERROR_INVALID_DRIVE, ERROR_INVALID_NAME, ERROR_MOD_NOT_FOUND, ERROR_BAD_PATHNAME, ERROR_DIRECTORY and
+    // ERROR_INVALID_REPARSE_DATA
+    let by_code = [15, 123, 126, 161, 267, 4392];
+    error.kind() == io::ErrorKind::NotFound
+        || cfg!(windows) && error.raw_os_error().is_some_and(|code| by_code.contains(&code))
+}
+
+/// Whether Node calls the error `ENOTDIR`, which it never does on Windows.
+#[must_use]
+pub fn is_not_a_directory(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::NotADirectory && !(cfg!(windows) && error.raw_os_error().is_some())
+}
+
 /// The disk.
 pub trait Files: Send + Sync {
     /// Follows links.

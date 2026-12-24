@@ -33,6 +33,18 @@ pub fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
+/// `text.trimStart()`
+#[must_use]
+pub fn trim_start(text: &str) -> &str {
+    text.trim_start_matches(is_space)
+}
+
+/// `text.trimEnd()`
+#[must_use]
+pub fn trim_end(text: &str) -> &str {
+    text.trim_end_matches(is_space)
+}
+
 /// `text.length`
 #[must_use]
 pub fn length(text: &str) -> usize {
