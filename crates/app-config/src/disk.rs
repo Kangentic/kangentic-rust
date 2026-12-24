@@ -4,6 +4,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 /// The files and folders this crate reads and writes.
 pub trait Disk: Send + Sync {
@@ -18,6 +19,33 @@ pub trait Disk: Send + Sync {
     /// # Errors
     /// When the disk refuses.
     fn create_folder(&self, path: &Path) -> io::Result<()>;
+
+    /// # Errors
+    /// When the disk refuses.
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
+
+    /// Writes over the file as it stands, without a second file.
+    ///
+    /// # Errors
+    /// When the disk refuses.
+    fn write(&self, path: &Path, content: &[u8]) -> io::Result<()>;
+
+    /// Puts a file in the place of another.
+    ///
+    /// # Errors
+    /// When the disk refuses.
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
+
+    /// # Errors
+    /// When the disk refuses.
+    fn stamp(&self, path: &Path) -> io::Result<FileStamp>;
+}
+
+/// What tells that a file changed, without reading it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileStamp {
+    pub modified: SystemTime,
+    pub size: u64,
 }
 
 /// This computer's disk.
@@ -41,6 +69,26 @@ impl Disk for LocalDisk {
                 return io::ErrorKind::NotADirectory.into();
             }
             error
+        })
+    }
+
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        fs::read(path)
+    }
+
+    fn write(&self, path: &Path, content: &[u8]) -> io::Result<()> {
+        fs::write(path, content)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+
+    fn stamp(&self, path: &Path) -> io::Result<FileStamp> {
+        let metadata = fs::metadata(path)?;
+        Ok(FileStamp {
+            modified: metadata.modified()?,
+            size: metadata.len(),
         })
     }
 }

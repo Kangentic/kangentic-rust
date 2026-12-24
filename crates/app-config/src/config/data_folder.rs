@@ -211,6 +211,7 @@ fn parts(folder: &str, windows: bool) -> (String, Vec<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::disk::FileStamp;
     use kangentic_port_fixtures::load;
 
     /// A disk that holds the listed paths, and refuses every new folder.
@@ -233,6 +234,22 @@ mod tests {
         }
 
         fn create_folder(&self, _: &Path) -> io::Result<()> {
+            Err(io::ErrorKind::NotFound.into())
+        }
+
+        fn read(&self, _: &Path) -> io::Result<Vec<u8>> {
+            Err(io::ErrorKind::NotFound.into())
+        }
+
+        fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {
+            Err(io::ErrorKind::NotFound.into())
+        }
+
+        fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
+            Err(io::ErrorKind::NotFound.into())
+        }
+
+        fn stamp(&self, _: &Path) -> io::Result<FileStamp> {
             Err(io::ErrorKind::NotFound.into())
         }
     }

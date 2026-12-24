@@ -8,8 +8,11 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/config/apply-runtime-config.ts",
+  "src/main/config/config-manager.ts",
   "src/main/config/data-dir-failure.ts",
   "src/main/config/paths.ts",
+  "src/main/config/shipped-design-guides.ts",
   "src/main/config/write-failure-notice.ts",
   "src/main/db/attachment-filename.ts",
   "src/main/db/database.ts",
@@ -29,7 +32,15 @@ open = [
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
   { name = "isTimingSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "recordSyncSpan", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "notifyDevtoolsRefresh", from = "src/devtools/install.ts" },
+  { name = "isRenameBlockedByOpenRead", from = "src/main/open-reads.ts" },
+  { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
+  { name = "readFileTracked", from = "src/main/open-reads.ts" },
+  { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+  { name = "safeWriteJson", from = "src/main/safe-write.ts" },
   { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
+  { name = "applyAutoUpdateSetting", from = "src/main/updater-setting.ts" },
 ]
 
 [lints]
@@ -40,21 +51,23 @@ indexmap.workspace = true
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-run-guard.workspace = true
 kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 parking_lot = { version = "0.12", features = ["arc_lock"] }
 rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 rusqlite = { workspace = true, features = ["hooks"] }
-serde.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
-tokio.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 junction = "1"

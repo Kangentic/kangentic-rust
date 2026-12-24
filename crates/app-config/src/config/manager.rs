@@ -1,0 +1,544 @@
+//! The settings of the app, and of each project over them (`config-manager.ts`).
+//!
+//! Reading a project's settings happens many times for each move of a card. So they are served from memory, and
+//! a check in the background picks up a change another program made to the file.
+
+use std::cell::RefCell;
+use std::io;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use indexmap::IndexMap;
+use kangentic_shared_domain::config::{DeepMergeOptions, deep_merge, deep_merge_config};
+use kangentic_shared_domain::js::stringify_pretty;
+use parking_lot::{ReentrantMutex, ReentrantMutexGuard};
+use serde_json::Value;
+use tokio::runtime::Handle;
+use tokio::sync::watch;
+
+use super::values::{self, Values, pick_overridable_subset, platform_defaults};
+use super::{AppPaths, WriteFailureNotices};
+use crate::disk::{Disk, DiskError, FileStamp, Syscall};
+use crate::outside::{OpenReads, ReportTags, SafeWrite, SyncWorkTimer};
+
+/// Settings that a save replaces whole, so that an entry can be taken out of them.
+const DICTIONARY_PATHS: [&str; 15] = [
+    "backlog.labelColors",
+    "agent.cliPaths",
+    "agent.executionServers",
+    "agent.execution",
+    "agent.launchOptions",
+    "hotkeyOverrides",
+    "workspaceByProject",
+    "collapsedColumnsByProject",
+    "commandTerminalWorkspace",
+    "commandTerminalPanel",
+    "commandTerminalPanelByShape",
+    "monitorWorkspace",
+    "popOutBounds",
+    "terminal.colors",
+    "onboardingBaseline",
+];
+
+/// Marks of changes 0.74.0 makes to the settings of an older version, once. On its own settings, and on a new
+/// install's, all they do is to set the mark, so that is what is left of them here.
+const ONE_TIME_MARKS: [&str; 5] = [
+    "hasMigratedWindowLightDismissDefault",
+    "hasMigratedIdleTimeoutDefault",
+    "hasMigratedSkipBoardConfigConfirmDefault",
+    "hasPurgedSeededDiscoveredModels",
+    "hasMigratedNativeTerminalDefaults",
+];
+
+/// Prompts of the board's menu. They belong to a project, and never to the app's own file.
+const BOARD_PROMPTS: &str = "boardPrompts";
+
+/// How long a project's settings are served before the file is looked at again.
+const REFRESH_AFTER: Duration = Duration::from_secs(1);
+
+const GLOBAL_SOURCE: &str = "config";
+const FOLDERS_SOURCE: &str = "config_dirs";
+const PROJECT_SOURCE: &str = "config_project_override";
+
+/// What the settings need of the rest of the app.
+#[derive(Clone)]
+pub struct SettingsOutside {
+    pub disk: Arc<dyn Disk>,
+    pub writer: Arc<dyn SafeWrite>,
+    pub open_reads: Arc<dyn OpenReads>,
+    pub notices: Arc<WriteFailureNotices>,
+    pub now: Arc<dyn Fn() -> Instant + Send + Sync>,
+    pub timer: SyncWorkTimer,
+    /// `win32`, `darwin` or `linux`: [`platform_name`](super::platform_name).
+    pub platform: &'static str,
+    /// Where the checks in the background run.
+    pub runtime: Handle,
+}
+
+/// The settings. A copy is the same settings.
+#[derive(Clone)]
+pub struct ConfigManager {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    paths: AppPaths,
+    outside: SettingsOutside,
+    /// One thread at a time, as in the original, which has one. The same thread may ask again, because what a
+    /// failed write tells can come back here. So no borrow of the state is kept while something else is called.
+    turn: ReentrantMutex<RefCell<State>>,
+}
+
+type Turn<'inner> = ReentrantMutexGuard<'inner, RefCell<State>>;
+
+#[derive(Default)]
+struct State {
+    global: Option<Arc<Values>>,
+    /// By [`project_key`].
+    projects: IndexMap<PathBuf, ProjectSettings>,
+    /// Saves that wait for a read to end, with their answer once they did.
+    queued: IndexMap<PathBuf, watch::Receiver<Option<bool>>>,
+    /// Counts up, so that each entry of `projects` has a number of its own.
+    last_entry: u64,
+}
+
+/// What is known of one project's file.
+#[derive(Clone)]
+struct ProjectSettings {
+    /// Which one this is. A check in the background that meets another number came too late.
+    entry: u64,
+    project: PathBuf,
+    values: Option<Values>,
+    /// The text `values` came from. None after a save.
+    raw: Option<Vec<u8>>,
+    stamp: Option<FileStamp>,
+    /// A save that is not on disk yet.
+    is_unwritten: bool,
+    is_checking: bool,
+    checked_at: Instant,
+}
+
+/// A path as it is compared: whole, and without case on Windows.
+fn project_key(project: &Path, platform: &str) -> PathBuf {
+    let whole = std::path::absolute(project).unwrap_or_else(|_| project.to_path_buf());
+    let mut plain = PathBuf::new();
+    for part in whole.components() {
+        match part {
+            Component::ParentDir => {
+                plain.pop();
+            }
+            part => plain.push(part),
+        }
+    }
+    if platform == "win32" {
+        PathBuf::from(plain.to_string_lossy().to_lowercase())
+    } else {
+        plain
+    }
+}
+
+/// The settings in a project's file. None is a text that is no JSON, and `Some(None)` is JSON that holds none.
+fn parse_project_settings(raw: &[u8]) -> Option<Option<Values>> {
+    let mut settings = values::members(values::parse(raw)?);
+    // The limit is the app's alone. The file keeps what an earlier version wrote.
+    let agent = settings
+        .as_mut()
+        .and_then(|settings| settings.get_mut("agent"))
+        .and_then(Value::as_object_mut);
+    if let Some(agent) = agent {
+        agent.shift_remove("maxConcurrentSessions");
+        agent.shift_remove("maxConcurrentSessionsEnabled");
+    }
+    Some(settings)
+}
+
+impl ConfigManager {
+    #[must_use]
+    pub fn new(paths: AppPaths, outside: SettingsOutside) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                paths,
+                outside,
+                turn: ReentrantMutex::default(),
+            }),
+        }
+    }
+
+    /// The app's settings, read from the file the first time.
+    ///
+    /// A file that cannot be read gives the defaults, and is left alone until the next save.
+    #[must_use]
+    pub fn load(&self) -> Arc<Values> {
+        self.inner.load(&self.inner.turn.lock())
+    }
+
+    /// Changes the app's settings. False when they did not reach the disk. They hold until a restart then.
+    pub fn save(&self, changes: &Values) -> bool {
+        self.inner.save(&self.inner.turn.lock(), changes)
+    }
+
+    /// A project's own settings, read from its file now. None when it has none.
+    #[must_use]
+    pub fn load_project_overrides(&self, project: &Path) -> Option<Values> {
+        let turn = self.inner.turn.lock();
+        self.inner.load_project(&turn, project)
+    }
+
+    /// Replaces a project's own settings. They count from here on.
+    ///
+    /// False when they did not reach the disk. True also when the write waits for a read to end:
+    /// [`ConfigManager::project_overrides_written`] says how that went.
+    pub fn save_project_overrides(&self, project: &Path, settings: Values) -> bool {
+        let inner = &self.inner;
+        let turn = inner.turn.lock();
+        let key = inner.key(project);
+        inner.remember(&turn, project, Some(settings), None, None, true);
+        if turn.borrow().queued.contains_key(&key) {
+            return true;
+        }
+        let Some(read) = inner.outside.open_reads.blocking_rename(&config_file(project)) else {
+            return inner.write_unwritten(&turn, &key);
+        };
+        let (sender, receiver) = watch::channel(None);
+        turn.borrow_mut().queued.insert(key.clone(), receiver);
+        let inner = Arc::clone(inner);
+        let folder = config_folder(project);
+        self.inner.outside.runtime.spawn(async move {
+            read.await;
+            let turn = inner.turn.lock();
+            turn.borrow_mut().queued.shift_remove(&key);
+            // A project that was removed meanwhile must not get its folder back.
+            let written = inner.outside.disk.exists(&folder) && inner.write_unwritten(&turn, &key);
+            let _ = sender.send(Some(written));
+        });
+        true
+    }
+
+    /// Whether the last save of a project's settings is on disk, once a waiting one is done.
+    pub async fn project_overrides_written(&self, project: &Path) -> bool {
+        let key = self.inner.key(project);
+        let waiting = self.inner.turn.lock().borrow().queued.get(&key).cloned();
+        if let Some(mut waiting) = waiting
+            && let Ok(answer) = waiting.wait_for(Option::is_some).await
+        {
+            return answer.unwrap_or(false);
+        }
+        let turn = self.inner.turn.lock();
+        let state = turn.borrow();
+        !state.projects.get(&key).is_some_and(|known| known.is_unwritten)
+    }
+
+    /// Writes every save that is not on disk, when the app quits. One that a read holds up is written over the
+    /// file as it stands.
+    pub fn flush_unwritten_project_overrides(&self) {
+        let inner = &self.inner;
+        let turn = inner.turn.lock();
+        let unwritten: Vec<(PathBuf, ProjectSettings)> = turn
+            .borrow()
+            .projects
+            .iter()
+            .filter(|(_, known)| known.is_unwritten)
+            .map(|(key, known)| (key.clone(), known.clone()))
+            .collect();
+        for (key, known) in unwritten {
+            if !inner.outside.disk.exists(&config_folder(&known.project)) {
+                continue;
+            }
+            if inner
+                .outside
+                .open_reads
+                .is_rename_blocked(&config_file(&known.project))
+            {
+                inner.write_in_place(&turn, &key, &known);
+            } else {
+                inner.write_unwritten(&turn, &key);
+            }
+        }
+    }
+
+    /// The app's settings that a project can have for itself.
+    #[must_use]
+    pub fn project_overridable_defaults(&self) -> Values {
+        pick_overridable_subset(&self.load())
+    }
+
+    /// The settings that hold in a project, or the app's own when there is none.
+    #[must_use]
+    pub fn effective_config(&self, project: Option<&Path>) -> Arc<Values> {
+        let turn = self.inner.turn.lock();
+        let global = self.inner.load(&turn);
+        let settings = project.and_then(|project| self.inner.project_settings(&turn, project));
+        match settings {
+            Some(settings) => Arc::new(deep_merge_config((*global).clone(), &settings)),
+            None => global,
+        }
+    }
+}
+
+fn config_folder(project: &Path) -> PathBuf {
+    project.join(".kangentic")
+}
+
+fn config_file(project: &Path) -> PathBuf {
+    config_folder(project).join("config.json")
+}
+
+impl Inner {
+    fn key(&self, project: &Path) -> PathBuf {
+        project_key(project, self.outside.platform)
+    }
+
+    fn load(&self, turn: &Turn<'_>) -> Arc<Values> {
+        if let Some(global) = &turn.borrow().global {
+            return Arc::clone(global);
+        }
+        if let Err(error) = self.paths.ensure_folders(&*self.outside.disk) {
+            let tags = error.failure.tags();
+            self.outside.notices.failed(&error.error, FOLDERS_SOURCE, tags);
+        }
+        let file = self.paths.config_file();
+        let defaults = platform_defaults(self.outside.platform);
+        let saved = values::read_json(&*self.outside.disk, &file).and_then(values::members);
+        // Saving over a file that cannot be read would lose what a hand can still repair.
+        let is_unreadable = saved.is_none() && self.outside.disk.exists(&file);
+        let mut global = match saved {
+            Some(mut saved) => {
+                saved.shift_remove(BOARD_PROMPTS);
+                deep_merge_config(defaults, &saved)
+            }
+            None => defaults,
+        };
+        let mut is_marked = true;
+        for mark in ONE_TIME_MARKS {
+            if !is_truthy(global.get(mark)) {
+                global.insert(mark.to_owned(), Value::Bool(true));
+                is_marked = false;
+            }
+        }
+        let global = Arc::new(global);
+        turn.borrow_mut().global = Some(Arc::clone(&global));
+        if is_marked || is_unreadable {
+            return global;
+        }
+        self.save(turn, &Values::new());
+        self.load(turn)
+    }
+
+    fn save(&self, turn: &Turn<'_>, changes: &Values) -> bool {
+        let current = self.load(turn);
+        let mut changes = changes.clone();
+        changes.shift_remove(BOARD_PROMPTS);
+        let options = DeepMergeOptions {
+            replace_flat_maps: false,
+            dictionary_paths: &DICTIONARY_PATHS,
+        };
+        let merged = deep_merge((*current).clone(), &changes, options);
+        turn.borrow_mut().global = Some(Arc::new(merged.clone()));
+        self.outside
+            .writer
+            .write_json(&self.paths.config_file(), &Value::Object(merged), GLOBAL_SOURCE)
+    }
+
+    /// Whether the port may use the project's folder. The port's own limit, which the original has no part of.
+    fn may_open(&self, project: &Path) -> bool {
+        match self.paths.check_project(project) {
+            Ok(_) => true,
+            Err(refused) => {
+                tracing::warn!("[config] A project's settings are left alone: {refused}");
+                false
+            }
+        }
+    }
+
+    fn load_project(&self, turn: &Turn<'_>, project: &Path) -> Option<Values> {
+        let known = turn.borrow().projects.get(&self.key(project)).cloned();
+        if let Some(known) = known.filter(|known| known.is_unwritten) {
+            return known.values;
+        }
+        let file = config_file(project);
+        let disk = &self.outside.disk;
+        let read = if self.may_open(project) {
+            // Before the read, so a write after it shows at the next check.
+            let stamp = disk.stamp(&file).ok();
+            let started = Instant::now();
+            let raw = disk.read(&file);
+            (self.outside.timer)("config:project-read", started.elapsed());
+            raw.ok().map(|raw| (raw, stamp))
+        } else {
+            None
+        };
+        let Some((raw, stamp)) = read else {
+            self.remember(turn, project, None, None, None, false);
+            return None;
+        };
+        let settings = parse_project_settings(&raw).flatten();
+        self.remember(turn, project, settings.clone(), Some(raw), stamp, false);
+        settings
+    }
+
+    fn remember(
+        &self,
+        turn: &Turn<'_>,
+        project: &Path,
+        values: Option<Values>,
+        raw: Option<Vec<u8>>,
+        stamp: Option<FileStamp>,
+        is_unwritten: bool,
+    ) {
+        let checked_at = (self.outside.now)();
+        let mut state = turn.borrow_mut();
+        state.last_entry += 1;
+        let known = ProjectSettings {
+            entry: state.last_entry,
+            project: project.to_path_buf(),
+            values,
+            raw,
+            stamp,
+            is_unwritten,
+            is_checking: false,
+            checked_at,
+        };
+        state.projects.insert(self.key(project), known);
+    }
+
+    /// Writes a project's last save, unless that is done.
+    fn write_unwritten(&self, turn: &Turn<'_>, key: &Path) -> bool {
+        let known = turn.borrow().projects.get(key).cloned();
+        let Some(known) = known.filter(|known| known.is_unwritten) else {
+            return true;
+        };
+        if !self.may_open(&known.project) {
+            return false;
+        }
+        let file = config_file(&known.project);
+        let value = known.values.map_or(Value::Null, Value::Object);
+        if !self.outside.writer.write_json(&file, &value, PROJECT_SOURCE) {
+            return false;
+        }
+        let stamp = self.outside.disk.stamp(&file).ok();
+        if let Some(now) = current(&mut turn.borrow_mut(), key, known.entry) {
+            now.is_unwritten = false;
+            now.stamp = stamp;
+        }
+        true
+    }
+
+    fn write_in_place(&self, turn: &Turn<'_>, key: &Path, known: &ProjectSettings) {
+        if !self.may_open(&known.project) {
+            return;
+        }
+        let file = config_file(&known.project);
+        let value = known.values.clone().map_or(Value::Null, Value::Object);
+        let content = format!("{}\n", stringify_pretty(&value));
+        match self.outside.disk.write(&file, content.as_bytes()) {
+            Ok(()) => {
+                if let Some(now) = current(&mut turn.borrow_mut(), key, known.entry) {
+                    now.is_unwritten = false;
+                }
+            }
+            Err(source) => {
+                let error = DiskError {
+                    syscall: Syscall::Open,
+                    path: file,
+                    target: None,
+                    source,
+                };
+                self.outside
+                    .notices
+                    .failed(&error, PROJECT_SOURCE, ReportTags::new());
+            }
+        }
+    }
+
+    fn project_settings(self: &Arc<Self>, turn: &Turn<'_>, project: &Path) -> Option<Values> {
+        let key = self.key(project);
+        let known = turn.borrow().projects.get(&key).cloned();
+        let Some(known) = known else {
+            return self.load_project(turn, project);
+        };
+        let now = (self.outside.now)();
+        let is_due = now.saturating_duration_since(known.checked_at) >= REFRESH_AFTER;
+        if is_due && !known.is_unwritten && !known.is_checking {
+            if let Some(entry) = current(&mut turn.borrow_mut(), &key, known.entry) {
+                entry.is_checking = true;
+                entry.checked_at = now;
+            }
+            let inner = Arc::clone(self);
+            let (project, stamp, entry) = (known.project, known.stamp, known.entry);
+            self.outside.runtime.spawn(async move {
+                inner.check(&project, &key, stamp, entry).await;
+                let turn = inner.turn.lock();
+                if let Some(entry) = current(&mut turn.borrow_mut(), &key, entry) {
+                    entry.is_checking = false;
+                }
+            });
+        }
+        known.values
+    }
+
+    /// Looks whether the file changed, and reads it again when it did.
+    async fn check(self: &Arc<Self>, project: &Path, key: &Path, last_stamp: Option<FileStamp>, entry: u64) {
+        let is_current = |turn: &Turn<'_>| current(&mut turn.borrow_mut(), key, entry).is_some();
+        let file = config_file(project);
+        let stamped = {
+            let (inner, project, file) = (Arc::clone(self), project.to_path_buf(), file.clone());
+            let look = move || inner.may_open(&project).then(|| inner.outside.disk.stamp(&file));
+            self.outside.runtime.spawn_blocking(look).await
+        };
+        let Ok(Some(stamped)) = stamped else { return };
+        let read = match stamped {
+            Ok(stamp) if last_stamp == Some(stamp) || !is_current(&self.turn.lock()) => return,
+            Ok(stamp) => {
+                let raw = self.outside.open_reads.read_tracked(&file).await;
+                raw.map(|raw| (raw, stamp))
+            }
+            Err(error) => Err(error),
+        };
+        let turn = self.turn.lock();
+        if !is_current(&turn) {
+            return;
+        }
+        match read {
+            Ok((raw, stamp)) => {
+                let is_same = turn
+                    .borrow()
+                    .projects
+                    .get(key)
+                    .is_some_and(|known| known.raw.as_ref() == Some(&raw));
+                if is_same {
+                    if let Some(known) = current(&mut turn.borrow_mut(), key, entry) {
+                        known.stamp = Some(stamp);
+                    }
+                } else if let Some(settings) = parse_project_settings(&raw) {
+                    // A text that is no JSON is one somebody is still typing. The last good settings stay.
+                    self.remember(&turn, project, settings, Some(raw), Some(stamp), false);
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.remember(&turn, project, None, None, None, false);
+            }
+            Err(_) => {}
+        }
+    }
+}
+
+/// The project's settings, unless others took their place.
+fn current<'state>(state: &'state mut State, key: &Path, entry: u64) -> Option<&'state mut ProjectSettings> {
+    state.projects.get_mut(key).filter(|known| known.entry == entry)
+}
+
+/// What `if (value)` asks.
+fn is_truthy(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(on)) => *on,
+        Some(Value::Number(number)) => number.as_f64().is_some_and(|number| number != 0.0),
+        Some(Value::String(text)) => !text.is_empty(),
+        Some(Value::Array(_) | Value::Object(_)) => true,
+    }
+}
+
+#[cfg(test)]
+#[path = "manager_tests.rs"]
+mod tests;

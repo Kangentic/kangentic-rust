@@ -2,11 +2,16 @@
 
 use std::error::Error;
 use std::io;
+use std::path::Path;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_database::{DatabaseError, OpenFailure, sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use serde_json::Value;
 
 use crate::config::DataFolderError;
 use crate::databases::OpenError;
@@ -39,6 +44,33 @@ pub struct HandledReport {
     /// What the report is grouped by.
     pub fingerprint: Vec<String>,
 }
+
+/// Writes a JSON file whole, by way of a second one: `safeWriteJson` of `src/main/safe-write.ts`.
+///
+/// It makes the folder, tries again while Windows holds the old file, and tells
+/// [`WriteFailureNotices`](crate::config::WriteFailureNotices) how it went, under `source`.
+pub trait SafeWrite: Send + Sync {
+    /// False when the file was not written.
+    fn write_json(&self, path: &Path, value: &Value, source: &'static str) -> bool;
+}
+
+/// Work that is waited for in the background.
+pub type Later<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+
+/// Reads that are under way, which Windows lets hold up a rename (`src/main/open-reads.ts`).
+pub trait OpenReads: Send + Sync {
+    /// Reads the file, and counts the read until it is done (`readFileTracked`).
+    fn read_tracked(&self, path: &Path) -> Later<io::Result<Vec<u8>>>;
+
+    fn is_rename_blocked(&self, path: &Path) -> bool;
+
+    /// Waits for those reads, or for the time one may take. None when nothing blocks the rename
+    /// (`openReadBlockingRename`).
+    fn blocking_rename(&self, path: &Path) -> Option<Later<()>>;
+}
+
+/// Told how long a named piece of work held up its thread (`timeSyncWork`).
+pub type SyncWorkTimer = Arc<dyn Fn(&'static str, Duration) + Send + Sync>;
 
 /// Whether the app is quitting (`isShuttingDown`).
 pub trait ShutdownState: Send + Sync {

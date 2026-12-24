@@ -181,6 +181,30 @@ impl AppPaths {
         self.config_dir().join("remote-projects").join(project_id)
     }
 
+    /// The folder of a project, once the port may open it: a test project, or the stand-in for a project on
+    /// another computer. Ask before every read and write in a project's own `.kangentic`.
+    ///
+    /// # Errors
+    /// When it is neither.
+    pub fn check_project(&self, project: &Path) -> Result<PathBuf, RunRefused> {
+        match self.guard.check_project(project) {
+            Ok(folder) => Ok(short(&folder)),
+            Err(refused) => {
+                // The guard follows links, and refuses the daily app's folder.
+                let folder = RunGuard::new(project)?;
+                let shells = RunGuard::new(&self.config_dir().join("remote-projects"))?;
+                let inside = folder.data_dir() != shells.data_dir()
+                    && folder.data_dir().starts_with(shells.data_dir())
+                    && shells.data_dir().starts_with(self.guard.data_dir());
+                if inside {
+                    Ok(short(folder.data_dir()))
+                } else {
+                    Err(refused)
+                }
+            }
+        }
+    }
+
     /// This computer's copy of a host's home folder. It proves nothing about what is missing on the host.
     #[must_use]
     pub fn remote_home_mirror(&self, host_id: &str) -> PathBuf {
@@ -314,6 +338,34 @@ mod tests {
                 .ends_with(Path::new(PORT_FOLDER).join("models"))
         );
         assert!(paths.projects_dir().is_dir() && paths.models_dir().is_dir());
+    }
+
+    #[test]
+    fn opens_only_test_projects_and_stand_ins() {
+        let root = tempfile::tempdir().unwrap();
+        let text = |path: PathBuf| Some(path.to_string_lossy().into_owned());
+        let paths = AppPaths::new(&LaunchEnvironment {
+            data_dir: text(root.path().join("data")),
+            app_data: text(root.path().join("settings")),
+            ..LaunchEnvironment::default()
+        })
+        .unwrap();
+        let data = paths.config_dir().to_path_buf();
+        for (folder, allowed) in [
+            (data.join("test-projects").join("one"), true),
+            (paths.remote_project_shell("id"), true),
+            (data.join("remote-projects"), false),
+            (data.join("remote-projects").join("..").join("projects"), false),
+            (data.join("projects"), false),
+            (root.path().join("one"), false),
+            (PathBuf::from("one"), false),
+        ] {
+            let checked = paths.check_project(&folder);
+            assert_eq!(checked.is_ok(), allowed, "{}", folder.display());
+            if let Ok(checked) = checked {
+                assert_eq!(checked, folder);
+            }
+        }
     }
 
     #[test]
