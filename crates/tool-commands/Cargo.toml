@@ -11,7 +11,9 @@ sources = [
   "src/main/agent/commands/account-commands.ts",
   "src/main/agent/commands/activity-interval-commands.ts",
   "src/main/agent/commands/artifact-params.ts",
+  "src/main/agent/commands/attachment-input.ts",
   "src/main/agent/commands/automation-commands.ts",
+  "src/main/agent/commands/backlog-commands.ts",
   "src/main/agent/commands/bounded-tail-read.ts",
   "src/main/agent/commands/column-commands.ts",
   "src/main/agent/commands/column-enums.ts",
@@ -26,6 +28,7 @@ sources = [
   "src/main/agent/commands/prompt-commands.ts",
   "src/main/agent/commands/running-work-guard.ts",
   "src/main/agent/commands/search-commands.ts",
+  "src/main/agent/commands/task-commands.ts",
   "src/main/agent/commands/task-edit-note.ts",
   "src/main/agent/commands/task-knowledge-lines.ts",
   "src/main/agent/commands/task-ordering.ts",
@@ -33,6 +36,11 @@ sources = [
 ]
 open = [
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "isConnectorPullRequestUrl", from = "src/main/pr/pr-registry.ts" },
+  { name = "linkPRForTask", from = "src/main/pr/pr-linking.ts" },
+  { name = "linkPromotedPullRequest", from = "src/main/pr/promoted-pull-request.ts" },
+  { name = "mcpCommandReporter", from = "src/main/agent/mcp-http/tool-reporting.ts" },
+  { name = "prReadinessNote", from = "src/main/pr/pr-readiness-note.ts" },
   { name = "switchTaskAccount", from = "src/main/accounts/account-task-switch.ts" },
 ]
 
@@ -50,6 +58,8 @@ kangentic-app-config = { path = "../app-config" }
 kangentic-automations = { path = "../automations" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
@@ -69,6 +79,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true

@@ -40,6 +40,51 @@ fn prompts_are_listed_and_changed() {
 }
 
 #[test]
+fn tasks_are_created() {
+    world::replay("tasks-create");
+}
+
+#[test]
+fn tasks_are_updated() {
+    world::replay("tasks-update");
+}
+
+#[test]
+fn pull_requests_and_issues_are_linked() {
+    world::replay("tasks-link-pr");
+    world::replay("tasks-link-issue");
+}
+
+#[test]
+fn tasks_are_moved_and_reordered() {
+    world::replay("tasks-move");
+    world::replay("tasks-reorder");
+}
+
+#[test]
+fn tasks_and_attachments_are_deleted() {
+    world::replay("tasks-delete");
+}
+
+#[test]
+fn a_task_moves_to_another_project() {
+    world::replay("tasks-to-project");
+}
+
+#[test]
+fn backlog_items_are_listed_and_changed() {
+    world::replay("backlog-list");
+    world::replay("backlog-create");
+    world::replay("backlog-update");
+    world::replay("backlog-delete");
+}
+
+#[test]
+fn backlog_items_go_to_the_board() {
+    world::replay("backlog-promote");
+}
+
+#[test]
 fn an_account_switch_is_asked_for() {
     world::replay("accounts");
 }

@@ -4836,6 +4836,7 @@ dependencies = [
 name = "kangentic-tool-commands"
 version = "0.74.0"
 dependencies = [
+ "base64 0.23.1",
  "futures-util",
  "indexmap",
  "jiff",
@@ -4847,6 +4848,8 @@ dependencies = [
  "kangentic-automations",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-git-core",
+ "kangentic-git-worktrees",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-pty-host",

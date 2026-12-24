@@ -17,7 +17,10 @@ mod accounts;
 mod activity_intervals;
 pub mod app;
 mod artifact_params;
+mod attachments;
 mod automations;
+mod background;
+mod backlog;
 mod bounded_tail_read;
 mod column_enums;
 mod column_resolver;
@@ -41,20 +44,24 @@ mod task_edit_note;
 mod task_knowledge_lines;
 mod task_ordering;
 mod task_resolver;
+mod tasks;
 
 #[cfg(test)]
 mod tests;
 
+pub use attachments::StagedAttachment;
 pub use column_resolver::{ColumnChoice, ColumnResolution, list_active_swimlanes, resolve_column};
 pub use commands::{COMMANDS, run};
 pub use context::{Caller, CommandContext};
 pub use error::CommandError;
 pub use inventory::ListedTask;
+pub use kangentic_shared_content::board::task_description_limit::TASK_DESCRIPTION_MAX_LENGTH;
 pub use profiles::{Values, find_profile};
 pub use response::{CommandResponse, Picture, PictureType};
 pub use search::{BacklogHit, BoardHit, SearchScope, TaskStatus};
 pub use task_edit_note::{agent_can_run, column_with_agent_state};
 pub use task_resolver::resolve_task;
+pub use tasks::move_task_to_project;
 
 /// How long a message that goes with a move, or is sent to an agent, may be.
 pub const MOVE_MESSAGE_MAX_CHARS: usize = 20_000;

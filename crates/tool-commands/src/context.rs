@@ -3,11 +3,15 @@
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_db_repositories::{AutomationRepository, SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{
+    AttachmentRepository, AutomationRepository, BacklogAttachmentRepository, BacklogRepository,
+    SessionRepository, SwimlaneRepository, TaskRepository,
+};
 use kangentic_workflow_core::app::Database;
 use rusqlite::Connection;
 
 use crate::app::App;
+use crate::attachments::StagedAttachment;
 use crate::error::Result;
 
 /// `CommandContext`. The original can leave out most of its members, for its tests. The app never does, so here
@@ -28,6 +32,8 @@ pub struct Caller {
     pub session_id: Option<String>,
     /// `callerKind: 'agent'`: an agent asks for something that can end another agent's work.
     pub is_agent: bool,
+    /// The files a phone sent with the command, which it may not name by a path.
+    pub staged_attachments: Rc<[StagedAttachment]>,
 }
 
 impl CommandContext {
@@ -46,12 +52,36 @@ impl CommandContext {
         now.map_or(f64::NAN, |now| now.as_millisecond() as f64)
     }
 
+    /// `getProjectPath`
+    pub(crate) fn project_path(&self) -> &str {
+        &self.app.paths.shell_folder
+    }
+
     pub(crate) fn tasks<'a>(&'a self, database: &'a Connection) -> TaskRepository<'a> {
         TaskRepository::new(database, &*self.app.stamps)
     }
 
     pub(crate) fn swimlanes<'a>(&'a self, database: &'a Connection) -> SwimlaneRepository<'a> {
         SwimlaneRepository::new(database, &*self.app.stamps)
+    }
+
+    pub(crate) fn backlog<'a>(&'a self, database: &'a Connection) -> BacklogRepository<'a> {
+        BacklogRepository::new(database, &*self.app.stamps)
+    }
+
+    pub(crate) fn sessions<'a>(&'a self, database: &'a Connection) -> SessionRepository<'a> {
+        SessionRepository::new(database, &*self.app.stamps)
+    }
+
+    pub(crate) fn attachments<'a>(&'a self, database: &'a Connection) -> AttachmentRepository<'a> {
+        AttachmentRepository::new(database, &*self.app.stamps, &*self.app.files)
+    }
+
+    pub(crate) fn backlog_attachments<'a>(
+        &'a self,
+        database: &'a Connection,
+    ) -> BacklogAttachmentRepository<'a> {
+        BacklogAttachmentRepository::new(database, &*self.app.stamps, &*self.app.files)
     }
 
     pub(crate) fn automations<'a>(&'a self, database: &'a Connection) -> AutomationRepository<'a> {

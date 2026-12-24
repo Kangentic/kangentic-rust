@@ -3,7 +3,12 @@
 import Database from 'better-sqlite3';
 import { commandHandlers } from '../../../../src/main/agent/commands';
 import type { CommandContext, CommandResponse, TaskKnowledgeRead, TaskRunningWork } from '../../../../src/main/agent/commands/types';
-import { projectDbs } from '../../../../src/main/db/database';
+import { handleMoveTaskToProject } from '../../../../src/main/agent/commands/task-commands';
+import { PATHS } from '../../../../src/main/config/paths';
+import { projectDbs, resetGlobalDb } from '../../../../src/main/db/database';
+import { TaskRepository } from '../../../../src/main/db/repositories/task-repository';
+import { attachmentFromBytes } from '../../../../src/main/db/repositories/attachment-utils';
+import { RemoteGitUnavailableError } from '../../../../src/main/git/remote-git';
 import { runProjectMigrations } from '../../../../src/main/db/migrations';
 import { RefusalError } from '../../../../src/shared/error-reporting/refusal';
 import type { OwnerApproval } from '../../../../src/main/running-work-approval/owner-approval';
@@ -15,7 +20,7 @@ import type { PortForwardStatus } from '../../../../src/main/remote/protocol/mes
 import { applyBoardPromptChange, normalizeBoardPromptEntries, type BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
 import { englishText } from '../../../../src/shared/i18n/english';
 import type { RunGroup } from '../../../../src/shared/sessions/column-run-order';
-import type { AutomationRunAgainResult, BoardProfile, ProjectRemote, Swimlane, Task } from '../../../../src/shared/types';
+import type { AutomationRunAgainResult, BoardProfile, PlanApproval, PRLinkStatus, ProjectRemote, ResolveIssueLinkResult, Swimlane, Task, TaskMoveInput } from '../../../../src/shared/types';
 
 export const NOW = '2026-12-24T09:08:07.654Z';
 export const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
@@ -51,14 +56,43 @@ export interface World {
   account?: TaskAccountSwitchResult;
   ports?: { range?: { rangeStart?: number; rangeEnd?: number }; leases?: Lease[]; busy?: number[] };
   /** The host of the project, when it can be reached. A text is why its ports cannot be read. */
-  host?: { listening: number[] | string; forwards?: PortForwardStatus[] | string } | null;
+  host?: { listening: number[] | string; forwards?: PortForwardStatus[] | string; files?: Record<string, HostFile> } | null;
+  /** The files on this computer, with their text. */
+  disk?: Record<string, string>;
+  /** Files a phone sent with the call. */
+  staged?: Array<{ path: string; name?: string; text: string }>;
+  baseBranch?: string;
+  /** When the turn of a session began. */
+  turns?: Record<string, number>;
+  /** Why a note about an edit cannot be kept. */
+  noteError?: string;
+  /** Why a move that was started fails. */
+  moveError?: string;
+  /** Why a task's automations cannot be paused, why it cannot move, and which tasks are in a workflow. */
+  holdRefusals?: Record<string, string>;
+  moveRefusals?: Record<string, string>;
+  inWorkflow?: string[];
+  planRefusal?: string;
+  noGit?: boolean;
+  /** Which folder has a branch, or why that is not known. */
+  holders?: Record<string, string>;
+  branchError?: { host: boolean; message: string };
+  issues?: Record<string, ResolveIssueLinkResult>;
+  /** What a pull request lookup answers, and the statements that write what it found. */
+  pullRequest?: { status: PRLinkStatus; message?: string; sql?: string[]; noTask?: boolean } | { error: string };
+  /** The same for the pull request of a promoted item. Nothing is linked unless given. */
+  promoted?: { sql: string } | { error: string };
+  /** Statements that run once, while a command waits for something else. */
+  during?: string[];
   caller?: { callerTaskId?: string | null; callerSessionId?: string | null; callerKind?: 'agent' };
 }
 
+/** A file on the host: its text, or the lines that its shell answers. */
+export type HostFile = string | { lines: string[] } | { error: string };
 export interface Lease { port: number; projectId: string; taskId: string }
 
 /** What the files in `stand-ins` answer from. */
-declare global { var recordedWorld: World; }
+declare global { var recordedWorld: World; var recordedCalls: ReturnType<typeof callsOf>; }
 
 /** A command with its arguments and what changes in the world before it. Or `sql`, with statements for project a. */
 export type Step = [command: string, params?: Values, changes?: World] | ['sql', ...string[]];
@@ -75,15 +109,20 @@ export const issueLink = (taskId: string, position: number, values: Values) =>
 export const automation = (automationId: string, columnId: string, values: Values = {}) =>
   row('column_automations', { id: automationId, swimlane_id: columnId, name: `Row ${automationId}`, type: 'move_to_column', trigger: 'turn_end', position: 0, config_json: '{"targetColumn":"Next"}', created_at: 't', updated_at: 't', ...values });
 
-/** An automation's settings go by name, so the order of their members shows nowhere. */
-const inNameOrder = (json: unknown) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(String(json)) as Values).sort(([left], [right]) => (left < right ? -1 : 1))));
+/** An automation's settings and an artifact's members go by name, so their order shows nowhere. */
+const inNameOrder = (values: object) => Object.fromEntries(Object.entries(values).sort(([left], [right]) => (left < right ? -1 : 1)));
+function readByName(table: string, columns: Values): Values {
+  if (table === 'column_automations') return { ...columns, config_json: JSON.stringify(inNameOrder(JSON.parse(String(columns.config_json)) as Values)) };
+  if (table === 'tasks') return { ...columns, artifacts: JSON.stringify((JSON.parse(String(columns.artifacts)) as Values[]).map(inNameOrder)) };
+  return columns;
+}
 
 type Tables = Map<string, Map<number, Values>>;
 function tables(db: Database.Database): Tables {
   const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memory_chunks_fts%' ORDER BY name").all() as Array<{ name: string }>;
   return new Map(names.map(({ name }) => {
     const rows = db.prepare(`SELECT rowid AS row_number, * FROM "${name}"`).all() as Array<Values & { row_number: number }>;
-    return [name, new Map(rows.map(({ row_number, ...columns }) => [row_number, name === 'column_automations' ? { ...columns, config_json: inNameOrder(columns.config_json) } : columns]))];
+    return [name, new Map(rows.map(({ row_number, ...columns }) => [row_number, readByName(name, columns)]))];
   }));
 }
 
@@ -105,6 +144,73 @@ function changes(before: Tables, after: Tables): Values {
 
 export const seen = (shown: Task) => [shown.id, shown.title, shown.swimlane_id, shown.updated_at];
 export const seenColumn = (column: Swimlane) => [column.id, column.name];
+
+const seenTask = (shown: Task) => [...seen(shown), shown.attachment_count];
+
+/** The original opens the global database by itself when a task is deleted. */
+Object.defineProperty(PATHS, 'globalDb', { value: ':memory:' });
+
+/** What the files in `stand-ins` call. */
+function callsOf(world: World, note: (...entry: unknown[]) => void) {
+  const database = () => projectDbs.get('a') as Database.Database;
+  const run = (statements: string[]) => { for (const statement of statements) database().exec(statement); };
+  const taskNow = (taskId: string) => new TaskRepository(database()).getById(taskId) ?? null;
+  return {
+    /** What happens while a command waits. */
+    during: () => { run(world.during ?? []); world.during = []; },
+    holdRefusal: (task: { id: string }) => world.holdRefusals?.[task.id] ?? null,
+    moveRefusal: (projectId: string, task: { id: string }, toSwimlaneId: string, moverIsTaskAgent: boolean) => {
+      note('move-check', projectId, task.id, toSwimlaneId, moverIsTaskAgent);
+      return world.moveRefusals?.[task.id] ?? null;
+    },
+    isInWorkflow: (task: { id: string }) => (world.inWorkflow ?? []).includes(task.id),
+    setPlanApproval: (homeProjectId: string, workflowId: string, task: { projectId: string; taskId: string }, value: PlanApproval | null) => {
+      note('plan-approval', homeProjectId, workflowId, task.projectId, task.taskId, value);
+      if (world.planRefusal) throw new RefusalError(world.planRefusal);
+      new TaskRepository(database()).setPlanApproval(task.taskId, value);
+      return taskNow(task.taskId);
+    },
+    linkPullRequest: async (taskId: string, options: { preserveLinkOnNotFound?: boolean; resolveOptions?: { lookupCaller?: string }; onLinked?: (task: Task) => void }) => {
+      note('link-pr', taskId, options.resolveOptions?.lookupCaller, options.preserveLinkOnNotFound === true);
+      const answer = world.pullRequest ?? { status: 'not-found' as const };
+      if ('error' in answer) throw new Error(answer.error);
+      run(answer.sql ?? []);
+      const found = taskNow(taskId);
+      if (answer.sql && found) options.onLinked?.(found);
+      return { status: answer.status, task: answer.noTask ? null : found, message: answer.message };
+    },
+    linkPromoted: async (taskId: string, externalUrl: string, projectPath: string) => {
+      note('link-promoted', taskId, externalUrl, projectPath);
+      if (!world.promoted) return null;
+      if ('error' in world.promoted) throw new Error(world.promoted.error);
+      run([world.promoted.sql]);
+      return taskNow(taskId);
+    },
+    resolveIssue: async (text: string, projectPath: string, ownPullRequest: string | null) => {
+      note('issue', text, projectPath, ownPullRequest);
+      globalThis.recordedCalls.during();
+      return world.issues?.[text] ?? { ok: false, refusal: 'not-an-issue', message: `No issue ${text}.` };
+    },
+    branchHolder: async (projectPath: string, branch: string) => {
+      note('branch', projectPath, branch);
+      const failed = world.branchError;
+      if (failed) throw failed.host ? new RemoteGitUnavailableError(failed.message) : new Error(failed.message);
+      return world.holders?.[branch] ?? null;
+    },
+    removeArtifacts: (projectPath: string | null, taskId: string) => { note('remove-artifacts', projectPath, taskId); },
+    report: (error: unknown, { tags, level }: { tags: { command: string; stage: string }; level?: string }) => { note('reported', (error as Error).message, tags.command, tags.stage, level === 'warning'); },
+  };
+}
+
+/** The answer of the host's shell to the script that reads a file. */
+function hostRead(files: Record<string, HostFile>, [, , , path, offset, , most]: string[]) {
+  const file = files[path] ?? { lines: ['missing'] };
+  if (typeof file !== 'string' && 'error' in file) throw new Error(file.error);
+  const bytes = typeof file === 'string' ? Buffer.from(file) : null;
+  const lines = typeof file !== 'string' ? file.lines
+    : [`size:${bytes?.length}`, (bytes?.length ?? 0) > Number(most) ? 'toobig' : `out:${bytes?.subarray(Number(offset)).toString('base64')}`];
+  return { code: 0, stdout: lines.map((line) => `KG:${line}\n`).join(''), stderr: '', timedOut: false, error: null };
+}
 
 /** What a group of commands adds to the context. */
 export type Extend = (world: World, log: (...entry: unknown[]) => void) => Partial<CommandContext>;
@@ -128,7 +234,10 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
         note('listening-ports');
         if (typeof host.listening === 'string') throw new Error(host.listening);
         return host.listening;
-      } };
+      }, runCommand: async ({ args }: { args: string[] }) => {
+        note('host-read', ...args.slice(3));
+        return hostRead(host.files ?? {}, args);
+      } } as unknown as ReturnType<NonNullable<CommandContext['hostAccess']>>;
     },
     getDevServerPortRange: () => world.ports?.range ?? {},
     getBoardProfiles: () => structuredClone(world.profiles ?? []),
@@ -146,6 +255,26 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
       return result;
     },
     getBacklogDisplayConfig: () => ({ priorities: world.priorities ?? [], labelColors: world.labelColors ?? {} }),
+    getDefaultBaseBranch: () => world.baseBranch,
+    onTaskCreated: (task, columnName, columnId) => note('task-created', projectId, seenTask(task), columnName, columnId),
+    onTaskUpdated: (task) => note('task-updated', projectId, seenTask(task)),
+    onTaskPrLinkChanged: (task) => note('pr-link-changed', projectId, seenTask(task)),
+    onTaskSettingsChanged: (task, moved) => note('settings-changed', projectId, task.id, moved),
+    onTaskDeleted: (task, sessionIds) => note('task-deleted', projectId, seenTask(task), sessionIds),
+    onTasksReordered: (column, taskIds) => note('tasks-reordered', seenColumn(column), taskIds),
+    onTaskMove: async (input: TaskMoveInput, options = {}) => {
+      note('move-task', input, options.message ?? null, options.moverIsTaskAgent ?? false, options.moverSessionId ?? null, options.callerSessionId ?? null);
+      if (world.moveError) throw new Error(world.moveError);
+    },
+    onBacklogChanged: () => note('backlog-changed'),
+    onLabelColorsChanged: (colors) => note('label-colors', colors),
+    notifyTaskAgentOfEdit: (of, words) => {
+      note('edit-note', of.id, words);
+      if (world.noteError) throw new Error(world.noteError);
+      return world.states?.[of.id] ?? 'none';
+    },
+    getSessionTurnStartedAt: (sessionId) => world.turns?.[sessionId] ?? null,
+    stagedAttachments: world.staged?.map(({ path, name, text }) => ({ filePath: path, read: () => attachmentFromBytes(Buffer.from(text), path, name) })),
     onSwimlaneUpdated: (column, previous) => {
       note('column-updated', column, previous ? seenColumn(previous) : null);
       return world.notSaved ?? null;
@@ -162,6 +291,7 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
     readRunGroups: () => (taskId: string) => world.groups?.[taskId] ?? 'parked',
     readTaskRunningWork: async (of, owner) => {
       note('running-work', of.id, owner);
+      globalThis.recordedCalls.during();
       return failsWithout(world.work?.[of.id], 'running work');
     },
     resolveOwnerApproval: async (sessionId, tasks) => {
@@ -179,7 +309,11 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
 }
 
 /** Each command writes the members of its answer in an order of its own. Nothing shows it: every caller reads them by name. */
-const inOrder = ({ success, data, error, message, ...rest }: CommandResponse) => ({ success, data, error, message, ...rest });
+const inOrder = ({ success, data, error, message, ...rest }: CommandResponse) => ({ success, data: withArtifactsInOrder(data), error, message, ...rest });
+const withArtifactsInOrder = (data: unknown) => {
+  const artifacts = (data as { artifacts?: object[] } | undefined)?.artifacts;
+  return Array.isArray(artifacts) ? { ...(data as Values), artifacts: artifacts.map(inNameOrder) } : data;
+};
 
 const isOurs = (error: unknown) => !(error instanceof Error) || error instanceof TypeError || error instanceof ReferenceError;
 
@@ -190,6 +324,12 @@ function runner(extend: Extend[]) {
     globalThis.recordedWorld = world;
     let log: unknown[] = [];
     const note = (...entry: unknown[]) => { log.push(structuredClone(entry)); };
+    globalThis.recordedCalls = callsOf(world, note);
+    resetGlobalDb();
+    const disk = (globalThis as unknown as { portRecordFiles: { files: Map<string, Buffer>; folders: Set<string> } }).portRecordFiles;
+    for (const [path, content] of Object.entries(world.disk ?? {})) disk.files.set(path, Buffer.from(content));
+    // The global database makes the app's own folders as it opens.
+    const onDisk = () => JSON.stringify([[...disk.files].map(([path, bytes]) => [path, bytes.toString('base64')]).sort(([left], [right]) => (left < right ? -1 : 1)), [...disk.folders].filter((folder) => folder.startsWith('/')).sort()]);
     setTaskAccountSwitcher(async (taskId, account) => {
       note('switch-account', taskId, account);
       return world.account ?? { ok: false, reason: 'unavailable', runnable: [], current: null };
@@ -215,6 +355,7 @@ function runner(extend: Extend[]) {
     }
     const look = () => new Map([...projectDbs].map(([projectId, db]) => [projectId, tables(db)]));
     let before = look();
+    let filesBefore = onDisk();
     const recorded: unknown[] = [];
     for (const step of steps) {
       if (step[0] === 'sql') {
@@ -227,7 +368,11 @@ function runner(extend: Extend[]) {
       log = [];
       const entry: Values = {};
       try {
-        entry.answer = inOrder(await commandHandlers[command](structuredClone(params), contextOf(world, note, extend, 'a')));
+        const context = contextOf(world, note, extend, 'a');
+        const answer = command === 'move_task_to_project'
+          ? handleMoveTaskToProject(structuredClone(params) as Parameters<typeof handleMoveTaskToProject>[0], context, contextOf(world, note, extend, 'b'))
+          : await commandHandlers[command](structuredClone(params), context);
+        entry.answer = inOrder(answer);
       } catch (error) {
         if (isOurs(error)) throw error;
         entry.threw = (error as Error).message;
@@ -241,6 +386,9 @@ function runner(extend: Extend[]) {
         if (Object.keys(rows).length > 0) entry.changed = { ...(entry.changed as Values), [projectId]: rows };
       }
       before = after;
+      const filesNow = onDisk();
+      if (filesNow !== filesBefore) entry.disk = JSON.parse(filesNow);
+      filesBefore = filesNow;
       recorded.push(JSON.parse(JSON.stringify(entry)));
     }
     projectDbs.clear();

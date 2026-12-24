@@ -1,6 +1,8 @@
 //! A made-up app around the commands, the same as `fixtures/record/world.ts`: real tables in memory, and a list of
 //! what the commands asked of everything else.
 
+mod tasks;
+
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -18,8 +20,8 @@ use kangentic_app_config::config::{
     PriorityLevel, PriorityLevelLookup, PrunedReferences, board_priority_levels,
 };
 use kangentic_automations::turn_app::TaskAgentState;
-use kangentic_database::{Stamps, project_in_memory};
-use kangentic_db_repositories::{FailureLog, SoftAccess};
+use kangentic_database::{Stamps, global_in_memory, project_in_memory};
+use kangentic_db_repositories::{DevPortListeners, FailureLog, SoftAccess, WorkflowHomeLinks};
 use kangentic_i18n::Locale;
 use kangentic_pty_host::dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
@@ -54,9 +56,11 @@ use serde_json::{Map, Value, json};
 use crate::app::{
     AccountSwitchRefusal, Accounts, App, Automations, BacklogDisplay, Columns, Knowledge, ProjectSettings,
     Prompts, RefusedAccountSwitch, RemoteProject, RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead,
-    TaskRunningWork, TaskWorktreeRead,
+    TaskRemoval, TaskRunningWork, TaskWorktreeRead,
 };
-use crate::{Caller, CommandContext, CommandError, Values, run};
+use crate::{Caller, CommandContext, CommandError, Values, move_task_to_project, run};
+
+use tasks::{Disk, ProjectTasks, host_read, staged_attachments};
 
 const NOW: &str = "2026-12-24T09:08:07.654Z";
 
@@ -271,8 +275,8 @@ impl FailureLog for World {
 struct TestHost(Said);
 
 impl HostCommandAccess for TestHost {
-    fn run_command(&self, _: HostCommandRequest) -> Later<HostResult<HostCommandResult>> {
-        panic!("no command of a tool runs on a host")
+    fn run_command(&self, request: HostCommandRequest) -> Later<HostResult<HostCommandResult>> {
+        Box::pin(host_read(self.0.clone(), request))
     }
 }
 
@@ -490,6 +494,10 @@ impl ProjectSettings for World {
         })
     }
 
+    fn default_base_branch(&self) -> Option<String> {
+        self.part("baseBranch")
+    }
+
     fn backlog_display(&self) -> BacklogDisplay {
         BacklogDisplay {
             priorities: self.part("priorities"),
@@ -525,6 +533,19 @@ impl TaskAgents for World {
         let known = names.iter().find(|(id, _)| *id == agent);
         known.map(|(_, name)| (*name).to_owned())
     }
+
+    fn note_edit(&self, task: &Task, note: &str) -> Result<TaskAgentState, CommandError> {
+        self.waits("a note for an agent");
+        self.note(json!(["edit-note", task.id, note]));
+        match self.part::<String>("noteError") {
+            error if error.is_empty() => Ok(self.state(task, None)),
+            error => Err(CommandError::App(error.into())),
+        }
+    }
+
+    fn turn_started_at(&self, session_id: &str) -> Option<i64> {
+        self.entry("turns", session_id)?.as_i64()
+    }
 }
 
 pub(super) fn running_work(value: &Value) -> TaskRunningWork {
@@ -553,6 +574,7 @@ impl RunningWork for World {
     ) -> LocalBoxFuture<'a, Result<TaskRunningWork, CommandError>> {
         Box::pin(async move {
             self.note_wait(json!(["running-work", task.id, project_id])).await;
+            self.during();
             let work = self
                 .entry("work", &task.id)
                 .ok_or_else(|| CommandError::App("No running work.".into()))?;
@@ -643,7 +665,11 @@ impl Knowledge for World {
 
 struct TestApp {
     world: Rc<World>,
+    disk: Rc<Disk>,
+    /// Around the project of the commands.
     app: Rc<App>,
+    /// Around the other project, `b`.
+    other: Rc<App>,
 }
 
 impl TestApp {
@@ -674,24 +700,46 @@ impl TestApp {
             stamps: stamps.clone(),
             databases: databases.into(),
         });
-        let app = Rc::new(App {
-            paths: AgentPaths::for_project(&path, said.remote().as_ref(), Platform::Windows),
+        let disk = Rc::new(Disk::new(said.part("disk")));
+        let removal = TaskRemoval {
+            // The original makes this one as the first task is deleted. It takes ids of its own.
+            global: Rc::new(global_in_memory(&TestStamps::default()).unwrap()),
+            dev_ports: Rc::new(DevPortListeners::default()),
+            home_links: Rc::new(WorkflowHomeLinks::default()),
+        };
+        let app = |project_id, path: &str, remote: Option<ProjectRemote>| App {
+            files: disk.clone(),
+            task_changes: Rc::new(ProjectTasks(world.clone(), project_id)),
+            task_removal: removal.clone(),
+            workflows: world.clone(),
+            branches: world.clone(),
+            issue_links: world.clone(),
+            pull_requests: world.clone(),
+            reports: world.clone(),
+            paths: AgentPaths::for_project(path, remote.as_ref(), Platform::Windows),
             remote: world.clone(),
             prompts: world.clone(),
             columns: world.clone(),
             automations: world.clone(),
             accounts: world.clone(),
             dev_ports: Rc::new(said.clone()),
-            port_probe: Rc::new(said),
-            stamps,
+            port_probe: Rc::new(said.clone()),
+            stamps: stamps.clone(),
             failure_log: world.clone(),
             databases: world.clone(),
             settings: world.clone(),
             agents: world.clone(),
             running_work: world.clone(),
             knowledge: world.clone(),
-        });
-        Self { world, app }
+        };
+        let (app, other) = (app("a", &path, said.remote()), app("b", "/b", None));
+        let (app, other) = (Rc::new(app), Rc::new(other));
+        Self {
+            world,
+            disk,
+            app,
+            other,
+        }
     }
 
     fn context(&self) -> CommandContext {
@@ -704,6 +752,7 @@ impl TestApp {
                 task_id: text("callerTaskId"),
                 session_id: text("callerSessionId"),
                 is_agent: caller["callerKind"] == json!("agent"),
+                staged_attachments: staged_attachments(&self.world),
             },
         }
     }
@@ -711,9 +760,27 @@ impl TestApp {
     /// One command, and what it left behind.
     async fn step(&self, command: &str, params: &Map<String, Value>) -> Map<String, Value> {
         let mut entry = Map::new();
-        let answer = run(command, params, &self.context()).await;
-        match answer.unwrap_or_else(|| panic!("no command {command}")) {
-            Ok(answer) => entry.insert("answer".to_owned(), json!(answer)),
+        let answer = if command == "move_task_to_project" {
+            let target = CommandContext {
+                project_id: "b".to_owned(),
+                app: self.other.clone(),
+                ..self.context()
+            };
+            let text = |name: &str| params.get(name).and_then(Value::as_str);
+            let task_id = text("taskId").unwrap_or_default();
+            move_task_to_project(task_id, text("column"), &self.context(), &target)
+        } else {
+            let answer = run(command, params, &self.context()).await;
+            answer.unwrap_or_else(|| panic!("no command {command}"))
+        };
+        match answer {
+            Ok(answer) => {
+                let mut answer = json!(answer);
+                if let Some(artifacts) = answer.pointer_mut("/data/artifacts") {
+                    *artifacts = in_name_order(artifacts);
+                }
+                entry.insert("answer".to_owned(), answer)
+            }
             Err(error) => entry.insert("threw".to_owned(), json!(error.to_string())),
         };
         // What the command starts and does not wait for.
@@ -749,6 +816,7 @@ pub(super) fn replay(fixture: &str) {
         let steps: Vec<Vec<Value>> = case.argument(1);
         let left = on_one_thread(async {
             let mut before = app.world.tables();
+            let mut on_disk = app.disk.contents();
             let mut left = Vec::new();
             for step in steps {
                 let command = step[0].as_str().unwrap();
@@ -778,6 +846,11 @@ pub(super) fn replay(fixture: &str) {
                     entry.insert("changed".to_owned(), Value::Object(changed));
                 }
                 before = after;
+                let now_on_disk = app.disk.contents();
+                if now_on_disk != on_disk {
+                    entry.insert("disk".to_owned(), now_on_disk.clone());
+                }
+                on_disk = now_on_disk;
                 left.push(entry);
             }
             left
@@ -802,6 +875,15 @@ fn tables(connection: &Connection) -> Tables {
         .collect()
 }
 
+/// An automation's settings and an artifact's members go by name, so their order shows nowhere.
+fn in_name_order(value: &Value) -> Value {
+    match value {
+        Value::Object(members) => json!(members.iter().collect::<BTreeMap<_, _>>()),
+        Value::Array(list) => list.iter().map(in_name_order).collect(),
+        value => value.clone(),
+    }
+}
+
 fn rows(connection: &Connection, table: &str) -> Rows {
     let sql = format!("SELECT rowid AS row_number, * FROM \"{table}\"");
     let mut statement = connection.prepare(&sql).unwrap();
@@ -816,13 +898,13 @@ fn rows(connection: &Connection, table: &str) -> Rows {
                 ValueRef::Text(text) => json!(std::str::from_utf8(text).unwrap()),
                 ValueRef::Blob(bytes) => json!(bytes),
             };
-            // An automation's settings go by name, so the order of their members shows nowhere.
-            let value = match value {
-                Value::String(json) if column == "config_json" && table == "column_automations" => {
-                    let settings: BTreeMap<String, Value> = serde_json::from_str(&json).unwrap();
-                    json!(serde_json::to_string(&settings).unwrap())
+            let value = match (table, column.as_str(), value) {
+                ("column_automations", "config_json", Value::String(json))
+                | ("tasks", "artifacts", Value::String(json)) => {
+                    let read = in_name_order(&serde_json::from_str(&json).unwrap());
+                    json!(read.to_string())
                 }
-                value => value,
+                (.., value) => value,
             };
             values.insert(column.clone(), value);
         }
