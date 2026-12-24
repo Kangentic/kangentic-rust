@@ -103,8 +103,8 @@ const guestMethods = {
   },
   executeJavaScript: async (code: string) => {
     ready();
-    // The scripts are the same in both, so their last line tells which one it is and with what.
-    tellGuest('run', code.trim().split('\n').at(-1)?.trim());
+    // The scripts are the same in both, so the last line, the point and the length tell which one it is and with what.
+    tellGuest('run', code.trim().split('\n').at(-1)?.trim(), /var el = elementAtPoint\(([^)]*)\)/.exec(code)?.[1] ?? null, code.length);
     if (code.includes('captureFingerprint(el) : null')) {
       if (guest.pickError) throw new Error(guest.pickError);
       return guest.picks.shift() ?? null;
@@ -112,6 +112,12 @@ const guestMethods = {
     if (code.includes('.nextBadgeClick()')) return new Promise(() => undefined);
     if (code.includes('.render(')) return { scrollX: 0, scrollY: 0, width: 800, height: 600, url: guest.url, items: guest.onPage };
     if (code.includes('.scroll()')) return { x: 0, y: 0 };
+    const selected = code.includes('window.getSelection()') && answers['guest.selection'];
+    if (selected) {
+      if (selected.after) await new Promise((resolve) => { setTimeout(resolve, selected.after); });
+      if ('error' in selected) throw new Error(selected.error);
+      return selected.ok;
+    }
     return '';
   },
 };
@@ -127,6 +133,7 @@ function fill(state: State) {
   if (state.sessions) useSessionStore.setState({ sessions: state.sessions as never });
   if (state.activity) useSessionStore.setState({ sessionActivity: state.activity as never });
   if (state.link) useSessionStore.setState({ browserNavigateRequests: state.link as never });
+  if (state.refreshTokens) useSessionStore.setState({ browserUrlRefreshTokens: state.refreshTokens as never });
   if (state.props) setProps(state.props as Record<string, unknown>);
   if (state.interrupted) useAgentDriveStore.getState().noteUserInterrupt(state.interrupted as string);
   if (state.guest) {

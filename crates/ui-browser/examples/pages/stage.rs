@@ -429,7 +429,10 @@ impl Webview for Page {
             return failed(NOT_READY);
         }
         let last = script.trim().rsplit('\n').next().unwrap_or_default().trim();
-        self.0.tell_guest("run", json!([last]));
+        let (_, rest) = script.split_once("var el = elementAtPoint(").unwrap_or_default();
+        let point = rest.split_once(')').map(|(point, _)| point);
+        self.0
+            .tell_guest("run", json!([last, point, script.encode_utf16().count()]));
         let guest = &self.0.guest;
         let answer = if script.contains("captureFingerprint(el) : null") {
             if let Some(error) = &*guest.pick_error.borrow() {
@@ -448,6 +451,19 @@ impl Webview for Page {
             })
         } else if script.contains(".scroll()") {
             json!({ "x": 0, "y": 0 })
+        } else if script.contains("window.getSelection()")
+            && let Some(selected) = self.0.answers.borrow().get("guest.selection").cloned()
+        {
+            return Box::pin(async move {
+                if let Some(milliseconds) = selected.after {
+                    after(milliseconds).await;
+                }
+                settled(match selected.says {
+                    Says::Ok { ok } => Ok(ok),
+                    Says::Error { error } => Err(caught(&error)),
+                })
+                .await
+            });
         } else {
             json!("")
         };
@@ -657,6 +673,9 @@ fn fill(stage: &Stage, app: &BrowserApp, state: &Value) {
         if let Some(links) = given::<IndexMap<String, _>>(state, "link") {
             let links = links.into_iter().map(|(owner, link)| (owner, Shared::new(link)));
             sessions.browser_navigate_requests = Shared::new(links.collect());
+        }
+        if let Some(tokens) = given(state, "refreshTokens") {
+            sessions.browser_url_refresh_tokens = Shared::new(tokens);
         }
     });
     if let Some(Value::Object(more)) = state.get("props") {

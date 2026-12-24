@@ -23,9 +23,9 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 use url::Url;
 use web_sys::Element as WebElement;
 
-use super::annotation_model::item_id;
+use super::annotation_model::{is_element, item_id};
 use super::use_browser_annotations::AnnotationRowView;
-use crate::page_parts::{focus_in_place, has_focus_inside};
+use crate::page_parts::{focus_in_place, goes_into, has_focus_inside};
 
 /// Four rows and their padding: the tallest the list grows before it scrolls.
 pub const ROWS_MAX_HEIGHT: f64 = 148.0;
@@ -47,6 +47,9 @@ pub fn annotation_rows_max_height(pane_height: f64) -> f64 {
 
 /// The attribute of each note, by which the pane's keys know one.
 pub const ANNOTATION_NOTE_ATTRIBUTE: &str = "data-annotation-note";
+
+/// Finds the open item lists, which stand at the end of the page.
+pub(crate) const ITEM_LISTS: &str = r#"[data-testid^="annotation-item-list-"]"#;
 
 /// Where an annotation was made, short enough for a tip: `localhost:5173/billing`.
 fn page_label(url: &str) -> String {
@@ -95,6 +98,8 @@ pub fn AnnotationComposer(
     sending: bool,
     sendable_count: usize,
     calls: AnnotationCalls,
+    /// The mouse came over an item list, or went from it out of the pane.
+    onhoverlist: Callback<bool>,
     onclear: EventHandler<()>,
     onsend: EventHandler<()>,
     /// The active note just took the keyboard. A push-to-talk hold may follow it there.
@@ -187,6 +192,7 @@ pub fn AnnotationComposer(
                             can_start_next,
                             made_on: page_label(&row.url),
                             calls,
+                            onhoverlist,
                             row,
                         }
                     }
@@ -253,6 +259,7 @@ fn AnnotationRow(
     /// Where the annotation was made, for the tip of "Not on page".
     made_on: String,
     calls: AnnotationCalls,
+    onhoverlist: Callback<bool>,
 ) -> Element {
     let AnnotationRowView {
         id,
@@ -298,7 +305,11 @@ fn AnnotationRow(
         div {
             class: "group flex items-center gap-2 h-[30px] flex-shrink-0 px-2 rounded-md bg-surface-raised",
             onmouseenter: move |_| calls.hover_annotation.call(Some(id())),
-            onmouseleave: move |_| calls.hover_annotation.call(None),
+            onmouseleave: move |event| {
+                if !goes_into(&event, &format!("[data-testid=\"annotation-item-list-{number}\"]")) {
+                    calls.hover_annotation.call(None);
+                }
+            },
             "data-testid": "annotation-row-{number}",
             "data-active": if active { "true" } else { "false" },
             "data-on-page": if on_page { "true" } else { "false" },
@@ -347,6 +358,18 @@ fn AnnotationRow(
                     items,
                     onremoveitem: move |item| calls.remove_item.call((id(), item)),
                     onhoveritem: calls.hover_item,
+                    onenter: move |()| {
+                        calls.hover_annotation.call(Some(id()));
+                        onhoverlist.call(true);
+                    },
+                    onleave: move |event| {
+                        if !goes_into(&event, &format!("[data-testid=\"annotation-row-{number}\"]")) {
+                            calls.hover_annotation.call(None);
+                        }
+                        if !goes_into(&event, "[data-testid=\"browser-pane\"]") {
+                            onhoverlist.call(false);
+                        }
+                    },
                 }
             }
             Tooltip {
@@ -365,10 +388,6 @@ fn AnnotationRow(
             }
         }
     }
-}
-
-const fn is_element(item: &BrowserAnnotationItem) -> bool {
-    matches!(item, BrowserAnnotationItem::Element { .. })
 }
 
 /// An item in words: `button "Save"`.
@@ -404,6 +423,9 @@ pub fn AnnotationItemList(
     items: Vec<BrowserAnnotationItem>,
     onremoveitem: EventHandler<String>,
     onhoveritem: Callback<Option<String>>,
+    /// The mouse came over the open list. For the user it is a part of its row and its pane.
+    onenter: EventHandler<()>,
+    onleave: EventHandler<MouseEvent>,
 ) -> Element {
     let mut open = use_signal(|| false);
     let is_open = open();
@@ -428,6 +450,10 @@ pub fn AnnotationItemList(
             onhoveritem.call(None);
         }
     });
+    let hears = vec![
+        dioxus_elements::events::onmouseenter(move |_: MouseEvent| onenter.call(())),
+        dioxus_elements::events::onmouseleave(move |event: MouseEvent| onleave.call(event)),
+    ];
     rsx! {
         button {
             onmounted: move |event| trigger.keep(&event),
@@ -458,6 +484,7 @@ pub fn AnnotationItemList(
             transform_origin: placement.center_origin(),
             class: "fixed z-[2147483646] min-w-[220px] max-w-[320px] max-h-[min(280px,var(--popover-available-height,280px))] overflow-y-auto rounded-md border border-edge bg-surface-raised p-1 shadow-lg",
             role: "menu",
+            attributes: hears,
             "data-testid": "annotation-item-list-{number}",
             for (key, item) in keys.into_iter().zip(items) {
                 AnnotationItem {

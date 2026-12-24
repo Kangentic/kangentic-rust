@@ -142,6 +142,7 @@ fn Shows(app: BrowserApp, screen: String, given: Value) -> Element {
                     sending: look.sending,
                     sendable_count: look.sendable_count,
                     calls,
+                    onhoverlist: |_| {},
                     onclear: |()| {},
                     onsend: |()| {},
                     onactivenotefocused: |_| {},

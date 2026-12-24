@@ -32,9 +32,9 @@ use super::annotation_layer_script::{
     AnnotationLayerState, AnnotationLayerStatus, DrawingKind, ElementKind, Emphasis,
 };
 use super::annotation_model::{
-    AnnotationSession, SharedSession, activate, add_stroke, item_id, remove_annotation, remove_item,
-    replace_capture, same_page, sendable_annotations, session_from_draft, session_to_draft, set_note,
-    start_next, toggle_element, undo_last_mark,
+    AnnotationSession, SharedSession, activate, add_stroke, is_element, item_id, remove_annotation,
+    remove_item, replace_capture, same_page, sendable_annotations, session_from_draft, session_to_draft,
+    set_note, start_next, toggle_element, undo_last_mark,
 };
 use crate::app::BrowserApp;
 use crate::capture_composite::strip_data_url;
@@ -86,10 +86,6 @@ fn persist_session(app: &BrowserApp, owner: &PaneOwner, session: &AnnotationSess
     }));
 }
 
-fn is_element(item: &&BrowserAnnotationItem) -> bool {
-    matches!(item, BrowserAnnotationItem::Element { .. })
-}
-
 /// Whether an annotation is on the page that shows: made there, and with any of its elements found.
 /// `unknown_counts` is the answer before the page gave one.
 fn annotation_on_page(
@@ -101,7 +97,7 @@ fn annotation_on_page(
     if !same_page(&annotation.url, current_url) {
         return false;
     }
-    let mut elements = annotation.items.iter().filter(is_element).peekable();
+    let mut elements = annotation.items.iter().filter(|item| is_element(item)).peekable();
     if elements.peek().is_none() {
         return true;
     }
@@ -197,6 +193,14 @@ struct PendingSave {
 struct Capture {
     annotation_ids: IndexSet<String>,
     status: Shared<AnnotationLayerStatus>,
+}
+
+/// What the marks are drawn from. A Send draws those of the moment it was asked for.
+#[derive(Clone)]
+pub struct Marks {
+    session: SharedSession,
+    url: String,
+    is_hidden: bool,
 }
 
 type BarRect = Box<dyn Fn() -> Option<AnnotationLayerRect>>;
@@ -400,10 +404,25 @@ impl Annotations {
         signature
     }
 
-    fn layer_state(&self, session: &AnnotationSession) -> AnnotationLayerState {
-        let url = self.url();
+    /// The marks as they are now.
+    #[must_use]
+    pub fn marks(&self) -> Marks {
+        Marks {
+            session: self.session(),
+            url: self.url(),
+            is_hidden: self.0.is_hidden.get(),
+        }
+    }
+
+    /// The hover, the zoom and the bar are always those of now.
+    fn layer_state(&self, marks: &Marks) -> AnnotationLayerState {
+        let Marks {
+            session,
+            url,
+            is_hidden,
+        } = marks;
         let draws = |(number, annotation): (usize, &Shared<BrowserAnnotation>)| {
-            same_page(&annotation.url, &url).then(|| AnnotationLayerAnnotation {
+            same_page(&annotation.url, url).then(|| AnnotationLayerAnnotation {
                 number,
                 emphasis: if session.active_id.as_ref() == Some(&annotation.id) {
                     Emphasis::Strong
@@ -422,7 +441,7 @@ impl Annotations {
             height: on_the_page(rect.height),
         });
         AnnotationLayerState {
-            hidden: self.0.is_hidden.get(),
+            hidden: *is_hidden,
             annotations: (1..).zip(&session.annotations).filter_map(draws).collect(),
             hover: self.0.hover.borrow().clone(),
             bar_rect,
@@ -531,12 +550,16 @@ impl Annotations {
     }
 
     /// Draws the marks, and then takes the picture a new item asked for: its badge has to be in it.
-    fn draw_layer(&self, session: &AnnotationSession) -> Option<EndOfLife> {
+    fn draw_layer(&self, session: &SharedSession) -> Option<EndOfLife> {
         if session.annotations.is_empty() {
             self.tell_page(&layer::clear());
             return None;
         }
-        let script = layer::render_annotation_layer_script(&self.layer_state(session));
+        let marks = Marks {
+            session: session.clone(),
+            ..self.marks()
+        };
+        let script = layer::render_annotation_layer_script(&self.layer_state(&marks));
         let drawn = run_in_guest::<AnnotationLayerStatus>(self.webview(), &script);
         let (annotations, life) = (self.clone(), Life::default());
         let end = life.clone().end_on_drop();
@@ -782,13 +805,15 @@ impl Annotations {
             .collect()
     }
 
-    /// Draws the marks once more and gives the page's answer. A page that never answers counts as one without.
-    pub fn refresh_status(&self) -> impl Future<Output = Option<AnnotationLayerStatus>> + use<> {
-        let session = self.session();
-        if session.annotations.is_empty() {
+    /// Draws these marks once more and gives the page's answer. A page that never answers counts as one without.
+    pub fn refresh_status(
+        &self,
+        marks: &Marks,
+    ) -> impl Future<Output = Option<AnnotationLayerStatus>> + use<> {
+        if self.session().annotations.is_empty() {
             return Either::Left(ready(None));
         }
-        let script = layer::render_annotation_layer_script(&self.layer_state(&session));
+        let script = layer::render_annotation_layer_script(&self.layer_state(marks));
         let drawn = run_in_guest(self.webview(), &script);
         let timers = Rc::clone(&self.0.app.timers);
         Either::Right(async move { within_timeout(&timers, drawn, GUEST_CALL_TIMEOUT_MS).await? })

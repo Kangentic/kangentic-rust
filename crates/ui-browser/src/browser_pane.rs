@@ -23,7 +23,7 @@ use web_sys::HtmlInputElement;
 
 use crate::annotations::annotation_bar::read_bar_corner;
 use crate::annotations::annotation_composer::{
-    AnnotationCalls, AnnotationComposer, annotation_rows_max_height,
+    AnnotationCalls, AnnotationComposer, ITEM_LISTS, annotation_rows_max_height,
 };
 use crate::annotations::annotation_model::{MAX_ANNOTATIONS, can_start_next, can_undo_last_mark};
 use crate::annotations::use_browser_annotations::{
@@ -32,6 +32,7 @@ use crate::annotations::use_browser_annotations::{
 use crate::app::{BrowserApp, use_browser_app};
 use crate::browser_empty_state::BrowserEmptyState;
 use crate::page_cover::CoverState;
+use crate::page_parts::goes_into;
 use crate::page_place::{PagePictureView, PlaceInput, use_page_place};
 use crate::pane::{Pane, PaneElements, PaneIdentity, PaneStart, PaneState};
 use crate::pane_view::{agent_layers, ink, page_covers, single_note, toolbar};
@@ -273,6 +274,7 @@ fn BrowserPaneActive(
                 is_moving: false,
             },
             is_driving: veil.visible,
+            drive_reason: reason.clone(),
         },
     );
 
@@ -283,12 +285,16 @@ fn BrowserPaneActive(
     let is_marking = state.mark_mode;
     let (enters, leaves, kept) = (pane.clone(), pane.clone(), pane.elements().pane.clone());
     let container = pane.elements().container.clone();
-    let (clears, sends) = (pane.annotations().clone(), pane.clone());
+    let (clears, sends, over_list) = (pane.annotations().clone(), pane.clone(), pane.clone());
     rsx! {
         div {
             onmounted: move |event| kept.keep(&event),
             onmouseenter: move |_| enters.hover(true),
-            onmouseleave: move |_| leaves.hover(false),
+            onmouseleave: move |event: MouseEvent| {
+                if !goes_into(&event, ITEM_LISTS) {
+                    leaves.hover(false);
+                }
+            },
             class: "flex flex-col h-full min-h-0 bg-surface",
             "data-testid": "browser-pane",
             // `ANCHOR_BOUNDS_ATTRIBUTE`: the mark of a dictation stays in this pane.
@@ -329,6 +335,7 @@ fn BrowserPaneActive(
                         sending: state.sending,
                         sendable_count: annotations.sendable_count(),
                         calls,
+                        onhoverlist: move |is_over| over_list.hover(is_over),
                         onclear: move |()| clears.clear_all(),
                         onsend: move |()| sends.send(&overlay),
                         onactivenotefocused: note_focused,

@@ -113,9 +113,12 @@ pub fn AnnotationBar(
         let grip = grip.clone();
         move |event: PointerEvent| {
             event.prevent_default();
-            if let Some(grip) = grip.get() {
-                // Fails only for a pointer that is up again.
-                let _ = grip.set_pointer_capture(event.pointer_id());
+            // Fails only for a pointer that is up again. The original throws then, before the drag starts.
+            if grip
+                .get()
+                .is_some_and(|grip| grip.set_pointer_capture(event.pointer_id()).is_err())
+            {
+                return;
             }
             drag.set(Some(Drag {
                 from: place_of(&event),

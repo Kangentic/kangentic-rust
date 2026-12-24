@@ -299,6 +299,11 @@ fn drop_if_empty(session: SharedSession, annotation_id: &str) -> SharedSession {
     }
 }
 
+#[must_use]
+pub const fn is_element(item: &BrowserAnnotationItem) -> bool {
+    matches!(item, BrowserAnnotationItem::Element { .. })
+}
+
 /// The id of an item.
 #[must_use]
 pub fn item_id(item: &BrowserAnnotationItem) -> Option<&str> {

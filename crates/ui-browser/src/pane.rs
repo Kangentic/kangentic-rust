@@ -37,7 +37,7 @@ use web_sys::{Element, HtmlElement, HtmlInputElement};
 use crate::annotations::annotation_bar::{AnnotationBarCorner, write_bar_corner};
 use crate::annotations::annotation_composer::ANNOTATION_NOTE_ATTRIBUTE;
 use crate::annotations::annotation_layer_script::AnnotationLayerRect;
-use crate::annotations::use_browser_annotations::{Annotations, viewport_of};
+use crate::annotations::use_browser_annotations::{Annotations, Marks, positive_zoom, viewport_of};
 use crate::app::BrowserApp;
 use crate::capture_composite::composite_capture;
 use crate::close_browser::{close_browser_for_dead_guest, close_browser_for_task, forget_url_of_closed_page};
@@ -734,6 +734,10 @@ impl Pane {
     // Zoom.
 
     fn apply_zoom(&self, factor: f64) {
+        // The original's call throws before the page is there, and the zoom that shows stays.
+        if self.0.webview.web_contents_id().is_none() {
+            return;
+        }
         let zoom_factor = factor.clamp(MIN_ZOOM, MAX_ZOOM);
         self.0.webview.set_zoom_factor(zoom_factor);
         self.set(|state| state.zoom_factor = zoom_factor);
@@ -783,7 +787,10 @@ impl Pane {
         match read_address(&self.now().url_input) {
             Ok(url) => {
                 self.set(|state| state.error = None);
-                self.load(url, PaneError::FailedToLoad);
+                // The original's call throws before the page is there, and no line says so.
+                if self.0.webview.web_contents_id().is_some() {
+                    self.load(url, PaneError::FailedToLoad);
+                }
             }
             Err(error) => self.set(|state| state.error = Some(error)),
         }
@@ -852,6 +859,7 @@ impl Pane {
                 self.now().note
             },
             current_url: self.now().current_url,
+            marks: self.0.annotations.marks(),
         };
         self.set(|state| {
             state.sending = true;
@@ -890,7 +898,7 @@ impl Pane {
         };
         let url = webview.url().unwrap_or(sent.current_url);
         // Which annotations the picture shows, as the page has them now.
-        let status = self.0.annotations.refresh_status().await;
+        let status = self.0.annotations.refresh_status(&sent.marks).await;
         // What is marked from here on is not in it, and stays.
         let sent_ids = self.0.annotations.current_ids();
         let input = BrowserCaptureInput {
@@ -1096,6 +1104,7 @@ struct Sent {
     identity: PaneIdentity,
     note: String,
     current_url: String,
+    marks: Marks,
 }
 
 impl DrawingHost for Pane {
@@ -1199,7 +1208,7 @@ fn hover_runner(
 }
 
 fn in_page_pixels(point: DrawPoint, zoom_factor: f64) -> DrawPoint {
-    let scale = if zoom_factor > 0.0 { zoom_factor } else { 1.0 };
+    let scale = positive_zoom(zoom_factor);
     DrawPoint {
         x: point.x / scale,
         y: point.y / scale,

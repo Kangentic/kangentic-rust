@@ -14,9 +14,17 @@ fn cases(fixture: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), fixture)
 }
 
-/// A recorded number. One that is not finite reads as nothing.
-fn number(case: &Case, index: usize) -> f64 {
-    case.argument::<Option<f64>>(index).unwrap_or(f64::NAN)
+/// Checks a script for a recorded point. JSON has no number that is not finite, so every one of them is tried.
+fn assert_point(case: &Case, script: fn(f64, f64) -> String) {
+    let tried = |index| match case.argument::<Option<f64>>(index) {
+        Some(number) => vec![number],
+        None => vec![f64::NAN, f64::INFINITY, f64::NEG_INFINITY],
+    };
+    for x in tried(0) {
+        for y in tried(1) {
+            case.assert_returns(&script(x, y));
+        }
+    }
 }
 
 /// What follows the part that installs the layer, which every call begins with.
@@ -66,9 +74,9 @@ fn the_scripts_of_mark_mode() {
         });
     }
     for case in cases("pick-at-point") {
-        case.assert_returns(&pick_at_point_script(number(&case, 0), number(&case, 1)));
+        assert_point(&case, pick_at_point_script);
     }
     for case in cases("hover-at-point") {
-        case.assert_returns(&hover_at_point_script(number(&case, 0), number(&case, 1)));
+        assert_point(&case, hover_at_point_script);
     }
 }

@@ -208,10 +208,14 @@ impl PagePlace {
         let area = rect_of(&container);
         let label = in_page(&elements.drive_label).filter(|_| self.0.is_driving.get());
         let own = [in_page(&elements.bar), label];
+        let CoverState {
+            is_there, is_marking, ..
+        } = self.0.state.get();
         CoverPlaces {
             page: Some(area),
             own: own.iter().flatten().map(rect_of).collect(),
-            others: if area.has_area() && self.0.state.get().is_there {
+            // Mark mode shows a picture whatever lies over the page, and this is the slow part of a look.
+            others: if area.has_area() && is_there && !is_marking {
                 covers_over(&container, &area)
             } else {
                 Vec::new()
@@ -253,7 +257,7 @@ impl PagePlace {
                     is_shown,
                     false,
                 );
-                if self.0.picture.get().0.is_none() {
+                if self.0.picture.get().0.is_none() && !self.0.has_no_picture.get() {
                     self.take_picture();
                 }
             }
@@ -287,7 +291,7 @@ impl PagePlace {
     }
 
     fn take_picture(&self) {
-        if self.0.has_no_picture.get() || self.0.is_asking.replace(true) {
+        if self.0.is_asking.replace(true) {
             return;
         }
         let answer = self.0.pane.webview().still_picture();
@@ -298,16 +302,16 @@ impl PagePlace {
             if place.0.is_over.get() || !place.0.wants_picture.get() {
                 return;
             }
-            match picture {
-                Ok(Some(url)) => {
-                    place.0.picture.set(|picture| picture.0 = Some(url.into()));
-                }
-                // The page only goes away then. The last picture stays when there was one.
-                Ok(None) | Err(_) if place.0.picture.get().0.is_none() => {
-                    place.0.has_no_picture.set(true);
-                    place.look();
-                }
-                Ok(None) | Err(_) => {}
+            // The last picture stays when there was one. Without one the page only goes away.
+            let has_none = place.0.picture.get().0.is_none();
+            let is_given_up = has_none && matches!(picture, Ok(None));
+            if let Ok(Some(url)) = picture {
+                place.0.picture.set(|picture| picture.0 = Some(url.into()));
+            } else if has_none && !place.0.has_no_picture.replace(true) {
+                place.look();
+            }
+            if is_given_up {
+                return;
             }
             if place.0.state.get().is_marking {
                 let takes = place.clone();
@@ -322,8 +326,10 @@ impl PagePlace {
     }
 
     fn picture_is_up(&self) {
-        self.0.is_picture_up.set(true);
-        self.look_soon();
+        // Only the first one changes what shows. In Mark mode a new one comes every few frames.
+        if !self.0.is_picture_up.replace(true) {
+            self.look_soon();
+        }
     }
 
     /// Looks whenever something of the app's page changes, until what comes back is dropped.
@@ -376,11 +382,13 @@ impl PagePlace {
 }
 
 /// What the pane is now, for its page's window.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PlaceInput {
     pub cover: CoverState,
     /// The words that an agent drives show.
     pub is_driving: bool,
+    /// What those words say, because their hole is as wide as they are.
+    pub drive_reason: Option<String>,
 }
 
 /// The picture that stands in for a page while its window is away.
@@ -400,10 +408,14 @@ pub fn use_page_place(pane: &Pane, input: PlaceInput) -> PagePicture {
     use_effect_after_children((), move |()| follows.follow());
     let looks = place.clone();
     use_effect_on(input, move |input| {
-        looks.0.state.set(input.cover);
+        let was_marking = looks.0.state.replace(input.cover).is_marking;
         looks.0.is_driving.set(input.is_driving);
         // At once: what the agent or Mark mode changes shows in this frame.
         looks.look();
+        // A picture that stood there before Mark mode was taken once. From here on it follows the page.
+        if input.cover.is_marking && !was_marking && looks.0.wants_picture.get() {
+            looks.take_picture();
+        }
         looks.look_soon();
     });
     PagePicture(place)

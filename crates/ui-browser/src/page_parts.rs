@@ -1,6 +1,7 @@
 //! What the pane asks of the page beside `kangentic_ui_common::page`.
 
-use kangentic_ui_common::page;
+use dioxus::prelude::MouseEvent;
+use kangentic_ui_common::page::{self, WebEvent as _};
 use wasm_bindgen::JsCast;
 use web_sys::{Element, Event, FocusOptions, HtmlElement, Storage};
 
@@ -24,6 +25,16 @@ pub fn has_focus_inside(element: &Element) -> bool {
 pub fn client_point(event: &Event) -> Option<(f64, f64)> {
     let read = |name: &str| js_sys::Reflect::get(event, &name.into()).ok()?.as_f64();
     Some((read("clientX")?, read("clientY")?))
+}
+
+/// Whether the mouse that leaves an element goes into one that `selector` finds. React counts a list that was moved to
+/// the end of the page as inside what it was written in, and the browser does not.
+pub fn goes_into(event: &MouseEvent, selector: &str) -> bool {
+    let event = event
+        .web()
+        .and_then(|event| event.dyn_into::<web_sys::MouseEvent>().ok());
+    let next = event.and_then(|event| event.related_target()?.dyn_into::<Element>().ok());
+    next.is_some_and(|next| matches!(next.closest(selector), Ok(Some(_))))
 }
 
 /// What the page keeps between runs. A page can have none.

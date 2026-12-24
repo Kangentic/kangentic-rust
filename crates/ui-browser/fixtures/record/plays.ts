@@ -26,6 +26,8 @@ function openGuest({ note }: Scene) {
   const hangs = new Set<string>();
   const run = (script: string): Promise<unknown> => {
     const layer = /^(?:window\.__kangenticAnnotations && )?window\.__kangenticAnnotations\.(\w+)\((.*)\);$/.exec(script.trim().split('\n').at(-1) as string);
+    // Only the hover leaves a page without a layer as it is. Every other call puts the layer in first.
+    if (layer?.[1] === 'hover' ? !script.startsWith('window.') : layer && !script.startsWith('\n')) throw new Error(`${layer?.[1]} does not begin as it should`);
     const name = script === MARK_CAPTURE_HOLD_SCRIPT ? 'hold' : script === MARK_CAPTURE_RELEASE_SCRIPT ? 'release' : layer?.[1] as string;
     if (!['hold', 'release', 'afterPaint'].includes(name)) return calls().guest[name](...(layer?.[2] ? [JSON.parse(layer[2])] : []));
     note('script', name);
@@ -70,6 +72,8 @@ export const annotations = (steps: Step[]) => play(steps, (scene) => {
   };
   const mounted = mount(useBrowserAnnotations, props);
   const now = () => mounted.result();
+  // A Send goes on with what it was made with, whatever is drawn meanwhile.
+  let held = now().refreshStatus;
   return {
     ...guest.steps,
     draw: (change: Partial<AnnotationsProps>) => { props = { ...props, ...change }; mounted.update(props); },
@@ -89,6 +93,8 @@ export const annotations = (steps: Step[]) => play(steps, (scene) => {
     'clear-sent': (ids: string[]) => now().clearSent(new Set(ids)),
     send: (latest: AnnotationLayerStatus | null) => note('sends', now().sendInputs(latest), now().viewportOf(latest)),
     refresh: () => now().refreshStatus().then((status) => note('refreshed', status)),
+    hold: () => { held = now().refreshStatus; },
+    'refresh-held': () => held().then((status) => note('refreshed', status)),
     show: () => note('shows', now().rows, now().session.activeId, [...now().currentAnnotationIds()], now().hasAnnotations, now().sendableCount),
   };
 });
@@ -139,6 +145,10 @@ export const annotationPlays: [Step[]][] = [
   // Four tries, half a second apart.
   [[...one, draws(status()), captures(''), ['wait', 499], ['wait', 1], ['fail', 'guest.capturePage', 'gone'], ['wait', 500], ['wait', 3000], ['wait', 500], captures(''), ['wait', 5000], show]],
   [[...one, ['hang', 'hold'], ['hang', 'afterPaint'], draws(status()), ['wait', 2999], ['wait', 1], ['wait', 499], ['wait', 1], captures(), keeps('first'), show]],
+  // Another page, another width and a scroll to the side are other views too.
+  ...[{ url: OTHER_PAGE }, { width: 801 }, { height: 601 }, { scrollX: 1 }].map((change): [Step[]] => [[
+    ...one, draws(status()), captures(), keeps('first'), ['next'], ['add', '#b', ''], draws(status()), draws(status({}, change)), captures(), keeps('second'), show,
+  ]]),
   // Clear, and another task, while a picture is taken or kept.
   [[...one, draws(status()), ['add', '#b', ''], draws(status()), ['clear'], show, captures(), ['wait', 5000], ['add', '#c', ''], show, draws(status()), captures(), ['clear'], keeps('late'), show]],
   [[...one, draws(status()), captures(''), ['clear'], ['wait', 1000]]],
@@ -165,12 +175,20 @@ export const annotationPlays: [Step[]][] = [
   // What was sent goes, and what came meanwhile stays.
   [[...one, ['wait', 500], ['clear-sent', ['missing']], ['next'], ['add', '#b', ''], ['clear-sent', ['id-1']], show, ['wait', 500], ['clear-sent', ['id-3']], show, ['wait', 500]]],
   [[start, loads(draft), ['select', 'a'], ['clear-sent', ['b']], show, ['wait', 500]]],
+  // The active one was sent, so the last that stays is active.
+  [[start, loads({ ...draft, annotations: [annotated('a'), annotated('b'), annotated('c')] }), ['clear-sent', ['a']], show, ['wait', 500]]],
   // Send. Numbers stay as the badges have them.
   [[
     start, loads({ version: 1, annotations: [annotated('a'), { ...annotated('b'), note: ' ', items: [] }, annotated('c'), annotated('d', { url: OTHER_PAGE }), annotated('e', { items: [], captureId: 'kept' })], activeId: 'a' }),
     ['send', null], ['send', status({ 'a-item': seen, 'c-item': gone, 'd-item': seen }, { scrollY: 12.5 })], ['refresh'], draws(status()), draws(status({ 'a-item': seen })), ['refresh'], ['wait', 2999], ['wait', 1], ['refresh'], ['fail', 'guest.render', 'gone'], show,
   ]],
   [[start, loads(null), ['refresh'], ['send', null]]],
+  // What is marked after a Send began is not in its picture. The zoom, the hover and the bar are those of now.
+  [[
+    start, loads(draft), ['hold'], ['add', '#late', ''], ['draw', { hidden: true, zoomFactor: 2, currentUrl: OTHER_PAGE }], ['hover-annotation', 'a'], ['bar', { x: 10, y: 20, width: 100, height: 31 }], ['refresh-held'],
+    ['clear'], ['refresh-held'],
+  ]],
+  [[start, loads(null), ['hold'], ['add', '#late', ''], ['refresh-held']]],
 ];
 
 type UrlProps = { taskId: string; projectId: string | null; refreshToken: number };
@@ -205,10 +223,16 @@ export const urlPlays: [Step[]][] = [
     start, found('http://p/', 'http://t/'), ['clear-task'], show, ['answer', 'browser.clearTaskUrl', undefined], show, ['clear-task'], ['fail', 'browser.clearTaskUrl', 'x'], ['for-task', 'http://n/'], ['answer', 'browser.setTaskUrl', undefined], show,
     ['for-task', 'http://m/'], ['fail', 'browser.setTaskUrl', 'x'], show,
   ]],
+  // Another task: what is saved from here on is its own.
+  [[start, found('http://p/', 'http://t/'), ['draw', { taskId: 'other', projectId: 'second' }], ['for-task', 'http://n/'], ['clear-task'], ['record', 'http://o/']]],
   [[
     start, found(null, null), ['for-project', 'http://p/'], ['answer', 'config.getProjectOverrides', null], ['answer', 'config.setProjectOverrides', { persisted: true }], show,
     ['for-project', 'http://q/'], ['answer', 'config.getProjectOverrides', { browser: { zoom: 2, defaultUrl: 'http://p/' }, agent: { a: 1 } }], ['fail', 'config.setProjectOverrides', 'x'], show, ['for-project', 'http://r/'], ['fail', 'config.getProjectOverrides', 'y'],
   ]],
+  // A setting somebody wrote by hand.
+  ...['ab', ['a', { b: 1 }], 7, null].map((browser): [Step[]] => [[
+    start, found(null, null), ['for-project', 'http://p/'], ['answer', 'config.getProjectOverrides', { agent: 1, browser, theme: 'dark' }], ['answer', 'config.setProjectOverrides', { persisted: true }],
+  ]]),
 ];
 
 export const drawing = (steps: Step[]) => play(steps, (scene) => {

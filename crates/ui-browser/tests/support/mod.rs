@@ -129,6 +129,24 @@ impl Scene {
         questions.remove(place).1.replace(Some(outcome));
     }
 
+    /// What was written down since the last time.
+    pub fn heard(&self) -> Vec<Value> {
+        self.lines.take()
+    }
+
+    /// Answers a question with this failure.
+    pub fn fail(&self, name: &str, error: CaughtError) {
+        self.settle_question(&json!(name), Err(error));
+        self.settle();
+    }
+
+    /// Lets go of the work, which holds the scene that holds it.
+    pub fn end(&self) {
+        self.dom.take();
+        self.work.take();
+        self.timers.take();
+    }
+
     /// Lets everything go on that can.
     pub fn settle(&self) {
         let waker = Waker::from(Arc::new(Awake));
@@ -205,10 +223,7 @@ pub fn play<Act: Fn(&str, &[Value])>(recording: &str, begin: impl Fn(&Rc<Scene>)
         };
         let answers: Vec<Value> = steps.iter().map(answer).collect();
         case.assert_returns(&answers);
-        // It holds work that holds it.
-        scene.dom.take();
-        scene.work.take();
-        scene.timers.take();
+        scene.end();
     }
 }
 
@@ -304,6 +319,12 @@ impl Webview for Scene {
             MARK_CAPTURE_RELEASE_SCRIPT => ("release", ""),
             _ => call.unwrap_or_else(|| panic!("no play knows {last}")),
         };
+        // Only the hover leaves a page without a layer as it is. Every other call puts the layer in first.
+        assert_eq!(
+            name == "hover",
+            script.starts_with("window."),
+            "{name} does not begin as it should"
+        );
         if !matches!(name, "hold" | "release" | "afterPaint") {
             let argument = (!argument.is_empty()).then(|| serde_json::from_str(argument).unwrap());
             return self.call(&format!("guest.{name}"), Vec::from_iter(argument));

@@ -59,6 +59,23 @@ struct Inner {
     last_recorded: RefCell<Option<String>>,
 }
 
+/// `{ ...value }`: a text and a list give their places as names, and anything else that is no object gives nothing.
+fn members_of(value: Value) -> Map<String, Value> {
+    let numbered = |items: Vec<Value>| {
+        let named = items.into_iter().enumerate();
+        named.map(|(place, item)| (place.to_string(), item)).collect()
+    };
+    match value {
+        Value::Object(members) => members,
+        Value::Array(items) => numbered(items),
+        Value::String(text) => {
+            let characters = text.chars();
+            numbered(characters.map(|character| character.to_string().into()).collect())
+        }
+        _ => Map::new(),
+    }
+}
+
 /// The addresses of one pane. A clone is the same one.
 #[derive(Clone)]
 pub struct BrowserUrls(Rc<Inner>);
@@ -137,14 +154,10 @@ impl BrowserUrls {
         self.0.app.start(async move {
             let app = &urls.0.app;
             let mut overrides = app.ask(GetProjectOverrides {}).await?.unwrap_or_default();
-            let browser = overrides.0.entry("browser").or_insert_with(|| Map::new().into());
-            // The original spreads what is there, which keeps nothing of a value that is no object.
-            if !browser.is_object() {
-                *browser = Map::new().into();
-            }
-            if let Value::Object(browser) = browser {
-                browser.insert("defaultUrl".to_owned(), url.clone().into());
-            }
+            let browser = overrides.0.entry("browser").or_insert(Value::Null);
+            let mut spread = members_of(browser.take());
+            spread.insert("defaultUrl".to_owned(), url.clone().into());
+            *browser = spread.into();
             app.ask(SetProjectOverrides { overrides }).await?;
             urls.set(|state| state.project_default = Some(url));
             Ok(())

@@ -69,6 +69,8 @@ export const modelInputs: [model.AnnotationSession, Edit[]][] = [
   // The first mark takes the note typed before it. A later annotation does not.
   [empty, [toggle('#save', 'Fix the spacing'), next(), toggle('#other', 'not used', OTHER_PAGE), toggle('#third', 'not used', PAGE)]],
   [empty, [stroke(shaft, 'A note'), toggle('#save')]],
+  // An empty annotation moves to the page of its first stroke, and stays there.
+  [empty, [toggle('#a'), next(PAGE), stroke(shaft, undefined, OTHER_PAGE), stroke(head, undefined, PAGE)]],
   // Several marks in one, and the next one.
   [empty, [toggle('#save'), toggle('#cancel'), stroke(line(300, 300, 400, 300)), next(), toggle('#email')]],
   // The same element again goes out, also as the last one, with and without a note.

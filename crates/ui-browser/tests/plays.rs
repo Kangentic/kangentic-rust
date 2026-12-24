@@ -20,7 +20,7 @@ use kangentic_ui_browser::annotations::annotation_layer_script::{
     AnnotationLayerRect, AnnotationLayerStatus,
 };
 use kangentic_ui_browser::annotations::use_browser_annotations::{
-    AnnotationRowView, Annotations, AnnotationsInput, use_browser_annotations, viewport_of,
+    AnnotationRowView, Annotations, AnnotationsInput, Marks, use_browser_annotations, viewport_of,
 };
 use kangentic_ui_browser::capture_composite::composite_capture;
 use kangentic_ui_browser::close_browser::{
@@ -31,6 +31,7 @@ use kangentic_ui_browser::use_browser_url::{BrowserUrls, PaneOwner, use_browser_
 use kangentic_ui_browser::use_drawing_overlay::{
     DrawPoint, DrawingCanvas, DrawingHost, DrawingOverlay, Pointer, Stroke, chorded_stroke_change,
 };
+use kangentic_ui_browser::webview_types::SCRIPT_TIMEOUT;
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores_board::window::Window as _;
 use kangentic_ui_stores_board::{Shared, start};
@@ -169,6 +170,53 @@ fn picked(selector: &Value) -> BrowserPickedElement {
     }))
 }
 
+/// Draws the marks again and writes down what the page answers.
+fn refresh(scene: &Rc<Scene>, annotations: &Annotations, marks: &Marks) {
+    let status = annotations.refresh_status(marks);
+    let notes = Rc::clone(scene);
+    let refreshes = async move { notes.note(json!(["refreshed", status.await])) };
+    drop(start(|rest| scene.spawn(rest), refreshes));
+}
+
+/// The original waits for ever, so no recording has this.
+#[test]
+fn a_host_that_gives_up_a_wait_is_asked_again() {
+    let scene = Rc::new(Scene::default());
+    let annotations = Annotations::new(app(&scene), scene.clone(), owner(), || None);
+    let shown = AnnotationScene {
+        annotations: annotations.clone(),
+        input: Live::default(),
+    };
+    put(
+        &shown.input,
+        AnnotationsInput {
+            owner: owner(),
+            current_url: "http://localhost:5173/settings".to_owned(),
+            zoom_factor: 1.0,
+            hidden: false,
+        },
+    );
+    draw(&scene, VirtualDom::new(AnnotationsHost).with_root_context(shown));
+    annotations.add_element(picked(&json!("#a")), "");
+    scene.settle();
+    drop(scene.heard());
+
+    let gives_up = CaughtError {
+        name: Some(SCRIPT_TIMEOUT.to_owned()),
+        ..CaughtError::default()
+    };
+    scene.fail("guest.nextBadgeClick", gives_up);
+    let asks_again = [
+        json!(["call", "guest.cancelBadgeWait"]),
+        json!(["call", "guest.nextBadgeClick"]),
+    ];
+    assert_eq!(scene.heard(), asks_again);
+    // Any other failure means that the page is gone.
+    scene.fail("guest.nextBadgeClick", CaughtError::default());
+    assert_eq!(scene.heard(), Vec::<Value>::new());
+    scene.end();
+}
+
 #[test]
 fn the_annotations_of_a_pane() {
     play("annotation-plays", |scene| {
@@ -190,6 +238,7 @@ fn the_annotations_of_a_pane() {
         let dom = VirtualDom::new(AnnotationsHost).with_root_context(shown.clone());
         draw(scene, dom);
         let scene = Rc::clone(scene);
+        let held = std::cell::RefCell::new(shown.annotations.marks());
         move |name, values| {
             let annotations = &shown.annotations;
             let text = |place: usize| read::<String>(&values[place]);
@@ -233,12 +282,9 @@ fn the_annotations_of_a_pane() {
                     let inputs = annotations.send_inputs(latest.as_ref());
                     scene.note(json!(["sends", inputs, latest.as_ref().map(viewport_of)]));
                 }
-                "refresh" => {
-                    let status = annotations.refresh_status();
-                    let notes = Rc::clone(&scene);
-                    let refreshes = async move { notes.note(json!(["refreshed", status.await])) };
-                    drop(start(|rest| scene.spawn(rest), refreshes));
-                }
+                "refresh" => refresh(&scene, annotations, &annotations.marks()),
+                "hold" => drop(held.replace(annotations.marks())),
+                "refresh-held" => refresh(&scene, annotations, &held.borrow()),
                 "show" => {
                     let state = annotations.state().get().0.clone();
                     let url = &shown.input.get().0.clone().unwrap().current_url;

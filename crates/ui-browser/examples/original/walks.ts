@@ -81,6 +81,7 @@ const opening: Walk[] = [
     { answers: main }, { set: { props: { cwd: 'C:\\Users\\dev' } } }, guest({ event: 'dom-ready', url: PAGE }), guest({ event: 'did-stop-loading' }),
   ], { answers: { 'browser.getUrls': { ...urls(PAGE), after: 120 }, 'browser.ensureJar': { ...ok(null), after: 300 } } }),
   pane('opens: a sign-in that never comes', [{ wait: 3100 }, ...ready], { answers: { 'browser.ensureJar': { ...ok(null), after: 60_000 } } }),
+  pane('opens: a page that never says it has loaded', [guest({ event: 'dom-ready', url: PAGE }), { wait: 2600 }]),
   pane('opens: a sign-in that fails', ready, { answers: { 'browser.ensureJar': { error: 'no jar' } } }),
   pane('opens: the address cannot be read', [], { answers: { 'browser.getUrls': { error: 'no file' } } }),
   pane('opens: on the address of the project', ready, { answers: { 'browser.getUrls': urls(null, PAGE) } }),
@@ -101,6 +102,10 @@ const toolbar: Walk[] = [
   loaded('address: types one', [{ focus: 'browser-url-input' }, { type: 'localhost:4000/new' }, { key: 'Enter' }, guest({ event: 'did-navigate', url: 'http://localhost:4000/new' })]),
   loaded('address: no address', [{ focus: 'browser-url-input' }, { type: 'http://[' }, { key: 'Enter' }, { type: 'ftp://files' }, { key: 'Enter' }, { type: '' }, { key: 'Enter' }]),
   loaded('address: does not open', [{ focus: 'browser-url-input' }, { type: 'localhost:1' }, { key: 'Enter' }], { answers: { 'guest.loadURL': { error: 'ERR_CONNECTION_REFUSED' } } }),
+  pane('address: before the page is there', [{ focus: 'browser-url-input' }, { type: 'localhost:4000' }, { key: 'Enter' }, ...ready]),
+  loaded('address: another pane saved one for the task', [
+    { answers: { 'browser.getUrls': urls('http://localhost:4000/saved', 'http://localhost:4000') } }, { set: { refreshTokens: { other: 1 } } }, { set: { refreshTokens: { t1: 1 } } },
+  ]),
   loaded('history: goes back and forward', [
     { moveOn: 'css:[data-testid="browser-url-form"] button@1' }, { wait: 600 },
     guest({ event: 'did-navigate', url: `${PAGE}/2`, back: true }), { click: 'css:[data-testid="browser-url-form"] button@1' },
@@ -112,6 +117,10 @@ const toolbar: Walk[] = [
     { moveOn: 'browser-pin-project' }, { wait: 600 }, { click: 'browser-pin-project' }, guest({ event: 'did-navigate', url: `${PAGE}/2` }),
   ], { answers: { 'config.getProjectOverrides': ok({ theme: 'light', browser: { defaultUrl: 'http://localhost:1' } }) } }),
   loaded('pin: is the project address already', [{ moveOn: 'browser-pin-project' }, { wait: 600 }], { answers: { 'browser.getUrls': urls(PAGE, PAGE) } }),
+  loaded('pin: cannot be saved', [
+    { click: 'browser-pin-project' }, { answers: { 'config.getProjectOverrides': { error: 'no file' } } }, { click: 'browser-pin-project' },
+  ], { answers: { 'config.setProjectOverrides': { error: 'The disk is full.' } } }),
+  pane('zoom: before the page is there', [{ click: 'browser-zoom-in' }, { click: 'browser-zoom-reset' }, ...ready, { click: 'browser-zoom-in' }]),
   loaded('zoom: steps, and goes back to 100%', [
     { click: 'browser-zoom-in' }, { click: 'browser-zoom-in' }, { click: 'browser-zoom-reset' }, { click: 'browser-zoom-out' }, { moveOn: 'browser-zoom-in' }, { wait: 600 },
   ]),
@@ -128,6 +137,14 @@ const toolbar: Walk[] = [
   loaded('viewport: was there before the pane', [], {
     answers: { 'browser.getViewportOverride': ok({ mechanism: 'window-resize', requested: { width: 800, height: 600 }, measured: { width: 800, height: 600 }, deviceScaleFactor: 1, appliedAt: '2026-11-02T09:00:00.000Z' }) },
   }),
+  loaded('viewport: on a page that is zoomed', [
+    push('onZoomChanged', { factor: 1.5, webContentsId: 7 }),
+    push('onViewportOverride', { webContentsId: 7, override: { mechanism: 'device-emulation', requested: { width: 390, height: 844 }, measured: { width: 390, height: 844 }, deviceScaleFactor: 1, appliedAt: '2026-11-02T09:00:00.000Z' } }),
+    { moveOn: 'browser-viewport-chip' }, { wait: 600 },
+  ]),
+  loaded('viewport: the answer comes after the news', [
+    push('onViewportOverride', { webContentsId: 7, override: { mechanism: 'device-emulation', requested: { width: 390, height: 844 }, measured: { width: 390, height: 844 }, deviceScaleFactor: 1, appliedAt: '2026-11-02T09:00:00.000Z' } }), { wait: 600 },
+  ], { answers: { 'browser.getViewportOverride': { ...ok(null), after: 500 } } }),
   loaded('closes: by its button', [{ moveOn: 'browser-close' }, { wait: 600 }, { click: 'browser-close' }]),
   loaded('closes: the main process refuses', [{ click: 'browser-close' }], { answers: { 'browser.closePaneByUser': { error: 'gone' } } }),
   pane('narrow', ready, { width: 320 }),
@@ -163,6 +180,7 @@ const keys: Walk[] = [
     { focus: 'browser-url-input' }, { key: 'Mod+Shift+C' }, { key: 'Mod+=' }, { focus: 'browser-note-input' }, { key: 'Mod+Shift+C' }, { key: 'Mod+Shift+C' },
   ]),
   loaded('keys: Escape ends Mark', [mark, { key: 'Escape' }, { key: 'Escape' }]),
+  loaded('keys: Escape while the user is elsewhere', [mark, { press: 'page' }, { key: 'Escape' }]),
   loaded('keys: Mark pressed in the page', [
     push('onPaneShortcut', { webContentsId: 8, actionId: 'browser.inspect' }), push('onPaneShortcut', { webContentsId: 7, actionId: 'browser.inspect' }),
   ]),
@@ -187,6 +205,9 @@ const marking: Walk[] = [
     mark, guest({ picks: [picked('#save', 'Save')] }), ...draw([1, 0]), ...draw([20, 5], [40, 30]),
   ]),
   loaded('mark: on a page that is zoomed', [push('onZoomChanged', { factor: 2, webContentsId: 7 }), mark, ...pick('#save', 'Save'), ...draw([20, 5], [40, 30])]),
+  loaded('mark: the pointer over a page that is zoomed', [
+    push('onZoomChanged', { factor: 2, webContentsId: 7 }), mark, { moveTo: [10, 20], on: 'browser-overlay', isFree: true }, { moveTo: [31, 45], on: 'browser-overlay', isFree: true },
+  ]),
   loaded('mark: a stroke that Mark ends', [mark, { down: 'browser-overlay', button: 0 }, { moveTo: [30, 10], on: 'browser-overlay' }, { key: 'Escape' }, { up: true, on: 'browser-overlay' }]),
   loaded('mark: a note that was there', [{ focus: 'browser-note-input' }, { type: 'The header is too tall' }, mark, ...draw([30, 10], [60, 25])]),
   loaded('mark: undo with the button', [mark, ...pick('#a', 'A'), ...pick('#b', 'B'), { click: 'annotation-undo' }, { click: 'annotation-undo' }]),
@@ -195,23 +216,43 @@ const marking: Walk[] = [
   ]),
   loaded('bar: goes to another corner', [mark, { down: 'annotation-bar-grip' }, { moveTo: [-400, 60] }, { moveTo: [-500, 420] }, { up: true }]),
   loaded('bar: is where it was left', [mark], { state: { corner: ['kng-annotation-bar-corner:p1', 'bottom-left'] } }),
+  loaded('bar: is not where a broken setting says', [mark], { state: { corner: ['kng-annotation-bar-corner:p1', 'middle'] } }),
+  loaded('bar: without a project', [mark, { down: 'annotation-bar-grip' }, { moveTo: [-400, 60] }, { moveTo: [-500, 420] }, { up: true }], { props: { projectId: null } }),
   loaded('bar: its tips', [{ moveOn: 'browser-inspect-toggle' }, { wait: 600 }, { moveOn: 'annotation-bar-grip' }, { wait: 600 }]),
 ];
 
 const three = draft('r2', annotation('r0', 'row 0', [element('save', 'Save')]), annotation('r1', 'row 1', [drawing('d1')]), annotation('r2', 'row 2'));
 const full = draft('a19', ...Array.from({ length: 20 }, (_, index) => annotation(`a${index}`, `note ${index}`, [drawing(`i${index}`)])));
+const named = (id: string, role?: string, accessibleName?: string) => ({ id, kind: 'element', element: { ...picked(`#${id}`, ''), role, accessibleName } });
 const list: Walk[] = [
   loaded('list: comes back, and leaves the focus', [], { answers: draft('kept', annotation('kept', 'From before the restart')) }),
   loaded('list: opens its items, and one goes', [
     { click: 'annotation-items-1' }, { hover: 'annotation-row-1' }, { hover: 'annotation-item-save' }, { click: 'annotation-item-remove-save' }, { click: 'annotation-items-1' },
   ], { answers: draft('one', annotation('one', 'Both', [element('save', 'Save'), element('cancel', 'Cancel'), drawing('d1')])) }),
+  loaded('list: its open items are a part of its row and its pane', [
+    { click: 'annotation-items-1' }, { hover: 'annotation-item-list-1' }, { click: 'annotation-item-remove-save' }, { key: 'Mod+=' },
+  ], { answers: draft('two', annotation('one', 'Both', [element('save', 'Save'), drawing('d1')]), annotation('two', 'Next')) }),
+  loaded('list: what its items are called', [{ click: 'annotation-items-1' }], {
+    answers: draft('one', annotation('one', '', [
+      named('long', 'link', 'A name that goes on for more than the forty letters there is room for'), named('blank', 'button', '  '), named('none'),
+      { id: 'two', kind: 'drawing', strokes: [[{ x: 10, y: 10 }], [{ x: 80, y: 40 }]] },
+    ])),
+  }),
+  loaded('list: its items close', [
+    { click: 'annotation-items-1' }, { hover: 'annotation-item-list-1' }, { hover: 'annotation-item-save' }, { key: 'Escape' }, { wait: 300 }, { click: 'annotation-items-1' }, { press: 'browser-pane' }, { wait: 300 },
+  ], { answers: three }),
   loaded('list: a removed one closes up the numbers', [
     { hover: 'annotation-row-2' }, { hover: 'annotation-row-1' }, { moveOn: 'annotation-remove-1' }, { wait: 600 }, { click: 'annotation-remove-1' }, { click: 'annotation-remove-1' }, { click: 'annotation-remove-1' },
   ], { answers: three }),
   loaded('list: folds and clears', [{ click: 'annotation-header' }, { click: 'annotation-header' }, { click: 'annotation-new' }, { click: 'annotation-clear' }], { answers: three }),
+  loaded('list: folded while Mark is on', [mark, { click: 'annotation-header' }, mark], { answers: three }),
   loaded('list: goes to another row', [{ click: 'annotation-number-1' }, { focus: 'annotation-note-2' }, { type: 'changed' }, { key: 'Enter' }, { wait: 500 }], { answers: three }),
   loaded('list: 20 is the most', [{ focus: 'annotation-note-20' }, { key: 'Enter' }, { moveOn: 'annotation-header' }, { wait: 600 }], { answers: full }),
-  loaded('list: not on this page', [guest({ onPage: { r0: { onPage: true, inViewport: false }, r1: { onPage: false, inViewport: false } } }), guest({ event: 'did-navigate', url: `${PAGE}/2` }), guest({ event: 'dom-ready' })], { answers: three }),
+  loaded('list: not on this page', [guest({ onPage: { save: { onPage: true, inViewport: false }, d1: { onPage: false, inViewport: false } } }), guest({ event: 'did-navigate', url: `${PAGE}/2` }), guest({ event: 'dom-ready' })], { answers: three }),
+  loaded('list: the page no longer has it, and then has it', [
+    guest({ onPage: { save: { onPage: false, inViewport: false } } }), guest({ event: 'dom-ready' }), guest({ onPage: { save: { onPage: true, inViewport: true } } }), guest({ event: 'dom-ready' }),
+    { click: 'browser-send' },
+  ], { answers: three }),
   loaded('list: in a short pane', [{ set: { props: { height: 330 } } }, { set: { props: { height: 700 } } }], { answers: three }),
   loaded('list: cannot be read', [], { answers: { 'browser.loadAnnotations': { error: 'no file' } } }),
 ];
@@ -229,12 +270,16 @@ const sending: Walk[] = [
     mark, ...pick('#first', 'First'), { type: 'Sent one' }, { click: 'browser-send' }, { click: 'annotation-new' }, ...pick('#second', 'Second'), { wait: 900 },
   ], { answers: { 'browser.captureAndSend': { ...ok({ filePath: 'shot.png' }), after: 900 } } }),
   loaded('send: with strokes on the picture', [mark, ...draw([30, 10], [60, 25], [90, 40]), { click: 'browser-send' }]),
+  loaded('send: with what is selected in the page', [{ focus: 'browser-note-input' }, { type: 'This' }, { key: 'Enter' }], { answers: { 'guest.selection': ok(' the \n cart ') } }),
+  loaded('send: the page fails when asked what is selected', [{ focus: 'browser-note-input' }, { type: 'This' }, { key: 'Enter' }], { answers: { 'guest.selection': { error: 'Script failed' } } }),
+  loaded('send: the page never says what is selected', [{ focus: 'browser-note-input' }, { type: 'This' }, { key: 'Enter' }, { wait: 6000 }], { answers: { 'guest.selection': { ...ok('late'), after: 60_000 } } }),
   loaded('send: the page has no picture', [guest({ noPixels: 99 }), { focus: 'browser-note-input' }, { type: 'See' }, { key: 'Enter' }, { wait: 12_000 }]),
 ];
 
 const agent: Walk[] = [
   loaded('agent: drives, and stops by itself', [drive(true, 'checking the cart'), drive(false), { wait: 1500 }, drive(true, 'checking the cart'), drive(false), { wait: 5200 }], { state: running }),
   loaded('agent: gives no reason, and the user stops it', [drive(true), { set: { interrupted: 's1' } }], { state: running }),
+  loaded('agent: gives an empty reason', [drive(true, '')], { state: running }),
   loaded('agent: goes idle', [drive(true, 'checking'), { set: { activity: { s1: 'idle' } } }], { state: running }),
   loaded('agent: drives another page', [drive(true, 'checking', 8)], { state: running }),
   loaded('agent: while the user marks', [mark, ...draw([30, 10], [60, 25]), drive(true, 'checking'), drive(false), { wait: 5200 }], { state: running }),
