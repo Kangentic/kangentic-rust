@@ -722,7 +722,7 @@ fn range_touches_hole(range: &TimeRange, hole: &ConversationHole) -> bool {
 
 /// What shows now, and what to ask for next.
 pub struct PagingWindow {
-    pub entries: Vec<Entry>,
+    pub entries: Tail,
     /// What is missing above the first turn.
     pub top_hole: Option<ConversationHole>,
     pub bottom_hole: Option<ConversationHole>,
@@ -807,7 +807,7 @@ pub fn build_paging_window(input: &PagingInput<'_>) -> PagingWindow {
         view.at(hole.ts_before, Some((&hole.conversation_id, hole.start_position)))
     });
     PagingWindow {
-        entries,
+        entries: Shared::new(entries),
         top_hole: top_hole.cloned(),
         bottom_hole: bottom_hole.cloned(),
         anchor_ts,

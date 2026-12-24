@@ -3,3 +3,5 @@
 //! `src/renderer/components/conversation/`, `announcements/` and `layout/`.
 
 pub mod conversation;
+pub mod messages;
+mod page;

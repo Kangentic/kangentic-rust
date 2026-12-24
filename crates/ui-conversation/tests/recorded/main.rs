@@ -1,8 +1,13 @@
 //! The logic of the conversation view beside recordings of the original: `fixtures/record.ts`.
 #![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
+mod pager;
 mod paging;
+#[path = "../../../ui-hooks/tests/recorded/play.rs"]
+#[expect(dead_code, reason = "a conversation needs only some of what the hooks do")]
+mod play;
 mod rows;
+mod state;
 
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::TranscriptEntry;

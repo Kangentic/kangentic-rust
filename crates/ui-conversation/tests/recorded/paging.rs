@@ -37,7 +37,7 @@ struct Scene {
 }
 
 /// A number as the recordings have it: an infinite one is its JavaScript text.
-fn number(value: f64) -> Value {
+pub fn number(value: f64) -> Value {
     if value == f64::INFINITY {
         json!("Infinity")
     } else if value == f64::NEG_INFINITY {

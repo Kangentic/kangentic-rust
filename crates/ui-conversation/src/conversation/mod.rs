@@ -4,9 +4,14 @@
 //! by `===`, and so does this: a poll that brings the same turn again has to bring the same `Shared`.
 
 pub mod conversation_paging;
+pub mod conversation_scrollbar;
+pub mod conversation_view;
 pub mod display_rows;
 pub mod entry;
 pub mod route_slice;
 pub mod scrollbar_math;
 pub mod settle_scroll;
 pub mod tui_anchor;
+pub mod use_conversation_paging;
+pub mod use_conversation_state;
+pub mod window;

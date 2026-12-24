@@ -1,6 +1,8 @@
 // The page comes first: some originals read it while they load.
-import '../../../scripts/port-record-page';
+import './record/page';
+import pager from './record/pager';
 import paging from './record/paging';
 import rows from './record/rows';
+import state from './record/state';
 
-export default { ...paging, ...rows };
+export default { ...paging, ...rows, ...pager, ...state };

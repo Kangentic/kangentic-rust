@@ -23,7 +23,7 @@ pub const ALL_CONVERSATION_TAB: &str = "all";
 /// The turns of a tab.
 #[derive(Debug, Clone, Default)]
 pub struct ConversationSlice {
-    pub entries: Vec<Entry>,
+    pub entries: Shared<Vec<Entry>>,
     /// The column behind each divider, by the divider's uuid.
     pub divider_columns: IndexMap<String, TaskReportColumn>,
     /// The dividers of a move into a column whose agent ran isolated.
@@ -163,10 +163,11 @@ pub fn slice_conversation_by_route(
     let stays = stays_of(route, time);
     let mut slice = ConversationSlice::default();
     if stays.is_empty() {
-        slice.entries = entries.to_vec();
+        slice.entries = Shared::new(entries.to_vec());
         return slice;
     }
     let shows_all = tab == ALL_CONVERSATION_TAB;
+    let mut shown = Vec::with_capacity(entries.len());
     let mut open_stay = None;
     let mut pending: Option<(Entry, &TaskReportColumn)> = None;
     for (entry, stay_index) in entries.iter().zip(assign_stays(entries, &stays)) {
@@ -193,15 +194,16 @@ pub fn slice_conversation_by_route(
             }
             if let Some((divider, column)) = pending.take() {
                 let uuid = divider.uuid().to_owned();
-                slice.entries.push(divider);
+                shown.push(divider);
                 if shows_all && isolated_swimlane_ids.contains(&column.swimlane_id) {
                     slice.isolated_dividers.insert(uuid.clone());
                 }
                 slice.divider_columns.insert(uuid, column.clone());
             }
         }
-        slice.entries.push(entry.clone());
+        shown.push(entry.clone());
     }
+    slice.entries = Shared::new(shown);
     slice
 }
 
