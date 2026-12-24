@@ -13,14 +13,13 @@ use super::launch::{LaunchInput, SessionFacts};
 use super::outside::AgentStart;
 use super::start::NewRecord;
 use super::{
-    AgentStarts, SpawnCommandOptions, SpawnOutcome, SpawnOverrides, StartError, given, has_text,
-    throw_if_called_off,
+    AgentStarts, SpawnCommandOptions, SpawnOutcome, SpawnOverrides, StartError, has_text, throw_if_called_off,
 };
 use crate::StoredMode;
 use crate::early_agent::{EARLY_AGENT_INPUT_READY_BUDGET, EarlyAgent, EarlyAgentHandle, launch_key_of};
-use crate::short;
 use crate::spawn_intent::{SpawnIntentOptions, SpawnMode, resolve_spawn_intent};
 use crate::spawn_preamble::resolve_effective_permission_mode;
+use crate::{given, short};
 
 /// A task whose agent is to start before its worktree is ready.
 #[derive(Clone, Copy)]

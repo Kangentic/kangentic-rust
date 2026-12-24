@@ -58,15 +58,14 @@ use kangentic_transitions::transition_engine::{
     StartApp, StartCli, StartError, StartHosts, StartOptions, StartOverReason, StartParts, StartSessions,
     TransitionEngineConfig,
 };
-use rusqlite::types::ValueRef;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::cases;
 use super::cleanup_world::{NOW_MS, PROJECT, SentReports};
 use super::disk::RecordedFiles;
-use super::harness::{CountedStamps, TestRows, TestThread, wait_for};
+use super::harness::{CountedStamps, TestRows, TestThread, select, stated, wait_for};
 
 const TASK: &str = "task-1234567890";
 /// The card of every story, in the column that runs agents.
@@ -76,7 +75,7 @@ const HOST: &str = "host-1234567";
 const HOST_FOLDER: &str = "/home/dev/project";
 
 #[derive(Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct AgentFacts {
     cli: Option<Cli>,
     trust_fails: Option<String>,
@@ -110,7 +109,7 @@ struct LaunchOption {
 }
 
 #[derive(Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct OutsideFacts {
     shell: Option<String>,
     host: Option<Value>,
@@ -150,11 +149,6 @@ struct Account {
     id: String,
     kind: AgentAccountKind,
     env: Environment,
-}
-
-/// A value that may be `null`, apart from one that is missing.
-fn stated<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>>, D::Error> {
-    Option::deserialize(value).map(Some)
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -219,11 +213,12 @@ enum Step {
     Start(Box<Start>),
     Legacy(Box<Legacy>),
     Rebuild(Rebuild),
+    Wait(u32),
     Sql(String),
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Story {
     #[serde(default)]
     sql: Vec<String>,
@@ -391,20 +386,21 @@ impl FreshSessionAgent for IdMaker {
     }
 }
 
-struct FakeParser(Notes);
+struct FakeParser(&'static str, Notes);
 
 impl AgentParser for FakeParser {
     fn name(&self) -> Option<String> {
-        Some("fake".to_owned())
+        Some(self.0.to_owned())
     }
 
     fn remove_hooks(&self, directory: &str, session_id: &str) -> Result<(), Caught> {
-        self.0.note(json!(["release", directory, session_id]));
+        self.1.note(json!(["release", directory, session_id]));
         Ok(())
     }
 }
 
 struct FakeAgent {
+    name: &'static str,
     facts: AgentFacts,
     launch_options: Vec<AgentLaunchOptionInfo>,
     notes: Notes,
@@ -444,7 +440,7 @@ const HOST_FILES: RemoteFileDeclaration = RemoteFileDeclaration {
 
 impl LaunchAgent for FakeAgent {
     fn name(&self) -> &str {
-        "fake"
+        self.name
     }
 
     fn display_name(&self) -> &str {
@@ -456,7 +452,7 @@ impl LaunchAgent for FakeAgent {
     }
 
     fn parser(&self) -> Rc<dyn AgentParser> {
-        Rc::new(FakeParser(self.notes.clone()))
+        Rc::new(FakeParser(self.name, self.notes.clone()))
     }
 
     fn supports_plan_auto_approval(&self) -> bool {
@@ -992,10 +988,10 @@ impl StartApp for Outside {
         self.notes.note(json!(["expired", notice]));
     }
 
-    fn note_typed(&self, _: &str, session_id: &str, text: &str) {
+    fn note_typed(&self, project_id: &str, session_id: &str, text: &str) {
         // The ledger of the original leaves out a blank text, and gives the row of any other an id.
         if !text.trim().is_empty() {
-            self.notes.note(json!(["typed", session_id, text]));
+            self.notes.note(json!(["typed", project_id, session_id, text]));
             self.stamps.new_id();
         }
     }
@@ -1101,32 +1097,12 @@ fn is_slash_command(message: &str) -> bool {
         && !after.starts_with(|letter: char| !letter.is_whitespace())
 }
 
-/// Every row of a query, each with its columns by name.
-pub fn select(rows: &TestRows, query: &str) -> Vec<Value> {
-    let read = |connection: &rusqlite::Connection| -> rusqlite::Result<Vec<Value>> {
-        let mut statement = connection.prepare(query)?;
-        let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
-        let rows = statement.query_map([], |row| {
-            let columns = columns.iter().enumerate().map(|(index, name)| {
-                let value = match row.get_ref(index)? {
-                    ValueRef::Null => Value::Null,
-                    ValueRef::Integer(number) => json!(number),
-                    ValueRef::Text(text) => json!(String::from_utf8_lossy(text)),
-                    other => panic!("{name} is {other:?}"),
-                };
-                Ok((name.clone(), value))
-            });
-            columns
-                .collect::<rusqlite::Result<Map<_, _>>>()
-                .map(Value::Object)
-        })?;
-        rows.collect()
-    };
-    let rows: &dyn ProjectRows = rows;
-    rows.read(|connection, _| Ok(read(connection).unwrap())).unwrap()
-}
-
-pub fn fake_agent(facts: AgentFacts, notes: &Notes, stamps: &CountedStamps) -> Rc<dyn LaunchAgent> {
+pub fn fake_agent(
+    name: &'static str,
+    facts: AgentFacts,
+    notes: &Notes,
+    stamps: &CountedStamps,
+) -> Rc<dyn LaunchAgent> {
     let option = |option: &LaunchOption| AgentLaunchOptionInfo {
         id: option.id.clone(),
         label: String::new(),
@@ -1134,6 +1110,7 @@ pub fn fake_agent(facts: AgentFacts, notes: &Notes, stamps: &CountedStamps) -> R
         default: option.default,
     };
     Rc::new(FakeAgent {
+        name,
         launch_options: facts.launch_options.iter().map(option).collect(),
         ids: Arc::new(IdMaker {
             notes: notes.clone(),
@@ -1163,6 +1140,7 @@ pub fn cli_targets(platform: Platform) -> Arc<CliTargets> {
 pub struct World {
     pub engine: AgentStarts,
     pub notes: Notes,
+    thread: TestThread,
     outside: Rc<Outside>,
     plan_approvals: Arc<PlanApprovalSpawns>,
 }
@@ -1179,6 +1157,7 @@ impl World {
         call_off_at: Option<String>,
     ) -> Self {
         let notes = Notes::new(call_off_at);
+        let thread = TestThread::starting_at(NOW_MS);
         let config = config_of(case, config);
         let outside = Rc::new(Outside {
             facts: outside,
@@ -1188,7 +1167,8 @@ impl World {
             recapped: RefCell::default(),
             with_files: Rc::default(),
         });
-        let agent = fake_agent(agent_facts, &notes, &rows.stamps);
+        let agents =
+            ["fake", "other"].map(|name| fake_agent(name, agent_facts.clone(), &notes, &rows.stamps));
         let plan_approvals = Arc::new(PlanApprovalSpawns::new());
         let plan_mode = outside.facts.plan_mode.clone();
         plan_approvals.set_mode_resolver(move |_, _| Ok(plan_mode.clone()));
@@ -1199,8 +1179,8 @@ impl World {
             config: Rc::new(move || config.clone()),
             rows: rows.clone(),
             stamps: Rc::new(rows.stamps.clone()),
-            timers: TestThread::starting_at(NOW_MS).main.timers,
-            agents: Rc::new(move |name| (name == "fake").then(|| Rc::clone(&agent))),
+            timers: Rc::clone(&thread.main.timers),
+            agents: Rc::new(move |name| agents.iter().find(|agent| agent.name() == name).cloned()),
             sessions: outside.clone(),
             accounts: outside.clone(),
             hosts: outside.clone(),
@@ -1231,6 +1211,7 @@ impl World {
         Self {
             engine,
             notes,
+            thread,
             outside,
             plan_approvals,
         }
@@ -1246,6 +1227,7 @@ async fn tell(case: &Case, platform: Platform) -> Value {
     let World {
         engine,
         notes,
+        thread,
         outside,
         plan_approvals,
     } = World::new(
@@ -1276,6 +1258,11 @@ async fn tell(case: &Case, platform: Platform) -> Value {
         let answer = match step {
             Step::Sql(statement) => {
                 rows.execute(&statement);
+                Value::Null
+            }
+            Step::Wait(milliseconds) => {
+                thread.advance(milliseconds.into());
+                rows.stamps.wait(milliseconds);
                 Value::Null
             }
             Step::Rebuild(settings) => {

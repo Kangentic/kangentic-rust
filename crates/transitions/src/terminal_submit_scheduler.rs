@@ -5,11 +5,12 @@
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_activity_tracking::TimerId;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_pty_lifecycle::terminal_submit::{
@@ -186,11 +187,12 @@ struct LaunchWait {
     bursts: RefCell<Vec<QueuedBurst>>,
 }
 
+/// By task, in the order they came.
 #[derive(Default)]
 struct Waiting {
-    deferred: HashMap<String, Deferred>,
-    active: HashMap<String, Rc<ActiveBurst>>,
-    launch_waits: HashMap<String, Rc<LaunchWait>>,
+    deferred: IndexMap<String, Deferred>,
+    active: IndexMap<String, Rc<ActiveBurst>>,
+    launch_waits: IndexMap<String, Rc<LaunchWait>>,
 }
 
 pub struct TerminalSubmitScheduler {
@@ -319,7 +321,7 @@ impl TerminalSubmitScheduler {
                 if !current.is_some_and(|current| Rc::ptr_eq(current, &launch_wait)) {
                     return;
                 }
-                launch_waits.remove(task_id);
+                launch_waits.shift_remove(task_id);
             }
             let held = launch_wait.bursts.take();
             if is_launched {
@@ -365,7 +367,7 @@ impl TerminalSubmitScheduler {
     }
 
     fn drop_launch_wait(&self, task_id: &str, reason: &str) {
-        let launch_wait = self.waiting.borrow_mut().launch_waits.remove(task_id);
+        let launch_wait = self.waiting.borrow_mut().launch_waits.shift_remove(task_id);
         if let Some(launch_wait) = launch_wait {
             launch_wait.signal.cancel();
             for burst in launch_wait.bursts.take() {
@@ -376,7 +378,7 @@ impl TerminalSubmitScheduler {
 
     /// Ends the wait of a deferred burst.
     fn take_deferred(&self, task_id: &str) -> Option<Deferred> {
-        self.waiting.borrow_mut().deferred.remove(task_id)
+        self.waiting.borrow_mut().deferred.shift_remove(task_id)
     }
 
     #[must_use]
@@ -410,7 +412,7 @@ impl TerminalSubmitScheduler {
         }
     }
 
-    /// The app ends. Nobody is told.
+    /// The app ends. What waits is dropped, and nobody is told. What is being typed stops, and is still reported.
     pub fn cancel_all(&self) {
         let (launch_waits, deferred, active) = {
             let mut waiting = self.waiting.borrow_mut();
@@ -464,7 +466,7 @@ impl TerminalSubmitScheduler {
                 }
                 let next = entry.queue.borrow_mut().pop_front();
                 if next.is_none() {
-                    waiting.active.remove(task_id);
+                    waiting.active.shift_remove(task_id);
                 }
                 next
             };

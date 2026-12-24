@@ -2,17 +2,23 @@
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use futures_util::future::join_all;
 use indexmap::IndexMap;
 use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_app_config::config::{AppPaths, LaunchEnvironment};
+use kangentic_app_config::databases::{Databases, ProjectAccess};
+use kangentic_app_config::disk::LocalDisk;
+use kangentic_database::SystemStamps;
 use kangentic_shared_types::{Task, Workflow};
 use kangentic_transitions::orphan_worktree_facts::OrphanWorktreeFacts;
+use kangentic_transitions::resource_cleanup::workflows_of_projects;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::cases;
-use crate::cleanup_world::{FakeGit, FakeWorktrees, Look, PROJECT, RemovalAnswers, World};
+use crate::cleanup_world::{FakeGit, FakeWorktrees, Look, NoFailures, PROJECT, RemovalAnswers, World};
 use crate::harness::wait_for;
 
 #[derive(Deserialize)]
@@ -131,6 +137,45 @@ fn workflow(facts: &Value) -> Workflow {
     world.workflow("flow")
 }
 
+/// The app's own databases, in a folder of the test's own.
+#[test]
+fn a_workflow_is_read_from_the_database_of_its_project() {
+    let folder = tempfile::tempdir().unwrap();
+    let text = |name: &str| folder.path().join(name).to_string_lossy().into_owned();
+    let paths = AppPaths::new(&LaunchEnvironment {
+        arguments: Vec::new(),
+        data_dir: Some(text("data")),
+        app_data: Some(text("settings")),
+        home: text("home"),
+    });
+    let stamps = Arc::new(SystemStamps);
+    let open = || {
+        let access = ProjectAccess::Owner;
+        Databases::new(
+            paths.as_ref().unwrap().clone(),
+            Arc::new(LocalDisk),
+            stamps.clone(),
+            access,
+        )
+    };
+    let databases = open();
+    databases
+        .project("home")
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO workflows (id, title, created_at, state) VALUES ('flow', 'Flow', 't', 'running')",
+        )
+        .unwrap();
+    databases.close_all();
+
+    let read = workflows_of_projects(open(), Rc::new(SystemStamps), Rc::new(NoFailures));
+    assert_eq!(read("home", "flow").unwrap().unwrap().title, "Flow");
+    assert!(read("home", "gone").unwrap().is_none());
+    // A look never makes a database, so the second one finds none either.
+    assert!(read("elsewhere", "flow").unwrap().is_none());
+    assert!(read("elsewhere", "flow").unwrap().is_none());
+}
+
 #[test]
 fn worktrees_of_finished_tasks_are_removed_again() {
     for case in cases("done-removal-retries") {
@@ -191,8 +236,7 @@ fn tasks_in_to_do_are_reset() {
         }
         let cleaned = wait_for(world.cleanup().clean_to_do_tasks(PROJECT));
         case.assert_returns(&json!({
-            "cleaned": cleaned.as_ref().map_or(true, |count| *count > 0),
-            "threw": cleaned.is_err(),
+            "outcome": cleaned.map_or_else(|error| json!(error.to_string()), |count| json!(count)),
             "log": world.log.take(),
             "tasks": world.tasks_left(),
             "sessions": world.ids_left("sessions"),

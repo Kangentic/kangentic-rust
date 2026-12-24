@@ -19,6 +19,12 @@
     {"input":[[["emit","activity","session-1","thinking"],["held",true],["turn",{"acceptHeld":true,"timeoutMs":9000}],["wait",1000],["held",false],["wait",8000]]],"output":[[10000,"turn","timeout",0],[10000,"end",false,0]]},
     {"input":[[["emit","activity","session-1","idle"],["turn",{"idleWithoutQuietMs":3000}],["wait",700],["emit","output-seen","session-1"],["wait",700],["emit","output-seen","session-1"],["wait",700],["emit","output-seen","session-1"],["wait",700],["emit","output-seen","session-1"],["wait",700],["emit","output-seen","session-1"]]],"output":[[4000,"turn","completed",0],[4500,"end",false,0]]},
     {"input":[[["emit","activity","session-1","idle"],["turn",{"idleWithoutQuietMs":2000,"timeoutMs":9000}],["wait",700],["emit","output-seen","session-1"],["wait",700],["emit","activity","session-1","thinking"],["wait",700],["emit","activity","session-1","idle"],["emit","output-seen","session-1"],["wait",1000],["emit","output-seen","session-1"],["wait",999],["wait",1]]],"output":[[5100,"turn","completed",0],[5100,"end",false,0]]},
-    {"input":[[["emit","activity","session-1","idle"],["turn",{"idleWithoutQuietMs":500}],["wait",500]]],"output":[[1500,"turn","completed",0],[1500,"end",false,0]]}
+    {"input":[[["emit","activity","session-1","idle"],["turn",{"idleWithoutQuietMs":500}],["wait",500]]],"output":[[1500,"turn","completed",0],[1500,"end",false,0]]},
+    {"input":[[["emit","activity","session-1","thinking"],["turn",{}],["wait",2000],["atOnce",["emit","activity","session-1","idle"],["abortTurn"]]]],"output":[[3000,"turn","completed",0],[3000,"end",false,0]]},
+    {"input":[[["emit","activity","session-1","thinking"],["turn",{}],["wait",2000],["atOnce",["emit","activity","session-1","idle"],["emit","activity","session-1","thinking"]]]],"output":[[3000,"turn","completed",0],[3000,"end",false,0]]},
+    {"input":[[["emit","activity","session-1","thinking"],["turn",{}],["atOnce",["emit","exit","session-1"],["abortTurn"]]]],"output":[[1000,"turn","exited",0],[1000,"end",false,0]]},
+    {"input":[[["emit","activity","session-1","thinking"],["turn",{}],["wait",2000],["atOnce",["abortTurn"],["emit","activity","session-1","idle"],["emit","exit","session-1"]]]],"output":[[3000,"turn","aborted",0],[3000,"end",false,0]]},
+    {"input":[[["emit","activity","session-1","thinking"],["turn",{}],["wait",2000],["atOnce",["emit","exit","session-1"],["emit","activity","session-1","idle"]]]],"output":[[3000,"turn","exited",0],[3000,"end",false,0]]},
+    {"input":[[["emit","activity","session-1","idle"],["atOnce",["turn",{}],["emit","exit","session-1"],["abortTurn"]]]],"output":[[1000,"turn","exited",0],[1000,"end",false,0]]}
   ]
 }

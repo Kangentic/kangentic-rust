@@ -37,7 +37,7 @@ use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktree_task_mark::TASK_MARK_FILE;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 use kangentic_shared_types::{PRState, Task};
-use kangentic_transitions::cleanup_outside::{CleanupWorktrees, DoneRemovals};
+use kangentic_transitions::cleanup_outside::{CleanupGit, CleanupWorktrees, DoneRemovals};
 use kangentic_transitions::cleanup_worktrees::ProjectWorktrees;
 use serde_json::{Map, Value};
 
@@ -144,6 +144,7 @@ struct Project {
     folder: tempfile::TempDir,
     path: String,
     app: ProjectWorktrees,
+    runs: Git,
     reports: Arc<SentReports>,
 }
 
@@ -173,6 +174,7 @@ impl Project {
             }),
         });
         let disk: Arc<dyn WorktreeDisk> = Arc::new(SystemFiles);
+        let runs = git.clone();
         let worktrees = Worktrees::new(WorktreesParts {
             git,
             disk: Arc::clone(&disk),
@@ -193,6 +195,7 @@ impl Project {
             folder,
             path,
             app: ProjectWorktrees { worktrees, disk },
+            runs,
             reports,
         };
         project.git(&["init", "-q", "-b", "main"]);
@@ -379,4 +382,32 @@ fn an_orphan_is_kept_for_two_weeks_or_deleted_at_once() {
         app.remove_with_retry(&session).await.unwrap();
         assert!(!Path::new(&session).exists());
     });
+}
+
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn git_answers_for_the_project_it_is_asked_about() {
+    let project = Project::new();
+    let worktree = project.add_worktree("1-kept", "task-1");
+    let head = project.git(&["rev-parse", "main"]);
+    let git: &dyn CleanupGit = &project.runs;
+    run(async {
+        let sha = git.local_branch_sha(&project.path, "main").await;
+        assert_eq!(sha.as_deref(), Some(head.trim()));
+        assert_eq!(git.local_branch_sha(&project.path, "gone").await, None);
+        let listed = git.list_worktrees(&project.path).await.unwrap();
+        assert!(
+            listed
+                .replace('/', std::path::MAIN_SEPARATOR_STR)
+                .contains(&worktree),
+            "{listed}"
+        );
+        git.run_here(&project.path, &["branch", "extra"]).await.unwrap();
+        assert!(
+            git.run_here(&project.path, &["branch", "-D", "gone"])
+                .await
+                .is_err()
+        );
+    });
+    assert_eq!(project.git(&["branch", "--list", "extra"]).trim(), "extra");
 }

@@ -15,7 +15,7 @@ use kangentic_db_repositories::{
 use kangentic_shared_types::{Number, OrUnknown, SessionRecord, SessionRecordStatus, SuspendedBy};
 
 use crate::main_thread::MainThread;
-use crate::short;
+use crate::{given, short};
 
 /// What a session holds in browser panes, which goes when the session ends.
 pub trait BrowserHolds {
@@ -101,17 +101,13 @@ pub enum QueuedFreshStartFate {
 
 #[must_use]
 pub fn queued_record_kind(record: &SessionRecord) -> QueuedRecordKind {
-    if !is_given(record.agent_session_id.as_deref()) {
+    if given(record.agent_session_id.as_deref()).is_none() {
         QueuedRecordKind::Unnamed
-    } else if is_given(record.agent_never_ran_at.as_deref()) {
+    } else if given(record.agent_never_ran_at.as_deref()).is_some() {
         QueuedRecordKind::FreshStart
     } else {
         QueuedRecordKind::Resume
     }
-}
-
-fn is_given(value: Option<&str>) -> bool {
-    value.is_some_and(|value| !value.is_empty())
 }
 
 impl SessionRows<'_> {
@@ -219,7 +215,7 @@ impl SessionRows<'_> {
     /// When `SQLite` fails.
     pub fn end_kept_fresh_start(&self, record: &SessionRecord) -> Result<bool, RepositoryError> {
         let is_kept = record.status == OrUnknown::Known(SessionRecordStatus::Suspended)
-            && !is_given(record.launch_failed_at.as_deref())
+            && given(record.launch_failed_at.as_deref()).is_none()
             && queued_record_kind(record) == QueuedRecordKind::FreshStart;
         if !is_kept {
             return Ok(false);

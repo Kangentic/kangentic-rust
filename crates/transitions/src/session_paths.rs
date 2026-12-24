@@ -1,15 +1,7 @@
 //! The files a session's hooks write.
 
 use kangentic_agent_common::Platform;
-use serde::Serialize;
-
-/// Where a session's status line and its events go.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SessionOutputPaths {
-    pub status_output_path: String,
-    pub events_output_path: String,
-}
+pub use kangentic_remote_hosts::rejoin_sessions::SessionOutputPaths;
 
 /// The files in the session's own folder.
 #[must_use]

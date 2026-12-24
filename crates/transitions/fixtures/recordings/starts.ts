@@ -122,6 +122,7 @@ const PREAMBLES: PreambleInput[] = [
   { task: OWN({ profile_id: '' }), hasSessionRecord: false, settingsLane: TODO, destinationLane: null, project: PROJECT, globalMode: 'default' },
   { task: OWN(), hasSessionRecord: false, settingsLane: TODO, destinationLane: null, project: { default_agent: null, default_model: 'opus', default_effort: null }, globalMode: 'default' },
   { task: OWN(), hasSessionRecord: false, settingsLane: TODO, destinationLane: SETTINGS, project: PROJECT, globalMode: 'default', updateFails: true },
+  { task: OWN({ agent_override: '', model_override: '' }), hasSessionRecord: false, settingsLane: TODO, destinationLane: SETTINGS, project: PROJECT, globalMode: 'default' },
 ];
 
 const OWED = JSON.stringify({ swimlaneId: 'lane-1', messages: [{ message: '/review', mode: 'immediate' }, { message: 'then caf\u00e9 \u{1F680}', mode: 'deferred', runId: 'run-1' }] });

@@ -130,6 +130,8 @@ export const recordings = {
         [queued('three'), queued('two'), queued('four')],
       ],
       [{ 'project-a': [capped('shut', 1, 'merge', 0)] }, [], queued('shut'), [queued('shut')]],
+      // One column is full, and another has room for more than wait.
+      [{ 'project-a': [capped('full', 1), capped('w', 2), capped('slack', 1, 'testing', 3)] }, [holder('full')], queued('slack'), [queued('w'), queued('slack')]],
     ],
   },
   'order-by-column-line': {
@@ -144,6 +146,7 @@ export const recordings = {
         [{ task: { id: 'capped' }, waiting: false }, { task: { id: 'free' }, waiting: true }, { task: { id: 'tied' }, waiting: false }],
         [capped('capped', 0), capped('tied', 0)],
       ],
+      [[{ task: { id: 'b' }, waiting: true }, { task: { id: 'a' }, waiting: true }], [capped('a', 1), capped('b', 2)]],
     ],
   },
   'column-room': {

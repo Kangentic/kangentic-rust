@@ -387,7 +387,7 @@ fn story(steps: &[Vec<Value>]) -> Vec<Value> {
     let scheduler = TerminalSubmitScheduler::new(thread.main.clone(), sessions.clone(), typing.clone());
     let (turn, idle) = (CancellationToken::new(), CancellationToken::new());
     thread.advance(1_000);
-    for step in steps {
+    let run = |step: &[Value]| {
         let text = |index: usize| step[index].as_str().unwrap();
         let whole = |index: usize| step[index].as_u64().unwrap();
         match text(0) {
@@ -420,7 +420,8 @@ fn story(steps: &[Vec<Value>]) -> Vec<Value> {
             "schedule" => {
                 let commands: Vec<InjectionCommand> = read(&step[2]);
                 let options = scheduled(read(&step[3]), &log, &timers);
-                scheduler.schedule_keystrokes(TASK, text(1), &commands, options);
+                let task_id = step.get(4).map_or(TASK, |_| text(4));
+                scheduler.schedule_keystrokes(task_id, text(1), &commands, options);
             }
             "cancel" => scheduler.cancel(TASK),
             "cancelAll" => scheduler.cancel_all(),
@@ -447,6 +448,13 @@ fn story(steps: &[Vec<Value>]) -> Vec<Value> {
             }
             "abortTurn" => turn.cancel(),
             other => panic!("no step {other}"),
+        }
+    };
+    for step in steps {
+        if step[0] == "atOnce" {
+            step[1..].iter().for_each(|step| run(step.as_array().unwrap()));
+        } else {
+            run(step);
         }
         thread.advance(0);
     }

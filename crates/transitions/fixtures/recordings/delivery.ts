@@ -30,14 +30,16 @@ type Step =
   | ['draft', string | null]
   /** What the next submission comes to, and how long it takes. */
   | ['submission', number, Submission]
-  | ['schedule', string, InjectionCommand[], Options]
+  | ['schedule', string, InjectionCommand[], Options, string?]
   | ['cancel']
   | ['cancelAll']
   | ['pending']
   | ['idle', number]
   | ['abortIdle']
   | ['turn', Omit<TurnCompletionOptions, 'signal'>]
-  | ['abortTurn'];
+  | ['abortTurn']
+  /** One after the other, with nothing else in between. */
+  | ['atOnce', ...Step[]];
 
 const TASK = 'task-1234567890';
 
@@ -147,7 +149,7 @@ async function story(steps: Step[]): Promise<unknown[]> {
       case 'held': sessions.held = step[1]; return undefined;
       case 'draft': sessions.draft = step[1]; return undefined;
       case 'submission': return void submissions.push([step[1], step[2]]);
-      case 'schedule': return scheduler.scheduleKeystrokes(TASK, step[1], step[2], scheduled(step[3]));
+      case 'schedule': return scheduler.scheduleKeystrokes(step[4] ?? TASK, step[1], step[2], scheduled(step[3]));
       case 'cancel': return scheduler.cancel(TASK);
       case 'cancelAll': return scheduler.cancelAll();
       case 'pending': return log('pending', scheduler.hasPending(TASK));
@@ -156,6 +158,7 @@ async function story(steps: Step[]): Promise<unknown[]> {
       case 'turn': return void waitForTurnCompletion(sessions as unknown as SessionManager, 'session-1', { ...step[1], signal: turn.signal })
         .then((answer) => log('turn', answer, sessions.listening()));
       case 'abortTurn': return turn.abort();
+      case 'atOnce': return step.slice(1).forEach((each) => run(each as Step));
       default: return undefined;
     }
   };
@@ -186,6 +189,7 @@ const activity = (state: ActivityState, session = 'session-1'): Step => ['emit',
 const send = (text: string, options: Options = {}, session = 'session-1'): Step => ['schedule', session, [command(text)], options];
 const output: Step = ['emit', 'output-seen', 'session-1'];
 const exit: Step = ['emit', 'exit', 'session-1'];
+const atOnce = (...steps: Step[]): Step => ['atOnce', ...steps];
 const LONG: Step = ['wait', 600_000];
 const FRESH: Options = { freshlySpawned: true };
 const DEFERRED: Options = { mode: 'deferred' };
@@ -214,6 +218,13 @@ const TURNS: Step[][] = [
   [activity('idle'), ['turn', { idleWithoutQuietMs: 3_000 }], ...Array.from({ length: 5 }, (): Step[] => [['wait', 700], output]).flat()],
   [activity('idle'), ['turn', { idleWithoutQuietMs: 2_000, timeoutMs: 9_000 }], ['wait', 700], output, ['wait', 700], activity('thinking'), ['wait', 700], activity('idle'), output, ['wait', 1_000], output, ['wait', 999], ['wait', 1]],
   [activity('idle'), ['turn', { idleWithoutQuietMs: 500 }], ['wait', 500]],
+  // The first of two events wins.
+  [activity('thinking'), ['turn', {}], ['wait', 2_000], atOnce(activity('idle'), ['abortTurn'])],
+  [activity('thinking'), ['turn', {}], ['wait', 2_000], atOnce(activity('idle'), activity('thinking'))],
+  [activity('thinking'), ['turn', {}], atOnce(exit, ['abortTurn'])],
+  [activity('thinking'), ['turn', {}], ['wait', 2_000], atOnce(['abortTurn'], activity('idle'), exit)],
+  [activity('thinking'), ['turn', {}], ['wait', 2_000], atOnce(exit, activity('idle'))],
+  [activity('idle'), atOnce(['turn', {}], exit, ['abortTurn'])],
 ];
 
 const SCHEDULES: Step[][] = [
@@ -288,6 +299,31 @@ const SCHEDULES: Step[][] = [
   [['submission', 0, unseen('/a', 'b')], ['schedule', 'session-1', [command('/a', { verify: 'none' }), command('b')], { escalate: true, answers: [true] }]],
   [['submission', 0, unseen('/a')], ['schedule', 'session-1', [command('/a', { escalatable: false })], { escalate: true, answers: [true] }]],
   [activity('idle'), ['submission', 0, result({ outcome: 'failed', unconfirmedCommands: ['a', 'b'], deliveries: [delivered('a', false), delivered('b', false, null)] })], ['schedule', 'session-1', [command('a'), command('b')], { escalate: true, answers: [true] }], ['wait', 1_500]],
+  // Both were typed twice and only one was seen.
+  [['submission', 0, result({ outcome: 'failed', unconfirmedCommands: ['b'], deliveries: [delivered('b', true), delivered('b', false)] })], ['schedule', 'session-1', [command('b'), command('b')], { escalate: true, answers: [true] }]],
+  [activity('idle'), ['submission', 0, unseen('a', 'b')], ['schedule', 'session-1', [command('a'), command('b')], { escalate: true, answers: [true, false] }], ['wait', 1_500]],
+  lost({ escalate: true, answers: [false, false, 'throws'] }, activity('idle'), ['wait', 1_500]),
+  [['submission', 0, result({ outcome: 'failed', reachedPermissionPrompt: true, unconfirmedCommands: ['go'], deliveries: [delivered('go', false)] })], send('go', { escalate: true })],
+  [['submission', 0, result({ outcome: 'failed', heldBy: 'a question is open', reachedPermissionPrompt: true, unconfirmedCommands: ['go'] })], send('go')],
+  [['submission', 0, result({ outcome: 'failed', heldBy: '', unconfirmedCommands: ['go'] })], send('go')],
+  // Two things at once.
+  lost({ escalate: true }, atOnce(exit, ['cancel'])),
+  lost({ escalate: true }, ['wait', 2_000], atOnce(activity('idle'), ['cancel'])),
+  lost({ escalate: true }, ['wait', 2_000], atOnce(['cancel'], activity('idle'))),
+  [atOnce(['submission', 100, confirmed('a')], send('a'), send('b')), atOnce(['cancel'], send('d'), ['pending'])],
+  [activity('thinking'), send('go', DEFERRED), ['wait', 2_000], atOnce(activity('idle'), ['cancel'])],
+  [activity('thinking'), send('go', DEFERRED), ['wait', 2_000], atOnce(activity('idle'), ['submission', 100, confirmed('now')], send('now'), send('later')), ['wait', 100], ['pending']],
+  // One that was waiting starts while another is typed, and takes its place.
+  [activity('thinking'), send('go', DEFERRED), ['submission', 5_000, confirmed('now')], send('now'), activity('idle'), ['wait', 1_500], ['pending'], ['wait', 5_000]],
+  [send('go', FRESH), ['submission', 100, confirmed('x')], send('x'), send('y'), activity('idle'), ['cancel'], ['wait', 200], ['pending']],
+  // A new agent does not wait for a turn, and a session that waits for a place takes the last one.
+  [activity('thinking'), send('go', { ...FRESH, mode: 'deferred' }), activity('thinking')],
+  [['status', 'session-1', 'queued'], send('a'), send('b'), ['emit', 'session-changed', 'session-1', 'running'], activity('idle')],
+  // The app ends while three tasks are typed to.
+  [
+    ...(['c', 'a', 'b'].flatMap((name): Step[] => [['submission', 100, confirmed(name)], ['schedule', 'session-1', [command(name)], {}, `task-${name}`]])),
+    ['cancelAll'],
+  ],
   // Waiting until nothing is left.
   [['idle', 1_000]],
   [['submission', 250, confirmed('go')], send('go'), ['idle', 1_000], ['wait', 1_000]],

@@ -318,11 +318,6 @@ fn throw_if_called_off(signal: &CancellationToken) -> Result<(), AbortError> {
     Ok(())
 }
 
-/// `None` for an empty text too, as in a test for truth in the original.
-fn given(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
-}
-
 /// Whether there is more than white space in it (`text?.trim()`).
 fn has_text(text: Option<&str>) -> bool {
     text.is_some_and(|text| !kangentic_shared_domain::js::trim(text).is_empty())

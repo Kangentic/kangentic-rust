@@ -10,6 +10,7 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared};
 use indexmap::IndexMap;
+use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileStat};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails, ReportLevel};
@@ -26,6 +27,8 @@ use kangentic_db_repositories::{
 };
 use kangentic_git_core::task_worktree_folder::{candidate_worktree_paths_for, legacy_auto_branch_name_for};
 use kangentic_git_core::worktree_folder::worktree_folder_from_path;
+use kangentic_git_worktrees::disk::DiskError;
+use kangentic_git_worktrees::error::caught as disk_caught;
 use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
@@ -43,8 +46,8 @@ use crate::main_thread::MainThread;
 use crate::orphan_worktree_facts::OrphanWorktreeFacts;
 use crate::project_rows::{ProjectRows, caught};
 use crate::session_disk::SessionDisk;
-use crate::short;
 use crate::task_update::no_change;
+use crate::{given, short};
 
 const REMOVAL_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -138,7 +141,7 @@ pub struct ResourceCleanup<Worktrees, Runs> {
     pub memory: Rc<CleanupMemory>,
 }
 
-/// What the log says of a delete that failed.
+/// What the log says of a call to the disk that failed.
 fn disk_facts(error: &Caught) -> String {
     let error = error.error();
     let code = match &error.code {
@@ -168,10 +171,6 @@ struct Swept<'a, Worktrees, Runs> {
 
 fn has_role(lane: &Swimlane, role: SwimlaneRole) -> bool {
     lane.role.as_ref().is_some_and(|its| *its == role)
-}
-
-fn is_given(value: Option<&String>) -> bool {
-    value.is_some_and(|value| !value.is_empty())
 }
 
 fn age_bucket(age_ms: f64) -> &'static str {
@@ -459,7 +458,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 return Ok(false);
             };
             self.end_session(session_id).await;
-            *ended_sessions = self.delete_session_records(&task.id)?;
+            self.delete_session_records(&task.id, ended_sessions)?;
             self.update(TaskUpdateInput {
                 session_id: Some(None),
                 ..no_change(&task.id)
@@ -478,9 +477,9 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         }
         let expected_branch = legacy_auto_branch_name_for(&task);
         let branch_name = task.branch_name.as_ref().filter(|name| !name.is_empty());
-        let has_stale_fields = is_given(task.worktree_path.as_ref())
+        let has_stale_fields = given(task.worktree_path.as_deref()).is_some()
             || branch_name.is_some()
-            || is_given(task.session_id.as_ref());
+            || given(task.session_id.as_deref()).is_some();
         let looked_for = folders.clone();
         let has_stale_folder = self
             .disk
@@ -516,7 +515,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 return Ok(false);
             }
         }
-        *ended_sessions = self.delete_session_records(&task.id)?;
+        self.delete_session_records(&task.id, ended_sessions)?;
         for folder in &folders {
             if !self.exists(folder).await {
                 continue;
@@ -563,13 +562,13 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         self.tasks(|tasks| tasks.update(change).map(drop))
     }
 
-    /// Answers the ids, which nothing else has once the records are gone.
-    fn delete_session_records(&self, task_id: &str) -> Result<Vec<String>, Caught> {
+    /// `ended_sessions` gets the ids first, because nothing else has them once the records are gone. Their folders
+    /// go even when the records cannot be deleted.
+    fn delete_session_records(&self, task_id: &str, ended_sessions: &mut Vec<String>) -> Result<(), Caught> {
         self.read(|connection, stamps| {
             let sessions = SessionRepository::new(connection, stamps);
-            let ids = sessions.list_ids_for_task(task_id)?;
-            sessions.delete_by_task_id(task_id)?;
-            Ok(ids)
+            *ended_sessions = sessions.list_ids_for_task(task_id)?;
+            sessions.delete_by_task_id(task_id)
         })
     }
 
@@ -618,7 +617,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 return Ok(Vec::new());
             };
             let mut tasks = TaskRepository::new(connection, stamps).list_all_in_swimlane(&lane.id)?;
-            tasks.retain(|task| is_given(task.worktree_path.as_ref()));
+            tasks.retain(|task| given(task.worktree_path.as_deref()).is_some());
             Ok(tasks)
         })?;
         if left_over.is_empty() {
@@ -757,6 +756,10 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 let entry = files.link_stat(&platform.join(&[&listed, name]));
                 entry.is_ok_and(|entry| entry.kind == EntryKind::Directory)
             });
+            // As Node lists them. Windows has an order of its own, and gives it.
+            if platform != Platform::Windows {
+                names.sort_unstable();
+            }
             Some(names)
         });
         // It was never made, when it cannot be read.
@@ -770,11 +773,16 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 continue;
             }
             let asked = path.clone();
-            let stat = match self.disk.ask(move |files| files.stat(&asked)).await {
+            let stat = self.disk.ask(move |files| {
+                let stat = files.stat(&asked);
+                stat.map_err(|error| disk_caught(&DiskError::new(&error, "stat", &asked)))
+            });
+            let stat = match stat.await {
                 Ok(stat) => stat,
                 Err(error) => {
                     tracing::warn!(
-                        "[RESOURCE_CLEANUP] Skipping orphaned {label} directory (stat failed): {name}: {error}"
+                        "[RESOURCE_CLEANUP] Skipping orphaned {label} directory (stat failed): {name} ({}): {error}",
+                        disk_facts(&error)
                     );
                     continue;
                 }
@@ -881,16 +889,13 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
 mod tests {
     use std::io;
 
-    use kangentic_git_worktrees::disk::DiskError;
-    use kangentic_git_worktrees::error;
-
     use super::*;
 
     /// The words are those of `pruneOrphanedDirectories`, for an error of Node's and for one with no facts.
     #[test]
     fn a_failed_delete_is_logged_with_its_code_number_and_call() {
         let missing = io::Error::from_raw_os_error(2);
-        let caught = error::caught(&DiskError::new(&missing, "rmdir", "/repo/one"));
+        let caught = disk_caught(&DiskError::new(&missing, "rmdir", "/repo/one"));
         let errno = if cfg!(windows) { -4058 } else { -2 };
         assert_eq!(
             disk_facts(&caught),

@@ -22,7 +22,7 @@ use super::early::Adoption;
 use super::launch::{LaunchInput, ResolvedLaunch, SessionFacts, join_follow_up};
 use super::outside::{AgentStart, FreshConversation, LaunchAgent, PulledFiles, RebuildCommand};
 use super::{
-    AgentStarts, SpawnOutcome, SpawnOverrides, StartConfig, StartError, StartOptions, StartOverReason, given,
+    AgentStarts, SpawnOutcome, SpawnOverrides, StartConfig, StartError, StartOptions, StartOverReason,
     has_text, throw_if_called_off,
 };
 use crate::StoredMode;
@@ -33,10 +33,10 @@ use crate::resume_conversation_guard::{
 };
 use crate::resume_id_reconcile::{ResumeTarget, reconcile_resume_agent_session_id};
 use crate::session_lifecycle::SessionRows;
-use crate::short;
 use crate::spawn_intent::{SpawnIntent, SpawnIntentOptions, SpawnMode, resolve_spawn_intent};
 use crate::spawn_preamble::resolve_effective_permission_mode;
 use crate::task_update::no_change;
+use crate::{given, short};
 
 /// A new session, as its row says it.
 pub(super) struct NewRecord<'a> {

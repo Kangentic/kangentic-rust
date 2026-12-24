@@ -236,21 +236,3 @@ pub trait LeftoverSweep {
     /// When the tasks' sessions cannot be read.
     fn wsl_distros_of(&self, task_ids: &[String]) -> Result<Vec<String>, Caught>;
 }
-
-/// Stopping is off, so nothing is looked for.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoLeftoverSweep;
-
-impl LeftoverSweep for NoLeftoverSweep {
-    fn is_stopping_enabled(&self) -> bool {
-        false
-    }
-
-    fn report(&self, _: &[LeftoverEntry], _: &IndexMap<String, String>) {}
-
-    fn keep(&self, _: &[LeftoverEntry]) {}
-
-    fn wsl_distros_of(&self, _: &[String]) -> Result<Vec<String>, Caught> {
-        Ok(Vec::new())
-    }
-}

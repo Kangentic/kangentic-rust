@@ -1,12 +1,14 @@
 //! Waiting for an agent to finish its turn.
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
 use futures_util::future::{LocalBoxFuture, ready};
+use kangentic_activity_tracking::TimerId;
 use kangentic_shared_types::ActivityState;
 use serde::Serialize;
-use tokio::sync::mpsc;
+use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use crate::main_thread::{Listening, MainThread};
@@ -81,13 +83,6 @@ impl Default for TurnCompletionOptions {
     }
 }
 
-enum Seen {
-    Activity(ActivityState),
-    /// The terminal drew something at this time.
-    Output(f64),
-    Exit,
-}
-
 struct Turn {
     activity: Option<ActivityState>,
     last_output_at: f64,
@@ -99,6 +94,20 @@ enum Verdict {
     /// Nothing but an event changes it.
     Working,
     CheckIn(Duration),
+}
+
+/// One wait. An event decides it while it is told, so the first one wins, however late the waiting code runs.
+struct Wait {
+    main: MainThread,
+    sessions: Rc<dyn TurnSessions>,
+    session_id: String,
+    options: TurnCompletionOptions,
+    turn: RefCell<Turn>,
+    quiet_timer: Cell<Option<TimerId>>,
+    hard_timer: Cell<Option<TimerId>>,
+    listening: Cell<Option<[Listening; 3]>>,
+    /// `None` once the wait is over.
+    answer: RefCell<Option<oneshot::Sender<TurnCompletion>>>,
 }
 
 /// Waits until the agent is idle and its terminal quiet. It listens from this call on, and not from the first
@@ -113,76 +122,126 @@ pub fn wait_for_turn_completion(
     if options.signal.is_cancelled() {
         return Box::pin(ready(TurnCompletion::Aborted));
     }
-    let mut turn = Turn {
-        activity: sessions.activity(session_id),
-        last_output_at: main.timers.now_ms(),
-        complete_since: None,
-    };
-    let (tell, mut events) = mpsc::unbounded_channel();
-    let listening = listen(main, sessions, session_id, &tell);
-    let ran_out = main.sleep(options.timeout);
-    let (main, sessions, session_id) = (main.clone(), Rc::clone(sessions), session_id.to_owned());
+    let (answer, answered) = oneshot::channel();
+    let wait = Rc::new(Wait {
+        main: main.clone(),
+        sessions: Rc::clone(sessions),
+        session_id: session_id.to_owned(),
+        turn: RefCell::new(Turn {
+            activity: sessions.activity(session_id),
+            last_output_at: main.timers.now_ms(),
+            complete_since: None,
+        }),
+        quiet_timer: Cell::default(),
+        hard_timer: Cell::default(),
+        listening: Cell::default(),
+        answer: RefCell::new(Some(answer)),
+        options,
+    });
+    wait.listening.set(Some(wait.listen()));
+    let hard_timer = wait.after(wait.options.timeout, |wait| wait.finish(TurnCompletion::Timeout));
+    wait.hard_timer.set(Some(hard_timer));
+    wait.evaluate();
     Box::pin(async move {
-        // The channel stays open while the listeners have it.
-        let _listening = (listening, tell);
-        tokio::pin!(ran_out);
-        loop {
-            let verdict = turn.verdict(main.timers.now_ms(), &options, &*sessions, &session_id);
-            let next_check = match verdict {
-                Verdict::Over => return TurnCompletion::Completed,
-                Verdict::Working => None,
-                Verdict::CheckIn(delay) => Some(main.sleep(delay)),
-            };
-            let next_check = async {
-                match next_check {
-                    Some(sleep) => sleep.await,
-                    None => std::future::pending().await,
-                }
-            };
-            tokio::select! {
-                biased;
-                () = options.signal.cancelled() => return TurnCompletion::Aborted,
-                Some(event) = events.recv() => match event {
-                    Seen::Activity(state) => turn.activity = Some(state),
-                    Seen::Output(at) => turn.last_output_at = at,
-                    Seen::Exit => return TurnCompletion::Exited,
-                },
-                () = &mut ran_out => return TurnCompletion::Timeout,
-                () = next_check => {}
-            }
+        tokio::select! {
+            biased;
+            answer = answered => answer.unwrap_or(TurnCompletion::Aborted),
+            () = wait.options.signal.cancelled() => TurnCompletion::Aborted,
         }
     })
 }
 
-fn listen(
-    main: &MainThread,
-    sessions: &Rc<dyn TurnSessions>,
-    session_id: &str,
-    tell: &mpsc::UnboundedSender<Seen>,
-) -> [Listening; 3] {
-    let only_this = |event: Box<dyn Fn() -> Seen>| -> SessionListener {
-        let (tell, session_id) = (tell.clone(), session_id.to_owned());
-        Rc::new(move |of_session| {
-            if of_session == session_id {
-                // The wait is over when this fails.
-                let _ = tell.send(event());
+impl Wait {
+    fn finish(&self, result: TurnCompletion) {
+        let Some(answer) = self.answer.take() else {
+            return;
+        };
+        self.let_go();
+        // A cancel that came before this event was the first.
+        let is_aborted = self.options.signal.is_cancelled();
+        let result = if is_aborted {
+            TurnCompletion::Aborted
+        } else {
+            result
+        };
+        // Nobody waits any more when this fails.
+        let _ = answer.send(result);
+    }
+
+    fn let_go(&self) {
+        drop(self.listening.take());
+        for timer in [&self.quiet_timer, &self.hard_timer] {
+            self.clear(timer);
+        }
+    }
+
+    fn clear(&self, timer: &Cell<Option<TimerId>>) {
+        if let Some(timer) = timer.take() {
+            self.main.timers.clear(timer);
+        }
+    }
+
+    fn after(self: &Rc<Self>, delay: Duration, work: impl FnOnce(&Rc<Self>) + 'static) -> TimerId {
+        let this = Rc::downgrade(self);
+        self.main.timers.after(delay, move || {
+            if let Some(this) = this.upgrade() {
+                work(&this);
             }
         })
-    };
-    let on_activity: ActivityListener = {
-        let (tell, session_id) = (tell.clone(), session_id.to_owned());
-        Rc::new(move |of_session, state| {
-            if of_session == session_id {
-                let _ = tell.send(Seen::Activity(state));
+    }
+
+    fn evaluate(self: &Rc<Self>) {
+        if self.answer.borrow().is_none() {
+            return;
+        }
+        self.clear(&self.quiet_timer);
+        let now = self.main.timers.now_ms();
+        let verdict = self
+            .turn
+            .borrow_mut()
+            .verdict(now, &self.options, &*self.sessions, &self.session_id);
+        match verdict {
+            Verdict::Over => self.finish(TurnCompletion::Completed),
+            Verdict::Working => {}
+            Verdict::CheckIn(delay) => {
+                let check = self.after(delay, Self::evaluate);
+                self.quiet_timer.set(Some(check));
             }
-        })
-    };
-    let timers = Rc::clone(&main.timers);
-    [
-        sessions.on_activity(on_activity),
-        sessions.on_output_seen(only_this(Box::new(move || Seen::Output(timers.now_ms())))),
-        sessions.on_exit(only_this(Box::new(|| Seen::Exit))),
-    ]
+        }
+    }
+
+    fn listen(self: &Rc<Self>) -> [Listening; 3] {
+        let only_this = |work: fn(&Rc<Self>)| -> SessionListener {
+            let this = Rc::downgrade(self);
+            Rc::new(move |of_session| {
+                if let Some(this) = this.upgrade().filter(|this| of_session == this.session_id) {
+                    work(&this);
+                }
+            })
+        };
+        let this = Rc::downgrade(self);
+        let on_activity: ActivityListener = Rc::new(move |of_session, state| {
+            if let Some(this) = this.upgrade().filter(|this| of_session == this.session_id) {
+                this.turn.borrow_mut().activity = Some(state);
+                this.evaluate();
+            }
+        });
+        [
+            self.sessions.on_activity(on_activity),
+            self.sessions.on_output_seen(only_this(|this| {
+                this.turn.borrow_mut().last_output_at = this.main.timers.now_ms();
+                this.evaluate();
+            })),
+            self.sessions
+                .on_exit(only_this(|this| this.finish(TurnCompletion::Exited))),
+        ]
+    }
+}
+
+impl Drop for Wait {
+    fn drop(&mut self) {
+        self.let_go();
+    }
 }
 
 impl Turn {

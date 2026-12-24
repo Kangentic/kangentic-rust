@@ -202,7 +202,7 @@ fn compares_the_settings_of_two_columns() {
         }
     }
     for case in cases("reported-effort") {
-        let reports = Reports(HashMap::new(), case.argument(1));
+        let reports = Reports(case.argument(0), case.argument(1));
         let session_id: Option<String> = case.argument(2);
         case.assert_returns(&resolve_reported_effort(&reports, session_id.as_deref()));
     }
@@ -716,7 +716,26 @@ fn shows_how_far_a_start_is() {
                     progress.set_stale_note(text(1), text(2), generation);
                 }
                 "labels" => log.push(json!(["labels", progress.in_flight()])),
-                _ => listening.clear(),
+                "noteOnceBegun" => {
+                    let (progress_again, note) = (Rc::downgrade(&progress), text(1).to_owned());
+                    listening.push(progress.on_transition(Rc::new(move |id, active| {
+                        if active {
+                            progress_again.upgrade().unwrap().set_stale_note(id, &note, None);
+                        }
+                    })));
+                }
+                "stopLater" => {
+                    let later = Rc::new(RefCell::new(None));
+                    let (stops, stop_log, later_log) = (Rc::clone(&later), log.clone(), log.clone());
+                    listening.push(progress.on_change(Rc::new(move |id, _| {
+                        stop_log.push(json!(["stops-later", id]));
+                        drop(stops.take());
+                    })));
+                    let next = progress.on_change(Rc::new(move |id, _| later_log.push(json!(["later", id]))));
+                    later.replace(Some(next));
+                }
+                "stopListening" => listening.clear(),
+                other => panic!("no step {other}"),
             }
         }
         case.assert_returns(&log.take());

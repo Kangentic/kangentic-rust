@@ -47,3 +47,8 @@ pub type StoredMode = OrUnknown<PermissionMode>;
 pub(crate) fn short(id: &str) -> &str {
     kangentic_shared_domain::js::first_units(id, 8)
 }
+
+/// The text, unless it is empty. JavaScript takes an empty one for none.
+pub(crate) fn given(text: Option<&str>) -> Option<&str> {
+    text.filter(|text| !text.is_empty())
+}

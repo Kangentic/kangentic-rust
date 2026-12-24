@@ -196,9 +196,17 @@ const PLANS: PlanInput[] = [
   plan({ ...GO, asks: [["UPDATE sessions SET agent_session_id = 'conversation-new', cwd = '/moved'"], ASK], rows: [TASK_ROW, own('one', { cwd: '' })] }),
   plan({ ...GO, asks: [ASK], rows: [TASK_ROW, own('one', { cli_target: '{"kind":"wsl","distro":"Ubuntu"}' })] }),
   plan({ ...GO, rows: [TASK_ROW, own('one', { cli_target: '{"kind":"ssh","hostId":"host-1"}' })] }),
+  plan({ ...GO, asks: [['UPDATE sessions SET agent_session_id = NULL, transcript_path = NULL'], ASK], rows: [TASK_ROW, own('one', { transcript_path: '/a.jsonl' })] }),
+  plan({ ...GO, asks: [["UPDATE sessions SET agent_session_id = 'conversation-new', transcript_path = NULL"], ASK], rows: [TASK_ROW, own('one', { transcript_path: '/a.jsonl' })] }),
+  plan({ ...GO, asks: [['DELETE FROM sessions'], ASK], rows: [TASK_ROW, own('one', { transcript_path: '/a.jsonl', cli_target: '{"kind":"wsl","distro":"Ubuntu"}' })] }),
+  plan({ ...GO, asks: [[`UPDATE sessions SET agent_session_id = 'conversation-new', cli_target = '{"kind":"wsl","distro":"Debian"}'`], ASK], rows: [TASK_ROW, own('one', { cli_target: '{"kind":"wsl","distro":"Ubuntu"}' })] }),
 ];
 
-const usage = (effort?: string | null) => ({ model: { id: 'm', displayName: 'M', effort } }) as unknown as SessionUsage;
+const usage = (effort?: string | null) => ({
+  contextWindow: { usedPercentage: 0, usedTokens: 0, cacheTokens: 0, totalInputTokens: 0, totalOutputTokens: 0, contextWindowSize: 200_000 },
+  cost: { totalCostUsd: 0, totalDurationMs: 0 },
+  model: { id: 'm', displayName: 'M', effort },
+}) as unknown as SessionUsage;
 
 const VARS = { title: 'Fix it', description: 'All of it' };
 const intent = (statements: string[], fields: Partial<SpawnIntentOptions> = {}): [string[] | null, Omit<SpawnIntentOptions, 'sessionRepo'>] =>
@@ -319,7 +327,11 @@ type ProgressStep =
   | ['touch', string]
   | ['note', string, string, number?]
   | ['labels']
-  | ['stopListening'];
+  | ['stopListening']
+  /** From here on a listener adds a note to each start as it begins. */
+  | ['noteOnceBegun', string]
+  /** From here on a listener stops the ones after it when it is told of a label. */
+  | ['stopLater'];
 
 function progressStory(steps: ProgressStep[]): unknown[] {
   const time = new VirtualTime();
@@ -350,6 +362,18 @@ function progressStory(steps: ProgressStep[]): unknown[] {
         case 'touch': touchSpawnStaleProbe(step[1]); break;
         case 'note': setSpawnStaleNote(window, step[1], step[2], step[3]); break;
         case 'labels': log.push(['labels', getInFlightSpawnProgress()]); break;
+        case 'noteOnceBegun': {
+          const [, note] = step;
+          listening.push(onSpawnProgressTransition((id, active) => { if (active) setSpawnStaleNote(window, id, note); }));
+          break;
+        }
+        case 'stopLater': {
+          let stopNext = (): void => {};
+          listening.push(onSpawnProgressChange((id) => { log.push(['stops-later', id]); stopNext(); }));
+          stopNext = onSpawnProgressChange((id) => void log.push(['later', id]));
+          listening.push(stopNext);
+          break;
+        }
         default: listening.forEach((stop) => stop());
       }
     }
@@ -388,6 +412,10 @@ const PROGRESS: ProgressStep[][] = [
   [['note', 'a', 'waits', 0], ['wait', 60_000], ['labels'], ['emit', 'a', 'fetching']],
   [['note', 'a', 'too long', 0], ['wait', 60_001], ['labels'], ['emit', 'a', 'fetching']],
   [['clear', 'a'], ['clear', 'a'], ['wait', 50_000], ['probe', 'a'], ['wait', 50_000], ['labels'], ['touch', 'a'], ['wait', 60_000], ['labels'], ['probe', 'a'], ['wait', 60_001], ['labels'], ['probe', 'a'], ['touch', 'a']],
+  [['clear', 'a'], ['wait', 50_000], ['note', 'a', 'of the start before', 1], ['wait', 10_001], ['labels'], ['emit', 'a', 'fetching']],
+  // A listener that changes something while the others are told.
+  [['noteOnceBegun', '3 behind main'], ['emit', 'a', 'fetching'], ['emit', 'a', 'resuming'], ['clear', 'a']],
+  [['stopLater'], ['emit', 'a', 'fetching'], ['emit', 'a', 'resuming']],
 ];
 
 const SOURCE = { taskEffortOverride: null, liveEffort: null, firstReportedEffort: null, appliedEffort: null, targetEffort: null };
@@ -400,6 +428,7 @@ export const recordings = {
       resolveReportedEffort({ getUsageCache: () => reports, getFirstReportedEffort: (of) => first[of] ?? null }, id),
     inputs: [
       [{}, {}, null], [{ '': usage('high') }, { '': 'high' }, ''], [{}, {}, 'one'],
+      [{ one: usage('high'), two: usage('low') }, { one: 'medium', two: 'max' }, 'one'], [{ one: usage(null) }, { one: 'medium' }, 'one'], [{ one: usage('high') }, {}, 'one'],
     ] as Array<[Record<string, SessionUsage>, Record<string, string>, string | null | undefined]>,
   },
   'source-effort': {

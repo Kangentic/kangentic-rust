@@ -6,6 +6,7 @@ use kangentic_agent_common::agent::cli_target::{
 };
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_agent_launch::disk::{FileState, file_state_of, is_confirmed_missing, names_a_file_here};
+use kangentic_mobile_protocol::wire::json_value::parse_json;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     ConversationGoneRefusal, Number, OrUnknown, ResumeEvidenceSummary, ResumeEvidenceSummaryAgentReport,
@@ -17,7 +18,7 @@ use serde_json::Value;
 
 use crate::agent::{Agent, ConversationProof, GoneConversation};
 use crate::session_disk::SessionDisk;
-use crate::short;
+use crate::{given, short};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -120,11 +121,6 @@ pub struct ResumeConversationAssessment {
     /// The new conversation is asked what the lost one was ([`owed_prompt_of`]).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub prompt_owed: bool,
-}
-
-/// [`assess_resume_conversation_with_evidence`], without the evidence.
-pub async fn assess_resume_conversation(resume: ResumeConversation<'_>) -> ResumeConversationVerdict {
-    assess_resume_conversation_with_evidence(resume).await.verdict
 }
 
 pub async fn assess_resume_conversation_with_evidence(
@@ -272,10 +268,6 @@ pub async fn assess_resume_conversation_with_evidence(
             assessed(Unknown, Some(evidence), false)
         }
     }
-}
-
-fn given(value: Option<&str>) -> Option<&str> {
-    value.filter(|value| !value.is_empty())
 }
 
 /// Whether the last resume of this conversation was told by its CLI that there is no such conversation.
@@ -467,7 +459,7 @@ impl Lineage<'_> {
             return Some((ResumeEvidenceSummaryAgentReport::Status, report));
         }
         let events = self.disk.read_text(paths.events_output_path).await?;
-        let report = session_start_report(&events)?;
+        let report = session_start_report(&events, record_id)?;
         Some((ResumeEvidenceSummaryAgentReport::SessionStart, report))
     }
 }
@@ -537,14 +529,18 @@ fn row_had_turns(record: &SessionRecord) -> bool {
 }
 
 /// What a session's hooks say. Any hook but a start or an end means that the agent had a turn.
-fn session_start_report(events: &str) -> Option<SessionReport> {
+fn session_start_report(events: &str, record_id: &str) -> Option<SessionReport> {
     let mut transcript_path = None;
     for line in events.split('\n').map(js::trim).filter(|line| !line.is_empty()) {
-        let Some(event) = parse_line(line) else {
+        let Ok(event) = parse_json(line) else {
             continue;
         };
         // Reading a member of null throws in the original, and the session then has nothing to say.
         if event.is_null() {
+            tracing::warn!(
+                "[SESSION_LIFECYCLE] Resume conversation probe failed for record {}: a line of its events is null",
+                short(record_id)
+            );
             return None;
         }
         let kind = event.get("type").and_then(Value::as_str).unwrap_or_default();
@@ -552,7 +548,8 @@ fn session_start_report(events: &str) -> Option<SessionReport> {
             "session_end" => {}
             "session_start" if transcript_path.is_none() => {
                 let context = event.get("hookContext").and_then(Value::as_str);
-                transcript_path = context.and_then(parse_line).and_then(|context| {
+                transcript_path = context.and_then(|context| {
+                    let context = parse_json(context).ok()?;
                     let path = context.get("transcript_path")?.as_str()?;
                     given(Some(path)).map(str::to_owned)
                 });
@@ -570,39 +567,4 @@ fn session_start_report(events: &str) -> Option<SessionReport> {
         transcript_path: transcript_path?,
         had_turns: false,
     })
-}
-
-/// `JSON.parse(line)`. A hook's text that was cut in the middle of an emoji holds `\ud83d`, which `serde_json`
-/// refuses, so a line that does not parse is read again with each such half as `\ufffd`.
-fn parse_line(line: &str) -> Option<Value> {
-    serde_json::from_str(line)
-        .or_else(|_| serde_json::from_str(&without_half_pairs(line)))
-        .ok()
-}
-
-fn without_half_pairs(text: &str) -> String {
-    let unit_at = |at: usize| {
-        let digits = text.get(at..at + 6)?.strip_prefix("\\u")?;
-        u16::from_str_radix(digits, 16).ok()
-    };
-    let mut whole = String::with_capacity(text.len());
-    let mut at = 0;
-    while let Some(found) = text[at..].find('\\') {
-        whole.push_str(&text[at..at + found]);
-        at += found;
-        let taken = match (unit_at(at), unit_at(at + 6)) {
-            (Some(0xD800..=0xDBFF), Some(0xDC00..=0xDFFF)) => 12,
-            (Some(0xD800..=0xDFFF), _) => {
-                whole.push_str("\\ufffd");
-                at += 6;
-                continue;
-            }
-            // The escaped character may be a backslash itself.
-            _ => 1 + text[at + 1..].chars().next().map_or(0, char::len_utf8),
-        };
-        whole.push_str(&text[at..at + taken]);
-        at += taken;
-    }
-    whole.push_str(&text[at..]);
-    whole
 }

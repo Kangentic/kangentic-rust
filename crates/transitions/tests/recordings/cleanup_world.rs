@@ -36,7 +36,7 @@ use kangentic_transitions::resource_cleanup::{CleanupMemory, ResourceCleanup, Up
 use kangentic_transitions::session_disk::SessionDisk;
 use serde_json::{Value, json};
 
-use crate::harness::{Log, TestRows, TestThread};
+use crate::harness::{Log, TestRows, TestThread, select};
 
 pub const PROJECT: &str = "/repo";
 /// The clock of a recording.
@@ -52,6 +52,7 @@ fn failure(message: &str) -> Caught {
 pub struct MemoryDisk {
     files: Mutex<BTreeMap<String, String>>,
     folders: Mutex<BTreeMap<String, u64>>,
+    links: Mutex<HashSet<String>>,
     /// Folders whose times cannot be read.
     unreadable: Mutex<HashSet<String>>,
 }
@@ -63,6 +64,12 @@ impl MemoryDisk {
 
     pub fn add_folder(&self, path: &str, modified_ms: u64) {
         self.folders.lock().unwrap().insert(path.to_owned(), modified_ms);
+    }
+
+    /// Makes an old folder a link to one.
+    pub fn link(&self, path: &str) {
+        self.add_folder(path, 0);
+        self.links.lock().unwrap().insert(path.to_owned());
     }
 
     pub fn refuse_stat(&self, path: &str) {
@@ -112,7 +119,11 @@ impl Files for MemoryDisk {
     fn link_stat(&self, path: &str) -> io::Result<FileStat> {
         let modified_ms = self.folders.lock().unwrap().get(path).copied().unwrap_or(0);
         Ok(FileStat {
-            kind: self.kind_of(path).ok_or(ErrorKind::NotFound)?,
+            kind: if self.links.lock().unwrap().contains(path) {
+                EntryKind::Link
+            } else {
+                self.kind_of(path).ok_or(ErrorKind::NotFound)?
+            },
             size: 0,
             modified_ns: i128::from(modified_ms) * 1_000_000,
             inode: 1,
@@ -296,24 +307,8 @@ impl World {
         }
     }
 
-    /// Every row of a query, each with its columns by name.
     pub fn select(&self, query: &str) -> Vec<Value> {
-        let select = |connection: &rusqlite::Connection| -> rusqlite::Result<Vec<Value>> {
-            let mut statement = connection.prepare(query)?;
-            let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
-            let rows = statement.query_map([], |row| {
-                let column = |(index, name): (usize, &String)| {
-                    Ok((name.clone(), json!(row.get::<_, Option<String>>(index)?)))
-                };
-                let columns: rusqlite::Result<serde_json::Map<_, _>> =
-                    columns.iter().enumerate().map(column).collect();
-                columns.map(Value::Object)
-            })?;
-            rows.collect()
-        };
-        let rows: &dyn ProjectRows = &*self.rows;
-        rows.read(|connection, _| Ok(select(connection).unwrap()))
-            .unwrap()
+        select(&self.rows, query)
     }
 
     pub fn workflow(&self, id: &str) -> Workflow {

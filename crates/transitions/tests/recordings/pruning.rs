@@ -1,6 +1,8 @@
 //! Which folders of a project cleanup takes away. The recorder cannot run the original past a removal, so these are
 //! cases of its own tests: `resource-cleanup`, `prune-orphaned-dirs`, `orphan-sweep-refusal-report`,
-//! `project-folder-sweep` and `task-session-folder-cleanup`.
+//! `project-folder-sweep` and `task-session-folder-cleanup`. Three have no test there and follow its code:
+//! `a_file_among_the_folders_stays`, `a_link_among_the_folders_stays_and_does_not_count` and
+//! `a_project_is_cleaned_in_order`.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -113,6 +115,20 @@ fn a_file_among_the_folders_stays() {
         .add_files(&BTreeMap::from([(file.clone(), String::new())]));
     assert_eq!(prune(&world), [set_aside("tasks", "old")]);
     assert!(world.disk.holds(&file));
+}
+
+#[test]
+fn a_link_among_the_folders_stays_and_does_not_count() {
+    for kind in ["worktrees", "sessions"] {
+        let world = World::with_rows(&[]);
+        for name in FIVE {
+            world.disk.link(&path_of(kind, name));
+        }
+        // Five orphans would be refused and reported.
+        assert_eq!(prune(&world), Vec::<Value>::new());
+        assert!(world.reports.take().is_empty());
+        assert!(world.disk.holds(&path_of(kind, "a")));
+    }
 }
 
 #[test]
@@ -349,6 +365,7 @@ fn a_folder_that_something_names_stays() {
     add_folders(&world, "sessions", &sessions, DAY_MS);
     world.sessions.replace(vec![session("live", "workflow")]);
     add_folders(&world, "tasks", &["archived", "gone", "task-1"], DAY_MS);
+    add_folders(&world, "artifacts", &["archived", "gone", "task-1"], DAY_MS);
     let keep = HashSet::from(["kept-on-host".to_owned()]);
     wait_for(world.cleanup().prune_orphaned_folders(PROJECT, &keep)).unwrap();
     let expected = [
@@ -356,6 +373,7 @@ fn a_folder_that_something_names_stays() {
         set_aside("worktrees", "left-behind"),
         deleted("dead"),
         set_aside("tasks", "gone"),
+        set_aside("artifacts", "gone"),
     ];
     assert_eq!(world.log.take(), expected);
 }

@@ -31,7 +31,7 @@ use kangentic_transitions::agent::{
 use kangentic_transitions::expired_recap_sources::{ExpiredRecapSources, GitRuns};
 use kangentic_transitions::project_rows::ProjectRows;
 use kangentic_transitions::resume_conversation_guard::{
-    Lineage, LineageRecord, ResumeConversation, ResumeConversationVerdict, assess_resume_conversation,
+    Lineage, LineageRecord, ResumeConversation, ResumeConversationVerdict,
     assess_resume_conversation_with_evidence, owed_prompt_of, resolve_resume_lineage,
 };
 use kangentic_transitions::resume_id_reconcile::{
@@ -648,7 +648,6 @@ fn gives_up_a_conversation_only_on_proof() {
             };
             let assessment = wait_for(assess_resume_conversation_with_evidence(resume));
             let asked = log.take();
-            assert_eq!(wait_for(assess_resume_conversation(resume)), assessment.verdict);
             let lineage = Lineage {
                 agent: &agent,
                 disk: &disk,
@@ -703,7 +702,7 @@ fn keeps_a_conversation_whose_file_cannot_be_looked_at() {
             }),
             platform: Platform::Linux,
         };
-        let assessed = wait_for(assess_resume_conversation(ResumeConversation {
+        let assessed = wait_for(assess_resume_conversation_with_evidence(ResumeConversation {
             agent: &agent,
             disk: &disk,
             agent_session_id: "conversation-1",
@@ -713,7 +712,7 @@ fn keeps_a_conversation_whose_file_cannot_be_looked_at() {
             place: None,
             resume_from_cwd: None,
         }));
-        assert_eq!(assessed, verdict);
+        assert_eq!(assessed.verdict, verdict);
     }
 }
 
@@ -814,8 +813,7 @@ fn stops_waiting_for_a_recap_read() {
                 sources.read_task_summary("task-1").await.unwrap()
             };
             let waited = started.elapsed().as_millis();
-            let timed_out = after > wait;
-            case.assert_returns(&json!([waited, { "value": value, "timedOut": timed_out }]));
+            case.assert_returns(&json!([waited, value]));
         });
     }
 }

@@ -154,7 +154,11 @@ fn names_the_files_of_a_session() {
     ] {
         for case in cases(fixture) {
             let session_dir: String = case.argument(0);
-            case.assert_returns(&session_output_paths(platform, &session_dir));
+            let paths = session_output_paths(platform, &session_dir);
+            case.assert_returns(&json!({
+                "statusOutputPath": paths.status_output_path,
+                "eventsOutputPath": paths.events_output_path,
+            }));
         }
     }
 }

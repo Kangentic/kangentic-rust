@@ -21,13 +21,13 @@ use kangentic_transitions::transition_engine::{
     AutomationGroup, AutomationRunner, ColumnAutomations, ConditionCall, ConditionGap, ConditionGapCause,
     ConditionInput, GroupColumns, GroupOptions, HeldRow,
 };
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::cases;
 use super::cleanup_world::NoFailures;
-use super::engine::{AgentFacts, Notes, OutsideFacts, World, select, sorted};
-use super::harness::{TestRows, wait_for};
+use super::engine::{AgentFacts, Notes, OutsideFacts, World, sorted};
+use super::harness::{TestRows, select, stated, wait_for};
 
 const TASK: &str = "task-1234567890";
 /// The card of every story. Its agent runs.
@@ -64,10 +64,6 @@ enum Conditions {
     },
 }
 
-fn stated<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>>, D::Error> {
-    Option::deserialize(value).map(Some)
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Run {
@@ -86,6 +82,7 @@ struct Run {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Again {
     row: String,
     #[serde(default, deserialize_with = "stated")]
@@ -93,6 +90,7 @@ struct Again {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Check {
     column: String,
     trigger: AutomationTrigger,
@@ -102,6 +100,7 @@ struct Check {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Failed {
     run: String,
     reason: String,
@@ -119,7 +118,7 @@ enum Step {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Story {
     #[serde(default)]
     sql: Vec<String>,
@@ -230,6 +229,13 @@ impl AutomationRunner for FakeRunner {
             }
             let mut outcomes = Vec::new();
             for row in &group.automations {
+                if let Some(run_id) = group.already_delivered.get(&row.id) {
+                    let (status, detail) = (AutomationRunStatus::Succeeded, Self::SENT_WITH_THE_MOVE);
+                    self.write(run_id, row, status, detail, &Written::default());
+                    self.apply_parked_revision(run_id);
+                    outcomes.push(outcome(run_id, row, &group.column.name, status, detail));
+                    continue;
+                }
                 let run_id = self.rows.stamps.new_id();
                 let mut written = Written::default();
                 let mut skipped = None;

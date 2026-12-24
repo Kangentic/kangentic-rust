@@ -260,11 +260,14 @@ const RECONCILES: Reconcile[] = [
   reconcile(MOVED_TO_BACKGROUND, {}, { confirms: [] }),
   reconcile(MOVED_TO_BACKGROUND, {}, { confirms: null }),
   reconcile(MOVED_TO_BACKGROUND, {}, { confirms: 'throws' }),
+  // The hooks name another one, in the background.
+  ...([{ confirms: 'throws' }, { stops: 'throws' }, {}] as const).map((agent) => reconcile(filesOf('record-1', reports(REPORTED, '/new.jsonl'), [start(REPORTED), inBackground(BACKGROUND)]), {}, agent)),
   // Only the hooks do.
   reconcile(HELD),
   reconcile(HELD, { place: 'wsl' }),
   reconcile(HELD, { stored: BACKGROUND }),
   reconcile(HELD, { stored: BACKGROUND, cwd: null }, { resolves: STORED }),
+  reconcile(HELD, { stored: BACKGROUND }, { resolves: STORED }),
   reconcile(HELD, { cwd: null }),
   reconcile(HELD, { cliPath: null }),
   reconcile(HELD, { cliPath: '' }),
@@ -511,6 +514,17 @@ const GUARDS: Guard[] = [
   guard({}, [onSsh({ launch_failed_at: 'mark' })], { goneOnHost: true }, { place: 'ssh-files' }),
   guard({}, [onSsh({ agent_never_ran_at: 'mark' })], { goneOnHost: true }, { place: 'ssh-files' }),
   guard(TURN, [onSsh({ agent_never_ran_at: 'mark' })], { goneOnHost: false }, { place: 'ssh-files' }),
+  guard(TURN, [row()], { goneOnHost: true }, { place: 'ssh-files' }),
+  guard(TURN, [row(), onSsh({ id: 'record-2' })], { goneOnHost: true }, { place: 'ssh-files' }),
+  guard(TURN, [onSsh(), row({ id: 'record-2' })], { goneOnHost: true }, { place: null }),
+  guard(TURN, ['record-1', onSsh({ id: 'record-2' })], { goneOnHost: true }),
+  // A report that names no path, over a row that does.
+  ...[{}, THERE].map((there) => guard({ ...reported({}, 0, { sessionId: STORED, transcriptPath: '' }), ...there }, [row({ transcript_path: TRANSCRIPT })])),
+  // Marks that are empty.
+  guard({}, [row({ launch_failed_at: '' })]),
+  guard(TURN, [row({ conversation_missing_at: '' })], { gone: false }),
+  guard({}, [row({ started_at: '', agent_never_ran_at: 'mark' }), row({ id: 'record-2', started_at: 'a' })]),
+  guard({}, [row({ started_at: '', agent_never_ran_at: 'mark' })]),
 ];
 
 const WINDOWS_TRANSCRIPT = 'C:\\Users\\dev\\.claude\\a.jsonl';
@@ -562,7 +576,7 @@ async function withinStory(after: number, wait: number, fails: boolean): Promise
     const read = new Promise<string | null>((resolve, reject) => {
       setTimeout(() => (fails ? reject(new Error('no worker')) : resolve('read')), after);
     });
-    void within(read, wait).then((outcome) => { answer = [time.now, outcome]; });
+    void within(read, wait).then((outcome) => { answer = [time.now, outcome.value]; });
     await time.advanceAsync(10_000);
   } finally {
     restore();

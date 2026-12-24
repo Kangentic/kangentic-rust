@@ -14,7 +14,7 @@ use tokio::sync::OnceCell;
 use crate::agent::{Agent, BackgroundMove, StatusFile};
 use crate::project_rows::{ProjectRows, caught};
 use crate::session_disk::SessionDisk;
-use crate::short;
+use crate::{given, short};
 
 /// Where the original's line reader ends a line. A hook's text that holds one of the last two is cut there, and
 /// the hook is lost, as in the original.
@@ -126,10 +126,6 @@ async fn held_in_background(
         }
     }
     Ok(None)
-}
-
-fn given(value: Option<&str>) -> Option<&str> {
-    value.filter(|value| !value.is_empty())
 }
 
 /// `stopBackgroundSessionOnAccount(adapter, { agentSessionId, cliPath })`: ends the background session of a

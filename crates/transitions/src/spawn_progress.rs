@@ -144,8 +144,23 @@ impl<Listener: ?Sized> Default for Listeners<Listener> {
 }
 
 impl<Listener: ?Sized> Listeners<Listener> {
-    fn now(&self) -> Vec<Rc<Listener>> {
-        self.0.borrow().values().cloned().collect()
+    /// Tells them one after the other. One that comes meanwhile is told too, and one that goes is not.
+    fn tell(&self, tell: impl Fn(&Listener)) {
+        let mut told = 0;
+        loop {
+            let next = {
+                let listeners = self.0.borrow();
+                let mut later = listeners.iter().filter(|(number, _)| **number > told);
+                later
+                    .next()
+                    .map(|(number, listener)| (*number, Rc::clone(listener)))
+            };
+            let Some((number, listener)) = next else {
+                return;
+            };
+            told = number;
+            tell(&listener);
+        }
     }
 }
 
@@ -241,47 +256,41 @@ impl SpawnProgress {
 
     fn push(&self, task_id: &str, label: Option<&str>, owner: Owner) {
         let now = self.timers.now_ms();
-        let (was_tracked, decorated) = {
+        let was_tracked = {
             let mut progress = self.progress.borrow_mut();
             let was_tracked = progress.in_flight.contains_key(task_id);
-            let decorated = match label {
-                None => {
-                    progress.in_flight.shift_remove(task_id);
-                    progress.stale_notes.remove(task_id);
-                    progress.pending_notes.remove(task_id);
-                    let cleared = Generation {
-                        value: progress.generation(task_id) + 1,
-                        touched_at: now,
-                    };
-                    progress.generations.insert(task_id.to_owned(), cleared);
-                    None
+            if let Some(label) = label {
+                if let Some(pending) = progress.pending_notes.remove(task_id)
+                    && pending.generation == progress.generation(task_id)
+                {
+                    progress.stale_notes.insert(task_id.to_owned(), pending.note);
                 }
-                Some(label) => {
-                    if let Some(pending) = progress.pending_notes.remove(task_id)
-                        && pending.generation == progress.generation(task_id)
-                    {
-                        progress.stale_notes.insert(task_id.to_owned(), pending.note);
-                    }
-                    let entry = InFlight {
-                        label: label.to_owned(),
-                        updated_at: now,
-                        owner,
-                    };
-                    progress.in_flight.insert(task_id.to_owned(), entry);
-                    Some(progress.decorated(task_id, label))
-                }
-            };
-            (was_tracked, decorated)
+                let entry = InFlight {
+                    label: label.to_owned(),
+                    updated_at: now,
+                    owner,
+                };
+                progress.in_flight.insert(task_id.to_owned(), entry);
+            } else {
+                progress.in_flight.shift_remove(task_id);
+                progress.stale_notes.remove(task_id);
+                progress.pending_notes.remove(task_id);
+                let cleared = Generation {
+                    value: progress.generation(task_id) + 1,
+                    touched_at: now,
+                };
+                progress.generations.insert(task_id.to_owned(), cleared);
+            }
+            was_tracked
         };
         let is_tracked = label.is_some();
         if was_tracked != is_tracked {
-            for listener in self.transitions.now() {
-                listener(task_id, is_tracked);
-            }
+            self.transitions.tell(|listener| listener(task_id, is_tracked));
         }
-        for listener in self.changes.now() {
-            listener(task_id, decorated.as_deref());
-        }
+        // Only now, because a listener can change the note.
+        let decorated = label.map(|label| self.progress.borrow().decorated(task_id, label));
+        self.changes
+            .tell(|listener| listener(task_id, decorated.as_deref()));
         (self.send)(task_id, decorated.as_deref());
     }
 

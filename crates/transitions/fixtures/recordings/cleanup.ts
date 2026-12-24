@@ -371,18 +371,18 @@ async function cleanToDo({ sql, branches = {}, held = [], heldOnceEnded = [], fa
     remove: (id: string) => { log.push(['remove', id]); failAt('remove'); },
     listSessions: () => { log.push(['remove-folders']); return running.map((id) => ({ id, status: 'running' })); },
   };
-  let outcome: number | 'threw';
+  let outcome: number | string;
   try {
     outcome = await cleanBacklogTaskResources(
       PROJECT, new TaskRepository(db), new TaskMoveRepository(db), new SwimlaneRepository(db), new SessionRepository(db), sessions as unknown as SessionManager,
     );
   } catch (error) {
     if ((error as Error).name !== 'SqliteError') throw error;
-    outcome = 'threw';
+    outcome = (error as Error).message;
   } finally {
     for (const release of releases) release?.();
   }
-  return { cleaned: outcome === 'threw' || outcome > 0, threw: outcome === 'threw', log, tasks: tasksLeft(db), sessions: idsLeft(db, 'sessions') };
+  return { outcome, log, tasks: tasksLeft(db), sessions: idsLeft(db, 'sessions') };
 }
 
 const SHA = 'c'.repeat(40);
@@ -431,6 +431,11 @@ const BACKLOGS: BacklogScenario[] = [
   // The rows cannot be written, after the sessions went.
   {
     sql: [stale('one'), session('session-one', 'one'), stale('two', { position: 1, display_id: 6 }), "CREATE TRIGGER no_update BEFORE UPDATE ON tasks BEGIN SELECT RAISE(ABORT, 'locked'); END"],
+    files: folderOf('session-one'),
+  },
+  // Its sessions cannot be deleted, so their folders stay.
+  {
+    sql: [stale('one'), session('session-one', 'one'), "CREATE TRIGGER no_delete BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'locked'); END"],
     files: folderOf('session-one'),
   },
 ];

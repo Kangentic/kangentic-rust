@@ -20,13 +20,13 @@ use tokio_util::sync::CancellationToken;
 
 use super::options::{ResolvedAccount, SpawnCommandOptions};
 use super::outside::{LaunchAgent, ResumedConversation};
-use super::{AgentStarts, SpawnOverrides, StartError, given, has_text, throw_if_called_off};
-use crate::StoredMode;
+use super::{AgentStarts, SpawnOverrides, StartError, has_text, throw_if_called_off};
 use crate::resume_prompt_delivery::{
     PromptLaunch, fresh_prompt_rides_command_line, prompt_may_be_typed_instead, prompt_rides_command_line,
 };
 use crate::session_paths::session_output_paths;
 use crate::spawn_preamble::{KeepsModeInput, keeps_session_permission_mode};
+use crate::{StoredMode, given};
 
 /// What is settled before a launch is.
 #[derive(Clone, Copy)]

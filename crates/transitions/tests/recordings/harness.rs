@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use futures_executor::LocalPool;
 use futures_util::task::LocalSpawnExt;
+use kangentic_activity_tracking::local_time::iso_text;
 use kangentic_activity_tracking::{Clock, Timers};
 use kangentic_database::{Stamps, project_in_memory};
 use kangentic_db_repositories::RepositoryError;
@@ -13,7 +14,11 @@ use kangentic_shared_types::Number;
 use kangentic_transitions::main_thread::{Listening, MainThread};
 use kangentic_transitions::project_rows::ProjectRows;
 use rusqlite::Connection;
-use serde_json::Value;
+use rusqlite::types::ValueRef;
+use serde::{Deserialize, Deserializer};
+use serde_json::{Map, Value, json};
+
+use super::cleanup_world::NOW_MS;
 
 #[derive(Default)]
 struct HandClock {
@@ -139,16 +144,27 @@ impl<Listener: ?Sized + 'static> Event<Listener> {
 
 /// Ids that count up from 1, as in a recording. A clone goes on with the same count.
 #[derive(Clone, Default)]
-pub struct CountedStamps(Rc<Cell<u32>>);
+pub struct CountedStamps {
+    count: Rc<Cell<u32>>,
+    /// How long ago the story began, in milliseconds.
+    waited: Rc<Cell<u32>>,
+}
+
+impl CountedStamps {
+    pub fn wait(&self, milliseconds: u32) {
+        self.waited.set(self.waited.get() + milliseconds);
+    }
+}
 
 impl Stamps for CountedStamps {
     fn now(&self) -> String {
-        "2026-12-23T09:08:07.654Z".to_owned()
+        let now = Duration::from_millis(NOW_MS + u64::from(self.waited.get()));
+        iso_text(now.as_secs_f64() * 1000.0).unwrap()
     }
 
     fn new_id(&self) -> String {
-        self.0.set(self.0.get() + 1);
-        format!("00000000-0000-4000-8000-{:012}", self.0.get())
+        self.count.set(self.count.get() + 1);
+        format!("00000000-0000-4000-8000-{:012}", self.count.get())
     }
 }
 
@@ -180,4 +196,34 @@ impl ProjectRows for TestRows {
     ) -> Result<(), RepositoryError> {
         work(&self.connection, &self.stamps)
     }
+}
+
+/// Every row of a query, each with its columns by name.
+pub fn select(rows: &TestRows, query: &str) -> Vec<Value> {
+    let read = |connection: &rusqlite::Connection| -> rusqlite::Result<Vec<Value>> {
+        let mut statement = connection.prepare(query)?;
+        let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
+        let rows = statement.query_map([], |row| {
+            let columns = columns.iter().enumerate().map(|(index, name)| {
+                let value = match row.get_ref(index)? {
+                    ValueRef::Null => Value::Null,
+                    ValueRef::Integer(number) => json!(number),
+                    ValueRef::Text(text) => json!(String::from_utf8_lossy(text)),
+                    other => panic!("{name} is {other:?}"),
+                };
+                Ok((name.clone(), value))
+            });
+            columns
+                .collect::<rusqlite::Result<Map<_, _>>>()
+                .map(Value::Object)
+        })?;
+        rows.collect()
+    };
+    let rows: &dyn ProjectRows = rows;
+    rows.read(|connection, _| Ok(read(connection).unwrap())).unwrap()
+}
+
+/// A value that may be `null`, apart from one that is missing.
+pub fn stated<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>>, D::Error> {
+    Option::deserialize(value).map(Some)
 }

@@ -1,6 +1,7 @@
 // What a start of an agent asks of the rest of the app, in which order, and what it leaves in the project. The
 // database, its repositories and all the engine calls inside the app are the original's. The agent, the terminals,
 // the accounts and the hosts are made up, and write down what they are asked.
+import { mock } from 'node:test';
 import type Database from 'better-sqlite3';
 import { setAccountService } from '../../../../src/main/accounts/account-service';
 import type { AgentAdapter, SpawnCommandOptions } from '../../../../src/main/agent/agent-adapter';
@@ -94,6 +95,8 @@ type Step =
   | { legacy: { config: ActionConfig; permission?: PermissionMode | null; agent?: string; overrides?: Overrides } }
   /** Builds the command of the last session again, with other settings. */
   | { rebuild: { model: string | null; effort: string | null } }
+  /** The time that goes by, in milliseconds. */
+  | { wait: number }
   | { sql: string };
 
 interface Story {
@@ -116,10 +119,10 @@ function sorted(value: unknown): unknown {
 
 const HOST = { hostId: 'host-1234567', cwd: '/home/dev/project', shellName: 'bash' };
 
-function ofAgent(facts: AgentFacts, note: (step: string, ...asked: unknown[]) => void): AgentAdapter {
+function ofAgent(name: string, facts: AgentFacts, note: (step: string, ...asked: unknown[]) => void): AgentAdapter {
   const creates = facts.creates;
   return {
-    name: 'fake',
+    name,
     displayName: 'Fake Agent',
     sessionType: 'fake_agent',
     supportsCallerSessionId: facts.callerId ?? false,
@@ -171,7 +174,7 @@ async function tell(story: Story) {
     if (step === callOffAt) stop.abort();
   };
   listenTo(db, outside, note);
-  agentRegistry.register(ofAgent(agent, note));
+  for (const name of ['fake', 'other']) agentRegistry.register(ofAgent(name, agent, note));
 
   const spawned: SpawnSessionInput[] = [];
   const sessions = {
@@ -187,7 +190,8 @@ async function tell(story: Story) {
     getAgentReportedTranscriptPath: (id: string) => { note('transcript', id); return outside.transcript ?? null; },
     reannounceOpenTurn: (id: string) => note('reannounce', id),
     isHiddenUntilAdopted: (id: string) => { note('is-hidden', id); return outside.hidden ?? true; },
-    awaitAltScreen: async (id: string, budget: number) => { note('await-screen', id, budget); return outside.atInput ?? true; },
+    // No time left is the same to it, however long ago that was.
+    awaitAltScreen: async (id: string, budget: number) => { note('await-screen', id, Math.max(0, budget)); return outside.atInput ?? true; },
     adoptSession: (id: string) => { note('adopt', id); return outside.adopts ?? true; },
     getSession: (id: string) => (outside.reportedAgentSessionId ? { id, agentSessionId: outside.reportedAgentSessionId } : undefined),
     getFreeAgentSlots: () => outside.freeSlots ?? 1,
@@ -251,6 +255,7 @@ async function tell(story: Story) {
   const take = async (step: Step): Promise<unknown> => {
     const card = tasks.getById(TASK) as Task;
     if ('sql' in step) { db.exec(step.sql); return null; }
+    if ('wait' in step) { mock.timers.setTime(Date.now() + step.wait); return null; }
     if ('rebuild' in step) return spawned.at(-1)?.rebuildCommand?.(step.rebuild);
     if ('legacy' in step) {
       const { config: row, permission, agent: other, overrides } = step.legacy;
@@ -302,7 +307,7 @@ function listenTo(db: Database.Database, outside: OutsideFacts, note: (step: str
   resetHostFileSyncState();
   projectDbs.clear();
   projectDbs.set('project-1', db);
-  onKangenticText({ given: (_project, id, text) => note('typed', id, text), notDelivered: () => undefined });
+  onKangenticText({ given: (project, id, text) => note('typed', project, id, text), notDelivered: () => undefined });
   setPlanApprovalModeResolver(() => outside.planMode ?? null);
   Object.assign(devPortRepository, { getByTaskId: () => (outside.devPort ? { port: outside.devPort } : null) });
   setAccountService({
@@ -427,6 +432,8 @@ const FRESH: Story[] = [
       { legacy: { config: { agent: 'nobody' } } },
     ],
   },
+  // An automation's own agent, which nobody types to.
+  { sql: LONG_SQL, agent: { inputBox: true }, steps: [{ legacy: { config: { agent: 'fake', promptTemplate: '{{description}}', nonInteractive: true } } }] },
 ];
 
 const RESUMES: Story[] = [
@@ -460,6 +467,9 @@ const RESUMES: Story[] = [
   { sql: [elsewhere({ isolated_swimlane_id: EXECUTING })], steps: [start({ skipTemplate: true, overrides: { isolatedSwimlaneId: EXECUTING } })] },
   { sql: [elsewhere()], steps: [start({ overrides: { resumeOnly: true } })] },
   { sql: [elsewhere(), 'UPDATE tasks SET base_branch = \'develop\''], agent: { typesFreshPrompt: true }, steps: [start()] },
+  { sql: [elsewhere()], agent: { inputBox: true }, steps: [start({ resumePrompt: LONG })] },
+  { sql: [elsewhere()], agent: { inputBox: false }, steps: [start({ resumePrompt: LONG })] },
+  { sql: [paused()], outside: { spawns: 'queued' }, steps: [start()] },
 ];
 
 /** Everything a start asks, for one that is called off there. */
@@ -476,6 +486,8 @@ const FAILURES: Story[] = [
   { agent: { callerId: true }, outside: { spawnFails: 'no terminal' }, steps: [start()] },
   { sql: [paused()], outside: { spawnFails: 'no terminal' }, steps: [start()] },
   { sql: [NO_SESSION_ROW], steps: [start()] },
+  { outside: { head: 'abc123' }, callOffAt: 'head', steps: [start({ overrides: { isolatedSwimlaneId: EXECUTING } })] },
+  { agent: { hostFiles: true, creates: MINTED }, config: SERVER, outside: { host: true }, callOffAt: 'push', steps: [start()] },
 ];
 const NO_FOLDER: Story[] = [{ agent: { creates: MINTED }, config: SERVER, steps: [start()] }];
 
@@ -531,6 +543,12 @@ const EARLY: Story[] = [
   { agent: BOXED, steps: [early(), { sql: elsewhere() }, start()] },
   { agent: BOXED, callOffAt: 'await-screen', steps: [early(), start()] },
   { agent: BOXED, sql: [NO_SESSION_ROW], steps: [early(), start()] },
+  { agent: BOXED, steps: [early(), start({ agent: 'other' })] },
+  { agent: BOXED, steps: [early({ agent: 'other' }), start({ agent: 'other' })] },
+  { agent: BOXED, steps: [early(), start({ overrides: { effort: 'high' } })] },
+  { agent: BOXED, steps: [early({ overrides: { sessionStartContext: 'You are back.' } }), start()] },
+  // Its input box has 15 seconds from its launch.
+  ...[4_000, 14_999, 15_000, 60_000].map((wait): Story => ({ agent: BOXED, steps: [early(), { wait }, start()] })),
 ];
 
 /** Whether a `.cmd` that cannot be read past gets its message typed, or without what was joined to it. */
@@ -549,6 +567,9 @@ const SHIMS: Story[] = [
   { agent: { ...SHIM, inputBox: true }, outside: { shell: 'powershell.exe' }, steps: [start({ resumePrompt: '100% of it', overrides: { firstMessage: '/look', carriedMessageJoinsTemplate: true } })] },
   { sql: [paused()], agent: SHIM, outside: { shell: 'powershell.exe' }, steps: [start({ resumePrompt: '100% of it' })] },
   { sql: [paused()], agent: SHIM, outside: { shell: 'powershell.exe', spawns: 'queued' }, steps: [start({ resumePrompt: '100% of it' }), { rebuild: { model: 'opus', effort: null } }] },
+  { agent: { ...SHIM, inputBox: true }, outside: { shell: 'cmd.exe' }, steps: [{ legacy: { config: { agent: 'fake', promptTemplate: '{{title}} & go', nonInteractive: true } } }] },
+  // The project is on a host.
+  { agent: { callerId: true, hostFiles: true }, outside: { host: true, shell: 'cmd.exe' }, steps: [start({ overrides: { firstMessage: '{{title}} & go' } })] },
 ];
 
 const recorded = (stories: Story[], values: object = {}) => ({ call: tell, inputs: stories.map((story) => [story]), files: {}, platform: 'linux', now: NOW, ...values });

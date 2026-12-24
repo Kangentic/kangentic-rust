@@ -181,7 +181,7 @@ fn hosts_in(folder: &Path, is_removed: bool) -> (Arc<FakeHost>, ProjectStartHost
 
 fn agent(facts: serde_json::Value) -> (Notes, std::rc::Rc<dyn LaunchAgent>) {
     let (facts, notes): (AgentFacts, _) = (serde_json::from_value(facts).unwrap(), Notes::new(None));
-    let agent = fake_agent(facts, &notes, &CountedStamps::default());
+    let agent = fake_agent("fake", facts, &notes, &CountedStamps::default());
     (notes, agent)
 }
 

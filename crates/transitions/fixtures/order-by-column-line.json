@@ -5,6 +5,7 @@
     {"input":[[{"task":{"id":"b"},"waiting":false},{"task":{"id":"a"},"waiting":false}],[{"taskId":"a","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":1},{"taskId":"b","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":2}]],"output":["a","b"]},
     {"input":[[{"task":{"id":"top"},"waiting":true},{"task":{"id":"ran"},"waiting":false}],[{"taskId":"top","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":1},{"taskId":"ran","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":2}]],"output":["ran","top"]},
     {"input":[[{"task":{"id":"z"},"waiting":true},{"task":{"id":"y"},"waiting":false},{"task":{"id":"x"},"waiting":false}],[]],"output":["z","y","x"]},
-    {"input":[[{"task":{"id":"capped"},"waiting":false},{"task":{"id":"free"},"waiting":true},{"task":{"id":"tied"},"waiting":false}],[{"taskId":"capped","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":0},{"taskId":"tied","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":0}]],"output":["free","capped","tied"]}
+    {"input":[[{"task":{"id":"capped"},"waiting":false},{"task":{"id":"free"},"waiting":true},{"task":{"id":"tied"},"waiting":false}],[{"taskId":"capped","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":0},{"taskId":"tied","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":0}]],"output":["free","capped","tied"]},
+    {"input":[[{"task":{"id":"b"},"waiting":true},{"task":{"id":"a"},"waiting":true}],[{"taskId":"a","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":1},{"taskId":"b","swimlaneId":"merge","swimlaneName":"merge","maxAgents":1,"position":2}]],"output":["a","b"]}
   ]
 }

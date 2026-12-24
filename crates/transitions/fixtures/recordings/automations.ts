@@ -212,6 +212,11 @@ const GROUPS: Story[] = [
     steps: [{ run: { column: EXECUTING, trigger: 'turn_end' } }, { run: { column: EXECUTING, trigger: 'turn_end', reply: null } }, { run: { column: EXECUTING, trigger: 'turn_end', reply: 'Hm.\nReady to go' } }],
   },
   { sql: [...TWO, automation('bye', 0, { trigger: 'exit' }), automation('end', 0, { trigger: 'turn_end' })], steps: [{ again: { row: 'bye' } }, { again: { row: 'ask' } }, { again: { row: 'end', reply: 'All done.' } }] },
+  // The move sent one of the messages, and it is known by now that it failed.
+  { sql: TWO, steps: [{ run: { ...enter, delivered: { ask: 'run-ask' } } }] },
+  { sql: TWO, steps: [{ failed: { run: 'run-ask', reason: 'The terminal closed.' } }, { run: { ...enter, delivered: { ask: 'run-ask', gone: 'run-gone' } } }] },
+  // The task was deleted since the caller read it.
+  { sql: ['PRAGMA foreign_keys = OFF', ...TWO], steps: [{ sql: 'DELETE FROM tasks' }, { run: enter }, { again: { row: 'tell' } }] },
 ];
 
 const HELD: Story[] = [
