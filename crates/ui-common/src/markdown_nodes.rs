@@ -476,7 +476,7 @@ fn wrap(nodes: Vec<Node>, loose: bool) -> Vec<Node> {
 }
 
 fn is_paragraph(node: &Node) -> bool {
-    node.as_element().is_some_and(|element| element.tag_name == "p")
+    matches!(node, Node::Element(element) if element.tag_name == "p")
 }
 
 /// `list-item.js`. `loose` puts each paragraph of the item in a `p`.

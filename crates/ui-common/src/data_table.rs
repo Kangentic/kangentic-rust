@@ -7,7 +7,6 @@ use std::rc::Rc;
 use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use kangentic_i18n::{compare_text, t};
-use kangentic_ui_helpers_board::dnd_accessibility::sortable_role_description;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::{DragItemOptions, use_drag_item};
 use kangentic_ui_kit::icon::{ARROW_DOWN, ARROW_UP, GRIP_VERTICAL};
@@ -547,9 +546,7 @@ fn SortableRow<Row: Clone + PartialEq + 'static>(
     columns: ReadSignal<Vec<DataTableColumn<Row>>>,
     props: RowProps<Row>,
 ) -> Element {
-    let mut options = DragItemOptions::sortable(row_id.as_str());
-    options.role_description = sortable_role_description();
-    let item = use_drag_item(options);
+    let item = use_drag_item(DragItemOptions::sortable(row_id.as_str()));
     let handle = item.handle();
     let content = cells(&columns.read(), &row);
     let row = Rc::new(row);

@@ -7,11 +7,15 @@ import { useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
+import { closestCenter, DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Inbox, Pencil, Trash2 } from 'lucide-react';
 import type { TaskIssueLink } from '../../../../src/shared/types';
 import '../../../../src/renderer/index.css';
 import { activateLocale } from '../../../../src/renderer/i18n';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
+import { DND_ACCESSIBILITY } from '../../../../src/renderer/utils/dnd-accessibility';
+import { IntentKeyboardSensor } from '../../../../src/renderer/utils/intent-keyboard-sensor';
 import { SHORTCUT_TEMPLATE_VARS } from '../../../../src/renderer/utils/template-vars';
 import { ColumnGlyph, RegistryIcon, ShortcutGlyph } from '../../../../src/renderer/utils/swimlane-icons';
 import { TOOLBAR_COLLAPSE, TOOLBAR_ROW_CLASS } from '../../../../src/renderer/components/board/toolbar-collapse';
@@ -578,6 +582,48 @@ const COLUMNS: DataTableColumn<Person>[] = [
   { key: 'amount', label: 'Amount', align: 'right', sortValue: (row) => row.amount, render: (row) => (row.amount === null ? '-' : String(row.amount)) },
 ];
 
+function SortableTable() {
+  const [rows, setRows] = useState(PEOPLE);
+  const [held, setHeld] = useState('');
+  const [said, setSaid] = useState('');
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(IntentKeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const drop = ({ active, over }: DragEndEvent) => {
+    setHeld('');
+    const place = (id: unknown) => rows.findIndex((row) => row.id === id);
+    if (over && over.id !== active.id) setRows(arrayMove(rows, place(active.id), place(over.id)));
+  };
+  return (
+    <Case name="sortable-table">
+      <DndContext
+        accessibility={DND_ACCESSIBILITY}
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={({ active }) => setHeld(String(active.id))}
+        onDragEnd={drop}
+        onDragCancel={() => setHeld('')}
+      >
+        <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
+          <DataTable
+            columns={COLUMNS}
+            data={rows}
+            rowKey={(row) => row.id}
+            rowTestId="sortable"
+            sortableEnabled
+            onRowClick={(row) => setSaid(row.id)}
+          />
+        </SortableContext>
+        <DragOverlay style={{ pointerEvents: 'none' }}>
+          {held ? <div data-testid="held-row">{rows.find((row) => row.id === held)?.name}</div> : null}
+        </DragOverlay>
+      </DndContext>
+      <Said>{said}</Said>
+    </Case>
+  );
+}
+
 function Tables() {
   const [said, setSaid] = useState('');
   return (
@@ -601,6 +647,7 @@ function Tables() {
           <DataTable columns={COLUMNS} data={MANY} rowKey={(row) => row.id} rowTestId="many" virtualized />
         </div>
       </Case>
+      <SortableTable />
     </>
   );
 }

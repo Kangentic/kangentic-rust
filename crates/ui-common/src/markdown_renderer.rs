@@ -553,11 +553,10 @@ fn DocumentDiv(alert: Option<MarkdownAlertKind>, attributes: Vec<Attribute>, chi
 
 /// The code of a block and its language, when it names one.
 fn fenced_code(block: &MarkdownElement) -> Option<(String, String)> {
-    let code = block
-        .children
-        .iter()
-        .filter_map(Node::as_element)
-        .find(|child| child.tag_name == "code")?;
+    let code = block.children.iter().find_map(|child| match child {
+        Node::Element(element) if element.tag_name == "code" => Some(element),
+        _ => None,
+    })?;
     let Some(PropertyValue::List(classes)) = code.properties.get("className") else {
         return None;
     };

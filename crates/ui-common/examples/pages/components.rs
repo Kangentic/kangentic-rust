@@ -81,7 +81,17 @@ use kangentic_ui_common::toolbar_search_filter::{ToolbarControlCollapse, Toolbar
 use kangentic_ui_common::tooltip::{TooltipHeader, TooltipRow};
 use kangentic_ui_common::vendor_mark::{AgentLogo, ArtifactPlatformLogo};
 use kangentic_ui_common::{Draw, Pill, Tooltip};
+use kangentic_ui_helpers_board::dnd_accessibility::{
+    DRAG_START_DISTANCE_PX, DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions,
+    drag_moved_text, drag_started_text, sortable_role_description,
+};
 use kangentic_ui_helpers_text::template_vars::SHORTCUT_TEMPLATE_VARS;
+use kangentic_ui_kit::drag::collision::closest_center;
+use kangentic_ui_kit::drag::sorting::array_move;
+use kangentic_ui_kit::drag::{
+    Direction, DragArea, DragEvent, DragHelp, DragId, DragNews, DragOverlay, Over, SortableList,
+    provide_drag_help,
+};
 use kangentic_ui_kit::icon::{INBOX, PENCIL, TRASH_2};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_kit::{Icon, IconData};
@@ -1002,6 +1012,89 @@ fn person_columns() -> Vec<DataTableColumn<Person>> {
     ]
 }
 
+struct Help;
+
+fn place(over: Option<&Over>) -> Option<DragOver> {
+    over.map(|over| match &over.place {
+        Some(place) => DragOver::ListItem {
+            index: place.index,
+            total: place.total,
+        },
+        None => DragOver::Area,
+    })
+}
+
+impl DragHelp for Help {
+    fn instructions(&self) -> String {
+        drag_instructions()
+    }
+
+    fn role_description(&self) -> String {
+        sortable_role_description()
+    }
+
+    fn announce(&self, news: &DragNews) -> String {
+        match news {
+            DragNews::PickedUp => drag_started_text(),
+            DragNews::Over(over) => drag_moved_text(place(over.as_ref())),
+            DragNews::Dropped(over) => drag_dropped_text(place(over.as_ref())),
+            DragNews::Cancelled => drag_cancelled_text(),
+        }
+    }
+
+    fn reached_by_keyboard(&self, _: &web_sys::Element) -> bool {
+        true
+    }
+}
+
+#[component]
+fn SortableTable() -> Element {
+    provide_drag_help(Rc::new(Help));
+    let mut rows = use_signal(people);
+    let mut said = use_signal(String::new);
+    let columns = use_signal(person_columns);
+    let row_key = use_hook(|| TableFn::new(|person: &Person| person.id.clone()));
+    let items: Vec<DragId> = rows.read().iter().map(|row| row.id.as_str().into()).collect();
+    let drop = move |event: DragEvent| {
+        let place = |id: &DragId| rows.peek().iter().position(|row| *row.id == **id);
+        let over = event.over.and_then(|over| place(&over.id));
+        if let Some((from, to)) = place(&event.active.id).zip(over)
+            && from != to
+        {
+            let moved = array_move(&rows.peek(), from, to);
+            rows.set(moved);
+        }
+    };
+    let held = move |id: DragId| {
+        let name = rows
+            .read()
+            .iter()
+            .find(|row| *row.id == *id)
+            .map(|row| row.name.clone());
+        rsx! {
+            div { "data-testid": "held-row", {name} }
+        }
+    };
+    rsx! {
+        Case { name: "sortable-table",
+            DragArea { collision: |input| closest_center(&input), press_distance: DRAG_START_DISTANCE_PX, on_end: drop,
+                SortableList { items, direction: Direction::Vertical,
+                    DataTable {
+                        columns,
+                        data: rows,
+                        row_key,
+                        row_test_id: "sortable",
+                        sortable_enabled: true,
+                        onrowclick: move |person: Person| said.set(person.id),
+                    }
+                }
+                DragOverlay { content: held, pointer_events: "none" }
+            }
+            Said { text: said() }
+        }
+    }
+}
+
 #[component]
 fn Tables() -> Element {
     let mut said = use_signal(String::new);
@@ -1042,6 +1135,7 @@ fn Tables() -> Element {
                 DataTable { columns, data: many, row_key, row_test_id: "many", virtualized: true }
             }
         }
+        SortableTable {}
     }
 }
 

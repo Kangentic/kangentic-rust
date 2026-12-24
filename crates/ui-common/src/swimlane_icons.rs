@@ -57,7 +57,7 @@ pub fn use_icon_registry() -> Rc<IconRegistry> {
         if let Some(icons) = ICONS.peek().as_ref() {
             return Rc::clone(&icons.registry);
         }
-        let registry = IconRegistry::new(outside.icon_catalog());
+        let registry = IconRegistry::new(outside.icon_catalog(), Rc::new(Tasks));
         let loaded = registry.subscribe(|| *VERSION.write() += 1);
         *ICONS.write() = Some(Icons {
             registry: Rc::clone(&registry),
@@ -78,7 +78,7 @@ pub fn use_registry_icon(name: Option<&str>) -> Option<Rc<CatalogIcon>> {
         let registry = Rc::clone(&registry);
         use_reactive!(|is_pending| {
             if is_pending {
-                registry.warm_catalog(&Tasks);
+                registry.warm_catalog();
             }
         })
     });
