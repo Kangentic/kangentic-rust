@@ -5027,6 +5027,7 @@ name = "kangentic-ui-browser"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-ssr",
  "futures-channel",
  "futures-util",
  "indexmap",

@@ -8,6 +8,7 @@ use std::rc::Rc;
 use kangentic_shared_types::Session;
 use kangentic_ui_helpers_board::agent_input_focus_guard::{AgentInputFocusGuard, PendingChecks};
 use kangentic_ui_helpers_board::page::Page;
+use kangentic_ui_helpers_board::terminal_arrival_focus::focus_is_in_typing_surface;
 use kangentic_ui_hooks::use_dictation::{DictationActions, DictationPlace};
 use web_sys::Element;
 
@@ -16,6 +17,8 @@ pub trait PaneKeyboard {
     fn move_dictation_to(&self, field: Element);
     /// `dictationPopupActions.detachInput`
     fn detach_dictation_from(&self, field: Element) -> bool;
+    /// `focusIsInTypingSurface`
+    fn focus_is_in_typing_surface(&self) -> bool;
     /// The guard of one pane, which is dropped with it.
     fn guard(&self) -> Rc<dyn PaneGuard>;
 }
@@ -45,6 +48,10 @@ impl<P: DictationPlace> PaneKeyboard for PagePaneKeyboard<P> {
 
     fn detach_dictation_from(&self, field: Element) -> bool {
         self.dictation.detach_input(&(self.to_element)(field))
+    }
+
+    fn focus_is_in_typing_surface(&self) -> bool {
+        focus_is_in_typing_surface(&self.page)
     }
 
     fn guard(&self) -> Rc<dyn PaneGuard> {

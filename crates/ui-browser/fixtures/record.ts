@@ -1,6 +1,9 @@
 // What the originals of the Browser pane answer. tests/ asks the port the same.
-// The page has to be there before any original loads.
+// First, so that the page of the plays takes the place of the one it makes. Both have to be there before any
+// original loads.
+import '../../../scripts/port-record-page';
 import * as plays from './record/plays';
+import { markupRecordings } from './record/markup';
 import { modelInputs, runModel } from './record/model';
 import { browserBadgeKind } from '../../../src/renderer/components/browser/browser-badge-kind';
 import { normalizeUrl } from '../../../src/renderer/components/browser/BrowserEmptyState.utils';
@@ -14,6 +17,7 @@ const task = 'http://task.example.com/';
 const project = 'http://project.example.com/';
 
 export default {
+  ...markupRecordings,
   model: { call: runModel, inputs: modelInputs },
   draft: { call: (draft: Parameters<typeof sessionFromDraft>[0]) => sessionToDraft(sessionFromDraft(draft)), inputs: draftInputs },
   'stroke-joins': {

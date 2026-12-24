@@ -44,6 +44,8 @@ pub struct BrowserParts {
     pub canvas: Rc<dyn CompositeCanvas>,
     /// `crypto.randomUUID()`
     pub create_id: Box<dyn Fn() -> String>,
+    /// Whether the app runs on Windows: `window.electronAPI.platform`.
+    pub is_windows: bool,
     /// `isPopOutWindow()`: the pane has a window of its own.
     pub is_pop_out: bool,
 }

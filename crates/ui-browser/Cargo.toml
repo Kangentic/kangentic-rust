@@ -8,7 +8,11 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/browser/BrowserCrashedState.tsx",
+    "src/renderer/components/browser/BrowserEmptyState.tsx",
     "src/renderer/components/browser/BrowserEmptyState.utils.ts",
+    "src/renderer/components/browser/annotations/AnnotationBar.tsx",
+    "src/renderer/components/browser/annotations/AnnotationComposer.tsx",
     "src/renderer/components/browser/annotations/annotation-layout.ts",
     "src/renderer/components/browser/annotations/annotation-model.ts",
     "src/renderer/components/browser/annotations/annotationLayerScript.ts",
@@ -55,8 +59,9 @@ wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["CanvasRenderingContext2d", "Document", "DomRect", "Element", "Event", "HtmlCanvasElement", "HtmlImageElement", "PointerEvent", "Window"]
+features = ["CanvasRenderingContext2d", "Document", "DomRect", "Element", "Event", "FocusOptions", "HtmlCanvasElement", "HtmlElement", "HtmlImageElement", "HtmlInputElement", "PointerEvent", "Storage", "Window"]
 
 [dev-dependencies]
+dioxus-ssr.workspace = true
 futures-channel = "0.3"
 kangentic-port-fixtures.workspace = true

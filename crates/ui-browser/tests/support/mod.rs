@@ -212,8 +212,12 @@ pub fn play<Act: Fn(&str, &[Value])>(recording: &str, begin: impl Fn(&Rc<Scene>)
     }
 }
 
-/// The app a pane of this scene is in.
+/// The app a pane of this scene is in, on Windows.
 pub fn app(scene: &Rc<Scene>) -> BrowserApp {
+    app_on(scene, true)
+}
+
+pub fn app_on(scene: &Rc<Scene>, is_windows: bool) -> BrowserApp {
     let ids = Rc::clone(scene);
     BrowserApp::new(BrowserParts {
         core: Core::new(MainProcess(Rc::clone(scene))),
@@ -233,6 +237,7 @@ pub fn app(scene: &Rc<Scene>) -> BrowserApp {
         webviews: scene.clone(),
         canvas: scene.clone(),
         create_id: Box::new(move || ids.new_id()),
+        is_windows,
         is_pop_out: false,
     })
 }
@@ -357,6 +362,9 @@ impl CompositeCanvas for Scene {
 impl PaneKeyboard for Scene {
     fn move_dictation_to(&self, _: web_sys::Element) {}
     fn detach_dictation_from(&self, _: web_sys::Element) -> bool {
+        false
+    }
+    fn focus_is_in_typing_surface(&self) -> bool {
         false
     }
     fn guard(&self) -> Rc<dyn PaneGuard> {
