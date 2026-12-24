@@ -28,6 +28,7 @@ use kangentic_git_core::task_worktree_folder::{candidate_worktree_paths_for, leg
 use kangentic_git_core::worktree_folder::worktree_folder_from_path;
 use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
+use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_types::{
     LeftoverProcessOutcome, Swimlane, SwimlaneRole, TaskMoveRecordOrigin, TaskUpdateInput, Workflow,
 };
@@ -135,6 +136,22 @@ pub struct ResourceCleanup<Worktrees, Runs> {
     pub workflows: ReadWorkflow,
     pub reports: Arc<dyn ErrorReports>,
     pub memory: Rc<CleanupMemory>,
+}
+
+/// What the log says of a delete that failed.
+fn disk_facts(error: &Caught) -> String {
+    let error = error.error();
+    let code = match &error.code {
+        Some(ErrorCode::Text(code)) => code.clone(),
+        Some(ErrorCode::Number(code)) => code.to_string(),
+        None => "unknown".to_owned(),
+    };
+    let errno = error
+        .errno
+        .as_ref()
+        .map_or_else(|| "?".to_owned(), ToString::to_string);
+    let syscall = error.syscall.as_deref().unwrap_or("?");
+    format!("code={code} errno={errno} syscall={syscall}")
 }
 
 /// One folder of `.kangentic` whose folders each belong to something.
@@ -813,12 +830,8 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                     .await;
             } else if let Err(error) = self.worktrees.remove_with_retry(&path).await {
                 tracing::warn!(
-                    "[RESOURCE_CLEANUP] Could not remove orphaned {label} directory: {name} (code={}): {error}",
-                    error
-                        .error()
-                        .code
-                        .as_ref()
-                        .map_or_else(|| "unknown".to_owned(), |code| format!("{code:?}"))
+                    "[RESOURCE_CLEANUP] Could not remove orphaned {label} directory: {name} ({}): {error}",
+                    disk_facts(&error)
                 );
             }
         }
@@ -860,6 +873,32 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 fingerprint: Some(vec!["orphan-sweep-refused".to_owned(), label.to_owned()]),
                 level: ReportLevel::Warning,
             },
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use kangentic_git_worktrees::disk::DiskError;
+    use kangentic_git_worktrees::error;
+
+    use super::*;
+
+    /// The words are those of `pruneOrphanedDirectories`, for an error of Node's and for one with no facts.
+    #[test]
+    fn a_failed_delete_is_logged_with_its_code_number_and_call() {
+        let missing = io::Error::from_raw_os_error(2);
+        let caught = error::caught(&DiskError::new(&missing, "rmdir", "/repo/one"));
+        let errno = if cfg!(windows) { -4058 } else { -2 };
+        assert_eq!(
+            disk_facts(&caught),
+            format!("code=ENOENT errno={errno} syscall=rmdir")
+        );
+        assert_eq!(
+            disk_facts(&Caught::named("Error", "no")),
+            "code=unknown errno=? syscall=?"
         );
     }
 }
