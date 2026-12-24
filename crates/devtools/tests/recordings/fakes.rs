@@ -1,6 +1,7 @@
 //! Stand-ins for what reaches outside.
 
 use std::collections::BTreeMap;
+use std::error::Error;
 use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -10,13 +11,22 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_app_config::config::{AppPaths, LaunchEnvironment};
+use kangentic_app_config::databases::{Databases, ProjectAccess};
+use kangentic_app_config::disk::LocalDisk;
 use kangentic_browser_driver::{
     CommandError, CpuSpeedLimit, DevTools, EventListener, FrameOptions, FrameReply, Host, HostGapMark,
     Machine, Page, PageDriver, Reply, ShotFile, ShotFiles, ShotFolder, Subscription, Surface, WindowState,
 };
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
+use kangentic_devtools::app_data::AppData;
 use kangentic_devtools::preview::lockfile::Lockfiles;
-use serde_json::Value;
+use kangentic_shared_types::Project;
+use serde_json::{Value, json};
+use tempfile::TempDir;
 use tokio::runtime::Handle;
+use tokio::time::Instant;
 
 use crate::memory::MemoryFiles;
 
@@ -26,6 +36,90 @@ pub struct At(pub i64);
 impl Clock for At {
     fn now_ms(&self) -> i64 {
         self.0
+    }
+}
+
+/// 2026-01-01T00:00:00.000Z, which is also the time of every file in memory.
+pub const START: i64 = 1_767_225_600_000;
+
+/// Goes with the time of the runtime, which stands still in a paused test until everything waits.
+#[derive(Clone, Copy)]
+pub struct Virtual(Instant);
+
+impl Virtual {
+    pub fn new() -> Self {
+        Self(Instant::now())
+    }
+
+    pub fn since_start(&self) -> i64 {
+        i64::try_from(self.0.elapsed().as_millis()).unwrap()
+    }
+}
+
+impl Clock for Virtual {
+    fn now_ms(&self) -> i64 {
+        START + self.since_start()
+    }
+}
+
+/// The databases of an app, in a folder of the test's own.
+pub struct TestData {
+    pub folder: TempDir,
+    pub data: AppData,
+}
+
+/// Fails the test on every failure that would only be written to the log.
+struct NoFailures;
+
+impl FailureLog for NoFailures {
+    fn report(&self, error: &(dyn Error + 'static), stage: &'static str) {
+        panic!("{stage}: {error}")
+    }
+
+    fn degraded(&self, error: &(dyn Error + 'static), access: SoftAccess) {
+        panic!("{}: {error}", access.operation)
+    }
+}
+
+impl ProjectRoots for NoFailures {
+    fn remember(&self, _: &[&str]) {}
+}
+
+impl TestData {
+    pub fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let text = |name: &str| folder.path().join(name).to_string_lossy().into_owned();
+        let paths = AppPaths::new(&LaunchEnvironment {
+            arguments: Vec::new(),
+            data_dir: Some(text("data")),
+            app_data: Some(text("settings")),
+            home: text("home"),
+        });
+        let stamps = Arc::new(SystemStamps);
+        let disk = Arc::new(LocalDisk);
+        let databases = Databases::new(paths.unwrap(), disk, stamps.clone(), ProjectAccess::Owner);
+        let data = AppData {
+            databases: Arc::new(databases),
+            stamps,
+            dev_ports: Arc::default(),
+            roots: Arc::new(NoFailures),
+            log: Arc::new(NoFailures),
+        };
+        Self { folder, data }
+    }
+
+    /// Registers a project that has a folder and no database yet.
+    pub fn add_project(&self, name: &str) -> Project {
+        let projects = self.data.databases.paths().guard().test_projects_dir();
+        std::fs::create_dir_all(projects.join(name)).unwrap();
+        let path = (self.data.databases.paths())
+            .check_project(&projects.join(name))
+            .unwrap();
+        let input = json!({ "name": name, "path": path.to_string_lossy() });
+        let input = serde_json::from_value(input).unwrap();
+        self.data
+            .with_projects(|projects| projects.create(&input))
+            .unwrap()
     }
 }
 

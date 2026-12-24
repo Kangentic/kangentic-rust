@@ -1,7 +1,9 @@
 //! The previews that run now: the app started from a worktree, with this server in it.
 
+pub mod clones;
 pub mod instances;
 pub mod lockfile;
+pub mod stop;
 
 /// A task, as far as the title of a preview needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]

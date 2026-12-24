@@ -11,7 +11,9 @@ sources = [
     "src/devtools/main/cdp.ts",
     "src/devtools/main/composed-width-sampler.ts",
     "src/devtools/main/composed-width.ts",
+    "src/devtools/main/cookie-jar-routes.ts",
     "src/devtools/main/diagnostics-budget.ts",
+    "src/devtools/main/ephemeral-projects.ts",
     "src/devtools/main/instances.ts",
     "src/devtools/main/lag-journal-host.ts",
     "src/devtools/main/lag-journal-reader.ts",
@@ -25,6 +27,8 @@ sources = [
     "src/devtools/main/spawn-tracer.ts",
     "src/devtools/main/stall-profiler.ts",
     "src/devtools/main/terminal-trace-persist.ts",
+    "src/devtools/main/workflow-agent-launch-route.ts",
+    "src/devtools/main/worktree-preview-stop.ts",
 ]
 open = [
     { name = "RendererLongFrame", from = "src/devtools/renderer/lag-recorder.ts" },
@@ -32,12 +36,17 @@ open = [
     { name = "PreviewInstanceRecord", from = "src/devtools/shared/types.ts" },
     { name = "PreviewLockfile", from = "src/devtools/shared/types.ts" },
     { name = "PreviewLockfileStatus", from = "src/devtools/shared/types.ts" },
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+    { name = "appendWorkflowAgentCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
     { name = "enumerateWorktrees", from = "src/main/git/worktree-list.ts" },
+    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+    { name = "HostProcessInfo", from = "src/main/pty/host/protocol.ts" },
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "TerminalTraceEvent", from = "src/main/pty/terminal-trace.ts" },
     { name = "TerminalTraceListener", from = "src/main/pty/terminal-trace.ts" },
     { name = "StartupMark", from = "src/main/startup-timer.ts" },
     { name = "setStartupTimelineSink", from = "src/main/startup-timer.ts" },
+    { name = "buildWorkflowAgentFirstMessage", from = "src/main/workflows/workflow-agent-prompt.ts" },
     { name = "findTaskByWorktreePath", from = "src/main/worktree-task-lookup.ts" },
 ]
 
@@ -46,13 +55,19 @@ workspace = true
 
 [dependencies]
 async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-run-guard.workspace = true
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }

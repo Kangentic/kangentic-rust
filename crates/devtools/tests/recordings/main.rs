@@ -6,12 +6,16 @@
     reason = "the helpers here run only in tests"
 )]
 
+mod cookie_jars;
 mod fakes;
 mod lag;
 mod memory;
 mod preview;
+mod preview_clones;
+mod preview_stop;
 mod scroll_latency;
 mod terminal;
+mod workflow_launch;
 
 use kangentic_port_fixtures::Case;
 

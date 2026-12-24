@@ -7,7 +7,6 @@ use std::time::Duration;
 use async_trait::async_trait;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_browser_driver::CommandError;
 use kangentic_devtools::reply::Reply;
@@ -16,9 +15,8 @@ use kangentic_devtools::scroll_latency::{HostDiagnostics, HostError, ProcessorTi
 use kangentic_diagnostics::round_trip_probe::HostRoundTripReading;
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
-use tokio::time::Instant;
 
-use crate::fakes::{FakePage, attached_driver, memory};
+use crate::fakes::{FakePage, Virtual, attached_driver, memory};
 use crate::load;
 use crate::memory::MemoryFiles;
 
@@ -36,24 +34,6 @@ fn reports_as_the_original_does() {
             session.as_deref(),
             case.argument(3),
         ));
-    }
-}
-
-/// 2026-01-01T00:00:00.000Z
-const START: i64 = 1_767_225_600_000;
-
-/// Goes with the time of the runtime, which stands still in these tests until everything waits.
-struct Virtual(Instant);
-
-impl Virtual {
-    fn since_start(&self) -> i64 {
-        i64::try_from(self.0.elapsed().as_millis()).unwrap()
-    }
-}
-
-impl Clock for Virtual {
-    fn now_ms(&self) -> i64 {
-        START + self.since_start()
     }
 }
 
@@ -135,7 +115,7 @@ impl Run {
         let parts = ScrollLatencyParts {
             host: Arc::clone(&host) as Arc<dyn HostDiagnostics>,
             processor_times: Arc::clone(&host) as Arc<dyn ProcessorTimes>,
-            clock: Arc::new(Virtual(host.clock.0)),
+            clock: Arc::new(host.clock),
             files: Arc::clone(&files) as Arc<dyn Files>,
             platform: Platform::Linux,
             profile_directory: "/config/stall-profiles".to_owned(),
@@ -178,7 +158,7 @@ fn host() -> FakeHost {
         "samples": [1, 2], "timeDeltas": [3000, 1000],
     });
     FakeHost {
-        clock: Virtual(Instant::now()),
+        clock: Virtual::new(),
         asked: Mutex::default(),
         profile: Ok(profile.to_string()),
         reading: Ok(serde_json::from_value(reading).unwrap()),

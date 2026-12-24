@@ -5,7 +5,8 @@
 //!
 //! - [`lag`] writes down what held the app up.
 //! - [`scroll_latency`] times a wheel or a key in a terminal until its answer is on screen.
-//! - [`preview`] finds the previews that run, by the file each one writes.
+//! - [`preview`] finds and stops the previews that run, and makes the projects they open.
+//! - [`cookie_jars`] and [`workflow_launch`] answer two questions of experiments and recordings.
 //! - [`terminal`] reads how wide an agent draws, and keeps the trace of the terminals on disk.
 //! - [`spawn_tracer`] times every start of a program.
 //!
@@ -14,6 +15,8 @@
 //! registers a message that calls one function, and here the message `SimulateLowMemory` is a type the app
 //! answers.
 
+pub mod app_data;
+pub mod cookie_jars;
 pub mod lag;
 pub mod preview;
 pub mod reply;
@@ -22,6 +25,7 @@ pub mod spawn_tracer;
 pub mod terminal;
 #[cfg(test)]
 mod testing;
+pub mod workflow_launch;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -35,6 +39,18 @@ pub type MainPage = Arc<dyn Fn() -> Option<PageDriver> + Send + Sync>;
 /// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Runs work that waits for the disk or a database where it holds nobody up.
+pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(value) => value,
+        Err(error) => match error.try_into_panic() {
+            Ok(panic) => std::panic::resume_unwind(panic),
+            // The runtime is shutting down, so nothing waits for this any more.
+            Err(_) => std::future::pending().await,
+        },
+    }
 }
 
 /// `new Date(ms).toISOString()`
