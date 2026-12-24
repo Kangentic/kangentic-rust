@@ -38,6 +38,9 @@ class ClassList {
   }
 }
 
+/** What a canvas is drawn with, when a recording needs more than the size of a letter. */
+export const contexts: { make?: (canvas: PageElement, kind: string) => object | undefined } = {};
+
 export class PageElement extends EventSource {
   parentNode: PageElement | null = null;
   children: PageElement[] = [];
@@ -89,8 +92,8 @@ export class PageElement extends EventSource {
     page.activeElement = null;
     dispatch(this, 'blur', {});
   }
-  getContext(): object {
-    return {
+  getContext(kind: string): object {
+    return contexts.make?.(this, kind) ?? {
       font: '',
       fillStyle: '',
       measureText: () => ({ width: CHAR_SIZE.width, fontBoundingBoxAscent: CHAR_SIZE.ascent, fontBoundingBoxDescent: CHAR_SIZE.descent }),
@@ -138,6 +141,9 @@ const start = (run: () => void, delay = 0, every?: number): number => {
 };
 const stop = (id?: number): void => { timers = timers.filter((timer) => timer.id !== id); };
 
+/** What time it is, in milliseconds since the page was made. */
+export const clock = (): number => now;
+
 /** Lets time pass, and runs what was waiting for it in the order it was due. */
 export function wait(milliseconds: number): void {
   const end = now + milliseconds;
@@ -156,6 +162,7 @@ export function wait(milliseconds: number): void {
 const FRAME = 16;
 const pageWindow = Object.assign(new EventSource(), {
   devicePixelRatio: 1,
+  ResizeObserver: class { observe(): void {} disconnect(): void {} },
   setTimeout: (run: () => void, delay?: number) => start(run, delay),
   clearTimeout: stop,
   setInterval: (run: () => void, every: number) => start(run, every, every),

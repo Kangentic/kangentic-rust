@@ -1,0 +1,13 @@
+{
+  "sources": ["src/renderer/utils/terminal-query-replies.ts","src/shared/terminal/xterm-unicode11.ts"],
+  "cases": [
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1,"lineHeight":1,"spacing":0},[80,24]],"output":{"cell":[8,17],"char":[8,17,0,0],"page":[640,408],"onPage":[8,17]}},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1,"lineHeight":1,"spacing":0},[33,7]],"output":{"cell":[8,17],"char":[8,17,0,0],"page":[264,119],"onPage":[8,17]}},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1.25,"lineHeight":1.2,"spacing":3},[80,24]],"output":{"cell":[13,26],"char":[10,22,1,2],"page":[832,499],"onPage":[10.4,20.8]}},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1.25,"lineHeight":1.2,"spacing":3},[33,7]],"output":{"cell":[13,26],"char":[10,22,1,2],"page":[343,146],"onPage":[10.4,20.8]}},
+    {"input":[{"letter":[7.7,15],"size":13,"ratio":2,"lineHeight":1,"spacing":-1},[80,24]],"output":{"cell":[14,30],"char":[15,30,-1,0],"page":[560,360],"onPage":[7,15]}},
+    {"input":[{"letter":[7.7,15],"size":13,"ratio":2,"lineHeight":1,"spacing":-1},[33,7]],"output":{"cell":[14,30],"char":[15,30,-1,0],"page":[231,105],"onPage":[7,15]}},
+    {"input":[{"letter":[7.2,15.6],"size":12,"ratio":1.5,"lineHeight":1.1,"spacing":1},[80,24]],"output":{"cell":[11,26],"char":[10,24,0,1],"page":[587,416],"onPage":[7.333333333333333,17.333333333333332]}},
+    {"input":[{"letter":[7.2,15.6],"size":12,"ratio":1.5,"lineHeight":1.1,"spacing":1},[33,7]],"output":{"cell":[11,26],"char":[10,24,0,1],"page":[242,121],"onPage":[7.333333333333333,17.333333333333332]}}
+  ]
+}

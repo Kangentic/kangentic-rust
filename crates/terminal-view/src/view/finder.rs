@@ -3,6 +3,7 @@
 //! Follows `SearchAddon.ts` and `SearchResultTracker.ts` of xterm.js's search addon.
 //! Copyright (c) 2017 The xterm.js authors. MIT License.
 
+use super::marks::Marks;
 use super::{Effect, Timer, View};
 use crate::find::{Mark, Match, ReadLines, Search};
 use crate::model::Content;
@@ -10,14 +11,6 @@ use crate::model::Content;
 /// Output is searched again this long after it stopped.
 const FIND_AGAIN: u32 = 200;
 const KEEP_LINES: u32 = 15_000;
-
-/// A mark with its line counted from the first line there ever was, so it moves up with its text.
-#[derive(Debug)]
-struct Placed {
-    mark: Mark,
-    line: i64,
-    on_alternate: bool,
-}
 
 #[derive(Debug)]
 pub(super) struct Finder {
@@ -28,7 +21,7 @@ pub(super) struct Finder {
     most: usize,
     results: Vec<Match>,
     active: Option<Match>,
-    marks: Vec<Placed>,
+    marks: Marks,
 }
 
 impl Default for Finder {
@@ -40,7 +33,7 @@ impl Default for Finder {
             most: 1000,
             results: Vec::new(),
             active: None,
-            marks: Vec::new(),
+            marks: Marks::default(),
         }
     }
 }
@@ -50,47 +43,33 @@ impl Finder {
         self.marks.clear();
     }
 
-    pub(super) fn drop_alternate_marks(&mut self) {
-        self.marks.retain(|placed| !placed.on_alternate);
+    pub(super) fn drop_alternate_marks(&mut self, content: &Content) {
+        self.marks.drop_alternate(content);
     }
 
     fn drop_active(&mut self) {
         self.active = None;
-        self.marks.retain(|placed| !placed.mark.is_active);
+        self.marks.drop_active();
     }
 
     fn drop_results(&mut self) {
-        self.active = None;
+        self.drop_active();
+        self.marks.drop_found();
         self.results.clear();
-        self.marks.clear();
     }
 
     /// Returns whether there was anything to mark.
     fn add(&mut self, content: &Content, found: Match, is_active: bool) -> bool {
-        let count = self.marks.len();
-        let trimmed = content.buffer().trimmed as i64;
-        self.marks.extend(
-            found
-                .marks(content.columns() as i32, is_active)
-                .map(|mark| Placed {
-                    mark,
-                    line: i64::from(mark.line) + trimmed,
-                    on_alternate: content.is_alternate(),
-                }),
-        );
-        self.marks.len() > count
+        let mut is_marked = false;
+        for mark in found.marks(content.columns() as i32, is_active) {
+            self.marks.add(content, mark);
+            is_marked = true;
+        }
+        is_marked
     }
 
     pub(super) fn marks<'a>(&'a self, content: &'a Content) -> impl Iterator<Item = Mark> + 'a {
-        self.marks.iter().filter_map(|placed| {
-            let buffer = if placed.on_alternate {
-                content.buffer()
-            } else {
-                content.normal_buffer()
-            };
-            let line = i32::try_from(placed.line - buffer.trimmed as i64).ok()?;
-            (line >= 0).then_some(Mark { line, ..placed.mark })
-        })
+        self.marks.iter(content)
     }
 }
 
@@ -107,7 +86,9 @@ impl View {
 
     /// Ends the search. The match stays selected.
     pub fn close_find(&mut self) {
+        self.finder.marks.follow(self.terminal.content());
         self.finder.drop_results();
+        self.finder.marks.settle();
         self.finder.term = None;
         self.finder.is_open = false;
         self.finder.lines.forget();
@@ -120,6 +101,7 @@ impl View {
         let content = self.terminal.content();
         self.finder.is_open = true;
         let had_marks = !self.finder.marks.is_empty();
+        self.finder.marks.follow(content);
         if term.is_empty() {
             self.finder.drop_results();
             self.clear_selection();
@@ -155,6 +137,7 @@ impl View {
             count: self.finder.results.len(),
         });
         self.finder.term = Some(term.to_owned());
+        self.finder.marks.settle();
         if had_marks || !self.finder.marks.is_empty() {
             self.refresh_all();
         }

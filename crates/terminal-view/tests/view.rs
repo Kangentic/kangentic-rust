@@ -412,6 +412,8 @@ impl Page {
         let bar = view.scrollbar();
         let mut marks: Vec<String> = view
             .marks()
+            // xterm lists what an earlier search left behind without a line.
+            .filter(|mark| !mark.is_stale)
             .map(|mark| {
                 let active = if mark.is_active { "*" } else { "" };
                 format!("{}:{}+{}{active}", mark.line, mark.column, mark.width)

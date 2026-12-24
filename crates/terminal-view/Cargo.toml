@@ -84,6 +84,7 @@ features = [
 ]
 
 [dev-dependencies]
+serde.workspace = true
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true
 

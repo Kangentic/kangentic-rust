@@ -11,6 +11,7 @@
 
 mod finder;
 mod hover;
+mod marks;
 mod pointer;
 mod typing;
 
@@ -162,6 +163,7 @@ pub struct View {
     is_scrolling: bool,
 
     selection: Selection,
+    shown_selection: Option<Range>,
     /// `Buffer::trimmed` when the selection was last moved up with its lines.
     trimmed: u64,
     can_select: bool,
@@ -218,6 +220,7 @@ impl View {
             is_syncing: false,
             is_scrolling: false,
             selection: Selection::default(),
+            shown_selection: None,
             trimmed: 0,
             can_select: true,
             is_selecting: false,
@@ -281,6 +284,13 @@ impl View {
     #[must_use]
     pub fn selection(&self) -> Option<Range> {
         self.selection.range(self.content())
+    }
+
+    /// The selection to draw, with its rows counted from the top of the view. As in xterm it stays as it
+    /// was when the selection last changed or moved, so a resize can leave it on other cells for a while.
+    #[must_use]
+    pub const fn shown_selection(&self) -> Option<&Range> {
+        self.shown_selection.as_ref()
     }
 
     #[must_use]
@@ -433,7 +443,7 @@ impl View {
                     self.latest = None;
                     self.queue_sync();
                     if !self.content().is_alternate() {
-                        self.finder.drop_alternate_marks();
+                        self.finder.drop_alternate_marks(self.terminal.content());
                     }
                     self.refresh_all();
                     self.effects.push(Effect::ScreenChanged);
@@ -569,6 +579,12 @@ impl View {
         }
         if self.redraw.is_marked && !self.redraw.is_hidden && !self.is_held_back() {
             self.redraw.is_marked = false;
+            let top = self.content().buffer().display_top;
+            self.shown_selection = self.selection().map(|mut range| {
+                range.start.y -= top;
+                range.end.y -= top;
+                range
+            });
             drawn = Some(Dirty {
                 first: 0,
                 last: self.last_row(),

@@ -170,6 +170,8 @@ impl View {
                 self.report_focus();
             }
         }
+        // The selection has another color without the keyboard.
+        self.refresh_all();
     }
 
     pub(super) fn report_focus(&mut self) {

@@ -2602,6 +2602,7 @@ dependencies = [
  "js-sys",
  "kangentic-port-fixtures",
  "memchr",
+ "serde",
  "serde_json",
  "thiserror 2.0.24",
  "vte",

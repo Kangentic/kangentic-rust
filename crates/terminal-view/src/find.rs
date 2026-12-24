@@ -25,6 +25,8 @@ pub struct Mark {
     pub width: i32,
     /// The match the search is on now.
     pub is_active: bool,
+    /// Left behind by an earlier search, as in xterm. It has no edge.
+    pub is_stale: bool,
 }
 
 impl Match {
@@ -41,6 +43,7 @@ impl Match {
                 column,
                 width,
                 is_active,
+                is_stale: false,
             };
             (line, column, rest) = (line + 1, 0, rest - width);
             Some(mark)

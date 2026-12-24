@@ -118,7 +118,7 @@ pub fn read_quad(bytes: &Quad) -> (Glyph, i16, i16) {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Shown {
-    /// The character, or 0. None for several joined ones, which are looked up again every time.
+    /// The character, or 0. None for what JavaScript counts as several, which is placed again every time.
     code: Option<u32>,
     paint: Paint,
 }
@@ -144,16 +144,23 @@ pub struct Scene {
     quads: Vec<Quad>,
     /// The backgrounds of each row.
     behind: Vec<Vec<Rect>>,
+    /// Backgrounds from before a resize that left no cell to draw. As in xterm they stay, stretched to
+    /// the new size, until a cell changes.
+    stretched: Vec<Rect>,
+    /// The canvas in screen pixels.
+    canvas: (f64, f64),
     /// The cursor, the line under a link and the edge of a match.
     above: Vec<Rect>,
     cursor: Option<Cursor>,
+    /// As the last update had it.
+    selection: Option<Range>,
     /// The background of the cell before, across rows and frames.
     last_bg: u32,
     layout: u64,
     text: String,
 }
 
-/// The columns of a line that are selected, first and one past the last.
+/// The columns of a row that are selected, first and one past the last.
 fn selected(range: Option<&Range>, line: i32, columns: i32) -> (i32, i32) {
     let Some(range) = range else { return (0, 0) };
     let (start, end) = (range.start, range.end);
@@ -200,13 +207,23 @@ impl Scene {
         self.shown.is_empty()
     }
 
-    fn resize(&mut self, columns: usize, rows: usize) {
+    fn resize(&mut self, columns: usize, rows: usize, size: &CellSize) {
         (self.columns, self.rows) = (columns, rows);
+        let canvas = (
+            columns as f64 * f64::from(size.cell_width),
+            rows as f64 * f64::from(size.cell_height),
+        );
+        let (wider, higher) = (canvas.0 / self.canvas.0, canvas.1 / self.canvas.1);
+        self.canvas = canvas;
+        self.stretched.extend(self.behind.drain(..).flatten());
+        for old in &mut self.stretched {
+            let ([x, y, width, height], color) = read_rect(old);
+            *old = rect(x * wider, y * higher, width * wider, height * higher, color);
+        }
         self.shown.clear();
         self.shown.resize(columns * rows, EMPTY);
         self.quads.clear();
         self.quads.resize(columns * rows, NOTHING);
-        self.behind.clear();
         self.behind.resize(rows, Vec::new());
     }
 
@@ -224,15 +241,23 @@ impl Scene {
             last: height as i32 - 1,
         };
         let mut rows = rows;
+        let mut is_resized = false;
         if self.shown.len() != columns * height || (self.columns, self.rows) != (columns, height) {
-            self.resize(columns, height);
+            self.resize(columns, height, setting.size);
             rows = all;
+            is_resized = true;
         }
         if self.layout != glyphs.layout() {
             self.layout = glyphs.layout();
-            self.resize(columns, height);
+            self.resize(columns, height, setting.size);
             rows = all;
         }
+        // After a resize xterm draws with the old selection first. That shows in the backgrounds it leaves,
+        // and in what is cut off a glyph in the first column.
+        if is_resized {
+            self.take(view, rows, setting, glyphs);
+        }
+        self.selection = view.shown_selection().copied();
         self.take(view, rows, setting, glyphs);
         // A full atlas is emptied on the way, and what was placed before that is gone. It is larger each
         // time, so this ends.
@@ -241,7 +266,7 @@ impl Scene {
                 break;
             }
             self.layout = glyphs.layout();
-            self.resize(columns, height);
+            self.resize(columns, height, setting.size);
             rows = all;
             self.take(view, rows, setting, glyphs);
         }
@@ -260,7 +285,7 @@ impl Scene {
             cell_height: size.cell_height,
             line_width: setting.line_width,
         };
-        let range = view.selection();
+        let range = self.selection;
         let columns = self.columns;
         let found = Found {
             marks: setting.find.map_or_else(Vec::new, |_| {
@@ -288,9 +313,10 @@ impl Scene {
                 self.shown[start..start + columns].fill(EMPTY);
                 self.quads[start..start + columns].fill(NOTHING);
                 self.behind[row as usize].clear();
+                self.stretched.clear();
                 continue;
             };
-            let picked = selected(range.as_ref(), line_number, columns as i32);
+            let picked = selected(range.as_ref(), row, columns as i32);
             let is_cursor_row = is_cursor_there && line_number == cursor_line;
             let mut cursor_end = 0;
             let mut is_changed = false;
@@ -330,14 +356,15 @@ impl Scene {
                 }
                 let last_bg = std::mem::replace(&mut self.last_bg, paint.bg);
                 let is_joined = cell.content & content::IS_COMBINED != 0;
+                let is_several = is_joined || code > 0xFFFF;
                 let shown = Shown {
-                    code: (!is_joined).then_some(code),
+                    code: (!is_several).then_some(code),
                     paint,
                 };
                 let index = start + column;
                 // As in xterm a cell that stays the same is left alone, also when the one before it has
                 // another background now.
-                if self.shown[index] == shown && !is_joined {
+                if self.shown[index] == shown && !is_several {
                     continue;
                 }
                 is_changed = true;
@@ -355,6 +382,7 @@ impl Scene {
                 };
             }
             if is_changed {
+                self.stretched.clear();
                 self.draw_behind(row as usize, setting);
             }
         }
@@ -440,7 +468,7 @@ impl Scene {
         let top = view.content().buffer().display_top;
         let last = self.rows as i32;
         if let Some(find) = &setting.find {
-            for mark in view.marks().filter(|mark| mark.is_active) {
+            for mark in view.marks().filter(|mark| mark.is_active && !mark.is_stale) {
                 let row = mark.line - top;
                 if !(0..last).contains(&row) {
                     continue;
@@ -492,6 +520,7 @@ impl Scene {
             height as f64,
             setting.colors.background,
         ));
+        bytes.extend_from_slice(self.stretched.as_flattened());
         for row in &self.behind {
             bytes.extend_from_slice(row.as_flattened());
         }

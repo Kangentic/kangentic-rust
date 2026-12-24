@@ -1,4 +1,5 @@
 import './page';
+import { customGlyphDefinitions } from '../../../node_modules/@xterm/addon-webgl/src/customGlyphs/CustomGlyphDefinitions';
 import { evaluateKeyboardEvent } from '../../../node_modules/@xterm/xterm/src/common/input/Keyboard';
 import { parseColor, toRgbString } from '../../../node_modules/@xterm/xterm/src/common/input/XParseColor';
 import { wcwidthV11 } from '../../../src/shared/terminal/xterm-unicode11';
@@ -9,6 +10,7 @@ import shell from '../../../tests/captures/fixtures/demo/terminal-proj-contoso-w
 import { KEYS, VIEW_HABITS, randomView } from './acts';
 import { HABITS, randomCase } from './cases';
 import { drive, type Step } from './drive';
+import { type Look, LOOKS, type Packed, blinking, glyphs, randomGlyphs, randomScreen, screens, sizes } from './draw';
 import { interact } from './interact';
 
 const SESSIONS: Record<string, { cols: number; rows: number; stream: { data: string }[] }> = {
@@ -62,9 +64,30 @@ function views(platform: 'win32' | 'darwin' | 'linux', names: string[], firstSee
 
 const COLORS = ['rgb:ff/80/00', 'rgb:f/8/0', 'rgb:fff/801/000', 'rgb:ffff/8001/0000', 'RGB:FF/80/00', 'rgb:ff/8/00', 'rgb:ff/80', 'rgb:ff/80/00/11', 'rgb:gg/80/00', '#f80', '#ff8000', '#fff800000', '#ffff80000000', '#FF8000', '#ff80', '#', '', 'red', 'rgba:ff/80/00/ff', ' #ff8000', '#7f7f7f', 'rgb:7/7/7', 'rgb:7ff/7ff/7ff'];
 
+/** Every character the original draws itself, in groups. A screen of another kind gets only the hashes. */
+function ownGlyphs(look: Look, longest: number, variant: number): Parameters<typeof glyphs>[] {
+  const all = Object.keys(customGlyphDefinitions).sort().map((text): Packed => [text, 0, 0, variant * 0x20000000]);
+  return Array.from({ length: Math.ceil(all.length / 64) }, (_, group) => [look, [6, 5, 5, 9, 120], all.slice(group * 64, group * 64 + 64), longest]);
+}
+const ODD: Look = { letter: [7.2, 15.6], size: 12, ratio: 1.5, lineHeight: 1.1, spacing: 1 };
+
 export default {
   'parse-color': { call: (text: string) => parseColor(text) ?? null, inputs: COLORS.map((text) => [text]) },
   'report-color': { call: (color: [number, number, number]) => toRgbString(color, 16), inputs: [[[255, 128, 0]], [[0, 7, 16]]] },
+  'cell-sizes': { call: sizes, inputs: [...LOOKS, ODD].flatMap((look) => [[look, [80, 24]], [look, [33, 7]]]) },
+  'own-glyphs': { call: glyphs, inputs: [...ownGlyphs(LOOKS[0], 300, 0), ...LOOKS.slice(1).flatMap((look, index) => ownGlyphs(look, 0, index + 1)), ...ownGlyphs(ODD, 0, 3)] },
+  'styled-glyphs': { call: glyphs, inputs: Array.from({ length: 48 }, (_, seed) => randomGlyphs(seed + 1, 12)) },
+  'screens': { call: screens, inputs: Array.from({ length: 60 }, (_, seed) => randomScreen(seed + 1, 14)) },
+  'cursor-blink': {
+    call: blinking,
+    inputs: [
+      [[[0, 'focus']], 3000],
+      [[[0, 'focus'], [700, 'move'], [900, 'move'], [1700, 'click']], 5000],
+      [[[0, 'focus'], [100, 'move'], [1250, 'blur'], [1500, 'move'], [2000, 'focus']], 4000],
+      [[[0, 'focus'], [250_000, 'move'], [301_000, 'move'], [302_000, 'click'], [305_000, 'blur'], [305_500, 'focus']], 310_000],
+      [[[500, 'move'], [1000, 'focus'], [1590, 'move'], [2200, 'move'], [2800, 'move']], 5000],
+    ],
+  },
   'widths': { call: widthChanges, inputs: [[]] },
   'keys': { call: keyTable, inputs: KEYS.flatMap(([plain, shifted, code, number]) => [...new Set([plain, shifted])].map((key) => [key, code, number])) },
   ...views('win32', Object.keys(VIEW_HABITS), 1, 80),

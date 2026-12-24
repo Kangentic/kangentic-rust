@@ -125,8 +125,10 @@ pub(super) fn draw<P: Pen>(
     let units = text.encode_utf16().count();
     let allowed_width = (cell.cell_width * (units as u32).max(2) + PADDING).min(largest);
     let allowed_height = (cell.cell_height + PADDING * 2).min(largest);
-    if pen.width() < allowed_width || pen.height() < allowed_height {
-        pen.grow(pen.width().max(allowed_width), pen.height().max(allowed_height));
+    // As in xterm there is room for four cells, and what a glyph draws past its own width still counts.
+    let width = allowed_width.max(cell.cell_width * 4 + PADDING);
+    if pen.width() < width || pen.height() < allowed_height {
+        pen.grow(pen.width().max(width), pen.height().max(allowed_height));
     }
 
     let is_bold = paint.fg & fg_flag::BOLD != 0;
