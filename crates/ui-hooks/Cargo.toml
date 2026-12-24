@@ -9,10 +9,21 @@ publish.workspace = true
 [package.metadata.port]
 open = [
     { name = "TooltipRow", from = "src/renderer/components/Tooltip.tsx" },
+    { name = "reconcileCommandTerminalWindows", from = "src/renderer/components/command-bar/CommandTerminalLayer.tsx" },
+    { name = "clearPanelEnterSkip", from = "src/renderer/components/command-bar/reopen-panel.ts" },
+    { name = "groupSidebarProjects", from = "src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts" },
+    { name = "sidebarVisualOrder", from = "src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts" },
+    { name = "onWorkspaceRestored", from = "src/renderer/window-manager/persistence/restore-workspace.ts" },
+    { name = "isLayerMounted", from = "src/renderer/window-manager/store/layer-mount-registry.ts" },
+    { name = "isWindowDormant", from = "src/renderer/window-manager/store/types.ts" },
+    { name = "boardWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
+    { name = "commandWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
 ]
 sources = [
     "src/renderer/hooks/useBrowserMouseNavigation.ts",
+    "src/renderer/hooks/useCommandBar.ts",
     "src/renderer/hooks/useCrossProjectPage.ts",
+    "src/renderer/hooks/useCycleShortcuts.ts",
     "src/renderer/hooks/useDescriptionMentions.ts",
     "src/renderer/hooks/useKeybinding.ts",
     "src/renderer/hooks/useLinkOpener.ts",
@@ -54,6 +65,7 @@ kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -65,8 +77,10 @@ workspace = true
 features = [
     "AddEventListenerOptions",
     "Document",
+    "Element",
     "Event",
     "EventTarget",
+    "HtmlElement",
     "KeyboardEvent",
     "PointerEvent",
     "Window",

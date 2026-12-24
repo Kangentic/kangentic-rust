@@ -46,7 +46,7 @@ pub fn set_global_config(config: &Store<ConfigState>, own: &Value) {
     });
 }
 
-fn shortcuts(window: &Rc<FakeWindow>) -> Shortcuts {
+pub fn shortcuts(window: &Rc<FakeWindow>) -> Shortcuts {
     Shortcuts {
         config: Store::default(),
         rebind: Rc::default(),

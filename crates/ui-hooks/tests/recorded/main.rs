@@ -7,6 +7,7 @@
 
 mod keys;
 mod leftovers;
+mod panels;
 mod play;
 mod reactive;
 mod sessions;

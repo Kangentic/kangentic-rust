@@ -75,7 +75,7 @@ const task = (change: Partial<Task> = {}): Task => ({
   attachment_count: 0, auto_command_state: null, auto_command_text: null, auto_command_error: null, auto_command_at: null, detail_view_state: null, archived_at: null, created_at: '2026-04-30T00:00:00Z',
   updated_at: '2026-04-30T00:00:00Z', ...change,
 } as Task);
-const session = (change: Partial<Session> = {}): Session => ({
+export const session = (change: Partial<Session> = {}): Session => ({
   id: 'session-1', taskId: 'task-1', projectId: 'project-1', pid: 100, status: 'running', shell: 'bash', cwd: '/repo', startedAt: '2026-04-30T00:00:00Z', exitCode: null, resuming: false, agentSessionId: null, ...change,
 });
 const detail = (found: Task) => ({ task: found, projectId: 'project-1', projectName: 'One', projectPath: '/repo', defaultAgent: null, swimlanes: [], shortcuts: [], config: { labelColors: {}, defaultBaseBranch: 'main', worktreesEnabled: true, agentExecution: {}, browserEnabled: true } });

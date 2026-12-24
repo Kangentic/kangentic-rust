@@ -4318,6 +4318,7 @@ dependencies = [
  "kangentic-ui-helpers-text",
  "kangentic-ui-kit",
  "kangentic-ui-stores",
+ "kangentic-ui-stores-board",
  "regex",
  "serde",
  "serde_json",
