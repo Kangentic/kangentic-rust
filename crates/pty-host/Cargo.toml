@@ -22,6 +22,7 @@ sources = [
   "src/main/pty/host/host-spawn-service.ts",
   "src/main/pty/host/host-transcript-sink.ts",
   "src/main/pty/host/protocol.ts",
+  "src/main/pty/host/pty-host-client.ts",
   "src/main/pty/host/pty-host-core.ts",
   "src/main/pty/host/pty-host-report.ts",
   "src/main/pty/host/pty-host-request-errors.ts",
@@ -33,11 +34,18 @@ sources = [
   "src/main/pty/host/transcript-worker/protocol.ts",
   "src/main/pty/host/transcript-worker/transcript-store.ts",
   "src/main/pty/host/transcript-worker/transcript-worker-entry.ts",
+  "src/main/pty/host/utility-pty-host-transport.ts",
   "src/main/pty/host/worker-spawn-service.ts",
 ]
 open = [
   # Defined here, because the messages name it. `pty-sessions` uses this one.
   { name = "WriteOrigin", from = "src/main/pty/prompt-draft-ledger.ts" },
+  { name = "PromptDraftLedger", from = "src/main/pty/prompt-draft-ledger.ts" },
+  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "ptyHostRequestTags", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "sessionManagerReporter", from = "src/main/pty/session-manager-report.ts" },
+  { name = "settledPtyHostTimeoutTags", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "traceTerminal", from = "src/main/pty/terminal-trace.ts" },
 ]
 
 [lints]

@@ -1,6 +1,7 @@
 //! The process that owns every terminal, and the ports terminals talk through.
 //!
 //! - [`protocol`] is what the app and the terminal host say to each other.
+//! - [`client`] is what the app starts and drives terminals with, and [`host_transport`] keeps the host running for it.
 //! - [`request_errors`], [`scheduling_gap`] and [`report`] are what the app makes of a host that does not answer.
 //! - [`handled_errors`], [`processes`] and [`shutdown_wait`] run in the host.
 //! - [`core`](mod@core) has the terminals of every session, and reads what they print.
@@ -12,9 +13,11 @@
 //! The host is a process of its own, so a busy app never holds up a terminal, and a terminal that prints a lot
 //! never holds up the app.
 
+pub mod client;
 pub mod core;
 pub mod dev_ports;
 pub mod handled_errors;
+pub mod host_transport;
 pub mod processes;
 pub mod protocol;
 pub mod report;

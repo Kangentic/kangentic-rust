@@ -259,7 +259,7 @@ fn tag<'tags>(tags: &'tags Tags, key: &str) -> &'tags str {
 }
 
 /// `isHeldOrNone(state)`
-fn is_held_or_none(state: &str) -> bool {
+pub(crate) fn is_held_or_none(state: &str) -> bool {
     matches!(state, "held" | "none")
 }
 

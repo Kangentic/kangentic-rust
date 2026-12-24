@@ -442,6 +442,11 @@ impl<G: Grid + 'static> Core<G> {
         }
     }
 
+    /// `finalizeTranscripts()`
+    pub(crate) fn finalize_transcripts(&self) {
+        self.transcripts.borrow_mut().flush_all();
+    }
+
     /// The app quits. It has already sent each session its kill, or its exit keys.
     fn shut_down(&self) {
         self.is_shutting_down.set(true);
@@ -449,7 +454,7 @@ impl<G: Grid + 'static> Core<G> {
             app_nap.holder.dispose();
         }
         self.stale_check_at.set(None);
-        self.transcripts.borrow_mut().flush_all();
+        self.finalize_transcripts();
         let raw: Vec<u64> = self.raw_ptys.borrow().keys().copied().collect();
         for pty_id in raw {
             self.kill_raw(pty_id);

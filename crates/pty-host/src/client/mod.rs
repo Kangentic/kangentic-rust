@@ -1,0 +1,773 @@
+//! `pty-host-client.ts`: the terminals of the host, as the app uses them.
+//!
+//! [`PtyHostClient`] has the sessions and stays on one thread. [`HostPrograms`](programs::HostPrograms) has what
+//! runs beside them, for any thread. Both reach the host through one [`HostTransport`](transport::HostTransport).
+
+pub mod in_process;
+pub mod programs;
+pub mod remote_pty;
+pub mod transport;
+
+#[cfg(test)]
+mod tests;
+
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
+use std::rc::{Rc, Weak};
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::FutureExt;
+use futures_util::future::{BoxFuture, LocalBoxFuture, Shared};
+use indexmap::IndexMap;
+use kangentic_agent_common::clock::Clock;
+use kangentic_pty_lifecycle::pty_handle::{PtyDisposable, PtyHandle, PtyId};
+use kangentic_pty_lifecycle::session_host::{PtyExit, SessionHost, SpawnParams};
+use kangentic_pty_lifecycle::spawn::start_error::{self, HostRequestCause, SpawnFailure, StartError};
+use kangentic_remote_link::Later;
+use kangentic_remote_link::error::RemoteError;
+use kangentic_remote_link::link::LINK_REQUEST_TIMEOUT;
+use kangentic_remote_link::link::host_request_unanswered::{HostRequestWait, note_host_request_wait};
+use kangentic_remote_link::protocol::messages::{RemoteHostRequest, RemoteSessionRoute};
+use kangentic_shared_domain::pty::{PTY_HOST_LOST_EXIT_CODE, ScrollbackInvokeResult};
+use kangentic_shared_types::{HistoryViewOpenResult, Number};
+use serde::Deserialize;
+use tokio::sync::{mpsc, oneshot};
+
+use self::programs::{HostPrograms, stop_lost_tree};
+use self::remote_pty::{NewPty, RemotePty};
+use self::transport::{
+    HostAnswer, HostLifecycle, HostTransport, LateEnd, REMOTE_ANSWER_GRACE, RequestOptions, read_answer,
+};
+use crate::protocol::{self, HostCommand, HostEvent, HostRequest, SeedFrame, SpawnAnswer};
+use crate::request_errors::{HostRequestError, LateAnswer, LateOutcome, TimeoutFacts};
+
+/// `SPAWN_REQUEST_TIMEOUT_MS`: how long a terminal on this computer may take to start.
+pub const SPAWN_REQUEST_TIMEOUT: Duration = Duration::from_millis(15_000);
+/// How long the app waits for a session on an SSH host.
+const REMOTE_REQUEST_TIMEOUT: Duration = LINK_REQUEST_TIMEOUT.saturating_add(REMOTE_ANSWER_GRACE);
+/// `LATE_SPAWN_ANSWER_BOUND_MS`: how long an answer that comes too late is still waited for, for the report.
+pub const LATE_SPAWN_ANSWER_BOUND: Duration = Duration::from_millis(60_000);
+
+/// What the reports say of a timeout. `ptyHostRequestTags` and `settledPtyHostTimeoutTags` of
+/// `src/main/pty/agent-launch-report.ts` do it, which this crate does not have.
+pub type DescribeTimeout = Rc<dyn Fn(Arc<TimeoutFacts>) -> Rc<dyn start_error::TimeoutFacts>>;
+
+/// `PtyHostLifecycleHandler`
+pub trait SessionsLifecycle {
+    /// These sessions ended because their host did.
+    fn host_lost(&self, session_ids: Vec<String>);
+    fn host_restarted(&self);
+}
+
+/// What came from the transport, in the order it came.
+enum News {
+    Event(HostEvent),
+    Spawned { pty_id: u64, answer: HostAnswer },
+    HostDown,
+    HostRestarted,
+}
+
+/// A terminal the host was asked for.
+struct Starting {
+    new: NewPty,
+    sent_at_ms: i64,
+    late_answer: Shared<BoxFuture<'static, LateAnswer>>,
+    done: oneshot::Sender<Result<Rc<RemotePty>, SpawnFailure>>,
+}
+
+type EventHandler = Rc<dyn Fn(HostEvent)>;
+type ExitListener = Box<dyn FnOnce(PtyExit)>;
+/// Each with the number it was set under.
+type ExitListeners = Rc<RefCell<HashMap<u64, (u64, ExitListener)>>>;
+
+/// How much of a session's output is asked for, and how long it may take.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct RawScrollbackOptions {
+    pub timeout: Option<Duration>,
+    pub tail_chars: Option<Number>,
+}
+
+/// The size of a session an SSH host kept running.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdoptedSession {
+    pub session_id: String,
+    pub columns: u32,
+    pub rows: u32,
+}
+
+/// `PtyHostClient`
+pub struct PtyHostClient {
+    transport: Arc<dyn HostTransport>,
+    programs: Arc<HostPrograms>,
+    clock: Arc<dyn Clock>,
+    describe_timeout: DescribeTimeout,
+    news: mpsc::UnboundedSender<News>,
+    starting: RefCell<HashMap<u64, Starting>>,
+    /// The terminals that run, in the order they started.
+    ptys: RefCell<IndexMap<u64, Rc<RemotePty>>>,
+    exit_listeners: ExitListeners,
+    exit_listeners_set: Cell<u64>,
+    /// Terminals that ended before anybody could wait for it. A program can end before the code that started it
+    /// goes on, which the original's event loop does not let happen.
+    unheard_exits: RefCell<HashMap<u64, (Weak<RemotePty>, PtyExit)>>,
+    event_handler: RefCell<Option<EventHandler>>,
+    lifecycle_handler: RefCell<Option<Rc<dyn SessionsLifecycle>>>,
+}
+
+/// Hears the transport, on whatever thread it speaks.
+struct Ears {
+    programs: Arc<HostPrograms>,
+    news: mpsc::UnboundedSender<News>,
+}
+
+impl Ears {
+    fn pass_on(&self, news: News) {
+        // It cannot be sent once the client is gone.
+        let _ = self.news.send(news);
+    }
+}
+
+impl HostLifecycle for Ears {
+    fn host_down(&self) {
+        self.programs.host_lost();
+        self.pass_on(News::HostDown);
+    }
+
+    fn host_up(&self, is_restart: bool) {
+        if is_restart {
+            self.pass_on(News::HostRestarted);
+        }
+    }
+}
+
+impl PtyHostClient {
+    /// Call it on a tokio `LocalSet`, where everything the client tells is told.
+    #[must_use]
+    pub fn new(
+        transport: Arc<dyn HostTransport>,
+        clock: Arc<dyn Clock>,
+        describe_timeout: DescribeTimeout,
+    ) -> Rc<Self> {
+        let programs = Arc::new(HostPrograms::new(Arc::clone(&transport)));
+        let (news, mut heard) = mpsc::unbounded_channel();
+        let client = Rc::new(Self {
+            transport: Arc::clone(&transport),
+            programs: Arc::clone(&programs),
+            clock,
+            describe_timeout,
+            news: news.clone(),
+            starting: RefCell::default(),
+            ptys: RefCell::default(),
+            exit_listeners: Rc::default(),
+            exit_listeners_set: Cell::new(0),
+            unheard_exits: RefCell::default(),
+            event_handler: RefCell::default(),
+            lifecycle_handler: RefCell::default(),
+        });
+        let weak = Rc::downgrade(&client);
+        tokio::task::spawn_local(async move {
+            while let Some(news) = heard.recv().await {
+                let Some(client) = weak.upgrade() else { break };
+                client.hear(news);
+            }
+        });
+
+        let ears = Arc::new(Ears { programs, news });
+        let listener = Arc::clone(&ears);
+        transport.set_event_listener(Arc::new(move |event| {
+            if let Some(event) = listener.programs.hear(event) {
+                listener.pass_on(News::Event(event));
+            }
+        }));
+        transport.set_lifecycle_listener(ears);
+        client
+    }
+
+    /// For the questions that are about no session.
+    #[must_use]
+    pub const fn transport(&self) -> &Arc<dyn HostTransport> {
+        &self.transport
+    }
+
+    #[must_use]
+    pub const fn programs(&self) -> &Arc<HostPrograms> {
+        &self.programs
+    }
+
+    /// Hears every event but the ends of terminals and what is about programs. The last one set is the only one.
+    pub fn set_event_handler(&self, handler: impl Fn(HostEvent) + 'static) {
+        *self.event_handler.borrow_mut() = Some(Rc::new(handler));
+    }
+
+    pub fn set_lifecycle_handler(&self, handler: Rc<dyn SessionsLifecycle>) {
+        *self.lifecycle_handler.borrow_mut() = Some(handler);
+    }
+
+    pub fn post(&self, command: HostCommand) {
+        self.transport.post(command);
+    }
+
+    /// `liveRemotePtys(hostId)`
+    #[must_use]
+    pub fn live_remote_ptys(&self, host_id: &str) -> Vec<RemoteSessionRoute> {
+        let ptys = self.ptys.borrow();
+        let live = ptys
+            .iter()
+            .filter(|(_, pty)| pty.host_id() == Some(host_id) && !pty.has_exited());
+        live.map(|(pty_id, pty)| RemoteSessionRoute {
+            session_id: pty.session_id().to_owned(),
+            pty_id: *pty_id,
+        })
+        .collect()
+    }
+
+    /// `adoptRemoteSessions(hostId, sessions)`: takes back sessions the host kept running. A session it did not
+    /// give back is there with `None`.
+    ///
+    /// # Errors
+    /// When the host did not answer, or refused.
+    pub async fn adopt_remote_sessions(
+        &self,
+        host_id: &str,
+        sessions: &[AdoptedSession],
+    ) -> Result<IndexMap<String, Option<Rc<RemotePty>>>, HostRequestError> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Adopted {
+            session_id: String,
+            rejoined: bool,
+        }
+
+        // They have to be known before the first of their events comes.
+        let made: Vec<_> = sessions
+            .iter()
+            .map(|session| self.adopted(host_id, session))
+            .collect();
+        let routes = made.iter().map(|pty| RemoteSessionRoute {
+            session_id: pty.session_id().to_owned(),
+            pty_id: pty.pty_id().0,
+        });
+        let request = HostRequest::Remote(Box::new(RemoteHostRequest::Adopt {
+            host_id: host_id.to_owned(),
+            sessions: routes.collect(),
+        }));
+        let options = RequestOptions::within(2 * LINK_REQUEST_TIMEOUT + REMOTE_ANSWER_GRACE);
+        let answer = self.transport.ask::<Vec<Adopted>>(request, options).await;
+
+        let adopted = answer.as_deref().unwrap_or_default();
+        let mut result = IndexMap::new();
+        for pty in made {
+            let session_id = pty.session_id().to_owned();
+            let is_back = adopted
+                .iter()
+                .find(|outcome| outcome.session_id == session_id)
+                .is_some_and(|outcome| outcome.rejoined);
+            if !is_back {
+                self.ptys.borrow_mut().shift_remove(&pty.pty_id().0);
+            }
+            result.insert(session_id, is_back.then_some(pty));
+        }
+        answer.map(|_| result)
+    }
+
+    fn adopted(&self, host_id: &str, session: &AdoptedSession) -> Rc<RemotePty> {
+        let new = NewPty {
+            pty_id: self.programs.new_pty_id(),
+            session_id: session.session_id.clone(),
+            host_id: Some(host_id.to_owned()),
+            columns: session.columns,
+            rows: session.rows,
+        };
+        self.add(new, None)
+    }
+
+    fn add(&self, new: NewPty, pid: Option<u32>) -> Rc<RemotePty> {
+        let pty_id = new.pty_id;
+        let pty = Rc::new(RemotePty::new(new, pid, Arc::clone(&self.transport)));
+        self.ptys.borrow_mut().insert(pty_id, Rc::clone(&pty));
+        pty
+    }
+
+    /// `forgetRemoteHandle(handle)`
+    pub fn forget_remote_pty(&self, pty_id: PtyId) {
+        self.ptys.borrow_mut().shift_remove(&pty_id.0);
+        self.exit_listeners.borrow_mut().remove(&pty_id.0);
+        self.unheard_exits.borrow_mut().remove(&pty_id.0);
+    }
+
+    /// `spawn(params)`. The host is asked at once.
+    #[must_use]
+    pub fn start(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<RemotePty>, SpawnFailure>> {
+        let pty_id = self.programs.new_pty_id();
+        let sent_at_ms = self.clock.now_ms();
+        let timeout = if params.host_id.is_none() {
+            SPAWN_REQUEST_TIMEOUT
+        } else {
+            REMOTE_REQUEST_TIMEOUT
+        };
+        let (late, late_answer) = oneshot::channel();
+        let clock = Arc::clone(&self.clock);
+        let options = RequestOptions {
+            on_late: Some(Box::new(move |end| {
+                let after_ms = clock.now_ms() - sent_at_ms;
+                let (outcome, answered_after_ms) = match end {
+                    LateEnd::Answered(_) => (LateOutcome::Late, Some(after_ms)),
+                    LateEnd::Failed => (LateOutcome::LateError, Some(after_ms)),
+                    LateEnd::Lost => (LateOutcome::HostExited, None),
+                };
+                // Nobody waits for it any more once its bound has passed.
+                let _ = late.send(LateAnswer {
+                    outcome,
+                    answered_after_ms,
+                });
+            })),
+            ..RequestOptions::within(timeout)
+        };
+        let (done, started) = oneshot::channel();
+        let starting = Starting {
+            new: NewPty {
+                pty_id,
+                session_id: params.session_id.clone(),
+                host_id: params.host_id.clone(),
+                columns: params.grid.cols,
+                rows: params.grid.rows,
+            },
+            sent_at_ms,
+            late_answer: late_spawn_answer(late_answer).boxed().shared(),
+            done,
+        };
+        self.starting.borrow_mut().insert(pty_id, starting);
+
+        let request = HostRequest::Spawn(Box::new(host_params(pty_id, sent_at_ms, params)));
+        let news = self.news.clone();
+        let take = move |answer| {
+            // It cannot be sent once the client is gone.
+            let _ = news.send(News::Spawned { pty_id, answer });
+        };
+        self.transport.request(request, options, Box::new(take));
+        Box::pin(async move { started.await.unwrap_or_else(|_| Err(client_gone())) })
+    }
+
+    fn on_spawned(&self, pty_id: u64, answer: HostAnswer) {
+        let Some(starting) = self.starting.borrow_mut().remove(&pty_id) else {
+            return;
+        };
+        let Starting {
+            new,
+            sent_at_ms,
+            late_answer,
+            done,
+        } = starting;
+        let started = match answer.and_then(read_answer::<SpawnAnswer>) {
+            Ok(answer) => answer
+                .0
+                .map(|started| self.add(new, Some(started.pid)))
+                .map_err(|refusal| SpawnFailure {
+                    error: refusal.error.0.into(),
+                    previous_scrollback: refusal.previous_scrollback,
+                }),
+            Err(error) => {
+                let failure = self.unanswered_spawn(&error, sent_at_ms, late_answer);
+                // The host may still start it.
+                self.post(HostCommand::Kill { pty_id });
+                Err(failure)
+            }
+        };
+        // It cannot be sent once nobody waits any more.
+        let _ = done.send(started);
+    }
+
+    fn unanswered_spawn(
+        &self,
+        error: &HostRequestError,
+        sent_at_ms: i64,
+        late_answer: Shared<BoxFuture<'static, LateAnswer>>,
+    ) -> SpawnFailure {
+        let mut remote_error = RemoteError::from(error);
+        let wait = HostRequestWait {
+            method: "spawn".to_owned(),
+            waited_ms: (self.clock.now_ms() - sent_at_ms) as f64,
+            link_state: None,
+            host_gap: None,
+            host_took_request: None,
+        };
+        note_host_request_wait(&mut remote_error, wait);
+        let host_request = match error {
+            HostRequestError::Timeout { facts, .. } => {
+                let described = facts.as_ref().map(|facts| {
+                    // The time of a late answer counts whether or not a report asks for it.
+                    tokio::task::spawn_local(late_answer.clone());
+                    (self.describe_timeout)(Arc::new(TimeoutFacts {
+                        late_answer: Some(late_answer),
+                        ..TimeoutFacts::clone(facts)
+                    }))
+                });
+                Some(HostRequestCause::Timeout(described))
+            }
+            HostRequestError::Exited(_) => Some(HostRequestCause::Exited),
+            HostRequestError::Refused(_) => None,
+        };
+        SpawnFailure {
+            error: StartError {
+                host_request,
+                ..remote_error.into()
+            },
+            previous_scrollback: String::new(),
+        }
+    }
+
+    /// How long a question about a terminal may take. `None` for the transport's own time.
+    fn wait_for(&self, is_asked_about: impl Fn(&RemotePty) -> bool) -> RequestOptions {
+        let ptys = self.ptys.borrow();
+        let is_remote = ptys
+            .values()
+            .any(|pty| pty.host_id().is_some() && is_asked_about(pty));
+        RequestOptions {
+            timeout: is_remote.then_some(REMOTE_REQUEST_TIMEOUT),
+            ..RequestOptions::default()
+        }
+    }
+
+    fn session_wait(&self, session_id: &str) -> RequestOptions {
+        self.wait_for(|pty| pty.session_id() == session_id)
+    }
+
+    /// `getScrollback(sessionId, settle)`
+    #[must_use]
+    pub fn scrollback(&self, session_id: &str, settle: bool) -> Later<Result<String, HostRequestError>> {
+        let request = HostRequest::GetScrollback {
+            session_id: session_id.to_owned(),
+            settle,
+        };
+        self.transport.ask(request, self.session_wait(session_id))
+    }
+
+    /// `getScrollbackForRenderer(sessionId, settle, rendererId, requestId)`
+    #[must_use]
+    pub fn scrollback_for_renderer(
+        &self,
+        session_id: &str,
+        settle: bool,
+        renderer_id: u64,
+        request_id: u64,
+    ) -> Later<Result<ScrollbackInvokeResult, HostRequestError>> {
+        let request = HostRequest::GetScrollbackForRenderer {
+            session_id: session_id.to_owned(),
+            settle,
+            renderer_id,
+            request_id,
+        };
+        self.transport.ask(request, self.session_wait(session_id))
+    }
+
+    /// `drainWrites(ptyId)`: done once all that waited is written.
+    #[must_use]
+    pub fn drain_writes(&self, pty_id: PtyId) -> Later<Result<bool, HostRequestError>> {
+        let options = self.wait_for(|pty| pty.pty_id() == pty_id);
+        self.transport
+            .ask(HostRequest::DrainWrites { pty_id: pty_id.0 }, options)
+    }
+
+    /// `getPromptDraft(sessionId)`
+    #[must_use]
+    pub fn prompt_draft(&self, session_id: &str) -> Later<Result<Option<String>, HostRequestError>> {
+        let request = HostRequest::GetPromptDraft {
+            session_id: session_id.to_owned(),
+        };
+        self.transport.ask(request, self.session_wait(session_id))
+    }
+
+    /// `getSerializedFrame(sessionId, settle)`
+    #[must_use]
+    pub fn serialized_frame(
+        &self,
+        session_id: &str,
+        settle: bool,
+    ) -> Later<Result<String, HostRequestError>> {
+        let request = HostRequest::GetSerializedFrame {
+            session_id: session_id.to_owned(),
+            settle,
+        };
+        self.transport.ask(request, self.session_wait(session_id))
+    }
+
+    /// `getSeedFrame(sessionId, settle, scrollbackLines)`. The host has a depth of its own for `None`.
+    #[must_use]
+    pub fn seed_frame(
+        &self,
+        session_id: &str,
+        settle: bool,
+        scrollback_lines: Option<u32>,
+    ) -> Later<Result<SeedFrame, HostRequestError>> {
+        let request = HostRequest::GetSeedFrame {
+            session_id: session_id.to_owned(),
+            settle,
+            scrollback_lines,
+        };
+        self.transport.ask(request, self.session_wait(session_id))
+    }
+
+    /// `getRawScrollback(sessionId, options)`
+    #[must_use]
+    pub fn raw_output(
+        &self,
+        session_id: &str,
+        options: RawScrollbackOptions,
+    ) -> Later<Result<String, HostRequestError>> {
+        let request = HostRequest::GetRawScrollback {
+            session_id: session_id.to_owned(),
+            own_output_only: None,
+            tail_chars: options.tail_chars,
+        };
+        let wait = match options.timeout {
+            Some(timeout) => RequestOptions::within(timeout),
+            None => self.session_wait(session_id),
+        };
+        self.transport.ask(request, wait)
+    }
+
+    /// `getOwnRawOutput(sessionId)`: without what the session before it had printed.
+    #[must_use]
+    pub fn own_raw_output(&self, session_id: &str) -> Later<Result<String, HostRequestError>> {
+        let request = HostRequest::GetRawScrollback {
+            session_id: session_id.to_owned(),
+            own_output_only: Some(true),
+            tail_chars: None,
+        };
+        self.transport.ask(request, self.session_wait(session_id))
+    }
+
+    /// `getOutputPeek(sessionId)`
+    #[must_use]
+    pub fn output_peek(&self, session_id: &str) -> Later<Result<Vec<String>, HostRequestError>> {
+        let request = HostRequest::GetOutputPeek {
+            session_id: session_id.to_owned(),
+        };
+        self.transport.ask(request, self.session_wait(session_id))
+    }
+
+    /// `openHistoryView(sessionId)`
+    #[must_use]
+    pub fn open_history_view(
+        &self,
+        session_id: &str,
+    ) -> Later<Result<HistoryViewOpenResult, HostRequestError>> {
+        let request = HostRequest::OpenHistoryView {
+            session_id: session_id.to_owned(),
+        };
+        self.transport.ask(request, self.session_wait(session_id))
+    }
+
+    fn hear(&self, news: News) {
+        match news {
+            News::Spawned { pty_id, answer } => self.on_spawned(pty_id, answer),
+            News::HostDown => self.on_host_lost(),
+            News::HostRestarted => {
+                if let Some(handler) = self.lifecycle() {
+                    handler.host_restarted();
+                }
+            }
+            News::Event(HostEvent::Exit {
+                pty_id,
+                exit_code,
+                signal,
+                ..
+            }) => {
+                let pty = self.ptys.borrow_mut().shift_remove(&pty_id);
+                let listener = self.take_listener(pty_id);
+                if let Some(pty) = &pty {
+                    pty.mark_exited();
+                }
+                self.tell_exit(pty.as_ref(), listener, PtyExit { exit_code, signal });
+            }
+            News::Event(event) => {
+                if let HostEvent::RemoteSessions { lost, .. } = &event {
+                    self.end_lost_remote_sessions(lost);
+                }
+                let handler = self.event_handler.borrow().clone();
+                if let Some(handler) = handler {
+                    handler(event);
+                }
+            }
+        }
+    }
+
+    fn lifecycle(&self) -> Option<Rc<dyn SessionsLifecycle>> {
+        self.lifecycle_handler.borrow().clone()
+    }
+
+    fn take_listener(&self, pty_id: u64) -> Option<ExitListener> {
+        let set = self.exit_listeners.borrow_mut().remove(&pty_id);
+        set.map(|(_, listener)| listener)
+    }
+
+    fn tell_exit(&self, pty: Option<&Rc<RemotePty>>, listener: Option<ExitListener>, exit: PtyExit) {
+        if let Some(listener) = listener {
+            listener(exit);
+        } else if let Some(pty) = pty.filter(|pty| !pty.was_awaited.get()) {
+            let mut unheard = self.unheard_exits.borrow_mut();
+            unheard.retain(|_, (pty, _)| pty.strong_count() > 0);
+            unheard.insert(pty.pty_id().0, (Rc::downgrade(pty), exit));
+        }
+    }
+
+    /// Takes out the terminals that end with something else than an exit of their own, with who waits for each.
+    fn take_ptys(
+        &self,
+        is_ending: impl Fn(&RemotePty) -> bool,
+    ) -> Vec<(Rc<RemotePty>, Option<ExitListener>)> {
+        let ending: Vec<_> = {
+            let ptys = self.ptys.borrow();
+            ptys.values().filter(|pty| is_ending(pty)).cloned().collect()
+        };
+        let mut taken = Vec::new();
+        for pty in ending {
+            let pty_id = pty.pty_id().0;
+            self.ptys.borrow_mut().shift_remove(&pty_id);
+            taken.push((pty, self.take_listener(pty_id)));
+        }
+        taken
+    }
+
+    /// Ends each of them as lost, and gives their sessions.
+    fn end_lost(&self, ptys: Vec<(Rc<RemotePty>, Option<ExitListener>)>) -> Vec<String> {
+        let mut session_ids = Vec::new();
+        for (pty, listener) in ptys {
+            if let Some(pid) = pty.pid() {
+                stop_lost_tree(&*self.transport, pid);
+            }
+            pty.mark_exited();
+            if !pty.session_id().is_empty() {
+                session_ids.push(pty.session_id().to_owned());
+            }
+            let exit = PtyExit {
+                exit_code: PTY_HOST_LOST_EXIT_CODE.into(),
+                signal: None,
+            };
+            self.tell_exit(Some(&pty), listener, exit);
+        }
+        session_ids
+    }
+
+    /// `reportHostLost()`, for the sessions. A terminal on an SSH host goes on without the local host.
+    fn on_host_lost(&self) {
+        let session_ids = self.end_lost(self.take_ptys(|pty| pty.pid().is_some()));
+        if let Some(handler) = self.lifecycle() {
+            handler.host_lost(session_ids);
+        }
+    }
+
+    /// `endLostRemoteSessions(lostSessionIds)`
+    fn end_lost_remote_sessions(&self, lost: &[String]) {
+        let lost: HashSet<&str> = lost.iter().map(String::as_str).collect();
+        let is_lost = |pty: &RemotePty| pty.pid().is_none() && lost.contains(pty.session_id());
+        let session_ids = self.end_lost(self.take_ptys(is_lost));
+        if !session_ids.is_empty()
+            && let Some(handler) = self.lifecycle()
+        {
+            handler.host_lost(session_ids);
+        }
+    }
+}
+
+impl SessionHost for PtyHostClient {
+    fn spawn(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
+        let started = self.start(params);
+        Box::pin(async move { started.await.map(|pty| pty as Rc<dyn PtyHandle>) })
+    }
+
+    fn on_pty_exit(&self, pty_id: PtyId, listener: ExitListener) -> PtyDisposable {
+        let pty_id = pty_id.0;
+        let number = self.exit_listeners_set.get();
+        self.exit_listeners_set.set(number + 1);
+        self.exit_listeners
+            .borrow_mut()
+            .insert(pty_id, (number, listener));
+        if let Some(pty) = self.ptys.borrow().get(&pty_id) {
+            pty.was_awaited.set(true);
+        }
+        let take_own = move |listeners: &ExitListeners| {
+            let mut listeners = listeners.borrow_mut();
+            let is_own = listeners.get(&pty_id).is_some_and(|(set, _)| *set == number);
+            if is_own { listeners.remove(&pty_id) } else { None }
+        };
+        if let Some((_, exit)) = self.unheard_exits.borrow_mut().remove(&pty_id) {
+            let listeners = Rc::clone(&self.exit_listeners);
+            // Never while the caller still sets it.
+            tokio::task::spawn_local(async move {
+                let own = take_own(&listeners);
+                if let Some((_, listener)) = own {
+                    listener(exit);
+                }
+            });
+        }
+        let listeners = Rc::clone(&self.exit_listeners);
+        Box::new(move || drop(take_own(&listeners)))
+    }
+
+    fn init_session(&self, session_id: &str, scrollback: String, cols: u32) {
+        self.post(HostCommand::InitSession {
+            session_id: session_id.to_owned(),
+            scrollback,
+            cols,
+        });
+    }
+
+    fn remove_session(&self, session_id: &str) {
+        self.post(HostCommand::RemoveSession {
+            session_id: session_id.to_owned(),
+        });
+    }
+
+    fn raw_scrollback(&self, session_id: &str) -> LocalBoxFuture<'static, Option<String>> {
+        let output = self.raw_output(session_id, RawScrollbackOptions::default());
+        Box::pin(async move { output.await.ok() })
+    }
+
+    fn live_remote_sessions(&self, host_id: &str) -> Vec<String> {
+        let live = self.live_remote_ptys(host_id).into_iter();
+        live.map(|route| route.session_id).collect()
+    }
+}
+
+/// What came of a start after its time had run out.
+async fn late_spawn_answer(answered: oneshot::Receiver<LateAnswer>) -> LateAnswer {
+    let none = LateAnswer {
+        outcome: LateOutcome::None,
+        answered_after_ms: None,
+    };
+    tokio::time::timeout(LATE_SPAWN_ANSWER_BOUND, answered)
+        .await
+        .map_or(none, |answer| answer.unwrap_or(none))
+}
+
+/// For a start whose client is gone.
+fn client_gone() -> SpawnFailure {
+    SpawnFailure {
+        error: RemoteError::from(&HostRequestError::exited()).into(),
+        previous_scrollback: String::new(),
+    }
+}
+
+fn host_params(pty_id: u64, sent_at_ms: i64, params: SpawnParams) -> protocol::SpawnParams {
+    protocol::SpawnParams {
+        pty_id,
+        session_id: params.session_id,
+        project_id: params.project_id,
+        agent_name: params.agent_name,
+        transient: params.transient,
+        file: params.file,
+        args: params.args,
+        cwd: params.cwd,
+        env: params.env,
+        cols: params.grid.cols,
+        rows: params.grid.rows,
+        carryover_from_session_id: params.carryover_from_session_id,
+        agent_session_id_known: params.agent_session_id_known,
+        exit_sequence: Some(params.exit_sequence),
+        task_id: Some(params.task_id),
+        sent_at_ms: Some(sent_at_ms),
+        host_id: params.host_id,
+    }
+}

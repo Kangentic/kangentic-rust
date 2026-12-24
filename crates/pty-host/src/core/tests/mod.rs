@@ -7,6 +7,7 @@
 mod app_nap;
 mod backpressure;
 mod history_view;
+mod in_process;
 mod output;
 mod ports;
 mod reaps;
@@ -24,6 +25,7 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
@@ -368,6 +370,8 @@ struct Setup {
     create_reaper: Option<CreateReaper>,
     create_app_nap: Option<CreateAppNap>,
     is_alive: Rc<dyn Fn(u32) -> bool>,
+    /// Hears the events too.
+    also_emit: Option<EmitEvent>,
 }
 
 fn no_processes() -> LocalBoxFuture<'static, Vec<ProcessInfo>> {
@@ -387,6 +391,7 @@ impl Default for Setup {
             create_reaper: None,
             create_app_nap: None,
             is_alive: Rc::new(|_| false),
+            also_emit: None,
         }
     }
 }
@@ -409,7 +414,13 @@ fn rig() -> Rig {
 fn rig_with(setup: Setup) -> Rig {
     let events = Events::default();
     let all = Arc::clone(&events);
-    let emit: EmitEvent = Arc::new(move |event| lock(&all).push(serde_json::to_value(event).unwrap()));
+    let also_emit = setup.also_emit;
+    let emit: EmitEvent = Arc::new(move |event| {
+        lock(&all).push(serde_json::to_value(&event).unwrap());
+        if let Some(emit) = &also_emit {
+            emit(event);
+        }
+    });
     let clock = Arc::new(SetClock {
         started: Instant::now(),
         start_ms: AtomicI64::new(setup.start_ms),

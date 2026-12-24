@@ -40,6 +40,7 @@ enum Call {
     },
     RemoteActivity(String, ActivityState),
     RemoteSessionEnded(String),
+    FinalizeTranscripts,
     WaitToExit(Duration, oneshot::Sender<()>),
 }
 
@@ -83,6 +84,7 @@ async fn answer_calls<G: Grid + 'static>(
             } => core.on_port_input(renderer_id, number, input),
             Call::RemoteActivity(session_id, activity) => core.note_remote_activity(&session_id, activity),
             Call::RemoteSessionEnded(session_id) => core.note_session_gone(&session_id),
+            Call::FinalizeTranscripts => core.finalize_transcripts(),
             Call::WaitToExit(wait, done) => {
                 let core = Rc::clone(&core);
                 tokio::task::spawn_local(async move {
@@ -160,6 +162,11 @@ impl PtyHostCore {
     /// `noteRemoteSessionEnded(sessionId)`
     pub fn note_remote_session_ended(&self, session_id: &str) {
         self.call(Call::RemoteSessionEnded(session_id.to_owned()));
+    }
+
+    /// `finalizeTranscripts()`: writes what every session has printed and is not yet written.
+    pub fn finalize_transcripts(&self) {
+        self.call(Call::FinalizeTranscripts);
     }
 
     /// After a [`HostCommand::Shutdown`]: done once every terminal and program has ended and the transcripts are
