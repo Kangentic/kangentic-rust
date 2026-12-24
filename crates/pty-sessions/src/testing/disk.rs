@@ -14,7 +14,7 @@ use kangentic_pty_lifecycle::main_thread::SessionFiles;
 const MODIFIED_NS: i128 = 1_767_225_600_000_000_000;
 
 #[derive(Default)]
-pub struct MemoryDisk(Mutex<BTreeMap<String, Vec<u8>>>);
+pub struct MemoryDisk(Mutex<BTreeMap<String, Vec<u8>>>, Mutex<BTreeSet<String>>);
 
 fn key(path: &str) -> String {
     path.replace('\\', "/")
@@ -29,14 +29,30 @@ impl MemoryDisk {
         let files = files
             .into_iter()
             .map(|(path, text)| (key(&path), text.into_bytes()));
-        Self(Mutex::new(files.collect()))
+        Self(Mutex::new(files.collect()), Mutex::default())
+    }
+
+    /// A file is not written into a folder that is not there.
+    fn check_parent(&self, path: &str) -> io::Result<()> {
+        match key(path).rsplit_once('/') {
+            None | Some(("", _)) => Ok(()),
+            Some((parent, _)) if self.kind(parent)? == EntryKind::Directory => Ok(()),
+            Some(_) => Err(io::ErrorKind::NotFound.into()),
+        }
     }
 
     fn kind(&self, path: &str) -> io::Result<EntryKind> {
         let (files, below) = (self.0.lock().unwrap(), format!("{path}/"));
         if files.contains_key(path) {
             Ok(EntryKind::File)
-        } else if files.keys().any(|file| file.starts_with(&below)) {
+        } else if self
+            .1
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|made| made == path || made.starts_with(&below))
+            || files.keys().any(|file| file.starts_with(&below))
+        {
             Ok(EntryKind::Directory)
         } else {
             Err(io::ErrorKind::NotFound.into())
@@ -114,6 +130,7 @@ impl Files for MemoryDisk {
     }
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        self.check_parent(path)?;
         self.0.lock().unwrap().insert(key(path), contents.to_vec());
         Ok(())
     }
@@ -136,11 +153,17 @@ impl Files for MemoryDisk {
         not_faked()
     }
 
-    fn remove_tree(&self, _path: &str) -> io::Result<()> {
-        not_faked()
+    fn remove_tree(&self, path: &str) -> io::Result<()> {
+        let path = key(path);
+        let below = format!("{path}/");
+        let stays = |entry: &String| *entry != path && !entry.starts_with(&below);
+        self.0.lock().unwrap().retain(|file, _| stays(file));
+        self.1.lock().unwrap().retain(stays);
+        Ok(())
     }
 
-    fn create_directories(&self, _path: &str) -> io::Result<()> {
+    fn create_directories(&self, path: &str) -> io::Result<()> {
+        self.1.lock().unwrap().insert(key(path));
         Ok(())
     }
 
@@ -167,6 +190,7 @@ impl SessionFiles for MemoryDisk {
     }
 
     fn append(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        self.check_parent(path)?;
         self.0
             .lock()
             .unwrap()

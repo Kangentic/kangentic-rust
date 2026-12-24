@@ -20,12 +20,13 @@ const seen = (sessionId: string) => ({ type: 'outputSeen', sessionId, chunks: 1 
 const line = (sessionId: string) => ({ type: 'agentOutput', sessionId });
 const alt = (sessionId: string, inAltScreen = true) => ({ type: 'altScreen', sessionId, inAltScreen });
 const drawn = (sessionId: string, inAltScreen = false) => ({ type: 'firstOutput', sessionId, inAltScreen });
-const stream = (sessionId: string, events: Fields[], usage?: Fields) => ({ type: 'streamTelemetry', sessionId, ...(usage ? { usage } : {}), events: events.map((event, index) => ({ ts: START + index, ...event })) });
+export const stream = (sessionId: string, events: Fields[], usage?: Fields) => ({ type: 'streamTelemetry', sessionId, ...(usage ? { usage } : {}), events: events.map((event, index) => ({ ts: START + index, ...event })) });
 const link = (hostId: string, state: string) => ({ type: 'remoteLink', hostId, state, detail: null });
 /** The agent is up: its line ran and its hooks spoke. */
 const upAndRunning = (sessionId: string): Step => host(seen(sessionId), line(sessionId), stream(sessionId, [{ type: 'session_start' }]));
 const terminal = { transient: true, commandTerminalSlot: 'slot-1', taskId: 'terminal-1' };
-const REMOTE = { hostId: 'host-0001', cwd: '/home/box/project', shellName: 'bash' };
+export const HOST = 'host-0001';
+const REMOTE = { hostId: HOST, cwd: '/home/box/project', shellName: 'bash' };
 
 const hooks = { activity: 'hooks', reportsStart: true } as const;
 
@@ -281,6 +282,7 @@ const there = {
   remote: REMOTE, cliTarget: { kind: 'ssh', hostId: 'host-0001', home: '/home/box', shellName: 'bash', localHome: '/mirror/home', roots: [{ local: '/project', host: '/home/box/project' }] },
   statusOutputPath: '/project/.kangentic/sessions/a/status.json', eventsOutputPath: '/project/.kangentic/sessions/a/events.jsonl', exitSequence: ['\x03', { delayMs: 50 }, '/exit\r'],
 };
+export const AT_HOST = there;
 const REFUSED = { value: { ok: false, error: { message: 'live', code: 'SPAWN_REFUSED_LIVE' }, previousScrollback: '' } };
 const STARTED = { value: { ok: true, pid: 5 } };
 const chunk = { type: 'fileChunk', sessionId: ONE, key: 'transcript', offset: 0, reset: true, size: 3, data: 'YWJj' };

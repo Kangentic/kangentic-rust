@@ -19,6 +19,7 @@ import { SessionManager } from '../../../../src/main/pty/session-manager';
 import { toSession } from '../../../../src/main/pty/session-registry';
 import { START, aroundSteps, rest, scene } from './app';
 import { Looks } from './looks';
+import { listOf } from './manager-lists';
 import { STORIES } from './manager-stories';
 import { agentOf as outputAgentOf, type Agent as OutputAgent } from './outputs';
 
@@ -113,6 +114,8 @@ class PlayedHost implements PtyHostTransport {
   hear: (event: PtyHostEvent) => void = () => undefined;
   lifecycle: PtyHostLifecycleListener | null = null;
   late: PtyHostRequestOptions<unknown> | undefined;
+  /** The terminal that each session had last. */
+  readonly terminals = new Map<string, number>();
 
   constructor(private readonly log: Log, readonly answers: Record<string, Answer[]>, readonly hostPid: number | null) {}
 
@@ -127,6 +130,7 @@ class PlayedHost implements PtyHostTransport {
     const { sentAtMs: _sentAtMs, ...asked } = params as Record<string, unknown>;
     this.log('ask', method, asked, options?.timeoutMs ?? null);
     if (options?.onLateResult) this.late = options;
+    if (method === 'spawn') this.terminals.set(asked.sessionId as string, asked.ptyId as number);
     const answers = this.answers[method];
     const answer: Answer = answers === undefined ? { value: method === 'spawn' ? { ok: true, pid: 4000 + (asked.ptyId as number) } : DEFAULTS[method] } : answers.length > 1 ? answers.shift()! : answers[0];
     if (answer.after) await new Promise<void>((resolve) => { setTimeout(resolve, answer.after); });
@@ -232,6 +236,11 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
         spawn: (input: Record<string, unknown>) => { answered('spawn', manager.spawn(inputOf(input))); },
         adopt: (input: Record<string, unknown>) => { answered('adopt', manager.adoptRemoteSession(inputOf(input) as never)); },
         host: (...events: PtyHostEvent[]) => { for (const event of events) host.hear(event); },
+        // The terminal that the session had last ends.
+        ends: (sessionId: string, exitCode: number, signal: number | null) => {
+          const ptyId = host.terminals.get(sessionId);
+          if (ptyId !== undefined) host.hear({ type: 'exit', sessionId, ptyId, exitCode, signal } as never);
+        },
         gone: (...pids: number[]) => { for (const pid of pids) ended.add(pid); },
         down: () => { host.lifecycle!.onHostDown(); },
         up: (restarted: boolean) => { host.lifecycle!.onHostUp(restarted); },
@@ -350,4 +359,5 @@ export const recordings = {
   'manager-programs': told(STORIES.programs),
   'manager-late': told(STORIES.late),
   'manager-remote': told(STORIES.remote),
+  'manager-lists': told(Array.from({ length: 40 }, (_, seed) => listOf(seed + 1, 60))),
 };

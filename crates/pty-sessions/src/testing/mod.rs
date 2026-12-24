@@ -10,7 +10,7 @@ pub mod shutdown;
 pub mod thrown;
 
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::io;
 use std::rc::Rc;
@@ -52,6 +52,34 @@ impl Clock for ManualClock {
 impl ManualClock {
     pub fn milliseconds(&self) -> u64 {
         self.0.load(Ordering::Relaxed)
+    }
+}
+
+/// Less than this much of a millisecond only says which timer was set first.
+const ORDER_NANOSECONDS: u64 = 100_000;
+
+/// The clock of the timers. In JavaScript the promises that one timer lets go on do so before the next timer runs,
+/// also when both are due at the same moment. So here no two timers are due at quite the same time.
+#[derive(Default)]
+struct TimerClock {
+    clock: ManualClock,
+    timers_set: Cell<u64>,
+    /// The timer to run now.
+    due: Cell<Option<Duration>>,
+}
+
+impl Clock for TimerClock {
+    fn now_ms(&self) -> f64 {
+        self.clock.now_ms()
+    }
+
+    fn elapsed(&self) -> Duration {
+        self.due.take().unwrap_or_else(|| {
+            let set_before = self.timers_set.get() + 1;
+            assert!(set_before < ORDER_NANOSECONDS, "a story sets fewer timers");
+            self.timers_set.set(set_before);
+            self.clock.elapsed() + Duration::from_nanos(set_before)
+        })
     }
 }
 
@@ -197,7 +225,12 @@ impl Tasks for FakeTasks {
         self.woken.0.store(true, Ordering::Relaxed);
     }
 
+    /// No file work answers within the call.
     fn off_main(&self, work: Box<dyn FnOnce() + Send>) {
+        if self.is_on_local_set {
+            tokio::task::spawn_local(async move { work() });
+            return;
+        }
         work();
     }
 }
@@ -233,7 +266,7 @@ pub async fn rest() {
 
 pub struct FakeMain {
     files: Arc<dyn SessionFiles>,
-    clock: ManualClock,
+    clock: Rc<TimerClock>,
     tasks: Rc<FakeTasks>,
     pub timers: Rc<Timers>,
     pub log: StoryLog,
@@ -245,13 +278,13 @@ impl FakeMain {
     }
 
     pub fn on(files: Arc<dyn SessionFiles>) -> Self {
-        let clock = ManualClock::default();
+        let clock = Rc::new(TimerClock::default());
         Self {
             files,
             tasks: Rc::default(),
-            timers: Rc::new(Timers::new(Rc::new(clock.clone()))),
+            timers: Rc::new(Timers::new(clock.clone())),
             log: StoryLog {
-                clock: clock.clone(),
+                clock: clock.clock.clone(),
                 entries: Arc::default(),
             },
             clock,
@@ -281,10 +314,8 @@ impl FakeMain {
     /// Lets the time pass from timer to timer, and every task go on as far as it can at each.
     pub fn advance(&self, milliseconds: u64) {
         self.tasks.settle();
-        let end = Duration::from_millis(self.clock.milliseconds() + milliseconds);
-        while let Some(deadline) = self.timers.next_deadline().filter(|deadline| *deadline <= end) {
-            self.move_to(deadline);
-            self.timers.run_due();
+        let end = self.clock.clock.milliseconds() + milliseconds;
+        while self.run_next(end) {
             self.tasks.settle();
         }
         self.move_to(end);
@@ -293,18 +324,32 @@ impl FakeMain {
     /// [`Self::advance`] on a `LocalSet`.
     pub async fn advance_on_local_set(&self, milliseconds: u64) {
         rest().await;
-        let end = Duration::from_millis(self.clock.milliseconds() + milliseconds);
-        while let Some(deadline) = self.timers.next_deadline().filter(|deadline| *deadline <= end) {
-            self.move_to(deadline);
-            self.timers.run_due();
+        let end = self.clock.clock.milliseconds() + milliseconds;
+        while self.run_next(end) {
             rest().await;
         }
         self.move_to(end);
     }
 
-    fn move_to(&self, moment: Duration) {
+    /// Runs the next timer that is due up to `end`, alone.
+    fn run_next(&self, end: u64) -> bool {
+        let Some(deadline) = self.timers.next_deadline() else {
+            return false;
+        };
         // A timer for a part of a millisecond runs at the next whole one.
-        let now = u64::try_from(moment.as_nanos().div_ceil(1_000_000)).unwrap();
-        self.clock.0.fetch_max(now, Ordering::Relaxed);
+        let order = Duration::from_nanos(ORDER_NANOSECONDS);
+        let moment = deadline.saturating_sub(order).as_nanos().div_ceil(1_000_000);
+        let moment = u64::try_from(moment).unwrap();
+        if moment > end {
+            return false;
+        }
+        self.move_to(moment);
+        self.clock.due.set(Some(deadline));
+        self.timers.run_due();
+        true
+    }
+
+    fn move_to(&self, milliseconds: u64) {
+        self.clock.clock.0.fetch_max(milliseconds, Ordering::Relaxed);
     }
 }

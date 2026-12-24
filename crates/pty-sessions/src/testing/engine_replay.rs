@@ -84,7 +84,7 @@ impl ReplayedEngine {
 
     /// Takes the next entry, which has to start like this.
     fn expect(&self, start: &[Value]) -> Vec<Value> {
-        let entry = self.next();
+        let entry = self.with_random_ids(self.next(), start);
         let same = entry.len() > start.len() && entry[..start.len()] == *start;
         assert!(
             same,
@@ -94,6 +94,24 @@ impl ReplayedEngine {
             Value::from(entry)
         );
         entry
+    }
+
+    /// The recording numbers the random ids, and the port has made one of its own now: from here on it takes that.
+    fn with_random_ids(&self, entry: Vec<Value>, start: &[Value]) -> Vec<Value> {
+        let id_in = |value: Option<&Value>| value.and_then(|value| value[0].as_str()).map(str::to_owned);
+        let (Some(numbered), Some(id)) = (id_in(entry.get(2)), id_in(start.get(2))) else {
+            return entry;
+        };
+        if !numbered.starts_with("random-") || id.starts_with("random-") {
+            return entry;
+        }
+        let with_id = |entry: &Vec<Value>| -> Vec<Value> {
+            let text = json!(entry).to_string();
+            serde_json::from_str(&text.replace(&numbered, &id)).unwrap()
+        };
+        let mut entries = self.entries.borrow_mut();
+        *entries = entries.iter().map(with_id).collect();
+        with_id(&entry)
     }
 
     /// What the engine itself changed, in both.

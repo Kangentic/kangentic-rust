@@ -170,15 +170,17 @@ fn as_recorded(value: Value) -> Value {
 
 /// What reads differently than the last time, by name and id.
 #[derive(Default)]
-pub struct Looks(RefCell<HashMap<String, Value>>);
+pub struct Looks(RefCell<HashMap<String, String>>);
 
 impl Looks {
     pub fn changes(&self, manager: &SessionManager, session_ids: &[String], task_ids: &[String]) -> Value {
         let mut changed = Map::new();
         let mut note = |key: String, value: Value| {
             let value = as_recorded(value);
-            if self.0.borrow().get(&key) != Some(&value) {
-                self.0.borrow_mut().insert(key.clone(), value.clone());
+            // By its text: the original's caches keep the order of their sessions.
+            let text = value.to_string();
+            if self.0.borrow().get(&key) != Some(&text) {
+                self.0.borrow_mut().insert(key.clone(), text);
                 changed.insert(key, value);
             }
         };

@@ -43,6 +43,8 @@ pub struct PlayedHost {
     lifecycle: Mutex<Option<Arc<dyn HostLifecycle>>>,
     on_late: Mutex<Option<OnLate>>,
     losses: AtomicU64,
+    /// The terminal that each session had last.
+    terminals: Mutex<HashMap<String, u64>>,
 }
 
 /// What a host answers when the story says nothing.
@@ -78,6 +80,7 @@ impl PlayedHost {
             lifecycle: Mutex::default(),
             on_late: Mutex::default(),
             losses: AtomicU64::default(),
+            terminals: Mutex::default(),
         })
     }
 
@@ -85,6 +88,16 @@ impl PlayedHost {
     pub fn tell(&self, event: Value) {
         let listener = self.listener.lock().unwrap().clone().unwrap();
         listener(serde_json::from_value(event.clone()).unwrap_or_else(|error| panic!("{error}: {event}")));
+    }
+
+    /// The terminal that the session had last ends.
+    pub fn end_terminal(&self, session_id: &str, exit_code: Value, signal: Value) {
+        let pty_id = self.terminals.lock().unwrap().get(session_id).copied();
+        if let Some(pty_id) = pty_id {
+            self.tell(json!({
+                "type": "exit", "sessionId": session_id, "ptyId": pty_id, "exitCode": exit_code, "signal": signal,
+            }));
+        }
     }
 
     pub fn go_down(&self) {
@@ -141,6 +154,11 @@ impl HostTransport for PlayedHost {
         self.log.note(json!(["ask", method, params, timeout]));
         if options.on_late.is_some() {
             *self.on_late.lock().unwrap() = options.on_late;
+        }
+        if method == "spawn" {
+            let session_id = params["sessionId"].as_str().unwrap().to_owned();
+            let pty_id = params["ptyId"].as_u64().unwrap();
+            self.terminals.lock().unwrap().insert(session_id, pty_id);
         }
         let played = self.next_answer(method, &params);
         let answer: HostAnswer = match played.fails.as_deref() {

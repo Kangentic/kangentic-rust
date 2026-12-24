@@ -226,6 +226,8 @@ impl Player {
         platform: Platform,
     ) -> Self {
         let disk = Arc::new(MemoryDisk::new(files));
+        // The recorder keeps a file in it.
+        disk.create_directories("/config").unwrap();
         let fake = FakeMain::on(disk.clone());
         let outside = FakeOutside::new(&fake);
         let identities = Arc::new(CliIdentities::new(disk.clone()));

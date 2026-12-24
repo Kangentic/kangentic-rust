@@ -7,6 +7,7 @@ mod looks;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -462,6 +463,7 @@ impl Player {
                     self.host.tell(event.clone());
                 }
             }
+            "ends" => self.host.end_terminal(step.text(1), step.get(2), step.get(3)),
             "gone" => {
                 let gone = step
                     .values()
@@ -587,23 +589,30 @@ fn with_every_value(mut calls: Vec<Value>) -> Vec<Value> {
 
 /// A report is sent and forgotten, by work that runs beside everything else. Nobody can tell what else happened
 /// in the same moment before it, so within a moment the reports come last, in their own order.
-fn with_reports_last(calls: Vec<Value>) -> Vec<Value> {
+///
+/// In the random lists the answers to callers come after them. The original gives its queue and its caller a turn
+/// after a start, and which of the two has fewer promises to go through says nothing about the app. The written
+/// stories compare that order too.
+fn with_reports_last(calls: Vec<Value>, are_lists: bool) -> Vec<Value> {
     let mut ordered = Vec::with_capacity(calls.len());
-    let mut reports: Vec<Value> = Vec::new();
+    let (mut reports, mut answers) = (Vec::new(), Vec::new());
+    let mut moment = Value::Null;
     for entry in calls {
+        if moment != entry[0] || entry[1] == json!("step") {
+            ordered.append(&mut reports);
+            ordered.append(&mut answers);
+            moment = entry[0].clone();
+        }
         if entry[1] == json!("report") {
             reports.push(entry);
-            continue;
+        } else if are_lists && entry[1] == json!("settled") {
+            answers.push(entry);
+        } else {
+            ordered.push(entry);
         }
-        let is_over = reports
-            .last()
-            .is_some_and(|report| report[0] != entry[0] || entry[1] == json!("step"));
-        if is_over {
-            ordered.append(&mut reports);
-        }
-        ordered.push(entry);
     }
     ordered.append(&mut reports);
+    ordered.append(&mut answers);
     ordered
 }
 
@@ -649,7 +658,8 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         .into_iter()
         .filter(|entry| !is_of_engine(entry))
         .collect();
-    let expected = with_reports_last(expected);
+    let are_lists = label.starts_with("manager-lists");
+    let expected = with_reports_last(expected, are_lists);
     let local = LocalSet::new();
     let played = local.block_on(&runtime, async {
         let player = Player::new(&story, case.argument(1), platform, trace).await;
@@ -664,7 +674,7 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         rest().await;
         player.engine.assert_all_played();
         std::mem::forget(shown);
-        with_reports_last(with_numbered_ids(player.fake.log.take()))
+        with_reports_last(with_numbered_ids(player.fake.log.take()), are_lists)
     });
     for (index, (played, expected)) in played.iter().zip(&expected).enumerate() {
         let difference = first_difference(played, expected, "");
@@ -709,9 +719,16 @@ impl Drop for ShownOnPanic {
 }
 
 fn assert_all_play(name: &str, platform: Platform) {
+    let mut failed = Vec::new();
     for (index, (case, recorded)) in super::load(name).iter().zip(outputs_of(name)).enumerate() {
-        assert_plays(&format!("{name} case {index}"), case, &recorded, platform);
+        let label = format!("{name} case {index}");
+        // Every case is played, so that a fault shows all it breaks.
+        let play = AssertUnwindSafe(|| assert_plays(&label, case, &recorded, platform));
+        if catch_unwind(play).is_err() {
+            failed.push(index);
+        }
     }
+    assert!(failed.is_empty(), "{name}: cases {failed:?} differ");
 }
 
 #[test]
@@ -767,6 +784,11 @@ fn the_programs_of_a_task_are_found_and_ended() {
 #[test]
 fn a_session_on_a_host_runs_there() {
     assert_all_play("manager-remote", Platform::Linux);
+}
+
+#[test]
+fn long_lists_of_random_steps_end_as_in_the_original() {
+    assert_all_play("manager-lists", Platform::Linux);
 }
 
 #[test]
