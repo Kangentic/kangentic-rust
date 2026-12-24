@@ -9,6 +9,7 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
   "src/main/pty/buffer/backpressure-controller.ts",
+  "src/main/pty/buffer/headless-frame.ts",
   "src/main/pty/buffer/output-peek.ts",
   "src/main/pty/buffer/spawn-handoff.ts",
   "src/main/pty/buffer/terminal-mode-reset.ts",
@@ -33,6 +34,8 @@ open = [
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "DeadRootOrphanApi", from = "src/main/pty/host/dead-root-orphans.ts" },
   { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
+  { name = "SERIALIZED_SCROLLBACK_LINES", from = "src/main/pty/host/protocol.ts" },
+  { name = "activateUnicode11", from = "src/shared/terminal/xterm-unicode11.ts" },
 ]
 
 [lints]

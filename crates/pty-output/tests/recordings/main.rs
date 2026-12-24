@@ -2,6 +2,7 @@
 
 mod buffer;
 mod darwin;
+mod frame;
 mod linux;
 mod process_tag;
 mod processes;
