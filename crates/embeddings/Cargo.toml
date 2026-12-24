@@ -1,0 +1,27 @@
+[package]
+name = "kangentic-embeddings"
+description = "Search by meaning: the local model and its worker, the records of tasks, changes, commits and code, and the task summaries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# No stable 2.0 exists yet, so exactly this one. `api-30` is the library the app ships, 1.30.0, which is
+# loaded by path at run time. The default features would download another one while building.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["api-30", "directml", "load-dynamic", "std", "webgpu"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Not 1.0: it needs ICU 2.3 and crates/i18n needs 2.4, which cargo cannot give both. No C library with these features.
+tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
+
+[dev-dependencies]
+base64.workspace = true
+sha2.workspace = true
