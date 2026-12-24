@@ -263,8 +263,8 @@ impl Launch<'_> {
     ///
     /// cmd and Git Bash both start a whole path of bare characters, so the app's own is the first choice. A copy
     /// in the folder is for a path that is not bare. When the folder's path is not bare either, the copy goes by
-    /// its relative path, which cmd starts and Git Bash does not. The original's `node <relative path>` starts in
-    /// both.
+    /// its relative path. cmd wants backslashes in that, and Git Bash reads one of two. Measured on Windows 11, both
+    /// start it with each backslash written twice.
     fn local_hook(&self) -> io::Result<AgentHook> {
         let (hook, platform, cwd) = (&self.services.hook, self.services.platform, self.options.cwd);
         let is_bare = |path: &str| hook.quote_path(&to_forward_slash(path), HOOK_SHELL).is_ok();
@@ -276,7 +276,7 @@ impl Launch<'_> {
         let path = if is_bare(&copy) {
             copy
         } else {
-            platform.relative(cwd, &copy)
+            platform.relative(cwd, &copy).replace('\\', r"\\")
         };
         Ok(AgentHook::new(&path, platform))
     }

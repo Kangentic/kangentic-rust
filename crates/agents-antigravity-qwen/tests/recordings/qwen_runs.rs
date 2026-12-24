@@ -187,6 +187,23 @@ async fn waits_for_the_file_of_a_conversation() {
     let elsewhere = adapter.locate_session_history_file(ID, r"C:\shop\app", host.as_ref());
     assert_eq!(elsewhere.await, None);
     assert_eq!(started_at.elapsed(), Duration::ZERO);
+
+    // While a session runs, not even the copy of a host's file is read.
+    let live = |target: Option<Value>| {
+        let (adapter, target) = (
+            Arc::clone(&adapter),
+            target.map(|target| serde_json::from_value(target).unwrap()),
+        );
+        async move {
+            adapter
+                .locate_live_session_history(ID, "/work", target.as_ref())
+                .await
+        }
+    };
+    assert_eq!(live(None).await, Some(format!("{CHATS}/{ID}.jsonl")));
+    let host = json!({ "kind": "ssh", "hostId": "h", "home": "/home/dev", "shellName": "bash", "localHome": "/home/dev", "roots": [], "linuxCliPath": "qwen" });
+    assert_eq!(live(Some(host)).await, None);
+    assert_eq!(started_at.elapsed(), Duration::ZERO);
 }
 
 fn answer(call: &str, second: u32, prompt: u32, written: u32) -> String {

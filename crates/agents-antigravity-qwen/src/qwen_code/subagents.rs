@@ -181,10 +181,8 @@ pub fn subagent_usage(disk: &dyn Disk, platform: Platform, directory: &str) -> P
             Some((named, SubagentMeta::read(disk, &meta)))
         })
         .collect();
-    let with_id = |(_, meta): &'_ (&str, SubagentMeta)| meta.agent_id.is_some();
     let by_id: HashMap<&str, &SubagentMeta> = subagents
         .iter()
-        .filter(|subagent| with_id(subagent))
         .filter_map(|(_, meta)| Some((meta.agent_id.as_deref()?, meta)))
         .collect();
     for (named, meta) in &subagents {

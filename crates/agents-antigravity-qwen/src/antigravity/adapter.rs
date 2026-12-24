@@ -118,6 +118,9 @@ pub struct AntigravityAdapter {
     trust: Arc<AntigravityTrust>,
     commands: CommandLines,
     hook_holds: SharedFolderHolds,
+    /// Held while a folder's shared files change. The original does each change in one go, and two sessions of a
+    /// folder can start and end at once.
+    folder_files: Mutex<()>,
     submitted: TranscriptTailCache,
 }
 
@@ -182,6 +185,7 @@ impl AntigravityAdapter {
             trust: Arc::new(trust),
             commands: CommandLines::new(),
             hook_holds: SharedFolderHolds::new(services.platform),
+            folder_files: Mutex::default(),
             submitted: TranscriptTailCache::default(),
             services,
         }
@@ -327,6 +331,7 @@ impl AntigravityAdapter {
     /// When the session's folder for an agy elsewhere cannot be made, or the user's own hooks file has an entry
     /// that is not in agy's shape. The original throws at both.
     pub fn build_command(&self, options: &SpawnOptions<'_>) -> Result<String, CommandError> {
+        let _folder_files = self.folder_files.lock().unwrap_or_else(PoisonError::into_inner);
         let launch = Launch {
             services: &self.services,
             capabilities: &self.capabilities,
@@ -348,7 +353,9 @@ impl AntigravityAdapter {
 
     /// `removeHooks(directory, sessionId)`: takes the hooks out once no session of the folder needs them.
     pub fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
-        if let Some(folder) = self.hook_holds.release(session_id, directory) {
+        let _folder_files = self.folder_files.lock().unwrap_or_else(PoisonError::into_inner);
+        let folder = self.hook_holds.release(session_id, directory);
+        if let Some(folder) = folder.filter(|folder| !folder.is_empty()) {
             let services = &self.services;
             remove_hooks(&*services.disk, services.platform, &services.hook, &folder);
         }

@@ -1,7 +1,8 @@
 //! What Qwen's adapter reads from the disk and leaves on it.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
@@ -9,7 +10,7 @@ use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::shared::child_env::Environment;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead};
 use kangentic_agents_antigravity_qwen::qwen_code::QwenAdapter;
 use kangentic_agents_antigravity_qwen::qwen_code::home::QwenHome;
 use kangentic_agents_antigravity_qwen::qwen_code::hooks::*;
@@ -20,14 +21,12 @@ use kangentic_agents_antigravity_qwen::qwen_code::transcript::*;
 use kangentic_agents_antigravity_qwen::qwen_code::trust::QwenTrust;
 use kangentic_agents_antigravity_qwen::spawn::SpawnOptions;
 use kangentic_port_fixtures::Case;
-use kangentic_shared_types::TranscriptPageDirection;
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::bench::{Bench, PROGRAM, printed, variables};
 use crate::fake_disk::FakeDisk;
 use crate::load;
-use crate::support::{Launch, place_of, target_of};
+use crate::support::{Launch, PageRequest, place_of, target_of};
 
 const LINUX: Platform = Platform::Linux;
 const WINDOWS: Platform = Platform::Windows;
@@ -113,7 +112,8 @@ fn as_the_original(
 /// This app's hook program where the original has node and a script.
 fn original_words(text: &str) -> String {
     let programs = [
-        r".kangentic\\qwen-agent-hook.exe",
+        // Two backslashes, as JSON writes them.
+        r".kangentic\\\\qwen-agent-hook.exe",
         "C:/work/app/.kangentic/qwen-agent-hook.exe",
         r#"\"/app/kangentic-hook\""#,
     ];
@@ -173,7 +173,8 @@ fn starts_on_windows() {
     starts_as_the_original_on(WINDOWS, "qwen-launch-win32");
 }
 
-/// Qwen gives a hook to cmd or to Git Bash, and only bare words go through both.
+/// Qwen gives a hook to cmd or to Git Bash, and only bare words go through both. Git Bash reads one of two
+/// backslashes, and cmd starts a program with two of them in its path.
 #[test]
 fn names_its_program_in_bare_words_on_windows() {
     let command_in = |program: &str, folder: &str| {
@@ -197,6 +198,14 @@ fn names_its_program_in_bare_words_on_windows() {
             .unwrap();
         let program = command.split(' ').next().unwrap().to_owned();
         let has_copy = files.contains_key(&format!("{folder}/.kangentic/qwen-agent-hook.exe"));
+        // However it is written, the app knows it for its own.
+        let hook = AgentHook::new("/app/kangentic-hook", WINDOWS);
+        remove_hooks(&*bench.disk, WINDOWS, &hook, &folder);
+        let left = bench
+            .disk
+            .files()
+            .remove(&format!("{folder}/.qwen/settings.json"));
+        assert!(!left.is_some_and(|settings| settings.contains("event-bridge")));
         (program, has_copy)
     };
     let (bare, spaced) = (r"C:\app\kangentic-hook.exe", WINDOWS_PROGRAM);
@@ -210,7 +219,7 @@ fn names_its_program_in_bare_words_on_windows() {
     );
     assert_eq!(
         command_in(spaced, r"C:\my work"),
-        (r".kangentic\qwen-agent-hook.exe".to_owned(), true)
+        (r".kangentic\\qwen-agent-hook.exe".to_owned(), true)
     );
 }
 
@@ -319,6 +328,29 @@ fn moves_the_folders_of_a_project() {
     assert_eq!(files(&disk), moved[..2]);
 }
 
+/// Qwen names a project's folder for its logs by the hash of the path, on Windows in small letters.
+#[test]
+fn moves_the_logs_of_a_project_on_windows() {
+    // The SHA-256 of `c:\shop\app` and of `c:\shop\new app`.
+    let [old, new] = [r"c:\shop\app", r"c:\shop\new app"].map(|path| {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(path);
+        digest
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    });
+    let bench = Bench::new(WINDOWS, Environment::new());
+    bench
+        .disk
+        .put(&format!("C:/Users/dev/.qwen/tmp/{old}/logs.json"), "log");
+    QwenAdapter::new(bench.services).on_project_relocated(r"C:\Shop\App", r"C:\Shop\New App");
+    assert_eq!(
+        bench.disk.files()[&format!("C:/Users/dev/.qwen/tmp/{new}/logs.json")],
+        "log"
+    );
+}
+
 fn hook() -> AgentHook {
     AgentHook::new("/app/kangentic-hook", LINUX)
 }
@@ -379,6 +411,50 @@ fn keeps_the_hooks_until_the_last_session_of_the_folder_ends() {
         adapter.remove_hooks(folder, Some("b"));
         assert_eq!(settings(), mine);
     }
+}
+
+/// The original starts a session in one go, so the end of another never falls between its read of the settings, its
+/// write and its hold on the folder.
+#[test]
+fn ends_no_session_while_another_starts() {
+    let ended = Arc::new(Mutex::new(None));
+    let adapter: Arc<OnceLock<Arc<QwenAdapter>>> = Arc::default();
+    let mut bench = Bench::new(LINUX, Environment::new());
+    // A start asks this on its way.
+    bench.services.names_task_session = Arc::new({
+        let (adapter, ended) = (Arc::clone(&adapter), Arc::clone(&ended));
+        move |url| {
+            if url.ends_with("/b") {
+                let adapter = Arc::clone(adapter.get().unwrap());
+                let (done, is_done) = std::sync::mpsc::channel();
+                let ending = std::thread::spawn(move || {
+                    adapter.remove_hooks("/work", Some("a"));
+                    done.send(()).ok();
+                });
+                let is_early = is_done.recv_timeout(Duration::from_millis(50)).is_ok();
+                *ended.lock().unwrap() = Some((is_early, ending));
+            }
+            false
+        }
+    });
+    let adapter = adapter.get_or_init(|| Arc::new(QwenAdapter::new(bench.services)));
+    let start = |id: &str| {
+        let url = format!("http://127.0.0.1:4100/mcp/project/{id}");
+        let options = SpawnOptions {
+            events_output_path: Some("/work/events.jsonl"),
+            pty_session_id: Some(id),
+            mcp_server_url: Some(&url),
+            mcp_server_token: Some("token"),
+            ..SpawnOptions::new("qwen", "/work")
+        };
+        adapter.build_command(&options).unwrap();
+    };
+    start("a");
+    start("b");
+    let (is_early, ending) = ended.lock().unwrap().take().unwrap();
+    ending.join().unwrap();
+    assert!(!is_early);
+    assert!(bench.disk.files()["/work/.qwen/settings.json"].contains("event-bridge"));
 }
 
 /// A session with its servers in a file of its own holds nothing of the folder.
@@ -478,29 +554,11 @@ fn reads_a_conversation() {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PageRequest {
-    direction: TranscriptPageDirection,
-    cursor: Option<String>,
-    position: Option<u64>,
-    max_bytes: u64,
-}
-
 #[test]
 fn reads_a_page_of_a_conversation() {
     for case in load("qwen-transcript-page") {
         let disk = FakeDisk::of(&case);
-        let asked: PageRequest = case.argument(1);
-        let request = TranscriptPageReadRequest {
-            direction: asked.direction,
-            cursor: asked.cursor,
-            position: asked.position,
-            until_position: None,
-            max_bytes: asked.max_bytes,
-            source_token: None,
-            probe: false,
-        };
+        let request = case.argument::<PageRequest>(1).into();
         let read = read_transcript_page(&disk, &|| NOW_MS, ID, CHAT, &request);
         let TranscriptPageRead::Page(page) = read else {
             panic!("no page: {read:?}")
@@ -550,6 +608,17 @@ fn adds_up_a_conversation() {
     let text = [first, telemetry.clone(), second.clone(), second].join("\n");
     assert_eq!(usage_of(&text), json!({ "inputTokens": 250, "outputTokens": 50 }));
     assert_eq!(usage_of(&telemetry), Value::Null);
+    // Of a record written twice the later line counts. One without a name is a record of its own.
+    let cost = |prompt: u32| json!({ "promptTokenCount": prompt, "candidatesTokenCount": 1 });
+    let nameless = json!({ "type": "assistant", "usageMetadata": cost(7) }).to_string();
+    let text = [
+        answer("a1", cost(100)),
+        answer("a1", cost(30)),
+        nameless.clone(),
+        nameless,
+    ]
+    .join("\n");
+    assert_eq!(usage_of(&text), json!({ "inputTokens": 44, "outputTokens": 3 }));
     assert!(transcript_usage(&FakeDisk::default(), CHAT).is_none());
     let real = include_str!("../../../../tests/fixtures/qwen-real-session.jsonl");
     assert_eq!(usage_of(real), json!({ "inputTokens": 10, "outputTokens": 43 }));
@@ -659,6 +728,16 @@ fn adds_up_the_subagents() {
     assert_eq!(depths(&lonely), [("sub:lonely:x1", 1)]);
     assert_eq!(lonely["turns"][0]["agentType"], Value::Null);
 
+    // A record's own model wins, and a time nobody can read is none.
+    let members = json!({ "model": "own", "timestamp": "soon", "usageMetadata": { "promptTokenCount": 1, "candidatesTokenCount": 1 } });
+    let named = usage_of_subagents(&[(
+        "named",
+        json!({ "agentId": "named", "model": "of the sidecar" }),
+        &[record(Some("m1"), members)],
+    )]);
+    let turn = &named["turns"][0];
+    assert_eq!([&turn["model"], &turn["ts"]], [&json!("own"), &Value::Null]);
+
     let cost = json!({ "usageMetadata": { "promptTokenCount": 10 } });
     let bare = usage_of_subagents(&[(
         "bare",
@@ -725,6 +804,22 @@ fn proves_a_conversation_gone() {
         let reported: Vec<&str> = reported.iter().map(String::as_str).collect();
         case.assert_returns(&is_conversation_gone(
             &*disk, LINUX, &home, ID, &reported, "/work", None,
+        ));
+    }
+    for case in load("qwen-gone-win32") {
+        let disk = Arc::new(FakeDisk::of(&case));
+        let home = home_of(&disk, WINDOWS, Environment::new());
+        let reported: Vec<String> = case.argument(0);
+        let reported: Vec<&str> = reported.iter().map(String::as_str).collect();
+        let distro = place_of("distro");
+        case.assert_returns(&is_conversation_gone(
+            &*disk,
+            WINDOWS,
+            &home,
+            ID,
+            &reported,
+            r"C:\work",
+            distro.as_ref(),
         ));
     }
     // A folder that cannot be read may hold it.

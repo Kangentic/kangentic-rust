@@ -103,6 +103,4 @@ tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-proptest.workspace = true
-tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -1,6 +1,7 @@
 //! What Antigravity's modules read out of a text.
 
 use kangentic_agent_common::agent::cli_target::place_from_stored;
+use kangentic_agent_launch::conversation::TranscriptPageRead;
 use kangentic_agents_antigravity_qwen::antigravity::AntigravityAdapter;
 use kangentic_agents_antigravity_qwen::antigravity::answer::*;
 use kangentic_agents_antigravity_qwen::antigravity::capabilities::*;
@@ -10,11 +11,31 @@ use kangentic_agents_antigravity_qwen::antigravity::session_text::*;
 use kangentic_agents_antigravity_qwen::antigravity::startup::*;
 use kangentic_agents_antigravity_qwen::antigravity::status::*;
 use kangentic_agents_antigravity_qwen::antigravity::transcript::*;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
 use crate::fake_disk::FakeDisk;
 use crate::load;
-use crate::support::Cleanup;
+use crate::support::{Cleanup, PageRequest};
+
+const ID: &str = "6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f";
+/// `now` of the recordings.
+const NOW_MS: i64 = 1_798_113_600_000;
+const FILE: &str = "/s/transcript.jsonl";
+
+/// The original writes the members of the entry for what was left out in another order than the app's type does.
+fn with_the_marker_in_order(mut entries: Value) -> Value {
+    let marker = entries.get_mut(0).and_then(Value::as_object_mut);
+    let is_step = |marker: &Map<String, Value>| marker["uuid"].as_str().unwrap().contains("step-");
+    if let Some(marker) = marker.filter(|marker| !is_step(marker)) {
+        for name in ["kind", "subtype", "uuid", "ts", "earlierHistory", "text"] {
+            let Some(member) = marker.shift_remove(name) else {
+                continue;
+            };
+            marker.insert(name.to_owned(), member);
+        }
+    }
+    entries
+}
 
 #[test]
 fn reads_the_status_line() {
@@ -48,6 +69,23 @@ fn reads_a_conversation() {
         let id: Option<String> = case.argument(1);
         let parsed = parse_transcript_file(&disk, "/transcript.jsonl", id.as_deref(), u64::MAX);
         case.assert_returns(&parsed.entries);
+    }
+    for case in load("agy-transcript-file") {
+        let (disk, id) = (FakeDisk::of(&case), case.argument::<Option<String>>(1));
+        let parsed = parse_transcript_file(&disk, FILE, id.as_deref(), case.argument(2));
+        let entries = with_the_marker_in_order(json!(parsed.entries));
+        case.assert_returns(&json!({ "entries": entries, "sourcePath": parsed.source_path }));
+    }
+    for case in load("agy-transcript-page") {
+        let request = case.argument::<PageRequest>(1).into();
+        let read = read_transcript_page(&FakeDisk::of(&case), &|| NOW_MS, ID, FILE, &request);
+        let TranscriptPageRead::Page(page) = read else {
+            panic!("no page: {read:?}")
+        };
+        let mut page: Value = serde_json::to_value(page.of_conversation(ID.to_owned())).unwrap();
+        page.as_object_mut().unwrap().shift_remove("conversationId");
+        page["entries"] = with_the_marker_in_order(page["entries"].take());
+        case.assert_returns(&json!({ "status": "ok", "page": page }));
     }
     for case in load("agy-user-turn") {
         let turn = extract_user_turn(&case.argument::<String>(0));

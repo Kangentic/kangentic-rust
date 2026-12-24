@@ -42,6 +42,8 @@ impl AntigravityTrust {
     /// `readSettings(settingsPath)`: nothing for a file that is not there or holds no object.
     #[must_use]
     pub fn settings(&self, place: Option<&CliPlace>) -> Map<String, Value> {
+        // Else it could read a file that is half written.
+        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         self.read_object(&self.data(place).settings()).unwrap_or_default()
     }
 
@@ -62,7 +64,7 @@ impl AntigravityTrust {
     pub fn ensure(&self, workspace: &str, place: Option<&CliPlace>) {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let path = self.data(place).settings();
-        let mut settings = self.settings(place);
+        let mut settings = self.read_object(&path).unwrap_or_default();
         let mut entries = trusted_workspaces(&settings);
         let platform = cli_platform_for_target(place, self.platform);
         let entry = self.entry_of(workspace, place);

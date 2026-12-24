@@ -167,12 +167,17 @@ fn strip_kangentic_handlers(hook: &AgentHook, entry: &Value) -> Result<Option<Va
     };
     let mut survivor = members.clone();
     let (mut had, mut keeps) = (0, 0);
+    // The original counts handlers by `length`, which `false` and `0` do not have. The sum is then no number, and
+    // so never the 0 that leaves an entry alone.
+    let mut is_countable = true;
     let mut keep = |event: &str, kept: Option<Vec<Value>>| match kept {
         Some(kept) => drop(survivor.insert(event.to_owned(), Value::Array(kept))),
         None => drop(survivor.shift_remove(event)),
     };
     for event in HANDLER_EVENTS {
-        let handlers = list(members.get(event))?;
+        let value = members.get(event);
+        is_countable &= !matches!(value, Some(Value::Bool(false) | Value::Number(_)));
+        let handlers = list(value.filter(|value| js::is_truthy(value)))?;
         let kept = handlers
             .map(|handlers| keep_handlers(hook, handlers))
             .transpose()?;
@@ -189,7 +194,7 @@ fn strip_kangentic_handlers(hook: &AgentHook, entry: &Value) -> Result<Option<Va
         }
         keep(event, kept.map(|(groups, ..)| groups));
     }
-    if had == 0 {
+    if is_countable && had == 0 {
         return Ok(Some(entry.clone()));
     }
     Ok((keeps > 0).then_some(Value::Object(survivor)))
@@ -210,7 +215,7 @@ pub fn filter_our_hooks(
         }
         let survivor =
             strip_kangentic_handlers(hook, entry).map_err(|()| HooksError::Malformed(name.clone()))?;
-        if let Some(survivor) = survivor {
+        if let Some(survivor) = survivor.filter(js::is_truthy) {
             kept.insert(name.clone(), survivor);
         }
     }
@@ -334,7 +339,7 @@ pub fn hook_load_evidence(
     let names_our_events =
         |word: &str| word == EVENTS_PATH_FROM_ENVIRONMENT || events_token.as_deref() == Some(word);
     let commands = handler_commands(entry);
-    let is_ours = |command: &&str| command.split(is_js_space).any(names_our_events);
+    let is_ours = |command: &&str| command.split(js::is_space).any(names_our_events);
     if commands.iter().any(is_ours) {
         Setup
     } else {
@@ -342,14 +347,15 @@ pub fn hook_load_evidence(
     }
 }
 
-fn is_js_space(character: char) -> bool {
-    js::trim(character.encode_utf8(&mut [0; 4])).is_empty()
-}
-
 /// `kangenticHandlerCommands(entry)`
 fn handler_commands(entry: &Value) -> Vec<&str> {
-    fn members<'a>(value: &'a Value, name: &str) -> impl Iterator<Item = &'a Value> {
-        value.get(name).and_then(Value::as_array).into_iter().flatten()
+    // `flatMap` takes a value that is no list for its one member.
+    fn members<'a>(value: &'a Value, name: &str) -> &'a [Value] {
+        match value.get(name) {
+            None | Some(Value::Null) => &[],
+            Some(Value::Array(members)) => members,
+            Some(member) => std::slice::from_ref(member),
+        }
     }
     let flat = HANDLER_EVENTS.iter().flat_map(|event| members(entry, event));
     let grouped = GROUP_EVENTS

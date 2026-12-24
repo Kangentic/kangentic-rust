@@ -163,6 +163,47 @@ async fn says_why_a_run_gave_no_title() {
     assert!(slow.has_removed_the_conversation().await);
 }
 
+/// The original keeps the last 64 KiB, and reads on for a tenth of a second after the exit.
+#[tokio::test(start_paused = true)]
+async fn reads_the_end_of_what_a_run_prints() {
+    let (title, _) = agy(Platform::Linux)
+        .title(|run| {
+            run.prints(&result("Too early"));
+            run.prints(&"n".repeat(64 * 1024));
+            run.exits(0);
+        })
+        .await;
+    assert_eq!(
+        title.unwrap_err(),
+        "antigravity print run produced no parseable response"
+    );
+    let (title, _) = agy(Platform::Linux)
+        .title(|run| {
+            run.exits(0);
+            run.prints(&result("After the exit"));
+        })
+        .await;
+    assert_eq!(title.unwrap(), "After the exit");
+}
+
+#[tokio::test(start_paused = true)]
+async fn titles_a_task_with_an_effort() {
+    let agy = agy(Platform::Linux);
+    let adapter = Arc::clone(&agy.adapter);
+    let title = tokio::spawn(async move {
+        let options = AnswerOptions {
+            effort: Some("high"),
+            ..AnswerOptions::default()
+        };
+        adapter.summarize("x", "/usr/bin/agy", options).await
+    });
+    let run = agy.runs.next().await;
+    run.prints(&result("A title"));
+    run.exits(0);
+    assert_eq!(title.await.unwrap().unwrap(), "A title");
+    assert_eq!(run.args[2..], ["--output-format", "json", "--effort", "high"]);
+}
+
 #[tokio::test(start_paused = true)]
 async fn starts_a_batch_file_through_cmd() {
     let bench = Bench::new(Platform::Windows, Environment::new());
@@ -226,6 +267,41 @@ async fn answers_a_question() {
     assert_eq!(run.args, answer_args(Some("m"), Some("low")));
     assert_eq!(run.written(), user_message("first\nsecond"));
     assert!(agy.has_removed_the_conversation().await);
+}
+
+/// What a run cost is told, and its conversation removed, when it failed too.
+#[tokio::test(start_paused = true)]
+async fn cleans_up_after_an_answer_that_failed() {
+    for (exit_code, is_answered) in [(0, true), (1, false)] {
+        let agy = agy(Platform::Linux);
+        agy.saves_a_conversation();
+        let cost = Arc::new(Mutex::new(None));
+        let (adapter, reported) = (Arc::clone(&agy.adapter), Arc::clone(&cost));
+        let answer = tokio::spawn(async move {
+            let options = AnswerOptions {
+                on_usage: Some(Box::new(move |usage| {
+                    *reported.lock().unwrap() = Some(json!(usage));
+                })),
+                ..AnswerOptions::default()
+            };
+            let asked = adapter.answer_from_context("why", "/usr/bin/agy", "/answers", options);
+            asked.await.map_err(|error| error.to_string())
+        });
+        let run = agy.runs.next().await;
+        run.prints(&text("Be"));
+        if is_answered {
+            let usage = json!({ "input_tokens": 3, "output_tokens": 4 });
+            run.prints(&event("result", json!({ "response": "Because", "usage": usage })));
+        }
+        run.exits(exit_code);
+        assert_eq!(answer.await.unwrap().is_ok(), is_answered);
+        let cost = cost.lock().unwrap().take();
+        assert_eq!(
+            cost.map(|cost| cost["outputTokens"].clone()),
+            is_answered.then(|| json!(4))
+        );
+        assert!(agy.has_removed_the_conversation().await);
+    }
 }
 
 /// `antigravity-answer-session.test.ts`
@@ -297,11 +373,26 @@ async fn asks_a_cli_what_it_can_do() {
     );
 
     programs.answer(Err(failed(1, "", "")));
-    let failed = adapter.discover_capabilities("/agy", true).await;
+    let refused = adapter.discover_capabilities("/agy", true).await;
     assert_eq!(
-        json!(failed),
+        json!(refused),
         json!({ "supportsModelOverride": false, "effortLevels": [] })
     );
+
+    // The help was read, but no list of models. Then another CLI takes its place.
+    programs.answer(printed("  --model  Model\n"));
+    programs.answer(Err(failed(1, "", "offline")));
+    let without_models = json!({ "supportsModelOverride": true, "effortLevels": [] });
+    assert_eq!(
+        json!(adapter.discover_capabilities("/other", false).await),
+        without_models
+    );
+    let asked = programs.asked().len();
+    adapter.discover_capabilities("/other", false).await;
+    assert_eq!(programs.asked().len(), asked);
+    programs.answer(Err(failed(1, "", "")));
+    adapter.discover_capabilities("/agy", false).await;
+    assert_eq!(programs.asked()[asked..], ["/agy --help"]);
 }
 
 /// `antigravity-launch-evidence.test.ts`
@@ -388,4 +479,42 @@ async fn waits_for_the_file_of_a_conversation() {
     tokio::time::sleep(Duration::from_millis(1200)).await;
     disk.put(&path, "");
     assert_eq!(found.await.unwrap().as_deref(), Some(path.as_str()));
+
+    // One on a host is looked for once.
+    let looks = agy.disk.count("stat");
+    let host = crate::support::place_of("host");
+    let elsewhere = agy.adapter.locate_session_history_file("gone", host.as_ref());
+    assert_eq!(elsewhere.await, None);
+    assert_eq!(agy.disk.count("stat"), looks + 1);
+}
+
+/// `transcriptToolCounts(input)`: a path that is given wins over the session, an empty one too.
+#[test]
+fn counts_the_calls_of_a_conversation() {
+    let agy = agy(Platform::Linux);
+    let call = |tool: &str| {
+        json!({ "step_index": 0, "type": "PLANNER_RESPONSE", "tool_calls": [{ "name": tool }] }).to_string()
+    };
+    let own = format!("/home/dev/.gemini/antigravity-cli/brain/{ID}/.system_generated/logs/transcript.jsonl");
+    agy.disk.put(&own, call("own"));
+    agy.disk.put("/given.jsonl", call("given"));
+    agy.disk.put(
+        "/quiet.jsonl",
+        json!({ "step_index": 0, "type": "USER_INPUT", "content": "x" }).to_string(),
+    );
+    let tool = |path, id| {
+        let counts = agy.adapter.transcript_tool_counts(path, id, None)?;
+        Some(counts.tool_breakdown[0].tool_name.clone())
+    };
+    assert_eq!(tool(None, Some(ID)).as_deref(), Some("own"));
+    assert_eq!(tool(Some("/given.jsonl"), Some(ID)).as_deref(), Some("given"));
+    for (path, id) in [
+        (Some(""), Some(ID)),
+        (Some("/gone.jsonl"), Some(ID)),
+        (Some("/quiet.jsonl"), None),
+        (None, Some("")),
+        (None, None),
+    ] {
+        assert_eq!(tool(path, id), None, "{path:?} {id:?}");
+    }
 }

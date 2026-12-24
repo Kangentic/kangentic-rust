@@ -6,10 +6,11 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot, WslCliPlace};
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts};
 use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_agent_launch::conversation::TranscriptPageReadRequest;
 use kangentic_agents_antigravity_qwen::handoff::HandoffText;
 use kangentic_agents_antigravity_qwen::spawn::SpawnOptions;
 use kangentic_port_fixtures::Case;
-use kangentic_shared_types::{OrUnknown, PermissionMode};
+use kangentic_shared_types::{OrUnknown, PermissionMode, TranscriptPageDirection};
 use serde::Deserialize;
 
 /// The part of the shared cleanup these inputs reach.
@@ -91,6 +92,30 @@ impl Launch {
             mcp_server_token: self.mcp_server_token.as_deref(),
             capture_prompt_text: self.capture_prompt_text,
             ..options
+        }
+    }
+}
+
+/// `TranscriptPageReadRequest` of a recording.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageRequest {
+    direction: TranscriptPageDirection,
+    cursor: Option<String>,
+    position: Option<u64>,
+    max_bytes: u64,
+}
+
+impl From<PageRequest> for TranscriptPageReadRequest {
+    fn from(asked: PageRequest) -> Self {
+        Self {
+            direction: asked.direction,
+            cursor: asked.cursor,
+            position: asked.position,
+            until_position: None,
+            max_bytes: asked.max_bytes,
+            source_token: None,
+            probe: false,
         }
     }
 }

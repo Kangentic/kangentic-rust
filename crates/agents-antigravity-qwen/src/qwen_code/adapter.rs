@@ -1,7 +1,7 @@
 //! `qwen-adapter.ts` and `detector.ts`: how the app starts Qwen, and reads what it did.
 
 use std::io;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use indexmap::IndexMap;
@@ -79,6 +79,9 @@ pub struct QwenAdapter {
     trust: Arc<QwenTrust>,
     tracking: SettingsTrackingLedger,
     hook_holds: SharedFolderHolds,
+    /// Held while a folder's shared files change. The original does each change in one go, and two sessions of a
+    /// folder can start and end at once.
+    folder_files: Mutex<()>,
     submissions: QwenSubmissions,
     tool_calls: Arc<ToolCalls>,
 }
@@ -146,6 +149,7 @@ impl QwenAdapter {
             trust: Arc::new(trust),
             tracking: SettingsTrackingLedger::new(Arc::clone(off_main), Arc::clone(disk), platform, ".qwen"),
             hook_holds: SharedFolderHolds::new(platform),
+            folder_files: Mutex::default(),
             submissions: QwenSubmissions::default(),
             tool_calls: Arc::default(),
             home,
@@ -285,6 +289,7 @@ impl QwenAdapter {
     /// When one of those files cannot be written, or the user's own settings hold a hook that is not in Qwen's
     /// shape. The original throws at both.
     pub fn build_command(&self, options: &SpawnOptions<'_>) -> Result<String, CommandError> {
+        let _folder_files = self.folder_files.lock().unwrap_or_else(PoisonError::into_inner);
         let launch = Launch {
             services: &self.services,
             tracking: &self.tracking,
@@ -300,6 +305,7 @@ impl QwenAdapter {
 
     /// `removeHooks(directory, sessionId)`: takes the hooks out once no session of the folder needs them.
     pub fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
+        let _folder_files = self.folder_files.lock().unwrap_or_else(PoisonError::into_inner);
         let folder = self.hook_holds.release(session_id, directory);
         if let Some(folder) = folder.filter(|folder| !folder.is_empty()) {
             let services = &self.services;
@@ -345,6 +351,22 @@ impl QwenAdapter {
             tokio::time::sleep(TRANSCRIPT_LOOK_EVERY).await;
         }
         None
+    }
+
+    /// `runtime.sessionHistory.locate(options)`: the file whose growth is read while a session runs. Never one on a
+    /// host, whose copy here is only as new as its last fetch.
+    pub async fn locate_live_session_history(
+        &self,
+        agent_session_id: &str,
+        cwd: &str,
+        cli_target: Option<&StoredCliTarget>,
+    ) -> Option<String> {
+        if matches!(cli_target, Some(StoredCliTarget::StoredSshCliTarget(_))) {
+            return None;
+        }
+        let place = cli_target.and_then(place_from_stored);
+        self.locate_session_history_file(agent_session_id, cwd, place.as_ref())
+            .await
     }
 
     /// Finding the file reads Qwen's settings.

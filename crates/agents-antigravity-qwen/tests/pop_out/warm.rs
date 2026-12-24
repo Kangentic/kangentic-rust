@@ -177,6 +177,38 @@ fn moves_it_to_where_the_kind_was_left_since() {
     assert_eq!(bench.saves(), 1);
 }
 
+/// `pop-out-window-manager.test.ts`: the bounds were saved after it was built, and maximized.
+#[test]
+fn maximizes_it_as_the_kind_was_left_since() {
+    let bench = Bench::new();
+    let warm = bench.warm();
+    warm.tell(WindowEvent::ReadyToShow);
+    let bounds = rect(40.0, 50.0, 1000.0, 640.0);
+    bench.desk.saved.set(Some(SavedBounds {
+        bounds,
+        maximized: true,
+    }));
+    bench.open(file("moved-bounds.tsx"));
+    assert_eq!(
+        warm.took().split_off(2),
+        ["set bounds", "maximize", "show", "focus"]
+    );
+    assert_eq!(warm.bounds.get(), bounds);
+}
+
+/// Each open puts the next build off by the whole wait.
+#[test]
+fn waits_again_after_an_open() {
+    let bench = Bench::new();
+    bench.wants(101, true);
+    bench.passes(PREWARM_BUILD_DELAY - MOMENT);
+    bench.open(browser("project-1", "task-1"));
+    bench.passes(PREWARM_BUILD_DELAY - MOMENT);
+    assert_eq!(bench.built(), 1);
+    bench.passes(MOMENT);
+    assert_eq!(bench.built(), 2);
+}
+
 #[test]
 fn moves_it_to_the_other_display_for_a_click() {
     let clicked = || OpenOptions {

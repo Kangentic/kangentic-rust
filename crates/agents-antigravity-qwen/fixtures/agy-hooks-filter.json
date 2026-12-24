@@ -11,11 +11,20 @@
     {"input":[{"9":5,"10":{"Stop":[{"type":"command","command":"./notify.sh"}]},"b":"text","c":[],"d":true}],"output":{"9":5,"10":{"Stop":[{"type":"command","command":"./notify.sh"}],"SessionStart":{"$js":"undefined"},"PreToolUse":{"$js":"undefined"},"PostToolUse":{"$js":"undefined"},"PreInvocation":{"$js":"undefined"},"PostInvocation":{"$js":"undefined"}},"b":"text","c":[],"d":true}},
     {"input":[{"odd":{"Stop":[{"type":"command"},7,{"command":5}]}}],"output":{"odd":{"Stop":[{"type":"command"},7,{"command":5}],"SessionStart":{"$js":"undefined"},"PreToolUse":{"$js":"undefined"},"PostToolUse":{"$js":"undefined"},"PreInvocation":{"$js":"undefined"},"PostInvocation":{"$js":"undefined"}}}},
     {"input":[{"kangentic-old":null,"x":{"PostInvocation":[{"type":"command","command":"node event-bridge.cjs ../.kangentic/e.jsonl x"},{"type":"command","command":"./notify.sh"}]}}],"output":{"x":{"PostInvocation":[{"type":"command","command":"./notify.sh"}],"SessionStart":{"$js":"undefined"},"PreToolUse":{"$js":"undefined"},"PostToolUse":{"$js":"undefined"},"PreInvocation":{"$js":"undefined"},"Stop":{"$js":"undefined"}}}},
+    {"input":[{"mine":{"SessionStart":false}}],"output":{}},
+    {"input":[{"mine":{"Stop":""}}],"output":{"mine":{"Stop":""}}},
+    {"input":[{"mine":{"Stop":0,"PreInvocation":[{"type":"command","command":"./notify.sh"}]}}],"output":{"mine":{"Stop":{"$js":"undefined"},"PreInvocation":[{"type":"command","command":"./notify.sh"}],"SessionStart":{"$js":"undefined"},"PreToolUse":{"$js":"undefined"},"PostToolUse":{"$js":"undefined"},"PostInvocation":{"$js":"undefined"}}}},
+    {"input":[{"mine":{"PostInvocation":false,"Stop":[{"type":"command","command":"node event-bridge.cjs ../.kangentic/e.jsonl idle"}]}}],"output":{}},
+    {"input":[{"mine":{"Stop":"","PreInvocation":[{"type":"command","command":"node event-bridge.cjs ../.kangentic/e.jsonl prompt"}]}}],"output":{}},
+    {"input":[{"mine":false,"other":{"Stop":[{"type":"command","command":"./notify.sh"}]},"zero":0,"empty":""}],"output":{"other":{"Stop":[{"type":"command","command":"./notify.sh"}],"SessionStart":{"$js":"undefined"},"PreToolUse":{"$js":"undefined"},"PostToolUse":{"$js":"undefined"},"PreInvocation":{"$js":"undefined"},"PostInvocation":{"$js":"undefined"}}}},
     {"input":[{"bad":null}],"output":"throws"},
     {"input":[{"bad":{"Stop":"x"}}],"output":"throws"},
     {"input":[{"bad":{"Stop":[null]}}],"output":"throws"},
     {"input":[{"bad":{"PreToolUse":{}}}],"output":"throws"},
     {"input":[{"bad":{"PreToolUse":[null]}}],"output":"throws"},
-    {"input":[{"bad":{"PreToolUse":[{"hooks":"x"}]}}],"output":"throws"}
+    {"input":[{"bad":{"PreToolUse":[{"hooks":"x"}]}}],"output":"throws"},
+    {"input":[{"bad":{"PreToolUse":false}}],"output":"throws"},
+    {"input":[{"bad":{"PostToolUse":0}}],"output":"throws"},
+    {"input":[{"bad":{"PreToolUse":""}}],"output":"throws"}
   ]
 }

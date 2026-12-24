@@ -20,8 +20,10 @@ const roots: Record<string, unknown>[] = [
   {}, { 'kangentic-events': { Stop: [users] }, renamed: { Stop: [own('idle')] }, mine: { Stop: [users] } }, { mixed: { x: 1, PreInvocation: [users, own('prompt')], enabled: true, Stop: [own('idle')], SessionStart: null } }, { off: { enabled: false } }, { allOurs: { PreInvocation: [own('prompt')], Stop: [own('idle')] } },
   { groups: { PreToolUse: [{ matcher: 'a', hooks: [own('tool_start')] }, { matcher: 'b', extra: 1, hooks: [own('tool_start'), users] }, { matcher: 'c' }, 5], PostToolUse: [{ hooks: [users] }] } }, { onlyGroup: { PostToolUse: [{ matcher: '*', hooks: [own('tool_end')] }] } },
   { '10': { Stop: [users] }, b: 'text', '9': 5, c: [], d: true }, { odd: { Stop: [{ type: 'command' }, 7, { command: 5 }] } }, { 'kangentic-old': null, x: { PostInvocation: [own('x'), users] } },
+  // Falsy where a list belongs.
+  { mine: { SessionStart: false } }, { mine: { Stop: '' } }, { mine: { Stop: 0, PreInvocation: [users] } }, { mine: { PostInvocation: false, Stop: [own('idle')] } }, { mine: { Stop: '', PreInvocation: [own('prompt')] } }, { mine: false, other: { Stop: [users] }, zero: 0, empty: '' },
 ];
-const malformed: Record<string, unknown>[] = [{ bad: null }, { bad: { Stop: 'x' } }, { bad: { Stop: [null] } }, { bad: { PreToolUse: {} } }, { bad: { PreToolUse: [null] } }, { bad: { PreToolUse: [{ hooks: 'x' }] } }];
+const malformed: Record<string, unknown>[] = [{ bad: null }, { bad: { Stop: 'x' } }, { bad: { Stop: [null] } }, { bad: { PreToolUse: {} } }, { bad: { PreToolUse: [null] } }, { bad: { PreToolUse: [{ hooks: 'x' }] } }, { bad: { PreToolUse: false } }, { bad: { PostToolUse: 0 } }, { bad: { PreToolUse: '' } }];
 
 const launches = (system: System): Launch[] => {
   const here = (linux: string, windows: string) => (system === 'win32' ? windows : linux);
@@ -42,12 +44,14 @@ const launches = (system: System): Launch[] => {
     on({ sessionId: ID }), on({ sessionId: '', resume: true, model: ' ', effort: '', prompt: '' }),
     on({ ...wired, ...mcp, shell: 'bash' }, all, git), on({ ...wired, ...mcp, shell: 'powershell' }, all, { ...git, [`${root}/.agents/hooks.json`]: json({ mine: { Stop: [users] } }) }), on({ ...wired }, null, git), on({ ...wired }, { sessionSettings: false, modes: [] }), on({ statusOutputPath: wired.statusOutputPath }, all), on({ ...mcp }, all, git),
     ...['not json {', '"text"', '[]'].map((text) => on({ eventsOutputPath: wired.eventsOutputPath }, null, { [`${root}/.agents/hooks.json`]: text })), ...malformed.slice(0, 2).map((hooks) => on({ eventsOutputPath: wired.eventsOutputPath }, null, { [`${root}/.agents/hooks.json`]: json(hooks) })),
+    on({ eventsOutputPath: wired.eventsOutputPath }, null, { [`${root}/.agents/hooks.json`]: json({ mine: { SessionStart: false, Stop: [users] }, off: false }) }), on({ ...wired, eventsOutputPath: '' }, all),
+    on({ statusOutputPath: wired.statusOutputPath }, all, { [settings]: '{"big":1e999,"text":"1e999","permissions":{"deny":["a"]}}' }),
     ...[{ mcpServerEnabled: false }, { mcpServerEnabled: true }, { mcpServerUrl: '' }, { mcpServerToken: undefined }].map((options) => on({ ...mcp, ...options })),
     ...[{ z: 1, agentMode: 'plan', permissions: { deny: ['a'], allow: ['b'] }, trustedWorkspaces: ['/a'], toolPermission: null, enableTerminalSandbox: false }, { permissions: { allow: ['mcp(kangentic_kangentic/*)'] } }, { permissions: { allow: 'x' } }, { permissions: { allow: null } }, { permissions: {} }, { permissions: null }, { permissions: ['x'] }, { permissions: 'x' }, ['x']]
       .map((value) => on({ ...mcp, statusOutputPath: wired.statusOutputPath }, all, saved(value))),
     on({ statusOutputPath: wired.statusOutputPath }, all, saved({ permissions: { deny: ['a'] } })), on({ statusOutputPath: here('/my sessions/s1/status.json', 'C:\\my sessions\\s1\\status.json') }, all),
     ...(system === 'win32' ? (['distro', 'host'] as PlaceName[]).flatMap((place) => [
-      on({ ...wired, ...mcp, shell: 'bash', cwd: 'C:\\shop\\app' }, all, { 'C:/shop/app/.git/HEAD': '' }, place), on({ ...wired, ...mcp, cwd: 'C:\\shop\\app', prompt: PROMPT, shell: 'bash' }, null, {}, place), on({ ...mcp, statusOutputPath: wired.statusOutputPath, cwd: 'C:\\shop\\app' }, all, {}, place), on({ ...mcp, cwd: 'C:\\shop\\app' }, all, {}, place),
+      on({ ...wired, ...mcp, shell: 'bash', cwd: 'C:\\shop\\app' }, all, { 'C:/shop/app/.git/HEAD': '' }, place), on({ ...wired, ...mcp, cwd: 'C:\\shop\\app', prompt: PROMPT, shell: 'bash' }, null, {}, place), on({ ...mcp, statusOutputPath: wired.statusOutputPath, cwd: 'C:\\shop\\app' }, all, {}, place), on({ ...mcp, cwd: 'C:\\shop\\app' }, all, {}, place), on({ ...wired, eventsOutputPath: '', cwd: 'C:\\shop\\app' }, all, {}, place),
     ]) : []),
   ];
 };
@@ -66,7 +70,7 @@ const trusts = (system: System): Trust[] => {
   const folder = system === 'win32' ? 'C:\\Shop\\App' : '/shop/App';
   const variants = [folder, folder.toLowerCase(), folder.replaceAll('\\', '/') + '//', folder + 'x'];
   const moved = folder + '-moved';
-  const lists = [null, '{', '[]', 'null', '{}', json({ trustedWorkspaces: 'x' }), json({ a: 1, trustedWorkspaces: ['/other', 5, folder.toLowerCase(), folder], b: 2 }), json({ trustedWorkspaces: [folder.replaceAll('\\', '/') + '/', moved] })];
+  const lists = [null, '{', '[]', 'null', '{}', json({ trustedWorkspaces: 'x' }), json({ a: 1, trustedWorkspaces: ['/other', 5, folder.toLowerCase(), folder], b: 2 }), json({ trustedWorkspaces: [folder.replaceAll('\\', '/') + '/', moved] }), '{"big":-1e999,"trustedWorkspaces":["/other"]}'];
   const change = (action: 'ensure' | 'remove', places: PlaceName[]) => places.flatMap((place) => [...lists.map((settings): Trust => [action, folder, '', place, settings, null]), ...variants.map((name): Trust => [action, name, '', place, json({ trustedWorkspaces: [folder] }), null])]);
   const maps = [null, '{', '[]', json({ x: ID }), json({ [folder]: ID, z: OTHER }), json({ [folder.toLowerCase()]: ID, [folder]: OTHER, [moved]: 'old', z: 5 })];
   return [
@@ -89,6 +93,7 @@ const stores: Store[] = [
   [null, null, null, spawned, []], [[], null, null, spawned, []], [[ID], null, null, spawned, []], [[ID], json({ [CWD]: ID }), null, spawned, []], [[ID], json({ 'c:/shop/app/': ID }), null, spawned, []], [[ID], json({ '/other': ID }), null, spawned, []], [[ID, OTHER], json({ '/other': ID }), null, spawned, []],
   [[ID], json({ [CWD]: ID }), null, spawned, [ID]], [[ID, OTHER], json({ '/other': OTHER, x: 5 }), null, spawned, [ID]], [[ID], json({ [CWD]: ID }), null, spawned + 1000, []], [[ID], json({ [CWD]: ID }), null, spawned + 1001, []], [[ID], json({ [CWD]: ID }), null, null, []], [[ID], '[]', null, spawned, []], [[ID], json({ [CWD]: ID, '/other': ID }), null, spawned, []],
   [[ID], json({ [CWD]: ID }), host, spawned, []], [['x', `${ID}.db-wal`], null, null, spawned, []],
+  ...['/mnt/c/Shop/App', '/mnt/c/shop/app', CWD].map((folder): Store => [[ID], json({ [folder]: ID }), distro, spawned, []]), [[ID], null, distro, spawned, []], [null, null, distro, spawned, []], ...[30_000, 30_001].map((late): Store => [[ID], json({ '/mnt/c/Shop/App/': ID }), distro, spawned + late, []]),
 ];
 
 type Load = [events: string | null, hooks: string | null, target: 'wsl' | 'ssh' | null, phase: SessionIdHookLoadPhase | null, eventsPath: string | null];
@@ -97,7 +102,7 @@ const hooksNaming = (word: string) => json({ 'kangentic-events': { PreToolUse: [
 const loads: Load[] = [
   ['{}\n', null, null, null, EVENTS], [' \n', null, null, null, EVENTS], [null, null, null, null, EVENTS], [null, null, null, null, null], [null, null, null, null, ''], ['x', null, 'ssh', null, EVENTS], ['x', null, 'wsl', null, EVENTS], [null, hooksNaming('env:KANGENTIC_EVENTS_PATH'), 'wsl', 'window', EVENTS],
   [null, hooksNaming('env:KANGENTIC_EVENTS_PATH'), null, 'window', EVENTS], [null, hooksNaming('env:KANGENTIC_EVENTS_PATH'), null, 'outcome', EVENTS], [null, hooksNaming('../.kangentic/sessions/s1/events.jsonl'), null, null, EVENTS], [null, hooksNaming('../.kangentic/sessions/s2/events.jsonl'), null, null, EVENTS],
-  ...['{', '[]', 'null', '{}', '{"kangentic-events":null}', '{"kangentic-events":{}}', '{"kangentic-events":{"Stop":[{"command":"node\\u00a0env:KANGENTIC_EVENTS_PATH"}]}}'].map((hooks): Load => [null, hooks, null, null, EVENTS]), [null, null, null, null, '/gone/events.jsonl'],
+  ...['{', '[]', 'null', '{}', '{"kangentic-events":null}', '{"kangentic-events":{}}', '{"kangentic-events":{"Stop":[{"command":"node\\u00a0env:KANGENTIC_EVENTS_PATH"}]}}', '{"kangentic-events":{"Stop":{"command":"node env:KANGENTIC_EVENTS_PATH"}}}', '{"kangentic-events":{"PreToolUse":{"hooks":{"command":"node env:KANGENTIC_EVENTS_PATH"}}}}'].map((hooks): Load => [null, hooks, null, null, EVENTS]), [null, null, null, null, '/gone/events.jsonl'],
 ];
 
 const tokens = (platform: System) => ({
@@ -131,8 +136,8 @@ export default {
   'agy-space-free-win32': tokens('win32'),
   'agy-store': {
     platform: 'win32' as const,
-    files: (...[conversations, map]: Store): Files => {
-      const root = 'C:/Users/dev/.gemini/antigravity-cli';
+    files: (...[conversations, map, target]: Store): Files => {
+      const root = `${target?.kind === 'wsl' ? '//wsl.localhost/Ubuntu/home/dev' : 'C:/Users/dev'}/.gemini/antigravity-cli`;
       return { 'C:/Shop/App/x': '', ...Object.fromEntries((conversations ?? []).map((id) => [`${root}/conversations/${id}.db`, ''])), ...(conversations ? { [`${root}/conversations/readme`]: '' } : {}), ...(map === null ? {} : { [`${root}/cache/last_conversations.json`]: map }) };
     },
     call: (...[, , cliTarget, spawnedAt, claimed]: Store) => inApp(() => new AntigravityAdapter().runtime.sessionId?.storeEvidence?.({ cwd: CWD, cliTarget, spawnedAt: spawnedAt === null ? undefined : new Date(spawnedAt), claimedSessionIds: new Set(claimed) } as never)),

@@ -8,17 +8,35 @@ use kangentic_shared_types::Number;
 use serde_json::{Map, Value};
 
 pub(crate) use kangentic_shared_domain::js::{
-    in_property_order, last_units, stringify, stringify_pretty, trim, trim_end,
+    in_property_order, is_space, last_units, stringify, stringify_pretty, trim, trim_end,
 };
 
 /// `JSON.parse(text)`, or `None` where it throws.
 ///
 /// A text cut in the middle of an emoji is written as `"\ud83d"`. JavaScript reads that back and `serde_json`
 /// refuses the whole document, so such a half is read as U+FFFD.
+///
+/// A number too large for a double is Infinity there, and refused here as well. It is read as `null`, which is how
+/// JavaScript writes Infinity. One difference stays: more than 128 levels of lists and objects are refused.
 pub(crate) fn parse_json(text: &str) -> Option<Value> {
     serde_json::from_str(text)
-        .or_else(|_| serde_json::from_str(&without_lone_halves(text)))
+        .or_else(|_| serde_json::from_str(&without_huge_numbers(&without_lone_halves(text))))
         .ok()
+}
+
+fn without_huge_numbers(text: &str) -> String {
+    // The closing quote is optional, so that a text cut inside a string is passed over once.
+    static STRING_OR_NUMBER: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            r#""(?:[^"\\]|\\[\s\S])*"?|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?"#,
+            "",
+        )
+    });
+    STRING_OR_NUMBER.replace_all_with(text, |found| {
+        let found = found.get(0).map_or("", |found| found.as_str());
+        let is_huge = !found.starts_with('"') && found.parse::<f64>().is_ok_and(f64::is_infinite);
+        if is_huge { "null" } else { found }.to_owned()
+    })
 }
 
 fn without_lone_halves(text: &str) -> String {
@@ -135,5 +153,16 @@ mod tests {
             ]))
         );
         assert_eq!(parse_json("{"), None);
+    }
+
+    #[test]
+    fn reads_json_that_holds_a_huge_number() {
+        assert_eq!(
+            parse_json(r#"{"a":1e999,"b":[-1e400, 2.5],"c":"1e999 \" 1e999","1e999":1}"#),
+            Some(json!({ "a": null, "b": [null, 2.5], "c": "1e999 \" 1e999", "1e999": 1 }))
+        );
+        for broken in ["01e999", "+1e999", "1e999.5", r#"{"a":1e999,"b":"cut"#] {
+            assert_eq!(parse_json(broken), None, "{broken}");
+        }
     }
 }

@@ -1,5 +1,6 @@
 //! Which display a button's open puts its window on, and what the window returns to when un-maximized.
 
+use kangentic_shared_domain::js;
 use kangentic_shared_domain::pop_out::WindowSize;
 
 use super::{Display, Rect};
@@ -77,11 +78,6 @@ fn clamp_length(wanted: f64, minimum: u32, available: f64) -> f64 {
     wanted.max(f64::from(minimum)).min(available)
 }
 
-/// `Math.round`
-fn js_round(value: f64) -> f64 {
-    (value + 0.5).floor()
-}
-
 /// `None` when there is no display.
 #[must_use]
 pub fn choose_pop_out_placement(input: PlacementInput<'_>) -> Option<Placement> {
@@ -115,8 +111,8 @@ pub fn choose_pop_out_placement(input: PlacementInput<'_>) -> Option<Placement> 
     let height = clamp_length(height, min_size.height, work_area.height);
     Some(Placement {
         normal_bounds: Rect {
-            x: work_area.x + js_round((work_area.width - width) / 2.0),
-            y: work_area.y + js_round((work_area.height - height) / 2.0),
+            x: work_area.x + js::round((work_area.width - width) / 2.0),
+            y: work_area.y + js::round((work_area.height - height) / 2.0),
             width,
             height,
         },

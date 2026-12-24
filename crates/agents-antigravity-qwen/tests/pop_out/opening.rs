@@ -205,6 +205,37 @@ fn reports_a_page_that_did_not_load_and_shows_its_window() {
     assert!(!format!("{error:?}{tags}").contains("file:///"));
 }
 
+/// The original listens to the first paint only, and a load that ends still counts.
+#[test]
+fn shows_a_window_at_the_first_paint_only() {
+    let bench = Bench::new();
+    let window = bench.warm();
+    window.tell(WindowEvent::ReadyToShow);
+    window.starts_page();
+    window.tell(WindowEvent::ReadyToShow);
+    bench.open(file("a.tsx"));
+    assert!(!window.took().contains(&"show".to_owned()));
+    window.tell(WindowEvent::FinishedLoading);
+    assert_eq!(window.took(), ["show", "focus"]);
+}
+
+/// A preview whose main window the user brought back opens windows as the app does.
+#[test]
+fn shows_a_window_in_a_preview_the_user_brought_back() {
+    let bench = Bench::of(Build {
+        platform: Platform::Windows,
+        is_dev: true,
+        dev_server: None,
+    });
+    let window = bench.open(file("a.tsx"));
+    window.took();
+    window.tell(WindowEvent::ReadyToShow);
+    assert_eq!(window.took(), ["show", "focus"]);
+    window.minimized.set(true);
+    assert!(bench.manager.focus(&file("a.tsx"), None));
+    assert_eq!(window.took(), ["restore", "focus"]);
+}
+
 #[test]
 fn stays_in_the_background_of_a_preview() {
     let of = |is_dev| {

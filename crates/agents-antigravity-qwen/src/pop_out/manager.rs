@@ -132,6 +132,7 @@ struct Built {
     saved: Option<SavedBounds>,
     /// How often its page started to load. Past the first it reloads.
     navigations_started: u32,
+    has_painted: bool,
     /// The page has something to show, and did not start to reload since.
     page_ready: bool,
     reveal: Option<Reveal>,
@@ -467,7 +468,8 @@ impl PopOutWindowManager {
         if let Some(terminal) = terminal {
             let terminal = json!(terminal);
             if window.is_loading_main_frame() {
-                if let Some(built) = self.state().built.get_mut(&window.web_contents_id()) {
+                let id = window.web_contents_id();
+                if let Some(built) = self.state().built.get_mut(&id) {
                     built.held_reveals.push(terminal);
                 }
             } else {
@@ -749,6 +751,7 @@ impl PopOutWindowManager {
             window: window.clone(),
             saved,
             navigations_started: 0,
+            has_painted: false,
             page_ready: false,
             reveal: None,
             revealed: false,
@@ -788,12 +791,12 @@ impl PopOutWindowManager {
         };
         match event {
             WindowEvent::ReadyToShow => {
-                // The first paint of a page that began to reload says nothing about the page that loads now.
-                let is_first_page = self
-                    .state()
-                    .built
-                    .get(&id)
-                    .is_some_and(|built| built.navigations_started <= 1);
+                // The first paint of a page that began to reload says nothing about the page that loads now, and
+                // the original listens to the first one only.
+                let is_first_page = self.state().built.get_mut(&id).is_some_and(|built| {
+                    let is_first_paint = !std::mem::replace(&mut built.has_painted, true);
+                    is_first_paint && built.navigations_started <= 1
+                });
                 if is_first_page {
                     self.mark_page_ready(id);
                 }

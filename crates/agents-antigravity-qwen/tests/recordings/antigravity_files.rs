@@ -221,6 +221,49 @@ fn keeps_the_hooks_until_the_last_session_of_the_folder_ends() {
     assert!(!has("/work/.agents/hooks.json") && !has("/work/.agents/plugins/kangentic/mcp_config.json"));
 }
 
+/// The original starts and ends a session in one go each, so a session never finds the folder's hooks gone.
+#[test]
+fn keeps_the_hooks_when_sessions_overlap() {
+    let bench = Bench::new(LINUX, Environment::new());
+    let adapter = AntigravityAdapter::new(bench.services);
+    let path = "/work/.agents/hooks.json";
+    let mine = r#"{"mine":{"Stop":[{"type":"command","command":"./notify.sh"}]}}"#;
+    bench.disk.put(path, mine);
+    let start = |id: &str| {
+        let options = SpawnOptions {
+            events_output_path: Some("/work/.kangentic/events.jsonl"),
+            pty_session_id: Some(id),
+            ..SpawnOptions::new("agy", "/work")
+        };
+        adapter.build_command(&options).unwrap();
+        let hooks = &bench.disk.files()[path];
+        hooks.contains("notify.sh") && hooks.contains(KANGENTIC_HOOK_NAME)
+    };
+    std::thread::scope(|scope| {
+        for session in ["a", "b"] {
+            let (start, adapter) = (&start, &adapter);
+            scope.spawn(move || {
+                for round in 0..300 {
+                    assert!(start(session), "session {session}, round {round}");
+                    adapter.remove_hooks("/work", Some(session));
+                }
+            });
+        }
+    });
+    let left: Value = serde_json::from_str(&bench.disk.files()[path]).unwrap();
+    assert_eq!(left, serde_json::from_str::<Value>(mine).unwrap());
+}
+
+/// The original asks whether the folder is truthy.
+#[test]
+fn cleans_no_folder_without_a_name() {
+    let bench = Bench::new(LINUX, Environment::new());
+    let ours = r#"{"kangentic-events":{}}"#;
+    bench.disk.put(".agents/hooks.json", ours);
+    AntigravityAdapter::new(bench.services).remove_hooks("", None);
+    assert_eq!(bench.disk.files()[".agents/hooks.json"], ours);
+}
+
 /// A disk that refuses the copy, or a user's folder no bare word names, leaves a session without hooks.
 #[test]
 fn starts_without_hooks_when_they_cannot_be_written() {
@@ -268,6 +311,34 @@ fn says_whether_agy_saved_a_conversation() {
             claimed_session_ids: case.argument(4),
         };
         case.assert_returns(&adapter_with_the_files_of(&case, WINDOWS).store_evidence(&question));
+    }
+}
+
+/// A file made before the session started is not its conversation, whenever it changed. A disk that does not know
+/// when says 0.
+#[test]
+fn takes_no_conversation_that_is_older_than_the_session() {
+    use kangentic_shared_types::SessionIdStoreEvidence::{Absent, Present};
+    const ID: &str = "6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f";
+    #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds fits")]
+    let now = crate::fake_disk::RECORDED_AT_MS as f64;
+    for (made, evidence) in [(now - 1_001.0, Absent), (now - 1_000.0, Present), (0.0, Present)] {
+        let mut bench = Bench::new(LINUX, Environment::new());
+        let data = "/home/dev/.gemini/antigravity-cli";
+        bench.disk.put(&format!("{data}/conversations/{ID}.db"), "");
+        let map = json!({ "/work": ID }).to_string();
+        bench
+            .disk
+            .put(&format!("{data}/cache/last_conversations.json"), map);
+        bench.services.birth_time = std::sync::Arc::new(move |_| Some(made));
+        let question = StoreQuestion {
+            cwd: "/work",
+            cli_target: None,
+            spawned_at_ms: Some(now),
+            claimed_session_ids: Default::default(),
+        };
+        let found = AntigravityAdapter::new(bench.services).store_evidence(&question);
+        assert_eq!(json!(found), json!(evidence), "{made}");
     }
 }
 

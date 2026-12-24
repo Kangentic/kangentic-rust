@@ -88,7 +88,7 @@ const launches = (system: System): Launch[] => {
     on({ sessionId: ID }), on({ sessionId: ID, resume: true, model: 'm', permissionMode: 'plan', prompt: 'x' }), on({ sessionId: '', resume: true, model: ' ', prompt: '' }), on({ resume: true, nonInteractive: true }),
     ...[OLD, NEW, null].flatMap((version) => [on({ ...wired, ...taskMcp, shell: 'bash' }, version, git), on({ ...wired, ...mcp, shell: 'powershell' }, version, { ...git, [settings]: json(saved) }), on({ ...taskMcp }, version, git), on({ ...mcp, statusOutputPath: wired.statusOutputPath }, version, git), on({ eventsOutputPath: wired.eventsOutputPath }, version, git)]),
     on({ ...wired, capturePromptText: true }), on({ statusOutputPath: wired.statusOutputPath }, null, { ...git, [settings]: json(saved) }), on({ ...wired, ...taskMcp, cwd: bare }, NEW), on({ ...wired, ...taskMcp, mcpServerUrl: 'http://127.0.0.1:4100/mcp/project/answer-1' }, NEW), on({ ...mcp, statusOutputPath: '', eventsOutputPath: wired.eventsOutputPath }, NEW), on({ ...mcp, eventsOutputPath: '', statusOutputPath: wired.statusOutputPath }, OLD),
-    ...['not json {', '"text"', '[]', '{}'].map((text) => on(wired, null, { [settings]: text })), ...hooks.map((value) => on(wired, null, { [settings]: json({ a: 1, hooks: value, b: 2 }) })), ...malformed.map((value) => on(wired, null, { [settings]: json({ hooks: value }) })),
+    ...['not json {', '"text"', '[]', '{}', '{"big":1e999,"list":[-1e999,"1e999"]}'].map((text) => on(wired, null, { [settings]: text })), ...hooks.map((value) => on(wired, null, { [settings]: json({ a: 1, hooks: value, b: 2 }) })), ...malformed.map((value) => on(wired, null, { [settings]: json({ hooks: value }) })),
     ...servers.flatMap((mcpServers) => [OLD, NEW].map((version) => on({ ...wired, ...mcp }, version, { [settings]: json({ mcpServers, b: 2 }) }))),
     ...[{ mcpServerEnabled: false }, { mcpServerEnabled: true }, { mcpServerUrl: '' }, { mcpServerToken: undefined }].flatMap((options) => [OLD, NEW].map((version) => on({ ...mcp, statusOutputPath: wired.statusOutputPath, ...options }, version))),
     on({ ...wired, projectRoot: bare }, null, { [`${bare.replaceAll('\\', '/')}/.qwen/settings.json`]: json({ from: 'project' }) }), on({ ...wired, projectRoot: bare }, null, { [`${bare.replaceAll('\\', '/')}/.qwen/settings.json`]: json({ from: 'project' }), [settings]: json({ from: 'worktree' }) }),
@@ -112,11 +112,11 @@ const trusts = (system: System): Trust[] => {
   const slashed = folder.replaceAll('\\', '/');
   const variants = [folder, folder.toLowerCase(), `${slashed}//`, `${folder}x`, system === 'win32' ? '\\\\server\\share\\App' : '/shop/x/../App'];
   const settings = [null, '{', '[]', '{}', json({ security: null }), json({ security: { folderTrust: true } }), json({ security: { folderTrust: { enabled: false } } }), json({ security: { folderTrust: { enabled: 'true' } } })];
-  const lists = [null, '{', '[]', 'null', '{}', ...['TRUST_FOLDER', 'TRUST_PARENT', 'DO_NOT_TRUST', 'other', 5].map((level) => json({ '/other': 'DO_NOT_TRUST', [slashed]: level, '5': 'TRUST_FOLDER' })), json({ [folder]: 'TRUST_FOLDER', [`${slashed}/`]: 'TRUST_FOLDER', [slashed.toLowerCase()]: 'TRUST_FOLDER', [`${slashed}x`]: 'TRUST_FOLDER', App: 'TRUST_FOLDER', '/mnt/c/Shop/App/': 'TRUST_FOLDER' })];
+  const lists = [null, '{', '[]', 'null', '{}', ...['TRUST_FOLDER', 'TRUST_PARENT', 'DO_NOT_TRUST', 'other', 5].map((level) => json({ '/other': 'DO_NOT_TRUST', [slashed]: level, '5': 'TRUST_FOLDER' })), json({ [folder]: 'TRUST_FOLDER', [`${slashed}/`]: 'TRUST_FOLDER', [slashed.toLowerCase()]: 'TRUST_FOLDER', [`${slashed}x`]: 'TRUST_FOLDER', App: 'TRUST_FOLDER', '/mnt/c/Shop/App/': 'TRUST_FOLDER' }), '{"/other":1e999}'];
   const places: PlaceName[] = system === 'win32' ? ['here', 'distro', 'host'] : ['here'];
   return places.flatMap((at) => [
     ...settings.map((text): Trust => ['ensure', folder, at, text, null]), ...lists.map((text): Trust => ['ensure', folder, at, on, text]), ...variants.map((name): Trust => ['ensure', name, at, on, json({ [slashed]: 'TRUST_FOLDER' })]),
-    ...lists.map((text): Trust => ['remove', folder, at, null, text]), ...variants.map((name): Trust => ['remove', name, at, on, lists[lists.length - 1]]),
+    ...lists.map((text): Trust => ['remove', folder, at, null, text]), ...variants.map((name): Trust => ['remove', name, at, on, lists[lists.length - 2]]),
   ]);
 };
 const qwenRoot = (at: PlaceName) => `${at === 'distro' ? '//wsl.localhost/Ubuntu/home/dev' : at === 'host' ? 'C:/mirror' : process.platform === 'win32' ? 'C:/Users/dev' : '/home/dev'}/.qwen`;
@@ -171,6 +171,12 @@ type Gone = [reported: string[], left: string[]];
 const gone: Gone[] = [
   [[`${PROJECTS}/-work/chats/${chat}`], [`${PROJECTS}/-other/chats/x.jsonl`]], [[`${PROJECTS}/-work/chats/${chat}`], [`${PROJECTS}/-work/chats/${chat}`]], [[`${PROJECTS}/-old/chats/${chat}`], [`${PROJECTS}/-work/chats/${chat}`]], [[`${PROJECTS}/-work/chats/${chat}`], [`${PROJECTS}/-other/chats/${chat}`]],
   [[], [`${PROJECTS}/-other/chats/x.jsonl`]], [['relative/chats/' + chat, `${PROJECTS}/-work/chats/other.jsonl`], [`${PROJECTS}/-other/x`]], [['x.jsonl', `${PROJECTS}/-work/chats/${chat}`], [`${PROJECTS}/-other/x`]], [[`${PROJECTS}/-work/chats/${chat}`], ['/elsewhere']], [[`${PROJECTS}/-work/talks/${chat}`], [`${PROJECTS}/-other/x`]], [[`/home/dev/.qwen/things/-work/chats/${chat}`], ['/home/dev/.qwen/things/-other/x']],
+];
+
+/** The same in a distro, where a hook names the file as the distro does. */
+const DISTRO = '//wsl.localhost/Ubuntu';
+const goneInDistro: Gone[] = [
+  [[`${PROJECTS}/-mnt-c-work/chats/${chat}`], [`${PROJECTS}/-other/chats/x.jsonl`]], [[`${PROJECTS}/-mnt-c-work/chats/${chat}`], [`${PROJECTS}/-other/chats/${chat}`]], [[`${PROJECTS}/-old/chats/${chat}`], [`${PROJECTS}/-mnt-c-work/chats/${chat}`]], [[`${PROJECTS}/-mnt-c-work/chats/${chat}`], []],
 ];
 
 export default {
@@ -240,5 +246,11 @@ export default {
     files: (_reported: string[], left: string[]) => Object.fromEntries(left.map((file) => [file, ''])),
     call: (reportedPaths: string[], _left: string[]) => inApp(() => proveQwenConversationGone({ agentSessionId: ID, reportedPaths, cwd: '/work' })),
     inputs: gone,
+  },
+  'qwen-gone-win32': {
+    platform: 'win32' as const,
+    files: (_reported: string[], left: string[]) => Object.fromEntries(left.map((file) => [DISTRO + file, ''])),
+    call: (reportedPaths: string[], _left: string[]) => inApp(() => proveQwenConversationGone({ agentSessionId: ID, reportedPaths, cwd: 'C:\\work', place: placeOf('distro') })),
+    inputs: goneInDistro,
   },
 };

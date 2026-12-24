@@ -7,6 +7,8 @@ import { AntigravityStatusParser } from '../../../../src/main/agent/adapters/ant
 import { cleanAntigravityTranscript } from '../../../../src/main/agent/adapters/antigravity/transcript-cleanup';
 import * as transcript from '../../../../src/main/agent/adapters/antigravity/transcript-parser';
 import { splitJsonlLines } from '../../../../src/main/agent/shared/jsonl-history-page';
+import { setParseWindowBytesForTests } from '../../../../src/main/agent/shared/transcript-truncation';
+import type { TranscriptPageReadRequest } from '../../../../src/main/agent/agent-adapter';
 import type { AgentStartupScreen } from '../../../../src/shared/types';
 import folderTrust from '../../../../tests/fixtures/antigravity-1.6.3-folder-trust.txt';
 import signIn from '../../../../tests/fixtures/antigravity-1.6.3-sign-in.txt';
@@ -18,7 +20,7 @@ import background from '../../../../tests/fixtures/antigravity-statusline-1.5.28
 import subagent from '../../../../tests/fixtures/antigravity-statusline-1.5.28-subagent.jsonl';
 import status1519 from '../../../../tests/fixtures/antigravity-statusline-1.5.19.json';
 import statusPayload from '../../../../tests/fixtures/antigravity-statusline-payload.json';
-import { each } from './app';
+import { each, withOpenFiles } from './app';
 
 const json = JSON.stringify;
 const ID = '6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f';
@@ -54,6 +56,16 @@ const conversation = [
   step(10.5, 'USER_INPUT', { content: '<USER_REQUEST></USER_REQUEST>' }), json({ type: 'USER_INPUT', content: 'no index' }), 'not json', '[1]', '  ' + step(-1, 'USER_INPUT', { content: 'first' }), '{"step_index":11,"type":"USER_INPUT","content":"half \\ud83d"}',
 ];
 const transcripts: [string, string | null][] = [conversation.join('\n') + '\n', conversation.join('\r\n'), '', '\n\n', conversation[0]].flatMap((text): [string, string | null][] => [[text, ID], [text, null]]);
+
+const FILE = '/s/transcript.jsonl';
+const fileOf = (text: string | null): Record<string, string> => (text === null ? {} : { [FILE]: text });
+const whole = conversation.join('\n') + '\n';
+/** Where each line starts, in bytes. */
+const starts = conversation.reduce((found, line) => [...found, found[found.length - 1] + Buffer.byteLength(line) + 1], [0]);
+const pages: TranscriptPageReadRequest[] = [
+  { direction: 'after', cursor: 'j:0:0', maxBytes: 600 }, { direction: 'after', cursor: `j:${starts[4]}`, maxBytes: 600 }, { direction: 'before', cursor: `j:${starts[7]}`, maxBytes: 600 },
+  { direction: 'around', position: starts[6], maxBytes: 600 }, { direction: 'before', cursor: `j:${starts[2]}`, maxBytes: 16 * 1024 },
+];
 
 const help = (line: string) => `Usage:\n${line}\n  --other  text\n`;
 const helps = [help1519, help163, '', help('  --effort'), help('  --effort  Reasoning effort (low|medium|high|max)'), help('  --effort  One of (LOW|high)'), help('\t--effort string  (a)'), help('  --effort-level (a|b)'), help('x --effort (a|b)'), help('  --mode  Mode (plan, accept-edits,auto)'), help('  --mode (plan)'), help('  --settings\r'), help('  --settings-file x'), help('  login  Sign in'), help('  login'), help('  --effort (a|b)').replaceAll('\n', '\r\n')];
@@ -93,6 +105,24 @@ export default {
   'agy-status': { call: AntigravityStatusParser.parseStatus, inputs: each(statuses) },
   'agy-status-events': { call: AntigravityStatusParser.parseStatusEvents, inputs: events },
   'agy-transcript': { call: (text: string, id: string | null) => transcript.parseAntigravityLines(splitJsonlLines(text, 0, null), id ?? undefined), inputs: transcripts },
+  'agy-transcript-file': {
+    files: fileOf,
+    call: (_text: string | null, id: string | null, cap: number) => withOpenFiles(async () => {
+      setParseWindowBytesForTests(cap);
+      try {
+        return await transcript.parseAntigravityTranscriptFile(FILE, id ?? undefined);
+      } finally {
+        setParseWindowBytesForTests();
+      }
+    }),
+    inputs: [whole, conversation.join('\r\n'), ''].flatMap((text) => [ID, null].flatMap((id) => [600, 16 * 1024 * 1024].map((cap): [string | null, string | null, number] => [text, id, cap]))),
+  },
+  'agy-transcript-page': {
+    files: fileOf,
+    now: '2026-12-24T12:00:00.000Z',
+    call: (_text: string | null, request: TranscriptPageReadRequest) => withOpenFiles(() => transcript.readAntigravityTranscriptPage(ID, FILE, request)),
+    inputs: pages.map((request): [string | null, TranscriptPageReadRequest] => [whole, request]),
+  },
   'agy-user-turn': { call: transcript.extractAntigravityUserTurn, inputs: each(conversation) },
   'agy-help': { call: (text: string) => ({ efforts: discovery.parseEffortLevels(text), features: discovery.parseHelpFeatures(text) }), inputs: each(helps) },
   'agy-models': { call: (text: string) => { const { models, displayNames } = discovery.parseModelsOutput(text); return [models, displayNames]; }, inputs: each(modelLists) },

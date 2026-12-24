@@ -110,7 +110,9 @@ impl CommandLines {
         launch.seed_git_excludes();
         let events_path = full(options.events_output_path);
         let status_path = self.status_line_path(launch);
-        let transport = match events_path.or(status_path).filter(|_| place.is_some()) {
+        // As in the original, an empty events path still wins over the status path.
+        let session_file = full(options.events_output_path.or(status_path));
+        let transport = match session_file.filter(|_| place.is_some()) {
             Some(path) => {
                 let folder = platform.dirname(path);
                 Some(prepare_wsl_hook_transport(&*services.disk, &folder, platform)?)
