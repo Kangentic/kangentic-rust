@@ -59,7 +59,6 @@ open = [
   { name = "RemoveProjectFolder", from = "src/main/ipc/helpers/project-folder-removal.ts" },
   { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
   { name = "PtyHostCore", from = "src/main/pty/host/pty-host-core.ts" },
-  { name = "oversizeAnswer", from = "src/main/pty/readers/wsl-mcp-relay.ts" },
   { name = "RemoteSessionAdoption", from = "src/main/pty/session-manager.ts" },
   { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
   { name = "sessionOutputPaths", from = "src/main/transition-engine/session-paths.ts" },
@@ -81,6 +80,7 @@ kangentic-app-config = { path = "../app-config" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }

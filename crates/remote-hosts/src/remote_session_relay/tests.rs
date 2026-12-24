@@ -454,20 +454,6 @@ fn is_held_on_windows(error: &HostError) -> bool {
     error.syscall.as_deref() == Some("rename") && matches!(error.code(), Some("EPERM" | "EACCES" | "EBUSY"))
 }
 
-/// `oversizeAnswer`, as far as the recordings ask it.
-fn oversize_answer(answer: &str, size: usize, limit: usize) -> Option<String> {
-    let first: Value = serde_json::from_str(answer.lines().next()?).ok()?;
-    let id = first.get("id")?;
-    let kilobytes = |bytes: usize| (bytes as f64 / 1024.0).round();
-    let message = format!(
-        "The result is {} KB, more than the {} KB that can reach this host. Ask for less of it, or have the tool save it to a file (the browser tools take saveToFile) and read the file.",
-        kilobytes(size),
-        kilobytes(limit)
-    );
-    let error = json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32603, "message": message } });
-    Some(format!("{error}\n"))
-}
-
 struct Run {
     places: Places,
     disk: Arc<MemoryDisk>,
@@ -495,7 +481,6 @@ impl Run {
             } else {
                 |_| false
             },
-            oversize_answer,
         });
         let found = told.clone();
         relay.on_session_id_found(Arc::new(move |session, id| {

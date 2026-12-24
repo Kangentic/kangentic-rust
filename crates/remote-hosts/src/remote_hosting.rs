@@ -152,7 +152,6 @@ pub struct RemoteHostingDeps {
     /// The sessions an update of a host's program has to wait for. `None` never updates one.
     pub update_sessions: Option<Arc<dyn UpdateSessions>>,
     pub is_rename_onto_held_file: fn(&HostError) -> bool,
-    pub oversize_answer: fn(&str, usize, usize) -> Option<String>,
 }
 
 /// The app's version of the host's program. Every archive has the same one.
@@ -362,7 +361,6 @@ impl RemoteHosting {
             events,
             update_sessions,
             is_rename_onto_held_file,
-            oversize_answer,
         } = deps;
         let install_id = read_install_id(
             &*disk,
@@ -395,7 +393,6 @@ impl RemoteHosting {
             reporter: reporter.clone(),
             log: log.clone(),
             is_rename_onto_held_file,
-            oversize_answer,
         });
         let status = HostStatusBook::new(clock.clone(), DEFAULT_UNREACHABLE_AFTER, {
             let events = events.clone();

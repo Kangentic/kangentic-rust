@@ -646,7 +646,6 @@ impl Run {
             }),
             update_sessions: setting.updates.then(|| fake.clone() as Arc<dyn UpdateSessions>),
             is_rename_onto_held_file: |_| false,
-            oversize_answer: |_, _, _| None,
         });
         *lock(&status) = Some(hosting.status.clone());
         Self {

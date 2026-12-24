@@ -3031,6 +3031,7 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-pty-lifecycle",
  "kangentic-remote-link",
  "kangentic-shared-content",
  "kangentic-shared-domain",

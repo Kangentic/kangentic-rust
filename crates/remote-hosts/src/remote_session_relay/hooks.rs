@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_pty_lifecycle::readers::wsl_mcp_relay::oversize_answer;
 use kangentic_remote_link::protocol::frame_codec::MAX_FRAME_RAW_BYTES;
 use kangentic_remote_link::protocol::messages::{HostFileWrite, PtyEvent};
 
@@ -296,7 +297,7 @@ impl Relay {
         let target = format!("{}/responses/{name}", entry.host_hooks_directory);
         let raw_bytes = content.len();
         if raw_bytes > RESPONSE_RAW_LIMIT_BYTES {
-            let replacement = (self.deps.oversize_answer)(&content, raw_bytes, RESPONSE_RAW_LIMIT_BYTES);
+            let replacement = oversize_answer(&content, raw_bytes as u64, RESPONSE_RAW_LIMIT_BYTES as u64);
             self.log(&format!(
                 "an answer of {raw_bytes} bytes is too large to send to the host for {}",
                 entry.short_id()

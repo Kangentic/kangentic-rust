@@ -207,9 +207,6 @@ pub struct RemoteSessionRelayDeps {
     pub log: Log,
     /// Whether a rename failed because another program holds the target open, which is no defect.
     pub is_rename_onto_held_file: fn(&HostError) -> bool,
-    /// `oversizeAnswer(answer, sizeBytes, limitBytes)`: the error an agent gets in place of an answer that is
-    /// too large. `None` when the answer has no id.
-    pub oversize_answer: fn(&str, usize, usize) -> Option<String>,
 }
 
 type SessionIdListener = Arc<dyn Fn(&str, &str) + Send + Sync>;
