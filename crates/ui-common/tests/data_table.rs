@@ -227,6 +227,13 @@ fn rows_are_sorted_by_each_level_in_turn() {
     // A column that does not sort, or is not there, is passed over.
     assert_eq!(ids(&rows, &[level("id", Asc), level("name", Asc)]), "b a c");
     assert_eq!(ids(&rows, &[level("id", Asc)]), "a b c");
+    // `localeCompare` puts a small letter beside its capital.
+    let rows = [
+        row("b", "Beta", None),
+        row("c", "charlie", None),
+        row("a", "alpha", None),
+    ];
+    assert_eq!(ids(&rows, &[level("name", Asc)]), "a b c");
 }
 
 #[test]
@@ -319,7 +326,7 @@ fn a_table_has_column_widths_of_its_own_only_with_groups() {
             ..Table::default()
         };
         assert!(!drawn(table).contains(&"<colgroup".to_owned()));
-        let grip = format!("style=width:{DATA_TABLE_GRIP_WIDTH_PX}px;");
+        let grip = format!("style=width:{DATA_TABLE_GRIP_WIDTH_PX}px");
         let table = Table {
             virtualized,
             sortable_enabled: true,

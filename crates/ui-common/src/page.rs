@@ -8,14 +8,14 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::{Runtime, current_scope_id, spawn_forever};
+use dioxus::core::{Runtime, ScopeId, spawn_forever};
 use dioxus::prelude::*;
 use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
     AddEventListenerOptions, Document, Element as WebElement, EventTarget, HtmlElement, HtmlTextAreaElement,
-    ResizeObserver, Window,
+    ResizeObserver, ResizeObserverEntry, ResizeObserverSize, Window,
 };
 
 #[must_use]
@@ -67,7 +67,11 @@ pub fn focus(element: &WebElement) {
 
 /// Runs `call` in the component that is drawn or handled now, whenever the browser asks for it.
 fn here<Input: 'static>(mut call: impl FnMut(Input) + 'static) -> impl FnMut(Input) + 'static {
-    let place = Runtime::try_current().map(|runtime| (Rc::downgrade(&runtime), current_scope_id()));
+    // Between two drawings there is a runtime and no component. The root stands in for one.
+    let place = Runtime::try_current().map(|runtime| {
+        let scope = runtime.try_current_scope_id().unwrap_or(ScopeId::ROOT);
+        (Rc::downgrade(&runtime), scope)
+    });
     move |input| match &place {
         Some((runtime, scope)) => {
             if let Some(runtime) = runtime.upgrade() {
@@ -141,25 +145,6 @@ impl Drop for Listener {
     }
 }
 
-/// Calls back once. [`Timeout`] is the one for a component.
-pub fn set_timeout(milliseconds: f64, call: impl FnOnce() + 'static) -> u32 {
-    let call = Closure::once_into_js(call);
-    let id = window().and_then(|window| {
-        #[expect(clippy::cast_possible_truncation, reason = "the browser takes 32 bits")]
-        let milliseconds = milliseconds as i32;
-        window
-            .set_timeout_with_callback_and_timeout_and_arguments_0(call.unchecked_ref(), milliseconds)
-            .ok()
-    });
-    id.unwrap_or_default().cast_unsigned()
-}
-
-pub fn clear_timeout(id: u32) {
-    if let Some(window) = window() {
-        window.clear_timeout_with_handle(id.cast_signed());
-    }
-}
-
 /// Calls back once, unless it is dropped first.
 #[must_use = "it is called off when it is dropped"]
 pub struct Timeout {
@@ -184,6 +169,12 @@ impl Timeout {
             )
             .ok()?;
         Some(Self { id, _call: call })
+    }
+
+    /// The browser's number for it.
+    #[must_use]
+    pub fn id(&self) -> u32 {
+        self.id.cast_unsigned()
     }
 }
 
@@ -237,21 +228,39 @@ pub fn next_frame(call: impl FnOnce() + 'static) {
     }
 }
 
+/// An element and the height it has now, with its padding and its border.
+pub struct Resized {
+    pub element: WebElement,
+    pub height: f64,
+}
+
 /// Calls back when an element it watches changes size, and once right after it starts to watch one.
 #[must_use = "it stops watching when it is dropped"]
 pub struct SizeWatch {
     observer: ResizeObserver,
-    _call: Closure<dyn FnMut()>,
+    _call: Closure<dyn FnMut(js_sys::Array)>,
 }
 
 impl SizeWatch {
-    pub fn new(call: impl FnMut() + 'static) -> Option<Self> {
+    pub fn new(mut call: impl FnMut() + 'static) -> Option<Self> {
+        Self::of_each(move |_| call())
+    }
+
+    /// [`new`](Self::new) for a `call` that asks which elements changed.
+    pub fn of_each(mut call: impl FnMut(Vec<Resized>) + 'static) -> Option<Self> {
         window()?;
-        let mut call = here({
-            let mut call = call;
-            move |()| call()
+        let call = here(move |entries: js_sys::Array| {
+            let resized = |entry: JsValue| {
+                let entry: ResizeObserverEntry = entry.dyn_into().ok()?;
+                let size: ResizeObserverSize = entry.border_box_size().get(0).dyn_into().ok()?;
+                Some(Resized {
+                    element: entry.target(),
+                    height: size.block_size(),
+                })
+            };
+            call(entries.iter().filter_map(resized).collect());
         });
-        let call = Closure::<dyn FnMut()>::new(move || call(()));
+        let call = Closure::<dyn FnMut(js_sys::Array)>::new(call);
         let observer = ResizeObserver::new(call.as_ref().unchecked_ref()).ok()?;
         Some(Self {
             observer,
@@ -449,6 +458,21 @@ pub fn all_in(element: &WebElement, selector: &str) -> Vec<WebElement> {
     };
     let nodes = (0..found.length()).filter_map(|index| found.get(index));
     nodes.filter_map(|node| node.dyn_into().ok()).collect()
+}
+
+/// `scrollTop` or `scrollLeft` with its fraction, which `web_sys` drops.
+#[must_use]
+pub fn scroll_offset(element: &WebElement, name: &str) -> f64 {
+    let offset = js_sys::Reflect::get(element, &name.into()).ok();
+    offset.and_then(|offset| offset.as_f64()).unwrap_or_default()
+}
+
+/// Scrolls one element to where the other is.
+pub fn scroll_like(element: &WebElement, other: &WebElement) {
+    for name in ["scrollTop", "scrollLeft"] {
+        // Fails only on a frozen object, which an element is not.
+        let _ = js_sys::Reflect::set(element, &name.into(), &scroll_offset(other, name).into());
+    }
 }
 
 /// Scrolls what is around the element just far enough to show it.

@@ -134,7 +134,8 @@ pub fn BaseDialog(
         }
     });
     use_drop(move || {
-        if let Some(close_ref) = &close_ref {
+        // The dialog that takes this one's place may have it already.
+        if let Some(close_ref) = close_ref.filter(|close_ref| close_ref.0.get() == Some(request_close)) {
             close_ref.0.set(None);
         }
     });

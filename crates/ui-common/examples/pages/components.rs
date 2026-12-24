@@ -73,6 +73,7 @@ use kangentic_ui_common::segmented_control::{
 use kangentic_ui_common::setting_text::SettingText;
 use kangentic_ui_common::stack_chevron::StackChevron;
 use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon, RegistryIcon, ShortcutGlyph};
+use kangentic_ui_common::tab_focus::tab_focus;
 use kangentic_ui_common::tabs::{TabItem, Tabs, TabsFit};
 use kangentic_ui_common::template_text_field::TemplateTextField;
 use kangentic_ui_common::template_variable_picker::{TemplateVariable, TemplateVariablePicker};
@@ -1043,7 +1044,7 @@ impl DragHelp for Help {
     }
 
     fn reached_by_keyboard(&self, _: &web_sys::Element) -> bool {
-        true
+        tab_focus().focus_came_from_tab()
     }
 }
 

@@ -338,6 +338,10 @@ impl Tip {
             return;
         };
         self.position(&tip, prefers_right);
+        // Its trigger is gone, so it closed again. A listener added now would take every Escape from here on.
+        if self.shown.peek().is_none() {
+            return;
+        }
         let watch = SizeWatch::new({
             let this = Rc::clone(self);
             move || this.position(&tip, prefers_right)
@@ -568,6 +572,8 @@ fn tip_attributes(
         events::onfocusout(move |event: FocusEvent| blurred.blur(&event)),
         events::onkeydown(move |event: KeyboardEvent| key.key_down(&event)),
         events::onmounted(move |event: MountedEvent| {
+            // A tip that shows belongs to the element this one took the place of.
+            mounted.hide(false);
             mounted.trigger.keep(&event);
             if cfg!(debug_assertions)
                 && let Some(trigger) = mounted.trigger.get()

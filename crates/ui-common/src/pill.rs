@@ -90,7 +90,8 @@ fn trim_text_children(children: &VNode) -> VNode {
             DynamicNode::Text(text) => match &mut run {
                 Some((_, together)) => {
                     together.push_str(&text.value);
-                    nodes[*id] = DynamicNode::Fragment(vec![]);
+                    // Never an empty fragment: Dioxus panics when it draws one again or takes it away.
+                    nodes[*id] = DynamicNode::default();
                 }
                 None => run = Some((*id, text.value.clone())),
             },
@@ -236,5 +237,13 @@ pub fn label_pill_look(color: Option<&str>) -> LabelPillLook {
 /// The style of a pill in one color.
 #[must_use]
 pub fn tinted_pill_style(color: &str) -> String {
+    let color = one_value(color);
     format!("color:{color};background-color:{TINTED_PILL_FILL};border-color:{TINTED_PILL_EDGE}")
+}
+
+/// A color as one property of a `style` text. A color comes from settings a team shares, so it can be any
+/// text. React sets each property by itself, and the browser refuses one with more than a value in it.
+#[must_use]
+pub(crate) fn one_value(color: &str) -> &str {
+    if color.contains(';') { "" } else { color }
 }

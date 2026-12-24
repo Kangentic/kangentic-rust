@@ -10,6 +10,7 @@
     {"input":["GPU-RIG"],"output":[]},
     {"input":["node"],"output":[["node-0",""],["node-1",""],["node-2",""],["node-3",""],["node-4",""],["node-5",""],["node-6",""],["node-7",""]]},
     {"input":["a"],"output":[["Build-Staging",""]]},
+    {"input":["ops"],"output":[["ops-box","ops@"]]},
     {"input":["dev@build.example.test"],"output":[]}
   ]
 }

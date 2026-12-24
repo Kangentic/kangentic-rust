@@ -5,9 +5,11 @@ use kangentic_ui_kit::icon::{MINUS, PLUS};
 
 const STEP_BUTTON_CLASS: &str = "flex h-[30px] w-[30px] cursor-pointer select-none items-center justify-center text-fg-muted transition-colors hover:text-fg-secondary disabled:cursor-default disabled:text-fg-disabled";
 
-/// The digits of a field as a number, or `None` for an empty one. More digits than fit are the largest.
+/// The digits of a field as a number, or `None` for an empty one. More digits than fit are the largest, up to
+/// where JavaScript reads them as infinite, which is none.
 fn number_of(digits: &str) -> Option<i64> {
-    (!digits.is_empty()).then(|| digits.parse().unwrap_or(i64::MAX))
+    digits.parse::<f64>().ok().filter(|number| number.is_finite())?;
+    Some(digits.parse().unwrap_or(i64::MAX))
 }
 
 /// A whole number with a button on each side. What is typed counts from Enter or when the field is left.
@@ -88,5 +90,19 @@ pub fn NumberStepper(
                 Icon { icon: PLUS, size: 14.0 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::number_of;
+
+    /// `Number.isFinite(parsed)` of the original turns away what reads as infinity.
+    #[test]
+    fn a_number_too_long_to_read_is_none() {
+        assert_eq!(number_of(""), None);
+        assert_eq!(number_of("0042"), Some(42));
+        assert_eq!(number_of(&"9".repeat(300)), Some(i64::MAX));
+        assert_eq!(number_of(&"9".repeat(309)), None);
     }
 }

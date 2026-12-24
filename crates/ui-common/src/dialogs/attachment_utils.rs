@@ -153,6 +153,31 @@ mod tests {
         assert_eq!(pasted_attachment_prefix("application/pdf"), PASTED_FILE_PREFIX);
     }
 
+    /// By the type, and a notebook by its name: a browser has no type for one.
+    #[test]
+    fn a_file_has_the_icon_and_the_name_of_its_type() {
+        for (media_type, icon, label) in [
+            ("image/svg+xml", IMAGE, "Image"),
+            ("application/pdf", FILE_TEXT, "PDF Document"),
+            ("application/x-ipynb+json", FILE_CODE, "Jupyter Notebook"),
+            ("application/json", FILE_TEXT, "JSON File"),
+            ("application/xml", FILE_TEXT, "XML File"),
+            ("text/csv", FILE_TEXT, "Text File"),
+            ("application/zip", FILE, "File"),
+            ("", FILE, "File"),
+        ] {
+            assert!(file_type_icon(media_type) == icon, "{media_type}");
+            assert_eq!(file_type_label(media_type), label);
+        }
+        for (name, browser_type, resolved) in [
+            ("a.b.IPYNB", "application/json", "application/x-ipynb+json"),
+            ("a.ipynb.txt", "text/plain", "text/plain"),
+            ("Makefile", "", "application/octet-stream"),
+        ] {
+            assert_eq!(resolve_media_type(name, browser_type), resolved);
+        }
+    }
+
     #[derive(Default)]
     struct Told(RefCell<Vec<TimedToastInput>>);
 

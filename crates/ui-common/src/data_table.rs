@@ -10,11 +10,11 @@ use kangentic_i18n::{compare_text, t};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::{DragItemOptions, use_drag_item};
 use kangentic_ui_kit::icon::{ARROW_DOWN, ARROW_UP, GRIP_VERTICAL};
-use wasm_bindgen::JsValue;
-use web_sys::{Element as WebElement, ScrollToOptions};
+use wasm_bindgen::JsCast;
+use web_sys::{Element as WebElement, HtmlElement, ScrollToOptions};
 
 use crate::Tooltip;
-use crate::page::{self, ElementRef, Listener, SizeWatch, Timeout, use_element_ref};
+use crate::page::{self, ElementRef, Listener, Resized, SizeWatch, Timeout, use_element_ref};
 use crate::virtual_rows::{Scroller, Shown, VirtualRows};
 
 /// The space at the left and the right of a cell's content, together.
@@ -349,20 +349,8 @@ impl PageScroller {
         f64::from(self.0.client_height())
     }
 
-    /// With its fraction, which `web_sys` drops.
     fn offset(&self) -> f64 {
-        let offset = js_sys::Reflect::get(&self.0, &JsValue::from("scrollTop")).ok();
-        offset.and_then(|offset| offset.as_f64()).unwrap_or_default()
-    }
-
-    /// The rows that are drawn, by their place, and how high each is.
-    fn rows(&self) -> Vec<(usize, f64)> {
-        let rows = page::all_in(&self.0, ":scope > table > tbody > tr[data-index]");
-        let row = |row: WebElement| {
-            let index = row.get_attribute("data-index")?.parse().ok()?;
-            Some((index, row_height(&row)))
-        };
-        rows.into_iter().filter_map(row).collect()
+        page::scroll_offset(&self.0, "scrollTop")
     }
 }
 
@@ -378,8 +366,23 @@ impl Scroller for PageScroller {
     }
 }
 
+/// Its height in the layout, whatever a dialog that opens around it is scaled to.
 fn row_height(row: &WebElement) -> f64 {
-    row.get_bounding_client_rect().height().round()
+    let row = row.dyn_ref::<HtmlElement>();
+    row.map_or(0.0, |row| f64::from(row.offset_height()))
+}
+
+/// The rows among the elements that changed, by their place, and how high each is now.
+fn changed_rows(changed: &[Resized]) -> Vec<(usize, f64)> {
+    let row = |changed: &Resized| {
+        let index = changed.element.get_attribute("data-index")?.parse().ok()?;
+        // One that has just left the page says 0.
+        changed
+            .element
+            .is_connected()
+            .then_some((index, changed.height.round()))
+    };
+    changed.iter().filter_map(row).collect()
 }
 
 /// The rows in view of a table, and what in the page changes them.
@@ -440,12 +443,12 @@ impl RowsInView {
                 drop(rest.replace(timer));
             }
         });
-        let sizes = SizeWatch::new({
+        let sizes = SizeWatch::of_each({
             let view = self.clone();
-            move || {
+            move |changed| {
                 view.tell(|rows, scroller| {
                     let is_new = rows.resize_outer(scroller.outer());
-                    rows.measured(&scroller.rows(), scroller) || is_new
+                    rows.measured(&changed_rows(&changed), scroller) || is_new
                 });
             }
         });

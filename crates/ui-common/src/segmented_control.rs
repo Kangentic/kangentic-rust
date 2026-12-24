@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use kangentic_ui_helpers_text::tooltip::tip_label;
 
 use crate::Tooltip;
+use crate::list_keys::use_value_keys;
 use crate::page::{self, ElementRef, Frame, SizeWatch, use_element_ref};
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -230,6 +231,7 @@ pub fn SegmentedControl<Value: Clone + PartialEq + 'static>(
         })
     });
 
+    let keys = use_value_keys(options.iter().map(|option| &option.value));
     let is_disabled: Vec<bool> = options.iter().map(|option| option.disabled).collect();
     let values: Vec<Value> = options.iter().map(|option| option.value.clone()).collect();
     let keydown = {
@@ -291,8 +293,8 @@ pub fn SegmentedControl<Value: Clone + PartialEq + 'static>(
                         style: "transform:translateX({thumb.left}px);width:{thumb.width}px",
                     }
                 }
-                for (index, option) in options.into_iter().enumerate() {
-                    {
+                {
+                    options.into_iter().zip(keys).enumerate().map(|(index, (option, key))| {
                         let is_selected = index == active;
                         let is_disabled = disabled || option.disabled;
                         let look = if is_selected {
@@ -310,6 +312,7 @@ pub fn SegmentedControl<Value: Clone + PartialEq + 'static>(
                         let label_class = label_class.clone();
                         rsx! {
                             Tooltip {
+                                key: "{key}",
                                 label,
                                 draw: move |tip: Vec<Attribute>| {
                                     let value = option.value.clone();
@@ -334,7 +337,7 @@ pub fn SegmentedControl<Value: Clone + PartialEq + 'static>(
                                 },
                             }
                         }
-                    }
+                    })
                 }
             }
         }

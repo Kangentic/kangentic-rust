@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use wasm_bindgen::JsCast;
 
 use crate::Tooltip;
+use crate::list_keys::unique_keys;
 use crate::outside::LinkOpener;
 use crate::overlay_popover::OverlayPopover;
 use crate::page::{self, ElementRef, Frame, WebEvent, use_element_ref};
@@ -138,6 +139,7 @@ pub fn LinkListMenu(
         "fixed z-[2147483646] flex w-[300px] max-w-[calc(100vw-16px)] flex-col rounded-md border border-edge-input bg-surface-raised py-1 shadow-xl"
     };
     let edit_test_id = format!("{test_id}-edit");
+    let keys = unique_keys(items.iter().map(|item| item.url.as_str()));
     rsx! {
         OverlayPopover {
             open,
@@ -157,8 +159,8 @@ pub fn LinkListMenu(
                 oncontextmenu: move |event| page::stop(&event),
                 onkeydown: keydown,
                 div { class: "flex max-h-[min(256px,var(--popover-available-height,256px))] flex-col overflow-y-auto",
-                    for item in items {
-                        LinkRow { item, opener: opener.clone(), onclose, anchor: anchor.clone(), test_id: "{test_id}-row" }
+                    for (key, item) in keys.into_iter().zip(items) {
+                        LinkRow { key: "{key}", item, opener: opener.clone(), onclose, anchor: anchor.clone(), test_id: "{test_id}-row" }
                     }
                 }
                 if let Some(edit) = edit_item {

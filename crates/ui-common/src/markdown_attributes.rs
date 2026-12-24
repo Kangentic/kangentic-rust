@@ -60,8 +60,10 @@ pub(crate) fn attributes(node: &Node, without: &[&str]) -> Vec<Attribute> {
             continue;
         }
         if property == "align" && matches!(node.tag_name.as_str(), "td" | "th") {
-            let style = format!("text-align: {}", text_of(property, value));
-            attributes.push(Attribute::new("style", style, None, false));
+            // One property of the style, never the text of all of it. A document says what stands here, and the
+            // browser takes only a value of `text-align`.
+            let value = text_of(property, value);
+            attributes.push(Attribute::new("text-align", value, Some("style"), false));
             continue;
         }
         let known = ATTRIBUTES.iter().find(|(known, _, _)| known == property);
@@ -115,5 +117,27 @@ fn written(kind: Kind, property: &str, value: &PropertyValue) -> Option<Attribut
             (!from_one || number >= 1.0).then_some(AttributeValue::Text(text))
         }
         (Text | Data, _) => Some(AttributeValue::Text(text)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As one property the browser drops it. As the text of the style it would set all of them.
+    #[test]
+    fn an_alignment_sets_nothing_but_the_alignment() {
+        let align = PropertyValue::Text("left;position:fixed".to_owned());
+        let cell = Node {
+            tag_name: "td".to_owned(),
+            properties: std::iter::once(("align".to_owned(), align)).collect(),
+            children: Vec::new(),
+        };
+        let written = attributes(&cell, &[]);
+        assert_eq!(written.len(), 1);
+        assert_eq!(
+            (written[0].name, written[0].namespace),
+            ("text-align", Some("style"))
+        );
     }
 }

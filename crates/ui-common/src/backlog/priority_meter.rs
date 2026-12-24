@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 use kangentic_shared_domain::js;
 
 use crate::outside::use_outside;
+use crate::pill::one_value;
 
 const BAR_WIDTH: f64 = 3.0;
 const BAR_HEIGHT: f64 = 10.0;
@@ -61,6 +62,7 @@ pub fn PriorityMeter(level: i64, level_count: usize, #[props(into)] color: Strin
     let width = snap_to_device_pixels(BAR_WIDTH, ratio);
     let gap = snap_to_device_pixels(BAR_GAP, ratio);
     let height = snap_to_device_pixels(BAR_HEIGHT, ratio);
+    let color = one_value(&color);
     rsx! {
         span {
             class: "inline-flex shrink-0 items-center",

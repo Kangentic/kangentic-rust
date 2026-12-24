@@ -97,11 +97,14 @@ export const urlInputs = ['', 'a', '/a:b', '?a:b', '#a:b', 'https://a', 'HTTP://
 
 /**
  * What react-markdown draws, without the components of MarkdownRenderer.tsx: Lingui's macros keep those from
- * running here. The cases hold nothing that one of them draws in another way.
+ * running here. The cases hold nothing that one of them draws in another way, but for a table. The element around
+ * that one stands here as MarkdownRenderer.tsx has it.
  */
+const table = ({ node: _node, ...rest }: { node?: unknown }) => createElement('div', { className: 'md-table-scroll' }, createElement('table', rest));
 export const markdownMarkup = (content: string, isDocument: boolean): string => renderToStaticMarkup(
   createElement(ReactMarkdown, {
     remarkPlugins: [remarkGfm],
+    components: { table },
     ...(isDocument ? { rehypePlugins: DOCUMENT_REHYPE_PLUGINS, remarkRehypeOptions: { clobberPrefix: '' } } : {}),
     children: content,
   }),
@@ -115,6 +118,7 @@ const drawnHere = [
   '- [x] done\n- [ ] open',
   '<b>bold</b> <script>x</script>\n\n<div>\nblock\n</div>',
   'a[^1] b[^1] c[^two]\n\n[^1]: One\n[^two]: Two',
+  '| a | b | c | d |\n|:--|:-:|--:|---|\n| 1 | *2* | 3 | 4 |',
 ];
 const drawnAsText = [
   '```ts\nconst a = 1;\n```',

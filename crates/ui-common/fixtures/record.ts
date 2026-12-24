@@ -61,6 +61,7 @@ const markup: Record<string, () => ReactElement> = {
   ...Object.fromEntries(pills.map((size) => [`pill ${size}`, () => h(Pill, { size, 'data-testid': 'pill' } as object, 'Text "here" & there')])),
   'pill square button': () => h(Pill, { shape: 'square', justify: 'start', onClick: nothing, className: 'extra' } as object, icon, 'Go'),
   'pill disabled': () => h(Pill, { onClick: nothing, disabled: true } as object, 'Go'),
+  'pill texts': () => h(Pill, {} as object, 'Go ', 'on', icon, 'now'),
   'pill div': () => h(Pill, { as: 'div' } as object, 'Go'),
   'count': () => h(CountBadge, { count: 21 }),
   'count solid': () => h(CountBadge, { count: 3, variant: 'solid', size: 'xs', className: 'ml-1', testId: 'count' }),
@@ -99,6 +100,8 @@ const markup: Record<string, () => ReactElement> = {
   'meter none': () => h(PriorityMeter, { level: 0, levelCount: 3, color: 'red' }),
   ...Object.fromEntries([...Object.keys(AGENT_MARKS), 'unknown'].map((agent) => [`agent ${agent}`, () => h(AgentLogo, { agent, label: 'An agent' })])),
   ...Object.fromEntries([...Object.keys(ARTIFACT_PLATFORM_MARKS), 'unknown'].map((platformId) => [`platform ${platformId}`, () => h(ArtifactPlatformLogo, { platformId, size: 12 })])),
+  ...Object.fromEntries(['claude', 'unknown'].map((agent) => [`bare agent ${agent}`, () => h(AgentLogo, { agent })])),
+  ...Object.fromEntries([Object.keys(ARTIFACT_PLATFORM_MARKS)[0], 'unknown'].map((platformId) => [`named platform ${platformId}`, () => h(ArtifactPlatformLogo, { platformId, label: 'A platform' })])),
 };
 
 const levels = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -108,6 +111,7 @@ const hosts = [
   { alias: 'Build-Staging', hostName: null, user: null },
   { alias: 'gpu-rig', hostName: 'gpu.example.com', user: null },
   { alias: 'a', hostName: null, user: 'ops' },
+  { alias: 'ops-box', hostName: null, user: 'ops' },
   ...Array.from({ length: 12 }, (_, index) => ({ alias: `node-${index}`, hostName: null, user: null })),
 ];
 
@@ -130,7 +134,7 @@ export default {
   },
   'config-hosts': {
     call: (typed: string) => matchingConfigHosts(hosts, typed).map((host) => [host.alias, describeConfigHost(host)]),
-    inputs: ['', '  ', 'build', ' Build ', 'RIG', 'gpu-rig', 'GPU-RIG', 'node', 'a', 'dev@build.example.test'].map((typed): [string] => [typed]),
+    inputs: ['', '  ', 'build', ' Build ', 'RIG', 'gpu-rig', 'GPU-RIG', 'node', 'a', 'ops', 'dev@build.example.test'].map((typed): [string] => [typed]),
   },
   'markdown-nodes': { call: markdownNodes, inputs: markdownInputs },
   'markdown-markup': { call: (content: string, isDocument: boolean) => pieces(markdownMarkup(content, isDocument)), inputs: markupInputs },

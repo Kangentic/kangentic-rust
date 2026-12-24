@@ -29,7 +29,6 @@ open = [
     { name = "asSentence", from = "src/renderer/lib/ipc-error.ts" },
     { name = "describeIpcError", from = "src/renderer/lib/ipc-error.ts" },
     { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "rejectionMessage", from = "src/renderer/lib/ipc-error.ts" },
     { name = "choosePrPillForm", from = "src/renderer/lib/pr-pill-fit.ts" },
     { name = "prCardPresentation", from = "src/renderer/lib/pr-state.ts" },
     { name = "prMergeReadinessTooltip", from = "src/renderer/lib/pr-state.ts" },
@@ -142,7 +141,6 @@ kangentic-ui-kit.workspace = true
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
 regex.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
@@ -160,7 +158,6 @@ features = [
     "DataTransfer",
     "Document",
     "DomRect",
-    "DomTokenList",
     "DragEvent",
     "Element",
     "Event",
@@ -172,7 +169,6 @@ features = [
     "HtmlButtonElement",
     "HtmlDocument",
     "HtmlElement",
-    "HtmlInputElement",
     "HtmlTextAreaElement",
     "ImageBitmap",
     "ImageEncodeOptions",
@@ -186,6 +182,8 @@ features = [
     "Performance",
     "PointerEvent",
     "ResizeObserver",
+    "ResizeObserverEntry",
+    "ResizeObserverSize",
     "ScrollIntoViewOptions",
     "ScrollLogicalPosition",
     "ScrollToOptions",
@@ -199,4 +197,5 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
-web-sys = { workspace = true, features = ["FileList"] }
+serde_json.workspace = true
+web-sys = { workspace = true, features = ["FileList", "HtmlInputElement"] }

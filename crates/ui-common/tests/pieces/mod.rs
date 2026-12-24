@@ -25,6 +25,9 @@ fn attributes(mut rest: &str) -> Vec<String> {
             let (value, after) = quoted.split_once('"').expect("a closed value");
             let value = if name == "class" {
                 plain(value).split_whitespace().collect::<Vec<_>>().join(" ")
+            } else if name == "style" {
+                // Dioxus ends each property with one, and React only parts them.
+                plain(value.trim_end_matches(';'))
             } else {
                 plain(value)
             };

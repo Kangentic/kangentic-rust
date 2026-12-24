@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{OrUnknown, Swimlane, SwimlaneRole};
@@ -16,6 +17,7 @@ use kangentic_ui_kit::icon::HAMMER;
 use kangentic_ui_kit::{Icon, IconData};
 
 use crate::outside::use_outside;
+use crate::pill::one_value;
 
 /// What of a column says which icon it has.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -46,7 +48,8 @@ struct Tasks;
 
 impl Spawn for Tasks {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        wasm_bindgen_futures::spawn_local(work);
+        // A task of Dioxus, because its end writes a signal.
+        spawn_forever(work);
     }
 }
 
@@ -146,7 +149,7 @@ pub fn ColumnGlyph(
     color: Option<String>,
 ) -> Element {
     if let Some(name) = use_column_icon_name(Some(&column)) {
-        let style = color.map(|color| format!("color:{color}"));
+        let style = color.map(|color| format!("color:{}", one_value(&color)));
         return rsx! {
             RegistryIcon { name, size, stroke_width, style }
         };
@@ -160,7 +163,7 @@ pub fn ColumnGlyph(
             "data-testid": "column-glyph-dot",
             span {
                 class: "block rounded-full",
-                style: "width:{dot}px;height:{dot}px;background-color:{color}",
+                style: "width:{dot}px;height:{dot}px;background-color:{one_value(&color)}",
             }
         }
     }
@@ -169,14 +172,15 @@ pub fn ColumnGlyph(
 /// A column's icon or dot in the column's color. The dot has the caller's class.
 #[component]
 pub fn SwimlaneIcon(swimlane: Swimlane, size: f64, #[props(into)] dot_class: String) -> Element {
+    let color = one_value(&swimlane.color);
     match use_swimlane_icon_name(Some(&swimlane)) {
         Some(name) => rsx! {
-            span { style: "color:{swimlane.color}",
+            span { style: "color:{color}",
                 RegistryIcon { name, size, stroke_width: COLUMN_ICON_STROKE_WIDTH }
             }
         },
         None => rsx! {
-            div { class: dot_class, style: "background-color:{swimlane.color}" }
+            div { class: dot_class, style: "background-color:{color}" }
         },
     }
 }

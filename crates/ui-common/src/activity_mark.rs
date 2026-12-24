@@ -1,5 +1,6 @@
 //! The fifteen marks that say what an agent, a terminal or a workflow does. The caller gives the color.
 
+use dioxus::core::{AttributeValue, queue_effect};
 use dioxus::prelude::*;
 use web_sys::Element as WebElement;
 
@@ -21,20 +22,25 @@ pub fn ActivityMark(
     #[props(default = 2.0)] stroke_width: f64,
     class: Option<String>,
     label: Option<String>,
-    #[props(extends = GlobalAttributes)] attributes: Vec<Attribute>,
+    #[props(extends = GlobalAttributes)] mut attributes: Vec<Attribute>,
     children: Option<Element>,
 ) -> Element {
     let group = use_element_ref();
-    let is_labelled = label.is_some() || children.is_some();
-    // Its shapes are new elements when the mark changes.
-    use_effect({
+    let has_name = |attribute: &Attribute| {
+        attribute.name == "aria-label" && !matches!(attribute.value, AttributeValue::None)
+    };
+    let is_labelled = label.is_some() || children.is_some() || attributes.iter().any(has_name);
+    // The mark says these itself.
+    attributes
+        .retain(|attribute| !["aria-hidden", "data-mark", "data-rest", "role"].contains(&attribute.name));
+    // After every drawing: a class of the caller's can start its motion again.
+    queue_effect({
         let group = group.clone();
-        use_reactive!(|mark| {
-            let _ = mark;
+        move || {
             if let Some(group) = group.get() {
                 anchor_motion_to_timeline(&group);
             }
-        })
+        }
     });
     rsx! {
         svg {

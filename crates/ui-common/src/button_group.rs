@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 
 use crate::Tooltip;
+use crate::list_keys::use_value_keys;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ButtonGroupOption<Value> {
@@ -32,6 +33,7 @@ pub fn ButtonGroup<Value: Clone + PartialEq + 'static>(
         ButtonGroupSize::Md => "px-3 py-1.5 text-sm",
     };
     let name = aria_label.or_else(|| label.clone());
+    let keys = use_value_keys(options.iter().map(|option| &option.value));
     rsx! {
         div {
             class: "flex items-center gap-0.5 bg-surface/50 rounded-lg p-0.5 border border-edge/30",
@@ -52,8 +54,8 @@ pub fn ButtonGroup<Value: Clone + PartialEq + 'static>(
                 }
                 span { class: "mx-2 h-4 w-px bg-edge flex-shrink-0", "aria-hidden": "true" }
             }
-            for option in options {
-                {
+            {
+                options.into_iter().zip(keys).map(|(option, key)| {
                     let is_pressed = value == option.value;
                     let look = if is_pressed {
                         "bg-surface-raised text-fg shadow-sm"
@@ -62,6 +64,7 @@ pub fn ButtonGroup<Value: Clone + PartialEq + 'static>(
                     };
                     rsx! {
                         button {
+                            key: "{key}",
                             r#type: "button",
                             onclick: move |_| onchange.call(option.value.clone()),
                             "aria-pressed": "{is_pressed}",
@@ -69,7 +72,7 @@ pub fn ButtonGroup<Value: Clone + PartialEq + 'static>(
                             {option.label.clone()}
                         }
                     }
-                }
+                })
             }
         }
     }

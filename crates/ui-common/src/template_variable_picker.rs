@@ -7,6 +7,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::BRACES;
 
 use crate::Tooltip;
+use crate::list_keys::unique_keys;
 use crate::overlay_popover::OverlayPopover;
 use crate::page::{self, use_element_ref};
 use crate::popover_position::{PopoverOptions, use_popover_position};
@@ -78,6 +79,7 @@ pub fn TemplateVariablePicker(
     });
     let is_open = open();
     let trigger_test_id = format!("{test_id}-trigger");
+    let keys = unique_keys(variables.iter().map(|variable| variable.name.as_str()));
     rsx! {
         Tooltip {
             label: t!("Template variable"),
@@ -106,11 +108,12 @@ pub fn TemplateVariablePicker(
             class: "fixed z-[2147483646] w-80 overflow-hidden rounded-lg border border-edge bg-surface shadow-xl",
             "data-testid": "{test_id}-menu",
             div { class: "max-h-72 overflow-y-auto py-1",
-                for variable in variables {
-                    {
+                {
+                    variables.into_iter().zip(keys).map(|(variable, key)| {
                         let chip = variable.chip.clone();
                         rsx! {
                             button {
+                                key: "{key}",
                                 r#type: "button",
                                 onclick: move |_| {
                                     oninsert.call(chip.clone());
@@ -131,7 +134,7 @@ pub fn TemplateVariablePicker(
                                 }
                             }
                         }
-                    }
+                    })
                 }
             }
         }

@@ -51,7 +51,7 @@ pub fn ToolbarSearchFilter(
     let sizing = filter_collapse.map_or("px-3", |collapse| {
         collapse
             .button_with_count
-            .filter(|_| has_active_filters)
+            .filter(|sizing| has_active_filters && !sizing.is_empty())
             .unwrap_or(collapse.button)
     });
     page::use_outside_press(shows_filter(), [&filter_popover, &filter_button], move || {

@@ -1,5 +1,7 @@
 //! The window's one answer to "did the Tab key move the focus here?".
 
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -7,7 +9,7 @@ use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_helpers_text::tab_focus::TabFocus;
 use wasm_bindgen::JsCast;
 
-use crate::page::{self, Listener};
+use crate::page::{self, Listener, Timeout};
 
 struct Tracker {
     focus: Rc<TabFocus>,
@@ -27,7 +29,7 @@ pub fn tab_focus() -> Rc<TabFocus> {
     if let Some(tracker) = TRACKER.peek().as_ref() {
         return Rc::clone(&tracker.focus);
     }
-    let focus = Rc::new(TabFocus::new(Rc::new(PageTimers)));
+    let focus = Rc::new(TabFocus::new(Rc::new(PageTimers::default())));
     let mut listeners = Vec::new();
     if let Some(window) = page::window() {
         listeners.push(Listener::capture(&window, "keydown", {
@@ -50,8 +52,11 @@ pub fn tab_focus() -> Rc<TabFocus> {
     focus
 }
 
-/// The page's own timers.
-pub struct PageTimers;
+/// The page's own timers. It holds the ones that have not run, so one that is stopped is let go.
+#[derive(Default)]
+pub struct PageTimers {
+    waiting: Rc<RefCell<HashMap<TimerId, Timeout>>>,
+}
 
 impl Timers for PageTimers {
     fn now(&self) -> f64 {
@@ -59,10 +64,27 @@ impl Timers for PageTimers {
     }
 
     fn set_timeout(&self, delay_ms: f64, run: Box<dyn FnOnce()>) -> TimerId {
-        page::set_timeout(delay_ms, run)
+        #[expect(clippy::cast_possible_truncation, reason = "the browser takes 32 bits")]
+        let delay_ms = delay_ms as i32;
+        let own_id = Rc::new(Cell::new(0));
+        let timer = Timeout::new(delay_ms, {
+            let (waiting, own_id) = (Rc::clone(&self.waiting), Rc::clone(&own_id));
+            move || {
+                // Out of the list first: `run` may start or stop a timer.
+                let _done = waiting.borrow_mut().remove(&own_id.get());
+                run();
+            }
+        });
+        // There is none without a page.
+        let Some(timer) = timer else {
+            return 0;
+        };
+        own_id.set(timer.id());
+        self.waiting.borrow_mut().insert(timer.id(), timer);
+        own_id.get()
     }
 
     fn clear_timeout(&self, timer: TimerId) {
-        page::clear_timeout(timer);
+        let _stopped = self.waiting.borrow_mut().remove(&timer);
     }
 }

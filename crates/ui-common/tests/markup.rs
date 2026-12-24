@@ -12,10 +12,15 @@ mod pieces;
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
+use dioxus::core::{Mutation, NoOpMutations, generation};
 use dioxus::prelude::*;
+use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
 use kangentic_port_fixtures::load;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::SshConfigHost;
 use kangentic_ui_common::Pill;
+use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::backlog::priority_meter::{
     PriorityMeter, priority_meter_bars, priority_meter_width, snap_to_device_pixels,
 };
@@ -29,6 +34,7 @@ use kangentic_ui_common::header_action_button::{HeaderActionButton, HeaderAction
 use kangentic_ui_common::host_address::{describe_config_host, matching_config_hosts};
 use kangentic_ui_common::icon_badge::{IconBadge, IconBadgeKind, IconBadgePlacement};
 use kangentic_ui_common::icon_slot::IconSlot;
+use kangentic_ui_common::marks::ACTIVITY_MARK_NAMES;
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::pill::{PillElement, PillJustify, PillShape, PillSize};
 use kangentic_ui_common::segmented_control::{
@@ -36,9 +42,11 @@ use kangentic_ui_common::segmented_control::{
 };
 use kangentic_ui_common::setting_text::SettingText;
 use kangentic_ui_common::stack_chevron::StackChevron;
+use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_common::tabs::{TabItem, Tabs, TabsFit};
 use kangentic_ui_common::toggle_card::{ToggleCard, ToggleIndicator};
 use kangentic_ui_common::vendor_mark::{AgentLogo, ArtifactPlatformLogo};
+use kangentic_ui_helpers_text::icon_registry::IconCatalogSource;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::INBOX;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
@@ -139,6 +147,16 @@ fn one_of_many(name: &str) -> Element {
             ArtifactPlatformLogo { platform_id: platform_id.to_owned(), size: 12.0 }
         };
     }
+    if let Some(agent) = name.strip_prefix("bare agent ") {
+        return rsx! {
+            AgentLogo { agent }
+        };
+    }
+    if let Some(platform_id) = name.strip_prefix("named platform ") {
+        return rsx! {
+            ArtifactPlatformLogo { platform_id: platform_id.to_owned(), label: "A platform" }
+        };
+    }
     let size = name
         .strip_prefix("pill ")
         .unwrap_or_else(|| panic!("no case {name}"));
@@ -157,6 +175,14 @@ fn small_parts(name: &str) -> Element {
         },
         "pill disabled" => rsx! {
             Pill { onclick: |_| {}, disabled: true, {"Go"} }
+        },
+        "pill texts" => rsx! {
+            Pill {
+                {"Go "}
+                {"on"}
+                Icon { icon: INBOX, size: 14.0 }
+                {"now"}
+            }
         },
         "pill div" => rsx! {
             Pill { element: PillElement::Div, {"Go"} }
@@ -395,6 +421,120 @@ fn a_component_draws_what_the_original_draws() {
     assert_eq!(different, 0, "cases differ");
 }
 
+/// Dioxus panics when it draws an empty fragment again or takes it away.
+#[test]
+fn a_pill_of_two_texts_is_drawn_again_and_taken_away() {
+    let mut page = VirtualDom::new(|| {
+        let texts = [("one ", "two"), ("three ", "four")].get(generation()).copied();
+        rsx! {
+            if let Some((first, second)) = texts {
+                Pill { {first} {second} }
+            }
+        }
+    });
+    page.rebuild_in_place();
+    assert!(dioxus_ssr::render(&page).contains("one two"));
+    page.mark_dirty(ScopeId::APP);
+    page.render_immediate(&mut NoOpMutations);
+    assert!(dioxus_ssr::render(&page).contains("three four"));
+    page.mark_dirty(ScopeId::APP);
+    page.render_immediate(&mut NoOpMutations);
+    assert_eq!(dioxus_ssr::render(&page), "");
+}
+
+/// The rows after one that goes stay the elements they are, with their focus.
+#[test]
+fn a_row_that_goes_takes_only_itself_away() {
+    let mut page = VirtualDom::new(|| {
+        let options = ["a", "b", "c"].into_iter().skip(generation());
+        let option = |value: &'static str| ButtonGroupOption {
+            value,
+            label: value.to_owned(),
+        };
+        rsx! {
+            ButtonGroup {
+                options: options.map(option).collect::<Vec<_>>(),
+                value: "b",
+                onchange: |_| {},
+                aria_label: "Letters",
+            }
+        }
+    });
+    page.rebuild_in_place();
+    page.mark_dirty(ScopeId::APP);
+    let edits = page.render_immediate_to_vec().edits;
+    let is_removal = |edit: &&Mutation| matches!(edit, Mutation::Remove { .. });
+    assert_eq!(edits.iter().filter(is_removal).count(), 1, "{edits:?}");
+    assert!(
+        !edits.iter().any(|edit| matches!(edit, Mutation::SetText { .. })),
+        "{edits:?}"
+    );
+}
+
+/// The cases of `tests/unit/activity-mark-render.test.ts`.
+#[test]
+fn a_mark_with_a_name_is_a_picture_and_another_is_skipped() {
+    let tag = |mark: Element| pieces(&dioxus_ssr::render_element(mark)).swap_remove(0);
+    let mark = ACTIVITY_MARK_NAMES[0];
+    let without = tag(rsx! {
+        ActivityMark { mark }
+    });
+    assert!(without.contains("aria-hidden=true") && !without.contains("role="));
+    // A caller names it with the property or with the plain attribute.
+    for named in [
+        tag(rsx! {
+            ActivityMark { mark, label: "Idle" }
+        }),
+        tag(rsx! {
+            ActivityMark { mark, "aria-label": "Idle" }
+        }),
+    ] {
+        assert!(
+            named.contains("role=img") && named.contains("aria-label=Idle"),
+            "{named}"
+        );
+        assert!(!named.contains("aria-hidden"), "{named}");
+    }
+    let titled = tag(rsx! {
+        ActivityMark { mark, title { "Idle for 3m" } }
+    });
+    assert!(titled.contains("role=img") && !titled.contains("aria-hidden"));
+}
+
+/// A page whose icons come after its first drawing.
+struct OneIcon;
+
+impl IconCatalogSource for OneIcon {
+    fn load(&self) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+        let text = "MadeUp\tlucide-made-up\t<path d=\"M1 1\"></path>".to_owned();
+        async { Ok(text) }.boxed_local()
+    }
+}
+
+impl Outside for OneIcon {
+    fn icon_catalog(&self) -> Rc<dyn IconCatalogSource> {
+        Rc::new(Self)
+    }
+}
+
+#[test]
+fn a_column_shows_its_icon_when_the_catalog_has_come() {
+    let mut page = VirtualDom::new(|| {
+        use_outside_provider(|| Rc::new(OneIcon));
+        let icon = Some("made-up".to_owned());
+        rsx! {
+            ColumnGlyph { column: ColumnIcon { icon, role: None }, size: 16.0 }
+        }
+    });
+    page.rebuild_in_place();
+    assert!(dioxus_ssr::render(&page).contains("column-glyph-dot"));
+    for _ in 0..4 {
+        page.wait_for_work().now_or_never();
+        page.render_immediate(&mut NoOpMutations);
+    }
+    assert!(dioxus_ssr::render(&page).contains("lucide-made-up"));
+}
+
 #[test]
 fn a_meter_has_the_bars_of_its_scale() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "meter-bars") {
@@ -420,6 +560,7 @@ fn a_typed_address_finds_hosts_of_the_ssh_config() {
         host("Build-Staging", None, None),
         host("gpu-rig", Some("gpu.example.com"), None),
         host("a", None, Some("ops")),
+        host("ops-box", None, Some("ops")),
     ];
     hosts.extend((0..12).map(|index| host(&format!("node-{index}"), None, None)));
     for case in load(env!("CARGO_MANIFEST_DIR"), "config-hosts") {

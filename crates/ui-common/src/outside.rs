@@ -29,6 +29,9 @@ use crate::page::{self, ElementRef};
 use crate::popover_position::{PopoverOptions, PopoverPlacement};
 use crate::tooltip::TooltipRow;
 
+/// The gate of a page that has none of its own.
+static WINDOW_OVERLAYS: GlobalSignal<OverlayGate> = Signal::global(OverlayGate::default);
+
 /// Every method has an answer for a page with nothing around it. A test or an example page overrides
 /// what it shows.
 pub trait Outside {
@@ -54,7 +57,7 @@ pub trait Outside {
 
     /// The window's open overlays: `src/renderer/utils/overlay-gate.ts`. There is one for the whole window.
     fn overlay_gate(&self) -> OverlayGate {
-        OverlayGate::default()
+        WINDOW_OVERLAYS.peek().clone()
     }
 
     /// `useToastStore().addToast`

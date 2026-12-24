@@ -5,9 +5,9 @@
 
 use std::rc::Rc;
 
-use dioxus::core::{DynamicNode, Template, TemplateAttribute, TemplateNode};
+use dioxus::core::{DynamicNode, Template, TemplateAttribute, TemplateNode, spawn_forever};
 use dioxus::prelude::*;
-use futures_util::future::LocalBoxFuture;
+use futures_util::future::{FutureExt, LocalBoxFuture};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::image_kind_for_path;
@@ -25,10 +25,11 @@ use kangentic_ui_kit::icon::{
 use kangentic_ui_kit::link::use_core;
 
 use crate::Tooltip;
+use crate::list_keys::unique_keys;
 use crate::markdown_attributes::{attributes, text};
 use crate::markdown_nodes::markdown_nodes;
 use crate::messages::open_external;
-use crate::outside::use_outside;
+use crate::outside::{Outside, use_outside};
 
 /// How many elements deep a text is drawn as elements. What lies deeper is drawn as its text. Each level is drawn
 /// inside the one before it, and a page has a stack of 1 MB: in a debug build it ends the whole page between 200
@@ -109,9 +110,30 @@ fn use_document_options() -> MarkdownDocumentOptions {
 }
 
 fn draw_all(nodes: &[Node], is_document: bool, depth: usize) -> Element {
+    let nodes = draw_keyed(nodes.iter().collect(), is_document, depth);
     rsx! {
-        {nodes.iter().map(|node| draw(node, is_document, depth))}
+        {nodes.into_iter()}
     }
+}
+
+/// Nodes side by side. As in the original, a node is known by its tag and its place among those of that tag, so
+/// a picture or a block of code stays the one it is when a paragraph comes before it.
+fn draw_keyed(nodes: Vec<&Node>, is_document: bool, depth: usize) -> Vec<Element> {
+    let keys = unique_keys(nodes.iter().map(|node| match node {
+        Node::Element(element) => element.tag_name.as_str(),
+        // Not a tag. With one key in a list, every node of it needs one.
+        _ => "#text",
+    }));
+    let draw = |(node, key)| {
+        let drawn = draw(node, is_document, depth)?;
+        Ok(VNode::new(
+            Some(key),
+            drawn.template,
+            drawn.dynamic_nodes.clone(),
+            drawn.dynamic_attrs.clone(),
+        ))
+    };
+    nodes.into_iter().zip(keys).map(draw).collect()
 }
 
 fn draw(node: &Node, is_document: bool, depth: usize) -> Element {
@@ -149,8 +171,13 @@ fn draw_children(element: &MarkdownElement, is_document: bool, depth: usize) -> 
     // React wants no text between the parts of a table.
     let is_drawn =
         |node: &&Node| !matches!(node, Node::Text { value } if is_table && value.trim().is_empty());
+    let nodes = draw_keyed(
+        element.children.iter().filter(is_drawn).collect(),
+        is_document,
+        depth + 1,
+    );
     rsx! {
-        {element.children.iter().filter(is_drawn).map(|node| draw(node, is_document, depth + 1))}
+        {nodes.into_iter()}
     }
 }
 
@@ -384,6 +411,28 @@ enum RepoImage {
     Loaded(String),
 }
 
+/// What came of an answer, or nothing for one that failed. The failure is reported even when nobody waits any
+/// more, because the document has gone on to another picture.
+fn answered(
+    answer: Answer,
+    outside: Rc<dyn Outside>,
+    operation: &'static str,
+) -> impl Future<Output = Option<String>> {
+    let answer = async move {
+        answer.await.unwrap_or_else(|error| {
+            outside.report_renderer_failure("markdown", operation, &error);
+            None
+        })
+    }
+    .boxed_local()
+    .shared();
+    let to_the_end = answer.clone();
+    spawn_forever(async move {
+        to_the_end.await;
+    });
+    answer
+}
+
 /// `path` is `None` for a file that cannot be shown.
 fn use_repo_image(path: Option<String>, load_image: Callback<String, Answer>) -> RepoImage {
     let outside = use_outside();
@@ -393,10 +442,7 @@ fn use_repo_image(path: Option<String>, load_image: Callback<String, Answer>) ->
         let outside = outside.clone();
         async move {
             let path = path?;
-            let url = load_image.call(path.clone()).await.unwrap_or_else(|error| {
-                outside.report_renderer_failure("markdown", "image_load", &error);
-                None
-            });
+            let url = answered(load_image.call(path.clone()), outside, "image_load").await;
             Some((path, url))
         }
     }));
@@ -586,11 +632,8 @@ fn DocumentCodeBlock(
         let outside = outside.clone();
         async move {
             let (scheme, code, language) = key?;
-            let answer = highlight.call((code.clone(), language.clone())).await;
-            let html = answer.unwrap_or_else(|error| {
-                outside.report_renderer_failure("markdown", "code_colorize", &error);
-                None
-            });
+            let answer = highlight.call((code.clone(), language.clone()));
+            let html = answered(answer, outside, "code_colorize").await;
             Some(((scheme, code, language), html))
         }
     }));

@@ -344,8 +344,7 @@ pub fn TemplateTextField(
                             let (mirror, textarea) = (mirror.clone(), textarea.clone());
                             move |_| {
                                 if let Some((mirror, textarea)) = mirror.get().zip(textarea.get()) {
-                                    mirror.set_scroll_top(textarea.scroll_top());
-                                    mirror.set_scroll_left(textarea.scroll_left());
+                                    page::scroll_like(&mirror, &textarea);
                                 }
                             }
                         },

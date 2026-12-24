@@ -6,7 +6,8 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::X;
 
 use crate::backlog::priority_labels::display_priority_label;
-use crate::pill::{Pill, PillSize};
+use crate::list_keys::unique_keys;
+use crate::pill::{Pill, PillSize, one_value};
 
 const fn pill_class(is_active: bool, colored: bool, full_width: bool) -> &'static str {
     match (full_width, colored, is_active) {
@@ -51,6 +52,7 @@ pub fn FilterPopover(
     onclearall: EventHandler<()>,
     has_active_filters: bool,
 ) -> Element {
+    let label_keys = unique_keys(all_labels.iter().map(String::as_str));
     rsx! {
         div { class: "px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-fg-faint",
             {t!("Priority")}
@@ -71,7 +73,7 @@ pub fn FilterPopover(
                             Pill {
                                 size: PillSize::Sm,
                                 class: pill_class(is_active, is_colored, false),
-                                style: is_colored.then(|| format!("color:{}", priority.color)),
+                                style: is_colored.then(|| format!("color:{}", one_value(&priority.color))),
                                 {display_priority_label(&priority.label)}
                             }
                         }
@@ -85,13 +87,14 @@ pub fn FilterPopover(
                 {t!("Labels")}
             }
             div { class: "grid grid-cols-2 gap-1.5 px-3 py-1.5",
-                for label in all_labels {
-                    {
+                {
+                    all_labels.into_iter().zip(label_keys).map(|(label, key)| {
                         let color = label_colors.get(&label).filter(|color| !color.is_empty());
                         let is_active = label_filters.contains(&label);
                         let toggled = label.clone();
                         rsx! {
                             button {
+                                key: "{key}",
                                 r#type: "button",
                                 onclick: move |_| ontogglelabel.call(toggled.clone()),
                                 class: "flex items-center justify-center",
@@ -101,12 +104,12 @@ pub fn FilterPopover(
                                 Pill {
                                     size: PillSize::Sm,
                                     class: pill_class(is_active, color.is_some(), true),
-                                    style: color.map(|color| format!("color:{color}")),
+                                    style: color.map(|color| format!("color:{}", one_value(color))),
                                     {label.clone()}
                                 }
                             }
                         }
-                    }
+                    })
                 }
             }
         }

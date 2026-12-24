@@ -6,6 +6,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::X;
 
 use crate::Tooltip;
+use crate::list_keys::unique_keys;
 use crate::overlay_popover::OverlayPopover;
 use crate::page::{self, use_element_ref};
 use crate::pill::{Pill, PillSize, tinted_pill_style};
@@ -88,8 +89,12 @@ pub fn LabelInput(
     let filtered = suggestions(&typed.read(), &all_existing_labels, &labels, &read_as);
     let is_open = shows_suggestions() && !filtered.is_empty();
     let placement = use_popover_position(&container, &suggestions_ref, is_open, PopoverOptions::UNDER_FIELD);
+    let list = suggestions_ref.clone();
     page::use_outside_press(shows_suggestions(), [&suggestions_ref, &container], move || {
-        shows_suggestions.set(false);
+        // As in the original, a press changes nothing while there is no list to close.
+        if list.get().is_some_and(|list| list.is_connected()) {
+            shows_suggestions.set(false);
+        }
     });
 
     let add_label = {
@@ -166,13 +171,15 @@ pub fn LabelInput(
         .filter(|test_id| !test_id.is_empty())
         .map(|test_id| format!("{test_id}-chip"));
     let input_kept = input.clone();
+    let chip_keys = unique_keys(labels.iter().map(String::as_str));
     rsx! {
         div { class: "relative",
             div {
                 onmounted: move |event| container.keep(&event),
                 class: "flex flex-wrap items-center gap-1 bg-surface-control border border-edge-input rounded px-2 py-1 min-h-[34px] focus-within:border-accent",
-                for label in labels {
+                for (key, label) in chip_keys.into_iter().zip(labels) {
                     LabelChip {
+                        key: "{key}",
                         text: read_as(&label),
                         leading: leading_of(&label),
                         color: label_colors.get(&label).filter(|color| !color.is_empty()).cloned(),

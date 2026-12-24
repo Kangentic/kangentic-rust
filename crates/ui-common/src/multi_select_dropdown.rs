@@ -4,6 +4,7 @@ use kangentic_i18n::t;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{FUNNEL, X};
 
+use crate::list_keys::unique_keys;
 use crate::overlay_popover::OverlayPopover;
 use crate::page::{self, use_element_ref};
 use crate::popover_position::{PopoverOptions, PreferRight, use_popover_position};
@@ -74,6 +75,7 @@ pub fn MultiSelectDropdown(
     } else {
         "text-fg-disabled cursor-default"
     };
+    let keys = unique_keys(options.iter().map(|option| option.value.as_str()));
     let picked = selected.clone();
     let clear = move |_| {
         if let Some(onclear) = onclear {
@@ -100,12 +102,13 @@ pub fn MultiSelectDropdown(
                 transform_origin: placement.corner_origin(),
                 class: "fixed z-[2147483646] w-max min-w-[140px] bg-surface border border-edge rounded-lg shadow-xl",
                 "data-testid": "filter-menu-{test_key}",
-                for option in options {
-                    {
+                {
+                    options.into_iter().zip(keys).map(|(option, key)| {
                         let is_checked = selected.contains(&option.value);
                         let test_id = format!("filter-option-{test_key}-{}", option.value);
                         rsx! {
                             label {
+                                key: "{key}",
                                 "data-testid": test_id,
                                 class: "flex items-center gap-2.5 px-3 py-2 text-sm text-fg hover:bg-surface-hover/40 cursor-pointer whitespace-nowrap",
                                 input {
@@ -118,7 +121,7 @@ pub fn MultiSelectDropdown(
                                 {option.label.clone()}
                             }
                         }
-                    }
+                    })
                 }
                 div { class: "border-t border-edge" }
                 button {
