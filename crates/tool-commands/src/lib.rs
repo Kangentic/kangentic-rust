@@ -72,7 +72,8 @@ pub use profiles::{Values, find_profile};
 pub use response::{CommandResponse, Picture, PictureType};
 pub use search::{BacklogHit, BoardHit, SearchScope, TaskStatus};
 pub use structured_transcript::{
-    ConversationReader, ParsedTranscript, SavedConversation, SavedFrom, render_structured_transcript,
+    ConversationReader, ParsedTranscript, ReadError, SavedConversation, SavedFrom,
+    render_structured_transcript,
 };
 pub use task_edit_note::{agent_can_run, column_with_agent_state};
 pub use task_report::to_task_report_wire;
