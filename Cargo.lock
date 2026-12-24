@@ -2631,6 +2631,7 @@ dependencies = [
  "bytes",
  "crc32fast",
  "indexmap",
+ "jiff",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-shared-types",

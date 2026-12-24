@@ -25,10 +25,9 @@ use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 use tokio::time::{Instant, interval_at, sleep};
 
-#[path = "support/wire.rs"]
-mod wire;
+mod support;
 
-use wire::{Cut, wire};
+use support::wire::{Cut, wire};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

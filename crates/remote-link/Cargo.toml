@@ -9,6 +9,7 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
   "src/main/remote/helper/file-tail.ts",
+  "src/main/remote/helper/helper-server.ts",
   "src/main/remote/helper/hook-watcher.ts",
   "src/main/remote/helper/host-command.ts",
   "src/main/remote/helper/json-patch.ts",
@@ -39,6 +40,7 @@ base64.workspace = true
 bytes = "1"
 crc32fast = "1"
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true

@@ -52,6 +52,7 @@ export type Step =
 
 const TEXTS: Record<string, string> = {
   EACCES: 'permission denied',
+  EPERM: 'operation not permitted',
   EEXIST: 'file already exists',
   EISDIR: 'illegal operation on a directory',
   ENOENT: 'no such file or directory',
@@ -63,14 +64,14 @@ function failure(code: string, call: string, path: string): Error {
   return Object.assign(new Error(`${code}: ${TEXTS[code]}, ${call} '${path}'`), { code });
 }
 
-class Disk {
+export class Disk {
   readonly entries = new Map<string, DiskEntry>();
   readonly log: string[] = [];
   private readonly failing = new Map<string, string>();
   private during: Array<{ key: string; steps: Step[] }> = [];
   private identities = 0;
 
-  constructor(private readonly run: (step: Step) => void) {}
+  constructor(private readonly run: (step: Step) => void = () => undefined) {}
 
   private add(path: string, kind: DiskEntry['kind'], bytes: Buffer, mode: number, ageMs = 0): DiskEntry {
     const entry = { kind, bytes, mode, identity: (this.identities += 1), modifiedMs: Date.now() - ageMs };
@@ -143,12 +144,40 @@ class Disk {
   private stats(entry: DiskEntry): Record<string, unknown> {
     return {
       dev: 1, ino: entry.identity, size: entry.bytes.length, mtimeMs: entry.modifiedMs, mode: entry.mode,
-      isFile: () => entry.kind === 'file', isDirectory: () => entry.kind === 'folder',
+      isFile: () => entry.kind === 'file', isDirectory: () => entry.kind === 'folder', isSymbolicLink: () => entry.kind === 'link',
     };
   }
 
   private note(text: string): void {
-    this.log.push(text.replace(/\.kangentic-\d+-\d+\.tmp/g, '.staging'));
+    this.log.push(text.replace(/\.(kangentic-\d+-\d+|\d+\.\d+)\.tmp/g, '.staging'));
+  }
+
+  /** Put it in place of the file system the originals import. Gives what puts that back. */
+  install(): () => void {
+    const memory = fs as unknown as Record<string, unknown>;
+    const before = Object.keys(this.calls).map((name) => [name, name in memory ? memory[name] : undefined] as const);
+    for (const [name, call] of Object.entries(this.calls)) memory[name] = async (...values: never[]) => (call as (...values: never[]) => unknown)(...values);
+    // The calls that do not wait read the recorder's own files.
+    const holder = globalThis as unknown as { portRecordFiles: unknown };
+    const recorderFiles = holder.portRecordFiles;
+    const reached = (path: string, kind: DiskEntry['kind']): DiskEntry | undefined => {
+      const entry = this.entries.get(path);
+      if (entry?.leadsTo !== undefined) return reached(entry.leadsTo, kind);
+      return entry?.kind === kind ? entry : undefined;
+    };
+    holder.portRecordFiles = {
+      files: { has: (path: string) => reached(path, 'file') !== undefined, get: (path: string) => reached(path, 'file')?.bytes, keys: () => this.entries.keys() },
+      folders: { has: (path: string) => reached(path, 'folder') !== undefined, [Symbol.iterator]: () => [][Symbol.iterator]() },
+    };
+    return () => {
+      for (const [name, call] of before) if (call === undefined) delete memory[name]; else memory[name] = call;
+      holder.portRecordFiles = recorderFiles;
+    };
+  }
+
+  left(): unknown[] {
+    return [...this.entries].filter(([, entry]) => entry.kind !== 'link' && entry.bytes.length <= 1000)
+      .map(([path, entry]) => [path, entry.kind === 'folder' ? null : `${entry.mode.toString(8)} ${entry.bytes.toString('utf8')}`]);
   }
 
   readonly calls = {
@@ -169,11 +198,38 @@ class Disk {
         close: async () => undefined,
       };
     },
-    readFile: (path: string) => {
+    lstat: (path: string) => {
+      this.called('lstat', path);
+      const entry = this.entries.get(path);
+      if (!entry) throw failure('ENOENT', 'lstat', path);
+      return this.stats(entry);
+    },
+    access: (path: string) => {
+      this.called('access', path);
+      this.follow('access', path);
+    },
+    chmod: (path: string, mode: number) => {
+      this.called('chmod', path);
+      this.note(`chmod ${path} ${mode.toString(8)}`);
+      this.follow('chmod', path).entry.mode = mode;
+    },
+    link: (from: string, to: string) => {
+      this.called('link', to);
+      if (this.entries.has(to)) throw failure('EEXIST', 'link', from);
+      this.note(`link ${from} ${to}`);
+      this.entries.set(to, this.follow('link', from).entry);
+    },
+    unlink: (path: string) => {
+      this.called('unlink', path);
+      if (!this.entries.has(path)) throw failure('ENOENT', 'unlink', path);
+      this.note(`unlink ${path}`);
+      this.entries.delete(path);
+    },
+    readFile: (path: string, encoding?: string) => {
       this.called('readFile', path);
       const { entry } = this.follow('open', path);
       if (entry.kind === 'folder') throw failure('EISDIR', 'read', path);
-      return entry.bytes.toString('utf8');
+      return encoding ? entry.bytes.toString('utf8') : Buffer.from(entry.bytes);
     },
     readdir: (path: string, options?: { withFileTypes?: boolean }) => {
       this.called('readdir', path);
@@ -198,6 +254,7 @@ class Disk {
     rmdir: (path: string) => {
       this.called('rmdir', path);
       if (!this.entries.has(path)) throw failure('ENOENT', 'rmdir', path);
+      if ([...this.entries.keys()].some((other) => other.startsWith(`${path}/`))) throw failure('ENOTEMPTY', 'rmdir', path);
       this.note(`rmdir ${path}`);
       this.entries.delete(path);
     },
@@ -268,10 +325,7 @@ export async function runDiskScript(limits: Partial<FileTailOptions> & { maxCont
     globalThis[name] = ((work: () => void, ms: number) => start(() => { firedAt = Date.now(); work(); }, ms)) as never;
   }
   const disk = new Disk(run);
-  const replaced = Object.entries(disk.calls).map(([name, call]) => [name, async (...values: never[]) => (call as (...values: never[]) => unknown)(...values)] as const);
-  const memory = fs as unknown as Record<string, unknown>;
-  const before = replaced.map(([name]) => [name, name === 'open' ? undefined : memory[name]] as const);
-  for (const [name, call] of replaced) memory[name] = call;
+  const putBack = disk.install();
   const tail = new FileTail({ emit: emit('fileChunk'), maySend: () => room === null || room > 0, streamOffset: () => emitted * 1000, ...limits });
   const hooks = new HookWatcher({ emit: emit('hookFile'), maxContentJsonBytes: limits.maxContentJsonBytes });
   // Real, because only the timers are mocked: every promise that can settle has settled after it.
@@ -291,12 +345,10 @@ export async function runDiskScript(limits: Partial<FileTailOptions> & { maxCont
   } finally {
     tail.dispose();
     hooks.dispose();
-    for (const [name, call] of before) memory[name] = call;
+    putBack();
     mock.timers.reset();
   }
-  const left = [...disk.entries].filter(([, entry]) => entry.kind !== 'link' && entry.bytes.length <= 1000)
-    .map(([path, entry]) => [path, entry.kind === 'folder' ? null : `${entry.mode.toString(8)} ${entry.bytes.toString('utf8')}`]);
-  return { told: inOrder(told), log: disk.log, left };
+  return { told: inOrder(told), log: disk.log, left: disk.left() };
 }
 
 type Script = [Parameters<typeof runDiskScript>[0], Step[]];

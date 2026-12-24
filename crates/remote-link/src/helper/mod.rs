@@ -10,6 +10,8 @@ use crate::lock;
 use crate::protocol::messages::PtyEvent;
 
 pub mod file_tail;
+pub mod helper_server;
+pub mod home_files;
 pub mod hook_watcher;
 pub mod host_command;
 pub mod host_files;

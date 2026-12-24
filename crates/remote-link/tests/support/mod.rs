@@ -2,15 +2,35 @@
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
 pub mod programs;
+pub mod wire;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::helper::host_files::{FileFacts, FileKind, FolderEntry, HostFiles, OpenHostFile};
+use kangentic_shared_types::ExitSequenceStep;
 use serde::Deserialize;
-use tokio::time::Instant;
+use tokio::time::{Instant, sleep};
+
+/// `writeExitSteps`, which `app-core` ports: each text at once, and what follows a pause after it.
+pub fn type_exit_steps(write: Box<dyn Fn(&str) + Send + Sync>, steps: Vec<ExitSequenceStep>) {
+    let mut steps = steps.into_iter();
+    while let Some(step) = steps.next() {
+        match step {
+            ExitSequenceStep::Keys(keys) => write(&keys),
+            ExitSequenceStep::Pause(pause) => {
+                tokio::spawn(async move {
+                    sleep(Duration::from_secs_f64(pause.delay_ms.get() / 1000.0)).await;
+                    type_exit_steps(write, steps.collect());
+                });
+                return;
+            }
+        }
+    }
+}
 
 /// The time every test starts at, in milliseconds since 1970.
 pub const START_MS: f64 = 1_000_000.0;
@@ -150,11 +170,18 @@ impl State {
         }
     }
 
+    /// Note a change. The names of staged files count up in each program its own way, so they are left out.
     fn note(&mut self, text: &str) {
-        let line = match (text.find(".kangentic-"), text.find(".tmp")) {
-            (Some(start), Some(end)) => format!("{}.staging{}", &text[..start], &text[end + 4..]),
-            _ => text.to_owned(),
-        };
+        let words = text.split(' ').map(|word| {
+            let Some(staged) = word.strip_suffix(".tmp") else {
+                return word.to_owned();
+            };
+            let mut target = staged.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '-');
+            target = target.strip_suffix(".kangentic").unwrap_or(target);
+            let target = target.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '.');
+            format!("{target}.staging")
+        });
+        let line = words.collect::<Vec<_>>().join(" ");
         self.log.push(line);
     }
 }

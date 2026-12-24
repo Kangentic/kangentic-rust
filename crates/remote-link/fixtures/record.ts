@@ -32,6 +32,7 @@ import {
 import { isRepeatSafeRequest } from '../../../src/main/remote/link/repeat-safe-request';
 import { HOOK_SCRIPTS, PATCH_SCRIPTS, TAIL_SCRIPTS, runDiskScript } from './disk-script';
 import { ENDPOINT_SCRIPTS, runEndpointScript } from './endpoint-script';
+import { HELPER_SCRIPTS, runHelperScript } from './helper-script';
 import { HUB_SCRIPTS, LINK_SCRIPTS, runLinkScript } from './link-script';
 import { forwardArguments } from '../../../src/main/remote/link/port-forward';
 import { posixShellCommand } from '../../../src/main/remote/link/ssh-run';
@@ -466,6 +467,7 @@ export default {
   'tail-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: TAIL_SCRIPTS },
   'hook-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: HOOK_SCRIPTS },
   'patch-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: PATCH_SCRIPTS },
+  'helper-script': { call: runHelperScript, platform: 'linux', files: {}, inputs: HELPER_SCRIPTS },
   'endpoint-script': { call: runEndpointScript, inputs: ENDPOINT_SCRIPTS },
   'posix-shell-command': { call: posixShellCommand, inputs: [['uname -s; echo "$HOME"'], [''], ["it's"], ['a\\b'], ['a\nb'], ['a\rb']] },
   'forward-arguments': { call: forwardArguments, inputs: [[['-o', 'BatchMode=yes', '-i', '/keys/host', 'dev@build-box'], 7300], [['lab'], 1]] },
