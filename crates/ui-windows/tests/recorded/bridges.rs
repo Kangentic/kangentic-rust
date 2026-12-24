@@ -53,6 +53,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::gate::{FakeWindow, resizes_of};
+use crate::markup::FakeViews;
 use crate::scene::{Scene, SceneLink, Step, read};
 use crate::{cases, samples, store};
 
@@ -70,10 +71,10 @@ fn todo() -> String {
 }
 
 #[derive(Deserialize)]
-struct FakeSession {
-    id: String,
-    task: String,
-    status: Option<String>,
+pub struct FakeSession {
+    pub id: String,
+    pub task: String,
+    pub status: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -100,11 +101,11 @@ fn tasks(all: Vec<FakeTask>) -> Vec<Shared<Task>> {
 
 /// The stores of a scene, whose actions mostly only write down that they were called.
 #[derive(Clone, Default)]
-struct Stores {
+pub struct Stores {
     scene: Rc<Scene>,
     layers: WindowManagers,
     board: Store<BoardState>,
-    sessions: Store<SessionState>,
+    pub sessions: Store<SessionState>,
     configs: Store<ConfigState>,
     projects: Store<ProjectsState>,
     pop_outs: Store<PopOutState>,
@@ -134,7 +135,7 @@ impl Stores {
         });
     }
 
-    fn set_sessions(&self, all: Vec<FakeSession>) {
+    pub fn set_sessions(&self, all: Vec<FakeSession>) {
         let session = |FakeSession { id, task, status }| {
             let status = status.as_deref().unwrap_or("running");
             let session = samples::session(&json!({ "id": id, "taskId": task, "status": status }));
@@ -150,12 +151,16 @@ impl Stores {
         });
     }
 
-    fn set_project(&self, id: Option<&str>) {
+    pub fn set_project(&self, id: Option<&str>) {
         self.projects
             .set(|state| state.current_project = id.map(|id| samples::project(id).into()));
     }
 
     fn app(&self) -> WindowsApp {
+        self.app_with(FakeViews::default())
+    }
+
+    pub fn app_with(&self, views: FakeViews) -> WindowsApp {
         let scene = &self.scene;
         let (resizes, layouts) = resizes_of(&Rc::new(FakeWindow::default()));
         WindowsApp::new(WindowsParts {
@@ -163,6 +168,7 @@ impl Stores {
             layouts,
             layers: self.layers.clone(),
             host: Rc::new(self.clone()),
+            views: Rc::new(views),
             core: Core::new(SceneLink(Rc::clone(scene))),
             pushes: Rc::clone(scene) as _,
             timers: Rc::clone(scene) as _,

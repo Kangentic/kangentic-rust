@@ -37,6 +37,7 @@ use crate::dnd::gesture_page::BrowserGestures;
 use crate::store::window_store::WindowManagers;
 use crate::terminal::browser::PageElement;
 use crate::terminal::resize_coalescer::WindowTerminalResizes;
+use crate::views::WindowViews;
 
 /// What the windows do to the rest of the app. A function has the name of its action in the original.
 pub trait WindowsHost {
@@ -132,6 +133,8 @@ pub struct WindowsParts {
     /// [`window_managers`](crate::window_managers), so that a live update keeps them.
     pub layers: WindowManagers,
     pub host: Rc<dyn WindowsHost>,
+    /// What other crates draw in a window.
+    pub views: Rc<dyn WindowViews>,
     pub core: Core,
     pub pushes: Rc<dyn Pushes>,
     pub timers: Rc<dyn Timers>,

@@ -17,6 +17,7 @@ pub mod persistence;
 pub mod store;
 pub mod terminal;
 pub mod tiling;
+pub mod views;
 
 pub use app::{AppHost, WindowsApp, WindowsHost, WindowsParts, use_windows_app, use_windows_app_provider};
 pub use context::{
@@ -28,3 +29,4 @@ pub use store::types::{
 };
 pub use store::window_store::{OpenWindow, WindowManager, WindowManagers, window_managers};
 pub use tiling::host_arrangement::{is_host_arranged, window_ids_in_reading_order};
+pub use views::{BoardTaskDetail, ConversationBodyLook, ConversationInput, ConversationView, WindowViews};

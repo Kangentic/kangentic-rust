@@ -1,7 +1,19 @@
 //! What a layer draws.
 
+mod conversation_window;
 mod footprint_resizer;
+mod snap_preview;
 mod tile_splitter;
+mod window_content;
+mod window_frame;
+mod window_resize_handles;
+mod window_title_bar;
 
+pub use conversation_window::ConversationWindow;
 pub use footprint_resizer::{FootprintDrag, FootprintEdge, FootprintPlace, FootprintResizer};
+pub use snap_preview::SnapPreview;
 pub use tile_splitter::{SeamDrag, SeamPlace, TileSplitter};
+pub use window_content::WindowContent;
+pub use window_frame::WindowFrame;
+pub use window_resize_handles::WindowResizeHandles;
+pub use window_title_bar::WindowTitleBar;

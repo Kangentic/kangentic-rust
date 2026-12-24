@@ -4,6 +4,9 @@
 mod bridges;
 mod gate;
 mod gestures;
+mod markup;
+#[path = "../../../ui-common/tests/pieces/mod.rs"]
+mod pieces;
 mod places;
 mod pure;
 mod samples;
