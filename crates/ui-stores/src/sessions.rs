@@ -15,7 +15,7 @@ use kangentic_shared_types::{
     OrUnknown, QueueSnapshot, Session, SessionEvent, SessionStatus, SessionUsage, SuspendedBy,
 };
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
-use kangentic_ui_helpers_text::rate_limit_window;
+use kangentic_ui_helpers_text::rate_limit_window::{RateLimitSnapshot, merge_rate_limit_snapshot};
 use kangentic_ui_stores_board::sessions::{
     PendingTuiAnchor, TaskRequest, has_session_state, plan_transient_recovery, remove_sessions, set_sessions,
     upsert_session,
@@ -24,7 +24,6 @@ use serde_json::{Value, json};
 
 use crate::config::Configs;
 use crate::handle::{Latest, handle};
-use crate::open::RateLimitSnapshot;
 use crate::session_lifecycle_hooks::SessionLifecycleHooks;
 use crate::updater::{Updater, UpdaterState};
 use crate::window::{Answer, Window};
@@ -97,27 +96,6 @@ pub struct DetailOptions {
     pub initial_edit: bool,
     /// On the Artifacts view.
     pub artifacts_view: bool,
-}
-
-/// `mergeRateLimitSnapshot`. `None` when the report says nothing new. The state's own type is a copy, from
-/// before the crate with the real one was there.
-fn merge_rate_limits(
-    current: Option<&Shared<RateLimitSnapshot>>,
-    incoming: RateLimitSnapshot,
-) -> Option<Shared<RateLimitSnapshot>> {
-    let theirs = |snapshot: RateLimitSnapshot| rate_limit_window::RateLimitSnapshot {
-        rate_limits: snapshot.rate_limits,
-        captured_at: snapshot.captured_at,
-        source_session_id: snapshot.source_session_id,
-    };
-    let now = incoming.captured_at.get();
-    let current = current.map(|current| theirs(RateLimitSnapshot::clone(current)));
-    let merged = rate_limit_window::merge_rate_limit_snapshot(current.as_ref(), &theirs(incoming), now)?;
-    Some(Shared::new(RateLimitSnapshot {
-        rate_limits: merged.rate_limits,
-        captured_at: merged.captured_at,
-        source_session_id: merged.source_session_id,
-    }))
 }
 
 handle! {
@@ -421,7 +399,9 @@ impl SessionReplica {
                     captured_at: now.into(),
                     source_session_id: session_id.clone(),
                 };
-                latest = merge_rate_limits(latest.as_ref(), incoming).or(latest);
+                let merged =
+                    merge_rate_limit_snapshot(latest.as_deref(), &incoming, incoming.captured_at.get());
+                latest = merged.map(Shared::new).or(latest);
             }
         }
         latest

@@ -9,9 +9,10 @@ use kangentic_shared_types::{
     ChangesFileGroup, ConversationTabRequest, GitDiffScope, Number, OrUnknown, QueueSnapshot, Session,
     SessionEvent, SessionUsage, TaskDetailViewStateChangesViewMode, ViewerVersionRef,
 };
+use kangentic_ui_helpers_text::rate_limit_window::RateLimitSnapshot;
 use serde::{Deserialize, Serialize};
 
-use crate::open::{ArtifactNotesDraft, RateLimitSnapshot};
+use crate::open::ArtifactNotesDraft;
 use crate::store::state;
 use crate::{ById, Ids, Rows, Shared};
 

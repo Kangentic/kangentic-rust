@@ -5,20 +5,10 @@
 use std::sync::LazyLock;
 
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerPoint;
-use kangentic_shared_types::{ArtifactBoardSize, Number, RateLimitWindow, ViewerRect, ViewerVersionRef};
+use kangentic_shared_types::{ArtifactBoardSize, Number, ViewerRect, ViewerVersionRef};
 use serde::{Deserialize, Serialize};
 
 use crate::Shared;
-
-/// The plan limits as the last session that reported them saw them
-/// (`src/renderer/utils/rate-limit-window.ts`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RateLimitSnapshot {
-    pub rate_limits: Vec<RateLimitWindow>,
-    pub captured_at: Number,
-    pub source_session_id: String,
-}
 
 /// An element a person marked on an artifact. This and the four below are in
 /// `src/renderer/components/artifacts/view/artifact-notes-model.ts`.

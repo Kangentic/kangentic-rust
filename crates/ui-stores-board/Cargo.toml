@@ -46,7 +46,6 @@ open = [
     { name = "isWorkflowLockMessage", from = "src/renderer/utils/board-workflow.ts" },
     { name = "ensureIcons", from = "src/renderer/utils/icon-registry.ts" },
     { name = "openTaskFromNotification", from = "src/renderer/utils/open-task-from-notification.ts" },
-    { name = "RateLimitSnapshot", from = "src/renderer/utils/rate-limit-window.ts" },
     { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
     { name = "claimArrivalFocus", from = "src/renderer/utils/terminal-arrival-focus.ts" },
     { name = "boardWorkflowNow, refuseRestoreIfLocked, refusedBoardMove, showWorkflowRefusal", from = "src/renderer/utils/workflow-refusal.ts" },
@@ -64,6 +63,7 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
