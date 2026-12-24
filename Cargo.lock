@@ -2330,6 +2330,7 @@ version = "0.74.0"
 dependencies = [
  "indexmap",
  "jiff",
+ "kangentic-agent-common",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
@@ -2341,9 +2342,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

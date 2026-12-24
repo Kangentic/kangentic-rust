@@ -7,7 +7,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use indexmap::IndexMap;
-use kangentic_shared_types::{StoredCliTarget, SubmissionContext};
+use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
+use kangentic_shared_types::SubmissionContext;
 
 use crate::bounded::{BoundedLruOptions, touch_bounded};
 use crate::disk::{Disk, text_of};
@@ -124,7 +125,7 @@ pub fn scan_for_submitted_text(
 
 /// Finds the file of a conversation from its id, its working folder and the place its CLI runs in.
 pub type ResolveTranscriptPath<'agent> =
-    dyn Fn(&str, &str, Option<&StoredCliTarget>) -> Option<String> + Sync + 'agent;
+    dyn Fn(&str, &str, Option<&CliPlace>) -> Option<String> + Sync + 'agent;
 
 /// How an agent's messages are found.
 pub struct SubmittedTextReader<'agent> {
@@ -154,8 +155,11 @@ impl SubmittedTextReader<'_> {
         if agent_session_id.is_empty() || cwd.is_empty() {
             return false;
         }
-        let target = cli_target.as_ref().and_then(Option::as_ref);
-        let path = (self.resolve_path)(agent_session_id, cwd, target).filter(|path| !path.is_empty());
+        let place = cli_target
+            .as_ref()
+            .and_then(Option::as_ref)
+            .and_then(place_from_stored);
+        let path = (self.resolve_path)(agent_session_id, cwd, place.as_ref()).filter(|path| !path.is_empty());
         path.is_some_and(|path| {
             let sent_at_ms = sent_at.map_or(now_ms as f64, |sent_at| sent_at.get());
             scan_for_submitted_text(

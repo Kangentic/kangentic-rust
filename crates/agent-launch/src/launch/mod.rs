@@ -2,6 +2,7 @@
 
 mod capability;
 mod execution_target;
+mod fallback_paths;
 mod first_message_scan;
 mod options;
 mod remote_files;
@@ -14,6 +15,7 @@ pub use capability::{
     can_read_turn_user_messages, can_resume_conversation_by_id,
 };
 pub use execution_target::resolve_execution_target;
+pub use fallback_paths::standard_unix_fallback_paths;
 pub use first_message_scan::next_first_message_scan_delay_ms;
 pub use options::resolve_launch_options;
 pub use remote_files::{NO_REMOTE_FILES, RemoteFileDeclaration, is_plain_relative_path};

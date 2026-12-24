@@ -3,6 +3,7 @@
 mod anchor;
 mod page;
 mod preview;
+mod run_transcript;
 mod scan;
 mod session_start;
 mod submitted;
@@ -17,8 +18,10 @@ pub use page::{
     split_jsonl_lines, stamp_origin,
 };
 pub use preview::{MESSAGE_PREVIEW_MAX_CHARS, assistant_message_previews, last_assistant_preview};
+pub use run_transcript::{RunTranscriptInput, resolve_run_transcript_path};
 pub use scan::{
-    JsonlWindow, JsonlWindowOptions, SESSION_SCAN_HEAD_BYTES, count_newlines_before, parse_jsonl_records,
+    JsonlWindow, JsonlWindowOptions, MostRecentDirs, RankedEntry, SESSION_SCAN_HEAD_BYTES,
+    count_newlines_before, list_most_recent_dirs, list_most_recent_files, parse_jsonl_records,
     read_head_bytes, read_jsonl_window, read_tail_bytes, read_whole_file, stream_jsonl_records,
 };
 pub use session_start::session_start_of_line;

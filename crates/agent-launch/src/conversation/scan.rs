@@ -5,6 +5,8 @@
 use std::io;
 use std::ops::ControlFlow;
 
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::files::EntryKind;
 use serde_json::{Map, Value};
 
 use crate::disk::{Disk, text_of};
@@ -16,6 +18,82 @@ pub const SESSION_SCAN_HEAD_BYTES: u64 = 256 * 1024;
 const NEWLINE: u8 = b'\n';
 const COUNT_CHUNK_BYTES: u64 = 1024 * 1024;
 const STREAM_CHUNK_BYTES: usize = 64 * 1024;
+
+/// Something in a folder, by when it changed last.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RankedEntry {
+    pub full_path: String,
+    /// In nanoseconds since 1970, or 0 when the disk does not say.
+    pub modified_ns: i128,
+}
+
+/// How [`list_most_recent_dirs`] ranks.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MostRecentDirs<'a> {
+    /// Rank a folder by when this path in it changed.
+    pub mtime_subpath: Option<&'a str>,
+    /// Leave out a folder whose time cannot be read.
+    pub require_mtime_subpath: bool,
+}
+
+/// The folders in a folder, the last changed first. None when it cannot be read.
+pub fn list_most_recent_dirs(
+    disk: &dyn Disk,
+    platform: Platform,
+    parent: &str,
+    max_entries: usize,
+    options: MostRecentDirs<'_>,
+) -> Vec<RankedEntry> {
+    let entries = disk.entries_in(parent).unwrap_or_default().into_iter();
+    let folders = entries.filter(|(_, kind)| *kind == EntryKind::Directory);
+    let ranked = folders.map(|(name, _)| {
+        let full_path = platform.join(&[parent, &name]);
+        let subpath = options.mtime_subpath.filter(|subpath| !subpath.is_empty());
+        let modified_ns = modified_ns(
+            disk,
+            &match subpath {
+                Some(subpath) => platform.join(&[&full_path, subpath]),
+                None => full_path.clone(),
+            },
+        );
+        RankedEntry {
+            full_path,
+            modified_ns,
+        }
+    });
+    let is_kept = |entry: &RankedEntry| !options.require_mtime_subpath || entry.modified_ns > 0;
+    most_recent(ranked.filter(is_kept).collect(), max_entries)
+}
+
+/// The files `is_wanted` names in a folder, the last changed first. None when it cannot be read.
+pub fn list_most_recent_files(
+    disk: &dyn Disk,
+    platform: Platform,
+    folder: &str,
+    is_wanted: impl Fn(&str) -> bool,
+    max_entries: usize,
+) -> Vec<RankedEntry> {
+    let names = disk.names_in(folder).unwrap_or_default().into_iter();
+    let ranked = names.filter(|name| is_wanted(name)).map(|name| {
+        let full_path = platform.join(&[folder, &name]);
+        let modified_ns = modified_ns(disk, &full_path);
+        RankedEntry {
+            full_path,
+            modified_ns,
+        }
+    });
+    most_recent(ranked.collect(), max_entries)
+}
+
+fn modified_ns(disk: &dyn Disk, path: &str) -> i128 {
+    disk.stat(path).map_or(0, |stat| stat.modified_ns)
+}
+
+fn most_recent(mut entries: Vec<RankedEntry>, max_entries: usize) -> Vec<RankedEntry> {
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.modified_ns));
+    entries.truncate(max_entries);
+    entries
+}
 
 /// The start of a file, at most `max_bytes` of it. Empty when it cannot be read.
 pub fn read_head_bytes(disk: &dyn Disk, path: &str, max_bytes: u64) -> String {

@@ -5,6 +5,7 @@
 //! - [`conversation`] reads what an agent wrote: the message trail, the tail of a transcript, a page of it.
 //! - [`terminal`] reads what an agent shows: its status records, its status bar, its first screens and last lines.
 //! - [`launch`] settles how an agent starts.
+//! - [`folders`], [`git_exclude`] and [`disk`] are the files an agent keeps by a folder. [`accounts`] are its logins.
 //! - [`answer`] reads what an agent answers to one question of the app, and [`terminal_namer`] asks for a name.
 //! - [`plan_approval`] and [`running_work`] stand in for the owner, or ask the owner.
 //! - [`board_prompts`] and [`issue_links`] are what a user adds to a board and a task.
@@ -17,12 +18,15 @@
 
 mod js;
 
+pub mod accounts;
 pub mod answer;
 pub mod board_prompts;
 pub mod bounded;
 pub mod conversation;
 pub mod css;
 pub mod disk;
+pub mod folders;
+pub mod git_exclude;
 pub mod issue_links;
 pub mod launch;
 pub mod plan_approval;

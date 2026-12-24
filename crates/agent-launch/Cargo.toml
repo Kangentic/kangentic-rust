@@ -8,29 +8,40 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/accounts/account-support.ts",
     "src/main/accounts/byte-order-mark.ts",
     "src/main/agent/shared/bounded-lru.ts",
     "src/main/agent/shared/bounded-wait.ts",
     "src/main/agent/shared/cli-answer.ts",
     "src/main/agent/shared/cli-version-tag.ts",
     "src/main/agent/shared/command-terminal-namer.ts",
+    "src/main/agent/shared/confirmed-missing.ts",
     "src/main/agent/shared/conversation-tail.ts",
     "src/main/agent/shared/css-pieces.ts",
     "src/main/agent/shared/execution-target.ts",
     "src/main/agent/shared/expired-conversation-recap.ts",
+    "src/main/agent/shared/fallback-paths.ts",
     "src/main/agent/shared/first-message-scan.ts",
+    "src/main/agent/shared/git-exclude.ts",
+    "src/main/agent/shared/history-scan.ts",
     "src/main/agent/shared/jsonl-history-page.ts",
+    "src/main/agent/shared/kangentic-made-folder.ts",
     "src/main/agent/shared/launch-options.ts",
     "src/main/agent/shared/message-preview.ts",
     "src/main/agent/shared/plain-record.ts",
     "src/main/agent/shared/program-status-parser.ts",
+    "src/main/agent/shared/project-folders.ts",
     "src/main/agent/shared/prompt-budget.ts",
     "src/main/agent/shared/prompt-xml.ts",
+    "src/main/agent/shared/relocation-utils.ts",
     "src/main/agent/shared/remote-files.ts",
+    "src/main/agent/shared/run-transcript-path.ts",
     "src/main/agent/shared/server-probe-messages.ts",
     "src/main/agent/shared/session-start-hook.ts",
+    "src/main/agent/shared/shared-folder-holds.ts",
     "src/main/agent/shared/slice-keeping-pairs.ts",
     "src/main/agent/shared/startup-screen.ts",
+    "src/main/agent/shared/store-evidence.ts",
     "src/main/agent/shared/submitted-text-verifier.ts",
     "src/main/agent/shared/summarize-rate-limit.ts",
     "src/main/agent/shared/task-template-resolvers.ts",
@@ -126,6 +137,7 @@ open = [
 workspace = true
 
 [dependencies]
+kangentic-agent-common = { path = "../agent-common" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -143,8 +155,10 @@ sha1 = "0.11"
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

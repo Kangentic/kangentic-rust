@@ -5,6 +5,7 @@ import approval from './record/approval';
 import board from './record/board';
 import conversation from './record/conversation';
 import css from './record/css';
+import folders from './record/folders';
 import issues from './record/issues';
 import launch from './record/launch';
 import owner from './record/owner';
@@ -20,6 +21,7 @@ export default {
   ...board,
   ...conversation,
   ...css,
+  ...folders,
   ...issues,
   ...launch,
   ...owner,
