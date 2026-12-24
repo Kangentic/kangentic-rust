@@ -6,8 +6,13 @@
 )]
 
 mod accounts;
+mod fake_page;
+mod fakes;
+mod fields;
 mod formats;
 mod panels;
+mod shared_state;
+mod terminal_grids;
 mod text;
 
 use kangentic_port_fixtures::Case;

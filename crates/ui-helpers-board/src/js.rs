@@ -2,6 +2,29 @@
 
 use kangentic_shared_types::Number;
 
+/// Whether JavaScript's `\s` matches, which is also what `trim()` takes off.
+pub(crate) const fn is_space(character: char) -> bool {
+    matches!(
+        character,
+        '\t'..='\r'
+            | ' '
+            | '\u{A0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200A}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202F}'
+            | '\u{205F}'
+            | '\u{3000}'
+            | '\u{FEFF}'
+    )
+}
+
+/// `text.trim()`
+pub(crate) fn trim(text: &str) -> &str {
+    text.trim_matches(is_space)
+}
+
 /// `text.length`
 pub(crate) fn length(text: &str) -> usize {
     text.chars().map(char::len_utf16).sum()

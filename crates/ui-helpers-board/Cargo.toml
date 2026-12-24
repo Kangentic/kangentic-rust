@@ -9,29 +9,57 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/renderer/utils/account-cards.ts",
+    "src/renderer/utils/activity-reason-start.ts",
     "src/renderer/utils/agent-display-name.ts",
+    "src/renderer/utils/agent-pane-open.ts",
     "src/renderer/utils/board-task-index.ts",
+    "src/renderer/utils/browser-navigation-registry.ts",
     "src/renderer/utils/chunk-load-error.ts",
+    "src/renderer/utils/chunk-loader.ts",
     "src/renderer/utils/command-terminal-panel.ts",
+    "src/renderer/utils/crash-notice.ts",
     "src/renderer/utils/description-mentions.ts",
+    "src/renderer/utils/dictation-anchor.ts",
+    "src/renderer/utils/diff-clipboard.ts",
     "src/renderer/utils/diff-scroll-memory.ts",
     "src/renderer/utils/dnd-accessibility.ts",
     "src/renderer/utils/dnd-sensor-options.ts",
+    "src/renderer/utils/escape-ownership.ts",
     "src/renderer/utils/external-issue-link.ts",
+    "src/renderer/utils/focused-terminals.ts",
     "src/renderer/utils/folding-edge-drag.ts",
     "src/renderer/utils/format-session.ts",
+    "src/renderer/utils/git-branches.ts",
     "src/renderer/utils/gpu-notice.ts",
+    "src/renderer/utils/guest-text-target.ts",
+    "src/renderer/utils/overlay-gate.ts",
+    "src/renderer/utils/terminal-anchor-registry.ts",
+    "src/renderer/utils/terminal-capture-registry.ts",
+    "src/renderer/utils/terminal-grid-registry.ts",
+    "src/renderer/utils/text-target.ts",
+]
+open = [
+    { name = "WebviewElement", from = "src/renderer/components/browser/webview-types.ts" },
+    { name = "formatClockTime", from = "src/renderer/lib/datetime.ts" },
+    { name = "useProjectStore", from = "src/renderer/stores/project-store.ts" },
+    { name = "useSessionStore", from = "src/renderer/stores/session-store.ts" },
+    { name = "useToastStore", from = "src/renderer/stores/toast-store.ts" },
+    { name = "TimedToastInput", from = "src/renderer/stores/toast-store.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+# Already in the workspace through other libraries. For a request that several callers wait for.
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-types = { path = "../shared-types" }
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]

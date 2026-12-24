@@ -2250,13 +2250,16 @@ dependencies = [
 name = "kangentic-ui-helpers-board"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "indexmap",
+ "jiff",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-types",
  "proptest",
  "serde",
  "serde_json",
+ "tracing",
  "url",
 ]
 

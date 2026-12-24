@@ -6,7 +6,6 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::js;
-use crate::page_wide::page_wide;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,12 +29,11 @@ pub fn make_diff_scroll_key(scroll_key: &str, file_path: &str) -> String {
     format!("{scroll_key}:{file_path}")
 }
 
-/// The scroll positions of this page. They are gone after a restart.
+/// The scroll positions of this window. They are gone after a restart.
 #[derive(Debug, Default)]
 pub struct DiffScrollMemory {
     positions: RefCell<HashMap<String, DiffScrollPosition>>,
 }
-page_wide!(DiffScrollMemory);
 
 impl DiffScrollMemory {
     #[must_use]
