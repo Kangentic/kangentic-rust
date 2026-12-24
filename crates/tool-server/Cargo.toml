@@ -12,6 +12,8 @@ sources = [
     "src/main/agent/mcp-http/answer-search-trace.ts",
     "src/main/agent/mcp-http/automation-tools.ts",
     "src/main/agent/mcp-http/background-shell-tools.ts",
+    "src/main/agent/mcp-http/browser-capture-file.ts",
+    "src/main/agent/mcp-http/browser-tools.ts",
     "src/main/agent/mcp-http/caller-task.ts",
     "src/main/agent/mcp-http/caller-url.ts",
     "src/main/agent/mcp-http/diagnostics-tools.ts",
@@ -31,6 +33,7 @@ sources = [
     "src/main/agent/mcp-http/task-tools.ts",
     "src/main/agent/mcp-http/tool-call-logging.ts",
     "src/main/agent/mcp-http/tool-reporting.ts",
+    "src/main/agent/mcp-http/tool-result.ts",
     "src/main/agent/mcp-http/turn-wait-tools.ts",
     "src/main/agent/mcp-http/turn-wait.ts",
     "src/main/agent/mcp-http/usage-tools.ts",
@@ -76,6 +79,7 @@ open = [
 workspace = true
 
 [dependencies]
+base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
@@ -84,6 +88,7 @@ kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }

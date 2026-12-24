@@ -2,6 +2,7 @@
 import './record/no-builtin-modules';
 import { takeAwayDisk } from './record/empty-disk';
 import basics from './record/basics';
+import browser from './record/browser';
 import diagnostics from './record/diagnostics';
 import registration from './record/registration';
 import steering from './record/steering';
@@ -10,4 +11,4 @@ import tools from './record/tools';
 
 takeAwayDisk();
 
-export default { ...basics, ...diagnostics, ...registration, ...steering, ...tasks, ...tools };
+export default { ...basics, ...browser, ...diagnostics, ...registration, ...steering, ...tasks, ...tools };

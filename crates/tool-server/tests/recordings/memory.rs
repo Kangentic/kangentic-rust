@@ -2,11 +2,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
+use std::path::Path;
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
+use kangentic_browser_driver::{ShotFile, ShotFiles};
 
 use crate::world::lock;
+
+/// When every file was written: as 2026 began, the way the recorder has it.
+const WRITTEN_MS: i64 = 1_767_225_600_000;
 
 pub struct MemoryFiles(Mutex<BTreeMap<String, Vec<u8>>>);
 
@@ -41,6 +47,21 @@ impl MemoryFiles {
             .map(|(path, text)| (key(path), text.clone().into_bytes()));
         Self(Mutex::new(files.collect()))
     }
+
+    /// The files as a recording has them.
+    pub fn all(&self) -> BTreeMap<String, String> {
+        let text = |contents: &Vec<u8>| String::from_utf8_lossy(contents).into_owned();
+        let files = lock(&self.0);
+        files
+            .iter()
+            .map(|(path, contents)| (path.clone(), text(contents)))
+            .collect()
+    }
+
+    fn remove_under(&self, folder: &str) {
+        let start = format!("{}/", key(folder));
+        lock(&self.0).retain(|path, _| !path.starts_with(&start));
+    }
 }
 
 impl Files for MemoryFiles {
@@ -54,7 +75,7 @@ impl Files for MemoryFiles {
         Ok(FileStat {
             kind,
             size: u64::try_from(size).unwrap(),
-            modified_ns: 0,
+            modified_ns: i128::from(WRITTEN_MS) * 1_000_000,
             inode: 0,
             owner: None,
             mode: None,
@@ -86,11 +107,23 @@ impl Files for MemoryFiles {
         Ok(())
     }
 
-    // The tools use none of these.
-
-    fn link_stat(&self, _: &str) -> io::Result<FileStat> {
-        unused()
+    fn link_stat(&self, path: &str) -> io::Result<FileStat> {
+        self.stat(path)
     }
+
+    fn remove_tree(&self, path: &str) -> io::Result<()> {
+        self.remove_under(path);
+        Ok(())
+    }
+
+    fn create_directories(&self, path: &str) -> io::Result<()> {
+        if lock(&self.0).contains_key(&key(path)) {
+            return Err(io::Error::from(io::ErrorKind::AlreadyExists));
+        }
+        Ok(())
+    }
+
+    // The tools use none of these.
 
     fn real_path(&self, _: &str) -> io::Result<String> {
         unused()
@@ -120,14 +153,6 @@ impl Files for MemoryFiles {
         unused()
     }
 
-    fn remove_tree(&self, _: &str) -> io::Result<()> {
-        unused()
-    }
-
-    fn create_directories(&self, _: &str) -> io::Result<()> {
-        unused()
-    }
-
     fn create_private_directory(&self, _: &str) -> io::Result<()> {
         unused()
     }
@@ -138,5 +163,43 @@ impl Files for MemoryFiles {
 
     fn create_temp_directory(&self, _: &str) -> io::Result<String> {
         unused()
+    }
+}
+
+impl ShotFiles for MemoryFiles {
+    fn create_folder(&self, folder: &Path) -> io::Result<()> {
+        self.create_directories(&folder.to_string_lossy())
+    }
+
+    fn files(&self, folder: &Path) -> io::Result<Vec<ShotFile>> {
+        let folder = key(&folder.to_string_lossy());
+        let files = lock(&self.0);
+        let names = names_under(&files, &folder).unwrap_or_default();
+        let plain = names
+            .into_iter()
+            .filter(|name| files.contains_key(&format!("{folder}/{name}")));
+        let found = plain.map(|name| ShotFile {
+            name: name.into(),
+            modified: Timestamp::from_millisecond(WRITTEN_MS).unwrap(),
+        });
+        Ok(found.collect())
+    }
+
+    fn write(&self, file: &Path, bytes: &[u8]) -> io::Result<()> {
+        Files::write(self, &file.to_string_lossy(), bytes)
+    }
+
+    fn remove(&self, file: &Path) -> io::Result<()> {
+        let removed = lock(&self.0).remove(&key(&file.to_string_lossy()));
+        removed.map(drop).ok_or_else(missing)
+    }
+
+    fn remove_folder(&self, folder: &Path) -> io::Result<()> {
+        self.remove_tree(&folder.to_string_lossy())
+    }
+
+    /// The first number of the recorder's count. No case takes a second.
+    fn random(&self) -> [u8; 3] {
+        [0, 0, 1]
     }
 }
