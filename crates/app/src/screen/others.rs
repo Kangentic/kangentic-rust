@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use dioxus::core::{Runtime, current_scope_id};
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::board_config;
 use kangentic_core_link::Update;
@@ -78,7 +79,7 @@ fn use_prompt_files(project_path: Option<&str>, is_on: bool) -> Option<BoardProm
     let path = project_path.filter(|path| !path.is_empty()).map(str::to_owned);
     use_effect_on((path.clone(), is_on), move |(path, is_on)| {
         let (path, is_on) = (path.clone()?, *is_on);
-        let screens = Screens::here();
+        let (screens, scope) = (Screens::here(), current_scope_id());
         let life = Life::default();
         let newest = Rc::new(Cell::new(0_u32));
         let read_prompts = {
@@ -98,9 +99,12 @@ fn use_prompt_files(project_path: Option<&str>, is_on: bool) -> Option<BoardProm
                     match answer {
                         Ok(files) => {
                             let now = Some((path, files));
-                            if *read.peek() != now {
-                                read.set(now);
-                            }
+                            // The work belongs to no component, and the signal to this one, which is still there.
+                            Runtime::current().in_scope(scope, || {
+                                if *read.peek() != now {
+                                    read.set(now);
+                                }
+                            });
                         }
                         Err(error) => tracing::warn!("the prompts were not read: {error:?}"),
                     }

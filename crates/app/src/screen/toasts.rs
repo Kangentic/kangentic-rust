@@ -1,36 +1,32 @@
 //! The toasts, until `ToastContainer` is ported: its card, its place and its countdown, with no hold under the
 //! pointer and no line that shows how long it stays.
 
-use std::rc::Rc;
-
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::Timeout;
-use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_hooks::reactive::{use_followed, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::X;
 use kangentic_ui_stores::toasts::Toast;
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
+use kangentic_ui_stores_board::{Shared, Subscription};
 
 #[component]
 pub fn ToastList() -> Element {
     let page = use_board_page();
     let toasts = use_store(page.toasts.store(), |state| state.toasts.clone());
     let gate = use_outside().overlay_gate();
-    let is_covered = use_signal(|| gate.is_any_overlay_open());
-    let _hearing = use_hook(|| {
-        let screens = Screens::here();
-        let asked = gate.clone();
-        Rc::new(gate.subscribe(Rc::new(move || {
-            let _here = screens.enter();
-            let mut covered = is_covered;
-            covered.set(asked.is_any_overlay_open());
-        })))
-    });
+    let asked = gate.clone();
+    let is_covered = use_followed(
+        |changed| {
+            let hearing = gate.subscribe(changed);
+            vec![Subscription::new(move || drop(hearing))]
+        },
+        move || asked.is_any_overlay_open(),
+    );
     let cards = toasts.iter().map(|toast| {
         rsx! {
             ToastCard { key: "{toast.id}", toast: toast.clone() }
@@ -40,8 +36,8 @@ pub fn ToastList() -> Element {
         div {
             role: "status",
             aria_live: "polite",
-            inert: is_covered(),
-            "data-toast-gate": if is_covered() { "closed" } else { "open" },
+            inert: is_covered,
+            "data-toast-gate": if is_covered { "closed" } else { "open" },
             class: "pointer-events-none fixed right-3 z-[60] flex flex-col items-end gap-2",
             style: "bottom: 40px",
             {cards}
