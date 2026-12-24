@@ -109,18 +109,31 @@ fn says_how_much_of_a_line_is_not_drawn() {
     }
 }
 
+#[expect(
+    clippy::unwrap_used,
+    reason = "a recording that cannot be read fails the test"
+)]
+fn given(injected: &Value) -> (usize, String, String, bool) {
+    let first: Vec<Value> = injected.as_array().unwrap()[..4].to_vec();
+    serde_json::from_value(Value::Array(first)).unwrap()
+}
+
 fn wrapped(case: &Case) -> Option<Value> {
     let line = units(&case.argument::<String>(0));
     let tokens = styled(case.argument(1));
-    let injected: Vec<(usize, String, String, bool)> = case.argument(2);
-    let injected = injected
-        .into_iter()
-        .map(|(offset, text, class, affects_letter_spacing)| Injected {
+    let injected: Vec<Value> = case.argument(2);
+    let injected = injected.into_iter().map(|injected| {
+        // The fifth is in ems of 12 pixels.
+        let width = injected[4].as_f64().map(|width| width * 12.0);
+        let (offset, text, class, affects_letter_spacing) = given(&injected);
+        Injected {
             offset,
             text: Rc::from(units(&text)),
             class: class.into(),
             affects_letter_spacing,
-        });
+            width,
+        }
+    });
     let widths = CharacterWidths {
         half: case.argument(5),
         full: case.argument(6),

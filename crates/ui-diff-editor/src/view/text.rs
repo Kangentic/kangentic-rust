@@ -50,6 +50,15 @@ impl Text {
         Self::with_tab_size(split_lines(text), text, self.tab_size)
     }
 
+    /// The same text, with the width of a tab guessed from it.
+    #[must_use]
+    pub fn guessed_again(&self) -> Self {
+        Self {
+            tab_size: guess_tab_size(&self.lines),
+            ..self.clone()
+        }
+    }
+
     fn with_tab_size(lines: Vec<Vec<u16>>, text: &str, tab_size: usize) -> Self {
         let is_huge =
             lines.len() > MOST_LINES || (text.len() > LONGEST && text.encode_utf16().count() > LONGEST);

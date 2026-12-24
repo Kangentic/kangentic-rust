@@ -67,6 +67,7 @@ fn breaks_of(text: &Text, column: Option<usize>, authored: &[usize]) -> Vec<Opti
                 text: "a1b2c3d  Some Author".encode_utf16().collect(),
                 class: "blame".into(),
                 affects_letter_spacing: false,
+                width: None,
             });
             let injected = author.into_iter().collect();
             Breaks::new(text.line(line), injected, text.tab_size(), column, WIDTHS)

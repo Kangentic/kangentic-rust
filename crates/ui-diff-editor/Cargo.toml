@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 fancy-regex.workspace = true
+js-sys.workspace = true
 kangentic-shared-domain = { path = "../shared-domain" }
 # The same logarithm and power as V8, on every target. A tie between two scores depends on the last digit.
 libm = "0.2"
@@ -18,6 +19,47 @@ regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+  "AddEventListenerOptions",
+  "CanvasRenderingContext2d",
+  "ClipboardEvent",
+  "CssStyleDeclaration",
+  "DataTransfer",
+  "Document",
+  "DomRect",
+  "DomRectList",
+  "DomRectReadOnly",
+  "DomTokenList",
+  "Element",
+  "Event",
+  "EventTarget",
+  "FocusEvent",
+  "FocusOptions",
+  "FontFace",
+  "FontFaceSet",
+  "HtmlCanvasElement",
+  "HtmlCollection",
+  "HtmlElement",
+  "HtmlHeadElement",
+  "KeyboardEvent",
+  "MessageChannel",
+  "MessagePort",
+  "MouseEvent",
+  "Navigator",
+  "Node",
+  "Performance",
+  "PointerEvent",
+  "Range",
+  "ResizeObserver",
+  "ResizeObserverEntry",
+  "WheelEvent",
+  "Window",
+]
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

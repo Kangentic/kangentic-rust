@@ -1,0 +1,1167 @@
+//! Both texts side by side or in one, and what connects them. A port of `diffEditorWidget.js` and its parts.
+
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::Closure;
+use wasm_bindgen_futures::spawn_local;
+use web_sys::{Element, EventTarget, ResizeObserver, ResizeObserverEntry, WheelEvent};
+
+use super::font::{FontStyle, Platform};
+use super::listen::{Listener, Order};
+use super::node::Node;
+use super::pace::{PIECE, PagePace, breathe};
+use super::ruler::Canvas;
+use super::side::{SideView, ViewZone};
+use super::styles::{self, Colors};
+use super::timer::{Frame, Timer};
+use super::{Error, document, now};
+use crate::compare::{Algorithm, CompareOptions, compare_texts, normalized};
+use crate::ranges::{Change, LineRange, LinesDiff, Position, Range};
+use crate::tokens::{Known, LanguageId, Theme};
+use crate::view::align::{Filling, LineZone, LineZones, added_heights, align, zones};
+use crate::view::coloring::Coloring;
+use crate::view::deleted::{DeletedLines, DrawnDeletedLines, draw_deleted_lines};
+use crate::view::folds::{FoldOptions, Folds};
+use crate::view::layout::Zone;
+use crate::view::overlays::{Decoration, Look};
+use crate::view::pane::{Injections, LONGEST_LINE, Owner, Pane, PaneOptions, ROW_HEIGHT};
+use crate::view::ruler::Ruler;
+use crate::view::scroll::{Axis, Bar, Wheel, float, whole};
+use crate::view::swatches::{Swatch, swatches};
+use crate::view::text::Text;
+use crate::view::wrap::{Breaks, CharacterWidths, Injected, Side as BreakSide, as_float};
+
+/// How wide the marks beside both texts are, and those of one.
+const OVERVIEW: i64 = 30;
+const ONE_OVERVIEW: i64 = 15;
+/// The least width of a side.
+const NARROWEST: f64 = 100.0;
+/// Up to this width both texts are shown in one, when that is allowed.
+const INLINE_UP_TO: f64 = 900.0;
+/// How long a new text waits for more changes before it is compared, in milliseconds.
+const CHANGE_WAIT: i32 = 200;
+/// How long the widths of rows that need a look at the page can wait.
+const WIDTHS_WAIT: i32 = 200;
+/// Until the colors of a changed text are looked for.
+const SWATCHES_WAIT: i32 = 1000;
+/// How wide the square before a color is with its margins, in ems.
+const SWATCH_WIDTH: f64 = 1.2;
+const FONT_SIZE: u32 = 12;
+/// Until a scrollbar goes away again.
+const BAR_WAIT: i32 = 500;
+/// `contextLineCount` and `minimumLineCount`
+const FOLDS: FoldOptions = FoldOptions {
+    context: 3,
+    fewest: 3,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Original,
+    Modified,
+}
+
+impl Side {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Original => "original",
+            Self::Modified => "modified",
+        }
+    }
+
+    #[must_use]
+    pub fn other(self) -> Self {
+        match self {
+            Self::Original => Self::Modified,
+            Self::Modified => Self::Original,
+        }
+    }
+}
+
+/// How the comparison is shown.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Options {
+    pub is_side_by_side: bool,
+    /// Whether both texts are shown in one when there is little room.
+    pub is_inline_when_narrow: bool,
+    pub wraps: bool,
+    pub ignores_trim_whitespace: bool,
+    pub hides_unchanged: bool,
+    pub algorithm: Algorithm,
+    /// Milliseconds.
+    pub max_computation_time: f64,
+    pub theme: Theme,
+    pub font_family: String,
+}
+
+/// What the app hears of.
+#[derive(Debug)]
+pub enum Event {
+    /// The texts were compared.
+    Compared,
+    Scrolled(Side),
+    /// All lines of a text have their colors.
+    Colored(Side),
+    /// It could not be drawn.
+    Failed(Error),
+}
+
+type Told = Box<dyn Fn(Event)>;
+type Work = Box<dyn FnOnce(&mut State) -> Result<(), Error>>;
+/// Watches the size of the viewer, and what it calls.
+type Watcher = (ResizeObserver, Closure<dyn FnMut(js_sys::Array)>);
+
+struct Inner {
+    state: RefCell<State>,
+    /// What came while the state was in use, as a focus that moves while the viewer moves it.
+    waiting: RefCell<Vec<Work>>,
+    told: Told,
+}
+
+/// The viewer. It goes away with this.
+pub struct DiffEditor(Rc<Inner>);
+
+struct Overview {
+    root: Node,
+    viewport: Node,
+    canvases: [Canvas; 2],
+}
+
+struct State {
+    root: Node,
+    sides: [SideView; 2],
+    overview: Overview,
+    sash: Node,
+    options: Options,
+    platform: Platform,
+    font: FontStyle,
+    colors: Colors,
+    size: (f64, f64),
+    /// Where the bar between the texts was dragged to, as a part of the width.
+    split: Option<f64>,
+    is_side_by_side: bool,
+    /// Only how the texts are compared was changed last.
+    guesses_tabs: bool,
+    diff: Option<LinesDiff>,
+    folds: Folds,
+    /// The zones that align the texts, as they were last made.
+    aligned: Option<LineZones>,
+    deleted: Vec<(usize, DrawnDeletedLines)>,
+    /// Counts the comparisons and the colorings. One that was overtaken is dropped.
+    comparison: u64,
+    coloring: u64,
+    is_colored: [bool; 2],
+    wants_frame: bool,
+    wants_overview: bool,
+    frame: Option<Frame>,
+    comparing: Option<Timer>,
+    swatching: Option<Timer>,
+    widths: Option<Timer>,
+    hiding: [Option<Timer>; 2],
+    is_over: [bool; 2],
+    /// How far each text was scrolled when that was last looked at.
+    seen: [(i64, i64); 2],
+    events: Vec<Event>,
+    itself: Weak<Inner>,
+    listeners: Vec<Listener>,
+    watcher: Option<Watcher>,
+}
+
+impl Inner {
+    /// Runs something on the state, then draws and tells the app what it asked for.
+    fn act(self: &Rc<Self>, work: impl FnOnce(&mut State) -> Result<(), Error> + 'static) {
+        self.waiting.borrow_mut().push(Box::new(work));
+        while let Ok(mut state) = self.state.try_borrow_mut() {
+            let next = {
+                let mut waiting = self.waiting.borrow_mut();
+                if waiting.is_empty() {
+                    break;
+                }
+                waiting.remove(0)
+            };
+            if let Err(error) = next(&mut state)
+                .and_then(|()| state.follow_scrolls())
+                .and_then(|_| state.ask_for_frame())
+            {
+                state.events.push(Event::Failed(error));
+            }
+            let events = std::mem::take(&mut state.events);
+            drop(state);
+            for event in events {
+                (self.told)(event);
+            }
+        }
+    }
+}
+
+/// Runs something on the state of a viewer that is still there.
+fn act(inner: &Weak<Inner>, work: impl FnOnce(&mut State) -> Result<(), Error> + 'static) {
+    if let Some(inner) = inner.upgrade() {
+        inner.act(work);
+    }
+}
+
+/// Where a text stands in the lists of two.
+fn at(side: Side) -> usize {
+    match side {
+        Side::Original => 0,
+        Side::Modified => 1,
+    }
+}
+
+const BOTH: [Side; 2] = [Side::Original, Side::Modified];
+
+fn coloring(language: LanguageId, theme: Theme) -> Coloring {
+    let known = Known {
+        json: language.name() == "json",
+    };
+    Coloring::new(known, language, theme)
+}
+
+impl DiffEditor {
+    /// Shows two texts in an element, as large as it is.
+    pub fn mount(
+        parent: &Element,
+        (original, modified): (&str, &str),
+        language: LanguageId,
+        options: Options,
+        told: impl Fn(Event) + 'static,
+    ) -> Result<Self, Error> {
+        styles::install(&document()?, options.theme)?;
+        let mut root = Node::new("div", "")?;
+        root.styles(&[("position", "relative"), ("height", "100%")]);
+        parent.append_child(&root.element)?;
+        let platform = Platform::here();
+        let font = FontStyle::new(&options.font_family, FONT_SIZE, platform);
+        let measured = font.measure(platform)?;
+        let side = |side: Side, text: &str| {
+            let coloring = coloring(language, options.theme);
+            let pane = Pane::new(Text::new(text), coloring, measured, PaneOptions::default());
+            SideView::new(side, pane, &font, options.theme)
+        };
+        let sides = [side(Side::Original, original)?, side(Side::Modified, modified)?];
+        let mut sash = Node::new("div", "monaco-sash vertical")?;
+        sash.style("top", "0px");
+        let overview = Overview::new()?;
+        for child in [&sides[0].outer, &sides[1].outer, &overview.root] {
+            root.add(child)?;
+        }
+        let rect = root.element.get_bounding_client_rect();
+        let inner = Rc::new_cyclic(|itself| Inner {
+            state: RefCell::new(State {
+                root,
+                sides,
+                overview,
+                sash,
+                colors: styles::colors(options.theme),
+                options,
+                platform,
+                font,
+                size: (rect.width(), rect.height()),
+                split: None,
+                is_side_by_side: true,
+                guesses_tabs: false,
+                diff: None,
+                folds: Folds::default(),
+                aligned: None,
+                deleted: Vec::new(),
+                comparison: 0,
+                coloring: 0,
+                is_colored: [false; 2],
+                wants_frame: true,
+                wants_overview: true,
+                frame: None,
+                comparing: None,
+                swatching: None,
+                widths: None,
+                hiding: [None, None],
+                is_over: [false; 2],
+                seen: [(0, 0); 2],
+                events: Vec::new(),
+                itself: Weak::clone(itself),
+                listeners: Vec::new(),
+                watcher: None,
+            }),
+            waiting: RefCell::new(Vec::new()),
+            told: Box::new(told),
+        });
+        let started = inner.state.borrow_mut().start();
+        started?;
+        Ok(Self(inner))
+    }
+
+    /// Puts two other texts in the place of the ones shown.
+    pub fn replace(&self, original: &str, modified: &str, language: LanguageId) {
+        let texts = [original.to_owned(), modified.to_owned()];
+        self.0.act(move |state| state.replace(&texts, language));
+    }
+
+    pub fn configure(&self, change: impl FnOnce(&mut Options) + 'static) {
+        self.0.act(move |state| {
+            let mut options = state.options.clone();
+            change(&mut options);
+            state.configure(options)
+        });
+    }
+
+    /// The changes, or nothing before the texts were compared.
+    #[must_use]
+    pub fn changes(&self) -> Option<Vec<Change>> {
+        Some(self.0.state.borrow().diff.as_ref()?.changes.clone())
+    }
+
+    /// How far the text is scrolled across and down.
+    #[must_use]
+    pub fn scroll_position(&self, side: Side) -> (i64, i64) {
+        let state = self.0.state.borrow();
+        state.pane(side).scroll_position()
+    }
+
+    pub fn scroll_to(&self, side: Side, across: Option<i64>, down: Option<i64>) {
+        self.0.act(move |state| {
+            state.scroll(side, across, down);
+            Ok(())
+        });
+    }
+}
+
+impl Drop for DiffEditor {
+    fn drop(&mut self) {
+        // The app can let go of it from within an event, while the state is in use. Then the listeners keep the
+        // elements for as long as that takes.
+        if let Ok(mut state) = self.0.state.try_borrow_mut() {
+            state.root.element.remove();
+            state.listeners.clear();
+            if let Some((observer, _)) = state.watcher.take() {
+                observer.disconnect();
+            }
+            state.frame = None;
+            state.comparison += 1;
+            state.coloring += 1;
+        }
+    }
+}
+
+impl Overview {
+    fn new() -> Result<Self, Error> {
+        let mut root = Node::new("div", "diffOverview")?;
+        root.styles(&[("position", "absolute"), ("top", "0px")]);
+        root.pixels("width", OVERVIEW);
+        let mut viewport = Node::new("div", "diffViewport")?;
+        viewport.style("position", "absolute");
+        viewport.pixels("width", OVERVIEW);
+        root.add(&viewport)?;
+        let canvas = |side: Side, right: i64| {
+            let mut canvas = Canvas::new(&format!("{} diffOverviewRuler", side.name()), "strict")?;
+            canvas.node.style("top", "0px");
+            canvas.node.pixels("right", right);
+            root.add(&canvas.node)?;
+            Ok::<_, Error>(canvas)
+        };
+        let canvases = [canvas(Side::Original, ONE_OVERVIEW)?, canvas(Side::Modified, 0)?];
+        Ok(Self {
+            root,
+            viewport,
+            canvases,
+        })
+    }
+}
+
+impl State {
+    fn side(&mut self, side: Side) -> &mut SideView {
+        &mut self.sides[at(side)]
+    }
+
+    fn pane(&self, side: Side) -> &Pane {
+        &self.sides[at(side)].pane
+    }
+
+    /// Adds a listener that works on the state.
+    fn listen<E: JsCast + Clone + 'static>(
+        &mut self,
+        target: &EventTarget,
+        name: &'static str,
+        order: Order,
+        run: impl Fn(&mut Self, &E) -> Result<(), Error> + 'static,
+    ) -> Result<(), Error> {
+        let itself = Weak::clone(&self.itself);
+        let run = Rc::new(run);
+        let listener = Listener::new(target, name, order, move |event: &E| {
+            let (run, event) = (Rc::clone(&run), event.clone());
+            act(&itself, move |state| run(state, &event));
+        })?;
+        self.listeners.push(listener);
+        Ok(())
+    }
+
+    fn start(&mut self) -> Result<(), Error> {
+        let itself = Weak::clone(&self.itself);
+        let resized = Closure::<dyn FnMut(js_sys::Array)>::new(move |entries: js_sys::Array| {
+            let entry: ResizeObserverEntry = entries.get(0).unchecked_into();
+            let rect = entry.content_rect();
+            let size = (rect.width(), rect.height());
+            act(&itself, move |state| state.resize(size));
+        });
+        let observer = ResizeObserver::new(resized.as_ref().unchecked_ref())?;
+        observer.observe(&self.root.element);
+        self.watcher = Some((observer, resized));
+        for side in BOTH {
+            let editor = self.side(side).editor.element.clone();
+            self.listen(
+                &editor,
+                "wheel",
+                Order::Holding,
+                move |state, event: &WheelEvent| state.wheel(side, event),
+            )?;
+            self.listen(
+                &editor,
+                "mouseover",
+                Order::Usual,
+                move |state, _: &web_sys::Event| {
+                    state.is_over[at(side)] = true;
+                    state.show_bars(side)
+                },
+            )?;
+            self.listen(
+                &editor,
+                "mouseleave",
+                Order::Usual,
+                move |state, _: &web_sys::Event| {
+                    state.is_over[at(side)] = false;
+                    state.hide_bars_later(side)
+                },
+            )?;
+        }
+        let overview = self.overview.root.element.clone();
+        self.listen(&overview, "wheel", Order::Holding, |state, event: &WheelEvent| {
+            state.wheel(Side::Modified, event)
+        })?;
+        for side in &mut self.sides {
+            side.pane.set_space_color(&self.colors.space);
+        }
+        self.color();
+        self.lay_out();
+        self.compare(0)?;
+        self.find_swatches(0)?;
+        self.ask_for_frame()
+    }
+
+    fn ask_for_frame(&mut self) -> Result<(), Error> {
+        if self.wants_frame && self.frame.is_none() {
+            let itself = Weak::clone(&self.itself);
+            self.frame = Some(Frame::next(move || {
+                act(&itself, |state| {
+                    state.frame = None;
+                    state.draw()
+                });
+            })?);
+        }
+        Ok(())
+    }
+
+    fn resize(&mut self, size: (f64, f64)) -> Result<(), Error> {
+        if self.size != size {
+            self.size = size;
+            self.lay_out();
+            self.align()?;
+            // Monaco waits for a frame before it takes a new size, so this one can be drawn at once.
+            self.frame = None;
+            self.follow_scrolls()?;
+            self.draw()?;
+        }
+        Ok(())
+    }
+
+    /// Where the bar between the texts is: `_computeSashLeft`.
+    fn sash_left(&self) -> f64 {
+        let width = self.size.0 - float(OVERVIEW);
+        let middle = (0.5 * width).floor();
+        if width <= NARROWEST * 2.0 {
+            return middle;
+        }
+        (self.split.unwrap_or(0.5) * width)
+            .floor()
+            .clamp(NARROWEST, width - NARROWEST)
+    }
+
+    /// Gives both texts their places and sizes: `_layoutInfo`.
+    fn lay_out(&mut self) {
+        let (width, height) = self.size;
+        let is_narrow = self.options.is_inline_when_narrow && width <= INLINE_UP_TO;
+        self.is_side_by_side = self.options.is_side_by_side && !is_narrow;
+        let is_side_by_side = self.is_side_by_side;
+        let beside = if is_side_by_side { " side-by-side" } else { "" };
+        self.root
+            .class(&format!("monaco-diff-editor has-diff-overview{beside}"));
+        let wraps = self.options.wraps;
+        self.side(Side::Original).pane.set_options(PaneOptions {
+            wraps: wraps && is_side_by_side,
+            has_glyphs: is_side_by_side,
+        });
+        self.side(Side::Modified).pane.set_options(PaneOptions {
+            wraps,
+            has_glyphs: false,
+        });
+        let sash_left = self.sash_left();
+        let left = if is_side_by_side {
+            sash_left
+        } else {
+            let sizes = self.pane(Side::Original).sizes();
+            // Up to where the signs of its changes end.
+            float(sizes.glyphs + sizes.numbers_width).max(5.0)
+        };
+        let widths = [left, width - left - float(OVERVIEW)];
+        for (side, (place, own_width)) in self.sides.iter_mut().zip([(0.0, widths[0]), (left, widths[1])]) {
+            side.outer.pixels("left", place);
+            side.outer.pixels("width", own_width);
+            side.pane.set_size(whole(own_width).max(0), whole(height).max(0));
+            side.place_zones();
+        }
+        self.sash.pixels("left", sash_left - 2.0);
+        self.sash.pixels("height", height);
+        if !is_side_by_side {
+            self.sash.element.remove();
+        } else if !self.sash.element.is_connected() {
+            // It is the last one, over all others. An element this one made can always be added.
+            self.root.element.append_child(&self.sash.element).ok();
+        }
+        self.overview.root.pixels("height", height);
+        self.overview.root.pixels("left", width - float(OVERVIEW));
+        for canvas in &mut self.overview.canvases {
+            canvas.size(ONE_OVERVIEW, height);
+        }
+        self.wants_overview = true;
+        self.wants_frame = true;
+    }
+
+    fn configure(&mut self, options: Options) -> Result<(), Error> {
+        let old = std::mem::replace(&mut self.options, options);
+        let new = &self.options;
+        let compares_again = (old.algorithm, old.ignores_trim_whitespace)
+            != (new.algorithm, new.ignores_trim_whitespace)
+            || old
+                .max_computation_time
+                .total_cmp(&new.max_computation_time)
+                .is_ne();
+        let has_new_look = old.theme != new.theme;
+        let folds_changed = old.hides_unchanged != new.hides_unchanged;
+        // Monaco notes the options of a text at each change that has to do with an editor, and forgets them at any
+        // other. When it finds none, it guesses the width of a tab again, from the text of that time.
+        let changes_editors = (old.wraps, &old.font_family) != (new.wraps, &new.font_family);
+        if changes_editors && std::mem::take(&mut self.guesses_tabs) {
+            for side in &mut self.sides {
+                side.pane.guess_tab_size();
+            }
+        } else if !changes_editors
+            && old
+                != (Options {
+                    theme: old.theme,
+                    ..new.clone()
+                })
+        {
+            self.guesses_tabs = true;
+        }
+        if has_new_look {
+            styles::install(&document()?, self.options.theme)?;
+            self.colors = styles::colors(self.options.theme);
+            self.is_colored = [false; 2];
+            self.color();
+            for side in &mut self.sides {
+                side.set_theme(self.options.theme);
+                side.pane.set_theme(self.options.theme);
+                side.pane.set_space_color(&self.colors.space);
+            }
+        }
+        if folds_changed {
+            self.fold();
+        }
+        self.lay_out();
+        self.align()?;
+        if compares_again {
+            self.compare(0)?;
+        }
+        Ok(())
+    }
+
+    fn replace(&mut self, texts: &[String; 2], language: LanguageId) -> Result<(), Error> {
+        let is_same_language = self.pane(Side::Modified).coloring().language() == language;
+        for (side, text) in self.sides.iter_mut().zip(texts) {
+            side.pane.replace(text, coloring(language, self.options.theme));
+            side.forget_reveal();
+        }
+        self.folds.text_replaced();
+        self.is_colored = [false; 2];
+        self.color();
+        self.lay_out();
+        self.find_swatches(if is_same_language { SWATCHES_WAIT } else { 0 })?;
+        self.compare(CHANGE_WAIT)
+    }
+
+    // Comparing
+
+    fn compare(&mut self, wait: i32) -> Result<(), Error> {
+        self.comparison += 1;
+        let run = self.comparison;
+        let itself = Weak::clone(&self.itself);
+        if wait > 0 {
+            self.comparing = Some(Timer::after(wait, move || {
+                act(&itself, move |state| {
+                    state.start_comparing(run);
+                    Ok(())
+                });
+            })?);
+        } else {
+            self.start_comparing(run);
+        }
+        Ok(())
+    }
+
+    fn start_comparing(&mut self, run: u64) {
+        let texts = BOTH.map(|side| self.pane(side).text().clone());
+        let options = CompareOptions {
+            algorithm: self.options.algorithm,
+            ignore_trim_whitespace: self.options.ignores_trim_whitespace,
+            max_computation_time: self.options.max_computation_time,
+        };
+        let itself = Weak::clone(&self.itself);
+        spawn_local(async move {
+            let [original, modified] = &texts;
+            // The rest of the app draws first.
+            breathe().await;
+            let mut diff = compare_texts(original, modified, options, &PagePace::new()).await;
+            diff.changes = normalized(diff.changes, original, modified);
+            act(&itself, move |state| state.take_comparison(run, diff));
+        });
+    }
+
+    fn take_comparison(&mut self, run: u64, diff: LinesDiff) -> Result<(), Error> {
+        if run != self.comparison {
+            return Ok(());
+        }
+        let counts = BOTH.map(|side| self.pane(side).text().count());
+        self.folds.update(&diff.changes, counts[0], counts[1], FOLDS);
+        let marks = marks_of(&diff.changes);
+        self.diff = Some(diff);
+        for (side, marks) in self.sides.iter_mut().zip(marks) {
+            side.pane.mark(Owner::Changes, marks);
+        }
+        self.fold();
+        self.align()?;
+        self.events.push(Event::Compared);
+        Ok(())
+    }
+
+    /// Hides the unchanged lines, or shows them.
+    fn fold(&mut self) {
+        let hidden = |range: fn(&crate::view::folds::Fold) -> LineRange, folds: &Folds| -> Vec<LineRange> {
+            let ranges = folds.all().iter().map(range);
+            ranges.filter(|range| !range.is_empty()).collect()
+        };
+        let (original, modified) = if self.options.hides_unchanged {
+            (
+                hidden(crate::view::folds::Fold::hidden_original, &self.folds),
+                hidden(crate::view::folds::Fold::hidden_modified, &self.folds),
+            )
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        for (side, hidden) in self.sides.iter_mut().zip([original, modified]) {
+            side.pane.hide(&hidden);
+            side.place_zones();
+        }
+        self.wants_frame = true;
+    }
+
+    // Keeping the same lines at the same height
+
+    fn align(&mut self) -> Result<(), Error> {
+        self.wants_frame = true;
+        self.wants_overview = true;
+        let Some(diff) = &self.diff else {
+            return Ok(());
+        };
+        let added = |side: &SideView| {
+            let pane = &side.pane;
+            let is_other = |zone: &&Zone| {
+                let own = side.view_zones.iter().find(|own| own.id == zone.id);
+                own.is_some_and(|own| !own.is_own)
+            };
+            let others: Vec<Zone> = pane.layout().zones().iter().filter(is_other).copied().collect();
+            added_heights(pane.rows(), pane.text().count(), &others, ROW_HEIGHT)
+        };
+        let [original, modified] = &self.sides;
+        let alignments = align(
+            &diff.changes,
+            original.pane.text(),
+            added(original),
+            added(modified),
+            ROW_HEIGHT,
+            self.is_side_by_side,
+        );
+        self.deleted = if self.is_side_by_side {
+            Vec::new()
+        } else {
+            let drawn = diff.changes.iter().enumerate();
+            drawn
+                .filter(|(_, change)| !change.original.is_empty())
+                .map(|(index, change)| (index, self.draw_deleted(change)))
+                .collect()
+        };
+        let rows_of = |line: usize| {
+            let rows = self.deleted.iter().flat_map(|(_, drawn)| &drawn.rows);
+            rows.filter(|row| row.line == line).count()
+        };
+        let rows_of: Option<&dyn Fn(usize) -> usize> = (!self.is_side_by_side).then_some(&rows_of);
+        let zones = zones(&alignments, ROW_HEIGHT, rows_of);
+        if self.is_side_by_side && self.aligned.as_ref() == Some(&zones) {
+            return Ok(());
+        }
+        self.sides[0].remove_zones(|zone| zone.is_own);
+        for zone in &zones.original {
+            let zone = self.zone(zone)?;
+            self.sides[0].add_zone(zone)?;
+        }
+        self.sides[0].place_zones();
+        // What is at the top of the view stays there.
+        let anchor = self.top_place();
+        self.sides[1].remove_zones(|zone| zone.is_own);
+        for zone in &zones.modified {
+            let zone = self.zone(zone)?;
+            self.sides[1].add_zone(zone)?;
+        }
+        self.sides[1].place_zones();
+        if let Some((place, distance, height)) = anchor {
+            let pane = &self.sides[1].pane;
+            if pane.layout().height() != height {
+                let top = self.top_of(place) + distance;
+                self.scroll(Side::Modified, None, Some(top));
+            }
+        }
+        self.aligned = Some(zones);
+        Ok(())
+    }
+
+    fn top_of(&self, place: Position) -> i64 {
+        let pane = self.pane(Side::Modified);
+        let row = pane.rows().to_rows(pane.text(), place, BreakSide::Either).line;
+        i64::try_from(pane.layout().top(row)).unwrap_or(0)
+    }
+
+    /// The first place of the changed text in view, how far it is above the edge, and the height of all of it.
+    fn top_place(&self) -> Option<(Position, i64, usize)> {
+        let side = &self.sides[1];
+        let position = side.pane.down().position();
+        if position == 0 {
+            return None;
+        }
+        let first = side.pane.visible().first;
+        let place = Position::new(first, side.pane.rows().first_column(first));
+        let place = side.place_in_text(place);
+        Some((place, position - self.top_of(place), side.pane.layout().height()))
+    }
+
+    fn draw_deleted(&self, change: &Change) -> DrawnDeletedLines {
+        let [original, modified] = &self.sides;
+        let (original, pane) = (&original.pane, &modified.pane);
+        let font = pane.font();
+        let widths = CharacterWidths {
+            half: font.half,
+            full: font.full,
+        };
+        let deleted: Vec<Range> = change
+            .inner
+            .iter()
+            .flatten()
+            .map(|inner| inner.original)
+            .collect();
+        let tab_size = pane.text().tab_size();
+        draw_deleted_lines(&DeletedLines {
+            original: original.text(),
+            lines: change.original,
+            tokens: &|line| original.coloring().tokens(original.text(), line),
+            breaks: &|line| {
+                let column = pane.sizes().wraps_at;
+                Breaks::new(original.text().line(line), Vec::new(), tab_size, column, widths)
+            },
+            deleted: &deleted,
+            tab_size,
+            row_height: ROW_HEIGHT,
+            longest: Some(LONGEST_LINE),
+            shows_control_characters: true,
+            space_signs: Some(font.space_signs),
+        })
+    }
+
+    fn zone(&self, zone: &LineZone) -> Result<ViewZone, Error> {
+        let slanted = || Node::new("div", "diagonal-fill");
+        let LineZone {
+            after,
+            height,
+            filling,
+        } = *zone;
+        Ok(match filling {
+            Filling::Nothing => ViewZone::new(after, height, slanted()?, None),
+            Filling::Deleted => ViewZone::new(
+                after,
+                height,
+                slanted()?,
+                Some(Node::new("div", "gutter-delete")?),
+            ),
+            Filling::DeletedLines(change) => {
+                let class = "view-lines line-delete line-delete-selectable monaco-mouse-cursor-text";
+                let mut lines = Node::new("div", class)?;
+                self.font.apply(&mut lines);
+                let mut margin = Node::new("div", "inline-deleted-margin-view-zone")?;
+                self.font.apply(&mut margin);
+                let mut signs = String::new();
+                let mut columns = 0;
+                if let Some((_, drawn)) = self.deleted.iter().find(|(index, _)| *index == change) {
+                    lines.element.set_inner_html(&drawn.html);
+                    columns = drawn.columns;
+                    for row in 0..drawn.rows.len() {
+                        signs.push_str(&format!(
+                            "<div class=\"delete-sign codicon codicon-diff-remove\" style=\"position:absolute;top:{}px;\
+                             width:10px;height:{ROW_HEIGHT}px;right:0;\"></div>",
+                            row * ROW_HEIGHT
+                        ));
+                    }
+                }
+                margin.element.set_inner_html(&signs);
+                let mut zone = ViewZone::new(after, height, lines, Some(margin));
+                let half = self.pane(Side::Modified).font().half;
+                zone.min_width = usize::try_from(whole(as_float(columns + 4) * half)).unwrap_or(0);
+                zone
+            }
+        })
+    }
+
+    // Colors
+
+    /// Colors both texts in the background.
+    fn color(&mut self) {
+        self.coloring += 1;
+        let run = self.coloring;
+        let itself = Weak::clone(&self.itself);
+        spawn_local(async move {
+            loop {
+                breathe().await;
+                let Some(inner) = itself.upgrade() else {
+                    return;
+                };
+                let is_done = Rc::new(std::cell::Cell::new(true));
+                let done = Rc::clone(&is_done);
+                inner.act(move |state| {
+                    done.set(state.coloring != run || !state.color_piece(PIECE)?);
+                    Ok(())
+                });
+                if is_done.get() {
+                    return;
+                }
+            }
+        });
+    }
+
+    /// Colors for so many milliseconds. Returns whether there is more to do.
+    fn color_piece(&mut self, longest: f64) -> Result<bool, Error> {
+        let start = now();
+        for side in BOTH {
+            if self.is_colored[at(side)] {
+                continue;
+            }
+            let pane = &mut self.sides[at(side)].pane;
+            let visible = pane.visible();
+            let last = pane.rows().row(visible.last).line;
+            let first = pane.rows().row(visible.first).line;
+            let before = pane.coloring().count();
+            let mut is_more = true;
+            while is_more && now() - start < longest {
+                is_more = pane.color_next();
+            }
+            let is_seen = before < last && pane.coloring().count() >= first;
+            if is_seen || !is_more {
+                pane.touch();
+                self.wants_frame = true;
+            }
+            if is_more {
+                return Ok(true);
+            }
+            self.is_colored[at(side)] = true;
+            self.events.push(Event::Colored(side));
+            if side == Side::Original && !self.is_side_by_side {
+                // The deleted lines are drawn from it.
+                self.align()?;
+            }
+        }
+        Ok(false)
+    }
+
+    /// Puts a square before each color a text names.
+    fn find_swatches(&mut self, wait: i32) -> Result<(), Error> {
+        let itself = Weak::clone(&self.itself);
+        self.swatching = Some(Timer::after(wait, move || act(&itself, Self::show_swatches))?);
+        Ok(())
+    }
+
+    fn show_swatches(&mut self) -> Result<(), Error> {
+        let mut has_new = false;
+        for side in &mut self.sides {
+            let found = swatches(side.pane.text(), side.pane.coloring().language().name());
+            let mut injections = Injections::new();
+            for Swatch { place, color } in found {
+                injections.entry(place.line).or_default().push(Injected {
+                    offset: place.column - 1,
+                    text: [0xA0].into(),
+                    class: format!("{} colorpicker-color-decoration", styles::swatch(&color)?).into(),
+                    affects_letter_spacing: true,
+                    width: Some(SWATCH_WIDTH * f64::from(FONT_SIZE)),
+                });
+            }
+            if !injections.is_empty() {
+                let names = [("Width", "0.8em"), ("Margin", "0.2em")];
+                for (name, value) in names {
+                    let name = format!("--vscode-colorPicker-colorDecorator{name}");
+                    side.editor.element.style().set_property(&name, value)?;
+                }
+            }
+            has_new |= side.pane.inject(Owner::Swatches, injections);
+            side.place_zones();
+        }
+        if has_new {
+            self.align()?;
+        }
+        Ok(())
+    }
+
+    // Drawing
+
+    fn draw(&mut self) -> Result<(), Error> {
+        let mut widths_are_open = false;
+        // A place across is only known once its row is there, so scrolling to it can need a second time.
+        for _ in 0..2 {
+            for side in [Side::Modified, Side::Original] {
+                let drawn = self.sides[at(side)].draw(&self.colors)?;
+                widths_are_open |= drawn.widths_are_open;
+                if drawn.has_new_size {
+                    self.show_bars(side)?;
+                }
+            }
+            if !self.follow_scrolls()? {
+                break;
+            }
+        }
+        self.wants_frame = false;
+        if self.widths.is_none() && widths_are_open {
+            let itself = Weak::clone(&self.itself);
+            self.widths = Some(Timer::after(WIDTHS_WAIT, move || {
+                act(&itself, |state| {
+                    state.widths = None;
+                    for side in &mut state.sides {
+                        side.read_widths(true);
+                    }
+                    state.wants_frame = true;
+                    Ok(())
+                });
+            })?);
+        } else if !widths_are_open {
+            self.widths = None;
+        }
+        self.draw_overview();
+        Ok(())
+    }
+
+    fn draw_overview(&mut self) {
+        let down = self.pane(Side::Modified).down();
+        let bar = Bar::new(down, 0);
+        self.overview.viewport.pixels("top", bar.slider_at);
+        self.overview.viewport.pixels("height", bar.slider);
+        if !std::mem::take(&mut self.wants_overview) {
+            return;
+        }
+        let changes = self.diff.as_ref().map_or(&[][..], |diff| &diff.changes);
+        let colors = [&self.colors.removed, &self.colors.inserted];
+        for (index, canvas) in self.overview.canvases.iter().enumerate() {
+            let pane = &self.sides[index].pane;
+            let row_of = |line: usize| {
+                let place = Position::new(line, 1);
+                pane.rows().to_rows(pane.text(), place, BreakSide::Either).line
+            };
+            let ranges = changes
+                .iter()
+                .map(|change| [change.original, change.modified][index]);
+            let ranges = ranges.filter(|range| !range.is_empty());
+            let rows: Vec<_> = ranges
+                .map(|range| (row_of(range.start), row_of(range.end)))
+                .collect();
+            let ruler = Ruler {
+                layout: pane.layout(),
+                content: pane.down().content(),
+                height: canvas.height,
+                ratio: canvas.ratio,
+            };
+            canvas.clear();
+            canvas.fill(colors[index], &ruler.changes(&rows), 0.0, canvas.width);
+        }
+    }
+
+    // Scrolling
+
+    /// Scrolls one text. [`State::follow_scrolls`] takes the other along.
+    fn scroll(&mut self, side: Side, across: Option<i64>, down: Option<i64>) {
+        let pane = &mut self.side(side).pane;
+        if let Some(position) = across {
+            pane.scroll_across(position);
+        }
+        if let Some(position) = down {
+            pane.scroll_down(position);
+        }
+    }
+
+    /// Finds what moved, whoever moved it, and takes the other text along. A text that became shorter moves too.
+    /// Returns whether anything did.
+    fn follow_scrolls(&mut self) -> Result<bool, Error> {
+        let mut has_moved = false;
+        // Where one of the two ends earlier, the other has to come back to that.
+        for _ in 0..4 {
+            let mut is_moving = false;
+            for side in [Side::Modified, Side::Original] {
+                let position = self.pane(side).scroll_position();
+                let before = std::mem::replace(&mut self.seen[at(side)], position);
+                if before == position {
+                    continue;
+                }
+                is_moving = true;
+                self.events.push(Event::Scrolled(side));
+                self.show_bars(side)?;
+                let other = &mut self.sides[at(side.other())].pane;
+                if before.0 != position.0 && other.scroll_across(position.0) {
+                    self.seen[at(side.other())].0 = other.across().position();
+                    self.events.push(Event::Scrolled(side.other()));
+                    self.show_bars(side.other())?;
+                }
+                let other = &mut self.sides[at(side.other())].pane;
+                if before.1 != position.1 && other.down().position() != position.1 {
+                    other.scroll_down(position.1);
+                }
+            }
+            if !is_moving {
+                break;
+            }
+            has_moved = true;
+        }
+        self.wants_frame |= has_moved;
+        Ok(has_moved)
+    }
+
+    fn wheel(&mut self, side: Side, event: &WheelEvent) -> Result<(), Error> {
+        if event.default_prevented() {
+            return Ok(());
+        }
+        let notches = |name: &str, distance: f64| {
+            // Chromium and WebKit also say how far a wheel turned, and monaco goes by that.
+            let turned = js_sys::Reflect::get(event, &name.into()).ok();
+            turned
+                .and_then(|turned| turned.as_f64())
+                .map_or(-distance / 40.0, |turned| turned / 120.0)
+        };
+        let wheel = Wheel {
+            across: notches("wheelDeltaX", event.delta_x()),
+            down: notches("wheelDeltaY", event.delta_y()),
+            shift: event.shift_key(),
+            alt: event.alt_key(),
+        };
+        event.prevent_default();
+        event.stop_propagation();
+        let (across, down) = wheel.distances(self.platform == Platform::Mac);
+        let pane = self.pane(side);
+        let to = |axis: Axis, distance: i64| (distance != 0).then(|| axis.valid(axis.position() + distance));
+        self.scroll(side, to(pane.across(), across), to(pane.down(), down));
+        Ok(())
+    }
+
+    fn show_bars(&mut self, side: Side) -> Result<(), Error> {
+        let view = self.side(side);
+        view.across.want(true)?;
+        view.down.want(true)?;
+        self.hide_bars_later(side)
+    }
+
+    fn hide_bars_later(&mut self, side: Side) -> Result<(), Error> {
+        let itself = Weak::clone(&self.itself);
+        self.hiding[at(side)] = Some(Timer::after(BAR_WAIT, move || {
+            act(&itself, move |state| {
+                let view = &mut state.sides[at(side)];
+                if !state.is_over[at(side)] && !view.across.is_dragged() && !view.down.is_dragged() {
+                    view.across.want(false)?;
+                    view.down.want(false)?;
+                }
+                Ok(())
+            });
+        })?);
+        Ok(())
+    }
+}
+
+/// How the changes are marked in the original and in the changed text: `diffEditorDecorations.js`.
+fn marks_of(changes: &[Change]) -> [Vec<Decoration>; 2] {
+    let kinds = [("delete", "remove"), ("insert", "insert")];
+    let looks = kinds.map(|(kind, sign)| {
+        let class = |text: String| Some(Rc::from(text));
+        let line = Look {
+            class: class(format!("line-{kind}")),
+            margin_class: class(format!("gutter-{kind}")),
+            sign_class: class(format!("{kind}-sign codicon codicon-diff-{sign}")),
+            is_whole_line: true,
+            ..Look::default()
+        };
+        let whole = Look {
+            class: class(format!("char-{kind}")),
+            is_whole_line: true,
+            ..Look::default()
+        };
+        let piece = Look {
+            class: class(format!("char-{kind}")),
+            fills_break: true,
+            ..Look::default()
+        };
+        let empty = Look {
+            class: class(format!("char-{kind} diff-range-empty")),
+            ..Look::default()
+        };
+        [line, whole, piece, empty].map(Rc::new)
+    });
+    let mut marks = [Vec::new(), Vec::new()];
+    for change in changes {
+        let lines = [change.original, change.modified];
+        for index in 0..2 {
+            let mut add = |range: Range, look: usize| {
+                marks[index].push(Decoration {
+                    range,
+                    look: Rc::clone(&looks[index][look]),
+                });
+            };
+            let range = lines[index];
+            if range.is_empty() {
+                continue;
+            }
+            let all = Range::new(
+                Position::new(range.start, 1),
+                Position::new(range.end - 1, usize::MAX),
+            );
+            add(all, 0);
+            if lines[1 - index].is_empty() {
+                add(all, 1);
+                continue;
+            }
+            for inner in change.inner.iter().flatten() {
+                let piece = [inner.original, inner.modified][index];
+                // Those that start past the lines of the change are not shown.
+                if range.contains(piece.start.line) {
+                    add(piece, if piece.is_empty() { 3 } else { 2 });
+                }
+            }
+        }
+    }
+    marks
+}

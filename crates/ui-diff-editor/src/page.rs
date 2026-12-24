@@ -1,0 +1,46 @@
+//! The viewer in a page. It draws what [`crate::view`] works out, with the elements and class names of monaco-editor.
+
+mod bar;
+mod diff;
+mod font;
+mod layer;
+mod listen;
+mod measure;
+mod node;
+mod pace;
+mod ruler;
+mod side;
+mod styles;
+mod timer;
+
+pub use diff::{DiffEditor, Event, Options, Side};
+
+/// Why the viewer cannot be shown.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("the page has no {0}")]
+    Missing(&'static str),
+    #[error("the browser refused: {0}")]
+    Browser(String),
+}
+
+impl From<wasm_bindgen::JsValue> for Error {
+    fn from(value: wasm_bindgen::JsValue) -> Self {
+        Self::Browser(format!("{value:?}"))
+    }
+}
+
+fn window() -> Result<web_sys::Window, Error> {
+    web_sys::window().ok_or(Error::Missing("window"))
+}
+
+fn document() -> Result<web_sys::Document, Error> {
+    window()?.document().ok_or(Error::Missing("document"))
+}
+
+/// Milliseconds on a clock that never goes back.
+fn now() -> f64 {
+    web_sys::window()
+        .and_then(|window| window.performance())
+        .map_or_else(js_sys::Date::now, |performance| performance.now())
+}

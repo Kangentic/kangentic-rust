@@ -27,7 +27,8 @@ type Token = [end: number, color: number];
 type Signs = [dot: number, halfArrow: boolean, eachByItself: boolean];
 /** From, to, class, and monaco's number for the kind: 0 regular, 1 before, 2 after, 3 regular that changes the letter spacing. */
 type Decoration = [start: number, end: number, className: string, kind: number];
-type Injected = [offset: number, text: string, className: string, affectsLetterSpacing: boolean];
+/** The last is how wide it is, in ems, when its characters do not say it. */
+type Injected = [offset: number, text: string, className: string, affectsLetterSpacing: boolean, widthInEm?: number];
 interface Tokens { getCount(): number; getEndOffset(index: number): number; getForeground(index: number): number }
 
 const metadataOf = (color: number) => (color << 15) | (2 << 24);
@@ -62,7 +63,7 @@ function draw(text: string, tokens: Token[], decorations: Decoration[], indent: 
 const factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
 
 function wrap(text: string, tokens: Token[], injected: Injected[], tabSize: number, column: number | null, half: number, full: number) {
-  const texts = injected.map(([offset, content, inlineClassName, inlineClassNameAffectsLetterSpacing]) => new LineInjectedText(0, 1, offset + 1, { content, inlineClassName, inlineClassNameAffectsLetterSpacing }, 0));
+  const texts = injected.map(([offset, content, inlineClassName, inlineClassNameAffectsLetterSpacing, widthInEm]) => new LineInjectedText(0, 1, offset + 1, { content, inlineClassName, inlineClassNameAffectsLetterSpacing, widthInEm }, 0));
   const model = {
     getLineInjectedText: () => (texts.length > 0 ? texts : null),
     getLineContent: () => text,
@@ -146,6 +147,7 @@ const drawStart = (start: string, more: number) => draw(start + 'x'.repeat(more)
 const FONTS = [[6.58984375, 12], [7, 14]] as const;
 const injections: Injected[][] = [
   [], [[0, 'a1b2c3d  Some Author', 'blame-gutter-annotation', false]], [[0, 'left', 'one', false], [0, '\u00a0', 'two', true], [3, '\u00a0', 'two', true]], [[1, 'a longer text with many words in it', 'one', false], [9, 'x', 'two', false]],
+  [[0, '\u00a0', 'swatch', true, 1.2], [1, '\u00a0', 'swatch', true, 1.2], [12, '\u00a0', 'swatch', true, 1.2]],
 ];
 const wrapped = TEXTS.flatMap((text, index) => injections.flatMap((injected, which) => {
   const fitting = injected.filter(([offset]) => offset <= text.length);

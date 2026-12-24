@@ -1,0 +1,130 @@
+// The styles of monaco-editor the viewer needs, read out of its own files. `src/page/styles.rs` puts them in the page.
+import './monaco-languages';
+// @ts-expect-error a file as its text
+import editor from '../../../node_modules/monaco-editor/esm/vs/editor/browser/widget/codeEditor/editor.css?raw';
+// @ts-expect-error the same
+import diffEditor from '../../../node_modules/monaco-editor/esm/vs/editor/browser/widget/diffEditor/style.css?raw';
+// @ts-expect-error the same
+import scrollbars from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/scrollbar/media/scrollbars.css?raw';
+// @ts-expect-error the same
+import sash from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/sash/sash.css?raw';
+// @ts-expect-error the same
+import viewLines from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/viewLines/viewLines.css?raw';
+// @ts-expect-error the same
+import currentLine from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.css?raw';
+// @ts-expect-error the same
+import decorations from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/decorations/decorations.css?raw';
+// @ts-expect-error the same
+import glyphMargin from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/glyphMargin/glyphMargin.css?raw';
+// @ts-expect-error the same
+import indentGuides from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/indentGuides/indentGuides.css?raw';
+// @ts-expect-error the same
+import lineNumbers from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/lineNumbers/lineNumbers.css?raw';
+// @ts-expect-error the same
+import linesDecorations from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/linesDecorations/linesDecorations.css?raw';
+// @ts-expect-error the same
+import margin from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/margin/margin.css?raw';
+// @ts-expect-error the same
+import marginDecorations from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/marginDecorations/marginDecorations.css?raw';
+// @ts-expect-error the same
+import scrollDecoration from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/scrollDecoration/scrollDecoration.css?raw';
+// @ts-expect-error the same
+import selections from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/selections/selections.css?raw';
+// @ts-expect-error the same
+import viewCursors from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/viewCursors/viewCursors.css?raw';
+// @ts-expect-error the same
+import wordWrapIndicator from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/wordWrapIndicator/wordWrapIndicator.css?raw';
+// @ts-expect-error the same
+import overlayWidgets from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.css?raw';
+// @ts-expect-error the same
+import editContext from '../../../node_modules/monaco-editor/esm/vs/editor/browser/controller/editContext/native/nativeEditContext.css?raw';
+// @ts-expect-error the same
+import codicon from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css?raw';
+// @ts-expect-error the same
+import pageFont from '../../../node_modules/monaco-editor/esm/vs/editor/standalone/browser/standalone-tokens.css?raw';
+// @ts-expect-error the same
+import mouseCursor from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/mouseCursor/mouseCursor.css?raw';
+// @ts-expect-error the same
+import colorSquares from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/colorPicker/browser/colorPicker.css?raw';
+// @ts-expect-error monaco has no types for its own modules
+import * as monaco from '../../../node_modules/monaco-editor/esm/vs/editor/editor.main.js';
+// @ts-expect-error the same
+import { StandaloneServices } from '../../../node_modules/monaco-editor/esm/vs/editor/standalone/browser/standaloneServices.js';
+// @ts-expect-error the same
+import { IStandaloneThemeService } from '../../../node_modules/monaco-editor/esm/vs/editor/standalone/common/standaloneTheme.js';
+
+/** Parts and looks this viewer does not have: high contrast, checks of the code, moved blocks, buttons in the middle. */
+const LEFT_OUT = /monaco-(?:component|menu|hover|aria)|colorpicker-(?!color-decoration)|hc-black|hc-light|squiggly|[mM]oved|\.arrow-revert|editorCanvas|\.debug|orthogonal|horizontal\b.*sash|\.gutter\b(?!-)|compact|diff-hidden-lines-disclosure|noModifications|symbolHighlight|smooth|cursor-phase|cursor-expand|underline|block-outline|\.mac\b|enable-user-select|scra\b|::-ms-clear|relative-current|\.mwh|lines-decorations|codicon-modifier|ime-text-area|edit-context-composition/;
+/** What a theme's own rules have beyond that: guides between brackets, quick fixes, hovers, and the colors of text,
+ * which `Theme::style_sheet` has. */
+const LEFT_OUT_OF_THEME = /bracket-indent-guide|\.monaco-editor \.(vertical|horizontal-)|^:root|quickfix|\bhr\b|monaco-hover|\.mtk|inlineSuggest|ghost-text|parameter-hints|suggest|rename|peekview|reference-zone|action-widget|codelens/i;
+/** The colors that are drawn on a canvas or into an image. */
+const DRAWN = [
+  'editorWhitespace.foreground', 'editorOverviewRuler.border',
+  'editorOverviewRuler.bracketMatchForeground', 'editorOverviewRuler.findMatchForeground',
+  'editorOverviewRuler.selectionHighlightForeground', 'editorOverviewRuler.wordHighlightTextForeground',
+  'editorUnicodeHighlight.border',
+];
+/** Those that are drawn more or less transparent: `decorationsOverviewRuler.js` and `overviewRulerFeature.js`. */
+const TRANSPARENT = [['editorCursor.foreground', 0.7], ['diffEditor.insertedTextBackground', 2], ['diffEditor.removedTextBackground', 2]] as const;
+/** The signs in use. */
+const SIGNS = ['diff-insert', 'diff-remove', 'fold', 'unfold', 'light-bulb', 'chevron-right', 'chevron-down', 'arrow-up', 'arrow-down', 'close', 'selection', 'case-sensitive', 'whole-word', 'regex', 'widget-close', 'find-selection', 'find-previous-match', 'find-next-match'];
+
+/** The rules at the top level of a file, each as its text on one line. */
+function rulesOf(css: string): string[] {
+  const text = css.replace(/\/\*[^]*?\*\//g, '');
+  const rules: string[] = [];
+  let [start, depth] = [0, 0];
+  for (let at = 0; at < text.length; at++) {
+    if (text[at] === '{') depth++;
+    if (text[at] === '}' && --depth === 0) {
+      rules.push(text.slice(start, at + 1).replace(/\s+/g, ' ').trim());
+      start = at + 1;
+    }
+  }
+  return rules;
+}
+
+/** A rule without the selectors of what is left out, or nothing. */
+function kept(rule: string): string[] {
+  const at = rule.indexOf('{');
+  if (rule.startsWith('@')) return LEFT_OUT.test(rule) ? [] : [rule];
+  const selectors = rule.slice(0, at).split(',').map((selector) => selector.trim()).filter((selector) => !LEFT_OUT.test(selector));
+  return selectors.length > 0 ? [`${selectors.join(', ')} ${rule.slice(at)}`] : [];
+}
+
+const FILES: string[] = [pageFont, mouseCursor, colorSquares, editor, editContext, diffEditor, scrollbars, sash, viewLines, currentLine, decorations, glyphMargin, indentGuides, lineNumbers, linesDecorations, margin, marginDecorations, scrollDecoration, selections, viewCursors, wordWrapIndicator, overlayWidgets];
+
+function shared(): string[] {
+  const own = FILES.flatMap(rulesOf).flatMap(kept);
+  // The page brings the font itself.
+  const signs = rulesOf(codicon).filter((rule) => rule.startsWith('.codicon'));
+  const service = StandaloneServices.get(IStandaloneThemeService);
+  const glyphs = rulesOf(service._codiconCSS).filter((rule) => SIGNS.some((sign) => rule.startsWith(`.codicon-${sign}:before`)));
+  return [...own, ...signs, ...glyphs];
+}
+
+/** The rules a theme makes, with only the colors one of the rules reads. */
+function themed(theme: string): string[] {
+  monaco.editor.setTheme(theme);
+  const service = StandaloneServices.get(IStandaloneThemeService);
+  const rules = rulesOf(service._themeCSS).flatMap(kept).filter((rule) => !LEFT_OUT_OF_THEME.test(rule.slice(0, rule.indexOf('{'))));
+  const reads = new Set([...shared(), ...rules].join('\n').match(/var\(--vscode-[\w-]+/g)?.map((name) => name.slice(4)));
+  return rules.map((rule) => rule.replace(/(--vscode-[\w-]+): [^;]+; ?/g, (whole, name: string) => (reads.has(name) ? whole : '')));
+}
+
+/** What a theme draws with. */
+function drawn(theme: string): Record<string, string> {
+  monaco.editor.setTheme(theme);
+  const colors = StandaloneServices.get(IStandaloneThemeService).getColorTheme();
+  return Object.fromEntries([
+    ...DRAWN.map((name) => [name, colors.getColor(name).toString()]),
+    ...TRANSPARENT.map(([name, factor]) => [name, colors.getColor(name).transparent(factor).toString()]),
+  ]);
+}
+
+export default {
+  'theme-colors': { call: drawn, inputs: [['vs'] as const, ['vs-dark'] as const] },
+  'styles': { call: shared, inputs: [[] as const] },
+  'theme-styles': { call: themed, inputs: [['vs'] as const, ['vs-dark'] as const] },
+};

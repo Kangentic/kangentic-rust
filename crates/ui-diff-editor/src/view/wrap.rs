@@ -8,13 +8,15 @@ use super::line::{DecorationKind, LineDecoration};
 use crate::tokens::TokenStyle;
 
 /// Text shown in a line that is not in the file, such as the author before a line.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Injected {
     /// The UTF-16 units of the line before it.
     pub offset: usize,
     pub text: Rc<[u16]>,
     pub class: Rc<str>,
     pub affects_letter_spacing: bool,
+    /// How wide it is in pixels, when that is not what its characters say.
+    pub width: Option<f64>,
 }
 
 /// The widths the wrapping reckons with, in pixels.
@@ -129,8 +131,15 @@ fn with_injected(line: &[u16], injected: &[Injected]) -> Vec<u16> {
 }
 
 /// `computeWrappedTextIndentLength`, for `wrappingIndent: 'same'`.
-fn indent_of(line: &[u16], tab_size: usize, column: usize, widths: CharacterWidths) -> usize {
-    let blank = &line[..first_not_blank(line).unwrap_or(0)];
+fn indent_of(
+    line: &[u16],
+    first_wide: Option<usize>,
+    tab_size: usize,
+    column: usize,
+    widths: CharacterWidths,
+) -> usize {
+    let blank = first_not_blank(line).unwrap_or(0);
+    let blank = &line[..first_wide.map_or(blank, |first| first.min(blank))];
     let indent = blank.iter().fold(0, |indent, unit| {
         indent
             + if *unit == TAB {
@@ -175,7 +184,18 @@ impl Breaks {
                 indent: 0,
             });
         };
-        let indent = indent_of(&text, tab_size, column, widths);
+        // The texts with a width of their own, which are never broken.
+        let mut shift = 0;
+        let mut wide = Vec::new();
+        for piece in &injected {
+            let start = piece.offset + shift;
+            shift += piece.text.len();
+            if let Some(width) = piece.width {
+                wide.push((start..start + piece.text.len(), width));
+            }
+        }
+        let first_wide = wide.first().map(|(range, _)| range.start);
+        let indent = indent_of(&text, first_wide, tab_size, column, widths);
         let room = as_float(column - indent) * widths.half;
         let measure = Widths {
             tab: as_float(tab_size),
@@ -183,28 +203,48 @@ impl Breaks {
         };
         let (mut ends, mut columns) = (Vec::new(), Vec::new());
         let mut limit = as_float(column) * widths.half;
-        let mut before = text[0];
-        let (mut visible_column, mut pixels) = measure.of(before, 0.0);
-        let mut index = 1;
-        if is_high_surrogate(before) {
-            visible_column += 1.0;
-            pixels += widths.half;
-            before = text[1];
-            index = 2;
+        let columns_of = |range: std::ops::Range<usize>, visible_column: f64| {
+            let whole = text[range].iter();
+            whole.fold(visible_column, |column, unit| {
+                column + measure.of(*unit, column).0
+            }) - visible_column
+        };
+        let mut wide = wide.into_iter().peekable();
+        let (mut before, mut visible_column, mut pixels, mut index);
+        if let Some((range, width)) = wide.next_if(|(range, _)| range.start == 0) {
+            before = Class::None;
+            pixels = width;
+            index = range.end;
+            visible_column = columns_of(range, 0.0);
+        } else {
+            let mut first = text[0];
+            (visible_column, pixels) = measure.of(first, 0.0);
+            index = 1;
+            if is_high_surrogate(first) {
+                visible_column += 1.0;
+                pixels += widths.half;
+                first = text[1];
+                index = 2;
+            }
+            before = class_of(first);
         }
-        let mut before = class_of(before);
         // Where the line can break, how many columns come before, and how many pixels.
         let mut possible = (0, 0.0, 0.0);
         while index < text.len() {
             let start = index;
-            let unit = text[index];
-            let (class, (column_width, pixel_width)) = if is_high_surrogate(unit) {
-                index += 1;
-                (Class::None, (2.0, 2.0 * widths.half))
-            } else {
-                (class_of(unit), measure.of(unit, visible_column))
-            };
+            let mut unit = text[index];
             index += 1;
+            let (class, (column_width, pixel_width)) =
+                if let Some((range, width)) = wide.next_if(|(range, _)| range.start == start) {
+                    unit = 0;
+                    index = range.end;
+                    (Class::None, (columns_of(range, visible_column), width))
+                } else if is_high_surrogate(unit) {
+                    index += 1;
+                    (Class::None, (2.0, 2.0 * widths.half))
+                } else {
+                    (class_of(unit), measure.of(unit, visible_column))
+                };
             if can_break(before, unit, class) {
                 possible = (start, visible_column, pixels);
             }

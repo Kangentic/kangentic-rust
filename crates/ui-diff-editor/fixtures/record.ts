@@ -2,7 +2,10 @@
 import layout from './layout';
 import lines from './lines';
 import overlays from './overlays';
+import ruler from './ruler';
 import scroll from './scroll';
+import styles from './styles';
+import swatches from './swatches';
 import tokens from './tokens';
 import { counter } from './samples';
 // @ts-expect-error monaco has no types for its own modules
@@ -93,6 +96,9 @@ export default {
   ...lines,
   ...layout,
   ...overlays,
+  ...ruler,
   ...scroll,
+  ...styles,
+  ...swatches,
   'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime] },
 };

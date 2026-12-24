@@ -1,0 +1,11 @@
+codicon.ttf
+
+Codicons, copyright (c) Microsoft Corporation
+https://github.com/microsoft/vscode-codicons
+
+The file is unchanged from the npm package monaco-editor 0.58.
+
+The repository puts its documentation and other content under the Creative Commons Attribution 4.0
+International license (https://creativecommons.org/licenses/by/4.0/) and its code under the MIT
+license. It does not say which of the two covers the font, so this notice meets both. The MIT text is
+in LICENSE-monaco.txt, with the same copyright holder.

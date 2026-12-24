@@ -5,6 +5,7 @@
 //! `LICENSE-monaco.txt`. Each module names the files it comes from.
 
 pub mod compare;
+pub mod page;
 pub mod ranges;
 pub mod tokens;
 pub mod view;

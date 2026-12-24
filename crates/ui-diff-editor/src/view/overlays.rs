@@ -158,7 +158,7 @@ pub struct Frame<'view> {
     pub first: usize,
     pub last: usize,
     /// The rows in view, as they are shown.
-    pub lines: &'view [ShownLine],
+    pub lines: &'view [&'view ShownLine],
     /// The selection in rows, and the end of it the cursor is at.
     pub selection: Range,
     pub cursor: Position,

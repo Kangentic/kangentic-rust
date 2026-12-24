@@ -5840,6 +5840,7 @@ name = "kangentic-ui-diff-editor"
 version = "0.74.0"
 dependencies = [
  "fancy-regex 0.22.0",
+ "js-sys",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "libm",
@@ -5847,6 +5848,9 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.24",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
