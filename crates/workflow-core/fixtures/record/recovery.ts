@@ -184,7 +184,9 @@ const DELIVERY: Array<[World, Call[]]> = [
   [world({ moved: { t: 'Read it.' }, deliver: 'Gone.', holdFails: 'its task is gone' }), [stopped, minutes(5), entry]],
   [world({ moved: { t: 'Read it.' }, deliver: 'Gone.' }, { during: { deliver: [['abort']] } }), [stopped, minutes(5), entry]],
   [world({ openWork: { s: work({ backgroundShells: [shell('sh-1', start - 61 * MINUTE)] }) } }, { during: { output: [['abort']] } }), [['verdict', { verdict: 'working' }], ['tick', 1], entry]],
-  [world({ openWork: { s: work({ backgroundShells: [shell('sh-1', start - 61 * MINUTE)] }) } }, { during: { output: [['set', { openWork: {} }], ['drained']] } }), [['verdict', { verdict: 'working' }], ['tick', 1], entry]],
+  // Time passes and the work ends while the size of its output is read.
+  ...([[minutes(60)], [['set', { openWork: {} }], minutes(60)], [['drained'], minutes(60)], [['set', { openWork: {} }], ['drained'], minutes(60)]] as Call[][])
+    .map((output): [World, Call[]] => [world({ openWork: { s: work({ backgroundShells: [shell('sh-1', start - 61 * MINUTE)] }) } }, { during: { output } }), [['verdict', { verdict: 'working' }], ['tick', 1], entry]]),
   [world({}, { during: { deliver: [['sql', 'a', 'DROP TABLE automation_runs']] } }), [stopped, minutes(5), entry]],
   [world(), [['memory', 12.34], ['verdict', { verdict: 'stopped', reason: 'Killed.', blockers: ['resource', 'main-fails-too'] }], minutes(2), ['memory', 12.34], minutes(3), entry]],
   // Tasks of the workflow that are merged by now.

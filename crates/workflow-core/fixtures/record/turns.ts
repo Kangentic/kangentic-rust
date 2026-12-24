@@ -99,6 +99,9 @@ export const sessionFacts = (app: () => TurnApp) => ({
   reportsBackgroundCommands: (sessionId: string) => app().turns.marksServices?.includes(sessionId) ?? false,
   getBackgroundShellOutputBytes: async (sessionId: string, shellId: string) => {
     note('output', sessionId, shellId);
+    // The real one waits for a file. Without a wait, time that passes here is inside the timer that started the
+    // attempt, and the mock clock then fires that timer a second time.
+    await null;
     app().at('output');
     const bytes = app().turns.output?.[shellId];
     if (bytes === undefined) throw new Error('No output.');
