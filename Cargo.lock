@@ -3387,6 +3387,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-claude-sessions"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "indexmap",
+ "kangentic-agent-claude",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-agents-opencode-goose",
+ "kangentic-app-config",
+ "kangentic-boards-github-linear",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-agent-common"
 version = "0.74.0"
 dependencies = [
