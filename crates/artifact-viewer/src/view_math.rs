@@ -3,9 +3,9 @@
 use kangentic_shared_content::artifacts::view_zoom::{MIN_FIT_VIEW_ZOOM, MIN_ZOOM, clamp_zoom, zoom_at};
 use kangentic_shared_content::artifacts::viewer_protocol::{ViewerInsets, ViewerViewState};
 use kangentic_shared_types::ViewerFit;
-use serde_json::Value;
 
 use crate::js;
+use crate::loose::Loose;
 
 /// The room around the boards, in canvas pixels.
 pub const CANVAS_PADDING: f64 = 48.0;
@@ -80,8 +80,8 @@ pub fn no_insets() -> ViewerInsets {
 
 /// A view sent to the page, or `None` when it is not three finite numbers.
 #[must_use]
-pub fn sanitize_view(value: &Value) -> Option<ViewerViewState> {
-    let part = |name: &str| value.get(name)?.as_f64().filter(|number| number.is_finite());
+pub fn sanitize_view(value: &Loose) -> Option<ViewerViewState> {
+    let part = |name: &str| value.get(name).as_finite();
     Some(view_at(
         part("x")?,
         part("y")?,
@@ -483,6 +483,8 @@ mod tests {
     use kangentic_port_fixtures::{Case, load};
     use serde_json::json;
 
+    use crate::loose::tests::loose;
+
     fn cases(name: &str) -> Vec<Case> {
         load(env!("CARGO_MANIFEST_DIR"), name)
     }
@@ -518,8 +520,7 @@ mod tests {
     #[test]
     fn sanitizes_a_view() {
         for case in cases("sanitize-view") {
-            // JSON cannot hold NaN, and the recording marks it. No such object has all three numbers.
-            case.assert_returns(&sanitize_view(case.raw_argument(0).unwrap()));
+            case.assert_returns(&sanitize_view(&loose(case.raw_argument(0).unwrap())));
         }
     }
 
@@ -670,7 +671,7 @@ mod tests {
     #[test]
     fn takes_a_boards_height() {
         for case in cases("accept-board-height") {
-            let reported = case.raw_argument(1).and_then(Value::as_f64);
+            let reported = loose(case.raw_argument(1).unwrap()).as_number();
             case.assert_returns(&accept_board_height(
                 &case.argument(0),
                 reported,

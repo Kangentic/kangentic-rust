@@ -12,10 +12,15 @@ sources = [
     "src/artifact-viewer/board-reuse.ts",
     "src/artifact-viewer/mark-math.ts",
     "src/artifact-viewer/view-math.ts",
+    "src/artifact-viewer/viewer.ts",
 ]
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "artifact-viewer-page"
+path = "src/main.rs"
 
 [dependencies]
 kangentic-shared-content = { path = "../shared-content" }
@@ -28,6 +33,53 @@ libm = "0.2"
 serde.workspace = true
 serde_json.workspace = true
 
+# The browser, for the page itself. All three are the wasm-bindgen project's, with 165 million downloads
+# of web-sys in 90 days as of December 2026.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3.107"
+wasm-bindgen = "0.2.130"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
+version = "0.3.107"
+features = [
+    "AddEventListenerOptions",
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusOptions",
+    "HtmlCollection",
+    "HtmlElement",
+    "HtmlButtonElement",
+    "HtmlIFrameElement",
+    "HtmlImageElement",
+    "KeyboardEvent",
+    "Location",
+    "MediaQueryList",
+    "MessageEvent",
+    "MouseEvent",
+    "Node",
+    "Performance",
+    "PointerEvent",
+    "RequestCache",
+    "RequestInit",
+    "ResizeObserver",
+    "Response",
+    "Text",
+    "Url",
+    "UrlSearchParams",
+    "WheelEvent",
+    "Window",
+    "css",
+]
+
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-proptest.workspace = true
+
+# Writes the script a browser starts WebAssembly with, in examples/build-page.rs. It has to be the version
+# of wasm-bindgen above.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+base64.workspace = true
+wasm-bindgen-cli-support = "0.2.130"
