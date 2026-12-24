@@ -1,0 +1,76 @@
+[package]
+name = "kangentic-boards-github-linear"
+description = "Importing issues from other boards: what every board shares, and GitHub, Linear, Trello, Obsidian and import scripts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/boards/board-registry.ts",
+    "src/main/boards/shared/auth.ts",
+    "src/main/boards/shared/comments-section.ts",
+    "src/main/boards/shared/connect-messages.ts",
+    "src/main/boards/shared/download-file.ts",
+    "src/main/boards/shared/encrypted-secret-file.ts",
+    "src/main/boards/shared/html-to-markdown.ts",
+    "src/main/boards/shared/index.ts",
+    "src/main/boards/shared/loopback-sign-in.ts",
+    "src/main/boards/shared/mapping.ts",
+    "src/main/boards/shared/network-error.ts",
+    "src/main/boards/shared/pkce.ts",
+    "src/main/boards/shared/rate-limit.ts",
+    "src/main/boards/shared/sealed-token.ts",
+    "src/main/boards/shared/sign-in-renewal.ts",
+    "src/main/boards/shared/site-credential-store.ts",
+    "src/main/boards/shared/source-store.ts",
+    "src/main/boards/shared/types.ts",
+    "src/main/boards/shared/unclassified-defect.ts",
+    "src/main/boards/sign-in-keep-alive.ts",
+]
+open = [
+    { name = "trackFeatureUsed", from = "src/main/analytics/usage.ts" },
+    { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+    { name = "ranForBucket", from = "src/main/analytics/handled-report.ts" },
+    { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
+    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
+    { name = "classifyCliOutputShape", from = "src/main/shared/cli-output-shape.ts" },
+    { name = "cliOutputLengthBucket", from = "src/main/shared/cli-output-shape.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+aes-gcm = "0.11"
+async-trait = "0.1"
+base64.workspace = true
+fancy-regex.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.4"
+hkdf = "0.13"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-types = { path = "../shared-types" }
+p256 = { version = "0.14", features = ["ecdh"] }
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
