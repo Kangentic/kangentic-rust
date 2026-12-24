@@ -1,6 +1,6 @@
 //! A terminal as the core uses it, and the task that brings its output to the core.
 //!
-//! A thread reads each terminal and hands the bytes over through a channel with little room, so a program that
+//! What reads a terminal hands the bytes over through a channel with little room, so a program that
 //! prints faster than the core reads is held up by the system, as node-pty's `pause` does it.
 
 use std::io;

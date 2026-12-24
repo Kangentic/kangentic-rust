@@ -1,0 +1,487 @@
+//! Terminals on macOS and Linux: `forkpty`, with the settings node-pty gives a terminal.
+//!
+//! The terminal is read and written on the thread that starts it, without waiting. So it is let go of the
+//! moment nobody reads it any more, which is what tells a program that still has it open. A thread waits for
+//! the program to end.
+
+use std::ffi::{CString, c_char, c_int};
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Weak};
+use std::thread;
+
+use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_remote_link::error::RemoteError;
+use tokio::io::unix::AsyncFd;
+use tokio::sync::{mpsc, oneshot};
+
+use super::exec_path::exec_candidates;
+use super::{READ_BYTES, READS_AHEAD, check_size, cut_size, size_or_default};
+use crate::core::terminal::{
+    StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart,
+};
+use crate::protocol::RawArguments;
+
+/// Everything the new process needs, made before the `fork`: nothing may be allocated after it.
+struct Program {
+    folder: CString,
+    /// The files to try, each with a list of arguments for the case that it is a script without a first line
+    /// that names its shell.
+    candidates: Vec<(CString, Vec<*const c_char>)>,
+    args: Vec<*const c_char>,
+    env: Vec<*const c_char>,
+    /// What the pointers point to.
+    _texts: Vec<CString>,
+}
+
+/// As C reads it: up to the first zero.
+fn c_text(text: &str) -> CString {
+    let bytes = text.split('\0').next().unwrap_or_default();
+    CString::new(bytes).unwrap_or_default()
+}
+
+/// The pointers to `texts`, with a zero at the end. They hold as long as the texts do.
+fn pointers(texts: &[CString]) -> Vec<*const c_char> {
+    let texts = texts.iter().map(|text| text.as_ptr());
+    texts.chain([std::ptr::null()]).collect()
+}
+
+impl Program {
+    fn new(file: &str, args: &[String], folder: &str, env: &Environment) -> Self {
+        let arg_texts: Vec<CString> = [file]
+            .into_iter()
+            .chain(args.iter().map(String::as_str))
+            .map(c_text)
+            .collect();
+        let env_texts: Vec<CString> = env
+            .iter()
+            .map(|(name, value)| c_text(&format!("{name}={value}")))
+            .collect();
+        let shell = c_text("/bin/sh");
+        let arg_list = pointers(&arg_texts);
+        let candidates = exec_candidates(file, env)
+            .iter()
+            .map(|path| {
+                let path = c_text(path);
+                let mut as_script = vec![shell.as_ptr(), path.as_ptr()];
+                as_script.extend(&arg_list[1..]);
+                (path, as_script)
+            })
+            .collect();
+        Self {
+            folder: c_text(folder),
+            candidates,
+            args: arg_list,
+            env: pointers(&env_texts),
+            _texts: arg_texts.into_iter().chain(env_texts).chain([shell]).collect(),
+        }
+    }
+
+    /// Becomes the program, or ends with 1.
+    ///
+    /// # Safety
+    /// Only in a process that `fork` just made. It calls only what may be called there.
+    unsafe fn run(&self, old_signals: &libc::sigset_t) -> ! {
+        // SAFETY: the caller promises a new process, so its signals, descriptors and folder are its own. Every
+        // pointer is to a text or list that `self` holds.
+        unsafe {
+            // A program would inherit an ignored signal, and this process ignores SIGPIPE.
+            for signal in 1..=LAST_SIGNAL {
+                libc::signal(signal, libc::SIG_DFL);
+            }
+            libc::pthread_sigmask(libc::SIG_SETMASK, old_signals, std::ptr::null_mut());
+            if !self.folder.is_empty() && libc::chdir(self.folder.as_ptr()) == -1 {
+                fail(c"chdir(2) failed.");
+            }
+            close_inherited_when_it_runs();
+            let mut was_denied = false;
+            for (path, as_script) in &self.candidates {
+                libc::execve(path.as_ptr(), self.args.as_ptr(), self.env.as_ptr());
+                let mut error = errno();
+                if error == libc::ENOEXEC {
+                    libc::execve(as_script[0], as_script.as_ptr(), self.env.as_ptr());
+                    error = errno();
+                }
+                match error {
+                    libc::EACCES => was_denied = true,
+                    libc::ENOENT | libc::ENOTDIR => {}
+                    _ => break,
+                }
+            }
+            if was_denied {
+                set_errno(libc::EACCES);
+            }
+            fail(c"execvp(3) failed.")
+        }
+    }
+}
+
+const LAST_SIGNAL: c_int = if cfg!(target_os = "macos") { 31 } else { 64 };
+
+/// The place of `errno` of this thread.
+fn errno_place() -> *mut c_int {
+    #[cfg(target_os = "macos")]
+    // SAFETY: it takes nothing, and the place is this thread's own.
+    let place = unsafe { libc::__error() };
+    #[cfg(not(target_os = "macos"))]
+    // SAFETY: as above.
+    let place = unsafe { libc::__errno_location() };
+    place
+}
+
+fn errno() -> c_int {
+    // SAFETY: the place is always there.
+    unsafe { *errno_place() }
+}
+
+fn set_errno(error: c_int) {
+    // SAFETY: the place is always there, and only this thread uses it.
+    unsafe { *errno_place() = error };
+}
+
+/// Ends a process that could not become a program. On Linux it says why, on the terminal. On macOS node-pty has
+/// a helper that says nothing.
+///
+/// # Safety
+/// Only in a process that `fork` just made.
+unsafe fn fail(what: &'static std::ffi::CStr) -> ! {
+    // SAFETY: the text ends with a zero, and the caller promises a process that may end like this.
+    unsafe {
+        if cfg!(target_os = "linux") {
+            libc::perror(what.as_ptr());
+        }
+        libc::_exit(1)
+    }
+}
+
+/// `pty_close_inherited_fds()`: leaves the program only its terminal.
+fn close_inherited_when_it_runs() {
+    // SAFETY: these calls only mark descriptors. Nothing here uses one that is closed when a program starts.
+    unsafe {
+        #[cfg(target_os = "linux")]
+        if libc::syscall(
+            libc::SYS_close_range,
+            3,
+            libc::c_uint::MAX,
+            libc::CLOSE_RANGE_CLOEXEC,
+        ) == 0
+        {
+            return;
+        }
+        let mut descriptor = 3;
+        while close_on_exec(descriptor).is_ok() || descriptor <= 15 {
+            descriptor += 1;
+        }
+    }
+}
+
+/// # Safety
+/// The program that starts next must not need the descriptor.
+unsafe fn close_on_exec(descriptor: RawFd) -> Result<(), ()> {
+    // SAFETY: it takes numbers, and one that is no open descriptor is an error.
+    let answer = unsafe { libc::fcntl(descriptor, libc::F_SETFD, libc::FD_CLOEXEC) };
+    if answer == -1 { Err(()) } else { Ok(()) }
+}
+
+/// The settings of a new terminal.
+fn settings() -> libc::termios {
+    // SAFETY: it holds only numbers, for which zero is a value.
+    let mut settings: libc::termios = unsafe { std::mem::zeroed() };
+    settings.c_iflag = libc::ICRNL | libc::IXON | libc::IXANY | libc::IMAXBEL | libc::BRKINT | libc::IUTF8;
+    settings.c_oflag = libc::OPOST | libc::ONLCR;
+    settings.c_cflag = libc::CREAD | libc::CS8 | libc::HUPCL;
+    settings.c_lflag = libc::ICANON
+        | libc::ISIG
+        | libc::IEXTEN
+        | libc::ECHO
+        | libc::ECHOE
+        | libc::ECHOK
+        | libc::ECHOKE
+        | libc::ECHOCTL;
+    let keys = [
+        (libc::VEOF, 4),
+        (libc::VEOL, 0xff),
+        (libc::VEOL2, 0xff),
+        (libc::VERASE, 0x7f),
+        (libc::VWERASE, 23),
+        (libc::VKILL, 21),
+        (libc::VREPRINT, 18),
+        (libc::VINTR, 3),
+        (libc::VQUIT, 0x1c),
+        (libc::VSUSP, 26),
+        (libc::VSTART, 17),
+        (libc::VSTOP, 19),
+        (libc::VLNEXT, 22),
+        (libc::VDISCARD, 15),
+        (libc::VMIN, 1),
+        (libc::VTIME, 0),
+    ];
+    for (key, value) in keys {
+        settings.c_cc[key] = value;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        settings.c_cc[libc::VDSUSP] = 25;
+        settings.c_cc[libc::VSTATUS] = 20;
+    }
+    // SAFETY: both calls only change `settings`.
+    unsafe {
+        libc::cfsetispeed(&raw mut settings, libc::B38400);
+        libc::cfsetospeed(&raw mut settings, libc::B38400);
+    }
+    settings
+}
+
+fn window_size(columns: u32, rows: u32) -> libc::winsize {
+    libc::winsize {
+        ws_col: cut_size(columns),
+        ws_row: cut_size(rows),
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    }
+}
+
+/// Starts the program in a terminal of its own. Gives its pid and the end of the terminal that is ours.
+fn fork_into_terminal(program: &Program, columns: u32, rows: u32) -> io::Result<(libc::pid_t, File)> {
+    let mut settings = settings();
+    let mut size = window_size(columns, rows);
+    let mut terminal = -1;
+    // SAFETY: every pointer is to a value that lives through its call. The new process has only this thread. It
+    // goes into `run` at once, which never comes back. All signals wait meanwhile, so none is handled there
+    // before `run` has put them back.
+    let pid = unsafe {
+        let mut all: libc::sigset_t = std::mem::zeroed();
+        let mut old: libc::sigset_t = std::mem::zeroed();
+        libc::sigfillset(&raw mut all);
+        libc::pthread_sigmask(libc::SIG_SETMASK, &raw const all, &raw mut old);
+        let pid = libc::forkpty(
+            &raw mut terminal,
+            std::ptr::null_mut(),
+            &raw mut settings,
+            &raw mut size,
+        );
+        if pid == 0 {
+            program.run(&old);
+        }
+        let error = errno();
+        libc::pthread_sigmask(libc::SIG_SETMASK, &raw const old, std::ptr::null_mut());
+        set_errno(error);
+        pid
+    };
+    if pid == -1 {
+        return Err(io::Error::other("forkpty(3) failed."));
+    }
+    // SAFETY: `forkpty` opened it for this process, and nothing else has it. Marking it changes nothing here.
+    let terminal = unsafe {
+        close_on_exec(terminal).ok();
+        OwnedFd::from_raw_fd(terminal)
+    };
+    Ok((pid, File::from(terminal)))
+}
+
+fn set_nonblocking(terminal: &File) -> io::Result<()> {
+    let descriptor = terminal.as_raw_fd();
+    // SAFETY: the descriptor is open, and both calls take and give numbers.
+    let answer = unsafe {
+        match libc::fcntl(descriptor, libc::F_GETFL) {
+            -1 => -1,
+            flags => libc::fcntl(descriptor, libc::F_SETFL, flags | libc::O_NONBLOCK),
+        }
+    };
+    if answer == -1 {
+        return Err(io::Error::other("Could not set master fd to nonblocking."));
+    }
+    Ok(())
+}
+
+/// Waits for the program, and says how it ended.
+fn wait_for(pid: libc::pid_t) -> TerminalExit {
+    let mut status = 0;
+    // SAFETY: `status` lives through the call that fills it.
+    while unsafe { libc::waitpid(pid, &raw mut status, 0) } == -1 && errno() == libc::EINTR {}
+    TerminalExit {
+        code: if libc::WIFEXITED(status) {
+            libc::WEXITSTATUS(status).into()
+        } else {
+            0
+        },
+        signal: Some(if libc::WIFSIGNALED(status) {
+            libc::WTERMSIG(status).into()
+        } else {
+            0
+        }),
+    }
+}
+
+type Shared = Arc<AsyncFd<File>>;
+
+/// Reads until the terminal has no program any more, or nobody takes what is read.
+async fn read_output(terminal: Shared, output: mpsc::Sender<Vec<u8>>, _is_over: oneshot::Sender<()>) {
+    let mut buffer = vec![0; READ_BYTES];
+    loop {
+        // Not read before there is room, so the program is held up instead.
+        let Ok(room) = output.reserve().await else {
+            return;
+        };
+        let read = tokio::select! {
+            read = terminal.async_io(tokio::io::Interest::READABLE, |mut terminal| terminal.read(&mut buffer)) => read,
+            () = output.closed() => return,
+        };
+        // Linux says EIO once the last program has let go of the terminal.
+        match read {
+            Ok(length @ 1..) => room.send(buffer[..length].to_vec()),
+            _ => return,
+        }
+    }
+}
+
+/// Writes in order until the terminal is let go of.
+async fn write_input(
+    terminal: Shared,
+    mut input: mpsc::UnboundedReceiver<String>,
+    mut is_over: oneshot::Receiver<()>,
+) {
+    loop {
+        let next = tokio::select! {
+            next = input.recv() => next,
+            _ = &mut is_over => return,
+        };
+        let Some(text) = next else {
+            return;
+        };
+        let mut rest = text.as_bytes();
+        while !rest.is_empty() {
+            let written = tokio::select! {
+                written = terminal.async_io(tokio::io::Interest::WRITABLE, |mut terminal| terminal.write(rest)) => written,
+                _ = &mut is_over => return,
+            };
+            match written {
+                Ok(length) => rest = &rest[length..],
+                Err(error) => {
+                    tracing::error!("Unhandled pty write error {error}");
+                    // node-pty forgets all that waits, and goes on with what comes later.
+                    while input.try_recv().is_ok() {}
+                    break;
+                }
+            }
+        }
+    }
+}
+
+struct PosixTerminal {
+    pid: libc::pid_t,
+    has_exited: Arc<AtomicBool>,
+    /// Gone once nobody reads it any more.
+    terminal: Weak<AsyncFd<File>>,
+    input: mpsc::UnboundedSender<String>,
+}
+
+impl Terminal for PosixTerminal {
+    fn pid(&self) -> u32 {
+        self.pid.cast_unsigned()
+    }
+
+    fn write(&self, data: &str) -> io::Result<()> {
+        let sent = self.input.send(data.to_owned());
+        sent.map_err(|_| io::ErrorKind::BrokenPipe.into())
+    }
+
+    fn is_open(&self) -> bool {
+        !self.input.is_closed()
+    }
+
+    fn resize(&self, columns: u32, rows: u32) -> io::Result<()> {
+        check_size(columns, rows)?;
+        let size = window_size(columns, rows);
+        let terminal = self.terminal.upgrade();
+        let descriptor = terminal.as_ref().map_or(-1, |terminal| terminal.as_raw_fd());
+        // SAFETY: `size` lives through the call, and a descriptor that is not open is an error.
+        if unsafe { libc::ioctl(descriptor, libc::TIOCSWINSZ, &raw const size) } != -1 {
+            return Ok(());
+        }
+        let name = match errno() {
+            libc::EBADF => ", EBADF",
+            libc::EFAULT => ", EFAULT",
+            libc::EINVAL => ", EINVAL",
+            libc::ENOTTY => ", ENOTTY",
+            _ => "",
+        };
+        Err(io::Error::other(format!("ioctl(2) failed{name}")))
+    }
+
+    fn kill(&self) -> Result<(), RemoteError> {
+        if !self.has_exited.load(Ordering::SeqCst) {
+            // node-pty drops the error too.
+            // SAFETY: it takes two numbers. The program has not been waited for, so its number is its own.
+            unsafe { libc::kill(self.pid, libc::SIGHUP) };
+        }
+        Ok(())
+    }
+
+    /// Nothing is left open here: the terminal goes when its last output is read.
+    fn release(&self) {}
+}
+
+fn refused(message: impl Into<String>) -> StartFailure {
+    StartFailure::Refused(RemoteError::new(message))
+}
+
+/// `new UnixTerminal(file, args, options)`
+pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, StartFailure> {
+    let RawArguments::List(args) = start.args else {
+        return Err(refused("args as a string is not supported on unix."));
+    };
+    let mut env = start.env.clone();
+    env.insert("PWD".to_owned(), start.cwd.to_owned());
+    if !start.name.is_empty() {
+        env.insert("TERM".to_owned(), start.name.to_owned());
+    } else if env.get("TERM").is_none_or(String::is_empty) {
+        env.insert("TERM".to_owned(), "xterm".to_owned());
+    }
+    let file = if start.file.is_empty() { "sh" } else { start.file };
+    let (columns, rows) = size_or_default(start.columns, start.rows);
+    let program = Program::new(file, args, start.cwd, &env);
+
+    let refuse = |error: io::Error| refused(error.to_string());
+    let (pid, terminal) = fork_into_terminal(&program, columns, rows).map_err(refuse)?;
+    let has_exited = Arc::new(AtomicBool::new(false));
+    let (exit, exited) = oneshot::channel();
+    let waited = Arc::clone(&has_exited);
+    thread::Builder::new()
+        .name("kangentic-terminal-wait".to_owned())
+        .spawn(move || {
+            let ended = wait_for(pid);
+            waited.store(true, Ordering::SeqCst);
+            let _ = exit.send(ended);
+        })
+        .map_err(refuse)?;
+    set_nonblocking(&terminal).map_err(refuse)?;
+    // SAFETY: the file has an open descriptor, which nothing replaces or closes before the file goes.
+    let terminal = unsafe { AsyncFd::register(terminal) };
+    let terminal = Arc::new(terminal.map_err(|error| refuse(error.into()))?);
+
+    let (chunk, chunks) = mpsc::channel(READS_AHEAD);
+    let (input, texts) = mpsc::unbounded_channel();
+    let (is_over, over) = oneshot::channel();
+    // A failed write is only logged here, so nothing is ever told.
+    let (_, input_failed) = oneshot::channel();
+    tokio::task::spawn_local(read_output(Arc::clone(&terminal), chunk, is_over));
+    let kept = Arc::downgrade(&terminal);
+    tokio::task::spawn_local(write_input(terminal, texts, over));
+    Ok(StartedTerminal {
+        terminal: Rc::new(PosixTerminal {
+            pid,
+            has_exited,
+            terminal: kept,
+            input,
+        }),
+        feed: TerminalFeed {
+            output: chunks,
+            exited,
+            input_failed,
+        },
+    })
+}

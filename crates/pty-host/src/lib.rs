@@ -4,6 +4,7 @@
 //! - [`request_errors`], [`scheduling_gap`] and [`report`] are what the app makes of a host that does not answer.
 //! - [`handled_errors`], [`processes`] and [`shutdown_wait`] run in the host.
 //! - [`core`](mod@core) has the terminals of every session, and reads what they print.
+//! - [`system_terminals`] starts a real terminal.
 //! - [`spawn`] starts the programs that need no terminal.
 //! - [`transcripts`] writes what each session prints to the database of its project.
 //! - [`dev_ports`] gives each task a port of its own for its development server.
@@ -21,6 +22,7 @@ pub mod request_errors;
 pub mod scheduling_gap;
 pub mod shutdown_wait;
 pub mod spawn;
+pub mod system_terminals;
 pub mod transcripts;
 mod words;
 pub mod worker_thread;

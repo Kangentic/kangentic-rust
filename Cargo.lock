@@ -4182,6 +4182,7 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-terminal-view",
+ "libc",
  "proptest",
  "regex",
  "rusqlite",

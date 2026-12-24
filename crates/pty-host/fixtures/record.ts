@@ -1,3 +1,4 @@
+import { argsToCommandLine } from 'node-pty/lib/windowsPtyAgent';
 import { setAppNapActivitySource, setRunStateSource } from '../../../src/main/analytics/run-state-tags';
 import {
   cliStopMessage,
@@ -30,6 +31,20 @@ const each = <Value>(values: Value[]): [Value][] => values.map((value) => [value
 
 /** A message is only its shape, which the types of the original give. What is recorded is the JSON of each. */
 const shape = <Message>(message: Message): unknown => JSON.parse(JSON.stringify(message));
+
+/** The arguments node-pty quotes, from the rules it follows and what agents and shells are started with. */
+const COMMAND_LINES: [string, string | string[]][] = [
+  ['cmd.exe', []],
+  ['cmd.exe', ''],
+  ['C:\\Program Files\\PowerShell\\7\\pwsh.exe', ['-NoLogo', '-NoExit']],
+  ['C:\\Program Files\\Git\\bin\\bash.exe', '--login -i'],
+  ['"C:\\Program Files\\tool.exe"', ['a']],
+  ['wsl.exe', ['-d', 'Ubuntu 24.04', '--', 'bash', '-lc', 'echo "hi there" \\ $HOME']],
+  ['a.exe', ['', ' ', '\t', '  ', 'a b', 'a\tb', 'a\nb', 'caf\u00e9 \u{1f600}']],
+  ['a.exe', ['"', '""', '"a', 'a"', '"a b"', '"a b', 'a b"', '" "', '"a" b', 'a "b"']],
+  ['a.exe', ['\\', '\\\\', 'a\\', 'a b\\', 'a b\\\\', '\\"', '\\\\"', 'a\\b c', 'a\\"b c\\"', '"a b\\"']],
+  ['', ['x']],
+];
 
 const COMMANDS: PtyHostCommand[] = [
   { type: 'write', ptyId: 1, data: 'ls\r' },
@@ -239,6 +254,10 @@ export default {
     call: (outcome: PtyHostHeartbeatStallOutcome, stderrFacts: { newHeldLines: boolean; newNotScheduledLines: boolean }) =>
       withRunState(false, 'held', () => isOsSchedulingStall(outcome, 'held', true, stderrFacts)),
     inputs: OUTCOMES.flatMap((outcome) => [true, false].flatMap((newHeldLines) => [true, false].map((newNotScheduledLines) => [outcome, { newHeldLines, newNotScheduledLines }]))),
+  },
+  'command-lines': {
+    call: argsToCommandLine,
+    inputs: COMMAND_LINES,
   },
   'os-scheduling-sentences': { call: osSchedulingSentences, inputs: each([[11_500, null, 0]]) },
   'parse-recorded-stall': {
