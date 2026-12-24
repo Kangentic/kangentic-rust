@@ -92,8 +92,8 @@ fn made(directive: Directive) -> String {
 }
 
 /// How a hook's command starts. A hook runs in the session's folder, and the relative path is the same in every
-/// session, so what Codex trusts once it trusts in all of them. PowerShell and cmd start a relative path that
-/// has a backslash.
+/// session, so what Codex trusts once it trusts in all of them. On Windows Codex runs it in PowerShell, or in cmd
+/// when there is none. Both start a relative path that has a backslash, and cmd none with a slash.
 fn command_head(runner: CodexHookRunner, platform: Platform) -> String {
     match runner {
         CodexHookRunner::Wsl => format!("sh .kangentic/{CODEX_WSL_HOOK_COPY_NAME} event"),
