@@ -1,0 +1,12 @@
+/* The app's styles. The Tailwind program reads this file and writes built.css beside it, with every class
+   that a Rust file or an example's data under crates/ names. A class has to stand in the source as a whole word:
+   "text-fg-muted", never format!("text-{tone}"). */
+@import "tailwindcss" source(none);
+@source "../../*/src/**/*.rs";
+@source "../../*/examples/**/*.{rs,json}";
+
+/* src/renderer/index.css after its first line, unchanged. A test compares the two. */
+@import "./original.css";
+
+/* assets/activity/activity.css of @kangentic/branding, unchanged: how the activity marks move. */
+@import "./activity.css";

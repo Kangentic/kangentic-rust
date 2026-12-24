@@ -1,0 +1,417 @@
+//! What dragging asks of the page. No decisions in here.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use wasm_bindgen::prelude::*;
+use wasm_bindgen::{JsCast, JsValue};
+use web_sys::{
+    AddEventListenerOptions, CssStyleDeclaration, Document, Element, Event, EventTarget, HtmlElement, Node,
+    ResizeObserver, ScrollBehavior, ScrollIntoViewOptions, ScrollLogicalPosition, ScrollToOptions, Window,
+};
+
+use super::geometry::{Point, Rect};
+use super::scrolling::Scroller;
+
+#[wasm_bindgen]
+extern "C" {
+    /// `Element.animate`, which `web-sys` offers only behind a build flag.
+    type Animated;
+    #[wasm_bindgen(method, js_name = animate)]
+    fn play(this: &Animated, keyframes: &JsValue, options: &JsValue) -> Playing;
+
+    type Playing;
+    #[wasm_bindgen(method, setter, js_name = onfinish)]
+    fn set_on_finish(this: &Playing, call: &JsValue);
+}
+
+/// What can take the keyboard, as `@dnd-kit/utilities` lists it.
+const FOCUSABLE: &str = "a,frame,iframe,input:not([type=hidden]):not(:disabled),select:not(:disabled),textarea:not(:disabled),button:not(:disabled),*[tabindex]";
+
+pub(crate) fn window() -> Option<Window> {
+    web_sys::window()
+}
+
+pub(crate) fn document() -> Option<Document> {
+    window()?.document()
+}
+
+fn computed(element: &Element) -> Option<CssStyleDeclaration> {
+    window()?.get_computed_style(element).ok().flatten()
+}
+
+fn value(style: &CssStyleDeclaration, name: &str) -> String {
+    style.get_property_value(name).unwrap_or_default()
+}
+
+pub(crate) fn style_of(element: &Element) -> Option<CssStyleDeclaration> {
+    element.dyn_ref::<HtmlElement>().map(HtmlElement::style)
+}
+
+/// Writes one inline style, or takes it away.
+pub(crate) fn set_style(element: &Element, name: &str, text: Option<&str>) {
+    if let Some(style) = style_of(element) {
+        // Fails only for a style sheet that is read-only, which an element's own is not.
+        let _ = match text {
+            Some(text) => style.set_property(name, text),
+            None => style.remove_property(name).map(|_| ()),
+        };
+    }
+}
+
+/// Where the element is drawn now.
+pub(crate) fn drawn_rect(element: &Element) -> Rect {
+    let rect = element.get_bounding_client_rect();
+    Rect {
+        left: rect.left(),
+        top: rect.top(),
+        width: rect.width(),
+        height: rect.height(),
+    }
+}
+
+/// The element's transform as move and scale: `(x, y, scaleX, scaleY)`. `None` without one.
+fn transform_of(style: &CssStyleDeclaration) -> Option<(f64, f64, f64, f64)> {
+    let transform = value(style, "transform");
+    let numbers = |text: &str| -> Vec<f64> {
+        text.trim_end_matches(')')
+            .split(", ")
+            .map(|part| part.parse().unwrap_or_default())
+            .collect()
+    };
+    if let Some(rest) = transform.strip_prefix("matrix3d(") {
+        let part = numbers(rest);
+        Some((*part.get(12)?, *part.get(13)?, *part.first()?, *part.get(5)?))
+    } else {
+        let part = numbers(transform.strip_prefix("matrix(")?);
+        Some((*part.get(4)?, *part.get(5)?, *part.first()?, *part.get(3)?))
+    }
+}
+
+/// How far the element's own transform moves it.
+pub(crate) fn drawn_offset(element: &Element) -> Point {
+    let moved = computed(element).and_then(|style| transform_of(&style));
+    moved.map_or(Point::default(), |(x, y, ..)| Point::new(x, y))
+}
+
+/// Where the element would be without its own transform.
+pub(crate) fn resting_rect(element: &Element) -> Rect {
+    let rect = drawn_rect(element);
+    let Some(style) = computed(element) else {
+        return rect;
+    };
+    let Some((x, y, scale_x, scale_y)) = transform_of(&style) else {
+        return rect;
+    };
+    let origin = value(&style, "transform-origin");
+    let mut origin = origin
+        .split(' ')
+        .map(|part| part.trim_end_matches("px").parse::<f64>().unwrap_or_default());
+    let (origin_x, origin_y) = (
+        origin.next().unwrap_or_default(),
+        origin.next().unwrap_or_default(),
+    );
+    let unscaled = |size: f64, scale: f64| if scale == 0.0 { size } else { size / scale };
+    Rect {
+        left: rect.left - x - (1.0 - scale_x) * origin_x,
+        top: rect.top - y - (1.0 - scale_y) * origin_y,
+        width: unscaled(rect.width, scale_x),
+        height: unscaled(rect.height, scale_y),
+    }
+}
+
+fn is_page(element: &Element) -> bool {
+    document()
+        .and_then(|document| document.scrolling_element())
+        .as_ref()
+        == Some(element)
+}
+
+/// Every element the given one scrolls with, innermost first, the page itself last. Stops at a fixed one.
+pub(crate) fn scrollers_of(element: &Element) -> Vec<Element> {
+    let page = document().and_then(|document| document.scrolling_element());
+    let mut found = Vec::new();
+    let mut current = Some(element.clone());
+    while let Some(node) = current {
+        if node.dyn_ref::<HtmlElement>().is_none() {
+            return found;
+        }
+        if let Some(style) = computed(&node) {
+            let scrolls = |name: &str| {
+                let overflow = value(&style, name);
+                overflow.contains("auto") || overflow.contains("scroll")
+            };
+            if node != *element && (scrolls("overflow-x") || scrolls("overflow-y")) {
+                found.push(node.clone());
+            }
+            if value(&style, "position") == "fixed" {
+                return found;
+            }
+        }
+        current = node.parent_element();
+    }
+    found.extend(page.filter(|page| !found.contains(page)));
+    found
+}
+
+pub(crate) fn scroll_offset(scroller: &Element) -> Point {
+    Point::new(
+        f64::from(scroller.scroll_left()),
+        f64::from(scroller.scroll_top()),
+    )
+}
+
+pub(crate) fn window_rect() -> Rect {
+    let size = |value: Option<JsValue>| value.and_then(|value| value.as_f64()).unwrap_or_default();
+    let window = window();
+    Rect {
+        left: 0.0,
+        top: 0.0,
+        width: size(window.as_ref().and_then(|window| window.inner_width().ok())),
+        height: size(window.as_ref().and_then(|window| window.inner_height().ok())),
+    }
+}
+
+pub(crate) fn scroller(element: &Element) -> Scroller {
+    let page = is_page(element);
+    let rect = if page { window_rect() } else { drawn_rect(element) };
+    let (width, height) = if page {
+        (rect.width, rect.height)
+    } else {
+        (
+            f64::from(element.client_width()),
+            f64::from(element.client_height()),
+        )
+    };
+    Scroller {
+        rect,
+        offset: scroll_offset(element),
+        limit: Point::new(
+            f64::from(element.scroll_width()) - width,
+            f64::from(element.scroll_height()) - height,
+        ),
+    }
+}
+
+pub(crate) fn scroll_by(scroller: &Element, by: Point) {
+    scroller.scroll_by_with_x_and_y(by.x, by.y);
+}
+
+pub(crate) fn glide_to(scroller: &Element, offset: Point) {
+    let options = ScrollToOptions::new();
+    options.set_left(offset.x);
+    options.set_top(offset.y);
+    options.set_behavior(ScrollBehavior::Smooth);
+    scroller.scroll_to_with_scroll_to_options(&options);
+}
+
+/// Brings an element that is wholly outside the window back to its middle.
+pub(crate) fn show_if_outside(element: &Element, rect: Rect) {
+    let window = window_rect();
+    let outside =
+        rect.bottom() <= 0.0 || rect.right() <= 0.0 || rect.top >= window.height || rect.left >= window.width;
+    if outside && !scrollers_of(element).is_empty() {
+        let options = ScrollIntoViewOptions::new();
+        options.set_block(ScrollLogicalPosition::Center);
+        options.set_inline(ScrollLogicalPosition::Center);
+        element.scroll_into_view_with_scroll_into_view_options(&options);
+    }
+}
+
+pub(crate) fn has_focus(element: &Element) -> bool {
+    document().and_then(|document| document.active_element()).as_ref() == Some(element)
+}
+
+/// Gives the keyboard to the element, or to the first one in it that takes it. False when none does.
+pub(crate) fn focus_first(element: &Element) -> bool {
+    let target = if element.matches(FOCUSABLE).unwrap_or(false) {
+        Some(element.clone())
+    } else {
+        element.query_selector(FOCUSABLE).ok().flatten()
+    };
+    let target = target.and_then(|target| target.dyn_into::<HtmlElement>().ok());
+    target.is_some_and(|target| target.focus().is_ok())
+}
+
+pub(crate) fn clear_selection() {
+    if let Some(selection) = window().and_then(|window| window.get_selection().ok().flatten()) {
+        // Fails only when there is no selection to clear.
+        let _ = selection.remove_all_ranges();
+    }
+}
+
+pub(crate) fn contains(element: &Element, event: &Event) -> bool {
+    let target = event.target().and_then(|target| target.dyn_into::<Node>().ok());
+    target.is_some_and(|target| element.contains(Some(&target)))
+}
+
+/// Reading a size makes the browser apply what was written before it.
+pub(crate) fn apply_styles(element: &Element) {
+    let _ = element.client_width();
+}
+
+/// Takes one style of the element from a value to another in 250 ms, and then calls back.
+pub(crate) fn animate(
+    element: &Element,
+    style: &str,
+    from: &str,
+    to: &str,
+    finished: impl FnOnce() + 'static,
+) {
+    let keyframe = |text: &str| {
+        let keyframe = js_sys::Object::new();
+        set(&keyframe, style, &text.into());
+        keyframe
+    };
+    let options = js_sys::Object::new();
+    set(&options, "duration", &250.into());
+    set(&options, "easing", &"ease".into());
+    set(&options, "fill", &"forwards".into());
+    let keyframes = js_sys::Array::of2(&keyframe(from), &keyframe(to));
+    element
+        .unchecked_ref::<Animated>()
+        .play(&keyframes, &options)
+        .set_on_finish(&Closure::once_into_js(finished));
+}
+
+fn set(object: &js_sys::Object, name: &str, value: &JsValue) {
+    // Fails only on a frozen object, and these are new.
+    let _ = js_sys::Reflect::set(object, &name.into(), value);
+}
+
+/// Listens until it is dropped. A handler may drop its own listener.
+pub(crate) struct Listener {
+    target: EventTarget,
+    name: &'static str,
+    capture: bool,
+    handler: Closure<dyn FnMut(Event)>,
+}
+
+impl Listener {
+    pub(crate) fn new(
+        target: &EventTarget,
+        name: &'static str,
+        capture: bool,
+        handler: impl FnMut(Event) + 'static,
+    ) -> Self {
+        let handler = Closure::<dyn FnMut(Event)>::new(handler);
+        let options = AddEventListenerOptions::new();
+        options.set_capture(capture);
+        options.set_passive(false);
+        // Fails only for a handler that is not a function.
+        let _ = target.add_event_listener_with_callback_and_add_event_listener_options(
+            name,
+            handler.as_ref().unchecked_ref(),
+            &options,
+        );
+        Self {
+            target: target.clone(),
+            name,
+            capture,
+            handler,
+        }
+    }
+
+    /// A scroll of `scroller`. The page's own scroll is told to the document.
+    pub(crate) fn on_scroll(scroller: &Element, handler: impl FnMut(Event) + 'static) -> Option<Self> {
+        let target: EventTarget = if is_page(scroller) {
+            document()?.into()
+        } else {
+            scroller.clone().into()
+        };
+        Some(Self::new(&target, "scroll", false, handler))
+    }
+}
+
+impl Drop for Listener {
+    fn drop(&mut self) {
+        let _ = self.target.remove_event_listener_with_callback_and_bool(
+            self.name,
+            self.handler.as_ref().unchecked_ref(),
+            self.capture,
+        );
+    }
+}
+
+/// Calls back every `milliseconds` until it is dropped.
+pub(crate) struct Every {
+    id: i32,
+    _call: Closure<dyn FnMut()>,
+}
+
+impl Every {
+    pub(crate) fn new(milliseconds: i32, call: impl FnMut() + 'static) -> Option<Self> {
+        let call = Closure::<dyn FnMut()>::new(call);
+        let id = window()?
+            .set_interval_with_callback_and_timeout_and_arguments_0(
+                call.as_ref().unchecked_ref(),
+                milliseconds,
+            )
+            .ok()?;
+        Some(Self { id, _call: call })
+    }
+}
+
+impl Drop for Every {
+    fn drop(&mut self) {
+        if let Some(window) = window() {
+            window.clear_interval_with_handle(self.id);
+        }
+    }
+}
+
+/// Calls back once, after `milliseconds`.
+pub(crate) fn after(milliseconds: i32, call: impl FnOnce() + 'static) {
+    if let Some(window) = window() {
+        let call = Closure::once_into_js(call);
+        // Fails only for a handler that is not a function.
+        let _ =
+            window.set_timeout_with_callback_and_timeout_and_arguments_0(call.unchecked_ref(), milliseconds);
+    }
+}
+
+pub(crate) fn next_frame(call: impl FnOnce() + 'static) {
+    if let Some(window) = window() {
+        let call = Closure::once_into_js(call);
+        let _ = window.request_animation_frame(call.unchecked_ref());
+    }
+}
+
+/// Calls back 25 ms after one of the elements changed size, until it is dropped.
+pub(crate) struct SizeWatch {
+    observer: ResizeObserver,
+    _call: Closure<dyn FnMut()>,
+}
+
+impl SizeWatch {
+    pub(crate) fn new(call: impl Fn() + 'static) -> Option<Self> {
+        let call = Rc::new(call);
+        let (first, waiting) = (Cell::new(true), Rc::new(Cell::new(false)));
+        let changed = Closure::<dyn FnMut()>::new(move || {
+            // The browser reports every element once, as soon as it is watched.
+            if first.replace(false) || waiting.replace(true) {
+                return;
+            }
+            let (call, waiting) = (call.clone(), waiting.clone());
+            after(25, move || {
+                waiting.set(false);
+                call();
+            });
+        });
+        let observer = ResizeObserver::new(changed.as_ref().unchecked_ref()).ok()?;
+        Some(Self {
+            observer,
+            _call: changed,
+        })
+    }
+
+    pub(crate) fn watch(&self, element: &Element) {
+        self.observer.observe(element);
+    }
+}
+
+impl Drop for SizeWatch {
+    fn drop(&mut self) {
+        self.observer.disconnect();
+    }
+}

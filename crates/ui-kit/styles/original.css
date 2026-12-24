@@ -1,0 +1,1715 @@
+/* Base element defaults.
+   Tailwind v4 Preflight dropped the v3 default `button { cursor: pointer }`, so
+   restore it here (official upgrade-guide fix), scoped to native <button> only
+   (v3's default also covered [role="button"], but this app's dnd-kit sortable
+   columns spread role="button" onto a wrapper div purely for keyboard-drag ARIA
+   semantics; cursor is inherited, so adding it there would leak a pointer cursor
+   into the column's dead space and break the window light-dismiss heuristic in
+   useClickOutsideToClose.ts, which reads computed cursor to decide whether a
+   click target is actionable). Every real custom "button" div in this app
+   already opts in explicitly via the cursor-pointer utility (see Pill.tsx), so
+   narrowing to <button> loses no coverage. Utilities (cursor-*, select-text)
+   still override, since base layer < utilities. */
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button {
+    user-select: none;
+  }
+
+  /* An embedded page (a Browser pane, the artifact canvas) is never part of a
+     text selection. Selected, it is tinted whole, and a click on it goes to the
+     page inside, which never clears the app's own selection, so the tint stays. */
+  webview {
+    user-select: none;
+  }
+}
+
+/* ── Semantic Color Tokens ── */
+
+/* `.theme-dark` is grouped in so the palette exists as a CLASS as well as the
+   default: the Theme tab's swatch tiles scope each tile to its own theme by
+   putting `theme-<id>` on the tile, and a Dark tile inside a light app has no
+   other way to paint dark. config-store still adds no <html> class for dark. */
+:root, .theme-dark {
+  /* Surface (backgrounds) */
+  --kng-surface: #18181b;          /* zinc-900 */
+  --kng-surface-raised: #27272a;   /* zinc-800 */
+  --kng-surface-hover: #3f3f46;    /* zinc-700 */
+  --kng-surface-control: #393940;
+  --kng-surface-inset: #18181b;    /* zinc-900 */
+
+  /* Foreground (text) */
+  --kng-fg: #f4f4f5;               /* zinc-100 */
+  --kng-fg-secondary: #e4e4e7;     /* zinc-200 */
+  --kng-fg-tertiary: #d4d4d8;      /* zinc-300 */
+  --kng-fg-muted: #a1a1aa;         /* zinc-400 */
+  --kng-fg-faint: #71717a;         /* zinc-500 */
+  --kng-fg-disabled: #52525b;      /* zinc-600 */
+
+  /* Edges (borders, dividers) */
+  --kng-edge: #3f3f46;             /* zinc-700 */
+  --kng-edge-subtle: rgba(63, 63, 70, 0.5); /* zinc-700/50 */
+  --kng-edge-input: #52525b;       /* zinc-600 */
+
+  /* Accent */
+  --kng-accent: #3b82f6;
+  --kng-accent-emphasis: #2563eb;
+  --kng-accent-fg: #60a5fa;
+  --kng-accent-on: #ffffff;
+
+  /* Activity indicators (identical across all themes) */
+  --kng-active: #34d399;      /* working / thinking (emerald-400) */
+  --kng-attention: #e3b341;   /* needs-you / idle / permission (soft honey) */
+
+  /* Severity bands for consumed-budget progress fills (context window, rate-limit
+     quota). Identical across all themes, like the activity indicators above.
+     Deliberately NOT --kng-attention: that amber already means "session needs you",
+     and a caution band must not borrow a session-state hue. Seeded from
+     kangentic-mobile's warning/danger tokens. */
+  --kng-warning: #d9b83f;   /* caution band (true yellow, distinct from attention amber) */
+  --kng-danger: #e05d5d;    /* critical band */
+
+  /* Text for "this changed" in the Changes panel: the Modified status label
+     and file-tree icon, and an image's changed dimensions and size pill.
+     Light-base themes override it below; this yellow is ~1.4:1 on them. */
+  --kng-modified: #facc15;
+
+  /* Categorical chart series (usage dashboard donuts/legends). Dark-surface
+     steps of the validated dataviz reference palette; slot ORDER is the
+     CVD-safety mechanism - assign series by slot index, never re-order or
+     cycle. Single-series charts use --kng-accent instead. Light-base themes
+     override below; per-theme overrides only where the palette validator
+     fails on that theme's raised surface. */
+  --kng-chart-1: #3987e5;
+  --kng-chart-2: #199e70;
+  --kng-chart-3: #c98500;
+  --kng-chart-4: #008300;
+  --kng-chart-5: #9085e9;
+  --kng-chart-6: #e66767;
+}
+
+.theme-light {
+  /* Surface (backgrounds) */
+  --kng-surface: #f5f5f4;          /* stone-100 */
+  --kng-surface-raised: #fafaf9;   /* stone-50 */
+  --kng-surface-hover: #e7e5e4;    /* stone-200 */
+  --kng-surface-control: #e1dedd;
+  --kng-surface-inset: #ffffff;
+
+  /* Foreground (text) */
+  --kng-fg: #1c1917;               /* stone-900 */
+  --kng-fg-secondary: #292524;     /* stone-800 */
+  --kng-fg-tertiary: #44403c;      /* stone-700 */
+  --kng-fg-muted: #57534e;         /* stone-600 */
+  --kng-fg-faint: #78716c;         /* stone-500 */
+  --kng-fg-disabled: #a8a29e;      /* stone-400 */
+
+  /* Edges (borders, dividers) */
+  --kng-edge: #d6d3d1;             /* stone-300 */
+  --kng-edge-subtle: rgba(214, 211, 209, 0.5); /* stone-300/50 */
+  --kng-edge-input: #a8a29e;       /* stone-400 */
+
+  /* Accent */
+  --kng-accent: #3b82f6;
+  --kng-accent-emphasis: #2563eb;
+  --kng-accent-fg: #2563eb;
+  --kng-accent-on: #ffffff;
+}
+
+/* ── Named Themes (dark-base) ── */
+
+.theme-moon {
+  --kng-surface: #1a1d2e;
+  --kng-surface-raised: #232740;
+  --kng-surface-hover: #2e3350;
+  --kng-surface-control: #333958;
+  --kng-surface-inset: #141623;
+  --kng-fg: #e0e2e8;
+  --kng-fg-secondary: #c6c8d0;
+  --kng-fg-tertiary: #a6a8b2;
+  --kng-fg-muted: #888a94;
+  --kng-fg-faint: #686a74;
+  --kng-fg-disabled: #4a4c56;
+  --kng-edge: #363a52;
+  --kng-edge-subtle: rgba(54,58,82,0.5);
+  --kng-edge-input: #484c62;
+  --kng-accent: #7c8cf0;
+  --kng-accent-emphasis: #6470d8;
+  --kng-accent-fg: #9aa8f5;
+  --kng-accent-on: #ffffff;
+}
+
+.theme-forest {
+  --kng-surface: #1a2318;
+  --kng-surface-raised: #222e1f;
+  --kng-surface-hover: #2e3e2a;
+  --kng-surface-control: #31412c;
+  --kng-surface-inset: #151c13;
+  --kng-fg: #e0e4de;
+  --kng-fg-secondary: #c6cac4;
+  --kng-fg-tertiary: #a6aaa4;
+  --kng-fg-muted: #888c86;
+  --kng-fg-faint: #686c66;
+  --kng-fg-disabled: #4a4e48;
+  --kng-edge: #384636;
+  --kng-edge-subtle: rgba(56,70,54,0.5);
+  --kng-edge-input: #485846;
+  --kng-accent: #68a060;
+  --kng-accent-emphasis: #568a4e;
+  --kng-accent-fg: #82b87a;
+  --kng-accent-on: #ffffff;
+}
+
+.theme-ocean {
+  --kng-surface: #0f1923;
+  --kng-surface-raised: #162231;
+  --kng-surface-hover: #1e2e42;
+  --kng-surface-control: #23364d;
+  --kng-surface-inset: #0b1318;
+  --kng-fg: #dae0e6;
+  --kng-fg-secondary: #c0c6ce;
+  --kng-fg-tertiary: #a0a6b0;
+  --kng-fg-muted: #848a94;
+  --kng-fg-faint: #666c76;
+  --kng-fg-disabled: #484e58;
+  --kng-edge: #2c3a4c;
+  --kng-edge-subtle: rgba(44,58,76,0.5);
+  --kng-edge-input: #3a4860;
+  --kng-accent: #4a9cb0;
+  --kng-accent-emphasis: #3a8498;
+  --kng-accent-fg: #68b8cc;
+  --kng-accent-on: #ffffff;
+}
+
+.theme-ember {
+  --kng-surface: #1f1a17;
+  --kng-surface-raised: #2a2320;
+  --kng-surface-hover: #38302a;
+  --kng-surface-control: #3e362e;
+  --kng-surface-inset: #181412;
+  --kng-fg: #e6e2de;
+  --kng-fg-secondary: #ccc8c4;
+  --kng-fg-tertiary: #acaaa6;
+  --kng-fg-muted: #8e8c88;
+  --kng-fg-faint: #6e6c68;
+  --kng-fg-disabled: #504e4a;
+  --kng-edge: #463e38;
+  --kng-edge-subtle: rgba(70,62,56,0.5);
+  --kng-edge-input: #5c5448;
+  --kng-accent: #d49850;
+  --kng-accent-emphasis: #c08438;
+  --kng-accent-fg: #e0b068;
+  --kng-accent-on: #1f1a17;
+}
+
+/* ── The product theme: Clay (light) and Rust (dark) ── */
+
+/* Kangentic's own theme, shipped as a light/dark pair so the marketing site can embed
+   the web demo in either and stay branded. Values come from kangentic.com's tokens.css
+   rather than being matched by eye. The Settings tiles label them Clay and Rust; the
+   ids match.
+
+   Light: surface is the site's --panel (the tint its sections and board columns use),
+   raised a warmed --cream, inset its --card, fg its --ink, accent its --rust /
+   --rust-dark. --edge is its --hairline resolved over --panel. Three values are NOT
+   lifted straight across:
+     - raised is #faf6ee, not --cream #fdfbf7. Warmth (red minus blue) 12 against the
+       site's 6. The site puts white cards on a cream page; the app puts cards on a
+       panel-tinted board, so the same hex lands in a different role and the theme read
+       as the Light theme with a warm ground. Held above the gate's 1.25 control
+       separation at 1.29; #f9f4ea (warmth 15) drops to 1.267, too close to the floor.
+     - fg-muted is --ink-soft darkened 3 steps, which misses AA on the hover wash at 4.48.
+     - accent-fg is a step past --rust-dark, since rust-dark is the site's hover FILL and
+       has never had to carry type: it reads 4.30 on the control fill.
+   --edge-input follows the house pattern for a light theme rather than --hairline-strong,
+   which at 1.55 would be the weakest input border the app ships.
+
+   Dark: NOT the site's terminal family, which was the first attempt and the wrong one.
+   --terminal #1d1915 is deliberately near-neutral because it is a terminal (Lab chroma
+   3.6), and a ground built on it landed on Ember at deltaE 1.1, a colour nobody can tell
+   apart. Hue was not the axis to fix that: Ember already sits at 23 degrees, the same
+   family as --rust at 16. CHROMA was. This ground holds the rust hue (25 degrees) and
+   spends chroma instead, 9.8 against Ember's 3.5, which reads as walnut rather than
+   charcoal and puts deltaE at 7.4 from Ember's surface and 8.8 from its raised. The fg
+   ramp warms to match; fg-muted and accent-fg are both lifted a step, since the darker
+   versions read 4.29 on the hover wash and 4.04 as type on the control fill. A side
+   effect worth keeping: the activity tokens clear their 3.0 floor here (8.21 and 8.11),
+   which no light theme manages.
+
+   Colour only, both of them: the site's Bricolage Grotesque and Switzer do not come with
+   the theme, and the terminal keeps its own colour scheme. */
+.theme-clay {
+  --kng-surface: #f6f1e8;
+  --kng-surface-raised: #faf6ee;
+  --kng-surface-hover: #eae2d2;
+  --kng-surface-control: #e4dac6;
+  --kng-surface-inset: #ffffff;
+  --kng-fg: #24201b;
+  --kng-fg-secondary: #332e27;
+  --kng-fg-tertiary: #4f483e;
+  --kng-fg-muted: #675f52;
+  --kng-fg-faint: #8a8173;
+  --kng-fg-disabled: #a89e8a;
+  --kng-edge: #d4d0c7;
+  --kng-edge-subtle: rgba(212,208,199,0.5);
+  --kng-edge-input: #a89e8a;
+  --kng-accent: #c0562f;
+  --kng-accent-emphasis: #a5471f;
+  --kng-accent-fg: #9e421b;
+  --kng-accent-on: #ffffff;
+}
+
+.theme-rust {
+  --kng-surface: #2d2017;
+  --kng-surface-raised: #3a2b20;
+  --kng-surface-hover: #4a382a;
+  --kng-surface-control: #52402f;
+  --kng-surface-inset: #241a12;
+  --kng-fg: #f6efe6;
+  --kng-fg-secondary: #ded4c8;
+  --kng-fg-tertiary: #beb2a5;
+  --kng-fg-muted: #b3a698;
+  --kng-fg-faint: #7f7265;
+  --kng-fg-disabled: #5e5246;
+  --kng-edge: #514336;
+  --kng-edge-subtle: rgba(81,67,54,0.5);
+  --kng-edge-input: #6b5b4a;
+  --kng-accent: #c0562f;
+  --kng-accent-emphasis: #d4703f;
+  --kng-accent-fg: #ee9c75;
+  --kng-accent-on: #ffffff;
+}
+
+/* ── Named Themes (light-base) ── */
+
+.theme-sand {
+  --kng-surface: #f5f0e8;
+  --kng-surface-raised: #faf8f3;
+  --kng-surface-hover: #e8e0d4;
+  --kng-surface-control: #e5dbce;
+  --kng-surface-inset: #ffffff;
+  --kng-fg: #2a2218;
+  --kng-fg-secondary: #3d3228;
+  --kng-fg-tertiary: #5a4d40;
+  --kng-fg-muted: #746858;
+  --kng-fg-faint: #908070;
+  --kng-fg-disabled: #b0a090;
+  --kng-edge: #d6cfc3;
+  --kng-edge-subtle: rgba(214,207,195,0.5);
+  --kng-edge-input: #b0a090;
+  --kng-accent: #987050;
+  --kng-accent-emphasis: #846040;
+  --kng-accent-fg: #7a5838;
+  --kng-accent-on: #ffffff;
+}
+
+.theme-mint {
+  --kng-surface: #eef5f0;
+  --kng-surface-raised: #f7faf8;
+  --kng-surface-hover: #d8e8dd;
+  --kng-surface-control: #cfe3d6;
+  --kng-surface-inset: #ffffff;
+  --kng-fg: #142820;
+  --kng-fg-secondary: #1e3028;
+  --kng-fg-tertiary: #3a5448;
+  --kng-fg-muted: #507060;
+  --kng-fg-faint: #688878;
+  --kng-fg-disabled: #90a898;
+  --kng-edge: #c5d8cc;
+  --kng-edge-subtle: rgba(197,216,204,0.5);
+  --kng-edge-input: #90a898;
+  --kng-accent: #3a8a5e;
+  --kng-accent-emphasis: #2e7a4e;
+  --kng-accent-fg: #267048;
+  --kng-accent-on: #ffffff;
+}
+
+.theme-sky {
+  --kng-surface: #edf3f8;
+  --kng-surface-raised: #f6f9fc;
+  --kng-surface-hover: #d6e4f0;
+  --kng-surface-control: #cfdfed;
+  --kng-surface-inset: #ffffff;
+  --kng-fg: #121e2e;
+  --kng-fg-secondary: #1a2a3a;
+  --kng-fg-tertiary: #354860;
+  --kng-fg-muted: #4d6478;
+  --kng-fg-faint: #688098;
+  --kng-fg-disabled: #90a4b8;
+  --kng-edge: #c3d5e3;
+  --kng-edge-subtle: rgba(195,213,227,0.5);
+  --kng-edge-input: #90a4b8;
+  --kng-accent: #3a7ec0;
+  --kng-accent-emphasis: #2e6ca8;
+  --kng-accent-fg: #2660a0;
+  --kng-accent-on: #ffffff;
+}
+
+.theme-peach {
+  --kng-surface: #f8f0ec;
+  --kng-surface-raised: #fcf8f6;
+  --kng-surface-hover: #ecd8d0;
+  --kng-surface-control: #edd9d2;
+  --kng-surface-inset: #ffffff;
+  --kng-fg: #2a1c18;
+  --kng-fg-secondary: #3a2520;
+  --kng-fg-tertiary: #5a4038;
+  --kng-fg-muted: #745850;
+  --kng-fg-faint: #907068;
+  --kng-fg-disabled: #b09088;
+  --kng-edge: #dcccc3;
+  --kng-edge-subtle: rgba(220,204,195,0.5);
+  --kng-edge-input: #b09088;
+  --kng-accent: #c06848;
+  --kng-accent-emphasis: #a85838;
+  --kng-accent-fg: #984e30;
+  --kng-accent-on: #ffffff;
+}
+
+/* Light-base themes share the light-surface categorical steps. Validated
+   2026-07-10 with the dataviz palette validator against every theme's raised
+   surface: all 10 pass. Clay joined on 2026-09-14 and was measured
+   rather than assumed: its warmed #faf6ee card is the DARKEST raised surface of
+   the set, so every slot reads a little lower there than on any other light theme
+   (4.10 / 2.61 / 2.01 / 4.59 / 7.94 / 3.67) - the family's spread is 0.13 at the
+   widest, and the two sub-3:1 slots are the same two.
+   Known WARNs rely on the relief rule (the dashboard's
+   donuts always render a visible value list): slots 2/3 sit below 3:1 on the
+   light surfaces (inherent to the reference light set) and slot 4 is at
+   2.87-2.96:1 on moon/forest. Do NOT brighten slot 4 to fix that - it
+   collapses protan separation from slot 3 (measured dE 0.4). */
+.theme-light, .theme-clay, .theme-sand, .theme-mint, .theme-sky, .theme-peach {
+  --kng-chart-1: #2a78d6;
+  --kng-chart-2: #1baf7a;
+  --kng-chart-3: #eda100;
+  --kng-chart-4: #008300;
+  --kng-chart-5: #4a3aa7;
+  --kng-chart-6: #e34948;
+}
+
+/* The dark themes' yellow Modified color reads at ~1.4:1 on light surfaces.
+   #92400e (amber-800) measured 2026-10-06 against every light theme's surface,
+   raised surface, Changes info-tile fill (hover 50% over surface) and the 15%
+   size-pill tint: worst case 4.59:1 (peach pill). VS Code's light #895503 was
+   tried first and fell to 4.13:1 inside the pill. */
+.theme-light, .theme-clay, .theme-sand, .theme-mint, .theme-sky, .theme-peach {
+  --kng-modified: #92400e;
+}
+
+@theme inline {
+  --color-surface: var(--kng-surface);
+  --color-surface-raised: var(--kng-surface-raised);
+  --color-surface-hover: var(--kng-surface-hover);
+  --color-surface-control: var(--kng-surface-control);
+  --color-surface-inset: var(--kng-surface-inset);
+
+  --color-fg: var(--kng-fg);
+  --color-fg-secondary: var(--kng-fg-secondary);
+  --color-fg-tertiary: var(--kng-fg-tertiary);
+  --color-fg-muted: var(--kng-fg-muted);
+  --color-fg-faint: var(--kng-fg-faint);
+  --color-fg-disabled: var(--kng-fg-disabled);
+
+  --color-edge: var(--kng-edge);
+  --color-edge-subtle: var(--kng-edge-subtle);
+  --color-edge-input: var(--kng-edge-input);
+
+  --color-accent: var(--kng-accent);
+  --color-accent-emphasis: var(--kng-accent-emphasis);
+  --color-accent-fg: var(--kng-accent-fg);
+  --color-accent-on: var(--kng-accent-on);
+
+  --color-active: var(--kng-active);
+  --color-attention: var(--kng-attention);
+  --color-warning: var(--kng-warning);
+  --color-danger: var(--kng-danger);
+  --color-modified: var(--kng-modified);
+
+  --color-chart-1: var(--kng-chart-1);
+  --color-chart-2: var(--kng-chart-2);
+  --color-chart-3: var(--kng-chart-3);
+  --color-chart-4: var(--kng-chart-4);
+  --color-chart-5: var(--kng-chart-5);
+  --color-chart-6: var(--kng-chart-6);
+
+  /* Tooltip (components/Tooltip.tsx). A label tip inverts to bg-fg with text-surface, so
+     its key chips and muted line are mixed from that same pair and stay readable in every
+     theme without a token of their own per theme. A rich tip is the raised panel, where plain
+     fg-muted reads 4.15:1 in the forest theme, so its secondary text sits a quarter of the way
+     toward fg-tertiary. tests/unit/theme-contrast.test.ts holds all of them to 4.5:1. */
+  --color-tooltip-chip: color-mix(in srgb, var(--kng-fg) 86%, var(--kng-surface));
+  --color-tooltip-chip-edge: color-mix(in srgb, var(--kng-fg) 66%, var(--kng-surface));
+  --color-tooltip-muted: color-mix(in srgb, var(--kng-surface) 66%, var(--kng-fg));
+  --color-tooltip-rich-muted: color-mix(in srgb, var(--kng-fg-muted) 75%, var(--kng-fg-tertiary));
+  --shadow-tooltip: 0 8px 24px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.35);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--kng-edge);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--kng-edge-input);
+}
+
+/* Conversation viewer scroll container: replaces the native scrollbar with a
+   custom overlay rail (ConversationScrollbar.tsx) so a 10k+ message transcript
+   gets a substantial, always-grabbable thumb instead of the global 8px
+   thumb's ungrabbable sliver at that length. Scoped to this one class - every
+   other scrollable surface keeps the global scrollbar above untouched. */
+.conversation-scroll-hide-native::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* Drag overlay styling, in two layers. `.drag-overlay` is the node dnd-kit
+   MEASURES (the overlay's first child) for the collision rect and the drop
+   animation, so it carries no transform: a rotated bounding box sat 1.6px left
+   and 7px above the card, and the keyboard coordinate getter then read every
+   same-column sibling as "to the right". The tilt lives on `.drag-overlay-tilt`.
+   The FlyingCard's frame 0 (KanbanBoard.tsx) mirrors the tilt layer's exact
+   values so the overlay->fly handoff on a Done drop shows no step; keep opacity
+   and rotation in sync across both. */
+.drag-overlay {
+  pointer-events: none;
+}
+
+.drag-overlay-tilt {
+  opacity: 0.9;
+  transform: rotate(3deg);
+}
+
+/* The Workflows canvas viewport is its own compositor layer. Without it Blink
+   re-layerizes every card's paint chunks on every frame: 5.7ms a frame at 100
+   cards, measured with scripts/drag-perf-rig.mjs (W100), which missed one
+   refresh in four at 144Hz while idle and more during a drag. With it, 0.3ms.
+   Zooming in still re-rasters the layer at the new scale (checked against
+   screenshots at 2x), so the cards stay sharp. */
+.workflow-canvas .react-flow__viewport {
+  will-change: transform;
+}
+
+/* React Flow 13 follows the OS color scheme. Under a dark OS its root, and the
+   dotted background's own box, paint #141414 over the app's surface in every
+   app theme, light ones included. The canvas draws in the app's theme tokens,
+   so that is switched off here. `color-scheme` puts every `light-dark()`
+   default in React Flow's sheet back on its light value, which is what React
+   Flow 12 drew. The background is named as well, so the canvas stays clear if
+   the app ever declares a color scheme of its own. React Flow's sheet sits in
+   `@layer xyflow` and this rule is unlayered, so it wins without relying on
+   load order. */
+.workflow-canvas .react-flow {
+  color-scheme: inherit;
+  --xy-background-color: transparent;
+}
+
+/* A gesture let go over a disabled control still ends. Chromium sends no mouse
+   event whose target is a disabled form control, so a card drag, a pan or a
+   link let go over Auto layout (disabled until a card has been moved) or a
+   waiting Add task never saw its release: the card stayed on the pointer, the
+   canvas kept panning, and the link stayed drawn until the next click. The
+   pointer leaves the canvas mid-gesture, and a disabled Start in the header or
+   Remove in the inspector took the release the same way, so the rule covers
+   the whole window. While a gesture is in flight no disabled control takes the
+   pointer, and the release lands on what is beneath it. At rest each keeps it,
+   for the tip that says why it is disabled. The tag names are there so that
+   only form controls are restyled when a gesture starts and when it ends. */
+:root:has(.workflow-canvas .react-flow__node.dragging, .workflow-canvas .react-flow__pane.dragging, .workflow-canvas[data-linking]) :is(button, input, select, textarea):disabled {
+  pointer-events: none;
+}
+
+/* A card's full-size link target (WorkflowTaskNode) is mounted with the card
+   and takes the pointer only while a link is drawn, so it never takes a card
+   drag and starting a link re-renders no card. React Flow finds the card under
+   the pointer by hit-testing, which is why the switch is pointer-events. */
+.workflow-canvas .react-flow__handle.workflow-card-target {
+  pointer-events: none !important;
+}
+.workflow-canvas[data-linking] .react-flow__handle.workflow-card-target {
+  pointer-events: all !important;
+}
+
+/* While a link is drawn no port shows but the incoming ports of the tasks that
+   can take that link (board 10b): this hides them all, and WorkflowCanvas
+   writes one rule that shows the targets' again. The line starts from its own
+   dot (WorkflowConnectionLine), so the blocker's port hides too. Visibility,
+   not opacity, so a hidden port cannot be hit either. */
+.workflow-canvas[data-linking] .workflow-port-in,
+.workflow-canvas[data-linking] .workflow-port-out {
+  visibility: hidden;
+}
+
+/* The task under the pointer that can take the link: an accent ring and a
+   7px halo (board 10b). */
+.workflow-canvas .workflow-link-target {
+  box-shadow:
+    0 0 0 2px var(--color-accent),
+    0 0 0 7px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+/* A card that cannot take the link refuses the pointer. React Flow marks the
+   handle under the pointer `connectingto`, and `valid` when a release there
+   would link. */
+.workflow-canvas[data-linking] .react-flow__handle.workflow-card-target.connectingto:not(.valid) {
+  cursor: not-allowed;
+}
+
+/* The card that says what a release would do, and a card being moved, sit
+   over every other card: the hint 44px above a card lands on the card in the
+   row above, which may come later in the DOM. Beats React Flow's inline
+   z-index, hence the !important. */
+.workflow-canvas .react-flow__node:has(.workflow-link-hint),
+.workflow-canvas .react-flow__node.dragging {
+  z-index: 2000 !important;
+}
+
+/* A card is something to click: a click selects it and a double-click opens
+   it, so it shows the pointer. React Flow gives a draggable node `grab`, the
+   pannable background's own cursor, which made a card read as empty canvas.
+   The background keeps `grab`; a card being moved shows `grabbing`. React
+   Flow's stylesheet loads after this one with the Workflows view, so these
+   outrank its `.react-flow__node.draggable` rules instead of relying on
+   order. */
+.workflow-canvas .react-flow__node.draggable {
+  cursor: pointer;
+}
+.workflow-canvas .react-flow__node.draggable.dragging {
+  cursor: grabbing;
+}
+
+/* A card takes focus for React Flow's keyboard moves. React Flow clears the
+   browser's focus ring only on its own node types, so ours drew the OS one
+   (the Windows accent color), which read as a second selection and could sit
+   on another card than the selected one. Keyboard focus wears the app's 1px
+   accent ring instead, outside the card, so the selected border inside it
+   stays as drawn. */
+.workflow-canvas .react-flow__node:focus,
+.workflow-canvas .react-flow__node:focus-visible {
+  outline: none;
+}
+.workflow-canvas .react-flow__node:focus-visible .workflow-node {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Auto layout's slide (canvas-arrange.ts): the cards it moves glide to their
+   new places, in the 300ms CANVAS_MOTION_MS names. The links they carry are
+   drawn for the final places, so they hide at once and fade back in once the
+   cards arrive. The slide is on only for that gesture, so a dragged card never
+   trails the pointer. The canvas starts no slide while motion is off; the
+   guards below keep the fade quiet too. */
+.workflow-canvas[data-arranging] .react-flow__node {
+  transition: transform 300ms cubic-bezier(0.2, 0, 0, 1);
+}
+.workflow-canvas .react-flow__edge {
+  transition: opacity 160ms ease-out;
+}
+.workflow-canvas[data-arranging] .react-flow__edge.workflow-edge-arranging {
+  opacity: 0;
+  transition: none;
+}
+.no-motion .workflow-canvas .react-flow__edge {
+  transition-duration: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workflow-canvas .react-flow__edge {
+    transition-duration: 0s;
+  }
+}
+
+/* The selected task's own links flow from blocker to dependent
+   (WorkflowEdge.tsx): the dashes travel toward the arrow, so which way the
+   work goes reads at a glance. They hold still with the Animations
+   setting off, and in the web build under reduced motion. The board's links overlay
+   (WorkflowLinksOverlay.tsx) draws its lines the same way, so a link looks
+   the same on the board as on the canvas. */
+@keyframes workflow-link-flow {
+  to { stroke-dashoffset: -22; }
+}
+.workflow-canvas .workflow-link-flow,
+.workflow-links-overlay .workflow-link-flow {
+  stroke-dasharray: 7 4;
+  animation: workflow-link-flow 0.9s linear infinite;
+}
+/* The overlay is one <svg> over the whole board; its own layer keeps the
+   flow's repaint off the lanes, as the canvas's edge layer does below. */
+.workflow-links-overlay {
+  will-change: transform;
+}
+/* A dash offset is not a composited property, so each frame repaints the
+   link. React Flow draws each edge in its own <svg>; giving a flowing one its
+   own layer keeps that repaint off the viewport's layer, whose tiles hold the
+   cards. A precaution, not a measured win: at 100 cards, in runs that tried
+   both, a pan missed 12 or more refreshes once in 15 without it and never
+   with it, and the layer cost nothing measurable and stays sharp at 2x zoom.
+   The runs are in docs/audits/board-drag-perf-audit.md. */
+.workflow-canvas .react-flow__edges > svg:has(.workflow-link-flow) {
+  will-change: transform;
+}
+.no-motion .workflow-canvas .workflow-link-flow,
+.no-motion .workflow-links-overlay .workflow-link-flow {
+  animation: none;
+}
+.no-motion .workflow-canvas .react-flow__edges > svg:has(.workflow-link-flow),
+.no-motion .workflow-links-overlay {
+  will-change: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workflow-canvas .workflow-link-flow,
+  .workflow-links-overlay .workflow-link-flow {
+    animation: none;
+  }
+  .workflow-canvas .react-flow__edges > svg:has(.workflow-link-flow),
+  .workflow-links-overlay {
+    will-change: auto;
+  }
+}
+
+/* A card being moved lifts off the canvas (board 10b). */
+.workflow-canvas .react-flow__node.dragging .workflow-node {
+  box-shadow:
+    0 18px 40px rgb(0 0 0 / 0.55),
+    0 0 0 1px color-mix(in srgb, var(--color-accent-fg) 50%, transparent);
+}
+
+/* Swirling drop zone border */
+@keyframes spin-border {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.drop-zone-active {
+  position: relative;
+  overflow: hidden;
+}
+
+.drop-zone-active::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: conic-gradient(
+    transparent 0deg,
+    var(--drop-color, #22c55e) 60deg,
+    transparent 120deg,
+    transparent 180deg,
+    var(--drop-color, #22c55e) 240deg,
+    transparent 300deg,
+    transparent 360deg
+  );
+  animation: spin-border 2s linear infinite;
+  z-index: 0;
+}
+
+.drop-zone-active::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: calc(0.5rem - 2px);
+  background: color-mix(in srgb, var(--drop-color, #22c55e) 10%, var(--kng-surface));
+  z-index: 0;
+}
+
+/* The activity marks' motion used to live here as `@keyframes march-border` /
+   `.animate-march-border`. It now ships with the marks themselves, in
+   `@kangentic/branding/assets/activity/activity.css`, imported by `components/ActivityMark.tsx` -
+   so the keyframes and the geometry they animate can no longer drift apart. Every shipped
+   primitive is now on a composited property, all 1.4s linear so they stay in lockstep:
+   `.kng-spin` (a `transform`, on the round working marks) and `.kng-blink` (an `opacity`, on the
+   terminal chip's prompt, since a rounded rect cannot carry a travelling dash under any
+   transform). `.kng-march` still ships in the packaged CSS but no mark uses it. */
+
+/* xterm: fill parent height so scrollbar is flush with bottom edge.
+   xterm.js creates a .xterm child div that is content-sized (rows * cellHeight)
+   rather than filling its container, leaving a gap at the bottom.
+
+   The padding is Windows Terminal's default 8px inset (`profiles.schema.json`,
+   "8, 8, 8, 8") on every platform, so the text sits off the pane's edges as it
+   does in a terminal of its own instead of against them (and against the
+   neighbour's seam when two terminals sit side by side). The right side takes
+   none: the 8px scrollbar gutter (below) is that side's 8px. It goes on
+   `.xterm` itself because fit-addon.ts subtracts exactly this element's padding
+   when it picks cols and rows; padding on the host would be counted as room. */
+.xterm {
+  height: 100%;
+  padding: 8px 0 8px 8px;
+}
+
+/* Let the host container's resolved terminal background (near-black by
+   default, user-customizable via the Terminal Colors setting) show through
+   (xterm.css defaults this to #000) so leftover sub-cell pixels below/right of
+   the last rendered row blend into one continuous terminal surface instead of
+   a theme-tracking color. Transparent, not a duplicated hex, so there is one
+   source of truth (resolveTerminalBackground in useTerminal.ts) for the
+   terminal background. */
+.xterm .xterm-viewport {
+  background-color: transparent !important;
+}
+
+/* Terminal scrollbar visibility: the global thumb color (--kng-edge, #3f3f46) is
+   nearly invisible against the terminal's near-black default background, so the
+   scrollbar reads as missing. Use a brighter translucent thumb so it is
+   discoverable. Width is left at the global 8px: the fit addon MEASURES the
+   reserved gutter off the viewport rather than assuming it, and only falls back
+   to a constant (FALLBACK_SCROLLBAR_WIDTH, pinned to the 8px above by
+   tests/unit/fit-addon.test.ts) before the viewport has been laid out. */
+.xterm .xterm-viewport::-webkit-scrollbar-thumb {
+  background: rgba(228, 228, 231, 0.28);
+  border-radius: 4px;
+}
+.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover {
+  background: rgba(228, 228, 231, 0.5);
+}
+
+/* Terminal panel resize handle. Its hover line is drawn by the handle's own
+   child (AppLayout), on the edge, so the whole 4px no longer fills. */
+.resize-handle {
+  cursor: ns-resize;
+}
+
+/* react-colorful dark theme */
+.react-colorful {
+  --rcp-width: 100%;
+  --rcp-border-radius: 8px;
+}
+
+/* Task completion: grow in */
+@keyframes grow-in {
+  0%   { transform: scale(0.3); opacity: 0; }
+  70%  { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.grow-in {
+  animation: grow-in 250ms ease-out forwards;
+}
+
+/* Radiating pulse for the Knowledge Graph's loading placeholders. Idle task
+   cards wore it too until it was taken off them: the ring grows by a share of
+   the card's width, so a wide card drew a large halo, and the card's idle mark
+   already says the agent is waiting.
+   Compositor-only: the box-shadow ring is static on the ::before, and only
+   transform + opacity animate. Animating box-shadow directly repaints the
+   element every frame. */
+.animate-pulse-subtle {
+  position: relative;
+}
+
+.animate-pulse-subtle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 4px rgba(161, 161, 170, 0.2);
+  pointer-events: none;
+  animation: pulse-subtle 4s ease-out infinite;
+}
+
+@keyframes pulse-subtle {
+  0%   { opacity: 0.7; transform: scale(1); }
+  40%  { opacity: 0; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+
+
+/* The agent-drive cue's breath, on the Browser pane's inset ring and the dot in
+   its label.
+
+   MOTION IS THE PRIMARY SIGNAL HERE, not decoration on top of the veil. A
+   static tint has no baseline to compare against: reported from a live drive
+   as "on a white background the dim isn't coming through", and it was in fact
+   applied - the viewer simply cannot tell a 22%-veiled white page from a page
+   that is grey, because they never see the two side by side. Motion needs no
+   baseline.
+
+   The RING carries it rather than the 6px dot alone. The activity marks learned
+   this the expensive way: blinking a 2.7px element reads as no motion at all, so
+   the thing that moves has to be big enough to notice. The ring is the page's
+   whole perimeter and sits over no content, so it can move without making
+   anything harder to read.
+
+   1400ms is the activity marks' shared period, so a driving pane breathes in
+   lockstep with every other "something is working" indicator on screen rather
+   than introducing a fourth cadence. Opacity only, which Chromium composites:
+   a non-composited animation stops producing frames while the main thread is
+   blocked, and an agent driving the pane is exactly when it is blocked. */
+.kng-drive-pulse {
+  animation: drive-pulse 1400ms ease-in-out infinite;
+}
+
+@keyframes drive-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.4; }
+}
+
+/* The PR pill's edge while its checks are queued or running: an inset ring over
+   the pill's own tint, fading in and out. 2800ms is twice the activity marks'
+   shared period, so on a card it breathes once for every two turns of the
+   working mark beside it and never beats against it (the 1400ms version read as
+   a second spinner). Opacity only, composited, and `PrLink` anchors it to the
+   document timeline as `ActivityMark` does, so every running pill on screen is
+   in phase and a re-mount or project switch never restarts it. With motion off
+   the animation is zeroed and the ring rests at full strength. */
+.kng-pr-pulse {
+  animation: pr-pulse 2800ms ease-in-out infinite;
+}
+
+/* The sparkle over a field an agent is drafting (the Commit and Create pull request
+   dialogs): a small turn and swell on the activity marks' shared 1400ms. Transform
+   and opacity only, so it keeps moving while the main thread is busy. At rest it is
+   full size and full strength. */
+.kng-twinkle {
+  animation: twinkle 1400ms ease-in-out infinite;
+}
+
+@keyframes twinkle {
+  0%, 100% { transform: scale(0.8) rotate(0deg); opacity: 0.55; }
+  50%      { transform: scale(1.12) rotate(18deg); opacity: 1; }
+}
+
+@keyframes pr-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.15; }
+}
+
+/* A working task's dot on a workflow's Progress pill: it breathes while the
+   task's agent works, and a dot waiting on you holds still in amber. 2800ms, the
+   PR pulse's period and twice the activity marks' shared 1400ms, so it never
+   beats against a working mark nearby. Opacity only, composited, and
+   `WorkflowProgressPill` anchors it to the document timeline, so every working
+   dot breathes in phase and a re-mount or project switch never restarts it.
+   With motion off the animation is zeroed and the dot rests at full strength. */
+.kng-pill-breathe {
+  animation: pill-breathe 2800ms ease-in-out infinite;
+}
+
+@keyframes pill-breathe {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.35; }
+}
+
+
+/* Brief brightness + scale pulse for live-updating values */
+@keyframes value-update {
+  0%   { filter: brightness(1); transform: scale(1); }
+  30%  { filter: brightness(1.6); transform: scale(1.04); }
+  100% { filter: brightness(1); transform: scale(1); }
+}
+
+.animate-value-update {
+  animation: value-update 350ms ease-out;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Overlay motion tokens (single source of truth)
+
+   Every in-app overlay - dialogs, panels, popovers, context menus, command bar,
+   search palette - reads its timing/easing from these custom properties. To
+   tweak the feel of the whole app, change values here: renderer CSS hot-reloads
+   live under `/preview`, no restart. The overlay phase machine unmounts on the
+   `animationend` event (not a JS timer), so no duration is duplicated in
+   TypeScript - this block is the only place to change.
+
+   Easing follows Material 3 / Fluent: decelerate on enter, accelerate on exit.
+   Durations sit in the Fluent Fast/Normal band.
+   ────────────────────────────────────────────────────────────────────────── */
+:root {
+  --overlay-enter-duration: 200ms;
+  --overlay-exit-duration: 150ms;
+  /* ease-out / ease-in spread the opacity+scale change across the whole
+     duration so the fade is actually perceptible. The Material "emphasized"
+     curves front-load the motion into the first ~10% and read as an instant
+     pop at these short durations - avoid them here. */
+  --overlay-enter-ease: ease-out;
+  --overlay-exit-ease:  ease-in;
+
+  --popover-enter-duration: 130ms;
+  --popover-exit-duration: 100ms;
+  --popover-enter-ease: ease-out;
+  --popover-exit-ease:  ease-in;
+
+  --panel-enter-duration: 200ms;
+  --panel-exit-duration: 150ms;
+
+  --command-bar-enter-duration: 160ms;
+  --command-bar-exit-duration: 120ms;
+
+  --toast-duration: 250ms;
+
+  --maximize-duration: 125ms;
+
+  --group-collapse-duration: 200ms;
+}
+
+/* Dialog transitions */
+@keyframes dialog-backdrop-in  { from { opacity: 0 } }
+@keyframes dialog-backdrop-out { to   { opacity: 0 } }
+@keyframes dialog-content-in   { from { opacity: 0; transform: scale(0.96) translateY(8px) } }
+@keyframes dialog-content-out  { to   { opacity: 0; transform: scale(0.96) translateY(8px) } }
+
+/* Command bar slide-down/up */
+@keyframes command-bar-in  { from { opacity: 0; transform: translateY(-20px) } }
+@keyframes command-bar-out { to   { opacity: 0; transform: translateY(-20px) } }
+
+/* The Settings drawer slides out from the app rail's edge, the direction #1249
+   set for views. Its backdrop clips it there, so the extra 0.5rem (the drawer's
+   gap from the rail) starts it fully hidden. The pages the app rail opens
+   (Monitor, Graph, Usage, Announcements) play no motion at all. */
+@keyframes settings-panel-in { from { transform: translateX(calc(-100% - 0.5rem)) } }
+@keyframes settings-panel-out { to   { transform: translateX(calc(-100% - 0.5rem)) } }
+
+/* The Knowledge Graph's inspector slides in from its page's right edge. */
+@keyframes inspector-panel-in { from { transform: translateX(100%) } }
+
+/* Popover / menu: grow from the trigger (transform-origin set inline by the anchor) */
+@keyframes popover-in  { from { opacity: 0; transform: scale(0.96) } }
+@keyframes popover-out { to   { opacity: 0; transform: scale(0.96) } }
+
+/* Changes rail slot swap (scope tabs <-> pinned-commit header): a brief fade on
+   the incoming content. Applied only on the LIVE pin/unpin interaction - a
+   restored pin renders without the class, so nothing replays on hydration. */
+@keyframes rail-slot-in { from { opacity: 0 } }
+.rail-slot-in { animation: rail-slot-in 120ms ease-out; }
+
+/* ── Token-driven overlay animation utilities ──
+   Overlays apply these per phase (entering -> *-in, exiting -> *-out) instead of
+   hardcoding durations. Backdrops share one fade token-set across all variants. */
+.overlay-backdrop-in  { animation: dialog-backdrop-in  var(--overlay-enter-duration) var(--overlay-enter-ease) forwards; }
+.overlay-backdrop-out { animation: dialog-backdrop-out var(--overlay-exit-duration)  var(--overlay-exit-ease)  forwards; }
+
+.overlay-content-in   { animation: dialog-content-in   var(--overlay-enter-duration) var(--overlay-enter-ease) forwards; }
+.overlay-content-out  { animation: dialog-content-out  var(--overlay-exit-duration)  var(--overlay-exit-ease)  forwards; }
+
+/* The Artifacts view's agent drawer (#1370): the drawer, handle on top,
+   slides up from where the closed handle sat and back down, on the panel's tokens.
+   The travel is the terminal's height, set inline as --agent-drawer-travel. */
+@keyframes agent-drawer-in  { from { transform: translateY(var(--agent-drawer-travel, 100%)) } }
+@keyframes agent-drawer-out { to   { transform: translateY(var(--agent-drawer-travel, 100%)) } }
+.agent-drawer-in  { animation: agent-drawer-in  var(--panel-enter-duration) var(--overlay-enter-ease) forwards; }
+.agent-drawer-out { animation: agent-drawer-out var(--panel-exit-duration)  var(--overlay-exit-ease)  forwards; }
+
+/* The Artifacts view going away to show the task's agent, and rising back (#1489 F1). Only a
+   person's toggle sets these (`TaskDetailWindow`): a restore, a project switch or an agent's
+   first save shows the view flat. A composited transform, which `.no-motion` zeroes. */
+@keyframes artifacts-view-in  { from { transform: translateY(100%) } }
+@keyframes artifacts-view-out { to   { transform: translateY(100%) } }
+.artifacts-view-in  { animation: artifacts-view-in  180ms var(--overlay-enter-ease) forwards; }
+.artifacts-view-out { animation: artifacts-view-out 180ms var(--overlay-exit-ease)  forwards; }
+
+.overlay-panel-in     { animation: settings-panel-in   var(--panel-enter-duration)   var(--overlay-enter-ease) forwards; }
+.overlay-panel-out    { animation: settings-panel-out  var(--panel-exit-duration)    var(--overlay-exit-ease)  forwards; }
+.overlay-inspector-in { animation: inspector-panel-in  var(--panel-enter-duration)   var(--overlay-enter-ease) forwards; }
+
+.overlay-command-bar-in  { animation: command-bar-in   var(--command-bar-enter-duration) var(--overlay-enter-ease) forwards; }
+.overlay-command-bar-out { animation: command-bar-out  var(--command-bar-exit-duration)  var(--overlay-exit-ease)  forwards; }
+
+.overlay-popover-in   { animation: popover-in  var(--popover-enter-duration) var(--popover-enter-ease) forwards; }
+.overlay-popover-out  { animation: popover-out var(--popover-exit-duration)  var(--popover-exit-ease)  forwards; }
+
+/* Dialog maximize/restore size tween. Applied to the dialog content by
+   maximizedDialogLayout, so only the maximizable dialogs (task detail, create
+   dialogs) animate. The embedded terminal/diff re-fit through their own
+   ResizeObserver during the tween; the 200ms PTY resize debounce keeps the
+   backend from being hammered. */
+.dialog-maximize-anim {
+  transition:
+    width var(--maximize-duration) var(--overlay-enter-ease),
+    height var(--maximize-duration) var(--overlay-enter-ease),
+    border-radius var(--maximize-duration) var(--overlay-enter-ease);
+}
+
+.no-motion .dialog-maximize-anim {
+  transition-duration: 0s;
+}
+
+/* A settings group tile's open and close (`CardGroupTile`), and the Edit
+   automation dialog's sections (`RuleCard`), which share it so the two
+   accordions move on one clock. The body's one grid row tweens between 0fr
+   and 1fr, so it sizes to its content with no measured height. Visibility tweens with it: it stays visible for the whole
+   of a close and turns on at the start of an open, so a closed body leaves the
+   tab order and the accessibility tree once it has shut. */
+.card-group-body {
+  display: grid;
+  transition:
+    grid-template-rows var(--group-collapse-duration) var(--overlay-enter-ease),
+    visibility var(--group-collapse-duration);
+}
+
+/* Its chevron turns over with the body, on the same clock. Tailwind 4's
+   `rotate-180` sets the `rotate` property, not `transform`, so `rotate` is
+   the one to transition. */
+.card-group-chevron {
+  transition:
+    color var(--group-collapse-duration) var(--overlay-enter-ease),
+    rotate var(--group-collapse-duration) var(--overlay-enter-ease);
+}
+
+.no-motion .card-group-body,
+.no-motion .card-group-chevron {
+  transition-duration: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-group-body,
+  .card-group-chevron {
+    transition-duration: 0s;
+  }
+}
+
+/* Disable all CSS keyframe animations when user opts out via Appearance settings.
+   Zero the duration but keep the animation (never `animation: none`): the overlay
+   phase machine unmounts on `animationend`, which Chromium fires at 0s on nearly
+   every close. It drops it on a few percent, and `useOverlayPhase`'s fallback
+   timer closes those. With `animation: none` every close would wait on that timer. */
+.no-motion *,
+.no-motion *::before,
+.no-motion *::after {
+  animation-duration: 0s !important;
+}
+
+/* The rule above zeroes animations only, so a transition the reduced-motion
+   block below stops needs its own `.no-motion` line, or the desktop app (which
+   never sees that query) has no way to stop it. `tests/unit/no-motion-parity.test.ts`
+   holds every reduced-motion rule to a counterpart. */
+.no-motion .kng-segmented-thumb {
+  transition: none;
+}
+
+/* The OS reduced-motion preference, for the WEB BUILD ONLY. The desktop app
+   never matches this query: main appends Chromium's
+   `force-prefers-no-reduced-motion` switch (src/main/index.ts), because a stale
+   cached `reduce` once froze every activity mark, and Kangentic's motion is
+   off only through the Animations setting (`.no-motion`, above). The web demo
+   runs this same CSS in a visitor's own browser, where a real preference holds,
+   so these blocks are live there and are not dead code. The UI tier's
+   reduced-motion specs exercise them through `emulateMedia`.
+
+   Stop the infinite Done-hover spin and every ambient pulse (the card idle
+   pulse and Tailwind's stock one alike), and collapse the completed-card
+   grow-in to a near-instant fade. grow-in keeps a 1ms duration (not
+   `animation: none`) so its `animationend` still fires and DoneSwimlane clears
+   recentlyArchivedId. The drag-to-Done fly is inline-styled, so it reads this
+   preference in JS (see FlyingCard). */
+@media (prefers-reduced-motion: reduce) {
+  .drop-zone-active::before {
+    animation: none;
+  }
+
+  .animate-pulse-subtle::before {
+    animation: none;
+  }
+
+  /* The drive cue stops dead and rests at full strength, so the ring and the
+     dot stay visible rather than freezing mid-breath. The label and the veil
+     carry the state on their own; the run-based timing that keeps the cue from
+     churning is scheduling rather than animation and is unaffected. */
+  .kng-drive-pulse {
+    animation: none;
+  }
+
+  /* The PR pill's ring rests at full strength; the sky tint and the pill's tip
+     carry "checks in flight" on their own. */
+  .kng-pr-pulse {
+    animation: none;
+  }
+
+  /* The drafting sparkle rests at full size; its label carries the state. */
+  .kng-twinkle {
+    animation: none;
+  }
+
+  /* A workflow's working dots rest at full strength; their color and the pill's
+     tip say they are working. */
+  .kng-pill-breathe {
+    animation: none;
+  }
+
+  /* Tailwind's stock pulse. Every consumer is an ambient status indicator: the
+     dictation recording dot, WindowFrame's focus hairline, and the loading
+     skeletons.
+     All of it is infinite, so nothing can be listening for an `animationend` (an
+     infinite animation never fires one) and it is safe to stop dead rather than
+     shrink the way the overlay phases below must. */
+  .animate-pulse {
+    animation: none;
+  }
+
+  .grow-in {
+    animation-duration: 1ms;
+  }
+
+  /* SegmentedControl's sliding thumb. A transition, not an animation, and
+     nothing waits on its `transitionend`, so it is safe to drop outright: the
+     thumb still lands on the selected option, it just gets there instantly. */
+  .kng-segmented-thumb {
+    transition: none;
+  }
+
+  /* Overlay open/close: collapse to instant but keep the animation so the
+     `animationend` that unmounts the overlay still fires. Never `animation:
+     none` here: every close would then wait out `useOverlayPhase`'s fallback
+     timer instead of ending at once. */
+  .overlay-backdrop-in, .overlay-backdrop-out,
+  .overlay-content-in, .overlay-content-out,
+  .overlay-panel-in, .overlay-panel-out, .overlay-inspector-in,
+  .overlay-command-bar-in, .overlay-command-bar-out,
+  .overlay-popover-in, .overlay-popover-out {
+    animation-duration: 0.01ms !important;
+  }
+
+  /* The dialog maximize/restore size tween reads the same preference. */
+  .dialog-maximize-anim {
+    transition-duration: 0.01ms !important;
+  }
+
+  /* Rail slot-swap fade: nothing waits on its animationend, safe to drop. */
+  .rail-slot-in {
+    animation: none;
+  }
+}
+
+/* Drop-target highlight applied via direct DOM class toggle (no React re-render).
+   Uses outline instead of box-shadow so it follows the column's rounded corners. */
+.drop-highlight {
+  outline: 1.5px solid color-mix(in srgb, var(--drop-color, var(--kng-accent)) 20%, transparent);
+  outline-offset: -1.5px;
+}
+
+.drop-highlight [data-swimlane-task-list] {
+  background-color: color-mix(in srgb, var(--drop-color, var(--kng-accent)) 5%, transparent);
+}
+
+/* A collapsed column's strip has no task list to tint, so the strip takes it. */
+.drop-highlight[data-collapsed] {
+  background-color: color-mix(in srgb, var(--drop-color, var(--kng-accent)) 8%, transparent);
+}
+
+/* Cross-column drop gap (src/renderer/utils/board-drop-preview.ts). A card
+   dragged in from another column parts the target lane's cards at the slot it
+   will drop into, by transform only: dnd-kit measures droppables with
+   transforms ignored, so the parting never feeds back into collision
+   detection. The drag writes these attributes straight on the DOM.
+
+   Registered so it does not inherit: it is written on each shifted card, and an
+   inherited custom property restyles every element under it (the drop
+   highlight's `--drop-color` did, docs/audits/board-drag-perf-audit.md). */
+@property --drop-gap {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* `!important` beats the card's inline resting transform. The function list
+   matches dnd-kit's spelling, so the move runs on the card's own inline
+   `transform 200ms ease`, the same slide the same-column gap uses. */
+[data-drop-shift] {
+  transform: translate3d(0px, var(--drop-gap), 0) scaleX(1) scaleY(1) !important;
+}
+
+/* Held from the drop until dnd-kit's own after-drop animation has passed (see
+   settleDropGap, which sets --drop-gap to 0px here). That makes the value
+   RESTING_TRANSFORM (resting-transform.ts) with the same function list, so
+   lifting the hold changes nothing on screen. It goes through the variable
+   because the CSS minifier folds a literal `translate3d(0px, 0px, 0)` into the
+   2D `translate(0)`, a different function list from the card's inline one;
+   tests/unit/board-drop-preview.test.ts pins both. */
+[data-drop-settle] {
+  transform: translate3d(0px, var(--drop-gap), 0) scaleX(1) scaleY(1) !important;
+  transition: none !important;
+}
+
+/* The slot a card dragged in from another column will drop into, filled with
+   a copy of that card at the 0.4 opacity the dragged card has in its own
+   column's slot (TaskCard's isDragging style). It slides between slots with
+   the cards and fades in where it first appears. Hidden, it is `display: none`,
+   not just transparent: placed at a nearly full lane's end slot it reaches past
+   the list, and a transparent one kept the list's scrollbar (and its narrower
+   cards) after the gap had closed. Coming back from `display: none` it has no
+   previous place to slide from, so it appears where it belongs, and
+   `@starting-style` fades it in. */
+.drop-slot {
+  position: absolute;
+  top: 0;
+  left: 0.5rem;
+  right: 0.5rem;
+  display: none;
+  pointer-events: none;
+  transition: transform 200ms ease, opacity 150ms ease;
+}
+
+.drop-slot[data-visible] {
+  display: block;
+  opacity: 0.4;
+}
+
+/* No card to copy (the overlay not up yet): the card's outline instead. */
+.drop-slot:empty {
+  box-sizing: border-box;
+  border: 1px solid var(--kng-edge-input);
+  border-radius: 0.375rem;
+  background-color: var(--kng-surface-raised);
+}
+
+@starting-style {
+  .drop-slot[data-visible] {
+    opacity: 0;
+  }
+}
+
+.no-motion .drop-slot {
+  transition-duration: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-slot {
+    transition-duration: 0s;
+  }
+}
+
+/* Blame gutter annotation: a Monaco `before`-content decoration on the
+   DiffViewer's modified editor (see DiffViewer.tsx applyBlameDecorations),
+   reading "<shortHash>  <author>" at the start of each line. Rendered as
+   editor content (not a Tailwind-scoped DOM node), so it is styled globally
+   here rather than with utility classes. */
+.blame-gutter-annotation {
+  color: var(--color-fg-faint);
+  opacity: 0.85;
+  margin-right: 12px;
+  font-size: 11px;
+  font-family: var(--font-mono, monospace);
+  white-space: pre;
+  user-select: none;
+}
+
+/* A diff's first layout is not drawn until it is final (DiffViewer.tsx,
+   veilFirstLayout). Opacity, not visibility, so the editor keeps keyboard
+   focus and its measured layout while it is not drawn. */
+[data-diff-veil='on'] .monaco-diff-editor {
+  opacity: 0;
+}
+
+/* Lines picked in the Changes panel diff to comment on (line-pick.ts,
+   useLineComments.tsx): a whole-row tint and a bright, bold number. No side
+   bar (ui-conventions.md, no colored edge stripes). The inline view's removed
+   rows are view-zone DOM, so they take a class instead of a decoration. */
+.line-pick-line,
+.monaco-editor .view-zones .line-pick-deleted {
+  background: color-mix(in srgb, var(--kng-accent) 30%, transparent);
+}
+.monaco-editor .line-numbers.line-pick-number {
+  /* Toward the theme's text colour, so the number stays readable on a light theme too. */
+  color: color-mix(in srgb, var(--kng-accent) 30%, var(--color-fg));
+  font-weight: 700;
+}
+.monaco-editor .margin-view-zones .line-pick-deleted-margin {
+  background: color-mix(in srgb, var(--kng-accent) 30%, transparent);
+}
+/* A line number picks a line, so it shows a pointer while comments are on. */
+.line-pick-enabled .monaco-editor .line-numbers,
+.line-pick-enabled .monaco-editor .inline-deleted-margin-view-zone {
+  cursor: pointer;
+}
+
+/* Transparent pixels in the Changes panel's image view (ImageDiffView.tsx),
+   drawn as the background of each image element so it covers exactly the
+   image's area. Two of the theme's own surfaces, so every theme, light or
+   dark, gets a checkerboard that reads as "nothing painted here". */
+.image-diff-checkerboard {
+  background: repeating-conic-gradient(var(--kng-surface-hover) 0% 25%, var(--kng-surface-raised) 0% 50%) 0 0 / 16px 16px;
+}
+
+/* ── Markdown body styles ── */
+
+.markdown-body {
+  color: var(--kng-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+}
+
+/* Markdown rendered ON the control fill (the description preview) steps its body
+   text up from `fg-muted` to `fg-tertiary`. `fg-muted` is the hint/decoration
+   tier: on this fill it reads 4.47:1 in the default theme, under AA, and 3.19:1
+   at worst, while a rendered description is content a user must read.
+   `fg-tertiary` clears AA on this fill in every theme (worst 4.63:1) and is what
+   the edit-mode textarea already uses, so Preview and Edit read at one tier.
+   Scoped rather than applied to `.markdown-body` itself because the other
+   markdown surfaces sit on grounds the control fill does not affect.
+
+   Unlayered on purpose, like `.markdown-body` above: a Tailwind utility compiles
+   into `@layer utilities`, which loses to an unlayered rule outright no matter
+   how specific the selector looks. */
+.markdown-on-control .markdown-body {
+  color: var(--kng-fg-tertiary);
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  color: var(--kng-fg);
+  font-weight: 600;
+  margin-top: 1em;
+  margin-bottom: 0.5em;
+}
+
+.markdown-body h1 { font-size: 1.25rem; }
+.markdown-body h2 { font-size: 1.125rem; }
+.markdown-body h3 { font-size: 1rem; }
+
+.markdown-body p {
+  margin-bottom: 0.5em;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.markdown-body ul { list-style-type: disc; }
+.markdown-body ol { list-style-type: decimal; }
+
+.markdown-body li {
+  margin-bottom: 0.25em;
+}
+
+.markdown-body code {
+  background: var(--kng-surface-hover);
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-family: var(--font-mono, monospace);
+}
+
+.markdown-body pre {
+  background: var(--kng-surface);
+  border: 1px solid var(--kng-edge);
+  border-radius: 6px;
+  padding: 0.75em 1em;
+  overflow-x: auto;
+  margin-bottom: 0.75em;
+}
+
+.markdown-body pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+.markdown-body blockquote {
+  border-left: 3px solid var(--kng-edge-input);
+  padding-left: 1em;
+  color: var(--kng-fg-faint);
+  margin-bottom: 0.5em;
+}
+
+.markdown-body a {
+  color: var(--kng-accent-fg);
+  cursor: pointer;
+}
+
+.markdown-body a:hover {
+  text-decoration: underline;
+}
+
+/* The Knowledge Graph chat is about 350px of prose, where `markdown-body` is tuned
+   for a document column. Only the things that actually crowd at that width are
+   overridden - the shared type scale and margins already read correctly. */
+.knowledge-graph-answer-body ul,
+.knowledge-graph-answer-body ol {
+  /* 1.5em of indent spends 5% of the chat on nothing. Enough for the marker. */
+  padding-left: 1.1em;
+}
+
+.knowledge-graph-answer-body h1,
+.knowledge-graph-answer-body h2,
+.knowledge-graph-answer-body h3,
+.knowledge-graph-answer-body h4 {
+  /* An agent's `**Section**` becomes a heading at whatever level it chose, and
+     at document scale those tower over 14px body text in a narrow column. */
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--kng-fg-muted);
+  margin-top: 1.1em;
+}
+
+.knowledge-graph-answer-body pre {
+  /* A fenced block cannot widen the chat; it scrolls inside it instead. */
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.markdown-body .md-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: 0.75em;
+}
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--kng-edge);
+  padding: 0.375em 0.75em;
+  text-align: left;
+}
+
+.markdown-body th {
+  background: var(--kng-surface-hover);
+  font-weight: 600;
+}
+
+.markdown-body hr {
+  border: none;
+  border-top: 1px solid var(--kng-edge);
+  margin: 1em 0;
+}
+
+.markdown-body img {
+  max-width: 100%;
+  border-radius: 4px;
+}
+
+.markdown-body input[type="checkbox"] {
+  margin-right: 0.5em;
+}
+
+/* ── Markdown document (the Changes panel's preview of a repository file) ──
+   GitHub's README scale and spacing on the theme tokens, so a README reads the
+   way it does on GitHub. Scoped to MarkdownRenderer's document variant: task
+   descriptions and transcripts keep the compact scale above. */
+
+.markdown-body.markdown-document {
+  color: var(--kng-fg-secondary);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+.markdown-body.markdown-document p,
+.markdown-body.markdown-document blockquote,
+.markdown-body.markdown-document ul,
+.markdown-body.markdown-document ol,
+.markdown-body.markdown-document dl,
+.markdown-body.markdown-document pre,
+.markdown-body.markdown-document details,
+.markdown-body.markdown-document .md-table-scroll,
+.markdown-body.markdown-document .markdown-alert {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.markdown-body.markdown-document h1,
+.markdown-body.markdown-document h2,
+.markdown-body.markdown-document h3,
+.markdown-body.markdown-document h4,
+.markdown-body.markdown-document h5,
+.markdown-body.markdown-document h6 {
+  margin-top: 24px;
+  margin-bottom: 16px;
+  line-height: 1.25;
+}
+
+.markdown-body.markdown-document > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body.markdown-document h1,
+.markdown-body.markdown-document h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--kng-edge);
+}
+
+.markdown-body.markdown-document h1 { font-size: 2em; }
+.markdown-body.markdown-document h2 { font-size: 1.5em; }
+.markdown-body.markdown-document h3 { font-size: 1.25em; }
+.markdown-body.markdown-document h4 { font-size: 1em; }
+.markdown-body.markdown-document h5 { font-size: 0.875em; }
+.markdown-body.markdown-document h6 { font-size: 0.85em; color: var(--kng-fg-muted); }
+
+.markdown-body.markdown-document ul,
+.markdown-body.markdown-document ol {
+  padding-left: 2em;
+}
+
+.markdown-body.markdown-document ul ul,
+.markdown-body.markdown-document ul ol,
+.markdown-body.markdown-document ol ol,
+.markdown-body.markdown-document ol ul {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.markdown-body.markdown-document li + li {
+  margin-top: 0.25em;
+}
+
+.markdown-body.markdown-document li {
+  margin-bottom: 0;
+}
+
+/* GFM task lists: the checkbox is the marker. */
+.markdown-body.markdown-document .contains-task-list {
+  list-style-type: none;
+  padding-left: 0.5em;
+}
+
+.markdown-body.markdown-document code {
+  font-size: 85%;
+  padding: 0.2em 0.4em;
+  border-radius: 6px;
+}
+
+/* The preview sits on the task window's frame, which paints surface-raised, so
+   a block and a table stripe take surface to stand apart from it, and the
+   block keeps the base rule's border for the themes where the two are close. */
+.markdown-body.markdown-document pre {
+  padding: 16px;
+  font-size: 85%;
+  line-height: 1.45;
+  background: var(--kng-surface);
+  border-radius: 6px;
+}
+
+.markdown-body.markdown-document pre code {
+  font-size: 100%;
+}
+
+.markdown-body.markdown-document blockquote {
+  padding: 0 1em;
+  color: var(--kng-fg-muted);
+  border-left: 0.25em solid var(--kng-edge-input);
+}
+
+.markdown-body.markdown-document hr {
+  height: 0.25em;
+  margin: 24px 0;
+  border: none;
+  background: var(--kng-edge);
+}
+
+.markdown-body.markdown-document table {
+  width: max-content;
+  max-width: 100%;
+}
+
+.markdown-body.markdown-document th,
+.markdown-body.markdown-document td {
+  padding: 6px 13px;
+}
+
+.markdown-body.markdown-document th {
+  background: transparent;
+}
+
+.markdown-body.markdown-document tr:nth-child(2n) {
+  background: var(--kng-surface);
+}
+
+/* Tailwind's preflight makes every image a block, which stacks a README's
+   centered badges one per line at the left edge. GitHub's images are inline. */
+.markdown-body.markdown-document img,
+.markdown-body.markdown-document picture {
+  display: inline;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+
+.markdown-body.markdown-document img {
+  vertical-align: middle;
+}
+
+/* `<a name="x">` and a refused scheme carry no href: text, not an action. */
+.markdown-body.markdown-document a:not([href]) {
+  color: inherit;
+  cursor: auto;
+}
+
+/* A link to a file the panel does not list: it goes nowhere, so it does not
+   look like it goes somewhere. Its tooltip says why. */
+.markdown-body.markdown-document .md-link-unlisted {
+  color: var(--kng-fg-muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+/* A relative image that could not be read: its alt text, where it would have been. */
+.markdown-body.markdown-document .md-image-missing {
+  color: var(--kng-fg-faint);
+  font-style: italic;
+}
+
+.markdown-body.markdown-document summary {
+  cursor: pointer;
+}
+
+/* GitHub alerts (`> [!NOTE]`). The kind's color is on the rule and the icon;
+   the title stays on the body text color so it reads on every theme. */
+.markdown-body.markdown-document .markdown-alert {
+  padding: 0.5em 1em;
+  border-left: 0.25em solid var(--markdown-alert-color);
+}
+
+.markdown-body.markdown-document .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body.markdown-document .markdown-alert-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--kng-fg);
+}
+
+.markdown-body.markdown-document .markdown-alert-title svg {
+  color: var(--markdown-alert-color);
+  flex-shrink: 0;
+}
+
+.markdown-alert-note { --markdown-alert-color: var(--kng-accent-fg); }
+.markdown-alert-tip { --markdown-alert-color: var(--kng-chart-2); }
+.markdown-alert-important { --markdown-alert-color: var(--kng-chart-5); }
+.markdown-alert-warning { --markdown-alert-color: var(--kng-chart-3); }
+.markdown-alert-caution { --markdown-alert-color: var(--kng-danger); }
+
+/* A title bar drawn by a window's own content (a popped-out task's header): it drags the OS
+   window, and every control in it still takes a click. The list is the one a task window's own
+   drag skips (`TaskDetailWindow`). Windows and Linux send no hover inside a drag region, so a
+   pill whose tip says something the bar does not show carries `data-no-drag`. */
+.os-title-bar {
+  -webkit-app-region: drag;
+}
+.os-title-bar :is(button, a, input, textarea, select, [role="button"], [role="menuitem"], [contenteditable="true"], [data-no-drag]) {
+  -webkit-app-region: no-drag;
+}

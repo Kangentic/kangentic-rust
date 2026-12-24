@@ -1,0 +1,726 @@
+//! The components around the items: the area a drag stays in, its lists, and the copy under the pointer.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use dioxus::core::{Runtime, ScopeId};
+use dioxus::prelude::*;
+use wasm_bindgen::JsCast;
+use web_sys::{Element as WebElement, Event as WebEvent, KeyboardEvent, PointerEvent};
+
+use super::collision::{Collision, CollisionInput, DragId};
+use super::dom::{self, Listener, SizeWatch};
+use super::engine::{Engine, List, Pressed};
+use super::geometry::{Point, Rect, transform_text};
+use super::keyboard::DragKey;
+use super::sorting::Direction;
+use super::{AutoScroll, DragEvent, DragHelp, DragNews, ModifierInput};
+
+/// How far the pointer has to go before a press is a drag.
+const PRESS_DISTANCE: f64 = 5.0;
+
+static NEXT_NUMBER: AtomicUsize = AtomicUsize::new(0);
+
+/// How the copy under the pointer goes away after a drop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DropMotion {
+    /// It slides to where the item is now.
+    #[default]
+    Slide,
+    /// It is gone at once, and the item shows after the time a slide takes.
+    Hide,
+}
+
+/// One drag area, as its items and its overlay see it.
+#[derive(Clone)]
+pub(crate) struct Drag {
+    runtime: Rc<Runtime>,
+    scope: ScopeId,
+    pub number: usize,
+    pub engine: Rc<RefCell<Engine>>,
+    pub help: Option<Rc<dyn DragHelp>>,
+    rules: Rc<RefCell<Rules>>,
+    pub active: Signal<Option<DragId>>,
+    pub over: Signal<Option<DragId>>,
+    /// The item the overlay shows. It outlives the drag by the drop motion.
+    shown: Signal<Option<Shown>>,
+    dropped: Signal<Option<DragId>>,
+    announcement: Signal<String>,
+    motion: Rc<RefCell<Option<Motion>>>,
+    refresh_planned: Rc<Cell<bool>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Shown {
+    id: DragId,
+    /// A new element for every drag, so no motion of the last one stays on it.
+    serial: usize,
+    place: Rect,
+    keyboard: bool,
+}
+
+/// A drop motion under way: the item that is hidden meanwhile, and its own opacity.
+struct Motion {
+    node: WebElement,
+    opacity: String,
+}
+
+#[derive(Clone)]
+struct Rules {
+    collision: Callback<CollisionInput, Vec<Collision>>,
+    modifier: Option<Callback<ModifierInput, Point>>,
+    auto_scroll: AutoScroll,
+    drop_motion: Option<Callback<DragId, DropMotion>>,
+    on_start: Option<EventHandler<DragEvent>>,
+    on_move: Option<EventHandler<DragEvent>>,
+    on_over: Option<EventHandler<DragEvent>>,
+    on_end: Option<EventHandler<DragEvent>>,
+    on_cancel: Option<EventHandler<DragEvent>>,
+}
+
+/// The drag area around a component. `None` in an overlay, whose copy of an item is not an item.
+#[derive(Clone)]
+pub(crate) struct AreaContext(pub Option<Drag>);
+
+/// The list around a component.
+#[derive(Clone, Copy)]
+pub(crate) struct ListContext(pub Option<usize>);
+
+impl Drag {
+    fn new(rules: Rules) -> Self {
+        let runtime = Runtime::current();
+        Self {
+            scope: runtime.current_scope_id(),
+            runtime,
+            number: NEXT_NUMBER.fetch_add(1, Ordering::Relaxed),
+            engine: Rc::default(),
+            help: try_consume_context(),
+            rules: Rc::new(RefCell::new(rules)),
+            active: Signal::new(None),
+            over: Signal::new(None),
+            shown: Signal::new(None),
+            dropped: Signal::new(None),
+            announcement: Signal::new(String::new()),
+            motion: Rc::default(),
+            refresh_planned: Rc::default(),
+        }
+    }
+
+    pub fn instructions_id(&self) -> String {
+        format!("DndDescribedBy-{}", self.number)
+    }
+
+    fn rules(&self) -> Rules {
+        self.rules.borrow().clone()
+    }
+
+    /// Runs what the browser calls outside of Dioxus. After the area is gone it does nothing.
+    fn enter(&self, call: impl FnOnce(&Drag)) {
+        if self.runtime.try_get_scope_exists(self.scope) {
+            self.runtime.in_scope(self.scope, || call(self));
+        }
+    }
+
+    fn listener(
+        &self,
+        target: &web_sys::EventTarget,
+        name: &'static str,
+        capture: bool,
+        call: impl Fn(&Drag, &WebEvent) + 'static,
+    ) -> Listener {
+        let drag = self.clone();
+        Listener::new(target, name, capture, move |event| {
+            drag.enter(|drag| call(drag, &event))
+        })
+    }
+
+    /// The pointer went down on an item. It is not a drag until the pointer has moved.
+    pub fn press(&self, id: &DragId, event: &PointerEvent) {
+        let (Some(document), Some(window)) = (dom::document(), dom::window()) else {
+            return;
+        };
+        if self.engine.borrow().run.is_some() {
+            return;
+        }
+        let cancel = |drag: &Drag, _: &WebEvent| drag.finish(true);
+        let prevent = |_: &Drag, event: &WebEvent| event.prevent_default();
+        let listeners = vec![
+            self.listener(&document, "pointermove", false, |drag, event| {
+                if let Some(event) = event.dyn_ref::<PointerEvent>() {
+                    drag.pointer_moved(event);
+                }
+            }),
+            self.listener(&document, "pointerup", false, |drag, _| drag.finish(false)),
+            self.listener(&document, "pointercancel", false, cancel),
+            self.listener(&document, "visibilitychange", false, cancel),
+            self.listener(&window, "resize", false, cancel),
+            self.listener(&window, "dragstart", false, prevent),
+            self.listener(&window, "contextmenu", false, prevent),
+            self.listener(&document, "keydown", false, |drag, event| {
+                if event
+                    .dyn_ref::<KeyboardEvent>()
+                    .is_some_and(|event| event.code() == "Escape")
+                {
+                    drag.finish(true);
+                }
+            }),
+        ];
+        self.engine.borrow_mut().pressed = Some(Pressed {
+            id: id.clone(),
+            start: point_of(event),
+            listeners,
+        });
+    }
+
+    fn pointer_moved(&self, event: &PointerEvent) {
+        let point = point_of(event);
+        let pressed = {
+            let mut engine = self.engine.borrow_mut();
+            match &engine.pressed {
+                Some(pressed) if pressed.start.distance(point) <= PRESS_DISTANCE => return,
+                Some(_) => engine.pressed.take(),
+                None => None,
+            }
+        };
+        let Some(pressed) = pressed else {
+            if event.cancelable() {
+                event.prevent_default();
+            }
+            self.engine.borrow_mut().move_to(point);
+            self.refresh();
+            return;
+        };
+        // The move that starts the drag does not move the item, as in the original.
+        let Pressed {
+            id,
+            start,
+            mut listeners,
+        } = pressed;
+        if let Some(document) = dom::document() {
+            listeners.push(self.listener(&document, "click", true, |_, event| event.stop_propagation()));
+            listeners.push(self.listener(&document, "selectionchange", false, |_, _| dom::clear_selection()));
+        }
+        dom::clear_selection();
+        self.begin(&id, start, listeners, None);
+    }
+
+    /// A key on an item. True when the item is held now.
+    pub fn key_pressed(&self, id: &DragId, event: &KeyboardEvent, handle: &WebElement) {
+        let itself = event.target().as_ref() == Some(handle.as_ref());
+        if !itself || !DragKey::picks_up(&event.code()) || self.engine.borrow().run.is_some() {
+            return;
+        }
+        let allowed = self
+            .help
+            .as_ref()
+            .is_none_or(|help| help.reached_by_keyboard(handle));
+        if !allowed {
+            // The space bar would scroll the list.
+            if event.code() == "Space" {
+                event.prevent_default();
+            }
+            return;
+        }
+        event.prevent_default();
+        let Some(node) = self
+            .engine
+            .borrow()
+            .items
+            .get(id)
+            .and_then(|item| item.node.clone())
+        else {
+            return;
+        };
+        dom::show_if_outside(&node, dom::drawn_rect(&node));
+        let rect = dom::drawn_rect(&node);
+        self.begin(
+            id,
+            Point::new(rect.left, rect.top),
+            Vec::new(),
+            Some(handle.clone()),
+        );
+        self.listen_to_keys(id);
+    }
+
+    fn listen_to_keys(&self, id: &DragId) {
+        let (Some(document), Some(window)) = (dom::document(), dom::window()) else {
+            return;
+        };
+        let cancel = |drag: &Drag, _: &WebEvent| drag.finish(true);
+        let held = id.clone();
+        let is_in_item = move |drag: &Drag, event: &WebEvent| {
+            let node = drag
+                .engine
+                .borrow()
+                .items
+                .get(&held)
+                .and_then(|item| item.node.clone());
+            node.is_some_and(|node| dom::contains(&node, event))
+        };
+        let aimed = is_in_item.clone();
+        let listeners = vec![
+            self.listener(&window, "resize", false, cancel),
+            self.listener(&document, "visibilitychange", false, cancel),
+            self.listener(&document, "pointerdown", true, cancel),
+            self.listener(&document, "focusin", true, move |drag, event| {
+                if !is_in_item(drag, event) {
+                    drag.finish(true);
+                }
+            }),
+            // Before anything else on the page that Escape would close.
+            self.listener(&document, "keydown", true, move |drag, event| {
+                let escape = event
+                    .dyn_ref::<KeyboardEvent>()
+                    .is_some_and(|event| event.code() == "Escape");
+                if escape && aimed(drag, event) {
+                    event.prevent_default();
+                    event.stop_immediate_propagation();
+                    drag.finish(true);
+                }
+            }),
+        ];
+        if let Some(run) = self.engine.borrow_mut().run.as_mut() {
+            run.listeners.extend(listeners);
+        }
+        // The key that picked the item up is still on its way to the document.
+        let drag = self.clone();
+        dom::after(0, move || {
+            let keys = drag.listener(&document, "keydown", false, |drag, event| {
+                if let Some(event) = event.dyn_ref::<KeyboardEvent>() {
+                    drag.key_while_held(event);
+                }
+            });
+            if let Some(run) = drag.engine.borrow_mut().run.as_mut().filter(|run| run.keyboard) {
+                run.listeners.push(keys);
+            }
+        });
+    }
+
+    fn key_while_held(&self, event: &KeyboardEvent) {
+        let Some(key) = DragKey::from_code(&event.code()) else {
+            return;
+        };
+        event.prevent_default();
+        match key {
+            DragKey::Drop => self.finish(false),
+            DragKey::Cancel => self.finish(true),
+            DragKey::Step(arrow) => {
+                let moved = self.engine.borrow_mut().step(arrow);
+                if moved {
+                    self.refresh();
+                }
+            }
+        }
+    }
+
+    fn begin(&self, id: &DragId, start: Point, listeners: Vec<Listener>, by_key: Option<WebElement>) {
+        self.end_motion();
+        let place = {
+            let mut engine = self.engine.borrow_mut();
+            if engine.begin(id, start, by_key.is_some()).is_none() {
+                return;
+            }
+            let Some(run) = engine.run.as_mut() else {
+                return;
+            };
+            run.listeners = listeners;
+            run.focused.clone_from(&by_key);
+            run.sizes = self.size_watch();
+            run.dragged
+        };
+        self.watch_sizes();
+        let event = self.engine.borrow().event();
+        if let (Some(event), Some(on_start)) = (event, self.rules().on_start) {
+            on_start.call(event);
+        }
+        self.announce(&DragNews::PickedUp);
+        let (mut active, mut shown) = (self.active, self.shown);
+        active.set(Some(id.clone()));
+        shown.set(Some(Shown {
+            id: id.clone(),
+            serial: NEXT_NUMBER.fetch_add(1, Ordering::Relaxed),
+            place,
+            keyboard: by_key.is_some(),
+        }));
+        self.refresh();
+    }
+
+    fn size_watch(&self) -> Option<SizeWatch> {
+        let drag = self.clone();
+        SizeWatch::new(move || {
+            drag.enter(|drag| {
+                drag.engine.borrow_mut().measure();
+                drag.refresh();
+            });
+        })
+    }
+
+    /// Watches the size of every target.
+    fn watch_sizes(&self) {
+        let engine = self.engine.borrow();
+        let Some(sizes) = engine.run.as_ref().and_then(|run| run.sizes.as_ref()) else {
+            return;
+        };
+        for item in engine.items.values().filter(|item| item.can_drop) {
+            if let Some(node) = &item.node {
+                sizes.watch(node);
+            }
+        }
+    }
+
+    /// Works out what the item is over now, draws it, and tells the screen.
+    pub fn refresh(&self) {
+        let rules = self.rules();
+        let asked = self.engine.borrow().ask_modifier();
+        let Some(input) = asked else {
+            return;
+        };
+        let by = input.by;
+        let modified = rules.modifier.map_or(by, |modifier| modifier.call(input));
+        let asked = self.engine.borrow_mut().ask_collision(modified);
+        let Some(input) = asked else {
+            return;
+        };
+        let collisions = rules.collision.call(input);
+        let news = self.engine.borrow_mut().take(collisions);
+        let Some(news) = news else {
+            return;
+        };
+        if news.other_scrollers {
+            self.listen_to_scrolls();
+        }
+        {
+            let mut engine = self.engine.borrow_mut();
+            engine.draw();
+            engine.scroll_at_edge(rules.auto_scroll);
+        }
+        if let (Some(event), Some(on_move)) = (news.moved, rules.on_move) {
+            on_move.call(event);
+        }
+        if let Some(event) = news.over {
+            let mut over = self.over;
+            over.set(event.over.as_ref().map(|over| over.id.clone()));
+            self.announce(&DragNews::Over(event.over.clone()));
+            if let Some(on_over) = rules.on_over {
+                on_over.call(event);
+            }
+        }
+    }
+
+    /// One refresh in the next frame, however many events ask for it.
+    fn plan_refresh(&self) {
+        if !self.refresh_planned.replace(true) {
+            let drag = self.clone();
+            dom::next_frame(move || {
+                drag.refresh_planned.set(false);
+                drag.enter(Drag::refresh);
+            });
+        }
+    }
+
+    fn listen_to_scrolls(&self) {
+        let scrollers = self.engine.borrow().scrollers();
+        let listeners = scrollers
+            .iter()
+            .filter_map(|scroller| {
+                let drag = self.clone();
+                Listener::on_scroll(scroller, move |_| drag.plan_refresh())
+            })
+            .collect();
+        if let Some(run) = self.engine.borrow_mut().run.as_mut() {
+            run.scroll_listeners = listeners;
+        }
+    }
+
+    /// Lets go of a press or of an item.
+    pub fn finish(&self, cancelled: bool) {
+        let pressed = self.engine.borrow_mut().pressed.take();
+        if pressed.is_some() {
+            return;
+        }
+        let event = self.engine.borrow().event();
+        let ended = self.engine.borrow_mut().finish();
+        let (Some(event), Some(run)) = (event, ended) else {
+            return;
+        };
+        // The click that follows the drop still has to be stopped.
+        let listeners = run.listeners;
+        dom::after(50, move || drop(listeners));
+        self.announce(&if cancelled {
+            DragNews::Cancelled
+        } else {
+            DragNews::Dropped(event.over.clone())
+        });
+        let rules = self.rules();
+        let handler = if cancelled { rules.on_cancel } else { rules.on_end };
+        if let Some(handler) = handler {
+            handler.call(event);
+        }
+        let (mut active, mut over, mut dropped) = (self.active, self.over, self.dropped);
+        over.set(None);
+        active.set(None);
+        dropped.set(Some(run.id));
+    }
+
+    /// After the screen has drawn the result of a drop.
+    fn settle(&self) {
+        let ended = self.engine.borrow_mut().settle();
+        let Some(ended) = ended else {
+            return;
+        };
+        let drag = self.clone();
+        dom::after(200, move || drag.engine.borrow().clear_transitions());
+        if let Some(focused) = &ended.focused
+            && !dom::has_focus(focused)
+        {
+            self.give_focus_back(&ended.id);
+        }
+        self.start_motion(&ended.id);
+    }
+
+    fn give_focus_back(&self, id: &DragId) {
+        let (drag, id) = (self.clone(), id.clone());
+        dom::next_frame(move || {
+            let nodes = drag
+                .engine
+                .borrow()
+                .items
+                .get(&id)
+                .map(|item| [item.handle.clone(), item.node.clone()]);
+            for node in nodes.into_iter().flatten().flatten() {
+                if dom::focus_first(&node) {
+                    break;
+                }
+            }
+        });
+    }
+
+    fn start_motion(&self, id: &DragId) {
+        let motion = self.rules().drop_motion;
+        let motion = motion.map_or(DropMotion::default(), |motion| motion.call(id.clone()));
+        let slide = self.engine.borrow().slide_home(id);
+        let Some((overlay, node, from, to)) = slide else {
+            self.end_motion();
+            return;
+        };
+        let opacity = dom::style_of(&node)
+            .and_then(|style| style.get_property_value("opacity").ok())
+            .unwrap_or_default();
+        dom::set_style(&node, "opacity", Some("0"));
+        *self.motion.borrow_mut() = Some(Motion { node, opacity });
+        let (drag, serial) = (self.clone(), self.serial());
+        let finished = move || {
+            drag.enter(|drag| {
+                if drag.serial() == serial {
+                    drag.end_motion();
+                }
+            });
+        };
+        match motion {
+            DropMotion::Slide => dom::animate(&overlay, "transform", &from, &to, finished),
+            DropMotion::Hide => dom::animate(&overlay, "opacity", "0", "0", finished),
+        }
+    }
+
+    fn serial(&self) -> Option<usize> {
+        self.shown.peek().as_ref().map(|shown| shown.serial)
+    }
+
+    /// Takes the overlay away and shows the item itself again.
+    fn end_motion(&self) {
+        if let Some(Motion { node, opacity }) = self.motion.borrow_mut().take() {
+            dom::set_style(
+                &node,
+                "opacity",
+                (!opacity.is_empty()).then_some(opacity.as_str()),
+            );
+        }
+        self.engine.borrow_mut().overlay = None;
+        let mut shown = self.shown;
+        if shown.peek().is_some() {
+            shown.set(None);
+        }
+    }
+
+    fn announce(&self, news: &DragNews) {
+        if let Some(help) = &self.help {
+            let mut announcement = self.announcement;
+            announcement.set(help.announce(news));
+        }
+    }
+}
+
+/// Whether a component is still there. A browser callback can come after it.
+trait ScopeExists {
+    fn try_get_scope_exists(&self, scope: ScopeId) -> bool;
+}
+
+impl ScopeExists for Rc<Runtime> {
+    fn try_get_scope_exists(&self, scope: ScopeId) -> bool {
+        scope == ScopeId::ROOT || self.parent_scope(scope).is_some()
+    }
+}
+
+fn point_of(event: &PointerEvent) -> Point {
+    Point::new(f64::from(event.client_x()), f64::from(event.client_y()))
+}
+
+/// The part of a screen in which items are dragged.
+#[component]
+pub fn DragArea(
+    collision: Callback<CollisionInput, Vec<Collision>>,
+    modifier: Option<Callback<ModifierInput, Point>>,
+    #[props(default)] auto_scroll: AutoScroll,
+    /// Asked at the drop, for the overlay.
+    drop_motion: Option<Callback<DragId, DropMotion>>,
+    on_start: Option<EventHandler<DragEvent>>,
+    on_move: Option<EventHandler<DragEvent>>,
+    on_over: Option<EventHandler<DragEvent>>,
+    on_end: Option<EventHandler<DragEvent>>,
+    on_cancel: Option<EventHandler<DragEvent>>,
+    children: Element,
+) -> Element {
+    let rules = Rules {
+        collision,
+        modifier,
+        auto_scroll,
+        drop_motion,
+        on_start,
+        on_move,
+        on_over,
+        on_end,
+        on_cancel,
+    };
+    let drag = use_hook(|| Drag::new(rules.clone()));
+    *drag.rules.borrow_mut() = rules;
+    use_context_provider(|| AreaContext(Some(drag.clone())));
+    use_context_provider(|| ListContext(None));
+
+    // The screen may have changed for the drag, so the targets are read again once it is drawn.
+    use_effect({
+        let drag = drag.clone();
+        move || {
+            if drag.active.read().is_some() {
+                drag.engine.borrow_mut().measure();
+                drag.refresh();
+            }
+        }
+    });
+    use_effect({
+        let drag = drag.clone();
+        move || {
+            let mut dropped = drag.dropped;
+            if dropped.read().is_some() {
+                dropped.set(None);
+                drag.settle();
+            }
+        }
+    });
+    use_drop({
+        let drag = drag.clone();
+        move || {
+            let mut engine = drag.engine.borrow_mut();
+            engine.pressed = None;
+            engine.run = None;
+        }
+    });
+
+    let instructions = drag.help.as_ref().map(|help| help.instructions());
+    let announcement = drag.announcement;
+    rsx! {
+        {children}
+        if let Some(instructions) = instructions {
+            div { id: drag.instructions_id(), display: "none", {instructions} }
+            div {
+                id: "DndLiveRegion-{drag.number}",
+                style: "position: fixed; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; border: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(100%); white-space: nowrap;",
+                role: "status",
+                "aria-live": "assertive",
+                "aria-atomic": "true",
+                {announcement}
+            }
+        }
+    }
+}
+
+/// Items that make room for each other. It draws nothing itself.
+#[component]
+pub fn SortableList(items: Vec<DragId>, direction: Direction, children: Element) -> Element {
+    let drag = use_hook(|| try_consume_context::<AreaContext>().and_then(|context| context.0));
+    let number = use_hook(|| NEXT_NUMBER.fetch_add(1, Ordering::Relaxed));
+    use_context_provider(|| ListContext(Some(number)));
+    let before = use_hook(|| Rc::new(RefCell::new(None::<Rc<Vec<DragId>>>)));
+
+    if let Some(drag) = &drag {
+        let mut engine = drag.engine.borrow_mut();
+        let known = engine.lists.get(&number).map(|list| list.items.clone());
+        if known.as_deref() != Some(&items) {
+            *before.borrow_mut() = known;
+        }
+        let items = Rc::new(items);
+        engine.lists.insert(number, List { direction, items });
+    }
+    dioxus::core::queue_effect({
+        let drag = drag.clone();
+        move || {
+            let (Some(drag), Some(before)) = (&drag, before.borrow_mut().take()) else {
+                return;
+            };
+            let held = drag.engine.borrow().run.is_some();
+            if held {
+                drag.engine.borrow_mut().list_changed(number, &before);
+                drag.watch_sizes();
+                drag.refresh();
+            }
+        }
+    });
+    use_drop(move || {
+        if let Some(drag) = &drag {
+            drag.engine.borrow_mut().lists.remove(&number);
+        }
+    });
+    rsx! {
+        {children}
+    }
+}
+
+/// The copy of the held item that follows the pointer. Without one, the item itself moves.
+#[component]
+pub fn DragOverlay(content: Callback<DragId, Element>) -> Element {
+    let drag = use_hook(|| try_consume_context::<AreaContext>().and_then(|context| context.0));
+    use_context_provider(|| AreaContext(None));
+    use_context_provider(|| ListContext(None));
+    let Some(drag) = drag else {
+        return rsx! {};
+    };
+    let shown = drag.shown.read().clone();
+    rsx! {
+        for shown in shown {
+            div {
+                key: "{shown.serial}",
+                position: "fixed",
+                touch_action: "none",
+                z_index: "999",
+                pointer_events: "none",
+                will_change: "transform",
+                width: "{shown.place.width}px",
+                height: "{shown.place.height}px",
+                top: "{shown.place.top}px",
+                left: "{shown.place.left}px",
+                transform: transform_text(Point::default()),
+                transition: if shown.keyboard { "transform 250ms ease" },
+                onmounted: {
+                    let drag = drag.clone();
+                    move |event: MountedEvent| {
+                        if let Some(element) = event.downcast::<WebElement>() {
+                            drag.engine.borrow_mut().show_overlay(element.clone());
+                            drag.refresh();
+                        }
+                    }
+                },
+                {content.call(shown.id.clone())}
+            }
+        }
+    }
+}
