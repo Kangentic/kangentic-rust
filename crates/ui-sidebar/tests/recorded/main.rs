@@ -1,6 +1,11 @@
 //! The port beside recordings of the original.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(clippy::expect_used, clippy::unwrap_used, reason = "a test fails by panicking")]
 
+#[path = "../../../ui-dialogs/tests/drawn/mod.rs"]
+mod drawn;
+mod markup;
+#[path = "../shared/mod.rs"]
+mod shared;
 mod sidebar_drop;
 
 use kangentic_port_fixtures::Case;
