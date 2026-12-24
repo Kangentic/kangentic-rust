@@ -2511,6 +2511,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-browser-sessions"
+version = "0.74.0"
+dependencies = [
+ "kangentic-browser-driver",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "kangentic-core-link"
 version = "0.74.0"
 dependencies = [

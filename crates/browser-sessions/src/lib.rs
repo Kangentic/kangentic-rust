@@ -1,0 +1,25 @@
+//! Who owns a browser pane, what an agent may do in it, and its cookies, crashes and downloads.
+//!
+//! The page itself is `kangentic-browser-pane`'s, and driving it is `kangentic-browser-driver`'s. This crate
+//! decides whose page a call reaches, whether it may, and in what order calls run.
+
+pub mod agent_input;
+pub mod annotation_drafts;
+pub mod automation_config;
+pub mod dev_server_error;
+pub mod display_server;
+pub mod drive_log;
+pub mod drive_queue;
+pub mod engine;
+pub mod guest_stores;
+pub mod loopback;
+pub mod machine_state;
+pub mod pane_reasons;
+pub mod pop_out;
+pub mod sign_in_refusal;
+pub mod state_files;
+pub mod surface_reach;
+pub mod terminal_keys;
+pub mod user_agent;
+
+mod sync;

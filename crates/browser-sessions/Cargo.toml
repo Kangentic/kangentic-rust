@@ -1,0 +1,59 @@
+[package]
+name = "kangentic-browser-sessions"
+description = "Who owns a browser pane, what an agent may do in it, and its cookies, crashes and downloads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/browser/agent-input-signal.ts",
+    "src/main/browser/annotation-drafts.ts",
+    "src/main/browser/browser-automation-config.ts",
+    "src/main/browser/browser-engine.ts",
+    "src/main/browser/browser-pane-reason.ts",
+    "src/main/browser/browser-url-store.ts",
+    "src/main/browser/browser-user-agent.ts",
+    "src/main/browser/command-terminal-browser-store.ts",
+    "src/main/browser/cpu-speed-limit.ts",
+    "src/main/browser/dev-server-error.ts",
+    "src/main/browser/display-server.ts",
+    "src/main/browser/drive-telemetry.ts",
+    "src/main/browser/embedded-signin-refusal.ts",
+    "src/main/browser/guest-crash-state.ts",
+    "src/main/browser/guest-drive-queue.ts",
+    "src/main/browser/loopback-host.ts",
+    "src/main/browser/no-caller-refusal.ts",
+    "src/main/browser/pop-out-link-relay.ts",
+    "src/main/browser/surface-reach.ts",
+    "src/main/browser/terminal-key-encoding.ts",
+    "src/main/browser/throttle-store.ts",
+    "src/main/browser/viewport-override-store.ts",
+    "src/main/browser/wake-clock.ts",
+]
+open = [
+    { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
+    { name = "popOutWindowManager", from = "src/main/pop-out/pop-out-window-manager.ts" },
+    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
