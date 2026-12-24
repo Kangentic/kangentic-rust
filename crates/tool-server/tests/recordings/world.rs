@@ -66,7 +66,7 @@ impl ErrorReports for Log {
         self.push(json!({
             "reporter": details.tags["source"],
             "error": error.error().name,
-            "tags": named(&["tool", "command", "stage"]),
+            "tags": named(&["tool", "command", "stage", "step"]),
             "detailTags": named(&["caller", "ran_for"]),
         }));
         true
@@ -88,7 +88,7 @@ fn merge(base: &mut Value, over: &Value) {
     }
 }
 
-fn project_row(fields: &Value) -> Project {
+pub fn project_row(fields: &Value) -> Project {
     let mut row = json!({
         "id": "p", "name": "P", "path": "/repos/p", "github_url": null, "default_agent": "claude",
         "default_model": null, "default_effort": null, "group_id": null, "position": 0,
@@ -99,13 +99,13 @@ fn project_row(fields: &Value) -> Project {
 }
 
 #[derive(Clone)]
-struct FakeApp(Arc<Facts>);
+pub struct FakeApp(Arc<Facts>);
 
-struct Facts {
-    world: Value,
-    projects: Vec<Project>,
-    databases: BTreeMap<String, Arc<Mutex<Connection>>>,
-    log: Log,
+pub struct Facts {
+    pub world: Value,
+    projects: Mutex<Vec<Project>>,
+    databases: Mutex<BTreeMap<String, Arc<Mutex<Connection>>>>,
+    pub log: Log,
 }
 
 impl Deref for FakeApp {
@@ -127,19 +127,30 @@ impl FakeApp {
                 })),
             ],
         };
-        let database = |project: &Project| {
-            let connection = project_in_memory(&SystemStamps).unwrap();
-            for statement in world["sql"][&project.id].as_array().into_iter().flatten() {
-                connection.execute_batch(statement.as_str().unwrap()).unwrap();
-            }
-            (project.id.clone(), Arc::new(Mutex::new(connection)))
-        };
-        Self(Arc::new(Facts {
-            databases: projects.iter().map(database).collect(),
-            projects,
+        let app = Self(Arc::new(Facts {
+            databases: Mutex::default(),
+            projects: Mutex::default(),
             world,
             log: Log::default(),
-        }))
+        }));
+        for project in projects {
+            app.add(project);
+        }
+        app
+    }
+
+    /// From now on the app has this project too, with the rows the world has for it.
+    pub fn add(&self, project: Project) {
+        let connection = project_in_memory(&SystemStamps).unwrap();
+        for statement in self.world["sql"][&project.id].as_array().into_iter().flatten() {
+            connection.execute_batch(statement.as_str().unwrap()).unwrap();
+        }
+        lock(&self.databases).insert(project.id.clone(), Arc::new(Mutex::new(connection)));
+        lock(&self.projects).push(project);
+    }
+
+    pub fn all_projects(&self) -> Vec<Project> {
+        lock(&self.projects).clone()
     }
 
     fn context_of(&self, project: &Project) -> Arc<dyn CommandContext> {
@@ -155,7 +166,7 @@ impl ToolApp for FakeApp {
         self.log.push(json!({ "read": "projects" }));
         match self.world["projectsFail"].as_str() {
             Some(message) => Err(ToolError::new(message)),
-            None => Ok(self.projects.clone()),
+            None => Ok(self.all_projects()),
         }
     }
 
@@ -174,8 +185,9 @@ impl ToolApp for FakeApp {
         if gone.into_iter().any(|gone| gone == project_id) {
             return Ok(None);
         }
-        let project = self.projects.iter().find(|project| project.id == project_id);
-        Ok(project.map(|project| self.context_of(project)))
+        let mut projects = self.all_projects().into_iter();
+        let project = projects.find(|project| project.id == project_id);
+        Ok(project.map(|project| self.context_of(&project)))
     }
 
     fn with_project_database(
@@ -183,15 +195,16 @@ impl ToolApp for FakeApp {
         project_id: &str,
         work: &mut dyn FnMut(&Connection),
     ) -> Result<(), ToolError> {
-        work(&lock(&self.databases[project_id]));
+        let database = Arc::clone(&lock(&self.databases)[project_id]);
+        work(&lock(&database));
         Ok(())
     }
 
-    fn default_base_branch(&self, _: &str) -> Result<Option<String>, ToolError> {
+    fn default_base_branch(&self, _: &str) -> Result<String, ToolError> {
         if let Some(branch) = self.world["baseBranch"].as_str() {
-            return Ok(Some(branch.to_owned()));
+            return Ok(branch.to_owned());
         }
-        Ok(Some(self.config()?.git.default_base_branch))
+        Ok(self.config()?.git.default_base_branch)
     }
 }
 
@@ -253,6 +266,7 @@ impl CommandContext for FakeContext {
 
 /// One made-up app, and the projects of one request in it.
 pub struct World {
+    pub app: FakeApp,
     pub resolver: Arc<RequestResolver>,
     pub reports: Arc<ToolReports>,
     pub log: Log,
@@ -265,8 +279,9 @@ impl World {
         let sink: Arc<dyn ErrorReports> = Arc::new(log.clone());
         let reports = Arc::new(ToolReports::new(&sink));
         let nobody = project_row(&json!({ "id": OWN, "name": "Kangentic" }));
-        let own = app.projects.iter().find(|project| project.id == OWN);
-        let own = own.or(app.projects.first()).unwrap_or(&nobody).clone();
+        let projects = app.all_projects();
+        let own = projects.iter().find(|project| project.id == OWN);
+        let own = own.or(projects.first()).unwrap_or(&nobody).clone();
         let resolver = RequestResolver::new(
             Arc::new(app.clone()),
             Arc::clone(&reports),
@@ -275,6 +290,7 @@ impl World {
             &own.name,
         );
         Self {
+            app,
             resolver: Arc::new(resolver),
             reports,
             log,

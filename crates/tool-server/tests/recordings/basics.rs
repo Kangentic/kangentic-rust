@@ -383,18 +383,7 @@ async fn resolves_the_project_a_call_names() {
             tools.finish().unwrap()
         });
         let result = agent.call("t", &json!({})).await;
-        case.assert_returns(&json!({ "result": as_recorded(&case, result), "log": world.log.take() }));
-    }
-}
-
-/// A tool that threw is recorded with its message alone.
-fn as_recorded(case: &Case, result: Value) -> Value {
-    let fails = case.argument::<Value>(0)["projectsFail"]
-        .as_str()
-        .map(str::to_owned);
-    match fails {
-        Some(message) if result == threw(&message) => json!({ "threw": message }),
-        _ => result,
+        case.assert_returns(&json!({ "result": result, "log": world.log.take() }));
     }
 }
 

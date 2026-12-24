@@ -35,6 +35,15 @@ impl ToolReports {
         self.commands.report(error, details);
     }
 
+    /// One step of a command failed, and the command goes on.
+    pub(crate) fn command_step_failed(&self, command: &str, step: &str, error: &Caught) {
+        let details = ChokepointDetails {
+            tags: tags([("command", command), ("step", step)]),
+            ..ChokepointDetails::default()
+        };
+        self.commands.report(error, details);
+    }
+
     pub(crate) fn tool_failed(&self, tool: &str, caller: ToolCaller, ran_for: Duration, error: &Caught) {
         let elapsed = i64::try_from(ran_for.as_millis()).unwrap_or(i64::MAX);
         let details = ChokepointDetails {

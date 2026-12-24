@@ -90,9 +90,9 @@ fn log_message(message: &Value, notices: Option<&ToolArgumentNotices>) {
         }
         tracing::warn!(
             "[mcp-http] {name}: 'labels' absent in received arguments alongside a {description_length}-char description. \
-             If labels were expected on this call, this is the known large-payload drop upstream of Kangentic \
-             (MCP client tool-call emission); set labels via a separate labels-only kangentic_update_task. \
-             Received argument keys: [{keys}]."
+            If labels were expected on this call, this is the known large-payload drop upstream of Kangentic \
+            (MCP client tool-call emission); set labels via a separate labels-only kangentic_update_task. \
+            Received argument keys: [{keys}]."
         );
     } else {
         tracing::info!(

@@ -8,20 +8,32 @@
 //! `mcp-http-server.ts`.
 
 pub mod answer_searches;
+pub mod automation_tools;
+pub mod background_shell_tools;
 pub mod caller_task;
 pub mod caller_url;
 pub mod context;
+pub mod diagnostics_tools;
 pub mod error;
+mod forward;
 pub mod handler_helpers;
 mod js;
 pub mod label_priority_schema;
+pub mod profile_tools;
 pub mod project_mention;
 pub mod project_resolver;
+pub mod project_tools;
+pub mod prompt_tools;
+pub mod register_project;
 pub mod reports;
 pub mod server_instructions;
+pub mod session_tools;
+pub mod shell_pane_tools;
 pub mod tool_call_logging;
 pub mod toolbox;
+pub mod usage_tools;
 pub mod workflow_agent_scope;
+pub mod workflow_tools;
 
 pub use context::{CallFacts, CommandContext, CommandResponse};
 pub use error::ToolError;

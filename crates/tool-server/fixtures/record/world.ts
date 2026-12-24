@@ -1,9 +1,12 @@
 // A made-up app for the tools to run in. `tests/recordings/world.rs` builds the same one from the same data.
 import Database from 'better-sqlite3';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { IpcContext } from '../../../../src/main/ipc/ipc-context';
 import type { Project } from '../../../../src/shared/types';
 import { projectDbs } from '../../../../src/main/db/database';
 import { runProjectMigrations } from '../../../../src/main/db/migrations';
+import { isExpectedFailure } from '../../../../src/main/analytics/handled-report';
 import { commandHandlers, type CommandContext, type CommandResponse } from '../../../../src/main/agent/commands';
 import { buildCommandContextForProject } from '../../../../src/main/agent/mcp-project-context';
 import { RequestResolver } from '../../../../src/main/agent/mcp-http/project-resolver';
@@ -49,7 +52,23 @@ function factsOf(context: CommandContext): Record<string, unknown> {
   return { callerKind: callerKind ?? null, callerTaskId: callerTaskId ?? null, callerSessionId: callerSessionId ?? null, designRole: designRole ?? null };
 }
 
-export function open(world: World): { resolver: RequestResolver; ipcContext: IpcContext; log: Log } {
+/** Setting one up is slow, and nothing here writes to a project that has no rows of its own. */
+let untouched: Database.Database | undefined;
+function newDatabase(): Database.Database {
+  const database = new Database(':memory:');
+  runProjectMigrations(database);
+  return database;
+}
+
+/** A new project's database, with the rows the world has for it. */
+export function openDatabase(world: World, projectId: string): void {
+  const statements = world.sql?.[projectId];
+  const database = statements ? newDatabase() : (untouched ??= newDatabase());
+  for (const statement of statements ?? []) database.exec(statement);
+  projectDbs.set(projectId, database);
+}
+
+export function open(world: World): { resolver: RequestResolver; ipcContext: IpcContext; projects: Project[]; log: Log } {
   const log: Log = [];
   const projects = (world.projects ?? PROJECTS).map(projectRow);
   const failing = <Value>(read: () => Value): (() => Value) => () => {
@@ -69,12 +88,7 @@ export function open(world: World): { resolver: RequestResolver; ipcContext: Ipc
     boardConfigManager: { getDefaultBaseBranchForPath: () => world.baseBranch ?? null },
   } as unknown as IpcContext;
   projectDbs.clear();
-  for (const project of projects) {
-    const database = new Database(':memory:');
-    runProjectMigrations(database);
-    for (const statement of world.sql?.[project.id] ?? []) database.exec(statement);
-    projectDbs.set(project.id, database);
-  }
+  for (const project of projects) openDatabase(world, project.id);
   for (const command of Object.keys(commandHandlers)) {
     commandHandlers[command] = async (params, context) => {
       log.push({ command, project: context.projectId, params: plain(params), facts: factsOf(context) });
@@ -84,6 +98,7 @@ export function open(world: World): { resolver: RequestResolver; ipcContext: Ipc
     };
   }
   const reported = (reporter: string) => (error: unknown, details?: { tags?: unknown; detailTags?: unknown }): void => {
+    if (isExpectedFailure(error)) return;
     log.push({ reporter, error: (error as Error).name, tags: plain(details?.tags ?? {}), detailTags: plain(details?.detailTags ?? {}) });
   };
   Object.assign(mcpCommandReporter, { report: reported('mcp_command') });
@@ -96,7 +111,7 @@ export function open(world: World): { resolver: RequestResolver; ipcContext: Ipc
     defaultProjectId,
     defaultProjectName: own?.name ?? 'Kangentic',
   });
-  return { resolver, ipcContext, log };
+  return { resolver, ipcContext, projects, log };
 }
 
 type Callback = (args: Record<string, unknown>, extra?: unknown) => Promise<unknown>;
@@ -117,6 +132,20 @@ export async function callTool(tools: Map<string, Registered>, name: string, arg
   try {
     return plain(await runReportedTool(name, tool.callback as never, [parsed, {}]));
   } catch (error) {
-    return { threw: error instanceof Error ? error.message : String(error) };
+    return { content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }], isError: true };
   }
+}
+
+/** The tools as an agent reads them. */
+export async function listTools(register: (server: never) => void): Promise<unknown> {
+  const server = new McpServer({ name: 'kangentic', version: '1' });
+  register(server as never);
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  await server.connect(transport);
+  const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+  const parsedBody = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  const response = await transport.handleRequest(new Request('http://127.0.0.1:4000/mcp/project', { method: 'POST', headers }), { parsedBody });
+  const { result } = await response.json() as { result: { tools: unknown } };
+  await server.close();
+  return result.tools;
 }

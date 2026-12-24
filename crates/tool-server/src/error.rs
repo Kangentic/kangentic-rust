@@ -21,6 +21,20 @@ impl ToolError {
         Self(Caught::named("Error", message))
     }
 
+    /// An error of the class `TypeError`.
+    #[must_use]
+    #[track_caller]
+    pub(crate) fn type_error(message: &str) -> Self {
+        Self(Caught::named("TypeError", message))
+    }
+
+    /// A `RefusalError`: the app says no and why, which is no defect and is never reported.
+    #[must_use]
+    #[track_caller]
+    pub fn refused(message: String) -> Self {
+        ArtifactError::Refused(message).into()
+    }
+
     #[must_use]
     pub const fn caught(&self) -> &Caught {
         &self.0
@@ -52,6 +66,6 @@ impl From<ToolFailure> for ToolError {
     /// Arguments that passed the tool's schema and still do not fit its own type.
     #[track_caller]
     fn from(failure: ToolFailure) -> Self {
-        Self(Caught::named("TypeError", failure.message()))
+        Self::type_error(failure.message())
     }
 }

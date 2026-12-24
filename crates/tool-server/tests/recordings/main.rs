@@ -2,4 +2,8 @@
 #![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
 
 mod basics;
+mod diagnostics;
+mod memory;
+mod registration;
+mod tools;
 mod world;

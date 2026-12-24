@@ -34,9 +34,9 @@ pub fn label_entry() -> Schema {
 pub fn label_entry_guide() -> String {
     format!(
         "Each entry is a plain name or {{ name, color }} (e.g. [\"bug\", {{ \"name\": \"frontend\", \"color\": \"#3b82f6\" }}]). \
-         To color a label, pick from the label palette: {}. \
-         A plain name leaves a label uncolored, and passing an existing label as a plain name keeps the color it already has. \
-         Use kangentic_board_summary to see the labels this board already uses and their colors, and reuse one rather than inventing a near-duplicate.",
+        To color a label, pick from the label palette: {}. \
+        A plain name leaves a label uncolored, and passing an existing label as a plain name keeps the color it already has. \
+        Use kangentic_board_summary to see the labels this board already uses and their colors, and reuse one rather than inventing a near-duplicate.",
         describe_label_palette()
     )
 }

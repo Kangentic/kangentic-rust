@@ -12,9 +12,11 @@ use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{AppConfig, Project, Task, ValueLocation};
 use rusqlite::Connection;
+use serde::Serialize;
 
 use crate::context::CommandContext;
 use crate::error::ToolError;
+use crate::register_project::{RegisterProjectInput, RegisterProjectOutcome, Registrations};
 use crate::reports::ToolReports;
 
 /// What the tools need of the app beside one project's commands.
@@ -51,7 +53,7 @@ pub trait ToolApp: Send + Sync {
     ///
     /// # Errors
     /// When the project's settings cannot be read.
-    fn default_base_branch(&self, project_path: &str) -> Result<Option<String>, ToolError>;
+    fn default_base_branch(&self, project_path: &str) -> Result<String, ToolError>;
 }
 
 /// The project a call works on.
@@ -80,7 +82,8 @@ impl From<ToolError> for Unresolved {
 }
 
 /// A project as `kangentic_list_projects` lists it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectSummary {
     pub id: String,
     pub name: String,
@@ -88,7 +91,9 @@ pub struct ProjectSummary {
     pub path: String,
     pub location: ValueLocation,
     /// The folder on this computer, for a project on a host.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shell_folder: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub host_id: Option<String>,
     pub last_opened: String,
     pub is_active: bool,
@@ -264,6 +269,26 @@ impl RequestResolver {
         Ok(loaded)
     }
 
+    /// Adds a project, and lets go of the list this request holds, so that it finds the new one.
+    ///
+    /// # Errors
+    /// When the folder cannot become a project. The agent reads why.
+    pub async fn register_project(
+        &self,
+        registrations: &Registrations,
+        input: RegisterProjectInput,
+    ) -> Result<RegisterProjectOutcome, ToolError> {
+        let outcome = registrations
+            .register(&self.default_project_id, input, &self.reports)
+            .await;
+        *self.projects.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        outcome
+    }
+
+    pub(crate) fn reports(&self) -> &ToolReports {
+        &self.reports
+    }
+
     /// Whether the app keeps an index to search. A setting that cannot be read counts as on.
     #[must_use]
     pub fn is_memory_indexing_enabled(&self) -> bool {
@@ -309,7 +334,7 @@ impl RequestResolver {
                 return Ok(base);
             }
         }
-        self.app.default_base_branch(&input.project_path)
+        self.app.default_base_branch(&input.project_path).map(Some)
     }
 
     fn task_of_worktree(&self, input: &WorktreeBaseRefInput) -> Result<Option<Task>, ToolError> {

@@ -1,5 +1,11 @@
 // Records the tools agents call, in a made-up app. One file under `record/` for each kind.
 import './record/no-builtin-modules';
+import { takeAwayDisk } from './record/empty-disk';
 import basics from './record/basics';
+import diagnostics from './record/diagnostics';
+import registration from './record/registration';
+import tools from './record/tools';
 
-export default { ...basics };
+takeAwayDisk();
+
+export default { ...basics, ...diagnostics, ...registration, ...tools };

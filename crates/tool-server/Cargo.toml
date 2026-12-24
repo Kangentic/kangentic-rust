@@ -10,27 +10,44 @@ publish.workspace = true
 sources = [
     "src/main/agent/mcp-http/annotations.ts",
     "src/main/agent/mcp-http/answer-search-trace.ts",
+    "src/main/agent/mcp-http/automation-tools.ts",
+    "src/main/agent/mcp-http/background-shell-tools.ts",
     "src/main/agent/mcp-http/caller-task.ts",
     "src/main/agent/mcp-http/caller-url.ts",
+    "src/main/agent/mcp-http/diagnostics-tools.ts",
     "src/main/agent/mcp-http/handler-helpers.ts",
     "src/main/agent/mcp-http/label-priority-schema.ts",
+    "src/main/agent/mcp-http/profile-tools.ts",
     "src/main/agent/mcp-http/project-mention.ts",
+    "src/main/agent/mcp-http/project-tools.ts",
+    "src/main/agent/mcp-http/prompt-tools.ts",
+    "src/main/agent/mcp-http/register-project.ts",
     "src/main/agent/mcp-http/server-instructions.ts",
+    "src/main/agent/mcp-http/session-tools.ts",
+    "src/main/agent/mcp-http/shell-pane-tools.ts",
     "src/main/agent/mcp-http/tool-call-logging.ts",
     "src/main/agent/mcp-http/tool-reporting.ts",
+    "src/main/agent/mcp-http/usage-tools.ts",
     "src/main/agent/mcp-http/workflow-agent-scope.ts",
+    "src/main/agent/mcp-http/workflow-tools.ts",
 ]
 partial = [
-    { path = "src/main/agent/mcp-http/project-resolver.ts", left = "getMemoryEmbedder and registerProject" },
+    { path = "src/main/agent/mcp-http/project-resolver.ts", left = "getMemoryEmbedder" },
 ]
 open = [
-    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
-    { name = "WorktreeBaseRefInput", from = "src/main/git/worktree-list.ts" },
     { name = "buildCommandContextForProject", from = "src/main/agent/mcp-project-context.ts" },
-    { name = "commandHandlers", from = "src/main/agent/commands/index.ts" },
     { name = "CommandContext", from = "src/main/agent/commands/types.ts" },
+    { name = "commandHandlers", from = "src/main/agent/commands/index.ts" },
     { name = "CommandResponse", from = "src/main/agent/commands/types.ts" },
+    { name = "createProjectFromInput", from = "src/main/ipc/helpers/project-create.ts" },
+    { name = "ensureLocalIgnores", from = "src/main/ipc/helpers/project-setup.ts" },
+    { name = "enumerateWorktrees", from = "src/main/git/worktree-list.ts" },
+    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+    { name = "notifyProjectListChanged", from = "src/main/ipc/helpers/project-list-changed.ts" },
+    { name = "registerLocalProject", from = "src/main/ipc/helpers/project-create.ts" },
     { name = "resolveProjectDefaultBaseBranch", from = "src/main/ipc/helpers/default-base-branch.ts" },
+    { name = "syncProjectMcpConfig", from = "src/main/ipc/helpers/project-create.ts" },
+    { name = "WorktreeBaseRefInput", from = "src/main/git/worktree-list.ts" },
 ]
 
 [lints]
@@ -39,17 +56,24 @@ workspace = true
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
+kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-mcp-server = { path = "../mcp-server" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
+kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-workflow-core = { path = "../workflow-core" }
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
