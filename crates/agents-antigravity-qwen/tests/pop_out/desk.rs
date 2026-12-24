@@ -46,6 +46,7 @@ pub struct FakeWindow {
     pub bounds: Cell<Rect>,
     pub destroyed: Cell<bool>,
     pub minimized: Cell<bool>,
+    maximized: Cell<bool>,
     pub loading: Cell<bool>,
     /// Its end is told later, by the test.
     pub closes_late: Cell<bool>,
@@ -126,6 +127,10 @@ impl PopOutWindow for FakeWindow {
         self.minimized.get()
     }
 
+    fn is_maximized(&self) -> bool {
+        self.maximized.get()
+    }
+
     fn restore(&self) {
         self.minimized.set(false);
         self.note("restore");
@@ -148,6 +153,7 @@ impl PopOutWindow for FakeWindow {
     }
 
     fn maximize(&self) {
+        self.maximized.set(true);
         self.note("maximize");
         self.tell(WindowEvent::Resized);
     }
@@ -265,6 +271,7 @@ impl WindowSystem for Desk {
             bounds: Cell::new(bounds),
             destroyed: Cell::new(false),
             minimized: Cell::new(false),
+            maximized: Cell::new(false),
             loading: Cell::new(false),
             closes_late: Cell::new(false),
             refuses_title: Cell::new(false),

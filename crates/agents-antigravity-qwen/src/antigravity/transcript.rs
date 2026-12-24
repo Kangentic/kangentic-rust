@@ -94,6 +94,8 @@ fn decode_tool_args(args: Option<&Value>) -> Value {
 
 /// `parseAntigravityLines(lines, agentSessionId)`
 fn parse_lines(lines: &[JsonlLine<'_>], agent_session_id: Option<&str>) -> Vec<TranscriptEntry> {
+    // `timeSyncWork`
+    let _span = tracing::trace_span!("transcript:parse-antigravity").entered();
     let mut entries = Vec::new();
     let mut last_tool_use_id: Option<String> = None;
     for step in order_steps(lines) {

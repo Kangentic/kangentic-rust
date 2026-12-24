@@ -80,6 +80,8 @@ struct LineReader<'a> {
 impl LineReader<'_> {
     /// `parseQwenLines(agentSessionId, lines)`
     fn read(&self, lines: &[JsonlLine<'_>]) -> Vec<TranscriptEntry> {
+        // `timeSyncWork`
+        let _span = tracing::trace_span!("transcript:parse-qwen").entered();
         let mut entries = Vec::new();
         for line in lines {
             let first_new = entries.len();

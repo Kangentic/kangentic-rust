@@ -77,6 +77,8 @@ pub trait PopOutWindow: MessageTarget {
     fn web_contents_id(&self) -> u32;
 
     fn is_minimized(&self) -> bool;
+    /// For [`PopOutApp::save_bounds`]. The manager does not ask.
+    fn is_maximized(&self) -> bool;
     fn restore(&self);
     fn focus(&self);
     fn show(&self);
@@ -93,7 +95,8 @@ pub trait PopOutWindow: MessageTarget {
     fn set_bounds(&self, bounds: Rect) -> Result<(), WindowError>;
     fn set_position(&self, x: f64, y: f64) -> Result<(), WindowError>;
 
-    /// Starts to load. A failure comes as [`WindowEvent::FailedLoading`].
+    /// Starts to load. A failure comes as [`WindowEvent::FailedLoading`]. No event of the window comes before this
+    /// returned: the manager does not know yet what the window is for.
     fn load(&self, page: PopOutPage);
     fn is_loading_main_frame(&self) -> bool;
 
@@ -146,7 +149,8 @@ pub trait WindowSystem {
     fn display_platform(&self) -> String;
 }
 
-/// What the app does for these windows as for its main one.
+/// What the app does for these windows as for its main one. Where it needs more of a window than
+/// [`PopOutWindow`] has, it finds its own by [`PopOutWindow::web_contents_id`].
 pub trait PopOutApp {
     /// `resolveIconPath` of `src/main/window-utils.ts`
     fn icon_path(&self) -> String;

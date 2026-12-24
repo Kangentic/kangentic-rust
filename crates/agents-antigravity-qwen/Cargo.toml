@@ -63,6 +63,7 @@ open = [
     { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "identifyRejectedHomeSettings", from = "src/main/agent/adapters/gemini/startup-failure.ts" },
     { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
+    { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
     { name = "recordPush", from = "src/main/diagnostics/ipc-recorder.ts" },
     { name = "mirrorRendererConsole", from = "src/main/diagnostics/log-mirror.ts" },
     { name = "showMinimizedInactive", from = "src/main/platform/show-minimized-inactive.ts" },

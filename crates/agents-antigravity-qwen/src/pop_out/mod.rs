@@ -10,7 +10,8 @@
 //!
 //! The window library is behind [`WindowSystem`] and [`PopOutWindow`]. It tells the manager what happens to a
 //! window through [`PopOutWindowManager::window_event`]. The manager borrows nothing while it calls either
-//! one, so an event may come inside the call that caused it.
+//! one, so a close, a move or a resize may be told inside the call that caused it. Building a window and
+//! starting its page tell nothing before they return.
 
 mod cascade;
 mod manager;
