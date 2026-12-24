@@ -2,14 +2,15 @@
 //!
 //! A vault path is the path of a file from the vault's folder, with a `/` between its parts on every system.
 
-use std::fs::{File, FileType, Metadata};
+use std::ffi::OsString;
+use std::fs::{DirEntry, File, Metadata};
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use kangentic_i18n::compare_text;
-use serde_json::Value;
 
+use crate::answer::parse_json;
 use crate::js::to_iso_string;
 
 const VAULT_MARKER: &str = ".obsidian";
@@ -27,16 +28,32 @@ pub enum VaultEntryKind {
     Other,
 }
 
-impl From<FileType> for VaultEntryKind {
-    fn from(kind: FileType) -> Self {
-        if kind.is_dir() {
+impl VaultEntryKind {
+    fn of(entry: &DirEntry) -> io::Result<Self> {
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt as _;
+            if is_link(entry.metadata()?.file_attributes()) {
+                return Ok(Self::Other);
+            }
+        }
+        let kind = entry.file_type()?;
+        Ok(if kind.is_dir() {
             Self::Folder
         } else if kind.is_file() {
             Self::File
         } else {
             Self::Other
-        }
+        })
     }
+}
+
+/// Whether Node calls an entry with these attributes a link. That is every reparse point, and not only the
+/// links Rust knows. A file that a cloud drive keeps elsewhere can be one.
+#[cfg(windows)]
+const fn is_link(attributes: u32) -> bool {
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
 }
 
 /// An entry of a folder.
@@ -125,7 +142,7 @@ impl VaultFiles for SystemVaultFiles {
                 let entry = entry?;
                 Ok(VaultEntry {
                     name: entry.file_name().to_string_lossy().into_owned(),
-                    kind: entry.file_type()?.into(),
+                    kind: VaultEntryKind::of(&entry)?,
                 })
             })
             .collect::<io::Result<Vec<_>>>()?;
@@ -162,6 +179,18 @@ pub(super) fn resolve(folder: &str) -> PathBuf {
     let mut resolved = PathBuf::new();
     for part in whole.components() {
         match part {
+            Component::Prefix(prefix) => {
+                // Node writes the start of a shared folder with backslashes, whichever way it was typed.
+                if let Prefix::UNC(server, share) = prefix.kind() {
+                    let mut start = OsString::from(r"\\");
+                    start.push(server);
+                    start.push(r"\");
+                    start.push(share);
+                    resolved.push(start);
+                } else {
+                    resolved.push(part);
+                }
+            }
             Component::CurDir => {}
             Component::ParentDir => {
                 resolved.pop();
@@ -210,7 +239,7 @@ fn templates_folder(files: &dyn VaultFiles, vault_root: &Path) -> Option<String>
     let settings = files
         .read(&vault_root.join(VAULT_MARKER).join("templates.json"))
         .ok()?;
-    let settings: Value = serde_json::from_str(&String::from_utf8_lossy(&settings)).ok()?;
+    let settings = parse_json(&String::from_utf8_lossy(&settings)).ok()?;
     let folder = settings["folder"].as_str()?.replace('\\', "/");
     Some(folder.trim_matches('/').to_owned()).filter(|folder| !folder.is_empty())
 }
@@ -283,4 +312,16 @@ fn read_note(files: &dyn VaultFiles, vault_path: &str, path: &Path) -> Option<Va
         created_at: to_iso_string(created)?,
         updated_at: to_iso_string(stats.modified)?,
     })
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn passes_over_every_kind_of_link() {
+        // A plain file, a folder, a symbolic link to a folder and a file of a cloud drive.
+        let attributes = [0x20, 0x10, 0x410, 0x0050_1620];
+        assert_eq!(attributes.map(is_link), [false, false, true, true]);
+    }
 }

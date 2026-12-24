@@ -68,6 +68,9 @@ struct Shared {
     sessions: Arc<dyn MonitorSessions>,
     changed: PeeksChanged,
     state: Mutex<State>,
+    /// Held from the note of what is sent until it is sent, so that lines never overtake newer ones. Taken
+    /// before `state`, which is free again while `changed` runs.
+    sending: Mutex<()>,
 }
 
 /// `MonitorPeekTracker`. Its methods need a running Tokio runtime.
@@ -81,6 +84,7 @@ impl MonitorPeekTracker {
             sessions,
             changed,
             state: Mutex::default(),
+            sending: Mutex::default(),
         }))
     }
 
@@ -185,6 +189,7 @@ impl Shared {
 
     async fn seed(self: Arc<Self>, new: Vec<String>, live: HashSet<String>) {
         let peeks: IndexMap<String, Vec<String>> = self.read(new).await.into_iter().collect();
+        let _sending = lock(&self.sending);
         {
             let mut state = lock(&self.state);
             for (session_id, lines) in &peeks {
@@ -203,6 +208,7 @@ impl Shared {
             dirty.into_iter().filter(|id| state.is_wanted(id)).collect()
         };
         let peeks = self.read(dirty).await;
+        let _sending = lock(&self.sending);
         let changed = {
             let mut state = lock(&self.state);
             let is_new = |(session_id, lines): &(String, Vec<String>)| {

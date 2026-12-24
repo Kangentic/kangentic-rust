@@ -46,18 +46,19 @@ pub async fn build_monitor_snapshot(
     clock: &dyn Clock,
 ) -> Result<MonitorSnapshot, BoardError> {
     let finished_since = clock.now_ms() - FINISHED_WINDOW_MS;
-    let running = sessions.clone();
+    let (running, zone) = (sessions.clone(), clock.zone());
     let mut rows = blocking(move || {
         let mut rows = Rows {
             projects: &*projects,
             sessions: &*running,
             browser_owners: &browser_owners,
             finished_since,
+            zone: &zone,
             boards: HashMap::new(),
             workflows: HashMap::new(),
         }
         .read();
-        cap_finished(&mut rows);
+        cap_finished(&mut rows, &zone);
         rows
     })
     .await?;
@@ -83,6 +84,7 @@ struct Rows<'app> {
     sessions: &'app dyn MonitorSessions,
     browser_owners: &'app HashSet<String>,
     finished_since: i64,
+    zone: &'app TimeZone,
     boards: HashMap<String, Option<Arc<Board>>>,
     workflows: HashMap<(String, String), Option<MonitorRowWorkflow>>,
 }
@@ -194,7 +196,7 @@ impl Rows<'_> {
         if session.status == SessionStatus::Exited
             && exited_at
                 .as_deref()
-                .and_then(|exited_at| parse_date(exited_at, &TimeZone::UTC))
+                .and_then(|exited_at| parse_date(exited_at, self.zone))
                 .is_some_and(|exited_at| exited_at < self.finished_since)
         {
             return Ok(None);
@@ -282,13 +284,13 @@ fn context_percent(usage: &SessionUsage) -> Option<Number> {
 }
 
 /// `capRecentlyFinished`: keeps the rows that finished last. One with no date counts as the newest.
-fn cap_finished(rows: &mut Vec<MonitorSessionRow>) {
+fn cap_finished(rows: &mut Vec<MonitorSessionRow>, zone: &TimeZone) {
     let mut finished: Vec<(i64, &str)> = rows
         .iter()
         .filter(|row| row.status == SessionStatus::Exited)
         .map(|row| {
             let exited_at = filled(row.exited_at.as_deref());
-            let exited_at = exited_at.and_then(|exited_at| parse_date(exited_at, &TimeZone::UTC));
+            let exited_at = exited_at.and_then(|exited_at| parse_date(exited_at, zone));
             (exited_at.unwrap_or(i64::MAX), row.session_id.as_str())
         })
         .collect();

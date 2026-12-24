@@ -84,6 +84,7 @@ open = [
     { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
     { name = "ranForBucket", from = "src/main/analytics/handled-report.ts" },
     { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
+    { name = "BoardConfigManager", from = "src/main/config/board-config-manager.ts" },
     { name = "PATHS", from = "src/main/config/paths.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "prReporter", from = "src/main/pr/pr-report.ts" },

@@ -5,7 +5,7 @@
 
 use std::io::ErrorKind;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use aes_gcm::aead::{Aead as _, KeyInit as _};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -17,12 +17,15 @@ use tokio::sync::OnceCell;
 
 use crate::error::BoardError;
 use crate::outside::{DecryptedText, SecretFiles, SecretStore, random_bytes};
-use crate::shared::in_order::blocking;
+use crate::shared::in_order::{blocking, lock};
 
 const SECRET_TAG: &[u8] = b"v10";
 const NONCE_BYTES: usize = 12;
 /// What a key that Windows sealed starts with.
 const KEY_TAG: &[u8] = b"DPAPI";
+
+/// Held while a store reads its key or makes one, so that two stores of one folder never each make one.
+static LOADING: Mutex<()> = Mutex::new(());
 
 /// The secrets of this Windows user.
 pub struct WindowsSecretStore {
@@ -45,7 +48,11 @@ impl WindowsSecretStore {
     async fn cipher(&self) -> Result<&Aes256Gcm, BoardError> {
         let load = async || {
             let (files, key_file) = (self.files.clone(), self.key_file.clone());
-            let key = blocking(move || load_key(&*files, &key_file)).await??;
+            let load = move || {
+                let _loading = lock(&LOADING);
+                load_key(&*files, &key_file)
+            };
+            let key = blocking(load).await??;
             Aes256Gcm::new_from_slice(&key).map_err(|_| unusable("has the wrong length"))
         };
         self.cipher.get_or_try_init(load).await
@@ -107,7 +114,9 @@ fn load_key(files: &dyn SecretFiles, key_file: &std::path::Path) -> Result<Vec<u
         Err(error) if error.kind() == ErrorKind::NotFound => String::new(),
         Err(_) => return Err(unusable("cannot be read now")),
     };
-    let state = serde_json::from_str(&text).ok().filter(Value::is_object);
+    // Electron reads past a byte order mark, which an editor can leave.
+    let json = text.strip_prefix('\u{FEFF}').unwrap_or(&text);
+    let state = serde_json::from_str(json).ok().filter(Value::is_object);
     let mut state = state.unwrap_or_else(|| json!({}));
     if let Some(saved) = state["os_crypt"]["encrypted_key"].as_str() {
         let saved = STANDARD.decode(saved).unwrap_or_default();
@@ -174,7 +183,7 @@ mod dpapi {
         let input = blob(bytes)?;
         let mut output = CRYPT_INTEGER_BLOB::default();
         // SAFETY: `input` points at `bytes`, which Windows only reads, and `output` is a place to write to.
-        // Both outlive the call.
+        // Both outlive the call. `take` runs once, and only after the call has filled `output`.
         unsafe {
             // The name and the flag are the ones Electron's keys have.
             CryptProtectData(
@@ -194,7 +203,7 @@ mod dpapi {
         let input = blob(sealed)?;
         let mut output = CRYPT_INTEGER_BLOB::default();
         // SAFETY: `input` points at `sealed`, which Windows only reads, and `output` is a place to write to.
-        // Both outlive the call.
+        // Both outlive the call. `take` runs once, and only after the call has filled `output`.
         unsafe {
             CryptUnprotectData(
                 &input,
@@ -282,6 +291,33 @@ mod tests {
         assert!(store(&files).is_available().await);
         assert!(store(&files).encrypt("token").await.is_err());
         assert_eq!(files.text(KEY_FILE).unwrap(), unknown);
+    }
+
+    #[tokio::test]
+    async fn keeps_the_key_of_a_file_it_can_read_later_or_past_its_mark() {
+        let files = Arc::new(FakeSecretFiles::default());
+        let secret = store(&files).encrypt("token").await.unwrap();
+        let marked = format!("\u{FEFF}{}", files.text(KEY_FILE).unwrap());
+        files.put(KEY_FILE, &marked);
+        assert_eq!(store(&files).decrypt(&secret).await.unwrap().text, "token");
+        files.refuse_reads();
+        assert!(store(&files).encrypt("token").await.is_err());
+        assert_eq!(files.text(KEY_FILE).unwrap(), marked);
+        assert_eq!(files.writes().len(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn two_stores_of_one_folder_make_one_key() {
+        for _ in 0..20 {
+            let files = Arc::new(FakeSecretFiles::default());
+            let encrypting = [store(&files), store(&files)]
+                .map(|store| tokio::spawn(async move { store.encrypt("token").await.unwrap() }));
+            for secret in encrypting {
+                let secret = secret.await.unwrap();
+                assert_eq!(store(&files).decrypt(&secret).await.unwrap().text, "token");
+            }
+            assert_eq!(files.writes().len(), 1);
+        }
     }
 
     #[tokio::test]

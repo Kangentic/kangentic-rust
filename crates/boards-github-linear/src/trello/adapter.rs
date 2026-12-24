@@ -17,7 +17,7 @@ use super::mapper::map_cards;
 use crate::error::BoardError;
 use crate::js::{pattern, trim};
 use crate::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported, look_up_imported,
 };
 use crate::shared::mapping::extract_inline_image_urls;
 use crate::shared::source_store::SourceUrlParser;
@@ -120,7 +120,7 @@ impl BoardAdapter for TrelloAdapter {
     async fn fetch(
         &self,
         input: &ImportFetchInput,
-        find_already_imported: FindImported<'_>,
+        find_already_imported: FindImported,
         _project: Option<&SourceProject>,
     ) -> Result<ImportFetchResult, BoardError> {
         let page = input.page.get().max(1.0);
@@ -149,7 +149,7 @@ impl BoardAdapter for TrelloAdapter {
             .take(per_page as usize)
             .copied();
         let ids: Vec<String> = shown.clone().map(|issue| issue.external_id.clone()).collect();
-        let already_imported = find_already_imported(self.id(), &ids)?;
+        let already_imported = look_up_imported(find_already_imported, self.id(), ids).await?;
         Ok(ImportFetchResult {
             issues: shown
                 .map(|issue| ExternalIssue {

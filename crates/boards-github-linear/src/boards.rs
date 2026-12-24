@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use jiff::tz::TimeZone;
 use kangentic_shared_types::ExternalSource;
 
 use crate::board_registry::{BoardRegistry, FeatureUsed};
@@ -36,8 +35,6 @@ pub struct OwnBoards {
     pub scripts: Arc<dyn LocalScripts>,
     /// Import scripts of projects on a host.
     pub script_hosts: Arc<dyn ScriptHosts>,
-    /// The computer's own time zone.
-    pub zone: TimeZone,
 }
 
 /// The boards of `boards-jira-gitlab-azure`.
@@ -67,7 +64,7 @@ pub fn board_registry(
     let (http, clock, vaults) = (own.http, own.clock, own.vaults);
     let notes = ObsidianAdapter::notes(http.clone(), clock.clone(), vaults.clone());
     let checklist = ObsidianAdapter::checklist(http, clock.clone(), vaults);
-    let script = ImportScriptAdapter::new(own.scripts, own.script_hosts, clock, own.zone);
+    let script = ImportScriptAdapter::new(own.scripts, own.script_hosts, clock);
     let adapters: [Arc<dyn BoardAdapter>; 12] = [
         Arc::new(GitHubIssuesAdapter::new(own.github.clone())),
         Arc::new(GitHubProjectsAdapter::new(own.github)),
@@ -136,7 +133,6 @@ mod tests {
             vaults: Arc::new(SystemVaultFiles),
             scripts: Arc::new(FakeScripts::default()),
             script_hosts: Arc::new(FakeScripts::default()),
-            zone: TimeZone::UTC,
         };
         let other = OtherBoards {
             azure_devops: Arc::new(NamedAdapter::new(ExternalSource::AzureDevops)),

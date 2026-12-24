@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::encrypted_secret_file::EncryptedSecretFile;
 use super::in_order::InOrder;
+use crate::answer::parse_json;
 use crate::error::BoardError;
 use crate::outside::Clock;
 
@@ -87,14 +88,17 @@ impl<Credential: SiteCredential> SiteCredentialStore<Credential> {
 fn parse_stored<Credential: SiteCredential>(
     plaintext: &str,
 ) -> Result<Option<Sites<Credential>>, BoardError> {
-    let stored: Value =
-        serde_json::from_str(plaintext).map_err(|error| BoardError::unreadable_json(&error))?;
-    Ok(stored.get("sites").and_then(Value::as_object).map(|sites| {
-        sites
-            .iter()
-            .filter_map(|(site, stored)| Some((site.clone(), Credential::from_stored(stored)?)))
-            .collect()
-    }))
+    let mut stored = parse_json(plaintext)?;
+    let sites: Vec<(String, Value)> = match stored.get_mut("sites").map(Value::take) {
+        Some(Value::Object(sites)) => sites.into_iter().collect(),
+        // `Object.entries` names the members of a list by their place.
+        Some(Value::Array(sites)) => (0..).map(|place: usize| place.to_string()).zip(sites).collect(),
+        _ => return Ok(None),
+    };
+    let whole = sites
+        .into_iter()
+        .filter_map(|(site, stored)| Some((site, Credential::from_stored(&stored)?)));
+    Ok(Some(whole.collect()))
 }
 
 #[cfg(test)]
@@ -183,6 +187,13 @@ mod tests {
         assert_eq!(
             store.load().await,
             Sites::from([("a".to_owned(), token("a", "good"))])
+        );
+        // The original takes a list too, and knows its members by their place.
+        let stored = json!({ "sites": [5, token("a", "good")] });
+        file.write(&stored.to_string()).await.unwrap();
+        assert_eq!(
+            store.load().await,
+            Sites::from([("1".to_owned(), token("a", "good"))])
         );
     }
 

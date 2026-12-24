@@ -20,7 +20,7 @@ use crate::outside::{Clock, Http};
 use crate::shared::adapter::{
     BoardAdapter, DownloadedAttachment, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
 };
-use crate::shared::download_file::{MAX_ATTACHMENT_SIZE, download_all, media_type_from_filename};
+use crate::shared::download_file::{MAX_ATTACHMENT_SIZE, download_all_or_fail, media_type_from_filename};
 use crate::shared::in_order::blocking;
 use crate::shared::mapping::extract_inline_image_urls;
 use crate::shared::recent::Recent;
@@ -100,51 +100,52 @@ impl ObsidianAdapter {
         let read = async move { blocking(move || read_vault_items(&*files, &folder, kind)).await? };
         self.recent.get_or_read(repository, read).await
     }
+}
 
-    fn to_issue(
-        &self,
-        item: &VaultItem,
-        vault_root: &Path,
-        already_imported: bool,
-        now: i64,
-    ) -> ExternalIssue {
-        let address = |vault_path: &str| file_url(&from_vault_path(vault_root, vault_path).to_string_lossy());
-        let files: Vec<FileAttachmentRef> = item
-            .embedded_files
-            .iter()
-            .map(|file| FileAttachmentRef {
-                url: address(&file.vault_path),
-                filename: file.vault_path.rsplit('/').next().unwrap_or_default().to_owned(),
-                size_bytes: Number::new(file.size_bytes as f64),
-                external_ref: Some(file.vault_path.clone()),
-            })
-            .collect();
-        let image_count = extract_inline_image_urls(&item.body, now).len();
-        ExternalIssue {
-            external_id: item.external_id.clone(),
-            external_source: self.id.into(),
-            external_url: address(&item.note_vault_path),
-            title: item.title.clone(),
-            body: item.body.clone(),
-            labels: item.labels.clone(),
-            assignee: None,
-            state: item.state.clone(),
-            state_category: if item.closed {
-                ExternalIssueStateCategory::Closed.into()
-            } else {
-                ExternalIssueStateCategory::Open.into()
-            },
-            work_item_type: None,
-            display_id: Some(item.display_text.clone()).filter(|text| !text.is_empty()),
-            priority: item.priority_name.clone(),
-            due_date: None,
-            state_order: item.state_order.map(|place| Number::new(place as f64)),
-            created_at: item.created_at.clone(),
-            updated_at: item.updated_at.clone(),
-            already_imported,
-            attachment_count: Number::new((files.len() + image_count) as f64),
-            file_attachments: Some(files).filter(|files| !files.is_empty()),
-        }
+/// `toExternalIssue`
+fn to_issue(
+    item: &VaultItem,
+    source: ExternalSource,
+    vault_root: &Path,
+    already_imported: bool,
+    now: i64,
+) -> ExternalIssue {
+    let address = |vault_path: &str| file_url(&from_vault_path(vault_root, vault_path).to_string_lossy());
+    let files: Vec<FileAttachmentRef> = item
+        .embedded_files
+        .iter()
+        .map(|file| FileAttachmentRef {
+            url: address(&file.vault_path),
+            filename: file.vault_path.rsplit('/').next().unwrap_or_default().to_owned(),
+            size_bytes: Number::new(file.size_bytes as f64),
+            external_ref: Some(file.vault_path.clone()),
+        })
+        .collect();
+    let image_count = extract_inline_image_urls(&item.body, now).len();
+    ExternalIssue {
+        external_id: item.external_id.clone(),
+        external_source: source.into(),
+        external_url: address(&item.note_vault_path),
+        title: item.title.clone(),
+        body: item.body.clone(),
+        labels: item.labels.clone(),
+        assignee: None,
+        state: item.state.clone(),
+        state_category: if item.closed {
+            ExternalIssueStateCategory::Closed.into()
+        } else {
+            ExternalIssueStateCategory::Open.into()
+        },
+        work_item_type: None,
+        display_id: Some(item.display_text.clone()).filter(|text| !text.is_empty()),
+        priority: item.priority_name.clone(),
+        due_date: None,
+        state_order: item.state_order.map(|place| Number::new(place as f64)),
+        created_at: item.created_at.clone(),
+        updated_at: item.updated_at.clone(),
+        already_imported,
+        attachment_count: Number::new((files.len() + image_count) as f64),
+        file_attachments: Some(files).filter(|files| !files.is_empty()),
     }
 }
 
@@ -236,7 +237,7 @@ impl BoardAdapter for ObsidianAdapter {
     async fn fetch(
         &self,
         input: &ImportFetchInput,
-        find_already_imported: FindImported<'_>,
+        find_already_imported: FindImported,
         _project: Option<&SourceProject>,
     ) -> Result<ImportFetchResult, BoardError> {
         if input.page > 1.0 {
@@ -247,22 +248,23 @@ impl BoardAdapter for ObsidianAdapter {
             });
         }
         let read = self.read(&input.repository).await?;
-        let ids: Vec<String> = read.items.iter().map(|item| item.external_id.clone()).collect();
-        let already_imported = find_already_imported(self.id, &ids)?;
-        let now = self.clock.now_ms();
-        let issues: Vec<ExternalIssue> = read
-            .items
-            .iter()
-            .map(|item| {
+        let (source, now) = (self.id, self.clock.now_ms());
+        // A vault can have thousands of notes, and each is searched for its images.
+        blocking(move || {
+            let ids: Vec<String> = read.items.iter().map(|item| item.external_id.clone()).collect();
+            let already_imported = find_already_imported(source, &ids)?;
+            let issue_of = |item: &VaultItem| {
                 let is_imported = already_imported.contains(&item.external_id);
-                self.to_issue(item, &read.vault_root, is_imported, now)
+                to_issue(item, source, &read.vault_root, is_imported, now)
+            };
+            let issues: Vec<ExternalIssue> = read.items.iter().map(issue_of).collect();
+            Ok(ImportFetchResult {
+                total_count: Number::new(issues.len() as f64),
+                issues,
+                has_next_page: false,
             })
-            .collect();
-        Ok(ImportFetchResult {
-            total_count: Number::new(issues.len() as f64),
-            issues,
-            has_next_page: false,
         })
+        .await?
     }
 
     fn list_external_ids<'call>(
@@ -282,7 +284,7 @@ impl BoardAdapter for ObsidianAdapter {
             .into_iter()
             .map(|image| (image.url, image.filename))
             .collect();
-        Ok(download_all(&*self.http, &images, &[]).await)
+        download_all_or_fail(&*self.http, &images, &[]).await
     }
 
     fn download_file_attachments<'call>(

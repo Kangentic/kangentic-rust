@@ -12,6 +12,7 @@ use crate::error::BoardError;
 use crate::js::SPACE;
 use crate::shared::adapter::{
     BoardAdapter, Downloads, FindImported, IssueLookupResult, PrerequisiteResult, SourceProject, Supported,
+    look_up_imported,
 };
 use crate::shared::source_store::SourceUrlParser;
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
@@ -96,7 +97,7 @@ impl BoardAdapter for GitHubIssuesAdapter {
     async fn fetch(
         &self,
         input: &ImportFetchInput,
-        find_already_imported: FindImported<'_>,
+        find_already_imported: FindImported,
         _project: Option<&SourceProject>,
     ) -> Result<ImportFetchResult, BoardError> {
         let query = IssueQuery {
@@ -109,7 +110,7 @@ impl BoardAdapter for GitHubIssuesAdapter {
         };
         let (issues, has_next_page) = self.github.fetch_issues(query).await?;
         let ids: Vec<String> = issues.iter().map(|issue| issue.number.clone()).collect();
-        let already_imported = find_already_imported(self.id(), &ids)?;
+        let already_imported = look_up_imported(find_already_imported, self.id(), ids).await?;
         let issues = self.github.to_external_issues(issues, &already_imported);
         Ok(ImportFetchResult {
             total_count: Number::new(issues.len() as f64),

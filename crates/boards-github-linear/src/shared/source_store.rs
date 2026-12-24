@@ -1,7 +1,7 @@
 //! The sources a project imports from, kept in the project's own settings.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use kangentic_shared_types::{ExternalSource, ImportSource, StringEnum as _};
 use serde::Deserialize as _;
@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::adapter::PreparedSource;
+use super::in_order::lock;
 use crate::error::BoardError;
 use crate::js::{to_iso_string, trim};
 use crate::outside::Clock;
@@ -47,6 +48,10 @@ impl SourceUrlParsers {
 }
 
 /// The settings a project has of its own.
+///
+/// The original reads and saves them in one go on one thread. A change of the sources holds a lock from
+/// `load` to `save`, so two of those never lose each other. Whoever else saves these settings has to keep
+/// clear of them in its own `save`.
 pub trait ProjectOverrides: Send + Sync {
     /// `loadProjectOverrides`
     fn load(&self, project_path: &str) -> Option<Map<String, Value>>;
@@ -64,6 +69,10 @@ pub struct ImportSourceStore {
 }
 
 const KEY: &str = "importSources";
+
+/// Held while a change reads and saves the settings. Every store shares it, because each call makes a store
+/// of its own, and two of them can be of the same project.
+static CHANGING: Mutex<()> = Mutex::new(());
 
 impl ImportSourceStore {
     /// The store of the project in this folder.
@@ -101,15 +110,19 @@ impl ImportSourceStore {
         task_label: Option<&str>,
         name: Option<&str>,
     ) -> Result<ImportSource, BoardError> {
+        let _changing = lock(&CHANGING);
         let (config, mut sources) = self.read();
         let repository = match prepared.and_then(|prepared| prepared.repository.clone()) {
             Some(repository) => repository,
             None => self.parsers.parse(source, url)?,
         };
+        let has = |existing: &Value, key: &str, text: &str| existing[key].as_str() == Some(text);
         let existing = sources
             .iter()
-            .filter_map(typed)
-            .find(|existing| existing.source == source && existing.repository == repository);
+            .find(|existing| {
+                has(existing, "source", source.as_str()) && has(existing, "repository", &repository)
+            })
+            .and_then(typed);
         if let Some(existing) = existing {
             return Ok(existing);
         }
@@ -141,6 +154,7 @@ impl ImportSourceStore {
 
     /// Removes a source.
     pub fn remove(&self, id: &str) {
+        let _changing = lock(&CHANGING);
         let (config, mut sources) = self.read();
         sources.retain(|source| !has_id(source, id));
         self.write(config, sources);
@@ -169,6 +183,7 @@ impl ImportSourceStore {
     }
 
     fn change(&self, id: &str, change: impl FnOnce(&mut Map<String, Value>)) -> Option<ImportSource> {
+        let _changing = lock(&CHANGING);
         let (config, mut sources) = self.read();
         let source = sources.iter_mut().find(|source| has_id(source, id))?;
         change(source.as_object_mut()?);
@@ -201,8 +216,21 @@ impl ImportSourceStore {
     }
 }
 
+/// The source for the screen. The original hands on whatever was saved, so a text that is missing or damaged
+/// is an empty one here, and never hides the source. The saved one stays as it is.
 fn typed(source: &Value) -> Option<ImportSource> {
-    ImportSource::deserialize(source).ok()
+    let mut source = source.as_object()?.clone();
+    for key in ["id", "label", "repository", "url", "createdAt"] {
+        if !source.get(key).is_some_and(Value::is_string) {
+            source.insert(key.to_owned(), "".into());
+        }
+    }
+    for key in ["scopeKind", "host", "taskLabel"] {
+        if source.get(key).is_some_and(|value| !value.is_string()) {
+            source.shift_remove(key);
+        }
+    }
+    ImportSource::deserialize(Value::Object(source)).ok()
 }
 
 fn has_id(source: &Value, id: &str) -> bool {
@@ -222,7 +250,6 @@ mod tests {
     use crate::testing::FixedClock;
     use kangentic_shared_types::ImportSourceScopeKind;
     use serde_json::json;
-    use std::sync::Mutex;
 
     const URL: &str = "https://trello.com/b/abc123";
 
@@ -232,7 +259,10 @@ mod tests {
     impl ProjectOverrides for Overrides {
         fn load(&self, project_path: &str) -> Option<Map<String, Value>> {
             assert_eq!(project_path, "/repo");
-            Some(self.0.lock().unwrap().clone())
+            let config = self.0.lock().unwrap().clone();
+            // A file takes a while, so that two changes at once really overlap.
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            Some(config)
         }
 
         fn save(&self, _project_path: &str, overrides: Map<String, Value>) -> bool {
@@ -378,6 +408,38 @@ mod tests {
         let saved = overrides.0.lock().unwrap()["importSources"].clone();
         assert_eq!(saved.as_array().unwrap().len(), 1);
         assert_eq!(saved[0]["source"], "trello");
+    }
+
+    #[test]
+    fn shows_a_damaged_source_and_adds_it_no_second_time() {
+        let damaged = json!({ "id": "old", "source": "trello", "repository": "trello.com/b/abc123", "label": 5, "host": null });
+        let (overrides, store) = rig(json!({ "importSources": [damaged] }));
+        let listed = store.list();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(
+            (listed[0].id.as_str(), listed[0].label.as_str(), &listed[0].host),
+            ("old", "", &None)
+        );
+        assert_eq!(add(&store, None), listed[0]);
+        assert_eq!(
+            store.update("old", "web", None).unwrap().task_label.unwrap(),
+            "web"
+        );
+        let saved = overrides.0.lock().unwrap()["importSources"].clone();
+        let expected = json!([{ "id": "old", "source": "trello", "repository": "trello.com/b/abc123", "label": 5, "host": null, "taskLabel": "web" }]);
+        assert_eq!(saved, expected);
+    }
+
+    #[test]
+    fn keeps_every_source_that_is_added_at_once() {
+        let (_, store) = rig(json!({}));
+        std::thread::scope(|scope| {
+            for number in 0..8 {
+                let store = &store;
+                scope.spawn(move || add(store, Some(&prepared("", &number.to_string()))));
+            }
+        });
+        assert_eq!(store.list().len(), 8);
     }
 
     #[test]

@@ -147,7 +147,7 @@ pub(crate) mod tests {
         async fn fetch(
             &self,
             _input: &ImportFetchInput,
-            _find_already_imported: FindImported<'_>,
+            _find_already_imported: FindImported,
             _project: Option<&SourceProject>,
         ) -> Result<ImportFetchResult, BoardError> {
             unreachable!()

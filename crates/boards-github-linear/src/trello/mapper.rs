@@ -9,7 +9,7 @@ use kangentic_shared_types::{
 use serde_json::Value;
 
 use crate::answer::{filled, number, text};
-use crate::js::{length, to_iso_string, trim};
+use crate::js::{is_space, length, to_iso_string, trim};
 use crate::shared::mapping::extract_inline_image_urls;
 
 /// `Number.MAX_SAFE_INTEGER`: a card whose list is not known comes last.
@@ -40,10 +40,20 @@ pub(super) fn map_cards(
     already_imported: &HashSet<String>,
     now: i64,
 ) -> Vec<ExternalIssue> {
-    let lists: HashMap<String, (&Value, usize)> = by_position(lists)
+    let places: HashMap<String, usize> = by_position(lists)
         .into_iter()
         .enumerate()
-        .map(|(place, list)| (text(&list["id"]), (list, place)))
+        .map(|(place, list)| (text(&list["id"]), place))
+        .collect();
+    // Of two lists with one id, the name comes from the last one Trello sent, and the place from the last
+    // one on the board.
+    let lists: HashMap<String, (&Value, usize)> = lists
+        .iter()
+        .map(|list| {
+            let id = text(&list["id"]);
+            let place = places.get(&id).copied().unwrap_or_default();
+            (id, (list, place))
+        })
         .collect();
     cards
         .iter()
@@ -176,8 +186,18 @@ fn trello_section(card: &Value, list_name: &str, links: &[&Value]) -> String {
 }
 
 /// `createdAtFromId`: an id of Trello's begins with the second it was made in.
+///
+/// `Number.parseInt` also takes spaces, a sign and `0x` before the digits.
 fn created_at(id: &str) -> String {
-    let start = first_units(id, 8);
+    let start = first_units(id, 8).trim_start_matches(is_space);
+    let (sign, start) = match start.strip_prefix('-') {
+        Some(start) => (-1, start),
+        None => (1, start.strip_prefix('+').unwrap_or(start)),
+    };
+    let start = ["0x", "0X"]
+        .iter()
+        .find_map(|prefix| start.strip_prefix(prefix))
+        .unwrap_or(start);
     let digits = start
         .find(|character: char| !character.is_ascii_hexdigit())
         .map_or(start, |end| &start[..end]);
@@ -185,5 +205,5 @@ fn created_at(id: &str) -> String {
         .ok()
         .filter(|_| length(id) >= 8)
         .unwrap_or_default();
-    to_iso_string(seconds * 1000).unwrap_or_default()
+    to_iso_string(sign * seconds * 1000).unwrap_or_default()
 }

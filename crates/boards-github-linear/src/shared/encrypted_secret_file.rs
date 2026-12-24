@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::in_order::{blocking, lock};
 use super::secrets::SecretVault;
+use crate::answer::parse_json;
 use crate::error::BoardError;
 use crate::outside::SecretFiles;
 
@@ -107,11 +108,22 @@ impl EncryptedSecretFile {
     ///
     /// When the text cannot be encrypted.
     pub async fn write(&self, plaintext: &str) -> Result<(), BoardError> {
+        self.write_and(plaintext, || {}).await
+    }
+
+    /// [`write`](Self::write), and then `after`, before anything else can change the file. It does not run
+    /// when the text cannot be encrypted, because then the file is still the old one.
+    pub(crate) async fn write_and(
+        &self,
+        plaintext: &str,
+        after: impl FnOnce() + Send + 'static,
+    ) -> Result<(), BoardError> {
         let encrypted = self.vault.encrypt(plaintext).await?;
         let file = self.clone();
         blocking(move || {
             let _writing = lock(&file.writing);
             file.store(&encrypted);
+            after();
         })
         .await
     }
@@ -159,10 +171,25 @@ impl EncryptedSecretFile {
 
     /// Deletes the file.
     pub(crate) async fn remove(&self) -> Result<(), BoardError> {
+        self.remove_if(|| true, || {}).await
+    }
+
+    /// Deletes the file if it `may_go`, and then runs `after`, also when it could not be deleted. Nothing
+    /// else can change the file from the question to the end.
+    pub(crate) async fn remove_if(
+        &self,
+        may_go: impl FnOnce() -> bool + Send + 'static,
+        after: impl FnOnce() + Send + 'static,
+    ) -> Result<(), BoardError> {
         let file = self.clone();
         blocking(move || {
             let _writing = lock(&file.writing);
-            file.files.remove(&file.names.path)
+            if !may_go() {
+                return Ok(());
+            }
+            let removed = file.files.remove(&file.names.path);
+            after();
+            removed
         })
         .await?
         .map_err(|error| BoardError::Other(error.to_string()))
@@ -176,9 +203,7 @@ impl EncryptedSecretFile {
             .files
             .read(&self.names.path)
             .map_err(|error| BoardError::Other(error.to_string()))?;
-        let stored: Value =
-            serde_json::from_str(&text).map_err(|error| BoardError::unreadable_json(&error))?;
-        Ok(stored
+        Ok(parse_json(&text)?
             .get("encrypted")
             .and_then(Value::as_str)
             .filter(|ciphertext| !ciphertext.is_empty())

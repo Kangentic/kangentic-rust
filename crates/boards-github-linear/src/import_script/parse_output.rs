@@ -7,6 +7,7 @@ use jiff::tz::TimeZone;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::answer::parse_json;
 use crate::error::BoardError;
 use crate::js::{to_iso_string, trim};
 use crate::js_date::parse_date;
@@ -30,7 +31,7 @@ pub(super) fn parse_script_output(
     zone: &TimeZone,
 ) -> Result<Vec<ScriptImportItem>, BoardError> {
     let text = trim(stdout.strip_prefix('\u{FEFF}').unwrap_or(stdout));
-    let Ok(Value::Array(printed)) = serde_json::from_str(text) else {
+    let Ok(Value::Array(printed)) = parse_json(text) else {
         return Err(BoardError::refusal("The script did not print a JSON array."));
     };
     if printed.len() > MAX_ITEMS {

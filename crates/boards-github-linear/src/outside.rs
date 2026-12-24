@@ -9,14 +9,19 @@ use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use jiff::tz::TimeZone;
 use serde_json::Value;
 
+use crate::answer::parse_json;
 use crate::error::{BoardError, NetworkFailure};
 
 /// The time.
 pub trait Clock: Send + Sync {
     /// `Date.now()`
     fn now_ms(&self) -> i64;
+
+    /// The computer's zone, which a date that names none is in.
+    fn zone(&self) -> TimeZone;
 }
 
 /// The computer's own clock.
@@ -30,6 +35,10 @@ impl Clock for SystemClock {
             .ok()
             .and_then(|since| since.as_millis().try_into().ok())
             .unwrap_or_default()
+    }
+
+    fn zone(&self) -> TimeZone {
+        TimeZone::system()
     }
 }
 
@@ -176,7 +185,6 @@ pub fn header_value<'headers>(headers: &'headers [(String, String)], name: &str)
 ///
 /// The body can fail by itself. `fetch` answers as soon as the headers are here, and most callers take a
 /// body that did not arrive as an empty one.
-#[derive(Debug)]
 pub struct Fetched {
     /// The status.
     pub status: u16,
@@ -184,6 +192,16 @@ pub struct Fetched {
     pub headers: Vec<(String, String)>,
     /// The body, or why it did not arrive.
     pub body: Result<Vec<u8>, NetworkFailure>,
+}
+
+/// Without the body and the headers, which can hold a new token.
+impl fmt::Debug for Fetched {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Fetched")
+            .field("status", &self.status)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Fetched {
@@ -220,7 +238,7 @@ impl Fetched {
     ///
     /// When the body did not arrive, or is not JSON.
     pub fn json(&self) -> Result<Value, BoardError> {
-        serde_json::from_str(&self.text()?).map_err(|error| BoardError::unreadable_json(&error))
+        parse_json(&self.text()?)
     }
 }
 
@@ -273,10 +291,13 @@ impl SystemHttp {
     pub fn new() -> Result<Self, reqwest::Error> {
         let client = || reqwest::Client::builder().no_proxy();
         Ok(Self {
-            // `fetch` names itself `node`, and gives up after 20 redirects.
+            // `fetch` names itself `node`, never says where it was sent from, and gives up after 20
+            // redirects, or after 10 seconds without a connection. A download has no such limit of its own.
             following: client()
                 .user_agent("node")
+                .referer(false)
                 .redirect(reqwest::redirect::Policy::limited(20))
+                .connect_timeout(Duration::from_secs(10))
                 .build()?,
             direct: client().redirect(reqwest::redirect::Policy::none()).build()?,
         })
@@ -335,9 +356,24 @@ impl HttpBody for ArrivingBody {
 
 /// The name Node has for a failure. A connect dialog shows it.
 fn network_failure(error: &reqwest::Error) -> NetworkFailure {
+    let code = if error.is_redirect() {
+        // What Node says after too many redirects has no name.
+        None
+    } else if error.is_connect() && error.is_timeout() {
+        Some("UND_ERR_CONNECT_TIMEOUT")
+    } else {
+        // From the cause on, because the text of the failure itself holds the address that was asked.
+        Some(code_of(std::error::Error::source(error)))
+    };
+    NetworkFailure::Failed {
+        code: code.map(str::to_owned),
+    }
+}
+
+/// The name for what is behind a failure.
+fn code_of(mut cause: Option<&(dyn std::error::Error + 'static)>) -> &'static str {
     use std::io::ErrorKind;
     let mut texts = String::new();
-    let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
     let mut code = None;
     while let Some(current) = cause {
         texts.push_str(&current.to_string());
@@ -356,7 +392,7 @@ fn network_failure(error: &reqwest::Error) -> NetworkFailure {
         cause = current.source();
     }
     let found = |words: &[&str]| words.iter().any(|word| texts.contains(word));
-    let code = if found(&["dns error"]) {
+    if found(&["dns error"]) {
         "ENOTFOUND"
     } else if found(&["UnknownIssuer", "not trusted", "SelfSigned"]) {
         "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
@@ -367,14 +403,11 @@ fn network_failure(error: &reqwest::Error) -> NetworkFailure {
     } else {
         // What Node calls a connection that broke for any other reason.
         code.unwrap_or("UND_ERR_SOCKET")
-    };
-    NetworkFailure::Failed {
-        code: Some(code.to_owned()),
     }
 }
 
 /// A program to run, with what it may take.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct CommandRequest {
     /// The program, as [`Commands::find`] found it.
     pub program: String,
@@ -388,6 +421,22 @@ pub struct CommandRequest {
     pub time_limit: Duration,
     /// How many bytes it may print. A program that prints more is stopped and fails.
     pub output_limit: usize,
+}
+
+/// Without the values of the environment, which hold the user's tokens.
+impl fmt::Debug for CommandRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<&str> = self.environment.iter().map(|(name, _)| name.as_str()).collect();
+        formatter
+            .debug_struct("CommandRequest")
+            .field("program", &self.program)
+            .field("arguments", &self.arguments)
+            .field("environment", &names)
+            .field("folder", &self.folder)
+            .field("time_limit", &self.time_limit)
+            .field("output_limit", &self.output_limit)
+            .finish()
+    }
 }
 
 /// What a program that ended well printed.
@@ -478,4 +527,124 @@ pub trait SecretFiles: Send + Sync {
     ///
     /// When it cannot be deleted.
     fn remove(&self, path: &Path) -> std::io::Result<()>;
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Error, ErrorKind};
+    use std::sync::{Arc, Mutex};
+
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    use tokio::net::TcpListener;
+
+    use super::*;
+
+    /// A server on this computer, and what it was asked. `/start` leads to `/end`, and `/again` to itself.
+    async fn server() -> (u16, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let requests = asked.clone();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut request = Vec::new();
+                while !request.ends_with(b"\r\n\r\n") {
+                    request.push(stream.read_u8().await.unwrap());
+                }
+                let request = String::from_utf8(request).unwrap().to_lowercase();
+                let answer = match request.split(' ').nth(1).unwrap() {
+                    "/start" => "302 Found\r\nLocation: /end",
+                    "/again" => "302 Found\r\nLocation: /again",
+                    _ => "200 OK",
+                };
+                requests.lock().unwrap().push(request);
+                let answer = format!("HTTP/1.1 {answer}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                stream.write_all(answer.as_bytes()).await.unwrap();
+            }
+        });
+        (port, asked)
+    }
+
+    async fn ask(url: String) -> Result<u16, NetworkFailure> {
+        let http = SystemHttp::new().unwrap();
+        http.send(HttpRequest::get(url)).await.map(|answer| answer.status)
+    }
+
+    fn failed(code: Option<&str>) -> Result<u16, NetworkFailure> {
+        let code = code.map(str::to_owned);
+        Err(NetworkFailure::Failed { code })
+    }
+
+    // runs-here: it asks a server of its own on this computer.
+    #[tokio::test]
+    async fn follows_redirects_as_fetch_does() {
+        let (port, asked) = server().await;
+        assert_eq!(ask(format!("http://127.0.0.1:{port}/start")).await, Ok(200));
+        let requests = std::mem::take(&mut *asked.lock().unwrap());
+        assert_eq!(requests.len(), 2);
+        for request in &requests {
+            assert!(request.contains("\r\nuser-agent: node\r\n") && !request.contains("\r\nreferer:"));
+        }
+        // Node 24 asks 21 times too, and its failure has no code.
+        assert_eq!(ask(format!("http://127.0.0.1:{port}/again")).await, failed(None));
+        assert_eq!(asked.lock().unwrap().len(), 21);
+    }
+
+    // runs-here: it asks a port of this computer that nobody listens on.
+    #[tokio::test]
+    async fn names_a_failure_whatever_the_address_says() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let url = format!("http://127.0.0.1:{port}/Expired?UnknownIssuer");
+        assert_eq!(ask(url).await, failed(Some("ECONNREFUSED")));
+    }
+
+    #[test]
+    fn names_what_is_behind_a_failure() {
+        let text = |text: &str| Error::other(text.to_owned());
+        for (cause, code) in [
+            (Error::from(ErrorKind::ConnectionReset), "ECONNRESET"),
+            (Error::from(ErrorKind::NetworkUnreachable), "ENETUNREACH"),
+            (Error::from(ErrorKind::TimedOut), "ETIMEDOUT"),
+            (text("dns error: no such host is known"), "ENOTFOUND"),
+            (
+                text("invalid peer certificate: UnknownIssuer"),
+                "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+            ),
+            (text("invalid peer certificate: Expired"), "CERT_HAS_EXPIRED"),
+            (
+                text("invalid peer certificate: NotValidForName"),
+                "ERR_TLS_CERT_ALTNAME_INVALID",
+            ),
+            (text("connection closed"), "UND_ERR_SOCKET"),
+        ] {
+            assert_eq!(code_of(Some(&cause)), code);
+        }
+        assert_eq!(code_of(None), "UND_ERR_SOCKET");
+    }
+
+    #[test]
+    fn keeps_every_secret_out_of_a_log() {
+        let request = CommandRequest {
+            program: "gh".to_owned(),
+            arguments: vec!["api".to_owned()],
+            environment: vec![("GH_TOKEN".to_owned(), "the-secret".to_owned())],
+            folder: None,
+            time_limit: Duration::ZERO,
+            output_limit: 0,
+        };
+        let answer = Fetched {
+            status: 200,
+            headers: vec![("set-cookie".to_owned(), "the-secret".to_owned())],
+            body: Ok(b"the-secret".to_vec()),
+        };
+        let shown = format!("{request:?} {answer:?}");
+        assert!(
+            shown.contains("GH_TOKEN") && !shown.contains("the-secret"),
+            "{shown}"
+        );
+        // The bytes of a body, as numbers.
+        assert!(!shown.contains("116, 104"), "{shown}");
+    }
 }

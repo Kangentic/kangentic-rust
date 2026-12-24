@@ -34,17 +34,15 @@ impl Default for BackoffOptions<'_> {
     }
 }
 
-/// `retryAfterMsFrom`: the milliseconds a `Retry-After` header asks for, given as seconds or as a date.
-///
-/// JavaScript also takes a text such as `-5` or `1,5` for a date, long past. Here it is no answer.
+/// `retryAfterMsFrom`: the milliseconds a `Retry-After` header asks for, given as seconds or as a date. A date
+/// with no zone is in `zone`.
 #[must_use]
-pub fn retry_after_ms_from(header: Option<&str>, now: i64) -> Option<f64> {
+pub fn retry_after_ms_from(header: Option<&str>, now: i64, zone: &TimeZone) -> Option<f64> {
     let header = header.filter(|header| !header.is_empty())?;
     if let Some(seconds) = to_number(header).filter(|seconds| seconds.is_finite() && *seconds >= 0.0) {
         return Some(seconds * 1000.0);
     }
-    // An HTTP date always names its zone.
-    let date = parse_date(header, &TimeZone::UTC)?;
+    let date = parse_date(header, zone)?;
     Some((date - now).max(0) as f64)
 }
 
@@ -181,13 +179,15 @@ mod tests {
 
     #[test]
     fn reads_the_header_as_the_original_does() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "retry-after") {
-            let header: Option<String> = case.argument(0);
-            // JavaScript reads these two as dates of 2001, so it answers 0. No service sends them.
-            if matches!(header.as_deref(), Some("1,5" | "-5")) {
-                continue;
+        for (recording, zone) in [
+            ("retry-after", "UTC"),
+            ("retry-after-new-york", "America/New_York"),
+        ] {
+            let zone = TimeZone::get(zone).unwrap();
+            for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), recording) {
+                let header: Option<String> = case.argument(0);
+                case.assert_returns(&retry_after_ms_from(header.as_deref(), case.argument(1), &zone));
             }
-            case.assert_returns(&retry_after_ms_from(header.as_deref(), case.argument(1)));
         }
     }
 }

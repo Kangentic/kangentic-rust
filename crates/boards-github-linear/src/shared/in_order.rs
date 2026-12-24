@@ -1,8 +1,9 @@
 //! Work that must not overlap.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use tokio::sync::oneshot;
+use tokio::sync::{OnceCell, oneshot};
 
 use crate::error::BoardError;
 
@@ -43,6 +44,47 @@ impl InOrder {
     }
 }
 
+/// Something that is looked for until it is found. Callers that wait together share one search, also when it
+/// finds nothing, and the next caller searches again.
+#[derive(Debug)]
+pub(crate) struct OnceFound<T> {
+    found: OnceCell<T>,
+    failures: AtomicU64,
+}
+
+impl<T> Default for OnceFound<T> {
+    fn default() -> Self {
+        Self {
+            found: OnceCell::new(),
+            failures: AtomicU64::new(0),
+        }
+    }
+}
+
+impl<T> OnceFound<T> {
+    pub(crate) async fn get_or_find(&self, search: impl Future<Output = Option<T>>) -> Option<&T> {
+        let failures = self.failures.load(Ordering::SeqCst);
+        let once = || async move {
+            // The search this caller waited for has failed.
+            if self.failures.load(Ordering::SeqCst) != failures {
+                return Err(());
+            }
+            search.await.ok_or_else(|| {
+                self.failures.fetch_add(1, Ordering::SeqCst);
+            })
+        };
+        self.found.get_or_try_init(once).await.ok()
+    }
+}
+
+/// Starts work that runs to its end even when nobody waits for it any more.
+pub(crate) fn to_the_end<T: Send + 'static>(
+    work: impl Future<Output = Result<T, BoardError>> + Send + 'static,
+) -> impl Future<Output = Result<T, BoardError>> + Send + 'static {
+    let running = tokio::spawn(work);
+    async move { running.await.unwrap_or_else(|error| Err(unfinished(&error))) }
+}
+
 /// Runs work that blocks on a thread that may wait.
 pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
@@ -61,6 +103,17 @@ mod tests {
     use super::*;
     use std::sync::Arc;
     use std::time::Duration;
+
+    #[tokio::test(start_paused = true)]
+    async fn work_ends_without_its_caller() {
+        let (done, is_done) = oneshot::channel();
+        drop(to_the_end(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            done.send(()).unwrap();
+            Ok(())
+        }));
+        assert_eq!(is_done.await, Ok(()));
+    }
 
     #[tokio::test(start_paused = true)]
     async fn keeps_the_order_past_a_failure_and_a_caller_that_left() {

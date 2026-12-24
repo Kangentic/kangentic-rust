@@ -22,7 +22,7 @@ use crate::outside::{Clock, Fetched, Http, HttpRequest, fetch};
 use crate::shared::adapter::Downloads;
 use crate::shared::download_file::download_file;
 use crate::shared::encrypted_secret_file::EncryptedSecretFile;
-use crate::shared::in_order::lock;
+use crate::shared::in_order::{lock, to_the_end};
 use crate::shared::rate_limit::{BackoffOptions, with_backoff};
 use crate::shared::service_parts::ServiceParts;
 
@@ -111,7 +111,7 @@ pub(super) struct TrelloBoard {
 struct Saved {
     /// The sign-in, once it was read from the file.
     credential: Option<TrelloCredential>,
-    /// Goes up when the file changes.
+    /// Goes up when the file changes, while nothing else can change the file.
     version: u64,
     /// The version the boards and names were read with.
     boards_version: u64,
@@ -140,7 +140,7 @@ pub struct TrelloClient {
     http: Arc<dyn Http>,
     pub(super) clock: Arc<dyn Clock>,
     file: EncryptedSecretFile,
-    saved: Mutex<Saved>,
+    saved: Arc<Mutex<Saved>>,
 }
 
 impl TrelloClient {
@@ -156,7 +156,7 @@ impl TrelloClient {
                 "[trello/credential-store]",
                 "credential",
             ),
-            saved: Mutex::default(),
+            saved: Arc::default(),
         }
     }
 
@@ -189,7 +189,7 @@ impl TrelloClient {
         (credential, version)
     }
 
-    /// `saveCredential`
+    /// `saveCredential`. When it cannot be encrypted, the old sign-in and its boards stay.
     pub(super) async fn save_credential(
         &self,
         kind: TrelloConnectKind,
@@ -203,20 +203,14 @@ impl TrelloClient {
             saved_at: to_iso_string(self.clock.now_ms()).unwrap_or_default(),
         };
         let text = serde_json::to_string(&credential).map_err(|error| BoardError::unreadable_json(&error))?;
-        // Also before the write, so that a refusal of the old sign-in cannot delete the new one.
-        lock(&self.saved).changed();
-        let written = self.file.write(&text).await;
-        lock(&self.saved).changed();
-        written
+        let saved = self.saved.clone();
+        self.file.write_and(&text, move || lock(&saved).changed()).await
     }
 
     /// `clearTrelloCredential`
     pub(super) async fn clear_credential(&self) -> Result<(), BoardError> {
-        lock(&self.saved).changed();
-        let removed = self.file.remove().await;
-        // Somebody may have read the file before it was gone.
-        lock(&self.saved).changed();
-        removed
+        let saved = self.saved.clone();
+        self.file.remove_if(|| true, move || lock(&saved).changed()).await
     }
 
     /// `validate`: asks Trello whether it takes this key and token, which are not saved yet.
@@ -281,8 +275,11 @@ impl TrelloClient {
     }
 
     /// `loadBoard`. Without `refresh` a board that was read before is not read again.
+    ///
+    /// The first of the two reads to fail is the answer. The other goes on, and can still find that the
+    /// sign-in is no good any more.
     pub(super) async fn load_board(
-        &self,
+        self: &Arc<Self>,
         board: &str,
         refresh: bool,
     ) -> Result<Arc<TrelloBoard>, BoardError> {
@@ -291,8 +288,12 @@ impl TrelloClient {
             return Ok(cached);
         }
         let encoded = encode_uri_component(board);
-        let lists = format!("/boards/{encoded}/lists?filter=all&fields=name,closed,pos");
-        let (lists, cards) = try_join(self.request_list(&lists), self.load_all_cards(&encoded)).await?;
+        let path = format!("/boards/{encoded}/lists?filter=all&fields=name,closed,pos");
+        let trello = self.clone();
+        let lists = to_the_end(async move { trello.request_list(&path).await });
+        let trello = self.clone();
+        let cards = to_the_end(async move { trello.load_all_cards(&encoded).await });
+        let (lists, cards) = try_join(lists, cards).await?;
         let loaded = Arc::new(TrelloBoard {
             lists,
             cards,
@@ -398,15 +399,14 @@ impl TrelloClient {
 
     /// Deletes the sign-in Trello refused, unless another was saved since the request.
     pub(super) async fn forget_dead_credential(&self, version: u64) {
-        {
-            let mut saved = lock(&self.saved);
-            if saved.version != version {
-                return;
-            }
+        let (saved, forgotten) = (self.saved.clone(), self.saved.clone());
+        let is_refused_one = move || lock(&saved).version == version;
+        let forget = move || {
+            let mut saved = lock(&forgotten);
             saved.changed();
             saved.drop_boards();
-        }
-        if let Err(error) = self.clear_credential().await {
+        };
+        if let Err(error) = self.file.remove_if(is_refused_one, forget).await {
             tracing::warn!(
                 error = error.name(),
                 "[trello/client] could not delete the dead credential"

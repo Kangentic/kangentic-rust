@@ -14,9 +14,11 @@ use super::oauth::sign_in_options;
 use crate::error::{BoardError, ServiceError};
 use crate::js::{is_space, trim};
 use crate::outside::Browser;
+use crate::shared::in_order::to_the_end;
 use crate::shared::loopback_sign_in::{LoopbackProvider, LoopbackSignInResult, LoopbackSignIns};
 
-/// Connects the app to Trello.
+/// Connects the app to Trello. Its clones are the same connection.
+#[derive(Clone)]
 pub struct TrelloConnection {
     trello: Arc<TrelloClient>,
     sign_ins: LoopbackSignIns,
@@ -134,14 +136,16 @@ impl TrelloConnection {
         self.browser.open(&authorize_url(&api_key.0, None)?).await
     }
 
-    /// `signInTrello`: signs in through the browser, with the app's own key.
+    /// `signInTrello`: signs in through the browser, with the app's own key. It goes on when nobody waits
+    /// for it any more, as in the original, so only [`cancel_sign_in`](Self::cancel_sign_in) stops it.
     ///
     /// # Errors
     ///
     /// With anything but Trello's own answer, such as no connection.
     pub async fn sign_in(&self) -> Result<TrelloSignInResult, BoardError> {
         let options = sign_in_options(self.trello.clone(), self.browser.clone())?;
-        self.finish(self.sign_ins.run(options).await?).await
+        let (connection, signing_in) = (self.clone(), self.sign_ins.run(options));
+        to_the_end(async move { connection.finish(signing_in.await?).await }).await
     }
 
     pub(super) async fn finish(

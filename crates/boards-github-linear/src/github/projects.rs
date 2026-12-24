@@ -9,7 +9,9 @@ use regex::Regex;
 use super::client::GitHubClient;
 use crate::error::BoardError;
 use crate::js::{SPACE, parse_int, pattern};
-use crate::shared::adapter::{BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject};
+use crate::shared::adapter::{
+    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, look_up_imported,
+};
 use crate::shared::source_store::SourceUrlParser;
 
 /// Reads a link to a project.
@@ -78,7 +80,7 @@ impl BoardAdapter for GitHubProjectsAdapter {
     async fn fetch(
         &self,
         input: &ImportFetchInput,
-        find_already_imported: FindImported<'_>,
+        find_already_imported: FindImported,
         _project: Option<&SourceProject>,
     ) -> Result<ImportFetchResult, BoardError> {
         let mut parts = input.repository.split('/');
@@ -95,7 +97,7 @@ impl BoardAdapter for GitHubProjectsAdapter {
             .fetch_project_items(owner, Number::new(number))
             .await?;
         let ids: Vec<String> = items.iter().map(|item| item.id.clone()).collect();
-        let already_imported = find_already_imported(self.id(), &ids)?;
+        let already_imported = look_up_imported(find_already_imported, self.id(), ids).await?;
         let issues = self.github.to_external_project_items(items, &already_imported);
         Ok(ImportFetchResult {
             total_count: Number::new(issues.len() as f64),

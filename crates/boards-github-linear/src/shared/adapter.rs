@@ -1,6 +1,7 @@
 //! What the app asks of a board, whichever service it is on.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
@@ -9,6 +10,7 @@ use kangentic_shared_types::{
     ImportFetchResult, ImportSourceScopeKind,
 };
 
+use super::in_order::blocking;
 use crate::error::BoardError;
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
 
@@ -104,9 +106,23 @@ pub enum IssueLookupResult {
     Unavailable,
 }
 
-/// Which of these ids of a source are on the board or in the backlog already.
-pub type FindImported<'call> =
-    &'call (dyn Fn(ExternalSource, &[String]) -> Result<HashSet<String>, BoardError> + Send + Sync);
+/// Which of these ids of a source are on the board or in the backlog already. It reads the database, so a
+/// board asks through [`look_up_imported`].
+pub type FindImported =
+    Arc<dyn Fn(ExternalSource, &[String]) -> Result<HashSet<String>, BoardError> + Send + Sync>;
+
+/// Asks which of these ids are here already, on a thread that may wait.
+///
+/// # Errors
+///
+/// When the database cannot be read.
+pub async fn look_up_imported(
+    find: FindImported,
+    source: ExternalSource,
+    ids: Vec<String>,
+) -> Result<HashSet<String>, BoardError> {
+    blocking(move || find(source, &ids)).await?
+}
 
 /// What a board answers when it can do something. `None` when it cannot, which is not the same as an
 /// answer with nothing in it. Asking costs nothing: the work starts when the future is awaited.
@@ -162,7 +178,7 @@ pub trait BoardAdapter: Send + Sync {
     async fn fetch(
         &self,
         input: &ImportFetchInput,
-        find_already_imported: FindImported<'_>,
+        find_already_imported: FindImported,
         project: Option<&SourceProject>,
     ) -> Result<ImportFetchResult, BoardError>;
 

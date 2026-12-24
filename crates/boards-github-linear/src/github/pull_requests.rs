@@ -9,9 +9,9 @@ use indexmap::IndexSet;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::client::{COMMAND_TIMEOUT, GhPlace, GhRun, GitHubClient, PR_MAX_BUFFER};
+use super::client::{GhPlace, GhRun, GitHubClient, PR_MAX_BUFFER};
 use super::failures;
-use crate::answer::parse_json;
+use crate::answer::{filled, parse_json};
 use crate::error::BoardError;
 use crate::js::{encode_uri_component, trim};
 use crate::shared::unclassified_defect::{PrLookupCaller, PrReadRun, start_pr_read_run};
@@ -214,9 +214,15 @@ fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::to_owned)
 }
 
-/// A text that is there and not empty.
-fn filled(value: &Value) -> Option<String> {
-    text(value).filter(|text| !text.is_empty())
+/// `Number.isInteger(value)`, which also takes `7.0`.
+fn whole_number(value: &Value) -> Option<i64> {
+    const LARGEST_EXACT: f64 = 9_007_199_254_740_991.0;
+    let as_float = || {
+        value
+            .as_f64()
+            .filter(|number| number.fract() == 0.0 && number.abs() <= LARGEST_EXACT)
+    };
+    value.as_i64().or_else(|| as_float().map(|number| number as i64))
 }
 
 fn read_checks(rollup: &Value) -> Option<Vec<GhStatusCheck>> {
@@ -300,7 +306,7 @@ impl GhPrListItem {
             updated_at: text(&pull["updated_at"]).unwrap_or_default(),
             is_cross_repository: Some(is_cross_repository),
             merge_commit_oid: text(&pull["merge_commit_sha"]),
-            head_ref_oid: filled(&head["sha"]),
+            head_ref_oid: filled(&head["sha"]).map(str::to_owned),
             head_repository: named.map(|(_, name)| name.to_owned()),
             head_repository_owner: named.map(|(owner, _)| owner.to_owned()),
             maintainer_can_modify: pull["maintainer_can_modify"].as_bool(),
@@ -337,7 +343,7 @@ fn read_branch_rules(rules: &Value) -> Option<GhBranchRules> {
         {
             continue;
         }
-        let ruleset_id = rule["ruleset_id"].as_i64()?;
+        let ruleset_id = whole_number(&rule["ruleset_id"])?;
         blocking.insert(ruleset_id);
         if kind == Some("pull_request") {
             pull_request.insert(ruleset_id);
@@ -373,6 +379,15 @@ fn graphql(variable: &str, query: &str) -> [String; 10] {
 }
 
 impl GitHubClient {
+    /// Starts the time of a read, which leaves out the search for `gh`.
+    async fn start_read(
+        &self,
+        caller: Option<PrLookupCaller>,
+    ) -> Result<impl Fn() -> PrReadRun + Send + Sync + use<>, BoardError> {
+        self.installed().await?;
+        Ok(start_pr_read_run(caller))
+    }
+
     /// `resolvePRByBranch`: the pull requests from a branch.
     ///
     /// # Errors
@@ -402,9 +417,8 @@ impl GitHubClient {
             Ok(items.map(GhPrListItem::read).collect())
         };
         let run = run.at(place).taking(PR_MAX_BUFFER);
-        let found = self
-            .read(run, "pr_by_branch", start_pr_read_run(caller), parse)
-            .await?;
+        let finished = self.start_read(caller).await?;
+        let found = self.read(run, "pr_by_branch", finished, parse).await?;
         Ok(found.unwrap_or_default())
     }
 
@@ -425,9 +439,8 @@ impl GitHubClient {
             let parsed = parse_json(output)?;
             Ok((!parsed.is_null()).then(|| GhPrListItem::read(&parsed)))
         };
-        let found = self
-            .read(run, "pr_by_number", start_pr_read_run(caller), parse)
-            .await?;
+        let finished = self.start_read(caller).await?;
+        let found = self.read(run, "pr_by_number", finished, parse).await?;
         Ok(found.flatten())
     }
 
@@ -451,9 +464,8 @@ impl GitHubClient {
             let pulls = parsed.as_array().into_iter().flatten();
             pulls.map(GhPrListItem::read_commit_pull).collect()
         };
-        let found = self
-            .read(run.at(place), "pr_by_commit", start_pr_read_run(caller), parse)
-            .await?;
+        let finished = self.start_read(caller).await?;
+        let found = self.read(run.at(place), "pr_by_commit", finished, parse).await?;
         Ok(found.unwrap_or_default())
     }
 
@@ -500,8 +512,11 @@ impl GitHubClient {
     ) -> Result<Option<String>, BoardError> {
         let run = GhRun::new(["run", "view", "--job", job_id, "--log-failed"]);
         let run = run.at(place).within(JOB_LOG_TIMEOUT).taking(JOB_LOG_MAX_BUFFER);
-        let parse = |output: &str| Ok(output.to_owned());
-        self.read(run, "job_log", PrReadRun::default, parse).await
+        let program = self.installed().await?;
+        match self.run(program, run).await {
+            Ok(output) => Ok(Some(output.stdout)),
+            Err(error) => self.read_failure(&error, "job_log", None, PrReadRun::default()),
+        }
     }
 
     /// `createPullRequest`: the address of the new pull request.
@@ -535,12 +550,7 @@ impl GitHubClient {
     /// Asks for something a pull request can be shown without. A failure is only an answer that is missing.
     async fn probe(&self, place: GhPlace<'_>, run: GhRun<'_>) -> Option<Result<Value, BoardError>> {
         let program = self.detect().await?;
-        let run = GhRun {
-            place: Some(place),
-            time_limit: COMMAND_TIMEOUT,
-            ..run
-        };
-        Some(match self.run(program, run).await {
+        Some(match self.run(program, run.at(place)).await {
             Ok(output) => parse_json(&output.stdout),
             Err(error) => Err(error),
         })
@@ -552,7 +562,10 @@ impl GitHubClient {
         }
         let run = GhRun::new(graphql(&format!("number={pr_number}"), query));
         match self.probe(place, run).await? {
-            Ok(mut parsed) => Some(parsed["data"]["repository"]["pullRequest"].take()),
+            Ok(mut parsed) => {
+                let pull_request = parsed.pointer_mut("/data/repository/pullRequest");
+                Some(pull_request.map(Value::take).unwrap_or_default())
+            }
             Err(error) => {
                 let message = failures::describe(&error);
                 if self.bypass_warnings.is_new(&message) {

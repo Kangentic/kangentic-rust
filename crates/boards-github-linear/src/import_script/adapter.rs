@@ -16,7 +16,7 @@ use crate::error::BoardError;
 use crate::js::{to_iso_string, trim};
 use crate::outside::Clock;
 use crate::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported, look_up_imported,
 };
 use crate::shared::recent::Recent;
 use crate::shared::source_store::SourceUrlParser;
@@ -39,7 +39,6 @@ pub struct ImportScriptAdapter {
     local: Arc<dyn LocalScripts>,
     hosts: Arc<dyn ScriptHosts>,
     clock: Arc<dyn Clock>,
-    zone: TimeZone,
     recent: Arc<Recent<Vec<ScriptImportItem>>>,
 }
 
@@ -82,19 +81,13 @@ async fn run(
 }
 
 impl ImportScriptAdapter {
-    /// An adapter over these programs and hosts. `zone` is the one of a date that names none.
+    /// An adapter over these programs and hosts.
     #[must_use]
-    pub fn new(
-        local: Arc<dyn LocalScripts>,
-        hosts: Arc<dyn ScriptHosts>,
-        clock: Arc<dyn Clock>,
-        zone: TimeZone,
-    ) -> Self {
+    pub fn new(local: Arc<dyn LocalScripts>, hosts: Arc<dyn ScriptHosts>, clock: Arc<dyn Clock>) -> Self {
         Self {
             local,
             hosts,
             clock,
-            zone,
             recent: Arc::default(),
         }
     }
@@ -113,7 +106,7 @@ impl ImportScriptAdapter {
         }
         let key = format!("{folder}\0{script}");
         let (local, hosts) = (self.local.clone(), self.hosts.clone());
-        let run = run(local, hosts, self.zone.clone(), script, folder);
+        let run = run(local, hosts, self.clock.zone(), script, folder);
         if reuses_recent_run {
             self.recent.get_or_read(&key, run).await
         } else {
@@ -172,7 +165,7 @@ impl BoardAdapter for ImportScriptAdapter {
     async fn fetch(
         &self,
         input: &ImportFetchInput,
-        find_already_imported: FindImported<'_>,
+        find_already_imported: FindImported,
         project: Option<&SourceProject>,
     ) -> Result<ImportFetchResult, BoardError> {
         if input.page > 1.0 {
@@ -184,7 +177,7 @@ impl BoardAdapter for ImportScriptAdapter {
         }
         let items = self.items(&input.repository, project, false).await?;
         let ids: Vec<String> = items.iter().map(|item| item.id.clone()).collect();
-        let already_imported = find_already_imported(self.id(), &ids)?;
+        let already_imported = look_up_imported(find_already_imported, self.id(), ids).await?;
         let fetched_at = to_iso_string(self.clock.now_ms()).unwrap_or_default();
         let issues: Vec<ExternalIssue> = items
             .iter()

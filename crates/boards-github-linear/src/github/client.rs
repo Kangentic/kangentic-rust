@@ -8,7 +8,6 @@ use indexmap::IndexSet;
 use kangentic_i18n::text;
 use kangentic_shared_types::{ExternalIssue, ExternalIssueStateCategory, ExternalSource, Number};
 use serde_json::Value;
-use tokio::sync::OnceCell;
 use url::form_urlencoded;
 
 use super::failures::{self, NOT_INSTALLED, OUTPUT_UNREADABLE};
@@ -19,13 +18,13 @@ use crate::js_date::parse_date;
 use crate::outside::{Clock, CommandOutput, CommandRequest, Commands, Http};
 use crate::shared::adapter::{Downloads, PrerequisiteResult};
 use crate::shared::download_file::download_all;
-use crate::shared::in_order::lock;
+use crate::shared::in_order::{OnceFound, lock};
 use crate::shared::mapping::extract_inline_image_urls;
 use crate::shared::unclassified_defect::{
     DefectReports, PrReadProvider, PrReadRun, exec_failure_without_command_line, report_unclassified_defect,
 };
 
-pub(super) const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
 const PROJECT_ITEMS_TIMEOUT: Duration = Duration::from_secs(30);
 pub(super) const PR_MAX_BUFFER: usize = 10 * 1024 * 1024;
 /// What Node takes when nobody says how much.
@@ -127,7 +126,7 @@ pub struct GitHubParts {
 /// `GitHubImporter`: asks GitHub through `gh`. It looks for the program once, until it finds it.
 pub struct GitHubClient {
     parts: GitHubParts,
-    program: OnceCell<String>,
+    program: OnceFound<String>,
     pub(super) bypass_warnings: WarnedCauses,
     pub(super) required_checks_warnings: WarnedCauses,
     pub(super) ruleset_warnings: WarnedCauses,
@@ -266,7 +265,7 @@ impl GitHubClient {
     pub fn new(parts: GitHubParts) -> Self {
         Self {
             parts,
-            program: OnceCell::new(),
+            program: OnceFound::default(),
             bypass_warnings: WarnedCauses::default(),
             required_checks_warnings: WarnedCauses::default(),
             ruleset_warnings: WarnedCauses::default(),
@@ -275,12 +274,8 @@ impl GitHubClient {
 
     /// `detect`: where `gh` is. A search that finds nothing is made again the next time.
     pub async fn detect(&self) -> Option<&str> {
-        let search = async || self.parts.commands.find("gh").await.ok_or(());
-        self.program
-            .get_or_try_init(search)
-            .await
-            .ok()
-            .map(String::as_str)
+        let search = self.parts.commands.find("gh");
+        self.program.get_or_find(search).await.map(String::as_str)
     }
 
     /// Where `gh` is, for work that is no use without it.
@@ -317,7 +312,7 @@ impl GitHubClient {
     }
 
     /// `ghReadFailureToThrow`
-    fn read_failure<T>(
+    pub(super) fn read_failure<T>(
         &self,
         error: &BoardError,
         stage: &str,

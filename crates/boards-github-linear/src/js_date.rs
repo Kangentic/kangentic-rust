@@ -236,10 +236,11 @@ impl Day {
             50..=99 => year + 1900,
             _ => year,
         };
-        // JavaScript goes on after the year 9999, where `Date` ends.
+        // JavaScript goes on after the year 9999, where `Date` ends, and stops in 275760.
         let (year, cycles) = match year {
             0..=9998 => (year, 0),
-            _ => (2000 + year % 400, year / 400 - 5),
+            9999..=275_760 => (2000 + year % 400, year / 400 - 5),
+            _ => return None,
         };
         let start = Date::new(year.try_into().ok()?, month.try_into().ok()?, 1).ok()?;
         is_day(day).then_some((start, day, cycles))

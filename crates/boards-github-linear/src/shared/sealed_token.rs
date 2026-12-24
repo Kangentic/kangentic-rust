@@ -208,7 +208,7 @@ pub fn read_sealed_callback(
 pub(crate) mod tests {
     use super::*;
     use kangentic_port_fixtures::load;
-    use serde_json::{Value, json};
+    use serde_json::Value;
 
     /// What the website does with a state: `helpers/kangentic-token-service.ts`.
     pub(crate) fn seal(plaintext: &str, state: &str, info: &str) -> String {
@@ -321,6 +321,5 @@ pub(crate) mod tests {
         assert_eq!(format!("{keys:?}"), "SealedSignInKeys { .. }");
         let opened = SealedCallback::Opened(Secret("the-token".to_owned()));
         assert!(!format!("{opened:?}").contains("the-token"));
-        assert_eq!(json!({ "nonce": keys.nonce() })["nonce"], keys.nonce());
     }
 }

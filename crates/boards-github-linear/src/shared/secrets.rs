@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use tokio::sync::OnceCell;
 
 use crate::error::BoardError;
 use crate::js::decode_base64;
 use crate::outside::SecretStore;
+use crate::shared::in_order::OnceFound;
 
 /// What Linux without a secret store starts its encrypted bytes with. Its key is the same everywhere.
 const LINUX_HARDCODED_KEY_TAG: &[u8] = b"v10";
@@ -39,7 +39,7 @@ impl fmt::Debug for DecryptedSecret {
 pub struct SecretVault {
     store: Arc<dyn SecretStore>,
     is_linux: bool,
-    linux_genuine: OnceCell<bool>,
+    linux_genuine: OnceFound<bool>,
 }
 
 impl SecretVault {
@@ -53,7 +53,7 @@ impl SecretVault {
         Self {
             store,
             is_linux,
-            linux_genuine: OnceCell::new(),
+            linux_genuine: OnceFound::default(),
         }
     }
 
@@ -139,18 +139,21 @@ impl SecretVault {
         if !self.is_linux {
             return true;
         }
-        let probe = async || {
-            let probe = self.store.encrypt(PROBE).await?;
-            Ok::<_, BoardError>(!probe.starts_with(LINUX_HARDCODED_KEY_TAG))
-        };
-        match self.linux_genuine.get_or_try_init(probe).await {
-            Ok(genuine) => *genuine,
-            Err(error) => {
-                // The next call asks again.
-                tracing::warn!(%error, "could not probe the Linux secret store, so it counts as missing");
-                false
+        let probe = async {
+            match self.store.encrypt(PROBE).await {
+                Ok(probe) => Some(!probe.starts_with(LINUX_HARDCODED_KEY_TAG)),
+                Err(error) => {
+                    tracing::warn!(%error, "could not probe the Linux secret store, so it counts as missing");
+                    None
+                }
             }
-        }
+        };
+        // After a failure the next call asks again.
+        self.linux_genuine
+            .get_or_find(probe)
+            .await
+            .copied()
+            .unwrap_or(false)
     }
 }
 
@@ -263,7 +266,11 @@ mod tests {
     async fn probes_again_after_a_probe_that_failed() {
         let (store, vault) = vault(true, "v11");
         store.set(|state| state.fail_next_encrypt = true);
-        assert_eq!(vault.is_genuine_encryption_available().await, Ok(false));
+        let both = tokio::join!(
+            vault.is_genuine_encryption_available(),
+            vault.is_genuine_encryption_available()
+        );
+        assert_eq!(both, (Ok(false), Ok(false)), "they share the probe that failed");
         assert_eq!(vault.is_genuine_encryption_available().await, Ok(true));
         assert_eq!(vault.is_genuine_encryption_available().await, Ok(true));
         assert_eq!(store.encrypted().len(), 2);
