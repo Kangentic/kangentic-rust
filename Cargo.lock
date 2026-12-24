@@ -3974,6 +3974,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-git-worktrees"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "junction",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-analytics-push",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-git-core",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "libc",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "kangentic-i18n"
 version = "0.74.0"
 dependencies = [

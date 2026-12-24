@@ -1,0 +1,164 @@
+//! What the whole app has one of.
+
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use futures_util::future::BoxFuture;
+use kangentic_agent_common::Platform;
+use kangentic_git_core::{Git, GitError};
+use kangentic_shared_types::Task;
+use serde_json::Value;
+
+use crate::disk::{DiskError, WorktreeDisk};
+use crate::git_remotes::RemotesCache;
+use crate::local_only_commits::PullRequests;
+use crate::removed_worktrees::Drains;
+use crate::run_init_script::RunningScripts;
+use crate::worktree_creation_registry::CreationRegistry;
+
+/// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
+pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// So many random digits of a hexadecimal number, at most eight.
+pub(crate) fn random_hex(length: usize) -> String {
+    let digits = uuid::Uuid::new_v4().simple().to_string();
+    digits.chars().take(length).collect()
+}
+
+/// `src/main/fs/directory-move.ts`
+pub trait DirectoryMoves: Send + Sync {
+    /// `renameWithRetry(sourcePath, destinationPath)`
+    fn rename_with_retry<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<(), DiskError>>;
+
+    /// `TRANSIENT_HANDLE_CODES.has(code)`
+    fn is_transient(&self, code: &str) -> bool;
+}
+
+/// `src/main/open-reads.ts` and `src/main/safe-write.ts`
+pub trait AppFiles: Send + Sync {
+    /// `readFileTracked(filePath)`
+    fn read_file_tracked<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String, DiskError>>;
+
+    /// `openReadBlockingRename(filePath)`: until a write can go ahead.
+    fn open_read_blocking_rename<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()>;
+
+    /// `safeWriteJson(filePath, value, source)`, which blocks: whether it was written.
+    fn safe_write_json(&self, path: &str, value: &Value, source: &'static str) -> bool;
+}
+
+/// What comes from outside.
+pub struct WorktreesParts {
+    /// Git, with the clock, the platform and the error reports it was given.
+    pub git: Git,
+    /// The disk.
+    pub disk: Arc<dyn WorktreeDisk>,
+    /// Where pull requests are looked up.
+    pub pull_requests: Arc<dyn PullRequests>,
+    /// How a folder is moved.
+    pub directory_moves: Arc<dyn DirectoryMoves>,
+    /// How the app reads and writes its small files.
+    pub app_files: Arc<dyn AppFiles>,
+    /// `worktreeFoldersOf(rows)`: every worktree folder these tasks name.
+    pub worktree_folders_of: fn(&[Task]) -> HashSet<String>,
+}
+
+struct Inner {
+    parts: WorktreesParts,
+    remotes: RemotesCache,
+    creations: CreationRegistry,
+    running_scripts: RunningScripts,
+    drains: Drains,
+}
+
+/// The worktrees of every project. A clone is the same one.
+#[derive(Clone)]
+pub struct Worktrees {
+    inner: Arc<Inner>,
+}
+
+impl Worktrees {
+    /// One for the whole app.
+    #[must_use]
+    pub fn new(parts: WorktreesParts) -> Self {
+        let inner = Inner {
+            parts,
+            remotes: RemotesCache::default(),
+            creations: CreationRegistry::default(),
+            running_scripts: RunningScripts::default(),
+            drains: Drains::default(),
+        };
+        Self {
+            inner: Arc::new(inner),
+        }
+    }
+
+    pub(crate) fn parts(&self) -> &WorktreesParts {
+        &self.inner.parts
+    }
+
+    /// The git it runs.
+    #[must_use]
+    pub fn git(&self) -> &Git {
+        &self.inner.parts.git
+    }
+
+    pub(crate) fn platform(&self) -> Platform {
+        self.git().parts().platform
+    }
+
+    pub(crate) fn now_ms(&self) -> i64 {
+        self.git().parts().clock.now_ms()
+    }
+
+    /// `isShuttingDown()`
+    pub(crate) fn is_shutting_down(&self) -> bool {
+        self.git().parts().reports.is_shutting_down()
+    }
+
+    pub(crate) fn creations(&self) -> &CreationRegistry {
+        &self.inner.creations
+    }
+
+    pub(crate) fn running_scripts(&self) -> &RunningScripts {
+        &self.inner.running_scripts
+    }
+
+    pub(crate) fn drains(&self) -> &Drains {
+        &self.inner.drains
+    }
+
+    pub(crate) fn remotes_cache(&self) -> &RemotesCache {
+        &self.inner.remotes
+    }
+
+    /// `gitAt(directory).raw(args)`
+    pub(crate) async fn raw<Argument: AsRef<str>>(
+        &self,
+        directory: &str,
+        args: &[Argument],
+    ) -> Result<String, GitError> {
+        self.git().git_at(directory).await?.raw(args).await
+    }
+
+    /// Does work that waits for the disk on a thread for that.
+    pub(crate) async fn on_disk<Answer: Send + 'static>(
+        &self,
+        work: impl FnOnce(&dyn WorktreeDisk) -> Answer + Send + 'static,
+    ) -> Answer {
+        let disk = Arc::clone(&self.parts().disk);
+        blocking(move || work(&*disk)).await
+    }
+}
+
+pub(crate) async fn blocking<Answer: Send + 'static>(
+    work: impl FnOnce() -> Answer + Send + 'static,
+) -> Answer {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(answer) => answer,
+        // The runtime ends before the work began, and with it this wait.
+        Err(failure) if failure.is_cancelled() => std::future::pending().await,
+        Err(failure) => std::panic::resume_unwind(failure.into_panic()),
+    }
+}
