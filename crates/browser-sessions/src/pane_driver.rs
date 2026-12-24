@@ -366,6 +366,7 @@ impl PaneDriver {
         if takes_pane {
             let project = entry.project_id.as_deref();
             self.passkeys.mark_agent_control(project, Some(&entry.task_id));
+            let _turn = guest.arming.lock().await;
             self.passkeys
                 .arm_attached(&guest, PasskeyGuardSurface::Drive)
                 .await;

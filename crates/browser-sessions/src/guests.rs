@@ -81,6 +81,8 @@ pub struct Guest {
     pub driver: PageDriver,
     /// Held while a call waits for the driver, so that calls go on in the order they came.
     pub(crate) entering: tokio::sync::Mutex<()>,
+    /// The same for the calls that wait for the stand-in for passkeys. One that only watches does not.
+    pub(crate) arming: tokio::sync::Mutex<()>,
     machine: Arc<dyn Machine>,
     /// What listens to the page for as long as it is there.
     kept: Mutex<Vec<Subscription>>,
@@ -153,6 +155,7 @@ impl Guests {
             ),
             page,
             entering: tokio::sync::Mutex::default(),
+            arming: tokio::sync::Mutex::default(),
             machine: Arc::clone(&self.machine),
             kept: Mutex::default(),
         });
