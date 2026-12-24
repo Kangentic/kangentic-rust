@@ -11,6 +11,7 @@ import { readWorktreeWork } from '../../../../src/main/git/worktree-head';
 import { isSessionInOwnCall } from '../../../../src/main/ipc/handlers/own-call-turn-wait';
 import { handleTaskMove } from '../../../../src/main/ipc/handlers/task-move';
 import { conditionCheckDeps, resolveInjectionVerifier } from '../../../../src/main/ipc/helpers/agent-spawn';
+import { reportPreflightFailure } from '../../../../src/main/pty/agent-launch-report';
 import { KeysReachedPermissionPromptError } from '../../../../src/main/pty/automated-keys-guard';
 import { stopWorkflowHangCheck } from '../../../../src/main/workflows/workflow-hang-check';
 import { workflowMemoryGate } from '../../../../src/main/workflows/workflow-memory-gate';
@@ -83,6 +84,7 @@ export interface TurnApp {
 }
 
 let current: TurnApp;
+let isAskedAgain = false;
 const note = (...event: unknown[]) => { current.log.push(event); };
 
 /** What the session manager says of turns. */
@@ -134,8 +136,10 @@ const stubs: Record<string, unknown> = {
   conditionCheckDeps: (_context: unknown, projectPath: string | null) => ({ projectPath }),
   checkAutomationConditions: async (deps: { projectPath: string | null }, input: Conditions[1], _options: unknown, call: Conditions[3]) => {
     const { projectId, taskId, swimlaneId } = call as { projectId: string; taskId: string; swimlaneId: string };
-    note('judge', { projectId, projectPath: deps.projectPath, taskId, columnId: swimlaneId, reply: input.agentReply, rows: input.rows });
-    current.at('judge');
+    note('judge', { projectId, projectPath: deps.projectPath, taskId, columnId: swimlaneId, reply: input.agentReply, rows: input.rows, title: input.task.title, labels: input.task.labels, column: input.column });
+    // `judge` is the first question of a list of calls, and `judge-again` the next one.
+    current.at(isAskedAgain ? 'judge-again' : 'judge');
+    isAskedAgain = true;
     const answer = current.turns.judge?.shift();
     if (!answer) {
       // The original swallows an error here, so the end of the list tells.
@@ -192,11 +196,12 @@ const stubs: Record<string, unknown> = {
   },
   refreshStoppedMark: (_context: unknown, projectId: string, taskId: string) => note('mark', projectId, taskId),
   isSessionInOwnCall: (sessionId: string) => current.turns.ownCalls?.includes(sessionId) ?? false,
+  reportPreflightFailure: ({ error }: { error: Error }) => note('preflight', error.message),
 };
 
 const named = (): Record<string, unknown> => ({
   conditionCheckDeps, checkAutomationConditions, handleTaskMove, readWorktreeWork, tryReadSessionFinalReply, resolveInjectionVerifier,
-  deliverMessageToSession, takeMoveFollowUpMessage, holdMoveMessage, refreshStoppedMark, isSessionInOwnCall, ...serviceNames(), ...engineNames(),
+  deliverMessageToSession, takeMoveFollowUpMessage, holdMoveMessage, refreshStoppedMark, isSessionInOwnCall, reportPreflightFailure, ...serviceNames(), ...engineNames(),
 });
 
 /** The recorder's bundle has every function in one place, so a name that is given a new value has it for every caller. */
@@ -213,6 +218,7 @@ let realStat: typeof fs.promises.stat | undefined;
 
 export function prepareTurns(app: TurnApp): void {
   current = app;
+  isAskedAgain = false;
   prepareService(app as unknown as App);
   prepareEngine(app as unknown as App);
   replaceNeighbors();

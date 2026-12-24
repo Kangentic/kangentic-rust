@@ -13,7 +13,8 @@ use kangentic_shared_types::{ActivityReason, ActivityState, Session, SessionStat
 use crate::agent_app::HistoryOf;
 use crate::error::Result;
 use crate::home::given;
-use crate::recovery::{StepPlace, short_id};
+use crate::recovery::StepPlace;
+use crate::service::first_eight;
 use crate::workflows::Workflows;
 
 const MINUTE_MS: f64 = 60_000.0;
@@ -95,7 +96,7 @@ impl Workflows {
                 self.report(&error, "hang_check");
                 tracing::warn!(
                     "[WORKFLOW] Could not check session {} for a hung turn: {error}",
-                    short_id(&session.id)
+                    first_eight(&session.id)
                 );
             }
             live.insert(session.id);
@@ -159,7 +160,7 @@ impl Workflows {
         );
         tracing::warn!(
             "[WORKFLOW] Task {}'s agent wrote nothing for {quiet_minutes} minutes while working; interrupted it.",
-            short_id(&session.task_id)
+            first_eight(&session.task_id)
         );
         self.record_interrupt(
             &place,

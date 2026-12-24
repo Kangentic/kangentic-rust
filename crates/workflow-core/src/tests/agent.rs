@@ -202,13 +202,22 @@ fn the_files_of_a_host_are_brought_before_a_start_and_forgotten_without_one() {
     assert_eq!(runs, Err("The host is away.".to_owned()));
     assert_eq!(
         asked,
-        ["pull", "trust", "account", "build", "push", "release", "abandon"]
+        [
+            "pull",
+            "trust",
+            "account",
+            "build",
+            "push",
+            "release",
+            "abandon",
+            "preflight"
+        ]
     );
 
     let deleted = json!({ "hostFiles": "", "during": { "trust": [["sql", "a", "DELETE FROM workflows"]] } });
     let (runs, asked) = asked_at_a_start(deleted);
     assert_eq!(runs, Ok(false));
-    assert_eq!(asked, ["pull", "trust", "account", "build", "release", "abandon"]);
+    assert_eq!(asked, ["pull", "trust", "account", "build", "abandon", "release"]);
 }
 
 /// A shim that cannot be read past cuts the command short, so the message is typed in after all.

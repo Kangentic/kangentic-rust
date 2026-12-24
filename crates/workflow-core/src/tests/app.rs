@@ -155,7 +155,9 @@ impl Reports for Log {
         )
     }
 
-    fn report_preflight_failure(&self, _: &WorkflowError) {}
+    fn report_preflight_failure(&self, error: &WorkflowError) {
+        self.push(json!(["preflight", error.to_string()]));
+    }
 }
 
 /// Where a project's database is.
@@ -181,6 +183,7 @@ struct FakeApp {
     jobs: Jobs,
     turns: Rc<Turns>,
     controller: Controller,
+    is_judged: Cell<bool>,
     engine: EngineWorld,
     workflows: OnceCell<Weak<Workflows>>,
 }
@@ -255,6 +258,18 @@ impl FakeApp {
                     workflows.wake_engine(None);
                     continue;
                 }
+                "resume" => {
+                    workflows.resume_recovery(&super::turns::target(None), None);
+                    continue;
+                }
+                "drained" => {
+                    workflows.note_held_turn_drained(&super::turns::target(None));
+                    continue;
+                }
+                "idle" => {
+                    workflows.arm_recovery_on_idle(&values.text(0));
+                    continue;
+                }
                 _ => {}
             }
             let (caller, id, method) = (workflows.clone(), values.text(0), method.to_owned());
@@ -284,6 +299,7 @@ impl Projects for FakeApp {
     }
 
     fn get(&self, project_id: &str) -> Result<Option<Project>> {
+        self.fail_if_told("project")?;
         Ok(Projects::list(self)?
             .into_iter()
             .find(|project| project.id == project_id))
@@ -878,6 +894,7 @@ impl TestApp {
             jobs: Jobs::default(),
             turns,
             controller: Controller::default(),
+            is_judged: Cell::new(false),
             engine: EngineWorld::default(),
             workflows: OnceCell::new(),
             world,

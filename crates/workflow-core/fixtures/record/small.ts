@@ -191,6 +191,9 @@ const LOCK: Array<[World, Call[]]> = [
     ...['working', 'waiting', 'finished', 'archived', 'free'].flatMap((taskId): Call[] => [['checkMoveForAgent', 'a', taskId, TO_DO, false], ['checkMoveForAgent', 'a', taskId, CODE_REVIEW, true], ['checkMoveForAgent', 'a', taskId, 'nowhere', false], ['titleAndHold', 'a', taskId]]),
     ['precheck', 'a', 'working'], ['precheck', 'a', 'nobody'],
   ]])),
+  // The board cannot be read.
+  [{ projects: [{ id: 'a', at: 'closed' }] }, [['precheck', 'a', 'x']]],
+  [{ rows: { a: [workflow('w'), task('finished', { ...member, swimlane_id: DONE }), 'PRAGMA foreign_keys = OFF', 'DROP TABLE swimlanes'] } }, [['isReopenMove', 'a', 'finished', EXECUTING, 'renderer'], ['checkMoveForAgent', 'a', 'finished', TO_DO, false]]],
   // What keeps a person from moving a card whose agent is not finished.
   ...((): Array<[World, Call[]]> => {
     const tasks = ['idle', 'none', 'thinking', 'prompt', 'silent', 'queued', 'starting', 'turnEnd', 'followUp', 'message', 'submit', 'spawn', 'blocked'];

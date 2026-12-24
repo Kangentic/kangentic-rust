@@ -247,17 +247,20 @@ impl Workflows {
         planned: &PlannedTask<'_>,
         plan_approval: Option<StoredApproval>,
         columns: &[Swimlane],
-    ) -> Option<StoredApproval> {
-        let plan_approval = plan_approval?;
-        let view = read_planned_task_plan_approval(self, home_project_id, planned, None, columns);
-        let Some(view) = view else {
-            return Some(plan_approval);
+    ) -> Result<Option<StoredApproval>> {
+        let Some(plan_approval) = plan_approval else {
+            return Ok(None);
         };
-        match plan_approval.known() {
+        let boards = self.plan_boards(planned.project_id.unwrap_or(home_project_id))?;
+        let view = read_planned_task_plan_approval(boards, home_project_id, planned, None, columns);
+        let Some(view) = view else {
+            return Ok(Some(plan_approval));
+        };
+        Ok(match plan_approval.known() {
             Some(known) => normalize_task_plan_approval(Some(known), &view.column_value).map(Into::into),
             // A value of a newer version of the app stays as it is.
             None => Some(plan_approval).filter(|unknown| *unknown != view.column_value),
-        }
+        })
     }
 }
 
@@ -325,13 +328,15 @@ impl PlanReading<'_> {
             agent_override: run_settings.agent_override.as_deref(),
             plan_approval: None,
         };
-        let plan_steps = read_planned_plan_step_ids(workflows, home_project_id, &source, columns);
+        let boards = workflows.plan_boards(&project_id)?;
+        let plan_steps = read_planned_plan_step_ids(boards, home_project_id, &source, columns);
         let split = split_plan_step_waits(columns, named_waits, &plan_steps, entry.plan_approval, &prefix)?;
         let waits = self
             .board_waits
             .asked_waits(&project_id, columns, route.as_route(), &split.waits);
         let plan_approval = split.plan_approval.map(Into::into);
-        let plan_approval = workflows.planned_plan_approval(home_project_id, &source, plan_approval, columns);
+        let plan_approval =
+            workflows.planned_plan_approval(home_project_id, &source, plan_approval, columns)?;
         Ok(WorkflowDraftTask {
             project_id: source.project_id.map(str::to_owned),
             title,

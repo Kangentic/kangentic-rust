@@ -9,10 +9,12 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::files::Files;
-use kangentic_agent_launch::launch::{ShimLaunch, ShimLaunchStrategy, WorkflowAgentFacts};
+use kangentic_agent_launch::launch::{
+    FreshAgentSessionId, ShimLaunch, ShimLaunchStrategy, WorkflowAgentFacts,
+};
 use kangentic_shared_types::{
     AgentAccountKind, AgentDetectionInfo, AppConfig, ExitSequenceStep, OrUnknown, PermissionMode, Project,
-    Secret, Session, SessionIdCreationOutcome, SpawnRemote, StoredCliTarget,
+    Secret, Session, SpawnRemote, StoredCliTarget,
 };
 
 use crate::error::Result;
@@ -107,13 +109,6 @@ pub struct AgentFacts {
     pub describes_startup_failure: bool,
 }
 
-/// The id an agent's CLI made before the start.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SessionIdCreation {
-    pub agent_session_id: Option<String>,
-    pub outcome: SessionIdCreationOutcome,
-}
-
 /// `ResolvedAccount`: the login an agent runs on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentLogin {
@@ -185,7 +180,7 @@ pub trait AgentAdapters {
         cli_path: &'a str,
         folder: &'a str,
         target: Option<&'a CliTarget>,
-    ) -> LocalBoxFuture<'a, Result<SessionIdCreation>>;
+    ) -> LocalBoxFuture<'a, Result<FreshAgentSessionId>>;
 
     /// `ensureTrust`
     fn ensure_trust<'a>(

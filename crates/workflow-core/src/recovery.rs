@@ -27,6 +27,7 @@ use crate::recovery_state::{
     HeldMove, HeldMoveKind, PendingNudge, RecoveryEntry, RecoveryVerdict, SharedRecovery, WORKING_WAIT_MS,
     WorkflowStepVerdict,
 };
+use crate::service::first_eight;
 use crate::step::{StepInput, StepOutcome, WorkflowStepResult, task_base_branch};
 use crate::step_condition::role_of;
 use crate::turn_app::{
@@ -107,10 +108,6 @@ fn iso_of(milliseconds: f64) -> String {
     #[expect(clippy::cast_possible_truncation, reason = "a date in whole milliseconds")]
     let time = jiff::Timestamp::from_millisecond(milliseconds as i64);
     js::to_iso_string(time.unwrap_or_default())
-}
-
-pub(crate) fn short_id(id: &str) -> &str {
-    js::first_units(id, 8)
 }
 
 /// `workflowTaskGateKey`
@@ -235,7 +232,7 @@ impl Workflows {
             self.report(&error, "recovery_verdict");
             tracing::error!(
                 "[WORKFLOW] Recovery could not take task {}'s step verdict: {error}",
-                short_id(&target.place.task_id)
+                first_eight(&target.place.task_id)
             );
         }
     }
@@ -409,7 +406,7 @@ impl Workflows {
             self.report(&error, "recovery_hold_move");
             tracing::error!(
                 "[WORKFLOW] Could not hold task {}'s move: {error}",
-                short_id(&target.place.task_id)
+                first_eight(&target.place.task_id)
             );
         }
     }
@@ -529,7 +526,7 @@ impl Workflows {
             self.report(&error, "recovery_resume");
             tracing::error!(
                 "[WORKFLOW] Could not resume task {}'s recovery: {error}",
-                short_id(&target.place.task_id)
+                first_eight(&target.place.task_id)
             );
         }
     }
@@ -540,7 +537,7 @@ impl Workflows {
             self.report(&error, "recovery_arm");
             tracing::warn!(
                 "[WORKFLOW] Could not arm recovery for session {}: {error}",
-                short_id(session_id)
+                first_eight(session_id)
             );
         }
     }
@@ -770,6 +767,8 @@ impl Workflows {
     }
 
     /// `runRecoveryAttempt`: judges the agent's last turn again, and asks it to go on when the step is not done.
+    /// Cancel it with `signal` and let it end. Dropped half way, it leaves the task marked as being helped, and
+    /// no later attempt comes.
     pub async fn run_recovery_attempt(&self, task_id: &str, signal: &CancellationToken) {
         let entry = self.recovery().entry(task_id);
         let Some(entry) = entry.filter(|entry| entry.borrow().timer.is_none()) else {
@@ -780,7 +779,7 @@ impl Workflows {
             self.report(&error, "recovery_attempt");
             tracing::error!(
                 "[WORKFLOW] A recovery attempt for task {} failed: {error}",
-                short_id(task_id)
+                first_eight(task_id)
             );
             if self.is_current(&entry) && entry.borrow().timer.is_none() {
                 entry.borrow_mut().attempt_index += 1;
@@ -957,7 +956,7 @@ impl Workflows {
             self.arm(entry, HOLD_RECHECK_MS);
             return true;
         }
-        let source = format!("workflow-recovery:{}", short_id(&task_id));
+        let source = format!("workflow-recovery:{}", first_eight(&task_id));
         if !sessions.refuses_automated_keys(session_id, &source) {
             return false;
         }
@@ -1171,7 +1170,7 @@ impl Workflows {
             self.report(&error, "siblings_read");
             tracing::warn!(
                 "[WORKFLOW] Could not read task {}'s workflow siblings: {error}",
-                short_id(&task.id)
+                first_eight(&task.id)
             );
             Vec::new()
         })
@@ -1220,7 +1219,8 @@ impl Workflows {
             work_serial,
             transcript_anchor: self.app.sessions.current_turn_anchor(session_id),
         };
-        let database = self.database(&place.project_id)?.keep();
+        // The original opens the database before the wait and again after it.
+        drop(self.database(&place.project_id)?);
         let reply = self.app.replies.final_reply(&turn).await;
         if signal.is_cancelled() {
             return Ok(None);
@@ -1243,8 +1243,8 @@ impl Workflows {
             }
         };
         let column = &subject.column;
-        let visit =
-            TaskMoveRepository::new(&*database.again()?).visit_started_at(&place.task_id, &column.id)?;
+        let visit = TaskMoveRepository::new(&*self.database(&place.project_id)?)
+            .visit_started_at(&place.task_id, &column.id)?;
         if let (Some(reply), Some(visit)) = (&reply, given(visit.as_ref()))
             && reply.ts.get() < date_ms(visit)
         {
@@ -1366,7 +1366,10 @@ impl Workflows {
             tracing::warn!("[WORKFLOW] Could not record a stall: {error}");
             (place.project_id.clone(), String::new())
         });
-        tracing::warn!("[WORKFLOW] Task {} stalled: {reason}", short_id(&place.task_id));
+        tracing::warn!(
+            "[WORKFLOW] Task {} stalled: {reason}",
+            first_eight(&place.task_id)
+        );
         let notices = &self.app.notices;
         notices.stopped_mark_changed(&place.project_id, &place.task_id);
         self.send_notice(&TaskNotice {
@@ -1439,7 +1442,7 @@ fn hold_moved_message(entry: &SharedRecovery, moved: &dyn MovedMessage) {
         let entry = entry.borrow();
         (entry.project_id.clone(), entry.task_id.clone())
     };
-    let task = short_id(&task_id);
+    let task = first_eight(&task_id);
     match moved.hold(&project_id, &task_id) {
         Ok(()) => tracing::info!(
             "[WORKFLOW] Recovery could not send task {task}'s moved message; it is held for the task's agent."

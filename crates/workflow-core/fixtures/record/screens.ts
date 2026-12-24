@@ -88,6 +88,14 @@ const TASKS: Array<[World, Call[]]> = [
   ]],
   // A task that becomes a workflow.
   [running([card('t1', 1, { title: ' Split it ', description: ' In two. ' }), card('t2', 2, { swimlane_id: EXECUTING }), card('t3', 3, { archived_at: 't' }), inWorkflow('t4', 4), card('t5', 5, { description: ' ' })]), [['make', 't1'], ['make', 't2'], ['make', 't3'], ['make', 't4'], ['make', 't5'], ['make', 'gone'], ['make', null], ['make', '']]],
+  // What the screen sends in another type than it should.
+  [drafts([draftTask('x')]), [
+    ['add', 'w', { title: 5 } as never], ['add', 'w', { title: null } as never], ['update', 'w', 'x', { labels: ['ui', 3, null] } as never],
+  ]],
+  [members(), [['add', 'w', { title: 'x', labels: ['ui', 3], priority: 'high', description: 7 } as never], ['add', 'w', { title: 'y', labels: null, priority: null, description: null } as never]]],
+  // The project of a task cannot be read.
+  [{ ...drafts([draftTask('x')]), fails: ['project'] }, [['detail', 'w'], ['wait', 'w', 'x', [PLANNING]], ['approval', 'w', 'x', 'automatic'], ['add', 'w', { title: 'New' }]]],
+  [members([], { fails: ['project'] }), [['detail', 'w'], ['wait', 'w', 't1', [TESTING]], ['approval', 'w', 't1', 'automatic'], ['route', 'w', 't1', [EXECUTING]]]],
 ];
 
 const LINKED: Array<[World, Call[]]> = [

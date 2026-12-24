@@ -93,7 +93,7 @@ export interface World {
   /** The app is not up yet. */
   notReady?: boolean;
   agents?: Record<string, AgentChanges>;
-  config?: { workflows?: Values; mcpOff?: boolean; browserOff?: boolean; cliPaths?: Record<string, string>; baseBranch?: string };
+  config?: { workflows?: Values; mcpOff?: boolean; browserOff?: boolean; cliPaths?: Record<string, string>; models?: Record<string, string[]>; baseBranch?: string };
   /** Kangentic's own server does not run. */
   noMcpServer?: boolean;
   /** Folders of this computer besides the projects'. */
@@ -105,7 +105,7 @@ export interface World {
   accounts?: Record<string, { id: string; kind: string; env: Record<string, string> }>;
   /** The host cannot start an agent. */
   hostFails?: string;
-  /** What throws: shell, spawn, suspend, index, usage, conversation, desktop, phone or locate. */
+  /** What throws: shell, spawn, suspend, index, usage, conversation, desktop, phone, locate or project. */
   fails?: string[];
   /**
    * Calls made while the app waits for something: shell, trust, spawn, suspend, or a neighbor of `turns.ts`. Each
@@ -314,6 +314,7 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
   const settings = {
     workflows: config.workflows,
     agent: { cliPaths: config.cliPaths ?? {} },
+    discoveredModelsByAgent: config.models,
     mcpServer: { enabled: !config.mcpOff },
     browserAutomation: { enabled: !config.browserOff },
     git: { defaultBaseBranch: 'main' },
@@ -331,7 +332,10 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
       list: listedNow,
       listHidden: hiddenNow,
       listIncludingHidden: () => [...listed, ...hidden],
-      getById: (projectId: string) => listedNow().find((entry) => entry.id === projectId),
+      getById: (projectId: string) => {
+        fails('project');
+        return listedNow().find((entry) => entry.id === projectId);
+      },
       isHidden: (projectId: string) => hiddenNow().some((entry) => entry.id === projectId),
     },
     configManager: { getEffectiveConfig: () => settings, load: () => settings },

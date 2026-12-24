@@ -38,9 +38,16 @@ use crate::workflows::Workflows;
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ViewTaskInput {
+    /// Empty for what is no text, so that the refusal is the same.
+    #[serde(deserialize_with = "text")]
     pub title: Option<String>,
+    #[serde(deserialize_with = "text")]
     pub description: Option<String>,
+    /// Without the labels that are no texts.
+    #[serde(deserialize_with = "texts")]
     pub labels: Option<Vec<String>>,
+    /// 0 for what is no number.
+    #[serde(deserialize_with = "number")]
     pub priority: Option<Number>,
     /// An inner `None` for the workflow's own board.
     #[serde(deserialize_with = "sent")]
@@ -55,6 +62,26 @@ fn sent<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Option<Option<String>>, D::Error> {
     Option::deserialize(deserializer).map(Some)
+}
+
+fn text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Option<String>, D::Error> {
+    let value = Value::deserialize(deserializer)?;
+    Ok(Some(value.as_str().unwrap_or_default().to_owned()))
+}
+
+fn texts<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<Vec<String>>, D::Error> {
+    let labels: Option<Vec<Value>> = Option::deserialize(deserializer)?;
+    let texts = |label: Value| label.as_str().map(str::to_owned);
+    Ok(labels.map(|labels| labels.into_iter().filter_map(texts).collect()))
+}
+
+fn number<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<Number>, D::Error> {
+    let value = Value::deserialize(deserializer)?;
+    Ok(Some(serde_json::from_value(value).unwrap_or_default()))
 }
 
 fn refused<T>(reason: impl Into<String>) -> Result<T> {
@@ -536,7 +563,7 @@ impl Workflows {
                 plan_approval: None,
             };
             let plan_approval =
-                self.planned_plan_approval(home_project_id, &source, card.plan_approval, &columns);
+                self.planned_plan_approval(home_project_id, &source, card.plan_approval, &columns)?;
             draft.links.push(WorkflowDraftLink {
                 blocker: key.clone(),
                 blocked: blocked_key.to_owned(),
@@ -633,19 +660,20 @@ impl Workflows {
         let route: Route<'_> = (&*planned).into();
         refuse_wait_ids(&columns, route, &waits, refusing)?;
         let source: PlannedTask<'_> = (&*planned).into();
-        let plan_steps = read_planned_plan_step_ids(self, home_project_id, &source, &columns);
+        let boards = self.plan_boards(project_id)?;
+        let plan_steps = read_planned_plan_step_ids(boards, home_project_id, &source, &columns);
         let split = split_plan_step_waits(&columns, waits, &plan_steps, None, "")?;
         let asked = self
             .board_wait_reader()
             .asked_waits(project_id, &columns, route, &split.waits);
-        let plan_approval = split.names_plan_step.then(|| {
+        let plan_approval = if split.names_plan_step {
             let manual = Some(PlanApproval::Manual.into());
-            self.planned_plan_approval(home_project_id, &source, manual, &columns)
-        });
+            self.planned_plan_approval(home_project_id, &source, manual, &columns)?
+        } else {
+            planned.plan_approval.clone()
+        };
         planned.wait_swimlane_ids = asked;
-        if let Some(plan_approval) = plan_approval {
-            planned.plan_approval = plan_approval;
-        }
+        planned.plan_approval = plan_approval;
         Ok(())
     }
 
@@ -666,12 +694,11 @@ impl Workflows {
         if workflow.state == WorkflowState::Draft {
             return self.edit_draft(home_project_id, workflow_id, |draft| {
                 let planned = require_planned(draft, key)?;
-                planned.plan_approval = plan_approval.and_then(|plan_approval| {
-                    let project_id = planned.project_id.as_deref().unwrap_or(home_project_id);
-                    let columns = self.safe_columns(project_id);
-                    let source = (&*planned).into();
-                    self.planned_plan_approval(home_project_id, &source, Some(plan_approval.into()), &columns)
-                });
+                let columns = self.safe_columns(planned.project_id.as_deref().unwrap_or(home_project_id));
+                let source = (&*planned).into();
+                let requested = plan_approval.map(Into::into);
+                planned.plan_approval =
+                    self.planned_plan_approval(home_project_id, &source, requested, &columns)?;
                 Ok(())
             });
         }

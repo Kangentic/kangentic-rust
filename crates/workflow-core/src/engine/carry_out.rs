@@ -177,7 +177,8 @@ impl WorkflowEngine {
         self.clear(failure.and_then(|failure| failure.timer));
     }
 
-    /// `recordFailedStart`. The user hears of the first failure, and of each one with another reason.
+    /// `recordFailedStart`. The user hears of the first failure, and of each one with another reason. As in the
+    /// original, a start that fails after the engine stopped still sets its timer.
     fn record_failed_start(
         &self,
         workflows: &Workflows,

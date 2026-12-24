@@ -9,6 +9,7 @@ use kangentic_shared_types::{SessionStatus, Swimlane, SwimlaneRole, Task, Workfl
 
 use crate::error::Result;
 use crate::home::{given, is_archived};
+use crate::service::first_eight;
 use crate::step_condition::role_of;
 use crate::workflows::Workflows;
 
@@ -74,7 +75,7 @@ impl Workflows {
                 tracing::warn!(
                     "[WORKFLOW-LOCK] Could not read workflow {} for task {}, so the move is allowed: {error}",
                     task.workflow_id.as_deref().unwrap_or_default(),
-                    task.id.chars().take(8).collect::<String>()
+                    first_eight(&task.id)
                 );
                 return Ok(None);
             }

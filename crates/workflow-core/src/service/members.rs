@@ -197,7 +197,7 @@ impl Workflows {
             plan_approval: end.task.plan_approval.clone(),
             columns: &end.columns,
         };
-        let membership = self.membership(home_project_id, workflow_id, member);
+        let membership = self.membership(home_project_id, workflow_id, member)?;
         let database = self.database(&end.project_id)?;
         self.tasks_in(&database)
             .set_workflow_membership(&end.task.id, Some(&membership))?;
@@ -211,7 +211,7 @@ impl Workflows {
         home_project_id: &str,
         workflow_id: &str,
         member: NewMember<'_>,
-    ) -> TaskWorkflowMembership {
+    ) -> Result<TaskWorkflowMembership> {
         let planned = PlannedTask {
             key: member.key,
             project_id: Some(member.project_id).filter(|project_id| *project_id != home_project_id),
@@ -221,8 +221,8 @@ impl Workflows {
             plan_approval: None,
         };
         let plan_approval =
-            self.planned_plan_approval(home_project_id, &planned, member.plan_approval, member.columns);
-        TaskWorkflowMembership {
+            self.planned_plan_approval(home_project_id, &planned, member.plan_approval, member.columns)?;
+        Ok(TaskWorkflowMembership {
             workflow_id: workflow_id.to_owned(),
             workflow_project_id: home_project_id.to_owned(),
             route_start_swimlane_id: member.route.start,
@@ -232,7 +232,7 @@ impl Workflows {
             canvas_x: None,
             canvas_y: None,
             plan_approval,
-        }
+        })
     }
 
     /// `linkTasks`
@@ -370,12 +370,14 @@ impl Workflows {
         routed.route_start_swimlane_id.clone_from(&route.start);
         routed.route_last_swimlane_id.clone_from(&route.last);
         routed.skipped_swimlane_ids.clone_from(&route.skipped);
-        let plan_steps = read_task_plan_step_ids(self, project_id, &routed, columns);
+        let boards = self.plan_boards(project_id)?;
+        let plan_steps = read_task_plan_step_ids(boards, project_id, &routed, columns);
         let split = split_plan_step_waits(columns, wait_ids, &plan_steps, None, "")?;
         let mut becomes_manual = false;
         if split.names_plan_step {
             let legacy = workflow.plan_approval.as_ref();
-            let view = read_task_plan_approval(self, project_id, &resolved.task, legacy, columns);
+            let boards = self.plan_boards(project_id)?;
+            let view = read_task_plan_approval(boards, project_id, &resolved.task, legacy, columns);
             if !view
                 .as_ref()
                 .is_some_and(|view| view.value == PlanApproval::Manual)
@@ -544,7 +546,8 @@ impl Workflows {
             agent_override: run_settings.agent_override.as_deref(),
             plan_approval: None,
         };
-        let plan_steps = read_planned_plan_step_ids(self, home_project_id, &planned, &columns);
+        let boards = self.plan_boards(&project_id)?;
+        let plan_steps = read_planned_plan_step_ids(boards, home_project_id, &planned, &columns);
         let split = split_plan_step_waits(&columns, named_waits, &plan_steps, entry.plan_approval, &prefix)?;
         let waits =
             self.board_wait_reader()
@@ -559,7 +562,7 @@ impl Workflows {
             plan_approval: split.plan_approval.map(Into::into),
             columns: &columns,
         };
-        let membership = self.membership(home_project_id, workflow_id, member);
+        let membership = self.membership(home_project_id, workflow_id, member)?;
         let mut blockers: IndexMap<String, LinkEnd> = IndexMap::new();
         for selector in &waits_for {
             let blocker = self.link_end(home_project_id, &workflow, selector)?;

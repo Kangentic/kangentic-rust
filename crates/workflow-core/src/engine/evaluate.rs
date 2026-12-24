@@ -292,6 +292,7 @@ impl WorkflowEngine {
                         boards.insert(project_id.clone(), member_of.clone());
                         member_of
                     }
+                    // As in the original, a board that cannot be read is reported at every pass and holds nothing.
                     Err(error) if error.is_sqlite() => {
                         workflows.report(&error, "hidden_project_read");
                         tracing::warn!(

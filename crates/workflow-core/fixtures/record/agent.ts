@@ -41,6 +41,10 @@ const draft = (tasks: unknown[], links: unknown[] = []) => JSON.stringify({ task
 const moved = (moveId: string, taskId: string, from: string | null, to: string, at: string) =>
   row('task_moves', { id: moveId, task_id: taskId, from_swimlane_id: from, to_swimlane_id: to, origin: 'person', at });
 
+const stalled = (taskId: string, column: string) => row('automation_runs', {
+  id: `stall-${taskId}`, automation_id: 'x', automation_name: 'x', type: 'workflow_stalled', task_id: taskId, swimlane_id: column, trigger: 'turn_end', status: 'skipped', condition_reason: 'it stopped.', started_at: '2026-12-23T08:00:00.000Z',
+});
+
 const prompts: Array<[World, Call[]]> = [
   [
     {
@@ -149,6 +153,17 @@ const views: Array<[World, Call[]]> = [
     { projects: [{ id: 'a' }, { id: 'x', at: 'closed' }], rows: { a: [workflow('w'), task('one', { workflow_id: 'w' }), link(['x', 'unread'], ['a', 'one'])] } },
     [['view', 'a', 'w'], ['view', 'x', 'w']],
   ],
+  // Tasks that stopped, one of them done since, and one whose column is gone.
+  [
+    {
+      rows: { a: [
+        workflow('w'), task('stops', { workflow_id: 'w', swimlane_id: EXECUTING }), task('ended', { workflow_id: 'w', swimlane_id: DONE }), stalled('stops', EXECUTING), stalled('ended', DONE),
+        'PRAGMA foreign_keys = OFF', task('astray', { workflow_id: 'w', swimlane_id: 'deleted' }), 'PRAGMA foreign_keys = ON',
+      ] },
+    },
+    [['view', 'a', 'w']],
+  ],
+  [{ fails: ['project'], rows: { a: [workflow('w'), task('one', { workflow_id: 'w' }), workflow('d', { state: 'draft', draft_json: draft([planned('t1')]) })] } }, [['view', 'a', 'w'], ['view', 'a', 'd']]],
 ];
 
 const GRID = { cols: 80, rows: 24 };
@@ -260,6 +275,7 @@ const starts: Array<[World, Call[]]> = [
   [world({ during: { trust: [['sql', 'a', 'ALTER TABLE workflows RENAME TO w']] } }), [['open', 'a', 'w']]],
   [world({ during: { shell: [['pause', 'w']] } }), [['open', 'a', 'w'], ['summary', 'w'], ['open', 'a', 'w'], ['resume', 'a', 'w']]],
   [world({ during: { shell: [['pause', 'w']] }, fails: ['suspend'] }), [['open', 'a', 'w']]],
+  [world({ during: { shell: [['pause', 'w']], spawn: [['sql', 'a', 'ALTER TABLE workflows RENAME TO w']] } }), [['open', 'a', 'w']]],
   [world({ during: { shell: [['end', 'w']] } }), [['open', 'a', 'w'], ['summary', 'w']]],
   [world({ during: { shell: [['endProject', 'a']] } }), [['open', 'a', 'w'], ['summary', 'w']]],
 ];
@@ -289,6 +305,19 @@ const lives: Array<[World, Call[]]> = [
   [
     world({ agents: { planner: { startFails: true } } }, [kept()]),
     [['register'], ['open', 'a', 'w'], ['sql', 'a', 'ALTER TABLE workflows RENAME TO w'], ['exit', RESUMED, 1, false]],
+  ],
+  // An older session of the workflow runs again by the time the resume fails.
+  [
+    world({ agents: { planner: { startFails: true } }, sessions: [running({ id: 'older', status: 'exited' })] }, [kept()]),
+    [['register'], ['open', 'a', 'w'], ['set', { status: { older: 'running' } }], ['exit', RESUMED, 1, false], ['summary', 'w']],
+  ],
+  // An id that is not for the workflow's row.
+  [
+    world({ projects: [{ id: 'a' }, { id: 'c', at: 'gone' }], sessions: [running(), liveSession('other', 't')] }, [kept({ agent_name: null })]),
+    [
+      ['register'], ['emit', 'agent-session-id', 'other', 't', 'a', 'said'], ['emit', 'agent-session-id', 'live', 'w', 'c', 'said'], ['emit', 'agent-session-id', 'live', 'w', 'a', 'said'],
+      ['sql', 'a', 'DELETE FROM workflows'], ['emit', 'agent-session-id', 'live', 'w', 'a', 'said'], ['sql', 'a', 'DROP TABLE workflows'], ['emit', 'agent-session-id', 'live', 'w', 'a', 'said'],
+    ],
   ],
   // Another project it may read.
   [

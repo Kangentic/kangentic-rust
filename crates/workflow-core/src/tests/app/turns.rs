@@ -112,8 +112,10 @@ impl Judge for FakeApp {
         self.log.push(json!(["judge", {
             "projectId": questions.project_id, "projectPath": questions.project_path, "taskId": questions.task.id,
             "columnId": questions.column.id, "reply": questions.agent_reply, "rows": questions.rows,
+            "title": questions.task.title, "labels": questions.task.labels, "column": questions.column.name,
         }]));
-        self.meanwhile("judge");
+        let is_asked_again = self.is_judged.replace(true);
+        self.meanwhile(if is_asked_again { "judge-again" } else { "judge" });
         let answer = self.turns.next("judge").expect("an answer of the judge");
         soon(if answer.get("cause").is_some() {
             Err(serde_json::from_value(answer).unwrap())

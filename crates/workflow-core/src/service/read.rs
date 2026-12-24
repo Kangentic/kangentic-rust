@@ -211,7 +211,7 @@ impl Reading<'_> {
         };
         let legacy = workflow.plan_approval.as_ref();
         let plan = read_planned_task_plan(
-            self.workflows,
+            self.workflows.plan_boards(project_id)?,
             self.home_project_id,
             &planned.into(),
             legacy,
@@ -269,7 +269,8 @@ impl Reading<'_> {
             WorkflowTaskPlace::Working
         };
         let legacy = workflow.plan_approval.as_ref();
-        let plan = read_task_plan(self.workflows, project_id, task, legacy, &columns);
+        let boards = self.workflows.plan_boards(project_id)?;
+        let plan = read_task_plan(boards, project_id, task, legacy, &columns);
         let route: Route<'_> = task.into();
         let waits = self.wait_names(project_id, &columns, route, &task.wait_swimlane_ids, &plan);
         let route_names = route_columns(&columns, route);

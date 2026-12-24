@@ -99,6 +99,8 @@ const LINES: Array<[World, Call[]]> = [
   [world(), [['step', { release: 'step' }]]],
   [world(), [['step', { release: 'no-changes', reply: null }]]],
   [world({}, {}, { during: { read: [['set', { activity: { s: 'thinking' } }]] } }), [['step', { release: 'step' }]]],
+  // A worktree with commits holds a move that is let go with no line that says so.
+  [world({ branches: { '/tree': { commitsNotOnBase: 1, uncommittedFiles: 0 } } }, { worktree_path: '/tree', base_branch: 'main' }), [['step', { release: 'no-changes', reply: null }]]],
 ];
 
 const MOVES: Array<[World, Call[]]> = [
@@ -152,6 +154,9 @@ const LATER: Array<[World, Call[]]> = [
     .map((open): [World, Call[]] => [world({ judge: [NOT_DONE], openWork: { s: open } }), [['step', { reply: 'Waiting for the tests.\n\n**Still running.**\n' }]]]),
   [world({ judge: [NOT_DONE], openWork: { s: work({ backgroundShells: [shell('sh-1', 'npm test')] }) } }), [['step', { reply: null }]]],
   ...(['unavailable', 'failed', 'stopped'] as const).map((cause): [World, Call[]] => [asks([NOT_DONE, { cause, reason: 'No agent.' }]), [['step']]]),
+  // What changes while the judge says why.
+  ...([['abort'], ['set', { workSerials: { s: 4 } }], ['set', { activity: { s: 'thinking' } }], ['sql', 'a', `UPDATE tasks SET swimlane_id = '${TESTING}'`]] as Call[])
+    .map((change): [World, Call[]] => [asks([NOT_DONE, NO_BLOCKERS], { labels: '["ui"]' }, { during: { 'judge-again': [change] } }), [['step']]]),
 ];
 
 export default {

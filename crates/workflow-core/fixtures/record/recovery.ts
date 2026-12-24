@@ -138,6 +138,11 @@ const ATTEMPTS: Array<[World, Call[]]> = [
   judged({ replies: reply(), judge: [NOT_DONE, NO_BLOCKERS] }, { during: { reply: [['forget', 't']] } }),
   judged({ replies: reply() }, { during: { reply: [['sql', 'a', `UPDATE tasks SET swimlane_id = '${CODE_REVIEW}'`]] } }),
   judged({ replies: reply() }, { during: { reply: [['sql', 'a', 'DROP TABLE task_moves']] } }),
+  // What comes in while an attempt runs starts no other one.
+  ...([['resume'], ['idle', 's']] as Call[]).map((call) => judged({ judge: [NOT_DONE, NO_BLOCKERS], replies: reply() }, { during: { judge: [call, minutes(60)] } })),
+  // The next turn starts while an old reply is read.
+  judged({ judge: [NOT_DONE, NO_BLOCKERS], replies: reply('Old.', start - 60 * MINUTE) }, { during: { reply: [['set', { activity: { s: 'thinking' } }]] } }, [visit('2026-12-23T09:00:00.000Z')]),
+  judged({ judge: [NOT_DONE, NO_BLOCKERS], replies: reply('Old.', start - 60 * MINUTE) }, { during: { reply: [['set', { workSerials: { s: 4 } }]] } }, [visit('2026-12-23T09:00:00.000Z')]),
   // Nobody to help any more.
   ...["DELETE FROM tasks", "UPDATE tasks SET archived_at = 't'", 'UPDATE tasks SET workflow_id = NULL', 'UPDATE tasks SET session_id = NULL', `UPDATE tasks SET swimlane_id = '${CODE_REVIEW}'`, "UPDATE tasks SET workflow_id = 'x'", "UPDATE workflows SET state = 'paused'", "UPDATE tasks SET session_id = 'gone'"]
     .map((sql): [World, Call[]] => [world(), [stopped, ['sql', 'a', sql], minutes(5), entry]]),
@@ -179,6 +184,7 @@ const DELIVERY: Array<[World, Call[]]> = [
   [world({ moved: { t: 'Read it.' }, deliver: 'Gone.', holdFails: 'its task is gone' }), [stopped, minutes(5), entry]],
   [world({ moved: { t: 'Read it.' }, deliver: 'Gone.' }, { during: { deliver: [['abort']] } }), [stopped, minutes(5), entry]],
   [world({ openWork: { s: work({ backgroundShells: [shell('sh-1', start - 61 * MINUTE)] }) } }, { during: { output: [['abort']] } }), [['verdict', { verdict: 'working' }], ['tick', 1], entry]],
+  [world({ openWork: { s: work({ backgroundShells: [shell('sh-1', start - 61 * MINUTE)] }) } }, { during: { output: [['set', { openWork: {} }], ['drained']] } }), [['verdict', { verdict: 'working' }], ['tick', 1], entry]],
   [world({}, { during: { deliver: [['sql', 'a', 'DROP TABLE automation_runs']] } }), [stopped, minutes(5), entry]],
   [world(), [['memory', 12.34], ['verdict', { verdict: 'stopped', reason: 'Killed.', blockers: ['resource', 'main-fails-too'] }], minutes(2), ['memory', 12.34], minutes(3), entry]],
   // Tasks of the workflow that are merged by now.

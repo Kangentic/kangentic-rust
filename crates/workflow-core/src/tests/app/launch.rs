@@ -14,7 +14,8 @@ use futures_util::future::{LocalBoxFuture, poll_fn};
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot};
 use kangentic_agent_launch::launch::{
-    ConversationResume, ShimLaunch, ShimLaunchStrategy, WorkflowAgentFacts, can_be_workflow_agent,
+    ConversationResume, FreshAgentSessionId, ShimLaunch, ShimLaunchStrategy, WorkflowAgentFacts,
+    can_be_workflow_agent,
 };
 use kangentic_shared_types::{
     AgentAccountKind, AgentDetectionInfo, AppConfig, AppConfigWorkflows, ExitSequenceStep, OrUnknown,
@@ -29,7 +30,7 @@ use crate::WorkflowError;
 use crate::agent_app::{
     AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage, Background,
     BuiltCommand, Folders, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages,
-    OffTaskAgentTurns, PromptLaunch, SessionIdCreation, Settings, SpawnCli, Spending,
+    OffTaskAgentTurns, PromptLaunch, Settings, SpawnCli, Spending,
 };
 use crate::error::Result;
 use crate::turn_app::HungTurn;
@@ -73,6 +74,7 @@ pub(super) struct WorldConfig {
     mcp_off: bool,
     browser_off: bool,
     cli_paths: IndexMap<String, Option<String>>,
+    models: IndexMap<String, Vec<String>>,
     base_branch: Option<String>,
 }
 
@@ -190,6 +192,7 @@ impl Settings for FakeApp {
         let mut config = AppConfig::default();
         config.workflows.clone_from(&world.workflows);
         config.agent.cli_paths.clone_from(&world.cli_paths);
+        config.discovered_models_by_agent.clone_from(&world.models);
         config.mcp_server.enabled = !world.mcp_off;
         config.browser_automation.get_or_insert_default().enabled = Some(!world.browser_off);
         Rc::new(config)
@@ -346,14 +349,14 @@ impl AgentAdapters for FakeApp {
         cli_path: &'a str,
         folder: &'a str,
         target: Option<&'a CliTarget>,
-    ) -> LocalBoxFuture<'a, Result<SessionIdCreation>> {
+    ) -> LocalBoxFuture<'a, Result<FreshAgentSessionId>> {
         self.log
             .push(json!(["create-id", agent, cli_path, folder, kind_of(target)]));
         let changes = self.changes_of(agent).unwrap();
         let creates = changes.creates.as_ref().unwrap();
-        soon(Ok(SessionIdCreation {
+        soon(Ok(FreshAgentSessionId {
             agent_session_id: creates.agent_session_id.clone(),
-            outcome: creates.outcome,
+            session_id_creation: creates.outcome,
         }))
     }
 

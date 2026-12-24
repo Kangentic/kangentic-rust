@@ -60,7 +60,8 @@ impl Workflows {
             return Err(WorkflowError::request(refusals::plan_done(&label).english()));
         }
         let legacy = workflow.plan_approval.as_ref();
-        let view = read_task_plan_approval(self, project_id, &task, legacy, &columns);
+        let boards = self.plan_boards(project_id)?;
+        let view = read_task_plan_approval(boards, project_id, &task, legacy, &columns);
         if let Some(view) = view.as_ref().filter(|view| view.passed) {
             let refusal = refusals::plan_passed(&label, &view.column.name);
             return Err(WorkflowError::request(refusal.english()));
@@ -72,6 +73,13 @@ impl Workflows {
         self.announce_board_change(project_id);
         self.notify_changed(home_project_id, workflow_id);
         tasks.get_by_id(&task.id)?.ok_or_else(missing)
+    }
+
+    /// The boards, for a read of a task's plan on this one. [`PlanBoards::project`] cannot say that the project
+    /// could not be read, so that is found out here first.
+    pub(crate) fn plan_boards(&self, project_id: &str) -> Result<&Self> {
+        self.app.projects.get(project_id)?;
+        Ok(self)
     }
 
     /// `TaskRepository.setPlanApproval`. The repository takes only the values this version knows, and a

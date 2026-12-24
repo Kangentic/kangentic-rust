@@ -245,6 +245,11 @@ impl Workflows {
             .shim(&plan.cli.cli_path, &shell, prompt.as_deref())
             .await;
         let session_id = app.stamps.new_id();
+        // Read again after the waits above: the server may have started anew, with another address.
+        let mcp_server = app
+            .mcp_server
+            .connection(&request.home_project_id, &plan.workflow.id)
+            .unwrap_or_else(|| plan.mcp_server.clone());
         let account = if plan.target().is_some() {
             None
         } else {
@@ -273,7 +278,7 @@ impl Workflows {
             shell,
             mcp_server_enabled: true,
             browser_automation_enabled: plan.has_browser_automation,
-            mcp_server: plan.mcp_server.clone(),
+            mcp_server,
             model: plan.model.clone(),
             effort: plan.effort.clone(),
             read_only: plan.facts.supports_read_only_launch,
@@ -291,6 +296,12 @@ impl Workflows {
         let replaced = match self.finish_agent_command(request, &plan, &mut command) {
             Ok(replaced) => replaced,
             Err(stop) => {
+                // With an answer the files go first, and after a failure they go last.
+                if matches!(stop, Stop::Answer(_))
+                    && let Some(host_files) = host_files.take()
+                {
+                    host_files.abandon();
+                }
                 release();
                 return Err(stop);
             }
@@ -425,7 +436,7 @@ impl Workflows {
                 .create_session_id(&plan.agent, &plan.cli.cli_path, &plan.project_root, plan.target())
                 .await?;
             conversation.agent_session_id = created.agent_session_id;
-            conversation.id_creation = created.outcome;
+            conversation.id_creation = created.session_id_creation;
         }
         Ok(conversation)
     }

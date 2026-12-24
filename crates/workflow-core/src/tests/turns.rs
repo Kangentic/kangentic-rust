@@ -151,14 +151,14 @@ fn a_step_that_is_not_done_says_why() {
 
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-struct RecordedTarget {
+pub(super) struct RecordedTarget {
     project_id: Option<String>,
     task_id: Option<String>,
     session_id: Option<String>,
     column_id: Option<String>,
 }
 
-fn target(recorded: Option<RecordedTarget>) -> RecoveryTarget {
+pub(super) fn target(recorded: Option<RecordedTarget>) -> RecoveryTarget {
     let recorded = recorded.unwrap_or_default();
     let or = |given: Option<String>, usual: &str| given.unwrap_or_else(|| usual.to_owned());
     RecoveryTarget {

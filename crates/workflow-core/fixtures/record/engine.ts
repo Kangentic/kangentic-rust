@@ -82,6 +82,8 @@ const PASSES: Array<[World, Call[]]> = [
   [run([inWorkflow('t1', 1), 'DROP TABLE task_links']), FIRST],
   // How long passes take.
   [run([], { turns: { passMs: [5, 1, 9, 2] } }), [['register'], ['stats'], PASS, ['stats'], ...NEXT, ...NEXT, ['stats'], ...NEXT, ['stats']]],
+  // Only the last 200 passes count, so the first and slowest one drops out.
+  [run([], { turns: { passMs: [900, ...Array.from({ length: 200 }, (_, index) => (index * 7) % 201)] } }), [...FIRST, ...Array.from({ length: 199 }, () => NEXT).flat(), ['stats'], ...NEXT, ['stats']]],
 ];
 
 const FAILED: Call = ['failed', 'a', 't1'];
@@ -124,6 +126,10 @@ const RESUMES: Array<[World, Call[]]> = [
   [{ ...reopened([inWorkflow('t1', 1), inWorkflow('t3', 3), doneAt(6, 't1')]), during: { plan: [sql('a', rename('workflows'))] } }, [...FIRST, sql('a', back('workflows')), ['dispose'], ['tick', 60_000]]],
   // The wait changed after the pass, and the workflow was resumed by hand.
   [{ ...reopened([inWorkflow('t1', 1), inWorkflow('t3', 3), doneAt(6, 't1')]), during: { plan: [sql('a', "UPDATE workflows SET reopened_tasks = NULL")] } }, [...FIRST, PASS]],
+  // Each failure doubles the wait.
+  [reopened([inWorkflow('t1', 1), inWorkflow('t3', 3), doneAt(6, 't1'), `CREATE TRIGGER stops_update BEFORE UPDATE ON workflows BEGIN SELECT RAISE(ABORT, 'It is locked.'); END`]), [
+    ...FIRST, ...later(29_000), ...later(1_000), ...later(58_000), ...later(2_000), sql('a', 'DROP TRIGGER stops_update'), ...later(118_000), ...later(2_000), PASS,
+  ]],
   // The last card done ends it, which wins over the resume.
   [reopened([inWorkflow('t1', 1), inWorkflow('t2', 2), doneAt(6, 't1', 't2')]), FIRST],
 ];

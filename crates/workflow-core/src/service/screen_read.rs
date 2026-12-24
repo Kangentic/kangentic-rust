@@ -145,7 +145,7 @@ impl Workflows {
     ///
     /// # Errors
     /// When there is no such workflow, or its project cannot be read. As in
-    /// [`read_workflow`](Self::read_workflow), so does a link into a project whose database is closed.
+    /// [`read_workflow`](Self::read_workflow), so does a database it reaches that fails otherwise than `SQLite` does.
     pub fn read_workflow_detail(&self, home_project_id: &str, workflow_id: &str) -> Result<WorkflowDetail> {
         let workflow = self.require_workflow(home_project_id, workflow_id)?;
         let workflow = adopt_legacy_plan_approval(self, home_project_id, workflow)?;
@@ -200,7 +200,8 @@ impl Workflows {
         let project_id = planned.project_id.as_deref().unwrap_or(home_project_id);
         let columns = boards.columns(project_id)?;
         let legacy = workflow.plan_approval.as_ref();
-        let plan = read_planned_task_plan(self, home_project_id, &planned.into(), legacy, &columns);
+        let on = self.plan_boards(project_id)?;
+        let plan = read_planned_task_plan(on, home_project_id, &planned.into(), legacy, &columns);
         let steps = boards.planned_steps(project_id, &columns, planned);
         Ok(WorkflowViewTask {
             key: planned.key.clone(),
@@ -246,7 +247,7 @@ impl Workflows {
             let columns = boards.columns(project_id)?;
             let place = task_place(&columns, task);
             let legacy = workflow.plan_approval.as_ref();
-            let plan = read_task_plan(self, project_id, task, legacy, &columns);
+            let plan = read_task_plan(self.plan_boards(project_id)?, project_id, task, legacy, &columns);
             let left_at = if place == WorkflowTaskPlace::Todo {
                 HashMap::new()
             } else {

@@ -351,6 +351,7 @@ impl Workflows {
             return Ok(());
         }
         let project = self.app.projects.get(project_id)?;
+        // The original says "on the that board" for a project it no longer has.
         let name = project.map_or_else(|| "that".to_owned(), |project| project.name);
         Err(WorkflowError::request(format!(
             "That profile is not on the {name} board. Choose one of its profiles, or Default."

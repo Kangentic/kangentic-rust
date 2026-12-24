@@ -280,6 +280,10 @@ fn members(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
                 "failed": failed.collect::<Vec<_>>(),
             })
         }
+        "idle" => {
+            workflows.arm_recovery_on_idle(&workflow_id);
+            Value::Null
+        }
         "rename" => workflow_json(&workflows.rename_workflow("a", &workflow_id, &values.text(1))?),
         "resolve" => workflow_json(&workflows.resolve_workflow("a", &workflow_id)?),
         _ => panic!("no method {method}"),

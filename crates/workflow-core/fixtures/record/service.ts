@@ -1,6 +1,7 @@
 // What a person or an agent does with a workflow: plan, start, pause, change and delete it.
 import { pauseWorkflowsOfProject } from '../../../../src/main/workflows/workflow-hidden-project';
 import { detachProjectFromWorkflows } from '../../../../src/main/workflows/workflow-project-delete';
+import { armWorkflowRecoveryOnIdle } from '../../../../src/main/workflows/workflow-recovery';
 import * as reopens from '../../../../src/main/workflows/workflow-reopen';
 import * as service from '../../../../src/main/workflows/workflow-service';
 import type { Task, Workflow, WorkflowReopenedTask, WorkflowTaskRunSettings } from '../../../../src/shared/types';
@@ -62,6 +63,7 @@ const methods: Methods = {
   },
   /** Deletes a workflow, and then its tasks that never started. */
   deleteAll: async (app: App, id: string) => service.deleteNeverStartedTasks(app.context, service.deleteWorkflow(app.context, 'a', id).released),
+  idle: (app: App, sessionId: string) => armWorkflowRecoveryOnIdle(app.context, sessionId),
   rename: (app: App, id: string, title: string) => workflowOf(service.renameWorkflow(app.context, 'a', id, title)),
   resolve: (_app: App, selector: string) => workflowOf(service.resolveWorkflow('a', selector)),
   reopen: (app: App, projectId: string, taskIds: string[]) => reopens.pauseForReopen(app.context, projectId, taskIds.map((taskId) => app.task(projectId, taskId))),
@@ -129,6 +131,8 @@ const PLANS: Array<[World, Call[]]> = [
     ['createPlan', { title: ' New ', brief: 'Why.', tasks: [entry('x')], links: [] }], ['createPlan', { tasks: [entry('x', { project: 'C' })], links: [] }], ['createPlan', { tasks: [], links: [] }],
     ['create', 'a', {}], ['create', 'b', { title: 'Named', brief: 'Why.', sourceTaskId: 't1' }],
   ]],
+  // The plan cannot be stored, and the workflow made for it goes too.
+  [drafts([`CREATE TRIGGER stops_update BEFORE UPDATE ON workflows BEGIN SELECT RAISE(ABORT, 'It is locked.'); END`]), [['createPlan', { title: 'New', tasks: [entry('x')], links: [] }]]],
 ];
 
 const DEFAULTS = { base_branch: null, use_worktree: null, run_mode: 'column_settings', profile_id: null, agent_override: null, model_override: null, effort_override: null, permission_mode: null };
@@ -142,7 +146,7 @@ const SETTINGS: Array<[World, Call[]]> = [
       .flatMap((input): Call[] => [DEFAULTS, PINNED, { ...DEFAULTS, profile_id: 'deep' }].map((now): Call => ['merge', now, input])),
     ['profile', 'a', null], ['profile', 'a', 'fast'], ['profile', 'a', 'slow'], ['profile', 'gone', 'slow'],
   ]],
-  [{ projects: AB, config: { cliPaths: { writer: '/bin/writer' } }, turns: { rejections: { huge: 'There is no model huge.' } }, rows: { b: [`UPDATE swimlanes SET agent_override = 'writer' WHERE id = '${B_TO_DO}'`] } }, [
+  [{ projects: AB, config: { cliPaths: { writer: '/bin/writer' }, models: { planner: ['big', 'small'] } }, turns: { rejections: { huge: 'There is no model huge.' } }, rows: { b: [`UPDATE swimlanes SET agent_override = 'writer' WHERE id = '${B_TO_DO}'`] } }, [
     ['models', [entry('x'), entry('y', { modelOverride: ' big ' }), entry('z', { effortOverride: 'high', agentOverride: 'writer', project: 'b' })]],
     ['models', [entry('x', { modelOverride: 'big' }), entry('y', { modelOverride: 'huge' }), entry('z', { modelOverride: 'big' })]], ['models', [{ modelOverride: 'huge' }]], ['models', [entry('x', { modelOverride: 'big', project: 'C' })]],
   ]],
@@ -319,6 +323,8 @@ const ADDS: Array<[World, Call[]]> = [
 const removing = (named: string, more: Record<string, unknown> = {}): Call => ['remove', 'w', { task: named, ...more }];
 export const CHAIN = [link(['a', 't2'], ['a', 't1']), link(['a', 't2'], ['a', 't4']), link(['b', 't6'], ['a', 't4']), link(['a', 't3'], ['a', 't4']), link(['a', 't1'], ['b', 't6'])];
 const sending = (named: string, more: Record<string, unknown> = {}): Call => ['sendBack', 'w', { task: named, ...more }];
+/** One task's agent went idle, so recovery is about to help it. */
+const helped = members(["UPDATE tasks SET session_id = 's2' WHERE id = 't2'"], { sessions: [liveSession('s2', 't2')], activity: { s2: 'idle' }, workSerials: { s2: 3 } });
 const REMOVALS: Array<[World, Call[]]> = [
   [members(CHAIN), [removing('3'), removing('5'), removing('99'), removing('2'), removing('6', { project: 'b' }), removing('6')]],
   [members(CHAIN, {}, { state: 'paused' }), [sending('1'), sending('3'), sending('5'), sending('2'), ['sql', 'a', `UPDATE tasks SET swimlane_id = '${TESTING}' WHERE id = 't4'`], sending('4')]],
@@ -327,6 +333,8 @@ const REMOVALS: Array<[World, Call[]]> = [
   [members(CHAIN, {}, { state: 'done' }), [sending('2')]],
   [members(CHAIN, { turns: { moveFails: 'The branch is busy.' } }, { state: 'paused' }), [sending('2')]],
   [members([`UPDATE swimlanes SET role = NULL WHERE role = 'todo'`], {}, { state: 'paused' }), [sending('2')]],
+  // Nobody helps a task that left.
+  [helped, [['idle', 's2'], removing('2'), ['tick', 3_600_000]]],
 ];
 const ran = session('old', 't4', { status: 'exited' });
 const DELETES: Array<[World, Call[]]> = [
@@ -339,6 +347,8 @@ const DELETES: Array<[World, Call[]]> = [
   [members([workflow('w2', { title: ' twice ' }), workflow('w3', { title: 'Twice' })]), [
     ['rename', 'w', ' Better name '], ['rename', 'w', ' '], ['rename', 'gone', 'x'], ['resolve', ' w '], ['resolve', ' BETTER name'], ['resolve', 'twice'], ['resolve', 'nothing'],
   ]],
+  [members([], { sessions: [liveSession('agent', 'w', { workflowId: 'w', transient: true })], sessionAgents: { agent: 'planner' } }), [['delete', 'w']]],
+  [helped, [['idle', 's2'], ['delete', 'w'], ['tick', 3_600_000]]],
 ];
 
 // Done tasks that a person reopens.
