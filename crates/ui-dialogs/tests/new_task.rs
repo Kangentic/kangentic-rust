@@ -332,11 +332,12 @@ fn the_toast_opens_the_task_in_the_project_it_was_made_in() {
     assert_eq!(app.asked(), [json!(["openTask", ["p", "new"]])]);
 }
 
-/// What `Opener` below is given: what it hands out, how often its form was closed, and whether it is there.
+/// What `Opener` below is given: what it hands out, how often each closed its form, and whether it is there.
 #[derive(Clone, Default)]
 struct Opened {
-    close: Rc<RefCell<Option<CloseForm>>>,
+    close: Rc<RefCell<Option<[CloseForm; 2]>>>,
     closed: Rc<Cell<u32>>,
+    closed_in_store: Rc<Cell<u32>>,
     is_gone: Rc<Cell<bool>>,
 }
 
@@ -344,15 +345,16 @@ struct Opened {
 #[component]
 fn Opener() -> Element {
     let opened = use_context::<Opened>();
-    let closed = Rc::clone(&opened.closed);
+    let (closed, in_store) = (Rc::clone(&opened.closed), Rc::clone(&opened.closed_in_store));
     let close = use_close_form(move || closed.set(closed.get() + 1));
-    opened.close.replace(Some(close));
+    let of_store = use_hook(|| CloseForm::of_store(move || in_store.set(in_store.get() + 1)));
+    opened.close.replace(Some([close, of_store]));
     VNode::empty()
 }
 
 /// The walk `task saved after close` of the example pages shows that the original does this.
 #[test]
-fn a_form_is_closed_by_its_owner_for_as_long_as_that_is_there() {
+fn a_form_is_closed_by_its_owner_while_that_is_there_and_by_a_store_for_good() {
     let opened = Opened::default();
     let mut page = VirtualDom::new(|| {
         let opened = use_context::<Opened>();
@@ -364,15 +366,17 @@ fn a_form_is_closed_by_its_owner_for_as_long_as_that_is_there() {
     });
     page.insert_any_root_context(Box::new(opened.clone()));
     page.rebuild_in_place();
-    let close = opened.close.take().unwrap();
+    let [close, of_store] = opened.close.take().unwrap();
     close.call();
-    assert_eq!(opened.closed.get(), 1);
+    of_store.call();
+    assert_eq!((opened.closed.get(), opened.closed_in_store.get()), (1, 1));
 
     opened.is_gone.set(true);
     page.mark_dirty(ScopeId::APP);
     page.render_immediate(&mut NoOpMutations);
     close.call();
-    assert_eq!(opened.closed.get(), 1);
+    of_store.call();
+    assert_eq!((opened.closed.get(), opened.closed_in_store.get()), (1, 2));
 }
 
 fn local_file(row: &Value) -> LocalFile {

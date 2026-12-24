@@ -696,13 +696,19 @@ fn AttachmentPreview(attachment: PendingAttachment, onclose: EventHandler<()>) -
     }
 }
 
-/// Closes the form for whoever opened it. [`use_close_form`] makes one.
+/// Closes the form for whoever opened it.
 ///
-/// It belongs to the component that opened the form, where an `EventHandler` is gone with the form itself. A task that
-/// is saved after its form was closed still calls it, as in the original: that closes a second form opened meanwhile.
+/// An `EventHandler` is gone with the form itself. A task that is saved after its form was closed still calls this, as
+/// in the original: that closes a second form opened meanwhile.
+///
+/// - [`use_close_form`] is for a component that keeps in a signal whether the form is open, as `Swimlane` and
+///   `WorkflowsView` do. Once that component is gone it does nothing, as setting the state of one does in React.
+/// - [`CloseForm::of_store`] is for one that only changes a store, as `dismissNewTask` of `KanbanBoard` does. It
+///   works for good, so the board does not show the form again when it comes back.
 #[derive(Clone)]
 pub struct CloseForm {
-    owner: Life,
+    /// The component whose signals it changes.
+    owner: Option<Life>,
     close: Rc<RefCell<Box<dyn FnMut()>>>,
 }
 
@@ -713,22 +719,32 @@ impl PartialEq for CloseForm {
 }
 
 impl CloseForm {
-    /// Does nothing once the component that opened the form is gone.
+    /// One that outlives the component that makes it, so it may change no signal of that component. Make it once, in
+    /// `use_hook`: another one is another property, and the form is drawn again for it.
+    pub fn of_store(close: impl FnMut() + 'static) -> Self {
+        Self {
+            owner: None,
+            close: Rc::new(RefCell::new(Box::new(close))),
+        }
+    }
+
     pub fn call(&self) {
-        if !self.owner.is_over() {
+        if !self.owner.as_ref().is_some_and(Life::is_over) {
             (self.close.borrow_mut())();
         }
     }
 }
 
-/// What closes a [`NewTaskDialog`] of the component that calls this.
+/// What closes a [`NewTaskDialog`] of the component that calls this, for as long as that component is there.
 pub fn use_close_form(close: impl FnMut() + 'static) -> CloseForm {
     let (form, _end) = use_hook(|| {
         let owner = Life::default();
         let end = Rc::new(owner.clone().end_on_drop());
-        let close: Box<dyn FnMut()> = Box::new(|| {});
-        let close = Rc::new(RefCell::new(close));
-        (CloseForm { owner, close }, end)
+        let form = CloseForm {
+            owner: Some(owner),
+            ..CloseForm::of_store(|| {})
+        };
+        (form, end)
     });
     *form.close.borrow_mut() = Box::new(close);
     form
