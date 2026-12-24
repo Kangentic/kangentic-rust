@@ -108,6 +108,8 @@ pub(super) fn soon<T: Unpin + 'static>(value: T) -> LocalBoxFuture<'static, T> {
 pub(super) struct Jobs {
     list: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     has_new: Cell<bool>,
+    /// How many databases are held now.
+    pub(super) holds: Rc<Cell<usize>>,
 }
 
 struct Bell(AtomicBool);
@@ -119,6 +121,10 @@ impl Wake for Bell {
 }
 
 impl Jobs {
+    fn assert_nothing_held(&self) {
+        assert_eq!(self.holds.get(), 0, "work that waits holds a database");
+    }
+
     /// Runs the jobs as far as they go, and `main` beside them.
     pub(super) fn run_with(&self, mut main: impl FnMut(&mut Context<'_>)) {
         let bell = Arc::new(Bell(AtomicBool::new(true)));
@@ -126,10 +132,12 @@ impl Jobs {
         let mut context = Context::from_waker(&waker);
         while bell.0.swap(false, Ordering::Relaxed) {
             main(&mut context);
+            self.assert_nothing_held();
             for mut job in self.list.take() {
                 if job.poll_unpin(&mut context).is_pending() {
                     self.list.borrow_mut().push(job);
                 }
+                self.assert_nothing_held();
             }
             if self.has_new.take() {
                 bell.0.store(true, Ordering::Relaxed);
@@ -183,15 +191,12 @@ impl Settings for FakeApp {
         config.workflows.clone_from(&world.workflows);
         config.agent.cli_paths.clone_from(&world.cli_paths);
         config.mcp_server.enabled = !world.mcp_off;
+        config.browser_automation.get_or_insert_default().enabled = Some(!world.browser_off);
         Rc::new(config)
     }
 
     fn global(&self) -> Rc<AppConfig> {
         self.effective("")
-    }
-
-    fn has_browser_automation(&self, _: &AppConfig) -> bool {
-        !self.world.config.browser_off
     }
 
     fn default_base_branch(&self, _: &str) -> String {

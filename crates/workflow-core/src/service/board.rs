@@ -1,13 +1,11 @@
 //! A board as the service reads it, and what it says about the route of a task.
 
-use std::rc::Rc;
-
+use crate::app::Database;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{
     Route, done_column, refusals, route_candidates, route_columns, task_place, todo_column,
 };
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task, WorkflowDraftTask, WorkflowTaskPlace};
-use rusqlite::Connection;
 
 use crate::error::{Result, WorkflowError};
 use crate::home::given;
@@ -16,7 +14,7 @@ use crate::workflows::Workflows;
 
 /// `projectRepos`
 pub(crate) struct Board {
-    pub(crate) database: Rc<Connection>,
+    pub(crate) database: Database,
     pub(crate) columns: Vec<Swimlane>,
 }
 

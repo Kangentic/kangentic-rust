@@ -196,8 +196,9 @@ impl Workflows {
         agents
             .wait_for_own_turn(session_id, "paused its own workflow")
             .await?;
-        let database = self.database(home_project_id)?;
-        let workflow = self.workflows_in(&database).get_by_id(workflow_id)?;
+        let workflow = self
+            .workflows_in(&*self.database(home_project_id)?)
+            .get_by_id(workflow_id)?;
         if !workflow.is_some_and(|workflow| workflow.state == WorkflowState::Paused) {
             return Ok(None);
         }

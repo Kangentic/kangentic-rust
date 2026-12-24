@@ -14,7 +14,7 @@ use rusqlite::Connection;
 
 use crate::agent::AgentState;
 use crate::agent_effort::AgentEfforts;
-use crate::app::App;
+use crate::app::{App, Database};
 use crate::catch_up::CatchUp;
 use crate::changed::ChangedPushes;
 use crate::engine::WorkflowEngine;
@@ -149,12 +149,12 @@ impl Workflows {
     }
 
     /// `getProjectDb`
-    pub(crate) fn database(&self, project_id: &str) -> Result<Rc<Connection>> {
+    pub(crate) fn database(&self, project_id: &str) -> Result<Database> {
         self.app.databases.get(project_id)
     }
 
     /// `getExistingProjectDb`
-    pub(crate) fn existing_database(&self, project_id: &str) -> Result<Option<Rc<Connection>>> {
+    pub(crate) fn existing_database(&self, project_id: &str) -> Result<Option<Database>> {
         self.app.databases.existing(project_id)
     }
 

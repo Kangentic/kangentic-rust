@@ -166,11 +166,13 @@ pub trait ColumnLimits {
     -> f64;
 }
 
+pub trait Fetches {
+    /// `forgetRecentFetches`: the next worktree of the project fetches its base branch again.
+    fn forget_recent(&self, project_path: &str);
+}
+
 /// What goes with the start of a workflow's task.
 pub trait TaskStarts {
-    /// `forgetRecentFetches`: the next worktree of the project fetches its base branch again.
-    fn forget_recent_fetches(&self, project_path: &str);
-
     /// `notifySpawnBlocked` with the step and the cause that `spawnFailureOf` reads from the error, and the
     /// start path `workflow`.
     ///

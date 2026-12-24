@@ -1220,7 +1220,7 @@ impl Workflows {
             work_serial,
             transcript_anchor: self.app.sessions.current_turn_anchor(session_id),
         };
-        let database = self.database(&place.project_id)?;
+        let database = self.database(&place.project_id)?.keep();
         let reply = self.app.replies.final_reply(&turn).await;
         if signal.is_cancelled() {
             return Ok(None);
@@ -1243,7 +1243,8 @@ impl Workflows {
             }
         };
         let column = &subject.column;
-        let visit = TaskMoveRepository::new(&database).visit_started_at(&place.task_id, &column.id)?;
+        let visit =
+            TaskMoveRepository::new(&*database.again()?).visit_started_at(&place.task_id, &column.id)?;
         if let (Some(reply), Some(visit)) = (&reply, given(visit.as_ref()))
             && reply.ts.get() < date_ms(visit)
         {

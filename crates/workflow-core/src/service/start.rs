@@ -252,8 +252,8 @@ impl Workflows {
     ) -> Result<StartResult> {
         for reset in &plan.resets {
             let project_id = &reset.project_id;
-            let board = self.board(project_id)?;
-            let todo = todo_column(&board.columns).ok_or_else(|| {
+            let columns = self.board(project_id)?.columns;
+            let todo = todo_column(&columns).ok_or_else(|| {
                 WorkflowError::request(format!("#{}'s board has no To Do column.", reset.display_id))
             })?;
             let project_path = self.app.projects.context_path(project_id)?;
@@ -452,8 +452,10 @@ impl Workflows {
         workflow: &Workflow,
         source_task_id: &str,
     ) -> Result<Option<Number>> {
-        let Board { database, columns } = self.board(home_project_id)?;
-        let source = self.tasks_in(&database).get_by_id(source_task_id)?;
+        let (source, columns) = {
+            let Board { database, columns } = self.board(home_project_id)?;
+            (self.tasks_in(&database).get_by_id(source_task_id)?, columns)
+        };
         let Some(source) = source.filter(|source| !is_archived(source)) else {
             return Ok(None);
         };

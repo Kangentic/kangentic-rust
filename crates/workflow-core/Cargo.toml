@@ -57,9 +57,6 @@ open = [
   { name = "resolveMoveTarget", from = "src/main/automations/move-target.ts" },
   { name = "hasFinalLine", from = "src/main/automations/row-guards.ts" },
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
-  { name = "getExistingProjectDb", from = "src/main/db/database.ts" },
-  { name = "getProjectDb", from = "src/main/db/database.ts" },
-  { name = "peekProjectDb", from = "src/main/db/database.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "sendToRenderer", from = "src/main/ipc/send-to-renderer.ts" },
   { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
@@ -82,9 +79,6 @@ open = [
   { name = "appendWorkflowAgentCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
   { name = "isExpectedFailure", from = "src/main/analytics/handled-report.ts" },
   { name = "pasteAgentMessageInBackground", from = "src/main/automations/turn-end/agent-message-delivery.ts" },
-  { name = "resolveBrowserAutomationConfig", from = "src/main/browser/browser-automation-config.ts" },
-  { name = "isClosedConnectionError", from = "src/main/db/sqlite-error.ts" },
-  { name = "isSqliteError", from = "src/main/db/sqlite-error.ts" },
   { name = "captureWorkflowAgentUsage", from = "src/main/ipc/handlers/session-metrics.ts" },
   { name = "resolveProjectDefaultBaseBranch", from = "src/main/ipc/helpers/default-base-branch.ts" },
   { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
@@ -104,7 +98,6 @@ open = [
   { name = "resolveInjectionVerifier", from = "src/main/ipc/helpers/agent-spawn.ts" },
   { name = "handleTaskMove", from = "src/main/ipc/handlers/task-move.ts" },
   { name = "isSessionInOwnCall", from = "src/main/ipc/handlers/own-call-turn-wait.ts" },
-  { name = "readWorktreeWork", from = "src/main/git/worktree-head.ts" },
   { name = "frequencyLimitReason", from = "src/main/automations/row-guards.ts" },
   { name = "hasCondition", from = "src/main/automations/row-guards.ts" },
   { name = "rowMatchesTaskFilter", from = "src/main/automations/row-guards.ts" },
@@ -119,11 +112,9 @@ open = [
   { name = "wouldCreateCycle", from = "src/main/workflows/engine/workflow-engine-core.ts" },
   { name = "planPass", from = "src/main/workflows/engine/workflow-engine-core.ts" },
   { name = "inFlightKey", from = "src/main/workflows/engine/workflow-engine-core.ts" },
-  { name = "getOpenProjectDb", from = "src/main/db/database.ts" },
   { name = "spawnFailureOf", from = "src/main/ipc/helpers/spawn-failure.ts" },
   { name = "columnRoom", from = "src/main/transition-engine/column-capacity.ts" },
   { name = "columnKey", from = "src/main/transition-engine/column-capacity.ts" },
-  { name = "forgetRecentFetches", from = "src/main/git/fetch-throttle.ts" },
   { name = "resolveTask", from = "src/main/agent/commands/task-resolver.ts" },
   { name = "findProfile", from = "src/main/agent/commands/profile-commands.ts" },
   { name = "validateSpawnOverrides", from = "src/main/agent/mcp-http/spawn-override-validation.ts" },
@@ -153,8 +144,11 @@ jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -168,3 +162,4 @@ tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+tempfile.workspace = true

@@ -18,6 +18,7 @@ use kangentic_shared_types::{
 };
 use rusqlite::Connection;
 
+use crate::app::Database;
 use crate::error::Result;
 use crate::format::format_workflow;
 use crate::home::given;
@@ -144,8 +145,8 @@ impl Workflows {
         self.describe_columns(|| self.database(project_id).map(Some))
     }
 
-    fn describe_columns(&self, open: impl Fn() -> Result<Option<Rc<Connection>>>) -> String {
-        let read = || -> Result<Option<(Rc<Connection>, Vec<Swimlane>)>> {
+    fn describe_columns(&self, open: impl Fn() -> Result<Option<Database>>) -> String {
+        let read = || -> Result<Option<(Database, Vec<Swimlane>)>> {
             let Some(database) = open()? else { return Ok(None) };
             let columns = self.columns_in(&database).list()?;
             Ok(Some((database, columns)))

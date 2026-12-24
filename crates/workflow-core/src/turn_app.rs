@@ -5,6 +5,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::agent_reply::AgentReply;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
+use kangentic_git_core::worktree_head::WorktreeWork;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{Swimlane, Task};
 use serde::{Deserialize, Serialize};
@@ -114,15 +115,6 @@ pub struct TaskMove<'a> {
 pub trait TaskMoves {
     /// Moves the task with all that follows: its agent, its worktree and the automations of both columns.
     fn move_task<'a>(&'a self, task_move: TaskMove<'a>) -> LocalBoxFuture<'a, Result<()>>;
-}
-
-/// What a worktree holds that its base branch does not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WorktreeWork {
-    /// `None` when the base branch could not be compared with.
-    pub commits_not_on_base: Option<u64>,
-    pub uncommitted_files: u64,
 }
 
 pub trait Branches {

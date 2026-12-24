@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use crate::app::{Database, KeptDatabase};
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared};
 use indexmap::IndexMap;
@@ -9,6 +10,7 @@ use kangentic_agent_common::agent::cli_target::{
     CliPlace, CliTarget, serialize_cli_target, shell_for_target, to_stored_cli_target,
 };
 use kangentic_agent_launch::launch::{ShimLaunchStrategy, can_be_workflow_agent};
+use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_db_repositories::{RepositoryError, WorkflowAgentConversation};
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::resolve_project_root;
@@ -20,7 +22,6 @@ use kangentic_shared_types::{
     ExitSequenceStep, LaunchStartPath, OpeningPromptDelivery, PermissionMode, Secret,
     SessionIdCreationOutcome, SessionStatus, SpawnSessionInput, Workflow, WorkflowAgentStatus, WorkflowState,
 };
-use rusqlite::Connection;
 
 use super::{AgentGrid, ResumedConversation, status};
 use crate::agent_app::{
@@ -98,7 +99,7 @@ fn no_workflow() -> Stop {
 
 /// What was settled before anything was written.
 struct Plan {
-    database: Rc<Connection>,
+    database: KeptDatabase,
     workflow: Workflow,
     project_root: String,
     agent: String,
@@ -308,26 +309,29 @@ impl Workflows {
     async fn plan_start(&self, request: &StartRequest) -> Step<Plan> {
         let app = &self.app;
         let (home, workflow_id) = (&request.home_project_id, &request.workflow_id);
-        let database = self.existing_database(home)?.ok_or_else(no_workflow)?;
-        let repository = self.workflows_in(&database);
-        let workflow = repository.get_by_id(workflow_id)?.ok_or_else(no_workflow)?;
-        if workflow.state == WorkflowState::Done {
-            return Err(unavailable(t!(
-                "{workflowTitle} is complete.",
-                workflowTitle = workflow.title.as_str()
-            )));
-        }
-        let mut grid = request.grid;
-        if grid.cols.is_none() || grid.rows.is_none() {
-            let recorded = repository.get_agent_grid(workflow_id)?.map(|grid| AgentGrid {
-                cols: Some(grid.cols),
-                rows: Some(grid.rows),
-            });
-            let known = recorded.or_else(|| self.agent.grid(workflow_id));
-            grid = known
-                .filter(|known| known.cols.is_some() && known.rows.is_some())
-                .unwrap_or(grid);
-        }
+        let (database, workflow, grid) = {
+            let database = self.existing_database(home)?.ok_or_else(no_workflow)?;
+            let repository = self.workflows_in(&database);
+            let workflow = repository.get_by_id(workflow_id)?.ok_or_else(no_workflow)?;
+            if workflow.state == WorkflowState::Done {
+                return Err(unavailable(t!(
+                    "{workflowTitle} is complete.",
+                    workflowTitle = workflow.title.as_str()
+                )));
+            }
+            let mut grid = request.grid;
+            if grid.cols.is_none() || grid.rows.is_none() {
+                let recorded = repository.get_agent_grid(workflow_id)?.map(|grid| AgentGrid {
+                    cols: Some(grid.cols),
+                    rows: Some(grid.rows),
+                });
+                let known = recorded.or_else(|| self.agent.grid(workflow_id));
+                grid = known
+                    .filter(|known| known.cols.is_some() && known.rows.is_some())
+                    .unwrap_or(grid);
+            }
+            (database.keep(), workflow, grid)
+        };
         let project = app
             .projects
             .get(home)?
@@ -386,8 +390,9 @@ impl Workflows {
         Ok(Plan {
             model: choice.model.clone().filter(|_| choice_applies),
             effort: choice.effort.clone().filter(|_| choice_applies),
-            has_browser_automation: app.settings.has_browser_automation(&config),
-            database: database.clone(),
+            has_browser_automation: resolve_browser_automation_config(config.browser_automation.as_ref())
+                .enabled,
+            database,
             workflow,
             project_root,
             agent,
@@ -665,15 +670,18 @@ impl Workflows {
             let session = app.sessions.get(&session.id);
             session.and_then(|session| session.agent_session_id)
         });
-        let recorded = self.workflows_in(&plan.database).set_agent_conversation(
-            workflow_id,
-            Some(&WorkflowAgentConversation {
-                agent_name: plan.agent.clone(),
-                agent_session_id: known_id,
-                cwd: plan.project_root.clone(),
-                cli_target: serialize_cli_target(plan.place()),
-            }),
-        );
+        let conversation = WorkflowAgentConversation {
+            agent_name: plan.agent.clone(),
+            agent_session_id: known_id,
+            cwd: plan.project_root.clone(),
+            cli_target: serialize_cli_target(plan.place()),
+        };
+        let record = |database: Database| -> Result<()> {
+            let repository = self.workflows_in(&database);
+            repository.set_agent_conversation(workflow_id, Some(&conversation))?;
+            Ok(())
+        };
+        let recorded = plan.database.again().and_then(record);
         self.honor_pause_pressed_during_start(workflow_id, &session.id)
             .await;
         recorded?;

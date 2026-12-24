@@ -7,6 +7,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::OpenWork;
 use kangentic_agent_common::agent::agent_reply::AgentReply;
+use kangentic_git_core::worktree_head::WorktreeWork;
 use kangentic_shared_types::{ActivityState, HostMemorySample, SessionStatus};
 use rusqlite::params;
 use serde::de::DeserializeOwned;
@@ -21,7 +22,7 @@ use crate::app::{HostMemory, MemoryHeadroom};
 use crate::error::Result;
 use crate::turn_app::{
     Branches, ConditionAnswers, ConditionGap, EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges, Replies,
-    StepQuestions, TaskMove, TaskMoves, UndeliveredNudge, UnreadReply, WorktreeWork,
+    StepQuestions, TaskMove, TaskMoves, UndeliveredNudge, UnreadReply,
 };
 
 /// `Turns` of the recorder: what a call of `set` changes, a member at a time.
@@ -165,7 +166,12 @@ impl Branches for FakeApp {
     ) -> LocalBoxFuture<'a, Option<WorktreeWork>> {
         self.log.push(json!(["branch", worktree_path, base_branch]));
         self.meanwhile("branch");
-        soon(self.turns.of("branches", worktree_path))
+        let work: Option<Value> = self.turns.of("branches", worktree_path);
+        soon(work.map(|work| WorktreeWork {
+            branch: None,
+            commits_not_on_base: work["commitsNotOnBase"].as_u64(),
+            uncommitted_files: work["uncommittedFiles"].as_u64().unwrap().try_into().unwrap(),
+        }))
     }
 }
 

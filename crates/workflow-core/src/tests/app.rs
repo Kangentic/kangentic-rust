@@ -9,6 +9,7 @@ mod turns;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
+use std::ops::Deref;
 use std::pin::pin;
 use std::rc::{Rc, Weak};
 use std::task::Poll;
@@ -303,23 +304,59 @@ impl Projects for FakeApp {
     }
 }
 
+/// A database while someone has it. The holds are counted, because nobody may have one over a wait.
+struct Hold {
+    connection: Rc<Connection>,
+    holds: Rc<Cell<usize>>,
+}
+
+impl Deref for Hold {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        &self.connection
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.holds.set(self.holds.get() - 1);
+    }
+}
+
+fn hold(connection: &Rc<Connection>, holds: &Rc<Cell<usize>>) -> crate::app::Database {
+    holds.set(holds.get() + 1);
+    let (connection, holds) = (connection.clone(), holds.clone());
+    let held = Hold {
+        connection: connection.clone(),
+        holds: holds.clone(),
+    };
+    crate::app::Database::new(held, move || Ok(hold(&connection, &holds)))
+}
+
+impl FakeApp {
+    fn hold(&self, connection: &Rc<Connection>) -> crate::app::Database {
+        hold(connection, &self.jobs.holds)
+    }
+}
+
 impl Databases for FakeApp {
-    fn get(&self, project_id: &str) -> Result<Rc<Connection>> {
+    fn get(&self, project_id: &str) -> Result<crate::app::Database> {
         let database = self.existing(project_id)?;
         Ok(database.unwrap_or_else(|| panic!("a new database for {project_id}")))
     }
 
-    fn existing(&self, project_id: &str) -> Result<Option<Rc<Connection>>> {
+    fn existing(&self, project_id: &str) -> Result<Option<crate::app::Database>> {
         match self.databases.get(project_id) {
-            Some(Database::Open(connection)) => Ok(Some(connection.clone())),
+            Some(Database::Open(connection)) => Ok(Some(self.hold(connection))),
             Some(Database::Closed) => Err(WorkflowError::App("The database connection is not open".into())),
             Some(Database::Shut) => Err(WorkflowError::DatabaseClosed),
-            Some(Database::Unopened(connection, is_open)) if is_open.get() => Ok(Some(connection.clone())),
+            Some(Database::Unopened(connection, is_open)) if is_open.get() => Ok(Some(self.hold(connection))),
             Some(Database::Unopened(connection, is_open)) => {
                 self.log.push(json!(["open", project_id]));
                 let database = self.read_unopened(project_id, connection)?;
                 is_open.set(true);
-                Ok(Some(database))
+                Ok(Some(self.hold(&database)))
             }
             None => Ok(None),
         }
@@ -336,10 +373,10 @@ impl Databases for FakeApp {
             .map_or(Ok(()), |database| read(&database))
     }
 
-    fn open(&self, project_id: &str) -> Option<Rc<Connection>> {
+    fn open(&self, project_id: &str) -> Option<crate::app::Database> {
         match self.databases.get(project_id)? {
-            Database::Open(connection) => Some(connection.clone()),
-            Database::Unopened(connection, is_open) => is_open.get().then(|| connection.clone()),
+            Database::Open(connection) => Some(self.hold(connection)),
+            Database::Unopened(connection, is_open) => is_open.get().then(|| self.hold(connection)),
             Database::Closed | Database::Shut => None,
         }
     }
@@ -883,6 +920,7 @@ impl TestApp {
             task_agents: fake.clone(),
             task_removals: fake.clone(),
             column_limits: fake.clone(),
+            fetches: fake.clone(),
             task_starts: fake.clone(),
             event_loop: fake.clone(),
         });

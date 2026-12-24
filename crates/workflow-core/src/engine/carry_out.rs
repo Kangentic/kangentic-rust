@@ -337,32 +337,19 @@ fn complete(
 
 /// `startTask`. A task that moved on since the pass is left alone, and so is one whose workflow stopped.
 async fn start_task(workflows: &Workflows, start: &StartIntent, workflow_title: &str) -> Result<()> {
-    let database = workflows.database(&start.project_id)?;
-    let Some(task) = workflows.tasks_in(&database).get_by_id(&start.task_id)? else {
-        return Ok(());
-    };
-    if task.workflow_id.as_ref() != Some(&start.workflow_id) || given(task.archived_at.as_ref()).is_some() {
-        return Ok(());
-    }
-    let columns = workflows.columns_in(&database).list()?;
-    let column = columns.iter().find(|column| column.id == task.swimlane_id);
-    let role = column.and_then(|column| column.role.as_ref());
-    if !role.is_some_and(|role| *role == SwimlaneRole::Todo) {
-        return Ok(());
-    }
-    if !is_in_state(workflows, start, WorkflowState::Running)? {
+    if !can_still_start(workflows, start)? {
         return Ok(());
     }
     let project = workflows.app.projects.get(&start.project_id)?;
     let project_path = project.map(|project| project.path);
     if let Some(path) = given(project_path.as_ref()) {
-        workflows.app.task_starts.forget_recent_fetches(path);
+        workflows.app.fetches.forget_recent(path);
     }
     let reason = format!("Started by {workflow_title}");
     let task_move = TaskMove {
         project_id: &start.project_id,
         project_path: project_path.as_deref(),
-        task_id: &task.id,
+        task_id: &start.task_id,
         to_swimlane_id: &start.to_swimlane_id,
         origin: WorkflowMoveOrigin::Workflow,
         reason: &reason,
@@ -374,11 +361,29 @@ async fn start_task(workflows: &Workflows, start: &StartIntent, workflow_title: 
     if moved.is_err() && is_in_state(workflows, start, WorkflowState::Paused)? {
         tracing::info!(
             "[WORKFLOW] Start of task {} stopped: its workflow was paused",
-            first_eight(&task.id)
+            first_eight(&start.task_id)
         );
         return Ok(());
     }
     moved
+}
+
+/// Whether it waits in To Do in its workflow, which runs.
+fn can_still_start(workflows: &Workflows, start: &StartIntent) -> Result<bool> {
+    let database = workflows.database(&start.project_id)?;
+    let Some(task) = workflows.tasks_in(&database).get_by_id(&start.task_id)? else {
+        return Ok(false);
+    };
+    if task.workflow_id.as_ref() != Some(&start.workflow_id) || given(task.archived_at.as_ref()).is_some() {
+        return Ok(false);
+    }
+    let columns = workflows.columns_in(&database).list()?;
+    let column = columns.iter().find(|column| column.id == task.swimlane_id);
+    let role = column.and_then(|column| column.role.as_ref());
+    if !role.is_some_and(|role| *role == SwimlaneRole::Todo) {
+        return Ok(false);
+    }
+    is_in_state(workflows, start, WorkflowState::Running)
 }
 
 fn is_in_state(workflows: &Workflows, start: &StartIntent, state: WorkflowState) -> Result<bool> {

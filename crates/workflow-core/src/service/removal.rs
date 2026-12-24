@@ -243,7 +243,7 @@ impl Workflows {
         let task_id = &on_board.task.id;
         let project_path = self.app.projects.context_path(project_id)?;
         let reason = format!("Sent back to To Do in {}", workflow.title);
-        let database = self.database(project_id)?;
+        let database = self.database(project_id)?.keep();
         let moved = self.app.moves.move_task(TaskMove {
             project_id,
             project_path: project_path.as_deref(),
@@ -261,7 +261,7 @@ impl Workflows {
         let waits_for = self.blockers_not_done(&members, links.iter().map(|link| &link.blocker_task_id));
         self.wake_engine(None);
         self.notify_changed(home_project_id, workflow_id);
-        let task = self.tasks_in(&database).get_by_id(task_id)?;
+        let task = self.tasks_in(&*database.again()?).get_by_id(task_id)?;
         Ok(SentBackTask {
             task: task.ok_or_else(|| gone(&on_board))?,
             waits_for,

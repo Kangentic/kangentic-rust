@@ -5,8 +5,11 @@
 //! [`Timers`](kangentic_activity_tracking::Timers), and a caller on another thread sends it a message.
 //!
 //! **What another part of the app does** is a trait in [`app`], [`agent_app`], [`turn_app`],
-//! [`service_app`] or [`engine_app`], one for each part, so that they can be connected one at a time. A
-//! database is handed out as an `Rc<Connection>`, and the repositories of `kangentic-db-repositories` run on it.
+//! [`service_app`] or [`engine_app`], one for each part, so that they can be connected one at a time. What has
+//! landed of it is connected already.
+//!
+//! **A project's database** is a lock that other threads wait for, so nothing holds a
+//! [`Database`](app::Database) across an `.await`.
 //!
 //! **No borrow of a `RefCell` lives across an `.await`, a call to a trait of [`app`] or a call to a
 //! listener.** Each of those can come back into this crate.
@@ -26,6 +29,7 @@ mod error;
 mod format;
 mod hang_check;
 mod home;
+mod landed;
 mod lock_check;
 mod memory_gate;
 mod needs_owner;

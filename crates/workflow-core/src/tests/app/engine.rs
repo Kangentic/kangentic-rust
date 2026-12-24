@@ -16,7 +16,9 @@ use serde_json::{Value, json};
 use super::FakeApp;
 use super::launch::soon;
 use crate::WorkflowError;
-use crate::engine_app::{ColumnLimits, ColumnRoom, CoreIntent, EngineCore, EventLoop, PassInput, TaskStarts};
+use crate::engine_app::{
+    ColumnLimits, ColumnRoom, CoreIntent, EngineCore, EventLoop, Fetches, PassInput, TaskStarts,
+};
 use crate::error::Result;
 
 /// What the engine's part of the app keeps between calls.
@@ -155,11 +157,13 @@ impl ColumnLimits for FakeApp {
     }
 }
 
-impl TaskStarts for FakeApp {
-    fn forget_recent_fetches(&self, project_path: &str) {
+impl Fetches for FakeApp {
+    fn forget_recent(&self, project_path: &str) {
         self.log.push(json!(["forget-fetches", project_path]));
     }
+}
 
+impl TaskStarts for FakeApp {
     fn start_blocked(&self, project_id: &str, task: &Task, error: &WorkflowError) -> Result<()> {
         let event = json!([
             "start-blocked",

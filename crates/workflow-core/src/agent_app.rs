@@ -32,9 +32,6 @@ pub trait Settings {
     /// `load()`: the settings of the app.
     fn global(&self) -> Rc<AppConfig>;
 
-    /// `resolveBrowserAutomationConfig(config.browserAutomation).enabled`
-    fn has_browser_automation(&self, config: &AppConfig) -> bool;
-
     /// `resolveProjectDefaultBaseBranch`
     fn default_base_branch(&self, project_path: &str) -> String;
 }

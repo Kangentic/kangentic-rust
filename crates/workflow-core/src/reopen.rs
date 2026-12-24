@@ -124,9 +124,10 @@ impl Workflows {
 
     async fn undo_one_reopen(&self, project_id: &str, record: &ReopenRecord) -> Result<()> {
         let (home_project_id, workflow_id) = (&record.home_project_id, &record.workflow_id);
-        let database = self.database(home_project_id)?;
-        let workflows = self.workflows_in(&database);
-        let Some(mut waited_on) = reopen_wait(workflows.get_by_id(workflow_id)?) else {
+        let workflow = self
+            .workflows_in(&*self.database(home_project_id)?)
+            .get_by_id(workflow_id)?;
+        let Some(mut waited_on) = reopen_wait(workflow) else {
             return Ok(());
         };
         let mut never_left = Vec::new();
@@ -141,7 +142,8 @@ impl Workflows {
         }
         waited_on.retain(|entry| !never_left.contains(&&entry.task_id));
         if !waited_on.is_empty() {
-            workflows.set_reopened_tasks(workflow_id, Some(&waited_on))?;
+            self.workflows_in(&*self.database(home_project_id)?)
+                .set_reopened_tasks(workflow_id, Some(&waited_on))?;
             self.notify_changed(home_project_id, workflow_id);
             return Ok(());
         }

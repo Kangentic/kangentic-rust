@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::fmt;
+use std::ops::Deref;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
@@ -22,7 +23,7 @@ use rusqlite::Connection;
 use crate::agent_app::{
     Accounts, AgentAdapters, Background, Folders, Hosts, LaunchRules, McpServer, Messages, Settings, Spending,
 };
-use crate::engine_app::{ColumnLimits, EngineCore, EventLoop, TaskStarts};
+use crate::engine_app::{ColumnLimits, EngineCore, EventLoop, Fetches, TaskStarts};
 use crate::error::Result;
 use crate::service_app::{PlannedAgents, Selectors, TaskAgents, TaskRemovals};
 use crate::turn_app::{Branches, Judge, Nudges, PhoneTaskNotice, Replies, TaskMoves, TaskNotice};
@@ -66,6 +67,7 @@ pub struct App {
     pub task_agents: Rc<dyn TaskAgents>,
     pub task_removals: Rc<dyn TaskRemovals>,
     pub column_limits: Rc<dyn ColumnLimits>,
+    pub fetches: Rc<dyn Fetches>,
     pub task_starts: Rc<dyn TaskStarts>,
     pub event_loop: Rc<dyn EventLoop>,
 }
@@ -124,6 +126,55 @@ pub trait Projects {
     fn context_path(&self, project_id: &str) -> Result<Option<String>>;
 }
 
+/// A project's database, for as long as this value is there. Other threads wait for it meanwhile, so it is let go
+/// of before every `.await`. Work that comes back to it after one keeps a [`KeptDatabase`].
+pub struct Database {
+    connection: Box<dyn Deref<Target = Connection>>,
+    kept: KeptDatabase,
+}
+
+/// The same database for later, without holding it.
+#[derive(Clone)]
+pub struct KeptDatabase(Rc<dyn Fn() -> Result<Database>>);
+
+impl Database {
+    /// `again` answers the same connection, or [`DatabaseClosed`](crate::WorkflowError::DatabaseClosed) when it
+    /// was closed since. It never opens one.
+    pub fn new(
+        connection: impl Deref<Target = Connection> + 'static,
+        again: impl Fn() -> Result<Self> + 'static,
+    ) -> Self {
+        Self {
+            connection: Box::new(connection),
+            kept: KeptDatabase(Rc::new(again)),
+        }
+    }
+
+    pub(crate) fn keep(&self) -> KeptDatabase {
+        self.kept.clone()
+    }
+}
+
+impl KeptDatabase {
+    pub(crate) fn again(&self) -> Result<Database> {
+        self.0()
+    }
+}
+
+impl Deref for Database {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        &self.connection
+    }
+}
+
+impl fmt::Debug for Database {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("Database").finish_non_exhaustive()
+    }
+}
+
 /// The databases of the projects: `src/main/db/database.ts`.
 pub trait Databases {
     /// `getProjectDb`: opens it, and makes one where there is none.
@@ -131,16 +182,16 @@ pub trait Databases {
     /// # Errors
     /// When the database does not open. [`DatabaseClosed`](crate::WorkflowError::DatabaseClosed) when the app has
     /// closed it, on its way out.
-    fn get(&self, project_id: &str) -> Result<Rc<Connection>>;
+    fn get(&self, project_id: &str) -> Result<Database>;
 
     /// `getExistingProjectDb`: `None` when the project has no database file.
     ///
     /// # Errors
     /// When the database is there and does not open.
-    fn existing(&self, project_id: &str) -> Result<Option<Rc<Connection>>>;
+    fn existing(&self, project_id: &str) -> Result<Option<Database>>;
 
     /// `getOpenProjectDb`: only when the app has it open.
-    fn open(&self, project_id: &str) -> Option<Rc<Connection>>;
+    fn open(&self, project_id: &str) -> Option<Database>;
 
     /// `peekProjectDb`: reads a database that stays closed. `read` does not run when there is no file.
     ///

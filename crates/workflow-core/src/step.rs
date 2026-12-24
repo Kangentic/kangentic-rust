@@ -296,7 +296,8 @@ impl Workflows {
             (None, None) => "main".to_owned(),
         };
         let work = self.app.branches.work(worktree, &base).await;
-        let Some((work, commits)) = work.and_then(|work| Some((work, work.commits_not_on_base?))) else {
+        let read = work.and_then(|work| Some((work.commits_not_on_base?, work.uncommitted_files)));
+        let Some((commits, uncommitted_files)) = read else {
             return Some(format!(
                 "your \"No changes needed\" line moved nothing, because this branch could not be read against {base}"
             ));
@@ -306,13 +307,9 @@ impl Workflows {
             let noun = if commits == 1 { "commit" } else { "commits" };
             facts.push(format!("{commits} {noun} that {base} does not have"));
         }
-        if work.uncommitted_files > 0 {
-            let noun = if work.uncommitted_files == 1 {
-                "file"
-            } else {
-                "files"
-            };
-            facts.push(format!("{} uncommitted {noun}", work.uncommitted_files));
+        if uncommitted_files > 0 {
+            let noun = if uncommitted_files == 1 { "file" } else { "files" };
+            facts.push(format!("{uncommitted_files} uncommitted {noun}"));
         }
         if facts.is_empty() {
             return None;
