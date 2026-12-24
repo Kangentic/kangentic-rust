@@ -10,6 +10,9 @@
     {"input":["[]"],"output":null},
     {"input":["\"x\""],"output":null},
     {"input":["5"],"output":null},
-    {"input":[" {\"ts\":1,\"type\":\"prompt\"}\r"],"output":{"ts":1,"type":"prompt"}}
+    {"input":[" {\"ts\":1,\"type\":\"prompt\"}\r"],"output":{"ts":1,"type":"prompt"}},
+    {"input":["{\"ts\":3,\"type\":\"session_start\",\"hookContext\":\"{\\\"sessionID\\\":\\\"ses_2349b5c91ffeKd6qajuUTR4clq\\\"}\"}"],"output":{"ts":3,"type":"session_start","hookContext":"{\"sessionID\":\"ses_2349b5c91ffeKd6qajuUTR4clq\"}"}},
+    {"input":["{\"ts\":4,\"type\":\"subagent_start\",\"subagentId\":\"ses_2349b5c91ffeKd6qajuUTR4clq\"}"],"output":{"ts":4,"type":"subagent_start","subagentId":"ses_2349b5c91ffeKd6qajuUTR4clq"}},
+    {"input":["{\"ts\":5,\"type\":\"tool_end\",\"tool\":\"edit\",\"toolId\":\"call_1\",\"subagentId\":\"ses_2349b5c91ffeKd6qajuUTR4clq\"}"],"output":{"ts":5,"type":"tool_end","tool":"edit","toolId":"call_1","subagentId":"ses_2349b5c91ffeKd6qajuUTR4clq"}}
   ]
 }

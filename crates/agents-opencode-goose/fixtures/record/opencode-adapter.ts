@@ -31,6 +31,8 @@ export default {
     inputs: one([
       JSON.stringify(event), JSON.stringify({ ...event, agent: 'build', questionKey: 'q', answerKey: 'a', detail: 'permission', waitKind: 'question' }), JSON.stringify({ ts: 2, type: 'tool_start', tool: 'bash', detail: 'ls "é🚀"' }),
       '', 'not json', 'null', '[]', '"x"', '5', ' {"ts":1,"type":"prompt"}\r',
+      JSON.stringify({ ts: 3, type: 'session_start', hookContext: JSON.stringify({ sessionID: SESSION }) }),
+      JSON.stringify({ ts: 4, type: 'subagent_start', subagentId: SESSION }), JSON.stringify({ ts: 5, type: 'tool_end', tool: 'edit', toolId: 'call_1', subagentId: SESSION }),
     ]),
   },
   'opencode-session-ids-from-hooks': {

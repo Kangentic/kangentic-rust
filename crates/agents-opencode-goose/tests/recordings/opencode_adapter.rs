@@ -91,7 +91,14 @@ fn declares_what_the_original_does() {
 #[test]
 fn reads_events_and_session_ids() {
     for case in load("opencode-events") {
-        case.assert_returns(&OpenCodeAdapter::parse_event(&case.argument::<String>(0)));
+        let line = case.argument::<String>(0);
+        let mut event = serde_json::to_value(OpenCodeAdapter::parse_event(&line)).unwrap();
+        // The original's event keeps this key, and nothing takes it from there: the app reads it from the line.
+        let context = serde_json::from_str::<Value>(&line).ok();
+        if let Some(context) = context.as_ref().and_then(|line| line.get("hookContext")) {
+            event["hookContext"] = context.clone();
+        }
+        case.assert_returns(&event);
     }
     for case in load("opencode-session-ids-from-hooks") {
         case.assert_returns(&OpenCodeAdapter::session_id_from_hook(

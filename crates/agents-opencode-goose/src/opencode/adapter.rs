@@ -214,8 +214,8 @@ impl OpenCodeAdapter {
         }
     }
 
-    /// `runtime.statusFile.parseEvent(line)`. What the plugin tells itself, `agent`, `questionKey` and `answerKey`, is
-    /// not in an event.
+    /// `runtime.statusFile.parseEvent(line)`. `agent`, `questionKey` and `answerKey` are for Kilo's reader and not in
+    /// an event. Nor is `hookContext`, which the app takes from the line itself.
     #[must_use]
     pub fn parse_event(line: &str) -> Option<SessionEvent> {
         parse_bridge_event_line(line)
