@@ -297,7 +297,7 @@ export const automations = {
         serializeFirstMessage({ role, ...lane }, LEVELS) ?? null,
       ];
     },
-    inputs: [...columns.map((column) => [null, column]), ['todo', columns[2]], ['done', columns[2]]],
+    inputs: [...columns.map((column) => [null, column]), ['todo', columns[2]], ['done', columns[2]], ['other', columns[2]]],
   },
   'read-first-message-config': { call: (automationsInFile: unknown) => readFirstMessageConfig(automationsInFile, LEVELS), inputs: each(firstMessageConfigs) },
   'text-match-constants': constant([
@@ -379,7 +379,12 @@ export const automations = {
     },
     inputs: TRIGGERS.flatMap((trigger) => [
       ...[null, 'todo', 'done'].flatMap((role) => [true, false].map((autoSpawn) => [trigger, role, autoSpawn, null, null, null])),
-      [trigger, null, true, false, false, 'user'], [trigger, null, true, true, false, 'user'], [trigger, null, true, true, true, 'user'], [trigger, null, true, null, false, 'agent'],
+      // Every way the answers can meet, so the recording shows which reason comes first.
+      ...[null, 'todo', 'done'].flatMap((role) =>
+        [true, false].flatMap((autoSpawn) =>
+          [true, false].flatMap((turnEnd) => [true, false].flatMap((userMessages) => ['agent', 'user'].map((source) => [trigger, role, autoSpawn, turnEnd, userMessages, source]))),
+        ),
+      ),
     ]),
   },
   'automation-move-target': {

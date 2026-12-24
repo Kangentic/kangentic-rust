@@ -15,6 +15,7 @@
     {"input":[null,{"first_message_filter":{"priorities":{"with":[],"without":[]},"labels":{"with":[],"without":[]}}}],"output":["{{task_xml}}{{workflow_xml}}{{attachments}}",false,null,null]},
     {"input":[null,{"first_message_filter":{"priorities":{"with":[9],"without":[]},"labels":{"with":[],"without":[]}}}],"output":["{{task_xml}}{{workflow_xml}}{{attachments}}",false,{"filter":{"priorities":{"with":[9],"without":[]},"labels":{"with":[],"without":[]}},"condition":null},null]},
     {"input":["todo",{"first_message_enabled":false,"first_message":"/opsx-apply {{title}}"}],"output":[null,true,null,null]},
-    {"input":["done",{"first_message_enabled":false,"first_message":"/opsx-apply {{title}}"}],"output":[null,true,null,null]}
+    {"input":["done",{"first_message_enabled":false,"first_message":"/opsx-apply {{title}}"}],"output":[null,true,null,null]},
+    {"input":["other",{"first_message_enabled":false,"first_message":"/opsx-apply {{title}}"}],"output":[null,true,null,{"enabled":false,"message":"/opsx-apply {{title}}"}]}
   ]
 }
