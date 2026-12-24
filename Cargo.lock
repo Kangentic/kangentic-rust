@@ -3977,6 +3977,7 @@ dependencies = [
 name = "kangentic-git-worktrees"
 version = "0.74.0"
 dependencies = [
+ "fancy-regex",
  "futures-util",
  "indexmap",
  "junction",

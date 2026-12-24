@@ -20,7 +20,10 @@ sources = [
     "src/main/git/rm-with-retry.ts",
     "src/main/git/run-init-script.ts",
     "src/main/git/sparse-exclusion.ts",
+    "src/main/git/worktree-copy/copy-entries.ts",
     "src/main/git/worktree-copy/entry-path.ts",
+    "src/main/git/worktree-copy/worktree-copy-client.ts",
+    "src/main/git/worktree-copy/worktree-copy-worker.ts",
     "src/main/git/worktree-creation-registry.ts",
     "src/main/git/worktree-links.ts",
     "src/main/git/worktree-porcelain.ts",
@@ -43,6 +46,7 @@ open = [
 workspace = true
 
 [dependencies]
+fancy-regex.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 junction = "1"

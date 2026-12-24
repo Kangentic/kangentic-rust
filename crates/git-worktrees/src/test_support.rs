@@ -359,6 +359,8 @@ impl WorktreeDisk for FaultyDisk {
     on_the_real_disk! {
         "readlink" fn read_link(path: &str) -> String;
         "unlink" fn unlink(path: &str) -> ();
+        "lstat" fn is_read_only(path: &str) -> bool;
+        "utime" fn set_times(path: &str, modified_ns: i128, source: &str) -> ();
     }
 
     fn set_mode(&self, path: &str, mode: u32) -> io::Result<()> {
@@ -389,6 +391,21 @@ impl FakeClock {
 impl Clock for FakeClock {
     fn now_ms(&self) -> i64 {
         *self.0.lock().unwrap()
+    }
+}
+
+/// A clock that goes with the time of tokio, which a test can wind on.
+pub(crate) struct TokioClock(tokio::time::Instant);
+
+impl TokioClock {
+    pub fn new() -> Self {
+        Self(tokio::time::Instant::now())
+    }
+}
+
+impl Clock for TokioClock {
+    fn now_ms(&self) -> i64 {
+        i64::try_from(self.0.elapsed().as_millis()).unwrap()
     }
 }
 

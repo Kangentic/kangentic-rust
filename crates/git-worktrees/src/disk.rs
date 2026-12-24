@@ -218,9 +218,56 @@ pub trait WorktreeDisk: Disk {
     /// # Errors
     /// When the system refuses.
     fn set_mode(&self, path: &str, mode: u32) -> io::Result<()>;
+
+    /// Whether the owner may not write the file: `!(stats.mode & 0o200)`.
+    ///
+    /// # Errors
+    /// When the path cannot be looked at.
+    fn is_read_only(&self, path: &str) -> io::Result<bool>;
+
+    /// `utimes`: the contents changed at this time, in nanoseconds since 1970, and were read when those of
+    /// `source` were.
+    ///
+    /// # Errors
+    /// When the system refuses.
+    fn set_times(&self, path: &str, modified_ns: i128, source: &str) -> io::Result<()>;
 }
 
 impl WorktreeDisk for SystemFiles {
+    #[cfg(windows)]
+    fn is_read_only(&self, path: &str) -> io::Result<bool> {
+        std::fs::symlink_metadata(path).map(|found| found.permissions().readonly())
+    }
+
+    #[cfg(unix)]
+    fn is_read_only(&self, path: &str) -> io::Result<bool> {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::symlink_metadata(path).map(|found| found.permissions().mode() & 0o200 == 0)
+    }
+
+    fn set_times(&self, path: &str, modified_ns: i128, source: &str) -> io::Result<()> {
+        let since_1970 = |nanoseconds: i128| {
+            let nanoseconds = u64::try_from(nanoseconds.unsigned_abs()).unwrap_or(u64::MAX);
+            std::time::Duration::from_nanos(nanoseconds)
+        };
+        let modified = if modified_ns < 0 {
+            std::time::UNIX_EPOCH - since_1970(modified_ns)
+        } else {
+            std::time::UNIX_EPOCH + since_1970(modified_ns)
+        };
+        let read = std::fs::metadata(source)?.accessed()?;
+        let times = std::fs::FileTimes::new()
+            .set_modified(modified)
+            .set_accessed(read);
+        let mut options = std::fs::OpenOptions::new();
+        // Enough for the times, and allowed on a file nobody may write.
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::access_mode(&mut options, FILE_WRITE_ATTRIBUTES);
+        #[cfg(unix)]
+        options.read(true);
+        options.open(path)?.set_times(times)
+    }
+
     fn read_link(&self, path: &str) -> io::Result<String> {
         std::fs::read_link(path).map(|target| target.to_string_lossy().into_owned())
     }
@@ -268,6 +315,9 @@ impl WorktreeDisk for SystemFiles {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
     }
 }
+
+#[cfg(windows)]
+const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
 
 /// Each call by the name Node gives it in an error.
 impl dyn WorktreeDisk + '_ {
@@ -349,6 +399,16 @@ impl dyn WorktreeDisk + '_ {
     pub(crate) fn write_file(&self, path: &str, contents: &[u8]) -> DiskResult<()> {
         self.write(path, contents)
             .map_err(|error| DiskError::new(&error, "open", path))
+    }
+
+    pub(crate) fn copy_file(&self, from: &str, to: &str) -> DiskResult<()> {
+        self.copy(from, to)
+            .map_err(|error| DiskError::between(&error, "copyfile", from, Some(to)))
+    }
+
+    pub(crate) fn utimes(&self, path: &str, modified_ns: i128, source: &str) -> DiskResult<()> {
+        self.set_times(path, modified_ns, source)
+            .map_err(|error| DiskError::new(&error, "utime", path))
     }
 
     pub(crate) fn rename_path(&self, from: &str, to: &str) -> DiskResult<()> {

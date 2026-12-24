@@ -30,7 +30,12 @@ pub mod worktrees;
 
 /// The files a worktree gets a copy of.
 pub mod worktree_copy {
+    pub mod copy_entries;
     pub mod entry_path;
+    mod glob_part;
+    pub(crate) mod match_glob;
+    pub mod worktree_copy_client;
+    pub mod worktree_copy_worker;
 }
 
 #[cfg(test)]

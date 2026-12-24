@@ -1,0 +1,106 @@
+//! `worktree-copy-worker.ts`: one copy, where its end takes nothing else along.
+//!
+//! What it is told and what it answers are messages, so it does not care whether they cross a thread or a
+//! process.
+
+use kangentic_agent_common::Platform;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::copy_entries::{COPY_LIMITS, CopyEntriesRequest, CopyEntriesResult, copy_entries};
+use crate::disk::WorktreeDisk;
+use crate::error::WorktreeError;
+
+/// `CopyMessage`
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum WorktreeCopyMessage {
+    /// Copy this.
+    Copy {
+        /// What to copy.
+        request: CopyEntriesRequest,
+    },
+}
+
+/// `WorktreeCopyAnswer`
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum WorktreeCopyAnswer {
+    /// It is done.
+    Result {
+        /// What came of it.
+        result: CopyEntriesResult,
+    },
+    /// It failed.
+    Failed {
+        /// Why.
+        message: String,
+        /// Whether the list was over a limit.
+        over_limit: bool,
+    },
+}
+
+/// What the worker does with a message, which blocks. One it does not know gets no answer.
+#[must_use]
+pub fn answer_copy_message(
+    disk: &dyn WorktreeDisk,
+    platform: Platform,
+    message: &Value,
+) -> Option<WorktreeCopyAnswer> {
+    let WorktreeCopyMessage::Copy { request } = WorktreeCopyMessage::deserialize(message).ok()?;
+    let answer = match copy_entries(disk, platform, &request, COPY_LIMITS, &|| Ok(())) {
+        Ok(result) => WorktreeCopyAnswer::Result { result },
+        Err(error) => WorktreeCopyAnswer::Failed {
+            message: error.to_string(),
+            over_limit: matches!(error, WorktreeError::CopyLimit(_)),
+        },
+    };
+    Some(answer)
+}
+
+/// The cases of `tests/unit/worktree-copy-worker.test.ts`.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{FaultyDisk, TempFolder};
+    use serde_json::json;
+
+    #[test]
+    fn answers_a_copy_and_nothing_else() {
+        let folder = TempFolder::new();
+        folder.write("project/a.txt", "a");
+        folder.make_folder("worktree");
+        let request = json!({
+            "projectPath": folder.at("project"),
+            "worktreePath": folder.at("worktree"),
+            "entries": ["a.txt"],
+            "linkedFolders": [],
+        });
+        let disk = FaultyDisk::default();
+        let answer = |message: Value| {
+            let answer = answer_copy_message(&disk, Platform::current(), &message);
+            answer.map(|answer| serde_json::to_value(answer).unwrap())
+        };
+        let copy = json!({ "type": "copy", "request": request });
+        assert_eq!(
+            answer(copy.clone()),
+            Some(json!({ "type": "result", "result": { "copied": 1, "unchanged": 0, "skippedLinks": 0 } }))
+        );
+        for unknown in [
+            json!({ "type": "other", "request": request }),
+            json!({ "request": request }),
+            Value::Null,
+            json!("copy"),
+        ] {
+            assert_eq!(answer(unknown), None);
+        }
+        folder.write("project/a.txt", "longer");
+        disk.fail_always("copyfile", "a.txt", "EBUSY");
+        let failed = answer(copy).unwrap();
+        assert_eq!(
+            (&failed["type"], &failed["overLimit"]),
+            (&json!("failed"), &json!(false))
+        );
+        assert!(failed["message"].as_str().unwrap().starts_with("EBUSY: "));
+    }
+}
