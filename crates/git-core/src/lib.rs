@@ -39,6 +39,7 @@ pub mod windows_path_budget;
 pub mod worktree_errors;
 pub mod worktree_folder;
 pub mod worktree_head;
+pub mod zombie_reaper;
 
 pub use error::GitError;
 pub use git::{Git, GitParts};

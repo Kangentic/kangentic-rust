@@ -41,6 +41,7 @@ sources = [
     "src/main/git/worktree-errors.ts",
     "src/main/git/worktree-folder.ts",
     "src/main/git/worktree-head.ts",
+    "src/main/git/zombie-reaper.ts",
 ]
 open = [
     { name = "resolveShellLaunch", from = "src/main/pty/spawn/shell-launch.ts" },
