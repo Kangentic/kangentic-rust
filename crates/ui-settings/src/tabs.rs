@@ -1,0 +1,90 @@
+//! Which component is which tab: `renderTab` of `AppSettingsPanel.tsx`.
+
+use dioxus::prelude::*;
+use kangentic_ui_stats_accounts::settings::app_settings_panel::SettingsTabContext;
+use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
+
+use crate::agent_tab::AgentTab;
+use crate::behavior_tab::BehaviorTab;
+use crate::board_tab::BoardTab;
+use crate::browser_automation_tab::BrowserAutomationTab;
+use crate::browser_tab::BrowserTab;
+use crate::changes_tab::ChangesTab;
+use crate::developer_tab::DeveloperTab;
+use crate::general_tab::GeneralTab;
+use crate::git_tab::GitTab;
+use crate::language_tab::LanguageTab;
+use crate::mcp_server_tab::McpServerTab;
+use crate::performance_tab::PerformanceTab;
+use crate::privacy_tab::PrivacyTab;
+use crate::task_tab::TaskTab;
+use crate::workflows_tab::WorkflowsTab;
+
+/// Draws a tab. In the app `OpenParts::settings_tab` of `ui-stats-accounts` is this.
+pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
+    let SettingsTabContext {
+        config,
+        global_config,
+        agent_list,
+        ..
+    } = settings;
+    match tab {
+        SettingsTab::General => rsx! {
+            GeneralTab {}
+        },
+        SettingsTab::Browser => rsx! {
+            BrowserTab { config }
+        },
+        SettingsTab::Board => rsx! {
+            BoardTab { global_config }
+        },
+        SettingsTab::Task => rsx! {
+            TaskTab { global_config }
+        },
+        SettingsTab::Changes => rsx! {
+            ChangesTab { global_config }
+        },
+        SettingsTab::Behavior => rsx! {
+            BehaviorTab { global_config }
+        },
+        SettingsTab::BrowserAutomation => rsx! {
+            BrowserAutomationTab { global_config }
+        },
+        SettingsTab::Developer => rsx! {
+            DeveloperTab { global_config }
+        },
+        SettingsTab::Git => rsx! {
+            GitTab { config }
+        },
+        SettingsTab::Language => rsx! {
+            LanguageTab {}
+        },
+        SettingsTab::Performance => rsx! {
+            PerformanceTab { global_config }
+        },
+        SettingsTab::Workflows => rsx! {
+            WorkflowsTab { global_config }
+        },
+        SettingsTab::McpServer => rsx! {
+            McpServerTab { global_config }
+        },
+        SettingsTab::Privacy => rsx! {
+            PrivacyTab {}
+        },
+        SettingsTab::Agent => rsx! {
+            AgentTab { config, global_config, agent_list }
+        },
+        SettingsTab::Theme
+        | SettingsTab::Terminal
+        | SettingsTab::Shortcuts
+        | SettingsTab::BoardPrompts
+        | SettingsTab::Accounts
+        | SettingsTab::Dictation
+        | SettingsTab::KnowledgeGraph
+        | SettingsTab::Hotkeys
+        | SettingsTab::Artifacts
+        | SettingsTab::Notifications
+        | SettingsTab::Mobile
+        | SettingsTab::Ssh => VNode::empty(),
+    }
+}

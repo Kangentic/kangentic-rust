@@ -1,0 +1,445 @@
+//! The tabs of the settings with all they ask for around them, and what the stores hold when they are drawn.
+//! `../../fixtures/record/state.ts` fills the original the same way. The tests use this too.
+#![allow(dead_code, reason = "each test and the pages use a part of it")]
+
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use kangentic_artifact_viewer::bridge::messages::{
+    Call, agents, analytics, board_config, browser, config, gpu_health, language, mcp_server, shell,
+};
+use kangentic_core_link::{Failure, Request};
+use kangentic_i18n::Locale;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_content::keybindings::registry::effective_combo;
+use kangentic_shared_types::*;
+use kangentic_ui_backlog::asking::go_on;
+use kangentic_ui_common::outside::{
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, SplicedText,
+    SuggestionMenuOptions, SuggestionMenuState, TemplateSegment, TemplateVariableTrigger,
+    use_outside_provider,
+};
+use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_dialogs::app::DialogPieces;
+use kangentic_ui_helpers_board::git_branches::GitBranches;
+use kangentic_ui_helpers_board::open::{TimedToastInput, ToastVariant as ShownVariant};
+use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_helpers_text::icon_registry::IconCatalogSource;
+use kangentic_ui_helpers_text::project_probe::ProjectProbes;
+use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_hooks::knowledge_graph_support::Computer;
+use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
+use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
+use kangentic_ui_kit::link::{Answer as CoreAnswer, Core, CoreLink, Following, RawUpdate, use_core_provider};
+use kangentic_ui_settings::app::{
+    OpenTabParts, ProjectRelocation, SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider,
+};
+use kangentic_ui_settings::tabs::settings_tab;
+use kangentic_ui_stats_accounts::app::{
+    OpenParts, StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
+};
+use kangentic_ui_stats_accounts::settings::app_settings_panel::{SettingsContent, SettingsTabContext};
+use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
+use kangentic_ui_stores::accounts::Accounts;
+use kangentic_ui_stores::config::Configs;
+use kangentic_ui_stores::projects::{Projects, ProjectsState};
+use kangentic_ui_stores::toasts::{NewToast, Toasts};
+use kangentic_ui_stores::usage_dashboard::UsageDashboard;
+use kangentic_ui_stores::window::ToastVariant;
+use kangentic_ui_stores::{Running, Shared, Store};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use super::desk::{Answers, Desk, MainProcess, merged};
+use super::dialogs::{FakePieces, StillPage};
+use super::outside::Example;
+
+macro_rules! methods {
+    ($($message:ty),* $(,)?) => {
+        /// The messages the tabs send, with their methods in `window.electronAPI`.
+        const METHODS: &[(&str, &str)] = &[$((<$message as Request>::NAME, <$message as Call>::METHOD)),*];
+    };
+}
+
+methods![
+    agents::List,
+    agents::ProbeExecutionServer,
+    analytics::GetClientId,
+    board_config::SetDefaultBaseBranch,
+    board_config::SetStopScript,
+    browser::ClearStorage,
+    config::Get,
+    gpu_health::SetAccelerationAndRestart,
+    language::GetInfo,
+    mcp_server::CheckConnection,
+    shell::OpenExternal,
+];
+
+/// The core, over the same main process as the stores.
+struct DeskCore(Rc<MainProcess>);
+
+impl CoreLink for DeskCore {
+    fn request(&self, name: &'static str, params: Value) -> CoreAnswer {
+        let method = METHODS.iter().find(|(channel, _)| *channel == name);
+        let method = method.map_or(name, |(_, method)| *method);
+        let given = match params {
+            Value::Object(fields) => fields.into_iter().map(|(_, value)| value).collect(),
+            other => other,
+        };
+        let answer = self.0.ask(method, given);
+        // A walk gives the settings only the part a tab reads. The main process sends them whole.
+        let settings = (method == "config.get").then(|| self.0.global.borrow().clone());
+        Box::pin(async move {
+            let answer = answer
+                .await
+                .map_err(|error| Failure::new("Error", error.message))?;
+            Ok(match (settings, answer) {
+                (Some(settings), Value::Object(own)) => json!(merged(&settings, &own)),
+                (_, answer) => answer,
+            })
+        })
+    }
+
+    fn follow(&self, _: &'static str, _: Box<dyn FnMut(RawUpdate)>) -> Following {
+        Following::new(|| {})
+    }
+}
+
+/// What other crates have, as the original draws it or as `../original/main.tsx` stands in for it.
+struct Elsewhere(Rc<MainProcess>);
+
+impl OpenParts for Elsewhere {
+    fn settings_tab(&self, tab: SettingsTab, settings: SettingsTabContext) -> Element {
+        settings_tab(tab, settings)
+    }
+}
+
+impl OpenTabParts for Elsewhere {
+    fn use_project_relocation(&self, _: Callback<Shared<Project>>) -> ProjectRelocation {
+        let main = self.0.clone();
+        ProjectRelocation {
+            request_move: use_callback(move |project: Shared<Project>| {
+                main.tell("move", json!([project.id]));
+            }),
+            dialog: VNode::empty(),
+        }
+    }
+
+    fn use_language_restart(&self) -> Callback<Locale, Running<()>> {
+        let main = self.0.clone();
+        use_callback(move |locale: Locale| {
+            let answer = main.ask("restart", json!([locale.code()]));
+            go_on(async move { drop(answer.await) })
+        })
+    }
+
+    fn language_restart_dialog(
+        &self,
+        locale: Locale,
+        onconfirm: EventHandler<()>,
+        oncancel: EventHandler<()>,
+    ) -> Element {
+        rsx! {
+            div { "data-testid": "language-restart", {locale.code()}
+                button { onclick: move |_| onconfirm.call(()), "Restart" }
+                button { onclick: move |_| oncancel.call(()), "Cancel" }
+            }
+        }
+    }
+
+    fn to_live_scope(&self, saved: &OrUnknown<GitDiffScope>) -> GitDiffScope {
+        if *saved == GitDiffScope::Branch {
+            GitDiffScope::Branch
+        } else {
+            GitDiffScope::Working
+        }
+    }
+}
+
+/// What a state says about one thing, or nothing when it leaves it as it is.
+fn said<T: DeserializeOwned>(state: &Value, name: &str) -> Option<T> {
+    let value = state.get(name)?.clone();
+    match serde_json::from_value(value) {
+        Ok(value) => Some(value),
+        Err(error) => {
+            tracing::error!(%error, name, "a state could not be read");
+            None
+        }
+    }
+}
+
+/// An app with the tabs of the settings in it.
+#[derive(Clone)]
+pub struct ShownTabs {
+    pub main: Rc<MainProcess>,
+    pub app: StatsAccountsApp,
+    pub tabs: SettingsTabsApp,
+    branches: BranchSettingsPage,
+    outside: Rc<Around>,
+}
+
+impl ShownTabs {
+    /// Call it inside a component.
+    pub fn new(state: &Value, answers: Answers, now: Rc<dyn Fn() -> i64>) -> Self {
+        let main = Rc::new(MainProcess::default());
+        main.answers.replace(answers);
+        let projects = Store::<ProjectsState>::default();
+        let desk = Rc::new(Desk::new(main.clone(), projects.clone(), now));
+        let configs = Configs::new(Store::default(), desk.clone());
+        let toasts = Toasts::new(Store::default(), desk.clone(), configs.clone());
+        desk.toasts.replace(Some(toasts.clone()));
+        let still = Rc::new(StillPage);
+        let branches = BranchSettingsPage {
+            window: desk.clone(),
+            branches: Rc::new(GitBranches::new(desk.clone(), still.clone(), desk.clone())),
+            probes: ProjectProbes::new(desk.clone(), still, desk.clone()),
+            base_refs: BaseRefs::new(desk.clone()),
+        };
+        let open = Rc::new(Elsewhere(main.clone()));
+        let app = StatsAccountsApp::new(StatsAccountsParts {
+            dashboard: UsageDashboard::new(Store::default(), desk.clone(), configs.clone()),
+            projects: Projects::new(projects, desk.clone(), configs.clone()),
+            sessions: Store::default(),
+            accounts: Accounts::new(Store::default(), desk.clone()),
+            toasts,
+            configs,
+            window: desk,
+            open: open.clone(),
+        });
+        app.configs.set(|configs| configs.settings_open = true);
+        let tabs = SettingsTabsApp::new(SettingsTabsParts {
+            computer: Computer {
+                platform: said(state, "platform").unwrap_or_else(|| "win32".to_owned()),
+                arch: said(state, "arch").unwrap_or_else(|| "x64".to_owned()),
+            },
+            is_dev: said(state, "isDev").unwrap_or_default(),
+            is_ephemeral_preview: said(state, "isEphemeralPreview").unwrap_or_default(),
+            open,
+        });
+        let outside = Rc::new(Around {
+            example: Example::default(),
+            app: app.clone(),
+            main: main.clone(),
+        });
+        let shown = Self {
+            main,
+            app,
+            tabs,
+            branches,
+            outside,
+        };
+        shown.fill(state);
+        shown
+    }
+
+    /// Puts what a state says the stores hold in them, and leaves the rest as it is.
+    pub fn fill(&self, state: &Value) {
+        let app = &self.app;
+        if let Some(rows) = said::<Vec<Project>>(state, "projects") {
+            app.projects.set(|projects| {
+                projects.projects = Shared::new(rows.into_iter().map(Shared::from).collect());
+                projects.hydrated = true;
+            });
+        }
+        if let Some(id) = said::<Option<String>>(state, "openProject") {
+            app.projects.set(|projects| {
+                let mut rows = projects.projects.iter();
+                projects.current_project = rows.find(|project| Some(&project.id) == id.as_ref()).cloned();
+            });
+        }
+        if let Some(change) = state.get("global").and_then(Value::as_object) {
+            let next = merged(&*app.configs.get().global_config, change);
+            self.main.global.replace(next.clone());
+            app.configs.set(|configs| configs.global_config = next.into());
+        }
+        if let Some(path) = said::<Option<String>>(state, "settingsPath") {
+            app.configs.set(|configs| configs.project_settings_path = path);
+        }
+        if let Some(own) = said::<Option<ConfigPatch>>(state, "overrides") {
+            let path = app.configs.get().project_settings_path.clone();
+            if let Some((path, own)) = path.zip(own.clone()) {
+                self.main.overrides.borrow_mut().insert(path, own);
+            }
+            app.configs
+                .set(|configs| configs.project_overrides = own.map(Shared::from));
+        }
+        app.configs.set(|configs| {
+            let global = &configs.global_config;
+            configs.config = match &configs.project_overrides {
+                Some(own) => merged(&**global, &own.0).into(),
+                None => global.clone(),
+            };
+        });
+        if let Some(agents) = said::<Vec<AgentDetectionInfo>>(state, "agents") {
+            app.configs.set(|configs| {
+                configs.agent_list = agents.into();
+                configs.agent_list_loaded = true;
+            });
+        }
+    }
+
+    /// Gives a page all it asks for.
+    pub fn provide(&self) {
+        use_context_provider(|| self.main.clone());
+        use_outside_provider(|| self.outside.clone());
+        use_core_provider(|| Core::new(DeskCore(self.main.clone())));
+        use_context_provider(|| self.branches.clone());
+        use_context_provider(|| self.branches.base_refs.clone());
+        use_context_provider(|| DialogPieces(Rc::new(FakePieces)));
+        use_stats_accounts_app_provider(|| self.app.clone());
+        use_settings_tabs_app_provider(|| self.tabs.clone());
+    }
+
+    /// What was asked since the last call, and the toasts that show.
+    pub fn heard(&self) -> Value {
+        let toasts = self.app.toasts.get();
+        let toasts = toasts.toasts.iter();
+        let toasts: Vec<Value> = toasts
+            .map(|toast| json!([toast.variant, toast.title, toast.message]))
+            .collect();
+        json!({ "asked": self.main.heard(), "toasts": toasts })
+    }
+}
+
+/// One tab, as the settings panel draws it.
+#[component]
+pub fn OneTab(tab: String, state: Value) -> Element {
+    let shells = use_hook(|| Rc::new(said::<Vec<_>>(&state, "shells").unwrap_or_default()));
+    let fonts = use_hook(|| Rc::new(said::<Vec<String>>(&state, "fonts").unwrap_or_default()));
+    let main = use_context::<Rc<MainProcess>>();
+    let navigate_to_tab = use_callback(move |tab: SettingsTab| {
+        main.tell("navigate", json!([tab.as_str()]));
+    });
+    let Some(active_tab) = SettingsTab::from_id(&tab) else {
+        return rsx! { "There is no such tab" };
+    };
+    rsx! {
+        SettingsContent {
+            active_tab,
+            is_searching: false,
+            search_query: "",
+            matching_tabs: Vec::new(),
+            navigate_to_tab,
+            shells,
+            fonts,
+        }
+    }
+}
+
+/// What is around the tabs: that of `ui-common`'s own pages, with what the stores hold.
+struct Around {
+    example: Example,
+    app: StatsAccountsApp,
+    main: Rc<MainProcess>,
+}
+
+impl Outside for Around {
+    fn effective_combo(&self, action_id: &str) -> String {
+        let configs = self.app.configs.get();
+        effective_combo(action_id, Some(&configs.global_config.hotkey_overrides)).to_owned()
+    }
+
+    fn overlay_gate(&self) -> OverlayGate {
+        self.example.overlay_gate()
+    }
+
+    fn use_keybinding(
+        &self,
+        action_id: &'static str,
+        options: KeybindingOptions,
+        handle: Callback<web_sys::Event>,
+    ) {
+        self.example.use_keybinding(action_id, options, handle);
+    }
+
+    fn icon_catalog(&self) -> Rc<dyn IconCatalogSource> {
+        self.example.icon_catalog()
+    }
+
+    fn use_spinner_wait(&self) -> bool {
+        self.example.use_spinner_wait()
+    }
+
+    fn place_popover(
+        &self,
+        trigger: &web_sys::Element,
+        popover: &web_sys::Element,
+        options: PopoverOptions,
+    ) -> PopoverPlacement {
+        self.example.place_popover(trigger, popover, options)
+    }
+
+    fn use_suggestion_menu(&self, options: SuggestionMenuOptions) -> SuggestionMenuState {
+        self.example.use_suggestion_menu(options)
+    }
+
+    fn use_description_mentions(&self, options: DescriptionMentionsOptions) -> DescriptionMentions {
+        self.example.use_description_mentions(options)
+    }
+
+    fn use_link_opener(&self, task_id: Option<&str>) -> LinkOpener {
+        self.example.use_link_opener(task_id)
+    }
+
+    fn template_variable_trigger(
+        &self,
+        value: &str,
+        start: usize,
+        end: usize,
+    ) -> Option<TemplateVariableTrigger> {
+        self.example.template_variable_trigger(value, start, end)
+    }
+
+    fn splice_at_range(&self, value: &str, start: usize, end: usize, inserted: &str) -> SplicedText {
+        self.example.splice_at_range(value, start, end, inserted)
+    }
+
+    fn split_template_segments(&self, value: &str) -> Vec<TemplateSegment> {
+        self.example.split_template_segments(value)
+    }
+
+    fn input_class(&self) -> &'static str {
+        self.example.input_class()
+    }
+
+    fn agent_list(&self) -> Vec<AgentDetectionInfo> {
+        self.app.configs.get().agent_list.to_vec()
+    }
+
+    fn automation_config(&self) -> Option<AppConfigAutomation> {
+        self.app.configs.get().global_config.automation.clone()
+    }
+
+    fn current_project_id(&self) -> Option<String> {
+        self.app.projects.get().current_id().map(str::to_owned)
+    }
+
+    fn describe_ipc_error(&self, error: &CaughtError) -> String {
+        ipc_error::describe_ipc_error(error, None)
+    }
+
+    fn as_sentence(&self, reason: &str) -> String {
+        ipc_error::as_sentence(reason)
+    }
+
+    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+        self.main.report(area, operation, error);
+    }
+
+    fn add_toast(&self, toast: TimedToastInput) {
+        // Two crates have these kinds, each its own.
+        let variant = match toast.variant {
+            ShownVariant::Info => ToastVariant::Info,
+            ShownVariant::Warning => ToastVariant::Warning,
+            ShownVariant::Error => ToastVariant::Error,
+        };
+        let message = toast.message.unwrap_or_default();
+        self.app
+            .toasts
+            .add_toast(NewToast::timed(variant, toast.title, message));
+    }
+
+    fn info_tip(&self, label: &str, text: &str) -> Element {
+        self.example.info_tip(label, text)
+    }
+}

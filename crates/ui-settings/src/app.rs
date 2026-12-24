@@ -1,0 +1,105 @@
+//! What the tabs need besides what the panel around them has. The app gives one [`SettingsTabsApp`] to its
+//! components, next to its `StatsAccountsApp`. A test gives fakes.
+
+use std::ops::Deref;
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use kangentic_i18n::Locale;
+use kangentic_shared_types::{AppConfig, GitDiffScope, OrUnknown, Project};
+use kangentic_ui_backlog::asking::go_on;
+use kangentic_ui_hooks::knowledge_graph_support::Computer;
+use kangentic_ui_stores::{Running, Shared};
+
+/// The parts of a [`SettingsTabsApp`].
+pub struct SettingsTabsParts {
+    /// `platform` and `arch` of `window.electronAPI`.
+    pub computer: Computer,
+    /// `__KANGENTIC_DEV__`: a development build.
+    pub is_dev: bool,
+    /// `dev.isEphemeralPreview`
+    pub is_ephemeral_preview: bool,
+    pub open: Rc<dyn OpenTabParts>,
+}
+
+/// The app, as the code of the tabs sees it. A clone is the same one.
+#[derive(Clone)]
+pub struct SettingsTabsApp(Rc<SettingsTabsParts>);
+
+impl SettingsTabsApp {
+    #[must_use]
+    pub fn new(parts: SettingsTabsParts) -> Self {
+        Self(Rc::new(parts))
+    }
+}
+
+impl PartialEq for SettingsTabsApp {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Deref for SettingsTabsApp {
+    type Target = SettingsTabsParts;
+
+    fn deref(&self) -> &SettingsTabsParts {
+        &self.0
+    }
+}
+
+/// Gives the app to every component below.
+pub fn use_settings_tabs_app_provider(app: impl FnOnce() -> SettingsTabsApp) -> SettingsTabsApp {
+    use_context_provider(app)
+}
+
+#[must_use]
+pub fn use_settings_tabs_app() -> SettingsTabsApp {
+    use_context::<SettingsTabsApp>()
+}
+
+/// What `useProjectRelocation` gives.
+#[derive(Clone, PartialEq)]
+pub struct ProjectRelocation {
+    /// Asks for a folder, and then whether to move this project there.
+    pub request_move: Callback<Shared<Project>>,
+    /// The question and the progress, to draw in the caller.
+    pub dialog: Element,
+}
+
+/// What another crate has. An answer that is written here is a quiet one, for a page without that crate. A
+/// function whose name starts with `use_` is a hook, so call it on every draw.
+pub trait OpenTabParts {
+    /// `useProjectRelocation`. It calls `onrelocated` with the project as it is after the move.
+    fn use_project_relocation(&self, onrelocated: Callback<Shared<Project>>) -> ProjectRelocation {
+        let _ = onrelocated;
+        ProjectRelocation {
+            request_move: use_callback(|_| {}),
+            dialog: VNode::empty(),
+        }
+    }
+
+    /// `useLanguageRestart`: starts the app again in this language. It is over when that failed.
+    fn use_language_restart(&self) -> Callback<Locale, Running<()>> {
+        use_callback(|_| go_on(async {}))
+    }
+
+    /// Draws `LanguageRestartDialog`, which asks whether to start again in `locale`.
+    fn language_restart_dialog(
+        &self,
+        locale: Locale,
+        onconfirm: EventHandler<()>,
+        oncancel: EventHandler<()>,
+    ) -> Element {
+        let _ = (locale, onconfirm, oncancel);
+        VNode::empty()
+    }
+
+    /// Draws `DevToolsSections`, which only a development build has.
+    fn dev_tools_sections(&self, global_config: Shared<AppConfig>) -> Element {
+        let _ = global_config;
+        VNode::empty()
+    }
+
+    /// `toLiveScope`: the scope the Changes panel shows for a saved one.
+    fn to_live_scope(&self, saved: &OrUnknown<GitDiffScope>) -> GitDiffScope;
+}
