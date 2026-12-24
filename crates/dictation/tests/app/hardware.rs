@@ -31,7 +31,8 @@ fn names_are_cleaned_as_in_the_original() {
     }
 }
 
-struct Made {
+/// A strong computer with 32 processors.
+pub struct Made {
     platform: &'static str,
     vendors: Option<Vec<u32>>,
     flags: Option<&'static str>,
@@ -42,7 +43,7 @@ struct Made {
 }
 
 impl Made {
-    fn new(platform: &'static str) -> Self {
+    pub fn new(platform: &'static str) -> Self {
         Self {
             platform,
             vendors: None,

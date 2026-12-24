@@ -5,4 +5,6 @@
 mod client;
 mod fake_worker;
 mod hardware;
+mod outside;
 mod process;
+mod service;

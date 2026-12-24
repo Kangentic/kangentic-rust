@@ -7,6 +7,7 @@ pub mod registry;
 mod store;
 
 pub use disk::{ModelDisk, SystemDisk};
+pub(crate) use download::mebibytes;
 pub use download::{DownloadFile, DownloadProgress, DownloadableModel, Downloader};
 pub use http::{DownloadHttp, HttpAnswer, HttpBody, NextBytes, NodeHttp};
 pub use store::{ModelFolder, ModelStore};

@@ -270,47 +270,41 @@ impl DictationClient {
         self.0.parts.policy.last_crash()
     }
 
-    /// Loads the engine and starts no session.
-    pub async fn ensure_warm(&self, engine: EnsureEngine) -> Result<(), DictationError> {
-        let (id, answer) = {
-            let mut state = self.0.lock();
-            let worker = self.0.running_worker(&mut state)?;
-            // Before the answer: a load that failed or took too long can hold its memory too.
-            worker.warmed_engine_keys.insert(engine.engine_key.clone());
-            state.request(None, |id| WorkerRequest::Prewarm {
-                id,
-                engine: Box::new(engine),
-            })?
-        };
-        let answer = self.0.answer(id, answer).await;
-        self.0.arm_idle_timer(&mut self.0.lock());
-        answer
+    /// Loads the engine and starts no session. The request is sent before this returns.
+    pub fn ensure_warm(
+        &self,
+        engine: EnsureEngine,
+    ) -> impl Future<Output = Result<(), DictationError>> + Send + use<> {
+        let inner = Arc::clone(&self.0);
+        let sent = inner.send_warm(engine);
+        async move {
+            let (id, answer) = sent?;
+            let answer = inner.answer(id, answer).await;
+            inner.arm_idle_timer(&mut inner.lock());
+            answer
+        }
     }
 
-    /// Creates a session. Its texts come as [`ClientEvent::Partial`].
-    pub async fn create_session(
+    /// Creates a session. Its texts come as [`ClientEvent::Partial`]. The request is sent before this
+    /// returns.
+    pub fn create_session(
         &self,
         dictation_session_id: &str,
         engine: EnsureEngine,
-    ) -> Result<(), DictationError> {
-        let (id, answer) = {
-            let mut state = self.0.lock();
-            let worker = self.0.running_worker(&mut state)?;
-            worker.served_session = true;
-            worker.open_sessions.insert(dictation_session_id.to_owned());
-            state.request(None, |id| WorkerRequest::CreateSession {
-                id,
-                dictation_session_id: dictation_session_id.to_owned(),
-                engine: Box::new(engine),
-            })?
-        };
-        let answer = self.0.answer(id, answer).await;
-        let mut state = self.0.lock();
-        if answer.is_err() {
-            state.close_session(dictation_session_id);
+    ) -> impl Future<Output = Result<(), DictationError>> + Send + use<> {
+        let inner = Arc::clone(&self.0);
+        let dictation_session_id = dictation_session_id.to_owned();
+        let sent = inner.send_create(&dictation_session_id, engine);
+        async move {
+            let (id, answer) = sent?;
+            let answer = inner.answer(id, answer).await;
+            let mut state = inner.lock();
+            if answer.is_err() {
+                state.close_session(&dictation_session_id);
+            }
+            inner.arm_idle_timer(&mut state);
+            answer
         }
-        self.0.arm_idle_timer(&mut state);
-        answer
     }
 
     /// Sends one frame. With no worker it does nothing: the finalize then fails and says so.
@@ -392,13 +386,16 @@ impl DictationClient {
     }
 }
 
+/// A request that was sent: its id, and where its answer arrives.
+type Sent = (u64, oneshot::Receiver<Settled>);
+
 impl State {
-    /// Sends a request to the worker and returns where its answer arrives.
+    /// Sends a request to the worker.
     fn request(
         &mut self,
         finalizing: Option<String>,
         request: impl FnOnce(u64) -> WorkerRequest,
-    ) -> Result<(u64, oneshot::Receiver<Settled>), DictationError> {
+    ) -> Result<Sent, DictationError> {
         let id = self.next_number();
         let worker = self.worker.as_ref().ok_or(DictationError::WorkerExited)?;
         let (settle, answer) = oneshot::channel();
@@ -469,6 +466,33 @@ impl Inner {
         let worker = state.worker.as_mut().ok_or(DictationError::WorkerExited)?;
         worker.idle_timer = None;
         Ok(worker)
+    }
+
+    fn send_warm(self: &Arc<Self>, engine: EnsureEngine) -> Result<Sent, DictationError> {
+        let mut state = self.lock();
+        let worker = self.running_worker(&mut state)?;
+        // Before the answer: a load that failed or took too long can hold its memory too.
+        worker.warmed_engine_keys.insert(engine.engine_key.clone());
+        state.request(None, |id| WorkerRequest::Prewarm {
+            id,
+            engine: Box::new(engine),
+        })
+    }
+
+    fn send_create(
+        self: &Arc<Self>,
+        dictation_session_id: &str,
+        engine: EnsureEngine,
+    ) -> Result<Sent, DictationError> {
+        let mut state = self.lock();
+        let worker = self.running_worker(&mut state)?;
+        worker.served_session = true;
+        worker.open_sessions.insert(dictation_session_id.to_owned());
+        state.request(None, |id| WorkerRequest::CreateSession {
+            id,
+            dictation_session_id: dictation_session_id.to_owned(),
+            engine: Box::new(engine),
+        })
     }
 
     async fn answer(&self, id: u64, answer: oneshot::Receiver<Settled>) -> Result<(), DictationError> {

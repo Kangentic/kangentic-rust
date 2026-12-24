@@ -1,6 +1,6 @@
 //! How the engines behave over time, on a fake speech library and fake engines. The cases are those of
 //! the original's `chunked-offline-engine`, `hybrid-engine`, `sherpa-online-engine`,
-//! `sherpa-whisper-engine` and `engine-build` tests.
+//! `sherpa-whisper-engine`, `engine-build` and `dictation-live-slot-integration` tests.
 #![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
 
 use std::collections::{HashMap, VecDeque};
@@ -747,6 +747,98 @@ async fn a_failed_decode_leaves_the_last_text_shown() {
             assert_eq!(text.as_deref().map_err(String::as_str), expected);
         }
     }
+}
+
+/// A hybrid of the real chunked and offline engines after its first live pass began. Each slot has a
+/// library of its own, which tells their decodes apart.
+struct LiveSlot {
+    live: Arc<FakeLibrary>,
+    live_texts: Sender<String>,
+    refine: Arc<FakeLibrary>,
+    final_texts: Sender<String>,
+    session: Arc<dyn EngineSession>,
+    heard: Heard,
+}
+
+async fn live_slot(has_final: bool) -> LiveSlot {
+    let (live, live_texts) = fake_library();
+    let (refine, final_texts) = fake_library();
+    let slot = |engine: Arc<dyn TranscriptionEngine>, id: &str| HybridSlot {
+        engine,
+        model_id: Some(id.to_owned()),
+    };
+    let engine = HybridEngine::new(
+        Some(slot(
+            Arc::new(ChunkedOfflineEngine::new(live.clone(), "en")),
+            "parakeet",
+        )),
+        has_final.then(|| slot(Arc::new(OfflineEngine::new(refine.clone(), "en")), "whisper")),
+        Arc::new(|_| {}),
+    )
+    .unwrap();
+    let mut models = vec![model("parakeet", DictationModelEngineKind::OfflineNemoTransducer)];
+    if has_final {
+        models.push(model("whisper", DictationModelEngineKind::OfflineWhisper));
+    }
+    engine.load(models).await.unwrap();
+    let (options, heard) = listening();
+    let session = engine.create_session(options).unwrap();
+    session.push(&[0; 1600]);
+    pass(350).await;
+    until(|| live.decodes() == [1600]).await;
+    LiveSlot {
+        live,
+        live_texts,
+        refine,
+        final_texts,
+        session,
+        heard,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_release_decodes_once_more_and_drops_the_live_pass_it_left() {
+    let slots = live_slot(true).await;
+    let text = tokio::spawn(slots.session.finalize());
+    until(|| slots.refine.decodes() == [1600]).await;
+    slots.final_texts.send("the committed text".to_owned()).unwrap();
+    assert_eq!(text.await.unwrap().unwrap(), "the committed text");
+
+    // The worker lets go of the engine after this, so it has to reach the pass that still runs.
+    let drain = tokio::spawn(slots.session.drain());
+    settle().await;
+    assert!(!drain.is_finished());
+    slots
+        .live_texts
+        .send("the orphaned live pass".to_owned())
+        .unwrap();
+    until(|| drain.is_finished()).await;
+    assert!(slots.heard.lock().unwrap().is_empty());
+
+    pass(10_000).await;
+    assert_eq!((slots.live.decodes().len(), slots.refine.decodes().len()), (1, 1));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_final_decode_that_fails_leaves_the_last_live_text() {
+    let slots = live_slot(true).await;
+    slots.live_texts.send("the live hypothesis".to_owned()).unwrap();
+    until(|| *slots.heard.lock().unwrap() == ["the live hypothesis"]).await;
+    slots.final_texts.send("crash".to_owned()).unwrap();
+    assert_eq!(slots.session.finalize().await.unwrap(), "the live hypothesis");
+    assert_eq!(slots.live.decodes().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn with_no_final_model_the_live_one_decodes_the_whole_sound_again() {
+    let slots = live_slot(false).await;
+    slots.live_texts.send("the live hypothesis".to_owned()).unwrap();
+    until(|| slots.heard.lock().unwrap().len() == 1).await;
+    slots.session.push(&[0; 320]);
+    slots.live_texts.send("the whole text".to_owned()).unwrap();
+    assert_eq!(slots.session.finalize().await.unwrap(), "the whole text");
+    assert_eq!(slots.live.decodes(), [1600, 1920]);
+    assert_eq!(slots.live.asked.lock().unwrap().most_running, 1);
 }
 
 #[test]

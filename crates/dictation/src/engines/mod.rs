@@ -59,6 +59,17 @@ pub enum FinalizeStep {
     LiveFallback,
 }
 
+impl FinalizeStep {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Decode => "decode",
+            Self::FinalLoadWait => "final_load_wait",
+            Self::FinalDecode => "final_decode",
+            Self::LiveFallback => "live_fallback",
+        }
+    }
+}
+
 /// Why an engine failed. The text is the original's.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EngineError {

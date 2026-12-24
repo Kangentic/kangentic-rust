@@ -13,5 +13,6 @@ pub mod node_error;
 pub mod owners;
 pub mod pcm;
 pub mod selection;
+pub mod service;
 pub mod speech;
 pub mod worker;

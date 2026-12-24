@@ -28,6 +28,7 @@ sources = [
     "src/main/transcription/models/download-model.ts",
     "src/main/transcription/models/model-manager.ts",
     "src/main/transcription/models/model-registry.ts",
+    "src/main/transcription/transcription-service.ts",
 ]
 open = [
     { name = "PATHS", from = "src/main/config/paths.ts" },
@@ -39,6 +40,9 @@ open = [
     { name = "readProcessCommitBytes", from = "src/main/utility-process/commit-ceiling.ts" },
     { name = "startEventLoopWatchdog", from = "src/main/utility-process/event-loop-watchdog.ts" },
     { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
+    { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+    { name = "isNetworkFailure", from = "src/main/analytics/handled-report.ts" },
+    { name = "trackFeatureUsed", from = "src/main/analytics/usage.ts" },
 ]
 
 [lints]
