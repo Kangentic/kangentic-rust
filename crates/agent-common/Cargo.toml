@@ -20,6 +20,7 @@ sources = [
     "src/main/shared/git-file-pointer.ts",
     "src/main/shared/map-with-concurrency.ts",
     "src/main/shared/path-containment.ts",
+    "src/main/shared/paths.ts",
     "src/main/shared/priority-scale.ts",
     "src/main/shared/process-liveness.ts",
     "src/main/shared/project-roots.ts",
@@ -37,10 +38,6 @@ sources = [
     "src/main/utility-process/restart-policy.ts",
     "src/main/utility-process/stderr-tail.ts",
 ]
-partial = [
-    { path = "src/main/shared/paths.ts", left = "quoteArg, quoteArgKeepsNewlines, adaptCommandForShell and buildSpawnClearPrelude, which call shell-quote.ts of shared-domain" },
-]
-
 open = [
     { name = "reportHandledError", from = "src/main/analytics/error-reporting.ts" },
     { name = "trackEvent", from = "src/main/analytics/analytics.ts" },
@@ -74,6 +71,8 @@ workspace = true
 fancy-regex.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true

@@ -9,9 +9,9 @@ use super::batch_text::{
 };
 use super::{BatchShimVariableName, BatchShimVariableShape};
 use crate::Platform;
-use crate::js::trim_start;
 use crate::js_regex::JsRegex;
 use crate::shared::child_env::Environment;
+use kangentic_shared_domain::js::trim_start;
 
 /// Names the generators of shims set for themselves, in small letters.
 pub(super) const GENERATOR_VARIABLES: &[&str] = &[
@@ -316,7 +316,10 @@ impl Reading<'_> {
         static SETS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#"^set(?:\s|\/|")"#, "i"));
 
         let text = QUIET.replace(trim_start(command.text), "");
-        let word = text.split(crate::js::is_space).next().unwrap_or_default();
+        let word = text
+            .split(kangentic_shared_domain::js::is_space)
+            .next()
+            .unwrap_or_default();
         let word = word.to_lowercase();
         if word == "rem" || text.starts_with("::") {
             return Ok(Break(()));

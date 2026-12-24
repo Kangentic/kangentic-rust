@@ -4,8 +4,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::js::SPACE;
 use crate::pattern;
+use kangentic_shared_domain::js::SPACE;
 
 /// JavaScript's line ends. The original's `^` and `$` stop at each of them.
 const LINE_END: &str = r"\n\r\u{2028}\u{2029}";

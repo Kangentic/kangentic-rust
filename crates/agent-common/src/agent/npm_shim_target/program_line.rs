@@ -10,8 +10,8 @@ use super::{
     BatchShimArguments, BatchShimGiveUpDetail, BatchShimLineCount, BatchShimShape, BatchShimStarts,
     SHIM_FOLDER_ROOT, is_windows_batch_shim,
 };
-use crate::js::{trim, trim_start};
 use crate::js_regex::JsRegex;
+use kangentic_shared_domain::js::{trim, trim_start};
 
 pub(super) static FULLY_QUALIFIED_WINDOWS_PATH: LazyLock<JsRegex> =
     LazyLock::new(|| JsRegex::new(r"^(?:[a-z]:[\\/]|[\\/]{2})", "i"));

@@ -16,13 +16,13 @@ use kangentic_shared_types::{
 use super::host_files::{HostCommandRequest, PlaceFiles};
 use super::wsl_distro::{NetworkingMode, WSL_ENV_KEYS, WslDistroFacts, WslDistros, WslFactsError};
 use crate::Platform;
-use crate::js::{first_units, is_space, length};
 use crate::js_regex::JsRegex;
 use crate::process::NodeError;
 use crate::shared::child_env::{Environment, child_process_env_over, process_environment, variable};
 use crate::shared::paths::{parse_wsl_unc_path, to_forward_slash, to_wsl_path};
 use crate::utility_process::off_main_cli::OffMain;
 use crate::utility_process::off_main_exec::{ExecError, ExecOptions, ExecOutput};
+use kangentic_shared_domain::js::{first_units, is_space, length};
 
 /// `WslCliPlace`
 #[derive(Debug, Clone, PartialEq)]

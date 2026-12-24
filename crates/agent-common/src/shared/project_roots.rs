@@ -12,7 +12,8 @@ use indexmap::IndexSet;
 
 use crate::files::{EntryKind, Files};
 use crate::shared::git_file_pointer::git_dir_pointer_in;
-use crate::{Platform, js, lock};
+use crate::{Platform, lock};
+use kangentic_shared_domain::js;
 
 /// The folders known so far, and the ones still to look up.
 #[derive(Clone)]

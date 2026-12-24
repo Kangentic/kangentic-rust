@@ -4,7 +4,15 @@ use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
 
-use crate::js::SPACE;
+use kangentic_shared_domain::js::SPACE;
+use kangentic_shared_domain::utils::{
+    escape_for_double_quoted_shell, escape_percent_for_cmd, is_bare_shell_token, quote_for_fish,
+    quote_for_nushell,
+};
+pub use kangentic_shared_domain::utils::{
+    is_cmd_shell, is_fish_shell, is_nushell_shell, is_powershell_shell, is_unix_like_shell, sanitize_for_pty,
+};
+
 use crate::{Platform, pattern};
 
 /// `toForwardSlash(p)`
@@ -118,6 +126,98 @@ pub fn to_wsl_path(windows_path: &str) -> String {
     with_drive_folder(windows_path, "/mnt")
 }
 
+/// `buildSpawnClearPrelude(shellName)`: what clears the screen before an agent's command, in that shell.
+#[must_use]
+pub fn build_spawn_clear_prelude(shell_name: &str) -> &'static str {
+    if is_powershell_shell(shell_name) {
+        "Clear-Host; "
+    } else if is_cmd_shell(shell_name) {
+        "cls & "
+    } else {
+        "clear; "
+    }
+}
+
+/// `adaptCommandForShell(cmd, shellName, platform)`: the command as that shell starts it.
+#[must_use]
+pub fn adapt_command_for_shell(command: &str, shell_name: &str, platform: Platform) -> String {
+    let shell = shell_name.to_lowercase();
+    if is_nushell_shell(&shell) {
+        return if command.starts_with(['"', '\'']) {
+            format!("^{command}")
+        } else {
+            command.to_owned()
+        };
+    }
+    if is_powershell_shell(&shell) {
+        return format!("& {command}");
+    }
+    if platform.is_windows() && is_unix_like_shell(&shell) {
+        return convert_windows_exe_path(command, shell.starts_with("wsl"));
+    }
+    command.to_owned()
+}
+
+/// `quoteArgKeepsNewlines(shell)`: whether [`quote_multiline_arg`] keeps line breaks for the shell.
+#[must_use]
+pub fn quote_arg_keeps_newlines(shell: Option<&str>) -> bool {
+    shell.is_some_and(|shell| !is_cmd_shell(shell))
+}
+
+/// `quoteArg(arg, shell)`: an argument in the shell's quotes, on one line. With no shell it is one of the
+/// platform's own.
+#[must_use]
+pub fn quote_arg(argument: &str, shell: Option<&str>, platform: Platform) -> String {
+    quote(argument, shell, false, platform)
+}
+
+/// `quoteArg(arg, shell, { multiline: true })`: [`quote_arg`] that keeps line breaks where the shell can.
+#[must_use]
+pub fn quote_multiline_arg(argument: &str, shell: Option<&str>, platform: Platform) -> String {
+    quote(argument, shell, true, platform)
+}
+
+fn quote(argument: &str, shell: Option<&str>, multiline: bool, platform: Platform) -> String {
+    if argument == "--" && shell.is_some_and(is_powershell_shell) {
+        return "\"--\"".to_owned();
+    }
+    if is_bare_shell_token(argument) {
+        return argument.to_owned();
+    }
+    let source = |keeps_lines: bool| {
+        if keeps_lines {
+            argument.to_owned()
+        } else {
+            sanitize_for_pty(argument)
+        }
+    };
+    // The original reads an empty name as no shell, but not where it asks whether line breaks are kept.
+    let named = shell.filter(|shell| !shell.is_empty());
+    if named.is_some_and(is_nushell_shell) {
+        return quote_for_nushell(&source(multiline));
+    }
+    if named.is_some_and(is_fish_shell) {
+        return quote_for_fish(&source(multiline));
+    }
+    let keeps_lines = multiline && quote_arg_keeps_newlines(shell);
+    let source = source(keeps_lines);
+    if named.map_or(platform.is_windows(), |shell| !is_unix_like_shell(shell)) {
+        let is_cmd = named.is_some_and(is_cmd_shell);
+        let mut escaped = escape_for_double_quoted_shell(&source, is_cmd);
+        if is_cmd {
+            escaped = escape_percent_for_cmd(&escaped);
+        }
+        if keeps_lines {
+            escaped = escaped
+                .replace("\r\n", "`n")
+                .replace(['\n', '\r'], "`n")
+                .replace('\t', "`t");
+        }
+        return format!("\"{escaped}\"");
+    }
+    format!("'{}'", source.replace('\'', r"'\''"))
+}
+
 /// The path at the start of a command, for each way it can be quoted: the pattern of a network path, the
 /// pattern of a drive path, and the quote.
 static COMMAND_HEADS: LazyLock<[(Regex, Regex, &str); 3]> = LazyLock::new(|| {
@@ -187,6 +287,34 @@ mod tests {
                 convert_windows_exe_path(&command, false),
                 convert_windows_exe_path(&command, true),
             ));
+        }
+    }
+
+    #[test]
+    fn quotes_arguments_and_adapts_commands_as_the_original() {
+        for platform in [Platform::Windows, Platform::Linux] {
+            for case in load(env!("CARGO_MANIFEST_DIR"), &format!("quote-arg-{platform}")) {
+                let shell: Option<String> = case.argument(0);
+                let shell = shell.as_deref();
+                let arguments: Vec<String> = case.argument(1);
+                let quoted: Vec<_> = arguments
+                    .iter()
+                    .map(|argument| {
+                        (
+                            quote_arg(argument, shell, platform),
+                            quote_multiline_arg(argument, shell, platform),
+                        )
+                    })
+                    .collect();
+                case.assert_returns(&(quote_arg_keeps_newlines(shell), quoted));
+            }
+            for case in load(env!("CARGO_MANIFEST_DIR"), &format!("adapt-command-{platform}")) {
+                let shell: String = case.argument(0);
+                let commands: Vec<String> = case.argument(1);
+                let adapted = commands.iter();
+                let adapted = adapted.map(|command| adapt_command_for_shell(command, &shell, platform));
+                case.assert_returns(&(build_spawn_clear_prelude(&shell), adapted.collect::<Vec<_>>()));
+            }
         }
     }
 

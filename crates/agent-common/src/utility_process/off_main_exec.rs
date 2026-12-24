@@ -353,7 +353,8 @@ impl Collected {
         if self.is_full {
             // The original counts bytes and then cuts that many characters.
             let left = max_buffer - self.text.len();
-            self.text.push_str(crate::js::first_units(&decoded, left));
+            self.text
+                .push_str(kangentic_shared_domain::js::first_units(&decoded, left));
         } else {
             self.text.push_str(&decoded);
         }

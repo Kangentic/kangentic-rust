@@ -7,10 +7,10 @@ use kangentic_shared_types::StoredCliTarget;
 
 use crate::Platform;
 use crate::agent::cli_target::{WslTags, drive_mount_to_windows_path, linux_path_on_share};
-use crate::js::length;
 use crate::js_regex::JsRegex;
-use crate::pending::MAX_PRINTED_PATH_LENGTH;
 use crate::shared::paths::{is_unc_path, parse_wsl_unc_path};
+use kangentic_shared_domain::js::length;
+use kangentic_shared_domain::terminal::MAX_PRINTED_PATH_LENGTH;
 
 /// `LinkPathPlace`: where a session's paths are.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -59,6 +59,27 @@ const commands = [
   "'\\\\'", '"\\\\"', '\\\\', 'C:', 'C:\\', '"C:\\" x', '"C:" x', "''", '"', "'claude' -p",
 ];
 
+const shells = [
+  undefined, '', 'cmd', 'cmd.exe', 'C:\\Windows\\System32\\cmd.exe', 'powershell', 'PowerShell.exe', '/usr/bin/pwsh', 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', 'nu', 'C:\\Tools\\NU.exe', '/usr/bin/fish',
+  'bash', 'C:\\Program Files\\Git\\bin\\bash.exe', '/bin/zsh', 'wsl.exe -d Ubuntu', 'wsl.exe -d powershell', 'WSL -d cmd-test', '/opt/cmdline/bash',
+];
+const quotedArguments = [
+  '', '--', '-p', 'a.b/c:d-e', 'two words', 'C:\\a b\\', 'C:\\a\\b.exe', "it's", 'say "hi"', '\u201ccurly\u201d \u201elow', '`tick` $HOME', '100% \\%PATH%', 'one\ntwo\r\nthree\rfour\tfive', '  spaces  \n ', '\ufeffmark', 'été 😀', '\u0000nul', '!bang^ & | < >', "'\\''", '\\"',
+];
+const quoteCase = (platform: NodeJS.Platform) => ({
+  platform,
+  call: (shell: string | null, list: string[]) => [
+    paths.quoteArgKeepsNewlines(shell ?? undefined),
+    list.map((argument) => [paths.quoteArg(argument, shell ?? undefined), paths.quoteArg(argument, shell ?? undefined, { multiline: true })]),
+  ],
+  inputs: shells.map((shell) => [shell ?? null, quotedArguments]),
+});
+const adaptCase = (platform: NodeJS.Platform) => ({
+  platform,
+  call: (shell: string, list: string[]) => [paths.buildSpawnClearPrelude(shell), list.map((command) => paths.adaptCommandForShell(command, shell))],
+  inputs: shells.filter((shell) => shell !== undefined).map((shell) => [shell, ['', 'claude -p', "'C:\\Users\\dev\\claude.exe' -p", '"C:\\a b\\x.exe"', `'${wslHead}' x`, '\\\\server\\share\\x.exe']]),
+});
+
 const rootsCase = (files: Record<string, string>, projects: string[]) => [projects, files] as const;
 const windowsRoots = [
   rootsCase({ 'C:/repo/.git/HEAD': 'x' }, ['C:\\repo\\packages\\app', '', 'C:\\repo\\packages\\app']),
@@ -157,6 +178,10 @@ export const recordings = {
     call: (command: string) => [paths.convertWindowsExePath(command, false), paths.convertWindowsExePath(command, true)],
     inputs: commands.map((command) => [command]),
   },
+  'quote-arg-win32': quoteCase('win32'),
+  'quote-arg-linux': quoteCase('linux'),
+  'adapt-command-win32': adaptCase('win32'),
+  'adapt-command-linux': adaptCase('linux'),
   'path-pairs-win32': {
     platform: 'win32',
     call: (left: string, right: string, next: string) => [paths.isSamePath(left, right), paths.resolveForwardSlash(left), paths.replacePathPrefix(left, right, next)],

@@ -2,8 +2,8 @@
 
 use std::sync::LazyLock;
 
-use crate::js::trim;
 use crate::js_regex::JsRegex;
+use kangentic_shared_domain::js::trim;
 
 /// What stands between two commands on one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

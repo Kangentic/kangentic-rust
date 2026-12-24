@@ -11,12 +11,12 @@ use super::resolve_link_path::{
 use crate::agent::cli_target::WslTags;
 use crate::agent::wsl_distro::WslDistros;
 use crate::files::Files;
-use crate::pending::MAX_LINK_PATHS_PER_ROW;
 use crate::shared::child_env::child_process_env;
 use crate::shared::paths::parse_wsl_unc_path;
 use crate::utility_process::off_main_cli::OffMain;
 use crate::utility_process::off_main_exec::ExecOptions;
 use crate::{Platform, SharedAnswer, blocking, lock, share};
+use kangentic_shared_domain::terminal::MAX_LINK_PATHS_PER_ROW;
 
 /// How long a look at the disk may take.
 pub const LINK_STAT_TIMEOUT: Duration = Duration::from_secs(1);

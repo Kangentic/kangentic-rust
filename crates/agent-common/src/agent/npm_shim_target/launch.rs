@@ -16,9 +16,9 @@ use super::{
     is_windows_batch_shim, last_path_segment, parse_npm_shim_target,
 };
 use crate::Platform;
-use crate::js::trim;
 use crate::js_regex::{JsRegex, escape};
 use crate::shared::child_env::Environment;
+use kangentic_shared_domain::js::trim;
 
 pub(super) type BatchShimOutcome = Result<BatchShimLaunch, BatchShimGiveUpDetail>;
 

@@ -10,10 +10,8 @@
 pub mod agent;
 pub mod clock;
 pub mod files;
-pub mod js;
 pub mod js_regex;
 pub mod node_path;
-mod pending;
 pub mod platform;
 pub mod process;
 pub mod shared;

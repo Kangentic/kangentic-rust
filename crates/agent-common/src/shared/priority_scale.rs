@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use kangentic_shared_types::{AppConfigBacklogPriority, DEFAULT_PRIORITY_CONFIG};
 
-use crate::js;
+use kangentic_shared_domain::js;
 
 /// `priorityScaleFrom(priorities)`: the project's own levels, or the ones the app starts with.
 #[must_use]
@@ -15,9 +15,9 @@ pub fn priority_scale_from(
         Some(priorities) if !priorities.is_empty() => Cow::Borrowed(priorities),
         _ => DEFAULT_PRIORITY_CONFIG
             .iter()
-            .map(|(label, color)| AppConfigBacklogPriority {
-                label: (*label).to_owned(),
-                color: (*color).to_owned(),
+            .map(|level| AppConfigBacklogPriority {
+                label: level.label.to_owned(),
+                color: level.color.to_owned(),
             })
             .collect(),
     }
