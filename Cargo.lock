@@ -2453,6 +2453,7 @@ name = "kangentic-boards-jira-gitlab-azure"
 version = "0.74.0"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "futures-util",
  "indexmap",
  "jiff",

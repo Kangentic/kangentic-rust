@@ -21,10 +21,23 @@ sources = [
     "src/main/boards/adapters/azure-devops/index.ts",
     "src/main/boards/adapters/azure-devops/url-parser.ts",
     "src/main/boards/adapters/azure-devops/wiql.ts",
+    "src/main/boards/adapters/jira/adapter.ts",
+    "src/main/boards/adapters/jira/client.ts",
+    "src/main/boards/adapters/jira/constants.ts",
+    "src/main/boards/adapters/jira/credential-store.ts",
+    "src/main/boards/adapters/jira/index.ts",
+    "src/main/boards/adapters/jira/ipc-handlers.ts",
+    "src/main/boards/adapters/jira/jql.ts",
+    "src/main/boards/adapters/jira/mapper.ts",
+    "src/main/boards/adapters/jira/oauth-tokens.ts",
+    "src/main/boards/adapters/jira/oauth.ts",
+    "src/main/boards/adapters/jira/site.ts",
+    "src/main/boards/adapters/jira/url-parser.ts",
 ]
 open = [
     { name = "PATHS", from = "src/main/config/paths.ts" },
     { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
+    { name = "isNetworkFailure", from = "src/main/analytics/handled-report.ts" },
     { name = "prReporter", from = "src/main/pr/pr-report.ts" },
 ]
 
@@ -33,6 +46,7 @@ workspace = true
 
 [dependencies]
 async-trait = "0.1"
+base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
