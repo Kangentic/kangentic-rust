@@ -12,7 +12,9 @@ sources = [
     "src/main/browser/annotation-drafts.ts",
     "src/main/browser/browser-automation-config.ts",
     "src/main/browser/browser-engine.ts",
+    "src/main/browser/browser-pane-driver.ts",
     "src/main/browser/browser-pane-reason.ts",
+    "src/main/browser/browser-pane-registry.ts",
     "src/main/browser/browser-url-store.ts",
     "src/main/browser/browser-user-agent.ts",
     "src/main/browser/command-terminal-browser-store.ts",
@@ -25,6 +27,7 @@ sources = [
     "src/main/browser/guest-drive-queue.ts",
     "src/main/browser/loopback-host.ts",
     "src/main/browser/no-caller-refusal.ts",
+    "src/main/browser/passkey-guard.ts",
     "src/main/browser/pop-out-link-relay.ts",
     "src/main/browser/surface-reach.ts",
     "src/main/browser/terminal-key-encoding.ts",
@@ -33,9 +36,16 @@ sources = [
     "src/main/browser/wake-clock.ts",
 ]
 open = [
+    { name = "appMayBeDescheduled", from = "src/main/pty/host/pty-host-report.ts" },
     { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
+    { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+    { name = "hostSchedulingGap", from = "src/main/pty/host/host-scheduling-gap.ts" },
+    { name = "markArtifactViewerWebContents", from = "src/main/analytics/renderer-classification.ts" },
+    { name = "markBrowserGuestWebContents", from = "src/main/analytics/renderer-classification.ts" },
     { name = "popOutWindowManager", from = "src/main/pop-out/pop-out-window-manager.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
+    { name = "trackEvent", from = "src/main/analytics/analytics.ts" },
+    { name = "trackFeatureUsed", from = "src/main/analytics/usage.ts" },
 ]
 
 [lints]
@@ -45,6 +55,7 @@ workspace = true
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -1,0 +1,138 @@
+//! The pages the app holds, each under a number of its own.
+//!
+//! The original asks Electron for a page by its number. Here the app adds each page it makes and takes it out
+//! when it is gone.
+
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+
+use jiff::Timestamp;
+use kangentic_browser_driver::{CommandError, Machine, Page, PageDriver, Subscription};
+use tokio::runtime::Handle;
+
+use crate::guest_stores::GuestId;
+use crate::sync::lock;
+
+/// Ends when the page has loaded, or says why it did not.
+pub type LoadReply = Pin<Box<dyn Future<Output = Result<(), CommandError>> + Send>>;
+
+/// What the app asks of a page beside the driver's [`Page`]. The same rules hold: the plain questions answer
+/// at once, and nothing here calls a listener from inside the call.
+pub trait GuestPage: Page {
+    /// The address it shows now.
+    ///
+    /// # Errors
+    /// When the page is being torn down.
+    fn url(&self) -> Result<String, CommandError>;
+
+    /// Its process is gone, and it shows nothing until it loads again.
+    fn is_crashed(&self) -> bool;
+
+    fn set_zoom_factor(&self, factor: f64);
+
+    /// Goes to an address. It starts at the call.
+    fn load(&self, url: &str) -> LoadReply;
+
+    /// # Errors
+    /// When the page cannot be asked.
+    fn reload(&self) -> Result<(), CommandError>;
+
+    /// Calls `listener` each time a document's own content is there (`dom-ready`).
+    fn on_dom_ready(&self, listener: Box<dyn Fn() + Send + Sync>) -> Subscription;
+
+    /// Until it is dropped, the page may be left once although it asks to stay (`will-prevent-unload`).
+    fn allow_unload(&self) -> Subscription;
+}
+
+/// Where a page is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuestKind {
+    /// In a pane inside one of the app's windows.
+    Pane,
+    /// In a hidden window of its own.
+    HiddenWindow,
+}
+
+/// One page.
+pub struct Guest {
+    pub id: GuestId,
+    pub kind: GuestKind,
+    /// The name of its cookie jar.
+    pub jar: String,
+    pub page: Arc<dyn GuestPage>,
+    pub driver: PageDriver,
+    machine: Arc<dyn Machine>,
+}
+
+impl Guest {
+    #[must_use]
+    pub fn is_destroyed(&self) -> bool {
+        self.page.is_destroyed()
+    }
+
+    pub(crate) fn now(&self) -> Timestamp {
+        self.machine.now()
+    }
+}
+
+pub struct Guests {
+    machine: Arc<dyn Machine>,
+    runtime: Handle,
+    last_id: AtomicU32,
+    by_id: Mutex<BTreeMap<GuestId, Arc<Guest>>>,
+}
+
+impl Guests {
+    #[must_use]
+    pub fn new(machine: Arc<dyn Machine>, runtime: Handle) -> Self {
+        Self {
+            machine,
+            runtime,
+            last_id: AtomicU32::new(0),
+            by_id: Mutex::default(),
+        }
+    }
+
+    pub fn add(&self, kind: GuestKind, jar: &str, page: Arc<dyn GuestPage>) -> Arc<Guest> {
+        let guest = Arc::new(Guest {
+            id: self.last_id.fetch_add(1, Ordering::Relaxed) + 1,
+            kind,
+            jar: jar.to_owned(),
+            driver: PageDriver::new(
+                Arc::clone(&page) as Arc<dyn Page>,
+                Arc::clone(&self.machine),
+                self.runtime.clone(),
+            ),
+            page,
+            machine: Arc::clone(&self.machine),
+        });
+        lock(&self.by_id).insert(guest.id, Arc::clone(&guest));
+        guest
+    }
+
+    /// The page is gone.
+    pub fn remove(&self, id: GuestId) {
+        lock(&self.by_id).remove(&id);
+    }
+
+    /// A page that is still there.
+    #[must_use]
+    pub fn live(&self, id: GuestId) -> Option<Arc<Guest>> {
+        let guest = lock(&self.by_id).get(&id).cloned();
+        guest.filter(|guest| !guest.is_destroyed())
+    }
+
+    #[must_use]
+    pub fn all_live(&self) -> Vec<Arc<Guest>> {
+        let guests: Vec<_> = lock(&self.by_id).values().cloned().collect();
+        guests.into_iter().filter(|guest| !guest.is_destroyed()).collect()
+    }
+
+    /// `Date.now()`, in milliseconds since 1970.
+    pub(crate) fn now(&self) -> i64 {
+        self.machine.now().as_millisecond()
+    }
+}
