@@ -17,15 +17,22 @@ export const BLOCK_COLORS = [[255, 0, 200], [0, 255, 120]];
 export function installProbes(options) {
   if (window.__portBench) return;
   const nativeFrame = window.requestAnimationFrame.bind(window);
-  const bench = { frames: [], keyAt: null, watch: null };
+  const bench = { frames: [], isLogging: false, keyAt: null, watch: null, textWatch: null };
   window.__portBench = bench;
 
-  const logFrame = (now) => {
-    bench.frames.push(now);
-    if (bench.frames.length > 200_000) bench.frames.splice(0, 100_000);
+  // The log asks for every frame, which costs processor time, so it runs only while frames are counted.
+  // Each start has a list of its own: a stopped loop still has one frame to come, and must not go on.
+  bench.startLog = () => {
+    const frames = [];
+    const logFrame = (now) => {
+      if (bench.frames !== frames || !bench.isLogging) return;
+      frames.push(now);
+      nativeFrame(logFrame);
+    };
+    bench.frames = frames;
+    bench.isLogging = true;
     nativeFrame(logFrame);
   };
-  nativeFrame(logFrame);
   window.addEventListener('keydown', (event) => { bench.keyAt = event.timeStamp; }, true);
 
   /** The pixels of a canvas region, from the bottom left for WebGL and the top left for 2D. */
@@ -137,7 +144,17 @@ export function readWatch() {
 }
 
 export function stopWatch() {
-  window.__portBench.watch = null;
+  const bench = window.__portBench;
+  bench.watch = null;
+  bench.textWatch = null;
+}
+
+export function startFrameLog() {
+  window.__portBench.startLog();
+}
+
+export function stopFrameLog() {
+  window.__portBench.isLogging = false;
 }
 
 export function pageNow() {
@@ -148,11 +165,16 @@ export function framesBetween({ start, end }) {
   return window.__portBench.frames.filter((time) => time >= start && time <= end);
 }
 
-/** The board shows once every card is in the page and two frames have passed. */
-export function waitForBoard({ card, count }) {
+/** The board shows once every card is in the page and two frames have passed. Null when it never does. */
+export function waitForBoard({ card, count, timeoutMs }) {
   const readyAtOnce = document.querySelectorAll(card).length >= count;
+  const deadline = performance.now() + timeoutMs;
   return new Promise((resolve) => {
     const look = () => {
+      if (performance.now() > deadline) {
+        resolve(null);
+        return;
+      }
       if (document.querySelectorAll(card).length < count) {
         requestAnimationFrame(look);
         return;
@@ -169,7 +191,7 @@ export function placeOf({ selector, scroll }) {
   if (!element) return null;
   if (scroll) element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const box = element.getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.x, top: box.y, width: box.width, height: box.height };
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.y, width: box.width, height: box.height };
 }
 
 /**
@@ -178,8 +200,11 @@ export function placeOf({ selector, scroll }) {
  */
 export function watchForText({ selector, text, also = null }) {
   const bench = window.__portBench;
+  const watch = {};
   bench.textAt = null;
+  bench.textWatch = watch;
   const look = () => {
+    if (bench.textWatch !== watch) return;
     const shown = [...document.querySelectorAll(selector)].some((element) => (
       element.getClientRects().length > 0 && element.textContent.replaceAll('\u00a0', ' ').includes(text)
     ));

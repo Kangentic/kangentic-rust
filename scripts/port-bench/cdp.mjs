@@ -6,6 +6,9 @@ import net from 'node:net';
 import WebSocket from 'ws';
 
 const POLL_MS = 5;
+const CONNECT_TIMEOUT_MS = 10_000;
+/** Longer than any step takes, so only a page that hangs reaches it. */
+const ANSWER_TIMEOUT_MS = 120_000;
 
 export const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -44,9 +47,9 @@ export async function attachToPage(port, { timeoutMs, isAlive }) {
   throw new Error(`no page answered on port ${port} within ${timeoutMs} ms`);
 }
 
-export class Page {
+class Page {
   static async connect(url) {
-    const socket = new WebSocket(url, { perMessageDeflate: false, maxPayload: 256 * 1024 * 1024 });
+    const socket = new WebSocket(url, { perMessageDeflate: false, maxPayload: 256 * 1024 * 1024, handshakeTimeout: CONNECT_TIMEOUT_MS });
     await new Promise((resolve, reject) => {
       socket.once('open', resolve);
       socket.once('error', reject);
@@ -79,7 +82,15 @@ export class Page {
     const id = this.nextId;
     this.nextId += 1;
     return new Promise((resolve, reject) => {
-      this.waiting.set(id, { method, resolve, reject });
+      const timer = setTimeout(() => {
+        this.waiting.delete(id);
+        reject(new Error(`${method}: no answer within ${ANSWER_TIMEOUT_MS} ms`));
+      }, ANSWER_TIMEOUT_MS);
+      this.waiting.set(id, {
+        method,
+        resolve: (value) => { clearTimeout(timer); resolve(value); },
+        reject: (error) => { clearTimeout(timer); reject(error); },
+      });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
   }

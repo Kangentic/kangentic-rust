@@ -88,6 +88,7 @@ export async function seedHome(program, home, logFile) {
   try {
     await page.waitFor(() => typeof window.electronAPI?.projects?.openByPath === 'function', undefined, { what: 'the app' });
     await sleep(3000);
+    running.sendToBack();
     const seeded = await page.evaluate(async ({ project, lanes, word }) => {
       const bridge = window.electronAPI;
       await bridge.projects.openByPath(project);

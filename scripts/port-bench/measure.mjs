@@ -5,15 +5,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sleep } from './cdp.mjs';
-import { drawsAtFullRate, median, summarizeFrames } from './numbers.mjs';
+import { drawsAtFullRate, droppedShare, median, summarizeFrames } from './numbers.mjs';
 import {
-  BLOCK_COLORS, followBlock, framesBetween, installProbes, pageNow, placeOf, readKeyAt, readTextAt, readWatch, stopWatch,
-  waitForBoard, watchForBlock, watchForSwap, watchForText,
+  BLOCK_COLORS, followBlock, framesBetween, installProbes, pageNow, placeOf, readKeyAt, readTextAt, readWatch,
+  startFrameLog, stopFrameLog, stopWatch, waitForBoard, watchForBlock, watchForSwap, watchForText,
 } from './page-probes.mjs';
-import { homeFolders, startProgram } from './programs.mjs';
+import { homeFolders, processOptions, startProgram } from './programs.mjs';
 import { AGENT_LANE, CARD_COUNT, CHANGED_TEXT, DRAG_LANES, SEARCH_WORD } from './seed.mjs';
 import { startWindow } from './system.mjs';
 
+const BOARD_TIMEOUT_MS = 60_000;
 const SETTLE_MS = 5000;
 const WINDOW_MS = 5000;
 const KEYS_PER_RUN = 30;
@@ -22,7 +23,7 @@ const DRAG_STEP_MS = 16;
 const DRAG_STEPS = 75;
 /** For a drag that only moves a card. */
 const QUICK_DRAG_STEPS = 12;
-export const FLOOD_BYTES = 10 * 1024 * 1024;
+const FLOOD_BYTES = 10 * 1024 * 1024;
 const LETTER = { key: 'x', code: 'KeyX', keyCode: 88, text: 'x' };
 const ERASE = { key: 'Backspace', code: 'Backspace', keyCode: 8 };
 const FLOOD = { key: 'F', code: 'KeyF', keyCode: 70, text: 'F', modifiers: 8 };
@@ -52,16 +53,16 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
   const { modeFile } = homeFolders(home);
 
   let running = null;
-  const endStart = startWindow(() => running?.root ?? null, { agentHosts: [] });
+  const endStart = startWindow(() => running?.root ?? null, processOptions(program));
   running = await startProgram(program, home, {
     logFile,
     environment: { PORT_BENCH_FLOOD_BYTES: String(FLOOD_BYTES), ...environment },
   });
   const { page } = running;
   const openWindow = () => startWindow(() => running.root, running.options);
-  const put = (id, value, outsidePercent, detail) => {
-    values[id] = { value, outsidePercent, ...(detail ? { detail } : {}) };
-    say(`  ${id}: ${value.toFixed(1)} (outside ${outsidePercent.toFixed(0)}%)`);
+  const put = (id, value, outsidePercent, { slowPage = false, ...detail } = {}) => {
+    values[id] = { value, outsidePercent, slowPage, detail };
+    say(`  ${id}: ${value.toFixed(1)} (outside ${outsidePercent.toFixed(0)}%${slowPage ? ', the page drew slowly' : ''})`);
   };
   const attempt = async (ids, work) => {
     if (only && !ids.some((id) => only.includes(id))) return;
@@ -69,6 +70,7 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
       await work();
     } catch (error) {
       for (const id of ids) if (!values[id]) skipped[id] = error.message.split('\n')[0];
+      await page.evaluate(stopWatch).catch(() => {});
       const picture = path.join(path.dirname(logFile), `failed-${ids[0]}.png`);
       const shot = await page.send('Page.captureScreenshot').catch(() => null);
       if (shot) fs.writeFileSync(picture, Buffer.from(shot.data, 'base64'));
@@ -80,27 +82,32 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
   );
 
   const drawsFully = async () => {
+    await page.evaluate(startFrameLog);
     const start = await page.evaluate(pageNow);
     await sleep(500);
     const end = await page.evaluate(pageNow);
+    await page.evaluate(stopFrameLog);
     const frames = summarizeFrames(await page.evaluate(framesBetween, { start, end }), refreshMs);
     return frames !== null && drawsAtFullRate(frames.usualGapMs, refreshMs);
   };
 
   /**
    * Take a number that counts frames. The page has to draw at the display's rate before and after,
-   * while nothing else happens. When it did not, the browser had slowed it down, and the number is
-   * thrown out and taken again.
+   * while nothing else happens. When it did not, the number is taken again. The third try counts
+   * whatever the rate, and is marked: a program too slow for the display would otherwise lose its
+   * number, or keep only its best one.
    */
   const atFullRate = async (work) => {
-    for (let tries = 0; tries < 3; tries += 1) {
-      if (await drawsFully()) {
+    for (let tries = 1; ; tries += 1) {
+      const isLastTry = tries === 3;
+      const drewBefore = await drawsFully();
+      if (drewBefore || isLastTry) {
         const result = await work();
-        if (await drawsFully()) return result;
+        const drewAfter = await drawsFully();
+        if ((drewBefore && drewAfter) || isLastTry) return { ...result, slowPage: !(drewBefore && drewAfter) };
       }
       await sleep(1000);
     }
-    throw new Error('the page does not draw at the display\'s rate');
   };
 
   /** Drag a card to a lane with trusted mouse events, as scripts/drag-perf-rig.mjs does. */
@@ -157,7 +164,7 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
   };
 
   const measureKeys = async (id) => {
-    const { times, outsidePercent } = await atFullRate(async () => {
+    const { times, outsidePercent, slowPage } = await atFullRate(async () => {
       await focusTerminal();
       const end = openWindow();
       const taken = [];
@@ -170,12 +177,16 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
       }
       return { times: taken, outsidePercent: end().outsidePercent };
     });
-    put(id, median(times), outsidePercent, { slowest: Math.max(...times) });
+    put(id, median(times), outsidePercent, { slowPage, slowest: Math.max(...times) });
+  };
+
+  const needTerminals = async (terminals) => {
+    const shown = await page.evaluate((tab) => document.querySelectorAll(tab).length, screen.terminalTab);
+    if (shown < terminals) throw new Error(`only ${shown} of ${terminals} terminals started`);
   };
 
   const measureLoad = async (memoryId, cpuId, terminals = 0) => {
-    const shown = await page.evaluate((tab) => document.querySelectorAll(tab).length, screen.terminalTab);
-    if (shown < terminals) throw new Error(`only ${shown} of ${terminals} terminals started`);
+    await needTerminals(terminals);
     const end = openWindow();
     await sleep(WINDOW_MS);
     const used = end();
@@ -198,16 +209,20 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
   let tookForeground = false;
   try {
     let board = null;
-    for (let tries = 0; board === null; tries += 1) {
+    const boardDeadline = Date.now() + BOARD_TIMEOUT_MS;
+    while (board === null) {
+      const timeoutMs = boardDeadline - Date.now();
+      if (timeoutMs <= 0) throw new Error(`the board of ${CARD_COUNT} cards did not show within ${BOARD_TIMEOUT_MS} ms`);
       try {
-        board = await page.evaluate(waitForBoard, { card: screen.card, count: CARD_COUNT });
+        board = await page.evaluate(waitForBoard, { card: screen.card, count: CARD_COUNT, timeoutMs });
       } catch (error) {
         // The first page is replaced while the program starts.
-        if (tries > 50) throw error;
+        if (Date.now() > boardDeadline) throw error;
         await sleep(10);
       }
     }
     put('start', board.at - running.spawnedAt, endStart().outsidePercent, { readyAtOnce: board.readyAtOnce });
+    if (board.readyAtOnce) say('  the board was there before the script looked, so the start was shorter than this');
     await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
     await page.evaluate(installProbes, { terminal: screen.terminal, colors: BLOCK_COLORS, refreshMs });
     tookForeground = running.tookForeground();
@@ -221,18 +236,19 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
       const [card] = seeded.cards[home0];
       // The first drags after a start run slow while the program compiles its code.
       for (const lane of [away, home0]) await dragCard(card, lane);
-      const { drags, outsidePercent } = await atFullRate(async () => {
+      const { drags, outsidePercent, slowPage } = await atFullRate(async () => {
+        await page.evaluate(startFrameLog);
         const end = openWindow();
         const taken = [];
-        for (const lane of [away, home0, away, home0]) taken.push(await dragCard(card, lane));
-        return { drags: taken, outsidePercent: end().outsidePercent };
+        for (const lane of [away, home0, away, home0]) {
+          taken.push(summarizeFrames(await page.evaluate(framesBetween, await dragCard(card, lane)), refreshMs));
+        }
+        const { outsidePercent: outside } = end();
+        await page.evaluate(stopFrameLog);
+        return { drags: taken, outsidePercent: outside };
       });
-      const all = [];
-      for (const drag of drags) all.push(summarizeFrames(await page.evaluate(framesBetween, drag), refreshMs));
-      const frames = all.reduce((total, one) => total + one.frames, 0);
-      const dropped = all.reduce((total, one) => total + one.dropped, 0);
-      put('framesDropped', (dropped / (frames + dropped)) * 100, outsidePercent, { frames, dropped });
-      put('longestFrame', Math.max(...all.map((one) => one.longestGapMs)), outsidePercent);
+      put('framesDropped', droppedShare(drags), outsidePercent, { slowPage });
+      put('longestFrame', Math.max(...drags.map((drag) => drag.longestGapMs)), outsidePercent, { slowPage });
     });
 
     await attempt(['search'], async () => {
@@ -270,7 +286,10 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
         await startAgents(agents.slice(4, 8), 8).catch((error) => say(`  ${error.message}`));
       }
       await attempt(['memory8', 'cpu8'], () => measureLoad('memory8', 'cpu8', 8));
-      await attempt(['keyBusy'], () => measureKeys('keyBusy'));
+      await attempt(['keyBusy'], async () => {
+        await needTerminals(8);
+        await measureKeys('keyBusy');
+      });
       // Last, because the diff editor stays in memory and would be counted with the terminals.
       fs.writeFileSync(modeFile, 'quiet');
       await sleep(1500);
