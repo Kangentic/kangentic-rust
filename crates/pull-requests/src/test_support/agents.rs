@@ -14,7 +14,7 @@ use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_automations::app::{
     AgentRun, AnswerAgent, AnswerAgents, AnswerFolders, BackgroundAccounts, BackgroundRunAccount,
-    CallRecords, Failure, FixedTags, InRunFolder, PasteErrors, Reports,
+    CallRecords, ErrorFacts, Failure, FixedTags, InRunFolder, PasteErrors, Reports,
 };
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
 use kangentic_automations::turn_app::{
@@ -215,14 +215,18 @@ impl PromptVariables for Agents {
 impl Reports for Agents {
     fn report(
         &self,
-        source: &'static str,
+        _source: &'static str,
         error: &(dyn std::error::Error + 'static),
-        tags: FixedTags<'_>,
+        _tags: FixedTags<'_>,
         _detail_tags: FixedTags<'_>,
     ) {
-        assert_eq!((source, tags[0].0), ("git_actions", "stage"));
-        let name = error.downcast_ref::<Caught>().unwrap().error().name.clone();
-        self.0.note(format!("report {} {}", tags[0].1, name.unwrap()));
+        panic!("holding a message fails in no case here: {error}")
+    }
+}
+
+impl ErrorFacts for Agents {
+    fn caught(&self, error: &(dyn std::error::Error + 'static)) -> Caught {
+        panic!("the terminal gives errors that say what they are: {error}")
     }
 }
 
@@ -460,7 +464,7 @@ pub(crate) fn delivery_of(world: &Arc<BoardWorld>) -> AgentDelivery {
         paste_verifier_of: Rc::new(paste_verifier_of),
         paste_errors: agents.clone(),
         background: agents.clone(),
-        reports: agents,
+        error_facts: agents,
     }
 }
 

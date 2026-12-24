@@ -3,8 +3,9 @@
 //! Each platform is a [`PrConnector`]. It turns the platform's own words into the shared ones, so nothing
 //! outside its module reads a platform's text.
 //!
-//! Everything may be called from any thread, but for [`agent_delivery`] and
-//! [`DraftWriter`](git_actions::draft_text::DraftWriter). They use the agents, which live on one thread.
+//! The agents live on one thread, and what hands them something runs there: [`agent_delivery`],
+//! [`DraftWriter`](git_actions::draft_text::DraftWriter), and the commit, push, pull and create of
+//! [`GitActions`](git_actions::action_target::GitActions). Everything else may be called from any thread.
 //!
 //! [`PrConnector`]: shared::connector::PrConnector
 

@@ -231,7 +231,7 @@ impl GitActions {
             let Some(session) = session.filter(|session| agents.sessions.is_writable(&session.id)) else {
                 return Ok(failed());
             };
-            agents.submit_in_background(&session.id, &message);
+            agents.submit_in_background(&self.parts().reports, &session.id, &message);
             return Ok(GitActionResult::SentToAgent);
         };
         let session = sessions.live_session_of_task(&task.id);

@@ -2,8 +2,10 @@
 //! `failure-delivery.ts` and `failed-checks-delivery.ts`. It lives on the thread of the agents.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
-use kangentic_automations::app::{Failure, InjectionOutcome, InjectionReport, PasteErrors, Reports};
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_automations::app::{ErrorFacts, Failure, InjectionOutcome, InjectionReport, PasteErrors};
 use kangentic_automations::held_messages::{
     HeldMessages, HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target,
 };
@@ -14,6 +16,7 @@ use kangentic_shared_types::{ChangesCommentResultOutcome, PrChecksSendResult, Pr
 use kangentic_workflow_core::agent_app::Background;
 
 use crate::git_actions::action_target::{GitActionError, refused};
+use crate::git_actions::actions::GitActionsReporter;
 use crate::linking::{PrLinks, short};
 
 /// How long a terminal may take to be ready for a paste.
@@ -39,8 +42,8 @@ pub struct AgentDelivery {
     pub paste_errors: Rc<dyn PasteErrors>,
     /// Runs what nobody waits for.
     pub background: Rc<dyn Background>,
-    /// Where a defect goes.
-    pub reports: Rc<dyn Reports>,
+    /// What a report says of an error of the terminal.
+    pub error_facts: Rc<dyn ErrorFacts>,
 }
 
 impl AgentDelivery {
@@ -103,8 +106,13 @@ impl AgentDelivery {
         });
     }
 
-    /// Pastes it to the agent of a terminal, and reports it when that fails.
-    pub(crate) fn submit_in_background(&self, session_id: &str, message: &str) {
+    /// Pastes it to the agent of a terminal, and tells `reporter` when that fails.
+    pub(crate) fn submit_in_background(
+        &self,
+        reporter: &Arc<GitActionsReporter>,
+        session_id: &str,
+        message: &str,
+    ) {
         let options = PasteOptions {
             source: "git-action".to_owned(),
             automated: true,
@@ -114,10 +122,12 @@ impl AgentDelivery {
             ..PasteOptions::default()
         };
         let pasting = self.terminal.submit(session_id, message, options);
-        let reports = Rc::clone(&self.reports);
+        let (reporter, facts) = (Arc::clone(reporter), Rc::clone(&self.error_facts));
         self.background.spawn(Box::pin(async move {
             if let Err(error) = pasting.await {
-                reports.report("git_actions", &*error, &[("stage", "terminal_delivery")], &[]);
+                let known = error.downcast_ref::<Caught>().cloned();
+                let caught = known.unwrap_or_else(|| facts.caught(&*error));
+                reporter.report_at("terminal_delivery", &caught);
             }
         }));
     }
