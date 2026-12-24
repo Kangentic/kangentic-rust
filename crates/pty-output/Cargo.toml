@@ -43,7 +43,7 @@ open = [
   { name = "noteFlushTimer", from = "src/main/diagnostics/pty-round-trip-probe.ts" },
   { name = "traceTerminal", from = "src/main/pty/terminal-trace.ts" },
   { name = "RepaintSettleReason", from = "src/main/pty/terminal-trace.ts" },
-  { name = "activateUnicode11", from = "src/shared/terminal/xterm-unicode11.ts" },
+  { name = "a Grid with the widths of activateUnicode11", from = "src/shared/terminal/xterm-unicode11.ts" },
 ]
 
 [lints]

@@ -541,3 +541,44 @@ fn names_a_wait_that_never_began_and_what_a_replay_was_made_from() {
         ]
     );
 }
+
+/// A recording cannot tell half an emoji from U+FFFD, so this looks at the batches themselves.
+#[test]
+fn sends_an_emoji_whole_when_a_batch_ends_inside_it() {
+    #[derive(Default)]
+    struct Batches(String, Vec<(usize, usize)>);
+    impl OutputListener for Batches {
+        fn flushed(&mut self, _: &str, text: &str, end_offset: usize) {
+            self.0.push_str(text);
+            self.1.push((text.encode_utf16().count(), end_offset));
+        }
+        fn drained(&mut self, _: &str, _: &str, _: usize) -> Result<(), Box<dyn Error + Send + Sync>> {
+            Ok(())
+        }
+        fn drain_failed(&mut self, _: &(dyn Error + Send + Sync)) {}
+        fn alt_screen_entered(&mut self, _: &str) {}
+        fn alt_screen_left(&mut self, _: &str) {}
+        fn bracketed_paste_changed(&mut self, _: &str, _: bool) {}
+        fn has_flush_consumer(&self, _: &str) -> bool {
+            true
+        }
+        fn pending_changed(&mut self, _: &str, _: usize) {}
+    }
+
+    let mut manager = BufferManager::new(|_| CountingGrid::new(Log::default()), 500, Batches::default());
+    let start = SessionStart {
+        columns: 80,
+        rows: 30,
+        ..SessionStart::default()
+    };
+    manager.init_session("a", start, START);
+    let output = format!("x{}", "😀".repeat(200_000));
+    manager.on_data("a", &output, START);
+    while let Some(due) = manager.next_due() {
+        manager.run_due(due);
+    }
+    let Batches(sent, batches) = manager.listener_mut();
+    assert!(*sent == output);
+    // `surrogateSafeFlushEnd` ends one unit before 256 * 1024.
+    assert_eq!(*batches, [(262_143, 262_143), (137_858, 400_001)]);
+}

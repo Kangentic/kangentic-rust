@@ -181,7 +181,8 @@ const written: ManagerEvent[][] = [
   [init('a'), ['data', 'a', `\x1b[?${'1;'.repeat(30)}`], ['data', 'a', '1h'], ['data', 'a', `\x1b[?${'1;'.repeat(30)}1`], ['data', 'a', 'l'], ['scrollback', 'a'], ['data', 'a', `\x1b[?${'1;'.repeat(31)}`], ['data', 'a', '1l'], ['scrollback', 'a']],
   // An answer to input goes out at once, on the alternate screen only.
   [...drawn, ['input', 'a'], ['data', 'a', 'x'], ['wait', 17], ['data', 'a', '\x1b[?1049h'], ['wait', 2], ['wait', 240], ['data', 'a', 'late'], ['wait', 17], ['input', 'a'], ['late', 249], ['data', 'a', 'y'], ['wait', 1], ['late', 1], ['data', 'a', 'z'], ['wait', 17]],
-  // More than one batch, with an emoji where the batch ends, with and without someone to send it to.
+  // More than one batch, with and without someone to send it to, and with an emoji across the end of a batch.
+  [...drawn, ['data', 'a', 'x'], ['repeat', 'a', '😀', 300_000], ['wait', 60]],
   [...drawn, ['repeat', 'a', `${'x'.repeat(1023)}😀`, 700], ['wait', 60], ['consumer', 'a', false], ['repeat', 'a', 'x', 300_000], ['wait', 20]],
   [...drawn, ['input', 'a'], ['data', 'a', '\x1b[?1049h'], ['repeat', 'a', 'x', 600_000], ['wait', 50]],
   // A ring that is cut: inside plain text, an emoji, a color, a title, and with places in it that move along.
