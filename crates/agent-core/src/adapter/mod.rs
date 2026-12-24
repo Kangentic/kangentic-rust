@@ -51,6 +51,7 @@ mod types;
 pub mod warp;
 
 pub use facts::{AgentFacts, Feature};
+pub(crate) use run::unblocked;
 pub use types::{
     AnswerRequest, AnswerSessionInput, Asked, BackgroundSession, ConfiguredModel, Conversation,
     ConversationProof, GoneConversation, GoneConversationOnHost, HungTurnSpec, OnAnswerEvent, OnUsage,

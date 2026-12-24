@@ -188,6 +188,9 @@ pub(super) fn exit_steps(steps: &[claude::ExitStep]) -> Vec<ExitSequenceStep> {
 
 /// The options as the crate of Claude, Kilo and Ollama has them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> claude::SpawnCommandOptions {
+    let account_folder = options
+        .folder_account()
+        .and_then(|account| account.env.get("CLAUDE_CONFIG_DIR").cloned());
     let options = options.clone();
     claude::SpawnCommandOptions {
         agent_path: options.agent_path,
@@ -214,7 +217,7 @@ pub(super) fn spawn_options(options: &SpawnCommandOptions) -> claude::SpawnComma
         system_prompt: options.system_prompt,
         readable_directories: options.readable_directories,
         edit_folders: options.edit_folders,
-        account_folder: options.account_folder,
+        account_folder,
         session_start_context: options.session_start_context,
         read_only: options.read_only,
         execution_target: options.execution_target,

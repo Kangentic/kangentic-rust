@@ -17,19 +17,28 @@ sources = [
     "src/main/agent/event-bridge.js",
     "src/main/agent/mcp-relay-bridge.js",
     "src/main/agent/mcp-server-start-failure.ts",
+    "src/main/agent/message-trail-read.ts",
+    "src/main/agent/message-trail-tracker.ts",
     "src/main/agent/plan-approval-bridge.js",
     "src/main/agent/status-bridge.js",
+    "src/main/agent/transcript-cache.ts",
+    "src/main/agent/transcript-history.ts",
+    "src/main/agent/transcript-service.ts",
 ]
 open = [
-    { name = "ResolvedAccount", from = "src/main/accounts/account-service.ts" },
     { name = "isBootSettled", from = "src/main/boot-settle.ts" },
     { name = "whenBootSettled", from = "src/main/boot-settle.ts" },
+    { name = "ArchivedConversation", from = "src/main/retrieval/archive/transcript-archive.ts" },
+    { name = "archiveRowLineStart", from = "src/main/retrieval/archive/transcript-archive.ts" },
+    { name = "readArchivedConversation", from = "src/main/retrieval/archive/transcript-archive.ts" },
+    { name = "readArchivedPage", from = "src/main/retrieval/archive/transcript-archive.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+kangentic-accounts = { path = "../accounts" }
 kangentic-agent-claude = { path = "../agent-claude" }
 kangentic-agent-claude-sessions = { path = "../agent-claude-sessions" }
 kangentic-agent-common = { path = "../agent-common" }
@@ -40,13 +49,18 @@ kangentic-agents-copilot-kimi-cursor = { path = "../agents-copilot-kimi-cursor" 
 kangentic-agents-gemini-grok = { path = "../agents-gemini-grok" }
 kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
+kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-workflow-core = { path = "../workflow-core" }
 
 http-body-util = "0.1"
 # The relay posts to the app's own server on this computer. It needs no TLS, proxy or pool, and the hook program
@@ -57,6 +71,8 @@ indexmap.workspace = true
 jiff.workspace = true
 # JavaScript's own regular expressions: a directive carries a pattern for them.
 regress = { version = "0.12", features = ["utf16"] }
+rusqlite.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
@@ -67,7 +83,6 @@ url.workspace = true
 # The adapters' own disks and network, for a computer in a test.
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-port-fixtures.workspace = true
-serde.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

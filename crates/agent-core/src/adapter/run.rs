@@ -19,9 +19,14 @@ async fn joined<T>(task: JoinHandle<T>) -> T {
     }
 }
 
+/// Runs work that reads or writes the disk on a thread for it, and waits.
+pub(crate) async fn unblocked<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    joined(spawn_blocking(work)).await
+}
+
 /// Work that reads or writes the disk, and cannot fail.
 pub(super) fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Asked<T> {
-    Box::pin(async move { Ok(joined(spawn_blocking(work)).await) })
+    Box::pin(async move { Ok(unblocked(work).await) })
 }
 
 /// Work that waits, and cannot fail.

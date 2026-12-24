@@ -111,6 +111,7 @@ impl GeminiAgent {
 /// The options as the crate of Gemini and Grok has them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> shared::SpawnCommandOptions {
     let permission_mode = options.known_permission_mode();
+    let has_account_folder = options.folder_account().is_some();
     let options = options.clone();
     shared::SpawnCommandOptions {
         agent_path: options.agent_path,
@@ -133,7 +134,7 @@ pub(super) fn spawn_options(options: &SpawnCommandOptions) -> shared::SpawnComma
         cli_target: options.cli_target,
         project_root: options.project_root,
         readable_directories: options.readable_directories,
-        has_account_folder: options.account_folder.is_some(),
+        has_account_folder,
     }
 }
 

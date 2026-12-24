@@ -7,13 +7,14 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
+use kangentic_accounts::service::ResolvedAccount;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_types::{
-    AgentCallUsage, ConversationGoneAnswer, ConversationGoneRefusal, Is, Number, OrUnknown, PermissionMode,
-    ResolvedExecutionTarget, SessionUsagePatch, StoredCliTarget, SubmissionContext, TranscriptEntry,
-    TranscriptTurnUsage,
+    AgentAccountKind, AgentCallUsage, ConversationGoneAnswer, ConversationGoneRefusal, Is, Number, OrUnknown,
+    PermissionMode, ResolvedExecutionTarget, SessionUsagePatch, StoredCliTarget, SubmissionContext,
+    TranscriptEntry, TranscriptTurnUsage,
 };
 
 /// What an adapter answers after it asked the disk, a host or a CLI. It holds all it needs, so it may outlive
@@ -59,8 +60,8 @@ pub struct SpawnCommandOptions {
     pub skip_bypass_warning: bool,
     pub execution_target: Option<ResolvedExecutionTarget>,
     pub cli_target: Option<CliTarget>,
-    /// `account.folder`: the folder of the account the session runs on. `None` on the CLI's own login.
-    pub account_folder: Option<String>,
+    /// The account the session runs on. `None` for an agent that has none.
+    pub account: Option<ResolvedAccount>,
     pub session_start_context: Option<String>,
 }
 
@@ -105,9 +106,15 @@ impl SpawnCommandOptions {
             skip_bypass_warning: false,
             execution_target: None,
             cli_target: None,
-            account_folder: None,
+            account: None,
             session_start_context: None,
         }
+    }
+
+    /// The account, when it has a folder of its own.
+    pub(super) fn folder_account(&self) -> Option<&ResolvedAccount> {
+        let account = self.account.as_ref()?;
+        (account.kind == AgentAccountKind::Folder).then_some(account)
     }
 
     /// The mode, for an agent that gives an unknown one the flags of its `default`, which are none.
