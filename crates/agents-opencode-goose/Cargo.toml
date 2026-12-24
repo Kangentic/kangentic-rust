@@ -21,10 +21,15 @@ sources = [
     "src/main/agent/adapters/opencode/answer-stream.ts",
     "src/main/agent/adapters/opencode/command-builder.ts",
     "src/main/agent/adapters/opencode/hook-manager.ts",
+    "src/main/agent/adapters/opencode/project-relocation.ts",
+    "src/main/agent/adapters/opencode/session-history-parser.ts",
     "src/main/agent/adapters/opencode/session-id.ts",
     "src/main/agent/adapters/opencode/startup-failure.ts",
     "src/main/agent/adapters/opencode/status-parser.ts",
+    "src/main/agent/adapters/opencode/subagent-usage.ts",
     "src/main/agent/adapters/opencode/transcript-cleanup.ts",
+    "src/main/agent/adapters/opencode/transcript-parser.ts",
+    "src/main/agent/adapters/opencode/transcript-usage.ts",
     "src/main/agent/adapters/opencode/v2-messages.ts",
     "src/main/agent/adapters/opencode/version.ts",
     "src/main/task-detail/detail-owner-registry.ts",
@@ -33,7 +38,12 @@ sources = [
 open = [
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
+    { name = "ParsedSubagentUsage", from = "src/main/agent/agent-adapter.ts" },
+    { name = "ParsedTranscriptWindow", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
     { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
@@ -45,6 +55,8 @@ workspace = true
 [dependencies]
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-database = { path = "../database" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

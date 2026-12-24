@@ -16,7 +16,9 @@ loader._load = (name, ...rest) => (name === 'better-sqlite3'
   }
   : load(name, ...rest));
 
-export function withStore<Value>(sql: string[], run: () => Value, left?: (database: InstanceType<typeof Database>) => unknown): Value | unknown {
+type Store = InstanceType<typeof Database>;
+
+function open(sql: string[]): Store {
   const database = new Database(':memory:');
   for (const statement of sql) database.exec(statement);
   current = {
@@ -26,15 +28,24 @@ export function withStore<Value>(sql: string[], run: () => Value, left?: (databa
     pragma: ((text: string) => database.pragma(text)) as Handle['pragma'],
     close: () => undefined,
   };
-  try {
-    const answer = run();
-    return left ? { answer, left: left(database) } : answer;
-  } finally {
-    current = null;
-    database.close();
-  }
+  return database;
 }
 
+function close(database: Store): void {
+  current = null;
+  database.close();
+}
+
+export function withStore<Value>(sql: string[], run: () => Value): Value {
+  const database = open(sql);
+  try { return run(); } finally { close(database); }
+}
+
+/** For an original that waits, and for a recording that uses the database itself. */
+export async function withStoreLater<Value>(sql: string[], run: (database: Store) => Promise<Value>): Promise<Value> {
+  const database = open(sql);
+  try { return await run(database); } finally { close(database); }
+}
 export type SqlValue = string | number | null;
 
 export function insert(table: string, row: Record<string, SqlValue>): string {

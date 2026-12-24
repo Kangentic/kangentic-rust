@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use kangentic_agent_common::files::Files;
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{Number, PerToolStat};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags, Row};
 
@@ -72,6 +72,34 @@ impl StoreAccess {
             }
         });
         answer.unwrap_or(fallback)
+    }
+}
+
+/// The time a count is about: from `since_ms`, and before `until_ms`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TimeWindow {
+    pub since_ms: Option<Number>,
+    pub until_ms: Option<Number>,
+}
+
+impl TimeWindow {
+    pub(crate) fn holds(self, time: Number) -> bool {
+        self.since_ms.is_none_or(|since| time >= since) && self.until_ms.is_none_or(|until| time < until)
+    }
+}
+
+/// How often a tool was called. A CLI's database does not say how long a call took.
+pub(crate) fn tool_stat(name: &str, call_count: u32, result_tokens: Option<Number>) -> PerToolStat {
+    PerToolStat {
+        tool_name: name.to_owned(),
+        call_count: Number::from(call_count),
+        total_duration_ms: Number::ZERO,
+        interrupted_count: Number::ZERO,
+        waited_count: None,
+        cost_usd: None,
+        input_tokens: None,
+        output_tokens: None,
+        result_tokens,
     }
 }
 

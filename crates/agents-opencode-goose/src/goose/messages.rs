@@ -4,12 +4,13 @@ use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    Number, PerToolStat, TranscriptBlock, TranscriptEntry, TranscriptEntryOrigin, TranscriptToolCounts,
+    Number, TranscriptBlock, TranscriptEntry, TranscriptEntryOrigin, TranscriptToolCounts,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::js;
+use crate::store::{TimeWindow, tool_stat};
 
 const MILLISECOND_TIMESTAMP_THRESHOLD: f64 = 10_000_000_000.0;
 
@@ -206,19 +207,6 @@ fn map_assistant_row(
     })
 }
 
-/// The time a count is about: from `since_ms`, and before `until_ms`.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct TimeWindow {
-    pub since_ms: Option<Number>,
-    pub until_ms: Option<Number>,
-}
-
-impl TimeWindow {
-    pub(crate) fn holds(self, time: Number) -> bool {
-        self.since_ms.is_none_or(|since| time >= since) && self.until_ms.is_none_or(|until| time < until)
-    }
-}
-
 /// The calls of each tool, in the order the tools were first used.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ToolCallTally {
@@ -274,16 +262,9 @@ impl ToolCallTally {
         if self.call_count_by_tool.is_empty() {
             return None;
         }
-        let breakdown = self.call_count_by_tool.iter().map(|(name, count)| PerToolStat {
-            tool_name: name.clone(),
-            call_count: Number::from(*count),
-            total_duration_ms: Number::ZERO,
-            interrupted_count: Number::ZERO,
-            waited_count: None,
-            cost_usd: None,
-            input_tokens: None,
-            output_tokens: None,
-            result_tokens: self.result_tokens_by_tool.get(name).copied(),
+        let breakdown = self.call_count_by_tool.iter().map(|(name, count)| {
+            let result_tokens = self.result_tokens_by_tool.get(name).copied();
+            tool_stat(name, *count, result_tokens)
         });
         Some(TranscriptToolCounts {
             tool_call_count: Number::from(self.call_count_by_tool.values().sum::<u32>()),

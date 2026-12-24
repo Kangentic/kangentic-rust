@@ -2413,6 +2413,8 @@ dependencies = [
  "indexmap",
  "kangentic-agent-common",
  "kangentic-agent-launch",
+ "kangentic-database",
+ "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

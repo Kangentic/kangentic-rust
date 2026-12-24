@@ -17,8 +17,7 @@ pub use hooks::{
     goose_windows_hook_path, remove_goose_hooks, write_goose_hooks,
 };
 pub use messages::{
-    GooseMessageRow, MapGooseRowsOptions, TimeWindow, ToolCallTally, goose_timestamp_ms, map_goose_rows,
-    tally_tool_rows,
+    GooseMessageRow, MapGooseRowsOptions, ToolCallTally, goose_timestamp_ms, map_goose_rows, tally_tool_rows,
 };
 pub use relay::{goose_configured_names, resumed_relay_name};
 pub use session_store::{
@@ -28,4 +27,3 @@ pub use session_store::{
 pub use terminal::{
     clean_goose_transcript, goose_detector, goose_program_status_parser, parse_goose_version,
 };
-pub use transcript::GooseTranscript;

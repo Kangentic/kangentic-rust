@@ -8,6 +8,7 @@ use kangentic_agent_common::agent::hook_utils::{AgentHook, HookShell};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agents_opencode_goose::goose::*;
 use kangentic_agents_opencode_goose::spawn::{ParsedTranscript, SpawnOptions};
+use kangentic_agents_opencode_goose::store::TimeWindow;
 use kangentic_shared_types::{Number, OrUnknown, PermissionMode, SessionUsagePatch, StoredCliTarget};
 use serde::Deserialize;
 use serde_json::{Value, json};

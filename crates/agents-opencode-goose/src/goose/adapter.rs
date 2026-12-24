@@ -38,7 +38,6 @@ use super::hooks::{
     GOOSE_EVENTS_PATH_ENV, GOOSE_WSL_HOOK_COPY_NAME, GooseHookTransport, goose_windows_hook_path,
     remove_goose_hooks, write_goose_hooks,
 };
-use super::messages::TimeWindow;
 use super::relay::{
     GOOSE_RELAY_NAME, free_relay_name, goose_configured_names, goose_mcp_wiring, goose_word,
     resumed_relay_name,
@@ -47,6 +46,7 @@ use super::session_store::{GooseDatabaseStamp, GooseStore, goose_config_path, go
 use super::terminal::{goose_detector, goose_program_status_parser};
 use crate::js;
 use crate::spawn::{AdapterServices, AgentRunError, ParsedTranscript, SpawnOptions, full, quote_prompt};
+use crate::store::TimeWindow;
 
 const GOOSE_USAGE_POLL: Duration = Duration::from_secs(3);
 

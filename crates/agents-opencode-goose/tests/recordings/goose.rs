@@ -3,14 +3,14 @@ use std::collections::HashMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agents_opencode_goose::TranscriptTail;
 use kangentic_agents_opencode_goose::goose::*;
 use kangentic_shared_types::{Number, TranscriptEntry, TranscriptPageDirection};
 use proptest::prelude::*;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::load;
-use crate::support::{Cleanup, TestDatabase, store_access};
+use crate::support::{Cleanup, PageRequest, TestDatabase, page_answer, store_access, window};
 
 /// 2026-12-24T03:00:00.000Z
 const NOW: f64 = 1_798_081_200_000.0;
@@ -102,64 +102,12 @@ fn counts_tool_calls() {
     }
 }
 
-fn window(case: &kangentic_port_fixtures::Case, first: usize) -> TimeWindow {
-    TimeWindow {
-        since_ms: case.argument(first),
-        until_ms: case.argument(first + 1),
-    }
-}
-
 #[test]
 fn reads_the_end_of_a_conversation() {
     for case in load("goose-tail") {
         let database = TestDatabase::holding(&case.argument::<Vec<String>>(0));
         let tail = store().tail(&database.path(), &case.argument::<String>(1), case.argument(2));
         case.assert_returns(&json!({ "entries": tail.entries, "totalPosition": tail.total_position }));
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PageRequest {
-    direction: Option<String>,
-    cursor: Option<String>,
-    position: Option<u64>,
-    until_position: Option<u64>,
-    max_bytes: u64,
-    source_token: Option<String>,
-}
-
-fn request(asked: PageRequest) -> TranscriptPageReadRequest {
-    TranscriptPageReadRequest {
-        direction: match asked.direction.as_deref() {
-            Some("before") => TranscriptPageDirection::Before,
-            Some("after") => TranscriptPageDirection::After,
-            _ => TranscriptPageDirection::Around,
-        },
-        cursor: asked.cursor,
-        position: asked.position,
-        until_position: asked.until_position,
-        max_bytes: asked.max_bytes,
-        source_token: asked.source_token,
-        probe: false,
-    }
-}
-
-fn page_answer(read: TranscriptPageRead) -> Value {
-    match read {
-        TranscriptPageRead::Page(page) => json!({ "status": "ok", "page": {
-            "sourceToken": page.source_token,
-            "startCursor": page.start_cursor,
-            "endCursor": page.end_cursor,
-            "startPosition": page.start_position,
-            "endPosition": page.end_position,
-            "totalPosition": page.total_position,
-            "reachedStart": page.reached_start,
-            "reachedEnd": page.reached_end,
-            "entries": page.entries,
-        } }),
-        TranscriptPageRead::Reset => json!({ "status": "reset" }),
-        TranscriptPageRead::Unavailable(reason) => json!({ "status": "unavailable", "reason": reason }),
     }
 }
 
@@ -171,7 +119,7 @@ fn reads_pages() {
         let requests: Vec<PageRequest> = case.argument(2);
         let answers = requests
             .into_iter()
-            .map(|asked| page_answer(store().page(&database.path(), &name, &request(asked))));
+            .map(|asked| page_answer(store().page(&database.path(), &name, &asked.into())));
         case.assert_returns(&answers.collect::<Vec<_>>());
     }
 }
@@ -182,7 +130,7 @@ fn answers_nothing_without_a_database() {
     let missing = missing.to_string_lossy();
     assert_eq!(store().session(&missing, "x"), None);
     assert_eq!(store().saved_extensions(&missing, "x"), None);
-    assert_eq!(store().tail(&missing, "x", 200), GooseTranscript::default());
+    assert_eq!(store().tail(&missing, "x", 200), TranscriptTail::default());
     assert_eq!(store().stamp(&missing), None);
     let asked = TranscriptPageReadRequest {
         direction: TranscriptPageDirection::Before,

@@ -8,6 +8,7 @@
 //! Everything that reads a file or a database blocks. Async code runs it on tokio's threads for that.
 
 mod js;
+mod paging;
 
 pub mod goose;
 pub mod handoff;
@@ -15,3 +16,5 @@ pub mod opencode;
 pub mod spawn;
 pub mod store;
 pub mod task_detail;
+
+pub use paging::TranscriptTail;
