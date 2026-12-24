@@ -4,6 +4,7 @@ use std::os::windows::process::CommandExt;
 use std::process::Command;
 
 use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, HANDLE_FLAGS, SetHandleInformation};
+use windows::Win32::System::JobObjects::IsProcessInJob;
 use windows::Win32::System::Threading::{
     CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW,
 };
@@ -13,19 +14,23 @@ use super::Detached;
 pub(super) fn spawn_free(command: &mut Command) -> io::Result<Detached> {
     keep_own_output();
     let detached = CREATE_NEW_PROCESS_GROUP.0 | CREATE_NO_WINDOW.0;
-    let (child, free_of_job) = match command
+    let child = match command
         .creation_flags(detached | CREATE_BREAKAWAY_FROM_JOB.0)
         .spawn()
     {
         // A job that lets nothing out refuses the start.
         Err(source) if source.kind() == io::ErrorKind::PermissionDenied => {
-            (command.creation_flags(detached).spawn()?, false)
+            command.creation_flags(detached).spawn()?
         }
-        started => (started?, true),
+        started => started?,
     };
+    // Asked, because leaving one job can end in another around it that lets nothing out.
+    let mut in_job = true.into();
+    // SAFETY: `child` keeps its handle open during the call, and `in_job` receives the answer.
+    let asked = unsafe { IsProcessInJob(HANDLE(child.as_raw_handle()), None, &raw mut in_job) };
     Ok(Detached {
         pid: child.id(),
-        free_of_job,
+        free_of_job: asked.is_ok() && !in_job.as_bool(),
     })
 }
 

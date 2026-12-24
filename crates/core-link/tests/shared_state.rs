@@ -13,6 +13,7 @@ use kangentic_core_link::{
     Failure, Follower, LinkError, Request, Role, Services, SharedState, Topic, Update, Window,
 };
 use serde::{Deserialize, Serialize};
+use tokio::sync::Semaphore;
 
 fn adding(numbers: &Arc<SharedState<Added>>) -> Services {
     let mut services = Services::new();
@@ -56,15 +57,20 @@ async fn two_windows_see_the_same_state_when_one_joins_in_the_middle() {
     let numbers = Arc::new(SharedState::<Added>::new(Vec::new()));
     let _core = Core::start(&guard, Role::Core, adding(&numbers));
 
+    // Neither window makes its last changes before the second follows.
+    let second_follows = Arc::new(Semaphore::new(0));
     let first = Arc::new(Window::connect(&guard, Role::Core).await.unwrap());
     let second = Arc::new(Window::connect(&guard, Role::Core).await.unwrap());
     let mut first_follower = first.follow::<Added>().await.unwrap();
     // Both windows change it, at the same time.
     let changing: Vec<_> = [(&first, 0), (&second, 1)]
         .map(|(window, odd)| {
-            let window = Arc::clone(window);
+            let (window, second_follows) = (Arc::clone(window), Arc::clone(&second_follows));
             tokio::spawn(async move {
                 for number in 0..500 {
+                    if number == 400 {
+                        let _follows = soon(second_follows.acquire()).await.unwrap();
+                    }
                     window.request(&Add(number * 2 + odd)).await.unwrap();
                 }
             })
@@ -74,6 +80,9 @@ async fn two_windows_see_the_same_state_when_one_joins_in_the_middle() {
     copy(&mut first_follower, &mut by_first, 200).await;
     let mut second_follower = second.follow::<Added>().await.unwrap();
     let mut by_second = Vec::new();
+    copy(&mut second_follower, &mut by_second, 1).await;
+    assert!(by_second.len() < 1000);
+    second_follows.add_permits(1);
     copy(&mut second_follower, &mut by_second, 1000).await;
     copy(&mut first_follower, &mut by_first, 1000).await;
     for changes in changing {
@@ -136,6 +145,116 @@ async fn a_window_that_falls_behind_gets_the_whole_state_again() {
         }
     }
     assert!(wholes > 0);
+}
+
+/// The connection is read all the while, so only the follower itself is behind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_follower_that_is_not_read_gets_the_whole_state_again() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let count = Arc::new(SharedState::<Text>::new(0));
+    let mut services = Services::new();
+    services.share(Arc::clone(&count)).unwrap();
+    let _core = Core::start(&guard, Role::Core, services);
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let mut follower = window.follow::<Text>().await.unwrap();
+    assert!(matches!(
+        soon(follower.next()).await.unwrap(),
+        Update::Whole { state: 0, .. }
+    ));
+    let mut reads_along = window.follow::<Text>().await.unwrap();
+
+    let add = || {
+        count.change(|state| {
+            *state += 1;
+            (vec![(*state, String::new())], ())
+        });
+    };
+    for number in 1..=3000 {
+        add();
+        // Keeps the core from being the one that is ahead.
+        if number % 500 == 0 {
+            let mut reached = 0;
+            while reached < number {
+                reached = match soon(reads_along.next()).await.unwrap() {
+                    Update::Whole { state, .. } => state,
+                    Update::Change { change, .. } => change.0,
+                };
+            }
+        }
+    }
+    let mut held = 0;
+    let mut wholes = 0;
+    while held < 3000 {
+        match soon(follower.next()).await.unwrap() {
+            Update::Whole { state, .. } => {
+                held = state;
+                wholes += 1;
+            }
+            Update::Change { change, .. } => {
+                assert_eq!(change.0, held + 1);
+                held = change.0;
+            }
+        }
+    }
+    assert!(wholes > 0);
+    // It follows on from there.
+    add();
+    assert!(matches!(
+        soon(follower.next()).await.unwrap(),
+        Update::Change {
+            revision: 3001,
+            change: (3001, _)
+        }
+    ));
+
+    drop(window);
+    let lost = soon(follower.next()).await.err();
+    assert!(matches!(lost, Some(LinkError::ConnectionLost)), "{lost:?}");
+}
+
+struct Huge;
+impl Topic for Huge {
+    const NAME: &'static str = "huge";
+    type State = String;
+    type Change = String;
+}
+
+/// The limit is 64 MiB.
+#[tokio::test]
+async fn what_is_too_large_to_send_is_a_failure_and_not_a_silence() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let huge = || "x".repeat(64 * 1024 * 1024);
+    let state = Arc::new(SharedState::<Huge>::new(String::new()));
+    let mut services = Services::new();
+    services.share(Arc::clone(&state)).unwrap();
+    services
+        .answer(move |_, Ask(_)| async move { Err(Failure::new("Error", huge())) })
+        .unwrap();
+    let _core = Core::start(&guard, Role::Core, services);
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let too_large = |error: Option<LinkError>| {
+        assert!(
+            matches!(&error, Some(LinkError::Failed(failure)) if failure.name == "LinkTooLargeError"),
+            "{error:?}"
+        );
+    };
+
+    too_large(soon(window.request(&Ask(String::new()))).await.err());
+    let mut follower = window.follow::<Huge>().await.unwrap();
+    assert!(soon(follower.next()).await.is_ok());
+    state.change(|text| {
+        *text = huge();
+        (vec![text.clone()], ())
+    });
+    too_large(soon(follower.next()).await.err());
+    assert!(matches!(
+        soon(follower.next()).await,
+        Err(LinkError::ConnectionLost)
+    ));
+    let mut joining = window.follow::<Huge>().await.unwrap();
+    too_large(soon(joining.next()).await.err());
 }
 
 #[derive(Serialize, Deserialize)]

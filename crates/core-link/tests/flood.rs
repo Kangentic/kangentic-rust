@@ -5,6 +5,7 @@
 mod common;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use common::{Core, DataFolder, soon};
@@ -12,6 +13,8 @@ use kangentic_core_link::{JoinFrom, OpenTerminal, OutputLimits, Role, Services, 
 
 const FLOOD: usize = 100 * 1024 * 1024;
 const PIECE: usize = 32 * 1024;
+/// The flood goes on until this many keys came back during it.
+const KEYS: usize = 20;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_flood_does_not_hold_up_a_key() {
@@ -26,12 +29,19 @@ async fn a_flood_does_not_hold_up_a_key() {
         input: mut flooded_keys,
     } = core.terminals.open(OutputLimits::default());
     let (mut view, flooded_input) = window.join_terminal(flooded, JoinFrom::Oldest).await.unwrap();
-    let flooding = tokio::spawn(async move {
-        for piece in 0..FLOOD / PIECE {
-            output.append(&[(piece % 251) as u8; PIECE]);
-            output.room().await;
+    let pressed_keys = Arc::new(AtomicUsize::new(0));
+    let flooding = tokio::spawn({
+        let pressed_keys = Arc::clone(&pressed_keys);
+        async move {
+            let mut piece = 0;
+            while piece < FLOOD / PIECE || pressed_keys.load(Ordering::Relaxed) < KEYS {
+                output.append(&[(piece % 251) as u8; PIECE]);
+                output.room().await;
+                piece += 1;
+            }
+            output.end();
+            piece * PIECE
         }
-        output.end();
     });
     let reading = tokio::spawn(async move {
         let mut read = 0;
@@ -44,7 +54,8 @@ async fn a_flood_does_not_hold_up_a_key() {
                     }
                     read += bytes.len();
                 }
-                TerminalEvent::Ended => return read,
+                // The view goes back too, because typing ends with it.
+                TerminalEvent::Ended => return (read, view),
                 TerminalEvent::Gap { from, to } => panic!("lost {from} to {to}"),
             }
         }
@@ -62,7 +73,7 @@ async fn a_flood_does_not_hold_up_a_key() {
 
     let mut echoed = Vec::new();
     let mut arrived = Vec::new();
-    while !flooding.is_finished() || echoed.len() < 20 {
+    while !flooding.is_finished() {
         let pressed = Instant::now();
         quiet_input.send(b"k").await.unwrap();
         let TerminalEvent::Output { bytes, .. } = soon(quiet_view.next()).await.unwrap() else {
@@ -76,9 +87,10 @@ async fn a_flood_does_not_hold_up_a_key() {
         flooded_input.send(b"^C").await.unwrap();
         assert_eq!(soon(flooded_keys.recv()).await.unwrap(), b"^C");
         arrived.push(pressed.elapsed());
+        pressed_keys.fetch_add(1, Ordering::Relaxed);
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
-    assert_eq!(reading.await.unwrap(), FLOOD);
+    assert_eq!(reading.await.unwrap().0, flooding.await.unwrap());
     for (name, mut times) in [("echo", echoed), ("same terminal", arrived)] {
         times.sort();
         let middle = times[times.len() / 2];
@@ -87,6 +99,8 @@ async fn a_flood_does_not_hold_up_a_key() {
             "{name}: {middle:?} in the middle of {}",
             times.len()
         );
+        let worst = times[times.len() - 1];
+        assert!(worst < Duration::from_secs(1), "{name}: {worst:?} at worst");
     }
 }
 
@@ -149,5 +163,63 @@ async fn what_is_typed_arrives_whole_and_in_order() {
     }
     for keys in &typed {
         assert!(soon(terminal.input.recv()).await.unwrap() == *keys);
+    }
+}
+
+/// Pasting and closing the terminal at once is two calls in a row.
+#[tokio::test]
+async fn what_was_typed_still_arrives_when_the_window_leaves_at_once() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let core = Core::start(&guard, Role::Terminals, Services::new());
+    let window = Window::connect(&guard, Role::Terminals).await.unwrap();
+    for flooded in [false, true] {
+        let mut terminal = core.terminals.open(OutputLimits::default());
+        let (view, input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
+        if flooded {
+            // More than the pipe holds, so the other end is still writing when the window goes.
+            terminal.output.append(&[b'x'; 1024 * 1024]);
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let paste = vec![b'p'; 1024 * 1024];
+        input.send(&paste).await.unwrap();
+        input.send(b"\r").await.unwrap();
+        drop(view);
+        assert!(soon(terminal.input.recv()).await.unwrap() == paste);
+        assert_eq!(soon(terminal.input.recv()).await.unwrap(), b"\r");
+        soon(async {
+            while terminal.output.windows() > 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await;
+        assert!(input.send(b"late").await.is_err());
+    }
+}
+
+/// The program behind the terminal takes its input only after the window has gone.
+#[tokio::test]
+async fn what_a_slow_program_has_yet_to_take_outlives_the_window() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let core = Core::start(&guard, Role::Terminals, Services::new());
+    let window = Window::connect(&guard, Role::Terminals).await.unwrap();
+    let mut terminal = core.terminals.open(OutputLimits::default());
+    let (view, input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
+    // More than the pipe holds, so that writing it fails once the window has gone.
+    terminal.output.append(&[b'x'; 1024 * 1024]);
+    // More than waits for the program, so that some are still in the pipe by then.
+    for key in 0..400_u32 {
+        soon(input.send(&key.to_be_bytes())).await.unwrap();
+    }
+    drop(view);
+    soon(async {
+        while terminal.output.windows() > 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await;
+    for key in 0..400_u32 {
+        assert_eq!(soon(terminal.input.recv()).await.unwrap(), key.to_be_bytes());
     }
 }

@@ -7,12 +7,12 @@ use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
-use crate::error::LinkError;
 use crate::message::JoinFrom;
 
 /// How much a terminal keeps, and when a window that falls behind holds it up.
 ///
-/// The pause, resume and stall values are the ones 0.74.0 uses between a terminal and its window.
+/// All but `retain` are the values 0.74.0 uses between a terminal and its window, and so is how they are
+/// counted (`backpressure-controller.ts`).
 #[derive(Debug, Clone, Copy)]
 pub struct OutputLimits {
     /// Bytes kept for a window that comes back. More than `pause_at`, or a window that is only a
@@ -22,8 +22,11 @@ pub struct OutputLimits {
     pub pause_at: u64,
     /// The source goes on once that window is down to this.
     pub resume_at: u64,
-    /// A window that has taken nothing for this long holds nothing up until it takes something.
+    /// A window that held the source up and has taken nothing for this long is let go of: what it was
+    /// behind by no longer counts.
     pub stall: Duration,
+    /// After that it holds the source up again only at this many bytes, until it takes something.
+    pub pause_stalled_at: u64,
 }
 
 impl Default for OutputLimits {
@@ -33,6 +36,7 @@ impl Default for OutputLimits {
             pause_at: 1024 * 1024,
             resume_at: 256 * 1024,
             stall: Duration::from_secs(10),
+            pause_stalled_at: 8 * 1024 * 1024,
         }
     }
 }
@@ -59,9 +63,13 @@ struct Held {
 struct Reader {
     /// Every byte before this one has been handed to the window's connection.
     position: u64,
+    /// Bytes it has yet to take, without those it was let off when it stalled.
+    behind: u64,
     /// When it last took something, or when it began to hold the source up.
     progress: Instant,
     holding: bool,
+    /// Let go of, and it has taken nothing since.
+    stalled: bool,
 }
 
 impl Held {
@@ -93,11 +101,23 @@ impl TerminalOutput {
             return;
         }
         {
+            let retain = self.limits.retain;
             let mut held = self.lock();
-            held.bytes.extend(bytes);
-            let over = held.bytes.len().saturating_sub(self.limits.retain);
+            for reader in held.readers.values_mut() {
+                reader.behind += bytes.len() as u64;
+            }
+            // What goes, goes first, and the room grows to `retain` and no further.
+            let kept = &bytes[bytes.len().saturating_sub(retain)..];
+            let over = (held.bytes.len() + kept.len()).saturating_sub(retain);
             held.bytes.drain(..over);
-            held.start += over as u64;
+            held.start += (over + bytes.len() - kept.len()) as u64;
+            let length = held.bytes.len();
+            let needed = length + kept.len();
+            if needed > held.bytes.capacity() {
+                let room = (2 * held.bytes.capacity()).min(retain).max(needed);
+                held.bytes.reserve_exact(room - length);
+            }
+            held.bytes.extend(kept);
         }
         self.grew.notify_waiters();
     }
@@ -146,44 +166,45 @@ impl TerminalOutput {
 
     /// When the source may go on whatever the windows do, or `None` when nothing holds it up now.
     fn held_up_until(&self) -> Option<Instant> {
+        let limits = &self.limits;
         let mut held = self.lock();
-        let end = held.end();
         let now = Instant::now();
         let mut until = None;
         for reader in held.readers.values_mut() {
-            let behind = end - reader.position;
-            let limit = if reader.holding {
-                self.limits.resume_at + 1
-            } else {
-                self.limits.pause_at
-            };
-            if behind < limit {
+            if !reader.holding {
+                let limit = if reader.stalled {
+                    limits.pause_stalled_at
+                } else {
+                    limits.pause_at
+                };
+                if reader.behind < limit {
+                    continue;
+                }
+                reader.holding = true;
+                reader.progress = now;
+            } else if reader.behind <= limits.resume_at {
                 reader.holding = false;
                 continue;
             }
-            if !reader.holding {
-                reader.holding = true;
-                reader.progress = now;
-            }
-            let released_at = reader.progress + self.limits.stall;
+            let released_at = reader.progress + limits.stall;
             if released_at > now {
                 until = until.max(Some(released_at));
+            } else {
+                reader.behind = 0;
+                reader.holding = false;
+                reader.stalled = true;
             }
         }
         until
     }
 
-    /// Start reading for one window.
-    pub(crate) fn join(self: &Arc<Self>, from: JoinFrom) -> Result<OutputReader, LinkError> {
+    /// Start reading for one window. The error is the end, when `from` is past it.
+    pub(crate) fn join(self: &Arc<Self>, from: JoinFrom) -> Result<OutputReader, u64> {
         let mut held = self.lock();
+        let end = held.end();
         let position = match from {
             JoinFrom::Oldest => held.start,
-            JoinFrom::Offset(asked) if asked > held.end() => {
-                return Err(LinkError::PastEnd {
-                    asked,
-                    end: held.end(),
-                });
-            }
+            JoinFrom::Offset(asked) if asked > end => return Err(end),
             JoinFrom::Offset(asked) => asked,
         };
         let id = held.next_reader;
@@ -192,8 +213,10 @@ impl TerminalOutput {
             id,
             Reader {
                 position,
+                behind: end - position,
                 progress: Instant::now(),
                 holding: false,
+                stalled: false,
             },
         );
         Ok(OutputReader {
@@ -252,8 +275,11 @@ impl OutputReader {
             if reader.position == self.position {
                 return;
             }
+            // After a stall this also takes off bytes that were let go of, as the original does.
+            reader.behind = reader.behind.saturating_sub(self.position - reader.position);
             reader.position = self.position;
             reader.progress = Instant::now();
+            reader.stalled = false;
         }
         self.output.moved.notify_waiters();
     }
@@ -307,6 +333,7 @@ mod tests {
         pause_at: 40,
         resume_at: 10,
         stall: Duration::from_secs(10),
+        pause_stalled_at: 320,
     };
 
     fn output(limits: OutputLimits) -> Arc<TerminalOutput> {
@@ -410,19 +437,71 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_window_that_takes_nothing_is_let_go_after_the_stall_and_counts_again_once_it_reads() {
+    async fn a_window_that_takes_nothing_is_let_go_after_the_stall() {
         let output = output(SMALL);
-        let mut stuck = output.join(JoinFrom::Oldest).unwrap();
+        let _stuck = output.join(JoinFrom::Oldest).unwrap();
+        let mut reading = output.join(JoinFrom::Oldest).unwrap();
         output.append(&[b'x'; 60]);
+        reading.next(60).await;
+        reading.delivered();
         let started = Instant::now();
         output.room().await;
         assert_eq!(started.elapsed().as_secs(), SMALL.stall.as_secs());
-        output.append(&[b'x'; 30]);
-        assert!(!waits(&output).await, "still stuck, so it holds nothing up");
+    }
 
-        stuck.next(5).await;
-        stuck.next(5).await;
-        assert!(waits(&output).await, "it reads again, so it counts again");
+    /// The limits and the numbers of 0.74.0's own test, `backpressure-controller.test.ts`.
+    const ORIGINAL: OutputLimits = OutputLimits {
+        retain: 1024 * 1024,
+        pause_at: 1000,
+        resume_at: 200,
+        stall: Duration::from_secs(10),
+        pause_stalled_at: 8000,
+    };
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stalled_window_holds_the_source_up_again_only_at_the_raised_limit() {
+        let output = output(ORIGINAL);
+        let mut stuck = output.join(JoinFrom::Oldest).unwrap();
+        output.append(&[b'x'; 1100]);
+        assert!(waits(&output).await);
+        tokio::time::advance(ORIGINAL.stall - Duration::from_millis(1)).await;
+        assert!(waits(&output).await);
+        tokio::time::advance(Duration::from_millis(1)).await;
+        assert!(!waits(&output).await);
+
+        output.append(&[b'x'; 7999]);
+        assert!(!waits(&output).await);
+        output.append(b"x");
+        assert!(waits(&output).await);
+        // The clock starts again at this pause.
+        tokio::time::advance(ORIGINAL.stall - Duration::from_millis(1)).await;
+        assert!(waits(&output).await);
+        tokio::time::advance(Duration::from_millis(1)).await;
+        assert!(!waits(&output).await);
+
+        // Over the normal limit and under the raised one, until it takes something.
+        output.append(&[b'x'; 5000]);
+        assert!(!waits(&output).await);
+        stuck.next(64).await;
+        stuck.delivered();
+        assert_eq!(output.lock().readers[&stuck.id].behind, 5000 - 64);
+        output.append(b"x");
+        assert!(waits(&output).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_window_that_keeps_reading_is_never_let_go() {
+        let output = output(ORIGINAL);
+        let mut slow = output.join(JoinFrom::Oldest).unwrap();
+        output.append(&[b'x'; 5000]);
+        assert!(waits(&output).await);
+        for _ in 0..4 {
+            tokio::time::advance(Duration::from_secs(5)).await;
+            assert!(waits(&output).await);
+            slow.next(100).await;
+            slow.delivered();
+        }
+        assert!(waits(&output).await);
     }
 
     #[tokio::test]
@@ -431,6 +510,26 @@ mod tests {
         output.append(b"four");
         assert!(output.join(JoinFrom::Offset(4)).is_ok());
         let refused = output.join(JoinFrom::Offset(5));
-        assert!(matches!(refused, Err(LinkError::PastEnd { asked: 5, end: 4 })));
+        assert_eq!(refused.err(), Some(4));
+    }
+
+    #[test]
+    fn takes_no_more_memory_than_it_keeps() {
+        let limits = OutputLimits {
+            retain: 10_000,
+            ..SMALL
+        };
+        let output = output(limits);
+        let mut written = Vec::new();
+        for piece in 0..2000_u32 {
+            // The last one alone is longer than what is kept.
+            let length = if piece == 1999 { 25_000 } else { piece % 97 };
+            let bytes: Vec<u8> = (0..length).map(|byte| (byte + piece) as u8).collect();
+            written.extend_from_slice(&bytes);
+            output.append(&bytes);
+            assert!(output.lock().bytes.capacity() <= limits.retain);
+            let start = written.len().saturating_sub(limits.retain);
+            assert_eq!(output.held(), (start as u64, written[start..].to_vec()));
+        }
     }
 }

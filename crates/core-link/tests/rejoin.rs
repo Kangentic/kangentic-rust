@@ -117,6 +117,7 @@ async fn five_leaves_and_rejoins_lose_and_repeat_nothing() {
 }
 
 /// Not a test of its own: what the second process does.
+// runs-here: crashes only itself, and only as the process the test above starts
 #[tokio::test]
 async fn again() {
     let Some((task, folder)) = asked_to() else { return };
@@ -183,7 +184,12 @@ async fn refuses_what_it_cannot_continue() {
         matches!(past, Some(LinkError::PastEnd { asked: 5, end: 4 })),
         "{past:?}"
     );
+    // A window that reads it when it is forgotten gets the rest and the end.
+    let (mut view, _input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
     core.terminals.forget(terminal.id);
+    let mut seen = Vec::new();
+    read(&mut view, &mut seen, usize::MAX).await;
+    assert_eq!(seen, b"four");
     let forgotten = window.join_terminal(terminal.id, JoinFrom::Oldest).await.err();
     assert!(
         matches!(forgotten, Some(LinkError::UnknownTerminal)),

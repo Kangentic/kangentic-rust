@@ -6,6 +6,11 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+# No original does this. The numbers of `backpressure-controller.ts` are here, and its port is
+# `pty-output`'s.
+[package.metadata.port]
+sources = []
+
 [lints]
 workspace = true
 
@@ -25,6 +30,7 @@ windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Authorization",
+    "Win32_System_JobObjects",
     "Win32_System_Threading",
 ] }
 

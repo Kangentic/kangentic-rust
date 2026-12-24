@@ -67,9 +67,10 @@ async fn main() {
     let guard = RunGuard::new(folder.path()).unwrap();
 
     let started = Instant::now();
-    let window = find_or_start(&guard, Role::Terminals, Duration::from_secs(20), || {
+    let data_folder = folder.path().to_path_buf();
+    let window = find_or_start(&guard, Role::Terminals, Duration::from_secs(20), move || {
         let program = std::env::current_exe()?;
-        let process = start_detached(Command::new(program).arg(folder.path()))?;
+        let process = start_detached(Command::new(program).arg(data_folder))?;
         println!("free of this process's job: {}", process.free_of_job);
         Ok(())
     })

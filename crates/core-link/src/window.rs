@@ -9,6 +9,7 @@ use std::time::Duration;
 use kangentic_run_guard::RunGuard;
 use serde_json::value::to_raw_value;
 use tokio::io::{AsyncWriteExt, ReadHalf, WriteHalf};
+use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
@@ -23,6 +24,10 @@ use crate::message::{JoinFrom, PROTOCOL_VERSION, Request, Role, RunId, TerminalI
 const WELCOME_WAIT: Duration = Duration::from_secs(10);
 /// Frames queued to be written before a caller waits.
 const QUEUED_FRAMES: usize = 64;
+/// Updates a follower may leave unread before it is sent the whole state again.
+const QUEUED_UPDATES: usize = 1024;
+/// How long what was typed may still take to go out after its view was dropped.
+const LEAVING_WAIT: Duration = Duration::from_secs(1);
 
 type Reader = FrameReader<ReadHalf<ClientStream>>;
 type Writer = WriteHalf<ClientStream>;
@@ -34,25 +39,24 @@ pub struct Window {
     run: RunId,
     waiting: Arc<Waiting>,
     queue: mpsc::Sender<Vec<u8>>,
-    next: AtomicU64,
     open: watch::Receiver<bool>,
-    _link: Task,
+    link: JoinHandle<()>,
 }
 
-/// A task that ends with whoever holds this.
-struct Task(JoinHandle<()>);
-
-impl Drop for Task {
+impl Drop for Window {
     fn drop(&mut self) {
-        self.0.abort();
+        self.link.abort();
+        // A follower can outlive its window, and nothing more comes for it.
+        self.waiting.lose();
     }
 }
 
 /// Who gets what arrives next. `None` once the connection is lost, so nobody waits for good.
 #[derive(Default)]
 struct Waiting {
+    last_id: AtomicU64,
     answers: Mutex<Option<HashMap<u64, oneshot::Sender<ToWindow>>>>,
-    followers: Mutex<Option<HashMap<u64, mpsc::UnboundedSender<ToWindow>>>>,
+    followers: Mutex<Option<HashMap<u64, mpsc::Sender<ToWindow>>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -60,6 +64,21 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Waiting {
+    fn new_id(&self) -> u64 {
+        self.last_id.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// Take updates under a new number.
+    fn follow(&self) -> Result<(u64, mpsc::Receiver<ToWindow>), LinkError> {
+        let id = self.new_id();
+        let (sender, updates) = mpsc::channel(QUEUED_UPDATES);
+        lock(&self.followers)
+            .as_mut()
+            .ok_or(LinkError::ConnectionLost)?
+            .insert(id, sender);
+        Ok((id, updates))
+    }
+
     fn deliver(&self, message: ToWindow) {
         match message {
             ToWindow::Answer { id, .. } | ToWindow::Failed { id, .. } | ToWindow::UnknownName { id } => {
@@ -71,12 +90,18 @@ impl Waiting {
                     let _ = asker.send(message);
                 } else if let Some(follower) = lock(&self.followers).as_mut().and_then(|all| all.remove(&id))
                 {
-                    let _ = follower.send(message);
+                    // With no room it follows again, and is told then.
+                    let _ = follower.try_send(message);
                 }
             }
             ToWindow::Whole { id, .. } | ToWindow::Change { id, .. } => {
-                if let Some(follower) = lock(&self.followers).as_ref().and_then(|all| all.get(&id)) {
-                    let _ = follower.send(message);
+                if let Some(followers) = lock(&self.followers).as_mut()
+                    && let Some(follower) = followers.get(&id)
+                    && let Err(TrySendError::Full(_)) = follower.try_send(message)
+                {
+                    // It is not read. Waiting here would hold up everyone else, so its updates end, and
+                    // it follows again once it has read what it has.
+                    followers.remove(&id);
                 }
             }
         }
@@ -101,6 +126,7 @@ impl Window {
             ));
         }
         let waiting = Arc::new(Waiting {
+            last_id: AtomicU64::new(0),
             answers: Mutex::new(Some(HashMap::new())),
             followers: Mutex::new(Some(HashMap::new())),
         });
@@ -140,9 +166,8 @@ impl Window {
             run,
             waiting,
             queue,
-            next: AtomicU64::new(1),
             open,
-            _link: Task(link),
+            link,
         })
     }
 
@@ -165,7 +190,7 @@ impl Window {
     /// [`LinkError::Failed`] with the other end's words. [`LinkError::ConnectionLost`] when no answer
     /// can come any more: the request may have been carried out, and is not sent again.
     pub async fn request<R: Request>(&self, request: &R) -> Result<R::Answer, LinkError> {
-        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let id = self.waiting.new_id();
         let message = encode_json(
             Kind::Message,
             &ToCore::Request {
@@ -202,28 +227,17 @@ impl Window {
     /// # Errors
     /// [`LinkError::ConnectionLost`]. A name nothing answers to comes from [`Follower::next`].
     pub async fn follow<T: Topic>(&self) -> Result<Follower<T>, LinkError> {
-        let id = self.next.fetch_add(1, Ordering::Relaxed);
-        let (sender, updates) = mpsc::unbounded_channel();
-        lock(&self.waiting.followers)
-            .as_mut()
-            .ok_or(LinkError::ConnectionLost)?
-            .insert(id, sender);
+        let (id, updates) = self.waiting.follow()?;
         let follower = Follower {
             id,
             updates,
+            over: false,
             waiting: Arc::clone(&self.waiting),
             queue: self.queue.clone(),
             topic: PhantomData,
         };
-        let message = encode_json(
-            Kind::Message,
-            &ToCore::Follow {
-                id,
-                name: T::NAME.to_owned(),
-            },
-        )?;
         self.queue
-            .send(message)
+            .send(follow_message::<T>(id)?)
             .await
             .map_err(|_| LinkError::ConnectionLost)?;
         Ok(follower)
@@ -244,7 +258,7 @@ impl Window {
             terminal,
             from,
         };
-        let (reader, mut writer, _, outcome) = open(&self.guard, self.role, purpose).await?;
+        let (reader, writer, _, outcome) = open(&self.guard, self.role, purpose).await?;
         let position = match outcome {
             Outcome::Joined(position) => position,
             Outcome::PastEnd { end } => {
@@ -261,23 +275,56 @@ impl Window {
                 ));
             }
         };
-        let (sender, mut typed) = mpsc::channel::<Vec<u8>>(QUEUED_FRAMES);
-        let typing = tokio::spawn(async move {
-            while let Some(frame) = typed.recv().await {
-                if writer.write_all(&frame).await.is_err() {
-                    return;
-                }
-            }
-            // Every way to type was dropped, and the view still reads.
-            std::future::pending::<()>().await;
-        });
+        let (sender, typed) = mpsc::channel::<Vec<u8>>(QUEUED_FRAMES);
+        let (here, left) = watch::channel(());
+        tokio::spawn(write_typed(writer, typed, left));
         let view = TerminalView {
             reader,
             position,
             ended: false,
-            _typing: Task(typing),
+            _here: here,
         };
         Ok((view, TerminalInput { sender }))
+    }
+}
+
+fn follow_message<T: Topic>(id: u64) -> Result<Vec<u8>, LinkError> {
+    let name = T::NAME.to_owned();
+    encode_json(Kind::Message, &ToCore::Follow { id, name })
+}
+
+/// Write what is typed until the view is dropped, which `left` tells, and then what was typed before.
+async fn write_typed(mut writer: Writer, mut typed: mpsc::Receiver<Vec<u8>>, mut left: watch::Receiver<()>) {
+    let mut also_left = left.clone();
+    let writing = async {
+        loop {
+            // Only the wait for a frame is cut short, never the writing of one.
+            let frame = tokio::select! {
+                biased;
+                _ = left.changed(), if !typed.is_closed() => {
+                    typed.close();
+                    continue;
+                }
+                frame = typed.recv() => frame,
+            };
+            let Some(frame) = frame else {
+                // Every way to type is gone. The view may still read.
+                let _ = left.changed().await;
+                return;
+            };
+            if writer.write_all(&frame).await.is_err() {
+                return;
+            }
+        }
+    };
+    // A program that takes no input does not keep the connection of a window that left.
+    let too_long = async {
+        let _ = also_left.changed().await;
+        tokio::time::sleep(LEAVING_WAIT).await;
+    };
+    tokio::select! {
+        () = writing => {}
+        () = too_long => {}
     }
 }
 
@@ -336,7 +383,9 @@ async fn open(
 /// A state as it reaches this window. Dropping it stops the updates.
 pub struct Follower<T: Topic> {
     id: u64,
-    updates: mpsc::UnboundedReceiver<ToWindow>,
+    updates: mpsc::Receiver<ToWindow>,
+    /// It was told that no more will come.
+    over: bool,
     waiting: Arc<Waiting>,
     queue: mpsc::Sender<Vec<u8>>,
     topic: PhantomData<fn() -> T>,
@@ -346,10 +395,21 @@ impl<T: Topic> Follower<T> {
     /// The next update. Dropping an unfinished call loses nothing.
     ///
     /// # Errors
-    /// [`LinkError::ConnectionLost`] when no more can come. Follow again after a reconnect: the first
-    /// update is the whole state.
+    /// [`LinkError::ConnectionLost`] when no more can come, the window being dropped included. Follow
+    /// again after a reconnect: the first update is the whole state. [`LinkError::UnknownName`], or
+    /// [`LinkError::Failed`] for a state that cannot be sent, is the last thing a follower gets.
     pub async fn next(&mut self) -> Result<Update<T>, LinkError> {
-        match self.updates.recv().await.ok_or(LinkError::ConnectionLost)? {
+        let update = loop {
+            if let Some(update) = self.updates.recv().await {
+                break update;
+            }
+            if self.over {
+                return Err(LinkError::ConnectionLost);
+            }
+            self.follow_again().await?;
+        };
+        self.over = !matches!(update, ToWindow::Whole { .. } | ToWindow::Change { .. });
+        match update {
             ToWindow::Whole { revision, state, .. } => Ok(Update::Whole {
                 revision,
                 state: serde_json::from_str(state.get())?,
@@ -363,6 +423,21 @@ impl<T: Topic> Follower<T> {
                 name: T::NAME.to_owned(),
             }),
         }
+    }
+
+    /// Start over with the whole state, after more updates came than this window read. The new number
+    /// keeps out what is still on its way under the old one.
+    async fn follow_again(&mut self) -> Result<(), LinkError> {
+        let room = self.queue.reserve_many(2).await;
+        // Nothing waits from here on, so a call that is dropped has done all of it or none.
+        let room = room.map_err(|_| LinkError::ConnectionLost)?;
+        let unfollow = encode_json(Kind::Message, &ToCore::Unfollow { id: self.id })?;
+        (self.id, self.updates) = self.waiting.follow()?;
+        let messages = [unfollow, follow_message::<T>(self.id)?];
+        for (place, message) in room.zip(messages) {
+            place.send(message);
+        }
+        Ok(())
     }
 }
 
@@ -396,7 +471,8 @@ pub struct TerminalView {
     reader: Reader,
     position: u64,
     ended: bool,
-    _typing: Task,
+    /// Dropped with the view, which tells the task that types.
+    _here: watch::Sender<()>,
 }
 
 impl TerminalView {
@@ -457,9 +533,11 @@ pub struct TerminalInput {
 impl TerminalInput {
     /// Type. The program behind the terminal gets `bytes` as one piece, a long paste included.
     ///
+    /// It returns once the bytes are queued. They still go out when the view is dropped right after, but
+    /// are lost when the connection or this process ends first, and are not sent again.
+    ///
     /// # Errors
-    /// [`LinkError::ConnectionLost`] when the view is gone or the connection is. What was typed is not
-    /// sent again.
+    /// [`LinkError::ConnectionLost`] when the view is gone, or the connection is known to be.
     pub async fn send(&self, bytes: &[u8]) -> Result<(), LinkError> {
         let frame = encode(Kind::Input, &[bytes])?;
         self.sender

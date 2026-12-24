@@ -111,7 +111,11 @@ pub(crate) async fn connect(data_dir: &Path, role: Role) -> Result<ClientStream,
             Err(source) if source.kind() == io::ErrorKind::PermissionDenied => {
                 return Err(LinkError::NotOurs { role });
             }
-            Err(source) if is_busy(&source) && tries < BUSY_TRIES => {
+            Err(source) if is_busy(&source) => {
+                // There is one, and it lets nobody in, as when it has claimed and does not serve yet.
+                if tries == BUSY_TRIES {
+                    return Err(LinkError::ConnectionLost);
+                }
                 tries += 1;
                 tokio::time::sleep(BUSY_WAIT).await;
             }
@@ -310,6 +314,12 @@ mod tests {
         let (server, hung) = tokio::join!(listener.accept(), connect(folder.path(), Role::Core));
         let _hung = hung.unwrap();
         drop((server, listener));
+        // The next process is started only when a window finds that there is none.
+        let missing = connect(folder.path(), Role::Core).await.err();
+        assert!(
+            matches!(missing, Some(LinkError::NotRunning { role: Role::Core })),
+            "{missing:?}"
+        );
         let mut listener = Listener::bind(folder.path(), Role::Core).unwrap();
         let (_server, client) = tokio::join!(listener.accept(), connect(folder.path(), Role::Core));
         client.unwrap();

@@ -28,7 +28,8 @@ pub(crate) enum Published {
         revision: u64,
         change: Box<RawValue>,
     },
-    /// A change that could not be written as JSON. The windows get the whole state instead.
+    /// A change that could not be written as JSON, or an edit that panicked halfway. The windows get the
+    /// whole state instead.
     Unwritable,
 }
 
@@ -42,13 +43,9 @@ pub(crate) struct Joined {
 impl<T: Topic> SharedState<T> {
     #[must_use]
     pub fn new(state: T::State) -> Self {
-        Self::keeping(state, CHANGES_KEPT)
-    }
-
-    fn keeping(state: T::State, changes_kept: usize) -> Self {
         Self {
             current: Mutex::new(Current { revision: 0, state }),
-            changes: broadcast::Sender::new(changes_kept),
+            changes: broadcast::Sender::new(CHANGES_KEPT),
         }
     }
 
@@ -56,6 +53,7 @@ impl<T: Topic> SharedState<T> {
     /// so no window can see one without the other. Do no slow work in `edit`.
     pub fn change<R>(&self, edit: impl FnOnce(&mut T::State) -> (Vec<T::Change>, R)) -> R {
         let mut current = self.lock();
+        let _unfinished = Unfinished(&self.changes);
         let (changes, result) = edit(&mut current.state);
         for change in changes {
             current.revision += 1;
@@ -79,6 +77,18 @@ impl<T: Topic> SharedState<T> {
 
     fn lock(&self) -> MutexGuard<'_, Current<T>> {
         self.current.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Tells the windows when an edit panics, because it may have changed the state by then. Dropped before
+/// the lock is let go of.
+struct Unfinished<'state>(&'state broadcast::Sender<Published>);
+
+impl Drop for Unfinished<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let _ = self.0.send(Published::Unwritable);
+        }
     }
 }
 
@@ -129,5 +139,20 @@ mod tests {
         };
         assert_eq!((revision, change.get()), (3, "4"));
         assert_eq!(counter.read(|state| *state), 7);
+    }
+
+    #[test]
+    fn an_edit_that_panics_halfway_sends_the_windows_the_whole_state() {
+        let counter = SharedState::<Counter>::new(1);
+        let mut joined = counter.join().unwrap();
+        let edit = std::panic::AssertUnwindSafe(|| {
+            counter.change(|state| -> (Vec<u32>, ()) {
+                *state = 2;
+                panic!("on purpose");
+            });
+        });
+        assert!(std::panic::catch_unwind(edit).is_err());
+        assert!(matches!(joined.changes.try_recv(), Ok(Published::Unwritable)));
+        assert_eq!(counter.join().unwrap().state.get(), "2");
     }
 }

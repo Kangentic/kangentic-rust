@@ -2,10 +2,10 @@
 
 mod common;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::{Core, DataFolder, PATIENCE, asked_to, soon, this_program_again};
 use kangentic_core_link::{LinkError, Request, Role, Services, Window, claim, find_or_start, start_detached};
@@ -30,8 +30,9 @@ impl Request for End {
     type Answer = ();
 }
 
-fn start_core(folder: &Path) -> std::io::Result<()> {
-    start_detached(&mut this_program_again("core", folder)).map(|_| ())
+fn start_core(folder: &Path) -> impl FnOnce() -> std::io::Result<()> + Send + 'static {
+    let folder = PathBuf::from(folder);
+    move || start_detached(&mut this_program_again("core", &folder)).map(|_| ())
 }
 
 #[tokio::test]
@@ -71,12 +72,28 @@ async fn a_second_one_refuses_and_the_first_goes_on() {
     let _next = claim(&guard, Role::Core).unwrap();
 }
 
+/// One that has claimed its role and does not serve yet is waited for, and not started again.
+#[tokio::test]
+async fn one_that_never_answers_ends_the_wait_in_time() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let _claimed = claim(&guard, Role::Core).unwrap();
+    let started = Instant::now();
+    let wait = Duration::from_millis(300);
+    let silent = find_or_start(&guard, Role::Core, wait, || panic!("one is there"))
+        .await
+        .err();
+    assert!(matches!(silent, Some(LinkError::ConnectionLost)), "{silent:?}");
+    // It gives up on its own after 10 seconds.
+    assert!(started.elapsed() < Duration::from_secs(8));
+}
+
 // runs-here: starts only this test program again, as a core that a request ends
 #[tokio::test]
 async fn is_started_when_missing_found_when_running_and_started_again_after_a_crash() {
     let folder = DataFolder::new();
     let guard = folder.guard();
-    let first = find_or_start(&guard, Role::Core, PATIENCE, || start_core(folder.path()))
+    let first = find_or_start(&guard, Role::Core, PATIENCE, start_core(folder.path()))
         .await
         .unwrap();
     let pid = first.request(&WhoAreYou).await.unwrap();
@@ -90,7 +107,7 @@ async fn is_started_when_missing_found_when_running_and_started_again_after_a_cr
     let ended = first.request(&End { crash: true }).await;
     assert!(matches!(ended, Err(LinkError::ConnectionLost)), "{ended:?}");
     soon(first.lost()).await;
-    let next = find_or_start(&guard, Role::Core, PATIENCE, || start_core(folder.path()))
+    let next = find_or_start(&guard, Role::Core, PATIENCE, start_core(folder.path()))
         .await
         .unwrap();
     assert_ne!(next.run(), first.run());
@@ -109,11 +126,11 @@ async fn windows_that_start_together_end_up_on_one_core() {
     let opening: Vec<_> = (0..4)
         .map(|_| {
             let (guard, starts) = (guard.clone(), Arc::clone(&starts));
-            let folder = folder.path().to_path_buf();
+            let start_core = start_core(folder.path());
             tokio::spawn(async move {
-                let start = || {
+                let start = move || {
                     starts.fetch_add(1, Ordering::Relaxed);
-                    start_core(&folder)
+                    start_core()
                 };
                 find_or_start(&guard, Role::Core, PATIENCE, start).await.unwrap()
             })
@@ -195,11 +212,10 @@ async fn again() {
             let _ = std::fs::write(ended, "");
         }
         "window" => {
-            let window = find_or_start(&guard, Role::Core, Duration::from_secs(20), || {
-                start_core(&folder)
-            })
-            .await
-            .unwrap();
+            let wait = Duration::from_secs(20);
+            let window = find_or_start(&guard, Role::Core, wait, start_core(&folder))
+                .await
+                .unwrap();
             let pid = window.request(&WhoAreYou).await.unwrap();
             std::fs::write(folder.join("core-pid"), pid.to_string()).unwrap();
             std::process::abort();

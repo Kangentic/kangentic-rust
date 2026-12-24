@@ -151,9 +151,13 @@ impl Terminals {
         OpenTerminal { id, output, input }
     }
 
-    /// Drop a terminal and what it wrote. A window reading it goes on to the end of what is held.
+    /// Drop a terminal and what it wrote. A window reading it goes on to the end of what is held, and
+    /// then learns that it ended.
     pub fn forget(&self, id: TerminalId) {
-        self.lock().remove(&id);
+        let forgotten = self.lock().remove(&id);
+        if let Some(open) = forgotten {
+            open.output.end();
+        }
     }
 
     fn find(&self, id: TerminalId) -> Option<Open> {
@@ -179,6 +183,9 @@ pub struct Claim {
 ///
 /// # Errors
 /// [`LinkError::AlreadyRunning`] when there is one.
+///
+/// # Panics
+/// Outside a tokio runtime.
 pub fn claim(guard: &RunGuard, role: Role) -> Result<Claim, LinkError> {
     let (lock, listener) = endpoint::claim(guard, role)?;
     Ok(Claim {
@@ -190,11 +197,6 @@ pub fn claim(guard: &RunGuard, role: Role) -> Result<Claim, LinkError> {
 }
 
 impl Claim {
-    #[must_use]
-    pub fn run(&self) -> &RunId {
-        &self.run
-    }
-
     #[must_use]
     pub fn terminals(&self) -> Arc<Terminals> {
         Arc::clone(&self.terminals)
@@ -289,9 +291,7 @@ impl Shared {
             return Err(Outcome::OtherRun);
         }
         let open = self.terminals.find(terminal).ok_or(Outcome::UnknownTerminal)?;
-        let output = open.output.join(from).map_err(|_| Outcome::PastEnd {
-            end: open.output.offset(),
-        })?;
+        let output = open.output.join(from).map_err(|end| Outcome::PastEnd { end })?;
         Ok((output, open.input))
     }
 
@@ -342,7 +342,9 @@ impl Shared {
                             let task = tokio::spawn(follow(id, Arc::clone(state), queue.clone()));
                             following.insert(id, Following(task));
                         }
-                        None => send(&queue, &ToWindow::UnknownName { id }).await,
+                        None => {
+                            send(&queue, id, &ToWindow::UnknownName { id }).await;
+                        }
                     },
                     ToCore::Unfollow { id } => {
                         following.remove(&id);
@@ -393,7 +395,7 @@ impl Shared {
                     ),
                 },
             };
-            send(&queue, &message).await;
+            send(&queue, id, &message).await;
         });
     }
 }
@@ -420,21 +422,23 @@ impl Drop for Following {
     }
 }
 
-/// Queue a message. A window that has gone needs none, and one too large becomes a failure.
-async fn send(queue: &mpsc::Sender<Vec<u8>>, message: &ToWindow) {
-    let frame = encode_json(Kind::Message, message).or_else(|error| match message {
-        ToWindow::Answer { id, .. } => {
+/// Queue a message about `id`. One too large becomes a failure. False when the message itself did not
+/// go: because of that, or because the window has gone.
+async fn send(queue: &mpsc::Sender<Vec<u8>>, id: u64, message: &ToWindow) -> bool {
+    match encode_json(Kind::Message, message) {
+        Ok(frame) => queue.send(frame).await.is_ok(),
+        Err(error) => {
             let failure = Failure::new("LinkTooLargeError", error.to_string());
-            encode_json(Kind::Message, &ToWindow::Failed { id: *id, failure })
+            if let Ok(frame) = encode_json(Kind::Message, &ToWindow::Failed { id, failure }) {
+                let _ = queue.send(frame).await;
+            }
+            false
         }
-        _ => Err(error),
-    });
-    if let Ok(frame) = frame {
-        let _ = queue.send(frame).await;
     }
 }
 
-/// Send a state whole, then each change. A window that falls too far behind starts again.
+/// Send a state whole, then each change. A window that falls too far behind starts again. After a failure
+/// nothing more is sent.
 async fn follow(id: u64, state: Arc<dyn AnyState>, queue: mpsc::Sender<Vec<u8>>) {
     loop {
         let Ok(Joined {
@@ -444,13 +448,18 @@ async fn follow(id: u64, state: Arc<dyn AnyState>, queue: mpsc::Sender<Vec<u8>>)
         }) = state.join()
         else {
             let failure = Failure::new("LinkJsonError", "the state could not be written");
-            return send(&queue, &ToWindow::Failed { id, failure }).await;
+            send(&queue, id, &ToWindow::Failed { id, failure }).await;
+            return;
         };
-        send(&queue, &ToWindow::Whole { id, revision, state }).await;
+        if !send(&queue, id, &ToWindow::Whole { id, revision, state }).await {
+            return;
+        }
         loop {
             match changes.recv().await {
                 Ok(Published::Change { revision, change }) => {
-                    send(&queue, &ToWindow::Change { id, revision, change }).await;
+                    if !send(&queue, id, &ToWindow::Change { id, revision, change }).await {
+                        return;
+                    }
                 }
                 Ok(Published::Unwritable) | Err(RecvError::Lagged(_)) => break,
                 Err(RecvError::Closed) => return,
@@ -466,7 +475,8 @@ async fn serve_terminal(
     mut output: OutputReader,
     input: mpsc::Sender<Vec<u8>>,
 ) {
-    let writing = async {
+    // It owns the place in the output, which holds nothing up any more once this ends.
+    let writing = async move {
         loop {
             let chunk = output.next(OUTPUT_BYTES).await;
             let ended = matches!(chunk, Chunk::Ended { .. });
@@ -494,8 +504,11 @@ async fn serve_terminal(
             let _ = input.send(frame.body).await;
         }
     };
+    tokio::pin!(reading);
     tokio::select! {
         () = writing => {}
-        () = reading => {}
+        () = &mut reading => return,
     }
+    // The window has gone. What it typed before that may still be on its way.
+    reading.await;
 }
