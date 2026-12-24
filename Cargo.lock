@@ -2406,6 +2406,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agents-copilot-kimi-cursor"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-agents-opencode-goose"
 version = "0.74.0"
 dependencies = [
