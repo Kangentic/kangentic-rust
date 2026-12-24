@@ -1,7 +1,7 @@
 //! `qwen-home.ts`, and the paths of `session-history-parser.ts`, `transcript-parser.ts` and `subagent-usage.ts`:
 //! where Qwen keeps what it saves.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{
@@ -9,7 +9,7 @@ use kangentic_agent_common::agent::cli_target::{
 };
 use kangentic_agent_common::shared::child_env::variable;
 use kangentic_agent_launch::disk::Disk;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::js;
 use crate::spawn::full;
@@ -21,6 +21,9 @@ pub struct QwenHome {
     platform: Platform,
     environment: ReadEnvironment,
     home: String,
+    /// Held while a folder's shared files change. The original does each change in one go. Here two sessions of a
+    /// folder can start and end at once, and another thread can read the settings while they are half written.
+    folder_files: Arc<Mutex<()>>,
 }
 
 impl QwenHome {
@@ -36,7 +39,18 @@ impl QwenHome {
             platform,
             environment,
             home: home.into(),
+            folder_files: Arc::default(),
         }
+    }
+
+    /// Keeps every other change and read of a folder's shared files waiting. Nothing here may be asked meanwhile.
+    pub(super) fn hold_folder_files(&self) -> MutexGuard<'_, ()> {
+        self.folder_files.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn settings_at(&self, path: &str) -> Option<Map<String, Value>> {
+        let _folder_files = self.hold_folder_files();
+        js::parse_object(&self.disk.read_text(path).ok()?)
     }
 
     /// `qwenHomeDir(place)`: the settings, the trusted folders and, unless they were moved, the conversations.
@@ -77,7 +91,7 @@ impl QwenHome {
 
     /// `readRuntimeOutputDir(settingsFile)`
     fn runtime_output_dir(&self, settings: &str) -> Option<String> {
-        let settings = js::parse_object(&self.disk.read_text(settings).ok()?)?;
+        let settings = self.settings_at(settings)?;
         let folder = settings.get("advanced")?.get("runtimeOutputDir")?;
         folder.as_str().map(str::to_owned)
     }
@@ -162,8 +176,7 @@ impl QwenHome {
 
     /// `isFolderTrustEnabled(place)`
     pub(super) fn is_folder_trust_enabled(&self, place: Option<&CliPlace>) -> bool {
-        let settings = self.disk.read_text(&self.settings(place)).ok();
-        let settings = settings.as_deref().and_then(js::parse_object);
+        let settings = self.settings_at(&self.settings(place));
         let enabled = settings.as_ref().and_then(|settings| {
             let trust = settings.get("security")?.get("folderTrust")?;
             trust.get("enabled")

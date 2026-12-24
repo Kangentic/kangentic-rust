@@ -368,16 +368,20 @@ impl Bench {
 
     pub fn of(build: Build) -> Self {
         let bench = Self::unconfigured(build.platform, build.is_dev);
-        let (told, asked, stays) = (bench.desk.clone(), bench.desk.clone(), bench.desk.clone());
-        bench.manager.configure(OpenContext {
-            dev_server_url: build.dev_server.map(str::to_owned),
+        bench.configure(build.dev_server);
+        bench
+    }
+
+    pub fn configure(&self, dev_server: Option<&str>) {
+        let (told, asked, stays) = (self.desk.clone(), self.desk.clone(), self.desk.clone());
+        self.manager.configure(OpenContext {
+            dev_server_url: dev_server.map(str::to_owned),
             vite_name: "main_window".to_owned(),
             preload_path: "/app/preload.js".to_owned(),
             on_open_set_changed: Box::new(move |keys| told.open_sets.borrow_mut().push(keys)),
             can_prewarm: Box::new(move || asked.can_prewarm.get()),
             stay_in_background: Some(Box::new(move || stays.in_background.get())),
         });
-        bench
     }
 
     pub fn unconfigured(platform: Platform, is_dev_build: bool) -> Self {

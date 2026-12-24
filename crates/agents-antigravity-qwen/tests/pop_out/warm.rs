@@ -358,6 +358,56 @@ fn stops_after_a_few_that_fail() {
     assert!(!format!("{reports:?}").contains("C:/Users"));
 }
 
+/// An open that takes one shows that they work, so the count of failures starts over.
+#[test]
+fn starts_counting_again_once_one_was_taken() {
+    let bench = Bench::new();
+    bench.warm();
+    let all_but_one_fail = || {
+        for _ in 1..PREWARM_FAILURE_LIMIT {
+            bench.last().tell(WindowEvent::RendererGone);
+            bench.passes(PREWARM_BUILD_DELAY);
+        }
+    };
+    all_but_one_fail();
+    bench.open(file("a.tsx"));
+    bench.passes(PREWARM_BUILD_DELAY);
+    all_but_one_fail();
+    assert!(!bench.last().destroyed.get());
+}
+
+#[test]
+fn stops_after_a_few_that_cannot_be_built() {
+    let bench = Bench::new();
+    bench.desk.builds_fail.set(true);
+    // Nothing tries again by itself. Each page that asks does.
+    for page in 0..PREWARM_FAILURE_LIMIT {
+        bench.wants(page, true);
+        bench.passes(PREWARM_BUILD_DELAY);
+    }
+    bench.desk.builds_fail.set(false);
+    bench.wants(PREWARM_FAILURE_LIMIT, true);
+    bench.passes(PREWARM_LINGER);
+    assert_eq!(bench.built(), 0);
+    for page in 0..=PREWARM_FAILURE_LIMIT {
+        bench.wants(page, false);
+    }
+    bench.warm();
+    assert_eq!(bench.built(), 1);
+}
+
+/// The app gives its context again when its main window is made anew.
+#[test]
+fn builds_one_that_was_wanted_before_the_app_was_ready() {
+    let bench = Bench::unconfigured(Platform::Windows, false);
+    bench.wants(101, true);
+    bench.passes(PREWARM_LINGER);
+    assert_eq!(bench.built(), 0);
+    bench.configure(None);
+    bench.passes(PREWARM_BUILD_DELAY);
+    assert_eq!(bench.built(), 1);
+}
+
 #[test]
 fn leaves_an_open_window_whose_page_died() {
     let bench = Bench::new();

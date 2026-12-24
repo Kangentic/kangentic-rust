@@ -6,6 +6,7 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_launch::conversation::TranscriptPageRead;
 use kangentic_agents_antigravity_qwen::antigravity::answer::{answer_args, user_message};
 use kangentic_agents_antigravity_qwen::antigravity::capabilities::HelpFeatures;
 use kangentic_agents_antigravity_qwen::antigravity::{AntigravityAdapter, OpenAnswerError};
@@ -15,6 +16,7 @@ use serde_json::{Value, json};
 
 use crate::bench::{Bench, Run, Runs, failed, printed, variables};
 use crate::fake_disk::FakeDisk;
+use crate::support::first_page;
 
 const ID: &str = "edb1c8c1-50ba-4f3f-87eb-412d0e9d47c3";
 const HELP: &str = include_str!("../../../../tests/fixtures/antigravity-help-1.6.3.txt");
@@ -23,6 +25,8 @@ struct Agy {
     adapter: Arc<AntigravityAdapter>,
     disk: Arc<FakeDisk>,
     runs: Runs,
+    /// Where it keeps what it saves.
+    data: &'static str,
 }
 
 fn agy(platform: Platform) -> Agy {
@@ -31,12 +35,13 @@ fn agy(platform: Platform) -> Agy {
         adapter: Arc::new(AntigravityAdapter::new(bench.services)),
         disk: bench.disk,
         runs: bench.runs,
+        data: "/home/dev/.gemini/antigravity-cli",
     }
 }
 
 impl Agy {
     fn conversation_file(&self) -> String {
-        format!("/home/dev/.gemini/antigravity-cli/conversations/{ID}.db")
+        format!("{}/conversations/{ID}.db", self.data)
     }
 
     fn saves_a_conversation(&self) {
@@ -58,6 +63,14 @@ impl Agy {
 
     /// The title of a run that `play` plays, and what it cost.
     async fn title(&self, play: impl FnOnce(&Run)) -> (Result<String, String>, Option<Value>) {
+        self.title_of("/usr/bin/agy", play).await
+    }
+
+    async fn title_of(
+        &self,
+        cli_path: &'static str,
+        play: impl FnOnce(&Run),
+    ) -> (Result<String, String>, Option<Value>) {
         let cost = Arc::new(Mutex::new(None));
         let (adapter, reported) = (Arc::clone(&self.adapter), Arc::clone(&cost));
         let title = tokio::spawn(async move {
@@ -69,7 +82,7 @@ impl Agy {
                 })),
                 on_event: None,
             };
-            adapter.summarize("the task", "/usr/bin/agy", options).await
+            adapter.summarize("the task", cli_path, options).await
         });
         play(&*self.runs.next().await);
         let title = title.await.unwrap().map_err(|error| error.to_string());
@@ -122,6 +135,64 @@ async fn titles_a_task_in_a_terminal() {
     let settings = &agy.disk.files()["/home/dev/.gemini/antigravity-cli/settings.json"];
     let settings: Value = serde_json::from_str(settings).unwrap();
     assert_eq!(settings, json!({ "trustedWorkspaces": [scratch] }));
+}
+
+/// An agy in a distro is started there, trusts its scratch folder there, and leaves no conversation there.
+#[tokio::test(start_paused = true)]
+async fn titles_a_task_in_a_distro() {
+    let agy = Agy {
+        data: "//wsl.localhost/Ubuntu/home/dev/.gemini/antigravity-cli",
+        ..agy(Platform::Windows)
+    };
+    agy.saves_a_conversation();
+    let path = r"\\wsl.localhost\Ubuntu\home\dev\.local\bin\agy";
+    let play = |run: &Run| {
+        run.prints(&result("A title"));
+        run.exits(0);
+    };
+    assert_eq!(agy.title_of(path, play).await.0.unwrap(), "A title");
+    assert!(agy.has_removed_the_conversation().await);
+    let run = &agy.runs.started()[0];
+    assert_eq!(run.command, r"C:\Windows\System32\wsl.exe");
+    assert_eq!(
+        run.cwd.as_deref(),
+        Some(r"C:\Users\dev\Temp\kangentic-antigravity-print")
+    );
+    let start = [
+        "-d",
+        "Ubuntu",
+        "-e",
+        "env",
+        "PATH=/usr/bin",
+        "/home/dev/.local/bin/agy",
+        "-p",
+    ];
+    assert_eq!(run.args[..7], start);
+    assert_eq!(
+        run.args[8..],
+        ["--output-format", "json", "--model", "gemini-3-5-flash"]
+    );
+    let settings: Value =
+        serde_json::from_str(&agy.disk.files()[&format!("{}/settings.json", agy.data)]).unwrap();
+    let scratch = "/mnt/c/Users/dev/Temp/kangentic-antigravity-print";
+    assert_eq!(settings, json!({ "trustedWorkspaces": [scratch] }));
+}
+
+/// The original only logs that agy will ask about the folder.
+#[tokio::test(start_paused = true)]
+async fn titles_a_task_when_its_folder_cannot_be_trusted() {
+    let agy = agy(Platform::Linux);
+    let settings = format!("{}/settings.json", agy.data);
+    agy.disk
+        .fail("write", &settings, std::io::ErrorKind::PermissionDenied);
+    let (title, _) = agy
+        .title(|run| {
+            run.prints(&result("A title"));
+            run.exits(0);
+        })
+        .await;
+    assert_eq!(title.unwrap(), "A title");
+    assert!(!agy.disk.files().contains_key(&settings));
 }
 
 #[tokio::test(start_paused = true)]
@@ -184,6 +255,14 @@ async fn reads_the_end_of_what_a_run_prints() {
         })
         .await;
     assert_eq!(title.unwrap(), "After the exit");
+    // `pty-host-client.ts`: a terminal whose host is gone is told as an exit.
+    let (title, _) = agy(Platform::Linux)
+        .title(|run| {
+            run.prints(&result("Before the loss"));
+            run.loses_its_terminal();
+        })
+        .await;
+    assert_eq!(title.unwrap(), "Before the loss");
 }
 
 #[tokio::test(start_paused = true)]
@@ -444,6 +523,19 @@ async fn finds_agy() {
     bench.programs.answer(printed("agy: not a version"));
     let other = adapter.detect(Some(program), DetectOptions::default()).await;
     assert_eq!(other.version, None);
+
+    let nowhere = Bench::new(Platform::Windows, Environment::new());
+    let adapter = AntigravityAdapter::new(nowhere.services);
+    assert!(!adapter.detect(None, DetectOptions::default()).await.found);
+    assert!(nowhere.programs.asked().is_empty());
+
+    let bench = Bench::new(Platform::Linux, Environment::new());
+    let program = "/home/dev/.local/bin/agy";
+    bench.disk.put(program, "");
+    bench.programs.answer(printed("1.6.3"));
+    let adapter = AntigravityAdapter::new(bench.services);
+    let found = adapter.detect(None, DetectOptions::default()).await;
+    assert_eq!((found.found, found.path.as_deref()), (true, Some(program)));
 }
 
 /// `ensureTrust` of the adapter: a spawn waits for what agy says about itself, but not long.
@@ -463,8 +555,11 @@ async fn readies_a_folder_for_a_launch() {
     assert!(bench.disk.files()[settings].contains("\"/work\""));
     let features = adapter.capabilities().help_features("/custom/agy");
     assert!(features.unwrap().session_settings);
-    adapter.on_worktree_removed("/work", None);
-    assert!(!bench.disk.files()[settings].contains("\"/work\""));
+    adapter.on_project_relocated("/work", "/moved");
+    let moved = bench.disk.files()[settings].clone();
+    assert!(moved.contains("\"/moved\"") && !moved.contains("\"/work\""));
+    adapter.on_worktree_removed("/moved", None);
+    assert!(!bench.disk.files()[settings].contains("\"/moved\""));
 }
 
 #[tokio::test(start_paused = true)]
@@ -496,7 +591,7 @@ fn counts_the_calls_of_a_conversation() {
         json!({ "step_index": 0, "type": "PLANNER_RESPONSE", "tool_calls": [{ "name": tool }] }).to_string()
     };
     let own = format!("/home/dev/.gemini/antigravity-cli/brain/{ID}/.system_generated/logs/transcript.jsonl");
-    agy.disk.put(&own, call("own"));
+    agy.disk.put(&own, call("own") + "\n");
     agy.disk.put("/given.jsonl", call("given"));
     agy.disk.put(
         "/quiet.jsonl",
@@ -507,6 +602,11 @@ fn counts_the_calls_of_a_conversation() {
         Some(counts.tool_breakdown[0].tool_name.clone())
     };
     assert_eq!(tool(None, Some(ID)).as_deref(), Some("own"));
+    let request = first_page();
+    let TranscriptPageRead::Page(page) = agy.adapter.read_transcript_page(ID, &request, None) else {
+        panic!("no page")
+    };
+    assert_eq!(page.entries.len(), 1);
     assert_eq!(tool(Some("/given.jsonl"), Some(ID)).as_deref(), Some("given"));
     for (path, id) in [
         (Some(""), Some(ID)),

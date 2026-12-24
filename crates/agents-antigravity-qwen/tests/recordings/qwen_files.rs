@@ -24,7 +24,7 @@ use kangentic_port_fixtures::Case;
 use serde_json::{Map, Value, json};
 
 use crate::bench::{Bench, PROGRAM, printed, variables};
-use crate::fake_disk::FakeDisk;
+use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
 use crate::load;
 use crate::support::{Launch, PageRequest, place_of, target_of};
 
@@ -413,10 +413,9 @@ fn keeps_the_hooks_until_the_last_session_of_the_folder_ends() {
     }
 }
 
-/// The original starts a session in one go, so the end of another never falls between its read of the settings, its
-/// write and its hold on the folder.
-#[test]
-fn ends_no_session_while_another_starts() {
+/// Session `a` runs in `/work`, and `act` is called on another thread while session `b` starts there. Whether it
+/// came to its end before the start did, and the folder's settings after both.
+fn act_during_a_start(act: fn(&QwenAdapter)) -> (bool, String) {
     let ended = Arc::new(Mutex::new(None));
     let adapter: Arc<OnceLock<Arc<QwenAdapter>>> = Arc::default();
     let mut bench = Bench::new(LINUX, Environment::new());
@@ -428,7 +427,7 @@ fn ends_no_session_while_another_starts() {
                 let adapter = Arc::clone(adapter.get().unwrap());
                 let (done, is_done) = std::sync::mpsc::channel();
                 let ending = std::thread::spawn(move || {
-                    adapter.remove_hooks("/work", Some("a"));
+                    act(&adapter);
                     done.send(()).ok();
                 });
                 let is_early = is_done.recv_timeout(Duration::from_millis(50)).is_ok();
@@ -453,8 +452,24 @@ fn ends_no_session_while_another_starts() {
     start("b");
     let (is_early, ending) = ended.lock().unwrap().take().unwrap();
     ending.join().unwrap();
+    (is_early, bench.disk.files()["/work/.qwen/settings.json"].clone())
+}
+
+/// The original starts a session in one go, so the end of another never falls between its read of the settings, its
+/// write and its hold on the folder.
+#[test]
+fn ends_no_session_while_another_starts() {
+    let (is_early, settings) = act_during_a_start(|adapter| adapter.remove_hooks("/work", Some("a")));
+    assert!(!is_early && settings.contains("event-bridge"));
+}
+
+/// The settings say where the conversations are, and a start writes them in place.
+#[test]
+fn reads_no_settings_that_are_half_written() {
+    let (is_early, _) = act_during_a_start(|adapter| {
+        let _ = adapter.home().transcript(ID, "/work", None);
+    });
     assert!(!is_early);
-    assert!(bench.disk.files()["/work/.qwen/settings.json"].contains("event-bridge"));
 }
 
 /// A session with its servers in a file of its own holds nothing of the folder.
@@ -620,6 +635,22 @@ fn adds_up_a_conversation() {
     .join("\n");
     assert_eq!(usage_of(&text), json!({ "inputTokens": 44, "outputTokens": 3 }));
     assert!(transcript_usage(&FakeDisk::default(), CHAT).is_none());
+    // Nothing is told of a file that cannot be read any more, not even what was read before.
+    let disk = FakeDisk::default();
+    let calls = ToolCalls::default();
+    let read = || {
+        let window = CallWindow::default();
+        [
+            transcript_usage(&disk, CHAT).is_some(),
+            calls.counts(&disk, CHAT, window).is_some(),
+            calls.result_tokens(&disk, CHAT, window).is_some(),
+        ]
+    };
+    disk.put(CHAT, SESSION);
+    assert_eq!(read(), [true; 3]);
+    disk.put_at(CHAT, format!("{SESSION}\n"), RECORDED_AT_MS + 1, 1);
+    disk.fail("read", CHAT, std::io::ErrorKind::PermissionDenied);
+    assert_eq!(read(), [false; 3]);
     let real = include_str!("../../../../tests/fixtures/qwen-real-session.jsonl");
     assert_eq!(usage_of(real), json!({ "inputTokens": 10, "outputTokens": 43 }));
     let tools = include_str!("../../../../tests/fixtures/qwen-real-session-tools.jsonl");
@@ -749,6 +780,47 @@ fn adds_up_the_subagents() {
         bare["spawnLinks"],
         json!([{ "toolUseId": "call-legacy-1", "turnUuid": "sub:bare:line-0" }])
     );
+}
+
+/// `readdirSync` and `statSync`: a change is seen in any `.jsonl`, and only a subagent's own file has a cost.
+#[test]
+fn reads_the_files_of_the_subagents() {
+    let disk = FakeDisk::default();
+    let put = |name: &str, bytes: String, after_ms| {
+        disk.put_at(
+            &format!("{SUBAGENTS}/{name}"),
+            bytes,
+            RECORDED_AT_MS + after_ms,
+            1,
+        );
+    };
+    let sizes = ["a", "b"].map(|id| answered(id).to_string().len());
+    put("agent-a.jsonl", answered("a").to_string(), 5);
+    put("agent-b.jsonl", answered("b").to_string(), 2);
+    put("agent-b.meta.json", "{}".to_owned(), 9);
+    let signature = || json!(subagent_signature(&disk, LINUX, SUBAGENTS));
+    let size: usize = sizes.iter().sum();
+    let newest = RECORDED_AT_MS + 5;
+    assert_eq!(
+        signature(),
+        json!({ "fileCount": 2, "totalSize": size, "maxMtimeMs": newest })
+    );
+    put("other.jsonl", answered("other").to_string(), 7);
+    assert_eq!(signature()["fileCount"], 3);
+    assert_eq!(signature()["maxMtimeMs"], RECORDED_AT_MS + 7);
+
+    // Node sorts the names of a folder, but not on Windows.
+    disk.list_backwards();
+    let turns = |platform| {
+        let usage = subagent_usage(&disk, platform, SUBAGENTS);
+        usage
+            .turns
+            .into_iter()
+            .map(|turn| turn.turn_uuid)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(turns(LINUX), ["sub:a:a", "sub:b:b"]);
+    assert_eq!(turns(WINDOWS), ["sub:b:b", "sub:a:a"]);
 }
 
 #[test]

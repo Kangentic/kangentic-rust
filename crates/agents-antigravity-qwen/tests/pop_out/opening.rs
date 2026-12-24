@@ -263,6 +263,24 @@ fn stays_in_the_background_of_a_preview() {
     );
 }
 
+/// Shown minimized, it was still put on its display by the open, so that is not saved.
+#[test]
+fn saves_no_place_an_open_chose_in_a_preview() {
+    let bench = Bench::of(Build {
+        platform: Platform::Windows,
+        is_dev: true,
+        dev_server: None,
+    });
+    bench.desk.in_background.set(true);
+    let window = bench.open_with(file("a.tsx"), clicked());
+    window.tell(WindowEvent::Resized);
+    bench.passes_ms(1600);
+    assert_eq!(bench.saves(), 0);
+    window.tell(WindowEvent::Resized);
+    bench.passes_ms(600);
+    assert_eq!(bench.saves(), 1);
+}
+
 fn terminal_window(bench: &Bench) -> (PopOutDescriptor, Session, Rc<FakeWindow>) {
     let descriptor: Value = json!({ "kind": "command-terminal", "params": { "projectId": "project-1", "projectName": "Kangentic" } });
     let descriptor: PopOutDescriptor = serde_json::from_value(descriptor).unwrap();
@@ -348,18 +366,51 @@ fn keeps_a_window_when_the_one_before_it_ends_late() {
     assert!(second.destroyed.get());
 }
 
+/// A window that is gone, and whose end nobody told yet, is as good as closed.
+#[test]
+fn counts_no_window_that_is_gone() {
+    let bench = Bench::new();
+    let gone = bench.open(file("a.tsx"));
+    gone.closes_late.set(true);
+    gone.destroy();
+    let manager = &bench.manager;
+    assert!(!manager.has(&file("a.tsx")) && !manager.focus(&file("a.tsx"), None));
+    assert!(manager.window_for(&file("a.tsx")).is_none() && manager.list_open_keys().is_empty());
+    assert!(manager.windows_for_channel(ipc::GIT_DIFF_CHANGED).is_empty());
+    // Eight others still fit.
+    for index in 0..8 {
+        bench.open(file(&format!("{index}.tsx")));
+    }
+    let ninth = manager.open(file("a.tsx"), OpenOptions::default());
+    assert!(ninth.unwrap().is_none());
+}
+
+fn task_window(project_id: &str, task_id: &str) -> PopOutDescriptor {
+    let params =
+        json!({ "projectId": project_id, "taskId": task_id, "taskDisplayId": 1, "taskTitle": "Sample task" });
+    serde_json::from_value(json!({ "kind": "task-detail", "params": params })).unwrap()
+}
+
 fn windows_of_two_tasks(bench: &Bench) -> (Vec<Rc<FakeWindow>>, Vec<Rc<FakeWindow>>) {
     let of_task_1 = [
         browser("project-1", "task-1"),
         PopOutDescriptor::Changes(of_task("project-1", "task-1")),
         file("first.tsx"),
         file("second.tsx"),
+        PopOutDescriptor::Shell(of_task("project-1", "task-1")),
+        task_window("project-1", "task-1"),
     ];
     let others = [
         browser("project-1", "task-2"),
         PopOutDescriptor::Stats {},
         browser("project-2", "task-1"),
         PopOutDescriptor::Workflows(PopOutWorkflowsParams::default()),
+        task_window("project-1", "task-2"),
+        PopOutDescriptor::CommandTerminal(PopOutProjectParams {
+            project_id: "project-1".to_owned(),
+            project_name: "Kangentic".to_owned(),
+            focus_session_id: None,
+        }),
     ];
     let open = |descriptor| {
         let window = bench.open(descriptor);
@@ -377,7 +428,7 @@ fn closes_the_windows_of_a_task() {
     // One is gone already, and one has a size to save.
     of_task_1[1].destroyed.set(true);
     of_task_1[0].tell(WindowEvent::Resized);
-    assert_eq!(bench.manager.close_for_task("project-1", "task-1"), 3);
+    assert_eq!(bench.manager.close_for_task("project-1", "task-1"), 5);
     for (index, window) in of_task_1.iter().enumerate() {
         let expected: &[&str] = if index == 1 { &[] } else { &["close"] };
         assert_eq!(window.took(), expected);
@@ -388,6 +439,8 @@ fn closes_the_windows_of_a_task() {
         "stats",
         "browser:project-2:task-1",
         "workflows",
+        "task-detail:project-1:task-2",
+        "command-terminal:project-1",
     ];
     assert_eq!(bench.manager.list_open_keys(), left);
     assert_eq!(*bench.desk.open_sets.borrow().last().unwrap(), left);

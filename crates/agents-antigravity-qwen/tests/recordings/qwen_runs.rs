@@ -5,18 +5,21 @@ use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
+use kangentic_agent_common::agent::cli_target::to_stored_cli_target;
 use kangentic_agent_common::shared::child_env::Environment;
-use kangentic_agent_launch::conversation::{CallWindow, RunTranscriptInput};
+use kangentic_agent_launch::conversation::{CallWindow, RunTranscriptInput, TranscriptPageRead};
 use kangentic_agents_antigravity_qwen::qwen_code::QwenAdapter;
 use kangentic_shared_types::SubmissionContext;
 use serde_json::{Value, json};
 
 use crate::bench::{Bench, failed, printed, variables};
-use crate::support::place_of;
+use crate::support::{first_page, place_of};
 
 const ID: &str = "6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f";
 const HELP: &str = "  -m, --model              Model  [string]\n  -p, --prompt             Prompt\n";
 const CHATS: &str = "/home/dev/.qwen/projects/-work/chats";
+/// The same of a Qwen in a distro, for `C:\work`.
+const CHATS_IN_DISTRO: &str = "//wsl.localhost/Ubuntu/home/dev/.qwen/projects/-mnt-c-work/chats";
 
 #[tokio::test(start_paused = true)]
 async fn titles_a_task() {
@@ -118,6 +121,32 @@ async fn asks_a_cli_what_it_can_do() {
     }
 }
 
+/// A Qwen in a distro is asked there, and its models are those of the conversations there.
+#[tokio::test]
+async fn asks_a_cli_in_a_distro_what_it_can_do() {
+    let bench = Bench::new(
+        Platform::Windows,
+        variables([("QWEN_RUNTIME_DIR", r"C:\runtime")]),
+    );
+    let answered = |model: &str| json!({ "type": "assistant", "model": model }).to_string();
+    bench
+        .disk
+        .put("C:/runtime/projects/a/chats/s.jsonl", answered("of-windows"));
+    bench
+        .disk
+        .put(&format!("{CHATS_IN_DISTRO}/s.jsonl"), answered("of-the-distro"));
+    bench.programs.answer(printed(HELP));
+    let adapter = QwenAdapter::new(bench.services);
+    let capabilities = adapter
+        .discover_capabilities(r"\\wsl.localhost\Ubuntu\usr\bin\qwen")
+        .await;
+    assert_eq!(capabilities.models, Some(vec!["of-the-distro".to_owned()]));
+    assert_eq!(
+        bench.programs.asked(),
+        [r"C:\Windows\System32\wsl.exe -d Ubuntu -e env PATH=/usr/bin /usr/bin/qwen --help"]
+    );
+}
+
 /// `qwen-integration.test.ts`
 #[tokio::test]
 async fn finds_qwen() {
@@ -132,6 +161,14 @@ async fn finds_qwen() {
         .detect(Some("/custom/qwen"), DetectOptions::default())
         .await;
     assert_eq!((found.found, found.version.as_deref()), (true, Some("0.25.2")));
+
+    let bench = Bench::new(Platform::Linux, Environment::new());
+    let program = "/home/dev/.bun/bin/qwen";
+    bench.disk.put(program, "");
+    bench.programs.answer(printed("0.25.2"));
+    let adapter = QwenAdapter::new(bench.services);
+    let found = adapter.detect(None, DetectOptions::default()).await;
+    assert_eq!((found.found, found.path.as_deref()), (true, Some(program)));
 }
 
 /// `ensureTrust` and `onWorktreeRemoved` of the adapter.
@@ -254,6 +291,23 @@ async fn reads_the_conversation_of_a_run() {
     let parsed = adapter.parse_transcript(ID, "/work", None);
     assert_eq!(parsed.entries.len(), 2);
     assert_eq!(parsed.source_path, Some(format!("{CHATS}/{ID}.jsonl")));
+    let window = adapter.parse_transcript_window(ID, "/work", 0, 65_536, None);
+    assert_eq!(
+        (window.entries.len(), window.source_path),
+        (2, parsed.source_path)
+    );
+    let request = first_page();
+    let TranscriptPageRead::Page(page) = adapter.read_transcript_page(ID, "/work", &request, None) else {
+        panic!("no page")
+    };
+    assert_eq!(page.entries.len(), 2);
+    for (id, is_gone) in [(ID, false), ("gone", true)] {
+        let reported = format!("{CHATS}/{id}.jsonl");
+        assert_eq!(
+            adapter.is_conversation_gone(id, &[&reported], "/work", None),
+            is_gone
+        );
+    }
     assert!(adapter.stat_subagent_transcripts(ID, "/work", None).is_none());
     assert!(!adapter.parse_subagent_usage(ID, "/work", None).directory_present);
 }
@@ -277,6 +331,19 @@ fn says_whether_qwen_took_a_message() {
     assert!(!adapter.was_submitted(&injected("review", sent_at)));
     assert!(!adapter.was_submitted(&injected("/review", sent_at + 60_000)));
     assert!(!adapter.was_submitted(&SubmissionContext::Paste));
+
+    // The conversation of a Qwen in a distro is there.
+    let bench = Bench::new(Platform::Windows, Environment::new());
+    let adapter = QwenAdapter::new(bench.services);
+    bench
+        .disk
+        .put(&format!("{CHATS_IN_DISTRO}/{ID}.jsonl"), format!("{turn}\n"));
+    let distro = to_stored_cli_target(&place_of("distro").unwrap());
+    let mut context = json!({ "type": "command-injection", "text": "/review", "agentSessionId": ID, "cwd": "C:\\work", "sentAt": sent_at, "mode": "submitted" });
+    let took = |context: &Value| adapter.was_submitted(&serde_json::from_value(context.clone()).unwrap());
+    assert!(!took(&context));
+    context["cliTarget"] = json!(distro);
+    assert!(took(&context));
 }
 
 /// `qwen-ssh-remote.test.ts` and `gemini/startup-failure.ts`

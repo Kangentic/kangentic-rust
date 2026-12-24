@@ -120,6 +120,19 @@ impl From<PageRequest> for TranscriptPageReadRequest {
     }
 }
 
+/// Asks for the start of a conversation.
+pub fn first_page() -> TranscriptPageReadRequest {
+    TranscriptPageReadRequest {
+        direction: TranscriptPageDirection::After,
+        cursor: Some("j:0:0".to_owned()),
+        position: None,
+        until_position: None,
+        max_bytes: 65_536,
+        source_token: None,
+        probe: false,
+    }
+}
+
 /// `placeOf` of the recordings.
 pub fn place_of(name: &str) -> Option<CliPlace> {
     match name {

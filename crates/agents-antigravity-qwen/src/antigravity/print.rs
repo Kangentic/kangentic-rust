@@ -186,9 +186,8 @@ async fn read_output(mut terminal: OffMainPty) -> (String, Result<(), PrintError
                 until = deadline.min(Instant::now() + AFTER_EXIT);
             }
             Ok(Some(PtyEvent::Exit { .. })) => {}
-            Ok(None) if has_exited => break Ok(()),
-            // Nothing more can come, and the original waits out its time for an exit nobody tells.
-            Ok(None) => break Err(PrintError::TimedOut),
+            // The original tells a terminal whose host is gone that it exited, and what it printed still counts.
+            Ok(None) => break Ok(()),
             Err(_) if has_exited && until < deadline => break Ok(()),
             Err(_) => break Err(PrintError::TimedOut),
         }

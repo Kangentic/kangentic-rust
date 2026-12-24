@@ -94,7 +94,7 @@ pub struct Run {
     written: Mutex<String>,
     status: Mutex<ExitStatus>,
     child: Option<UnboundedSender<ChildEvent>>,
-    terminal: Option<UnboundedSender<PtyEvent>>,
+    terminal: Mutex<Option<UnboundedSender<PtyEvent>>>,
 }
 
 impl Run {
@@ -111,9 +111,14 @@ impl Run {
         if let Some(child) = &self.child {
             child.send(ChildEvent::Stdout(text.as_bytes().to_vec())).ok();
         }
-        if let Some(terminal) = &self.terminal {
+        if let Some(terminal) = &*self.terminal.lock().unwrap() {
             terminal.send(PtyEvent::Data(text.to_owned())).ok();
         }
+    }
+
+    /// The program that holds its terminal is gone, and tells no exit.
+    pub fn loses_its_terminal(&self) {
+        self.terminal.lock().unwrap().take();
     }
 
     pub fn exits(&self, code: i64) {
@@ -126,7 +131,7 @@ impl Run {
             child.send(ChildEvent::Exit(status.clone())).ok();
             child.send(ChildEvent::Close(status)).ok();
         }
-        if let Some(terminal) = &self.terminal {
+        if let Some(terminal) = &*self.terminal.lock().unwrap() {
             let exit = PtyEvent::Exit {
                 exit_code: code,
                 signal: None,
@@ -217,7 +222,7 @@ impl Runs {
             written: Mutex::default(),
             status: Mutex::default(),
             child: Some(child),
-            terminal: None,
+            terminal: Mutex::default(),
         });
         Child { handle, events }
     }
@@ -234,7 +239,7 @@ impl Runs {
             written: Mutex::default(),
             status: Mutex::default(),
             child: None,
-            terminal: Some(terminal),
+            terminal: Mutex::new(Some(terminal)),
         });
         OffMainPty { handle, events }
     }
@@ -295,7 +300,7 @@ impl Bench {
             let terminal = opened.open(file, args, options);
             Box::pin(async move { Ok(terminal) })
         })));
-        let run: WslExec = Arc::new(|_, _| unreachable!("a test asked a distro"));
+        let run: WslExec = Arc::new(|args, _| Box::pin(async move { printed(answer_of_the_distro(&args)) }));
         let distros = Arc::new(WslDistros::new(run, Arc::new(SystemClock)));
         let targets = CliTargets::new(
             Arc::clone(&off_main),
@@ -346,6 +351,16 @@ fn names_task_session(url: &str) -> bool {
     let path = url.split("/mcp/").nth(1);
     let caller = path.and_then(|path| path.split('/').nth(1));
     caller.is_some_and(|caller| !caller.starts_with("answer-") && !caller.starts_with("workflow-"))
+}
+
+/// What the distro of `place_of` says about itself: its shell's variables, and then its folders.
+fn answer_of_the_distro(args: &[String]) -> &'static str {
+    assert_eq!(args[..2], ["-d", "Ubuntu"]);
+    if args.len() == 6 {
+        "__KANGENTIC_ENV_BEGIN__\nPATH=/usr/bin\nHOME=/home/dev\n__KANGENTIC_ENV_END__\n"
+    } else {
+        "\\\\wsl.localhost\\Ubuntu\\home\\dev\n\\\\wsl.localhost\\Ubuntu\\\nnat\n"
+    }
 }
 
 pub fn printed(stdout: &str) -> Result<ExecOutput, ExecError> {
