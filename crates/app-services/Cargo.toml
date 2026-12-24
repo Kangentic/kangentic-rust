@@ -30,6 +30,9 @@ sources = [
   "src/main/ipc/helpers/paste-error-message.ts",
   "src/main/ipc/helpers/pending-conversation-expired.ts",
   "src/main/ipc/helpers/picker-start-folder.ts",
+  "src/main/ipc/helpers/project-create.ts",
+  "src/main/ipc/helpers/project-entry-search.ts",
+  "src/main/ipc/helpers/project-folder-removal.ts",
   "src/main/ipc/helpers/project-list-changed.ts",
   "src/main/ipc/helpers/project-repos.ts",
   "src/main/ipc/helpers/project-setup.ts",
@@ -76,6 +79,7 @@ open = [
 workspace = true
 
 [dependencies]
+async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
@@ -88,6 +92,7 @@ kangentic-automations = { path = "../automations" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
@@ -95,6 +100,7 @@ kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
+kangentic-remote-link = { path = "../remote-link" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -107,10 +113,10 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
+tokio-util = "0.7"
 tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-kangentic-remote-link = { path = "../remote-link" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

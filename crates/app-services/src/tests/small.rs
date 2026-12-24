@@ -201,12 +201,15 @@ impl Settings for FakeApp {
         self.tell::<()>("effective-config", json!([project_path]));
         let mut config = AppConfig::default();
         config.agent.cli_paths = self.quiet("cli-paths", "").unwrap_or_default();
+        config.mcp_server.enabled = self.quiet("mcp-enabled", "").unwrap_or(true);
         Rc::new(config)
     }
 
     fn global(&self) -> Rc<AppConfig> {
         self.tell::<()>("global-config", json!([]));
-        Rc::default()
+        let mut config = AppConfig::default();
+        config.agent.cli_paths = self.quiet("cli-paths", "").unwrap_or_default();
+        Rc::new(config)
     }
 
     fn default_base_branch(&self, _: &str) -> String {

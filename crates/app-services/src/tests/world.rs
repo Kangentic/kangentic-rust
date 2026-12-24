@@ -38,6 +38,9 @@ struct ProjectOf {
     id: String,
     name: Option<String>,
     path: String,
+    /// The other columns that are not as in `project`.
+    #[serde(flatten)]
+    more: Map<String, Value>,
 }
 
 #[derive(Deserialize, Default)]
@@ -337,13 +340,16 @@ impl Projects for FakeApp {
         let projects = projects.map(|known| {
             let mut project = project(&known.id, &known.path);
             project.name = known.name.clone().unwrap_or(project.name);
-            project
+            let mut row = json!(project);
+            row.as_object_mut().unwrap().extend(known.more.clone());
+            serde_json::from_value(row).unwrap()
         });
         Ok(projects.collect())
     }
 
     fn list_hidden(&self) -> Result<Vec<Project>, WorkflowError> {
-        Ok(Vec::new())
+        let paths: Vec<String> = self.quiet("hidden", "").unwrap_or_default();
+        Ok(paths.iter().map(|path| project(path, path)).collect())
     }
 
     fn get(&self, project_id: &str) -> Result<Option<Project>, WorkflowError> {

@@ -12,6 +12,7 @@ use kangentic_transitions::transition_engine::LaunchAgent;
 
 pub use kangentic_automations::app::{AppState, Failure, FixedTags, Reports};
 pub use kangentic_transitions::main_thread::Listening;
+pub use kangentic_workflow_core::agent_app::McpConnection;
 
 /// The source of `handlerStepReporter`: a step of a handler that failed and did not stop it.
 pub const HANDLER_STEP: &str = "handler_step";
@@ -144,4 +145,13 @@ pub trait ServiceAgent: LaunchAgent {
 /// `agentRegistry`
 pub trait Agents {
     fn get(&self, name: &str) -> Option<Rc<dyn ServiceAgent>>;
+
+    /// `list`: the names, in the order of the registry.
+    fn names(&self) -> Vec<String>;
+}
+
+/// `mcpServerHandle`: the app's own tools, as an agent reaches them.
+pub trait ToolServer {
+    /// `urlForProject(projectId)` and `token`. `None` while the server does not run.
+    fn connection(&self, project_id: &str) -> Option<McpConnection>;
 }

@@ -243,16 +243,22 @@ impl ServiceAgent for FakeAgent {
 }
 
 /// The app's agents. An agent asks the app itself, so it holds it.
-struct FakeAgents(Rc<FakeApp>);
+pub(super) struct FakeAgents(pub(super) Rc<FakeApp>);
 
 impl Agents for FakeAgents {
     fn get(&self, name: &str) -> Option<Rc<dyn ServiceAgent>> {
-        let facts = self.0.quiet("agents", name)?;
+        let is_listed = || self.names().iter().any(|listed| listed == name);
+        let facts = self.0.quiet("agents", name);
+        let facts = facts.or_else(|| is_listed().then(AgentFacts::default))?;
         Some(Rc::new(FakeAgent {
             name: name.to_owned(),
             facts,
             fake: self.0.clone(),
         }))
+    }
+
+    fn names(&self) -> Vec<String> {
+        self.0.quiet("agent-names", "").unwrap_or_default()
     }
 }
 
