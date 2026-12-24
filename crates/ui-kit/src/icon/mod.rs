@@ -37,7 +37,8 @@ impl IconData {
     }
 }
 
-/// An icon in the text's color. A screen reader skips it unless it has a `label`.
+/// An icon in the text's color. A screen reader skips it unless it is given a `label`, a `title`, a `role` or
+/// any `aria` attribute.
 #[component]
 pub fn Icon(
     icon: IconData,
@@ -49,6 +50,8 @@ pub fn Icon(
     #[props(default = "none".to_owned())] fill: String,
     #[props(extends = GlobalAttributes)] attributes: Vec<Attribute>,
 ) -> Element {
+    let is_told = |name: &str| name.starts_with("aria-") || name == "role" || name == "title";
+    let is_told = label.is_some() || attributes.iter().any(|attribute| is_told(attribute.name));
     rsx! {
         svg {
             xmlns: "http://www.w3.org/2000/svg",
@@ -61,7 +64,7 @@ pub fn Icon(
             stroke_linecap: "round",
             stroke_linejoin: "round",
             class: "{classes(&icon.classes, &class)}",
-            "aria-hidden": if label.is_none() { "true" },
+            "aria-hidden": if !is_told { "true" },
             "aria-label": label,
             dangerous_inner_html: "{icon.shapes}",
             ..attributes,

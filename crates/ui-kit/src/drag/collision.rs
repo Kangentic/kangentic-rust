@@ -2,6 +2,8 @@
 
 use std::rc::Rc;
 
+use kangentic_shared_domain::js;
+
 use super::geometry::{Point, Rect};
 
 /// The id of a drag source or a drop target: a task id, `column:<id>`, a project id.
@@ -30,13 +32,15 @@ impl CollisionInput {
     #[must_use]
     pub fn only(&self, keep: impl Fn(&str) -> bool) -> CollisionInput {
         CollisionInput {
+            active: self.active.clone(),
+            dragged: self.dragged,
+            pointer: self.pointer,
             targets: self
                 .targets
                 .iter()
                 .filter(|target| keep(&target.id))
                 .cloned()
                 .collect(),
-            ..self.clone()
         }
     }
 }
@@ -51,7 +55,7 @@ pub struct Collision {
 
 /// `Number(value.toFixed(4))`.
 fn four_decimals(value: f64) -> f64 {
-    (value * 10_000.0 + 0.5).floor() / 10_000.0
+    js::to_fixed(value, 4).parse().unwrap_or(value)
 }
 
 fn collisions(input: &CollisionInput, value: impl Fn(&Rect) -> Option<f64>) -> Vec<Collision> {

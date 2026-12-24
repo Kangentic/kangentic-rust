@@ -8,12 +8,17 @@ use std::sync::Arc;
 use kangentic_core_link::Failure;
 use kangentic_run_guard::RunGuard;
 use tauri::ipc::{CapabilityBuilder, Channel};
+use tauri::webview::PageLoadEvent;
+use tauri::window::Color;
 use tauri::{App, Manager, RunEvent, State, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::core::{CoreByName, WindowCore};
 use crate::error::AppError;
 
 const MAIN: &str = "main";
+
+/// Zinc 900, which the original's window has until its page is drawn.
+const BACKGROUND: Color = Color(0x18, 0x18, 0x1b, 0xff);
 
 /// What the window shows.
 pub enum Shows {
@@ -60,7 +65,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         .manage(Behind(core.clone()))
         .invoke_handler(tauri::generate_handler![core_request, core_follow, core_unfollow])
         .build(context)?;
-    show(&app, guard, shows, unfocused, &name)?;
+    show(&app, core.clone(), guard, shows, unfocused)?;
     let code = app.run_return(move |_, event| {
         if let RunEvent::WindowEvent {
             event: WindowEvent::Focused(now),
@@ -73,7 +78,13 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
 }
 
-fn show(app: &App, guard: &RunGuard, shows: &Shows, unfocused: bool, name: &str) -> Result<(), AppError> {
+fn show(
+    app: &App,
+    core: Arc<dyn CoreByName>,
+    guard: &RunGuard,
+    shows: &Shows,
+    unfocused: bool,
+) -> Result<(), AppError> {
     let may_ask = CapabilityBuilder::new("screens")
         .window(MAIN)
         .permission("allow-core-request")
@@ -92,12 +103,23 @@ fn show(app: &App, guard: &RunGuard, shows: &Shows, unfocused: bool, name: &str)
     app.add_capability(may_ask)?;
     // The size and the smallest size of the original's window. Its own title bar belongs to a later task, so
     // this one has the system's.
-    WebviewWindowBuilder::new(app, MAIN, address)
+    let name = app.config().product_name.clone().unwrap_or_default();
+    let browser = guard.data_dir().join(browser);
+    let window = WebviewWindowBuilder::new(app, MAIN, address)
         .title(name)
+        .background_color(BACKGROUND)
+        .on_page_load(move |_, page| {
+            if page.event() == PageLoadEvent::Started {
+                core.unfollow_all();
+            }
+        })
         .inner_size(1400.0, 900.0)
         .min_inner_size(964.0, 600.0)
         .focused(!unfocused)
-        .data_directory(guard.data_dir().join(browser))
-        .build()?;
+        .data_directory(browser.clone());
+    // macOS takes a number there, and no folder.
+    #[cfg(target_os = "macos")]
+    let window = window.data_store_identifier(crate::place::number_of(&browser));
+    window.build()?;
     Ok(())
 }

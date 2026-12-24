@@ -20,7 +20,12 @@ impl Command {
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 ("--unfocused", None | Some("live")) => unfocused = true,
-                ("--pages", Some("live")) if arguments.peek().is_some() => pages = arguments.next(),
+                ("--pages", Some("live")) => {
+                    pages = arguments.next_if(|name| !name.starts_with('-'));
+                    if pages.is_none() {
+                        return Err(AppError::UnknownArgument { argument });
+                    }
+                }
                 _ => return Err(AppError::UnknownArgument { argument }),
             }
         }
@@ -58,6 +63,7 @@ mod tests {
             "lives",
             "live --page x",
             "live --pages",
+            "live --pages --unfocused",
             "screens --unfocused",
             "--pages x",
         ] {

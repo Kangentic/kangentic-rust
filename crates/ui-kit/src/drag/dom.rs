@@ -1,13 +1,14 @@
 //! What dragging asks of the page. No decisions in here.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
     AddEventListenerOptions, CssStyleDeclaration, Document, Element, Event, EventTarget, HtmlElement, Node,
-    ResizeObserver, ScrollBehavior, ScrollIntoViewOptions, ScrollLogicalPosition, ScrollToOptions, Window,
+    PointerEvent, ResizeObserver, ResizeObserverEntry, ScrollBehavior, ScrollIntoViewOptions,
+    ScrollLogicalPosition, ScrollToOptions, Window,
 };
 
 use super::geometry::{Point, Rect};
@@ -23,13 +24,29 @@ extern "C" {
     type Playing;
     #[wasm_bindgen(method, setter, js_name = onfinish)]
     fn set_on_finish(this: &Playing, call: &JsValue);
+
+    /// A browser answers fractions here, on a scaled screen for one. `web-sys` cuts them off.
+    type Fractions;
+    #[wasm_bindgen(method, getter, js_name = clientX)]
+    fn client_x(this: &Fractions) -> f64;
+    #[wasm_bindgen(method, getter, js_name = clientY)]
+    fn client_y(this: &Fractions) -> f64;
+    #[wasm_bindgen(method, getter, js_name = scrollLeft)]
+    fn scroll_left(this: &Fractions) -> f64;
+    #[wasm_bindgen(method, getter, js_name = scrollTop)]
+    fn scroll_top(this: &Fractions) -> f64;
 }
 
 /// What can take the keyboard, as `@dnd-kit/utilities` lists it.
 const FOCUSABLE: &str = "a,frame,iframe,input:not([type=hidden]):not(:disabled),select:not(:disabled),textarea:not(:disabled),button:not(:disabled),*[tabindex]";
 
+/// `None` in a test that draws natively, where asking the browser would panic.
 pub(crate) fn window() -> Option<Window> {
-    web_sys::window()
+    if cfg!(target_family = "wasm") {
+        web_sys::window()
+    } else {
+        None
+    }
 }
 
 pub(crate) fn document() -> Option<Document> {
@@ -158,10 +175,14 @@ pub(crate) fn scrollers_of(element: &Element) -> Vec<Element> {
 }
 
 pub(crate) fn scroll_offset(scroller: &Element) -> Point {
-    Point::new(
-        f64::from(scroller.scroll_left()),
-        f64::from(scroller.scroll_top()),
-    )
+    let scroller = scroller.unchecked_ref::<Fractions>();
+    Point::new(scroller.scroll_left(), scroller.scroll_top())
+}
+
+/// Where the pointer is.
+pub(crate) fn point_of(event: &PointerEvent) -> Point {
+    let event = event.unchecked_ref::<Fractions>();
+    Point::new(event.client_x(), event.client_y())
 }
 
 pub(crate) fn window_rect() -> Rect {
@@ -188,6 +209,7 @@ pub(crate) fn scroller(element: &Element) -> Scroller {
     };
     Scroller {
         rect,
+        inner: Point::new(width, height),
         offset: scroll_offset(element),
         limit: Point::new(
             f64::from(element.scroll_width()) - width,
@@ -248,22 +270,24 @@ pub(crate) fn contains(element: &Element, event: &Event) -> bool {
     target.is_some_and(|target| element.contains(Some(&target)))
 }
 
+/// Whether nothing on the page had the keyboard.
+pub(crate) fn is_at_body(event: &Event) -> bool {
+    let target = event
+        .target()
+        .and_then(|target| target.dyn_into::<Element>().ok());
+    target.is_some_and(|target| target.tag_name() == "BODY")
+}
+
 /// Reading a size makes the browser apply what was written before it.
 pub(crate) fn apply_styles(element: &Element) {
     let _ = element.client_width();
 }
 
-/// Takes one style of the element from a value to another in 250 ms, and then calls back.
-pub(crate) fn animate(
-    element: &Element,
-    style: &str,
-    from: &str,
-    to: &str,
-    finished: impl FnOnce() + 'static,
-) {
+/// Takes the element from one transform to another in 250 ms, and then calls back.
+pub(crate) fn slide(element: &Element, from: &str, to: &str, finished: impl FnOnce() + 'static) {
     let keyframe = |text: &str| {
         let keyframe = js_sys::Object::new();
-        set(&keyframe, style, &text.into());
+        set(&keyframe, "transform", &text.into());
         keyframe
     };
     let options = js_sys::Object::new();
@@ -380,31 +404,24 @@ pub(crate) fn next_frame(call: impl FnOnce() + 'static) {
     }
 }
 
-/// Calls back 25 ms after one of the elements changed size, until it is dropped.
-pub(crate) struct SizeWatch {
+/// Hears which elements changed size until it is dropped. The browser also reports each one as soon as it is
+/// watched.
+pub(crate) struct Resizes {
     observer: ResizeObserver,
-    _call: Closure<dyn FnMut()>,
+    _call: Closure<dyn FnMut(js_sys::Array)>,
 }
 
-impl SizeWatch {
-    pub(crate) fn new(call: impl Fn() + 'static) -> Option<Self> {
-        let call = Rc::new(call);
-        let (first, waiting) = (Cell::new(true), Rc::new(Cell::new(false)));
-        let changed = Closure::<dyn FnMut()>::new(move || {
-            // The browser reports every element once, as soon as it is watched.
-            if first.replace(false) || waiting.replace(true) {
-                return;
+impl Resizes {
+    pub(crate) fn new(mut call: impl FnMut(Element) + 'static) -> Option<Self> {
+        let hear = Closure::<dyn FnMut(js_sys::Array)>::new(move |entries: js_sys::Array| {
+            for entry in entries.iter() {
+                call(entry.unchecked_ref::<ResizeObserverEntry>().target());
             }
-            let (call, waiting) = (call.clone(), waiting.clone());
-            after(25, move || {
-                waiting.set(false);
-                call();
-            });
         });
-        let observer = ResizeObserver::new(changed.as_ref().unchecked_ref()).ok()?;
+        let observer = ResizeObserver::new(hear.as_ref().unchecked_ref()).ok()?;
         Some(Self {
             observer,
-            _call: changed,
+            _call: hear,
         })
     }
 
@@ -413,8 +430,78 @@ impl SizeWatch {
     }
 }
 
-impl Drop for SizeWatch {
+impl Drop for Resizes {
     fn drop(&mut self) {
         self.observer.disconnect();
+    }
+}
+
+/// Tells which element changed size, 25 ms after its last change, until it is dropped.
+pub(crate) struct SizeWatch {
+    resizes: Resizes,
+    /// The place of each element in `changes`.
+    places: js_sys::Map,
+    changes: Changes,
+}
+
+/// How often the browser reported each element. The first report is no change.
+type Changes = Rc<RefCell<Vec<usize>>>;
+
+impl SizeWatch {
+    pub(crate) fn new(call: impl Fn(&Element) + 'static) -> Option<Self> {
+        let call = Rc::new(call);
+        let (places, changes) = (js_sys::Map::new(), Changes::default());
+        let known = (places.clone(), changes.clone());
+        let resizes = Resizes::new(move |element| {
+            let (places, changes) = &known;
+            let Some(place) = place_in(places, &element) else {
+                return;
+            };
+            let reported = match changes.borrow_mut().get_mut(place) {
+                Some(reported) => {
+                    *reported += 1;
+                    *reported
+                }
+                None => return,
+            };
+            if reported == 1 {
+                return;
+            }
+            let (call, changes) = (call.clone(), changes.clone());
+            after(25, move || {
+                let is_last = changes.borrow().get(place) == Some(&reported);
+                if is_last {
+                    call(&element);
+                }
+            });
+        })?;
+        Some(Self {
+            resizes,
+            places,
+            changes,
+        })
+    }
+
+    /// Does nothing for an element it watches already.
+    pub(crate) fn watch(&self, element: &Element) {
+        if place_in(&self.places, element).is_some() {
+            return;
+        }
+        let mut changes = self.changes.borrow_mut();
+        self.places.set(element, &(changes.len() as f64).into());
+        changes.push(0);
+        self.resizes.watch(element);
+    }
+}
+
+fn place_in(places: &js_sys::Map, element: &Element) -> Option<usize> {
+    // Counted up from 0 by `watch`, so it is always a whole number.
+    places.get(element).as_f64().map(|place| place as usize)
+}
+
+impl Drop for SizeWatch {
+    fn drop(&mut self) {
+        // A change that still waits is told to nobody.
+        self.changes.borrow_mut().clear();
     }
 }

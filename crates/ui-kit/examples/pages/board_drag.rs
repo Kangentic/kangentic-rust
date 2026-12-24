@@ -1,10 +1,12 @@
-//! How cards and columns move on the sample board. A short form of `useBoardDragDrop.ts` and
-//! `board-drop-preview.ts`, which `ui-hooks` and `ui-helpers-board` port, with the same work per move.
+//! How cards and columns move on the sample board, with the same work per move as the original. A short form
+//! of `useBoardDragDrop.ts`, which `ui-hooks` ports, and of the gap in `ui-helpers-board`. That one takes
+//! the app's tasks and a page behind a trait, and this board has neither.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_ui_helpers_board::board_drop_preview::{CARD_GAP_PX, CardSpan, slot_index_at};
 use kangentic_ui_kit::drag::collision::{closest_center, closest_corners, pointer_within, rect_intersection};
 use kangentic_ui_kit::drag::sorting::array_move;
 use kangentic_ui_kit::drag::{Collision, CollisionInput, DragEvent, DropMotion, Rect};
@@ -12,8 +14,6 @@ use wasm_bindgen::prelude::*;
 use web_sys::{Document, Element as WebElement, HtmlElement};
 
 use super::board::{LANES, Lane};
-
-const CARD_GAP: f64 = 8.0;
 
 /// Puts the look the address asks for on the page.
 pub fn set_theme() {
@@ -232,16 +232,17 @@ fn slot_of(event: &DragEvent, lane: &Lane) -> usize {
         })
         .collect();
     shown.sort_by_key(|(index, _)| *index);
-    let Some((last, last_rect)) = shown.last().copied() else {
+    let Some((last, _)) = shown.last() else {
         return lane.cards.len();
     };
+    let span = |(_, rect): &(usize, Rect)| CardSpan {
+        top: rect.top,
+        bottom: rect.bottom(),
+    };
+    let spans: Vec<CardSpan> = shown.iter().map(span).collect();
     let held = event.active.now;
-    let tops = shown.iter().map(|(index, rect)| (*index, rect.top));
-    let end = (last + 1, last_rect.top + last_rect.height + CARD_GAP);
-    tops.chain([end])
-        .map(|(index, top)| (index, (held.center().y - (top + held.height / 2.0)).abs()))
-        .min_by(|left, right| left.1.total_cmp(&right.1))
-        .map_or(0, |(index, _)| index)
+    let slot = slot_index_at(held.center().y, &spans, held.height, CARD_GAP_PX);
+    shown.get(slot).map_or(last + 1, |(index, _)| *index)
 }
 
 fn document() -> Option<Document> {
@@ -297,8 +298,8 @@ fn open_gap(lane: &Lane, slot: usize, height: f64) {
     };
     let top = match (of(slot), slot.checked_sub(1).and_then(of)) {
         (Some(next), _) => f64::from(next.offset_top()),
-        (None, Some(last)) => f64::from(last.offset_top() + last.offset_height()) + CARD_GAP,
-        (None, None) => CARD_GAP,
+        (None, Some(last)) => f64::from(last.offset_top() + last.offset_height()) + CARD_GAP_PX,
+        (None, None) => CARD_GAP_PX,
     };
     if let Some(element) = slot_element {
         if !element.has_attribute("data-visible") {
@@ -314,7 +315,7 @@ fn open_gap(lane: &Lane, slot: usize, height: f64) {
             .set_property("transform", &format!("translate3d(0px, {top}px, 0)"));
         let _ = element.set_attribute("data-visible", "");
     }
-    let gap = format!("{}px", height + CARD_GAP);
+    let gap = format!("{}px", height + CARD_GAP_PX);
     for (id, element) in &cards {
         let shifted = lane.cards.iter().skip(slot).any(|card| card.id == *id);
         if shifted {

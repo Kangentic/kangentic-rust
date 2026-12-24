@@ -3,7 +3,7 @@
 //! While an item is held, the engine writes the transforms of the list items and of the overlay straight
 //! to their elements. No screen is drawn again for a pointer move.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -12,8 +12,8 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element, Node};
 
 use super::collision::{Collision, CollisionInput, DragId, Target};
-use super::dom::{self, Every, Listener, SizeWatch};
-use super::geometry::{MoveStyle, Point, Rect, transform_text};
+use super::dom::{self, Every, Listener, Resizes, SizeWatch};
+use super::geometry::{MoveStyle, Point, Rect, scaled_transform_text, transform_text};
 use super::keyboard::{Arrow, KeyboardInput, ListPlace, step_to};
 use super::scrolling::{AutoScroll, Intent, KeyStep, Scroller, edge_scroll, follow_with_scroll};
 use super::sorting::{Direction, displacement};
@@ -39,6 +39,8 @@ pub(crate) struct Item {
     pub can_drop: bool,
     pub list: Option<usize>,
     pub move_style: MoveStyle,
+    /// The drawing of the screen it came with.
+    drawing: usize,
     /// The transform the engine wrote last. `None` when the element has the one it was drawn with.
     written: Option<String>,
     /// Whether it has to slide to a new place, and whether its element says so yet.
@@ -58,6 +60,7 @@ impl Item {
             can_drop: options.can_drop,
             list,
             move_style: options.move_style,
+            drawing: 0,
             written: None,
             slides: false,
             slides_written: false,
@@ -67,6 +70,15 @@ impl Item {
 }
 
 impl Item {
+    /// The same component, drawn again.
+    fn update(&mut self, now: Item) {
+        self.kind = now.kind;
+        self.can_drag = now.can_drag;
+        self.can_drop = now.can_drop;
+        self.list = now.list;
+        self.move_style = now.move_style;
+    }
+
     fn write_transition(&mut self) {
         if let (true, Some(node)) = (self.slides != self.slides_written, &self.node) {
             dom::set_style(node, "transition", self.slides.then_some(SLIDE));
@@ -84,6 +96,16 @@ impl List {
     fn position(&self, id: &str) -> Option<usize> {
         self.items.iter().position(|item| **item == *id)
     }
+}
+
+/// A list the held item is in, while it is over an item of the same list.
+struct Layout {
+    direction: Direction,
+    places: HashMap<DragId, usize>,
+    rects: Vec<Option<Rect>>,
+    active: usize,
+    over: usize,
+    over_rect: Option<Rect>,
 }
 
 struct Measured {
@@ -125,15 +147,17 @@ pub(crate) struct Run {
     intent: Intent,
     keyboard_reference: Option<Point>,
     pub listeners: Vec<Listener>,
+    /// The ones that stay for a moment after the drop.
+    pub late_listeners: Vec<Listener>,
     pub scroll_listeners: Vec<Listener>,
     pub sizes: Option<SizeWatch>,
+    pub overlay_size: Option<Resizes>,
     /// The element that takes the keyboard back after a keyboard drag.
     pub focused: Option<Element>,
-    edge: Option<(EdgeScroll, Every)>,
+    /// Scrolls the list whose edge the pointer is at, and what that was decided on.
+    edge: Option<Every>,
+    edge_asked: Option<(Point, Intent)>,
 }
-
-/// The list that scrolls because the pointer is at its edge, and by how much each time.
-type EdgeScroll = Rc<std::cell::RefCell<(Element, Point)>>;
 
 /// A list's items, and the place each one was sliding to.
 type SlidingList = (Rc<Vec<DragId>>, HashMap<DragId, usize>);
@@ -150,11 +174,18 @@ pub(crate) struct Pressed {
     pub id: DragId,
     pub start: Point,
     pub listeners: Vec<Listener>,
+    pub late_listeners: Vec<Listener>,
 }
 
 #[derive(Default)]
 pub(crate) struct Engine {
     pub items: IndexMap<DragId, Item>,
+    /// Items whose id another component took. They may still get another id themselves.
+    displaced: HashMap<usize, (DragId, Item)>,
+    /// How many times the screen was drawn with new items in it.
+    drawing: usize,
+    is_drawing: bool,
+    targets_changed: bool,
     pub lists: HashMap<usize, List>,
     pub overlay: Option<Element>,
     pub pressed: Option<Pressed>,
@@ -177,22 +208,28 @@ impl Engine {
         self.last_key
     }
 
-    pub fn register(&mut self, id: &DragId, item: Item) {
+    /// True when a held item has other targets now, and they have to be measured.
+    pub fn register(&mut self, id: &DragId, mut item: Item) -> bool {
         let key = item.key;
+        item.drawing = self.drawing;
+        if let Some((_, known)) = self.displaced.get_mut(&key).filter(|(known, _)| known == id) {
+            // The original takes an id back only from a component that comes anew.
+            known.update(item);
+            return false;
+        }
         // The same component under another id: its element stays.
         let before = self
             .items
             .iter()
             .find(|(known, known_item)| known_item.key == key && *known != id)
             .map(|(known, _)| known.clone())
-            .and_then(|known| self.items.shift_remove(&known));
+            .and_then(|known| self.items.shift_remove(&known))
+            .or_else(|| Some(self.displaced.remove(&key)?.1));
+        let mut changed = true;
         match self.items.get_mut(id) {
             Some(known) if known.key == key => {
-                known.kind = item.kind;
-                known.can_drag = item.can_drag;
-                known.can_drop = item.can_drop;
-                known.list = item.list;
-                known.move_style = item.move_style;
+                changed = known.can_drop != item.can_drop;
+                known.update(item);
             }
             _ => {
                 let item = match before {
@@ -206,17 +243,49 @@ impl Engine {
                     },
                     None => item,
                 };
+                // Taken out first, so the new one is the last, as in the original.
+                if let Some(other) = self.items.shift_remove(id) {
+                    self.displaced.insert(other.key, (id.clone(), other));
+                }
                 self.items.insert(id.clone(), item);
+                self.is_drawing = true;
             }
         }
+        changed &= self.run.is_some();
+        self.targets_changed |= changed;
+        changed
     }
 
-    pub fn unregister(&mut self, key: usize) {
-        self.items.retain(|_, item| item.key != key);
+    /// Whether an item came since the last [`Self::end_drawing`].
+    pub fn is_drawing(&self) -> bool {
+        self.is_drawing
+    }
+
+    /// The items that came since the last call are all of one drawing.
+    pub fn end_drawing(&mut self) {
+        self.is_drawing = false;
+        self.drawing += 1;
+    }
+
+    /// True when a held item lost a target with it.
+    pub fn unregister(&mut self, key: usize) -> bool {
+        self.displaced.remove(&key);
+        let known = self.items.iter().find(|(_, item)| item.key == key);
+        let Some(id) = known.map(|(id, _)| id.clone()) else {
+            return false;
+        };
+        self.items.shift_remove(&id);
+        let run = self.run.as_mut();
+        run.is_some_and(|run| run.measured.shift_remove(&id).is_some())
+    }
+
+    pub fn take_targets_changed(&mut self) -> bool {
+        std::mem::take(&mut self.targets_changed)
     }
 
     pub fn item_of(&mut self, key: usize) -> Option<&mut Item> {
-        self.items.values_mut().find(|item| item.key == key)
+        let displaced = self.displaced.get_mut(&key).map(|(_, item)| item);
+        displaced.or_else(|| self.items.values_mut().find(|item| item.key == key))
     }
 
     pub fn holds(&self, id: &DragId) -> bool {
@@ -264,12 +333,16 @@ impl Engine {
             intent: Intent::default(),
             keyboard_reference: None,
             listeners: Vec::new(),
+            late_listeners: Vec::new(),
             scroll_listeners: Vec::new(),
             sizes: None,
+            overlay_size: None,
             focused: None,
             edge: None,
+            edge_asked: None,
         });
         self.ended = None;
+        self.overlay = None;
         self.plan_transitions();
         self.redraw([Some(id), None]);
         Some(())
@@ -277,12 +350,14 @@ impl Engine {
 
     /// Reads where every target is.
     pub fn measure(&mut self) {
+        let order = self.target_order();
         let Some(run) = self.run.as_mut() else {
             return;
         };
+        self.targets_changed = false;
         run.measured.clear();
         run.scrolled.clear();
-        for (id, item) in &self.items {
+        for (id, item) in order.iter().filter_map(|index| self.items.get_index(*index)) {
             let (true, Some(node)) = (item.can_drop, &item.node) else {
                 continue;
             };
@@ -305,6 +380,63 @@ impl Engine {
                 },
             );
         }
+    }
+
+    /// The items in the order the original knows them. An item inside another one that came with the same
+    /// drawing is before it. That decides between two targets that are equally near.
+    fn target_order(&self) -> Vec<usize> {
+        let mut order = Vec::with_capacity(self.items.len());
+        let mut around: Vec<(usize, &Item)> = Vec::new();
+        for (index, item) in self.items.values().enumerate() {
+            let is_inside = |outer: &Item| {
+                outer.drawing == item.drawing
+                    && matches!((&outer.node, &item.node), (Some(outer), Some(inner)) if outer.contains(Some(inner)))
+            };
+            while let Some((outer, _)) = around.pop_if(|(_, outer)| !is_inside(outer)) {
+                order.push(outer);
+            }
+            around.push((index, item));
+        }
+        order.extend(around.into_iter().rev().map(|(index, _)| index));
+        order
+    }
+
+    /// Reads where one target is, and leaves the others as they were read before.
+    pub fn measure_one(&mut self, element: &Element) {
+        let mut items = self.items.iter();
+        let found = items.find(|(_, item)| item.node.as_ref() == Some(element));
+        let (Some((id, _)), Some(run)) = (found, self.run.as_mut()) else {
+            return;
+        };
+        let Some(measured) = run.measured.get_mut(id) else {
+            return;
+        };
+        let scrollers = dom::scrollers_of(element);
+        // A group of its own, because the lists may have scrolled since the others were read.
+        *measured = Measured {
+            rect: dom::resting_rect(element),
+            group: run.scrolled.len(),
+        };
+        run.scrolled.push(ScrollGroup {
+            parent: None,
+            at_measure: total_offset(&scrollers),
+            scrollers,
+        });
+    }
+
+    /// The overlay's content has another size now. True when that is news.
+    pub fn resize_dragged(&mut self, content: &Element) -> bool {
+        let Some(run) = self.run.as_mut() else {
+            return false;
+        };
+        let Rect { width, height, .. } = dom::drawn_rect(content);
+        let changed = (run.dragged.width, run.dragged.height) != (width, height);
+        run.dragged = Rect {
+            width,
+            height,
+            ..run.dragged
+        };
+        changed
     }
 
     /// A pointer move, or a step of the keys.
@@ -420,10 +552,14 @@ impl Engine {
     }
 
     /// The overlay is on the page. From here on it is what collides.
-    pub fn show_overlay(&mut self, overlay: Element) {
+    pub fn show_overlay(&mut self, overlay: Element, sizes: Option<Resizes>) {
         if let Some(run) = self.run.as_mut() {
             let content = measured_child(&overlay);
             run.dragged = dom::drawn_rect(&content);
+            if let Some(sizes) = &sizes {
+                sizes.watch(&content);
+            }
+            run.overlay_size = sizes;
         }
         self.overlay = Some(overlay);
         // The held item stays in its list now, and slides like the others.
@@ -435,48 +571,66 @@ impl Engine {
         if let (Some(run), Some(overlay)) = (&self.run, &self.overlay) {
             dom::set_style(overlay, "transform", Some(&transform_text(run.modified)));
         }
+        let layouts: HashMap<usize, Layout> = self
+            .lists
+            .iter()
+            .filter_map(|(number, list)| Some((*number, self.layout_of(list)?)))
+            .collect();
         let texts: Vec<(DragId, Option<String>)> = self
             .items
             .iter()
-            .filter(|(_, item)| item.list.is_some())
-            .map(|(id, item)| (id.clone(), self.transform_now(id, item)))
+            .filter_map(|(id, item)| {
+                let layout = layouts.get(&item.list?);
+                let text = layout.and_then(|layout| self.transform_now(layout, id, item));
+                Some((id.clone(), text))
+            })
             .collect();
         for (id, text) in texts {
             self.write_transform(&id, text);
         }
     }
 
-    fn transform_now(&self, id: &DragId, item: &Item) -> Option<String> {
+    /// `None` for a list the held item does not move in.
+    fn layout_of(&self, list: &List) -> Option<Layout> {
         let run = self.run.as_ref()?;
-        let list = self.lists.get(&item.list?)?;
         let (active, over) = (list.position(&run.id)?, list.position(run.over.as_ref()?)?);
-        if *id == run.id && self.overlay.is_none() {
-            // Without an overlay the item itself moves, stretched to the one it is over.
-            let over_rect = run.measured.get(run.over.as_ref()?)?.rect;
-            let by = run.adjusted;
-            if item.move_style == MoveStyle::Exact {
-                return Some(MoveStyle::Exact.text(by));
-            }
-            return Some(format!(
-                "translate3d({}px, {}px, 0) scaleX({}) scaleY({})",
-                by.x.round(),
-                by.y.round(),
-                over_rect.width / run.source_rect.width,
-                over_rect.height / run.source_rect.height
-            ));
-        }
         let rects: Vec<Option<Rect>> = list
             .items
             .iter()
             .map(|item| run.measured.get(item).map(|measured| measured.rect))
             .collect();
-        let by = displacement(
-            list.direction,
-            &rects,
-            Some(run.source_rect),
+        Some(Layout {
+            direction: list.direction,
+            places: list.items.iter().cloned().zip(0..).collect(),
             active,
             over,
-            list.position(id)?,
+            over_rect: rects.get(over).copied().flatten(),
+            rects,
+        })
+    }
+
+    fn transform_now(&self, layout: &Layout, id: &DragId, item: &Item) -> Option<String> {
+        let run = self.run.as_ref()?;
+        if *id == run.id && self.overlay.is_none() {
+            // Without an overlay the item itself moves, stretched to the one it is over.
+            let over = layout.over_rect?;
+            let by = run.adjusted;
+            if item.move_style == MoveStyle::Exact {
+                return Some(MoveStyle::Exact.text(by));
+            }
+            return Some(scaled_transform_text(
+                by,
+                over.width / run.source_rect.width,
+                over.height / run.source_rect.height,
+            ));
+        }
+        let by = displacement(
+            layout.direction,
+            &layout.rects,
+            Some(run.source_rect),
+            layout.active,
+            layout.over,
+            *layout.places.get(id)?,
         )?;
         Some(item.move_style.text(by))
     }
@@ -524,29 +678,29 @@ impl Engine {
     }
 
     /// Scrolls the list whose edge the pointer is at, outermost first.
-    pub fn scroll_at_edge(&mut self, settings: AutoScroll) {
+    ///
+    /// The original decides again only when the pointer or the lists are other ones, and then its clock
+    /// starts anew. So a scroll alone changes nothing here.
+    pub fn scroll_at_edge(&mut self, settings: AutoScroll, other_scrollers: bool) {
         let Some(run) = self.run.as_mut() else {
             return;
         };
         let pointer = run.start + run.translate;
+        let asked = Some((pointer, run.intent));
+        if !other_scrollers && run.edge_asked == asked {
+            return;
+        }
+        run.edge_asked = asked;
+        run.edge = None;
+        if !settings.enabled || run.keyboard {
+            return;
+        }
         let wanted = run.scrollers.iter().rev().find_map(|element| {
             let by = edge_scroll(pointer, &dom::scroller(element), settings, run.intent);
-            let scrolls = by.x.is_finite() && by.y.is_finite() && by != Point::default();
-            scrolls.then(|| (element.clone(), by))
+            // An edge of no width gives a speed that is no number. The browser takes that for none.
+            (by.x.abs() > 0.0 || by.y.abs() > 0.0).then(|| (element.clone(), by))
         });
-        match (wanted.filter(|_| settings.enabled && !run.keyboard), &run.edge) {
-            (None, _) => run.edge = None,
-            (Some(wanted), Some((current, _))) => *current.borrow_mut() = wanted,
-            (Some(wanted), None) => {
-                let current = Rc::new(std::cell::RefCell::new(wanted));
-                let each = current.clone();
-                let every = Every::new(5, move || {
-                    let (scroller, by) = &*each.borrow();
-                    dom::scroll_by(scroller, *by);
-                });
-                run.edge = every.map(|every| (current, every));
-            }
-        }
+        run.edge = wanted.and_then(|(scroller, by)| Every::new(5, move || dom::scroll_by(&scroller, by)));
     }
 
     /// An arrow key. True when the item moved, and false when a list scrolls under it instead.
@@ -646,28 +800,25 @@ impl Engine {
         let Some(items) = self.lists.get(&list).map(|list| list.items.clone()) else {
             return;
         };
-        let mut last = None;
-        for (index, id) in items.iter().enumerate() {
+        // All are read before one is written, so the browser lays the page out once.
+        let moves = items.iter().enumerate().filter_map(|(index, id)| {
             let elsewhere = places.get(id).is_some_and(|place| *place != index);
-            let (true, Some(before)) = (elsewhere, rects.get(id)) else {
-                continue;
-            };
-            let Some(node) = self.items.get(id).and_then(|item| item.node.clone()) else {
-                continue;
-            };
+            let before = rects.get(id).filter(|_| elsewhere)?;
+            let node = self.items.get(id)?.node.clone()?;
             let now = dom::resting_rect(&node);
             let by = Point::new(before.left - now.left, before.top - now.top);
-            if by != Point::default() {
-                let text = self.items.get_mut(id).map(|item| {
-                    item.slides = false;
-                    item.move_style.text(by)
-                });
-                self.write_transform(id, text);
-                last = Some(node);
-            }
+            (by != Point::default()).then_some((id, node, by))
+        });
+        let moves: Vec<(&DragId, Element, Point)> = moves.collect();
+        for (id, _, by) in &moves {
+            let text = self.items.get_mut(*id).map(|item| {
+                item.slides = false;
+                item.move_style.text(*by)
+            });
+            self.write_transform(id, text);
         }
-        if let Some(node) = last {
-            dom::apply_styles(&node);
+        if let Some((_, node, _)) = moves.last() {
+            dom::apply_styles(node);
         }
     }
 
@@ -699,7 +850,7 @@ impl Engine {
     /// After a drop. An item that is where it was sliding to stays put. One that is not slides back.
     pub fn settle(&mut self) -> Option<Ended> {
         let ended = self.ended.take()?;
-        let mut sliding: Vec<DragId> = Vec::new();
+        let mut sliding: HashSet<DragId> = HashSet::new();
         for (list, (items, places)) in &ended.lists {
             let Some(now) = self.lists.get(list).map(|list| list.items.clone()) else {
                 continue;
@@ -731,8 +882,8 @@ impl Engine {
     }
 
     /// The overlay's and the item's transforms for the slide home: from, to. `None` when there is none.
-    pub fn slide_home(&self, id: &DragId) -> Option<(Element, Element, String, String)> {
-        let overlay = self.overlay.clone()?;
+    pub fn slide_home(&mut self, id: &DragId) -> Option<(Element, Element, String, String)> {
+        let overlay = self.overlay.take()?;
         let node = self.items.get(id)?.node.clone()?;
         dom::show_if_outside(&node, dom::resting_rect(&node));
         let from = dom::drawn_offset(&overlay);

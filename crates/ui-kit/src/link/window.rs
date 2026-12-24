@@ -75,15 +75,26 @@ impl CoreLink for WindowLink {
         })
     }
 
-    fn follow(&self, topic: &'static str, mut hear: Box<dyn FnMut(RawUpdate)>) -> Following {
+    fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following {
         let channel = Channel::new();
-        let heard = Closure::<dyn FnMut(JsValue)>::new(move |update| match read(&update) {
-            Ok(update) => hear(update),
-            Err(error) => tracing::error!(topic, %error, "an update could not be read"),
-        });
-        channel.set_on_message(&heard);
         // The number the window gave this follower. The follower can stop before it is known.
         let (number, stopped) = (Rc::new(Cell::new(None)), Rc::new(Cell::new(false)));
+        // Empty while it is called, and once it stopped.
+        let hear = Rc::new(Cell::new(Some(hear)));
+        let (hearing, has_stopped) = (hear.clone(), stopped.clone());
+        let heard = Closure::<dyn FnMut(JsValue)>::new(move |update| {
+            let Some(mut hear) = hearing.take() else {
+                return;
+            };
+            match read(&update) {
+                Ok(update) => hear(update),
+                Err(error) => tracing::error!(topic, %error, "an update could not be read"),
+            }
+            if !has_stopped.get() {
+                hearing.set(Some(hear));
+            }
+        });
+        channel.set_on_message(&heard);
         let known = (number.clone(), stopped.clone());
         spawn_local(async move {
             let members = [("topic", topic.into()), ("updates", channel.into())];
@@ -99,10 +110,12 @@ impl CoreLink for WindowLink {
         });
         Following::new(move || {
             stopped.set(true);
+            drop(hear.take());
             if let Some(number) = number.take() {
                 unfollow(number);
             }
-            // The channel may still call it for an update that is on its way.
+            // The channel may still call it for an update that is on its way. It hears nothing any more, and
+            // what the screen gave it is let go.
             heard.forget();
         })
     }

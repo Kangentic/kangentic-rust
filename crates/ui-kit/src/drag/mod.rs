@@ -1,7 +1,9 @@
 //! Dragging by mouse and by keyboard: what the app uses of `@dnd-kit`, with the same answers.
 //!
+//! Ported from `@dnd-kit`, under the MIT license in LICENSE-dnd-kit.
+//!
 //! ```ignore
-//! DragArea { collision: closest_center, on_end: move |event| reorder(event),
+//! DragArea { collision: closest_center, press_distance: DRAG_START_DISTANCE_PX, on_end: move |event| reorder(event),
 //!     SortableList { items: ids(), direction: Direction::Vertical,
 //!         for row in rows() { Row { key: "{row.id}", row } }
 //!     }
@@ -33,7 +35,7 @@ use std::rc::Rc;
 
 pub use area::{DragArea, DragOverlay, DropMotion, SortableList};
 pub use collision::{Collision, CollisionInput, DragId, Target};
-pub use geometry::{MoveStyle, Point, Rect, transform_text};
+pub use geometry::{MoveStyle, Point, Rect, scaled_transform_text, transform_text};
 pub use item::{DragItem, DragItemOptions, use_drag_item};
 pub use scrolling::AutoScroll;
 pub use sorting::Direction;
@@ -105,6 +107,8 @@ pub enum DragNews {
 pub trait DragHelp {
     /// How to drag by keyboard. A screen reader says it for each item.
     fn instructions(&self) -> String;
+    /// What a screen reader calls an item: `sortable_role_description` of `ui-helpers-board`.
+    fn role_description(&self) -> String;
     fn announce(&self, news: &DragNews) -> String;
     /// Whether the person moved to this element by keyboard. A click also gives it the keyboard, and
     /// the space bar after a click must not pick it up.

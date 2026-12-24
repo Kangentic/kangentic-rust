@@ -1,7 +1,7 @@
 //! A core that is not there: answers a test or an example page gives.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use kangentic_core_link::{Failure, Request, Topic};
@@ -16,9 +16,19 @@ type Hear = Rc<RefCell<Box<dyn FnMut(RawUpdate)>>>;
 struct State {
     answers: Answers,
     asked: Vec<(&'static str, Value)>,
-    topics: HashMap<&'static str, (u64, Value)>,
+    topics: HashMap<&'static str, Told>,
     followers: Vec<(u64, &'static str, Hear)>,
     last_follower: u64,
+    /// Updates on their way, each with the number of the follower it is for.
+    waiting: VecDeque<(u64, RawUpdate)>,
+    is_telling: bool,
+}
+
+/// What a state's followers were told: the last whole state, and the changes since.
+#[derive(Default)]
+struct Told {
+    revision: u64,
+    updates: Vec<RawUpdate>,
 }
 
 /// Answers what it was told to, and remembers what it was asked.
@@ -47,45 +57,66 @@ impl FakeCore {
     /// When the state cannot be written as JSON.
     pub fn publish<T: Topic>(&self, state: &T::State) -> Result<(), serde_json::Error> {
         let state = serde_json::to_value(state)?;
-        let revision = {
-            let mut fake = self.0.borrow_mut();
-            let entry = fake.topics.entry(T::NAME).or_default();
-            *entry = (entry.0 + 1, state.clone());
-            entry.0
-        };
-        self.tell(T::NAME, &RawUpdate::Whole { revision, state });
+        self.tell(T::NAME, |told| {
+            told.updates.clear();
+            let revision = told.revision;
+            RawUpdate::Whole { revision, state }
+        });
         Ok(())
     }
 
-    /// Sends one change to the followers. The state a later follower hears stays the published one.
+    /// Sends one change to the followers. A later follower hears the published state and then this.
     ///
     /// # Errors
     /// When the change cannot be written as JSON.
     pub fn change<T: Topic>(&self, change: &T::Change) -> Result<(), serde_json::Error> {
         let change = serde_json::to_value(change)?;
-        let revision = {
-            let mut fake = self.0.borrow_mut();
-            let entry = fake.topics.entry(T::NAME).or_default();
-            entry.0 += 1;
-            entry.0
-        };
-        self.tell(T::NAME, &RawUpdate::Change { revision, change });
+        self.tell(T::NAME, |told| {
+            let revision = told.revision;
+            RawUpdate::Change { revision, change }
+        });
         Ok(())
     }
 
-    fn tell(&self, topic: &str, update: &RawUpdate) {
-        // Copied first: a follower may follow or stop while it hears this.
-        let followers: Vec<Hear> = self
-            .0
-            .borrow()
-            .followers
-            .iter()
-            .filter(|(_, followed, _)| *followed == topic)
-            .map(|(_, _, hear)| hear.clone())
-            .collect();
-        for hear in followers {
-            hear.borrow_mut()(update.clone());
+    fn tell(&self, topic: &'static str, update: impl FnOnce(&mut Told) -> RawUpdate) {
+        {
+            let mut fake = self.0.borrow_mut();
+            let State {
+                topics,
+                followers,
+                waiting,
+                ..
+            } = &mut *fake;
+            let told = topics.entry(topic).or_default();
+            told.revision += 1;
+            let update = update(told);
+            told.updates.push(update.clone());
+            let hearing = followers.iter().filter(|(_, followed, _)| *followed == topic);
+            waiting.extend(hearing.map(|(number, ..)| (*number, update.clone())));
         }
+        self.deliver();
+    }
+
+    /// A follower may follow, stop, publish or change a state while it hears an update. What it publishes
+    /// waits until the updates before it are heard, as it does in the window.
+    fn deliver(&self) {
+        if std::mem::replace(&mut self.0.borrow_mut().is_telling, true) {
+            return;
+        }
+        loop {
+            let next = self.0.borrow_mut().waiting.pop_front();
+            let Some((number, update)) = next else {
+                break;
+            };
+            let fake = self.0.borrow();
+            let follower = fake.followers.iter().find(|(follower, ..)| *follower == number);
+            let hear = follower.map(|(_, _, hear)| hear.clone());
+            drop(fake);
+            if let Some(hear) = hear {
+                hear.borrow_mut()(update);
+            }
+        }
+        self.0.borrow_mut().is_telling = false;
     }
 }
 
@@ -110,21 +141,26 @@ impl CoreLink for FakeCore {
 
     fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following {
         let hear: Hear = Rc::new(RefCell::new(hear));
-        let (number, state) = {
+        let number = {
             let mut fake = self.0.borrow_mut();
             fake.last_follower += 1;
             let number = fake.last_follower;
-            fake.followers.push((number, topic, hear.clone()));
-            (number, fake.topics.get(topic).cloned())
+            fake.followers.push((number, topic, hear));
+            let told = fake.topics.get(topic).map(|told| told.updates.clone());
+            let updates = told.unwrap_or_default().into_iter();
+            fake.waiting.extend(updates.map(|update| (number, update)));
+            number
         };
-        if let Some((revision, state)) = state {
-            hear.borrow_mut()(RawUpdate::Whole { revision, state });
-        }
+        self.deliver();
         let fake = self.0.clone();
         Following::new(move || {
-            fake.borrow_mut()
-                .followers
-                .retain(|(follower, ..)| *follower != number)
+            let stopped = {
+                let followers = &mut fake.borrow_mut().followers;
+                let place = followers.iter().position(|(follower, ..)| *follower == number);
+                place.map(|place| followers.remove(place))
+            };
+            // What it holds may stop following too, so the fake is not in use while it is dropped.
+            drop(stopped);
         })
     }
 }
@@ -200,5 +236,54 @@ mod tests {
         drop(following);
         fake.change::<Titles>(&"c".to_owned()).unwrap();
         assert_eq!(*heard.borrow(), [r#"1 ["a"]"#, "2 +b"]);
+    }
+
+    fn revision(update: &Update<Titles>) -> u64 {
+        match update {
+            Update::Whole { revision, .. } | Update::Change { revision, .. } => *revision,
+        }
+    }
+
+    #[test]
+    fn a_late_follower_hears_the_state_and_the_changes_since() {
+        let fake = FakeCore::default();
+        fake.publish::<Titles>(&vec!["a".to_owned()]).unwrap();
+        fake.publish::<Titles>(&vec!["b".to_owned()]).unwrap();
+        fake.change::<Titles>(&"c".to_owned()).unwrap();
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let _following = Core::new(fake).follow::<Titles>({
+            let heard = heard.clone();
+            move |update| heard.borrow_mut().push(revision(&update))
+        });
+        assert_eq!(*heard.borrow(), [2, 3]);
+    }
+
+    #[test]
+    fn a_follower_may_change_the_state_and_stop_another_while_it_hears() {
+        let fake = FakeCore::default();
+        let core = Core::new(fake.clone());
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let other = core.follow::<Titles>({
+            let heard = heard.clone();
+            move |update| heard.borrow_mut().push(("other", revision(&update)))
+        });
+        // It holds the other one, and lets it go with itself.
+        let following = core.follow::<Titles>({
+            let (fake, heard) = (fake.clone(), heard.clone());
+            move |update| {
+                let _ = &other;
+                heard.borrow_mut().push(("first", revision(&update)));
+                if revision(&update) == 1 {
+                    fake.change::<Titles>(&"b".to_owned()).unwrap();
+                }
+            }
+        });
+        fake.publish::<Titles>(&Vec::new()).unwrap();
+        drop(following);
+        fake.change::<Titles>(&"c".to_owned()).unwrap();
+        assert_eq!(
+            *heard.borrow(),
+            [("other", 1), ("first", 1), ("other", 2), ("first", 2)]
+        );
     }
 }

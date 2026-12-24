@@ -1,5 +1,6 @@
 //! Points and rectangles in window coordinates.
 
+use kangentic_shared_domain::js;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -85,10 +86,16 @@ impl Rect {
 /// transform to another one only when both have the same functions, so an item at rest needs it too.
 #[must_use]
 pub fn transform_text(by: Point) -> String {
+    scaled_transform_text(by, 1.0, 1.0)
+}
+
+/// The same for an item that is stretched to the size of the one it is over.
+#[must_use]
+pub fn scaled_transform_text(by: Point, scale_x: f64, scale_y: f64) -> String {
     format!(
-        "translate3d({}px, {}px, 0) scaleX(1) scaleY(1)",
-        js_round(by.x),
-        js_round(by.y)
+        "translate3d({}px, {}px, 0) scaleX({scale_x}) scaleY({scale_y})",
+        whole(by.x),
+        whole(by.y)
     )
 }
 
@@ -121,7 +128,7 @@ impl MoveStyle {
     }
 }
 
-/// `Math.round`: a half goes up, also below zero. Never "-0", which the browser takes but no test expects.
-fn js_round(value: f64) -> f64 {
-    (value + 0.5).floor() + 0.0
+/// Never "-0", as JavaScript writes a zero.
+fn whole(value: f64) -> f64 {
+    js::round(value) + 0.0
 }

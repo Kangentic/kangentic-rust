@@ -61,7 +61,9 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
 
     let place = place::Place::find()?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
-    match Command::parse(std::env::args().skip(1))? {
+    // `args` would panic on a text that is not Unicode.
+    let arguments = std::env::args_os().skip(1);
+    match Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))? {
         Command::Open { unfocused } => window::open(&guard, &window::Shows::Inside, unfocused),
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
         Command::Screens => live::build_screens(&place),

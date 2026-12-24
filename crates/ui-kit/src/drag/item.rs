@@ -6,6 +6,7 @@ use dioxus::prelude::*;
 use wasm_bindgen::JsValue;
 use web_sys::{Element as WebElement, KeyboardEvent as WebKeyboardEvent, PointerEvent as WebPointerEvent};
 
+use super::DragHelp;
 use super::area::{AreaContext, Drag, ListContext};
 use super::collision::DragId;
 use super::engine::Item;
@@ -22,8 +23,6 @@ pub struct DragItemOptions {
     pub can_drag: bool,
     pub can_drop: bool,
     pub move_style: MoveStyle,
-    /// What a screen reader calls it.
-    pub role_description: String,
 }
 
 impl DragItemOptions {
@@ -36,7 +35,6 @@ impl DragItemOptions {
             can_drag: true,
             can_drop: true,
             move_style: MoveStyle::default(),
-            role_description: "sortable".to_owned(),
         }
     }
 
@@ -56,6 +54,8 @@ pub struct DragItem {
     drag: Option<Drag>,
     key: usize,
     options: DragItemOptions,
+    /// What a screen reader calls it.
+    role_description: Option<String>,
     is_dragging: bool,
     is_over: bool,
 }
@@ -64,6 +64,8 @@ pub struct DragItem {
 /// plain element.
 pub fn use_drag_item(options: DragItemOptions) -> DragItem {
     let drag = use_hook(|| try_consume_context::<AreaContext>().and_then(|context| context.0));
+    // Not the area's, which the copy in an overlay has none of.
+    let help = use_hook(try_consume_context::<Rc<dyn DragHelp>>);
     let list = use_hook(|| try_consume_context::<ListContext>().and_then(|context| context.0));
     let key = use_hook(|| {
         drag.as_ref()
@@ -74,15 +76,26 @@ pub fn use_drag_item(options: DragItemOptions) -> DragItem {
     let (mut is_dragging, mut is_over) = (false, false);
     if let Some(drag) = &drag {
         let mut engine = drag.engine.borrow_mut();
-        engine.register(&options.id, Item::new(key, &options, list, redraw));
+        let was_drawing = engine.is_drawing();
+        let other_targets = engine.register(&options.id, Item::new(key, &options, list, redraw));
         is_dragging = engine.holds(&options.id);
         is_over = engine.is_over(&options.id);
+        if engine.is_drawing() && !was_drawing {
+            let engine = drag.engine.clone();
+            dioxus::core::queue_effect(move || engine.borrow_mut().end_drawing());
+        }
+        if other_targets {
+            drag.plan_refresh();
+        }
     }
     use_drop({
         let drag = drag.clone();
         move || {
             if let Some(drag) = &drag {
-                drag.engine.borrow_mut().unregister(key);
+                let was_target = drag.engine.borrow_mut().unregister(key);
+                if was_target {
+                    drag.plan_refresh();
+                }
             }
         }
     });
@@ -91,6 +104,7 @@ pub fn use_drag_item(options: DragItemOptions) -> DragItem {
         key,
         is_dragging,
         is_over,
+        role_description: help.map(|help| help.role_description()),
         options,
     }
 }
@@ -162,8 +176,10 @@ impl DragItem {
                 "aria-disabled",
                 if self.options.can_drag { "false" } else { "true" },
             ),
-            plain("aria-roledescription", &self.options.role_description),
         ];
+        if let Some(role_description) = &self.role_description {
+            attributes.push(plain("aria-roledescription", role_description));
+        }
         if self.is_dragging {
             attributes.push(plain("aria-pressed", "true"));
         }

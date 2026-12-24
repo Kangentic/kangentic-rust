@@ -40,6 +40,8 @@ impl AutoScroll {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Scroller {
     pub rect: Rect,
+    /// Its width and height without its borders and scroll bars.
+    pub inner: Point,
     pub offset: Point,
     pub limit: Point,
 }
@@ -65,7 +67,9 @@ impl Intent {
 /// The scroll one step makes, zero when the pointer is not near an edge that can scroll.
 #[must_use]
 pub fn edge_scroll(pointer: Point, scroller: &Scroller, settings: AutoScroll, intent: Intent) -> Point {
-    let Scroller { rect, offset, limit } = scroller;
+    let Scroller {
+        rect, offset, limit, ..
+    } = scroller;
     let edge = Point::new(rect.width * settings.edge.x, rect.height * settings.edge.y);
     let speed = |depth: f64, edge: f64| settings.acceleration * (depth / edge).abs();
     let y = if offset.y > 0.0 && pointer.y <= rect.top + edge.y {
@@ -103,26 +107,35 @@ pub enum KeyStep {
 pub fn follow_with_scroll(arrow: Arrow, from: Point, to: Point, scrollers: &[Scroller]) -> KeyStep {
     let step = to - from;
     for (index, scroller) in scrollers.iter().enumerate() {
-        let Scroller { rect, offset, limit } = scroller;
-        let (center, forward) = (rect.center(), matches!(arrow, Arrow::Right | Arrow::Down));
+        let Scroller {
+            rect,
+            inner,
+            offset,
+            limit,
+        } = scroller;
+        let forward = matches!(arrow, Arrow::Right | Arrow::Down);
         let horizontal = matches!(arrow, Arrow::Left | Arrow::Right);
         // Only the far half of the list, on the way the item is going, is left alone.
         let low = Point::new(
             if arrow == Arrow::Right {
                 rect.left
             } else {
-                center.x
+                rect.left + inner.x / 2.0
             },
-            if arrow == Arrow::Down { rect.top } else { center.y },
+            if arrow == Arrow::Down {
+                rect.top
+            } else {
+                rect.top + inner.y / 2.0
+            },
         );
         let high = Point::new(
             if arrow == Arrow::Right {
-                center.x
+                rect.right() - inner.x / 2.0
             } else {
                 rect.right()
             },
             if arrow == Arrow::Down {
-                center.y
+                rect.bottom() - inner.y / 2.0
             } else {
                 rect.bottom()
             },
@@ -186,6 +199,7 @@ mod tests {
             width: 100.0,
             height: 500.0,
         },
+        inner: Point { x: 100.0, y: 500.0 },
         offset: Point { x: 0.0, y: 200.0 },
         limit: Point { x: 0.0, y: 1000.0 },
     };
@@ -197,26 +211,13 @@ mod tests {
     }
 
     #[test]
-    fn scrolls_faster_near_the_edge_and_only_the_way_the_pointer_went() {
-        let down = moved((0.0, 0.0), (0.0, 1.0));
+    // How fast, and when, is in the recording `edge-scroll`. The original keeps the ways in a React hook.
+    fn scrolls_only_the_way_the_pointer_went() {
+        let (down, up) = (moved((0.0, 0.0), (0.0, 1.0)), moved((0.0, 0.0), (0.0, -1.0)));
         let near = |y: f64, intent| edge_scroll(Point::new(50.0, y), &LIST, AutoScroll::default(), intent);
-        assert_eq!(near(250.0, down), Point::default());
-        assert_eq!(near(450.0, down), Point::new(0.0, 5.0));
-        assert_eq!(near(500.0, down), Point::new(0.0, 10.0));
-        assert_eq!(near(500.0, moved((0.0, 0.0), (0.0, -1.0))), Point::default());
-        assert_eq!(near(50.0, moved((0.0, 0.0), (0.0, -1.0))), Point::new(0.0, -5.0));
-    }
-
-    #[test]
-    fn a_list_at_its_end_does_not_scroll() {
-        let at_end = Scroller {
-            offset: Point::new(0.0, 1000.0),
-            ..LIST
-        };
-        let down = moved((0.0, 0.0), (0.0, 1.0));
-        assert_eq!(
-            edge_scroll(Point::new(50.0, 500.0), &at_end, AutoScroll::default(), down),
-            Point::default()
-        );
+        assert!(near(500.0, down).y > 0.0);
+        assert_eq!(near(500.0, up), Point::default());
+        assert!(near(0.0, up).y < 0.0);
+        assert_eq!(near(0.0, down), Point::default());
     }
 }

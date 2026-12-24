@@ -1,10 +1,12 @@
 {
   "sources": [],
   "cases": [
-    {"input":[0,0],"output":"translate3d(0px, 0px, 0) scaleX(1) scaleY(1)"},
-    {"input":[1.5,-1.5],"output":"translate3d(2px, -1px, 0) scaleX(1) scaleY(1)"},
-    {"input":[-0.4,0.5],"output":"translate3d(0px, 1px, 0) scaleX(1) scaleY(1)"},
-    {"input":[120,-33.6],"output":"translate3d(120px, -34px, 0) scaleX(1) scaleY(1)"},
-    {"input":[-2.5,2.5],"output":"translate3d(-2px, 3px, 0) scaleX(1) scaleY(1)"}
+    {"input":[0,0,1,1],"output":"translate3d(0px, 0px, 0) scaleX(1) scaleY(1)"},
+    {"input":[1.5,-1.5,1,1],"output":"translate3d(2px, -1px, 0) scaleX(1) scaleY(1)"},
+    {"input":[-0.4,0.5,1,1],"output":"translate3d(0px, 1px, 0) scaleX(1) scaleY(1)"},
+    {"input":[120,-33.6,1,1],"output":"translate3d(120px, -34px, 0) scaleX(1) scaleY(1)"},
+    {"input":[-2.5,2.5,1,1],"output":"translate3d(-2px, 3px, 0) scaleX(1) scaleY(1)"},
+    {"input":[3.2,40,0.75,1],"output":"translate3d(3px, 40px, 0) scaleX(0.75) scaleY(1)"},
+    {"input":[0,-8.5,1,0.7597402597402597],"output":"translate3d(0px, -8px, 0) scaleX(1) scaleY(0.7597402597402597)"}
   ]
 }

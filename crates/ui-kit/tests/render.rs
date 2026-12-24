@@ -23,6 +23,13 @@ struct IconProps {
     fill: String,
     #[serde(rename = "aria-label")]
     label: Option<String>,
+    #[serde(flatten)]
+    others: BTreeMap<String, String>,
+}
+
+/// An attribute a caller passes by itself. It lives as long as the test, because `rsx!` takes no less.
+fn passed((name, value): (String, String)) -> Attribute {
+    Attribute::new(name.leak(), value, None, false)
 }
 
 fn usual_size() -> f64 {
@@ -73,6 +80,7 @@ fn an_icon_is_the_one_lucide_draws() {
             other => panic!("no icon {other}"),
         };
         let props: IconProps = case.argument(1);
+        let others: Vec<Attribute> = props.others.into_iter().map(passed).collect();
         let html = dioxus_ssr::render_element(rsx! {
             Icon {
                 icon,
@@ -81,6 +89,7 @@ fn an_icon_is_the_one_lucide_draws() {
                 class: props.class_name,
                 fill: props.fill,
                 label: props.label,
+                attributes: others,
             }
         });
         case.assert_returns(&parts(&html).unwrap());

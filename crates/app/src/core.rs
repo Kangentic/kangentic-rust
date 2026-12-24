@@ -29,6 +29,9 @@ pub trait CoreByName: Send + Sync {
     fn follow(&self, topic: &str, hear: Hear) -> Result<u32, Failure>;
 
     fn unfollow(&self, follower: u32);
+
+    /// The page is loaded again, and nothing in the old one hears any more.
+    fn unfollow_all(&self);
 }
 
 /// Answers for the window itself. `first-app` puts the real core behind it.
@@ -110,6 +113,10 @@ impl CoreByName for WindowCore {
     fn unfollow(&self, follower: u32) {
         self.in_front().followers.remove(&follower);
     }
+
+    fn unfollow_all(&self) {
+        self.in_front().followers.clear();
+    }
 }
 
 #[cfg(test)]
@@ -146,6 +153,15 @@ mod tests {
                 r#"{"change":{"revision":2,"change":false}}"#
             ]
         );
+    }
+
+    #[test]
+    fn a_page_that_loads_again_leaves_no_follower_behind() {
+        let core = core();
+        let (_, heard) = follow(&core);
+        core.unfollow_all();
+        core.set_in_front(true);
+        assert_eq!(heard.try_iter().count(), 1, "the state itself, and no change");
     }
 
     #[test]
