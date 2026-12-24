@@ -1,0 +1,54 @@
+[package]
+name = "kangentic-app-messages"
+description = "The last third of the app's messages, its notices, and how every message is registered"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/i18n/language-handlers.ts",
+  "src/main/i18n/main-i18n.ts",
+  "src/main/ipc/send-to-renderer.ts",
+  "src/main/ipc/task-lifecycle-lock.ts",
+  "src/main/notifications/app-badge-display.ts",
+  "src/main/notifications/app-badge.ts",
+  "src/main/notifications/badge-overlay-image.ts",
+  "src/main/notifications/design-agent-hold.ts",
+  "src/main/notifications/desktop-notifier.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-app-services = { path = "../app-services" }
+kangentic-artifact-store = { path = "../artifact-store" }
+kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-pty-sessions = { path = "../pty-sessions" }
+kangentic-pull-requests = { path = "../pull-requests" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-workflow-core = { path = "../workflow-core" }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-automations = { path = "../automations" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-port-fixtures.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }

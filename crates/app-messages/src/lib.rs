@@ -1,0 +1,26 @@
+//! The last third of the app's messages, the notices of the system, and how every message is registered.
+//!
+//! **A message is a method,** as in `kangentic-app-messages-tasks`: each file of the original has a struct here, and
+//! the comment of a method gives the message's name in `IPC`.
+//!
+//! **One thread.** Nothing here is `Send`, except the locks of the tasks. The original relies on nothing coming
+//! between two lines unless there is an `await` between them.
+//!
+//! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
+
+pub mod app;
+#[cfg(test)]
+mod detached;
+pub mod i18n;
+pub mod notifications;
+pub mod send_to_renderer;
+pub mod task_lifecycle_lock;
+
+// The tests share stand-ins with this crate, which look for its modules here.
+#[cfg(test)]
+use kangentic_app_services::{project_repos, task_cleanup};
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+use detached::detach;
