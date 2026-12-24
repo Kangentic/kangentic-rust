@@ -1,0 +1,264 @@
+//! The server asks from its own threads, and the app answers on one.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread::{JoinHandle, ThreadId};
+use std::time::Duration;
+
+use futures_util::future::LocalBoxFuture;
+use kangentic_agent_common::Platform;
+use kangentic_agent_core::project_context::{
+    AppThreadWork, ProjectContext, ToolCommands, ToolContexts, app_thread,
+};
+use kangentic_app_config::config::{AppPaths, LaunchEnvironment};
+use kangentic_app_config::databases::{Databases, ProjectAccess};
+use kangentic_app_config::disk::LocalDisk;
+use kangentic_database::SystemStamps;
+use kangentic_shared_types::{Swimlane, Task};
+use kangentic_tool_server::context::{Answering, CallFacts, CommandContext, CommandResponse};
+use kangentic_tool_server::error::ToolError;
+use rusqlite::Connection;
+use serde_json::{Map, Value, json};
+use tokio::sync::oneshot;
+use tokio::task::LocalSet;
+
+use super::bench::Log;
+use super::world::World;
+
+/// Commands that say what they were given, and on which thread.
+#[derive(Default)]
+struct Echo {
+    started: AtomicUsize,
+}
+
+fn told(data: Value) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
+    let thread = format!("{:?}", std::thread::current().id());
+    Box::pin(async move {
+        tokio::task::yield_now().await;
+        Ok(CommandResponse {
+            success: true,
+            data,
+            message: Some(thread),
+            ..CommandResponse::default()
+        })
+    })
+}
+
+impl ToolCommands for Echo {
+    fn has(&self, command: &str) -> bool {
+        command != "unknown"
+    }
+
+    fn run(
+        &self,
+        project: ProjectContext,
+        command: String,
+        params: Map<String, Value>,
+        facts: CallFacts,
+    ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
+        self.started.fetch_add(1, Ordering::SeqCst);
+        if command == "hangs" {
+            return Box::pin(std::future::pending());
+        }
+        told(json!([project.project_path(), command, params, facts.task_id]))
+    }
+
+    fn column(&self, database: &Connection, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
+        assert_eq!(name, Some("Review"));
+        assert!(database.is_autocommit());
+        Ok(None)
+    }
+
+    fn task(&self, _database: &Connection, reference: &str) -> Result<Option<Task>, ToolError> {
+        Err(ToolError::new(reference))
+    }
+
+    fn column_with_agent_state(&self, column: &str, agent_state: Option<&str>) -> String {
+        format!("{column} {agent_state:?}")
+    }
+
+    fn local_artifacts_move_refusal(
+        &self,
+        project: ProjectContext,
+        task: String,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, ToolError>> {
+        Box::pin(async move { Ok(Some(format!("{} {task}", project.project_path()))) })
+    }
+
+    fn move_task_to_project(
+        &self,
+        source: ProjectContext,
+        target: ProjectContext,
+        task: String,
+        column: Option<String>,
+    ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
+        told(json!([
+            source.project_path(),
+            target.project_path(),
+            task,
+            column
+        ]))
+    }
+}
+
+/// The app's thread. It ends when it is told to, or when nobody can hand it work any more.
+fn serve_on_a_thread(work: AppThreadWork) -> (oneshot::Sender<()>, JoinHandle<ThreadId>) {
+    let (stop, stopped) = oneshot::channel::<()>();
+    let thread = std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        LocalSet::new().block_on(&runtime, async {
+            let app = World::new(&json!({}), Log::default()).app();
+            tokio::select! {
+                () = work.serve(app) => {}
+                _ = stopped => {}
+            }
+        });
+        std::thread::current().id()
+    });
+    (stop, thread)
+}
+
+struct Setup {
+    context: Arc<dyn CommandContext>,
+    commands: Arc<Echo>,
+    work: AppThreadWork,
+    _root: tempfile::TempDir,
+}
+
+fn setup() -> Setup {
+    let root = tempfile::tempdir().unwrap();
+    let text = |name: &str| root.path().join(name).to_string_lossy().into_owned();
+    let paths = AppPaths::new(&LaunchEnvironment {
+        data_dir: Some(text("data")),
+        app_data: Some(text("settings")),
+        ..LaunchEnvironment::default()
+    })
+    .unwrap();
+    std::fs::create_dir_all(paths.projects_dir()).unwrap();
+    let databases = Databases::new(
+        paths,
+        Arc::new(LocalDisk),
+        Arc::new(SystemStamps),
+        ProjectAccess::Owner,
+    );
+    let (thread, work) = app_thread();
+    let commands = Arc::new(Echo::default());
+    let contexts = ToolContexts {
+        platform: Platform::Windows,
+        projects: Arc::new(World::new(&json!({}), Log::default())),
+        databases: Arc::new(databases),
+        commands: commands.clone(),
+        thread,
+    };
+    assert!(contexts.of("gone").unwrap().is_none());
+    Setup {
+        context: contexts.of("p1").unwrap().unwrap(),
+        commands,
+        work,
+        _root: root,
+    }
+}
+
+fn call_tool(context: &dyn CommandContext, command: &str) -> Answering {
+    let params = json!({ "title": "One" }).as_object().unwrap().clone();
+    let facts = CallFacts {
+        task_id: Some("t1".to_owned()),
+        ..CallFacts::default()
+    };
+    context.run(command, params, facts).unwrap()
+}
+
+async fn in_time<T>(answer: impl Future<Output = T>) -> T {
+    tokio::time::timeout(Duration::from_secs(20), answer)
+        .await
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_runs_on_the_thread_of_the_app() {
+    let Setup { context, work, .. } = setup();
+    let (stop, app) = serve_on_a_thread(work);
+    assert!(context.run("unknown", Map::new(), CallFacts::default()).is_none());
+
+    let ran = in_time(call_tool(&*context, "create_task")).await.unwrap();
+    assert_eq!(
+        ran.data,
+        json!(["/work/p1", "create_task", { "title": "One" }, "t1"])
+    );
+    let moved = in_time(context.move_task_to_project("#4", Some("Review"), "p2")).await;
+    assert_eq!(
+        moved.unwrap().data,
+        json!(["/work/p1", "/work/p2", "#4", "Review"])
+    );
+    let refusal = in_time(context.local_artifacts_move_refusal("#4")).await;
+    assert_eq!(refusal.unwrap().unwrap(), "/work/p1 #4");
+    let gone = in_time(context.move_task_to_project("#4", None, "p9")).await;
+    assert!(gone.unwrap_err().to_string().contains("p9"));
+
+    stop.send(()).unwrap();
+    assert_eq!(ran.message.unwrap(), format!("{:?}", app.join().unwrap()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_goes_on_when_nobody_waits_for_it() {
+    let Setup {
+        context,
+        commands,
+        work,
+        ..
+    } = setup();
+    drop(call_tool(&*context, "create_task"));
+    let (stop, app) = serve_on_a_thread(work);
+    in_time(call_tool(&*context, "move_task")).await.unwrap();
+    assert_eq!(commands.started.load(Ordering::SeqCst), 2);
+    stop.send(()).unwrap();
+    app.join().unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_that_ends_answers_every_call_with_an_error() {
+    let Setup {
+        context,
+        commands,
+        work,
+        ..
+    } = setup();
+    let (stop, app) = serve_on_a_thread(work);
+    let waits = call_tool(&*context, "hangs");
+    in_time(async {
+        while commands.started.load(Ordering::SeqCst) == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await;
+    stop.send(()).unwrap();
+    app.join().unwrap();
+    let after = call_tool(&*context, "create_task");
+    for answer in [waits, after] {
+        let error = in_time(answer).await.unwrap_err();
+        assert_eq!(error.to_string(), "Kangentic is closing.");
+    }
+}
+
+/// Nothing serves the app's thread here, so an answer that went through it would never come.
+#[test]
+fn what_answers_at_once_never_waits_for_the_app() {
+    let Setup {
+        context, work: _work, ..
+    } = setup();
+    let mut tables = 0;
+    context
+        .with_database(&mut |database| {
+            let count = "SELECT count(*) FROM sqlite_master WHERE name IN ('tasks', 'swimlanes')";
+            tables = database.query_row(count, [], |row| row.get(0)).unwrap();
+        })
+        .unwrap();
+    assert_eq!(tables, 2);
+    assert!(context.column(Some("Review")).unwrap().is_none());
+    assert_eq!(context.task("#4").unwrap_err().to_string(), "#4");
+    assert_eq!(
+        context.column_with_agent_state("Review", Some("running")),
+        "Review Some(\"running\")"
+    );
+    assert_eq!(context.agent_paths().to_agent("/work/p1/src"), "/work/p1/src");
+}

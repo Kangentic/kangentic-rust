@@ -6,6 +6,7 @@
 mod bench;
 mod calls;
 mod rows;
+mod threads;
 mod world;
 
 use bench::replay;

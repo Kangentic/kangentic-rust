@@ -1,14 +1,17 @@
 //! What the tools do in one project (`mcp-project-context.ts`): its settings, and what follows when an agent changes
 //! its board.
 //!
-//! It stays on the app's own thread, as the parts it works with do.
+//! It stays on the app's own thread, as the parts it works with do. The server's tools reach it through
+//! [`ToolContexts`].
 
 mod app;
+mod app_thread;
 mod board;
 mod landed;
 mod reads;
 mod settings;
 mod tasks;
+mod tool_context;
 
 use std::error::Error;
 use std::fmt;
@@ -28,10 +31,12 @@ pub use self::app::{
     AgentLinks, AgentMessages, AgentMove, AgentSlotSessions, Approvals, BoardRows, ContextApp, Designs,
     GuideEdit, MovedSettings, RunningAgents, SavedFiles, TaskWork,
 };
+pub use self::app_thread::{AppThread, AppThreadWork, app_thread};
 pub use self::landed::{AppApprovals, AppDesigns, AppFiles, AppMessages, AppRows, PromptWindows};
 pub use self::reads::{ReadSessionSummaries, ReadTaskKnowledge, TaskKnowledgeRead};
 pub use self::settings::AgentSlotsReading;
 pub use self::tasks::MoveOptions;
+pub use self::tool_context::{ToolCommands, ToolContexts};
 
 /// Why something a tool asked for did not happen. The text is the one the agent reads.
 #[derive(Debug, thiserror::Error)]
