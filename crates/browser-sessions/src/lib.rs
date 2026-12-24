@@ -6,6 +6,7 @@
 pub mod agent_input;
 pub mod annotation_drafts;
 pub mod automation_config;
+pub mod cookies;
 pub mod dev_server_error;
 pub mod display_server;
 pub mod drive_failures;
@@ -14,6 +15,8 @@ pub mod drive_queue;
 pub mod engine;
 pub mod guest_stores;
 pub mod guests;
+pub mod jar_seeder;
+pub mod jar_sweep;
 pub mod loopback;
 pub mod machine_state;
 pub mod navigation;

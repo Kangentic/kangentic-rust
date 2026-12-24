@@ -2519,6 +2519,7 @@ dependencies = [
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
