@@ -1,6 +1,8 @@
 //! A made-up app around the commands, the same as `fixtures/record/world.ts`: real tables in memory, and a list of
 //! what the commands asked of everything else.
 
+mod artifacts;
+mod disk;
 mod sessions;
 mod tasks;
 mod workflows;
@@ -10,7 +12,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
@@ -21,6 +23,7 @@ use kangentic_analytics_push::analytics::handled_report::RanForBucket;
 use kangentic_app_config::config::{
     PriorityLevel, PriorityLevelLookup, PrunedReferences, board_priority_levels,
 };
+use kangentic_artifact_store::listeners::Listening;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::{Stamps, global_in_memory, project_in_memory};
 use kangentic_db_repositories::{DevPortListeners, FailureLog, SoftAccess, WorkflowHomeLinks};
@@ -60,15 +63,26 @@ use crate::app::{
     Prompts, RefusedAccountSwitch, RemoteProject, RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead,
     TaskRemoval, TaskRunningWork, TaskWorktreeRead,
 };
-use crate::{Caller, CommandContext, CommandError, Values, move_task_to_project, run};
+use crate::{
+    Caller, CommandContext, CommandError, Values, local_artifacts_move_refusal, move_task_to_project, run,
+};
 
+use artifacts::{IndexWrites, artifact_caller, artifact_tools};
+use disk::Disk;
 use sessions::host_presence;
-use tasks::{Disk, ProjectTasks, host_read, staged_attachments};
+use tasks::{ProjectTasks, host_read, staged_attachments};
 
 const NOW: &str = "2026-12-24T09:08:07.654Z";
 
-#[derive(Default)]
-struct TestStamps(Cell<u32>);
+/// Ids that count up. The random bytes of the artifacts take their numbers from the same count.
+#[derive(Clone, Default)]
+struct TestStamps(Arc<AtomicU64>);
+
+impl TestStamps {
+    fn next(&self) -> u64 {
+        self.0.fetch_add(1, Ordering::Relaxed) + 1
+    }
+}
 
 impl Stamps for TestStamps {
     fn now(&self) -> String {
@@ -76,8 +90,7 @@ impl Stamps for TestStamps {
     }
 
     fn new_id(&self) -> String {
-        self.0.set(self.0.get() + 1);
-        format!("00000000-0000-4000-8000-{:012}", self.0.get())
+        format!("00000000-0000-4000-8000-{:012}", self.next())
     }
 }
 
@@ -96,6 +109,7 @@ pub(super) struct World {
     stamps: Rc<TestStamps>,
     databases: BTreeMap<String, Rc<Connection>>,
     forwards: PortForwardPlan,
+    disk: Disk,
 }
 
 impl Deref for World {
@@ -137,6 +151,11 @@ impl Said {
         state.get(name).map_or_else(T::default, |value| {
             serde_json::from_value(value.clone()).unwrap_or_else(|error| panic!("{name}, {value}: {error}"))
         })
+    }
+
+    /// A part of the world as it is there.
+    fn said_of(&self, name: &str) -> Option<Value> {
+        self.state.lock().unwrap().get(name).cloned()
     }
 
     /// What the world says about one id.
@@ -668,7 +687,9 @@ impl Knowledge for World {
 
 struct TestApp {
     world: Rc<World>,
-    disk: Rc<Disk>,
+    index_writes: Cell<Option<IndexWrites>>,
+    /// Notes each change of an artifact.
+    _listening: Listening,
     /// Around the project of the commands.
     app: Rc<App>,
     /// Around the other project, `b`.
@@ -697,21 +718,29 @@ impl TestApp {
         let path = said
             .part::<Option<String>>("path")
             .unwrap_or_else(|| "/a".to_owned());
+        let disk = Disk::new(said.part("disk"), said.part("noWrite"));
         let world = Rc::new(World {
+            disk: disk.clone(),
             forwards: said.forward_plan(),
             said: said.clone(),
             stamps: stamps.clone(),
             databases: databases.into(),
         });
-        let disk = Rc::new(Disk::new(said.part("disk")));
+        let ([artifacts, other_artifacts], index_writes) = artifact_tools(&world, &disk, &path);
+        let changed = said.clone();
+        let listening = artifacts
+            .actions
+            .artifacts
+            .changed()
+            .listen(move |event| changed.note(json!(["artifacts-changed", event])));
         let removal = TaskRemoval {
             // The original makes this one as the first task is deleted. It takes ids of its own.
             global: Rc::new(global_in_memory(&TestStamps::default()).unwrap()),
             dev_ports: Rc::new(DevPortListeners::default()),
             home_links: Rc::new(WorkflowHomeLinks::default()),
         };
-        let app = |project_id, path: &str, remote: Option<ProjectRemote>| App {
-            files: disk.clone(),
+        let app = |project_id, path: &str, remote: Option<ProjectRemote>, artifacts| App {
+            files: Rc::new(disk.clone()),
             task_changes: Rc::new(ProjectTasks(world.clone(), project_id)),
             task_removal: removal.clone(),
             workflows: world.clone(),
@@ -733,11 +762,13 @@ impl TestApp {
             agent_registry: Arc::new(said.clone()),
             remote_agents: world.clone(),
             histories: world.clone(),
-            session_files: disk.clone(),
+            session_files: Rc::new(disk.clone()),
             retrieval: Arc::new(said.clone()),
             usage: world.clone(),
             agent_slots: world.clone(),
             task_reports: world.clone(),
+            artifacts,
+            design_guide: world.clone(),
             stamps: stamps.clone(),
             failure_log: world.clone(),
             databases: world.clone(),
@@ -746,14 +777,24 @@ impl TestApp {
             running_work: world.clone(),
             knowledge: world.clone(),
         };
-        let (app, other) = (app("a", &path, said.remote()), app("b", "/b", None));
+        let (app, other) = (
+            app("a", &path, said.remote(), artifacts),
+            app("b", "/b", None, other_artifacts),
+        );
         let (app, other) = (Rc::new(app), Rc::new(other));
         Self {
             world,
-            disk,
+            index_writes: Cell::new(Some(index_writes)),
+            _listening: listening,
             app,
             other,
         }
+    }
+
+    /// Writes the indexes of the artifacts from now on.
+    fn serve_index(&self) {
+        let writes = self.index_writes.take().unwrap();
+        tokio::task::spawn_local(writes.serve(self.world.clone()));
     }
 
     fn context(&self) -> CommandContext {
@@ -768,6 +809,7 @@ impl TestApp {
                 is_agent: caller["callerKind"] == json!("agent"),
                 is_phone: caller["via"] == json!("phone"),
                 staged_attachments: staged_attachments(&self.world),
+                ..artifact_caller(&self.world)
             },
         }
     }
@@ -775,22 +817,27 @@ impl TestApp {
     /// One command, and what it left behind.
     async fn step(&self, command: &str, params: &Map<String, Value>) -> Map<String, Value> {
         let mut entry = Map::new();
-        let answer = if command == "move_task_to_project" {
+        let text = |name: &str| params.get(name).and_then(Value::as_str);
+        let answer = if command == "local_artifacts_move_refusal" {
+            let task = text("taskId").unwrap_or_default();
+            let refusal = local_artifacts_move_refusal(task, &self.context()).await;
+            refusal.map(|refusal| json!(refusal))
+        } else if command == "move_task_to_project" {
             let target = CommandContext {
                 project_id: "b".to_owned(),
                 app: self.other.clone(),
                 ..self.context()
             };
-            let text = |name: &str| params.get(name).and_then(Value::as_str);
             let task_id = text("taskId").unwrap_or_default();
             move_task_to_project(task_id, text("column"), &self.context(), &target)
+                .map(|answer| json!(answer))
         } else {
             let answer = run(command, params, &self.context()).await;
-            answer.unwrap_or_else(|| panic!("no command {command}"))
+            let answer = answer.unwrap_or_else(|| panic!("no command {command}"));
+            answer.map(|answer| json!(answer))
         };
         match answer {
-            Ok(answer) => {
-                let mut answer = json!(answer);
+            Ok(mut answer) => {
                 if let Some(artifacts) = answer.pointer_mut("/data/artifacts") {
                     *artifacts = in_name_order(artifacts);
                 }
@@ -828,6 +875,7 @@ pub(super) fn on_one_thread<T>(work: impl Future<Output = T>) -> T {
 pub(super) fn answers(commands: &[(&str, Value)]) -> Vec<Value> {
     let app = TestApp::new(Map::new());
     on_one_thread(async {
+        app.serve_index();
         let mut answers = Vec::new();
         for (command, params) in commands {
             let mut entry = app.step(command, params.as_object().unwrap()).await;
@@ -843,8 +891,10 @@ pub(super) fn replay(fixture: &str) {
         let app = TestApp::new(case.argument(0));
         let steps: Vec<Vec<Value>> = case.argument(1);
         let left = on_one_thread(async {
+            app.serve_index();
+            let disk = &app.world.disk;
             let mut before = app.world.tables();
-            let mut on_disk = app.disk.contents();
+            let mut on_disk = disk.contents();
             let mut left = Vec::new();
             for step in steps {
                 let command = step[0].as_str().unwrap();
@@ -854,6 +904,11 @@ pub(super) fn replay(fixture: &str) {
                         database.execute_batch(statement.as_str().unwrap()).unwrap();
                     }
                     before = app.world.tables();
+                    continue;
+                }
+                if command == "files" {
+                    disk.change(&step[1]);
+                    on_disk = disk.contents();
                     continue;
                 }
                 let members = |index: usize| step.get(index).and_then(Value::as_object).cloned();
@@ -874,7 +929,7 @@ pub(super) fn replay(fixture: &str) {
                     entry.insert("changed".to_owned(), Value::Object(changed));
                 }
                 before = after;
-                let now_on_disk = app.disk.contents();
+                let now_on_disk = disk.contents();
                 if now_on_disk != on_disk {
                     entry.insert("disk".to_owned(), now_on_disk.clone());
                 }

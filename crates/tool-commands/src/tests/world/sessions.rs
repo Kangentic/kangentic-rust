@@ -24,7 +24,7 @@ use kangentic_workflow_core::{WorkflowError, workflow_title_key};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::tasks::Disk;
+use super::disk::Disk;
 use super::{Said, World};
 use crate::app::{
     AgentHistories, AgentSlots, AgentSlotsReading, HistoryAgent, SessionFiles, StoredConversation,

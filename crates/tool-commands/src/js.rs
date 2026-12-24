@@ -1,7 +1,7 @@
 //! What JavaScript does and Rust does not, beside what `kangentic_shared_domain::js` has.
 
 use kangentic_i18n::{Locale, format_number};
-use kangentic_shared_domain::js::{in_property_order, round, trim};
+use kangentic_shared_domain::js::{first_units, in_property_order, length, round, trim};
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
 
@@ -107,4 +107,13 @@ pub(crate) fn rounded(value: f64) -> String {
 pub(crate) fn count(value: usize) -> Number {
     #[expect(clippy::cast_precision_loss, reason = "a count of rows is far below 2^53")]
     Number::new(value as f64)
+}
+
+/// `text.slice(0, units)`. A cut inside a character leaves U+FFFD, where JavaScript keeps its half.
+pub(crate) fn cut(text: &str, units: usize) -> String {
+    let mut kept = first_units(text, units).to_owned();
+    if kept.len() < text.len() && length(&kept) < units {
+        kept.push(char::REPLACEMENT_CHARACTER);
+    }
+    kept
 }

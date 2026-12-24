@@ -1,15 +1,12 @@
-//! What the commands about tasks and the backlog ask of the app, and a disk in memory that behaves as the recorder's.
+//! What the commands about tasks and the backlog ask of the app.
 
-use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
-use std::io;
 use std::rc::Rc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_db_repositories::{AttachmentFiles, TaskRepository, attachment_from_bytes};
+use kangentic_db_repositories::{TaskRepository, attachment_from_bytes};
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
@@ -27,118 +24,6 @@ use crate::app::{
 };
 use crate::{CommandError, StagedAttachment};
 
-/// The files with their bytes, and the folders that were made.
-#[derive(Default)]
-pub(super) struct Disk {
-    files: RefCell<BTreeMap<String, Vec<u8>>>,
-    folders: RefCell<BTreeSet<String>>,
-}
-
-impl Disk {
-    /// A long file is a text that repeats, with an end.
-    pub(super) fn new(files: BTreeMap<String, Value>) -> Self {
-        let text = |file: &Value| match file {
-            Value::String(text) => text.clone(),
-            long => {
-                let times = usize::try_from(long["times"].as_u64().unwrap()).unwrap();
-                long["text"].as_str().unwrap().repeat(times) + long["end"].as_str().unwrap()
-            }
-        };
-        let files = files
-            .iter()
-            .map(|(path, file)| (path.clone(), text(file).into_bytes()));
-        Self {
-            files: RefCell::new(files.collect()),
-            folders: RefCell::default(),
-        }
-    }
-
-    pub(super) fn contents(&self) -> Value {
-        let files = self.files.borrow();
-        let files: Vec<_> = files
-            .iter()
-            .map(|(path, bytes)| (path, STANDARD.encode(bytes)))
-            .collect();
-        json!([files, *self.folders.borrow()])
-    }
-
-    fn has_entries(&self, folder: &str) -> bool {
-        let start = format!("{folder}/");
-        let (files, folders) = (self.files.borrow(), self.folders.borrow());
-        files
-            .keys()
-            .chain(folders.iter())
-            .any(|path| path.starts_with(&start))
-    }
-
-    fn is_folder(&self, path: &str) -> bool {
-        self.folders.borrow().contains(path) || self.has_entries(path)
-    }
-}
-
-fn slashes(path: &str) -> String {
-    path.replace('\\', "/")
-}
-
-fn missing() -> io::Error {
-    io::ErrorKind::NotFound.into()
-}
-
-impl AttachmentFiles for Disk {
-    fn create_folder(&self, path: &str) -> io::Result<()> {
-        self.folders.borrow_mut().insert(slashes(path));
-        Ok(())
-    }
-
-    fn write(&self, path: &str, bytes: &[u8]) -> io::Result<()> {
-        self.files.borrow_mut().insert(slashes(path), bytes.to_vec());
-        Ok(())
-    }
-
-    fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        let key = slashes(path);
-        if let Some(bytes) = self.files.borrow().get(&key) {
-            return Ok(bytes.clone());
-        }
-        // Windows refuses to open a folder as a file.
-        Err(if self.is_folder(&key) {
-            io::ErrorKind::IsADirectory.into()
-        } else {
-            missing()
-        })
-    }
-
-    fn size(&self, path: &str) -> io::Result<u64> {
-        let key = slashes(path);
-        match self.files.borrow().get(&key) {
-            Some(bytes) => Ok(bytes.len() as u64),
-            None if self.is_folder(&key) => Ok(0),
-            None => Err(missing()),
-        }
-    }
-
-    fn remove_file(&self, path: &str) -> io::Result<()> {
-        let removed = self.files.borrow_mut().remove(&slashes(path));
-        removed.map(|_| ()).ok_or_else(missing)
-    }
-
-    fn remove_folder(&self, path: &str) -> io::Result<()> {
-        let key = slashes(path);
-        if self.has_entries(&key) {
-            return Err(io::ErrorKind::DirectoryNotEmpty.into());
-        }
-        if self.folders.borrow_mut().remove(&key) {
-            Ok(())
-        } else {
-            Err(missing())
-        }
-    }
-
-    fn windows_paths(&self) -> bool {
-        true
-    }
-}
-
 pub(super) fn staged_attachments(said: &Said) -> Rc<[StagedAttachment]> {
     let staged: Vec<Value> = said.part("staged");
     let staged = staged.iter().map(|staged| {
@@ -152,9 +37,33 @@ pub(super) fn staged_attachments(said: &Said) -> Rc<[StagedAttachment]> {
     staged.collect()
 }
 
-/// The answer of the host's shell to the script that reads a file.
+/// What a script printed.
+fn printed(lines: &[String]) -> HostCommandResult {
+    HostCommandResult {
+        code: Some(0),
+        stdout: lines.iter().map(|line| format!("KG:{line}\n")).collect(),
+        stderr: String::new(),
+        timed_out: false,
+        error: None,
+    }
+}
+
+/// The answer of the host's shell to the script that reads a file. What another script prints is a list of its own.
 pub(super) async fn host_read(said: Said, request: HostCommandRequest) -> HostResult<HostCommandResult> {
     let args = &request.args;
+    if args[2] != "kangentic-transfer" {
+        let asked: Vec<&str> = ["host-run"]
+            .into_iter()
+            .chain(args[2..].iter().map(String::as_str))
+            .collect();
+        said.note_wait(json!(asked)).await;
+        let mut host: serde_json::Map<String, Value> = said.part("host");
+        let answers = host.get_mut("answers").and_then(Value::as_array_mut);
+        let next = answers.filter(|answers| !answers.is_empty());
+        let next = next.map_or_else(|| json!(["missing", "ok"]), |answers| answers.remove(0));
+        said.set("host", Value::Object(host));
+        return Ok(printed(&serde_json::from_value::<Vec<String>>(next).unwrap()));
+    }
     let mut asked = vec![json!("host-read")];
     asked.extend(args[3..].iter().map(|arg| json!(arg)));
     said.note_wait(Value::Array(asked)).await;
@@ -177,13 +86,7 @@ pub(super) async fn host_read(said: Said, request: HostCommandRequest) -> HostRe
         }
         file => serde_json::from_value(file["lines"].clone()).unwrap(),
     };
-    Ok(HostCommandResult {
-        code: Some(0),
-        stdout: lines.iter().map(|line| format!("KG:{line}\n")).collect(),
-        stderr: String::new(),
-        timed_out: false,
-        error: None,
-    })
+    Ok(printed(&lines))
 }
 
 fn seen_task(task: &Task) -> Value {
@@ -378,6 +281,16 @@ impl Branches for World {
             }
         })
     }
+
+    fn is_on_branch<'a>(&'a self, checkout: &'a str, commit: String) -> LocalBoxFuture<'a, bool> {
+        Box::pin(async move {
+            if !self.disk.is_folder(checkout) {
+                return false;
+            }
+            self.note_wait(json!(["ancestor", checkout, commit])).await;
+            self.part::<Vec<String>>("ancestors").contains(&commit)
+        })
+    }
 }
 
 impl IssueLinks for World {
@@ -498,5 +411,14 @@ impl CommandReports for World {
         is_warning: bool,
     ) {
         self.note(json!(["reported", error.to_string(), command, stage, is_warning]));
+    }
+
+    fn report_artifacts(&self, error: &CommandError, stage: &'static str, is_warning: bool) {
+        self.note(json!([
+            "reported-artifacts",
+            error.to_string(),
+            stage,
+            is_warning
+        ]));
     }
 }

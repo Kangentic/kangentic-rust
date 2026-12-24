@@ -7,9 +7,9 @@ use crate::error::{CommandError, Result};
 use crate::params::Params;
 use crate::response::CommandResponse;
 use crate::{
-    accounts, activity_intervals, automations, backlog, board_stats, column_detail, columns, dev_ports,
-    handoffs, inventory, profiles, prompts, query_db, search, session_files, sessions, task_report, tasks,
-    transcripts, usage, workflows,
+    accounts, activity_intervals, artifacts, automations, backlog, board_stats, column_detail, columns,
+    design_guide, dev_ports, handoffs, inventory, profiles, prompts, query_db, search, session_files,
+    sessions, task_report, tasks, transcripts, usage, workflows,
 };
 
 /// Every command, in the original's order.
@@ -78,6 +78,17 @@ pub const COMMANDS: &[&str] = &[
     "send_workflow_task_to_todo",
     "request_project_access",
     "delete_workflow",
+    "artifact_save",
+    "artifact_original",
+    "artifact_kit",
+    "artifact_list",
+    "artifact_read",
+    "artifact_picture",
+    "artifact_rename",
+    "artifact_delete",
+    "artifact_open",
+    "artifact_notes",
+    "design_guide",
 ];
 
 /// Runs a command. `None` when there is none with this name.
@@ -150,6 +161,17 @@ async fn answer(
         "query_db" => query_db::query_db(params, context),
         "get_session_files" => session_files::get_session_files(params, context).await,
         "get_session_events" => session_files::get_session_events(params, context).await,
+        "artifact_save" => artifacts::save_artifact(params, context).await,
+        "artifact_original" => artifacts::save_original(params, context).await,
+        "artifact_kit" => artifacts::take_kit(params, context).await,
+        "artifact_list" => artifacts::list_artifacts(params, context).await,
+        "artifact_read" => artifacts::read_artifact(params, context).await,
+        "artifact_picture" => artifacts::take_picture(params, context).await,
+        "artifact_rename" => artifacts::rename_artifact(params, context).await,
+        "artifact_delete" => artifacts::delete_artifact(params, context).await,
+        "artifact_open" => artifacts::open_artifact(params, context).await,
+        "artifact_notes" => artifacts::relay_notes(params, context).await,
+        "design_guide" => design_guide::design_guide(params, context).await,
         _ => Ok(workflows::answer(command, params, context).await?),
     })
 }

@@ -11,6 +11,7 @@ sources = [
   "src/main/agent/commands/account-commands.ts",
   "src/main/agent/commands/activity-interval-commands.ts",
   "src/main/agent/commands/analytics-commands.ts",
+  "src/main/agent/commands/artifact-commands.ts",
   "src/main/agent/commands/artifact-params.ts",
   "src/main/agent/commands/attachment-input.ts",
   "src/main/agent/commands/automation-commands.ts",
@@ -20,8 +21,10 @@ sources = [
   "src/main/agent/commands/column-enums.ts",
   "src/main/agent/commands/column-resolver.ts",
   "src/main/agent/commands/column-task-order.ts",
+  "src/main/agent/commands/design-guide-commands.ts",
   "src/main/agent/commands/dev-port-commands.ts",
   "src/main/agent/commands/handoff-commands.ts",
+  "src/main/agent/commands/index.ts",
   "src/main/agent/commands/inspect-commands.ts",
   "src/main/agent/commands/inventory-commands.ts",
   "src/main/agent/commands/label-and-priority.ts",
@@ -38,10 +41,13 @@ sources = [
   "src/main/agent/commands/task-ordering.ts",
   "src/main/agent/commands/task-report-commands.ts",
   "src/main/agent/commands/task-resolver.ts",
+  "src/main/agent/commands/types.ts",
   "src/main/agent/commands/usage-commands.ts",
   "src/main/agent/commands/workflow-commands.ts",
 ]
 open = [
+  { name = "DeliveredCapture", from = "src/main/agent/mcp-http/browser-capture-file.ts" },
+  { name = "PRResolveOptions", from = "src/main/pr/shared/pr-connector.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "isConnectorPullRequestUrl", from = "src/main/pr/pr-registry.ts" },
   { name = "linkPRForTask", from = "src/main/pr/pr-linking.ts" },
@@ -61,6 +67,7 @@ open = [
 workspace = true
 
 [dependencies]
+async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
@@ -68,6 +75,7 @@ kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
@@ -92,9 +100,9 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+url.workspace = true
 
 [dev-dependencies]
-async-trait = "0.1"
 base64.workspace = true
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-port-fixtures.workspace = true

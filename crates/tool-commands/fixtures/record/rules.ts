@@ -1,7 +1,9 @@
 // The rules the commands share.
 import * as enums from '../../../../src/main/agent/commands/column-enums';
 import { resolveColumn } from '../../../../src/main/agent/commands/column-resolver';
+import { commandHandlers } from '../../../../src/main/agent/commands/index';
 import * as labels from '../../../../src/main/agent/commands/label-and-priority';
+import { MOVE_MESSAGE_MAX_CHARS } from '../../../../src/main/agent/commands/move-message-limit';
 import * as guard from '../../../../src/main/agent/commands/running-work-guard';
 import * as notes from '../../../../src/main/agent/commands/task-edit-note';
 import { taskKnowledgeFor } from '../../../../src/main/agent/commands/task-knowledge-lines';
@@ -44,6 +46,7 @@ const finished = (ids: string, is: boolean) => [...ids].map((id) => ({ id, finis
 const SCALE = [{ label: 'None', color: '#1' }, { label: 'High', color: '#2' }];
 
 export const rules = {
+  'command-names': { call: () => ({ names: Object.keys(commandHandlers), longestMessage: MOVE_MESSAGE_MAX_CHARS }), inputs: [[]] },
   'resolve-task': {
     call: (selector: string) => resolveTask(new TaskRepository(board([task('one', 1), task('12', 2), task('#x', 3)])), selector)?.id ?? null,
     inputs: ['1', '#1', ' #1 ', '# 1', '##1', '1.0', '1e0', '0x1', '0b10', '1.5', '-1', '0', '', '#', '12', '3', '#x', 'one', 'One', ' one', '\u00a01', 'Infinity', '٣'].map((selector) => [selector]),

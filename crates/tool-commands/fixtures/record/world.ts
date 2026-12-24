@@ -7,13 +7,18 @@ import { commandHandlers } from '../../../../src/main/agent/commands';
 import { renderStructuredTranscript, type StructuredTranscriptRequest } from '../../../../src/main/agent/commands/structured-transcript';
 import type { AgentSlotsReading, CommandContext, CommandResponse, TaskKnowledgeRead, TaskRunningWork } from '../../../../src/main/agent/commands/types';
 import { handleMoveTaskToProject } from '../../../../src/main/agent/commands/task-commands';
+import { artifactToolsReporter, localArtifactsMoveRefusal } from '../../../../src/main/agent/commands/artifact-commands';
+import { resetArtifactBuilds } from '../../../../src/main/artifacts/local/artifact-builds';
+import { localArtifactEvents } from '../../../../src/main/artifacts/local/local-artifact-service';
+import { LocalArtifactStore } from '../../../../src/main/artifacts/local/local-artifact-store';
+import { records as servedRecords, setDesignServeDeps } from '../../../../src/main/design-serve/design-serve';
 import { PATHS } from '../../../../src/main/config/paths';
 import { projectDbs, resetGlobalDb } from '../../../../src/main/db/database';
 import { TaskRepository } from '../../../../src/main/db/repositories/task-repository';
 import { attachmentFromBytes } from '../../../../src/main/db/repositories/attachment-utils';
 import { WorkflowRepository } from '../../../../src/main/db/repositories/workflow-repository';
 import { WorkflowRequestError } from '../../../../src/main/workflows/workflow-requests';
-import { RemoteGitUnavailableError } from '../../../../src/main/git/remote-git';
+import { RemoteGitUnavailableError, setRemoteGitResolver } from '../../../../src/main/git/remote-git';
 import { runProjectMigrations } from '../../../../src/main/db/migrations';
 import { RefusalError } from '../../../../src/shared/error-reporting/refusal';
 import type { OwnerApproval } from '../../../../src/main/running-work-approval/owner-approval';
@@ -28,7 +33,7 @@ import { usageStatsService } from '../../../../src/main/usage-stats/usage-stats-
 import { applyBoardPromptChange, normalizeBoardPromptEntries, type BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
 import { englishText } from '../../../../src/shared/i18n/english';
 import type { RunGroup } from '../../../../src/shared/sessions/column-run-order';
-import type { AutomationRunAgainResult, BoardProfile, GitTaskChangesResult, PlanApproval, PRLinkStatus, ProjectRemote, ResolveIssueLinkResult, SessionSummary, SubagentUsageTotals, Swimlane, Task, TaskFanOut, TaskMoveInput, TaskReport, TranscriptEntry, UsageDashboardStats } from '../../../../src/shared/types';
+import type { AutomationRunAgainResult, BoardProfile, DesignGuideChange, GitTaskChangesResult, PlanApproval, PRLinkStatus, ProjectRemote, ResolveIssueLinkResult, SessionSummary, SubagentUsageTotals, Swimlane, Task, TaskFanOut, TaskMoveInput, TaskReport, TranscriptEntry, UsageDashboardStats } from '../../../../src/shared/types';
 
 export const NOW = '2026-12-24T09:08:07.654Z';
 export const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
@@ -64,7 +69,7 @@ export interface World {
   account?: TaskAccountSwitchResult;
   ports?: { range?: { rangeStart?: number; rangeEnd?: number }; leases?: Lease[]; busy?: number[] };
   /** The host of the project, when it can be reached. A text is why its ports cannot be read. */
-  host?: { listening: number[] | string; forwards?: PortForwardStatus[] | string; files?: Record<string, HostFile>; presence?: Array<'present' | 'absent'> | string } | null;
+  host?: { listening: number[] | string; forwards?: PortForwardStatus[] | string; files?: Record<string, HostFile>; presence?: Array<'present' | 'absent'> | string; answers?: string[][] } | null;
   /** The files on this computer, with their text. A long one is a text repeated before its end. */
   disk?: Record<string, string | { text: string; times: number; end: string }>;
   /** The files agents keep their conversations in, by the agent's own id. An error is why the search failed. */
@@ -105,12 +110,34 @@ export interface World {
   promoted?: { sql: string } | { error: string };
   /** Statements that run once, while a command waits for something else. */
   during?: string[];
-  caller?: { callerTaskId?: string | null; callerSessionId?: string | null; callerKind?: 'agent'; via?: 'phone' };
+  caller?: { callerTaskId?: string | null; callerSessionId?: string | null; callerKind?: 'agent'; via?: 'phone'; designRole?: 'drawer' | 'task_agent' | 'outside' | 'unset' };
   /** What each call about workflows answers, and the tasks and the summary of each workflow by its id. */
   flow?: Values & { tasks?: Record<string, unknown[]>; summary?: Record<string, Values> };
   /** Why a call about workflows fails: a refusal, or a text for any other failure. */
   flowFails?: Record<string, { refused: string } | { failed: string }>;
   notReady?: boolean;
+  /** What comes of drawing a picture, and the files of a draft the page asks for. Null is a page with no picture. */
+  picture?: {
+    width: number; height: number; failedFrames?: string[]; reads?: string[];
+    frames?: Array<{ label: string; width: number; height: number }>;
+    shown?: { base64: string; mimeType: string; width: number; height: number } | null;
+    fails?: { selector: 'invalid' | 'missing' } | { step: number; reason: 'invalid' | 'missing' | 'left_board' } | { capture: string } | { other: string };
+  } | null;
+  /** Where the pictures for the agent go. Without it the caller cannot save one. */
+  captures?: { location: 'local' | 'host'; local?: string; fails?: string };
+  /** The page that the caller's browser shows, as an Original and as a design kit. */
+  original?: Values & { files: Array<{ path: string; text: string }> };
+  kit?: { url: string; sheets: string[]; page: string; fragments: Array<string | null>; assets: Record<string, string> } | { detail: string };
+  /** The builds that are served, by their task, and whether the project names a command for it. */
+  served?: Record<string, Values>;
+  serves?: boolean;
+  /** The commits that the checkout holds. */
+  ancestors?: string[];
+  /** The file that cannot be written. */
+  noWrite?: string;
+  /** What comes of notes for a Design agent. */
+  relay?: 'sent' | 'starting' | { refused: string } | { failed: string };
+  guide?: { changes: DesignGuideChange[]; source: 'owner' | 'not_owner' | 'unreadable' | 'not_terminal'; lost?: boolean };
 }
 
 /** A file on the host: its text, or the lines that its shell answers. */
@@ -118,10 +145,13 @@ export type HostFile = string | { lines: string[] } | { error: string };
 export interface Lease { port: number; projectId: string; taskId: string }
 
 /** What the files in `stand-ins` answer from. */
-declare global { var recordedWorld: World; var recordedCalls: ReturnType<typeof callsOf>; }
+declare global { var recordedWorld: World; var recordedCalls: ReturnType<typeof callsOf>; var recordedCommand: string; }
 
-/** A command with its arguments and what changes in the world before it. Or `sql`, with statements for project a. */
-export type Step = [command: string, params?: Values, changes?: World] | ['sql', ...string[]];
+/**
+ * A command with its arguments and what changes in the world before it. Or `sql`, with statements for project a, or
+ * `files`, with the files to write. One of null goes, and so does all in a folder of null.
+ */
+export type Step = [command: string, params?: Values, changes?: World] | ['sql', ...string[]] | ['files', Record<string, string | null>];
 
 const literal = (value: unknown) => (value === null ? 'NULL' : typeof value === 'number' ? String(value) : `'${String(value).replaceAll("'", "''")}'`);
 export const row = (table: string, values: Values) =>
@@ -182,6 +212,9 @@ function callsOf(world: World, note: (...entry: unknown[]) => void) {
   const run = (statements: string[]) => { for (const statement of statements) database().exec(statement); };
   const taskNow = (taskId: string) => new TaskRepository(database()).getById(taskId) ?? null;
   return {
+    note,
+    forgetVersion: (key: string, version: number) => { if (globalThis.recordedCommand === 'artifact_save') note('forget-version', key, version); },
+    mayWrite: (file: string) => { if (world.noWrite && file.endsWith(world.noWrite)) throw new Error('ENOSPC: no space left on device, write'); },
     ready: () => { if (world.notReady) throw new RefusalError('Workflows are not ready yet. Try again in a moment.'); },
     /** Notes a call about workflows, and what the world says to it. */
     flow: (call: string, ...given: unknown[]) => {
@@ -233,7 +266,6 @@ function callsOf(world: World, note: (...entry: unknown[]) => void) {
       if (failed) throw failed.host ? new RemoteGitUnavailableError(failed.message) : new Error(failed.message);
       return world.holders?.[branch] ?? null;
     },
-    removeArtifacts: (projectPath: string | null, taskId: string) => { note('remove-artifacts', projectPath, taskId); },
     report: (error: unknown, { tags, level }: { tags: { command: string; stage: string }; level?: string }) => { note('reported', (error as Error).message, tags.command, tags.stage, level === 'warning'); },
   };
 }
@@ -312,6 +344,63 @@ function hostRead(files: Record<string, HostFile>, [, , , path, offset, , most]:
   return { code: 0, stdout: lines.map((line) => `KG:${line}\n`).join(''), stderr: '', timedOut: false, error: null };
 }
 
+/** What the caller's browser and the design guide give a command. */
+function answerForArtifacts(world: World, note: (...entry: unknown[]) => void) {
+  const { original, kit, captures } = world;
+  let saved = 0;
+  return {
+    capturedOriginal: original && { ...original, files: original.files.map(({ path, text }) => ({ path, bytes: Buffer.from(text) })) } as unknown as CommandContext['capturedOriginal'],
+    capturedKit: kit && ('detail' in kit ? { ok: false, detail: kit.detail } : { ok: true, url: kit.url, kit: { ...kit, assets: new Map(Object.entries(kit.assets).map(([name, text]) => [name, Buffer.from(text)])) } }),
+    savePicture: captures && (async (png) => {
+      note('save-picture', png.toString());
+      if (captures.fails) throw new Error(captures.fails);
+      saved += 1;
+      return { filePath: `/captures/${saved}.png`, fileUri: '', bytes: png.length, location: captures.location, ...(captures.local ? { localFilePath: captures.local } : {}) };
+    }),
+    relayArtifactNotes: async (of, relay) => {
+      note('relay', of.id, relay);
+      const answer = world.relay ?? 'sent';
+      if (typeof answer === 'string') return answer;
+      throw 'refused' in answer ? new RefusalError(answer.refused) : new Error(answer.failed);
+    },
+    designGuide: {
+      changes: () => structuredClone(world.guide?.changes ?? []),
+      save: (summary, change) => {
+        const changes = change(structuredClone(world.guide?.changes ?? []));
+        note('guide', summary, changes);
+        world.guide = { ...world.guide, source: world.guide?.source ?? 'not_terminal', changes };
+        return !world.guide.lost;
+      },
+      sourceOf: async (sessionId) => {
+        note('guide-source', sessionId);
+        return world.guide?.source ?? 'not_terminal';
+      },
+    },
+  } satisfies Partial<CommandContext>;
+}
+
+/** Connects what the modules around artifacts hold for the whole app to this world. */
+function connectArtifacts(world: World, note: (...entry: unknown[]) => void) {
+  artifactToolsReporter.report = (error: Error, { tags, level }: { tags: { stage: string }; level?: string }) => { note('reported-artifacts', error.message, tags.stage, level === 'warning'); };
+  localArtifactEvents.removeAllListeners();
+  localArtifactEvents.on('changed', (event) => note('artifacts-changed', event));
+  LocalArtifactStore.prototype.deleteTask = async function (this: { fileSystem: { root: string } }, taskId: string) {
+    note('remove-artifacts', this.fileSystem.root.replaceAll('\\', '/').replace('/.kangentic/artifacts', ''), taskId);
+  } as unknown as typeof LocalArtifactStore.prototype.deleteTask;
+  setRemoteGitResolver((checkout) => ({ run: async ([, commit]: string[]) => {
+    note('ancestor', checkout, commit);
+    return { code: 0, stdout: Buffer.from((world.ancestors ?? []).includes(commit) ? commit : 'other'), stderr: '' };
+  } }) as unknown as ReturnType<Parameters<typeof setRemoteGitResolver>[0] & object>);
+  resetArtifactBuilds();
+}
+
+/** The builds are the ones of the step. */
+function serveBuilds(world: World) {
+  setDesignServeDeps({ serveFor: () => (world.serves ? {} : null) } as unknown as Parameters<typeof setDesignServeDeps>[0]);
+  servedRecords.clear();
+  for (const [taskId, build] of Object.entries(world.served ?? {})) servedRecords.set(taskId, { build: { taskId, ...build } });
+}
+
 /** What a group of commands adds to the context. */
 export type Extend = (world: World, log: (...entry: unknown[]) => void) => Partial<CommandContext>;
 
@@ -335,6 +424,10 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
         if (typeof host.listening === 'string') throw new Error(host.listening);
         return host.listening;
       }, runCommand: async ({ args }: { args: string[] }) => {
+        if (args[2] !== 'kangentic-transfer') {
+          note('host-run', ...args.slice(2));
+          return { code: 0, stdout: (host.answers?.shift() ?? ['missing', 'ok']).map((line) => `KG:${line}\n`).join(''), stderr: '', timedOut: false, error: null };
+        }
         note('host-read', ...args.slice(3));
         return hostRead(host.files ?? {}, args);
       }, pathPresence: async (paths: string[]) => {
@@ -408,6 +501,7 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
     },
     ...world.caller,
     ...answerForAgents(world, note),
+    ...answerForArtifacts(world, note),
     ...Object.assign({}, ...extend.map((more) => more(world, note))),
   } as CommandContext;
 }
@@ -420,6 +514,16 @@ const withArtifactsInOrder = (data: unknown) => {
 };
 
 const isOurs = (error: unknown) => !(error instanceof Error) || error instanceof TypeError || error instanceof ReferenceError;
+
+/** A longer file is told by its size. */
+const MAX_SHOWN_BYTES = 6000;
+/** A file as a recording shows it. The record of an artifact goes by name: the original adds a member at the end, and moves it when it next reads the file. */
+function shownFile(path: string, bytes: Buffer): unknown {
+  if (bytes.length > MAX_SHOWN_BYTES) return bytes.length;
+  if (path.endsWith('/artifact.json') && bytes.toString().startsWith('{')) return allInNameOrder(JSON.parse(bytes.toString()));
+  return bytes.toString('base64');
+}
+const allInNameOrder = (value: unknown): unknown => (Array.isArray(value) ? value.map(allInNameOrder) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1)).map(([name, member]) => [name, allInNameOrder(member)])) : value);
 
 function runner(extend: Extend[]) {
   return async (asked: World, steps: Step[]) => {
@@ -438,7 +542,7 @@ function runner(extend: Extend[]) {
       close: async () => {},
     }) });
     // The global database makes the app's own folders as it opens.
-    const onDisk = () => JSON.stringify([[...disk.files].map(([path, bytes]) => [path, bytes.toString('base64')]).sort(([left], [right]) => (left < right ? -1 : 1)), [...disk.folders].filter((folder) => folder.startsWith('/')).sort()]);
+    const onDisk = () => JSON.stringify([[...disk.files].map(([path, bytes]) => [path, shownFile(path, bytes)]).sort(([left], [right]) => (left < right ? -1 : 1)), [...disk.folders].filter((folder) => folder.startsWith('/')).sort()]);
     setTaskAccountSwitcher(async (taskId, account) => {
       note('switch-account', taskId, account);
       return world.account ?? { ok: false, reason: 'unavailable', runnable: [], current: null };
@@ -455,6 +559,7 @@ function runner(extend: Extend[]) {
       },
       log: (line) => { note('log', line); },
     }));
+    connectArtifacts(world, note);
     projectDbs.clear();
     for (const projectId of ['a', 'b'] as const) {
       const db = new Database(':memory:');
@@ -472,16 +577,27 @@ function runner(extend: Extend[]) {
         before = look();
         continue;
       }
+      if (step[0] === 'files') {
+        for (const [path, content] of Object.entries(step[1] as Record<string, string | null>)) {
+          if (content !== null) disk.files.set(path, Buffer.from(content));
+          else for (const held of [disk.files, disk.folders]) for (const entry of [...held.keys()]) if (entry === path || entry.startsWith(`${path}/`)) held.delete(entry);
+        }
+        filesBefore = onDisk();
+        continue;
+      }
       const [command, params = {}, changed = {}] = step as [string, Values?, World?];
       Object.assign(world, structuredClone(changed));
       log = [];
       const entry: Values = {};
+      globalThis.recordedCommand = command;
+      serveBuilds(world);
       try {
         const context = contextOf(world, note, extend, 'a');
         const answer = command === 'move_task_to_project'
           ? handleMoveTaskToProject(structuredClone(params) as Parameters<typeof handleMoveTaskToProject>[0], context, contextOf(world, note, extend, 'b'))
+          : command === 'local_artifacts_move_refusal' ? await localArtifactsMoveRefusal(String(params.taskId), context)
           : await commandHandlers[command](structuredClone(params), context);
-        entry.answer = inOrder(answer);
+        entry.answer = typeof answer === 'object' && answer ? inOrder(answer) : answer;
       } catch (error) {
         if (isOurs(error)) throw error;
         entry.threw = (error as Error).message;

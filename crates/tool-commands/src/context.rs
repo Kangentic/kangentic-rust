@@ -3,14 +3,17 @@
 use std::fmt;
 use std::rc::Rc;
 
+use kangentic_artifact_store::design_kit::PageKit;
+use kangentic_artifact_store::originals::brought::OriginalInput;
 use kangentic_db_repositories::{
     AttachmentRepository, AutomationRepository, BacklogAttachmentRepository, BacklogRepository,
     SessionRepository, SwimlaneRepository, TaskRepository,
 };
+use kangentic_diagnostics::artifacts::design_roles::DesignRole;
 use kangentic_workflow_core::app::Database;
 use rusqlite::Connection;
 
-use crate::app::App;
+use crate::app::{App, PictureFolder};
 use crate::attachments::StagedAttachment;
 use crate::error::Result;
 
@@ -24,7 +27,7 @@ pub struct CommandContext {
 }
 
 /// Who runs the command. The default is nobody in particular.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Caller {
     /// The task of the agent that calls.
     pub task_id: Option<String>,
@@ -36,6 +39,38 @@ pub struct Caller {
     pub is_phone: bool,
     /// The files a phone sent with the command, which it may not name by a path.
     pub staged_attachments: Rc<[StagedAttachment]>,
+    /// What the agent has to do with designs. `None` for a caller that is no agent.
+    pub design_role: Option<DesignRole>,
+    /// The page in the agent's own browser, taken for `artifact_original`.
+    pub captured_original: Option<Rc<OriginalInput>>,
+    /// The same for `artifact_kit`.
+    pub captured_kit: Option<Rc<CapturedKit>>,
+    /// Where its pictures go. `None` when it has no folder for them.
+    pub picture_folder: Option<Rc<dyn PictureFolder>>,
+}
+
+impl fmt::Debug for Caller {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Caller")
+            .field("task_id", &self.task_id)
+            .field("session_id", &self.session_id)
+            .field("design_role", &self.design_role)
+            .finish_non_exhaustive()
+    }
+}
+
+/// `capturedKit`: the styles and the markup of the page in the agent's browser.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CapturedKit {
+    Read {
+        url: String,
+        kit: PageKit,
+    },
+    /// Why there is none. It can be empty.
+    Failed {
+        detail: String,
+    },
 }
 
 impl CommandContext {

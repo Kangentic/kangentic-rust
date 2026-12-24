@@ -15,6 +15,7 @@ mod accounts;
 mod activity_intervals;
 pub mod app;
 mod artifact_params;
+mod artifacts;
 mod attachments;
 mod automations;
 mod background;
@@ -28,6 +29,7 @@ mod column_task_order;
 mod columns;
 mod commands;
 mod context;
+mod design_guide;
 mod dev_ports;
 mod error;
 mod handoffs;
@@ -58,10 +60,11 @@ mod workflows;
 #[cfg(test)]
 mod tests;
 
+pub use artifacts::local_artifacts_move_refusal;
 pub use attachments::StagedAttachment;
 pub use column_resolver::{ColumnChoice, ColumnResolution, list_active_swimlanes, resolve_column};
 pub use commands::{COMMANDS, run};
-pub use context::{Caller, CommandContext};
+pub use context::{Caller, CapturedKit, CommandContext};
 pub use error::CommandError;
 pub use inventory::ListedTask;
 pub use kangentic_shared_content::board::task_description_limit::TASK_DESCRIPTION_MAX_LENGTH;

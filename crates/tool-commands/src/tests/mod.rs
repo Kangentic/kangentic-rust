@@ -5,6 +5,20 @@ mod queries;
 mod rules;
 mod world;
 
+use serde_json::json;
+
+use crate::{COMMANDS, MOVE_MESSAGE_MAX_CHARS};
+
+#[test]
+fn every_command_of_the_original_is_there() {
+    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "command-names") {
+        case.assert_returns(&json!({ "names": COMMANDS, "longestMessage": MOVE_MESSAGE_MAX_CHARS }));
+    }
+    // Each one runs: a name that nothing answers to stops the test.
+    let without_params: Vec<_> = COMMANDS.iter().map(|name| (*name, json!({}))).collect();
+    assert_eq!(world::answers(&without_params).len(), COMMANDS.len());
+}
+
 #[test]
 fn the_columns_and_the_tasks_are_listed() {
     world::replay("inventory");
@@ -142,6 +156,43 @@ fn backlog_items_are_listed_and_changed() {
 #[test]
 fn backlog_items_go_to_the_board() {
     world::replay("backlog-promote");
+}
+
+#[test]
+fn artifacts_are_saved() {
+    world::replay("artifacts-save");
+    world::replay("artifacts-original");
+}
+
+#[test]
+fn a_page_of_the_app_becomes_a_kit() {
+    world::replay("artifacts-kit");
+}
+
+#[test]
+fn artifacts_are_read_and_changed() {
+    world::replay("artifacts-read");
+    world::replay("artifacts-change");
+}
+
+#[test]
+fn notes_go_to_the_design_agent() {
+    world::replay("artifacts-notes");
+}
+
+#[test]
+fn boards_are_pictured() {
+    world::replay("artifacts-picture");
+}
+
+#[test]
+fn artifacts_on_a_host_are_reached() {
+    world::replay("artifacts-remote");
+}
+
+#[test]
+fn the_design_guide_is_changed() {
+    world::replay("design-guide");
 }
 
 #[test]

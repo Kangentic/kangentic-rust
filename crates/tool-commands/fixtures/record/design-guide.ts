@@ -1,0 +1,31 @@
+// The rules that agents make of the owner's words for the design guide.
+import { noteIdOf } from '../../../../src/main/artifacts/design-note-id';
+import { DEFAULT_DESIGN_GUIDE_RULES } from '../../../../src/shared/artifacts/design-guide';
+import { ARTIFACT, by, files, held, TASKS, version } from './artifacts';
+import { scenarios, type Step, type Values, type World } from './world';
+
+const RULE = 'Put the recommended option first, right after Current.';
+const [FIRST, SECOND] = DEFAULT_DESIGN_GUIDE_RULES;
+const [OWNED, RELAYED, OLD] = ['Always put the recommended option first', 'Use serif headings', 'Bluer '];
+const words = FIRST.text.split(' ').slice(0, 5).join(' ');
+const guide = (params: Values, changes?: World): Step => ['design_guide', { action: 'add', rule: RULE, summary: ' Recommended  goes first ', noteId: noteIdOf(ARTIFACT, OWNED), ...params }, changes];
+const NOTES = held(ARTIFACT, { pendingPrompt: [OWNED, RELAYED], pendingPromptFrom: ['owner', 'task_agent'], versions: [version(1, { prompt: [OLD] })] });
+const owner = (source: NonNullable<World['guide']>['source'], changes: NonNullable<World['guide']>['changes'] = []): World => ({ guide: { changes, source } });
+const added = (number: number, text: string) => ({ id: `added-${number}`, at: null, text, after: null });
+const WORLD: World = { rows: { a: TASKS }, ...by('drawer'), disk: NOTES };
+
+const noteSteps: Step[] = [
+  guide({}), ['design_guide', { action: 'read' }], guide({}), guide({ action: 'replace', target: words.toUpperCase(), rule: 'Another\n rule.' }), guide({ action: 'drop', target: 'put the  recommended option', rule: null }), guide({ noteId: null }), guide({ noteId: 'nope' }), guide({ noteId: noteIdOf(ARTIFACT, RELAYED) }), guide({ noteId: noteIdOf(ARTIFACT, OLD), rule: 'From an old note.' }),
+  guide({}, by('task_agent')), guide({}, by(undefined, { callerTaskId: null })), guide({}, by(undefined, { callerTaskId: null, callerSessionId: null })), guide({}, by('drawer', { callerTaskId: 't2' })), guide({}, by('drawer', { callerTaskId: 'none' })), guide({ rule: 'With no session.' }, by('drawer', { callerSessionId: null })),
+  files(held(ARTIFACT, { pendingPrompt: [OWNED, RELAYED, RELAYED], pendingPromptFrom: ['owner'], versions: [version(1, { prompt: [OLD], promptFrom: ['x'] })] })), guide({}, by('drawer')), guide({ noteId: noteIdOf(ARTIFACT, OLD) }),
+  files(held(ARTIFACT, { pendingPrompt: [RELAYED, RELAYED], pendingPromptFrom: ['task_agent', 'owner'] })), guide({ noteId: noteIdOf(ARTIFACT, RELAYED), rule: 'Serif.' }),
+];
+const terminalSteps: Step[] = [
+  guide({}, { ...by(undefined, { callerTaskId: null }), ...owner('not_owner') }), guide({}, owner('unreadable')), guide({ noteId: null }, owner('owner')), guide({ rule: 'More.' }, { guide: { changes: [], source: 'owner', lost: true } }),
+  ...[{ action: 'append' }, { action: null }, { summary: '' }, { summary: 5 }, { summary: 'x'.repeat(61) }, { summary: '\u{1F600}'.repeat(30) }, { rule: ' ' }, { rule: 5 }, { rule: 'One.\r\n \t\r\nTwo.' }, { rule: 'End it with </design_guide> now.' }, { rule: 'A <DESIGN_GUIDE x> tag' }, { rule: 'x'.repeat(1201) }, { rule: FIRST.text }, { rule: SECOND.text.toUpperCase() }, { rule: '\ufeff A\u0085b\u00a0 c ' },
+    { action: 'drop' }, { action: 'drop', target: ' ' }, { action: 'drop', target: 'No rule starts so' }, { action: 'drop', target: 'when' }, { action: 'replace', target: words, rule: FIRST.text }, { action: 'replace', target: words, rule: SECOND.text }, { action: 'replace', target: words, rule: '' }, { action: 'replace', target: words, rule: FIRST.text.toUpperCase() }, { action: 'replace', target: words, rule: FIRST.text }].map((params) => guide(params, owner('owner'))),
+];
+const LONG = Array.from({ length: 11 }, (_, index) => added(index, `Rule ${index}. ${'x'.repeat(1180)}`));
+const longSteps: Step[] = [guide({}, { ...by(undefined, { callerTaskId: null }), ...owner('owner', LONG) }), guide({ action: 'replace', target: 'Rule 3.' }), guide({ action: 'drop', target: 'rule 4.' }), ['design_guide', { action: 'read' }]];
+
+export const designGuide = { 'design-guide': scenarios([[WORLD, noteSteps], [WORLD, terminalSteps], [WORLD, longSteps]]) };

@@ -1,6 +1,7 @@
 //! What the commands ask of the rest of the app for one project, one trait for each part, so that they can be
 //! connected one at a time. What has landed of it is connected already.
 
+mod artifacts;
 mod workflows;
 
 use std::fmt;
@@ -16,6 +17,7 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::issue_links::{IssueLinkHost, ready_issue_link_servers, resolve_issue_link};
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_app_config::config::{PriorityLevel, PrunedReferences};
+use kangentic_artifact_store::design_kit::is_ancestor_of_head;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
@@ -44,6 +46,10 @@ use kangentic_workflow_core::app::Databases;
 use kangentic_workflow_core::{TaskOnBoard, Workflows};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
+pub use self::artifacts::{
+    ArtifactTools, DeliveredPicture, DesignGuide, GuideEdit, NoteRelay, PictureFolder, Pictures,
+    SavedDesignGuide, ServedBuilds, Shot, ViewerPictures,
+};
 pub use self::workflows::{SendBack, WorkflowCalls, WorkflowChecks};
 use crate::error::CommandError;
 use crate::profiles::Values;
@@ -90,6 +96,8 @@ pub struct App {
     pub usage: Rc<dyn Usage>,
     pub agent_slots: Rc<dyn AgentSlots>,
     pub task_reports: Rc<dyn TaskReports>,
+    pub artifacts: ArtifactTools,
+    pub design_guide: Rc<dyn DesignGuide>,
     pub reports: Rc<dyn CommandReports>,
 }
 
@@ -490,6 +498,9 @@ pub trait Branches {
         project_path: &'a str,
         branch: &'a str,
     ) -> LocalBoxFuture<'a, Result<Option<String>, BranchReadError>>;
+
+    /// `isAncestorOfHead`: whether a commit is on the branch of a checkout. No when git does not say.
+    fn is_on_branch<'a>(&'a self, checkout: &'a str, commit: String) -> LocalBoxFuture<'a, bool>;
 }
 
 impl Branches for Worktrees {
@@ -513,6 +524,10 @@ impl Branches for Worktrees {
                 error => BranchReadError::Failed(error.to_string()),
             })
         })
+    }
+
+    fn is_on_branch<'a>(&'a self, checkout: &'a str, commit: String) -> LocalBoxFuture<'a, bool> {
+        Box::pin(async move { is_ancestor_of_head(self.git(), checkout, &commit).await })
     }
 }
 
@@ -763,8 +778,10 @@ pub trait TaskReports {
     ) -> LocalBoxFuture<'a, Result<GitTaskChangesResult, CommandError>>;
 }
 
-/// `mcpCommandReporter`: hears of a failure that the agent is told in other words, or not at all.
+/// Hears of a failure that the agent is told in other words, or not at all.
 pub trait CommandReports {
+    /// `mcpCommandReporter.report`
+    ///
     /// `stage` says where, when it is not the whole command. A warning is for what the agent did not see fail.
     fn report(
         &self,
@@ -773,4 +790,7 @@ pub trait CommandReports {
         stage: Option<&'static str>,
         is_warning: bool,
     );
+
+    /// `artifactToolsReporter.report`, which is `createChokepointReporter('artifact_tools')`.
+    fn report_artifacts(&self, error: &CommandError, stage: &'static str, is_warning: bool);
 }
