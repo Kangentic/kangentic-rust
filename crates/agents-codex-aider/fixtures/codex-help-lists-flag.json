@@ -24,6 +24,14 @@
     {"input":["--models","--approve-for-me"],"output":{"flag":false,"model":false}},
     {"input":["--models","--sandbox"],"output":{"flag":false,"model":false}},
     {"input":["  --model ","--approve-for-me"],"output":{"flag":false,"model":false}},
-    {"input":["  --model ","--sandbox"],"output":{"flag":false,"model":false}}
+    {"input":["  --model ","--sandbox"],"output":{"flag":false,"model":false}},
+    {"input":["  -m <MODEL>","--approve-for-me"],"output":{"flag":false,"model":true}},
+    {"input":["  -m <MODEL>","--sandbox"],"output":{"flag":false,"model":true}},
+    {"input":["  -m MODEL","--approve-for-me"],"output":{"flag":false,"model":true}},
+    {"input":["  -m MODEL","--sandbox"],"output":{"flag":false,"model":true}},
+    {"input":["        --approve-for-me","--approve-for-me"],"output":{"flag":true,"model":false}},
+    {"input":["        --approve-for-me","--sandbox"],"output":{"flag":false,"model":false}},
+    {"input":["         --approve-for-me","--approve-for-me"],"output":{"flag":false,"model":false}},
+    {"input":["         --approve-for-me","--sandbox"],"output":{"flag":false,"model":false}}
   ]
 }

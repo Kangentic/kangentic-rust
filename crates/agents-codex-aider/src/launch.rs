@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct SpawnCommandOptions {
     pub agent_path: String,
-    pub task_id: String,
     pub prompt: Option<String>,
     pub cwd: String,
     pub permission_mode: PermissionMode,
@@ -31,17 +30,12 @@ pub struct SpawnCommandOptions {
     pub mcp_server_enabled: Option<bool>,
     pub mcp_server_url: Option<String>,
     pub mcp_server_token: Option<String>,
-    pub browser_automation_enabled: Option<bool>,
     pub model: Option<String>,
     pub effort: Option<String>,
     pub launch_options: Option<IndexMap<String, bool>>,
     pub task_process_tag: Option<String>,
     /// The app's id of the session.
     pub pty_session_id: Option<String>,
-    #[serde(default)]
-    pub read_only: bool,
-    pub system_prompt: Option<String>,
-    pub edit_folders: Option<Vec<String>>,
     /// The CLI in a distro or on a host. `None` for one on this computer.
     #[serde(skip)]
     pub cli_target: Option<CliTarget>,
@@ -96,10 +90,9 @@ pub enum AnswerError {
 /// Takes what one run cost.
 pub type OnUsage = Box<dyn FnOnce(AgentCallUsage) + Send>;
 
-/// `AnswerFromContextOptions` and `SummarizeOptions`, as far as these two agents read them.
+/// `AnswerFromContextOptions`, as far as Aider reads it. Codex takes only an effort, as an argument.
 #[derive(Default)]
 pub struct AnswerOptions {
-    pub effort: Option<String>,
     /// Where the run may leave its files. The working folder when it is missing.
     pub run_directory: Option<String>,
     pub on_usage: Option<OnUsage>,
@@ -109,7 +102,6 @@ impl std::fmt::Debug for AnswerOptions {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("AnswerOptions")
-            .field("effort", &self.effort)
             .field("run_directory", &self.run_directory)
             .finish_non_exhaustive()
     }

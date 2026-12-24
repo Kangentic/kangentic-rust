@@ -142,10 +142,7 @@ pub fn trust_entries_of(
 }
 
 /// `hooksListResultOf(output)`
-///
-/// # Errors
-/// When Codex answered with an error, or not at all.
-pub fn hooks_list_result_of(output: &str) -> Result<Value, HookTrustError> {
+fn hooks_list_result_of(output: &str) -> Result<Value, HookTrustError> {
     let mut lines = output.split('\n');
     let answer =
         lines.find_map(|line| host_command_reply_of(line, Number::new(f64::from(HOOKS_LIST_REQUEST_ID))));
@@ -410,6 +407,19 @@ pub struct CodexTrustReadTarget {
     pub version: String,
 }
 
+/// What is known of one Codex's trust in the hooks, all from one moment. A read can end at any time, so a session
+/// is started from one of these.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HookTrustReading {
+    /// `trustStateFor(codexPath)`
+    pub trust: SpawnHookTrust,
+    /// `stateOverrideFor(codexPath)`: the `-c` value that trusts the hooks, unless they are not confirmed or the
+    /// program changed since.
+    pub state_override: Option<String>,
+    /// `hookSetFor(codexPath)`: the hooks the value covers, which are those a session may have.
+    pub hook_set: CodexHookSet,
+}
+
 #[derive(Default)]
 struct TrustState {
     /// `None` while the read runs, and `Some(None)` when Codex did not confirm the hooks.
@@ -555,78 +565,52 @@ impl CodexHookTrustCheck {
         }
     }
 
-    fn read_under(&self, key: &str) -> Option<Arc<TrustRead>> {
-        locked(&self.reads).get(key).map(|kept| Arc::clone(&kept.read))
-    }
-
-    fn trust_under(&self, key: &str) -> SpawnHookTrust {
-        let Some(read) = self.read_under(key) else {
-            return SpawnHookTrust::Unread;
+    fn reading_under(&self, key: &str) -> HookTrustReading {
+        let read = locked(&self.reads).get(key).map(|kept| Arc::clone(&kept.read));
+        let Some(read) = read else {
+            return HookTrustReading {
+                trust: SpawnHookTrust::Unread,
+                state_override: None,
+                hook_set: CodexHookSet::default(),
+            };
         };
-        {
+        let (state_override, hook_set, has_failed) = {
             let state = locked(&read.state);
-            match &state.state_override {
-                None => return SpawnHookTrust::Unread,
-                Some(None) if state.failed_at.is_some() => return SpawnHookTrust::ReadFailed,
-                Some(None) => return SpawnHookTrust::NotConfirmed,
-                Some(Some(_)) => {}
+            (
+                state.state_override.clone(),
+                state.hook_set,
+                state.failed_at.is_some(),
+            )
+        };
+        let trust = match &state_override {
+            None => SpawnHookTrust::Unread,
+            Some(None) if has_failed => SpawnHookTrust::ReadFailed,
+            Some(None) => SpawnHookTrust::NotConfirmed,
+            Some(Some(_)) if read.is_stamped_by_version => SpawnHookTrust::Confirmed,
+            Some(Some(_)) if self.stamp_of(&read.detected_path).as_ref() == Some(&read.stamp) => {
+                SpawnHookTrust::Confirmed
             }
+            Some(Some(_)) => SpawnHookTrust::Stale,
+        };
+        HookTrustReading {
+            state_override: state_override
+                .flatten()
+                .filter(|_| trust == SpawnHookTrust::Confirmed),
+            trust,
+            hook_set,
         }
-        if read.is_stamped_by_version || self.stamp_of(&read.detected_path).as_ref() == Some(&read.stamp) {
-            SpawnHookTrust::Confirmed
-        } else {
-            SpawnHookTrust::Stale
-        }
     }
 
-    fn override_under(&self, key: &str) -> Option<String> {
-        if self.trust_under(key) != SpawnHookTrust::Confirmed {
-            return None;
-        }
-        locked(&self.read_under(key)?.state).state_override.clone()?
-    }
-
-    fn hook_set_under(&self, key: &str) -> CodexHookSet {
-        self.read_under(key)
-            .map(|read| locked(&read.state).hook_set)
-            .unwrap_or_default()
-    }
-
-    /// `stateOverrideFor(codexPath)`: the `-c` value that trusts the hooks, unless they are not confirmed or the
-    /// program changed since. Reads the disk, as [`Self::trust_state_for`] does.
+    /// What was read for the Codex at `codex_path`. Reads the disk.
     #[must_use]
-    pub fn state_override_for(&self, codex_path: &str) -> Option<String> {
-        self.override_under(&self.key(codex_path))
+    pub fn reading_for(&self, codex_path: &str) -> HookTrustReading {
+        self.reading_under(&self.key(codex_path))
     }
 
-    /// `trustStateFor(codexPath)`
+    /// `trustStateForHost(hostId)`, `stateOverrideForHost(hostId)` and `hookSetForHost(hostId)`
     #[must_use]
-    pub fn trust_state_for(&self, codex_path: &str) -> SpawnHookTrust {
-        self.trust_under(&self.key(codex_path))
-    }
-
-    /// `hookSetFor(codexPath)`: the hooks the value covers, which are those a session may have.
-    #[must_use]
-    pub fn hook_set_for(&self, codex_path: &str) -> CodexHookSet {
-        self.hook_set_under(&self.key(codex_path))
-    }
-
-    /// `stateOverrideForHost(hostId)`
-    #[must_use]
-    pub fn state_override_for_host(&self, host_id: &str) -> Option<String> {
-        self.override_under(&host_read_key(host_id))
-    }
-
-    /// `trustStateForHost(hostId)`
-    #[must_use]
-    pub fn trust_state_for_host(&self, host_id: &str) -> SpawnHookTrust {
-        self.trust_under(&host_read_key(host_id))
-    }
-
-    /// `hookSetForHost(hostId)`
-    #[must_use]
-    pub fn hook_set_for_host(&self, host_id: &str) -> CodexHookSet {
-        self.hook_set_under(&host_read_key(host_id))
+    pub fn reading_for_host(&self, host_id: &str) -> HookTrustReading {
+        self.reading_under(&host_read_key(host_id))
     }
 }
 

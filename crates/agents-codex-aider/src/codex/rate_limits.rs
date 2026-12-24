@@ -1,7 +1,9 @@
 //! `rate-limits.ts`: how much of the plan is used, from the `rate_limits` of a rollout's `token_count` record.
 
 use kangentic_shared_types::{Number, RateLimitWindow, RateLimitWindowIconKind};
-use serde_json::{Map, Value};
+use serde_json::Value;
+
+use crate::json::{Record, filled_text, number, object};
 
 const DAY_MINUTES: f64 = 24.0 * 60.0;
 const WEEK_MINUTES: f64 = 7.0 * DAY_MINUTES;
@@ -11,28 +13,18 @@ const WEEK_MINUTES: f64 = 7.0 * DAY_MINUTES;
 pub fn parse_codex_rate_limits(raw: Option<&Value>, record_time_ms: Number) -> Option<Vec<RateLimitWindow>> {
     let raw = raw?.as_object()?;
     // Another limit than Codex's main one has ids of its own.
-    let prefix = match raw.get("limit_id").and_then(Value::as_str) {
-        Some(limit) if !limit.is_empty() && limit != "codex" => format!("codex-{limit}"),
+    let prefix = match filled_text(raw, "limit_id") {
+        Some(limit) if limit != "codex" => format!("codex-{limit}"),
         _ => "codex".to_owned(),
     };
     let windows: Vec<RateLimitWindow> = ["primary", "secondary"]
         .into_iter()
-        .filter_map(|slot| {
-            window_of(
-                raw.get(slot)?.as_object()?,
-                record_time_ms,
-                format!("{prefix}-{slot}"),
-            )
-        })
+        .filter_map(|slot| window_of(object(raw, slot)?, record_time_ms, format!("{prefix}-{slot}")))
         .collect();
     (!windows.is_empty()).then_some(windows)
 }
 
-fn number(raw: &Map<String, Value>, key: &str) -> Option<f64> {
-    raw.get(key).and_then(Value::as_f64)
-}
-
-fn window_of(raw: &Map<String, Value>, record_time_ms: Number, id: String) -> Option<RateLimitWindow> {
+fn window_of(raw: &Record, record_time_ms: Number, id: String) -> Option<RateLimitWindow> {
     let used = number(raw, "used_percent")?;
     let minutes = number(raw, "window_minutes").filter(|minutes| *minutes > 0.0);
     let icon_kind = if minutes.is_some_and(|minutes| minutes > DAY_MINUTES) {
@@ -54,7 +46,7 @@ fn window_of(raw: &Map<String, Value>, record_time_ms: Number, id: String) -> Op
 }
 
 /// In seconds, or 0 when the window does not say.
-fn resets_at_of(raw: &Map<String, Value>, record_time_ms: Number) -> f64 {
+fn resets_at_of(raw: &Record, record_time_ms: Number) -> f64 {
     if let Some(resets_at) = number(raw, "resets_at").filter(|resets_at| *resets_at > 0.0) {
         // One this large is in milliseconds.
         let seconds = if resets_at > 1e12 {

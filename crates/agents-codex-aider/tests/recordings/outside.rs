@@ -62,6 +62,9 @@ impl Runs {
     }
 }
 
+/// For [`failed`]: a run that does not end.
+pub const HANGS: &str = "hangs";
+
 /// Runs of programs that `answer` answers, from the program and its arguments.
 pub fn pretend_programs(
     platform: Platform,
@@ -79,7 +82,12 @@ pub fn pretend_programs(
         Box::pin(async move {
             // A program never answers in the same moment.
             tokio::task::yield_now().await;
-            answer
+            let hangs = matches!(&answer, Err(error) if error.to_string() == HANGS);
+            if hangs {
+                std::future::pending().await
+            } else {
+                answer
+            }
         })
     })));
     (Arc::new(off_main), runs)
@@ -246,6 +254,10 @@ impl AppServers {
         self.started.lock().unwrap().clone()
     }
 
+    pub fn clear(&self) {
+        self.started.lock().unwrap().clear();
+    }
+
     /// Lets each one go on after it is told to stop, until the test ends it.
     pub fn linger(&self) {
         self.lingers.store(true, Ordering::Relaxed);
@@ -361,7 +373,19 @@ impl WslTags for TestTags {
 
 /// What looks for a CLI, on a computer whose programs are `off_main`. Its distros all look the same.
 pub fn detection_of(computer: &Computer, off_main: Arc<OffMain>) -> Arc<DetectionServices> {
-    let read_distro: WslExec = Arc::new(|args, _timeout| {
+    detection_with(computer, off_main, true)
+}
+
+/// [`detection_of`], with distros that answer or fail.
+pub fn detection_with(
+    computer: &Computer,
+    off_main: Arc<OffMain>,
+    distros_answer: bool,
+) -> Arc<DetectionServices> {
+    let read_distro: WslExec = Arc::new(move |args, _timeout| {
+        if !distros_answer {
+            return std::future::ready(failed("timeout")).boxed();
+        }
         let root = r"\\wsl.localhost\Ubuntu";
         let answer = match args.len() {
             6 => "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/usr/bin\n__KANGENTIC_ENV_END__\n".to_owned(),

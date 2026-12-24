@@ -128,7 +128,11 @@ fn plan_name(plan_type: Option<&str>) -> Option<String> {
     let plan_type = filled(plan_type).filter(|plan| *plan != "unknown")?;
     let words = js_regex!("[_-]+").replace_all(plan_type, " ");
     let mut letters = js::trim(&words).chars();
-    let first = letters.next().map(|letter| letter.to_uppercase().to_string());
+    let first = letters.next().map(|letter| match letter.len_utf16() {
+        1 => letter.to_uppercase().to_string(),
+        // `charAt(0)` is half of it, which has no capital.
+        _ => letter.to_string(),
+    });
     Some(first.unwrap_or_default() + letters.as_str())
 }
 

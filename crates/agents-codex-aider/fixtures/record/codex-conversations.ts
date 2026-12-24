@@ -70,7 +70,7 @@ const chunks: string[][] = [
   [lines(line('task_started', { model_context_window: 200 }), line('token_usage_record', { usage: tokens(50) }))], [line('task_started', { model_context_window: 0 })], [line('task_started', { model_context_window: -5 })], [line('task_started', { model_context_window: '9' })], [line('event_msg', { type: 'task_started', model_context_window: 1000.5 })],
   [line('token_count', { info: { last_token_usage: tokens(30, 3, 2), total_token_usage: tokens(999, 99, 9), model_context_window: 7 } })], [line('token_count', { info: { total_token_usage: tokens(999) } })], [line('token_count', { info: null, rate_limits: { limit_id: 'codex', primary: { used_percent: 5, window_minutes: 300, resets_in_seconds: 60 } } }, at(100))],
   [line('token_count', { rate_limits: { primary: { used_percent: 5, resets_in_seconds: 60 } } }, 'no date')], [lines(line('token_count', { rate_limits: { primary: { used_percent: 5 } } }), line('token_count', { rate_limits: null }))],
-  [line('task_complete', { error: { message: 'x'.repeat(250) } })], [line('task_complete', { error: { message: `${'x'.repeat(199)}\u00e9\u00e9` } })], [line('task_complete', { error: { message: 5 } })], [line('task_complete', { error: {} })], [line('task_complete', { error: 'text' })], [line('task_complete', {})], [line('event_msg', { type: 'task_complete', error: { message: '' } }, null)],
+  [line('task_complete', { error: { message: 'x'.repeat(250) } })], [line('task_complete', { error: { message: `${'x'.repeat(199)}\u00e9\u00e9` } })], [line('task_complete', { error: { message: `${'x'.repeat(198)}\ud83d\ude42y` } })], [line('task_complete', { error: { message: 5 } })], [line('task_complete', { error: {} })], [line('task_complete', { error: 'text' })], [line('task_complete', {})], [line('event_msg', { type: 'task_complete', error: { message: '' } }, null)],
   [line('turn_aborted', null)], [line('turn_aborted', undefined, 5)], [line('event_msg', { type: 'turn_aborted', reason: 'interrupted' }, '2026-01-01T00:00:05')], [line('turn_aborted', [], '')],
   [call('a', 'exec_command', { cmd: 'npm run dev' }), output('a', RUNNING), output('a', RUNNING)], [lines(call('a', 'exec_command', { cmd: 'x --kangentic-no-activity-hold' }), output('a', RUNNING))], [call('a', 'exec_command', { cmd: 5 }), output('a', RUNNING)],
   [call('a', 'other', {}), output('a', RUNNING)], [call('a', undefined, {}), output('a', RUNNING)], [call('', 'other', {}), output('', RUNNING)], [call(5, 'other', {}), output(5, RUNNING)], [output('never', RUNNING)], [output(undefined, RUNNING)], [call('a', 'exec_command', 'no json'), output('a', RUNNING)], [call('a', 'exec_command', '[]'), output('a', RUNNING)],
@@ -91,7 +91,13 @@ const everyItem = lines(
   item('local_shell_call', { call_id: 'c6', action: { type: 'exec', command: ['ls'] } }), item('web_search_call', { action: { query: 'x' } }), item('web_search_call', {}), item('local_shell_call', { action: null }), item('function_call_output', { call_id: 'c1', output: 'out' }), item('function_call_output', { output: { content: 'x', n: 1 } }), item('custom_tool_call_output', { call_id: 'c4', output: [{ type: 'text', text: 'y' }] }), item('custom_tool_call_output', { call_id: 'c5' }), item('function_call_output', { output: null }),
   said('assistant', 'other thread'), used({ thread_id: other(9) }, 14), used({ thread_id: 5 }, 15), said('assistant', 'no id'), used({ response_id: '' }, 16), said('assistant', 'no usage'), used({ usage: null }, 17), said('assistant', 'text usage'), used({ usage: { input_tokens: '5', output_tokens: 1 } }, 18), said('assistant', 'zero'), used({ usage: { input_tokens: 0 } }, 19), item('other', {}), line('response_item', null), said('user', '\u00e9\ud83d\ude42'), said('assistant', 'last'),
 );
-const transcripts = [null, '', ...fixtures, shape.replaceAll('\n', '\r\n'), everyItem, everyItem.trimEnd()];
+const outputsOf = (kind: string) => [[{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }], [{ type: 'text', text: 'a' }, { type: 'input_image' }, 5, null, { text: 6 }, { text: '' }, { text: 'c' }], [{ type: 'input_image' }], [], '', {}].map((value, index) => item(kind, { call_id: `o${index}`, output: value }));
+const timesAndOutputs = lines(
+  line('session_meta', { id: ID }), line('turn_context', { model: 'one' }), ...['  hi  ', '\n', '\ttwo\nlines\n'].map((content) => item('message', { role: 'user', content })), item('message', { role: 'assistant', content: '  yes  ' }),
+  ...[null, 'no date', '2026-01-01T00:00:05', '', 5, '2026-01-01', '2026-01-01T00:00:05+02:00'].flatMap((time) => [item('message', { role: 'user', content: 'x' }, time), item('message', { role: 'assistant', content: [{ text: 'y' }] }, time)]),
+  JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'user', content: 'no time' } }), ...outputsOf('function_call_output'), ...outputsOf('custom_tool_call_output'),
+);
+const transcripts = [null, '', ...fixtures, shape.replaceAll('\n', '\r\n'), everyItem, everyItem.trimEnd(), timesAndOutputs];
 const ROLLOUT = `${TODAY}/rollout-2026-01-01T00-00-00-${ID}.jsonl`;
 const withRollout = (text: string | null): Record<string, string> => (text === null ? {} : { [ROLLOUT]: text });
 const pagesOf = onDisk(async (_text: string | null, maxBytes: number) => {
@@ -155,10 +161,14 @@ const scans: Scan[] = [
   { steps: [[made(ID, 5)]], place: 'ssh' }, { steps: [[made(ID, 5)]], place: 'wsl' },
 ];
 
-interface Evidence { steps: Step[]; spawned?: number; claimed?: string[]; place?: PlaceName }
-const evidence = onDisk(({ steps, spawned, claimed, place: name = 'here' }: Evidence) => {
+const WINDOWS_CWD = 'C:\\Users\\dev\\Project';
+const madeOnWindows = (cwd: string): Step => ['put', `C:/Users/dev/.codex/sessions/2026/01/01/${rollout('a', ID)}`, meta(ID, 5, { cwd }), 5];
+const windowsFolders = [WINDOWS_CWD, 'c:\\users\\DEV\\project', 'C:/Users/dev/Project', 'C:\\Users\\dev\\Project\\', 'C:\\Users\\dev\\x\\..\\Project', 'C:\\Users\\dev\\Other', '/mnt/c/Users/dev/Project'];
+
+interface Evidence { steps: Step[]; spawned?: number; claimed?: string[]; place?: PlaceName; cwd?: string }
+const evidence = onDisk(({ steps, spawned, claimed, place: name = 'here', cwd = CWD }: Evidence) => {
   steps.forEach(apply);
-  return history.CodexSessionHistoryParser.storeEvidence({ cwd: CWD, cliTarget: stored(name), spawnedAt: spawned === undefined ? undefined : new Date(NOW_MS + spawned * 1000), claimedSessionIds: claimed && new Set(claimed) } as never);
+  return history.CodexSessionHistoryParser.storeEvidence({ cwd, cliTarget: stored(name), spawnedAt: spawned === undefined ? undefined : new Date(NOW_MS + spawned * 1000), claimedSessionIds: claimed && new Set(claimed) } as never);
 });
 const metaOf171 = (changes: object) => { const record = JSON.parse(subagentMeta.split('\n')[1]!) as { payload: object }; return `${JSON.stringify({ ...record, payload: { ...record.payload, cwd: CWD, id: ID, timestamp: at(5), ...changes } })}\n`; };
 const evidences: Evidence[] = [
@@ -205,7 +215,7 @@ export default {
   },
   'codex-transcript-pages': { platform: 'linux', now: NOW, files: (text: string | null) => withRollout(text), call: pagesOf, inputs: [null, '', shape, backgroundSession, everyItem].flatMap((text) => [900, 100_000].map((bytes) => [text, bytes])) as [string | null, number][] },
   'codex-patch-paths': { call: transcript.patchFilePaths, inputs: each([patch, '', '*** Update File: ', '*** Update File:  a', ' *** Update File: a', '*** Update File: a\r*** Add File: b', '*** Move to: x\u2028*** Add File: y', '*** Rename File: a', '*** Update File: a\n\n\n']) },
-  'codex-hook-tool-name': { call: codexHookToolName, inputs: ['shell', 'exec_command', 'write_stdin', 'apply_patch', 'local_shell', 'shell_command', 'container.exec', 'spawn_agent', 'x', ''].flatMap((name) => [null, '', 'mcp__a', 'mcp__a__', 'multi_agent_v1', 'collaboration', 'functions'].map((namespace) => [name, namespace])) as [string, string | null][] },
+  'codex-hook-tool-name': { call: codexHookToolName, inputs: ['shell', 'exec_command', 'write_stdin', 'apply_patch', 'local_shell', 'shell_command', 'container.exec', 'spawn_agent', 'x', '', '_list', '__a_'].flatMap((name) => [null, '', 'mcp__a', 'mcp__a__', 'mcp__', 'multi_agent_v1', 'collaboration', 'functions'].map((namespace) => [name, namespace])) as [string, string | null][] },
   'codex-turn-usage': { call: codexTurnUsage, inputs: each<unknown>([null, 5, [], {}, { input_tokens: 10, output_tokens: 2, cached_input_tokens: 4, cache_write_input_tokens: 1 }, { input_tokens: 3, cached_input_tokens: 5 }, { input_tokens: 5, cached_input_tokens: 3, cache_write_input_tokens: 4 }, { input_tokens: '5', output_tokens: null, cached_input_tokens: 2 }, { input_tokens: -5, output_tokens: 1.5 }]) },
   'codex-locate-rollout-linux': { platform: 'linux', now: NOW, files: folders, call: locate, inputs: asked },
   'codex-locate-rollout-win32': { platform: 'win32', now: NOW, files: foldersOnWindows, call: locate, inputs: asked },
@@ -213,6 +223,8 @@ export default {
   'codex-locate-running': { platform: 'linux', now: NOW, files: folders, call: located, inputs: asked },
   'codex-capture-scan': { ...sessionFiles, call: scan, inputs: each(scans) },
   'codex-store-evidence': { ...sessionFiles, call: evidence, inputs: each(evidences) },
+  'codex-capture-scan-win32': { ...sessionFiles, platform: 'win32', call: scan, inputs: each(windowsFolders.map((cwd): Scan => ({ steps: [[madeOnWindows(cwd)]], cwd: WINDOWS_CWD }))) },
+  'codex-store-evidence-win32': { ...sessionFiles, platform: 'win32', call: evidence, inputs: each(windowsFolders.map((cwd): Evidence => ({ steps: [madeOnWindows(cwd)], spawned: 0, cwd: WINDOWS_CWD }))) },
   'codex-user-turn': { call: verifier.extractCodexUserTurn, inputs: each(userLines) },
   'codex-command-submitted': {
     platform: 'linux', now: NOW, files: (text: string | null) => withRollout(text),

@@ -2422,7 +2422,6 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
- "proptest",
  "serde",
  "serde_json",
  "thiserror 2.0.24",

@@ -242,9 +242,8 @@ pub(super) fn find_recent_rollout(
         .find_map(|folder| find_matching_file(machine, folder, pattern))
 }
 
-/// `findMatchingFile(directory, pattern)`. Reads the disk.
-#[must_use]
-pub fn find_matching_file(machine: &Machine, folder: &str, pattern: &JsRegex) -> Option<String> {
+/// `findMatchingFile(directory, pattern)`
+fn find_matching_file(machine: &Machine, folder: &str, pattern: &JsRegex) -> Option<String> {
     let names = names_in_order(&*machine.disk, machine.platform, folder).ok()?;
     let name = names.iter().find(|name| pattern.is_match(name))?;
     Some(machine.platform.join(&[folder, name]))

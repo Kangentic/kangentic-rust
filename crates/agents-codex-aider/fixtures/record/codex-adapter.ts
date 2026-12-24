@@ -37,7 +37,7 @@ const login = (idToken: unknown, more: object = {}) => JSON.stringify({ OPENAI_A
 const MAIL = 'dev@example.com';
 const padded = Buffer.from(JSON.stringify({ email: 'a??>>~~é@example.com' })).toString('base64');
 const authFiles = [
-  login(token({ email: MAIL, ...auth('plus') })), login(token({ email: MAIL, ...auth('edu_plus') })), login(token({ email: MAIL, ...auth('PRO--x_') })), login(token({ email: MAIL, ...auth('unknown') })), login(token({ email: MAIL, ...auth('') })), login(token({ email: MAIL, ...auth('_') })), login(token({ email: MAIL, ...auth(7) })), login(token({ email: MAIL, ...auth('élan') })),
+  login(token({ email: MAIL, ...auth('plus') })), login(token({ email: MAIL, ...auth('edu_plus') })), login(token({ email: MAIL, ...auth('PRO--x_') })), login(token({ email: MAIL, ...auth('unknown') })), login(token({ email: MAIL, ...auth('') })), login(token({ email: MAIL, ...auth('_') })), login(token({ email: MAIL, ...auth(7) })), login(token({ email: MAIL, ...auth('élan') })), login(token({ email: MAIL, ...auth('\u{10428}x_\u{10428}y') })),
   login(token({ 'https://api.openai.com/profile': { email: MAIL } })), login(token({ email: '', 'https://api.openai.com/profile': { email: MAIL } })), login(token({ email: 7, 'https://api.openai.com/profile': 'x', 'https://api.openai.com/auth': [] })), login(token({})), login(token([])), login(token(null)),
   login(`h.${padded}.s`), login(`h.${padded.slice(0, 8)}\n ${padded.slice(8)}.s`), login(`h.${padded}A`), login('h.%%%.s'), login('h..s'), login('h'), login(''), login(7), login(null), JSON.stringify({ tokens: {} }), JSON.stringify({ tokens: [] }), JSON.stringify({ tokens: 'x' }),
   JSON.stringify({ OPENAI_API_KEY: 'sk-x' }), JSON.stringify({ OPENAI_API_KEY: '' }), JSON.stringify({ OPENAI_API_KEY: 7 }), JSON.stringify({ OPENAI_API_KEY: 'sk-x', tokens: { id_token: 'h' } }), '{}', '[]', 'null', '', 'no json',
@@ -46,7 +46,7 @@ const configs = ['', 'a = 1', 'a = 1\n  sqlite_home = "x"\n[t]\nsqlite_home = "y
 
 const contexts = [
   { session_id: ID }, { thread_id: ID }, { threadId: ID }, { session_id: null, thread_id: ID }, { session_id: ID, thread_id: OTHER, threadId: 'x' }, { thread_id: ID, threadId: OTHER }, { session_id: 7, thread_id: ID }, { session_id: '' }, { cwd: '/p' }, {}, [], 'x', 7, true, null,
-].map((context) => JSON.stringify(context)).concat(['', 'no json', '{"session_id":']);
+].map((context) => JSON.stringify(context)).concat(['', 'no json', '{"session_id":', ...['\u00a0', '\ufeff', ' \r\n\t'].flatMap((blank) => [`${blank}{"session_id":"${ID}"}`, `{"session_id":"${ID}"}${blank}`, `{"session_id":"${ID}","half":"\\ud83d"}${blank}`])]);
 const outputs = [
   `session id: ${ID}`, `model: x\r\nsession id:\r\n  ${ID}\r\nuser`, `Session ID: ${ID}`, `session id: ${ID.toUpperCase()}`, `session id: ${ID.slice(1)}`, `session id:${ID}`, `session id: ${ID}ff`, exitSummary, `To continue this session, run:\n  codex resume ${ID}`, `TO CONTINUE THIS SESSION, RUN: CODEX RESUME ${ID.toUpperCase()}`,
   `$ codex resume ${ID}`, 'codex resume thr_abc123', 'run codex\n resume  thr_a.b/c d', 'Codex resume thr_x', `codex resume thr_1\nsession id: ${ID}`, `To continue this session, run: codex resume ${OTHER}\nsession id: ${ID}`, 'codex resume thr_', '', 'nothing here',

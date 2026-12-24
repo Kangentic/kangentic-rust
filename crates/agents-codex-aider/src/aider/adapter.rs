@@ -432,8 +432,13 @@ fn answer_run(
 ) -> RunCliPrintOptions {
     let run_directory = options.run_directory.unwrap_or_else(|| cwd.to_owned());
     let place = target.as_ref().map(CliTarget::place);
-    let history_file =
-        |name: &str| cli_path_for_target(&platform.join(&[&run_directory, name]), place, platform);
+    let history_file = |name: &str| {
+        let path = platform.join(&[&run_directory, name]);
+        match place {
+            Some(_) => cli_path_for_target(&path, place, platform),
+            None => path,
+        }
+    };
     let (chat_history, input_history) = (
         history_file(".aider.chat.history.md"),
         history_file(".aider.input.history"),
@@ -549,6 +554,8 @@ pub fn aider_answer_usage(stdout: &str) -> Option<AgentCallUsage> {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_agent_common::agent::cli_target::WslCliPlace;
+
     use super::*;
 
     /// `answer-run-delivery.test.ts`: Aider asks without editing, from a message file, outside git.
@@ -590,30 +597,36 @@ mod tests {
         assert_eq!(costs[0].cost_usd, Some(Number::new(0.0123)));
     }
 
+    /// An Aider on this computer gets the path as it is, and one in a distro the path the distro sees.
     #[test]
     fn keeps_its_files_in_the_run_folder() {
-        let options = AnswerOptions {
-            run_directory: Some(r"C:\run".to_owned()),
-            ..AnswerOptions::default()
-        };
-        let run = answer_run(
-            "q",
-            r"C:\aider.exe",
-            r"C:\p",
-            None,
-            options,
-            None,
-            Platform::Windows,
-        );
-        assert_eq!(run.start.cwd, r"C:\p");
-        assert_eq!(
-            run.start.args[11..],
-            [
-                "--chat-history-file",
-                "C:/run/.aider.chat.history.md",
-                "--input-history-file",
-                "C:/run/.aider.input.history"
-            ]
-        );
+        let facts = serde_json::json!({
+            "distro": "Ubuntu", "homeLinux": "/home/dev", "homeUnc": r"\\wsl.localhost\Ubuntu\home\dev",
+            "uncRoot": r"\\wsl.localhost\Ubuntu", "interactivePath": "/usr/bin", "env": {}, "networkingMode": "nat",
+        });
+        let place = CliPlace::Wsl(WslCliPlace {
+            distro: "Ubuntu".to_owned(),
+            facts: serde_json::from_value(facts).unwrap(),
+            linux_cli_path: None,
+        });
+        let in_distro = CliTarget::new(place, "/usr/bin/aider");
+        for (target, folder) in [(None, r"C:\run\"), (Some(in_distro), "/mnt/c/run/")] {
+            let options = AnswerOptions {
+                run_directory: Some(r"C:\run".to_owned()),
+                ..AnswerOptions::default()
+            };
+            let platform = Platform::Windows;
+            let run = answer_run("q", r"C:\aider.exe", r"C:\p", None, options, target, platform);
+            assert_eq!(run.start.cwd, r"C:\p");
+            assert_eq!(
+                run.start.args[11..],
+                [
+                    "--chat-history-file".to_owned(),
+                    format!("{folder}.aider.chat.history.md"),
+                    "--input-history-file".to_owned(),
+                    format!("{folder}.aider.input.history"),
+                ]
+            );
+        }
     }
 }

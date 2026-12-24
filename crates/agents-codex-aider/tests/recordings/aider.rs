@@ -173,13 +173,8 @@ fn sees_that_a_command_was_taken() {
             let written_at = RECORDED_AT_MS + case.argument::<i64>(1) * 1000;
             computer.disk.put_at(HISTORY, text, written_at, 1);
         }
-        let context = case.raw_argument(2).unwrap();
-        // The recording holds only the name of a paste.
-        let submitted = context["type"] != "paste" && {
-            let context: SubmissionContext = case.argument(2);
-            aider_on(&computer).is_command_submitted(&context)
-        };
-        case.assert_returns(&submitted);
+        let context: SubmissionContext = case.argument(2);
+        case.assert_returns(&aider_on(&computer).is_command_submitted(&context));
     });
 }
 

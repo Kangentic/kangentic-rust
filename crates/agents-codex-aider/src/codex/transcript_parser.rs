@@ -25,7 +25,7 @@ use super::config_toml::codex_home_dir;
 use super::transcript_usage::{codex_turn_usage, is_empty_turn_usage};
 use crate::Machine;
 use crate::json::{Record, filled_text, list, object, parse, parse_record, text};
-use crate::shared::{filled, js_regex, locked, names_in_order};
+use crate::shared::{js_regex, locked, names_in_order};
 
 /// An entry is named after its line, because a record has no id.
 const NAMES_COUNT_LINES: bool = true;
@@ -433,7 +433,7 @@ impl FoundCodexRollouts {
     ) -> Option<String> {
         let key = (sessions_dir(machine, place), agent_session_id.to_owned());
         let known = locked(&self.by_session).get(&key).cloned();
-        if let Some(known) = known.filter(|known| filled(Some(known)).is_some())
+        if let Some(known) = known
             && machine.disk.stat(&known).is_ok()
         {
             return Some(known);

@@ -480,17 +480,20 @@ impl CodexAdapter {
             _ => None,
         };
         // What was read from a host is kept by the host. Its Codex has no path here.
-        let findings = match host {
-            Some(host) => CodexFindings {
-                hook_state_override: self.hook_trust.state_override_for_host(host),
-                hook_set: self.hook_trust.hook_set_for_host(host),
-                help_features: self.help_features.features_for_host(host),
-            },
-            None => CodexFindings {
-                hook_state_override: self.hook_trust.state_override_for(path),
-                hook_set: self.hook_trust.hook_set_for(path),
-                help_features: self.help_features.features_for(path),
-            },
+        let (reading, help_features) = match host {
+            Some(host) => (
+                self.hook_trust.reading_for_host(host),
+                self.help_features.features_for_host(host),
+            ),
+            None => (
+                self.hook_trust.reading_for(path),
+                self.help_features.features_for(path),
+            ),
+        };
+        let findings = CodexFindings {
+            hook_state_override: reading.state_override,
+            hook_set: reading.hook_set,
+            help_features,
         };
         let accepted = SpawnCommandOptions {
             effort: self.accepted_effort(options),
@@ -509,14 +512,10 @@ impl CodexAdapter {
             } else if built.hooks_passed {
                 SpawnHookTrust::Confirmed
             } else {
-                let read = host.map_or_else(
-                    || self.hook_trust.trust_state_for(path),
-                    |host| self.hook_trust.trust_state_for_host(host),
-                );
-                match read {
+                match reading.trust {
                     // The program of the hooks could not be put in place.
                     SpawnHookTrust::Confirmed => SpawnHookTrust::SetupFailed,
-                    read => read,
+                    trust => trust,
                 }
             };
             locked(&self.spawn_hook_trust).insert(session_id.to_owned(), hook_trust);

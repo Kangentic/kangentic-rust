@@ -234,6 +234,7 @@ pub fn parse_aider_transcript(
 }
 
 /// `aiderTranscriptUsage(agentSessionId, cwd)`: the tokens of the whole file, read a window at a time.
+/// Reads the disk.
 #[must_use]
 pub fn aider_transcript_usage(
     machine: &Machine,

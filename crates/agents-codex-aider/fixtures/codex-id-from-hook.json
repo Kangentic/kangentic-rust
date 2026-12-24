@@ -18,6 +18,15 @@
     {"input":["null"],"files":{},"output":null,"filesAfter":{}},
     {"input":[""],"files":{},"output":null,"filesAfter":{}},
     {"input":["no json"],"files":{},"output":null,"filesAfter":{}},
-    {"input":["{\"session_id\":"],"files":{},"output":null,"filesAfter":{}}
+    {"input":["{\"session_id\":"],"files":{},"output":null,"filesAfter":{}},
+    {"input":[" {\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\"}"],"files":{},"output":null,"filesAfter":{}},
+    {"input":["{\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\"} "],"files":{},"output":null,"filesAfter":{}},
+    {"input":["{\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\",\"half\":\"\\ud83d\"} "],"files":{},"output":null,"filesAfter":{}},
+    {"input":["﻿{\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\"}"],"files":{},"output":null,"filesAfter":{}},
+    {"input":["{\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\"}﻿"],"files":{},"output":null,"filesAfter":{}},
+    {"input":["{\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\",\"half\":\"\\ud83d\"}﻿"],"files":{},"output":null,"filesAfter":{}},
+    {"input":[" \r\n\t{\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\"}"],"files":{},"output":"019d60ac-b67c-7a22-8bcb-af55c1295c98","filesAfter":{}},
+    {"input":["{\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\"} \r\n\t"],"files":{},"output":"019d60ac-b67c-7a22-8bcb-af55c1295c98","filesAfter":{}},
+    {"input":["{\"session_id\":\"019d60ac-b67c-7a22-8bcb-af55c1295c98\",\"half\":\"\\ud83d\"} \r\n\t"],"files":{},"output":"019d60ac-b67c-7a22-8bcb-af55c1295c98","filesAfter":{}}
   ]
 }

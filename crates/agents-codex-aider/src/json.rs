@@ -8,11 +8,10 @@ pub(crate) type Record = Map<String, Value>;
 /// `JSON.parse(text)`, or `None` where it throws. Half an emoji in an object reads as U+FFFD.
 pub(crate) fn parse(text: &str) -> Option<Value> {
     serde_json::from_str(text).ok().or_else(|| {
-        let start = text.trim_start_matches([' ', '\t', '\r', '\n']);
-        // `parse_json_line` would also skip what `JSON.parse` refuses before the object.
-        start
-            .starts_with('{')
-            .then(|| parse_json_line(start))?
+        let object = text.trim_matches([' ', '\t', '\r', '\n']);
+        // `parse_json_line` would also skip what `JSON.parse` refuses around the object.
+        (object.starts_with('{') && object.ends_with('}'))
+            .then(|| parse_json_line(object))?
             .map(Value::Object)
     })
 }

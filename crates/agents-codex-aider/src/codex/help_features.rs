@@ -8,7 +8,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures_util::future::{join, join_all};
+use futures_util::future::{join_all, try_join};
 use kangentic_agent_common::agent::cli_target::{CliTargets, SshCliPlace};
 use kangentic_agent_common::agent::host_files::{HostCommandRequest, HostCommandResult};
 use kangentic_agent_common::js_regex::{JsRegex, escape};
@@ -163,16 +163,15 @@ impl CodexHelpFeaturesCache {
             .resolve_cli_target(Some(cli_path), true)
             .await
             .ok()?;
-        let (help_text, exec_help_text) = join(
-            self.runs.read(cli_path, target.as_ref(), &[]),
-            self.runs.read(cli_path, target.as_ref(), &["exec"]),
-        )
-        .await;
-        // No help of `exec` counts as one without the flag.
-        Some(CodexHelpFeatures::of(
-            &help_text.ok()?,
-            &exec_help_text.unwrap_or_default(),
-        ))
+        let (runs, path, its_target) = (self.runs.clone(), cli_path.to_owned(), target.clone());
+        // No help of `exec` counts as one without the flag. It goes on when the other help fails, and nobody
+        // waits for it then.
+        let exec_help_text = share(async move {
+            let help_text = runs.read(&path, its_target.as_ref(), &["exec"]).await;
+            help_text.unwrap_or_default()
+        });
+        let help_text = self.runs.read(cli_path, target.as_ref(), &[]).await.ok()?;
+        Some(CodexHelpFeatures::of(&help_text, &exec_help_text.await))
     }
 
     /// `readOnHost(place, version)`: reads the help of the Codex on a host, once for each version.
@@ -202,7 +201,7 @@ impl CodexHelpFeaturesCache {
                 timeout_ms: HOST_HELP_TIMEOUT_MS,
             })
         };
-        let (Ok(help), Ok(exec_help)) = join(run(&[]), run(&["exec"])).await else {
+        let Ok((help, exec_help)) = try_join(run(&[]), run(&["exec"])).await else {
             return;
         };
         let printed = |result: HostCommandResult| {

@@ -229,6 +229,7 @@ struct Scan {
     #[serde(default)]
     spawned: i64,
     place: Option<String>,
+    cwd: Option<String>,
 }
 
 /// What this pass sees, of a list with an item for each pass.
@@ -238,55 +239,64 @@ fn of_pass<Item: Clone>(items: &[Item], pass: usize) -> Item {
 
 #[test]
 fn finds_the_session_a_start_made() {
-    each_case("codex-capture-scan", |case| {
-        let scan: Scan = case.argument(0);
-        let computer = linux();
-        apply(&computer.disk, &scan.steps[0]);
-        let pass = Arc::new(AtomicUsize::new(0));
-        let candidates = Arc::new(Mutex::new(Vec::new()));
-        let mut options = CaptureOptions::new(RECORDED_AT_MS + scan.spawned * 1000, CWD, 5 * 60_000);
-        options.cli_target = scan.place.as_deref().and_then(stored);
-        options.max_attempts = scan.attempts;
-        options.should_continue = {
-            let (pass, disk, steps) = (Arc::clone(&pass), Arc::clone(&computer.disk), scan.steps);
-            Some(Arc::new(move || {
-                let next = pass.fetch_add(1, Ordering::SeqCst) + 1;
-                if let Some(steps) = steps.get(next) {
-                    apply(&disk, steps);
-                }
-                next < steps.len()
-            }))
-        };
-        if let Some(claimed) = scan.claimed {
-            let pass = Arc::clone(&pass);
-            options.claimed_session_ids = Some(Arc::new(move || {
-                of_pass(&claimed, pass.load(Ordering::SeqCst))
-                    .into_iter()
-                    .collect()
-            }));
-        }
-        if let Some(ran_at) = scan.ran_at {
-            let pass = Arc::clone(&pass);
-            options.typed_line_ran_at_ms = Some(Arc::new(move || {
-                of_pass(&ran_at, pass.load(Ordering::SeqCst)).map(|seconds| RECORDED_AT_MS + seconds * 1000)
-            }));
-        }
-        if let Some(doubted) = scan.doubted {
-            let (pass, candidates) = (Arc::clone(&pass), Arc::clone(&candidates));
-            options.may_be_another_sessions = Some(Arc::new(move |candidate| {
-                let pass = pass.load(Ordering::SeqCst);
-                candidates.lock().unwrap().push(json!({
-                    "pass": pass,
-                    "id": candidate.agent_session_id,
-                    "startedAt": candidate.started_at_ms,
-                }));
-                of_pass(&doubted, pass).contains(&candidate.agent_session_id)
-            }));
-        }
-        let (answer, waited) = in_paused_time(capture_codex_session_id(&computer.machine, &options));
-        let candidates = std::mem::take(&mut *candidates.lock().unwrap());
-        case.assert_returns(&json!({ "answer": answer, "waited": waited, "candidates": candidates }));
+    each_case("codex-capture-scan", |case| check_scan(case, Platform::Linux));
+    each_case("codex-capture-scan-win32", |case| {
+        check_scan(case, Platform::Windows)
     });
+}
+
+fn check_scan(case: &Case, platform: Platform) {
+    let scan: Scan = case.argument(0);
+    let computer = Computer::with(FakeDisk::default(), platform);
+    apply(&computer.disk, &scan.steps[0]);
+    let pass = Arc::new(AtomicUsize::new(0));
+    let candidates = Arc::new(Mutex::new(Vec::new()));
+    let mut options = CaptureOptions::new(
+        RECORDED_AT_MS + scan.spawned * 1000,
+        scan.cwd.as_deref().unwrap_or(CWD),
+        5 * 60_000,
+    );
+    options.cli_target = scan.place.as_deref().and_then(stored);
+    options.max_attempts = scan.attempts;
+    options.should_continue = {
+        let (pass, disk, steps) = (Arc::clone(&pass), Arc::clone(&computer.disk), scan.steps);
+        Some(Arc::new(move || {
+            let next = pass.fetch_add(1, Ordering::SeqCst) + 1;
+            if let Some(steps) = steps.get(next) {
+                apply(&disk, steps);
+            }
+            next < steps.len()
+        }))
+    };
+    if let Some(claimed) = scan.claimed {
+        let pass = Arc::clone(&pass);
+        options.claimed_session_ids = Some(Arc::new(move || {
+            of_pass(&claimed, pass.load(Ordering::SeqCst))
+                .into_iter()
+                .collect()
+        }));
+    }
+    if let Some(ran_at) = scan.ran_at {
+        let pass = Arc::clone(&pass);
+        options.typed_line_ran_at_ms = Some(Arc::new(move || {
+            of_pass(&ran_at, pass.load(Ordering::SeqCst)).map(|seconds| RECORDED_AT_MS + seconds * 1000)
+        }));
+    }
+    if let Some(doubted) = scan.doubted {
+        let (pass, candidates) = (Arc::clone(&pass), Arc::clone(&candidates));
+        options.may_be_another_sessions = Some(Arc::new(move |candidate| {
+            let pass = pass.load(Ordering::SeqCst);
+            candidates.lock().unwrap().push(json!({
+                "pass": pass,
+                "id": candidate.agent_session_id,
+                "startedAt": candidate.started_at_ms,
+            }));
+            of_pass(&doubted, pass).contains(&candidate.agent_session_id)
+        }));
+    }
+    let (answer, waited) = in_paused_time(capture_codex_session_id(&computer.machine, &options));
+    let candidates = std::mem::take(&mut *candidates.lock().unwrap());
+    case.assert_returns(&json!({ "answer": answer, "waited": waited, "candidates": candidates }));
 }
 
 #[test]
@@ -298,18 +308,23 @@ fn says_whether_codex_wrote_a_rollout() {
         #[serde(default)]
         claimed: Vec<String>,
         place: Option<String>,
+        cwd: Option<String>,
     }
-    each_case("codex-store-evidence", |case| {
+    let check = |case: &Case, platform: Platform| {
         let asked: Asked = case.argument(0);
-        let computer = linux();
+        let computer = Computer::with(FakeDisk::default(), platform);
         apply(&computer.disk, &asked.steps);
         let options = StoreEvidenceOptions {
-            cwd: CWD.to_owned(),
+            cwd: asked.cwd.unwrap_or_else(|| CWD.to_owned()),
             cli_target: asked.place.as_deref().and_then(stored),
             spawned_at_ms: asked.spawned.map(|seconds| RECORDED_AT_MS + seconds * 1000),
             claimed_session_ids: asked.claimed.into_iter().collect(),
         };
         case.assert_returns(&codex_store_evidence(&computer.machine, &options));
+    };
+    each_case("codex-store-evidence", |case| check(case, Platform::Linux));
+    each_case("codex-store-evidence-win32", |case| {
+        check(case, Platform::Windows)
     });
 }
 
@@ -343,12 +358,9 @@ fn sees_that_a_command_was_taken() {
     });
     each_case("codex-command-submitted", |case| {
         let machine = Computer::of(case).machine;
-        // The recording holds only the name of a paste.
-        let submitted = case.raw_argument(1).unwrap()["type"] != "paste" && {
-            let context: SubmissionContext = case.argument(1);
-            let tails = TranscriptTailCache::default();
-            CodexRolloutPaths::default().is_submitted(&machine, &tails, &context)
-        };
+        let context: SubmissionContext = case.argument(1);
+        let tails = TranscriptTailCache::default();
+        let submitted = CodexRolloutPaths::default().is_submitted(&machine, &tails, &context);
         case.assert_returns(&submitted);
     });
 }
@@ -372,6 +384,22 @@ fn a_rollout_that_does_not_change_is_read_once() {
         (computer.disk.count("read"), computer.disk.count("list")),
         (reads, lists)
     );
+}
+
+#[test]
+fn looks_again_for_a_rollout_that_moved() {
+    let computer = linux();
+    let paths = CodexRolloutPaths::default();
+    computer.disk.put(ROLLOUT, "x");
+    assert_eq!(
+        paths.resolve(&computer.machine, ID, None).as_deref(),
+        Some(ROLLOUT)
+    );
+    computer.disk.remove(ROLLOUT);
+    assert_eq!(paths.resolve(&computer.machine, ID, None), None);
+    let moved = ROLLOUT.replace("2026/01/01", "2026/01/02");
+    computer.disk.put(&moved, "x");
+    assert_eq!(paths.resolve(&computer.machine, ID, None), Some(moved));
 }
 
 const FIXTURE: &str = "/r/rollout.jsonl";
@@ -476,6 +504,21 @@ fn adds_up_the_tokens_of_a_session() {
         usage_record(other, "resp-3", 50_000, 500),
     ];
     assert_eq!(usage(&jsonl(&early)), Some((700.0, 7.0)));
+    // A record without an id counts each time.
+    let mut nameless = usage_record(own, "", 100, 1);
+    nameless["payload"].as_object_mut().unwrap().remove("response_id");
+    let twice = [session_meta(), nameless.clone(), nameless];
+    assert_eq!(usage(&jsonl(&twice)), Some((200.0, 2.0)));
+    // One without its tokens takes the id all the same.
+    let mut empty = usage_record(own, "resp-1", 0, 0);
+    empty["payload"]["usage"] = Value::Null;
+    let taken = [
+        session_meta(),
+        empty,
+        usage_record(own, "resp-1", 700, 7),
+        token_count(2_500, 40),
+    ];
+    assert_eq!(usage(&jsonl(&taken)), Some((2_500.0, 40.0)));
     assert_eq!(usage(EVENT_MESSAGES), Some((21_122.0, 334.0)));
     assert_eq!(usage(SHAPE), Some((2_500.0, 100.0)));
 }
@@ -534,6 +577,10 @@ fn counts_the_tool_calls_of_a_session() {
     assert_eq!(later_run["toolCallCount"], 3);
     let edges = window(Some("10:00:10"), Some("10:00:20"));
     assert_eq!(counts_of(&lines, edges), counted(&[("Bash", 1)]));
+    // Only a call that counted hides the same call later on.
+    let again = ["10:00:10", "11:00:10"].map(|time| called("call-1", "exec_command", Some(time)));
+    let late = window(Some("10:30:00"), None);
+    assert_eq!(counts_of(&jsonl(&again), late), counted(&[("Bash", 1)]));
     assert_eq!(counts_of(&jsonl(&[session_meta()]), all), Value::Null);
     let missing = codex_transcript_tool_counts(&linux().machine, FIXTURE, all);
     assert!(missing.is_none());
@@ -598,6 +645,17 @@ fn estimates_the_tokens_of_results() {
     assert_eq!(early, json!({ "Bash": 10, "apply_patch": 3 }));
     let edges = tokens.of(FIXTURE, window(Some("10:00:11"), Some("10:00:21")));
     assert_eq!(edges, json!({ "Bash": 10 }));
+    // A token is four UTF-16 units, and each text of a result is rounded up.
+    for (output, expected) in [
+        (json!("\u{e9}".repeat(4)), 1),
+        (json!("\u{1f600}".repeat(5)), 3),
+        (json!([{ "text": "a" }, { "text": "a" }]), 2),
+    ] {
+        let tokens = Tokens::new();
+        let call = called("call-1", "exec_command", Some("10:00:10"));
+        tokens.append(&jsonl(&[call, answered("call-1", output, "10:00:11")]));
+        assert_eq!(tokens.all(), json!({ "Bash": expected }));
+    }
     let tokens = Tokens::new();
     tokens.append(&jsonl(&[
         called("call-1", "constructor", Some("10:00:10")),
@@ -881,6 +939,22 @@ fn a_response_of_an_agent_counts_once() {
     let usage = Family::of(SESSION_LINES, &[("02-56-53", SECOND_AGENT, &repeated)]).usage();
     let uuids: Vec<_> = usage.turns.iter().map(|turn| turn.turn_uuid.clone()).collect();
     assert_eq!(uuids, [format!("{SECOND_AGENT}:resp_sub_5")]);
+
+    // One without an id is named by its line, counted from 0.
+    let nameless = SECOND_LINES.replace(r#""response_id":"resp_sub_5","#, "");
+    let usage = Family::of(SESSION_LINES, &[("02-56-53", SECOND_AGENT, &nameless)]).usage();
+    assert_eq!(usage.turns[0].turn_uuid, format!("{SECOND_AGENT}:line-11"));
+}
+
+/// Codex names the folder of a day by the local date.
+#[test]
+fn looks_for_agents_up_to_the_local_day_after_the_last_write() {
+    let mut family = Family::of(SESSION_LINES, &[]);
+    let path = Family::path("02-56-53", FIRST_AGENT).replace("2026/12/07", "2026/12/09");
+    family.computer.disk.put(&path, FIRST_LINES);
+    assert_eq!(family.file_count(), None);
+    family.computer.machine.zone = jiff::tz::TimeZone::fixed(jiff::tz::offset(13));
+    assert_eq!(family.file_count(), Some(1.0));
 }
 
 #[test]
@@ -927,6 +1001,21 @@ fn says_when_an_agents_rollout_was_not_read_whole() {
     let usage = family.usage();
     assert!(usage.directory_present && !usage.complete);
     assert!(usage.turns.is_empty() && usage.spawn_links.is_empty());
+    // The session's own rollout holds the calls that started its agents.
+    let family = Family::of(SESSION_LINES, &WHOLE);
+    let session = Family::path("02-56-51", ID);
+    family
+        .computer
+        .disk
+        .fail("read", &session, ErrorKind::PermissionDenied);
+    let usage = family.usage();
+    assert!(!usage.complete);
+    let parents: Vec<_> = usage
+        .turns
+        .iter()
+        .map(|turn| turn.parent_tool_use_id.as_deref())
+        .collect();
+    assert_eq!(parents, [None, None, None, Some("call_spawn_3")]);
     let first_line = FIRST_LINES.lines().next().unwrap();
     let family = Family::of(SESSION_LINES, &[("02-56-53", FIRST_AGENT, first_line)]);
     assert_eq!(family.file_count(), None);

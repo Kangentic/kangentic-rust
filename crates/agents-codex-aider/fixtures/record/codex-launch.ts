@@ -16,7 +16,7 @@ import { placeNamed, type PlaceName } from './places';
 interface RecordedFiles { files: Map<string, Buffer> }
 const files = () => (globalThis as unknown as { portRecordFiles: RecordedFiles }).portRecordFiles.files;
 
-type TrustStep = ['ensure' | 'remove', string, PlaceName] | ['sweep'] | ['move', string, string];
+type TrustStep = ['ensure' | 'remove', string, PlaceName] | ['sweep'] | ['move', string, string] | ['put', string, string];
 const LONG = '\\\\?\\';
 const table = (folder: string, body = 'trust_level = "trusted"') => `[projects.'${folder}']\n${body}\n`;
 const trustRuns = (home: string, repo: string, slash: string): [string | null, TrustStep[]][] => {
@@ -45,20 +45,30 @@ const trustRuns = (home: string, repo: string, slash: string): [string | null, T
     ...texts.map((text): [string | null, TrustStep[]] => [text, [ensure, ensure, drop]]), ...removals.map((text): [string, TrustStep[]] => [text, [drop]]),
     [null, [['ensure', repo, 'here'], ensure, drop]], ['a = 1', [ensure, drop, ensure, drop]], [null, [['ensure', inside('.kangentic', 'worktrees', "owner's-task"), 'here']]], [null, [['ensure', inside('x', '..', 'y'), 'here'], ['remove', `${inside('y')}${slash}`, 'here']]],
     [['model = 1', '', ...swept.map((folder) => table(folder)), table(inside('.kangentic', 'worktrees', 'deliberate'), 'trust_level = "untrusted"')].join('\n'), [['sweep'], ['sweep']]], ['model = 1\n', [['sweep']]], [null, [['sweep'], drop, move]],
-    ...moves.map((text): [string, TrustStep[]] => [text, [move]]), [table(repo), [['move', repo, [home, "owner's-project"].join(slash)]]], [`[projects."${forward(repo)}"]\n`, [['move', repo, [home, "owner's-project"].join(slash)]]],
+    ...moves.map((text): [string, TrustStep[]] => [text, [move]]), [table(repo), [['move', repo, [home, "owner's-project"].join(slash)]]], [`[projects."${forward(repo)}"]\n`, [['move', repo, [home, "owner's-project"].join(slash)]]], [`[projects."${forward(repo)}"]\n`, [['move', repo, [home, 'a"b'].join(slash)]]],
     ...(['wsl', 'ssh'] as const).flatMap((place): [null, TrustStep[]][] => [...(slash === '\\' ? ['C:\\Users\\dev\\project\\.kangentic\\worktrees\\task-1'] : []), worktree].map((folder) => [null, [['ensure', folder, place], ['ensure', folder, place], ['ensure', folder.toLowerCase(), place], ['remove', folder, place]]])),
   ];
 };
 const changeTrust = onDisk(async (_text: string | null, steps: TrustStep[]) => {
   const answers: unknown[] = [];
   for (const step of steps) {
-    if (step[0] === 'sweep') answers.push(await sweepRemovedFolderTrust());
+    if (step[0] === 'put') { put(step[1], step[2]); answers.push(null); }
+    else if (step[0] === 'sweep') answers.push(await sweepRemovedFolderTrust());
     else if (step[0] === 'move') answers.push((await migrateCodexProjectData(step[1], step[2])) ?? null);
     else answers.push((await (step[0] === 'ensure' ? ensureWorktreeTrust : removeWorktreeTrust)(step[1], placeNamed(step[2]))) ?? null);
   }
   return answers;
 });
 const trustFiles = (home: string, repo: string) => (text: string | null): Record<string, string> => ({ [`${repo}/.kangentic/worktrees/live/a.txt`]: 'a', [`${home}/checkout/a.txt`]: 'a', ...(text === null ? {} : { [`${home}/.codex/config.toml`]: text }) });
+
+/** A distro and a host have a config of their own, with their own paths in it. */
+const placedRuns: [null, TrustStep[]][] = ([['wsl', '//wsl.localhost/Ubuntu/home/dev/.codex/config.toml', '/mnt/c/Users/dev/project'], ['ssh', 'C:/Users/dev/hosts/host-1/.codex/config.toml', '/home/dev/shop']] as const).flatMap(([place, config, seen]) => {
+  const local = 'C:\\Users\\dev\\project';
+  const untrusted = 'trust_level = "untrusted"';
+  const worktree = '/.kangentic/worktrees/task-1';
+  const tables = [table(seen, untrusted), table(seen), table(local, untrusted), table(`${seen}${worktree}`), table(`${seen}${worktree}`, untrusted), table(`${seen}${worktree}/`.toUpperCase()), `[projects."${seen}${worktree}"]\ntrust_level = "trusted"\n\n[tui]\nx = 1\n`];
+  return tables.map((text): [null, TrustStep[]] => [null, [['put', config, text], ['ensure', `${local}${worktree.replaceAll('/', '\\')}`, place], ['remove', `${local}${worktree.replaceAll('/', '\\')}`, place]]]);
+});
 
 /** The hook program takes the place of `node <script>`, so the two are one word here. */
 const asHook = (text: string) => text.replaceAll('node .kangentic/codex-event-bridge.cjs', 'HOOK');
@@ -82,7 +92,7 @@ const launches = (cwd: string, slash: string): [Launch, PlaceName, string][] => 
   const shells = [undefined, '', 'bash', 'pwsh', 'powershell', 'cmd.exe', 'fish', 'nu', 'wsl -d Ubuntu'];
   return [
     ...modes.flatMap((permissionMode) => features.flatMap((codexHelpFeatures) => kinds.map((kind) => here({ ...kind, permissionMode, codexHelpFeatures })))),
-    ...modes.flatMap((permissionMode) => [false, true].map((nonInteractive) => here({ ...hooked, nonInteractive, permissionMode, codexHelpFeatures: features[nonInteractive ? 2 : 1] }))), here({ ...hooked, permissionMode: 'auto' }),
+    ...modes.flatMap((permissionMode) => [false, true].map((nonInteractive) => here({ ...hooked, nonInteractive, permissionMode, codexHelpFeatures: features[nonInteractive ? 2 : 1] }))), here({ ...hooked, permissionMode: 'auto' }), here({ ...hooked, permissionMode: 'auto', nonInteractive: true, codexHelpFeatures: features[1] }), here({ ...hooked, permissionMode: 'auto', codexHelpFeatures: features[2] }),
     ...shells.flatMap((shell) => [here({ ...everything, shell }), here({ ...everything, ...hooked, resume: true, shell })]),
     here({ resume: true }), here({ sessionId: 'thr_1' }), here({ sessionId: '', model: '  ', effort: 'very high', prompt: '', launchOptions: { disableApps: false }, taskProcessTag: 'x' }), here({ effort: 'é' }), here({ effort: ' ' }), here({ effort: 'x-High_2' }), here({ codexPath: 'C:\\Program Files\\codex.cmd', shell: 'pwsh' }),
     here({ ...mcp, mcpServerEnabled: undefined }), here({ ...mcp, mcpServerEnabled: false }), here({ ...mcp, mcpServerUrl: '' }), here({ ...mcp, mcpServerToken: '' }), here({ eventsOutputPath: events }), here({ ...hooked, codexHookStateOverride: '' }), here({ codexHookStateOverride: STATE }), here({ ...hooked, codexHookSet: undefined }), here({ ...hooked, codexHookSet: 'base', projectRoot: [cwd, 'root'].join(slash) }),
@@ -120,11 +130,11 @@ const COPY = '/home/dev/project/.kangentic/codex-event-bridge';
 const loadFiles = [{}, { [EVENTS]: '' }, { [EVENTS]: ' \n' }, { [EVENTS]: '{"type":"session_start"}\n' }, { [EVENTS]: '', [COPY]: 'x' }, { [`${EVENTS}/a`]: 'x', [COPY]: 'x' }, { [COPY]: 'x' }, { '/home/dev/project/session/a': 'x', [COPY]: 'x' }, { '/home/dev/project/session/a': 'x' }];
 type LoadPlace = 'ssh' | 'wsl' | null;
 
-const legacyFiles = [LEGACY, LEGACY.replace(/,\{.*mine"\}/, ''), '[{"event":"Stop","command":"mine"}]', '[]', '{"hooks":{}}', 'no json', '[{"event":"Stop"},{"command":"node /x/event-bridge.js"}]', '[{"command":"node C:\\\\p\\\\.kangentic\\\\event-bridge.js a"},{"command":"node event-bridge.js"},{"command":"sh .kangentic/codex-wsl-hook.sh event idle"},{"command":"node activity-bridge.js .kangentic"}]', null];
+const legacyFiles = [LEGACY, LEGACY.replace(/,\{.*mine"\}/, ''), '[{"event":"Stop","command":"mine"}]', '[]', '{"hooks":{}}', 'no json', '[{"event":"Stop"},{"command":"node /x/event-bridge.js"}]', '[{"command":"node C:\\\\p\\\\.kangentic\\\\event-bridge.js a"},{"command":"node event-bridge.js"},{"command":"sh .kangentic/codex-wsl-hook.sh event idle"},{"command":"node activity-bridge.js .kangentic"}]', null, '[{"event":"Stop"},{"command":"node /p/.kangentic/event-bridge.js"}]', '[{"command":5},"x",{"command":"node .kangentic/event-bridge.js"}]', '[null,{"command":"node .kangentic/event-bridge.js"}]'];
 const legacyFile = '/home/dev/project/.codex/hooks.json';
 
 export default {
-  'codex-help-lists-flag': { call: (text: string, flag: string) => ({ flag: helpListsFlag(text, flag), model: helpListsModelFlag(text) }), inputs: [help, execHelp, '', '--model', '  -m, --model <MODEL>', '\t--approve-for-me,', '  --approve-for-me-too', 'x --approve-for-me', '      --approve-for-me=<X>', '-m,--model x', '--models', '  --model\u2028'].flatMap((text) => ['--approve-for-me', '--sandbox'].map((flag) => [text, flag])) as [string, string][] },
+  'codex-help-lists-flag': { call: (text: string, flag: string) => ({ flag: helpListsFlag(text, flag), model: helpListsModelFlag(text) }), inputs: [help, execHelp, '', '--model', '  -m, --model <MODEL>', '\t--approve-for-me,', '  --approve-for-me-too', 'x --approve-for-me', '      --approve-for-me=<X>', '-m,--model x', '--models', '  --model\u2028', '  -m <MODEL>', '  -m MODEL', '        --approve-for-me', '         --approve-for-me'].flatMap((text) => ['--approve-for-me', '--sandbox'].map((flag) => [text, flag])) as [string, string][] },
   'codex-hook-definitions': { call: (runner: hooks.CodexHookRunner, hookSet: hooks.CodexHookSet, approvalWait: boolean) => ({ definitions: hooks.codexHookDefinitions(runner, hookSet).map(({ command, timeoutSeconds, override }) => ({ command: asHook(command), timeoutSeconds, override: asHook(override) })), overrides: hooks.buildCodexHookOverrides(runner, hookSet, { approvalWait }).map(asHook) }), inputs: (['node', 'wsl'] as const).flatMap((runner) => (['extended', 'base'] as const).flatMap((hookSet) => [true, false].map((wait) => [runner, hookSet, wait]))) as [hooks.CodexHookRunner, hooks.CodexHookSet, boolean][] },
   'codex-hook-state': { call: hooks.codexHookStateOverride, inputs: each<{ key: string; hash: string }[]>([[], [{ key: PLAIN_KEY, hash: HASH }], [{ key: PLAIN_KEY, hash: HASH }, { key: 'b', hash: HASH }], ...['"', '%', '`', '$', "'", '\r', '\n', '\u2028', 'é '].map((character) => [{ key: PLAIN_KEY, hash: HASH }, { key: `a${character}b`, hash: HASH }]), [{ key: '', hash: HASH }], ...['md5:abc', HASH.toUpperCase(), `${HASH}0`, HASH.slice(0, -1), `${HASH}\n`, 'sha256:'].map((hash) => [{ key: 'k', hash }])]) },
   'codex-hook-trust-entries': { call: (result: unknown, passed: hooks.CodexHookDefinition[]) => trustEntriesOf(result, passed), inputs: [...listings.map((result) => [result, definitions.slice(0, 2)]), ...[listed171, listed176].flatMap((captured) => [definitions, hooks.codexHookDefinitions('node', 'base'), hooks.codexHookDefinitions('wsl')].map((passed) => [(captured as { result: unknown }).result, passed]))] as [unknown, hooks.CodexHookDefinition[]][] },
@@ -139,7 +149,7 @@ export default {
   },
   'codex-legacy-hooks': { platform: 'linux', files: (text: string | null): Record<string, string> => (text === null ? {} : { [legacyFile]: text }), call: onDisk((_text: string | null) => { hooks.removeHooks('/home/dev/project'); return null; }), inputs: each(legacyFiles) },
   'codex-trust-changes-linux': { platform: 'linux', files: trustFiles('/home/dev', '/home/dev/repo'), call: changeTrust, inputs: trustRuns('/home/dev', '/home/dev/repo', '/') },
-  'codex-trust-changes-win32': { platform: 'win32', files: trustFiles('C:/Users/dev', 'C:/Users/dev/repo'), call: changeTrust, inputs: trustRuns('C:\\Users\\dev', 'C:\\Users\\dev\\repo', '\\') },
+  'codex-trust-changes-win32': { platform: 'win32', files: trustFiles('C:/Users/dev', 'C:/Users/dev/repo'), call: changeTrust, inputs: [...trustRuns('C:\\Users\\dev', 'C:\\Users\\dev\\repo', '\\'), ...placedRuns] },
   'codex-command-linux': { platform: 'linux', files: launchFiles('/home/dev/project'), call: buildLaunch('codex-event-bridge'), inputs: launches('/home/dev/project', '/') },
   'codex-command-win32': { platform: 'win32', files: launchFiles('C:/Users/dev/project'), call: buildLaunch('codex-event-bridge.exe'), inputs: launches('C:\\Users\\dev\\project', '\\') },
   'codex-effort-args': { call: codexEffortExecArgs, inputs: each<string | null>([null, '', ' ', 'high', ' high\n', 'very high', 'x"y', 'a_B-9']) },

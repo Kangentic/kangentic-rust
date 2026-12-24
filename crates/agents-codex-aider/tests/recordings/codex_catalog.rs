@@ -254,3 +254,30 @@ async fn keeps_the_last_list_through_a_read_that_gives_none() {
     assert_eq!(read_after(CATALOG_TTL_MS - 1, false).await, 3);
     assert_eq!(read_after(1, false).await, 4);
 }
+
+#[tokio::test(start_paused = true)]
+async fn gives_the_older_list_while_a_new_read_is_slow() {
+    let computer = Computer::with(FakeDisk::default(), Platform::Linux);
+    let answers = Arc::new(AtomicU8::new(1));
+    let now = Arc::clone(&answers);
+    let list = listing(|_| one_model());
+    let (runs, servers) = runs_on(&computer, move |method, params| {
+        if now.load(Ordering::SeqCst) == 1 {
+            list(method, params)
+        } else {
+            Vec::new()
+        }
+    });
+    let cache = CodexModelCatalogCache::new(computer.machine.clone(), runs);
+    cache.start(CODEX, None, false);
+    cache.settle(SECOND).await;
+    answers.store(0, Ordering::SeqCst);
+    computer.clock.move_by(60_000);
+    cache.start(CODEX, None, true);
+    let list = cache.wait(CODEX, Duration::from_millis(5)).await.unwrap();
+    assert_eq!(
+        (&list.models[..], servers.started().len()),
+        (&["model-a".to_owned()][..], 2)
+    );
+    assert!(!cache.is_settled(CODEX));
+}

@@ -55,6 +55,7 @@ const markdowns: [string, string, number][] = [
   ['#### /ask why?\n\nBecause.\n\n#### why?\n\nAgain, because.\n', ID, 0], ['#### /ask why?\n\n#### why?\n\nBecause.\n', ID, 0], ['#### /ask why?\n> x\n#### why?\nBecause.\n', ID, 0], ['#### /code a\n#### b\n> x\n#### a\n#### b\n', ID, 0],
   ['####\n#### \n#### a  \n####b\n####  c\n#####\n', ID, 0], ['#### /run x\n> out\n>\n> more  \n\n> again\nreply\n> not shown', ID, 0], ['#### /ask\n> out\n', ID, 0], ['#### /run\n\n> \n# a heading\n## another\n#### a\n# heading\ntext\n#tag\n', ID, 0],
   ['# aider chat started at 1\n# aider chat started at 2 \n#### a\n', ID, 0], ['text\n# aider chat started at 1\n> x\n#### a\r\nb\rc\r\n', ID, 3], ['#### a\u2028b\n\u2028\n\ufeffx\ufeff\n', ID, 0], ['#### 🙂\né', ID, 0],
+  ['#### a\n> Tokens: 5 sent, 5 received.\n#### q\nCost: $0.02 message, $0.05 session.\n', ID, 0], ['#### a\n> Tokens: 5 sent, 5 received.\n\nCost: $0.02 message, $0.05 session.\nb\n', ID, 0], ['#### /architect why?\n\n#### why?\n\nBecause.\n', ID, 0], ['#### /context why?\n\n#### why?\n\nBecause.\n', ID, 0], ['#### /help why?\n\n#### why?\n\nBecause.\n', ID, 0],
 ];
 
 const submitted = (more: object): SubmissionContext => ({ type: 'command-injection', text: '/review', cwd: CWD, agentSessionId: ID, sentAt: NOW_MS, mode: 'submitted', ...more }) as SubmissionContext;

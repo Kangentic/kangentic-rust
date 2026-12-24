@@ -20,7 +20,8 @@ use serde_json::{Value, json};
 
 use crate::fake_disk::FakeDisk;
 use crate::outside::{
-    Host, detection_of, failed, host_gone, host_printed, logged, pretend_programs, printed,
+    HANGS, Host, detection_of, detection_with, failed, host_gone, host_printed, logged, pretend_programs,
+    printed,
 };
 use crate::{Computer, each_case, target_named};
 
@@ -107,12 +108,15 @@ fn hooked_launch(
     findings: &CodexFindings,
     computer: &Computer,
     program: &str,
+    target: Option<CliTarget>,
 ) -> (CodexCommand, Vec<String>) {
-    let options: SpawnCommandOptions = serde_json::from_value(json!({
+    let mut options: SpawnCommandOptions = serde_json::from_value(json!({
         "agentPath": "codex", "taskId": "task-1", "cwd": "/home/dev/project", "permissionMode": "default",
         "eventsOutputPath": "/home/dev/project/session/events.jsonl", "shell": "bash",
+        "mcpServerEnabled": true, "mcpServerUrl": "http://127.0.0.1:4000/mcp", "mcpServerToken": "token",
     }))
     .unwrap();
+    options.cli_target = target;
     let hook = AgentHook::new(program, Platform::Linux);
     logged(|| build_codex_command(&computer.machine, &hook, &options, findings))
 }
@@ -139,7 +143,7 @@ fn starts_without_hooks_when_their_program_cannot_be_placed() {
         .disk
         .fail("write", "/home/dev/project/.kangentic", refused);
     for computer in [no_program, no_folder] {
-        let (built, log) = hooked_launch(&confirmed(), &computer, "/app/hook");
+        let (built, log) = hooked_launch(&confirmed(), &computer, "/app/hook", None);
         assert!(!built.hooks_passed);
         assert!(!built.command.contains("hooks."), "{}", built.command);
         assert!(built.command.contains("check_for_update_on_startup=false"));
@@ -147,6 +151,38 @@ fn starts_without_hooks_when_their_program_cannot_be_placed() {
             log[0].starts_with("[codex] Could not copy the event bridge into the workspace"),
             "{log:?}"
         );
+    }
+}
+
+/// In a distro that does not reach this computer's own address.
+#[test]
+fn starts_in_a_distro_without_what_cannot_be_placed_there() {
+    let refused = std::io::ErrorKind::PermissionDenied;
+    let no_bridge = "[codex] Could not prepare the WSL MCP bridge";
+    let no_hooks = "[codex] Could not prepare the WSL hook script";
+    for (path, has_tools, warnings) in [
+        (None, true, vec![]),
+        (Some("/home/dev/project/.kangentic"), true, vec![no_hooks]),
+        (
+            Some("/home/dev/project/session/wsl-hooks/wsl-hook.sh"),
+            false,
+            vec![no_bridge, no_hooks],
+        ),
+    ] {
+        let computer = Computer::with(FakeDisk::default(), Platform::Linux);
+        if let Some(path) = path {
+            computer.disk.fail("write", path, refused);
+        }
+        let target = launch_target("wsl", "nat");
+        let (built, log) = hooked_launch(&confirmed(), &computer, "/app/hook", target);
+        let command = &built.command;
+        assert_eq!(command.contains("mcp_servers.kangentic"), has_tools, "{command}");
+        assert_eq!(built.hooks_passed, !warnings.contains(&no_hooks), "{command}");
+        assert_eq!(command.contains("hooks."), built.hooks_passed, "{command}");
+        assert_eq!(log.len(), warnings.len(), "{log:?}");
+        for (line, warning) in log.iter().zip(warnings) {
+            assert!(line.starts_with(warning), "{line}");
+        }
     }
 }
 
@@ -283,6 +319,10 @@ fn changes_the_trust_in_the_users_config() {
                     let target = target_named_on(step.get(2).copied().unwrap_or_default(), platform);
                     let place = target.as_ref().map(CliTarget::place);
                     answers.push(match step[..] {
+                        ["put", path, text] => {
+                            computer.disk.put(path, text);
+                            Value::Null
+                        }
                         ["sweep"] => json!(config.sweep_removed_folder_trust().await),
                         ["move", old, new] => json!(config.migrate_project_data(old, new).await),
                         ["ensure", folder, _] => json!(config.ensure_worktree_trust(folder, place).await),
@@ -424,6 +464,33 @@ async fn keeps_no_help_that_could_not_be_read() {
     assert_eq!(cache.read("codex.cmd").await, Some(without_exec));
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_help_that_failed_does_not_wait_for_the_other() {
+    let (cache, runs) = features_cache(&windows(), |line| {
+        failed(if line.contains("exec") { HANGS } else { "untracked" })
+    });
+    let read = tokio::time::timeout(WHOLE_BOUND, cache.read("codex.cmd"));
+    assert_eq!(read.await.unwrap(), None);
+    assert_eq!(runs.count(), 2);
+}
+
+/// A Codex in a distro that cannot be read is never asked as one of this computer.
+#[tokio::test]
+async fn asks_nothing_of_a_codex_whose_distro_does_not_answer() {
+    let path = r"\\wsl.localhost\Ubuntu\home\dev\.local\bin\codex";
+    let computer = windows();
+    let (off_main, runs) = pretend_programs(Platform::Windows, |line| printed(both_helps(line)));
+    let targets = Arc::clone(&detection_with(&computer, Arc::clone(&off_main), false).targets);
+    let cache = CodexHelpFeaturesCache::new(off_main, Arc::clone(&targets), Platform::Windows);
+    assert_eq!(cache.read(path).await, None);
+    let no_catalog = |_| async { unreachable!() };
+    let no_flag = async { unreachable!() };
+    let found = discover_codex_capabilities(&computer.machine, &targets, path, no_catalog, no_flag).await;
+    let nothing = json!({ "supportsModelOverride": false, "effortLevels": [] });
+    assert_eq!(serde_json::to_value(found).unwrap(), nothing);
+    assert_eq!(runs.count(), 0);
+}
+
 #[tokio::test]
 async fn drops_the_help_of_a_program_that_was_replaced() {
     let (cache, _) = features_cache(&windows(), |line| printed(both_helps(line)));
@@ -458,6 +525,31 @@ async fn reads_the_help_of_each_version_on_a_host() {
     let place = crate::codex_hook_trust::place_on(&silent);
     cache.read_on_host(&place, "codex-cli 2").await;
     assert_eq!(cache.features_for_host("host-1"), None);
+}
+
+#[tokio::test]
+async fn reads_no_help_of_a_host_that_prints_none() {
+    let without_exec = CodexHelpFeatures {
+        exec_approve_for_me: false,
+        ..ALL_FEATURES
+    };
+    for (failing, expected) in [("--help", None), ("exec --help", Some(without_exec))] {
+        let host = Host::that_answers(move |request| {
+            let mut result = host_printed(HELP);
+            if request.args.join(" ") == failing {
+                result.code = Some(1);
+            }
+            Ok(result)
+        });
+        let (cache, _) = features_cache(&windows(), |_| failed("not-started"));
+        let mut place = crate::codex_hook_trust::place_on(&host);
+        cache.read_on_host(&place, "codex-cli 1").await;
+        assert_eq!(cache.features_for_host("host-1"), expected, "{failing}");
+        // With no connection, the flags of the old version still go.
+        place.files = None;
+        cache.read_on_host(&place, "codex-cli 2").await;
+        assert_eq!(cache.features_for_host("host-1"), None);
+    }
 }
 
 /// A rollout whose records name these models.

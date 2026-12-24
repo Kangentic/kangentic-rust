@@ -460,6 +460,14 @@ async fn asks_codex_for_a_login_that_is_in_no_file() {
     let accounts = codex();
     assert_eq!(identified(&accounts, None, Ends::Exit(1)).await, Ok(false));
     assert!(!accounts.run().await.options.env.contains_key("CODEX_HOME"));
+    // An empty home is none, and a file that holds no login does not say that nobody is signed in.
+    let accounts = codex();
+    accounts.computer.disk.put(r"C:\Users\dev\.codex\auth.json", "{}");
+    for home in [None, Some("")] {
+        accounts.servers.clear();
+        assert_eq!(identified(&accounts, home, Ends::Exit(0)).await, Ok(true));
+        assert!(!accounts.run().await.options.env.contains_key("CODEX_HOME"));
+    }
 
     let failure = |kind, exit_code| ExecRunFailure { kind, exit_code };
     for (ends, expected) in [

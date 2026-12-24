@@ -279,8 +279,8 @@ pub fn remove_legacy_hooks(machine: &Machine, hook: &AgentHook, directory: &str)
         let Value::Array(entries) = parsed else {
             return None;
         };
-        // The original fails on an entry without a command, and leaves the file.
-        if !entries.iter().all(|entry| entry["command"].is_string()) {
+        // Bug kept: the original fails on a `null` entry, and leaves the file.
+        if entries.iter().any(Value::is_null) {
             return None;
         }
         let count = entries.len();
