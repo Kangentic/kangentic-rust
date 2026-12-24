@@ -11,14 +11,22 @@ const START = Date.UTC(2026, 0, 1);
 const changedAt = new Map<string, number>();
 let lastAsked = '';
 
-const openInMemory = async (file: string) => {
+/** What `open` and `openSync` both answer. Each original asks it only in its own way. */
+interface OpenFile { bytes: Buffer; stat(): Promise<{ size: number }>; read(buffer: Buffer, offset: number, length: number, position: number): Promise<{ bytesRead: number }>; close(): Promise<void> }
+const openInMemory = (file: string): OpenFile => {
   const bytes = recorded().files.get(file.replaceAll('\\', '/'));
   if (!bytes) throw Object.assign(new Error(`ENOENT: no such file or directory, open '${file}'`), { code: 'ENOENT' });
   return {
+    bytes,
     stat: async () => ({ size: bytes.length }),
     read: async (buffer: Buffer, offset: number, length: number, position: number) => ({ bytesRead: bytes.copy(buffer, offset, position, position + length) }),
     close: async () => undefined,
   };
+};
+const ON_EVERY_OBJECT: Record<string, unknown> = {
+  open: openInMemory,
+  read: ({ bytes }: OpenFile, buffer: Buffer, offset: number, length: number, position: number) => bytes.copy(buffer, offset, position, position + length),
+  close: () => undefined,
 };
 
 export const put = (file: string, text: string, seconds = 0): void => {
@@ -43,7 +51,7 @@ export const onDisk = <Values extends unknown[], Result>(call: (...values: Value
   changedAt.clear();
   const { files } = recorded();
   files.has = (file) => { lastAsked = file; return Map.prototype.has.call(files, file); };
-  Object.defineProperty(Object.prototype, 'open', { configurable: true, value: openInMemory });
+  for (const [name, value] of Object.entries(ON_EVERY_OBJECT)) Object.defineProperty(Object.prototype, name, { configurable: true, writable: true, value });
   Object.defineProperty(Object.prototype, 'ino', { configurable: true, get: () => 1 });
   Date.UTC = () => START + (changedAt.get(lastAsked) ?? 0) * 1000;
   os.homedir = () => (process.platform === 'win32' ? 'C:\\Users\\dev' : HOME);
@@ -53,7 +61,7 @@ export const onDisk = <Values extends unknown[], Result>(call: (...values: Value
   } finally {
     Date.UTC = utc;
     Object.assign(os, { homedir, tmpdir });
-    Reflect.deleteProperty(Object.prototype, 'open');
+    for (const name of Object.keys(ON_EVERY_OBJECT)) Reflect.deleteProperty(Object.prototype, name);
     Reflect.deleteProperty(Object.prototype, 'ino');
   }
 };

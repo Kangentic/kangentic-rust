@@ -4,6 +4,7 @@
 
 mod aider;
 mod codex_catalog;
+mod codex_conversations;
 mod codex_parsers;
 mod fake_disk;
 mod handoff;
@@ -11,6 +12,7 @@ mod outside;
 
 use std::sync::{Arc, Mutex};
 
+use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot, WslCliPlace};
 use kangentic_agent_common::agent::wsl_distro::WslDistroFacts;
@@ -65,6 +67,7 @@ impl Computer {
             disk: Arc::clone(&disk) as _,
             clock: Arc::clone(&clock) as _,
             platform,
+            zone: TimeZone::UTC,
             home: home.to_owned(),
             temp: temp.to_owned(),
             environment: Arc::new(Environment::new),
