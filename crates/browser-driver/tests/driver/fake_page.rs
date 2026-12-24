@@ -1,12 +1,13 @@
 //! A page made of a script: rules for its answers, and a list of the commands it was sent.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use kangentic_browser_driver::{
     CommandError, CpuSpeedLimit, DevTools, EventListener, FocusedFrame, FrameOptions, FrameReply, Host,
-    HostGapMark, Machine, Page, PageEvent, Reply, Subscription, Surface, WindowState,
+    HostGapMark, Machine, Page, PageEvent, Reply, ShotFolder, Subscription, Surface, WindowState,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,17 +27,60 @@ pub struct ReplyRule {
     pub times: Option<u64>,
 }
 
-#[derive(Default)]
-struct PageState {
+/// Answers a command from what was asked, ahead of the rules. `None` leaves it to them.
+pub type Script = Arc<dyn Fn(&str, &Value) -> Option<ReplyRule> + Send + Sync>;
+
+/// One frame a side was asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameCall {
+    pub of_host: bool,
+    pub options: FrameOptions,
+    /// How many commands had gone out before it.
+    pub commands_before: usize,
+}
+
+/// The parts a test sets, and what it reads back.
+pub struct PageState {
+    pub script: Option<Script>,
+    pub zoom: f64,
+    /// `Err` for a page being torn down.
+    pub loading: Result<bool, CommandError>,
+    pub has_host: bool,
+    /// The host's window, or the page's own when it has no host.
+    pub window: Option<WindowState>,
+    pub host_draws: bool,
+    pub page_draws: bool,
+    /// Runs each time the page is asked for a frame.
+    pub on_draw: Option<Arc<dyn Fn() + Send + Sync>>,
+    pub frames: Vec<FrameCall>,
+    pub cpu_speed_limit: CpuSpeedLimit,
+    /// What the next gap mark holds, and how many were taken.
+    pub gap: u64,
+    pub gap_marks: u64,
+    pub shot_folder: Option<ShotFolder>,
+    pub destroyed: bool,
+    pub refuses_attach: bool,
+    pub host_has_keyboard: bool,
+    commit_listeners: BTreeMap<u64, Arc<dyn Fn() + Send + Sync>>,
+    commit_listeners_made: u64,
     rules: Vec<ReplyRule>,
     commands: Vec<Value>,
     listener: Option<Arc<EventListener>>,
     /// Counts the connections, so an old subscription cannot close a new one.
     connections: u64,
     connected: bool,
-    destroyed: bool,
-    refuses_attach: bool,
-    host_has_keyboard: bool,
+}
+
+/// Stops telling one listener of new documents.
+struct Committing {
+    page: FakePage,
+    number: u64,
+}
+
+impl Drop for Committing {
+    fn drop(&mut self) {
+        self.page.lock().commit_listeners.remove(&self.number);
+    }
 }
 
 /// The page, its window, and the computer around them. A clone is the same one.
@@ -63,8 +107,29 @@ impl Drop for Connected {
 impl FakePage {
     pub fn new(rules: Vec<ReplyRule>) -> Self {
         let state = PageState {
+            script: None,
+            zoom: 1.0,
+            loading: Ok(false),
+            has_host: true,
+            window: None,
+            host_draws: true,
+            page_draws: true,
+            on_draw: None,
+            frames: Vec::new(),
+            cpu_speed_limit: CpuSpeedLimit::Unknown,
+            gap: 0,
+            gap_marks: 0,
+            shot_folder: None,
+            destroyed: false,
+            refuses_attach: false,
+            host_has_keyboard: false,
+            commit_listeners: BTreeMap::new(),
+            commit_listeners_made: 0,
             rules,
-            ..PageState::default()
+            commands: Vec::new(),
+            listener: None,
+            connections: 0,
+            connected: false,
         };
         Self {
             began: Instant::now(),
@@ -108,41 +173,88 @@ impl FakePage {
         listener.unwrap()(PageEvent::Detached);
     }
 
-    pub fn destroy(&self) {
-        self.lock().destroyed = true;
+    pub fn change<Answer>(&self, change: impl FnOnce(&mut PageState) -> Answer) -> Answer {
+        change(&mut self.lock())
     }
 
-    pub fn refuse_attach(&self, refuses: bool) {
-        self.lock().refuses_attach = refuses;
+    /// What every `method` was sent with, oldest first.
+    pub fn sent(&self, method: &str) -> Vec<Value> {
+        let state = self.lock();
+        let of_method = state
+            .commands
+            .iter()
+            .filter(|command| command["method"] == method);
+        of_method.map(|command| command["params"].clone()).collect()
     }
 
-    pub fn give_host_the_keyboard(&self, has_it: bool) {
-        self.lock().host_has_keyboard = has_it;
+    /// A new document takes over the page.
+    pub fn commit_document(&self) {
+        let listeners: Vec<_> = self.lock().commit_listeners.values().cloned().collect();
+        for listener in listeners {
+            listener();
+        }
+    }
+
+    pub fn commit_listeners(&self) -> usize {
+        self.lock().commit_listeners.len()
+    }
+
+    fn draw(&self, of_host: bool, options: FrameOptions) -> FrameReply {
+        let (draws, on_draw) = {
+            let mut state = self.lock();
+            let commands_before = state.commands.len();
+            state.frames.push(FrameCall {
+                of_host,
+                options,
+                commands_before,
+            });
+            if of_host {
+                (state.host_draws, None)
+            } else {
+                (state.page_draws, state.on_draw.clone())
+            }
+        };
+        if !draws {
+            return Box::pin(std::future::pending());
+        }
+        if let Some(on_draw) = on_draw {
+            on_draw();
+        }
+        Box::pin(async {})
     }
 }
 
 impl DevTools for FakePage {
     fn send(&self, session: &str, method: &str, params: Option<Value>) -> Reply {
         let at = self.at();
-        let mut state = self.lock();
-        if !state.connected {
-            return Box::pin(async { Err(CommandError::new("No target available")) });
-        }
+        let script = {
+            let state = self.lock();
+            if !state.connected {
+                return Box::pin(async { Err(CommandError::new("No target available")) });
+            }
+            state.script.clone()
+        };
         let mut command = json!({ "at": at, "session": session, "method": method });
-        if let Some(params) = params {
-            command["params"] = params;
+        if let Some(params) = &params {
+            command["params"] = params.clone();
         }
-        state.commands.push(command);
+        // The script may read or change the page, so the page is not locked while it runs.
+        self.lock().commands.push(command);
+        let scripted = script.and_then(|script| script(method, &params.unwrap_or_default()));
+        let mut state = self.lock();
         let in_frame = format!("{session}:{method}");
         let rule = state
             .rules
             .iter_mut()
             .find(|rule| rule.times != Some(0) && (rule.on == method || rule.on == in_frame));
-        let Some(rule) = rule else {
-            return Box::pin(async { Ok(json!({})) });
+        let rule = match (scripted, rule) {
+            (Some(scripted), _) => scripted,
+            (None, Some(rule)) => {
+                rule.times = rule.times.map(|times| times - 1);
+                rule.clone()
+            }
+            (None, None) => return Box::pin(async { Ok(json!({})) }),
         };
-        rule.times = rule.times.map(|times| times - 1);
-        let rule = rule.clone();
         if rule.never {
             return Box::pin(std::future::pending());
         }
@@ -179,10 +291,11 @@ impl Surface for FakePage {
         self.lock().destroyed
     }
     fn window(&self) -> Option<WindowState> {
-        None
+        let state = self.lock();
+        state.window.filter(|_| !state.has_host)
     }
-    fn take_frame(&self, _: FrameOptions) -> FrameReply {
-        Box::pin(async {})
+    fn take_frame(&self, options: FrameOptions) -> FrameReply {
+        self.draw(false, options)
     }
 }
 
@@ -194,10 +307,10 @@ impl Surface for FakeHost {
         false
     }
     fn window(&self) -> Option<WindowState> {
-        None
+        self.0.lock().window
     }
-    fn take_frame(&self, _: FrameOptions) -> FrameReply {
-        Box::pin(async {})
+    fn take_frame(&self, options: FrameOptions) -> FrameReply {
+        self.0.draw(true, options)
     }
 }
 
@@ -212,16 +325,24 @@ impl Host for FakeHost {
 
 impl Page for FakePage {
     fn host(&self) -> Option<Arc<dyn Host>> {
-        Some(Arc::new(FakeHost(self.clone())))
+        let has_host = self.lock().has_host;
+        has_host.then(|| Arc::new(FakeHost(self.clone())) as Arc<dyn Host>)
     }
     fn zoom_factor(&self) -> f64 {
-        1.0
+        self.lock().zoom
     }
     fn is_loading_main_frame(&self) -> Result<bool, CommandError> {
-        Ok(false)
+        self.lock().loading.clone()
     }
-    fn on_document_commit(&self, _: Box<dyn Fn() + Send + Sync>) -> Subscription {
-        Subscription::new(())
+    fn on_document_commit(&self, listener: Box<dyn Fn() + Send + Sync>) -> Subscription {
+        let mut state = self.lock();
+        state.commit_listeners_made += 1;
+        let number = state.commit_listeners_made;
+        state.commit_listeners.insert(number, Arc::from(listener));
+        Subscription::new(Committing {
+            page: self.clone(),
+            number,
+        })
     }
 }
 
@@ -231,9 +352,14 @@ impl Machine for FakePage {
         start + SignedDuration::try_from(self.began.elapsed()).unwrap()
     }
     fn cpu_speed_limit(&self) -> CpuSpeedLimit {
-        CpuSpeedLimit::Unknown
+        self.lock().cpu_speed_limit
     }
     fn host_gap_mark(&self) -> HostGapMark {
-        HostGapMark(Arc::new(()))
+        let mut state = self.lock();
+        state.gap_marks += 1;
+        HostGapMark(Arc::new(state.gap))
+    }
+    fn shot_folder(&self) -> Option<ShotFolder> {
+        self.lock().shot_folder.clone()
     }
 }

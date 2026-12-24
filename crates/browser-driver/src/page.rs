@@ -32,6 +32,7 @@ use serde_json::Value;
 
 use crate::error::{DriverError, KeyboardFocusNotInGuestError};
 use crate::keyboard_focus::{FocusedFrame, keyboard_focus_is_in_host};
+use crate::shots::ShotFolder;
 
 /// The protocol version the driver asks for.
 pub const PROTOCOL_VERSION: &str = "1.3";
@@ -228,4 +229,8 @@ pub trait Machine: Send + Sync {
 
     /// `hostSchedulingGap.mark()` in `host-scheduling-gap.ts`.
     fn host_gap_mark(&self) -> HostGapMark;
+
+    /// Where a screenshot too big to hand over goes: what `configureScreenshotProjectRoot` was given.
+    /// `None` while there is no project root, and the image is then handed over after all.
+    fn shot_folder(&self) -> Option<ShotFolder>;
 }

@@ -4,8 +4,10 @@
 //! command and millisecond by millisecond.
 #![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
 
+mod capture;
 mod fake_page;
 mod scenario;
+mod screenshot;
 
 use kangentic_browser_driver::fetch_pattern_for_substring;
 use kangentic_port_fixtures::load;
@@ -62,6 +64,12 @@ async fn moves_the_mouse_as_a_hand_does() {
 #[tokio::test(start_paused = true)]
 async fn types_into_the_page_and_nowhere_else() {
     plays_as_recorded("keyboard").await;
+}
+
+/// A plan made from a wrong reading gives a tiled or a cropped image.
+#[tokio::test(start_paused = true)]
+async fn reads_what_a_screenshot_is_planned_from() {
+    plays_as_recorded("page-states").await;
 }
 
 #[tokio::test(start_paused = true)]

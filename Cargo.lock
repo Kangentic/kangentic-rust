@@ -1107,6 +1107,7 @@ dependencies = [
 name = "kangentic-browser-driver"
 version = "0.74.0"
 dependencies = [
+ "base64",
  "indexmap",
  "jiff",
  "kangentic-port-fixtures",
@@ -1114,9 +1115,11 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

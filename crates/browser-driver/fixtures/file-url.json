@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/bounded-evaluate.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/cdp.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/guest-capture-hold.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts","src/main/browser/cdp/screenshot.ts","src/main/browser/cpu-speed-limit.ts","src/main/pty/host/host-scheduling-gap.ts","src/main/pty/host/pty-host-request-errors.ts"],
+  "cases": [
+    {"input":["C:\\a b#?%[]^|~{}\"<>`é😀;@&=+$,!()*'x.png",true],"output":"file:///C:/a%20b%23%3F%25%5B%5D%5E%7C%7E%7B%7D%22%3C%3E%60%C3%A9%F0%9F%98%80;@&=+$,!()*'x.png"},
+    {"input":["C:/a/b",true],"output":"file:///C:/a/b"},
+    {"input":["\\\\Server\\Share\\a b",true],"output":"file://server/Share/a%20b"},
+    {"input":["\\\\wsl$\\Ubuntu\\x",true],"output":"file://wsl$/Ubuntu/x"},
+    {"input":["/tmp/a b#?%[]^|~{}\"<>`é😀;@&=+$,!()*'x.png",false],"output":"file:///tmp/a%20b%23%3F%25%5B%5D%5E%7C%7E%7B%7D%22%3C%3E%60%C3%A9%F0%9F%98%80;@&=+$,!()*'x.png"},
+    {"input":["/tmp/a\\b\n\t",false],"output":"file:///tmp/a%5Cb%0A%09"}
+  ]
+}

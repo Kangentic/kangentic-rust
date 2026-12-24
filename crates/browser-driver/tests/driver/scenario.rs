@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use kangentic_browser_driver::capture_bounds::Point;
+use kangentic_browser_driver::page_read::ReadDeadline;
 use kangentic_browser_driver::selector::SelectorMatch;
 use kangentic_browser_driver::{
     ClickButton, CommandError, DriveTier, DriverError, EvaluationError, KeyPress, PageDriver, SelectOutcome,
@@ -244,6 +245,15 @@ impl Player {
                 windows_virtual_key_code: Some(8),
                 ..KeyPress::default()
             })),
+            "readPageCaptureState" => self.note(driver.page_capture_state()),
+            "settledPageState" => {
+                let deadline = (arguments[1] == true).then(ReadDeadline::from_now);
+                let reading = driver.settled_page_state(argument(arguments, 0), deadline);
+                self.note_result(async { reading.await.map_err(DriverError::from) });
+            }
+            "describeViewportCapture" => {
+                self.note(driver.describe_viewport_capture(argument(arguments, 0)));
+            }
             other => panic!("no such call: {other}"),
         }
     }
@@ -271,6 +281,9 @@ async fn play(scenario: &Value) -> Value {
         .map(|rules| serde_json::from_value(rules.clone()).unwrap())
         .unwrap_or_default();
     let page = FakePage::new(rules);
+    if let Some(zoom) = scenario.get("zoom") {
+        page.change(|state| state.zoom = zoom.as_f64().unwrap());
+    }
     let player = Player {
         driver: PageDriver::new(Arc::new(page.clone()), Arc::new(page.clone()), Handle::current()),
         settled: Settled::default(),
@@ -297,9 +310,11 @@ async fn play(scenario: &Value) -> Value {
                     .emit(session, detail.as_str().unwrap(), step["params"].clone());
             }
             "drop" => player.page.drop_connection(),
-            "destroy" => player.page.destroy(),
-            "refuseAttach" => player.page.refuse_attach(detail == true),
-            "hostHasKeyboard" => player.page.give_host_the_keyboard(detail == true),
+            "destroy" => player.page.change(|state| state.destroyed = true),
+            "refuseAttach" => player.page.change(|state| state.refuses_attach = detail == true),
+            "hostHasKeyboard" => player
+                .page
+                .change(|state| state.host_has_keyboard = detail == true),
             // Paused time stops at every timer on the way, and moves on once nothing can run.
             "advance" => sleep(Duration::from_millis(detail.as_u64().unwrap())).await,
             "read" => readings.extend(

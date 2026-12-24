@@ -18,9 +18,10 @@ use kangentic_browser_driver::selector::{
     actionable_matches_expression, parse_selector_spec, selector_all_expression, selector_expression,
 };
 use kangentic_browser_driver::{
-    CommandError, DevTools, DriveTier, EventListener, FocusedFrame, FrameOptions, FrameReply, Host,
-    KeyboardFocusNotInGuestError, Page, Reply, Subscription, Surface, WindowState, assert_may_act_on_page,
-    keyboard_focus_is_in_host, run_with_drive_tier, start,
+    CaptureHoldDiagnostics, CommandError, DevTools, DriveTier, EventListener, FocusedFrame, FrameOptions,
+    FrameReply, Host, HostGapMark, KeyboardFocusNotInGuestError, Page, Reply, ScreenshotNotCompositedError,
+    Subscription, Surface, WindowState, assert_may_act_on_page, decode_image_dimensions,
+    keyboard_focus_is_in_host, run_with_drive_tier, start, viewport_capture_of,
 };
 use kangentic_port_fixtures::{Case, load};
 use serde_json::{Value, json};
@@ -192,6 +193,38 @@ fn knows_when_the_page_took_its_zoom() {
             viewport_override,
             number(case.raw_argument(2).unwrap()),
         ));
+    }
+}
+
+#[test]
+fn describes_a_viewport_screenshot() {
+    for case in cases("viewport-capture") {
+        let surface: Option<GuestCaptureSurface> = case.argument(1);
+        case.assert_returns(&viewport_capture_of(&case.argument(0), surface.as_ref()));
+    }
+}
+
+#[test]
+fn reads_the_size_of_an_image() {
+    for case in cases("image-dimensions") {
+        let image: Vec<u8> = case.argument(1);
+        case.assert_returns(&decode_image_dimensions(case.argument(0), &image));
+    }
+}
+
+/// The agent reads this and decides whether to retry, to wait, or to go another way.
+#[test]
+fn says_why_no_frame_came() {
+    for case in cases("screenshot-timeout") {
+        let diagnostics: CaptureHoldDiagnostics = case.argument(0);
+        let error = ScreenshotNotCompositedError {
+            diagnostics,
+            host_gap_mark: HostGapMark(Arc::new(())),
+        };
+        case.assert_returns(&json!({
+            "message": error.to_string(),
+            "isCpuLimited": diagnostics.is_cpu_limited(),
+        }));
     }
 }
 

@@ -97,6 +97,14 @@ impl PageDriver {
         &self.inner.page
     }
 
+    pub(crate) fn machine(&self) -> &Arc<dyn Machine> {
+        &self.inner.machine
+    }
+
+    pub(crate) fn runtime(&self) -> &Handle {
+        &self.inner.runtime
+    }
+
     pub(crate) fn session(&self) -> Option<Arc<Session>> {
         self.inner.connection().current.clone()
     }

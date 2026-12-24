@@ -1,0 +1,12 @@
+{
+  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/bounded-evaluate.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/cdp.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/guest-capture-hold.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts","src/main/browser/cdp/screenshot.ts","src/main/browser/cpu-speed-limit.ts","src/main/pty/host/host-scheduling-gap.ts","src/main/pty/host/pty-host-request-errors.ts"],
+  "cases": [
+    {"input":[{"clip":{"x":0,"y":0,"width":100,"height":50,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false},{"clip":{"x":5,"y":300,"width":100,"height":50,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false}],"output":true},
+    {"input":[{"clip":{"x":0,"y":0,"width":100,"height":50,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false},{"clip":{"x":0,"y":0,"width":101,"height":50,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false}],"output":false},
+    {"input":[{"clip":{"x":0,"y":0,"width":100,"height":50,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false},{"clip":{"x":0,"y":0,"width":100,"height":51,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false}],"output":false},
+    {"input":[{"clip":{"x":0,"y":0,"width":100,"height":50,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false},{"clip":{"x":0,"y":0,"width":100,"height":50,"scale":0.5},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false}],"output":false},
+    {"input":[{"clip":null,"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false},{"clip":null,"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false}],"output":true},
+    {"input":[{"clip":null,"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false},{"clip":{"x":0,"y":0,"width":100,"height":50,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false}],"output":false},
+    {"input":[{"clip":{"x":0,"y":0,"width":100,"height":50,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false},{"clip":null,"captureBeyondViewport":false,"pixelsPerCssPixel":1,"limitedByPane":false}],"output":false}
+  ]
+}

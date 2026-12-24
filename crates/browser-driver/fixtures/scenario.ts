@@ -7,6 +7,8 @@ import { AmbiguousSelectorError } from '../../../src/main/browser/cdp/ambiguous-
 import { boundedEvaluate } from '../../../src/main/browser/cdp/bounded-evaluate';
 import * as driver from '../../../src/main/browser/cdp/cdp';
 import { runWithDriveTier } from '../../../src/main/browser/cdp/drive-tier-context';
+import { pageReadDeadline } from '../../../src/main/browser/cdp/page-read';
+import { describeViewportCapture, readPageCaptureState, readSettledPageState, type GuestCaptureSurface } from '../../../src/main/browser/cdp/screenshot';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json | undefined };
 
@@ -37,6 +39,8 @@ export type Step =
 
 export interface Scenario {
   replies?: ReplyRule[];
+  /** The zoom the browser reports for the page. 1 when missing. */
+  zoom?: number;
   steps: Step[];
 }
 
@@ -56,7 +60,11 @@ async function readTwice(webContents: WebContents, selector: string): Promise<ob
   return { html: await driver.getOuterHtmlByNodeId(webContents, nodeId), box: await driver.getBoundingBoxByNodeId(webContents, nodeId) ?? null };
 }
 
-const calls = { ...driver, boundedEvaluate, pressBackspace, readTwice } as unknown as Record<string, Call>;
+/** The page's state for a plan, inside one round's limit when `isLimited`. */
+const settledPageState = (webContents: WebContents, surface: GuestCaptureSurface | null, isLimited: boolean): Promise<unknown> =>
+  readSettledPageState(webContents, surface, isLimited ? pageReadDeadline() : undefined);
+
+const calls = { ...driver, boundedEvaluate, pressBackspace, readTwice, readPageCaptureState, settledPageState, describeViewportCapture } as unknown as Record<string, Call>;
 
 /** An error as the tools read it. */
 const failure = (error: Error): object => ({
@@ -110,6 +118,7 @@ export async function play(scenario: Scenario): Promise<object> {
     };
     const webContents = {
       isDestroyed: () => destroyed,
+      getZoomFactor: () => scenario.zoom ?? 1,
       hostWebContents: {
         isDestroyed: () => false,
         mainFrame: { frameTreeNodeId: 1 },

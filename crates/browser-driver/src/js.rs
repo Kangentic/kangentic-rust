@@ -91,6 +91,18 @@ pub(crate) fn number_text(value: f64) -> String {
     }
 }
 
+/// `value.toFixed(2)` for a number that is not negative. A tie goes up, where Rust's own takes the even one.
+pub(crate) fn two_decimals(value: f64) -> String {
+    // Two decimals tie only on an odd number of eighths, and those are exact.
+    let is_tie = (value * 8.0) % 2.0 == 1.0;
+    let rounded = if is_tie {
+        (value * 100.0).ceil() / 100.0
+    } else {
+        value
+    };
+    format!("{rounded:.2}")
+}
+
 /// `/\s/` and `trim()`: U+FEFF counts and U+0085 does not, the other way round from Rust.
 pub(crate) fn is_whitespace(character: char) -> bool {
     character == '\u{FEFF}' || (character.is_whitespace() && character != '\u{85}')
@@ -160,6 +172,25 @@ mod tests {
             assert_eq!(timeout(out_of_range), Duration::from_millis(1), "{out_of_range}");
         }
         assert_eq!(timeout(2_147_483_647.0), Duration::from_millis(2_147_483_647));
+    }
+
+    /// What Node's `toFixed(2)` gives for each.
+    #[test]
+    fn two_decimals_tie_upward() {
+        let expected = [
+            (0.125, "0.13"),
+            (0.375, "0.38"),
+            (0.625, "0.63"),
+            (2.125, "2.13"),
+            (0.4625, "0.46"),
+            (1.005, "1.00"),
+            (0.005, "0.01"),
+            (0.0, "0.00"),
+            (3.0, "3.00"),
+        ];
+        for (value, text) in expected {
+            assert_eq!(two_decimals(value), text);
+        }
     }
 
     /// Cut to the millisecond, never rounded up into the next one.

@@ -28,11 +28,11 @@
 //!   by dividing by it.
 //! - What lies outside the viewport is painted only with `captureBeyondViewport`.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::js;
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Size {
     #[serde(serialize_with = "js::serialize")]
     pub width: f64,
@@ -40,7 +40,7 @@ pub struct Size {
     pub height: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Point {
     #[serde(serialize_with = "js::serialize")]
     pub x: f64,
@@ -48,7 +48,7 @@ pub struct Point {
     pub y: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CssRect {
     #[serde(serialize_with = "js::serialize")]
     pub x: f64,
@@ -62,7 +62,7 @@ pub struct CssRect {
 
 /// Where the recorded pane size came from: the pane's own report, or its window's size before it has
 /// reported, which is too large. Only for the report a refused capture sends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WidgetSource {
     Reported,
@@ -70,7 +70,7 @@ pub enum WidgetSource {
 }
 
 /// The pane a page renders into. There is none for a page that is not in a pane.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GuestCaptureSurface {
     /// The pane's size, in the window's own units.
@@ -86,7 +86,7 @@ pub struct GuestCaptureSurface {
 }
 
 /// What the page says about itself, read just before the capture.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageCaptureState {
     /// The page's zoom: window units per CSS pixel.
@@ -105,7 +105,7 @@ pub struct PageCaptureState {
     pub emulated: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum CaptureTarget {
     Viewport,
@@ -117,7 +117,7 @@ pub enum CaptureTarget {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CaptureClip {
     #[serde(serialize_with = "js::serialize")]
     pub x: f64,
@@ -131,7 +131,7 @@ pub struct CaptureClip {
     pub scale: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CapturePlan {
     pub clip: Option<CaptureClip>,

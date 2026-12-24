@@ -29,6 +29,7 @@ import {
   fetchPatternForSubstring,
   parseSelectorSpec,
 } from '../../../src/main/browser/cdp/cdp';
+import { captureRecordings, pageStates } from './capture-cases';
 import * as element from './element-scenarios';
 import { play, type Scenario } from './scenario';
 import * as session from './session-scenarios';
@@ -349,4 +350,6 @@ export default {
   'session-frames': played(session.frames),
   'session-passkeys': played(session.passkeys),
   'session-viewports': played(session.viewports),
+  'page-states': played(pageStates),
+  ...captureRecordings,
 };

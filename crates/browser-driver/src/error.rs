@@ -1,8 +1,10 @@
 //! Everything that can stop a browser tool, with the text the agent reads.
 
 use crate::ambiguous_selector::AmbiguousSelectorError;
+use crate::capture::ScreenshotNotCompositedError;
 use crate::page::CommandError;
 use crate::page_read::PageNotAnsweringError;
+use crate::screenshot::CaptureExceedsSurfaceError;
 
 /// An observe tool reached a call that acts on the page. That is a mistake in the tool, never the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -32,4 +34,10 @@ pub enum DriverError {
     KeyboardFocusNotInGuest(#[from] KeyboardFocusNotInGuestError),
     #[error(transparent)]
     PageNotAnswering(#[from] PageNotAnsweringError),
+    /// No frame came in time.
+    #[error(transparent)]
+    ScreenshotNotComposited(#[from] Box<ScreenshotNotCompositedError>),
+    /// The image was tiled, so it was thrown away.
+    #[error(transparent)]
+    CaptureExceedsSurface(#[from] Box<CaptureExceedsSurfaceError>),
 }

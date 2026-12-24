@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/bounded-evaluate.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/cdp.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/guest-capture-hold.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts","src/main/browser/cdp/screenshot.ts","src/main/browser/cpu-speed-limit.ts","src/main/pty/host/host-scheduling-gap.ts","src/main/pty/host/pty-host-request-errors.ts"],
+  "cases": [
+    {"input":[{"kind":"viewport"},1,2],"output":{"clip":null,"captureBeyondViewport":false,"pixelsPerCssPixel":2,"limitedByPane":false}},
+    {"input":[{"kind":"viewport"},0.6,1.5],"output":{"clip":null,"captureBeyondViewport":false,"pixelsPerCssPixel":1.5,"limitedByPane":false}},
+    {"input":[{"kind":"fullPage"},1,2],"output":{"clip":null,"captureBeyondViewport":true,"pixelsPerCssPixel":2,"limitedByPane":false}},
+    {"input":[{"kind":"fullPage"},0.6,1.5],"output":{"clip":null,"captureBeyondViewport":true,"pixelsPerCssPixel":1.5,"limitedByPane":false}},
+    {"input":[{"kind":"element","box":{"x":0,"y":0,"width":80,"height":40.5}},1,2],"output":{"clip":{"x":0,"y":0,"width":80,"height":40.5,"scale":1},"captureBeyondViewport":false,"pixelsPerCssPixel":2,"limitedByPane":false}},
+    {"input":[{"kind":"element","box":{"x":0,"y":0,"width":80,"height":40.5}},0.6,1.5],"output":{"clip":{"x":0,"y":0,"width":80,"height":40.5,"scale":0.6},"captureBeyondViewport":false,"pixelsPerCssPixel":0.8999999999999999,"limitedByPane":false}}
+  ]
+}
