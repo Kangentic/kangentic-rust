@@ -8,7 +8,12 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/shared/agent-cli-not-found.ts",
+    "src/main/agent/shared/agent-detector.ts",
+    "src/main/agent/shared/agent-probe-store.ts",
+    "src/main/agent/shared/cli-identity.ts",
     "src/main/agent/shared/cli-target.ts",
+    "src/main/agent/shared/exec-version.ts",
     "src/main/agent/shared/npm-shim-target.ts",
     "src/main/agent/shared/wsl-distro.ts",
     "src/main/shared/abort-utils.ts",
@@ -39,6 +44,8 @@ sources = [
     "src/main/utility-process/stderr-tail.ts",
 ]
 open = [
+    { name = "AgentInfo", from = "src/main/agent/agent-adapter.ts" },
+    { name = "DetectOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "reportHandledError", from = "src/main/analytics/error-reporting.ts" },
     { name = "trackEvent", from = "src/main/analytics/analytics.ts" },
     { name = "redactEventText", from = "src/main/analytics/redact-event-paths.ts" },
@@ -71,6 +78,7 @@ workspace = true
 fancy-regex.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

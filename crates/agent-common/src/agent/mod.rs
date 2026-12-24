@@ -1,10 +1,16 @@
 //! `src/main/agent/shared/`: finding an agent's CLI, starting it, and its hooks.
 
+pub mod agent_cli_not_found;
+pub mod agent_detector;
+pub mod agent_probe_store;
+pub mod cli_identity;
 pub mod cli_target;
+pub mod exec_version;
 #[cfg(test)]
 pub(crate) mod fake_wsl;
 pub mod host_files;
 pub mod npm_shim_target;
+pub mod which;
 pub mod wsl_distro;
 
 /// `text.split(/\r?\n/)`

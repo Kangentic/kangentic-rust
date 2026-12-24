@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::sync::Mutex;
 
-use super::{EntryKind, FileStat, Files};
+use super::{EntryKind, FileIdentity, FileStat, Files};
 use crate::lock;
 
 #[derive(Default)]
@@ -139,6 +139,23 @@ impl Files for MemoryFiles {
         } else {
             resolved
         })
+    }
+
+    fn identity(&self, path: &str) -> io::Result<FileIdentity> {
+        let real_path = self.real_path(path)?;
+        let followed = self.follow(path);
+        let stat = lock(&self.entries).stat(&followed)?;
+        Ok(FileIdentity {
+            real_path,
+            device: 0,
+            inode: stat.inode,
+            size: stat.size,
+            modified_ns: stat.modified_ns,
+        })
+    }
+
+    fn is_executable(&self, path: &str) -> bool {
+        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {

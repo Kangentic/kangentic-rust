@@ -5,7 +5,7 @@ use std::io::{self, Read};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use super::{EntryKind, FileStat, Files};
+use super::{EntryKind, FileIdentity, FileStat, Files};
 
 /// The disk of this computer.
 #[derive(Debug, Clone, Copy, Default)]
@@ -46,6 +46,49 @@ fn stat_of(metadata: &Metadata) -> FileStat {
     }
 }
 
+#[cfg(windows)]
+fn identity_of(real_path: String) -> io::Result<FileIdentity> {
+    let file = super::windows::open_to_ask(&real_path)?;
+    let (device, inode) = super::windows::device_and_inode(&file)?;
+    let stat = stat_of(&file.metadata()?);
+    Ok(FileIdentity {
+        real_path,
+        device,
+        inode,
+        size: stat.size,
+        modified_ns: stat.modified_ns,
+    })
+}
+
+#[cfg(unix)]
+fn identity_of(real_path: String) -> io::Result<FileIdentity> {
+    let metadata = fs::metadata(&real_path)?;
+    let stat = stat_of(&metadata);
+    Ok(FileIdentity {
+        real_path,
+        device: std::os::unix::fs::MetadataExt::dev(&metadata),
+        inode: stat.inode,
+        size: stat.size,
+        modified_ns: stat.modified_ns,
+    })
+}
+
+/// `checkMode(stat)` of the npm package `isexe`.
+#[cfg(unix)]
+fn may_execute(metadata: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let (mode, user) = (metadata.mode(), super::unix::user());
+    mode & 0o001 != 0
+        || mode & 0o010 != 0 && super::unix::groups().contains(&metadata.gid())
+        || mode & 0o100 != 0 && metadata.uid() == user
+        || mode & 0o110 != 0 && user == 0
+}
+
+#[cfg(not(unix))]
+const fn may_execute(_metadata: &Metadata) -> bool {
+    true
+}
+
 /// `C:\work` for `\\?\C:\work`, which is how Windows writes a resolved path and Node does not.
 fn without_verbatim_prefix(path: &str) -> String {
     if let Some(share) = path.strip_prefix(r"\\?\UNC\") {
@@ -79,6 +122,14 @@ impl Files for SystemFiles {
     fn real_path(&self, path: &str) -> io::Result<String> {
         let resolved = fs::canonicalize(path)?;
         Ok(without_verbatim_prefix(&resolved.to_string_lossy()))
+    }
+
+    fn identity(&self, path: &str) -> io::Result<FileIdentity> {
+        identity_of(self.real_path(path)?)
+    }
+
+    fn is_executable(&self, path: &str) -> bool {
+        fs::metadata(path).is_ok_and(|metadata| metadata.is_file() && may_execute(&metadata))
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {

@@ -4,6 +4,11 @@
 
 use std::io;
 
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
+
 mod system;
 pub use system::SystemFiles;
 
@@ -36,6 +41,20 @@ pub struct FileStat {
     pub owner: Option<u32>,
 }
 
+/// What tells a file from another that takes its place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileIdentity {
+    /// The path with every link resolved.
+    pub real_path: String,
+    /// The number of its disk: `dev`.
+    pub device: u64,
+    /// Its number on that disk: `ino`.
+    pub inode: u64,
+    pub size: u64,
+    /// `mtimeNs`
+    pub modified_ns: i128,
+}
+
 /// Whether Node calls the error `ENOENT`. Windows has more ways to say it than Rust's own kind covers.
 #[must_use]
 pub fn is_not_found(error: &io::Error) -> bool {
@@ -52,6 +71,17 @@ pub fn is_not_a_directory(error: &io::Error) -> bool {
     error.kind() == io::ErrorKind::NotADirectory && !(cfg!(windows) && error.raw_os_error().is_some())
 }
 
+/// Whether Node calls the error `ELOOP`: links that lead to each other.
+#[must_use]
+pub fn is_link_loop(error: &io::Error) -> bool {
+    #[cfg(unix)]
+    let code = libc::ELOOP;
+    // ERROR_CANT_RESOLVE_FILENAME
+    #[cfg(not(unix))]
+    let code = 1921;
+    error.raw_os_error() == Some(code)
+}
+
 /// The disk.
 pub trait Files: Send + Sync {
     /// Follows links.
@@ -60,6 +90,10 @@ pub trait Files: Send + Sync {
     fn link_stat(&self, path: &str) -> io::Result<FileStat>;
     /// The path with every link resolved.
     fn real_path(&self, path: &str) -> io::Result<String>;
+    /// About the file at the end of every link.
+    fn identity(&self, path: &str) -> io::Result<FileIdentity>;
+    /// Whether it is a file, and its mode lets this user start it. Windows has no mode.
+    fn is_executable(&self, path: &str) -> bool;
     fn read(&self, path: &str) -> io::Result<Vec<u8>>;
     /// The first `length` bytes, or all of a shorter file.
     fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>>;

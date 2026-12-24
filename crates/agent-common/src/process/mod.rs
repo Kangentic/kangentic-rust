@@ -4,7 +4,7 @@
 //! and [`ChildEvent::Close`] comes once its output has ended too, which a program it started can hold back.
 
 #[cfg_attr(
-    not(any(windows, test)),
+    not(windows),
     expect(dead_code, reason = "most of it is what libuv does on Windows only")
 )]
 mod launch;
