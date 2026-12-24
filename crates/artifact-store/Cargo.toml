@@ -110,6 +110,7 @@ kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+png = "0.18"
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
@@ -123,6 +124,12 @@ url.workspace = true
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
+kangentic-browser-pane = { path = "../browser-pane" }
 kangentic-port-fixtures.workspace = true
+kangentic-run-guard.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+
+# For examples/page_check, which nothing starts by itself.
+[target.'cfg(windows)'.dev-dependencies]
+tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }

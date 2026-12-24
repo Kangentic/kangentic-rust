@@ -5,6 +5,7 @@ mod actions;
 mod answers;
 mod app;
 mod branch;
+mod browser;
 mod converted;
 mod delivery;
 mod files;

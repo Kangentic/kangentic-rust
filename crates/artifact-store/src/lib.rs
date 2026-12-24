@@ -14,6 +14,7 @@ pub mod actions;
 pub mod answer_turns;
 pub mod blank_canvas;
 pub mod board_pick;
+pub mod browser;
 pub mod builds;
 pub mod canvas_manifest_file;
 pub mod canvas_sheet;

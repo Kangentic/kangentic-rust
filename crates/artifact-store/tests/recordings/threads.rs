@@ -6,10 +6,12 @@ use std::sync::Arc;
 use futures_util::future::ready;
 use kangentic_artifact_store::actions::{ArtifactActions, ArtifactRemoval, ArtifactScope};
 use kangentic_artifact_store::board_pick::{PickInput, ViewerPages, pick_board_element};
+use kangentic_artifact_store::browser::{AgentBrowser, HiddenPages};
 use kangentic_artifact_store::design_kit::{
     KitCapture, KitKey, KitRecord, choose_kit_to_copy, copy_kit_into, list_kit_records, write_design_kit,
 };
 use kangentic_artifact_store::files::ArtifactFs;
+use kangentic_artifact_store::live_page::{SnapshotPages, StillPages};
 use kangentic_artifact_store::notes_relay::{NotesRelay, RelayedNotes};
 use kangentic_artifact_store::originals::brought::{FileTransfer, original_from_file, original_from_path};
 use kangentic_artifact_store::originals::conversions::FileConversions;
@@ -63,6 +65,9 @@ fn every_kind_of_work_can_change_threads() {
         spawned(original_from_pane(browser));
         spawned(pick_board_element(viewers, 1, input));
     };
+    let _ = |browser: AgentBrowser| spawned(async move { original_from_pane(&browser).await.is_ok() });
+    let _ =
+        |pages: Arc<HiddenPages>| -> (Arc<dyn StillPages>, Arc<dyn SnapshotPages>) { (pages.clone(), pages) };
     let _ = |links: &LinkOriginals, link: &LinkRequest| spawned(links.original_from_link(link));
     let _ = |conversions: &FileConversions, disk: &Arc<dyn Disk>, transfer: FileTransfer| {
         spawned(original_from_file(conversions, None, None));
