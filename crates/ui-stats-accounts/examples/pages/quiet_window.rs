@@ -1,0 +1,336 @@
+//! A window whose main process knows nothing but what a page gives it. The tests use it too.
+
+use std::cell::{Cell, RefCell};
+use std::future::{poll_fn, ready};
+use std::rc::Rc;
+use std::task::{Poll, Waker};
+
+use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::*;
+use kangentic_ui_common::page::Timeout;
+use kangentic_ui_helpers_text::terminal_clipboard::Clipboard;
+use kangentic_ui_stats_accounts::app::{
+    NoOpenParts, OpenParts, SettingsWindow, StatsAccountsApp, StatsAccountsParts,
+};
+use kangentic_ui_stats_accounts::settings::accounts::login_terminal::{HearLoginOutput, LoginWindow};
+use kangentic_ui_stores::accounts::{Accounts, AccountsWindow};
+use kangentic_ui_stores::config::{ConfigWindow, Configs};
+use kangentic_ui_stores::features::FeatureWindow;
+use kangentic_ui_stores::ids::IdWindow;
+use kangentic_ui_stores::projects::{ProjectWindow, Projects};
+use kangentic_ui_stores::toasts::Toasts;
+use kangentic_ui_stores::usage_dashboard::{UsageDashboard, UsageDashboardWindow};
+use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
+use kangentic_ui_stores::{Store, Subscription};
+use kangentic_ui_stores_board::screen::Screens;
+
+/// A sign-in without a program behind it.
+#[derive(Clone, Default)]
+pub struct LoginTalk {
+    /// What it printed so far. `None` when nobody can read it.
+    pub backlog: Option<String>,
+    pub clipboard: Option<String>,
+    /// Hears what is typed.
+    pub typed: Option<fn(&str)>,
+    /// The terminal, while it listens for what is printed.
+    pub terminal: Rc<RefCell<Option<HearLoginOutput>>>,
+}
+
+/// What the main process of a page answers.
+#[derive(Clone, Default)]
+pub struct Answers {
+    pub stats: Option<UsageDashboardStats>,
+    pub config: AppConfig,
+    pub agents: Vec<AgentDetectionInfo>,
+    pub login: LoginTalk,
+}
+
+pub struct QuietWindow {
+    screens: Screens,
+    answers: Answers,
+    ids: Cell<u32>,
+}
+
+fn failed<T: 'static>() -> Answer<T> {
+    let error = CaughtError {
+        message: "nothing answers here".to_owned(),
+        ..CaughtError::default()
+    };
+    Box::pin(ready(Err(error)))
+}
+
+fn answered<T: 'static>(answer: T) -> Answer<T> {
+    Box::pin(ready(Ok(answer)))
+}
+
+/// Answers after the page has drawn once without it, as a real main process does. Where there is no page it answers
+/// at once.
+fn answered_later<T: 'static>(answer: T) -> Answer<T> {
+    let waiting = Rc::new(RefCell::new(None::<Waker>));
+    let is_due = Rc::new(Cell::new(false));
+    let timeout = Timeout::new(20, {
+        let (waiting, is_due) = (waiting.clone(), is_due.clone());
+        move || {
+            is_due.set(true);
+            if let Some(waker) = waiting.take() {
+                waker.wake();
+            }
+        }
+    });
+    Box::pin(async move {
+        poll_fn(|context| {
+            if is_due.get() || timeout.is_none() {
+                return Poll::Ready(());
+            }
+            waiting.replace(Some(context.waker().clone()));
+            Poll::Pending
+        })
+        .await;
+        Ok(answer)
+    })
+}
+
+/// Functions that do nothing, and ones that fail.
+macro_rules! quiet {
+    ($(fn $name:ident($($argument:ty),*) $(-> Answer<$answer:ty>)?;)*) => {
+        $(quiet!(@ $name($($argument),*) $($answer)?);)*
+    };
+    (@ $name:ident($($argument:ty),*)) => {
+        fn $name(&self, $(_: $argument),*) {}
+    };
+    (@ $name:ident($($argument:ty),*) $answer:ty) => {
+        fn $name(&self, $(_: $argument),*) -> Answer<$answer> { failed() }
+    };
+}
+
+impl Window for QuietWindow {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        self.screens.spawn(work);
+    }
+
+    fn now(&self) -> i64 {
+        0
+    }
+
+    fn current_project(&self) -> Option<OpenProject> {
+        None
+    }
+
+    fn describe_error(&self, error: &CaughtError) -> String {
+        error.message.clone()
+    }
+
+    fn failure_text(&self, error: &CaughtError, _: Option<&str>) -> FailureText {
+        FailureText {
+            message: error.message.clone(),
+            reported: false,
+        }
+    }
+
+    fn as_sentence(&self, reason: &str) -> String {
+        reason.to_owned()
+    }
+
+    quiet! {
+        fn add_toast(Toast);
+        fn report_failure(&'static str, &'static str, &CaughtError);
+    }
+}
+
+impl IdWindow for QuietWindow {
+    fn new_id(&self) -> String {
+        self.ids.set(self.ids.get() + 1);
+        format!("id-{}", self.ids.get())
+    }
+}
+
+impl FeatureWindow for QuietWindow {
+    fn track_feature_used(&self, _: &'static str) {}
+}
+
+impl ConfigWindow for QuietWindow {
+    fn config(&self) -> Answer<AppConfig> {
+        answered(self.answers.config.clone())
+    }
+
+    fn global_config(&self) -> Answer<AppConfig> {
+        answered(self.answers.config.clone())
+    }
+
+    fn agents(&self, _: Option<bool>) -> Answer<Vec<AgentDetectionInfo>> {
+        answered(self.answers.agents.clone())
+    }
+
+    quiet! {
+        fn set_config(&ConfigPatch) -> Answer<ConfigSetResult>;
+        fn set_config_now(&ConfigPatch);
+        fn project_overrides(&str) -> Answer<Option<ConfigPatch>>;
+        fn set_project_overrides(&str, &ConfigPatch) -> Answer<ConfigSetResult>;
+        fn save_design_guide(&DesignGuideEdit) -> Answer<ConfigSetResult>;
+        fn app_version() -> Answer<String>;
+        fn detect_git(Option<bool>) -> Answer<GitDetectResult>;
+        fn leave_settings_field();
+        fn remember_theme(&OrUnknown<ThemeMode>);
+        fn paint_theme(&OrUnknown<ThemeMode>);
+        fn turn_motion(bool);
+    }
+}
+
+impl UsageDashboardWindow for QuietWindow {
+    /// The same numbers for every range and scope.
+    fn dashboard_stats(
+        &self,
+        _: &UsageStatsScope,
+        _: &OrUnknown<UsageTimePeriod>,
+        _: Option<UsageDayDrill>,
+        _: Option<UsageCustomWindow>,
+    ) -> Answer<UsageDashboardStats> {
+        self.answers.stats.clone().map_or_else(failed, answered_later)
+    }
+}
+
+impl ProjectWindow for QuietWindow {
+    quiet! {
+        fn list_projects() -> Answer<Vec<Project>>;
+        fn create_project(&ProjectCreateInput) -> Answer<Project>;
+        fn delete_project(&str) -> Answer<ProjectDeleteResult>;
+        fn open_project(&str) -> Answer<()>;
+        fn open_project_row() -> Answer<Option<Project>>;
+        fn open_project_by_path(&str, Option<&ProjectOpenByPathOverrides>) -> Answer<Project>;
+        fn probe_project_path(&str) -> Answer<ProjectPathProbe>;
+        fn ensure_git(&str) -> Answer<ProjectEnsureGitResult>;
+        fn reorder_projects(&[String]) -> Answer<()>;
+        fn rename_project(&str, &str) -> Answer<Project>;
+        fn relocate_project(&str, &str, Option<ProjectRelocateOptions>) -> Answer<ProjectRelocateResult>;
+        fn set_project_group(&str, Option<&str>) -> Answer<()>;
+        fn set_project_agent(&str, &str) -> Answer<Option<Project>>;
+        fn set_project_model(&str, Option<&str>) -> Answer<Option<Project>>;
+        fn set_project_effort(&str, Option<&str>) -> Answer<Option<Project>>;
+        fn paused_tasks() -> Answer<PausedTasksByProject>;
+        fn list_groups() -> Answer<Vec<ProjectGroup>>;
+        fn create_group(&ProjectGroupCreateInput) -> Answer<ProjectGroup>;
+        fn update_group(&str, &str) -> Answer<ProjectGroup>;
+        fn delete_group(&str) -> Answer<()>;
+        fn reorder_groups(&[String]) -> Answer<()>;
+        fn set_group_collapsed(&str, bool) -> Answer<()>;
+    }
+}
+
+impl AccountsWindow for QuietWindow {
+    fn accounts(&self) -> Answer<AgentAccountsList> {
+        failed()
+    }
+
+    fn account_switch_toast(&self, _: &AgentAccountSwitchResult) -> Toast {
+        Toast::new(ToastVariant::Info, String::new(), String::new())
+    }
+
+    fn plan_still_refused_toast(&self, _: &AgentAccountPlanCheckResult) -> Toast {
+        Toast::new(ToastVariant::Warning, String::new(), String::new())
+    }
+
+    quiet! {
+        fn refresh_account_usage() -> Answer<()>;
+        fn start_account_login(&AgentAccountLoginRequest) -> Answer<AgentAccountLoginStart>;
+        fn cancel_account_login(&str) -> Answer<()>;
+        fn reorder_accounts(&str, &[String]) -> Answer<()>;
+        fn switch_account(&str) -> Answer<AgentAccountSwitchResult>;
+        fn remove_account(&str) -> Answer<()>;
+        fn check_account_plan(&str) -> Answer<AgentAccountPlanCheckResult>;
+    }
+}
+
+/// A clipboard that forgets what it is given.
+struct FixedClipboard(Option<String>);
+
+impl Clipboard for FixedClipboard {
+    fn write_text(&self, _: &str) {}
+
+    fn read_text(&self) -> LocalBoxFuture<'static, Option<String>> {
+        Box::pin(ready(self.0.clone()))
+    }
+
+    fn read_image(&self) -> LocalBoxFuture<'static, Option<String>> {
+        Box::pin(ready(None))
+    }
+}
+
+impl LoginWindow for QuietWindow {
+    fn platform(&self) -> String {
+        "win32".to_owned()
+    }
+
+    fn login_backlog(&self, _: &str) -> Answer<String> {
+        self.answers.login.backlog.clone().map_or_else(failed, answered)
+    }
+
+    fn login_input(&self, _: &str, data: &str) {
+        if let Some(typed) = self.answers.login.typed {
+            typed(data);
+        }
+    }
+
+    fn on_login_output(&self, hear: HearLoginOutput) -> Subscription {
+        let terminal = self.answers.login.terminal.clone();
+        terminal.replace(Some(hear));
+        Subscription::new(move || {
+            terminal.replace(None);
+        })
+    }
+
+    fn clipboard(&self) -> Rc<dyn Clipboard> {
+        Rc::new(FixedClipboard(self.answers.login.clipboard.clone()))
+    }
+
+    quiet! {
+        fn login_resize(&str, usize, usize);
+    }
+}
+
+impl SettingsWindow for QuietWindow {
+    /// Another program has one combo, and every other one is free.
+    fn probe_global(&self, combos: &[String]) -> Answer<IndexMap<String, KeybindingsProbeGlobalResultValue>> {
+        let probe = |combo: &String| {
+            let status = if combo == "Mod+Shift+K" {
+                KeybindingsProbeGlobalResultValue::Taken
+            } else {
+                KeybindingsProbeGlobalResultValue::Available
+            };
+            (combo.clone(), status)
+        };
+        answered(combos.iter().map(probe).collect())
+    }
+
+    quiet! {
+        fn available_shells() -> Answer<Vec<ShellGetAvailableResultItem>>;
+        fn available_fonts() -> Answer<Vec<String>>;
+        fn apply_prompt_change(&str, &BoardPromptChange) -> Answer<BoardPromptChangeResult>;
+        fn track_feature_used(&'static str);
+    }
+}
+
+/// An app with empty stores over these answers.
+pub fn quiet_app(answers: Answers) -> StatsAccountsApp {
+    quiet_app_with(answers, Rc::new(NoOpenParts))
+}
+
+pub fn quiet_app_with(answers: Answers, open: Rc<dyn OpenParts>) -> StatsAccountsApp {
+    let window = Rc::new(QuietWindow {
+        screens: Screens::here(),
+        answers,
+        ids: Cell::default(),
+    });
+    let configs = Configs::new(Store::default(), window.clone());
+    StatsAccountsApp::new(StatsAccountsParts {
+        dashboard: UsageDashboard::new(Store::default(), window.clone(), configs.clone()),
+        projects: Projects::new(Store::default(), window.clone(), configs.clone()),
+        sessions: Store::default(),
+        accounts: Accounts::new(Store::default(), window.clone()),
+        toasts: Toasts::new(Store::default(), window.clone(), configs.clone()),
+        configs,
+        window,
+        open,
+    })
+}

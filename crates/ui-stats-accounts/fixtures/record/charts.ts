@@ -49,6 +49,7 @@ type Interval = 'preserveEnd' | 'preserveStartEnd';
 function labelsThatFit(places: number[], sizes: number[], length: number, gap: number, interval: Interval, isUpright: boolean) {
   const span = { style: {}, textContent: '', getBoundingClientRect: () => ({ width: sizes[Number(span.textContent)], height: sizes[Number(span.textContent)] }) };
   const page = globalThis as { document?: unknown };
+  const { document } = page;
   page.document = { getElementById: () => span };
   Global.isSsr = false;
   try {
@@ -61,7 +62,7 @@ function labelsThatFit(places: number[], sizes: number[], length: number, gap: n
     return shown.map((tick: { index: number; tickCoord: number }) => [tick.index, tick.tickCoord]);
   } finally {
     Global.isSsr = true;
-    delete page.document;
+    page.document = document;
   }
 }
 let run = 0;

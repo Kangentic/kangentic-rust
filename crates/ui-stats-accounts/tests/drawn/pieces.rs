@@ -4,10 +4,21 @@ const CLOSED_BY_THEMSELVES: [&str; 11] = [
     "path", "rect", "circle", "line", "polyline", "polygon", "ellipse", "input", "img", "br", "col",
 ];
 
+/// What React writes with capitals. HTML reads such a name without them, and SVG does not.
+const WITH_CAPITALS: [&str; 6] = [
+    "autoComplete",
+    "colSpan",
+    "maxLength",
+    "minLength",
+    "readOnly",
+    "spellCheck",
+];
+
 fn plain(text: &str) -> String {
     text.replace("&quot;", "\"")
         .replace("&#34;", "\"")
         .replace("&#39;", "'")
+        .replace("&#x27;", "'")
         .replace("&lt;", "<")
         .replace("&#60;", "<")
         .replace("&gt;", ">")
@@ -21,6 +32,12 @@ fn attributes(mut rest: &str) -> Vec<String> {
     let (mut found, mut styles) = (Vec::new(), Vec::new());
     while let Some((name, after)) = rest.split_once('=') {
         let name = name.trim();
+        let lower = name.to_ascii_lowercase();
+        let name = if WITH_CAPITALS.contains(&name) {
+            &lower
+        } else {
+            name
+        };
         if let Some(quoted) = after.strip_prefix('"') {
             let (value, after) = quoted.split_once('"').expect("a closed value");
             rest = after;
@@ -51,12 +68,13 @@ fn attributes(mut rest: &str) -> Vec<String> {
 }
 
 /// The parts of a `style`. Dioxus writes one attribute for the text and one for each property that is an
-/// attribute of its own, which has no value when it is not there.
+/// attribute of its own, which has no value when it is not there. A browser writes `0px` where React writes `0`.
 fn properties(style: &str) -> impl Iterator<Item = String> {
     let parts = style.split(';').filter_map(|part| part.split_once(':'));
     let parts = parts.map(|(name, value)| (name.trim(), plain(value.trim())));
     parts
         .filter(|(_, value)| !value.is_empty())
+        .map(|(name, value)| (name, if value == "0px" { "0".to_owned() } else { value }))
         .map(|(name, value)| format!("{name}: {value}"))
 }
 

@@ -7,20 +7,87 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
+open = [
+    { name = "IconPickerDialog", from = "src/renderer/components/dialogs/IconPickerDialog.tsx" },
+    { name = "AccountsTab", from = "src/renderer/components/settings/tabs/AccountsTab.tsx" },
+    { name = "AgentTab", from = "src/renderer/components/settings/tabs/AgentTab.tsx" },
+    { name = "ArtifactsTab", from = "src/renderer/components/settings/tabs/ArtifactsTab.tsx" },
+    { name = "BehaviorTab", from = "src/renderer/components/settings/tabs/BehaviorTab.tsx" },
+    { name = "BoardPromptsTab", from = "src/renderer/components/settings/tabs/BoardPromptsTab.tsx" },
+    { name = "BoardTab", from = "src/renderer/components/settings/tabs/BoardTab.tsx" },
+    { name = "BrowserAutomationTab", from = "src/renderer/components/settings/tabs/BrowserAutomationTab.tsx" },
+    { name = "BrowserTab", from = "src/renderer/components/settings/tabs/BrowserTab.tsx" },
+    { name = "ChangesTab", from = "src/renderer/components/settings/tabs/ChangesTab.tsx" },
+    { name = "DeveloperTab", from = "src/renderer/components/settings/tabs/DeveloperTab.tsx" },
+    { name = "DictationTab", from = "src/renderer/components/settings/tabs/DictationTab.tsx" },
+    { name = "GeneralTab", from = "src/renderer/components/settings/tabs/GeneralTab.tsx" },
+    { name = "GitTab", from = "src/renderer/components/settings/tabs/GitTab.tsx" },
+    { name = "HotkeysTab", from = "src/renderer/components/settings/tabs/HotkeysTab.tsx" },
+    { name = "KnowledgeGraphTab", from = "src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx" },
+    { name = "LanguageTab", from = "src/renderer/components/settings/tabs/LanguageTab.tsx" },
+    { name = "McpServerTab", from = "src/renderer/components/settings/tabs/McpServerTab.tsx" },
+    { name = "MobileDevicesTab", from = "src/renderer/components/settings/tabs/MobileDevicesTab.tsx" },
+    { name = "NotificationsTab", from = "src/renderer/components/settings/tabs/NotificationsTab.tsx" },
+    { name = "PerformanceTab", from = "src/renderer/components/settings/tabs/PerformanceTab.tsx" },
+    { name = "PrivacyTab", from = "src/renderer/components/settings/tabs/PrivacyTab.tsx" },
+    { name = "ShortcutsTab", from = "src/renderer/components/settings/tabs/ShortcutsTab.tsx" },
+    { name = "SshTab", from = "src/renderer/components/settings/tabs/SshTab.tsx" },
+    { name = "TaskTab", from = "src/renderer/components/settings/tabs/TaskTab.tsx" },
+    { name = "TerminalTab", from = "src/renderer/components/settings/tabs/TerminalTab.tsx" },
+    { name = "ThemeTab", from = "src/renderer/components/settings/tabs/ThemeTab.tsx" },
+    { name = "WorkflowsTab", from = "src/renderer/components/settings/tabs/WorkflowsTab.tsx" },
+    { name = "RATE_LIMIT_ICON, RateLimitTrack, formatResetMoment, formatResetTime", from = "src/renderer/components/terminal/rate-limit-meter.tsx" },
+    { name = "usePopoverPosition", from = "src/renderer/hooks/usePopoverPosition.ts" },
+    { name = "buildTerminalTheme", from = "src/renderer/hooks/useTerminal.ts" },
+    { name = "useValuePulse", from = "src/renderer/hooks/useValuePulse.ts" },
+    { name = "useWindowResizing", from = "src/renderer/hooks/useWindowResizing.ts" },
+]
 sources = [
+    "src/renderer/components/settings/accounts/AccountLoginDialog.tsx",
+    "src/renderer/components/settings/accounts/AccountRow.tsx",
+    "src/renderer/components/settings/accounts/AccountRowSkeleton.tsx",
+    "src/renderer/components/settings/accounts/LoginTerminal.tsx",
+    "src/renderer/components/settings/accounts/account-row-layout.ts",
+    "src/renderer/components/settings/keybindings/HotkeyRow.tsx",
+    "src/renderer/components/settings/keybindings/KeyCaptureInput.tsx",
+    "src/renderer/components/settings/keybindings/KeyCombo.tsx",
+    "src/renderer/components/settings/keybindings/OsHotkeyBanner.tsx",
+    "src/renderer/components/settings/AppSettingsPanel.tsx",
+    "src/renderer/components/settings/LazySettingsPanel.tsx",
+    "src/renderer/components/settings/SettingsEditorDialog.tsx",
+    "src/renderer/components/settings/SettingsPanel.tsx",
     "src/renderer/components/settings/mcp-tool-manifest.ts",
     "src/renderer/components/settings/saved-item-copy-name.ts",
+    "src/renderer/components/settings/saved-list.tsx",
     "src/renderer/components/settings/setting-scope.tsx",
+    "src/renderer/components/settings/settings-card.tsx",
     "src/renderer/components/settings/settings-registry.ts",
     "src/renderer/components/settings/settings-search.tsx",
     "src/renderer/components/settings/settings-tabs.ts",
     "src/renderer/components/settings/settings-target-project.ts",
+    "src/renderer/components/settings/shared.tsx",
     "src/renderer/components/settings/split-path-list.ts",
+    "src/renderer/components/settings/use-settings-project.ts",
     "src/renderer/components/stats/charts/ChartTooltip.tsx",
     "src/renderer/components/stats/charts/KngBarChart.tsx",
     "src/renderer/components/stats/charts/KngDonut.tsx",
     "src/renderer/components/stats/charts/KngLineAreaChart.tsx",
     "src/renderer/components/stats/charts/KngSparkline.tsx",
+    "src/renderer/components/stats/BackgroundCard.tsx",
+    "src/renderer/components/stats/BackgroundHistoryCard.tsx",
+    "src/renderer/components/stats/BreakdownCard.tsx",
+    "src/renderer/components/stats/ChartCard.tsx",
+    "src/renderer/components/stats/CompactTile.tsx",
+    "src/renderer/components/stats/DesignAgentsCard.tsx",
+    "src/renderer/components/stats/KpiTiles.tsx",
+    "src/renderer/components/stats/LazyStatsDashboard.tsx",
+    "src/renderer/components/stats/PerProjectTable.tsx",
+    "src/renderer/components/stats/StatsCustomRangePicker.tsx",
+    "src/renderer/components/stats/StatsDashboardBody.tsx",
+    "src/renderer/components/stats/StatsFilterRow.tsx",
+    "src/renderer/components/stats/StatsMetricToggle.tsx",
+    "src/renderer/components/stats/StatsPage.tsx",
+    "src/renderer/components/stats/StatsScopePicker.tsx",
     "src/renderer/components/stats/background-display.ts",
     "src/renderer/components/stats/period-options.ts",
     "src/renderer/components/stats/useStatsData.ts",
@@ -37,6 +104,7 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-terminal-view = { path = "../terminal-view" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
@@ -46,11 +114,13 @@ kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
 workspace = true
 features = [
+    "CssStyleDeclaration",
     "Document",
     "DomRect",
     "DomTokenList",
@@ -58,14 +128,26 @@ features = [
     "Event",
     "EventTarget",
     "HtmlElement",
+    "HtmlSelectElement",
+    "KeyboardEvent",
+    "MediaQueryList",
     "Node",
     "PointerEvent",
+    "Window",
 ]
 
 [dev-dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
+# For the answers of the window in the example pages, whose type it is.
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+# For the example page around the usage dashboard, whose header has a button for a window of its own.
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-port-fixtures.workspace = true
+
+[dev-dependencies.web-sys]
+workspace = true
+features = ["console", "Location"]
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 proptest.workspace = true

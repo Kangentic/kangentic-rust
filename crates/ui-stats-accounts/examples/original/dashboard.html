@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>The original's usage dashboard</title>
+    <!-- What the original's UI tests put in place of Electron. -->
+    <script src="/tests/ui/mock-electron-api.js"></script>
+    <script>
+      // A pane that nobody looks at draws once a second, and drops what waits for a frame.
+      window.requestAnimationFrame = (call) => setTimeout(() => call(performance.now()), 16);
+      window.cancelAnimationFrame = (id) => clearTimeout(id);
+    </script>
+  </head>
+  <body class="bg-surface text-fg">
+    <div id="root"></div>
+    <script type="module" src="./dashboard.tsx"></script>
+  </body>
+</html>
