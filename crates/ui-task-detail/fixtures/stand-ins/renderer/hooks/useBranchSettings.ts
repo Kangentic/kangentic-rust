@@ -1,0 +1,1 @@
+export { useBranchSettings } from '../../parts';

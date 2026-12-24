@@ -5294,6 +5294,7 @@ name = "kangentic-ui-task-detail"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-html",
  "dioxus-ssr",
  "futures-util",
  "indexmap",

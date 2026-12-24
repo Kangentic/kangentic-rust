@@ -1,0 +1,1 @@
+export { openKnowledgeGraphSettings } from '../../../parts';

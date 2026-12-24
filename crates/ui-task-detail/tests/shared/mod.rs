@@ -3,6 +3,8 @@
 //! What a store asks goes to the [`FakeCore`] as the message the real app sends, so `asked()` shows all of it.
 #![allow(dead_code, reason = "each test and the example pages use a part of it")]
 
+mod elsewhere;
+
 use std::cell::{Cell, RefCell};
 use std::future::ready;
 use std::rc::Rc;
@@ -13,9 +15,12 @@ use kangentic_artifact_viewer::bridge::messages::{self, Call};
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
+use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
+use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::link::{Answer as RawAnswer, Core, CoreLink, FakeCore, Following, RawUpdate};
@@ -33,8 +38,10 @@ use kangentic_ui_stores_board::Sessions;
 use kangentic_ui_stores_board::board::BoardWindow;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::sessions::{SessionWindow, upsert_session};
-use kangentic_ui_task_detail::app::{Elsewhere, OpenWindow, TaskDetailApp, TaskDetailPage, TaskDetailParts};
+use kangentic_ui_task_detail::app::{TaskDetailApp, TaskDetailPage, TaskDetailParts};
 use serde_json::Value;
+
+pub use elsewhere::FakeElsewhere;
 
 /// What the page around the app does: a browser's in the example pages, a queue in a test.
 pub trait Host {
@@ -75,7 +82,7 @@ pub struct FakeWindow {
     toasts: RefCell<Option<Toasts>>,
     replica: RefCell<Option<SessionReplica>>,
     next_id: Cell<u64>,
-    now: Cell<i64>,
+    pub now: Cell<i64>,
     /// The area and the operation of every failure that was reported.
     pub reported: RefCell<Vec<(String, String)>>,
 }
@@ -152,11 +159,13 @@ impl Window for FakeWindow {
     }
 }
 
-impl HooksWindow for FakeWindow {
+impl Spawn for FakeWindow {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
         self.host.spawn(work);
     }
+}
 
+impl HooksWindow for FakeWindow {
     fn current_project_id(&self) -> Option<String> {
         self.current_project().map(|project| project.id)
     }
@@ -167,6 +176,15 @@ impl HooksWindow for FakeWindow {
     }
 
     fn open_task(&self, _: &str, _: &str) {}
+
+    /// The same on every computer.
+    fn local_time(&self) -> LocalTime {
+        LocalTime {
+            now: self.now.get() as f64,
+            zone: jiff::tz::TimeZone::UTC,
+            locale: kangentic_i18n::language(),
+        }
+    }
 }
 
 impl IdWindow for FakeWindow {
@@ -481,19 +499,12 @@ impl Timers for StillPage {
 
 impl TaskDetailPage for StillPage {
     fn write_clipboard(&self, _: &str) {}
-    fn refit_terminals(&self) {}
-}
 
-/// What other crates give a task's window.
-#[derive(Default)]
-pub struct FakeElsewhere {
-    pub windows: RefCell<Vec<OpenWindow>>,
-}
-
-impl Elsewhere for FakeElsewhere {
-    fn open_windows(&self) -> Vec<OpenWindow> {
-        self.windows.borrow().clone()
+    fn copy_text(&self, _: &str) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        Box::pin(ready(Ok(())))
     }
+
+    fn refit_terminals(&self) {}
 }
 
 pub struct FakeApp {
@@ -567,6 +578,10 @@ impl FakeApp {
             },
             captures: Rc::new(TerminalCaptures::default()),
             timers: page.clone(),
+            computer: Computer {
+                platform: "win32".to_owned(),
+                arch: "x64".to_owned(),
+            },
             page,
             elsewhere: elsewhere.clone(),
         });

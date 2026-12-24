@@ -5,12 +5,14 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::SerializedWorkspaceWindowKind;
 use kangentic_ui_common::page;
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
 use kangentic_ui_helpers_text::page::Timers;
+use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::link::Core;
@@ -21,6 +23,9 @@ use kangentic_ui_stores::sessions::SessionReplica;
 use kangentic_ui_stores::{Board, Running, Store, Subscription, start};
 use kangentic_ui_stores_board::Sessions;
 use kangentic_ui_stores_board::screen::ask;
+use wasm_bindgen_futures::JsFuture;
+
+use crate::elsewhere::Elsewhere;
 
 /// The parts of a [`TaskDetailApp`].
 pub struct TaskDetailParts {
@@ -38,6 +43,8 @@ pub struct TaskDetailParts {
     /// The terminals this window shows, for whoever copies what one of them has on screen.
     pub captures: Rc<TerminalCaptures>,
     pub timers: Rc<dyn Timers>,
+    /// The computer the app runs on.
+    pub computer: Computer,
     pub page: Rc<dyn TaskDetailPage>,
     pub elsewhere: Rc<dyn Elsewhere>,
 }
@@ -100,6 +107,8 @@ impl TaskDetailApp {
 pub trait TaskDetailPage {
     /// `navigator.clipboard.writeText`, whose answer nobody reads.
     fn write_clipboard(&self, text: &str);
+    /// The same, and says whether it worked. It has started when this returns.
+    fn copy_text(&self, text: &str) -> LocalBoxFuture<'static, Result<(), CaughtError>>;
     /// Sends `terminal-panel-resize` to the page: every terminal takes the size of its pane.
     fn refit_terminals(&self);
 }
@@ -115,6 +124,21 @@ impl TaskDetailPage for BrowserPage {
         }
     }
 
+    fn copy_text(&self, text: &str) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        let copying = page::window().map(|window| window.navigator().clipboard().write_text(text));
+        async move {
+            let Some(copying) = copying else {
+                return Err(CaughtError::default());
+            };
+            let copied = JsFuture::from(copying).await;
+            copied.map(|_| ()).map_err(|error| CaughtError {
+                message: format!("{error:?}"),
+                ..CaughtError::default()
+            })
+        }
+        .boxed_local()
+    }
+
     fn refit_terminals(&self) {
         let Some(window) = page::window() else {
             return;
@@ -124,19 +148,4 @@ impl TaskDetailPage for BrowserPage {
             let _ = window.dispatch_event(&event);
         }
     }
-}
-
-/// A window inside this one, as `useWindowStore` lists it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct OpenWindow {
-    pub kind: SerializedWorkspaceWindowKind,
-    /// The task or the session it shows.
-    pub anchor: String,
-    pub z_index: i64,
-}
-
-/// What crates that are not here yet own. `open` in `Cargo.toml` names each original.
-pub trait Elsewhere {
-    /// `useWindowStore.getState().windows`, in the order they were opened.
-    fn open_windows(&self) -> Vec<OpenWindow>;
 }

@@ -2,7 +2,7 @@
 //! it. A module stands for the original's file of the same name.
 //!
 //! - **The app hands over one [`app::TaskDetailApp`]** with [`app::use_task_detail_app_provider`]: the stores, the
-//!   core, and an [`app::Elsewhere`] for what other crates draw.
+//!   core, and an [`elsewhere::Elsewhere`] for what other crates draw.
 //! - **A task's window stands inside a [`task_detail_host::TaskDetailHostProvider`].** The board has
 //!   [`board_task_detail_host::BoardTaskDetailHost`]. A page that shows tasks of any project makes a host of its own.
 
@@ -11,6 +11,7 @@ pub mod app;
 pub mod board_task_detail_host;
 pub mod completed;
 pub mod description_content;
+pub mod elsewhere;
 pub mod open_completed_task;
 pub mod open_task_conversation;
 pub mod open_task_pop_out;

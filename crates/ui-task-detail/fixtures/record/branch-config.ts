@@ -1,7 +1,5 @@
-// First: some originals read `window` while they load.
-import '../../../ui-hooks/fixtures/record/page';
 import { mount } from '../../../ui-hooks/fixtures/record/hooks';
-import { lane, task } from '../record/small';
+import { lane, task } from './small';
 import { TaskDetailHostProvider, type TaskDetailHostValue } from '../../../../src/renderer/components/dialogs/task-detail/task-detail-host';
 import { useBranchConfig } from '../../../../src/renderer/components/dialogs/task-detail/useBranchConfig';
 import type { Task } from '../../../../src/shared/types';

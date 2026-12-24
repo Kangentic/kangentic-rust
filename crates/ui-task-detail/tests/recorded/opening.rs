@@ -13,7 +13,7 @@ use kangentic_shared_types::{
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalScrollbackCapture;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::sessions::{ArtifactsVersion, build_session_by_task_id};
-use kangentic_ui_task_detail::app::OpenWindow;
+use kangentic_ui_task_detail::elsewhere::OpenWindow;
 use kangentic_ui_task_detail::open_completed_task::open_completed_task;
 use kangentic_ui_task_detail::open_task_conversation::open_task_conversation;
 use kangentic_ui_task_detail::open_task_pop_out::open_task_pop_out;

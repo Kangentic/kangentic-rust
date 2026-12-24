@@ -1,0 +1,1 @@
+export { AutomationIcon } from '../../../../parts';

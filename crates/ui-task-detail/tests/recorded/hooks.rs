@@ -191,7 +191,7 @@ fn the_branch_row_is_asked_with_what_the_task_and_its_window_say() {
             "useWorktree": choice.use_worktree,
         })
     };
-    for case in load(env!("CARGO_MANIFEST_DIR"), "components/branch-config") {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "branch-config") {
         let window: Window = case.argument(4);
         let host = TaskDetailHost {
             project_id: window.project_id,

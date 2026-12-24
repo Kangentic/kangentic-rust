@@ -22,7 +22,7 @@ export interface Played<Props, Result> {
   steps?: (scene: Scene) => Record<string, (...values: never[]) => unknown>;
 }
 
-const HOST = {
+export const HOST = {
   projectId: 'p1', projectPath: '/mock/project', defaultAgent: null, swimlanes: [], shortcuts: [],
   config: { labelColors: {}, defaultBaseBranch: 'main', worktreesEnabled: true, agentExecution: {}, browserEnabled: true },
   shortcutsSuppressed: false, canOpenConversation: true,

@@ -1,4 +1,5 @@
-//! Plays the recorded steps of a hook. `fixtures/record/scene.ts` says what each one does.
+//! Plays the recorded steps of a hook or of a component. `fixtures/record/scene.ts` and `draw.tsx` say what each
+//! one does.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -13,11 +14,14 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     Project, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
 };
-use kangentic_ui_common::outside::{Outside, use_outside_provider};
+use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
+use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use kangentic_ui_helpers_board::open::{self, TimedToastInput};
+use kangentic_ui_helpers_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_hooks::ipc_error;
-use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
+use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Rows, Running, Shared, Subscription, start};
@@ -29,6 +33,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tracing::{Level, Metadata, Subscriber, span};
 
+use crate::drawn::{self, Page};
 use crate::shared::{FakeApp, Host, call_line, sorted};
 
 type Outcome = Rc<RefCell<Option<Result<Value, Failure>>>>;
@@ -143,6 +148,11 @@ impl TaskDetailPage for Scene {
         self.note(json!(["copied", text]));
     }
 
+    fn copy_text(&self, text: &str) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        self.write_clipboard(text);
+        Box::pin(std::future::ready(Ok(())))
+    }
+
     fn refit_terminals(&self) {
         self.note(json!(["sent", "terminal-panel-resize"]));
     }
@@ -173,9 +183,22 @@ impl CoreLink for SceneCore {
 }
 
 /// What the components of `ui-common` ask, answered as the app does.
-struct SceneOutside(Toasts);
+struct SceneOutside(Toasts, Rc<Scene>);
+
+/// The icons a column can have.
+struct Icons;
+
+impl IconCatalogSource for Icons {
+    fn load(&self) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+        Box::pin(std::future::ready(Ok(ICON_CATALOG_TEXT.to_owned())))
+    }
+}
 
 impl Outside for SceneOutside {
+    fn icon_catalog(&self) -> Rc<dyn IconCatalogSource> {
+        Rc::new(Icons)
+    }
+
     fn add_toast(&self, toast: TimedToastInput) {
         let message = toast.message.unwrap_or_default();
         self.0.add_toast(NewToast::timed(
@@ -190,6 +213,21 @@ impl Outside for SceneOutside {
 
     fn as_sentence(&self, reason: &str) -> String {
         ipc_error::as_sentence(reason)
+    }
+
+    fn use_link_opener(&self, task_id: Option<&str>) -> LinkOpener {
+        let (scene, task_id) = (Rc::clone(&self.1), task_id.map(str::to_owned));
+        LinkOpener {
+            rows: vec![TooltipRow {
+                label: "Open in browser".to_owned(),
+                keys: vec!["Click".to_owned()],
+                icon: None,
+                id: Some("default".to_owned()),
+            }],
+            open: use_callback(move |(url, held): (String, ClickModifiers)| {
+                scene.note(json!(["opened", task_id, url, held.ctrl_key]));
+            }),
+        }
     }
 }
 
@@ -255,6 +293,20 @@ pub struct Played {
     pub step: fn(&Stage, &str, &[Value]),
 }
 
+/// A component of a scene.
+#[derive(Clone, Copy)]
+pub struct Shown {
+    pub view: fn(&Value) -> Element,
+    /// Steps that only this component knows.
+    pub step: fn(&Stage, &str, &[Value]),
+}
+
+#[derive(Clone, Copy)]
+enum Subject {
+    Hook(Played),
+    Component(Shown),
+}
+
 /// The app of a scene.
 #[derive(Clone)]
 pub struct Stage {
@@ -278,7 +330,7 @@ type Drawn = Rc<RefCell<Option<Drawing>>>;
 #[derive(Clone)]
 struct RootProps {
     stage: Stage,
-    played: Played,
+    subject: Subject,
     drawn: Drawn,
     signals: Rc<Cell<Option<Signals>>>,
 }
@@ -292,15 +344,19 @@ struct Signals {
 fn root(given: RootProps) -> Element {
     let fake = given.stage.fake.clone();
     use_task_detail_app_provider(|| fake.app.clone());
-    use_outside_provider(|| Rc::new(SceneOutside(fake.toasts.clone())));
+    let scene = Rc::clone(&given.stage.scene);
+    use_outside_provider(|| Rc::new(SceneOutside(fake.toasts.clone(), scene)));
+    use_core_provider(|| fake.app.core.clone());
     let host = use_signal(|| host(&given.stage.scene));
     let props = use_signal(|| None::<Value>);
     given.signals.set(Some(Signals { props, host }));
     use_context_provider(|| given.clone());
     rsx! {
         TaskDetailHostProvider { value: host(),
-            if let Some(props) = props() {
-                Draws { with: props }
+            ErrorBoundary { handle_error: |_| rsx! { p { "failed" } },
+                if let Some(props) = props() {
+                    Draws { with: props }
+                }
             }
         }
     }
@@ -309,9 +365,13 @@ fn root(given: RootProps) -> Element {
 #[component]
 fn Draws(with: Value) -> Element {
     let given = use_context::<RootProps>();
-    let drawn = (given.played.hook)(&with, &given.stage);
-    given.drawn.replace(Some(drawn));
-    rsx! {}
+    match given.subject {
+        Subject::Hook(played) => {
+            given.drawn.replace(Some((played.hook)(&with, &given.stage)));
+            rsx! {}
+        }
+        Subject::Component(shown) => (shown.view)(&with),
+    }
 }
 
 pub fn host(scene: &Rc<Scene>) -> TaskDetailHost {
@@ -349,12 +409,12 @@ struct Stand {
     stage: Stage,
     drawn: Drawn,
     signals: Signals,
-    played: Played,
+    subject: Subject,
     _shown: Subscription,
 }
 
 impl Stand {
-    fn new(played: Played) -> Self {
+    fn new(subject: Subject) -> Self {
         let scene = Rc::new(Scene::default());
         let core = Core::new(SceneCore(Rc::clone(&scene)));
         let fake = Rc::new(FakeApp::around(scene.clone(), core, scene.clone()));
@@ -373,7 +433,7 @@ impl Stand {
             root,
             RootProps {
                 stage: stage.clone(),
-                played,
+                subject,
                 drawn: drawn.clone(),
                 signals: signals.clone(),
             },
@@ -388,7 +448,7 @@ impl Stand {
             stage,
             drawn,
             signals,
-            played,
+            subject,
             _shown: shown,
         }
     }
@@ -430,7 +490,7 @@ impl Stand {
                 &values[0],
                 Err(Failure::new("Error", values[1].as_str().unwrap())),
             ),
-            "draw" => self
+            "draw" | "show" => self
                 .dom
                 .in_scope(ScopeId::ROOT, || props.set(Some(values[0].clone()))),
             "gone" => self.dom.in_scope(ScopeId::ROOT, || props.set(None)),
@@ -447,7 +507,11 @@ impl Stand {
                 self.dom
                     .in_scope(ScopeId::ROOT, || act(values[0].as_str().unwrap(), &values[1..]));
             }
-            other => (self.played.step)(&self.stage, other, values),
+            "click" => drawn::click(&self.dom, values[0].as_str().unwrap(), values.get(1)),
+            other => match self.subject {
+                Subject::Hook(played) => (played.step)(&self.stage, other, values),
+                Subject::Component(shown) => (shown.step)(&self.stage, other, values),
+            },
         }
         self.settle();
     }
@@ -458,7 +522,7 @@ pub fn check(fixture: &str, played: Played) {
     for (index, case) in load(env!("CARGO_MANIFEST_DIR"), fixture).iter().enumerate() {
         let steps: Vec<Vec<Value>> = case.argument(0);
         println!("{fixture} case {index}");
-        let mut stand = Stand::new(played);
+        let mut stand = Stand::new(Subject::Hook(played));
         let log = Log(Arc::clone(&stand.stage.scene.lines));
         let answers: Vec<Value> = tracing::subscriber::with_default(log, || {
             let answers = steps.iter().map(|step| {
@@ -469,4 +533,71 @@ pub fn check(fixture: &str, played: Played) {
         });
         case.assert_returns(&answers);
     }
+}
+
+/// The moment the scenes of a component start at.
+const NOW: i64 = 1_792_519_200_000;
+
+#[derive(serde::Deserialize)]
+struct Recording {
+    cases: Vec<Recorded>,
+}
+
+#[derive(serde::Deserialize)]
+struct Recorded {
+    /// The lines of each step. The first word of a line says what it is.
+    output: Vec<Vec<Vec<Value>>>,
+}
+
+/// Plays every scene of a component, and compares what it asked and what it shows after each step.
+pub fn check_drawn(fixture: &str, shown: Shown) {
+    let file = format!("{}/fixtures/{fixture}.json", env!("CARGO_MANIFEST_DIR"));
+    let recording: Recording = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let cases = load(env!("CARGO_MANIFEST_DIR"), fixture);
+    let mut differences = Vec::new();
+    for (index, (case, recorded)) in cases.iter().zip(recording.cases).enumerate() {
+        let steps: Vec<Vec<Value>> = case.argument(0);
+        let mut stand = Stand::new(Subject::Component(shown));
+        let scene = Rc::clone(&stand.stage.scene);
+        let hears = Rc::clone(&scene);
+        stand.stage.fake.window.now.set(NOW);
+        let elsewhere = &stand.stage.fake.elsewhere;
+        elsewhere
+            .note
+            .replace(Some(Rc::new(move |line| hears.note(line))));
+        let log = Log(Arc::clone(&scene.lines));
+        let mut original = Vec::new();
+        tracing::subscriber::with_default(log, || {
+            for (number, (step, answer)) in steps.iter().zip(recorded.output).enumerate() {
+                let name = step
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let at = format!("{fixture} case {index}, step {number} ({name})");
+                stand.step(step);
+                let mut called = Vec::new();
+                for line in answer {
+                    match line[0].as_str() {
+                        Some("html") => drawn::changed(&mut original, &line),
+                        // React says so itself, beside what the app does with an error.
+                        Some("error") => {}
+                        _ => called.push(Value::Array(line)),
+                    }
+                }
+                let asked = scene.take_lines();
+                if asked != called {
+                    differences.push(format!(
+                        "{at}: the original did {called:?}, the port did {asked:?}"
+                    ));
+                    break;
+                }
+                if let Some(difference) = drawn::difference(&Page::of(&stand.dom).lines, &original) {
+                    differences.push(format!("{at}: {difference}"));
+                    break;
+                }
+            }
+        });
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n\n"));
 }

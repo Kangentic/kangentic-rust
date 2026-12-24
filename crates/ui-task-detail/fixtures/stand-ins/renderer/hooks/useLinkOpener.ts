@@ -1,0 +1,1 @@
+export { useLinkOpener } from '../../parts';

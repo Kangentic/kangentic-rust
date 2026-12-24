@@ -1,0 +1,210 @@
+//! What the components drew, line by line as `fixtures/record/draw.tsx` writes it, and clicks on it.
+
+use std::any::Any;
+use std::rc::Rc;
+
+use dioxus::core::{AttributeValue, DynamicNode, ElementId, TemplateAttribute, TemplateNode, VNode};
+use dioxus::prelude::*;
+use dioxus_html::{
+    PlatformEventData, SerializedHtmlEventConverter, SerializedMouseData, set_event_converter,
+};
+use serde_json::{Value, json};
+
+/// An element that can be clicked by its test id or its label.
+struct Clickable {
+    names: Vec<String>,
+    click: Option<ElementId>,
+}
+
+/// The page as lines: a tag with its attributes by name, or a text.
+#[derive(Default)]
+pub struct Page {
+    pub lines: Vec<String>,
+    ends_in_text: bool,
+    clickable: Vec<Clickable>,
+}
+
+/// An attribute's value as the page has it, or `None` for one that is not there.
+fn value_of(name: &str, value: &AttributeValue) -> Option<String> {
+    match value {
+        AttributeValue::Text(text) => Some(text.clone()),
+        AttributeValue::Float(number) => Some(number.to_string()),
+        AttributeValue::Int(number) => Some(number.to_string()),
+        AttributeValue::Bool(flag) if name.starts_with("aria-") || name.starts_with("data-") => {
+            Some(flag.to_string())
+        }
+        AttributeValue::Bool(flag) => flag.then(String::new),
+        AttributeValue::Listener(_) | AttributeValue::Any(_) | AttributeValue::None => None,
+    }
+}
+
+impl Page {
+    pub fn of(dom: &VirtualDom) -> Self {
+        let mut page = Self::default();
+        page.node(dom, dom.base_scope().root_node());
+        page
+    }
+
+    fn node(&mut self, dom: &VirtualDom, node: &VNode) {
+        for root in node.template.roots {
+            self.template(dom, node, root);
+        }
+    }
+
+    fn text(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        match self.lines.last_mut().filter(|_| self.ends_in_text) {
+            Some(line) => line.push_str(text),
+            None => self.lines.push(format!("\"{text}")),
+        }
+        self.ends_in_text = true;
+    }
+
+    fn template(&mut self, dom: &VirtualDom, node: &VNode, template: &TemplateNode) {
+        match template {
+            TemplateNode::Text { text } => self.text(text),
+            TemplateNode::Dynamic { id } => match &node.dynamic_nodes[*id] {
+                DynamicNode::Component(component) => {
+                    let scope = component.mounted_scope(*id, node, dom).unwrap();
+                    self.node(dom, scope.root_node());
+                }
+                DynamicNode::Text(text) => self.text(&text.value),
+                DynamicNode::Fragment(nodes) => {
+                    for node in nodes {
+                        self.node(dom, node);
+                    }
+                }
+                DynamicNode::Placeholder(_) => {}
+            },
+            TemplateNode::Element {
+                tag, attrs, children, ..
+            } => self.element(dom, node, (tag, attrs, children)),
+        }
+    }
+
+    fn element(
+        &mut self,
+        dom: &VirtualDom,
+        node: &VNode,
+        (tag, attrs, children): (&str, &[TemplateAttribute], &[TemplateNode]),
+    ) {
+        let mut attributes: Vec<(String, String)> = Vec::new();
+        let mut styles: Vec<String> = Vec::new();
+        let mut click = None;
+        let mut add = |name: &str, namespace: Option<&str>, value: String| {
+            if namespace == Some("style") {
+                styles.push(format!("{name}:{value}"));
+            } else if name == "style" {
+                styles.push(value.trim_end_matches(';').to_owned());
+            } else if name == "class" {
+                let classes: Vec<&str> = value.split_whitespace().collect();
+                attributes.push((name.to_owned(), classes.join(" ")));
+            } else if name != "dangerous_inner_html" {
+                // Those are the lines of an icon.
+                attributes.push((name.to_lowercase(), value));
+            }
+        };
+        for attribute in attrs {
+            match attribute {
+                TemplateAttribute::Static {
+                    name,
+                    value,
+                    namespace,
+                } => add(name, *namespace, (*value).to_owned()),
+                TemplateAttribute::Dynamic { id } => {
+                    for attribute in &*node.dynamic_attrs[*id] {
+                        if matches!(attribute.value, AttributeValue::Listener(_))
+                            && attribute.name == "onclick"
+                        {
+                            click = node.mounted_dynamic_attribute(*id, dom);
+                        }
+                        if let Some(value) = value_of(attribute.name, &attribute.value) {
+                            add(attribute.name, attribute.namespace, value);
+                        }
+                    }
+                }
+            }
+        }
+        if !styles.is_empty() {
+            attributes.push(("style".to_owned(), styles.join(";")));
+        }
+        let names = attributes
+            .iter()
+            .filter(|(name, _)| name == "data-testid" || name == "aria-label");
+        self.clickable.push(Clickable {
+            names: names.map(|(_, value)| value.clone()).collect(),
+            click,
+        });
+        let mut written: Vec<String> = attributes
+            .iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect();
+        written.sort_unstable();
+        written.insert(0, format!("<{tag}"));
+        self.lines.push(written.join(" | "));
+        self.ends_in_text = false;
+        if tag != "svg" {
+            for child in children {
+                self.template(dom, node, child);
+            }
+        }
+        self.lines.push(format!("</{tag}"));
+        self.ends_in_text = false;
+    }
+}
+
+/// Clicks an element with this test id or label. `options` says which of several, and what keys are held.
+pub fn click(dom: &VirtualDom, name: &str, options: Option<&Value>) {
+    let option = |key: &str| options.and_then(|options| options.get(key));
+    let at = option("at").and_then(Value::as_u64).unwrap_or_default();
+    let page = Page::of(dom);
+    let mut named = page
+        .clickable
+        .iter()
+        .filter(|one| one.names.iter().any(|known| known == name));
+    let element = named.nth(usize::try_from(at).unwrap()).map(|one| one.click);
+    let element = element
+        .flatten()
+        .ok_or_else(|| format!("nothing to click is called {name}"))
+        .unwrap();
+    let mut data = serde_json::to_value(SerializedMouseData::default()).unwrap();
+    for (held, key) in [("shift_key", "shiftKey"), ("ctrl_key", "ctrlKey")] {
+        data[held] = json!(option(key).is_some_and(|held| held == true));
+    }
+    let data: SerializedMouseData = serde_json::from_value(data).unwrap();
+    set_event_converter(Box::new(SerializedHtmlEventConverter));
+    let data = PlatformEventData::new(Box::new(data));
+    let event = Event::new(Rc::new(data) as Rc<dyn Any>, true);
+    dom.runtime().handle_event("click", event, element);
+}
+
+/// The page after a step, from the page before it and the recorder's line about what changed.
+pub fn changed(page: &mut Vec<String>, line: &[Value]) {
+    let count = |index: usize| usize::try_from(line[index].as_u64().unwrap()).unwrap();
+    let lines: Vec<String> = serde_json::from_value(line[3].clone()).unwrap();
+    let from = count(1);
+    page.splice(from..from + count(2), lines);
+}
+
+/// The first line that differs, and what stands before it.
+pub fn difference(port: &[String], original: &[String]) -> Option<String> {
+    if port == original {
+        return None;
+    }
+    let same = port
+        .iter()
+        .zip(original)
+        .take_while(|(left, right)| left == right)
+        .count();
+    let around = |lines: &[String], from: usize, to: usize| {
+        lines[from.min(lines.len())..to.min(lines.len())].join("\n    ")
+    };
+    Some(format!(
+        "line {same} differs, after\n    {}\n  the original has\n    {}\n  the port has\n    {}",
+        around(original, same.saturating_sub(4), same),
+        around(original, same, same + 4),
+        around(port, same, same + 4),
+    ))
+}
