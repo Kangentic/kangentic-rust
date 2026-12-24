@@ -8,6 +8,8 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/announcements/AnnouncementContent.tsx",
+    "src/renderer/components/announcements/AnnouncementsPage.tsx",
     "src/renderer/components/conversation/ConversationBody.tsx",
     "src/renderer/components/conversation/ConversationScrollbar.tsx",
     "src/renderer/components/conversation/ConversationSearchBar.tsx",
@@ -21,6 +23,55 @@ sources = [
     "src/renderer/components/conversation/tui-anchor.ts",
     "src/renderer/components/conversation/use-conversation-paging.ts",
     "src/renderer/components/conversation/use-conversation-state.ts",
+    "src/renderer/components/layout/AppLayout.tsx",
+    "src/renderer/components/layout/AppRail.tsx",
+    "src/renderer/components/layout/DevRestartController.tsx",
+    "src/renderer/components/layout/StatusBar.tsx",
+    "src/renderer/components/layout/SurfaceBoundary.tsx",
+    "src/renderer/components/layout/TitleBar.tsx",
+    "src/renderer/components/layout/ToastContainer.tsx",
+    "src/renderer/components/layout/ToastItem.tsx",
+    "src/renderer/components/layout/WelcomeScreen.tsx",
+    "src/renderer/components/layout/chrome-navigation.ts",
+    "src/renderer/components/layout/welcome-readiness.ts",
+]
+open = [
+    { name = "VersionTag", from = "src/renderer/components/artifacts/VersionTag.tsx" },
+    { name = "useArtifactsSettingsRequests", from = "src/renderer/components/artifacts/view/open-artifacts-agent-settings.ts" },
+    { name = "CommandTerminalBrowserBridge", from = "src/renderer/components/command-bar/CommandTerminalBrowserHost.tsx" },
+    { name = "CommandTerminalBrowserHost", from = "src/renderer/components/command-bar/CommandTerminalBrowserHost.tsx" },
+    { name = "CommandTerminalLayer", from = "src/renderer/components/command-bar/CommandTerminalLayer.tsx" },
+    { name = "useCloseCommandWindowOnRemoval", from = "src/renderer/components/command-bar/CommandTerminalLayer.tsx" },
+    { name = "CommandTerminalControlMark", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
+    { name = "useCommandTerminalControl", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
+    { name = "WindowDictation", from = "src/renderer/components/dictation/WindowDictation.tsx" },
+    { name = "KnowledgeGraphPage", from = "src/renderer/components/knowledge-graph/KnowledgeGraphPage.tsx" },
+    { name = "warmKnowledgeGraph", from = "src/renderer/components/knowledge-graph/LazyKnowledgeGraph.tsx" },
+    { name = "LanguageSuggestion", from = "src/renderer/components/language/LanguageSuggestion.tsx" },
+    { name = "MonitorPage", from = "src/renderer/components/monitor/MonitorPage.tsx" },
+    { name = "useMonitorDetailOwnership", from = "src/renderer/components/monitor/useMonitorDetailOwnership.ts" },
+    { name = "OverseerMascot", from = "src/renderer/components/onboarding/OverseerMascot.tsx" },
+    { name = "WalkthroughLayer", from = "src/renderer/components/onboarding/WalkthroughLayer.tsx" },
+    { name = "WelcomeChecklistDialog", from = "src/renderer/components/onboarding/WelcomeChecklistDialog.tsx" },
+    { name = "useWalkthroughActivation", from = "src/renderer/components/onboarding/useWalkthroughActivation.ts" },
+    { name = "WALKTHROUGH_STEPS", from = "src/renderer/components/onboarding/walkthrough-steps.ts" },
+    { name = "resolveNextStep", from = "src/renderer/components/onboarding/walkthrough-steps.ts" },
+    { name = "SearchPalette", from = "src/renderer/components/search/SearchPalette.tsx" },
+    { name = "ProjectSidebar", from = "src/renderer/components/sidebar/ProjectSidebar.tsx" },
+    { name = "TerminalPanel", from = "src/renderer/components/terminal/TerminalPanel.tsx" },
+    { name = "UpdatesPage", from = "src/renderer/components/updates/UpdatesPage.tsx" },
+    { name = "UpdateStateIcon", from = "src/renderer/components/updates/update-state.tsx" },
+    { name = "updateNeedsAttention", from = "src/renderer/components/updates/update-state.tsx" },
+    { name = "useUpdateStateTip", from = "src/renderer/components/updates/update-state.tsx" },
+    { name = "WorkflowsPage", from = "src/renderer/components/workflows/WorkflowsPage.tsx" },
+    { name = "useWorkflowsDetailOwnership", from = "src/renderer/components/workflows/useWorkflowsDetailOwnership.ts" },
+    { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
+    { name = "useOnboardingProgress", from = "src/renderer/hooks/useOnboardingProgress.ts" },
+    { name = "useRemoteDetailOwnersSync", from = "src/renderer/hooks/useRemoteDetailOwnersSync.ts" },
+    { name = "useSearchPalette", from = "src/renderer/hooks/useSearchPalette.ts" },
+    { name = "useSidebarResize", from = "src/renderer/hooks/useSidebarResize.ts" },
+    { name = "useSshHostsSync", from = "src/renderer/hooks/useSshHostsSync.ts" },
+    { name = "useViewToggle", from = "src/renderer/hooks/useViewToggle.ts" },
 ]
 
 [lints]
@@ -31,17 +82,25 @@ dioxus.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 js-sys.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link = { path = "../core-link" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-backlog = { path = "../ui-backlog" }
+kangentic-ui-board = { path = "../ui-board" }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-dialogs = { path = "../ui-dialogs" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
+kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-windows = { path = "../ui-windows" }
+regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true
@@ -54,10 +113,15 @@ features = [
     "Clipboard",
     "ClipboardEvent",
     "DataTransfer",
+    "Document",
+    "DomRect",
+    "DomTokenList",
     "Element",
     "EventTarget",
     "HtmlElement",
     "HtmlInputElement",
+    "MediaQueryList",
+    "MouseEvent",
     "Navigator",
     "PointerEvent",
     "Screen",
@@ -72,7 +136,5 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 jiff.workspace = true
-# For the player of recorded steps, which is that of ui-hooks.
-kangentic-ui-stores = { path = "../ui-stores" }
 tracing.workspace = true
 kangentic-port-fixtures.workspace = true

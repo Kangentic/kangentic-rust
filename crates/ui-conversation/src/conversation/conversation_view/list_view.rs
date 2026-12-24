@@ -368,7 +368,10 @@ impl ListView {
     /// Calls `run` for a wheel or a press on the element, as long as what comes back is kept.
     pub fn on_user_scroll(&self) -> Option<[PassiveListener; 2]> {
         let element = self.container.get()?;
-        let listen = |name| PassiveListener::new(&element, name, self.later(Self::stop_settling));
+        let listen = |name| {
+            let stop = self.later(Self::stop_settling);
+            PassiveListener::new(&element, name, move |_| stop())
+        };
         Some([listen("wheel"), listen("pointerdown")])
     }
 

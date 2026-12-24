@@ -22,7 +22,7 @@ use super::scrollbar_math::{
     BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, ScrollGeometry, ThumbGeometry, compute_thumb_geometry,
     is_scrolled_to_bottom, thumb_position_to_offset,
 };
-use crate::page::{capture_pointer, set_scroll_top};
+use crate::page::{capture_pointer, client_y_of, set_scroll_top};
 
 /// How a drag into history that is not loaded ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -283,7 +283,7 @@ pub fn ConversationScrollbar(
             dragging.retried_far.set(None);
             dragging.press.set(Some(Press {
                 pointer_id: event.pointer_id(),
-                start_client_y: event.client_coordinates().y,
+                start_client_y: client_y_of(&event),
                 start_thumb_top: thumb_top,
                 viewport_logical: far_drag.map_or(viewport_logical, |held| held.viewport_logical),
             }));
@@ -306,7 +306,7 @@ pub fn ConversationScrollbar(
                 return;
             };
             let thumb = ThumbGeometry {
-                thumb_top: press.start_thumb_top + (event.client_coordinates().y - press.start_client_y),
+                thumb_top: press.start_thumb_top + (client_y_of(&event) - press.start_client_y),
                 thumb_size,
             };
             let offset = if let Some(logical) = &logical {
