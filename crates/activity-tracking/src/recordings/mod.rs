@@ -4,6 +4,7 @@ mod intervals;
 mod ledgers;
 mod readers;
 mod shells;
+mod usage_page;
 mod usage_totals;
 mod waiters;
 

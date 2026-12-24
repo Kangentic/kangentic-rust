@@ -81,7 +81,7 @@ pub struct SessionActivityInterval {
 }
 
 /// How long the agents worked and waited in a span of time.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityTotals {
     pub active_ms: Number,
