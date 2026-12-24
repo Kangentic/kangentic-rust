@@ -3,7 +3,7 @@
  * `../pages/`. TypeScript, because the original is. `vite.config.mts` serves it at
  * `/crates/ui-task-detail/examples/original/index.html?page=task-detail-body`.
  */
-import { forgetCalls, settle } from './page';
+import { forgetCalls, heard, settle } from './page';
 import '../../../../src/renderer/index.css';
 import { Component, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -23,7 +23,7 @@ import git from '../../fixtures/record/git';
 import header from '../../fixtures/record/header';
 import linear from '../../fixtures/record/linear';
 import { HOST } from '../../fixtures/record/scene';
-import { forgetPanes } from '../../fixtures/stand-ins/parts';
+import { forgetPanes, listen } from '../../fixtures/stand-ins/parts';
 import { choice } from './draw';
 
 type Step = [string, ...unknown[]];
@@ -97,7 +97,8 @@ function act(step: string): void {
 }
 
 const scenes = recording.inputs.map(([steps]) => steps);
-Object.assign(window, { stage: { begin, act, cases: () => JSON.stringify(scenes) } });
+Object.assign(window, { stage: { begin, act, cases: () => JSON.stringify(scenes), heard: () => JSON.stringify(heard.splice(0)) } });
+listen((...line) => { heard.push(line); });
 
 const steps = scenes[Number(asked.get('case') ?? 0)];
 const last = Number(asked.get('step') ?? steps.findIndex(([name]) => name === 'show'));

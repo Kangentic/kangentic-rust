@@ -133,9 +133,10 @@ const issueScenes: Step[][] = [
   [...shown({}, linked), click('issue-link-remove'), click('issue-link-add'), ['type', 'issue-link-add-input', '#9'], ['key', 'issue-link-add-input', 'Enter'], ['answer', RESOLVE, { ok: true, link: issue('9') }], click('issue-link-remove', 1), ['gone']],
   // The title is looked up while another one is removed.
   [...shown({}, linked), click('issue-link-add'), ['type', 'issue-link-add-input', '#9'], ['key', 'issue-link-add-input', 'Enter'], click('issue-link-remove'), ['answer', RESOLVE, { ok: true, link: issue('9') }], ['gone']],
-  [...shown({ host: { projectId: '' } }), click('issue-link-add'), ['type', 'issue-link-add-input', '#9'], ['key', 'issue-link-add-input', 'Enter'], ['answer', RESOLVE, { ok: false, refusal: 'not-found' }], ['gone']],
-  [['askForIssues'], ...shown(), ['wait', 16], ['gone']],
+  [...shown({ host: { projectId: '' } }), click('issue-link-add'), ['type', 'issue-link-add-input', '#9'], ['key', 'issue-link-add-input', 'Enter'], ['answer', RESOLVE, { ok: false, refusal: 'not-found', message: 'no such issue' }], ['gone']],
 ];
+/** The field opens with the next frame, so only a browser can play this one: `examples/pages` does, beside the original. */
+const askedScenes: Step[][] = [[['askForIssues'], ...shown(), ['wait', 16], ['gone']]];
 
 const inputs = (played: Step[][]) => played.map((steps): [Step[]] => [steps]);
-export default { 'task-detail-edit-form': { call: form, inputs: inputs(scenes) }, 'edit-form-issues': { call: form, inputs: inputs(issueScenes) } };
+export default { 'task-detail-edit-form': { call: form, inputs: inputs(scenes) }, 'edit-form-issues': { call: form, inputs: inputs(issueScenes) }, 'edit-form-asked': { call: form, inputs: inputs(askedScenes) } };

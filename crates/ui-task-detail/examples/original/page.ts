@@ -6,12 +6,15 @@ import { compileMessage } from '@lingui/message-utils/compileMessage';
 
 type Waits = { name: string; resolve: (value: unknown) => void; reject: (error: unknown) => void };
 let waiting: Waits[] = [];
+/** What was asked, and what the stand-ins say. */
+export const heard: unknown[][] = [];
 
 const group = (groupName: string): object => new Proxy({}, {
   // The calls to Linear are a level deeper than all others.
-  get: (_target, method): unknown => (`${groupName}.${String(method)}` === 'backlog.linear' ? group('backlog.linear') : () => {
+  get: (_target, method): unknown => (`${groupName}.${String(method)}` === 'backlog.linear' ? group('backlog.linear') : (...values: unknown[]) => {
     if (method === 'getDescriptor') return null;
     if (/^on[A-Z]/.test(String(method))) return () => undefined;
+    heard.push(['call', `${groupName}.${String(method)}`, ...values]);
     return new Promise((resolve, reject) => { waiting.push({ name: `${groupName}.${String(method)}`, resolve, reject }); });
   }),
 });

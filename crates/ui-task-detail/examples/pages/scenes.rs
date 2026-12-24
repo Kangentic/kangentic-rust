@@ -225,6 +225,15 @@ fn Drawing(of: Recorded, first: Steps, play: Playing) -> Element {
             show_store(given.stage.fake.app.replica.store(), &SESSIONS),
         ))
     });
+    // What this scene was asked and what its stand-ins said since the last time.
+    let scene = Rc::clone(&given.stage.scene);
+    use_hook(move || {
+        let heard = Closure::<dyn Fn() -> String>::new(move || Value::from(scene.take_lines()).to_string());
+        let stage = js_sys::Reflect::get(&page::window().unwrap(), &"stage".into()).unwrap();
+        js_sys::Reflect::set(&stage, &"heard".into(), heard.as_ref()).unwrap();
+        // The next scene puts its own in place of it.
+        heard.forget();
+    });
     let (stage, signals) = (given.stage.clone(), Rc::clone(&given.signals));
     use_hook(|| {
         let plays: Play = Rc::new(move |played| act(&stage, &signals, of.shown.step, played));
