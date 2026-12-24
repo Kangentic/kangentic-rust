@@ -1,0 +1,47 @@
+[package]
+name = "kangentic-ui-command-terminal"
+description = "The Command Terminal: its panel, its rail and its windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/command-bar/command-terminal-grid-fit.ts",
+    "src/renderer/components/command-bar/command-terminal-shortcuts.ts",
+    "src/renderer/components/command-bar/command-window-reconcile.ts",
+    "src/renderer/components/command-bar/earlier-search.ts",
+    "src/renderer/components/command-bar/panel-edge-push.ts",
+    "src/renderer/components/command-bar/reopen-panel.ts",
+    "src/renderer/components/command-bar/stop-command-terminal.ts",
+]
+partial = [
+    { path = "src/renderer/components/command-bar/command-terminal-browser.ts", left = "the event that says where a window has its Browser pane" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-windows = { path = "../ui-windows" }
+serde.workspace = true
+
+[dev-dependencies]
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+kangentic-port-fixtures.workspace = true
+kangentic-ui-kit.workspace = true
+serde_json.workspace = true
