@@ -2146,6 +2146,7 @@ dependencies = [
  "hyper-util",
  "indexmap",
  "jiff",
+ "kangentic-db-repositories",
  "kangentic-i18n",
  "kangentic-mobile-protocol",
  "kangentic-port-fixtures",

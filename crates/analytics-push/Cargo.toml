@@ -54,8 +54,6 @@ open = [
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "reportSyncWriteFailure", from = "src/main/config/write-failure-notice.ts" },
     { name = "onSpawnProgressTransition", from = "src/main/transition-engine/spawn-progress.ts" },
-    { name = "sanitizeAttachmentFilename", from = "src/main/db/attachment-filename.ts" },
-    { name = "mediaTypeForFilename", from = "src/main/db/repositories/attachment-utils.ts" },
     { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
     { name = "copyAttachmentsToHost", from = "src/main/remote/host-attachments.ts" },
     { name = "placeFromStored", from = "src/main/agent/shared/cli-target.ts" },
@@ -92,6 +90,7 @@ http = "1"
 hyper-util = { version = "0.1.22", default-features = false, features = ["client-legacy", "client-proxy", "client-proxy-system", "http1", "tokio"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-shared-content = { path = "../shared-content" }

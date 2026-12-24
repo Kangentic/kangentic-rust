@@ -20,7 +20,7 @@ use futures_util::future::join_all;
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports};
 use kangentic_analytics_push::mobile_bridge::uploads::files::UploadFiles;
 use kangentic_analytics_push::mobile_bridge::uploads::names::{
-    AttachmentNames, parse_upload_folder_name, stored_upload_name, upload_folder_name,
+    parse_upload_folder_name, stored_upload_name, upload_folder_name,
 };
 use kangentic_analytics_push::mobile_bridge::uploads::paste::{
     PasteError, PastePlace, PasteRefusal, PasteSessions, PastedUploads, Pasting, SessionPathContext,
@@ -179,32 +179,6 @@ impl RandomSource for CountedIds {
     }
 }
 
-/// Stands in for the two functions the database part owns.
-struct Names;
-
-impl AttachmentNames for Names {
-    fn safe_name(&self, name: &str) -> String {
-        let kept = |unit: u16| {
-            let character = u8::try_from(unit).ok().map(char::from);
-            character.filter(|character| character.is_ascii_alphanumeric() || "._-".contains(*character))
-        };
-        name.encode_utf16()
-            .map(|unit| kept(unit).unwrap_or('_'))
-            .collect()
-    }
-
-    fn media_type(&self, name: &str) -> String {
-        let extension = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty());
-        let extension = extension.map(|(_, extension)| extension.to_lowercase());
-        match extension.as_deref() {
-            Some("jpg") => "image/jpeg",
-            Some("txt") => "text/plain",
-            _ => "application/octet-stream",
-        }
-        .to_owned()
-    }
-}
-
 #[derive(Default)]
 struct Reports(Mutex<Vec<Value>>);
 
@@ -280,7 +254,6 @@ impl World {
         let store = UploadStore::new(UploadStoreParts {
             files: Arc::clone(&disk) as Arc<dyn UploadFiles>,
             hosts: Arc::clone(&hosts) as Arc<dyn ProjectHosts>,
-            names: Arc::new(Names),
             reports: Arc::clone(&reports) as Arc<dyn BridgeReports>,
             random: Arc::new(CountedIds::default()),
             clock: PausedClock::start(),
@@ -345,7 +318,7 @@ async fn rest() {
 #[test]
 fn names() {
     for case in cases("stored-upload-name") {
-        case.assert_returns(&stored_upload_name(&case.argument::<String>(0), &Names));
+        case.assert_returns(&stored_upload_name(&case.argument::<String>(0)));
     }
     for case in cases("upload-folder-name") {
         case.assert_returns(&upload_folder_name(case.argument(0), &case.argument::<String>(1)));

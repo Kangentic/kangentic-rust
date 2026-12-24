@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use kangentic_db_repositories::sanitize_attachment_filename;
 use kangentic_shared_domain::js as shared_js;
 
 use crate::js;
@@ -19,15 +20,6 @@ const EARLIEST_UPLOAD_TIME_MS: f64 = 1_577_836_800_000.0;
 
 /// An id is 16 random bytes as base64url.
 const UPLOAD_ID_LENGTH: usize = 22;
-
-/// How the app names and types the files of a task.
-pub trait AttachmentNames: Send + Sync {
-    /// `sanitizeAttachmentFilename`: the name with only characters that every file system takes.
-    fn safe_name(&self, name: &str) -> String;
-
-    /// `mediaTypeForFilename`: what the name's extension says the file holds.
-    fn media_type(&self, name: &str) -> String;
-}
 
 fn last_part(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or_default()
@@ -56,8 +48,8 @@ fn extension(name: &str) -> &str {
 /// A file called `.pasted` keeps that name, as it does in the original, and the marker of a pasted upload is
 /// then written over it.
 #[must_use]
-pub fn stored_upload_name(filename: &str, names: &dyn AttachmentNames) -> String {
-    let mut safe = names.safe_name(last_part(filename));
+pub fn stored_upload_name(filename: &str) -> String {
+    let mut safe = sanitize_attachment_filename(last_part(filename));
     if safe.bytes().all(|byte| byte == b'.') {
         "upload".clone_into(&mut safe);
     }

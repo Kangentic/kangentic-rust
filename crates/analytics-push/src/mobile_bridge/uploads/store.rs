@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, Shared};
+use kangentic_db_repositories::media_type_for_filename;
 use kangentic_mobile_protocol::crypto::random::{RandomError, RandomSource, random_array};
 use kangentic_mobile_protocol::wire::base64url::base64_url_encode;
 use tokio::runtime::Handle;
@@ -25,8 +26,7 @@ use tokio::task::JoinError;
 
 use super::files::{UploadFiles, on_disk};
 use super::names::{
-    AttachmentNames, display_name, parse_upload_folder_name, stored_upload_name, upload_folder_name,
-    uploads_root,
+    display_name, parse_upload_folder_name, stored_upload_name, upload_folder_name, uploads_root,
 };
 use crate::js;
 use crate::mobile_bridge::report::{BridgeReport, BridgeReports, Failure, system_code};
@@ -198,7 +198,6 @@ struct State {
 pub struct UploadStoreParts {
     pub files: Arc<dyn UploadFiles>,
     pub hosts: Arc<dyn ProjectHosts>,
-    pub names: Arc<dyn AttachmentNames>,
     pub reports: Arc<dyn BridgeReports>,
     pub random: Arc<dyn RandomSource>,
     pub clock: Arc<dyn Clock>,
@@ -466,14 +465,14 @@ impl Inner {
         let upload_id = base64_url_encode(&random_array::<16>(&*self.parts.random)?);
         let folder_name = upload_folder_name(self.parts.clock.now(), &upload_id);
         let folder_path = uploads_root(&new.project_path).join(folder_name);
-        let stored_name = stored_upload_name(&new.filename, &*self.parts.names);
+        let stored_name = stored_upload_name(&new.filename);
         let upload = Arc::new(StagedUpload::new(UploadFacts {
             upload_id: upload_id.clone(),
             device_id: new.device_id,
             project_id: new.project_id,
             project_path: new.project_path,
             display_name: display_name(&new.filename),
-            media_type: self.parts.names.media_type(&stored_name),
+            media_type: media_type_for_filename(&stored_name).to_owned(),
             size_bytes: new.size_bytes,
             local_path: folder_path.join(stored_name),
             folder_path,
