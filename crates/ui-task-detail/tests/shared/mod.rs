@@ -14,6 +14,7 @@ use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
+use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_hooks::window::HooksWindow;
@@ -32,7 +33,7 @@ use kangentic_ui_stores_board::Sessions;
 use kangentic_ui_stores_board::board::BoardWindow;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::sessions::{SessionWindow, upsert_session};
-use kangentic_ui_task_detail::app::{Elsewhere, OpenWindow, TaskDetailApp, TaskDetailParts};
+use kangentic_ui_task_detail::app::{Elsewhere, OpenWindow, TaskDetailApp, TaskDetailPage, TaskDetailParts};
 use serde_json::Value;
 
 /// What the page around the app does: a browser's in the example pages, a queue in a test.
@@ -43,7 +44,7 @@ pub trait Host {
 }
 
 /// Answers after the code that asked has gone on, as the real core does.
-struct LaterCore(FakeCore);
+pub struct LaterCore(pub FakeCore);
 
 impl CoreLink for LaterCore {
     fn request(&self, name: &'static str, params: Value) -> RawAnswer {
@@ -463,6 +464,26 @@ impl BoardWindow for FakeWindow {
     fn show_workflow_refusal(&self, _: &Task, _: &str) {}
 }
 
+/// A page where no time passes.
+pub struct StillPage;
+
+impl Timers for StillPage {
+    fn now(&self) -> f64 {
+        0.0
+    }
+
+    fn set_timeout(&self, _: f64, _: Box<dyn FnOnce()>) -> TimerId {
+        0
+    }
+
+    fn clear_timeout(&self, _: TimerId) {}
+}
+
+impl TaskDetailPage for StillPage {
+    fn write_clipboard(&self, _: &str) {}
+    fn refit_terminals(&self) {}
+}
+
 /// What other crates give a task's window.
 #[derive(Default)]
 pub struct FakeElsewhere {
@@ -487,8 +508,22 @@ pub struct FakeApp {
 impl FakeApp {
     pub fn new(host: Rc<dyn Host>) -> Self {
         let core = FakeCore::default();
+        let link = Core::new(LaterCore(core.clone()));
+        Self {
+            core,
+            ..Self::around(host, link, Rc::new(StillPage))
+        }
+    }
+
+    /// With a core and a page of the caller's own.
+    pub fn around<Page: Timers + TaskDetailPage + 'static>(
+        host: Rc<dyn Host>,
+        link: Core,
+        page: Rc<Page>,
+    ) -> Self {
+        let core = FakeCore::default();
         let window = Rc::new(FakeWindow {
-            core: Core::new(LaterCore(core.clone())),
+            core: link,
             host,
             projects: Store::default(),
             toasts: RefCell::default(),
@@ -531,6 +566,8 @@ impl FakeApp {
                 close: Rc::new(|_| {}),
             },
             captures: Rc::new(TerminalCaptures::default()),
+            timers: page.clone(),
+            page,
             elsewhere: elsewhere.clone(),
         });
         Self {
@@ -586,29 +623,43 @@ fn methods() -> Vec<(&'static str, &'static str)> {
         of::<messages::tasks::SetDetailViewState>(),
         of::<messages::transcripts::ListSessions>(),
         of::<messages::pop_out::Open>(),
+        of::<messages::attachments::List>(),
+        of::<messages::attachments::Add>(),
+        of::<messages::attachments::Remove>(),
+        of::<messages::attachments::GetDataUrl>(),
+        of::<messages::attachments::Open>(),
+        of::<messages::sessions::GetTaskReport>(),
+        of::<messages::sessions::GetTaskLastMessage>(),
+        of::<messages::sessions::Reconcile>(),
+        of::<messages::git::TaskChanges>(),
     ]
 }
 
-/// What the core was asked, as `play` of the recorder writes it down: `["call", method, ...arguments]`.
+/// What the core was asked, as `play` of the recorder writes it down.
 pub fn asked(core: &FakeCore) -> Vec<Value> {
+    let asked = core.asked().into_iter();
+    asked
+        .map(|(name, params)| call_line(name, &params).into())
+        .collect()
+}
+
+/// `["call", method, ...arguments]`
+pub fn call_line(name: &str, params: &Value) -> Vec<Value> {
     let methods = methods();
-    let line = |(name, params): (&'static str, Value)| {
-        let method = methods.iter().find(|(channel, _)| *channel == name);
-        let mut line = vec!["call".into(), method.map_or(name, |(_, method)| method).into()];
-        for (key, value) in params.as_object().into_iter().flatten() {
-            if key == "descriptor" {
-                line.extend([value["kind"].clone(), sorted(value["params"].clone())]);
-            } else {
-                line.push(sorted(value.clone()));
-            }
+    let method = methods.iter().find(|(channel, _)| *channel == name);
+    let mut line = vec!["call".into(), method.map_or(name, |(_, method)| method).into()];
+    for (key, value) in params.as_object().into_iter().flatten() {
+        if key == "descriptor" {
+            line.extend([value["kind"].clone(), sorted(value["params"].clone())]);
+        } else {
+            line.push(sorted(value.clone()));
         }
-        // An argument that was left out has no value in the message.
-        while line.last().is_some_and(Value::is_null) {
-            line.pop();
-        }
-        Value::Array(line)
-    };
-    core.asked().into_iter().map(line).collect()
+    }
+    // An argument that was left out has no value in the message.
+    while line.last().is_some_and(Value::is_null) {
+        line.pop();
+    }
+    line
 }
 
 /// The value with its keys in the order of the alphabet, as the recorder writes one.

@@ -8,7 +8,9 @@ use dioxus::prelude::*;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::SerializedWorkspaceWindowKind;
+use kangentic_ui_common::page;
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
+use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::link::Core;
@@ -16,7 +18,7 @@ use kangentic_ui_stores::backlog::Backlog;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::sessions::SessionReplica;
-use kangentic_ui_stores::{Board, Running, Store, start};
+use kangentic_ui_stores::{Board, Running, Store, Subscription, start};
 use kangentic_ui_stores_board::Sessions;
 use kangentic_ui_stores_board::screen::ask;
 
@@ -35,6 +37,8 @@ pub struct TaskDetailParts {
     pub pages: AppPages,
     /// The terminals this window shows, for whoever copies what one of them has on screen.
     pub captures: Rc<TerminalCaptures>,
+    pub timers: Rc<dyn Timers>,
+    pub page: Rc<dyn TaskDetailPage>,
     pub elsewhere: Rc<dyn Elsewhere>,
 }
 
@@ -81,6 +85,44 @@ impl TaskDetailApp {
     /// Asks the core at once. Drop what comes back when no answer is needed.
     pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.window.spawn(rest), message)
+    }
+
+    /// Runs `run` once after `delay_ms`, unless what comes back is dropped before.
+    #[must_use = "dropping it calls the timer off"]
+    pub fn after(&self, delay_ms: u32, run: impl FnOnce() + 'static) -> Subscription {
+        let timer = self.timers.set_timeout(f64::from(delay_ms), Box::new(run));
+        let timers = Rc::clone(&self.timers);
+        Subscription::new(move || timers.clear_timeout(timer))
+    }
+}
+
+/// What a task's window does to the page around it. Each function is one call.
+pub trait TaskDetailPage {
+    /// `navigator.clipboard.writeText`, whose answer nobody reads.
+    fn write_clipboard(&self, text: &str);
+    /// Sends `terminal-panel-resize` to the page: every terminal takes the size of its pane.
+    fn refit_terminals(&self);
+}
+
+/// The browser's own page.
+pub struct BrowserPage;
+
+impl TaskDetailPage for BrowserPage {
+    fn write_clipboard(&self, text: &str) {
+        if let Some(window) = page::window() {
+            // The original waits for no answer either.
+            let _ = window.navigator().clipboard().write_text(text);
+        }
+    }
+
+    fn refit_terminals(&self) {
+        let Some(window) = page::window() else {
+            return;
+        };
+        if let Ok(event) = web_sys::Event::new("terminal-panel-resize") {
+            // Fails only for an event that is being sent already.
+            let _ = window.dispatch_event(&event);
+        }
     }
 }
 

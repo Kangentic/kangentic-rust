@@ -2,3 +2,4 @@
 
 pub mod agent_kind_labels;
 pub mod route_timeline_layout;
+pub mod use_task_report;

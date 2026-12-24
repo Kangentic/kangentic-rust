@@ -4,6 +4,8 @@
 #[path = "../shared/mod.rs"]
 mod shared;
 
+mod hooks;
 mod opening;
+mod play;
 mod small;
 mod timeline;
