@@ -207,7 +207,7 @@ impl MessageRules for Agents {
 }
 
 impl PromptVariables for Agents {
-    fn for_task(&self, _project_id: &str, _task: &Task) -> TemplateVars {
+    fn for_task(&self, _project_id: &str, _task: &Task) -> Result<TemplateVars, Failure> {
         panic!("no message here is a template")
     }
 }
