@@ -4,6 +4,7 @@ mod conversation_window;
 mod footprint_resizer;
 mod snap_preview;
 mod tile_splitter;
+mod title_bar_press;
 mod window_content;
 mod window_frame;
 mod window_layer;

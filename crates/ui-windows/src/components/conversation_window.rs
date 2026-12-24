@@ -7,7 +7,7 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::dialogs::dialog_maximize::MaximizeToggleButton;
 use kangentic_ui_common::header_action_button::{HeaderActionButton, SizedIcon};
 use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuItem};
-use kangentic_ui_common::page::{self, ElementRef, WebEvent, use_document_bubble, use_element_ref};
+use kangentic_ui_common::page::{self, WebEvent, use_document_bubble, use_element_ref};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_cross_project_page::{AppPages, use_app_page_showing};
 use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
@@ -17,29 +17,14 @@ use kangentic_ui_kit::icon::{
 };
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
-use wasm_bindgen::JsCast;
 
+use super::title_bar_press::is_interactive;
 use crate::app::use_windows_app;
 use crate::context::{RevealTask, use_window_manager};
 use crate::store::types::{ManagedWindow, WindowState};
 use crate::views::{ConversationBodyLook, ConversationInput, ConversationView};
 
-/// What a press on the title bar may hit without moving the window.
-const INTERACTIVE: &str = "button, a, input, textarea, select, [role=\"button\"], [role=\"menuitem\"], [contenteditable=\"true\"], [data-no-drag]";
-
 const BUTTON_CLASS: &str = "p-1.5 text-fg-faint hover:text-fg-tertiary hover:bg-surface-hover rounded transition-colors flex-shrink-0";
-
-/// Whether an event hit something in the title bar that has a use for it.
-///
-/// Kept from the original: the menu is not in the title bar's element, so a press in the menu counts as one on the
-/// bar itself.
-fn is_interactive(event: Option<web_sys::Event>, title_bar: &ElementRef) -> bool {
-    let target = event
-        .and_then(|event| event.target())
-        .and_then(|target| target.dyn_into::<web_sys::Element>().ok());
-    let interactive = target.and_then(|target| target.closest(INTERACTIVE).ok()?);
-    interactive.is_some_and(|interactive| title_bar.contains(Some(&interactive)))
-}
 
 /// A task's conversation in a window.
 #[component]
