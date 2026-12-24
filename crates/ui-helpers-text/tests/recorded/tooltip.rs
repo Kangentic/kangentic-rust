@@ -1,10 +1,11 @@
 use std::rc::Rc;
 
 use kangentic_shared_types::LinkClickTarget;
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use kangentic_ui_helpers_text::fit_addon::{
     CellSize, FitBailReason, FitMeasurements, ScrollViewport, TerminalDimensions,
 };
-use kangentic_ui_helpers_text::link_open::{ClickModifiers, plan_link_actions};
+use kangentic_ui_helpers_text::link_open::plan_link_actions;
 use kangentic_ui_helpers_text::tooltip::{self, CloseTip, TipSlot};
 use serde::Deserialize;
 use serde_json::{Value, json};

@@ -16,11 +16,12 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use regex::Regex;
 
 use super::link_tip::{LinkHover, LinkTip, TerminalLinkKind};
 use crate::js::pattern;
-use crate::link_open::{ClickModifiers, is_link_open_gesture, is_plain_click};
+use crate::link_open::{is_link_open_gesture, is_plain_click};
 use crate::page::Timers;
 
 /// Whether a press on a link of this kind is one that opens it.

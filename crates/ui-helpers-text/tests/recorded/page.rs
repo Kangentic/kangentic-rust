@@ -5,11 +5,14 @@ use std::rc::{Rc, Weak};
 use std::task::{Context, Waker};
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_ui_helpers_text::open::{RendererTrace, TimedToastInput, Toasts};
-use kangentic_ui_helpers_text::page::{Frames, Microtasks, Spawn, TimerId, Timers};
+use kangentic_ui_helpers_board::open::{PersistentToastInput, TimedToastInput, Toasts};
+use kangentic_ui_helpers_board::page::{Clock, Spawn};
+use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
+use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_helpers_text::page::{Frames, Microtasks, TimerId, Timers};
 use kangentic_ui_helpers_text::registration::Registration;
 use kangentic_ui_helpers_text::tooltip::CloseTip;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Metadata, Subscriber, span};
 
@@ -112,11 +115,33 @@ impl Microtasks for FakeMicrotasks {
     }
 }
 
-/// The trace of a packaged app, which keeps nothing. A test that reads it uses its own.
-pub struct NoTrace;
+/// The trace of a packaged app, which keeps nothing.
+pub fn no_trace() -> Rc<TerminalTrace> {
+    Rc::new(TerminalTrace::new(false, Rc::new(FakeClock::default())))
+}
 
-impl RendererTrace for NoTrace {
-    fn trace_terminal_renderer(&self, _session_id: Option<&str>, _event: &str, _detail: Value) {}
+/// The time of day, which a test sets.
+#[derive(Default)]
+pub struct FakeClock(pub Cell<i64>);
+
+impl Clock for FakeClock {
+    fn now(&self) -> i64 {
+        self.0.get()
+    }
+}
+
+/// Error reporting that writes each report to the log.
+pub fn logged_failures(log: &Log) -> Rc<RendererFailures> {
+    let failures = RendererFailures::new(String::new);
+    let log = log.clone();
+    failures.set_sink(Some(Rc::new(move |failure| {
+        let (tags, contexts) = (failure.tags, serde_json::to_string(&failure.contexts).unwrap());
+        log.add(format!(
+            "report {} {} {} {contexts}",
+            tags.area, tags.op, tags.error_name
+        ));
+    })));
+    Rc::new(failures)
 }
 
 thread_local! {
@@ -194,6 +219,18 @@ impl Toasts for KeptToasts {
         toast.reported = toast.reported.filter(|reported| *reported);
         self.0.borrow_mut().push(toast);
     }
+
+    fn add_persistent_toast(&self, _toast: PersistentToastInput) -> String {
+        unreachable!("nothing here raises one")
+    }
+
+    fn dismiss_toast(&self, _id: &str) {
+        unreachable!("nothing here takes one down")
+    }
+
+    fn is_toast_shown(&self, _id: &str) -> bool {
+        unreachable!("nothing here asks")
+    }
 }
 
 type WeakClose = Weak<dyn Fn()>;
@@ -227,4 +264,29 @@ impl Log {
     pub fn take(&self) -> Vec<String> {
         self.0.take()
     }
+}
+
+pub fn number(value: &Value) -> f64 {
+    value.as_f64().unwrap()
+}
+
+pub fn index(value: &Value) -> usize {
+    usize::try_from(value.as_u64().unwrap()).unwrap()
+}
+
+pub fn text(value: &Value) -> &str {
+    value.as_str().unwrap()
+}
+
+pub fn texts(value: &Value) -> Vec<&str> {
+    value.as_array().unwrap().iter().map(text).collect()
+}
+
+/// Answers each step with what `run` says and what was written down during it.
+pub fn drive(steps: &[Value], log: &Log, mut run: impl FnMut(&Value) -> Value) -> Vec<Value> {
+    let mut answer = |step| {
+        let state = run(step);
+        json!({ "log": log.take(), "state": state })
+    };
+    steps.iter().map(&mut answer).collect()
 }

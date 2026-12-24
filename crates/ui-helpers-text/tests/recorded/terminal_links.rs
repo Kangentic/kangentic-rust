@@ -8,9 +8,11 @@ use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::LinkClickTarget;
-use kangentic_ui_helpers_text::link_open::{ClickModifiers, plan_link_actions};
-use kangentic_ui_helpers_text::open::FailureFields;
-use kangentic_ui_helpers_text::page::{Spawn, Timers};
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
+use kangentic_ui_helpers_board::open::FailureFields;
+use kangentic_ui_helpers_board::page::Spawn;
+use kangentic_ui_helpers_text::link_open::plan_link_actions;
+use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_helpers_text::terminal_file_place::{HostFiles, TerminalFilePlace, terminal_file_place};
 use kangentic_ui_helpers_text::terminal_link_handler::TerminalLinkHandler;
 use kangentic_ui_helpers_text::terminal_links::buffer_line_text::{
@@ -303,16 +305,6 @@ fn remembers_which_paths_exist() {
     }
 }
 
-/// `formatComboSegments` off a Mac, for the two clicks.
-fn segments(combo: &str) -> Vec<String> {
-    let keys: &[&str] = if combo.starts_with("Mod+") {
-        &["Ctrl", "Click"]
-    } else {
-        &["Click"]
-    };
-    keys.iter().map(ToString::to_string).collect()
-}
-
 #[derive(Default)]
 struct FakeView {
     is_detached: Cell<bool>,
@@ -395,7 +387,7 @@ fn shows_a_tip_for_a_link() {
             move |hover: &LinkHover| {
                 described.set(described.get() + 1);
                 let actions = plan_link_actions(LinkClickTarget::Default, available, false).actions();
-                link_tip_content(hover.kind, &actions, hover.osc8_uri.as_deref(), segments)
+                link_tip_content(hover.kind, &actions, hover.osc8_uri.as_deref(), false)
             }
         };
         let tip = TerminalLinkTip::new(
@@ -535,7 +527,6 @@ fn puts_the_links_of_a_terminal_together() {
             timers,
             spawn: Rc::new(FakeSpawn::default()),
             toasts: Rc::clone(&toasts) as Rc<_>,
-            format_combo_segments: Box::new(segments),
         };
         let links = register_terminal_links(parts, session.as_deref().map(|session| (session, main)));
 
@@ -606,7 +597,6 @@ fn a_terminal_takes_its_tip_with_it() {
         timers: Rc::clone(&timers) as Rc<dyn Timers>,
         spawn: Rc::new(FakeSpawn::default()),
         toasts: Rc::new(KeptToasts::default()),
-        format_combo_segments: Box::new(segments),
     };
     let links = register_terminal_links(parts, None);
     gesture.note_link_hover(Some(LinkHover {

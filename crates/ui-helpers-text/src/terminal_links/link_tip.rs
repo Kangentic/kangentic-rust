@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use kangentic_i18n::t;
+use kangentic_ui_helpers_board::keybindings::format_combo_segments;
 use serde::{Deserialize, Serialize};
 
 use super::buffer_line_text::CellRange;
@@ -137,24 +138,24 @@ pub fn osc8_destination<'uri>(uri: &'uri str, cell_text: &str) -> Option<&'uri s
 }
 
 /// The tip's words, or `None` when there is nothing to say. A path shows in its folder, and a URL lists its
-/// actions. `format_combo_segments` gives the key chips of a shortcut.
+/// actions.
 #[must_use]
 pub fn link_tip_content(
     kind: TerminalLinkKind,
     actions: &[LinkAction],
     destination: Option<&str>,
-    format_combo_segments: impl Fn(&str) -> Vec<String>,
+    is_mac: bool,
 ) -> Option<LinkTipContent> {
     let rows = match kind {
         TerminalLinkKind::Path => vec![LinkTipRow {
             label: t!("Show in folder"),
-            keys: format_combo_segments(MODIFIED_CLICK_COMBO),
+            keys: format_combo_segments(MODIFIED_CLICK_COMBO, is_mac),
             target: None,
         }],
         TerminalLinkKind::Url => {
             let row = |action: &LinkAction| LinkTipRow {
                 label: action.target.label().show(),
-                keys: format_combo_segments(action.combo),
+                keys: format_combo_segments(action.combo, is_mac),
                 target: Some(action.target),
             };
             actions.iter().map(row).collect()

@@ -18,11 +18,11 @@ import { createWriteBatcher } from '../../../../src/renderer/utils/write-batcher
 import { seeded, type Random } from './random';
 
 const random = seeded(81);
-const scripts = <Step>(count: number, length: number, make: (random: Random) => Step) =>
+export const scripts = <Step>(count: number, length: number, make: (random: Random) => Step) =>
   Array.from({ length: count }, () => Array.from({ length }, () => make(random)));
 
 /** Runs steps and answers each with what `run` says and what was written down during it. */
-async function drive<Step>(steps: Step[], log: string[], run: (step: Step) => unknown) {
+export async function drive<Step>(steps: Step[], log: string[], run: (step: Step) => unknown) {
   const results = [];
   for (const step of steps) {
     log.length = 0;
@@ -235,12 +235,13 @@ async function driveParked(steps: ParkStep[]) {
 }
 
 /** Calls a hook outside a component, with the few React functions it uses. */
-function callHook<Result>(hook: () => Result): Result {
+export function callHook<Result>(hook: () => Result): Result {
   const internals = (React as unknown as Record<string, { H: unknown }>).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
   const before = internals.H;
   internals.H = {
     useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
     useCallback: (callback: unknown) => callback,
+    useDebugValue: () => {},
   };
   try {
     return hook();

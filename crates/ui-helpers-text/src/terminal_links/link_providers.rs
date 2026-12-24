@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use kangentic_shared_domain::browser::{TERMINAL_LINK_SCHEMES, is_allowed_external_url};
 use kangentic_shared_domain::js::{first_units, length};
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 
 use super::buffer_line_text::{CellRange, LogicalLine, TerminalBuffer, cell_range_of, read_logical_line};
 use super::link_gesture::TerminalLinkGesture;
@@ -12,7 +13,7 @@ use super::link_path_cache::LinkPathCache;
 use super::link_targets::TerminalLinkTargets;
 use super::link_tip::{LinkHover, TerminalLinkKind};
 use super::parse_links::{TextSpan, parse_paths, parse_urls};
-use crate::link_open::{ClickModifiers, is_link_open_gesture};
+use crate::link_open::is_link_open_gesture;
 
 /// A link on the screen, as its provider found it.
 #[derive(Debug, Clone, PartialEq, Eq)]

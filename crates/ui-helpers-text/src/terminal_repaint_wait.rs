@@ -12,9 +12,9 @@ use std::rc::Rc;
 use futures_channel::oneshot;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared};
+use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use serde_json::{Value, json};
 
-use crate::open::RendererTrace;
 use crate::page::{TimerId, Timers};
 use crate::terminal_layout_transition::whole;
 
@@ -66,7 +66,7 @@ struct OpenWait {
 /// The wait of one terminal. Nothing runs while none is open.
 pub struct TerminalRepaintWait {
     timers: Rc<dyn Timers>,
-    trace: Rc<dyn RendererTrace>,
+    trace: Rc<TerminalTrace>,
     open: RefCell<Option<OpenWait>>,
     begun_at: Cell<f64>,
     sent_at: Cell<Option<f64>>,
@@ -76,7 +76,7 @@ pub struct TerminalRepaintWait {
 }
 
 impl TerminalRepaintWait {
-    pub fn new(timers: Rc<dyn Timers>, trace: Rc<dyn RendererTrace>) -> Rc<Self> {
+    pub fn new(timers: Rc<dyn Timers>, trace: Rc<TerminalTrace>) -> Rc<Self> {
         Rc::new(Self {
             timers,
             trace,
@@ -164,9 +164,8 @@ impl TerminalRepaintWait {
         };
         let ended_at = frame_at.unwrap_or_else(|| self.timers.now());
         let since_send_ms = sent_at.map_or(Value::Null, |sent_at| whole(ended_at - sent_at));
-        let detail = json!({ "reason": reason, "sinceSendMs": since_send_ms });
-        self.trace
-            .trace_terminal_renderer(None, "repaint-wait-settled", detail);
+        let detail = || json!({ "reason": reason, "sinceSendMs": since_send_ms });
+        self.trace.trace_with(None, "repaint-wait-settled", detail);
         // Nobody may be waiting any more.
         let _ = open.settle.send(());
     }

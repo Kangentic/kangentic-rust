@@ -10,8 +10,7 @@ use std::rc::{Rc, Weak};
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, try_join_all};
 use indexmap::{IndexMap, IndexSet};
-
-use crate::page::Spawn;
+use kangentic_ui_helpers_board::page::Spawn;
 
 /// A file an agent just wrote becomes a link within seconds of being printed.
 pub const MISSING_PATH_TTL_MS: f64 = 3_000.0;

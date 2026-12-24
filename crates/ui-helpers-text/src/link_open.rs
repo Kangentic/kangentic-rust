@@ -6,9 +6,8 @@
 use kangentic_i18n::{Message, msg};
 use kangentic_shared_content::keybindings::registry::CLICK_TOKEN;
 use kangentic_shared_types::LinkClickTarget;
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use serde::{Deserialize, Serialize};
-
-pub use crate::open::ClickModifiers;
 
 /// Where a link opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

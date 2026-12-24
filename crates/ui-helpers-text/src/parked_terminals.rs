@@ -8,21 +8,20 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use indexmap::IndexSet;
-use serde_json::Value;
+use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 
-use crate::open::RendererTrace;
 use crate::registration::{Listeners, Registration};
 
 /// The terminals of one window that are out of sight.
 pub struct ParkedTerminals {
     parked: RefCell<IndexSet<String>>,
     reveal_listeners: RefCell<HashMap<String, Listeners>>,
-    trace: Rc<dyn RendererTrace>,
+    trace: Rc<TerminalTrace>,
 }
 
 impl ParkedTerminals {
     #[must_use]
-    pub fn new(trace: Rc<dyn RendererTrace>) -> Self {
+    pub fn new(trace: Rc<TerminalTrace>) -> Self {
         Self {
             parked: RefCell::default(),
             reveal_listeners: RefCell::default(),
@@ -40,12 +39,12 @@ impl ParkedTerminals {
         let before = self.parked.replace(parked.clone());
         for session_id in parked.difference(&before) {
             self.trace
-                .trace_terminal_renderer(Some(session_id), "terminal-park", Value::Null);
+                .trace_terminal_renderer(Some(session_id), "terminal-park");
         }
         let revealed: Vec<&String> = before.difference(&parked).collect();
         for session_id in &revealed {
             self.trace
-                .trace_terminal_renderer(Some(session_id), "terminal-reveal", Value::Null);
+                .trace_terminal_renderer(Some(session_id), "terminal-reveal");
         }
         for session_id in revealed {
             let listeners = self.reveal_listeners.borrow().get(session_id).cloned();

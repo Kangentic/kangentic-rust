@@ -4,9 +4,8 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::terminal::convert_path_for_shell;
+use kangentic_ui_helpers_board::open::{IpcFailureToastFields, Toasts};
 use serde::{Deserialize, Serialize};
-
-use crate::open::{IpcFailureToastFields, Toasts};
 
 /// A path to paste into a terminal, with the shell whose quoting it takes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

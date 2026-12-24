@@ -6,9 +6,8 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use kangentic_shared_domain::terminal::native_terminal_defaults;
+use kangentic_ui_helpers_board::page::Spawn;
 use serde::{Deserialize, Serialize};
-
-use crate::page::Spawn;
 
 /// The font sizes the Settings field accepts. No terminal ever runs at a smaller one, whatever the config
 /// says, because a cell that is no pixel wide cannot be drawn.

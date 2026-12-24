@@ -3,6 +3,8 @@
 use std::rc::Rc;
 
 use kangentic_i18n::t;
+use kangentic_ui_helpers_board::open::{TimedToastInput, ToastVariant, Toasts};
+use kangentic_ui_helpers_board::page::Spawn;
 
 use super::buffer_line_text::{TerminalBuffer, read_range_text};
 use super::link_gesture::{LinkOpenPredicate, TerminalLinkGesture};
@@ -13,8 +15,7 @@ use super::link_tip::{
     LinkHover, LinkTip, LinkTipView, TerminalLinkKind, TerminalLinkTip, link_tip_content, osc8_destination,
 };
 use crate::link_open::is_link_open_gesture;
-use crate::open::{FormatComboSegments, TimedToastInput, ToastVariant, Toasts};
-use crate::page::{Spawn, Timers};
+use crate::page::Timers;
 use crate::tooltip::TipSlot;
 
 /// What a terminal's links ask of the main process.
@@ -50,7 +51,6 @@ pub struct TerminalLinkParts {
     pub timers: Rc<dyn Timers>,
     pub spawn: Rc<dyn Spawn>,
     pub toasts: Rc<dyn Toasts>,
-    pub format_combo_segments: FormatComboSegments,
 }
 
 /// One terminal's links. Dropped with the terminal, which takes its tip off the page.
@@ -84,7 +84,6 @@ pub fn register_terminal_links(
         timers,
         spawn,
         toasts,
-        format_combo_segments,
     } = parts;
     let is_mac = targets.is_mac;
 
@@ -100,7 +99,7 @@ pub fn register_terminal_links(
                 .osc8_uri
                 .as_deref()
                 .and_then(|uri| osc8_destination(uri, &read_range_text(&*terminal, &hover.range)));
-            link_tip_content(hover.kind, &actions, destination, &format_combo_segments)
+            link_tip_content(hover.kind, &actions, destination, is_mac)
         };
         TerminalLinkTip::new(view, timers, tip_slot, Box::new(describe))
     });

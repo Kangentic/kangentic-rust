@@ -6,8 +6,8 @@
 use std::rc::Rc;
 
 use kangentic_shared_domain::browser::{TERMINAL_LINK_SCHEMES, is_allowed_external_url};
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 
-use crate::link_open::ClickModifiers;
 use crate::terminal_links::buffer_line_text::CellRange;
 use crate::terminal_links::link_gesture::TerminalLinkGesture;
 use crate::terminal_links::link_targets::TerminalLinkTargets;

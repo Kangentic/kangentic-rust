@@ -8,9 +8,9 @@ use std::rc::Rc;
 
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pty::RoundTripInput;
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use serde::{Deserialize, Serialize};
 
-use crate::open::ClickModifiers;
 use crate::page::{Frames, Timers};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

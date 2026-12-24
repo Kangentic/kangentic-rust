@@ -16,10 +16,11 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::{drop_paste_packets, quote_for_shell, resolve_image_paste_text};
 use kangentic_shared_types::PastedImageCapability;
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
+use kangentic_ui_helpers_board::open::{IpcFailureToastFields, Toasts};
+use kangentic_ui_helpers_board::page::Spawn;
 use serde::{Deserialize, Serialize};
 
-use crate::open::{ClickModifiers, IpcFailureToastFields, Toasts};
-use crate::page::Spawn;
 use crate::terminal_file_place::{HostFiles, terminal_file_place};
 
 /// The longest base64 text a program may copy, about 768 KB of text.

@@ -12,10 +12,11 @@ use std::rc::{Rc, Weak};
 use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::GpuGraphicsStatus;
+use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
+use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::open::{RendererTrace, ReportRendererFailure};
 use crate::page::{TimerId, Timers};
 use crate::registration::{Listeners, Registration};
 
@@ -97,8 +98,8 @@ struct GraphicsSupport {
 
 struct Page {
     timers: Rc<dyn Timers>,
-    trace: Rc<dyn RendererTrace>,
-    report_failure: ReportRendererFailure,
+    trace: Rc<TerminalTrace>,
+    failures: Rc<RendererFailures>,
     graphics: RefCell<GraphicsSupport>,
     statuses: RefCell<IndexMap<String, Rc<RefCell<TerminalRendererStatus>>>>,
     attachments: RefCell<IndexMap<String, Rc<Attachment>>>,
@@ -126,11 +127,7 @@ pub struct WebglAttachments(Rc<Page>);
 
 impl WebglAttachments {
     #[must_use]
-    pub fn new(
-        timers: Rc<dyn Timers>,
-        trace: Rc<dyn RendererTrace>,
-        report_failure: ReportRendererFailure,
-    ) -> Self {
+    pub fn new(timers: Rc<dyn Timers>, trace: Rc<TerminalTrace>, failures: Rc<RendererFailures>) -> Self {
         let graphics = GraphicsSupport {
             is_webgl_unavailable: false,
             webgl_feature_status: "unknown".to_owned(),
@@ -138,7 +135,7 @@ impl WebglAttachments {
         Self(Rc::new(Page {
             timers,
             trace,
-            report_failure,
+            failures,
             graphics: RefCell::new(graphics),
             statuses: RefCell::default(),
             attachments: RefCell::default(),
@@ -323,9 +320,7 @@ impl Attachment {
     }
 
     fn trace(&self, event: &str, detail: serde_json::Value) {
-        self.page
-            .trace
-            .trace_terminal_renderer(Some(&self.key), event, detail);
+        self.page.trace.trace_with(Some(&self.key), event, || detail);
     }
 
     fn clear_retry_timer(&self) {
@@ -418,7 +413,9 @@ impl Attachment {
             ),
         ]);
         let contexts = IndexMap::from([("webgl".to_owned(), facts)]);
-        (self.page.report_failure)("terminal", "webgl_fallback", &fallback, contexts);
+        self.page
+            .failures
+            .report_renderer_failure("terminal", "webgl_fallback", &fallback, contexts);
     }
 
     fn retry(&self) {

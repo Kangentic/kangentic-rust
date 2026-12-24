@@ -9,9 +9,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use kangentic_shared_domain::js;
+use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use serde_json::{Value, json};
 
-use crate::open::RendererTrace;
 use crate::page::{Frames, Timers};
 
 /// A landing ends by this long after it started, however long its layout keeps moving, once the page has
@@ -140,7 +140,7 @@ struct Settling {
 pub struct TerminalLayouts<Element> {
     timers: Rc<dyn Timers>,
     frames: Rc<dyn Frames>,
-    trace: Rc<dyn RendererTrace>,
+    trace: Rc<TerminalTrace>,
     /// Whether the window is out of sight now (`document.visibilityState`).
     is_page_hidden: Box<dyn Fn() -> bool>,
     landings: RefCell<Vec<Rc<Landing<Element>>>>,
@@ -150,7 +150,7 @@ impl<Element: LayoutElement> TerminalLayouts<Element> {
     pub fn new(
         timers: Rc<dyn Timers>,
         frames: Rc<dyn Frames>,
-        trace: Rc<dyn RendererTrace>,
+        trace: Rc<TerminalTrace>,
         is_page_hidden: Box<dyn Fn() -> bool>,
     ) -> Rc<Self> {
         Rc::new(Self {
@@ -189,9 +189,8 @@ impl<Element: LayoutElement> TerminalLayouts<Element> {
             activity: Cell::new(1),
         });
         self.landings.borrow_mut().push(Rc::clone(&landing));
-        let detail = json!({ "scope": scope.trace_name() });
-        self.trace
-            .trace_terminal_renderer(None, "layout-landing-begin", detail);
+        let detail = || json!({ "scope": scope.trace_name() });
+        self.trace.trace_with(None, "layout-landing-begin", detail);
         change();
         self.settle(landing, Settling::default());
     }
@@ -217,9 +216,8 @@ impl<Element: LayoutElement> TerminalLayouts<Element> {
         landings.retain(|open| !Rc::ptr_eq(open, landing));
         drop(landings);
         let duration_ms = whole(self.timers.now() - landing.started_at);
-        let detail = json!({ "durationMs": duration_ms });
-        self.trace
-            .trace_terminal_renderer(None, "layout-landing-end", detail);
+        let detail = || json!({ "durationMs": duration_ms });
+        self.trace.trace_with(None, "layout-landing-end", detail);
     }
 
     /// Says that a terminal took a new size: the change has reached it.
