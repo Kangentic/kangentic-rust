@@ -44,8 +44,6 @@ open = [
     { name = "describeIpcError", from = "src/renderer/lib/ipc-error.ts" },
     { name = "describePlanStillRefused", from = "src/renderer/lib/account-toasts.ts" },
     { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "mergeRateLimitSnapshot", from = "src/renderer/utils/rate-limit-window.ts" },
-    { name = "nextProjectToOpen", from = "src/renderer/utils/next-project.ts" },
     { name = "openTaskFromNotification", from = "src/renderer/utils/open-task-from-notification.ts" },
     { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
     { name = "workflowsWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
@@ -63,6 +61,7 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true

@@ -243,19 +243,6 @@ impl ProjectWindow for FakeWindow {
     fn set_group_collapsed(&self, id: &str, collapsed: bool) -> Answer<()> {
         self.call("projectGroups.setCollapsed", vec![json!(id), json!(collapsed)])
     }
-
-    /// `next-project.ts`, which another crate has.
-    fn next_project_to_open(&self, projects: &[Shared<Project>], gone_project_id: &str) -> Option<String> {
-        let rest = projects.iter().filter(|project| project.id != gone_project_id);
-        let last = rest.reduce(|best, project| {
-            if project.last_opened > best.last_opened {
-                project
-            } else {
-                best
-            }
-        });
-        last.map(|project| project.id.clone())
-    }
 }
 
 impl SshWindow for FakeWindow {

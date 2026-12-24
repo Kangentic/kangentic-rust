@@ -12,7 +12,7 @@ use kangentic_shared_types::{
     SpawnTransientSessionInput, SpawnTransientSessionResult, TaskDetailViewState,
 };
 use kangentic_ui_stores::Shared;
-use kangentic_ui_stores::open::{ArtifactNotesDraft, RateLimitSnapshot};
+use kangentic_ui_stores::open::ArtifactNotesDraft;
 use kangentic_ui_stores::session_lifecycle_hooks::SessionLifecycleHooks;
 use kangentic_ui_stores::sessions::{
     DetailOptions, SessionReplica, SessionReplicaWindow, SessionState, Sessions,
@@ -281,37 +281,6 @@ impl SessionReplicaWindow for FakeWindow {
 
     fn claim_terminal_focus(&self, session_id: Option<&str>) {
         self.focus_claims.borrow_mut().push(session_id.map(str::to_owned));
-    }
-
-    /// `mergeRateLimitSnapshot` for windows whose reset nobody knows: the higher figure of each stays. The
-    /// real one belongs to another crate.
-    fn merge_rate_limits(
-        &self,
-        current: Option<&Shared<RateLimitSnapshot>>,
-        incoming: RateLimitSnapshot,
-        _now: i64,
-    ) -> Shared<RateLimitSnapshot> {
-        let Some(current) = current else {
-            return Shared::new(incoming);
-        };
-        let mut merged = current.rate_limits.clone();
-        let mut changed = false;
-        for window in incoming.rate_limits {
-            match merged.iter_mut().find(|held| held.id == window.id) {
-                Some(held) if held.used_percentage >= window.used_percentage => continue,
-                Some(held) => held.used_percentage = window.used_percentage,
-                None => merged.push(window),
-            }
-            changed = true;
-        }
-        if !changed {
-            return current.clone();
-        }
-        Shared::new(RateLimitSnapshot {
-            rate_limits: merged,
-            captured_at: incoming.captured_at,
-            source_session_id: incoming.source_session_id,
-        })
     }
 }
 

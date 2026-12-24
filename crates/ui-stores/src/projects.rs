@@ -13,6 +13,7 @@ use kangentic_shared_types::{
     ProjectFolderLeft, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides, ProjectPathProbe,
     ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult,
 };
+use kangentic_ui_helpers_text::next_project::next_project_to_open;
 use serde::Serialize;
 use serde_json::json;
 
@@ -77,9 +78,6 @@ pub trait ProjectWindow: Window {
     fn reorder_groups(&self, ids: &[String]) -> Answer<()>;
     /// `projectGroups.setCollapsed`
     fn set_group_collapsed(&self, id: &str, collapsed: bool) -> Answer<()>;
-
-    /// `nextProjectToOpen`: the id of the project to show when this one is gone.
-    fn next_project_to_open(&self, projects: &[Shared<Project>], gone_project_id: &str) -> Option<String>;
 }
 
 /// How opening a project ended.
@@ -563,8 +561,13 @@ impl Projects {
             let Some(gone) = state.current_id().filter(|id| state.project(id).is_none()) else {
                 return;
             };
-            if let Some(next) = this.window().next_project_to_open(&state.projects, gone)
-                && this.open_project(&next).await == OpenProjectOutcome::Opened
+            let listed: Vec<Project> = state
+                .projects
+                .iter()
+                .map(|project| Project::clone(project))
+                .collect();
+            if let Some(next) = next_project_to_open(&listed, Some(gone))
+                && this.open_project(&next.id).await == OpenProjectOutcome::Opened
             {
                 return;
             }
