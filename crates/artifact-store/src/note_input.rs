@@ -1,12 +1,14 @@
 //! The notes of the Artifacts view, checked before any of them reaches an agent's prompt.
 
 use kangentic_shared_content::artifacts::viewer_protocol::VIEWER_MAX_STROKES;
-use kangentic_shared_domain::js::{first_units, trim};
+use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{
     ArtifactBoardSize, ArtifactNoteInput, ArtifactNoteRect, Number, ViewerVersionRef,
     ViewerVersionRefOriginal,
 };
 use serde_json::Value;
+
+use crate::js::cut;
 
 const MAX_NOTES: usize = 50;
 const MAX_NOTE_CHARACTERS: usize = 4_000;
@@ -21,7 +23,7 @@ fn floored(value: f64) -> Number {
 
 /// The start of a text. `None` for anything else.
 fn short(value: Option<&Value>, units: usize) -> Option<String> {
-    Some(first_units(value?.as_str()?, units).to_owned())
+    Some(cut(value?.as_str()?, units).into_owned())
 }
 
 /// `original`, or the number of a version. `None` for anything else.
@@ -66,7 +68,7 @@ fn checked_note(note: &Value) -> Option<ArtifactNoteInput> {
     let drew = !drawn.is_empty();
     Some(ArtifactNoteInput {
         number: floored(number(field("number"))?),
-        text: first_units(text, MAX_NOTE_CHARACTERS).to_owned(),
+        text: cut(text, MAX_NOTE_CHARACTERS).into_owned(),
         board: number(field("board")).filter(|board| *board >= 0.0).map(floored),
         board_title: short(field("boardTitle"), 200),
         selector: short(field("selector"), 300),

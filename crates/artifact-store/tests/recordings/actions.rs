@@ -14,11 +14,12 @@ use kangentic_artifact_store::outside::TaskLocks;
 use kangentic_artifact_store::pictures::ViewerUrl;
 use kangentic_artifact_store::server::ArtifactServers;
 use kangentic_artifact_store::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{Number, Project, ProjectRemote};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::app::{FakeReports, local_artifacts};
+use crate::delivery::project;
 use crate::serve::{no_viewer, sent};
 use crate::support::{machine, plain_error};
 
@@ -158,6 +159,7 @@ async fn a_served_artifact_answers_until_it_is_deleted() {
         .await;
     assert_eq!(listed.unwrap()[0].path, "index.html");
 
+    assert_eq!(get(&url, &file(1)).await.0, "200");
     let (removed, ran) = rig.remove(ArtifactRemoval::Version(Number::from(1))).await;
     assert_eq!(
         (removed, ran),
@@ -170,6 +172,34 @@ async fn a_served_artifact_answers_until_it_is_deleted() {
     assert_eq!((removed, ran), (Ok(ArtifactRemoved::Artifact), 1));
     assert_eq!(get(&url, &file(2)).await.0, "404");
     assert_eq!(rig.store.get(TASK, &rig.artifact_id).await.unwrap(), None);
+}
+
+// runs-here: the server listens on 127.0.0.1, and only this test asks it.
+#[tokio::test]
+async fn a_version_on_a_host_that_is_away_has_no_digest() {
+    let rig = Rig::new(1).await;
+    let remote = ProjectRemote {
+        host_id: "host-1".to_owned(),
+        path: "/home/dev/app".to_owned(),
+    };
+    let project = Project {
+        remote: Some(Some(remote)),
+        ..project("/repos/app")
+    };
+    let away = ArtifactScope {
+        place: rig.actions.artifacts.place_of(&project),
+        ..rig.scope.clone()
+    };
+    let viewer_url = rig
+        .actions
+        .served_viewer_url(&away, &rig.artifact_id)
+        .await
+        .unwrap();
+    let url = viewer_url(&[]);
+    let token = token_of(&url);
+    assert_eq!(get(&url, &format!("/d/{token}/v1")).await.0, "404");
+    // The original throws for a file.
+    assert_eq!(get(&url, &format!("/a/{token}/v1/index.html")).await.0, "500");
 }
 
 #[tokio::test]

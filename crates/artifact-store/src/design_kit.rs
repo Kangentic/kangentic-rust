@@ -11,6 +11,7 @@ use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_agent_common::js_regex::{JsRegex, escape};
 use kangentic_git_core::git::Git;
+use kangentic_mobile_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_shared_content::artifacts::local_artifacts::MAX_ARTIFACT_FILE_BYTES;
 use kangentic_shared_domain::js::{length, to_iso_string};
 use sha2::{Digest, Sha256};
@@ -22,7 +23,6 @@ use crate::kit_folders::{
     KIT_ASSETS_FOLDER, KIT_BUILDS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_FRAGMENTS_FOLDER, KIT_MARKUP_FOLDER,
     KIT_PAGES_FOLDER, KIT_RECORD_FILE, KIT_STYLES_FILE,
 };
-use crate::outside::hex;
 use crate::service::LocalArtifacts;
 use crate::store::{ArtifactFileInput, by_locale};
 
@@ -144,7 +144,7 @@ impl KitLocks {
         let answer = work.await;
         drop(turn);
         let mut locks = crate::lock(&self.0);
-        // This one and the map's: nobody waits.
+        // This one and the map's are all there are, so nobody waits.
         if Arc::strong_count(&lock) == 2 {
             locks.remove(kit.root());
         }
@@ -235,19 +235,16 @@ fn merge_sheets(
         (Some(_), Some(previous)) => previous.sheets.clone(),
         _ => Vec::new(),
     };
-    let mut known: HashSet<String> = sheets.iter().map(|sheet| sheet.hash.clone()).collect();
+    let mut known: HashSet<String> = sheets.iter().map(|sheet| sheet.hash().to_owned()).collect();
     let existing_text = existing.as_deref().map(String::from_utf8_lossy);
     let mut texts = Vec::new();
     let mut added = Vec::new();
     for sheet in captured {
-        let hash = hex(&Sha256::digest(sheet));
-        if !known.insert(hash.clone()) {
+        let hash = bytes_to_hex(&Sha256::digest(sheet));
+        let record = KitSheetRecord::new(&hash, source);
+        if !known.insert(hash) {
             continue;
         }
-        let record = KitSheetRecord {
-            hash,
-            source: source.to_owned(),
-        };
         if existing_text
             .as_ref()
             .is_some_and(|text| holds_whole_sheet(text, sheet))
@@ -373,10 +370,7 @@ pub async fn write_design_kit(
             path: format!("{KIT_MARKUP_FOLDER}/{KIT_FRAGMENTS_FOLDER}/{}.html", pick.name),
             bytes: bytes.len(),
         });
-        let fragment = KitFragmentRecord {
-            selector: pick.selector.clone(),
-            page: slug.clone(),
-        };
+        let fragment = KitFragmentRecord::new(&pick.selector, &slug);
         fragments.insert(pick.name.clone(), fragment);
     }
     pages.insert(slug, capture.url.clone());

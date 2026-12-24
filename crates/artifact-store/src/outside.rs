@@ -11,6 +11,7 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_diagnostics::artifacts::outside::ProjectDatabases;
 use kangentic_git_core::design_serve::DesignServes;
+use kangentic_mobile_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_mobile_protocol::crypto::random::RandomSource;
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_types::LocalArtifactSummary;
@@ -49,13 +50,8 @@ impl Machine {
 
     /// `randomBytes(N).toString('hex')`
     pub(crate) fn random_hex<const N: usize>(&self) -> Result<String> {
-        Ok(hex(&self.random::<N>()?))
+        Ok(bytes_to_hex(&self.random::<N>()?))
     }
-}
-
-/// `bytes.toString('hex')`
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The windows of the app that show artifacts.

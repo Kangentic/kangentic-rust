@@ -6,7 +6,7 @@ use crate::js::in_object_order;
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_mobile_protocol::wire::json_value::parse_json_bytes;
+use kangentic_mobile_protocol::wire::json_value::parse_json;
 use kangentic_shared_domain::js::{parse_date, stringify_pretty};
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -52,17 +52,57 @@ pub struct KitBuild {
     pub dirty: bool,
 }
 
-/// A stylesheet of the kit: its hash, and the page it came from.
+/// A stylesheet of the kit, by its `hash` and the `source` page it came from.
+///
+/// It is the object as the file has it, because the original writes back what it read, members it does not know
+/// included.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct KitSheetRecord {
-    pub hash: String,
-    pub source: String,
+#[serde(transparent)]
+pub struct KitSheetRecord(Map<String, Value>);
+
+impl KitSheetRecord {
+    pub(super) fn new(hash: &str, source: &str) -> Self {
+        Self(texts([("hash", hash), ("source", source)]))
+    }
+
+    fn read(value: &Value) -> Option<Self> {
+        object_with(value, ["hash", "source"]).map(Self)
+    }
+
+    pub(super) fn hash(&self) -> &str {
+        self.0.get("hash").and_then(Value::as_str).unwrap_or_default()
+    }
 }
 
+/// A part of a page, by its `selector` and the `page` it is on. Kept as the file has it, too.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct KitFragmentRecord {
-    pub selector: String,
-    pub page: String,
+#[serde(transparent)]
+pub struct KitFragmentRecord(Map<String, Value>);
+
+impl KitFragmentRecord {
+    pub(super) fn new(selector: &str, page: &str) -> Self {
+        Self(texts([("selector", selector), ("page", page)]))
+    }
+
+    fn read(value: &Value) -> Option<Self> {
+        object_with(value, ["selector", "page"]).map(Self)
+    }
+}
+
+fn texts(members: [(&str, &str); 2]) -> Map<String, Value> {
+    members
+        .into_iter()
+        .map(|(key, text)| (key.to_owned(), text.into()))
+        .collect()
+}
+
+/// The object, when these members of it are texts.
+fn object_with(value: &Value, texts: [&str; 2]) -> Option<Map<String, Value>> {
+    let object = value.as_object()?;
+    let has_texts = texts
+        .iter()
+        .all(|key| object.get(*key).is_some_and(Value::is_string));
+    has_texts.then(|| object.clone())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -125,18 +165,12 @@ fn parse_build(value: &Value) -> Option<Option<KitBuild>> {
 /// Reads a `kit.json`, or `None` when any part of it is something else.
 #[must_use]
 pub fn parse_kit_record(bytes: Option<&[u8]>) -> Option<KitRecord> {
-    let parsed = parse_json_bytes(bytes?).ok()?;
+    // The original does not drop a byte order mark, so a file with one is no record.
+    let parsed = parse_json(&String::from_utf8_lossy(bytes?)).ok()?;
     let record = parsed.as_object()?;
     let key = text(record, "key").filter(|key| is_kit_key(key))?;
     let captured_at =
         text(record, "capturedAt").filter(|captured| parse_date(captured, &TimeZone::UTC).is_some())?;
-    let sheet = |sheet: &Value| {
-        let sheet = sheet.as_object()?;
-        Some(KitSheetRecord {
-            hash: text(sheet, "hash")?,
-            source: text(sheet, "source")?,
-        })
-    };
     Some(KitRecord {
         key,
         url: text(record, "url")?,
@@ -146,16 +180,10 @@ pub fn parse_kit_record(bytes: Option<&[u8]>) -> Option<KitRecord> {
             .get("sheets")?
             .as_array()?
             .iter()
-            .map(sheet)
+            .map(KitSheetRecord::read)
             .collect::<Option<_>>()?,
         pages: by_stem(record.get("pages"), |page| page.as_str().map(str::to_owned))?,
-        fragments: by_stem(record.get("fragments"), |fragment| {
-            let fragment = fragment.as_object()?;
-            Some(KitFragmentRecord {
-                selector: text(fragment, "selector")?,
-                page: text(fragment, "page")?,
-            })
-        })?,
+        fragments: by_stem(record.get("fragments"), KitFragmentRecord::read)?,
     })
 }
 

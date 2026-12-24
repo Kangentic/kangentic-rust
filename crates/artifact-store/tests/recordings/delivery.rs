@@ -948,7 +948,7 @@ async fn says_why_the_agent_did_not_take_a_paste() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn pastes_one_at_a_time_in_the_order_of_the_calls() {
     let rig = Rig::new();
     let task = rig.task();

@@ -93,6 +93,10 @@ const COPIES: [Page, Site][] = [
     loaded: ['https://example.com/app/a.png#x'], fragments: ['<b style="kng-style-0">x</b>', null, '<i></i>'], attributeStyles: ['background:url(b.png)'],
   }), { 'https://example.com/app/a.png': file('A', 'image/x-unknown'), 'https://example.com/app/b.png': file('B', 'image/png') }],
   [pageOf(`${STYLED}`, { styles: [sheet('.a{background:url(a.png)}.b{background:url(b.png)}')], loaded: [] }), { 'https://example.com/app/a.png': file('A', 'image/png') }],
+  // A sheet the page could not read is fetched, and the files it names are taken whatever the page loaded.
+  [pageOf(STYLED, { styles: [sheet(null), sheet('.b{background:url(b.png)}')], loaded: [] }), {
+    'https://example.com/app/site.css': file('.a{background:url(a.png)}', 'text/css'), 'https://example.com/app/a.png': file('A', 'image/png'), 'https://example.com/app/b.png': file('B', 'image/png'),
+  }],
   [pageOf(`<body>${box('videos.test')}${box('')}${box('a&amp;b')}</body>`), {}],
   [pageOf(STYLED, { styles: [sheet(null, { base: FONTS, conditions: ['@media screen'] })], fontRanges: ['U+0-FF, U+131', 'U+400-4FF'] }), {
     [FONTS]: file([face('cyrillic', 'U+0400-045F'), face('latin', 'U+0000-00FF, U+0131'), face('wild', 'u+4??'), face('any')].join('\n'), 'text/css'),

@@ -77,6 +77,10 @@ pub(super) fn unzip_parts(
 ) -> Result<Parts, OfficeFileError> {
     let not_a_zip = |_| OfficeFileError::NotAZip;
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(not_a_zip)?;
+    // This library finds a zip behind other bytes too. The original's does not.
+    if archive.offset() != 0 {
+        return Err(OfficeFileError::NotAZip);
+    }
     let mut parts = Parts::new();
     let mut total = 0;
     for index in 0..archive.len() {

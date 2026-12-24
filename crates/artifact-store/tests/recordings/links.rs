@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
@@ -238,7 +239,14 @@ enum Say {
 }
 
 type Says = Box<dyn Fn(&str) -> Say + Send + Sync>;
-type Below = Box<dyn Fn() -> Vec<Arc<dyn PageFrame>> + Send + Sync>;
+type Below = Box<dyn Fn() -> Held + Send + Sync>;
+
+/// What a frame answers when it is asked for the frames in it.
+enum Held {
+    Frames(Vec<Arc<dyn PageFrame>>),
+    Fails,
+    Hangs,
+}
 
 struct Frame {
     id: String,
@@ -253,13 +261,13 @@ impl Frame {
             id: url.to_owned(),
             url: url.to_owned(),
             says: Box::new(says),
-            below: Box::new(Vec::new),
+            below: Box::new(|| Held::Frames(Vec::new())),
         }
     }
 
     fn holding(self, frames: Vec<Arc<dyn PageFrame>>) -> Self {
         Self {
-            below: Box::new(move || frames.clone()),
+            below: Box::new(move || Held::Frames(frames.clone())),
             ..self
         }
     }
@@ -284,7 +292,11 @@ impl PageFrame for Frame {
     }
 
     async fn children(&self) -> Result<Vec<Arc<dyn PageFrame>>> {
-        Ok((self.below)())
+        match (self.below)() {
+            Held::Frames(frames) => Ok(frames),
+            Held::Fails => Err(plain_error("page is loading")),
+            Held::Hangs => std::future::pending().await,
+        }
     }
 }
 
@@ -665,7 +677,9 @@ fn loading(frames_at: fn(u128) -> Option<Vec<&'static str>>) -> Page {
                 plain_page("<h1>x</h1>", title, script)
             })) as Arc<dyn PageFrame>
         };
-        now().unwrap_or_default().into_iter().map(frame).collect()
+        now().map_or(Held::Fails, |addresses| {
+            Held::Frames(addresses.into_iter().map(frame).collect())
+        })
     });
     Page::new(Arc::new(Frame { below, ..main }), "")
 }
@@ -674,6 +688,17 @@ fn loading(frames_at: fn(u128) -> Option<Vec<&'static str>>) -> Page {
 async fn a_page_of_claude_ai_is_waited_for_while_it_loads() {
     let copier = copier(loading(|elapsed| {
         Some(vec![if elapsed < 7_000 { WARM_UP } else { CONTENT }])
+    }));
+    assert_eq!(opened(copier.copy(ARTIFACT, CLAUDE).await).name, "Pricing table");
+    assert!(copier.reports.sent().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_of_claude_ai_that_loads_again_is_looked_at_again() {
+    let copier = copier(loading(|elapsed| match elapsed {
+        0..500 => Some(vec![WARM_UP]),
+        500..2_000 => None,
+        _ => Some(vec![CONTENT]),
     }));
     assert_eq!(opened(copier.copy(ARTIFACT, CLAUDE).await).name, "Pricing table");
     assert!(copier.reports.sent().is_empty());
@@ -728,6 +753,8 @@ struct Canvas {
     by_address: Vec<(&'static str, Arc<dyn PageFrame>)>,
     destroyed: Arc<AtomicBool>,
     gone_when_marked: bool,
+    /// How long the content lists no frames, because a board in it is stuck.
+    stuck_for: Duration,
 }
 
 struct Read {
@@ -778,7 +805,13 @@ impl Canvas {
             Say::Value(marks.clone())
         });
         let shown = Arc::clone(&frames);
-        let below: Below = Box::new(move || shown.lock().unwrap().clone());
+        let (opened, stuck_for) = (Instant::now(), self.stuck_for);
+        let below: Below = Box::new(move || {
+            if opened.elapsed() < stuck_for {
+                return Held::Hangs;
+            }
+            Held::Frames(shown.lock().unwrap().clone())
+        });
         let content: Arc<dyn PageFrame> = Arc::new(Frame { below, ..content });
         let (asked, by_address) = (Arc::clone(&addresses), self.by_address);
         let main = Frame::new(ARTIFACT, move |script| {
@@ -877,6 +910,16 @@ async fn the_other_boards_stay_when_one_fails_or_never_answers_or_never_comes_up
     for path in ["board-02.html", "board-03.html", "board-04.html"] {
         assert!(text_of(&files, path).contains(NOT_COPIED));
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn boards_are_copied_after_the_content_was_stuck_for_a_moment() {
+    let read = Canvas {
+        stuck_for: Duration::from_millis(500),
+        ..Canvas::with(&["Good.dc.html"], vec![drawn("Good.dc.html")])
+    };
+    let files = read.read().await.files();
+    assert!(text_of(&files, "index.html").contains("<h1>Good.dc.html</h1>"));
 }
 
 #[tokio::test(start_paused = true)]

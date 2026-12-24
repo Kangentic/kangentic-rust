@@ -12,7 +12,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use futures_util::stream;
 use http::header::{HOST, HeaderMap, HeaderName, HeaderValue, IF_NONE_MATCH, IF_RANGE, RANGE};
-use http::{Request, Response, StatusCode};
+use http::{Request, Response, StatusCode, Version};
 use http_body_util::combinators::UnsyncBoxBody;
 use http_body_util::{BodyExt, Empty, Full, StreamBody};
 use hyper::body::{Frame, Incoming};
@@ -166,8 +166,8 @@ type HttpBody = UnsyncBoxBody<Bytes, ArtifactError>;
 
 async fn respond(site: &ArtifactSite, request: &Request<Incoming>) -> Response<HttpBody> {
     let headers = request.headers();
-    if !headers.contains_key(HOST) {
-        // Node refuses this before the app sees it.
+    if request.version() == Version::HTTP_11 && !headers.contains_key(HOST) {
+        // Node refuses this before the app sees it. HTTP/1.0 has no such header.
         return written(Answer {
             status: 400,
             headers: Vec::new(),
@@ -185,10 +185,15 @@ async fn respond(site: &ArtifactSite, request: &Request<Incoming>) -> Response<H
     written(site.answer(&head).await)
 }
 
-/// One character per byte, which is how Node reads a header.
+/// A header as Node has it, with one character per byte. One that comes again is added after a comma, but for `Host`,
+/// whose first counts.
 fn text_of(headers: &HeaderMap, name: &HeaderName) -> Option<String> {
-    let value = headers.get(name)?;
-    Some(value.as_bytes().iter().copied().map(char::from).collect())
+    let taken = if *name == HOST { 1 } else { usize::MAX };
+    let values = headers.get_all(name).iter().take(taken);
+    let values: Vec<String> = values
+        .map(|value| value.as_bytes().iter().copied().map(char::from).collect())
+        .collect();
+    (!values.is_empty()).then(|| values.join(", "))
 }
 
 fn written(answer: Answer) -> Response<HttpBody> {

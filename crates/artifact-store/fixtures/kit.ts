@@ -86,6 +86,13 @@ const KIT_STEPS: Step[][] = [
   [write({ url: BOARD, sheets: ['.a{}'], fragments: ['<div>x</div>'], picks: [{ name: 'tricky', selector: 'a[title="-->"]' }] }), write({ url: 'http://localhost/x--y---z', sheets: [], fragments: ['x'], picks: [card] })],
   [write({ url: BOARD, sheets: ['.a{}'], fragments: ['<div>Card</div>'], picks: [card] }), ['fail', 'writeFile:/fragments/tabs.html'], write({ url: SETTINGS, sheets: ['.b{}'], fragments: ['<nav>Tabs</nav>'], picks: [tabs] }), ['list']],
   [write({ url: 'http://localhost/z', sheets: [] }), write({ url: 'http://localhost/10', sheets: [] }), write({ url: 'http://localhost/9', sheets: [], fragments: ['a', 'b'], picks: [{ name: 'z', selector: 'z' }, { name: '1', selector: 'one' }] }), ['copy', KEY]],
+  // What a kit.json holds besides what the app knows, before and after the next capture.
+  [
+    ['put', `builds/${KEY}/styles.css`, '.a{}'],
+    ['put', `builds/${KEY}/kit.json`, JSON.stringify({ more: 1, key: KEY, url: BOARD, capturedAt: '2026-12-17T13:05:00.000Z', build: { commit: COMMIT, dirty: false }, sheets: [{ media: 'print', source: BOARD, hash: 'abc' }], pages: { board: BOARD }, fragments: { card: { page: 'board', selector: '.card', note: { by: 'hand' } } } })],
+    ['list'], write({ url: SETTINGS, sheets: ['.b{}'], fragments: ['<nav>Tabs</nav>'], picks: [tabs] }), ['list'],
+  ],
+  [['put', `builds/${KEY}/kit.json`, `\uFEFF${JSON.stringify({ key: KEY, url: BOARD, capturedAt: '2026-12-17T13:05:00.000Z', build: null, sheets: [], pages: {}, fragments: {} })}`], ['list']],
   [['sheet'], ['sheet'], ['put', 'drawings/task-1/kangentic-canvas.css', '/* changed */'], ['sheet']],
 ];
 
@@ -105,6 +112,7 @@ const RECORDS: (string | null)[] = [
     record({ sheets: [{ hash: 'abc' }] }), record({ sheets: 'x' }), record({ sheets: [null] }), record({ pages: { index: 4 } }), record({ pages: { A: 'u' } }), record({ pages: { ['a'.repeat(64)]: 'u' } }), record({ pages: { ['a'.repeat(65)]: 'u' } }), record({ fragments: { card: 'x' } }), record({ fragments: { card: { selector: '.card' } } }), record({ fragments: { '../x': { selector: 's', page: 'p' } } }),
     record({ url: 5 }), record({ capturedAt: 'yesterday' }), record({ capturedAt: '2026-12-17' }), record({ capturedAt: 5 }),
   ].map((value) => JSON.stringify(value)),
+  `\uFEFF${JSON.stringify(record())}`,
 ];
 
 const URLS = [

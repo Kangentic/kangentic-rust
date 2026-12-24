@@ -47,7 +47,7 @@ pub mod source_files;
 pub mod stacked_page;
 pub mod store;
 
-/// Lock a mutex. A panic under it is the panic's own problem: nothing here leaves half a change behind.
+/// Lock a mutex. A panic under it is the panic's own problem, because nothing here leaves half a change behind.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

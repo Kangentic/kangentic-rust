@@ -19,6 +19,7 @@ use kangentic_shared_types::ValueLocation;
 use crate::blocking;
 use crate::error::{ArtifactError, Result, disk_failed, host_failed, refused};
 use crate::files::host::{run_host_script, transfer_failed};
+use crate::files::local::sorted_names;
 use crate::files::{ArtifactCopySource, map_in_batches};
 use crate::kit_folders::{KIT_ASSETS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_MARKUP_FOLDER};
 use crate::originals::conversions::FileConversions;
@@ -133,7 +134,7 @@ struct Walk<'disk> {
 
 impl Walk<'_> {
     fn folder(&mut self, folder: &str, prefix: &str) -> Result<()> {
-        let names = self.disk.names_in(folder);
+        let names = sorted_names(self.disk, self.platform, folder);
         for name in names.map_err(|error| disk_failed(&error, "scandir", folder))? {
             let relative = if prefix.is_empty() {
                 name.clone()

@@ -12,14 +12,14 @@ use kangentic_shared_types::BrowserPaneOpenPurpose;
 use super::DriverFiles;
 use crate::originals::pane::{CallerBrowser, PaneAnswer};
 
-/// An agent's own browser. A capture with it goes in a task of its own, which is waited for: the original's call
+/// An agent's own browser. A capture with it goes in a task of its own, which is waited for. The original's call
 /// goes on when its caller hangs up, and a future that is dropped stops halfway, with a page open that nobody asked
 /// for any more.
 pub struct AgentBrowser {
     pub driver: Arc<PaneDriver>,
     pub opener: Arc<PaneOpener>,
     /// Who asks. The task id is the browser's owner: a task, a Command Terminal or a Design agent. The capability
-    /// is not used: a page is read at the tier that leaves it to the user, and opened at the one that navigates.
+    /// is not used. A page is read at the tier that leaves it to the user, and opened at the one that navigates.
     pub caller: PaneCaller,
 }
 

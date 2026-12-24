@@ -1,7 +1,6 @@
 //! A copied page written out: as one file, or as a design kit whose files stand beside it.
 
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 use base64::Engine;
@@ -11,6 +10,7 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::escape_html::escape_html;
 use kangentic_agent_launch::css::{CssPiece, css_pieces, css_text};
 use kangentic_i18n::t;
+use kangentic_mobile_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_shared_domain::js::trim;
 use regex::{Captures, Regex};
 use sha2::{Digest, Sha256};
@@ -212,11 +212,7 @@ const EXTENSION_BY_TYPE: [(&str, &str); 15] = [
 /// `assetName(address, file)`: a name that says what is in the file, so that two copies of one are one file.
 fn asset_name(address: &str, file: &PageFile) -> String {
     static EXTENSION: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\.[a-z0-9]+$", "i"));
-    let mut name = String::new();
-    for byte in Sha256::digest(&file.bytes).iter().take(8) {
-        // Writing to a `String` cannot fail.
-        let _ = write!(name, "{byte:02x}");
-    }
+    let name = bytes_to_hex(&Sha256::digest(&file.bytes)[..8]);
     let media_type = file.media_type.to_ascii_lowercase();
     let by_type = EXTENSION_BY_TYPE.iter().find(|(known, _)| *known == media_type);
     let by_address = || {

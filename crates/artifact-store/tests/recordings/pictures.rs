@@ -31,7 +31,7 @@ use kangentic_diagnostics::picture::{
 };
 use kangentic_shared_types::{LocalArtifact, Number, ViewerVersionRef};
 use serde_json::{Value, json};
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep, timeout};
 
 use crate::support::{load, plain_error};
 
@@ -321,10 +321,11 @@ fn puts_the_pictures_of_a_motion_check_side_by_side() {
         image: Arc::new(blank(width, height)),
     };
     let size = |frames: &[LabeledFrame]| motion_strip(frames).map(|strip| (strip.width, strip.height));
-    assert_eq!(size(&[frame(1280, 3900)]), Some((656 + 32, 1999 + 32)));
+    // The sizes of the original's own test.
+    assert_eq!(size(&[frame(1312, 4000)]), Some((656 + 32, 2000 + 32)));
     assert_eq!(size(&[frame(800, 600)]), Some((832, 632)));
-    let wide = [frame(1280, 700), frame(1280, 700), frame(1280, 700)];
-    assert_eq!(size(&wide), Some((667 * 3 + 64, 365 + 32)));
+    let wide = [frame(1000, 500), frame(1000, 500), frame(1000, 500)];
+    assert_eq!(size(&wide).map(|(width, _)| width), Some(667 * 3 + 64));
     assert_eq!(size(&[]), None);
     let mut broken = blank(10, 10);
     broken.rgba.pop();
@@ -823,6 +824,21 @@ async fn a_capture_is_tried_twice_and_one_that_hangs_holds_the_next_for_a_minute
     };
     let ((), waited) = tokio::join!(hung, second);
     assert!((60..62).contains(&waited.as_secs()), "{waited:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_capture_that_is_given_up_lets_nobody_past_the_running_one() {
+    let order = CaptureOrder::default();
+    let started = Instant::now();
+    let running = order.run(sleep(Duration::from_secs(10)));
+    let given_up = timeout(Duration::from_secs(1), order.run(ready(())));
+    let last = async {
+        order.run(ready(())).await;
+        started.elapsed().as_secs()
+    };
+    let ((), given_up, waited) = tokio::join!(running, given_up, last);
+    assert!(given_up.is_err());
+    assert_eq!(waited, 10);
 }
 
 #[tokio::test(start_paused = true)]

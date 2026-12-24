@@ -94,8 +94,10 @@ async function serveSteps(steps: Step[]): Promise<unknown> {
     try {
       await handle({ url, method, headers: { host: `127.0.0.1:${PORT}`, ...headers } }, response);
     } catch {
-      // The listener around `handle` reports it, without its message, and sends an empty 500.
-      return { threw: true };
+      // The listener around `handle` reports it, without its message, and sends an empty 500 with what is set already.
+      // The port leaves out what is said of the file by then, its length above all, because none of the file follows.
+      const kept = ['access-control-allow-origin', 'referrer-policy', 'x-content-type-options'];
+      return { threw: true, headers: Object.fromEntries([...set].filter(([name]) => kept.includes(name)).sort(([left], [right]) => (left < right ? -1 : 1))) };
     }
     const body = Buffer.concat(sent);
     return {
@@ -211,7 +213,4 @@ export const serve = {
       ['é🎨', [{ file: 'a.html', title: 'A <b>', width: 1280, height: 720 }, { file: 'x y/b#1.html', title: '"q" \'s\'', width: 800.5, height: 600.2 }]],
     ],
   },
-  'stacked-page-parts': { call: () => { const { STYLES, FIT_SCRIPT } = stackedModule as unknown as Record<string, string>; return { STYLES, FIT_SCRIPT }; }, inputs: [[]] },
 };
-
-import * as stackedModule from '../../../src/main/artifacts/local/stacked-page';

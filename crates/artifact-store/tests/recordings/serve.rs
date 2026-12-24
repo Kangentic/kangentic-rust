@@ -27,6 +27,7 @@ use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
+use tokio::sync::oneshot;
 use tokio::time::timeout;
 
 use crate::support::{load, machine, plain_error};
@@ -260,11 +261,12 @@ async fn answers_requests_as_the_original_does() {
         let mut thrown = 0;
         for step in &mut answers {
             if step["answer"]["status"] == 500 {
-                let headers =
-                    json!({ "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" });
-                let empty = json!({ "status": 500, "headers": headers, "body": "", "isBroken": false });
-                assert_eq!(step["answer"], empty);
-                step["answer"] = json!({ "threw": true });
+                let answer = &mut step["answer"];
+                assert_eq!(
+                    (&answer["body"], &answer["isBroken"]),
+                    (&json!(""), &json!(false))
+                );
+                *answer = json!({ "threw": true, "headers": answer["headers"] });
                 thrown += 1;
             }
         }
@@ -436,6 +438,58 @@ async fn sends_its_answers_over_http() {
     assert!(sent(port, &other_host).await.0.starts_with("http/1.1 403 "));
     let no_host = "GET / HTTP/1.1\r\nConnection: close\r\n\r\n";
     assert!(sent(port, no_host).await.0.starts_with("http/1.1 400 "));
+    // Node lets HTTP/1.0 through without it, and then the app refuses.
+    let old = sent(port, "GET / HTTP/1.0\r\n\r\n").await.0;
+    assert_eq!(old.split(' ').nth(1), Some("403"), "{old}");
+
+    // Two of one header are one list to Node, and the app takes no list of ranges.
+    let ranges = |lines: &str| {
+        let whole = request(&server, "GET", &format!("/a/{token}/v1/clip.mp4"));
+        whole.replace("Connection: close\r\n", &format!("Connection: close\r\n{lines}"))
+    };
+    let (head, body) = sent(port, &ranges("Range: bytes=0-0\r\n")).await;
+    assert!(head.starts_with("http/1.1 206 "), "{head}");
+    assert_eq!(body, b"0");
+    let (head, _) = sent(port, &ranges("Range: bytes=0-0\r\nRange: bytes=1-1\r\n")).await;
+    assert!(head.starts_with("http/1.1 200 "), "{head}");
+}
+
+/// A version whose first read waits for the test.
+struct Replaced {
+    text: Mutex<&'static str>,
+    hold: Mutex<Option<oneshot::Receiver<()>>>,
+}
+
+#[async_trait]
+impl ServedArtifact for Replaced {
+    async fn read(&self, _content: Served, _file: &str) -> Result<Option<Vec<u8>>> {
+        let text = *self.text.lock().unwrap();
+        let hold = self.hold.lock().unwrap().take();
+        if let Some(hold) = hold {
+            hold.await.unwrap();
+        }
+        Ok(Some(text.into()))
+    }
+}
+
+#[tokio::test]
+async fn a_read_from_before_its_version_was_replaced_is_not_kept() {
+    let site = ArtifactSite::new(PORT, no_viewer(), machine(), Arc::new(Reports::default()));
+    let (go_on, hold) = oneshot::channel();
+    let artifact = Arc::new(Replaced {
+        text: Mutex::new("old"),
+        hold: Mutex::new(Some(hold)),
+    });
+    let token = site.register("key", artifact.clone()).unwrap();
+    let head = head_of(format!("/a/{token}/v1/a.css"), &Value::Null);
+    let replaced = async {
+        *artifact.text.lock().unwrap() = "new";
+        site.forget_version("key", 1);
+        go_on.send(()).unwrap();
+    };
+    let (first, ()) = tokio::join!(site.answer(&head), replaced);
+    assert_eq!(written(first).await["body"], "old");
+    assert_eq!(written(site.answer(&head).await).await["body"], "new");
 }
 
 // runs-here: it listens on 127.0.0.1 and only this test connects.

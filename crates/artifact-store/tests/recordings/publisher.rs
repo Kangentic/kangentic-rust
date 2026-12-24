@@ -1,6 +1,7 @@
 //! A Publish from its press to its end, with the cases of `artifact-publish.test.ts`,
 //! `artifact-publish-wiring.test.ts`, `artifact-publish-report.test.ts` and `publish-buttons-shown.test.ts`.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -85,6 +86,8 @@ struct Host {
     pastes: Mutex<Vec<(String, String)>>,
     paste_fails: bool,
     bind_fails: bool,
+    /// The project's database cannot be read.
+    title_fails: AtomicBool,
     /// The paste waits for it.
     hold: Mutex<Option<oneshot::Receiver<()>>>,
     shown_button: Option<&'static str>,
@@ -123,8 +126,11 @@ impl PublishHost for Host {
         Some("account-1".to_owned())
     }
 
-    fn task_title_of(&self, _project_id: &str, _task_id: &str) -> Option<String> {
-        Some("Redesign the checkout".to_owned())
+    fn task_title_of(&self, _project_id: &str, _task_id: &str) -> Result<Option<String>> {
+        if self.title_fails.load(Ordering::SeqCst) {
+            return Err(plain_error("database is locked"));
+        }
+        Ok(Some("Redesign the checkout".to_owned()))
     }
 
     fn button_shown(&self, project_id: &str, task_id: &str, artifact_id: &str, version: Number) -> bool {
@@ -173,6 +179,7 @@ impl Rig {
             pastes: Mutex::default(),
             paste_fails: false,
             bind_fails: false,
+            title_fails: AtomicBool::new(false),
             hold: Mutex::default(),
             shown_button: None,
             bound: Mutex::default(),
@@ -647,6 +654,23 @@ async fn reports_what_the_publish_tool_did_when_no_link_came() {
     assert_eq!(published.no_link(), NONE);
 }
 
+/// The original reads the title before it keeps the link, and throws there.
+#[tokio::test(start_paused = true)]
+async fn a_publish_whose_task_cannot_be_read_ends_without_a_word() {
+    let linked = Rig::new();
+    linked.publish(|_| {}).await;
+    linked.host.title_fails.store(true, Ordering::SeqCst);
+    linked.links(&[PAGE]).await;
+    assert_eq!((linked.bound(), linked.ends()), (vec![], vec![]));
+    assert_eq!(linked.running(), []);
+
+    let timed_out = Rig::new();
+    timed_out.publish(|_| {}).await;
+    timed_out.host.title_fails.store(true, Ordering::SeqCst);
+    advance(PUBLISH_DEADLINE).await;
+    assert_eq!((timed_out.running(), timed_out.ends()), (vec![], vec![]));
+}
+
 #[test]
 fn a_failed_publish_is_reported_once_for_each_kind() {
     let reports = Arc::new(FakeReports::default());
@@ -836,9 +860,9 @@ async fn a_published_link_is_kept_with_the_artifact_and_on_the_board() {
 async fn the_app_says_what_a_publish_asks_it() {
     let app = App::new().await;
     assert_eq!(app.host.account_of(AGENT).as_deref(), Some("account-1"));
-    let title = app.host.task_title_of("project-1", &app.task_id);
+    let title = app.host.task_title_of("project-1", &app.task_id).unwrap();
     assert_eq!(title.as_deref(), Some("Redesign the checkout"));
-    assert_eq!(app.host.task_title_of("project-1", "gone"), None);
+    assert_eq!(app.host.task_title_of("project-1", "gone").unwrap(), None);
 
     app.briefs.brief_in_first_message(AGENT);
     let whole = app.host.brief_for(AGENT);

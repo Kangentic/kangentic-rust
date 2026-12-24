@@ -1,6 +1,9 @@
 //! The store: recorded steps over a folder in memory, and the cases of the original's tests that race.
 
+use std::future::poll_fn;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::Poll;
 
 use kangentic_artifact_store::canvas_manifest_file::newest_canvas_boards;
 use kangentic_artifact_store::error::{ArtifactError, Result};
@@ -272,16 +275,40 @@ async fn never_lets_a_save_still_writing_put_a_deleted_task_folder_back() {
     first.save_version(&new_page("Again")).await.unwrap();
 }
 
+/// Lets a change take its place, without an end.
+async fn begun(mut save: Pin<&mut impl Future>) {
+    let is_pending = poll_fn(|context| Poll::Ready(save.as_mut().poll(context).is_pending())).await;
+    assert!(is_pending);
+}
+
+#[tokio::test]
+async fn a_change_that_is_given_up_while_it_waits_lets_nobody_past_the_running_one() {
+    let (_, first, second) = two_stores();
+    let id = first.save_version(&new_page("Plan")).await.unwrap().artifact.id;
+    let words = ["one", "lost", "two"].map(|text| [text.to_owned()]);
+    let note = |index: usize| {
+        let from = ArtifactNoteSender::Owner;
+        Box::pin(second.add_pending_prompt("task-1", &id, &words[index], from))
+    };
+    let (mut running, mut waiting) = (note(0), note(1));
+    begun(running.as_mut()).await;
+    begun(waiting.as_mut()).await;
+    drop(waiting);
+    // Both change the same record, and the later one would lose what the first wrote.
+    let (running, last) = tokio::join!(running, note(2));
+    running.unwrap();
+    last.unwrap();
+    let artifact = first.get("task-1", &id).await.unwrap().unwrap();
+    assert_eq!(json!(artifact.pending_prompt), json!(["one", "two"]));
+}
+
 #[tokio::test]
 async fn a_save_its_caller_gave_up_holds_nobody_up() {
     let (_, first, second) = two_stores();
     let id = first.save_version(&new_page("Plan")).await.unwrap().artifact.id;
     let next = next_page(&id, "two");
     let mut given_up = Box::pin(first.save_version(&next));
-    assert!(
-        std::future::poll_fn(|context| std::task::Poll::Ready(given_up.as_mut().poll(context).is_pending()))
-            .await
-    );
+    begun(given_up.as_mut()).await;
     drop(given_up);
     let saved = second.save_version(&next_page(&id, "three")).await.unwrap();
     assert_eq!(saved.artifact.id, id);

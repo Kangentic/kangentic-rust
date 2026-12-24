@@ -2,8 +2,10 @@
 //! task waits for all that began before it and holds back all that comes after.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use tokio::runtime::Handle;
 use tokio::sync::Semaphore;
 
 use crate::lock;
@@ -45,12 +47,13 @@ pub struct WriteTurns {
     state: Mutex<State>,
 }
 
-/// A place in the order. It ends when it is dropped.
+/// A place in the order. It ends when it is dropped, and not before the ones it waits for.
 pub(super) struct Turn {
     turns: Arc<WriteTurns>,
     task_id: String,
     key: Option<String>,
     before: Vec<Gate>,
+    has_begun: AtomicBool,
     gate: Gate,
 }
 
@@ -59,11 +62,34 @@ impl Turn {
         for gate in &self.before {
             gate.passed().await;
         }
+        self.has_begun.store(true, Ordering::Relaxed);
     }
 }
 
 impl Drop for Turn {
     fn drop(&mut self) {
+        let before = std::mem::take(&mut self.before);
+        if !*self.has_begun.get_mut()
+            && !before.is_empty()
+            && let Ok(runtime) = Handle::try_current()
+        {
+            // Its caller gave up while it waited. The next one still has to wait for those before it.
+            let place = Self {
+                turns: self.turns.clone(),
+                task_id: std::mem::take(&mut self.task_id),
+                key: self.key.take(),
+                before: Vec::new(),
+                has_begun: AtomicBool::new(true),
+                gate: self.gate.clone(),
+            };
+            runtime.spawn(async move {
+                for gate in &before {
+                    gate.passed().await;
+                }
+                drop(place);
+            });
+            return;
+        }
         let mut state = lock(&self.turns.state);
         if let Some(key) = self.key.take() {
             let place = (self.task_id.clone(), key);
@@ -106,6 +132,7 @@ impl WriteTurns {
             task_id: task_id.to_owned(),
             key: Some(key.to_owned()),
             before: previous.into_iter().chain(deleting).collect(),
+            has_begun: AtomicBool::new(false),
             gate,
         }
     }
@@ -121,6 +148,7 @@ impl WriteTurns {
             task_id: task_id.to_owned(),
             key: None,
             before,
+            has_begun: AtomicBool::new(false),
             gate,
         }
     }

@@ -21,6 +21,7 @@ use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandR
 use serde_json::{Value, json};
 
 use crate::converted::{pictures, shown_files};
+use crate::local::link_folder;
 use crate::support::load;
 
 pub struct NoReports;
@@ -176,16 +177,15 @@ async fn skips_the_folders_a_save_never_takes_but_not_the_one_it_was_given() {
     assert_eq!(names(&draft).await, ["boards/a.html", "index.html"]);
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn skips_a_link_in_the_folder_and_refuses_one_as_the_path_itself() {
     let folder = tempfile::tempdir().unwrap();
     let draft = folder.path().join("draft");
     write(&draft, "index.html", "<p>page</p>");
-    write(folder.path(), "outside.txt", "outside");
-    std::os::unix::fs::symlink(folder.path().join("outside.txt"), draft.join("linked.txt")).unwrap();
+    write(folder.path(), "outside/secret.txt", "outside");
+    link_folder(&folder.path().join("outside"), &draft.join("linked"));
     let link = folder.path().join("link");
-    std::os::unix::fs::symlink(&draft, &link).unwrap();
+    link_folder(&draft, &link);
     assert_eq!(names(&draft).await, ["index.html"]);
     assert!(refusal(&link).await.contains("is a link"));
 }

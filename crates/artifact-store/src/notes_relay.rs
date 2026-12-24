@@ -86,7 +86,13 @@ pub struct NotesRelay {
     pub databases: Arc<dyn ProjectDatabases>,
     pub artifacts: LocalArtifacts,
     pub deliveries: Arc<ArtifactDeliveries>,
-    pub reports: Arc<dyn ErrorReports>,
+    pub reporter: Arc<ChokepointReporter>,
+}
+
+/// `artifactNotesRelayReporter`: the app makes one, because it reports a failure that repeats only once.
+#[must_use]
+pub fn relay_reporter(reports: Arc<dyn ErrorReports>) -> Arc<ChokepointReporter> {
+    Arc::new(ChokepointReporter::new("artifact_notes_relay", reports))
 }
 
 impl NotesRelay {
@@ -140,7 +146,7 @@ impl NotesRelay {
             sending.await?;
             return Ok(RelayOutcome::Sent);
         }
-        let reporter = ChokepointReporter::new("artifact_notes_relay", Arc::clone(&self.reports));
+        let reporter = Arc::clone(&self.reporter);
         let display_id = task.display_id;
         tokio::spawn(async move {
             // The agent was told that the Design agent starts. A start that fails takes the notes back, and the

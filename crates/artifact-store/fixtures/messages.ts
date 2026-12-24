@@ -60,6 +60,7 @@ const RAW: unknown[] = [
   [0, -1, 2.7, '1', null, -0.5].map((board) => ({ text: 'a', number: 1, board })), ['original', 'Original', 0, 0.9, 1, 2.9, -1, null, '2'].map((version) => ({ text: 'a', number: 1, version })),
   [{ x: 1, y: 2, width: 3, height: 4, z: 5 }, { x: 1, y: 2, width: 3 }, { x: '1', y: 2, width: 3, height: 4 }, null, [], 'x'].map((held) => ({ text: 'a', number: 1, rect: held, drawn: [held, { x: 0, y: 0, width: 1.5, height: -1 }] })),
   [{ width: 5, height: 5 }, { width: 0, height: 5 }, { width: 5 }, { width: 5, height: -1 }, null].flatMap((boardSize) => [{ text: 'a', number: 1, boardSize, drawn: [rect(1, 2, 3, 4)] }, { text: 'a', number: 1, boardSize }, { text: 'a', number: 1, boardSize, drawn: 'x' }]),
+  [{ text: `${'x'.repeat(3999)}\u{1F3A8}z`, number: 1, boardTitle: `${'b'.repeat(199)}\u{1F3A8}`, selector: `${'s'.repeat(299)}\u{1F3A8}`, elementText: `${'e'.repeat(119)}\u{1F3A8}` }],
   [{ text: 'a', number: 1, boardTitle: 5, selector: null, elementText: ['x'] }, { text: 'a', number: 1, boardTitle: '', selector: '', elementText: '' }],
   Array.from({ length: 52 }, (_, index) => ({ text: 'a', number: index })), [{ text: 'a', number: 1, drawn: Array.from({ length: 300 }, (_, index) => rect(index, 0, 1, 1)) }],
 ];

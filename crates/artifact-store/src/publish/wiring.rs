@@ -101,12 +101,11 @@ impl PublishHost for AppPublishHost {
         self.parts.sessions.get(session_id)?.account_id
     }
 
-    fn task_title_of(&self, project_id: &str, task_id: &str) -> Option<String> {
-        // In the original a database that fails here throws in a timer, and the view never hears of the end.
+    fn task_title_of(&self, project_id: &str, task_id: &str) -> Result<Option<String>> {
         let task = in_project(&*self.parts.databases, project_id, |connection| {
             Ok(TaskRepository::new(connection, &SystemStamps).get_by_id(task_id)?)
-        });
-        Some(task.ok()??.title)
+        })?;
+        Ok(task.map(|task| task.title))
     }
 
     fn button_shown(&self, project_id: &str, task_id: &str, artifact_id: &str, version: Number) -> bool {

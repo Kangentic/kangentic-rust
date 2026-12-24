@@ -14,7 +14,7 @@ use super::{
     ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle, is_inside_root, outside_folder,
 };
 use crate::blocking;
-use crate::error::{Result, disk_failed, failed, rename_failed};
+use crate::error::{Result, copy_failed, disk_failed, failed, open_file_failed, rename_failed};
 use crate::outside::Machine;
 
 /// Moves and deletes that wait for a file another program holds open for a moment. `git-worktrees` ports
@@ -46,6 +46,16 @@ pub struct LocalArtifactFs {
 
 fn is_missing(error: &io::Error) -> bool {
     is_not_found(error) || is_not_a_directory(error)
+}
+
+/// The names in a folder, in the order Node has them: by their bytes on macOS and Linux, and as the disk has them on
+/// Windows.
+pub(crate) fn sorted_names(disk: &dyn Disk, platform: Platform, folder: &str) -> io::Result<Vec<String>> {
+    let mut names = disk.names_in(folder)?;
+    if !platform.is_windows() {
+        names.sort_unstable();
+    }
+    Ok(names)
 }
 
 /// `None` for what is not there.
@@ -107,8 +117,13 @@ impl LocalArtifactFs {
         )))
     }
 
+    /// `readdir(folder)`. Node sorts the names by their bytes on macOS and Linux.
+    fn names_in(&self, folder: &str) -> io::Result<Vec<String>> {
+        sorted_names(self.disk(), self.local.platform, folder)
+    }
+
     fn bytes_under(&self, folder_path: &str) -> Result<u64> {
-        let names = unless_missing(self.disk().names_in(folder_path), "scandir", folder_path)?;
+        let names = unless_missing(self.names_in(folder_path), "scandir", folder_path)?;
         let mut total = 0;
         for name in names.unwrap_or_default() {
             let path = self.join(&[folder_path, &name]);
@@ -184,7 +199,6 @@ impl LocalArtifactFs {
 
 struct OpenFile {
     file: Arc<Mutex<Box<dyn DiskFile>>>,
-    path: String,
     size: u64,
     modified_ms: f64,
 }
@@ -201,11 +215,11 @@ impl ArtifactReadHandle for OpenFile {
 
     async fn read(&self, start: u64, length: u64) -> Result<Vec<u8>> {
         let span = length.min(self.size.saturating_sub(start));
-        let (file, path) = (self.file.clone(), self.path.clone());
+        let file = self.file.clone();
         blocking(move || {
             crate::lock(&file)
                 .read_at(start, span)
-                .map_err(|error| disk_failed(&error, "read", &path))
+                .map_err(|error| open_file_failed(&error, "read"))
         })
         .await
     }
@@ -252,7 +266,7 @@ impl ArtifactFs for LocalArtifactFs {
             let Some(mut file) = unless_missing(this.disk().open_to_read(&path), "open", &path)? else {
                 return Ok(None);
             };
-            let size = file.size().map_err(|error| disk_failed(&error, "fstat", &path))?;
+            let size = file.size().map_err(|error| open_file_failed(&error, "fstat"))?;
             #[expect(
                 clippy::cast_precision_loss,
                 reason = "`mtimeMs` is a number with the same loss"
@@ -260,7 +274,6 @@ impl ArtifactFs for LocalArtifactFs {
             let modified_ms = stat.modified_ns as f64 / 1e6;
             Ok(Some(Arc::new(OpenFile {
                 file: Arc::new(Mutex::new(file)),
-                path,
                 size,
                 modified_ms,
             }) as Arc<dyn ArtifactReadHandle>))
@@ -271,8 +284,11 @@ impl ArtifactFs for LocalArtifactFs {
     async fn write_file(&self, file_path: &str, bytes: &[u8]) -> Result<()> {
         let bytes = bytes.to_vec();
         self.write_through_staging(file_path, move |disk, staging| {
-            disk.write(staging, &bytes)
-                .map_err(|error| disk_failed(&error, "open", staging))
+            disk.write(staging, &bytes).map_err(|error| match error.kind() {
+                // Only the write itself finds the disk full, and Node names no path for it.
+                io::ErrorKind::StorageFull => open_file_failed(&error, "write"),
+                _ => disk_failed(&error, "open", staging),
+            })
         })
         .await
     }
@@ -289,7 +305,7 @@ impl ArtifactFs for LocalArtifactFs {
         let from = source.path.clone();
         self.write_through_staging(file_path, move |disk, staging| {
             disk.copy(&from, staging)
-                .map_err(|error| disk_failed(&error, "copyfile", &from))?;
+                .map_err(|error| copy_failed(&error, &from, staging))?;
             disk.link_stat(staging)
                 .map(|stat| stat.size)
                 .map_err(|error| disk_failed(&error, "lstat", staging))
@@ -301,7 +317,7 @@ impl ArtifactFs for LocalArtifactFs {
         self.guard(folder_path)?;
         let (this, folder) = (self.clone(), folder_path.to_owned());
         blocking(move || {
-            let Some(names) = unless_missing(this.disk().names_in(&folder), "scandir", &folder)? else {
+            let Some(names) = unless_missing(this.names_in(&folder), "scandir", &folder)? else {
                 return Ok(None);
             };
             let entries = names.into_iter().map(|name| {

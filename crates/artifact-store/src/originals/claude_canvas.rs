@@ -409,7 +409,9 @@ async fn read_boards(page: &dyn SnapshotPage, content: &dyn PageFrame, all: &[Cl
         && !page.is_destroyed()
         && reading.wanted.keys().any(|file| reading.is_waiting(file))
     {
-        let mut frames = frames_below(content).await.unwrap_or_default();
+        // The content lists its frames itself, and cannot while a board in it is stuck in a loop.
+        let listed = within(FRAME_ANSWER_TIMEOUT, frames_below(content)).await;
+        let mut frames = listed.unwrap_or_default();
         frames.retain(|frame| !finished.contains(frame.id()));
         let answers = frames
             .iter()

@@ -14,6 +14,7 @@ use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
 use kangentic_artifact_viewer::board_script::{before_body_end, board_height_reporter};
+use kangentic_mobile_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_shared_content::artifacts::local_artifacts::{
     MAX_ARTIFACT_FILE_BYTES, MAX_ARTIFACT_FILES, VersionDigest,
 };
@@ -28,7 +29,7 @@ use crate::blocking;
 use crate::error::{ArtifactError, Result, failed};
 use crate::files::{ArtifactFileHash, ArtifactReadHandle, is_inside_root};
 use crate::js::in_object_order;
-use crate::outside::{Machine, hex};
+use crate::outside::Machine;
 
 /// A file above this is sent in pieces, and is not held in memory.
 pub const STREAM_THRESHOLD_BYTES: u64 = 4 * 1024 * 1024;
@@ -483,7 +484,7 @@ impl ArtifactSite {
                     }
                 },
             };
-            return blocking(move || Ok(Some(hex(&Sha256::digest(&bytes))))).await;
+            return blocking(move || Ok(Some(bytes_to_hex(&Sha256::digest(&bytes))))).await;
         }
         if !visit.artifact.opens_files() {
             return Ok(None);
@@ -502,21 +503,23 @@ impl ArtifactSite {
             offset += piece.len() as u64;
             hash = blocking(move || Ok(hash.chain_update(&piece))).await?;
         }
-        Ok(Some(hex(&hash.finalize())))
+        Ok(Some(bytes_to_hex(&hash.finalize())))
     }
 
     /// The answer to a request. A failure is reported, and is an empty answer.
     pub async fn answer(&self, head: &Head) -> Answer {
         let answer = match self.try_answer(head).await {
             Ok(answer) => answer,
-            Err(error) => {
-                self.report(&error.caught(), &[("stage", "request")]);
-                Answer::empty(500)
-            }
+            Err(error) => self.failure(&error),
         };
         answer
             .with("x-content-type-options", "nosniff")
             .with("referrer-policy", "no-referrer")
+    }
+
+    fn failure(&self, error: &ArtifactError) -> Answer {
+        self.report(&error.caught(), &[("stage", "request")]);
+        Answer::empty(500)
     }
 
     /// An error the running server met.
@@ -555,7 +558,8 @@ impl ArtifactSite {
                 let Some(visit) = self.visit(&token) else {
                     return Ok(Answer::empty(404));
                 };
-                let answer = self.artifact_file(head, &visit, content, &file).await?;
+                let answer = self.artifact_file(head, &visit, content, &file).await;
+                let answer = answer.unwrap_or_else(|error| self.failure(&error));
                 // The origin of a sandboxed page. A web font or a module script beside it loads only with this.
                 Ok(answer.with("access-control-allow-origin", "null"))
             }

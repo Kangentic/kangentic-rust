@@ -4,7 +4,7 @@ import type { ArtifactCopySource, ArtifactFs } from '../../../src/main/artifacts
 
 export const ROOT = '/p/.kangentic/artifacts';
 
-/** A folder in memory. `failAt` names calls that fail, such as `renameFolder:/v2`. */
+/** A folder in memory. `failAt` names calls that fail, such as `renameFolder:/v2`, or `renameFolder:/v2:once`. */
 export class MemoryFs implements ArtifactFs {
   readonly location = 'local' as const;
   readonly root = ROOT;
@@ -18,8 +18,10 @@ export class MemoryFs implements ArtifactFs {
 
   private check(call: string, target: string): void {
     for (const failure of this.failAt) {
-      const [name, end] = failure.split(':');
-      if (name === call && target.endsWith(end)) throw new Error(`no ${call}`);
+      const [name, end, once] = failure.split(':');
+      if (name !== call || !target.endsWith(end)) continue;
+      if (once) this.failAt.delete(failure);
+      throw new Error(`no ${call}`);
     }
   }
 

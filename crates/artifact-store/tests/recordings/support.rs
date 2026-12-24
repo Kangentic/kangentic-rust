@@ -76,7 +76,7 @@ impl MemoryFs {
         self.files.lock().unwrap().insert(path.to_owned(), bytes);
     }
 
-    /// `renameFolder:/v2` makes each rename to a path with that end fail.
+    /// `renameFolder:/v2` makes each rename to a path with that end fail, and `renameFolder:/v2:once` the next one.
     pub fn fail_at(&self, failure: &str) {
         self.fail_at.lock().unwrap().push(failure.to_owned());
     }
@@ -94,14 +94,18 @@ impl MemoryFs {
     }
 
     fn check(&self, call: &str, target: &str) -> Result<()> {
-        let fails = self.fail_at.lock().unwrap().iter().any(|failure| {
+        let mut fail_at = self.fail_at.lock().unwrap();
+        let failure = fail_at.iter().position(|failure| {
             let (name, end) = failure.split_once(':').unwrap();
-            name == call && target.ends_with(end)
+            name == call && target.ends_with(end.trim_end_matches(":once"))
         });
-        if fails {
-            return Err(plain_error(&format!("no {call}")));
+        let Some(failure) = failure else {
+            return Ok(());
+        };
+        if fail_at[failure].ends_with(":once") {
+            fail_at.remove(failure);
         }
-        Ok(())
+        Err(plain_error(&format!("no {call}")))
     }
 
     fn beneath(&self, folder: &str) -> Vec<String> {

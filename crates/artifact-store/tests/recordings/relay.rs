@@ -7,7 +7,9 @@ use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, ready};
 use kangentic_agent_common::Platform;
 use kangentic_artifact_store::error::Result;
-use kangentic_artifact_store::notes_relay::{NotesRelay, RelayDesigner, RelayOutcome, RelayedNotes};
+use kangentic_artifact_store::notes_relay::{
+    NotesRelay, RelayDesigner, RelayOutcome, RelayedNotes, relay_reporter,
+};
 use kangentic_artifact_store::store::{ArtifactFileInput, SaveVersionInput};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
@@ -16,6 +18,7 @@ use kangentic_diagnostics::artifacts::drawing_folder::drawing_folder_for;
 use kangentic_diagnostics::artifacts::outside::Projects;
 use kangentic_shared_types::{Number, Project, Task};
 use serde_json::json;
+use tokio::task::yield_now;
 
 use crate::delivery::{Rig, project, until};
 
@@ -103,7 +106,7 @@ impl Setup {
             databases: rig.databases.clone(),
             artifacts: rig.artifacts.clone(),
             deliveries: rig.deliveries.clone(),
-            reports: rig.reports.clone(),
+            reporter: relay_reporter(rig.reports.clone()),
         };
         Self {
             rig,
@@ -212,4 +215,12 @@ async fn answers_at_once_while_the_design_agent_starts() {
     until(|| !setup.rig.reports.errors.lock().unwrap().is_empty()).await;
     assert_eq!(*setup.rig.reports.errors.lock().unwrap(), ["deliver_after_start"]);
     assert_eq!(setup.rig.pasted().len(), 1);
+
+    // The same failure again is not.
+    assert_eq!(setup.relay().await, Ok(RelayOutcome::Starting));
+    until(|| setup.designer.asked.lock().unwrap().len() == 3).await;
+    for _ in 0..50 {
+        yield_now().await;
+    }
+    assert_eq!(setup.rig.reports.errors.lock().unwrap().len(), 1);
 }

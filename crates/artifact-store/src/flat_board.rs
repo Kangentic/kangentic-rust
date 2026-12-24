@@ -14,6 +14,7 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::escape_html::escape_html;
 use kangentic_agent_launch::css::{CssPiece, closed_css_text, css_pieces, css_text};
 use kangentic_artifact_viewer::board_script::board_height_reporter;
+use kangentic_mobile_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_shared_domain::js::{decode_uri_component, encode_uri_component, trim};
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
@@ -23,7 +24,6 @@ use crate::drawn_boards::{DrawnBoard, DrawnScript, ReadBoard, board_token_patter
 use crate::error::{ArtifactError, Result, failed};
 use crate::lock;
 use crate::originals::brought::from_base64;
-use crate::outside::hex;
 use crate::page_copy::files::with_imports;
 
 /// A sheet that imports itself, through any number of others, stops here.
@@ -169,7 +169,7 @@ impl<'board> BoardFiles<'board> {
     }
 
     fn keep(&self, bytes: Vec<u8>, extension: &str) -> String {
-        let hash = hex(&Sha256::digest(&bytes)[..8]);
+        let hash = bytes_to_hex(&Sha256::digest(&bytes)[..8]);
         let path = format!("files/{hash}{extension}");
         let address = format!("./{path}");
         lock(&self.by_path).insert(path, bytes);

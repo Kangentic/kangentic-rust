@@ -80,7 +80,7 @@ impl ArtifactBuilds {
         }
     }
 
-    /// Ends the build of an artifact: its next save is a new version.
+    /// Ends the build of an artifact, so that its next save is a new version.
     pub fn close(&self, project_id: &str, task_id: &str, artifact_id: &str) {
         crate::lock(&self.0).shift_remove(&BuildKey::new(project_id, task_id, artifact_id));
     }

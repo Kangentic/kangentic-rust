@@ -5,12 +5,13 @@ use std::borrow::Cow;
 use std::iter::from_fn;
 use std::sync::LazyLock;
 
+use indexmap::IndexMap;
 use kangentic_shared_domain::js::{is_space, trim};
 use regex::Regex;
 
 /// An element's attributes, by the names as written, prefix included.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Attributes<'xml>(Vec<(&'xml str, Cow<'xml, str>)>);
+pub struct Attributes<'xml>(IndexMap<&'xml str, Cow<'xml, str>>);
 
 impl<'xml> Attributes<'xml> {
     fn read(body: &'xml str) -> Self {
@@ -28,10 +29,7 @@ impl<'xml> Attributes<'xml> {
             let name = found.get(1).map_or("", |name| name.as_str());
             let value = found.get(2).or_else(|| found.get(3));
             let value = decode_xml_entities(value.map_or("", |value| value.as_str()));
-            match attributes.0.iter_mut().find(|(written, _)| *written == name) {
-                Some((_, earlier)) => *earlier = value,
-                None => attributes.0.push((name, value)),
-            }
+            attributes.0.insert(name, value);
         }
         attributes
     }
@@ -39,8 +37,7 @@ impl<'xml> Attributes<'xml> {
     /// The value under exactly this name.
     #[must_use]
     pub fn exact(&self, name: &str) -> Option<&str> {
-        let (_, value) = self.0.iter().find(|(written, _)| *written == name)?;
-        Some(value)
+        self.0.get(name).map(AsRef::as_ref)
     }
 
     /// The value under this name with a prefix, `r:id` for `id`.
@@ -261,28 +258,32 @@ pub fn xml_events(xml: &str) -> impl Iterator<Item = XmlEvent<'_>> {
 }
 
 /// The same, without the elements named in `skip` and all that is in them.
+///
+/// A file that closes more than it opens can bring the depth to -1, which the original also writes for "nothing is
+/// skipped". An element to skip that opens there is shown. Kept as it is.
 pub(super) fn walk<'xml>(
     xml: &'xml str,
     skip: &'static [&'static str],
 ) -> impl Iterator<Item = XmlEvent<'xml>> {
-    let mut skipping_at: Option<i64> = None;
+    const NOTHING: i64 = -1;
+    let mut skipping_at = NOTHING;
     let mut depth = 0_i64;
     xml_events(xml).filter(move |event| match event {
         XmlEvent::Open { name, .. } => {
             depth += 1;
-            if skipping_at.is_none() && skip.contains(name) {
-                skipping_at = Some(depth);
+            if skipping_at == NOTHING && skip.contains(name) {
+                skipping_at = depth;
             }
-            skipping_at.is_none()
+            skipping_at == NOTHING
         }
         XmlEvent::Close { .. } => {
-            let is_shown = skipping_at.is_none();
-            if skipping_at == Some(depth) {
-                skipping_at = None;
+            let is_shown = skipping_at == NOTHING;
+            if skipping_at == depth {
+                skipping_at = NOTHING;
             }
             depth -= 1;
             is_shown
         }
-        XmlEvent::Text(_) => skipping_at.is_none(),
+        XmlEvent::Text(_) => skipping_at == NOTHING,
     })
 }

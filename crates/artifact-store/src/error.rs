@@ -43,6 +43,18 @@ pub(crate) fn disk_failed(error: &io::Error, call: &str, path: &str) -> Artifact
     host_failed(&HostError::file(error, call, path))
 }
 
+/// A failed call on a file that is open already, for which Node names no path.
+#[track_caller]
+pub(crate) fn open_file_failed(error: &io::Error, call: &str) -> ArtifactError {
+    host_failed(&HostError::open_file(error, call))
+}
+
+/// A failed `copyFile`, for which Node names both paths.
+#[track_caller]
+pub(crate) fn copy_failed(error: &io::Error, from: &str, to: &str) -> ArtifactError {
+    disk_failed(error, "copyfile", &format!("{from}' -> '{to}"))
+}
+
 /// A failed `rename`, in Node's words.
 #[track_caller]
 pub(crate) fn rename_failed(error: &io::Error, from: &str, to: &str) -> ArtifactError {

@@ -130,6 +130,7 @@ kangentic-run-guard.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 
-# For examples/page_check, which nothing starts by itself.
 [target.'cfg(windows)'.dev-dependencies]
+junction = "1"
+# For examples/page_check, which nothing starts by itself.
 tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }

@@ -67,11 +67,15 @@ impl ServedArtifact for StoredArtifact {
     }
 
     async fn list(&self, version: u32) -> Result<Option<Vec<ArtifactFileHash>>> {
-        let store = self.store()?;
-        let listing = store.version_listing(&self.scope.task_id, &self.artifact_id, Number::from(version));
+        let listing = async {
+            let store = self.store()?;
+            store
+                .version_listing(&self.scope.task_id, &self.artifact_id, Number::from(version))
+                .await
+        };
         match listing.await {
             Ok(files) => Ok(Some(files)),
-            // A version that was deleted since the view asked has no files to list.
+            // A version that was deleted since the view asked has no files to list, nor has a store that refuses.
             Err(ArtifactError::Refused(_)) => Ok(None),
             Err(error) => Err(error),
         }
@@ -214,7 +218,7 @@ impl ArtifactActions {
         let Some(artifact) = store.get(task_id, artifact_id).await? else {
             return refused("That artifact is gone.");
         };
-        // Also for the versions before one: a number past the newest would take them all.
+        // Also for the versions before one, because a number past the newest would take them all.
         if !artifact.versions.iter().any(|entry| entry.number == version) {
             return refused("That version is gone.");
         }

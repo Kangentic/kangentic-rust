@@ -99,4 +99,16 @@ export const MARKDOWN = [
   '-   ~~~\n\ta\n\t~~~',
   '- a\r\n\r\n\t```\r\n\tb\r\n\t```\r\n',
   'a\rb\r\r- c\r- d\r',
+  // More bare links in one paragraph, with brackets that open and close between them.
+  '[1] https://e.com/a\n[2] https://e.com/b\n[3 https://e.com/c\nhttps://e.com/d] https://e.com/e\n',
+  '*[a* https://e.com **b] https://f.com** https://g.com',
+  '| [a https://e.com | https://f.com |\n|-|-|\n| \\[ https://e.com | [ https://f.com ] https://g.com |\n',
+  '[ https://e.com\n\nhttps://f.com\n\n- [ https://g.com\n- https://h.com\n',
+  // References whose addresses are together longer than the text, or than 100,000 bytes.
+  '[x]: https://example.com/documentation/page\n\n[x] and [x]\n',
+  '[P]: https://example.com/picture.png "The title"\n\n![p] ![a][p] [P][] [none] [none][p] [a [p] b][p] [none][]\n',
+  `${Array.from({ length: 12 }, (_, index) => `[r${index}] [no${index}]`).join('\n')}\n\n${Array.from({ length: 12 }, (_, index) => `[r${index}]: https://example.com/${String(index).repeat(9000)}`).join('\n')}\n`,
+  // The data of a picture, as other apps write it at the end of a document.
+  `![][image1] and [text][image1]\n\n[image1]: <data:image/png;base64,${'iVBORw0KGgo'.repeat(9_500)}==>\n`,
+  `data:image/png;base64,${'iVBORw0KGgo'.repeat(100)}== \`data:image/png;base64,${'AAAB'.repeat(300)}\` ![a](data:image/gif;base64,${'R0lG'.repeat(300)}) [b](/x?data:image/gif;base64,${'R0lH'.repeat(300)})\n`,
 ];

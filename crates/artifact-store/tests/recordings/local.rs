@@ -47,12 +47,15 @@ fn project() -> (TempDir, LocalArtifactFs) {
     (folder, files)
 }
 
-/// A folder link a plain user may make. `None` where the computer refuses it.
-fn link_folder(target: &Path, link: &Path) -> Option<()> {
-    #[cfg(windows)]
-    return std::os::windows::fs::symlink_dir(target, link).ok();
-    #[cfg(unix)]
-    return std::os::unix::fs::symlink(target, link).ok();
+/// A folder link that a plain user may make.
+#[cfg(windows)]
+pub fn link_folder(target: &Path, link: &Path) {
+    junction::create(target, link).unwrap();
+}
+
+#[cfg(unix)]
+pub fn link_folder(target: &Path, link: &Path) {
+    std::os::unix::fs::symlink(target, link).unwrap();
 }
 
 #[tokio::test]
@@ -134,7 +137,9 @@ async fn copies_a_local_file_in_and_refuses_one_on_a_host_or_a_stopped_copy() {
         "A file on a host cannot be copied into a project on this computer."
     );
     source = ArtifactCopySource::new(ValueLocation::Local, "/none/at/all".to_owned(), 1);
-    assert!(files.copy_in(&stopped, &source).await.is_err());
+    let error = files.copy_in(&stopped, &source).await.unwrap_err().to_string();
+    let both = format!("ENOENT: no such file or directory, copyfile '/none/at/all' -> '{stopped}.");
+    assert!(error.starts_with(&both), "{error}");
     let left = files.list_dir(&files.join(&[files.root(), "task"])).await;
     assert_eq!(left.unwrap().unwrap().len(), 1);
 }
@@ -173,10 +178,7 @@ async fn a_folder_link_never_leads_a_call_out_of_the_folder() {
     fs::create_dir_all(elsewhere.join("v1")).unwrap();
     fs::write(elsewhere.join("secret.txt"), "secret").unwrap();
     fs::create_dir_all(files.root()).unwrap();
-    if link_folder(&elsewhere, &Path::new(files.root()).join("linked")).is_none() {
-        eprintln!("skipped: this computer lets no plain user make a folder link");
-        return;
-    }
+    link_folder(&elsewhere, &Path::new(files.root()).join("linked"));
     let secret = files.join(&[files.root(), "linked", "secret.txt"]);
     assert_eq!(files.read_file(&secret, 99).await.unwrap(), None);
     assert!(files.open_read(&secret).await.unwrap().is_none());
@@ -189,6 +191,22 @@ async fn a_folder_link_never_leads_a_call_out_of_the_folder() {
     let target = files.join(&[files.root(), "v2"]);
     let error = files.rename_folder(&version, &target).await.unwrap_err();
     assert_eq!(error.to_string(), refusal("v1"));
+    let real = files.join(&[files.root(), "v3"]);
+    fs::create_dir(&real).unwrap();
+    let through = files.join(&[files.root(), "linked", "v3"]);
+    let error = files.rename_folder(&real, &through).await.unwrap_err();
+    assert_eq!(error.to_string(), refusal("v3"));
+
+    let project_path = folder.path().to_string_lossy();
+    let drawings = LocalArtifactFs::new(local_disk(), &project_path, Some("drawings"));
+    fs::create_dir_all(drawings.root()).unwrap();
+    link_folder(&elsewhere, &Path::new(drawings.root()).join("linked"));
+    let drawing = drawings.join(&[drawings.root(), "linked", "secret.txt"]);
+    let error = drawings.write_file(&drawing, b"changed").await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "Refused a path that leads out of the drawings folder: secret.txt"
+    );
     assert_eq!(
         fs::read_to_string(elsewhere.join("secret.txt")).unwrap(),
         "secret"
@@ -201,10 +219,7 @@ async fn a_folder_link_that_stays_inside_is_followed() {
     let (_folder, files) = project();
     let real = Path::new(files.root()).join("real");
     fs::create_dir_all(&real).unwrap();
-    if link_folder(&real, &Path::new(files.root()).join("linked")).is_none() {
-        eprintln!("skipped: this computer lets no plain user make a folder link");
-        return;
-    }
+    link_folder(&real, &Path::new(files.root()).join("linked"));
     let page = files.join(&[files.root(), "linked", "index.html"]);
     files.write_file(&page, b"page").await.unwrap();
     assert_eq!(fs::read_to_string(real.join("index.html")).unwrap(), "page");

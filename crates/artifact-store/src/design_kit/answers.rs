@@ -71,7 +71,6 @@ fn after_comma(build: Option<&KitBuild>) -> String {
     build_text(build).map_or_else(String::new, |build| format!(", {build}"))
 }
 
-/// What an agent is told of the project's kit when it starts.
 /// The line about a kit in a message to an agent that draws.
 #[must_use]
 pub fn kit_line(record: &KitRecord) -> String {

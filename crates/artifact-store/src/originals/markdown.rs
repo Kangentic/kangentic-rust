@@ -5,15 +5,19 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock, Mutex};
 
 use comrak::arena_tree::NodeEdge;
 use comrak::nodes::{ListType, NodeCodeBlock, NodeLink, NodeList, NodeValue, TableAlignment};
-use comrak::{Arena, Node, Options, parse_document};
-use indexmap::IndexMap;
+use comrak::options::BrokenLinkReference;
+use comrak::{Arena, Node, Options, ResolvedReference, parse_document};
+use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::escape_html::escape_html;
 use kangentic_shared_domain::js::encode_uri_component;
+use regex::{Captures, Regex};
+
+use crate::lock;
 
 /// What a link may point at besides an address with no protocol.
 const LINK_PROTOCOLS: &[&str] = &["http", "https", "irc", "ircs", "mailto", "xmpp"];
@@ -73,6 +77,55 @@ const fn alignment(alignment: TableAlignment) -> &'static str {
     }
 }
 
+/// Counts the brackets left open in the Markdown of a block, from its first line on. It goes on from where it stopped,
+/// so that a paragraph of many links is read once.
+#[derive(Default)]
+struct BracketScan {
+    /// The block's first line, from one.
+    first: usize,
+    /// Where it stopped, both from zero.
+    line: usize,
+    column: usize,
+    open: usize,
+}
+
+impl BracketScan {
+    /// How many are open before a place in the lines. An escaped one does not count.
+    fn open_before(&mut self, source: &[&str], first: usize, line: usize, column: usize) -> usize {
+        if self.first != first || (line, column) < (self.line, self.column) {
+            *self = Self {
+                first,
+                line: first.saturating_sub(1),
+                ..Self::default()
+            };
+        }
+        while self.line <= line {
+            let text = source.get(self.line).map_or(&b""[..], |line| line.as_bytes());
+            let end = if self.line == line {
+                column.min(text.len())
+            } else {
+                text.len()
+            };
+            while self.column < end {
+                let next = text[..end].get(self.column + 1);
+                match text[self.column] {
+                    b'\\' if matches!(next, Some(b'\\' | b'[' | b']')) => self.column += 1,
+                    b'[' => self.open += 1,
+                    b']' => self.open = self.open.saturating_sub(1),
+                    _ => {}
+                }
+                self.column += 1;
+            }
+            if self.line == line {
+                break;
+            }
+            self.line += 1;
+            self.column = 0;
+        }
+        self.open
+    }
+}
+
 #[derive(Default)]
 struct Writer<'text> {
     /// The lines of the Markdown, for what the reader does not keep.
@@ -100,6 +153,10 @@ struct Writer<'text> {
     after_line_end: bool,
     /// How much of the next text is written already.
     written: usize,
+    /// How many brackets the texts of the block left open so far. They leave out the brackets in code.
+    open_brackets: usize,
+    /// The same for the Markdown, which shows the escaped ones.
+    scan: BracketScan,
 }
 
 impl Writer<'_> {
@@ -174,7 +231,7 @@ impl Writer<'_> {
         self.tag(tag);
     }
 
-    /// How many columns of a fence's indent the reader did not count: it counts a tab as one.
+    /// How many columns of a fence's indent the reader did not count, because it counts a tab as one.
     fn missed_indent(&self, node: Node<'_>, code: &NodeCodeBlock) -> usize {
         let line = self
             .source
@@ -243,39 +300,29 @@ impl Writer<'_> {
     }
 
     /// Whether a bracket is open where a node starts.
-    fn is_in_brackets(&self, node: Node<'_>) -> bool {
-        // Texts leave out the brackets in code, and the Markdown shows the escaped ones.
-        let mut texts = Vec::new();
-        for inline in node.ancestors().take_while(|parent| !parent.data().value.block()) {
-            let before = inline.preceding_siblings().skip(1);
-            texts.extend(before.filter_map(|before| match &before.data().value {
-                NodeValue::Text(text) => Some(text.to_string()),
-                _ => None,
-            }));
-        }
-        if !texts.iter().any(|text| text.contains('[')) {
+    fn is_in_brackets(&mut self, node: Node<'_>) -> bool {
+        if self.open_brackets == 0 {
             return false;
         }
-        texts.reverse();
         let start = node.data().sourcepos.start;
         let block = node.ancestors().find(|parent| parent.data().value.block());
         let first = block.map_or(start.line, |block| block.data().sourcepos.start.line);
-        let mut lines: Vec<&str> = (first..start.line)
-            .filter_map(|line| self.source.get(line.checked_sub(1)?).copied())
-            .collect();
-        let line = start.line.checked_sub(1).and_then(|line| self.source.get(line));
-        lines.extend(line.and_then(|line| line.get(..start.column.checked_sub(1)?)));
-        let source = lines
-            .join("\n")
-            .replace("\\\\", "")
-            .replace("\\[", "")
-            .replace("\\]", "");
-        has_open_bracket(&texts.concat()) && has_open_bracket(&source)
+        let (line, column) = (start.line.saturating_sub(1), start.column.saturating_sub(1));
+        self.scan.open_before(&self.source, first, line, column) > 0
+    }
+
+    /// Follows the brackets into a node, once what it is has been decided.
+    fn follow_brackets_into(&mut self, node: Node<'_>) {
+        match &node.data().value {
+            NodeValue::Text(text) => self.open_brackets = open_after(self.open_brackets, text),
+            value if value.block() => self.open_brackets = 0,
+            _ => {}
+        }
     }
 
     /// Whether the reader made a link of plain text the original leaves alone: an address with a protocol but
     /// the web's, or a mail address right after a slash.
-    fn is_plain_address(&self, node: Node<'_>, link: &NodeLink) -> bool {
+    fn is_plain_address(&mut self, node: Node<'_>, link: &NodeLink) -> bool {
         let follows_slash = || {
             node.previous_sibling().is_some_and(
                 |before| matches!(&before.data().value, NodeValue::Text(text) if text.ends_with('/')),
@@ -544,6 +591,7 @@ impl Writer<'_> {
             // The rest needs an extension that is off.
             _ => {}
         }
+        self.follow_brackets_into(node);
     }
 
     fn leave(&mut self, node: Node<'_>) {
@@ -646,16 +694,13 @@ fn inset(node: Node<'_>) -> usize {
         .sum()
 }
 
-fn has_open_bracket(text: &str) -> bool {
-    let mut open = 0_usize;
-    for character in text.chars() {
-        match character {
-            '[' => open += 1,
-            ']' => open = open.saturating_sub(1),
-            _ => {}
-        }
-    }
-    open > 0
+/// How many brackets are open after a text, of those open before it and those in it.
+fn open_after(open: usize, text: &str) -> usize {
+    text.bytes().fold(open, |open, byte| match byte {
+        b'[' => open + 1,
+        b']' => open.saturating_sub(1),
+        _ => open,
+    })
 }
 
 fn is_header_row(row: Node<'_>) -> bool {
@@ -683,6 +728,91 @@ fn options() -> Options<'static> {
     options
 }
 
+/// What a label points at, or `None` when nothing in the text defines it.
+type References = HashMap<String, Option<ResolvedReference>>;
+
+/// Reads the Markdown.
+///
+/// `comrak` stops looking up references once the addresses it gave are longer than the text, or than 100,000 bytes.
+/// The original has no such limit, so the labels past it are looked up apart.
+fn document_of<'arena>(arena: &'arena Arena<'arena>, text: &str) -> Node<'arena> {
+    if !text.contains("]:") {
+        return parse_document(arena, text, &options());
+    }
+    let mut known = References::new();
+    loop {
+        let asked = Mutex::new(IndexSet::new());
+        let look_up = |label: BrokenLinkReference<'_>| {
+            let answer = known.get(label.normalized);
+            if answer.is_none() {
+                lock(&asked).insert(label.normalized.to_owned());
+            }
+            answer.cloned().flatten()
+        };
+        let mut options = options();
+        options.parse.broken_link_callback = Some(Arc::new(look_up));
+        let document = parse_document(arena, text, &options);
+        drop(options);
+        let asked = std::mem::take(&mut *lock(&asked));
+        if asked.is_empty() {
+            return document;
+        }
+        look_up_apart(text, asked, &mut known);
+    }
+}
+
+/// Looks up labels with each in a paragraph of its own before the text. One read finds as many as the limit allows.
+fn look_up_apart(text: &str, labels: IndexSet<String>, known: &mut References) {
+    let mut waiting: Vec<String> = labels.into_iter().collect();
+    while !waiting.is_empty() {
+        let mut probe: String = waiting.iter().map(|label| format!("[{label}]\n\n")).collect();
+        probe.push_str(text);
+        let arena = Arena::new();
+        let document = parse_document(&arena, &probe, &options());
+        let count = waiting.len();
+        let mut unfound = Vec::new();
+        for (label, paragraph) in waiting.into_iter().zip(document.children()) {
+            match paragraph.first_child().map(|link| link.data().value.clone()) {
+                Some(NodeValue::Link(link)) => {
+                    let NodeLink { url, title } = *link;
+                    known.insert(label, Some(ResolvedReference { url, title }));
+                }
+                _ => unfound.push(label),
+            }
+        }
+        if unfound.len() == count {
+            known.extend(unfound.into_iter().map(|label| (label, None)));
+            return;
+        }
+        waiting = unfound;
+    }
+}
+
+/// Takes the data of pictures written into the text out of it, since one alone can be longer than the limit on
+/// references. Each has a word in its place, to be put back in the HTML.
+fn without_picture_data(text: &str) -> (String, Vec<(String, String)>) {
+    static DATA: LazyLock<Regex> = LazyLock::new(|| {
+        #[expect(
+            clippy::expect_used,
+            reason = "the pattern is a constant, and the tests use it"
+        )]
+        Regex::new(r"(?i)(data:[a-z]+/[a-z0-9.+-]+;base64,)([a-z0-9+/]{1000,})")
+            .expect("a pattern in the source is valid")
+    });
+    let mut word = "PictureData".to_owned();
+    while text.contains(&word) {
+        word.push('X');
+    }
+    let mut taken = Vec::new();
+    let text = DATA.replace_all(text, |found: &Captures<'_>| {
+        let place = format!("{word}{}E", taken.len());
+        let short = format!("{}{place}", &found[1]);
+        taken.push((place, found[2].to_owned()));
+        short
+    });
+    (text.into_owned(), taken)
+}
+
 /// `micromark(text, { extensions: [gfm()], htmlExtensions: [gfmHtml()] })`
 #[must_use]
 pub fn markdown_html(text: &str) -> String {
@@ -696,7 +826,8 @@ pub fn markdown_html(text: &str) -> String {
         .replace('\0', "\u{FFFD}")
         .replace("\r\n", "\n")
         .replace('\r', "\n");
-    let document = parse_document(&arena, &text, &options());
+    let (text, picture_data) = without_picture_data(&text);
+    let document = document_of(&arena, &text);
     let mut writer = Writer {
         source: text.split('\n').collect(),
         ..Writer::default()
@@ -717,7 +848,12 @@ pub fn markdown_html(text: &str) -> String {
         writer.buffer().pop();
     }
     writer.footnote_section();
-    let html = std::mem::take(writer.buffer());
+    let mut html = std::mem::take(writer.buffer());
+    for (place, data) in picture_data {
+        if html.contains(&place) {
+            html = html.replace(&place, &data);
+        }
+    }
     // The lines end as the text's first one does.
     if line_end == "\n" {
         html

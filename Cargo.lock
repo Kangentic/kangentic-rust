@@ -3915,6 +3915,7 @@ dependencies = [
  "image",
  "indexmap",
  "jiff",
+ "junction",
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics-push",

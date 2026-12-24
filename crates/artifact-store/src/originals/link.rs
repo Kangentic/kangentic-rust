@@ -322,7 +322,8 @@ impl LinkOriginals {
         let mut last_held = started;
         let mut holds_frame = false;
         while started.elapsed() < CLAUDE_FRAME_WAIT {
-            if let Some(frame) = find_claude_content_frame(&*main).await? {
+            // A page that loads again cannot list its frames for a moment. The next look can.
+            if let Ok(Some(frame)) = find_claude_content_frame(&*main).await {
                 sleep(SETTLE).await;
                 return Ok(Some(frame));
             }

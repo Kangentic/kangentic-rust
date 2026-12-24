@@ -141,6 +141,13 @@ function deckOf(count: number): Buffer {
 
 const PLAIN_WORD = word(paragraph('Fits'), { 'word/styles.xml': STYLES, 'docProps/app.xml': '<Properties>unused</Properties>' });
 
+/** Four parts that say they are 60 MB each, so that the last one, the text itself, is over the limit for all. */
+function overTheTotal(): Buffer {
+  const names = ['word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels', 'word/document.xml'];
+  const archive = zip(Object.fromEntries(names.map((name) => [name, `<w:document>${paragraph('x')}</w:document>`])), 0);
+  return changed(archive, (copy) => names.forEach((name) => copy.writeUInt32LE(60_000_000, placesOf(copy, name).directory + 24)));
+}
+
 function answer(format: OfficeFormat, bytes: Buffer) {
   const { blocks, pictures } = officeBlocks(format, bytes);
   return { blocks, pictures: pictures.map((picture) => [picture.path, picture.bytes.length]), html: officeHtml(blocks, format), markdown: officeMarkdown(blocks, 'a-->b--!>.docx') };
@@ -158,6 +165,11 @@ export const office = {
       ['docx', word('')],
       ['docx', word('<w:p><w:r><w:t>never closed')],
       ['docx', word('</w:p></w:tc></w:tr></w:tbl></w:hyperlink><w:tr/><w:tc/><w:r><w:t>loose</w:t></w:r><w:pStyle/><w:p><w:r><w:t>end</w:t></w:r></w:p>')],
+      // Closed more often than opened, so that an element to skip opens at a depth of -1, and one at 0.
+      ['docx', word(`${'</w:x>'.repeat(4)}<w:del>${paragraph('shown')}</w:del>${paragraph('after')}`)],
+      ['docx', word(`${'</w:x>'.repeat(3)}<w:del>${paragraph('skipped')}</w:del>${paragraph('after')}`)],
+      ['docx', Buffer.concat([Buffer.alloc(100, 'x'), PLAIN_WORD])],
+      ['docx', overTheTotal()],
       ['docx', Buffer.from('plain text, not a zip')],
       ['docx', Buffer.alloc(0)],
       ['docx', zip({})],

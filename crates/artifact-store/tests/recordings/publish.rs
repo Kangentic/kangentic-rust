@@ -23,7 +23,7 @@ use kangentic_artifact_store::store::LocalArtifactStore;
 use kangentic_diagnostics::picture::RgbaPicture;
 use kangentic_shared_types::{LocalArtifact, Number};
 use serde_json::{Map, Value, json};
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep};
 
 use crate::support::{MemoryFs, ROOT, load, machine, plain_error};
 
@@ -179,6 +179,7 @@ impl PageFrame for BoardFrame {
 
 /// The viewer's own document: it lists the boards, and holds a frame for each that is still there.
 struct ViewerFrame {
+    state: &'static str,
     boards: Value,
     children: Vec<Arc<dyn PageFrame>>,
 }
@@ -195,7 +196,7 @@ impl PageFrame for ViewerFrame {
 
     async fn evaluate(&self, script: &str) -> Result<Value> {
         Ok(if script.contains("viewerState") {
-            json!("laid-out")
+            json!(self.state)
         } else {
             self.boards.clone()
         })
@@ -225,6 +226,7 @@ impl Viewer {
             Some(Arc::new(BoardFrame { url, answer: answer? }) as Arc<dyn PageFrame>)
         });
         Self(Arc::new(ViewerFrame {
+            state: "laid-out",
             children: frames.collect(),
             boards: listed,
         }))
@@ -305,6 +307,26 @@ async fn a_board_whose_frame_fails_costs_the_others_nothing() {
 #[tokio::test(start_paused = true)]
 async fn a_page_with_another_number_of_boards_than_the_canvas_is_not_read() {
     let viewer = Viewer::of(vec![(300.0, Some(Answer::Now(drawn(&json!({})))))]);
+    assert_eq!(read_boards(&viewer, 2, NONCE).await.unwrap(), None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_that_does_not_lay_out_its_boards_in_time_is_not_read() {
+    let viewer = Viewer(Arc::new(ViewerFrame {
+        state: "loading",
+        boards: json!([]),
+        children: Vec::new(),
+    }));
+    let started = Instant::now();
+    assert_eq!(read_boards(&viewer, 4, NONCE).await.unwrap(), None);
+    // 15 s, and half a second for each board.
+    assert_eq!(started.elapsed().as_secs(), 17);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_board_with_no_height_is_not_laid_out() {
+    let board = || Some(Answer::Now(drawn(&json!({}))));
+    let viewer = Viewer::of(vec![(300.0, board()), (0.0, board())]);
     assert_eq!(read_boards(&viewer, 2, NONCE).await.unwrap(), None);
 }
 

@@ -86,7 +86,10 @@ pub trait PublishHost: Send + Sync {
     /// The account the session runs on, by its id.
     fn account_of(&self, session_id: &str) -> Option<String>;
     /// `None` when the task is gone.
-    fn task_title_of(&self, project_id: &str, task_id: &str) -> Option<String>;
+    ///
+    /// # Errors
+    /// When the project's database cannot be read.
+    fn task_title_of(&self, project_id: &str, task_id: &str) -> Result<Option<String>>;
     /// Whether the Publish button of the version is on a screen, so that the end needs no toast.
     fn button_shown(&self, project_id: &str, task_id: &str, artifact_id: &str, version: Number) -> bool;
     /// Writes the link to the artifact's record and says so.
@@ -177,6 +180,11 @@ pub fn is_published_page_link(url: &str) -> bool {
         && artifact_platform_of(url).is_some_and(|platform| platform.detection != ArtifactDetection::Manual)
 }
 
+/// Notes a Publish whose end nobody was told of.
+fn untold(error: &ArtifactError) {
+    tracing::error!(%error, "the end of a publish was not announced");
+}
+
 pub struct ArtifactPublisher {
     host: Arc<dyn PublishHost>,
     order: DeliveryOrder,
@@ -194,18 +202,22 @@ impl ArtifactPublisher {
         })
     }
 
+    /// How a Publish ended, for the view.
+    ///
+    /// Fails when the task's title cannot be read. The original throws there, so the view never hears of the end and
+    /// waits for good. Kept as it is.
     fn event_of(
         &self,
         record: &PendingPublish,
         end: Result<String, ArtifactPublishFailure>,
-    ) -> ArtifactPublishEndedEvent {
+    ) -> Result<ArtifactPublishEndedEvent> {
         let (project_id, task_id, artifact_id) = record.key.clone();
         let (outcome, url, failure) = match end {
             Ok(url) => (ArtifactPublishEndedEventOutcome::Published, Some(url), None),
             Err(failure) => (ArtifactPublishEndedEventOutcome::Failed, None, Some(failure)),
         };
-        ArtifactPublishEndedEvent {
-            task_title: self.host.task_title_of(&project_id, &task_id),
+        Ok(ArtifactPublishEndedEvent {
+            task_title: self.host.task_title_of(&project_id, &task_id)?,
             button_shown: self
                 .host
                 .button_shown(&project_id, &task_id, &artifact_id, record.version),
@@ -217,14 +229,14 @@ impl ArtifactPublisher {
             outcome,
             url,
             failure,
-        }
+        })
     }
 
-    fn fail(&self, session_id: &str, id: u64, failure: ArtifactPublishFailure) {
+    fn fail(&self, session_id: &str, id: u64, failure: ArtifactPublishFailure) -> Result<()> {
         let record = {
             let mut state = lock(&self.state);
             let Some(record) = state.settle(session_id, id) else {
-                return;
+                return Ok(());
             };
             if failure == ArtifactPublishFailure::TimedOut {
                 state.finishing_timed_out.insert(session_id.to_owned());
@@ -247,7 +259,8 @@ impl ArtifactPublisher {
         ) {
             self.host.report_no_link(session_id, failure, record.publish_tool);
         }
-        self.host.ended(self.event_of(&record, Err(failure)));
+        self.host.ended(self.event_of(&record, Err(failure))?);
+        Ok(())
     }
 
     fn fail_after(
@@ -260,7 +273,9 @@ impl ArtifactPublisher {
         let (session_id, id) = (record.session_id.clone(), record.id);
         let timer = tokio::spawn(async move {
             sleep(wait).await;
-            publisher.fail(&session_id, id, failure);
+            if let Err(error) = publisher.fail(&session_id, id, failure) {
+                untold(&error);
+            }
         });
         timer.abort_handle()
     }
@@ -471,6 +486,11 @@ impl ArtifactPublisher {
             files,
             account_id: self.host.account_of(session_id),
         };
+        // The original reads the title for the link too, and keeps no link when it cannot.
+        if let Err(error) = self.host.task_title_of(&bound.project_id, &bound.task_id) {
+            untold(&error);
+            return;
+        }
         let publisher = Arc::clone(self);
         tokio::spawn(async move {
             let end = match publisher.host.bind(bound).await {
@@ -480,7 +500,10 @@ impl ArtifactPublisher {
                     Err(ArtifactPublishFailure::NotSaved)
                 }
             };
-            publisher.host.ended(publisher.event_of(&record, end));
+            match publisher.event_of(&record, end) {
+                Ok(event) => publisher.host.ended(event),
+                Err(error) => untold(&error),
+            }
         });
     }
 
@@ -524,7 +547,11 @@ impl ArtifactPublisher {
             if agent_died {
                 self.host.report_no_link(session_id, failure, publish_tool);
             }
-            self.fail(session_id, id, failure);
+            if let Err(error) = self.fail(session_id, id, failure) {
+                // The original's error leaves here too, before it forgets the session.
+                untold(&error);
+                return;
+            }
         }
         let mut state = lock(&self.state);
         state.bound.remove(session_id);
