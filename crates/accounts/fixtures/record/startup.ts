@@ -177,7 +177,7 @@ function adapterOf(agent: Agent, facts: () => World, outside: Outside): AgentAda
     ensureTrust: (folder: string) => outside.later('trust', [name, folder], () => undefined),
     ...(agent.createsId ? {
       createSessionId: (cliPath: string, folder: string, _place?: unknown, target?: { url: string }, launch?: unknown) =>
-        outside.later('createId', [name, cliPath, folder, target?.url ?? null, launch === undefined ? null : sorted(launch)], () => ({ agentSessionId: `new-${name}-talk`, outcome: 'created' })),
+        outside.later('createId', [name, cliPath, folder, target?.url ?? null, launch === undefined ? null : sorted(launch)], () => ({ agentSessionId: `new-${name}-talk`, outcome: 'ok' })),
     } : {}),
     abandonFreshSession: (id: string, target: { url: string }) => { outside.now('abandon', [name, id, target.url], () => undefined); },
     locateSessionHistoryFile: (id: string, folder: string) => outside.later('locate', [name, id, folder], () => `/home/dev/${id}.jsonl`),
@@ -469,7 +469,7 @@ const autoCases: Case[] = [
   [oneTask({ agent: 'nobody' }, ended), {}, [AUTO]],
   [oneTask({ agent_override: 'gemini' }, ended), { mcp: null }, [AUTO]],
   [oneTask({}, ended, { agent_override: 'codex', permission_mode: 'plan', model_override: 'big', effort_override: 'high', session_target: 'isolated' }), {}, [AUTO]],
-  [oneTask({ permission_mode: 'bypassPermissions', model_override: 'small' }, ended, { model_override: 'big', effort_override: 'high' }), { account: { id: 'acc-1', agent: 'claude', kind: 'subscription', env: { CLAUDE_CONFIG_DIR: '/acc/1' } } }, [AUTO]],
+  [oneTask({ permission_mode: 'bypassPermissions', model_override: 'small' }, ended, { model_override: 'big', effort_override: 'high' }), { account: { id: 'acc-1', agent: 'claude', kind: 'folder', env: { CLAUDE_CONFIG_DIR: '/acc/1' } } }, [AUTO]],
   [oneTask({}, ended), { defaults: { agent: 'claude', model: 'mid', effort: 'low' } }, [AUTO]],
   [oneTask({}, ended, { agent_override: 'codex' }), { defaults: { agent: 'claude', model: 'mid', effort: 'low' }, config: { agent: { launchOptions: { codex: { screen: false } } } } }, [AUTO]],
   [oneTask({ run_mode: 'agent_override' }, null), { defaults: { agent: 'codex', model: 'mid', effort: null } }, [AUTO]],
@@ -672,10 +672,10 @@ const prepareCases: Case[] = [
   ]],
   [[oneTask({}, {}, { agent_override: 'codex' }), record('own', 'a', { session_type: 'codex_agent', agent_session_id: null })].join('\n'), {}, [prepare(old())]],
   // The account.
-  [oneTask({}, { account_id: 'acc-1' }), { account: { id: 'acc-1', agent: 'claude', kind: 'subscription', env: { CLAUDE_CONFIG_DIR: '/acc/1' } } }, [prepare(old()), prepare(null)]],
-  [oneTask({}, { account_id: 'acc-1' }), { account: { id: 'acc-2', agent: 'claude', kind: 'api_key', env: { AGENT: 'mine' } } }, [prepare(old())]],
+  [oneTask({}, { account_id: 'acc-1' }), { account: { id: 'acc-1', agent: 'claude', kind: 'folder', env: { CLAUDE_CONFIG_DIR: '/acc/1' } } }, [prepare(old()), prepare(null)]],
+  [oneTask({}, { account_id: 'acc-1' }), { account: { id: 'acc-2', agent: 'claude', kind: 'key-file', env: { AGENT: 'mine' } } }, [prepare(old())]],
   [oneTask({}, { account_id: 'acc-1' }), {}, [prepare(old())]],
-  [oneTask({}, {}), { account: { id: 'acc-2', agent: 'claude', kind: 'subscription', env: {} } }, [prepare(old())]],
+  [oneTask({}, {}), { account: { id: 'acc-2', agent: 'claude', kind: 'folder', env: {} } }, [prepare(old())]],
   // An agent on a server of its own.
   [oneTask(), { config: remoteServer('http://server') }, [prepare(null), prepare(old()), { fail: 'env' }, prepare(null), { fail: 'env' }, prepare(old()), { fail: 'command' }, prepare(null), { fail: 'account' }, prepare(null), { fail: 'createId' }, prepare(null)]],
   [oneTask(), { config: remoteServer(null) }, [prepare(null)]],
@@ -733,7 +733,7 @@ function madeUp(choices: Choices): Case {
     spawned: choices.one(['running', 'running', 'running', 'queued', 'exited'] as const),
     config: { agent: { autoResumeSessionsOnRestart: !choices.chance(12) } },
     profiles: profile({ l1: { autoSpawn: choices.chance(50), agentOverride: 'codex' }, l2: { sessionTarget: 'isolated' } }),
-    account: choices.chance(40) ? { id: 'acc-1', agent: 'claude', kind: 'subscription', env: { CLAUDE_CONFIG_DIR: '/acc/1' } } : null,
+    account: choices.chance(40) ? { id: 'acc-1', agent: 'claude', kind: 'folder', env: { CLAUDE_CONFIG_DIR: '/acc/1' } } : null,
     sessions: choices.chance(20) ? [{ id: 'live', taskId: choices.one(taskIds), status: choices.one(['running', 'exited']) }] : [],
     defaults: { agent: maybe(30, choices.one(['claude', 'codex'])), model: maybe(30, 'mid'), effort: maybe(30, 'low') },
   }, steps];
