@@ -4,11 +4,14 @@
 
 mod background;
 mod conversation;
+mod diff_panel;
 mod fake_disk;
+mod hooks;
 mod json_lock;
 mod outside;
 mod parsers;
 mod places;
+mod publishing;
 mod subagents;
 
 use std::sync::{Arc, Mutex};
