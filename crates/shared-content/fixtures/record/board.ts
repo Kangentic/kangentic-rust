@@ -45,11 +45,11 @@ const shippedMessages = new Map<string, string>(PROMPT_STARTERS.map(({ id, messa
 // The Rust structs write an entry's fields in one order. The original's depends on what made the entry.
 const inOrder = (entry: BoardPromptEntry): BoardPromptEntry => {
   if (isStarterEntry(entry)) {
-    const { starter, removed, name, icon, message } = entry;
-    return { starter, removed, name, icon, message };
+    const { starter, name, icon, message, removed } = entry;
+    return { starter, name, icon, message, removed };
   }
-  const { id, name, icon, message } = entry;
-  return { id, name, icon, message };
+  const { id, name, message, icon } = entry;
+  return { id, name, message, icon };
 };
 const filesInOrder = ({ team, local }: BoardPromptFiles): BoardPromptFiles => ({
   team: team.map(inOrder),

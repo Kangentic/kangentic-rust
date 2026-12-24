@@ -19,6 +19,11 @@ sources = [
     "src/shared/artifacts/local-artifacts.ts",
     "src/shared/artifacts/task-artifacts.ts",
     "src/shared/artifacts/view-zoom.ts",
+    "src/shared/automations/automation-describe.ts",
+    "src/shared/automations/automation-filter.ts",
+    "src/shared/automations/automation-manifest.ts",
+    "src/shared/automations/final-line-match.ts",
+    "src/shared/automations/first-message.ts",
     "src/shared/board/board-profile-references.ts",
     "src/shared/board/board-prompts.ts",
     "src/shared/board/image-fidelity.ts",
@@ -36,6 +41,8 @@ sources = [
     "src/shared/error-reporting/sentry-breadcrumbs.ts",
     "src/shared/error-reporting/sentry-data-collection.ts",
     "src/shared/error-reporting/user-configuration-error.ts",
+    "src/shared/keybindings/keybindings.ts",
+    "src/shared/keybindings/keyboard-combo-match.ts",
     "src/shared/retrieval/answer-agent.ts",
     "src/shared/retrieval/embedding-models.ts",
     "src/shared/retrieval/embedding-runtime.ts",
@@ -43,6 +50,10 @@ sources = [
     "src/shared/retrieval/knowledge-graph-task-fields.ts",
     "src/shared/retrieval/task-summaries.ts",
     "src/shared/usage-stats/background-call-jobs.ts",
+]
+open = [
+    { name = "resolveText", from = "src/shared/i18n/text.ts" },
+    { name = "DEFAULT_SPAWN_PROMPT_TEMPLATE", from = "src/shared/templates/task-template-vars.ts" },
 ]
 
 [lints]
