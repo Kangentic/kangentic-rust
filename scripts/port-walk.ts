@@ -29,6 +29,8 @@
 export type Step =
   /** The mouse goes down, moves the focus unless it is kept from that, goes up and clicks. */
   | { click: string }
+  /** Two clicks, and the browser's word that they were one double click. */
+  | { doubleClick: string }
   /** The mouse goes down on it, or on nothing for `page`. */
   | { press: string }
   /** The right button goes down on its middle, and asks for a menu. */
@@ -43,7 +45,11 @@ export type Step =
    */
   | { down: string; button?: number }
   | { moveTo: [x: number, y: number]; on?: string; isFree?: true }
+  /** The mouse that is down moves to the middle of this one. */
+  | { moveInto: string }
   | { up: true; on?: string }
+  /** A button of the mouse goes up on it: 3 goes back and 4 goes forward. */
+  | { release: string; button: number }
   /** Into what has the focus. */
   | { type: string }
   /** On what has the focus, such as `Mod+s`. A key that is held down repeats. */
@@ -53,6 +59,8 @@ export type Step =
   /** The key is let go. A `key` says nothing of it, and what has the keyboard by then hears it. */
   | { keyUp: string }
   | { focus: string }
+  /** Tab moves the focus there. Only from such a focus does the keyboard drag. */
+  | { tabTo: string }
   | { choose: [select: string, value: string] }
   /** This list goes to this place. */
   | { scroll: [list: string, top: number] }
@@ -63,7 +71,8 @@ export type Step =
   | { paste: File[] | string }
   /** What is selected in the field that has the focus. */
   | { select: [start: number, end: number] }
-  | { drag: 'over' | 'leave'; on: string }
+  /** What is dragged says which files it carries, or nothing. */
+  | { drag: 'over' | 'leave'; on: string; carries?: File[] }
   | { drop: File[]; on: string }
   /** Something of the app changes meanwhile. The stage knows what. */
   | { set: State }
@@ -321,11 +330,16 @@ const tellFrame = async () => {
   }
 };
 
-/** A message comes at once in a page nobody looks at, too. */
+/**
+ * A message comes at once in a page nobody looks at, too. One channel for all of them: with a new one for each turn,
+ * whose memory JavaScript does not count, a page grew by 57 MB a second and to 13.6 GB in one recording.
+ */
+const channel = new MessageChannel();
+const turning: (() => void)[] = [];
+channel.port1.onmessage = () => turning.shift()?.();
 const turn = () => new Promise<void>((resolve) => {
-  const { port1, port2 } = new MessageChannel();
-  port1.onmessage = () => { port1.close(); resolve(); };
-  port2.postMessage(null);
+  turning.push(resolve);
+  channel.port2.postMessage(null);
 });
 /** Until both have drawn. */
 const settle = async (milliseconds: number) => {
@@ -369,12 +383,19 @@ const focused = () => (document.activeElement ?? document.body) as HTMLElement;
 
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]';
 const press = (target: HTMLElement) => {
-  const mouse = { bubbles: true, cancelable: true, button: 0, detail: 1 };
+  const mouse = { bubbles: true, cancelable: true, button: 0, detail: 1, view: window };
   target.dispatchEvent(new PointerEvent('pointerdown', { ...mouse, pointerType: 'mouse' }));
   if (!target.dispatchEvent(new MouseEvent('mousedown', mouse))) return;
   const focusable = target.closest<HTMLElement>(FOCUSABLE);
   if (focusable) focusable.focus();
   else focused().blur();
+};
+
+const click = (target: HTMLElement) => {
+  press(target);
+  target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerType: 'mouse' }));
+  target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
+  if (target.isConnected && !target.closest('button:disabled')) target.click();
 };
 
 /** Where the mouse went down. */
@@ -385,7 +406,8 @@ const middleOf = (element: Element) => {
 };
 const mouse = (over: EventTarget, what: 'down' | 'move' | 'up', x = 0, y = 0) => {
   const target = holdsPointer ?? over;
-  const at = { clientX: pressedAt.x + x, clientY: pressedAt.y + y, buttons: what === 'up' ? 0 : 1, bubbles: true, cancelable: true };
+  // A browser says which window it is, and some libraries hear the rest of a press there.
+  const at = { clientX: pressedAt.x + x, clientY: pressedAt.y + y, buttons: what === 'up' ? 0 : 1, bubbles: true, cancelable: true, view: window };
   target.dispatchEvent(new PointerEvent(`pointer${what}`, { ...at, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
   target.dispatchEvent(new MouseEvent(`mouse${what}`, at));
   if (what === 'up') holdsPointer = null;
@@ -439,12 +461,12 @@ const copy = (from: HTMLElement) => {
 };
 
 const act = async (step: Step) => {
-  if ('click' in step) {
-    const target = find(step.click);
-    press(target);
-    target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerType: 'mouse' }));
-    target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
-    if (target.isConnected && !target.closest('button:disabled')) target.click();
+  if ('click' in step) click(find(step.click));
+  else if ('doubleClick' in step) {
+    const target = find(step.doubleClick);
+    click(target);
+    click(target);
+    target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2, view: window }));
   } else if ('press' in step) press(step.press === 'page' ? document.body : find(step.press));
   else if ('rightClick' in step) {
     const target = find(step.rightClick);
@@ -476,8 +498,13 @@ const act = async (step: Step) => {
     movedTo = step.moveTo;
     mouseOn(find(step.on), 'move', heldButton, ...step.moveTo, step.isFree);
   } else if ('moveTo' in step) mouse(document.body, 'move', ...step.moveTo);
+  else if ('moveInto' in step) {
+    const { x, y } = middleOf(find(step.moveInto));
+    mouse(document.body, 'move', x - pressedAt.x, y - pressedAt.y);
+  }
   else if ('up' in step && step.on) mouseOn(find(step.on), 'up', heldButton, ...movedTo);
   else if ('up' in step) mouse(document.body, 'up');
+  else if ('release' in step) find(step.release).dispatchEvent(new MouseEvent('mouseup', { button: step.button, bubbles: true, cancelable: true }));
   else if ('type' in step) {
     const field = focused();
     if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) throw new Error('no field has the focus');
@@ -492,6 +519,12 @@ const act = async (step: Step) => {
       await settle(20);
     }
   } else if ('focus' in step) find(step.focus).focus();
+  else if ('tabTo' in step) {
+    const target = find(step.tabTo);
+    // At once: what comes later than the key was not moved by it.
+    pressKey('Tab', false);
+    target.focus();
+  }
   else if ('choose' in step) {
     const select = find(step.choose[0]) as HTMLSelectElement;
     select.value = step.choose[1];
@@ -514,7 +547,7 @@ const act = async (step: Step) => {
     // React and the port both look at the caret then.
     field.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   } else if ('drop' in step) dragged(step.on, 'drop', carrying(step.drop));
-  else if ('drag' in step) dragged(step.on, step.drag === 'over' ? 'dragover' : 'dragleave', new DataTransfer());
+  else if ('drag' in step) dragged(step.on, step.drag === 'over' ? 'dragover' : 'dragleave', carrying(step.carries ?? []));
   else if ('set' in step) stageOf().set(JSON.stringify(step.set));
   else if ('answers' in step) stageOf().answers(JSON.stringify(step.answers));
 };
