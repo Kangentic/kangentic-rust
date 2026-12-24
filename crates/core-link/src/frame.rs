@@ -113,8 +113,8 @@ impl<R: AsyncRead + Unpin> FrameReader<R> {
             self.buffer.drain(..self.taken);
             self.taken = 0;
             self.buffer.reserve(READ_BYTES);
-            // A peer that went away in the middle of a frame is gone like any other.
-            if self.reader.read_buf(&mut self.buffer).await? == 0 {
+            // A peer can go in the middle of a frame. On a local pipe an error means that it went, too.
+            if let Ok(0) | Err(_) = self.reader.read_buf(&mut self.buffer).await {
                 return Ok(None);
             }
         }

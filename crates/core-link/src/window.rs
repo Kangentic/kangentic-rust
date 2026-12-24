@@ -306,7 +306,10 @@ async fn open(
         protocol: u64::from(PROTOCOL_VERSION),
         purpose,
     };
-    writer.write_all(&encode_json(Kind::Hello, &hello)?).await?;
+    writer
+        .write_all(&encode_json(Kind::Hello, &hello)?)
+        .await
+        .map_err(|_| LinkError::ConnectionLost)?;
     let welcome = tokio::time::timeout(WELCOME_WAIT, reader.next())
         .await
         .map_err(|_| LinkError::ConnectionLost)??
@@ -414,11 +417,7 @@ impl TerminalView {
         if self.ended {
             return Ok(TerminalEvent::Ended);
         }
-        let frame = match self.reader.next().await {
-            Ok(Some(frame)) => frame,
-            Ok(None) | Err(LinkError::Io(_)) => return Err(LinkError::ConnectionLost),
-            Err(error) => return Err(error),
-        };
+        let frame = self.reader.next().await?.ok_or(LinkError::ConnectionLost)?;
         let (at, rest) = frame.offset()?;
         if at != self.position {
             return Err(LinkError::Malformed(
@@ -474,6 +473,24 @@ impl TerminalInput {
 mod tests {
     use super::*;
     use crate::server::{Services, claim};
+
+    /// `find_or_start` looks again on this error and gives up on any other.
+    #[tokio::test]
+    async fn a_core_that_ends_during_the_connect_is_a_lost_connection() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (_lock, mut listener) = endpoint::claim(&guard, Role::Core).unwrap();
+        for wait in [0, 0, 0, 1, 1, 1] {
+            let ending = async {
+                let stream = listener.accept().await;
+                tokio::time::sleep(Duration::from_millis(wait)).await;
+                drop(stream);
+            };
+            let ((), lost) = tokio::join!(ending, Window::connect(&guard, Role::Core));
+            let lost = lost.err();
+            assert!(matches!(lost, Some(LinkError::ConnectionLost)), "{lost:?}");
+        }
+    }
 
     /// The core outlives the window that started it, so after an update either end can be the older.
     #[tokio::test]
