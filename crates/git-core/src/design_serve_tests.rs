@@ -74,6 +74,8 @@ struct FakeDeps {
     port: Option<u16>,
     build: Mutex<Result<WorktreeBuild, Cause>>,
     has_target: AtomicBool,
+    /// The column the task is in now.
+    lane: Mutex<&'static str>,
     cannot_read_config: AtomicBool,
     listening: AtomicBool,
     clock: AtomicI64,
@@ -105,6 +107,7 @@ impl Default for FakeDeps {
                 diff_hash: None,
             })),
             has_target: AtomicBool::new(true),
+            lane: Mutex::new(LANE),
             cannot_read_config: AtomicBool::new(false),
             listening: AtomicBool::new(false),
             clock: AtomicI64::new(START_MS),
@@ -178,10 +181,10 @@ impl DesignServeDeps for FakeDeps {
     }
 
     fn target(&self, project_id: &str, task_id: &str) -> Result<Option<ServeTarget>, Cause> {
-        Ok(self
-            .has_target
-            .load(Ordering::SeqCst)
-            .then(|| target_of(project_id, task_id)))
+        Ok(self.has_target.load(Ordering::SeqCst).then(|| ServeTarget {
+            swimlane_id: (*self.lane.lock().unwrap()).to_owned(),
+            ..target_of(project_id, task_id)
+        }))
     }
 
     fn reserve_port<'a>(&'a self, _project_id: &'a str, _task_id: &'a str) -> Answer<'a, Option<u16>> {
@@ -191,8 +194,8 @@ impl DesignServeDeps for FakeDeps {
         })
     }
 
-    fn release_port(&self, task_id: &str) {
-        self.released.lock().unwrap().push(task_id.to_owned());
+    fn release_port<'a>(&'a self, task_id: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async { self.released.lock().unwrap().push(task_id.to_owned()) })
     }
 
     fn read_build<'a>(&'a self, _cwd: &'a str) -> Answer<'a, WorktreeBuild> {
@@ -652,16 +655,16 @@ async fn a_move_calls_off_a_start_that_still_reads_its_build() {
 }
 
 #[tokio::test]
-async fn a_move_that_comes_before_the_task_was_read_waits_for_its_column() {
+async fn a_move_right_after_the_ask_finds_the_column_the_start_was_made_in() {
     let (serves, deps, _) = serves();
     deps.listens(true);
     let start = serves.ensure_design_serve(PROJECT, TASK);
-    // Nothing of the start has run yet.
+    // The move is written down first, and nothing of the start has run since the ask.
+    *deps.lane.lock().unwrap() = "lane-review";
     serves.stop_design_serve_if_left_column(TASK, "lane-review").await;
     start.wait().await;
     assert_eq!(serves.served_build_for(TASK), None);
-    // The command may have been run by then. If so its session was ended.
-    assert_eq!(deps.ended().len(), deps.spawns());
+    assert_eq!(deps.spawns(), 0);
     assert_eq!(deps.released(), [TASK]);
 }
 

@@ -252,7 +252,7 @@ fn runs_in_the_worktree_when_it_is_there() {
 async fn reserves_the_port_under_a_key_that_is_not_the_tasks() {
     let (deps, app) = deps_of(FakeApp::default());
     assert_eq!(deps.reserve_port(PROJECT, TASK).await.unwrap(), Some(7001));
-    deps.release_port(TASK);
+    deps.release_port(TASK).await;
     assert_eq!(
         app.asked(),
         ["held by design-serve:task-1", "release design-serve:task-1"]

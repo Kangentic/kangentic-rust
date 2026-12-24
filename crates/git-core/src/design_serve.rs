@@ -118,11 +118,11 @@ pub type ReleaseOutput = Box<dyn FnOnce() + Send>;
 pub trait DesignServeDeps: Send + Sync {
     /// The project's serve command.
     fn serve_for(&self, project_path: &str) -> Result<Option<BoardServeConfig>, Cause>;
-    /// `None` for a task that gets no server. It reads the database, so it is called where blocking is fine.
+    /// `None` for a task that gets no server. It reads the database, so it can block.
     fn target(&self, project_id: &str, task_id: &str) -> Result<Option<ServeTarget>, Cause>;
     /// `None` when no port is free.
     fn reserve_port<'a>(&'a self, project_id: &'a str, task_id: &'a str) -> Answer<'a, Option<u16>>;
-    fn release_port(&self, task_id: &str);
+    fn release_port<'a>(&'a self, task_id: &'a str) -> BoxFuture<'a, ()>;
     fn read_build<'a>(&'a self, cwd: &'a str) -> Answer<'a, WorktreeBuild>;
     fn shell_for<'a>(&'a self, project_path: &'a str, cwd: &'a str) -> Answer<'a, ServeShell>;
     fn spawn(&self, input: SpawnSessionInput) -> Answer<'_, ()>;
@@ -251,6 +251,23 @@ struct Start {
     /// The column the task was in, once it was read.
     swimlane_id: OnceLock<String>,
     lane_was_read: CancellationToken,
+}
+
+impl Start {
+    /// `serveDeps.target(projectId, taskId)`, and the column the start was made in. Called once.
+    fn read_target(
+        &self,
+        deps: &dyn DesignServeDeps,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<ServeTarget>, Cause> {
+        let target = deps.target(project_id, task_id)?;
+        if let Some(target) = &target {
+            let _ = self.swimlane_id.set(target.swimlane_id.clone());
+            self.lane_was_read.cancel();
+        }
+        Ok(target)
+    }
 }
 
 #[derive(Default)]
@@ -388,6 +405,9 @@ impl DesignServes {
 
     /// `ensureDesignServe(projectId, taskId)`: starts the task's server unless it runs or is starting. One
     /// that failed starts again.
+    ///
+    /// The task is read before this returns, so it can block: a move that comes next has to find the column the
+    /// start was made in, and not the one it moved to.
     pub fn ensure_design_serve(&self, project_id: &str, task_id: &str) -> Settled {
         let mut state = self.state();
         let Some(deps) = state.deps.clone() else {
@@ -412,6 +432,10 @@ impl DesignServes {
             task_id: task_id.to_owned(),
             start,
         };
+        // After a failure the original reads it once that server's stop is over.
+        let read = before
+            .is_none()
+            .then(|| finish.start.read_target(&*deps, project_id, task_id));
         let project_id = project_id.to_owned();
         tokio::spawn(async move {
             let FinishStart {
@@ -425,11 +449,23 @@ impl DesignServes {
                     () = stop.wait() => {}
                     () = start.cancelled.cancelled() => {}
                 }
+                if start.cancelled.is_cancelled() {
+                    return;
+                }
             }
-            if start.cancelled.is_cancelled() {
-                return;
-            }
-            if let Err(error) = serves.start_serve(&deps, start, &project_id, task_id).await {
+            let target = match read {
+                Some(target) => target,
+                None => {
+                    let (deps, start, task_id) = (Arc::clone(&deps), Arc::clone(start), task_id.clone());
+                    blocking(move || start.read_target(&*deps, &project_id, &task_id)).await
+                }
+            };
+            let started = match target {
+                Ok(Some(target)) => serves.start_serve(&*deps, start, target).await,
+                Ok(None) => Ok(()),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = started {
                 serves.report(&error, "start");
             }
         });
@@ -442,27 +478,18 @@ impl DesignServes {
         start.published.cancel();
     }
 
-    /// `startServe(serveDeps, projectId, taskId)`
+    /// `startServe(serveDeps, projectId, taskId)`, from where the target is known.
     async fn start_serve(
         &self,
-        deps: &Arc<dyn DesignServeDeps>,
+        deps: &dyn DesignServeDeps,
         start: &Start,
-        project_id: &str,
-        task_id: &str,
+        target: ServeTarget,
     ) -> Result<(), Cause> {
-        let target = {
-            let (deps, project_id, task_id) = (Arc::clone(deps), project_id.to_owned(), task_id.to_owned());
-            blocking(move || deps.target(&project_id, &task_id)).await?
-        };
-        let Some(target) = target else { return Ok(()) };
-        // Only this start sets it, and only once.
-        let _ = start.swimlane_id.set(target.swimlane_id.clone());
-        start.lane_was_read.cancel();
-
-        let port = deps.reserve_port(project_id, task_id).await?;
+        let task_id = target.task_id.as_str();
+        let port = deps.reserve_port(&target.project_id, task_id).await?;
         if start.cancelled.is_cancelled() {
             if port.is_some() {
-                deps.release_port(task_id);
+                deps.release_port(task_id).await;
             }
             return Ok(());
         }
@@ -513,26 +540,26 @@ impl DesignServes {
             is_wanted
         };
         if !is_published {
-            deps.release_port(task_id);
+            deps.release_port(task_id).await;
             return Ok(());
         }
         self.keep_output_subscription(task_id, &session_id, deps.subscribe_output(&session_id));
 
-        match self.run_command(&**deps, &target, port, &session_id).await {
+        match self.run_command(deps, &target, port, &session_id).await {
             Ok(true) => {}
             Ok(false) => return Ok(()),
             Err(error) => {
                 self.report(&error, "spawn");
                 self.fail(task_id, &session_id, "The serve command could not be started.");
-                self.end_serve_session(&**deps, &session_id).await;
+                self.end_serve_session(deps, &session_id).await;
                 return Ok(());
             }
         }
         if self.state().record_of(task_id, &session_id).is_none() {
-            self.end_serve_session(&**deps, &session_id).await;
+            self.end_serve_session(deps, &session_id).await;
             return Ok(());
         }
-        self.wait_for_listen(&**deps, &target, port, &session_id).await;
+        self.wait_for_listen(deps, &target, port, &session_id).await;
         Ok(())
     }
 
@@ -717,7 +744,7 @@ impl DesignServes {
                 }
             }
             if had_record && let Some(deps) = self.deps() {
-                deps.release_port(task_id);
+                deps.release_port(task_id).await;
             }
         })
     }
@@ -734,7 +761,7 @@ impl DesignServes {
         };
         let started_in = match (lane, start) {
             (None, Some(start)) => {
-                // The original reads the task before anything else can run. Here a move can come first.
+                // Another thread may still be reading the task.
                 start.lane_was_read.cancelled().await;
                 start.swimlane_id.get().cloned()
             }

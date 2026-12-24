@@ -55,8 +55,10 @@ pub type ExitListener = Box<dyn Fn(&str, Option<i64>) + Send + Sync>;
 /// Told of what a session that is subscribed to prints.
 pub type DataTapListener = Box<dyn Fn(&str, &str) + Send + Sync>;
 
-/// The parts of the app's `IpcContext`, and of modules another task ports, that a server needs. A function
-/// that is not async may read a database or a file.
+/// The parts of the app's `IpcContext`, and of modules another task ports, that a server needs.
+///
+/// A function that gives a `Result`, and the port ledger and the host of a project, may read a database or a
+/// file. They are called where blocking is fine. The other ones that are not async must not block.
 pub trait DesignServeApp: Send + Sync {
     /// `boardConfigManager.getServeForPath(projectPath)`
     fn serve_for_path(&self, project_path: &str) -> Result<Option<BoardServeConfig>, Cause>;
@@ -165,16 +167,15 @@ impl DesignServeDeps for AppDeps {
     fn reserve_port<'a>(&'a self, project_id: &'a str, task_id: &'a str) -> Answer<'a, Option<u16>> {
         Box::pin(async move {
             let ledger_key = serve_ledger_key(task_id);
-            let held = self.app.dev_ports_for_task(&ledger_key);
-            let host_id = self.app.host_of_project(project_id);
-            let range = {
-                let (app, project_id) = (Arc::clone(&self.app), project_id.to_owned());
-                blocking(move || {
-                    let project_path = app.project_path_of(&project_id)?;
-                    app.dev_server_config(project_path.as_deref())
-                })
-                .await?
-            };
+            let (app, key, project) = (Arc::clone(&self.app), ledger_key.clone(), project_id.to_owned());
+            let (held, host_id, range) = blocking(move || {
+                let held = app.dev_ports_for_task(&key);
+                let host_id = app.host_of_project(&project);
+                let project_path = app.project_path_of(&project)?;
+                let range = app.dev_server_config(project_path.as_deref())?;
+                Ok::<_, Cause>((held, host_id, range))
+            })
+            .await?;
             let taken_on_host = match &host_id {
                 Some(host_id) => {
                     let Some(access) = self.app.host_access_for(host_id) else {
@@ -200,8 +201,9 @@ impl DesignServeDeps for AppDeps {
         })
     }
 
-    fn release_port(&self, task_id: &str) {
-        self.app.release_dev_port_for_task(&serve_ledger_key(task_id));
+    fn release_port<'a>(&'a self, task_id: &'a str) -> BoxFuture<'a, ()> {
+        let (app, ledger_key) = (Arc::clone(&self.app), serve_ledger_key(task_id));
+        Box::pin(blocking(move || app.release_dev_port_for_task(&ledger_key)))
     }
 
     fn read_build<'a>(&'a self, cwd: &'a str) -> Answer<'a, WorktreeBuild> {
@@ -252,7 +254,9 @@ impl DesignServeDeps for AppDeps {
 
     fn is_listening<'a>(&'a self, project_id: &'a str, port: u16) -> BoxFuture<'a, bool> {
         Box::pin(async move {
-            if let Some(host_id) = self.app.host_of_project(project_id) {
+            let (app, project) = (Arc::clone(&self.app), project_id.to_owned());
+            let host_id = blocking(move || app.host_of_project(&project)).await;
+            if let Some(host_id) = host_id {
                 let Some(access) = self.app.host_access_for(&host_id) else {
                     return false;
                 };
