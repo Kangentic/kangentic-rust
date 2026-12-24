@@ -2,6 +2,8 @@
 //! sidebar, the terminal panel and the status bar come with `ui-app` and `ui-sidebar`.
 
 use dioxus::prelude::*;
+use kangentic_ui_backlog::backlog_dialogs::BacklogDialogs;
+use kangentic_ui_backlog::backlog_view::BacklogView;
 use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_board::host_degraded_strip::HostDegradedStrip;
 use kangentic_ui_board::kanban_board::KanbanBoard;
@@ -73,8 +75,11 @@ pub fn AppFrame() -> Element {
                             if is_board {
                                 KanbanBoard {}
                             } else {
-                                p { class: "p-4 text-sm text-fg-muted", {NOT_YET} }
+                                BacklogView {}
                             }
+                        }
+                        if !is_board {
+                            BacklogDialogs {}
                         }
                     }
                 }

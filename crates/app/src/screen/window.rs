@@ -37,6 +37,7 @@ use kangentic_ui_stores::config::ConfigWindow;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::leftover_processes::LeftoverProcessesWindow;
 use kangentic_ui_stores::pop_out::PopOutWindow;
+use kangentic_ui_stores::pr_sign_in::PrSignInWindow;
 use kangentic_ui_stores::projects::{OpenProjectOutcome, ProjectWindow};
 use kangentic_ui_stores::sessions::SessionReplicaWindow;
 use kangentic_ui_stores::ssh::SshWindow;
@@ -713,6 +714,17 @@ impl BacklogWindow for AppWindow {
         fn rename_label(this, old_name: &str, new_name: &str) -> Number
             = backlog::RenameLabel { old_name: old_name.to_owned(), new_name: new_name.to_owned() };
         fn delete_label(this, name: &str) -> Number = backlog::DeleteLabel { name: name.to_owned() };
+    }
+}
+
+impl PrSignInWindow for AppWindow {
+    fn missing_pr_sign_ins(&self, pr_urls: &[String]) -> Answer<IndexMap<String, Option<String>>> {
+        let pr_urls = pr_urls.to_vec();
+        let answer = self.ask(git::PrSignInsMissing { pr_urls });
+        Box::pin(async move {
+            let missing = answer.await?;
+            Ok(missing.into_iter().map(|(url, name)| (url, Some(name))).collect())
+        })
     }
 }
 

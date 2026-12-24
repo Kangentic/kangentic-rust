@@ -6,6 +6,7 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_ui_backlog::stores::BacklogStores;
 use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
 use kangentic_ui_board::browser_page::{BrowserFocus, BrowserMicrotasks};
 use kangentic_ui_common::outside::use_outside_provider;
@@ -18,6 +19,7 @@ use kangentic_ui_helpers_board::dnd_accessibility::{
 };
 use kangentic_ui_helpers_board::git_branches::GitBranches;
 use kangentic_ui_helpers_board::page::Clock;
+use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_text::project_probe::ProjectProbes;
 use kangentic_ui_helpers_text::rebind_state::RebindCapture;
 use kangentic_ui_hooks::input::BrowserInput;
@@ -33,6 +35,7 @@ use kangentic_ui_stores::backlog::Backlog;
 use kangentic_ui_stores::config::{ConfigState, Configs};
 use kangentic_ui_stores::leftover_processes::LeftoverProcesses;
 use kangentic_ui_stores::pop_out::PopOuts;
+use kangentic_ui_stores::pr_sign_in::PrSignIns;
 use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::sessions::{SessionNeighbors, SessionReplica};
 use kangentic_ui_stores::ssh::SshHosts;
@@ -70,6 +73,7 @@ pub struct App {
     pub window: Rc<AppWindow>,
     pub updater: Updater,
     dialogs: DialogsApp,
+    backlog: BacklogStores,
     recheck: LeftoverRecheckPage,
     branches: BranchSettingsPage,
     add_project: AddProject,
@@ -146,12 +150,24 @@ impl App {
             hosts: page.ssh.clone(),
             projects: page.projects.clone(),
             leftovers: leftovers.clone(),
-            sessions,
+            sessions: sessions.clone(),
             workflows: page.workflows.store().clone(),
             elsewhere: elsewhere.clone(),
         });
         elsewhere.app.replace(Some(dialogs.clone()));
+        let backlog = BacklogStores {
+            backlog: page.backlog.clone(),
+            board: page.board.clone(),
+            configs: page.configs.clone(),
+            pr_sign_ins: PrSignIns::new(Store::default(), window.clone()),
+            projects: page.projects.store().clone(),
+            sessions,
+            toasts: page.toasts.clone(),
+            // It has no sink: the port reports to nobody.
+            failures: Rc::new(RendererFailures::new(String::new)),
+        };
         Self {
+            backlog,
             recheck: LeftoverRecheckPage {
                 leftovers,
                 toasts: page.toasts.store().clone(),
@@ -250,5 +266,6 @@ pub fn use_app_provider(connect: impl FnOnce() -> Core) -> App {
     use_context_provider(|| DialogPieces(Rc::new(AppPieces)));
     use_context_provider(|| app.add_project.clone());
     use_dialogs_app_provider(|| app.dialogs.clone());
+    use_context_provider(|| app.backlog.clone());
     app
 }

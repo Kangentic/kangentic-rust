@@ -18,13 +18,15 @@ use kangentic_shared_types::{
     WorkflowBoardEnds, WorkflowColumnEnd, WorkflowRouteStep, WorkflowRouteStepState, WorkflowTaskPlace,
     WorkflowViewLink, WorkflowViewTask,
 };
+use kangentic_ui_backlog::import_popover::ImportPopover;
+use kangentic_ui_backlog::manage_labels::labels_popover::LabelsPopover;
+use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_board::card_strip::CardStrip;
 use kangentic_ui_board::open::{
     BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
 };
 use kangentic_ui_common::activity_mark::ActivityMark;
-use kangentic_ui_common::backlog::priority_meter::PriorityMeter;
 use kangentic_ui_common::icon_slot::IconSlot;
 use kangentic_ui_common::link_pill_classes::{CARD_REST_CLASS, CARD_SLOT_CLASS};
 use kangentic_ui_common::marks::ActivityMarkName;
@@ -38,7 +40,7 @@ use kangentic_ui_dialogs::task_changes_dialog::TaskChangesDialog;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::session_update_coalescer::ReloadKey;
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{DOWNLOAD, LOADER_CIRCLE, TAGS, WALLPAPER, WORKFLOW};
+use kangentic_ui_kit::icon::{LOADER_CIRCLE, WALLPAPER, WORKFLOW};
 use kangentic_ui_kit::link::use_core;
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
@@ -252,43 +254,6 @@ fn WorkflowStepTrack(strip: WorkflowCardStrip) -> Element {
         }
     }
 }
-
-/// A toolbar button whose popover other crates own.
-#[component]
-fn ToolbarTrigger(
-    label: String,
-    test_id: &'static str,
-    collapse: ToolbarControlCollapse,
-    label_hidden: bool,
-    icon: Element,
-) -> Element {
-    let tip = if label_hidden {
-        label.clone()
-    } else {
-        String::new()
-    };
-    rsx! {
-        div { class: "relative shrink-0",
-            Tooltip {
-                label: tip,
-                draw: move |tip: Vec<Attribute>| rsx! {
-                    button {
-                        r#type: "button",
-                        aria_label: "{label}",
-                        class: "{POPOVER_TRIGGER} {collapse.button} {POPOVER_TRIGGER_REST}",
-                        "data-testid": test_id,
-                        ..tip,
-                        {icon.clone()}
-                        span { class: collapse.label, "{label}" }
-                    }
-                },
-            }
-        }
-    }
-}
-
-const POPOVER_TRIGGER: &str = "flex items-center gap-1.5 py-1.5 text-sm border rounded transition-colors";
-const POPOVER_TRIGGER_REST: &str = "text-fg-muted hover:text-fg border-edge/50 hover:bg-surface-hover/40";
 
 #[component]
 fn ArtifactsChip(names: Vec<String>, test_id: &'static str) -> Element {
@@ -506,44 +471,21 @@ impl BoardOthers for Others {
     }
 
     fn priorities_popover(&self, collapse: ToolbarControlCollapse, label_hidden: bool) -> Element {
-        rsx! {
-            ToolbarTrigger {
-                label: t!("Priorities", context: "toolbar button"),
-                test_id: "manage-priorities-btn",
-                collapse,
-                label_hidden,
-                icon: rsx! { PriorityMeter { level: 2, level_count: 5, color: "currentColor" } },
-            }
-        }
+        rsx! { PrioritiesPopover { collapse, label_hidden } }
     }
 
     fn labels_popover(&self, collapse: ToolbarControlCollapse, label_hidden: bool) -> Element {
-        rsx! {
-            ToolbarTrigger {
-                label: t!("Labels", context: "toolbar button"),
-                test_id: "manage-labels-btn",
-                collapse,
-                label_hidden,
-                icon: rsx! { Icon { icon: TAGS, size: 14.0, class: "shrink-0" } },
-            }
-        }
+        rsx! { LabelsPopover { collapse, label_hidden } }
     }
 
     fn import_popover(
         &self,
-        _: EventHandler<ImportSource>,
+        onopen: EventHandler<ImportSource>,
         collapse: ToolbarControlCollapse,
         label_hidden: bool,
     ) -> Element {
-        rsx! {
-            ToolbarTrigger {
-                label: t!("Import Tasks"),
-                test_id: "import-sources-btn",
-                collapse,
-                label_hidden,
-                icon: rsx! { Icon { icon: DOWNLOAD, size: 14.0, class: "shrink-0" } },
-            }
-        }
+        let open_import_dialog = move |source| onopen.call(source);
+        rsx! { ImportPopover { open_import_dialog, collapse, label_hidden } }
     }
 
     fn use_command_terminal_control(&self, panel_open: bool) -> CommandTerminalControl {

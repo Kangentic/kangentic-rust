@@ -120,20 +120,26 @@ fn base64_bytes(text: &str) -> usize {
     text.encode_utf16().count().saturating_sub(padding) * 3 / 4
 }
 
+/// Refuses a file of more than 10 MB, given as base64.
+pub fn check_attachment_size(data: &str) -> Result<()> {
+    let size = base64_bytes(data);
+    if size <= MAX_ATTACHMENT_BYTES {
+        return Ok(());
+    }
+    let tenths = (f64::from(u32::try_from(size).unwrap_or(u32::MAX)) / 1024.0 / 1024.0 * 10.0).round();
+    let megabytes = tenths / 10.0;
+    Err(DeskError::Refusal(format!(
+        "Attachment exceeds 10MB limit ({megabytes:.1}MB)"
+    )))
+}
+
 pub fn add_attachment(desk: &Desk, asked: attachments::Add) -> Result<TaskAttachment> {
     let project = match desk.project(None) {
         Err(DeskError::NoProject) => return Err(DeskError::refusal("No project open")),
         project => project?,
     };
     let input = asked.input;
-    let size = base64_bytes(&input.data);
-    if size > MAX_ATTACHMENT_BYTES {
-        let tenths = (f64::from(u32::try_from(size).unwrap_or(u32::MAX)) / 1024.0 / 1024.0 * 10.0).round();
-        let megabytes = tenths / 10.0;
-        return Err(DeskError::Refusal(format!(
-            "Attachment exceeds 10MB limit ({megabytes:.1}MB)"
-        )));
-    }
+    check_attachment_size(&input.data)?;
     let file = NewAttachment {
         filename: &input.filename,
         base64_data: &input.data,

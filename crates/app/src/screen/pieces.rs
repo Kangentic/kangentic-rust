@@ -5,10 +5,10 @@ use std::cell::RefCell;
 use dioxus::prelude::*;
 use kangentic_shared_types::{GitResolveRefResultOkKind, Swimlane, SwimlaneRole};
 use kangentic_ui_dialogs::app::{DialogsApp, Elsewhere, Pieces, SelectField, TaskBoardFacts};
-use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_DOWN, GIT_BRANCH, GIT_COMMIT_HORIZONTAL, MILESTONE};
+use kangentic_ui_stats_accounts::settings::shared::ReportedError;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::pop_out::app::ChangesPanel;
 
@@ -32,15 +32,7 @@ impl Pieces for AppPieces {
     }
 
     fn reported_error(&self, error: &str, test_id: &'static str) -> Element {
-        rsx! {
-            div { class: "mt-1 flex",
-                span {
-                    class: "select-text rounded border border-edge px-2 py-px text-xs leading-[18px] text-fg-muted [overflow-wrap:anywhere]",
-                    "data-testid": test_id,
-                    {ipc_error::capitalize_first_word(error)}
-                }
-            }
-        }
+        rsx! { ReportedError { error, test_id } }
     }
 
     fn select(&self, field: SelectField) -> Element {

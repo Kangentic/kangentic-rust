@@ -6,14 +6,12 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfigAutomation, AppConfigBacklogPriority, LinkClickTarget, PRMergeReadiness,
     PRState,
 };
 use kangentic_ui_board::board_page::BoardPage;
-use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::outside::{
     KeybindingOptions, LinkOpener, Outside, PrCardLook, PrPillFit, PrPillForm, PrPillLook,
@@ -34,9 +32,9 @@ use kangentic_ui_hooks::pr_state;
 use kangentic_ui_hooks::use_all_existing_labels::all_existing_labels;
 use kangentic_ui_hooks::use_keybinding;
 use kangentic_ui_hooks::use_label_usage::LabelledItems;
-use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::INFO;
 use kangentic_ui_kit::link::use_core;
+use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
+use kangentic_ui_stats_accounts::settings::shared::INPUT_CLASS;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 
 use super::popover;
@@ -61,26 +59,6 @@ struct Waiting {
 impl Drop for Waiting {
     fn drop(&mut self) {
         SpinnerWaits::page().end(page::now());
-    }
-}
-
-/// `InfoTip` of the settings.
-#[component]
-fn InfoTip(label: String, text: String) -> Element {
-    let name = t!("About {label}", label = label);
-    rsx! {
-        Tooltip {
-            label: text,
-            draw: move |tip: Vec<Attribute>| rsx! {
-                button {
-                    r#type: "button",
-                    aria_label: "{name}",
-                    class: "flex flex-shrink-0 rounded text-fg-faint hover:text-fg-tertiary focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-help",
-                    ..tip,
-                    Icon { icon: INFO, size: 13.0 }
-                }
-            },
-        }
     }
 }
 
@@ -201,7 +179,7 @@ impl Outside for AppOutside {
     }
 
     fn input_class(&self) -> &'static str {
-        "bg-surface-control border border-edge-input rounded px-3 py-1.5 text-sm text-fg-tertiary w-full focus:outline-none focus:border-accent"
+        INPUT_CLASS
     }
 
     fn automation_config(&self) -> Option<AppConfigAutomation> {

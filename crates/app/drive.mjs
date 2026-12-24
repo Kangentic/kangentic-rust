@@ -1,5 +1,5 @@
 /**
- * Drives the app's real window: ten tasks, one through every column, a terminal, and two restarts.
+ * Drives the app's real window: ten tasks, one through every column, the backlog, a terminal, and two restarts.
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
@@ -103,6 +103,9 @@ const settled = (page, id, column) => page.waitFor(
   { id, column }, { what: `the card in ${column}` },
 );
 
+const showView = (page, view) => press(page, `[data-testid="view-toggle-${view}"]`);
+const backlog = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="backlog-view"] [data-testid="backlog-row-menu-btn"]')].map((button) => button.closest('tr').innerText.trim()));
+
 async function replace(page, selector, text) {
   await press(page, selector);
   await page.evaluate((wanted) => document.querySelector(wanted).select(), selector);
@@ -182,6 +185,8 @@ async function picture(page, file, clip) {
 
 /** The terminal without its cursor and its scroll bar, once two pictures in a row are the same. */
 async function terminalPicture(page, file) {
+  // A toast lies over a part of it until its time is up.
+  await page.waitFor(() => !document.querySelector('[data-testid="toast"]'), undefined, { timeoutMs: 30_000, what: 'the toasts to go' });
   // It takes the keyboard when it opens, so a blur before that does nothing.
   await page.waitFor(() => document.activeElement?.closest('[data-testid="terminal-session-pane"]'), undefined, { what: 'the terminal to have the keyboard' });
   await page.evaluate(() => document.activeElement.blur());
@@ -207,8 +212,9 @@ function stored() {
   const database = new DatabaseSync(path.join(data, 'projects', `${project.id}.db`), { readOnly: true });
   const tasks = database.prepare(`SELECT tasks.title, tasks.description, swimlanes.name AS "column", tasks.archived_at IS NOT NULL AS finished
     FROM tasks JOIN swimlanes ON swimlanes.id = tasks.swimlane_id ORDER BY swimlanes.position, tasks.position`).all();
+  const items = database.prepare('SELECT title FROM backlog_tasks').all();
   database.close();
-  return { project, tasks: tasks.map((task) => ({ ...task })) };
+  return { project, tasks: tasks.map((task) => ({ ...task })), items: items.map((item) => item.title) };
 }
 
 const stopCore = () => execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim();
@@ -275,6 +281,29 @@ try {
   await expectOrder(page, [7, 5, 4, 6, 8, 9]);
   say('changed the order in To Do by mouse and by keyboard');
 
+  await showView(page, 'backlog');
+  for (const title of ['Kept for later', 'Wanted now']) {
+    await press(page, '[data-testid="new-backlog-task-btn"]');
+    await page.waitFor(() => document.activeElement?.dataset.testid === 'backlog-task-title', undefined, { what: 'the title to have the keyboard' });
+    await write(page, title);
+    await press(page, '[data-testid="create-backlog-task-btn"]');
+    await gone(page, '[data-testid="backlog-task-title"]');
+    await page.waitFor((wanted) => document.querySelector('[data-testid="backlog-view"]').innerText.includes(wanted), title, { what: `the item ${title}` });
+  }
+  await picture(page, 'backlog.png');
+  await page.evaluate(() => {
+    const row = [...document.querySelectorAll('[data-testid="backlog-view"] tbody tr')].find((one) => one.innerText.includes('Wanted now'));
+    row.querySelector('[data-testid="backlog-row-menu-btn"]').dataset.wanted = '';
+  });
+  await press(page, '[data-wanted]');
+  await press(page, '[data-testid="context-move-to-board"]');
+  await page.waitFor(() => !document.querySelector('[data-testid="backlog-view"]').innerText.includes('Wanted now'), undefined, { what: 'the item to go' });
+  assert.equal((await backlog(page)).length, 1);
+  await showView(page, 'board');
+  const wanted = await idOf(page, 'Wanted now');
+  assert.equal(await columnOf(page, wanted), 'To Do');
+  say('made two backlog items and moved one to the board');
+
   const shown = await board(page);
   say(JSON.stringify(shown, null, 2));
   await picture(page, 'board-dark.png');
@@ -292,7 +321,8 @@ try {
   await close(app);
   say(stopCore());
   const onDisk = stored();
-  assert.equal(onDisk.tasks.length, 9);
+  assert.equal(onDisk.tasks.length, 10);
+  assert.deepEqual(onDisk.items, ['Kept for later']);
   assert.deepEqual(onDisk.tasks.filter((task) => task.finished).map((task) => task.title), ['Task 1']);
   assert.ok(onDisk.tasks.some((task) => task.title === 'Task 3, with an accent: é' && task.description === 'Two lines\nof text' && task.column === 'Executing'));
   await open();

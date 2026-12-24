@@ -97,6 +97,13 @@ fn answer_from_the_desk(services: &mut Services, desk: &DeskThread) -> std::resu
     on(services, desk, backlog::reorder)?;
     on(services, desk, backlog::rename_label)?;
     on(services, desk, backlog::delete_label)?;
+    on(services, desk, backlog::remap_priorities)?;
+    on(services, desk, backlog::promote)?;
+    on(services, desk, backlog::demote)?;
+    on(services, desk, backlog::list_attachments)?;
+    on(services, desk, backlog::add_attachment)?;
+    on(services, desk, backlog::remove_attachment)?;
+    on(services, desk, backlog::attachment_data_url)?;
 
     on(services, desk, projects::list)?;
     on(services, desk, projects::current)?;

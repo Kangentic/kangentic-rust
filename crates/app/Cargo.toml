@@ -25,9 +25,6 @@ open = [
     { name = "useTaskBoardFacts", from = "src/renderer/hooks/useTaskBoardFacts.ts" },
     { name = "useWorkflowAgentWorking", from = "src/renderer/hooks/useWorkflowAgentWorking.ts" },
     { name = "ArtifactsCardChip", from = "src/renderer/components/artifacts/ArtifactsChip.tsx" },
-    { name = "ImportPopover", from = "src/renderer/components/backlog/ImportPopover.tsx" },
-    { name = "LabelsPopover", from = "src/renderer/components/backlog/manage-labels/LabelsPopover.tsx" },
-    { name = "PrioritiesPopover", from = "src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx" },
     { name = "useCommandTerminalControl", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
     { name = "CommandTerminalControlMark", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
     { name = "BoardManagerDialog", from = "src/renderer/components/dialogs/BoardManagerDialog.tsx" },
@@ -45,10 +42,7 @@ open = [
     { name = "currentWorkflowOrigin", from = "src/renderer/components/workflows/workflow-origin.ts" },
     { name = "BaseKindIcon", from = "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx" },
     { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
-    { name = "ReportedError", from = "src/renderer/components/settings/shared.tsx" },
     { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
-    { name = "INPUT_CLASS", from = "src/renderer/components/settings/shared.tsx" },
-    { name = "InfoTip", from = "src/renderer/components/settings/settings-card.tsx" },
     { name = "ToastContainer", from = "src/renderer/components/layout/ToastContainer.tsx" },
 ]
 
@@ -71,6 +65,7 @@ serde_json.workspace = true
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-terminal-view = { path = "../terminal-view" }
+kangentic-ui-backlog = { path = "../ui-backlog" }
 kangentic-ui-board = { path = "../ui-board" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-dialogs = { path = "../ui-dialogs" }
@@ -78,6 +73,7 @@ kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 js-sys.workspace = true
