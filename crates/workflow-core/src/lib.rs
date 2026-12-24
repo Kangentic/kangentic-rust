@@ -11,39 +11,72 @@
 //! **No borrow of a `RefCell` lives across an `.await`, a call to a trait of [`app`] or a call to a
 //! listener.** Each of those can come back into this crate.
 
+#![cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the service and the engine, which come next, call the rest"
+    )
+)]
+
 mod agent_effort;
 mod agent_record;
+mod announce;
 pub mod app;
+mod catch_up;
+mod changed;
+mod error;
 mod format;
+mod home;
+mod lock_check;
 mod memory_gate;
 mod needs_owner;
 mod no_changes;
+mod paused_tasks;
+mod project_probe;
+mod prompt_facts;
 mod recovery_state;
+mod requests;
+mod session_refresh;
 mod step_condition;
+mod task_plan_approval;
+mod tasks;
 mod view;
+mod wait;
+mod workflows;
 
 #[cfg(test)]
 mod tests;
 
 pub use agent_effort::AgentEfforts;
 pub use agent_record::{AgentRecordInput, workflow_agent_session_record};
+pub use catch_up::{CatchUp, ResumedBy, ResumedSession};
+pub use changed::{ChangedListener, ChangedWindow, ListenerId};
+pub use error::WorkflowError;
 pub use format::{
     board_task_label, describe_plan_approval_for_reply, describe_routes_for_reply, describe_state,
     describe_waits_for_reply, format_workflow, list_of,
 };
+pub use lock_check::WorkflowMove;
 pub use memory_gate::{GateDecision, GateHold, GateMemoryReading, PACE_MS, TURN_WAIT_MS, WorkflowMemoryGate};
 pub use needs_owner::{WORKFLOW_NEEDS_OWNER_LINE, needs_owner_question};
 pub use no_changes::{WORKFLOW_NO_CHANGES_LINE, no_changes_reason};
+pub use project_probe::ProjectProbe;
 pub use recovery_state::{
     ForgetListener, HeldMove, HeldMoveKind, PendingNudge, RecoveryEntry, RecoveryStates, RecoveryVerdict,
     SharedRecovery, WORKING_WAIT_MS, WorkflowStepVerdict,
 };
+pub use session_refresh::SessionRefresh;
 pub use step_condition::{
     StepExitConditionHold, StepExitRow, StepExitVerdict, StepRoute, WorkflowBlocker, column_exit_rows,
     describe_step_route, forward_move_row_names, is_send_back_only, step_exit_verdict,
     workflow_blocker_conditions, workflow_step_condition,
 };
+pub use task_plan_approval::TaskOnBoard;
+pub use tasks::{HiddenWorkflowTask, WorkflowTask, WorkflowTasksRead, hidden_boards_of};
 pub use view::{DefaultRouteGate, WorkflowTaskView, WorkflowView};
+pub use wait::PERSON_GATE_LINE;
+pub use workflows::{Wake, Workflows};
 
 /// The most tasks one workflow may hold.
 pub const MAX_WORKFLOW_TASKS: usize = 100;

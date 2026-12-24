@@ -1,7 +1,148 @@
 //! What workflows ask of the rest of the app: one trait for each part that owns the answers.
 
+use std::fmt;
+use std::rc::Rc;
+
+use kangentic_activity_tracking::Timers;
+use kangentic_agent_launch::plan_approval::AgentChoice;
+use kangentic_database::Stamps;
+use kangentic_db_repositories::FailureLog;
 use kangentic_shared_domain::workflows::Route;
-use kangentic_shared_types::{ColumnAutomation, HostMemorySample, Number, Swimlane};
+use kangentic_shared_types::{
+    ActivityState, BoardProfile, ColumnAutomation, HostMemorySample, Number, Project, Session, Swimlane,
+    WorkflowCompletedEvent, WorkflowStepPlan,
+};
+use rusqlite::Connection;
+
+use crate::error::Result;
+
+/// Every part of the app that workflows use.
+#[derive(Clone)]
+pub struct App {
+    pub timers: Rc<Timers>,
+    pub stamps: Rc<dyn Stamps>,
+    pub failure_log: Rc<dyn FailureLog>,
+    pub reports: Rc<dyn Reports>,
+    pub projects: Rc<dyn Projects>,
+    pub databases: Rc<dyn Databases>,
+    pub sessions: Rc<dyn Sessions>,
+    pub deliveries: Rc<dyn Deliveries>,
+    pub notices: Rc<dyn Notices>,
+    pub automation_rules: Rc<dyn AutomationRules>,
+    pub board_profiles: Rc<dyn BoardProfiles>,
+    pub agents: Rc<dyn Agents>,
+}
+
+impl fmt::Debug for App {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("App").finish_non_exhaustive()
+    }
+}
+
+/// `workflowEngineReporter`: the chokepoint `workflow_engine` of `src/main/analytics/handled-report.ts`.
+pub trait Reports {
+    /// Sends a failure that was caught here. `stage` is one of a few fixed words.
+    fn report(&self, error: &crate::WorkflowError, stage: &'static str);
+}
+
+/// `projectRepo`: the projects of the app.
+pub trait Projects {
+    /// # Errors
+    /// When the global database cannot be read, here and below.
+    fn list(&self) -> Result<Vec<Project>>;
+
+    /// `listHidden`: the projects whose SSH host was removed.
+    ///
+    /// # Errors
+    /// See [`Projects::list`].
+    fn list_hidden(&self) -> Result<Vec<Project>>;
+
+    /// `getById`, which does not find a hidden one.
+    ///
+    /// # Errors
+    /// See [`Projects::list`].
+    fn get(&self, project_id: &str) -> Result<Option<Project>>;
+
+    /// # Errors
+    /// See [`Projects::list`].
+    fn is_hidden(&self, project_id: &str) -> Result<bool>;
+}
+
+/// The databases of the projects: `src/main/db/database.ts`.
+pub trait Databases {
+    /// `getProjectDb`: opens it, and makes one where there is none.
+    ///
+    /// # Errors
+    /// When the database does not open.
+    fn get(&self, project_id: &str) -> Result<Rc<Connection>>;
+
+    /// `getExistingProjectDb`: `None` when the project has no database file.
+    ///
+    /// # Errors
+    /// When the database is there and does not open.
+    fn existing(&self, project_id: &str) -> Result<Option<Rc<Connection>>>;
+
+    /// `peekProjectDb`: reads a database that stays closed. `read` does not run when there is no file.
+    ///
+    /// # Errors
+    /// When the database is there and does not open, or `read` fails.
+    fn peek(&self, project_id: &str, read: &mut dyn FnMut(&Connection) -> Result<()>) -> Result<()>;
+}
+
+/// `sessionManager`, as far as workflows ask it.
+pub trait Sessions {
+    /// `listSessions`
+    fn list(&self) -> Vec<Session>;
+
+    /// `getActivityCache()[sessionId]`
+    fn activity(&self, session_id: &str) -> Option<ActivityState>;
+
+    /// `currentWorkSerial`
+    fn current_work_serial(&self, session_id: &str) -> Option<f64>;
+
+    /// `findLiveSessionByTaskId`
+    fn find_live_by_task(&self, task_id: &str) -> Option<Session>;
+
+    /// `hasLiveOrStartingSession`
+    fn has_live_or_starting(&self, task_id: &str) -> bool;
+
+    /// `automatedKeysBlocker(sessionId) !== null`: keys the app types would answer something else.
+    fn is_blocked_for_automated_keys(&self, session_id: &str) -> bool;
+}
+
+/// What is about to reach a task's agent.
+pub trait Deliveries {
+    /// `hasTurnEndGroup`: a column's On agent turn end automations run for the task.
+    fn has_turn_end_group(&self, task_id: &str) -> bool;
+
+    /// `hasMoveFollowUp`: a message goes to the agent after the move that comes.
+    fn has_move_follow_up(&self, task_id: &str) -> bool;
+
+    /// `hasPendingMessageDelivery`
+    fn has_pending_message(&self, task_id: &str) -> bool;
+
+    /// `terminalSubmitScheduler.hasPending`
+    fn has_pending_submit(&self, task_id: &str) -> bool;
+
+    /// `taskId in getInFlightSpawnProgress()`: an agent starts for the task.
+    fn is_starting(&self, task_id: &str) -> bool;
+}
+
+/// Who hears what a workflow did.
+pub trait Notices {
+    /// `boardEvents.emitBoardChanged` with the change `task-updated` and no ids.
+    ///
+    /// # Errors
+    /// When a listener failed.
+    fn board_changed(&self, project_id: &str) -> Result<()>;
+
+    /// Sends `task:movedByAutomation` to the main window.
+    fn task_moved_by_automation(&self, project_id: &str);
+
+    /// Sends `workflow:completed` to the main window, then tells the paired phones
+    /// (`mobileBridgeService.notifyWorkflowComplete`).
+    fn workflow_completed(&self, event: &WorkflowCompletedEvent);
+}
 
 /// The rules of a column's automations: `src/main/automations/`.
 pub trait AutomationRules {
@@ -18,7 +159,39 @@ pub trait AutomationRules {
         from_column_id: &str,
         requested: Option<&str>,
         route: Option<Route<'_>>,
-    ) -> Result<Swimlane, String>;
+    ) -> std::result::Result<Swimlane, String>;
+}
+
+/// What a board profile changes in a column, for a task that has one.
+pub trait BoardProfiles {
+    /// `loadTaskProfile`
+    fn task_profile(
+        &self,
+        task_id: &str,
+        profile_id: Option<&str>,
+        project_path: Option<&str>,
+    ) -> Option<BoardProfile>;
+
+    /// `applyProfileToLane`, for a column that exists.
+    fn with_profile(
+        &self,
+        column: &Swimlane,
+        profile: Option<&BoardProfile>,
+        columns: &[Swimlane],
+    ) -> Swimlane;
+
+    /// `resolveSessionTarget(lane) === 'isolated'`: the column's agent has a conversation of its own.
+    fn is_isolated(&self, column: &Swimlane) -> bool;
+}
+
+/// The agents the app can run: `agentRegistry`.
+pub trait Agents {
+    /// `resolveTargetAgent`
+    fn target(&self, choice: AgentChoice<'_>) -> String;
+
+    /// The agent's display name, and whether the app can approve its plans. `None` for one the app does not
+    /// have.
+    fn plans(&self, agent: &str) -> Option<WorkflowStepPlan>;
 }
 
 /// How much memory the computer has left.

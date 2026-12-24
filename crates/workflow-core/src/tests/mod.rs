@@ -1,7 +1,9 @@
 //! The port against the recordings of the original.
 
+mod app;
 mod format;
 mod rules;
+mod small;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -24,8 +26,18 @@ impl Clock for TestClock {
     }
 
     fn elapsed(&self) -> Duration {
-        Duration::from_secs_f64(self.0.get() / 1000.0)
+        whole_milliseconds(self.0.get())
     }
+}
+
+/// Exact, so that a timer is due at its own time and not a little after it.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a test's times are whole milliseconds"
+)]
+fn whole_milliseconds(time: f64) -> Duration {
+    Duration::from_millis(time as u64)
 }
 
 /// Timers on a clock that starts at zero.

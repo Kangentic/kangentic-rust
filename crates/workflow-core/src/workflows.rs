@@ -1,0 +1,146 @@
+//! The one object that owns the state of the app's workflows.
+
+use std::cell::{Cell, RefCell};
+use std::fmt;
+use std::rc::{Rc, Weak};
+
+use kangentic_db_repositories::{
+    AutomationRepository, SessionRepository, SwimlaneRepository, TaskLinkRepository, TaskRepository,
+    WorkflowRepository,
+};
+use rusqlite::Connection;
+
+use crate::agent_effort::AgentEfforts;
+use crate::app::App;
+use crate::catch_up::CatchUp;
+use crate::changed::ChangedPushes;
+use crate::error::{Result, WorkflowError};
+use crate::recovery_state::RecoveryStates;
+
+/// Asks the engine for another look, and to try one workflow's failed starts again.
+pub type Wake = Rc<dyn Fn(Option<&str>)>;
+
+/// The app's workflows. The app makes one, on the thread that owns its databases.
+pub struct Workflows {
+    pub(crate) this: Weak<Self>,
+    pub(crate) app: App,
+    pub(crate) changed: ChangedPushes,
+    recovery: RecoveryStates,
+    efforts: AgentEfforts,
+    wake: RefCell<Option<Wake>>,
+    pub(crate) catch_up: RefCell<Option<CatchUp>>,
+    is_ready: Cell<bool>,
+}
+
+impl fmt::Debug for Workflows {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Workflows")
+            .field("is_ready", &self.is_ready)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Workflows {
+    #[must_use]
+    pub fn new(app: App) -> Rc<Self> {
+        Rc::new_cyclic(|this| Self {
+            this: this.clone(),
+            changed: ChangedPushes::default(),
+            recovery: RecoveryStates::new(app.timers.clone()),
+            efforts: AgentEfforts::default(),
+            wake: RefCell::default(),
+            catch_up: RefCell::default(),
+            is_ready: Cell::new(false),
+            app,
+        })
+    }
+
+    /// The recovery of the tasks whose agent stopped too soon.
+    #[must_use]
+    pub const fn recovery(&self) -> &RecoveryStates {
+        &self.recovery
+    }
+
+    /// The effort each workflow's agent runs at.
+    #[must_use]
+    pub const fn efforts(&self) -> &AgentEfforts {
+        &self.efforts
+    }
+
+    /// `setWorkflowRuntimeContext`: says whether the rest of the app is up, so tools may be answered.
+    pub fn set_ready(&self, is_ready: bool) {
+        self.is_ready.set(is_ready);
+    }
+
+    /// `workflowRuntimeContext`, which has no context until the app is up.
+    #[must_use]
+    pub const fn is_ready(&self) -> bool {
+        self.is_ready.get()
+    }
+
+    /// `requireWorkflowRuntimeContext`
+    ///
+    /// # Errors
+    /// While the app starts.
+    pub fn require_ready(&self) -> std::result::Result<(), WorkflowError> {
+        if self.is_ready() {
+            return Ok(());
+        }
+        Err(WorkflowError::Refused(
+            "Workflows are not ready yet. Try again in a moment.".to_owned(),
+        ))
+    }
+
+    /// `setWorkflowWake`
+    pub fn set_wake(&self, wake: Option<Wake>) {
+        *self.wake.borrow_mut() = wake;
+    }
+
+    /// `wakeWorkflowEngine`
+    pub fn wake_engine(&self, retry_workflow_id: Option<&str>) {
+        let wake = self.wake.borrow().clone();
+        if let Some(wake) = wake {
+            wake(retry_workflow_id);
+        }
+    }
+
+    /// Reports a failure that was caught here to the chokepoint `workflow_engine`. `stage` is a fixed word.
+    pub(crate) fn report(&self, error: &WorkflowError, stage: &'static str) {
+        self.app.reports.report(error, stage);
+    }
+
+    /// `getProjectDb`
+    pub(crate) fn database(&self, project_id: &str) -> Result<Rc<Connection>> {
+        self.app.databases.get(project_id)
+    }
+
+    /// `getExistingProjectDb`
+    pub(crate) fn existing_database(&self, project_id: &str) -> Result<Option<Rc<Connection>>> {
+        self.app.databases.existing(project_id)
+    }
+
+    pub(crate) fn tasks_in<'a>(&'a self, database: &'a Connection) -> TaskRepository<'a> {
+        TaskRepository::new(database, &*self.app.stamps)
+    }
+
+    pub(crate) fn columns_in<'a>(&'a self, database: &'a Connection) -> SwimlaneRepository<'a> {
+        SwimlaneRepository::new(database, &*self.app.stamps)
+    }
+
+    pub(crate) fn workflows_in<'a>(&'a self, database: &'a Connection) -> WorkflowRepository<'a> {
+        WorkflowRepository::new(database, &*self.app.stamps, &*self.app.failure_log)
+    }
+
+    pub(crate) fn links_in<'a>(&'a self, database: &'a Connection) -> TaskLinkRepository<'a> {
+        TaskLinkRepository::new(database, &*self.app.stamps)
+    }
+
+    pub(crate) fn sessions_in<'a>(&'a self, database: &'a Connection) -> SessionRepository<'a> {
+        SessionRepository::new(database, &*self.app.stamps)
+    }
+
+    pub(crate) fn automations_in<'a>(&'a self, database: &'a Connection) -> AutomationRepository<'a> {
+        AutomationRepository::new(database, &*self.app.stamps, &*self.app.failure_log)
+    }
+}

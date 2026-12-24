@@ -4304,14 +4304,21 @@ name = "kangentic-workflow-core"
 version = "0.74.0"
 dependencies = [
  "indexmap",
+ "jiff",
  "kangentic-activity-tracking",
  "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-database",
+ "kangentic-db-repositories",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "rusqlite",
  "serde",
  "serde_json",
+ "thiserror 2.0.24",
+ "tracing",
 ]
 
 [[package]]

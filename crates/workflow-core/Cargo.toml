@@ -10,13 +10,32 @@ publish.workspace = true
 sources = [
   "src/main/workflows/workflow-agent-effort.ts",
   "src/main/workflows/workflow-agent-record.ts",
+  "src/main/workflows/workflow-board-announce.ts",
+  "src/main/workflows/workflow-catch-up.ts",
+  "src/main/workflows/workflow-changed.ts",
+  "src/main/workflows/workflow-complete.ts",
   "src/main/workflows/workflow-format.ts",
+  "src/main/workflows/workflow-home.ts",
+  "src/main/workflows/workflow-lanes.ts",
   "src/main/workflows/workflow-limits.ts",
+  "src/main/workflows/workflow-lock-check.ts",
   "src/main/workflows/workflow-memory-gate.ts",
   "src/main/workflows/workflow-needs-owner.ts",
+  "src/main/workflows/workflow-never-started.ts",
   "src/main/workflows/workflow-no-changes.ts",
+  "src/main/workflows/workflow-paused-tasks.ts",
+  "src/main/workflows/workflow-project-probe.ts",
+  "src/main/workflows/workflow-prompt-facts.ts",
   "src/main/workflows/workflow-recovery-state.ts",
+  "src/main/workflows/workflow-report.ts",
+  "src/main/workflows/workflow-requests.ts",
+  "src/main/workflows/workflow-runtime.ts",
+  "src/main/workflows/workflow-session-refresh.ts",
   "src/main/workflows/workflow-step-condition.ts",
+  "src/main/workflows/workflow-task-plan-approval.ts",
+  "src/main/workflows/workflow-tasks.ts",
+  "src/main/workflows/workflow-wait.ts",
+  "src/main/workflows/workflow-wake.ts",
 ]
 # MemoryHeadroom is here and public, because the crate that owns it is not there yet. Its owner takes it from here.
 open = [
@@ -25,6 +44,24 @@ open = [
   { name = "updateLowMemoryLatch", from = "src/main/diagnostics/host-memory.ts" },
   { name = "resolveMoveTarget", from = "src/main/automations/move-target.ts" },
   { name = "hasFinalLine", from = "src/main/automations/row-guards.ts" },
+  { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
+  { name = "getExistingProjectDb", from = "src/main/db/database.ts" },
+  { name = "getProjectDb", from = "src/main/db/database.ts" },
+  { name = "peekProjectDb", from = "src/main/db/database.ts" },
+  { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+  { name = "sendToRenderer", from = "src/main/ipc/send-to-renderer.ts" },
+  { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
+  { name = "loadTaskProfile", from = "src/main/ipc/helpers/task-profile.ts" },
+  { name = "applyProfileToLane", from = "src/main/transition-engine/column-strategy.ts" },
+  { name = "resolveSessionTarget", from = "src/main/transition-engine/session-isolation.ts" },
+  { name = "getInFlightSpawnProgress", from = "src/main/transition-engine/spawn-progress.ts" },
+  { name = "hasTurnEndGroup", from = "src/main/automations/turn-end/turn-end-passes.ts" },
+  { name = "hasMoveFollowUp", from = "src/main/automations/turn-end/turn-end-passes.ts" },
+  { name = "hasPendingMessageDelivery", from = "src/main/automations/turn-end/turn-end-passes.ts" },
+  { name = "isTurnSettled", from = "src/main/pty/turn-settled.ts" },
+  { name = "SessionResumedPayload", from = "src/main/pty/session-manager.ts" },
+  { name = "resolveTargetAgent", from = "src/main/transition-engine/agent-resolver.ts" },
+  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
 ]
 
 [lints]
@@ -34,11 +71,18 @@ workspace = true
 indexmap.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
+jiff.workspace = true
 kangentic-port-fixtures.workspace = true

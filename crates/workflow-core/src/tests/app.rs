@@ -1,0 +1,718 @@
+//! Repeats a list of calls on the port with a made-up app around it: real tables in memory, and a list of what
+//! the calls asked of everything else. `fixtures/record/app.ts` has the same for the original.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap};
+use std::error::Error;
+use std::rc::Rc;
+
+use kangentic_activity_tracking::{Clock, Timers};
+use kangentic_agent_launch::plan_approval::AgentChoice;
+use kangentic_database::{Stamps, project_in_memory};
+use kangentic_db_repositories::{FailureLog, RepositoryError, SoftAccess};
+use kangentic_shared_domain::js;
+use kangentic_shared_domain::workflows::{Route, is_forward_of, is_on_route, next_on_route};
+use kangentic_shared_types::{
+    ActivityState, AutomationTrigger, BoardProfile, ColumnAutomation, Project, Session, SessionStatus,
+    SessionTarget, Swimlane, SwimlaneRole, Task, WorkflowChangedEvent, WorkflowCompletedEvent,
+    WorkflowStepPlan,
+};
+use rusqlite::Connection;
+use rusqlite::types::ValueRef;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value, json};
+
+use super::{TestClock, cases, whole_milliseconds};
+use crate::app::{
+    Agents, App, AutomationRules, BoardProfiles, Databases, Deliveries, Notices, Projects, Reports, Sessions,
+};
+use crate::error::Result;
+use crate::{SessionRefresh, WorkflowError, Workflows};
+
+const NOW: &str = "2026-12-23T09:08:07.654Z";
+
+#[derive(Deserialize)]
+struct WorldProject {
+    id: String,
+    at: Option<String>,
+    #[serde(default)]
+    hidden: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Pending {
+    turn_end: Vec<String>,
+    follow_up: Vec<String>,
+    message: Vec<String>,
+    submit: Vec<String>,
+    spawn: Vec<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct World {
+    projects: Option<Vec<WorldProject>>,
+    unlisted: Vec<String>,
+    rows: HashMap<String, Vec<String>>,
+    sessions: Vec<Session>,
+    activity: HashMap<String, ActivityState>,
+    work_serials: HashMap<String, f64>,
+    blocked_keys: Vec<String>,
+    starting: Vec<String>,
+    pending: Pending,
+    profiles: Vec<BoardProfile>,
+    board_listener_fails: bool,
+    not_ready: bool,
+}
+
+/// The time of the test's clock, and ids that count up from 1.
+struct TestStamps {
+    clock: Rc<TestClock>,
+    ids: Cell<u32>,
+}
+
+impl Stamps for TestStamps {
+    fn now(&self) -> String {
+        #[expect(clippy::cast_possible_truncation, reason = "a whole number of milliseconds")]
+        let now = self.clock.now_ms() as i64;
+        js::to_iso_string(jiff::Timestamp::from_millisecond(now).unwrap())
+    }
+
+    fn new_id(&self) -> String {
+        self.ids.set(self.ids.get() + 1);
+        format!("00000000-0000-4000-8000-{:012}", self.ids.get())
+    }
+}
+
+/// What the calls asked of the rest of the app, in order.
+#[derive(Default)]
+struct Log(RefCell<Vec<Value>>);
+
+impl Log {
+    fn push(&self, event: Value) {
+        self.0.borrow_mut().push(event);
+    }
+}
+
+impl FailureLog for Log {
+    fn report(&self, error: &(dyn Error + 'static), stage: &'static str) {
+        // Each JSON reader words its errors its own way.
+        let message = match error.downcast_ref::<serde_json::Error>() {
+            Some(_) => "not JSON".to_owned(),
+            None => error.to_string(),
+        };
+        self.push(json!(["report", stage, message]));
+    }
+
+    fn degraded(&self, error: &(dyn Error + 'static), _: SoftAccess) {
+        FailureLog::report(self, error, "soft_read");
+    }
+}
+
+impl Reports for Log {
+    fn report(&self, error: &WorkflowError, stage: &'static str) {
+        self.push(json!(["report", stage, error.to_string()]));
+    }
+}
+
+/// Where a project's database is.
+enum Database {
+    Open(Rc<Connection>),
+    Closed,
+}
+
+struct FakeApp {
+    log: Rc<Log>,
+    world: World,
+    databases: BTreeMap<String, Database>,
+}
+
+/// A project as the recording has it.
+fn project(id: &str) -> Project {
+    serde_json::from_value(json!({
+        "id": id, "name": format!("Project {id}"), "path": format!("/{id}"), "github_url": null,
+        "default_agent": "planner", "default_model": null, "default_effort": null, "group_id": null,
+        "position": 0, "last_opened": "t", "created_at": "t",
+    }))
+    .unwrap()
+}
+
+impl FakeApp {
+    fn projects_that(&self, is_wanted: impl Fn(&WorldProject) -> bool) -> Vec<Project> {
+        let projects = self.world.projects.iter().flatten();
+        let wanted = projects.filter(|entry| is_wanted(entry));
+        wanted.map(|entry| project(&entry.id)).collect()
+    }
+
+    fn open(&self, project_id: &str) -> Rc<Connection> {
+        match self.databases.get(project_id) {
+            Some(Database::Open(connection)) => connection.clone(),
+            _ => panic!("no open database for {project_id}"),
+        }
+    }
+}
+
+impl Projects for FakeApp {
+    fn list(&self) -> Result<Vec<Project>> {
+        Ok(self.projects_that(|entry| !entry.hidden && !self.world.unlisted.contains(&entry.id)))
+    }
+
+    fn list_hidden(&self) -> Result<Vec<Project>> {
+        Ok(self.projects_that(|entry| entry.hidden))
+    }
+
+    fn get(&self, project_id: &str) -> Result<Option<Project>> {
+        Ok(Projects::list(self)?
+            .into_iter()
+            .find(|project| project.id == project_id))
+    }
+
+    fn is_hidden(&self, project_id: &str) -> Result<bool> {
+        Ok(self.list_hidden()?.iter().any(|project| project.id == project_id))
+    }
+}
+
+impl Databases for FakeApp {
+    fn get(&self, project_id: &str) -> Result<Rc<Connection>> {
+        let database = self.existing(project_id)?;
+        Ok(database.unwrap_or_else(|| panic!("a new database for {project_id}")))
+    }
+
+    fn existing(&self, project_id: &str) -> Result<Option<Rc<Connection>>> {
+        match self.databases.get(project_id) {
+            Some(Database::Open(connection)) => Ok(Some(connection.clone())),
+            Some(Database::Closed) => Err(WorkflowError::App("The database connection is not open".into())),
+            None => Ok(None),
+        }
+    }
+
+    fn peek(&self, project_id: &str, read: &mut dyn FnMut(&Connection) -> Result<()>) -> Result<()> {
+        self.existing(project_id)?
+            .map_or(Ok(()), |database| read(&database))
+    }
+}
+
+impl Sessions for FakeApp {
+    fn list(&self) -> Vec<Session> {
+        self.world.sessions.clone()
+    }
+
+    fn activity(&self, session_id: &str) -> Option<ActivityState> {
+        self.world.activity.get(session_id).copied()
+    }
+
+    fn current_work_serial(&self, session_id: &str) -> Option<f64> {
+        self.world.work_serials.get(session_id).copied()
+    }
+
+    fn find_live_by_task(&self, task_id: &str) -> Option<Session> {
+        let is_live = |session: &&Session| {
+            session.task_id == task_id
+                && matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
+        };
+        self.world.sessions.iter().find(is_live).cloned()
+    }
+
+    fn has_live_or_starting(&self, task_id: &str) -> bool {
+        self.world.starting.iter().any(|id| id == task_id)
+    }
+
+    fn is_blocked_for_automated_keys(&self, session_id: &str) -> bool {
+        self.world.blocked_keys.iter().any(|id| id == session_id)
+    }
+}
+
+impl Deliveries for FakeApp {
+    fn has_turn_end_group(&self, task_id: &str) -> bool {
+        self.world.pending.turn_end.iter().any(|id| id == task_id)
+    }
+
+    fn has_move_follow_up(&self, task_id: &str) -> bool {
+        self.world.pending.follow_up.iter().any(|id| id == task_id)
+    }
+
+    fn has_pending_message(&self, task_id: &str) -> bool {
+        self.world.pending.message.iter().any(|id| id == task_id)
+    }
+
+    fn has_pending_submit(&self, task_id: &str) -> bool {
+        self.world.pending.submit.iter().any(|id| id == task_id)
+    }
+
+    fn is_starting(&self, task_id: &str) -> bool {
+        self.world.pending.spawn.iter().any(|id| id == task_id)
+    }
+}
+
+impl Notices for FakeApp {
+    fn board_changed(&self, project_id: &str) -> Result<()> {
+        let event = json!({ "change": "task-updated", "ids": [], "projectId": project_id });
+        self.log.push(json!(["board", event]));
+        if self.world.board_listener_fails {
+            return Err(WorkflowError::App("A listener failed.".into()));
+        }
+        Ok(())
+    }
+
+    fn task_moved_by_automation(&self, project_id: &str) {
+        self.log
+            .push(json!(["window", "task:movedByAutomation", project_id]));
+    }
+
+    fn workflow_completed(&self, event: &WorkflowCompletedEvent) {
+        self.log.push(json!(["window", "workflow:completed", event]));
+        self.log.push(json!(["phone", event]));
+    }
+}
+
+/// `columnNameKey`
+fn name_key(name: &str) -> String {
+    js::trim(name).to_lowercase()
+}
+
+/// What the automations of another crate answer, read from the original's `move-target.ts` and `row-guards.ts`.
+impl AutomationRules for FakeApp {
+    fn has_final_line(&self, row: &ColumnAutomation) -> bool {
+        let line = row.final_line.as_deref().map(js::trim);
+        row.trigger == AutomationTrigger::TurnEnd && line.is_some_and(|line| !line.is_empty())
+    }
+
+    fn resolve_move_target(
+        &self,
+        columns: &[Swimlane],
+        from_column_id: &str,
+        requested: Option<&str>,
+        route: Option<Route<'_>>,
+    ) -> std::result::Result<Swimlane, String> {
+        let is_done = |column: &Swimlane| {
+            column
+                .role
+                .as_ref()
+                .is_some_and(|role| *role == SwimlaneRole::Done)
+        };
+        let mut board: Vec<&Swimlane> = columns
+            .iter()
+            .filter(|column| (!column.is_archived || is_done(column)) && !column.is_ghost)
+            .collect();
+        board.sort_by(|left, right| left.position.get().total_cmp(&right.position.get()));
+        let from = columns.iter().find(|column| column.id == from_column_id);
+        let Some(requested) = requested.filter(|name| name_key(name) != "next") else {
+            let from = from.ok_or("The task is in a column that no longer exists.")?;
+            if let Some(route) = route {
+                return next_on_route(columns, route, &from.id)
+                    .cloned()
+                    .ok_or_else(|| format!("There is no column after {} on this task's route.", from.name));
+            }
+            let next = board
+                .iter()
+                .find(|column| column.position.get() > from.position.get());
+            return next
+                .map(|column| (*column).clone())
+                .ok_or_else(|| format!("There is no column after {}.", from.name));
+        };
+        let wanted = name_key(requested);
+        let Some(named) = board.iter().find(|column| name_key(&column.name) == wanted) else {
+            let names: Vec<&str> = board.iter().map(|column| column.name.as_str()).collect();
+            return Err(format!(
+                "No column named \"{}\" on this board. Columns: {}.",
+                js::trim(requested),
+                names.join(", ")
+            ));
+        };
+        if from.is_some_and(|from| from.id == named.id) {
+            return Err(format!("The task is already in {}.", named.name));
+        }
+        if let (Some(route), Some(from)) = (route, from)
+            && is_forward_of(named, from.position)
+            && !is_on_route(columns, route, &named.id)
+        {
+            return Ok(next_on_route(columns, route, &from.id).unwrap_or(named).clone());
+        }
+        Ok((*named).clone())
+    }
+}
+
+impl BoardProfiles for FakeApp {
+    fn task_profile(&self, _: &str, profile_id: Option<&str>, _: Option<&str>) -> Option<BoardProfile> {
+        let mut profiles = self.world.profiles.iter();
+        profiles
+            .find(|profile| Some(profile.id.as_str()) == profile_id)
+            .cloned()
+    }
+
+    fn with_profile(
+        &self,
+        column: &Swimlane,
+        profile: Option<&BoardProfile>,
+        columns: &[Swimlane],
+    ) -> Swimlane {
+        let mut column = column.clone();
+        let Some(entry) = profile.and_then(|profile| profile.columns.get(&column.id)) else {
+            return column;
+        };
+        if let Some(agent) = &entry.agent_override {
+            column.agent_override.clone_from(agent);
+        }
+        if let Some(mode) = &entry.permission_mode {
+            column.permission_mode.clone_from(mode);
+        }
+        if let Some(auto_spawn) = entry.auto_spawn {
+            column.auto_spawn = auto_spawn;
+        }
+        if let Some(target) = &entry.session_target {
+            column.session_target = target.clone();
+        }
+        if let Some(name) = &entry.plan_exit_target {
+            let target = columns.iter().find(|column| column.name == *name);
+            column.plan_exit_target_id = target.map(|target| target.id.clone());
+        }
+        column
+    }
+
+    fn is_isolated(&self, column: &Swimlane) -> bool {
+        column.session_target == SessionTarget::Isolated
+    }
+}
+
+impl Agents for FakeApp {
+    fn target(&self, choice: AgentChoice<'_>) -> String {
+        let set = choice.task_override.or(choice.column).or(choice.project_default);
+        set.unwrap_or("claude").to_owned()
+    }
+
+    fn plans(&self, agent: &str) -> Option<WorkflowStepPlan> {
+        let (can_approve, agent_name) = match agent {
+            "planner" => (true, "Planner"),
+            "writer" => (false, "Writer"),
+            _ => return None,
+        };
+        Some(WorkflowStepPlan {
+            can_approve,
+            agent_name: agent_name.to_owned(),
+        })
+    }
+}
+
+/// The app of one list of calls.
+pub(super) struct TestApp {
+    pub(super) workflows: Rc<Workflows>,
+    pub(super) refresh: SessionRefresh,
+    fake: Rc<FakeApp>,
+    clock: Rc<TestClock>,
+    timers: Rc<Timers>,
+}
+
+impl TestApp {
+    fn new(mut world: World) -> Self {
+        let clock = Rc::new(TestClock::default());
+        let start: jiff::Timestamp = NOW.parse().unwrap();
+        #[expect(clippy::cast_precision_loss, reason = "a date fits")]
+        clock.0.set(start.as_millisecond() as f64);
+        let timers = Rc::new(Timers::new(clock.clone()));
+        let stamps = Rc::new(TestStamps {
+            clock: clock.clone(),
+            ids: Cell::new(0),
+        });
+        world.projects.get_or_insert_with(|| {
+            vec![WorldProject {
+                id: "a".to_owned(),
+                at: None,
+                hidden: false,
+            }]
+        });
+        let mut databases = BTreeMap::new();
+        for entry in world.projects.iter().flatten() {
+            if entry.at.as_deref() == Some("gone") {
+                continue;
+            }
+            let connection = project_in_memory(&*stamps).unwrap();
+            for statement in world.rows.get(&entry.id).into_iter().flatten() {
+                connection.execute_batch(statement).unwrap();
+            }
+            let database = match entry.at.as_deref() {
+                Some("closed") => Database::Closed,
+                _ => Database::Open(Rc::new(connection)),
+            };
+            databases.insert(entry.id.clone(), database);
+        }
+        let is_ready = !world.not_ready;
+        let log = Rc::new(Log::default());
+        let fake = Rc::new(FakeApp {
+            log: log.clone(),
+            world,
+            databases,
+        });
+        let workflows = Workflows::new(App {
+            timers: timers.clone(),
+            stamps,
+            failure_log: log.clone(),
+            reports: log.clone(),
+            projects: fake.clone(),
+            databases: fake.clone(),
+            sessions: fake.clone(),
+            deliveries: fake.clone(),
+            notices: fake.clone(),
+            automation_rules: fake.clone(),
+            board_profiles: fake.clone(),
+            agents: fake.clone(),
+        });
+        workflows.set_ready(is_ready);
+        let wakes = log.clone();
+        workflows.set_wake(Some(Rc::new(move |workflow_id| {
+            wakes.push(json!(["wake", workflow_id]))
+        })));
+        workflows.set_catch_up(Some(Rc::new(move |resumed| {
+            log.push(json!(["catch-up", {
+                "sessionId": resumed.session_id,
+                "taskId": resumed.task_id,
+                "projectId": resumed.project_id,
+                "agentSessionId": resumed.agent_session_id,
+                "isolatedSwimlaneId": resumed.isolated_swimlane_id,
+                "workSerial": kangentic_shared_types::Number::from(resumed.work_serial),
+                "resumedBy": match resumed.resumed_by {
+                    crate::ResumedBy::User => "user",
+                },
+            }]));
+        })));
+        let app = Self {
+            refresh: SessionRefresh::new(workflows.clone()),
+            workflows,
+            fake,
+            clock,
+            timers,
+        };
+        app.show_window(true);
+        app
+    }
+
+    pub(super) fn show_window(&self, is_shown: bool) {
+        let log = self.fake.log.clone();
+        let send = move |event: &WorkflowChangedEvent| log.push(json!(["window", "workflow:changed", event]));
+        self.workflows
+            .set_changed_window(is_shown.then(|| Rc::new(send) as crate::ChangedWindow));
+    }
+
+    /// A function that adds to the list of what was asked.
+    pub(super) fn noter(&self) -> impl Fn(Value) + 'static {
+        let log = self.fake.log.clone();
+        move |event| log.push(event)
+    }
+
+    pub(super) fn task(&self, project_id: &str, task_id: &str) -> Task {
+        let database = self.fake.open(project_id);
+        let task = self.workflows.tasks_in(&database).get_by_id(task_id).unwrap();
+        task.unwrap_or_else(|| panic!("no task {task_id}"))
+    }
+
+    pub(super) fn columns(&self, project_id: &str) -> Vec<Swimlane> {
+        let database = self.fake.open(project_id);
+        self.workflows.columns_in(&database).list().unwrap()
+    }
+
+    pub(super) fn session(&self, session_id: &str) -> Session {
+        let mut sessions = self.fake.world.sessions.iter();
+        let session = sessions.find(|session| session.id == session_id);
+        session
+            .unwrap_or_else(|| panic!("no session {session_id}"))
+            .clone()
+    }
+
+    /// Lets time pass, and runs each timer at its own time, as Node's stand-in for timers does.
+    fn tick(&self, milliseconds: f64) {
+        let end = self.clock.0.get() + milliseconds;
+        let last = whole_milliseconds(end);
+        while let Some(deadline) = self.timers.next_deadline().filter(|deadline| *deadline <= last) {
+            self.clock.0.set((deadline.as_secs_f64() * 1000.0).round());
+            self.timers.run_due();
+        }
+        self.clock.0.set(end);
+    }
+
+    fn tables(&self) -> BTreeMap<String, Tables> {
+        let open = self
+            .fake
+            .databases
+            .iter()
+            .filter_map(|(id, database)| match database {
+                Database::Open(connection) => Some((id.clone(), tables(connection))),
+                Database::Closed => None,
+            });
+        open.collect()
+    }
+}
+
+/// The arguments of a call.
+pub(super) struct Values<'a>(&'a [Value]);
+
+impl Values<'_> {
+    /// An argument as the port's own type. A missing one is `null`.
+    pub(super) fn get<T: DeserializeOwned>(&self, index: usize) -> T {
+        let value = self.0.get(index).cloned().unwrap_or_default();
+        serde_json::from_value(value.clone())
+            .unwrap_or_else(|error| panic!("argument {index}, {value}: {error}"))
+    }
+
+    pub(super) fn text(&self, index: usize) -> String {
+        self.get(index)
+    }
+}
+
+/// The name the original's error has.
+fn name_of(error: &WorkflowError) -> &'static str {
+    match error {
+        WorkflowError::Request(_) => "WorkflowRequestError",
+        WorkflowError::Refused(_) => "RefusalError",
+        WorkflowError::Repository(RepositoryError::StaleWorkflowRevision { .. }) => {
+            "StaleWorkflowRevisionError"
+        }
+        error if error.is_sqlite() => "SqliteError",
+        _ => "Error",
+    }
+}
+
+/// Runs a test in a world that no recording has.
+pub(super) fn with_world(world: Value, test: impl FnOnce(&TestApp)) {
+    test(&TestApp::new(serde_json::from_value(world).unwrap()));
+}
+
+/// Repeats every list of calls of a recording. `call` makes one call.
+pub(super) fn replay(
+    fixture: &str,
+    mut call: impl FnMut(&TestApp, &str, &Values<'_>) -> std::result::Result<Value, WorkflowError>,
+) {
+    for case in cases(fixture) {
+        let app = TestApp::new(case.argument(0));
+        let mut before = app.tables();
+        let mut left = Vec::new();
+        for step in case.argument::<Vec<Vec<Value>>>(1) {
+            let method = step[0].as_str().unwrap();
+            let values = Values(&step[1..]);
+            if method == "sql" {
+                let database = app.fake.open(&values.text(0));
+                for index in 1..step.len() - 1 {
+                    database.execute_batch(&values.text(index)).unwrap();
+                }
+                before = app.tables();
+                continue;
+            }
+            let mut entry = Map::new();
+            let answer = if method == "tick" {
+                app.tick(values.get(0));
+                Ok(Value::Null)
+            } else {
+                call(&app, method, &values)
+            };
+            match answer {
+                Ok(Value::Null) => {}
+                Ok(value) => {
+                    entry.insert("answer".to_owned(), value);
+                }
+                Err(error) => {
+                    entry.insert("threw".to_owned(), json!([name_of(&error), error.to_string()]));
+                }
+            }
+            let events = app.fake.log.0.take();
+            if !events.is_empty() {
+                entry.insert("events".to_owned(), Value::Array(events));
+            }
+            let after = app.tables();
+            let mut changed = Map::new();
+            for (project_id, is) in &after {
+                let of_project = changes(&before[project_id], is);
+                if !of_project.is_empty() {
+                    changed.insert(project_id.clone(), Value::Object(of_project));
+                }
+            }
+            if !changed.is_empty() {
+                entry.insert("changed".to_owned(), Value::Object(changed));
+            }
+            before = after;
+            left.push(sorted(Value::Object(entry)));
+        }
+        case.assert_returns(&left);
+    }
+}
+
+type Rows = BTreeMap<i64, Map<String, Value>>;
+type Tables = BTreeMap<String, Rows>;
+
+fn tables(connection: &Connection) -> Tables {
+    let sql = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memory_chunks_fts%'";
+    let mut statement = connection.prepare(sql).unwrap();
+    let names = statement.query_map([], |row| row.get::<_, String>(0)).unwrap();
+    names
+        .map(|name| {
+            let name = name.unwrap();
+            let rows = rows(connection, &name);
+            (name, rows)
+        })
+        .collect()
+}
+
+fn rows(connection: &Connection, table: &str) -> Rows {
+    let sql = format!("SELECT rowid AS row_number, * FROM \"{table}\"");
+    let mut statement = connection.prepare(&sql).unwrap();
+    let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
+    let rows = statement.query_map([], |row| {
+        let mut values = Map::new();
+        for (index, column) in columns.iter().enumerate().skip(1) {
+            let value = match row.get_ref(index)? {
+                ValueRef::Null => Value::Null,
+                ValueRef::Integer(number) => json!(number),
+                ValueRef::Real(number) => json!(number),
+                ValueRef::Text(text) => json!(std::str::from_utf8(text).unwrap()),
+                ValueRef::Blob(bytes) => json!(bytes),
+            };
+            values.insert(column.clone(), value);
+        }
+        Ok((row.get(0)?, values))
+    });
+    rows.unwrap().collect::<std::result::Result<_, _>>().unwrap()
+}
+
+/// Per table, the number of each row that changed with its new values.
+fn changes(before: &Tables, after: &Tables) -> Map<String, Value> {
+    let mut changed = Map::new();
+    let none = Rows::new();
+    for (table, rows) in after {
+        let old = before.get(table).unwrap_or(&none);
+        let mut numbers: Vec<i64> = old.keys().chain(rows.keys()).copied().collect();
+        numbers.sort_unstable();
+        numbers.dedup();
+        let mut list = Vec::new();
+        for number in numbers {
+            let Some(row) = rows.get(&number) else {
+                list.push(json!([number, null]));
+                continue;
+            };
+            let was = |column: &String| old.get(&number).and_then(|row| row.get(column));
+            let columns: Map<String, Value> = row
+                .iter()
+                .filter(|(column, value)| was(column).unwrap_or(&Value::Null) != *value)
+                .map(|(column, value)| (column.clone(), value.clone()))
+                .collect();
+            if !columns.is_empty() {
+                list.push(json!([number, columns]));
+            }
+        }
+        if !list.is_empty() {
+            changed.insert(table.clone(), Value::Array(list));
+        }
+    }
+    changed
+}
+
+/// The keys in order, as the recording has them.
+fn sorted(value: Value) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.into_iter().map(sorted).collect()),
+        Value::Object(members) => {
+            let members: BTreeMap<String, Value> = members.into_iter().collect();
+            let members = members.into_iter().map(|(key, member)| (key, sorted(member)));
+            Value::Object(members.collect())
+        }
+        other => other,
+    }
+}
