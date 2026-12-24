@@ -604,6 +604,20 @@ mod tests {
         }
     }
 
+    /// Not a recording, because Node takes 40 seconds to hold so many patterns against each other. Node 24.15 says
+    /// that each glob matches its `last` and not its `next`.
+    #[test]
+    fn makes_only_so_many_patterns_of_a_brace() {
+        for (glob, last, next) in [
+            ("{1..100001}", "100000", "100001"),
+            ("{a,b}{1..60000}", "b40000", "b40001"),
+        ] {
+            let patterns = expand_braces(glob).unwrap();
+            let has = |pattern: &str| patterns.iter().any(|known| known == pattern);
+            assert!(has(last) && !has(next), "{glob}");
+        }
+    }
+
     #[test]
     fn minds_the_case_on_linux_and_that_of_plain_text_everywhere() {
         for (platform, ignores) in [

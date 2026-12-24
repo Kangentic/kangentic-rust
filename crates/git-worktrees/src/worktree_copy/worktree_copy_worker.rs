@@ -7,7 +7,7 @@ use kangentic_agent_common::Platform;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::copy_entries::{COPY_LIMITS, CopyEntriesRequest, CopyEntriesResult, copy_entries};
+use super::copy_entries::{COPY_LIMITS, CopyEntriesRequest, CopyEntriesResult, CopyLimits, copy_entries};
 use crate::disk::WorktreeDisk;
 use crate::error::WorktreeError;
 
@@ -47,13 +47,22 @@ pub fn answer_copy_message(
     platform: Platform,
     message: &Value,
 ) -> Option<WorktreeCopyAnswer> {
+    answer_within(disk, platform, message, COPY_LIMITS)
+}
+
+fn answer_within(
+    disk: &dyn WorktreeDisk,
+    platform: Platform,
+    message: &Value,
+    limits: CopyLimits,
+) -> Option<WorktreeCopyAnswer> {
     if message.get("type").and_then(Value::as_str) != Some("copy") {
         return None;
     }
     let copied = WorktreeCopyMessage::deserialize(message)
         .map_err(|error| WorktreeError::plain(error.to_string()))
         .and_then(|WorktreeCopyMessage::Copy { request }| {
-            copy_entries(disk, platform, &request, COPY_LIMITS, &|| Ok(()))
+            copy_entries(disk, platform, &request, limits, &|| Ok(()))
         });
     Some(match copied {
         Ok(result) => WorktreeCopyAnswer::Result { result },
@@ -110,5 +119,28 @@ mod tests {
             (&json!("failed"), &json!(false))
         );
         assert!(failed["message"].as_str().unwrap().starts_with("EBUSY: "));
+    }
+
+    #[test]
+    fn says_when_a_list_is_over_a_limit() {
+        let folder = TempFolder::new();
+        folder.write("project/data/a.txt", "a");
+        folder.write("project/data/b.txt", "b");
+        folder.make_folder("worktree");
+        let message = json!({ "type": "copy", "request": {
+            "projectPath": folder.at("project"),
+            "worktreePath": folder.at("worktree"),
+            "entries": ["data"],
+            "linkedFolders": [],
+        } });
+        let limits = CopyLimits {
+            files: 1,
+            ..COPY_LIMITS
+        };
+        let answer = answer_within(&FaultyDisk::default(), Platform::current(), &message, limits);
+        assert_eq!(
+            serde_json::to_value(answer).unwrap(),
+            json!({ "type": "failed", "message": "data has over 1 files", "overLimit": true })
+        );
     }
 }

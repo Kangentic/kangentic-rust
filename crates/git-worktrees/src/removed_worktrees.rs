@@ -942,14 +942,16 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn makes_the_folder_of_an_entry_writable_once_but_never_the_project() {
-        let project = Project::on(Platform::Linux, &["a"]);
-        project.disk.fail_times("unlink", "5.txt", "EACCES", 1);
-        project.disk.skip("chmod");
-        project.disk.fail_always("rmdir", "a", "EACCES");
-        assert_eq!(project.delete("a").await, Err("EACCES".to_owned()));
-        assert_eq!(project.folder.names_in(&format!("{ASIDE}/a")), [""; 0]);
-        let made_writable = project.disk.calls("chmod");
-        assert!(made_writable.len() == 1 && made_writable[0].ends_with("src"));
+        for code in ["EACCES", "EPERM"] {
+            let project = Project::on(Platform::Linux, &["a"]);
+            project.disk.fail_times("unlink", "5.txt", code, 1);
+            project.disk.skip("chmod");
+            project.disk.fail_always("rmdir", "a", code);
+            assert_eq!(project.delete("a").await, Err(code.to_owned()));
+            assert_eq!(project.folder.names_in(&format!("{ASIDE}/a")), [""; 0]);
+            let made_writable = project.disk.calls("chmod");
+            assert!(made_writable.len() == 1 && made_writable[0].ends_with("src"));
+        }
     }
 
     #[tokio::test]
@@ -990,5 +992,36 @@ mod tests {
         project.fake.reports.set_shutting_down(false);
         assert_eq!(delete().await, TreeDeletion::Deleted);
         assert!(project.fake.reports.all().is_empty());
+    }
+
+    /// What cannot be listed may hold a link.
+    #[tokio::test]
+    async fn a_folder_that_cannot_be_listed_is_left_whole() {
+        let project = Project::new(&["a"]);
+        let folder = project.folder.path();
+        project.disk.fail_always("scandir", "removed-worktrees", "EACCES");
+        project.schedule();
+        project.idle().await;
+        let worktrees = &project.fake.worktrees;
+        assert!(worktrees.delete_removed_worktrees_now(&folder).await);
+        assert_eq!(project.folder.names_in(&format!("{ASIDE}/a/src")).len(), 11);
+        project.disk.heal();
+        project.schedule();
+        project.idle().await;
+        assert!(!project.has("a"));
+    }
+
+    #[tokio::test]
+    async fn deletes_nothing_more_when_the_app_closes_while_a_script_runs() {
+        let project = Project::new(&[]);
+        // In its first batch, which is the one that waits.
+        project.folder.write(&format!("{ASIDE}/a/work.txt"), "work");
+        let script = project.fake.worktrees.running_scripts().start();
+        project.schedule();
+        project.waits_for_a_script().await;
+        project.fake.reports.set_shutting_down(true);
+        drop(script);
+        project.idle().await;
+        assert!(project.has("a/work.txt"));
     }
 }

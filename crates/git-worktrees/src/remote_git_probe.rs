@@ -97,4 +97,15 @@ mod tests {
         let error = probe_git_on_host(&*down).await.unwrap_err();
         assert_eq!(error.to_string(), "The link to the host is down.");
     }
+
+    #[tokio::test]
+    async fn a_folder_of_gits_own_is_no_repository_and_a_commit_is_no_branch() {
+        let repository = Repository::new();
+        repository.commit_file("first");
+        assert_eq!(probe(&repository.at(".git")).await, HostGitProbe::default());
+        repository.git(&["checkout", "-q", "--detach"]);
+        let detached = probe(&repository.path()).await;
+        assert!(detached.is_git_repo && detached.has_commits);
+        assert_eq!(detached.current_branch, None);
+    }
 }

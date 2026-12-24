@@ -53,6 +53,10 @@ const SAME_LETTERS = [
   '\u03d1', '\u03f4', '\u03c2', '\u03c3', '\u03a3', '\u00b5', '\u03bc', '\u0131', '\u0130', 'i', 'I',
 ];
 
+/** So many `**`, each with a folder after it. */
+const deepGlob = (count: number): string => `${'**/a/'.repeat(count)}**/b`;
+const deepPath = (count: number): string => `${'a/'.repeat(count)}b`;
+
 export const recordings = {
   'matches-glob': {
     call: matching,
@@ -61,6 +65,8 @@ export const recordings = {
       ...SAME_LETTERS.flatMap((letter) => [[`${letter}*`, SAME_LETTERS], [`[${letter}]`, SAME_LETTERS]]),
       ['{1..3..-1}', ['1', '2', '3', '4']],
       ['a{0..2..0}', ['a0']],
+      // More `**` than Node goes through.
+      ...[199, 200, 201].map((count) => [deepGlob(count), [deepPath(count - 1), deepPath(count), deepPath(count + 1)]]),
     ],
   },
 };

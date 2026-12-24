@@ -201,4 +201,22 @@ mod tests {
         let unreadable = project.at(&tree(7));
         assert!(fake.worktrees.is_marked_for_another_task(&unreadable, "a").await);
     }
+
+    #[tokio::test]
+    async fn a_task_keeps_the_folder_it_has() {
+        let project = TempFolder::new();
+        let fake = fake_worktrees(FaultyDisk::default());
+        for folder in ["5", "fix-the-login-1a2b"] {
+            project.write(
+                &format!(".kangentic/worktrees/{folder}/.git/kangentic-task"),
+                OTHER,
+            );
+        }
+        let mut task = task(5);
+        task.worktree_folder = Some("fix-the-login-1a2b".to_owned());
+        fake.worktrees
+            .avoid_folder_of_another_task(&mut task, &project.path())
+            .await;
+        assert_eq!(task.worktree_folder.as_deref(), Some("fix-the-login-1a2b"));
+    }
 }

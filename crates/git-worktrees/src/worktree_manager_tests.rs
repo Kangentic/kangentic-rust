@@ -1105,3 +1105,109 @@ async fn a_prune_that_fails_before_a_worktree_is_made_again_ends_nothing() {
     let place = |command: &str| asked.iter().position(|line| line.contains(command)).unwrap();
     assert!(place("worktree prune") < place("worktree add"), "{asked:?}");
 }
+
+#[tokio::test]
+async fn a_branch_whose_commits_a_tag_or_origin_keeps_loses_nothing() {
+    let project = Project::new().await;
+    let work_on = |branch: &str| {
+        project.repository.git(&["checkout", "-q", "-b", branch, "main"]);
+        let commit = project.repository.commit_file(branch);
+        project.repository.git(&["checkout", "-q", "main"]);
+        commit
+    };
+    work_on("tagged");
+    project.repository.git(&["tag", "v1", "tagged"]);
+    let pushed = work_on("pushed");
+    project
+        .repository
+        .git(&["update-ref", "refs/remotes/origin/pushed", &pushed]);
+    // Its last commit is only here.
+    let half = work_on("half");
+    project
+        .repository
+        .git(&["update-ref", "refs/remotes/origin/half", &half]);
+    project.repository.git(&["checkout", "-q", "half"]);
+    project.repository.commit_file("not pushed");
+    project.repository.git(&["checkout", "-q", "main"]);
+    for (branch, is_removed) in [("tagged", true), ("pushed", true), ("half", false)] {
+        let removed = project.manager.remove_branch_if_nothing_lost(branch).await;
+        assert_eq!(removed, is_removed, "{branch}");
+        assert_eq!(project.manager.local_branch_exists(branch).await, !is_removed);
+    }
+}
+
+/// This clone is told to fetch another branch only, so origin's never lands here.
+#[tokio::test]
+async fn a_fetch_that_brings_no_branch_of_origin_leaves_the_start_that_was_checked() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    origin.git(&["branch", "develop"]);
+    let clone = origin.clone_here();
+    let only_main = "+refs/heads/main:refs/remotes/origin/main";
+    clone.git(&["config", "remote.origin.fetch", only_main]);
+    clone.git(&["update-ref", "-d", "refs/remotes/origin/develop"]);
+    clone.git(&["branch", "develop"]);
+    let project = Project::of(clone).await;
+    let options = CreationOptions {
+        verified_start_point: Some("develop"),
+        ..CreationOptions::default()
+    };
+    let start = project.manager.resolve_creation_start_point("develop", options);
+    assert_eq!(start.await.unwrap(), "develop");
+    let refs = project.repository.git(&["for-each-ref", "--format=%(refname)"]);
+    assert!(!refs.contains("origin/develop"), "{refs}");
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn git_takes_long_file_names_in_a_new_worktree() {
+    let project = Project::new().await;
+    let settings = |folder: &str| git_in(folder, &["config", "--local", "--list"]);
+    assert!(!settings(&project.repository.path()).contains("core.longpaths"));
+    project.create(&task(5)).await;
+    assert!(settings(&project.tree()).contains("core.longpaths=true"));
+}
+
+/// The clock goes on before the shell starts, and an abort then keeps it from starting at all.
+#[tokio::test]
+async fn tells_every_half_minute_that_the_script_runs_until_it_is_called_off() {
+    let project = Project::new().await;
+    let tree = project.create(&task(5)).await.worktree_path;
+    for is_called_off in [false, true] {
+        let phases = Mutex::new(Vec::new());
+        let on_progress = |phase: &str| phases.lock().unwrap().push(phase.to_owned());
+        let signal = CancellationToken::new();
+        let options = CreationOptions {
+            on_progress: Some(&on_progress),
+            signal: Some(&signal),
+            ..CreationOptions::default()
+        };
+        let run = project
+            .manager
+            .run_worktree_init_script(&tree, Some("echo yes> ran.txt"), options);
+        let (ran, ()) = tokio::join!(run, async {
+            assert!(project.fake.worktrees.is_any_init_script_running());
+            if is_called_off {
+                signal.cancel();
+            }
+            tokio::time::pause();
+            tokio::time::advance(INIT_SCRIPT_PROGRESS_HEARTBEAT).await;
+            tokio::time::resume();
+        });
+        let ran_file = format!("{TREE}/ran.txt");
+        if is_called_off {
+            let error = ran.unwrap_err();
+            assert!(error.is_abort());
+            assert_eq!(
+                error.to_string(),
+                "Worktree creation was aborted during the post-worktree script"
+            );
+            assert_eq!(*phases.lock().unwrap(), ["init-script"]);
+            assert!(!project.repository.exists(&ran_file));
+        } else {
+            ran.unwrap();
+            assert_eq!(*phases.lock().unwrap(), ["init-script", "init-script"]);
+            std::fs::remove_file(project.repository.at(&ran_file)).unwrap();
+        }
+    }
+}

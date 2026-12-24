@@ -92,6 +92,7 @@ mod tests {
     use super::*;
     use crate::disk::LinkKind;
     use crate::test_support::{FaultyDisk, TempFolder, fake_worktrees, make_link};
+    use std::sync::Arc;
 
     #[tokio::test]
     async fn keeps_what_was_set_aside_for_two_weeks() {
@@ -135,5 +136,40 @@ mod tests {
             .move_into_set_aside(&project, SetAsideKind::Tasks, &orphan);
         assert_eq!(moved.await, None);
         assert!(folder.exists("orphan/work.txt"));
+    }
+
+    #[tokio::test]
+    async fn a_purge_that_the_end_of_the_app_stops_counts_nothing_and_goes_no_further() {
+        let folder = TempFolder::new();
+        let disk = FaultyDisk::default();
+        let fake = fake_worktrees(disk.clone());
+        let project = folder.path();
+        let now = 1_790_000_000_000;
+        fake.clock.advance(now);
+        for kind in [SetAsideKind::Worktrees, SetAsideKind::Tasks] {
+            for number in 0..20 {
+                folder.write(&format!("orphan/{number:02}.txt"), "work");
+            }
+            let orphan = folder.at("orphan");
+            let moved = fake.worktrees.move_into_set_aside(&project, kind, &orphan).await;
+            assert!(moved.is_some());
+        }
+        let files_in = |kind: &str| {
+            let root = format!(".kangentic/set-aside/{kind}");
+            let copy = folder.names_in(&root).remove(0);
+            folder.names_in(&format!("{root}/{copy}")).len()
+        };
+        let reports = Arc::clone(&fake.reports);
+        disk.on("unlink", ".txt", move || reports.set_shutting_down(true));
+        let ownership = grant_ownership(&project);
+        let purge = || {
+            let worktrees = &fake.worktrees;
+            worktrees.purge_expired_set_aside(&ownership, now + SET_ASIDE_RETENTION_MS)
+        };
+        assert_eq!(purge().await, 0);
+        // One batch of 8 was on its way.
+        assert_eq!((files_in("worktrees"), files_in("tasks")), (12, 20));
+        fake.reports.set_shutting_down(false);
+        assert_eq!(purge().await, 2);
     }
 }

@@ -581,4 +581,52 @@ mod tests {
         assert_eq!(code_of(failed), "EACCES");
         assert!(disk.exists(&folder.at("tree")));
     }
+
+    /// Each case is one file or folder that answers in its own way.
+    #[tokio::test]
+    async fn an_entry_that_is_refused_goes_the_way_its_system_has() {
+        let remove = async |platform, folder: &TempFolder, disk: &FaultyDisk| {
+            let fake = fake_worktrees_on(platform, disk.clone());
+            let options = RemoveWithRetryOptions::once();
+            let tree = folder.at("tree");
+            fake.worktrees.remove_with_retry(&tree, &options).await
+        };
+        let start = || {
+            let folder = TempFolder::new();
+            folder.write("tree/deep/held.txt", "a");
+            (folder, FaultyDisk::default())
+        };
+        // Windows looks at an entry it refuses once more, whichever call refused it.
+        for call in ["unlink", "lstat"] {
+            let (folder, disk) = start();
+            disk.fail_times(call, "held.txt", "EPERM", 1);
+            remove(Platform::Windows, &folder, &disk).await.unwrap();
+            assert_eq!(disk.calls("chmod").len(), 1, "{call}");
+            assert!(!folder.exists("tree"));
+        }
+        // It says why the file stayed, and not why the second look failed.
+        let (folder, disk) = start();
+        disk.fail_always("unlink", "held.txt", "EPERM");
+        disk.fail_always("chmod", "held.txt", "EACCES");
+        assert_eq!(code_of(remove(Platform::Windows, &folder, &disk).await), "EPERM");
+        assert!(folder.exists("tree/deep/held.txt"));
+        // Another program took it away meanwhile.
+        let (folder, disk) = start();
+        disk.fail_always("unlink", "held.txt", "EPERM");
+        let gone = folder.at("tree/deep/held.txt");
+        disk.on("chmod", "held.txt", move || std::fs::remove_file(gone).unwrap());
+        remove(Platform::Windows, &folder, &disk).await.unwrap();
+        assert!(!folder.exists("tree"));
+        let (folder, disk) = start();
+        let gone = folder.at("tree/deep");
+        disk.on("scandir", "deep", move || std::fs::remove_dir_all(gone).unwrap());
+        remove(Platform::current(), &folder, &disk).await.unwrap();
+        assert!(!folder.exists("tree"));
+        // Elsewhere the refusal may mean a folder, and here it does not.
+        let (folder, disk) = start();
+        disk.fail_always("unlink", "held.txt", "EPERM");
+        disk.fail_always("rmdir", "held.txt", "ENOTDIR");
+        assert_eq!(code_of(remove(Platform::Linux, &folder, &disk).await), "EPERM");
+        assert!(folder.exists("tree/deep/held.txt") && disk.calls("chmod").is_empty());
+    }
 }

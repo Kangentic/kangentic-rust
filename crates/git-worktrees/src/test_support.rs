@@ -291,6 +291,8 @@ pub(crate) fn system_error(code: &str) -> io::Error {
         "EXDEV" => 17,
         "ENOSPC" => 112,
         "ELOOP" => 1921,
+        // No number of Windows has this code.
+        "ENOTDIR" => return io::ErrorKind::NotADirectory.into(),
         other => panic!("no number for {other}"),
     };
     #[cfg(unix)]
@@ -305,6 +307,7 @@ pub(crate) fn system_error(code: &str) -> io::Error {
         "EXDEV" => libc::EXDEV,
         "ENOSPC" => libc::ENOSPC,
         "ELOOP" => libc::ELOOP,
+        "ENOTDIR" => libc::ENOTDIR,
         other => panic!("no number for {other}"),
     };
     io::Error::from_raw_os_error(number)
@@ -355,9 +358,35 @@ impl Files for FaultyDisk {
 
 impl Disk for FaultyDisk {
     on_the_real_disk! {
-        "open" fn open(path: &str) -> Box<dyn OpenFile>;
         "scandir" fn entries_in(folder: &str) -> Vec<(String, EntryKind)>;
         "append" fn append(path: &str, contents: &[u8]) -> ();
+    }
+
+    fn open(&self, path: &str) -> io::Result<Box<dyn OpenFile>> {
+        self.check("open", path)?;
+        Ok(Box::new(FaultyFile {
+            file: SystemFiles.open(path)?,
+            disk: self.clone(),
+            path: path.to_owned(),
+        }))
+    }
+}
+
+/// An open file. Each piece of it is a `pread`.
+struct FaultyFile {
+    file: Box<dyn OpenFile>,
+    disk: FaultyDisk,
+    path: String,
+}
+
+impl OpenFile for FaultyFile {
+    fn size(&self) -> io::Result<u64> {
+        self.file.size()
+    }
+
+    fn read_at(&self, position: u64, length: usize) -> io::Result<Vec<u8>> {
+        self.disk.check("pread", &self.path)?;
+        self.file.read_at(position, length)
     }
 }
 

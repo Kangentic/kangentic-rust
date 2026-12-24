@@ -513,4 +513,17 @@ mod tests {
         assert_eq!(is_clean(""), None);
         assert_eq!(is_clean(" M a.txt\n"), None);
     }
+
+    #[tokio::test]
+    async fn a_worktree_git_does_not_know_or_that_is_locked_is_only_a_part() {
+        for hook in [
+            "rm -rf \"$(git rev-parse --absolute-git-dir)\"; exit 1",
+            "git worktree lock .; exit 1",
+        ] {
+            let fixture = Fixture::new(hook);
+            let added = fixture.add(branch("task"), false).await;
+            assert_eq!(added, Err(Some(WorktreeLeft::Partial)), "{hook}");
+            assert!(fixture.repository.exists("tree/first.txt"));
+        }
+    }
 }

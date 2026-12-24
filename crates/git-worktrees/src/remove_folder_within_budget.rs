@@ -104,4 +104,23 @@ mod tests {
         removal.await.unwrap();
         assert!(folder.exists("project"));
     }
+
+    #[tokio::test(start_paused = true)]
+    async fn ends_well_when_it_is_called_off_between_two_tries() {
+        let folder = project();
+        let disk = FaultyDisk::default();
+        disk.fail_always("unlink", "07.txt", "ENAMETOOLONG");
+        let fake = fake_worktrees(disk);
+        let path = folder.at("project");
+        let signal = CancellationToken::new();
+        let started = Instant::now();
+        let removal = fake.worktrees.remove_folder_within_budget(&path, Some(&signal));
+        let (removed, ()) = tokio::join!(removal, async {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            signal.cancel();
+        });
+        removed.unwrap();
+        assert_eq!(started.elapsed(), Duration::from_secs(1));
+        assert!(folder.exists("project/src/07.txt") && folder.exists("live/kept.txt"));
+    }
 }

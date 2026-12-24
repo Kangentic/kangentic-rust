@@ -166,7 +166,10 @@ impl Fixture {
         self.pool.sweep(&project, inputs, &named).await.unwrap();
     }
 
+    /// Those whose folder is there. The pool's own prune has 5 seconds, which a busy computer can use up, and
+    /// that ends nothing.
     fn worktrees_git_knows(&self) -> usize {
+        self.repository.git(&["worktree", "prune"]);
         self.repository.git(&["worktree", "list"]).lines().count()
     }
 }
@@ -820,4 +823,96 @@ async fn makes_no_spare_without_a_base_and_no_claim_without_the_tasks() {
     let built = fixture.pool.build(&fixture.project(), &inputs(), &signal).await;
     assert!(!built.unwrap());
     assert_eq!(fixture.spares(), [spare]);
+}
+
+async fn while_the_script_runs(fixture: &Fixture) {
+    while !fixture.fake.worktrees.is_any_init_script_running() {
+        tokio::task::yield_now().await;
+    }
+}
+
+#[tokio::test]
+async fn a_spare_knows_how_long_its_script_took_and_a_claim_how_its_fetch_went() {
+    let fixture = Fixture::new();
+    let (project, inputs, signal) = (fixture.project(), inputs(), CancellationToken::new());
+    // The copy before it does not count.
+    let clock = Arc::clone(&fixture.fake.clock);
+    fixture.disk.on("copyfile", ".env", move || clock.advance(700));
+    let (built, ()) = tokio::join!(fixture.pool.build(&project, &inputs, &signal), async {
+        while_the_script_runs(&fixture).await;
+        fixture.fake.clock.advance(1_500);
+    });
+    assert!(built.unwrap());
+    let outcomes = Arc::new(AtomicUsize::new(0));
+    let told = Arc::clone(&outcomes);
+    let claim = SpareClaim {
+        on_fetch_outcome: Some(Arc::new(move |_| {
+            told.fetch_add(1, Ordering::SeqCst);
+        })),
+        ..fixture.claim_of()
+    };
+    let claimed = fixture.pool.claim(claim).await.unwrap().unwrap();
+    assert_eq!(claimed.build_install_ms, Some(1_500.0));
+    assert_eq!(outcomes.load(Ordering::SeqCst), 1);
+}
+
+/// The next open of the project discards the spare, so it is no failure.
+#[tokio::test]
+async fn a_discard_that_waits_when_its_project_closes_is_not_reported() {
+    let fixture = Fixture::new();
+    let worktrees = &fixture.fake.worktrees;
+    let project = fixture.project();
+    let release = CancellationToken::new();
+    let hold_the_queue = || {
+        let release = release.clone();
+        worktrees.with_git_lock(&project, GitLockOptions::default(), move || async move {
+            release.cancelled().await;
+            Ok::<_, WorktreeError>(())
+        })
+    };
+    let close_the_project = async || {
+        while worktrees.waiting_git_jobs(&project) == 0 {
+            tokio::task::yield_now().await;
+        }
+        worktrees.clear_git_queue(&project);
+    };
+    let mut failing = inputs();
+    failing.init_script = "exit 3".to_owned();
+    let signal = CancellationToken::new();
+    let mut held = None;
+    let (built, ()) = tokio::join!(fixture.pool.build(&project, &failing, &signal), async {
+        while_the_script_runs(&fixture).await;
+        held = Some(hold_the_queue());
+        close_the_project().await;
+    });
+    assert!(!built.unwrap());
+    assert_eq!((fixture.spares().len(), fixture.records().len()), (1, 0));
+
+    let held_again = hold_the_queue();
+    let nobody = folders(&[]);
+    let (swept, ()) = tokio::join!(fixture.pool.sweep(&project, None, &nobody), close_the_project());
+    swept.unwrap();
+    assert_eq!(fixture.spares().len(), 1);
+    assert!(fixture.fake.reports.all().is_empty());
+    release.cancel();
+    held.unwrap().await.unwrap();
+    held_again.await.unwrap();
+}
+
+/// A task took the spare while the sweep was on its way.
+#[tokio::test]
+async fn a_sweep_asks_again_who_has_a_spare_before_it_looks_at_the_records() {
+    let fixture = Fixture::new();
+    let spare = fixture.build(&inputs()).await;
+    let asked = Arc::new(AtomicUsize::new(0));
+    let (counted, taken) = (Arc::clone(&asked), HashSet::from([spare.clone()]));
+    let referenced: ReferencedFolders = Arc::new(move || {
+        let is_first = counted.fetch_add(1, Ordering::SeqCst) == 0;
+        Ok(if is_first { HashSet::new() } else { taken.clone() })
+    });
+    let (project, inputs) = (fixture.project(), inputs());
+    let swept = fixture.pool.sweep(&project, Some(&inputs), &referenced);
+    swept.await.unwrap();
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+    assert_eq!((fixture.spares(), fixture.records().len()), (vec![spare], 0));
 }

@@ -486,3 +486,39 @@ async fn conversations_are_asked_for_once_and_may_fail() {
     };
     assert_eq!(*asked.lock().unwrap(), [request, of_task]);
 }
+
+/// Each project that is scanned at that moment may add one more, as in the original.
+#[tokio::test]
+async fn all_projects_share_the_cap_of_the_events() {
+    let fixture = Fixture::new();
+    let many = vec![event("needle"); 40].join("\n");
+    let alpha = fixture.add_project_with_events("alpha", &many);
+    let beta = fixture.add_project_with_events("beta", &many);
+    let found = fixture.search("needle", &[&alpha, &beta]).await;
+    let count = snippets(&found).len();
+    assert!((50..=51).contains(&count), "{count}");
+}
+
+#[tokio::test]
+async fn a_file_that_fails_partway_keeps_what_was_found_and_ends_its_project() {
+    let fixture = Fixture::new();
+    let padding = vec![event("nothing"); 2_000].join("\n");
+    let events = format!("{}\n{padding}\n{}", event("needle first"), event("needle last"));
+    let alpha = fixture.add_project_with_events("alpha", &events);
+    fixture.add_session("alpha", ["older", "t1", "claude_agent", "2026-04-01", "exited"]);
+    fixture.write_events("alpha", "older", &event("needle older"));
+    let all = fixture.search("needle", &[&alpha]).await;
+    assert_eq!(
+        snippets(&all),
+        ["Bash: needle first", "Bash: needle last", "Bash: needle older"]
+    );
+
+    // The first piece is read, and the second is not.
+    let (name, disk) = ("events.jsonl", fixture.disk.clone());
+    fixture.disk.on("pread", name, || ());
+    fixture
+        .disk
+        .on("pread", name, move || disk.fail_always("pread", name, "EBUSY"));
+    let found = fixture.search("needle", &[&alpha]).await;
+    assert_eq!(snippets(&found), ["Bash: needle first"]);
+}

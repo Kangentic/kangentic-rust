@@ -976,4 +976,82 @@ mod tests {
             }
         }
     }
+
+    #[tokio::test]
+    async fn the_start_is_the_later_of_the_fork_point_and_where_the_log_says() {
+        let fixture = Fixture::new();
+        let first = fixture.commit("src/first.ts", "1\n");
+        let second = fixture.commit("src/second.ts", "2\n");
+        fixture.run(&["branch", "task-branch"]);
+        fixture.run(&["checkout", "-q", "task-branch"]);
+        let third = fixture.commit("src/third.ts", "3\n");
+        let tip = fixture.commit("src/fourth.ts", "4\n");
+        fixture.run(&["checkout", "-q", "main"]);
+        fixture.run(&["reset", "-q", "--hard", &fixture.root]);
+        fixture.commit("src/rewritten.ts", "r\n");
+        for (fork_point, start) in [(&first, &second), (&third, &third)] {
+            let changes = fixture.resolve(|input| {
+                input.branch_name = Some("task-branch".to_owned());
+                input.fork_point_sha = Some(fork_point.clone());
+            });
+            assert_eq!(changes.await.range, range(start, &tip));
+        }
+    }
+
+    #[tokio::test]
+    async fn commits_that_come_from_nowhere_in_common_are_the_sum_of_their_files() {
+        let fixture = Fixture::new();
+        fixture.run(&["checkout", "-q", "--orphan", "apart"]);
+        let apart = fixture.commit("src/apart.ts", "a\n");
+        fixture.run(&["checkout", "-q", "main"]);
+        fixture.run(&[
+            "merge",
+            "-q",
+            "--allow-unrelated-histories",
+            "-m",
+            "merge",
+            "apart",
+        ]);
+        let changes = fixture.linked(&[&fixture.root, &apart]).await;
+        assert_eq!((&changes.range, changes.commits.len()), (&None, 2));
+        assert_eq!(paths(&changes), ["src/apart.ts", "src/app.ts"]);
+    }
+
+    /// Git on another computer that knows the commit and the base, and will not list what is between.
+    #[tokio::test]
+    async fn a_run_git_will_not_list_is_the_sum_of_its_files() {
+        let (sha, parent) = ("a".repeat(40), "c".repeat(40));
+        let commit = format!(
+            "{sha}\u{1f}aaaaaaa\u{1f}{parent}\u{1f}Dev\u{1f}2026-10-31T12:00:00Z\u{1f}Fix the login\n"
+        );
+        let only = sha.clone();
+        let host = ScriptedRemote::playing(move |line| {
+            if line.starts_with("log --no-walk") {
+                Said::Prints(commit.clone())
+            } else if line.starts_with("merge-base") || line.contains("refs/heads/main^") {
+                Said::Prints(only.clone())
+            } else if line.contains("diff") {
+                Said::Prints(String::new())
+            } else {
+                Said::Refuses
+            }
+        });
+        let fake = fake_worktrees_at_host(&host);
+        let input = TaskChangesResolveInput {
+            repo_path: fake.host_folder("repo"),
+            base_branch: "main".to_owned(),
+            branch_name: None,
+            head_sha: None,
+            fork_point_sha: None,
+            linked_commit_shas: Some(vec![sha.clone()]),
+        };
+        let changes = fake.worktrees.resolve_task_changes(&input).await.unwrap();
+        assert_eq!((&changes.range, hashes(&changes)), (&None, vec![sha.as_str()]));
+        let asked = host.asked();
+        assert!(
+            asked.iter().any(|line| line.starts_with("log --first-parent")),
+            "{asked:?}"
+        );
+        assert!(fake.reports.all().is_empty());
+    }
 }

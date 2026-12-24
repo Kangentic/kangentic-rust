@@ -377,6 +377,14 @@ impl Worktrees {
         drop(queue);
     }
 
+    /// How many jobs of the project wait.
+    #[cfg(test)]
+    pub(crate) fn waiting_git_jobs(&self, project_path: &str) -> usize {
+        let key = queue_key(self.platform(), project_path);
+        let queues = lock(&self.git_queues().0);
+        queues.projects.get(&key).map_or(0, |queue| queue.waiting.len())
+    }
+
     /// `WorktreeManager.scheduleBackgroundPrune(projectPath)`: at most once in ten minutes.
     pub fn schedule_background_prune(&self, project_path: &str) {
         let key = queue_key(self.platform(), project_path);
@@ -750,5 +758,31 @@ mod tests {
     fn only_windows_takes_two_cases_for_one_project() {
         assert_eq!(queue_key(Platform::Windows, r"C:\Dev\One"), r"c:\dev\one");
         assert_eq!(queue_key(Platform::Linux, "/Dev/One"), "/Dev/One");
+    }
+
+    #[tokio::test]
+    async fn a_job_of_a_closed_project_leaves_the_name_of_the_one_that_runs_there_now() {
+        let worktrees = real_worktrees();
+        let (log, go) = (Log::default(), Arc::new(Notify::new()));
+        let running = || {
+            let queues = lock(&worktrees.git_queues().0);
+            let running = queues
+                .projects
+                .get("/dev/one")
+                .and_then(|queue| queue.running.as_ref());
+            running.map(|running| running.label.clone())
+        };
+        let labeled = GitLockOptions::labeled;
+        let old = worktrees.with_git_lock("/dev/one", labeled("old"), job(&log, "old", &go));
+        settle().await;
+        worktrees.clear_git_queue("/dev/one");
+        let new = worktrees.with_git_lock("/dev/one", labeled("new"), job(&log, "new", &go));
+        settle().await;
+        go.notify_one();
+        old.await.unwrap();
+        assert_eq!(running().as_deref(), Some("new"));
+        go.notify_one();
+        new.await.unwrap();
+        assert_eq!(running(), None);
     }
 }

@@ -457,4 +457,29 @@ mod tests {
         drop(hold);
         assert!(!is_spare_worktree_folder("7"));
     }
+
+    #[test]
+    fn asks_for_a_project_in_the_words_of_its_platform() {
+        let asked_for = |platform, path: &str| {
+            let fake = fake_worktrees_on(platform, FaultyDisk::default());
+            let asked = Arc::new(Mutex::new(Vec::new()));
+            let seen = Arc::clone(&asked);
+            fake.worktrees
+                .set_remote_worktree_resolver(Some(Arc::new(move |project| {
+                    seen.lock().unwrap().push(project.to_owned());
+                    None
+                })));
+            assert!(
+                fake.worktrees
+                    .remote_worktree_backend_for_worktree(path)
+                    .is_none()
+            );
+            std::mem::take(&mut *asked.lock().unwrap())
+        };
+        let mixed = "C:\\dev/shell/.kangentic\\worktrees/7";
+        assert_eq!(asked_for(Platform::Windows, mixed), ["C:\\dev\\shell"]);
+        assert_eq!(asked_for(Platform::Linux, mixed), ["C:\\dev/shell"]);
+        // A worktree in no project.
+        assert!(asked_for(Platform::Linux, "/.kangentic/worktrees/7").is_empty());
+    }
 }
