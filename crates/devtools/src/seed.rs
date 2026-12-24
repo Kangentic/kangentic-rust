@@ -1,8 +1,10 @@
 //! Fills a preview with something to look at, behind the buttons of the test harness.
 //!
 //! Each button's message is one function of [`Seeds`]. What a seed writes to the search index goes to the
-//! worker that owns it, through [`SeedIndex`].
+//! worker that owns it, through [`SeedIndex`]. The artifacts have [`artifacts::ArtifactSeeds`], because they
+//! are built from other parts.
 
+pub mod artifacts;
 mod git_changes;
 mod knowledge_graph;
 mod knowledge_graph_demo;
@@ -19,6 +21,7 @@ use async_trait::async_trait;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_app_config::databases::OpenError;
+use kangentic_artifact_store::error::ArtifactError;
 use kangentic_db_repositories::{RepositoryError, SessionInput, SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::append_queue::AppendFiles;
 use kangentic_run_guard::RunRefused;
@@ -52,6 +55,8 @@ pub enum SeedError {
     Git(#[from] ExecError),
     #[error(transparent)]
     Disk(#[from] io::Error),
+    #[error(transparent)]
+    Artifact(#[from] ArtifactError),
     #[error(transparent)]
     Index(#[from] HostError),
     #[error(transparent)]

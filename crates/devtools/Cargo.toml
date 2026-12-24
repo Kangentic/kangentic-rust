@@ -25,6 +25,7 @@ sources = [
     "src/devtools/main/screenshot.ts",
     "src/devtools/main/scroll-latency-report.ts",
     "src/devtools/main/scroll-latency-route.ts",
+    "src/devtools/main/seed-artifacts.ts",
     "src/devtools/main/seed-git-changes.ts",
     "src/devtools/main/seed-knowledge-graph-demo.ts",
     "src/devtools/main/seed-knowledge-graph-real.ts",
@@ -51,12 +52,10 @@ open = [
     { name = "buildCommandContextForProject", from = "src/main/agent/mcp-project-context.ts" },
     { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     { name = "appendWorkflowAgentCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
-    { name = "servedViewerUrl", from = "src/main/artifacts/local/artifact-actions.ts" },
-    { name = "artifactPicture", from = "src/main/artifacts/local/artifact-still.ts" },
-    { name = "artifactStoreFor", from = "src/main/artifacts/local/local-artifact-service.ts" },
     { name = "enumerateWorktrees", from = "src/main/git/worktree-list.ts" },
     { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
     { name = "detailOwnerRegistry", from = "src/main/ipc/handlers/task-detail-ownership.ts" },
+    { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
     { name = "NativeContextMenuRecord", from = "src/main/native-context-menu.ts" },
     { name = "closeNativeContextMenu", from = "src/main/native-context-menu.ts" },
     { name = "currentNativeContextMenu", from = "src/main/native-context-menu.ts" },
@@ -94,14 +93,18 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-claude = { path = "../agent-claude" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-run-guard.workspace = true
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
@@ -124,7 +127,7 @@ url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -8,7 +8,7 @@ use kangentic_devtools::artifact_picture::{
     ArtifactBoards, ArtifactTask, BoardPng, respond_artifact_picture,
 };
 use kangentic_devtools::reply::{Reply, Unexpected};
-use kangentic_shared_types::{LocalArtifact, Number, TaskCreateInput};
+use kangentic_shared_types::{LocalArtifact, Number, Project, Task, TaskCreateInput};
 use serde_json::{Value, json};
 
 use crate::fakes::TestData;
@@ -58,15 +58,15 @@ impl ArtifactBoards for Boards {
 }
 
 /// A project with one task.
-struct Board {
-    test: TestData,
+pub struct Board {
+    pub test: TestData,
     project_id: String,
     project_path: String,
-    task_id: String,
+    pub task_id: String,
 }
 
 impl Board {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let test = TestData::new();
         let project = test.add_project("contoso-web");
         let task_id = {
@@ -87,7 +87,21 @@ impl Board {
         }
     }
 
-    fn body(&self) -> Value {
+    pub fn project(&self) -> Project {
+        let project = self
+            .test
+            .data
+            .with_projects(|projects| projects.get_by_id(&self.project_id));
+        project.unwrap().unwrap()
+    }
+
+    pub fn task(&self) -> Task {
+        let database = self.test.data.databases.project(&self.project_id).unwrap();
+        let tasks = TaskRepository::new(&database, &*self.test.data.stamps);
+        tasks.get_by_id(&self.task_id).unwrap().unwrap()
+    }
+
+    pub fn body(&self) -> Value {
         json!({
             "projectId": self.project_id, "taskId": self.task_id, "artifactId": ARTIFACT,
             "version": 1, "board": 0,

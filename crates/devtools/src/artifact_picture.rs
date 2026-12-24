@@ -5,9 +5,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use kangentic_artifact_store::actions::{ArtifactActions, ArtifactScope};
+use kangentic_artifact_store::pictures::{
+    ArtifactPictures, DrawnPicture, PictureFor, PicturePngs, PicturePurpose,
+};
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_content::artifacts::local_artifacts::{is_artifact_task_id, is_local_artifact_id};
-use kangentic_shared_types::{LocalArtifact, Number, Project};
+use kangentic_shared_types::{LocalArtifact, Number, Project, ViewerVersionRef};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -48,6 +52,62 @@ pub trait ArtifactBoards: Send + Sync {
         version: Number,
         board: Number,
     ) -> Result<Option<BoardPng>, Unexpected>;
+}
+
+/// The artifacts in the folder of a project, drawn in the viewer's hidden page.
+pub struct SavedArtifactBoards {
+    pub actions: ArtifactActions,
+    pub pictures: Arc<ArtifactPictures>,
+    pub pngs: Arc<PicturePngs>,
+}
+
+#[async_trait]
+impl ArtifactBoards for SavedArtifactBoards {
+    async fn artifact(
+        &self,
+        task: &ArtifactTask,
+        artifact_id: &str,
+    ) -> Result<Option<LocalArtifact>, Unexpected> {
+        let artifacts = &self.actions.artifacts;
+        let store = artifacts.store(&artifacts.place_of(&task.project));
+        let store = store.map_err(Unexpected::from)?;
+        store
+            .get(&task.task_id, artifact_id)
+            .await
+            .map_err(Unexpected::from)
+    }
+
+    async fn board(
+        &self,
+        task: &ArtifactTask,
+        artifact: &LocalArtifact,
+        version: Number,
+        board: Number,
+    ) -> Result<Option<BoardPng>, Unexpected> {
+        // The viewer has no board past what this holds, so it would draw nothing.
+        let Some(board) = board.as_i64().and_then(|board| u32::try_from(board).ok()) else {
+            return Ok(None);
+        };
+        let scope = ArtifactScope {
+            project_id: task.project.id.clone(),
+            task_id: task.task_id.clone(),
+            place: self.actions.artifacts.place_of(&task.project),
+        };
+        let url = self.actions.served_viewer_url(&scope, &artifact.id);
+        let version = ViewerVersionRef::Number(version);
+        let drawn = self
+            .pictures
+            .picture(artifact, url, &version, board, PictureFor::Copy, None, None);
+        let Some(DrawnPicture { image, .. }) = drawn.await.map_err(Unexpected::from)? else {
+            return Ok(None);
+        };
+        let png = self.pngs.png(&image, PicturePurpose::Copy);
+        Ok(Some(BoardPng {
+            png: png.await.map_err(Unexpected::from)?,
+            width: image.width,
+            height: image.height,
+        }))
+    }
 }
 
 #[derive(Serialize)]

@@ -14,6 +14,7 @@ mod memory;
 mod preview;
 mod preview_clones;
 mod preview_stop;
+mod saved_artifacts;
 mod scroll_latency;
 mod seeds;
 mod server;
