@@ -49,6 +49,22 @@ impl CommandResponse {
         }
     }
 
+    pub(crate) fn message(message: String) -> Self {
+        Self {
+            message: Some(message),
+            ..Self::EMPTY
+        }
+    }
+
+    /// An answer in words, with the same as data.
+    pub(crate) fn told(message: String, data: Value) -> Self {
+        Self {
+            data: Some(data),
+            message: Some(message),
+            ..Self::EMPTY
+        }
+    }
+
     pub(crate) fn declined(error: String) -> Self {
         Self {
             success: false,

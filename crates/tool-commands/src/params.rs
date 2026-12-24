@@ -19,6 +19,10 @@ impl<'a> Params<'a> {
         self.given(name).filter(|value| !value.is_null())
     }
 
+    pub(crate) fn object(self, name: &str) -> Option<&'a Map<String, Value>> {
+        self.given(name)?.as_object()
+    }
+
     pub(crate) fn text(self, name: &str) -> Option<&'a str> {
         self.given(name)?.as_str()
     }

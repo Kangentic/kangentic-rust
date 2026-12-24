@@ -1,9 +1,9 @@
 //! What the commands ask of the rest of the app for one project, one trait for each part, so that they can be
 //! connected one at a time. What has landed of it is connected already.
 
-use std::error::Error;
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
@@ -11,20 +11,36 @@ use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::FailureLog;
+use kangentic_pty_host::dev_ports::{DevPortLedger, DevPortRange, PortProbe};
+use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_remote_hosts::host_transfer::HostAccess;
+use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
 use kangentic_search_index::task_knowledge::TaskKnowledge;
+use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
-use kangentic_shared_types::{AppConfigBacklogPriority, SwimlaneRole, Task};
+use kangentic_shared_types::{
+    AppConfigBacklogPriority, BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, Number,
+    SwimlaneRole, Task,
+};
 use kangentic_workflow_core::app::Databases;
 
-/// Why another part of the app could not do what it was asked.
-pub type Failure = Box<dyn Error>;
+use crate::error::CommandError;
+use crate::profiles::Values;
 
 /// The app around the commands of one project.
 pub struct App {
     pub stamps: Rc<dyn Stamps>,
     pub failure_log: Rc<dyn FailureLog>,
     pub databases: Rc<dyn Databases>,
+    /// Where the agents of the project work.
+    pub paths: AgentPaths,
+    pub remote: Rc<dyn RemoteProject>,
     pub settings: Rc<dyn ProjectSettings>,
+    pub prompts: Rc<dyn Prompts>,
+    pub accounts: Rc<dyn Accounts>,
+    /// Which task holds which port, of every project.
+    pub dev_ports: Rc<dyn DevPortLedger>,
+    pub port_probe: Rc<dyn PortProbe>,
     pub agents: Rc<dyn TaskAgents>,
     pub running_work: Rc<dyn RunningWork>,
     pub knowledge: Rc<dyn Knowledge>,
@@ -48,6 +64,87 @@ pub struct BacklogDisplay {
 pub trait ProjectSettings {
     /// `getBacklogDisplayConfig`
     fn backlog_display(&self) -> BacklogDisplay;
+
+    /// `issueLinkServers`: the user's own servers, which every project shares.
+    fn issue_link_servers(&self) -> IssueLinkServers;
+
+    /// `getBoardProfiles`
+    fn board_profiles(&self) -> Vec<Values>;
+
+    /// `setBoardProfiles`, which gives a profile without an id one, and tells the windows and the running agents.
+    ///
+    /// # Errors
+    /// When the board's file cannot be read or written.
+    fn set_board_profiles(&self, profiles: Vec<Values>) -> Result<(), CommandError>;
+
+    /// `getDevServerPortRange`
+    ///
+    /// # Errors
+    /// When the settings cannot be read.
+    fn dev_port_range(&self) -> Result<DevPortRange, CommandError>;
+}
+
+/// The project's host, for a project on one.
+pub trait RemoteProject {
+    /// `hostAccess`. `None` for a project on this computer, and while the host cannot be reached.
+    fn host_access(&self) -> Option<Arc<dyn HostAccess>>;
+
+    /// `getPortForwardPlan`, of every project. `None` until the app has started it.
+    fn port_forwards(&self) -> Option<PortForwardPlan>;
+}
+
+/// The prompts saved in the project's two board files.
+pub trait Prompts {
+    /// `getBoardPromptFiles`
+    ///
+    /// # Errors
+    /// When they cannot be read.
+    fn files(&self) -> Result<BoardPromptFiles, CommandError>;
+
+    /// `applyBoardPromptChange`
+    ///
+    /// # Errors
+    /// [`CommandError::Refused`] when a file is not one the app may write.
+    fn apply(&self, change: BoardPromptChange) -> Result<BoardPromptChangeResult, CommandError>;
+}
+
+/// Why a session stays on its account.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AccountSwitchRefusal {
+    Unavailable,
+    NoSession,
+    NoAccounts,
+    StaysOnAccount,
+    UnknownAccount,
+    NotSignedIn,
+    NoSubscription,
+    /// When the account has usage again, in seconds since 1970, if that is known.
+    Full {
+        frees_at: Option<Number>,
+    },
+    AlreadyOnAccount,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RefusedAccountSwitch {
+    pub reason: AccountSwitchRefusal,
+    /// The names of the accounts that can run now.
+    pub runnable: Vec<String>,
+    /// The account the session runs on.
+    pub current: Option<String>,
+}
+
+/// The accounts agents run on.
+pub trait Accounts {
+    /// `switchTaskAccount`: moves the task's session when its turn ends. The name of the account it goes to.
+    ///
+    /// # Errors
+    /// The outer one when the switch itself failed.
+    fn switch_task<'a>(
+        &'a self,
+        task_id: &'a str,
+        account: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Result<String, RefusedAccountSwitch>, CommandError>>;
 }
 
 /// `readRunGroups`: which tasks hold an agent, wait for one or are paused.
@@ -92,7 +189,7 @@ pub trait RunningWork {
         &'a self,
         task: &'a Task,
         project_id: &'a str,
-    ) -> LocalBoxFuture<'a, Result<TaskRunningWork, Failure>>;
+    ) -> LocalBoxFuture<'a, Result<TaskRunningWork, CommandError>>;
 
     /// `resolveOwnerApproval`: whether the owner said yes to this in the caller's conversation.
     ///
@@ -102,7 +199,7 @@ pub trait RunningWork {
         &'a self,
         caller_session_id: &'a str,
         tasks: &'a [ApprovalTask],
-    ) -> LocalBoxFuture<'a, Result<OwnerApproval, Failure>>;
+    ) -> LocalBoxFuture<'a, Result<OwnerApproval, CommandError>>;
 }
 
 /// `TaskKnowledgeRead`

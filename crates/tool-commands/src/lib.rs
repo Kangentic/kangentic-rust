@@ -13,20 +13,28 @@
 
 #![expect(dead_code, reason = "the commands that use the rest come next")]
 
+mod accounts;
+mod activity_intervals;
 pub mod app;
+mod artifact_params;
 mod bounded_tail_read;
 mod column_enums;
 mod column_resolver;
 mod column_task_order;
 mod commands;
 mod context;
+mod dev_ports;
 mod error;
+mod handoffs;
 mod inventory;
 mod js;
 mod label_and_priority;
 mod params;
+mod profiles;
+mod prompts;
 mod response;
 mod running_work_guard;
+mod search;
 mod task_edit_note;
 mod task_knowledge_lines;
 mod task_ordering;
@@ -40,7 +48,9 @@ pub use commands::{COMMANDS, run};
 pub use context::{Caller, CommandContext};
 pub use error::CommandError;
 pub use inventory::ListedTask;
+pub use profiles::{Values, find_profile};
 pub use response::{CommandResponse, Picture, PictureType};
+pub use search::{BacklogHit, BoardHit, SearchScope, TaskStatus};
 pub use task_edit_note::{agent_can_run, column_with_agent_state};
 pub use task_resolver::resolve_task;
 

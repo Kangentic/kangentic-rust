@@ -10,7 +10,7 @@ use kangentic_workflow_core::{column_exit_rows, is_send_back_only};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::column_resolver::{column_named, is_done, list_board_columns, names_of};
+use crate::column_resolver::{column_named, is_done, list_board_columns, names_of, role_of};
 use crate::column_task_order::column_tasks_in_order;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
@@ -116,7 +116,7 @@ pub(crate) fn list_tasks(params: Params<'_>, context: &CommandContext) -> Result
     };
     let mut listed = Vec::new();
     for column in wanted {
-        let role = column.role.as_ref().and_then(|role| role.known());
+        let role = role_of(column);
         for (slot, task) in column_tasks_in_order(context, &tasks, column)?
             .into_iter()
             .enumerate()

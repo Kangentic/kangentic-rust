@@ -36,6 +36,16 @@ impl CommandContext {
         Ok(self.app.databases.get(&self.project_id)?)
     }
 
+    /// `Date.now()`
+    pub(crate) fn now_ms(&self) -> f64 {
+        let now = self.app.stamps.now().parse::<jiff::Timestamp>();
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a time in milliseconds is far below 2^53"
+        )]
+        now.map_or(f64::NAN, |now| now.as_millisecond() as f64)
+    }
+
     pub(crate) fn tasks<'a>(&'a self, database: &'a Connection) -> TaskRepository<'a> {
         TaskRepository::new(database, &*self.app.stamps)
     }

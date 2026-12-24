@@ -52,6 +52,10 @@ pub(crate) fn is_done(swimlane: &Swimlane) -> bool {
     has_role(swimlane, SwimlaneRole::Done)
 }
 
+pub(crate) fn role_of(swimlane: &Swimlane) -> Option<SwimlaneRole> {
+    swimlane.role.as_ref()?.known()
+}
+
 pub(crate) fn has_role(swimlane: &Swimlane, role: SwimlaneRole) -> bool {
     swimlane.role.as_ref().is_some_and(|own| *own == role)
 }

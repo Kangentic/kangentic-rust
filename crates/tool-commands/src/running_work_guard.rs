@@ -7,7 +7,7 @@ use kangentic_shared_types::{Swimlane, SwimlaneRole, Task};
 use crate::app::{TaskRunningWork, TaskWorktreeRead};
 use crate::column_resolver::has_role;
 use crate::context::CommandContext;
-use crate::error::{CommandError, Result};
+use crate::error::Result;
 
 /// What would end the work.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -163,7 +163,7 @@ pub(crate) async fn refuse_unapproved_reset(
         return Ok(Some(refusal));
     };
     let approval = context.app.running_work.approval(session_id, tasks).await;
-    Ok(match approval.map_err(CommandError::App)? {
+    Ok(match approval? {
         OwnerApproval::Approved => None,
         OwnerApproval::Refused => Some(refusal),
         OwnerApproval::Unapproved { reply } => Some(reply),

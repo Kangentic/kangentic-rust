@@ -34,6 +34,16 @@ pub(crate) fn to_number(text: &str) -> Option<f64> {
     }
 }
 
+/// `Number(value)`. `None` for `NaN`.
+pub(crate) fn number_of(value: &Value) -> Option<f64> {
+    match value {
+        Value::Null => Some(0.0),
+        Value::Bool(value) => Some(f64::from(u8::from(*value))),
+        Value::Number(number) => number.as_f64(),
+        value => to_number(&to_text(Some(value))),
+    }
+}
+
 /// `String(value)`, where a missing value is `undefined`.
 pub(crate) fn to_text(value: Option<&Value>) -> String {
     match value {

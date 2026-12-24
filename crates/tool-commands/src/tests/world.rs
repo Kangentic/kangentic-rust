@@ -1,21 +1,44 @@
 //! A made-up app around the commands, the same as `fixtures/record/world.ts`: real tables in memory, and a list of
 //! what the commands asked of everything else.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::ops::Deref;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
-use futures_util::future::LocalBoxFuture;
+use futures_util::future::{BoxFuture, LocalBoxFuture};
 use indexmap::IndexMap;
+use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
+use kangentic_analytics_push::analytics::handled_report::RanForBucket;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::{Stamps, project_in_memory};
 use kangentic_db_repositories::{FailureLog, SoftAccess};
+use kangentic_i18n::Locale;
+use kangentic_pty_host::dev_ports::{DevPortLedger, DevPortRange, PortProbe};
+use kangentic_remote_hosts::error::{HostError, Result as HostResult};
+use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};
+use kangentic_remote_hosts::port_forward_plan::{
+    PortForwardPlan, PortForwardPlanDeps, PortLease, ProjectHost,
+};
+use kangentic_remote_hosts::report::{ReportSource, Reporter};
+use kangentic_remote_link::Later;
+use kangentic_remote_link::protocol::messages::{
+    HostCommandRequest, HostCommandResult, PathPresence, RemoteHostRequest, RemoveFilesResult,
+};
 use kangentic_search_index::task_knowledge::{KnownCommit, TaskKnowledge, TaskSummary};
+use kangentic_shared_content::board::prompts::{apply_board_prompt_change, normalize_board_prompt_entries};
+use kangentic_shared_domain::issue_links::IssueLinkServers;
+
 use kangentic_shared_domain::sessions::RunGroup;
-use kangentic_shared_types::{SwimlaneRole, Task};
+use kangentic_shared_types::{
+    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, DevPortLease, Number, ProjectRemote,
+    SwimlaneRole, Task,
+};
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::{Database, Databases};
 use rusqlite::Connection;
@@ -24,10 +47,11 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::app::{
-    App, BacklogDisplay, Failure, Knowledge, ProjectSettings, RunGroupOf, RunningWork, TaskAgents,
-    TaskKnowledgeRead, TaskRunningWork, TaskWorktreeRead,
+    AccountSwitchRefusal, Accounts, App, BacklogDisplay, Knowledge, ProjectSettings, Prompts,
+    RefusedAccountSwitch, RemoteProject, RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead,
+    TaskRunningWork, TaskWorktreeRead,
 };
-use crate::{Caller, CommandContext, run};
+use crate::{Caller, CommandContext, CommandError, Values, run};
 
 const NOW: &str = "2026-12-24T09:08:07.654Z";
 
@@ -45,17 +69,33 @@ impl Stamps for TestStamps {
     }
 }
 
-/// The world of one list of commands. A step can change `state`.
-pub(super) struct World {
-    state: RefCell<Map<String, Value>>,
-    log: RefCell<Vec<Value>>,
-    databases: BTreeMap<String, Rc<Connection>>,
+/// What the world says, and what was asked of it. A step can change `state`.
+#[derive(Clone, Default)]
+pub(super) struct Said {
+    state: Arc<Mutex<Map<String, Value>>>,
+    log: Arc<Mutex<Vec<Value>>>,
     /// How many databases the commands hold now.
-    holds: Rc<Cell<usize>>,
+    holds: Arc<AtomicUsize>,
+}
+
+/// The world of one list of commands.
+pub(super) struct World {
+    said: Said,
+    stamps: Rc<TestStamps>,
+    databases: BTreeMap<String, Rc<Connection>>,
+    forwards: PortForwardPlan,
+}
+
+impl Deref for World {
+    type Target = Said;
+
+    fn deref(&self) -> &Said {
+        &self.said
+    }
 }
 
 /// A database that a command holds.
-struct Hold(Rc<Connection>, Rc<Cell<usize>>);
+struct Hold(Rc<Connection>, Arc<AtomicUsize>);
 
 impl Deref for Hold {
     type Target = Connection;
@@ -67,21 +107,21 @@ impl Deref for Hold {
 
 impl Drop for Hold {
     fn drop(&mut self) {
-        self.1.set(self.1.get() - 1);
+        self.1.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
-fn hold(connection: &Rc<Connection>, holds: &Rc<Cell<usize>>) -> Database {
-    holds.set(holds.get() + 1);
+fn hold(connection: &Rc<Connection>, holds: &Arc<AtomicUsize>) -> Database {
+    holds.fetch_add(1, Ordering::Relaxed);
     let (connection, holds) = (connection.clone(), holds.clone());
     let held = Hold(connection.clone(), holds.clone());
     Database::new(held, move || Ok(hold(&connection, &holds)))
 }
 
-impl World {
+impl Said {
     /// A part of the world, or the default when it says nothing about it.
     pub(super) fn part<T: DeserializeOwned + Default>(&self, name: &str) -> T {
-        let state = self.state.borrow();
+        let state = self.state.lock().unwrap();
         state.get(name).map_or_else(T::default, |value| {
             serde_json::from_value(value.clone()).unwrap_or_else(|error| panic!("{name}, {value}: {error}"))
         })
@@ -89,20 +129,100 @@ impl World {
 
     /// What the world says about one id.
     pub(super) fn entry(&self, name: &str, id: &str) -> Option<Value> {
-        self.state.borrow().get(name)?.get(id).cloned()
+        self.state.lock().unwrap().get(name)?.get(id).cloned()
+    }
+
+    /// Changes a part of the world, as the app does by itself.
+    pub(super) fn set(&self, name: &str, value: Value) {
+        self.state.lock().unwrap().insert(name.to_owned(), value);
     }
 
     pub(super) fn note(&self, event: Value) {
-        self.log.borrow_mut().push(event);
+        self.log.lock().unwrap().push(event);
     }
 
     /// Notes a call that the command waits for. It may hold no database then.
     pub(super) async fn note_wait(&self, event: Value) {
-        assert_eq!(self.holds.get(), 0, "a database is held over {event}");
+        self.waits(&event.to_string());
         self.note(event);
         tokio::task::yield_now().await;
     }
 
+    fn waits(&self, what: &str) {
+        let holds = self.holds.load(Ordering::Relaxed);
+        assert_eq!(holds, 0, "a database is held over {what}");
+    }
+
+    fn leases(&self) -> Vec<DevPortLease> {
+        let leases = self.entry("ports", "leases");
+        let leases = leases.map_or_else(Vec::new, |leases| leases.as_array().unwrap().clone());
+        let lease = |mut lease: Value| {
+            lease["allocatedAt"] = json!(NOW);
+            serde_json::from_value(lease).unwrap()
+        };
+        leases.into_iter().map(lease).collect()
+    }
+
+    fn remote(&self) -> Option<ProjectRemote> {
+        self.part("remote")
+    }
+
+    /// Why a board's file cannot be written.
+    fn file_refusal(&self) -> Result<(), CommandError> {
+        match self.part::<Option<String>>("fileRefusal") {
+            Some(refusal) => Err(CommandError::Refused(refusal)),
+            None => Ok(()),
+        }
+    }
+
+    fn forward_plan(&self) -> PortForwardPlan {
+        let (leases, projects, send, log) = (self.clone(), self.clone(), self.clone(), self.clone());
+        PortForwardPlan::new(PortForwardPlanDeps {
+            leases: Arc::new(move || {
+                let leases = leases.leases().into_iter();
+                Ok(leases
+                    .map(|lease| PortLease {
+                        port: u16::try_from(lease.port.as_i64().unwrap()).unwrap(),
+                        project_id: lease.project_id,
+                    })
+                    .collect())
+            }),
+            projects: Arc::new(move || {
+                let project = |id: &str, host_id| ProjectHost {
+                    project_id: id.to_owned(),
+                    host_id,
+                };
+                let host_id = projects.remote().map(|remote| remote.host_id);
+                Ok(vec![project("a", host_id), project("b", None)])
+            }),
+            send: Arc::new(move |request| {
+                let said = send.clone();
+                Box::pin(async move {
+                    said.note_wait(json!(["link", request])).await;
+                    if !matches!(request, RemoteHostRequest::ListForwards { .. }) {
+                        return Ok(None);
+                    }
+                    match said.entry("host", "forwards") {
+                        Some(Value::String(error)) => Err(HostError::new(error)),
+                        forwards => Ok(Some(forwards.unwrap_or(json!([])))),
+                    }
+                })
+            }),
+            log: Arc::new(move |line| log.note(json!(["log", line]))),
+            reporter: Arc::new(NoReports),
+        })
+    }
+}
+
+struct NoReports;
+
+impl Reporter for NoReports {
+    fn report(&self, _: ReportSource, error: &HostError, stage: &str, _: Option<RanForBucket>) -> bool {
+        panic!("{stage}: {}", error.message())
+    }
+}
+
+impl World {
     fn tables(&self) -> BTreeMap<String, Tables> {
         let all = self.databases.iter();
         all.map(|(id, database)| (id.clone(), tables(database))).collect()
@@ -143,7 +263,172 @@ impl FailureLog for World {
     }
 }
 
+struct TestHost(Said);
+
+impl HostCommandAccess for TestHost {
+    fn run_command(&self, _: HostCommandRequest) -> Later<HostResult<HostCommandResult>> {
+        panic!("no command of a tool runs on a host")
+    }
+}
+
+impl HostAccess for TestHost {
+    fn host_id(&self) -> &str {
+        panic!("not asked")
+    }
+
+    fn path_presence(&self, _: Vec<String>) -> Later<HostResult<Vec<PathPresence>>> {
+        panic!("not asked")
+    }
+
+    fn remove_files(&self, _: Vec<String>) -> Later<HostResult<RemoveFilesResult>> {
+        panic!("not asked")
+    }
+
+    fn listening_ports(&self) -> Later<HostResult<Vec<u16>>> {
+        let said = self.0.clone();
+        Box::pin(async move {
+            said.note_wait(json!(["listening-ports"])).await;
+            match said.entry("host", "listening").unwrap() {
+                Value::String(error) => Err(HostError::new(error)),
+                ports => Ok(serde_json::from_value(ports).unwrap()),
+            }
+        })
+    }
+}
+
+impl RemoteProject for World {
+    fn host_access(&self) -> Option<Arc<dyn HostAccess>> {
+        self.entry("host", "listening")?;
+        Some(Arc::new(TestHost(self.said.clone())))
+    }
+
+    fn port_forwards(&self) -> Option<PortForwardPlan> {
+        Some(self.forwards.clone())
+    }
+}
+
+impl PortProbe for Said {
+    fn is_free(&self, port: u16) -> BoxFuture<'_, bool> {
+        Box::pin(async move {
+            self.waits("a probe");
+            let busy = self.entry("ports", "busy").unwrap_or_default();
+            !busy.as_array().is_some_and(|busy| busy.contains(&json!(port)))
+        })
+    }
+}
+
+impl DevPortLedger for Said {
+    fn list_for_task(&self, task_id: &str) -> Vec<DevPortLease> {
+        let mut leases = self.leases();
+        leases.retain(|lease| lease.task_id == task_id);
+        leases.sort_by(|left, right| left.port.get().total_cmp(&right.port.get()));
+        leases
+    }
+
+    fn get_by_port(&self, port: u16) -> Option<DevPortLease> {
+        let port = Number::new(port.into());
+        self.leases().into_iter().find(|lease| lease.port == port)
+    }
+
+    fn claim(&self, port: u16, project_id: &str, task_id: &str) -> bool {
+        let mut ports: Map<String, Value> = self.part("ports");
+        let leases = ports.entry("leases").or_insert(json!([])).as_array_mut().unwrap();
+        leases.push(json!({ "port": port, "projectId": project_id, "taskId": task_id }));
+        self.set("ports", Value::Object(ports));
+        true
+    }
+
+    fn release_by_task_id(&self, _: &str) {
+        panic!("not asked")
+    }
+}
+
+impl Prompts for World {
+    fn files(&self) -> Result<BoardPromptFiles, CommandError> {
+        let raw: Value = self.part("prompts");
+        Ok(BoardPromptFiles {
+            team: normalize_board_prompt_entries(&raw["team"]),
+            local: normalize_board_prompt_entries(&raw["local"]),
+        })
+    }
+
+    fn apply(&self, change: BoardPromptChange) -> Result<BoardPromptChangeResult, CommandError> {
+        self.note(json!(["prompt", change]));
+        let result = apply_board_prompt_change(&self.files()?, &change, Locale::En);
+        if let BoardPromptChangeResult::Ok { files, .. } = &result {
+            self.file_refusal()?;
+            self.set("prompts", json!(files));
+        }
+        Ok(result)
+    }
+}
+
+impl Accounts for World {
+    fn switch_task<'a>(
+        &'a self,
+        task_id: &'a str,
+        account: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Result<String, RefusedAccountSwitch>, CommandError>> {
+        Box::pin(async move {
+            self.note_wait(json!(["switch-account", task_id, account])).await;
+            let result: Value = self.part("account");
+            if result["ok"] == json!(true) {
+                return Ok(Ok(result["accountName"].as_str().unwrap().to_owned()));
+            }
+            Ok(Err(RefusedAccountSwitch {
+                reason: match result["reason"].as_str().unwrap_or("unavailable") {
+                    "unavailable" => AccountSwitchRefusal::Unavailable,
+                    "no-session" => AccountSwitchRefusal::NoSession,
+                    "no-accounts" => AccountSwitchRefusal::NoAccounts,
+                    "stays-on-account" => AccountSwitchRefusal::StaysOnAccount,
+                    "unknown-account" => AccountSwitchRefusal::UnknownAccount,
+                    "not-signed-in" => AccountSwitchRefusal::NotSignedIn,
+                    "no-subscription" => AccountSwitchRefusal::NoSubscription,
+                    "full" => AccountSwitchRefusal::Full {
+                        frees_at: result["freesAt"].as_f64().map(Number::new),
+                    },
+                    "already-on-account" => AccountSwitchRefusal::AlreadyOnAccount,
+                    other => panic!("no reason {other}"),
+                },
+                runnable: serde_json::from_value(result["runnable"].clone()).unwrap_or_default(),
+                current: result["current"].as_str().map(str::to_owned),
+            }))
+        })
+    }
+}
+
 impl ProjectSettings for World {
+    fn issue_link_servers(&self) -> IssueLinkServers {
+        IssueLinkServers {
+            gitlab: self.part("gitlab"),
+        }
+    }
+
+    fn board_profiles(&self) -> Vec<Values> {
+        self.part("profiles")
+    }
+
+    fn set_board_profiles(&self, mut profiles: Vec<Values>) -> Result<(), CommandError> {
+        self.file_refusal()?;
+        self.note(json!(["profiles", profiles]));
+        for profile in &mut profiles {
+            if profile["id"] == json!("") {
+                profile.insert("id".to_owned(), json!(self.stamps.new_id()));
+            }
+        }
+        self.set("profiles", json!(profiles));
+        Ok(())
+    }
+
+    fn dev_port_range(&self) -> Result<DevPortRange, CommandError> {
+        let range = self.entry("ports", "range").unwrap_or_default();
+        let end = |name: &str| range[name].as_f64().map(Number::new);
+        Ok(DevPortRange {
+            start: end("rangeStart"),
+            end: end("rangeEnd"),
+        })
+    }
+
     fn backlog_display(&self) -> BacklogDisplay {
         BacklogDisplay {
             priorities: self.part("priorities"),
@@ -198,10 +483,12 @@ impl RunningWork for World {
         &'a self,
         task: &'a Task,
         project_id: &'a str,
-    ) -> LocalBoxFuture<'a, Result<TaskRunningWork, Failure>> {
+    ) -> LocalBoxFuture<'a, Result<TaskRunningWork, CommandError>> {
         Box::pin(async move {
             self.note_wait(json!(["running-work", task.id, project_id])).await;
-            let work = self.entry("work", &task.id).ok_or("No running work.")?;
+            let work = self
+                .entry("work", &task.id)
+                .ok_or_else(|| CommandError::App("No running work.".into()))?;
             Ok(running_work(&work))
         })
     }
@@ -210,7 +497,7 @@ impl RunningWork for World {
         &'a self,
         caller_session_id: &'a str,
         tasks: &'a [ApprovalTask],
-    ) -> LocalBoxFuture<'a, Result<OwnerApproval, Failure>> {
+    ) -> LocalBoxFuture<'a, Result<OwnerApproval, CommandError>> {
         Box::pin(async move {
             let asked = tasks.iter().map(|task| {
                 json!({ "taskId": task.task_id, "displayId": task.display_id, "projectId": task.project_id })
@@ -219,13 +506,18 @@ impl RunningWork for World {
             self.note_wait(json!(["approval", caller_session_id, asked]))
                 .await;
             let approval: Value = self.part("approval");
-            Ok(match approval["kind"].as_str().ok_or("No approval.")? {
-                "approved" => OwnerApproval::Approved,
-                "refused" => OwnerApproval::Refused,
-                _ => OwnerApproval::Unapproved {
-                    reply: approval["reply"].as_str().unwrap().to_owned(),
+            Ok(
+                match approval["kind"]
+                    .as_str()
+                    .ok_or_else(|| CommandError::App("No approval.".into()))?
+                {
+                    "approved" => OwnerApproval::Approved,
+                    "refused" => OwnerApproval::Refused,
+                    _ => OwnerApproval::Unapproved {
+                        reply: approval["reply"].as_str().unwrap().to_owned(),
+                    },
                 },
-            })
+            )
         })
     }
 }
@@ -302,13 +594,26 @@ impl TestApp {
             }
             (id.to_owned(), Rc::new(connection))
         });
+        let said = Said {
+            state: Arc::new(Mutex::new(state)),
+            ..Said::default()
+        };
+        let path = said
+            .part::<Option<String>>("path")
+            .unwrap_or_else(|| "/a".to_owned());
         let world = Rc::new(World {
-            state: RefCell::new(state),
-            log: RefCell::default(),
+            forwards: said.forward_plan(),
+            said: said.clone(),
+            stamps: stamps.clone(),
             databases: databases.into(),
-            holds: Rc::default(),
         });
         let app = Rc::new(App {
+            paths: AgentPaths::for_project(&path, said.remote().as_ref(), Platform::Windows),
+            remote: world.clone(),
+            prompts: world.clone(),
+            accounts: world.clone(),
+            dev_ports: Rc::new(said.clone()),
+            port_probe: Rc::new(said),
             stamps,
             failure_log: world.clone(),
             databases: world.clone(),
@@ -346,8 +651,12 @@ impl TestApp {
         for _ in 0..100 {
             tokio::task::yield_now().await;
         }
-        assert_eq!(self.world.holds.get(), 0, "{command} keeps a database");
-        let asked = self.world.log.take();
+        assert_eq!(
+            self.world.holds.load(Ordering::Relaxed),
+            0,
+            "{command} keeps a database"
+        );
+        let asked = std::mem::take(&mut *self.world.log.lock().unwrap());
         if !asked.is_empty() {
             entry.insert("asked".to_owned(), Value::Array(asked));
         }
@@ -385,7 +694,8 @@ pub(super) fn replay(fixture: &str) {
                 let members = |index: usize| step.get(index).and_then(Value::as_object).cloned();
                 app.world
                     .state
-                    .borrow_mut()
+                    .lock()
+                    .unwrap()
                     .extend(members(2).unwrap_or_default());
                 let mut entry = app.step(command, &members(1).unwrap_or_default()).await;
                 let after = app.world.tables();
