@@ -43,6 +43,13 @@ pub trait GuestPage: Page {
     /// Calls `listener` each time a document's own content is there (`dom-ready`).
     fn on_dom_ready(&self, listener: Box<dyn Fn() + Send + Sync>) -> Subscription;
 
+    /// Calls `listener` with Electron's word for the reason each time the page's process goes away
+    /// (`render-process-gone`).
+    fn on_crash(&self, listener: Box<dyn Fn(&str) + Send + Sync>) -> Subscription;
+
+    /// Calls `listener` once the page is gone for good (`destroyed`), also when it was gone already.
+    fn on_gone(&self, listener: Box<dyn Fn() + Send + Sync>) -> Subscription;
+
     /// Until it is dropped, the page may be left once although it asks to stay (`will-prevent-unload`).
     fn allow_unload(&self) -> Subscription;
 }
@@ -65,6 +72,8 @@ pub struct Guest {
     pub page: Arc<dyn GuestPage>,
     pub driver: PageDriver,
     machine: Arc<dyn Machine>,
+    /// What listens to the page for as long as it is there.
+    kept: Mutex<Vec<Subscription>>,
 }
 
 impl Guest {
@@ -75,6 +84,10 @@ impl Guest {
 
     pub(crate) fn now(&self) -> Timestamp {
         self.machine.now()
+    }
+
+    pub(crate) fn keep(&self, listening: Subscription) {
+        lock(&self.kept).push(listening);
     }
 }
 
@@ -108,6 +121,7 @@ impl Guests {
             ),
             page,
             machine: Arc::clone(&self.machine),
+            kept: Mutex::default(),
         });
         lock(&self.by_id).insert(guest.id, Arc::clone(&guest));
         guest

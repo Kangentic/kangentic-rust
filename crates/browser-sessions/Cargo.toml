@@ -12,6 +12,8 @@ sources = [
     "src/main/browser/annotation-drafts.ts",
     "src/main/browser/browser-automation-config.ts",
     "src/main/browser/browser-engine.ts",
+    "src/main/browser/browser-lane-handoff.ts",
+    "src/main/browser/browser-lane-manager.ts",
     "src/main/browser/browser-pane-driver.ts",
     "src/main/browser/browser-pane-reason.ts",
     "src/main/browser/browser-pane-registry.ts",
@@ -21,12 +23,14 @@ sources = [
     "src/main/browser/command-terminal-browser-store.ts",
     "src/main/browser/cookie-seed.ts",
     "src/main/browser/cpu-speed-limit.ts",
+    "src/main/browser/design-browser.ts",
     "src/main/browser/dev-server-error.ts",
     "src/main/browser/display-server.ts",
     "src/main/browser/drive-telemetry.ts",
     "src/main/browser/embedded-signin-refusal.ts",
     "src/main/browser/guest-crash-state.ts",
     "src/main/browser/guest-drive-queue.ts",
+    "src/main/browser/idle-browser-sweep.ts",
     "src/main/browser/jar-seeder.ts",
     "src/main/browser/loopback-host.ts",
     "src/main/browser/no-caller-refusal.ts",
@@ -43,6 +47,7 @@ open = [
     { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
     { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
     { name = "hostSchedulingGap", from = "src/main/pty/host/host-scheduling-gap.ts" },
+    { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
     { name = "markArtifactViewerWebContents", from = "src/main/analytics/renderer-classification.ts" },
     { name = "markBrowserGuestWebContents", from = "src/main/analytics/renderer-classification.ts" },
     { name = "PATHS", from = "src/main/config/paths.ts" },
@@ -57,6 +62,7 @@ workspace = true
 
 [dependencies]
 kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 jiff.workspace = true

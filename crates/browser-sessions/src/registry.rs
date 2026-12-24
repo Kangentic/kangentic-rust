@@ -5,7 +5,6 @@
 
 use std::collections::HashSet;
 use std::ops::Deref;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -22,7 +21,7 @@ use crate::guest_stores::{GuestId, ThrottleOwners, ViewportOverrides, ViewportSi
 use crate::guests::{Guest, Guests};
 use crate::outside::Reports;
 use crate::surface_reach::surface_is_listed_for;
-use crate::sync::lock;
+use crate::sync::{guarded, lock};
 use crate::targets::{Surfaces, TargetRefusal, TargetSelector, surface_owner_phrase};
 
 /// How many pages that went are remembered, so their handles still get a true answer.
@@ -224,13 +223,6 @@ pub(crate) fn short(value: &str) -> &str {
     js::first_units(value, 8)
 }
 
-/// A handler that panics costs nobody else the news, as one that throws does in the original.
-fn guarded(which: &str, run: impl FnOnce()) {
-    if catch_unwind(AssertUnwindSafe(run)).is_err() {
-        tracing::warn!("[browser-pane] {which} handler failed");
-    }
-}
-
 /// A new handle.
 pub(crate) fn mint_handle(prefix: &str) -> String {
     let id = Uuid::new_v4().simple().to_string();
@@ -260,7 +252,7 @@ impl PaneRegistry {
         self.changed.send_replace(());
         let listeners = lock(&self.listeners).membership.clone();
         for (_, listener) in listeners {
-            guarded("membership", || listener());
+            guarded("[browser-pane] membership handler", || listener());
         }
     }
 
@@ -355,7 +347,7 @@ impl PaneRegistry {
     fn announce_registered(&self, entry: &BrowserPaneEntry) {
         let handler = lock(&self.listeners).registered.clone();
         if let Some(handler) = handler {
-            guarded("pane-registered", || handler(entry));
+            guarded("[browser-pane] pane-registered handler", || handler(entry));
         }
         self.notify_membership_changed();
     }
@@ -396,7 +388,9 @@ impl PaneRegistry {
         self.notify_membership_changed();
         let handler = lock(&self.listeners).closed.clone();
         if let Some(handler) = handler {
-            guarded("pane-closed", || handler(&entry, reason, is_deliberate));
+            guarded("[browser-pane] pane-closed handler", || {
+                handler(&entry, reason, is_deliberate)
+            });
         }
     }
 

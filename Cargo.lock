@@ -2517,6 +2517,7 @@ dependencies = [
  "jiff",
  "kangentic-browser-driver",
  "kangentic-port-fixtures",
+ "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "rusqlite",

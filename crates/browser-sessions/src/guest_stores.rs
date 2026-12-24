@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 
-use crate::sync::lock;
+use crate::guests::Guest;
+use crate::sync::{guarded, lock};
 
 /// The app's number for one page, which it never uses again.
 pub type GuestId = u32;
@@ -130,8 +131,27 @@ impl GuestCrashes {
     fn announce(&self) {
         let listener = lock(&self.listener).clone();
         if let Some(announce) = listener {
-            announce();
+            guarded("[browser-crash] crash-change listener", || announce());
         }
+    }
+
+    /// Listens to a page for as long as it is there.
+    pub fn track(self: &Arc<Self>, guest: &Guest) {
+        let id = guest.id;
+        let crashes = Arc::clone(self);
+        guest.keep(
+            guest
+                .page
+                .on_crash(Box::new(move |reason| crashes.note_stopped(id, reason))),
+        );
+        let crashes = Arc::clone(self);
+        guest.keep(
+            guest
+                .page
+                .on_dom_ready(Box::new(move || crashes.note_cleared(id))),
+        );
+        let crashes = Arc::clone(self);
+        guest.keep(guest.page.on_gone(Box::new(move || crashes.note_cleared(id))));
     }
 
     /// The page's process went away. `reason` is Electron's word for it: `crashed`, `oom`, `killed` and so on.
