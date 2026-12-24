@@ -60,15 +60,17 @@ fn base_name(path: &str) -> &str {
 }
 
 /// One file of this computer.
-struct LocalFile {
-    disk: Arc<dyn Disk>,
-    source: ArtifactCopySource,
+pub(crate) struct LocalFile {
+    pub disk: Arc<dyn Disk>,
+    /// The name it is shown under.
+    pub name: String,
+    pub source: ArtifactCopySource,
 }
 
 #[async_trait]
 impl FileAtPath for LocalFile {
     fn file_name(&self) -> &str {
-        base_name(&self.source.path)
+        &self.name
     }
 
     fn copy_from(&self) -> &ArtifactCopySource {
@@ -199,6 +201,7 @@ pub async fn read_local_source(
         EntryKind::File => {
             let file = LocalFile {
                 disk: disk.clone(),
+                name: base_name(source_path).to_owned(),
                 source: ArtifactCopySource::new(ValueLocation::Local, source_path.to_owned(), stat.size),
             };
             Ok(conversions.convert_at(&file).await?.files)

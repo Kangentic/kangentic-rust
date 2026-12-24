@@ -10,6 +10,7 @@ publish.workspace = true
 sources = [
     "src/main/artifacts/local/artifact-builds.ts",
     "src/main/artifacts/local/artifact-fs.ts",
+    "src/main/artifacts/local/artifact-originals.ts",
     "src/main/artifacts/local/artifact-picture-report.ts",
     "src/main/artifacts/local/artifact-server.ts",
     "src/main/artifacts/local/artifact-source-files.ts",
@@ -18,6 +19,10 @@ sources = [
     "src/main/artifacts/local/board-frames.ts",
     "src/main/artifacts/local/canvas-manifest-file.ts",
     "src/main/artifacts/local/canvas-sheet.ts",
+    "src/main/artifacts/local/claude-artifact-frame.ts",
+    "src/main/artifacts/local/claude-canvas-original.ts",
+    "src/main/artifacts/local/claude-layout-report.ts",
+    "src/main/artifacts/local/claude-shell-check.ts",
     "src/main/artifacts/local/convert-file-reporting.ts",
     "src/main/artifacts/local/design-kit.ts",
     "src/main/artifacts/local/file-originals-shared.ts",
@@ -25,11 +30,14 @@ sources = [
     "src/main/artifacts/local/host-artifact-fs.ts",
     "src/main/artifacts/local/image-png.ts",
     "src/main/artifacts/local/kit-folders.ts",
+    "src/main/artifacts/local/live-link-guests.ts",
     "src/main/artifacts/local/local-artifact-service.ts",
     "src/main/artifacts/local/local-artifact-store.ts",
     "src/main/artifacts/local/markup-lines.ts",
     "src/main/artifacts/local/motion-steps.ts",
     "src/main/artifacts/local/office-originals.ts",
+    "src/main/artifacts/local/page-serializer.ts",
+    "src/main/artifacts/local/pane-original.ts",
     "src/main/artifacts/local/picture-size.ts",
     "src/main/artifacts/local/shown-picture.ts",
     "src/main/artifacts/local/stacked-page.ts",
@@ -58,10 +66,14 @@ image = { version = "0.25", default-features = false, features = ["jpeg"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
+kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }

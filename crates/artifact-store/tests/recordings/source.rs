@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use crate::converted::{pictures, shown_files};
 use crate::support::load;
 
-struct NoReports;
+pub struct NoReports;
 
 impl ErrorReports for NoReports {
     fn report_handled_error(&self, _error: &Caught, _details: ReportDetails) -> bool {
@@ -35,7 +35,7 @@ impl ErrorReports for NoReports {
     }
 }
 
-fn conversions(platform: Platform) -> FileConversions {
+pub fn conversions(platform: Platform) -> FileConversions {
     FileConversions::new(platform, Arc::new(pictures("good")), Arc::new(NoReports))
 }
 

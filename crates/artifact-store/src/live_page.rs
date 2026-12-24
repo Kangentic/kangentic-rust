@@ -45,6 +45,52 @@ pub trait LivePage: Send + Sync {
     async fn capture(&self, part: Option<PictureCrop>) -> Result<RgbaPicture>;
 }
 
+/// What a site answered when a page asked it for a file.
+pub struct FileAnswer {
+    /// Whether the status is one of success.
+    pub ok: bool,
+    /// The headers as they came.
+    pub content_length: Option<String>,
+    pub content_type: Option<String>,
+    /// Dropping it ends the download.
+    pub body: Box<dyn FileBody>,
+}
+
+/// The bytes of a file, as they arrive.
+#[async_trait]
+pub trait FileBody: Send {
+    /// The next bytes, or `None` at the end.
+    async fn next(&mut self) -> Result<Option<Vec<u8>>>;
+}
+
+/// Asks for files as a page does, with its cookies: `session.fetch(address)`.
+#[async_trait]
+pub trait PageFiles: Send + Sync {
+    async fn fetch(&self, address: &str) -> Result<FileAnswer>;
+}
+
+/// A page nobody sees, opened with the sign-ins of a task to copy it.
+pub trait SnapshotPage: LivePage {
+    fn files(&self) -> Arc<dyn PageFiles>;
+}
+
+/// The page to copy, and whose sign-ins it opens with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SnapshotRequest {
+    pub project_id: String,
+    pub owner_key: String,
+    pub url: String,
+}
+
+pub type SnapshotWork<'work> = Box<dyn FnOnce(Arc<dyn SnapshotPage>) -> PageWork<'work> + Send + 'work>;
+
+/// Opens the pages a copy is taken of.
+#[async_trait]
+pub trait SnapshotPages: Send + Sync {
+    /// Opens the page, runs `work` on it once it is loaded, and closes it. When this succeeds, the work ran.
+    async fn with_snapshot_page(&self, request: SnapshotRequest, work: SnapshotWork<'_>) -> Result<()>;
+}
+
 /// The Artifacts viewer in a window nobody sees, opened for a picture.
 pub trait StillPage: LivePage {
     fn resize(&self, size: PictureSize);
@@ -83,6 +129,27 @@ where
     });
     pages.with_still_page(url, size, work).await?;
     answer.ok_or_else(|| failed("The page closed before it was read"))
+}
+
+/// `withSnapshotPage(input, work)`
+pub(crate) async fn on_snapshot_page<Output, Work>(
+    pages: &dyn SnapshotPages,
+    request: SnapshotRequest,
+    work: impl FnOnce(Arc<dyn SnapshotPage>) -> Work + Send,
+) -> Result<Output>
+where
+    Output: Send,
+    Work: Future<Output = Result<Output>> + Send,
+{
+    let mut answer = None;
+    let slot = &mut answer;
+    let work: SnapshotWork<'_> = Box::new(move |page| {
+        Box::pin(async move {
+            *slot = Some(work(page).await);
+        })
+    });
+    pages.with_snapshot_page(request, work).await?;
+    answer.ok_or_else(|| failed("The page closed before it was read"))?
 }
 
 /// `main.framesInSubtree` without `main` itself, each frame before those inside it.
