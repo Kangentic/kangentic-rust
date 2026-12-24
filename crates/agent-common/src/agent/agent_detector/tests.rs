@@ -437,6 +437,22 @@ mod identity {
     }
 
     #[tokio::test]
+    async fn keeps_no_not_found_when_the_listener_invalidates_the_cache() {
+        let bench = a_cli();
+        bench.put_on_path("testcli", &[CLI]);
+        let detector = bench.testcli();
+        detector.detect(None, LIVE).await;
+        let told = detector.clone();
+        detector.on_cli_replaced(Some(Arc::new(move |_| told.invalidate_cache())));
+        bench.files.remove_file(CLI).unwrap();
+        bench.put_on_path("testcli", &[]);
+        assert_eq!(*detector.detect(None, LIVE).await, AgentInfo::default());
+        update(&bench);
+        bench.put_on_path("testcli", &[CLI]);
+        assert_eq!(*detector.detect(None, LIVE).await, found(CLI, "1.2.4"));
+    }
+
+    #[tokio::test]
     async fn forgets_the_version_of_a_replaced_override_that_fails() {
         for options in [LIVE, LIST] {
             let bench = a_cli();
@@ -642,6 +658,20 @@ mod update {
             install(&bench);
             assert_eq!(*detection.await.unwrap(), found(SHIM, "1.2.3"));
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shows_a_list_that_answer_also_right_after_the_start() {
+        let (bench, detector) = an_install(Platform::Windows, LONG).await;
+        let before = detector.detect(None, LIVE).await;
+        uninstall(&bench);
+        bench.put_on_path("testcli", &[]);
+        let mut live = Box::pin(detector.detect(None, LIVE));
+        // The look at the disk has only begun.
+        assert!((&mut live).now_or_never().is_none());
+        assert!(Arc::ptr_eq(&before, &detector.detect(None, LIST).await));
+        install(&bench);
+        assert_eq!(*live.await, found(SHIM, "1.2.3"));
     }
 
     #[tokio::test(start_paused = true)]

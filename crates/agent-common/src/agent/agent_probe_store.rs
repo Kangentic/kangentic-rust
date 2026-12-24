@@ -208,10 +208,27 @@ fn inventory_from(value: &Value) -> Option<RememberedInventory> {
     })
 }
 
+struct HeldInventory {
+    entry: RememberedInventory,
+    /// The capabilities as the file had them. The original writes them back whole, with what it does not know.
+    capabilities_as_read: Option<Value>,
+}
+
+impl HeldInventory {
+    /// The entry as the file holds it.
+    fn saved(&self) -> Option<Value> {
+        let mut saved = serde_json::to_value(&self.entry).ok()?;
+        if let Some(as_read) = &self.capabilities_as_read {
+            saved["capabilities"] = as_read.clone();
+        }
+        Some(saved)
+    }
+}
+
 #[derive(Default)]
 struct Entries {
     probes: IndexMap<String, RememberedProbe>,
-    inventory: IndexMap<String, RememberedInventory>,
+    inventory: IndexMap<String, HeldInventory>,
     write_timer: Option<AbortHandle>,
     writing: Option<SharedAnswer<()>>,
     dirty: bool,
@@ -258,7 +275,10 @@ impl OpenStore {
         let store = Arc::clone(&self);
         let saved = blocking(move || -> Option<Map<String, Value>> {
             let text = store.files.read_text(&store.file_path).ok()?;
-            serde_json::from_str(&text).ok()
+            match crate::json::parse(&text)? {
+                Value::Object(saved) => Some(saved),
+                _ => None,
+            }
         });
         let Some(saved) = saved.await else {
             return;
@@ -273,9 +293,15 @@ impl OpenStore {
             let key = self.probe_key(&probe.detector, &probe.args, &probe.path);
             entries.probes.entry(key).or_insert(probe);
         }
-        for entry in values("inventory").filter_map(inventory_from) {
+        for value in values("inventory") {
+            let Some(entry) = inventory_from(value) else {
+                continue;
+            };
             let key = self.inventory_key(&entry.agent, &entry.path, entry.version.as_deref());
-            entries.inventory.entry(key).or_insert(entry);
+            entries.inventory.entry(key).or_insert_with(|| HeldInventory {
+                entry,
+                capabilities_as_read: value.get("capabilities").cloned(),
+            });
         }
     }
 
@@ -296,12 +322,16 @@ impl OpenStore {
             struct Saved<'a> {
                 schema: u32,
                 probes: Vec<&'a RememberedProbe>,
-                inventory: Vec<&'a RememberedInventory>,
+                inventory: Vec<Value>,
             }
             serde_json::to_vec(&Saved {
                 schema: STORE_SCHEMA,
                 probes: entries.probes.values().collect(),
-                inventory: entries.inventory.values().collect(),
+                inventory: entries
+                    .inventory
+                    .values()
+                    .filter_map(HeldInventory::saved)
+                    .collect(),
             })
         };
         let Ok(content) = content else {
@@ -445,7 +475,8 @@ impl AgentProbeStore {
         let store = self.current()?;
         store.loaded().await;
         let key = store.inventory_key(&key.agent, &key.path, key.version.as_deref());
-        lock(&store.entries).inventory.get(&key).cloned()
+        let entries = lock(&store.entries);
+        entries.inventory.get(&key).map(|held| held.entry.clone())
     }
 
     /// `recordInventory(entry)`: in place of what the agent offered at that path in another version.
@@ -457,8 +488,14 @@ impl AgentProbeStore {
         {
             let inventory = &mut lock(&store.entries).inventory;
             let path = store.path_key(&entry.path);
-            inventory.retain(|_, held| held.agent != entry.agent || store.path_key(&held.path) != path);
-            inventory.insert(key, entry);
+            inventory.retain(|_, HeldInventory { entry: held, .. }| {
+                held.agent != entry.agent || store.path_key(&held.path) != path
+            });
+            let held = HeldInventory {
+                entry,
+                capabilities_as_read: None,
+            };
+            inventory.insert(key, held);
             prune(inventory, MAX_INVENTORY);
         }
         schedule_write(&Arc::downgrade(&self.open), &store);

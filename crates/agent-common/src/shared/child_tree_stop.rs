@@ -96,7 +96,7 @@ impl ChildTrees {
     }
 
     /// `killChildTreeNow(child, options)`. Off Windows the group is ended even when the child itself is over,
-    /// because the rest of it lives on.
+    /// because the rest of it lives on. Has to be called inside a tokio runtime.
     pub fn kill_child_tree_now(&self, child: &dyn ChildHandle, options: ChildTreeStopOptions<'_>) {
         if !self.platform.is_windows() {
             self.signal_child_or_group(child, options.leads_group, Signal::Kill);
@@ -105,7 +105,7 @@ impl ChildTrees {
         }
     }
 
-    /// `killChildTreeByPid(pid)`, for a child whose handle is lost.
+    /// `killChildTreeByPid(pid)`, for a child whose handle is lost. Has to be called inside a tokio runtime.
     pub fn kill_child_tree_by_pid(&self, pid: u32) {
         if self.platform.is_windows() {
             self.spawn_tree_kill(pid, None);

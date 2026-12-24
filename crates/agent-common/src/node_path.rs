@@ -5,6 +5,7 @@
 //! Linux here, and a Linux path on Windows, because an agent can run on another computer than the app.
 
 use crate::platform::Platform;
+use kangentic_shared_domain::js;
 
 /// Where a relative path starts. Only a path that is not absolute asks.
 pub trait WorkingDirectory {
@@ -235,7 +236,8 @@ impl Platform {
         }
         let (start, end) = self.name_bounds(path);
         let name = &path[start..end];
-        if suffix.len() > name.len() && suffix.len() <= path.len() && suffix.ends_with(name) {
+        let length = js::length(suffix);
+        if length > js::length(name) && length <= js::length(path) && suffix.ends_with(name) {
             // Node is still inside the suffix when the name ends, and then keeps the slashes after the name.
             return &path[start..];
         }
@@ -312,14 +314,15 @@ fn unc_root(path: &str) -> Option<UncRoot<'_>> {
     })
 }
 
-/// Node takes the text before the colon. With no colon it takes all but the last character, so `CONx`
-/// counts as reserved too.
+/// Node takes the text before the colon. With no colon it takes all but the last UTF-16 unit, so `CONx`
+/// counts as reserved too, and an emoji there leaves half of it behind.
 fn is_reserved_name(path: &str, colon: Option<usize>) -> bool {
     let name = match colon {
         Some(colon) => &path[..colon],
         None => path
             .char_indices()
             .next_back()
+            .filter(|(_, last)| last.len_utf16() == 1)
             .map_or("", |(last, _)| &path[..last]),
     };
     let name = name.to_uppercase();

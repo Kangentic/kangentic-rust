@@ -40,6 +40,7 @@
     {"input":["emptied","{\"hooks\":{\"a\":[1]}}","write",false],"files":{"/p/.agent/settings.json":"{\"hooks\":{\"a\":[1]}}"},"output":{"$js":"undefined"},"filesAfter":{}},
     {"input":["keep","{\"hooks\":{\"a\":[1]}}","copy",false],"files":{"/p/.agent/settings.json":"{\"hooks\":{\"a\":[1]}}"},"output":{"$js":"undefined"},"filesAfter":{"/p/.agent/settings.json":"{\"hooks\":{\"a\":[1]}}","/p/.agent/settings.json.kangentic-bak":""}},
     {"input":["emptied","{\"hooks\":{\"a\":[1]}}","copy",false],"files":{"/p/.agent/settings.json":"{\"hooks\":{\"a\":[1]}}"},"output":{"$js":"undefined"},"filesAfter":{"/p/.agent/settings.json":"{\"hooks\":{\"a\":[1]}}","/p/.agent/settings.json.kangentic-bak":""}},
-    {"input":["emptied","{}",null,true],"files":{"/p/.agent/other.json":"{}","/p/.agent/settings.json":"{}"},"output":{"$js":"undefined"},"filesAfter":{"/p/.agent/other.json":"{}"}}
+    {"input":["emptied","{}",null,true],"files":{"/p/.agent/other.json":"{}","/p/.agent/settings.json":"{}"},"output":{"$js":"undefined"},"filesAfter":{"/p/.agent/other.json":"{}"}},
+    {"input":["keep","null",null,false],"files":{"/p/.agent/settings.json":"null"},"output":{"$js":"undefined"},"filesAfter":{"/p/.agent/settings.json":"null"}}
   ]
 }

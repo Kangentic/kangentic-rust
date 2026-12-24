@@ -371,7 +371,7 @@ pub fn serialize_cli_target(place: Option<&CliPlace>) -> Option<String> {
 /// `parseStoredCliTarget(raw)`: `None` for a damaged text too, which then means this computer.
 #[must_use]
 pub fn parse_stored_cli_target(raw: Option<&str>) -> Option<StoredCliTarget> {
-    let parsed: Value = serde_json::from_str(raw?).ok()?;
+    let parsed = crate::json::parse(raw?)?;
     let text = |key: &str| {
         let value = parsed.get(key).and_then(Value::as_str);
         value.filter(|value| !value.is_empty()).map(str::to_owned)

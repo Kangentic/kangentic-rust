@@ -4,6 +4,7 @@
 //! up until the window has been quiet. Usage analytics hears of the first crash and of giving up, once each
 //! per run. An error report goes out when the service gives up.
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -360,11 +361,19 @@ impl UtilityRestartPolicy {
         if !stderr.contains(LOAD_FAILURE_CODE) {
             return false;
         }
-        let known_before = lock(&self.run.0).load_failures.insert(
-            self.options.service.clone(),
-            describe_crash_with_stderr(&newest, &stderr),
-        );
-        if known_before.is_none() {
+        let failure = describe_crash_with_stderr(&newest, &stderr);
+        // The text of the first one stays, also when two calls look at the same time.
+        let is_first = match lock(&self.run.0)
+            .load_failures
+            .entry(self.options.service.clone())
+        {
+            Entry::Vacant(unknown) => {
+                unknown.insert(failure);
+                true
+            }
+            Entry::Occupied(_) => false,
+        };
+        if is_first {
             self.track_crash_once(CrashPhase::Latched, &newest);
             self.report_load_failure(&newest, crash_count);
         }

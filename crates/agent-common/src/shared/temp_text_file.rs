@@ -3,8 +3,8 @@
 use std::io;
 use std::sync::Arc;
 
-use crate::Platform;
 use crate::files::Files;
+use crate::{Platform, blocking};
 
 /// Takes the folder away when the work ends, and also when its caller stops waiting for it.
 struct RemovedAtTheEnd {
@@ -35,14 +35,21 @@ where
     Run: Future<Output = Result<T, E>>,
 {
     let platform = Platform::current();
-    let directory = files.create_temp_directory(&platform.join(&[temp_directory, "kangentic-text-"]))?;
-    let file_path = platform.join(&[&directory, "text.txt"]);
-    let _removed = RemovedAtTheEnd {
-        files: Arc::clone(&files),
-        directory,
-    };
-    files.write(&file_path, text.as_bytes())?;
-    run(file_path).await
+    let prefix = platform.join(&[temp_directory, "kangentic-text-"]);
+    let text = text.to_owned();
+    let made = blocking(move || -> io::Result<_> {
+        let folder = RemovedAtTheEnd {
+            directory: files.create_temp_directory(&prefix)?,
+            files,
+        };
+        let file_path = platform.join(&[&folder.directory, "text.txt"]);
+        folder.files.write(&file_path, text.as_bytes())?;
+        Ok((folder, file_path))
+    });
+    let (folder, file_path) = made.await?;
+    let answer = run(file_path).await;
+    blocking(move || drop(folder)).await;
+    answer
 }
 
 #[cfg(test)]

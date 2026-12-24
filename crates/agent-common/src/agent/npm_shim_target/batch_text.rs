@@ -2,6 +2,7 @@
 
 use std::sync::LazyLock;
 
+use crate::agent::lines_of;
 use crate::js_regex::JsRegex;
 use kangentic_shared_domain::js::trim;
 
@@ -143,21 +144,11 @@ pub(super) fn has_unquoted_pipe(text: &str) -> bool {
     })
 }
 
-/// `text.split(/\r?\n/)`
-pub(super) fn split_lines(text: &str) -> Vec<&str> {
-    let mut lines: Vec<&str> = text.split('\n').collect();
-    let ended = lines.len() - 1;
-    for line in &mut lines[..ended] {
-        *line = line.strip_suffix('\r').unwrap_or(line);
-    }
-    lines
-}
-
 /// `batchLinesOf(content)`: a line that ends in a caret goes on in the next.
 pub(super) fn batch_lines_of(content: &str) -> Vec<String> {
     static CONTINUED: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\^\r?\n", "g"));
     let joined = CONTINUED.replace_all(content, "");
-    split_lines(&joined).into_iter().map(str::to_owned).collect()
+    lines_of(&joined).map(str::to_owned).collect()
 }
 
 /// `COMMENT_LINE`

@@ -405,6 +405,33 @@ async fn stops_the_runs_of_one_chat_and_at_a_quit_the_rest() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn stops_a_run_right_after_it_was_asked_for() {
+    let bench = Bench::on(Platform::Linux);
+    // Both go on with nobody waiting for them.
+    drop(run_cli_print_summarize(&bench.runs, options()));
+    let in_chat = async { drop(run_cli_print_summarize(&bench.runs, options())) };
+    run_cli_for_chat("a", || false, in_chat).await;
+    assert_eq!(bench.processes.started().len(), 2);
+    bench.runs.stop_cli_runs_for_chat("a");
+    assert_eq!(bench.processes.signals(), [terminated(4322)]);
+    bench.runs.stop_all_cli_runs();
+    assert_eq!(bench.processes.signals()[1..], [terminated(4321)]);
+
+    // One whose prompt file is still being written starts nothing any more.
+    let mut asked = options();
+    asked.prompt_via = PromptVia::File {
+        flag: "--prompt-file".to_owned(),
+        directory: None,
+    };
+    bench.files.create_directories("/run").unwrap();
+    let answer = run_cli_print_summarize(&bench.runs, asked);
+    bench.runs.stop_all_cli_runs();
+    assert_eq!(answer.await.unwrap_err().to_string(), "the agent exited null");
+    assert_eq!(bench.processes.started().len(), 2);
+    assert!(!bench.files.exists("/run/kangentic-prompt.md"));
+}
+
+#[tokio::test(start_paused = true)]
 async fn ends_a_hosted_run_by_its_number_too_at_a_quit() {
     let bench = Bench::on(Platform::Linux);
     let hosted = Arc::new(Mutex::new(None));

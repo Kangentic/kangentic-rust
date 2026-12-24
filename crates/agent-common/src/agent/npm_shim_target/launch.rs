@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use super::batch_text::{last_command_words, split_lines, unquoted};
+use super::batch_text::{last_command_words, unquoted};
 use super::program_line::{
     AbsoluteProgramLine, FULLY_QUALIFIED_WINDOWS_PATH, program_line_of, with_launcher_detail,
 };
@@ -16,6 +16,7 @@ use super::{
     is_windows_batch_shim, last_path_segment, parse_npm_shim_target,
 };
 use crate::Platform;
+use crate::agent::lines_of;
 use crate::js_regex::{JsRegex, escape};
 use crate::shared::child_env::Environment;
 use kangentic_shared_domain::js::trim;
@@ -264,7 +265,7 @@ impl NpmShims<'_> {
         let mut flags: Option<Vec<&str>> = None;
         let mut program_path: Option<String> = None;
         let mut bare_name: Option<String> = None;
-        for line in split_lines(content) {
+        for line in lines_of(content) {
             for found in script.captures_iter(line) {
                 let wanted = relative_target
                     .is_none_or(|target| found.get(1).is_some_and(|group| group.as_str() == target));

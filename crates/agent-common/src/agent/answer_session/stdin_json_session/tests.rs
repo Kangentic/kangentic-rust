@@ -185,8 +185,8 @@ async fn ends_the_process_after_a_turn_too_long_or_too_large() {
             true
         )
     );
-    settle().await;
     assert!(!session.is_alive());
+    settle().await;
     assert_eq!(bench.processes.signals().len(), 1);
 }
 

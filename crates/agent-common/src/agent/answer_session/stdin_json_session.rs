@@ -204,21 +204,49 @@ impl Session {
         let _ = ended.send(());
     }
 
-    /// Ends the turn that is going on. With a number, only when it is still that one.
-    fn take_turn(&self, number: Option<u64>) -> Option<Turn> {
-        let turn = lock(&self.state)
-            .turn
-            .take_if(|turn| number.is_none_or(|number| turn.number == number))?;
+    /// Ends the turn that is going on.
+    fn take_turn(&self) -> Option<Turn> {
+        let turn = lock(&self.state).turn.take()?;
         turn.timer.abort();
         Some(turn)
     }
 
     fn fail_turn(&self, failure: AnswerSessionFailure, message: &str) {
-        fail(self.take_turn(None), failure, message);
+        fail(self.take_turn(), failure, message);
+    }
+
+    /// Fails a turn and ends the session with it, unless that turn is over. Whoever hears of the failure
+    /// finds the session ended.
+    fn end_over_turn(&self, number: u64, failure: AnswerSessionFailure, message: &str) {
+        let turn = {
+            let mut state = lock(&self.state);
+            let turn = state.turn.take_if(|turn| turn.number == number);
+            if turn.is_some() {
+                state.disposed = true;
+                state.is_over = true;
+            }
+            turn
+        };
+        let Some(turn) = turn else {
+            return;
+        };
+        turn.timer.abort();
+        fail(Some(turn), failure, message);
+        self.stop();
+    }
+
+    /// Whether more of the answer still belongs to the turn. A turn can end on another thread, and one that
+    /// ended before any text was seen has said so.
+    fn sees_text(&self, number: u64, saw_text: &AtomicBool) -> bool {
+        let state = lock(&self.state);
+        if state.turn.as_ref().is_some_and(|turn| turn.number == number) {
+            saw_text.store(true, Ordering::SeqCst);
+        }
+        saw_text.load(Ordering::SeqCst)
     }
 
     fn finish_turn(&self) {
-        let Some(turn) = self.take_turn(None) else {
+        let Some(turn) = self.take_turn() else {
             return;
         };
         let lines = lock(&turn.reader).lines.join("\n");
@@ -241,11 +269,11 @@ impl Session {
         if let Some(on_line) = &self.options.on_line {
             on_line(line);
         }
-        let turn = lock(&self.state)
-            .turn
-            .as_ref()
-            .map(|turn| (Arc::clone(&turn.reader), Arc::clone(&turn.saw_text)));
-        let Some((reader, saw_text)) = turn else {
+        let turn = lock(&self.state).turn.as_ref().map(|turn| {
+            let (reader, saw_text) = (Arc::clone(&turn.reader), Arc::clone(&turn.saw_text));
+            (turn.number, reader, saw_text)
+        });
+        let Some((number, reader, saw_text)) = turn else {
             return;
         };
         // Only this function and `finish_turn` lock it, one after the other, so a callback may end the
@@ -254,16 +282,13 @@ impl Session {
         reader.lines.push(line.to_owned());
         reader.size += js::length(line);
         if reader.size > self.options.turn_output_budget {
-            self.fail_turn(
-                AnswerSessionFailure::Budget,
-                "the answer ran past its output budget",
-            );
-            self.end();
+            let message = "the answer ran past its output budget";
+            self.end_over_turn(number, AnswerSessionFailure::Budget, message);
             return;
         }
         for event in (reader.reduce)(line) {
-            if matches!(event, AnswerStreamEvent::Text { .. }) {
-                saw_text.store(true, Ordering::SeqCst);
+            if matches!(event, AnswerStreamEvent::Text { .. }) && !self.sees_text(number, &saw_text) {
+                continue;
             }
             if let Some(on_event) = &mut reader.on_event {
                 on_event(event);
@@ -289,6 +314,10 @@ impl Session {
             AnswerSessionFailure::Disposed,
             "the answering process was stopped",
         );
+        self.stop();
+    }
+
+    fn stop(&self) {
         self.child.handle().end_stdin();
         stop_cli(&self.child);
     }
@@ -350,10 +379,7 @@ impl AnswerSession for Arc<Session> {
             let session = Self::clone(self);
             let timer = tokio::spawn(async move {
                 tokio::time::sleep(session.options.turn_timeout).await;
-                if let Some(turn) = session.take_turn(Some(number)) {
-                    fail(Some(turn), AnswerSessionFailure::Timeout, "the agent timed out");
-                    session.end();
-                }
+                session.end_over_turn(number, AnswerSessionFailure::Timeout, "the agent timed out");
             });
             state.turn = Some(Turn {
                 number,

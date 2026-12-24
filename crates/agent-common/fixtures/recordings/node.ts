@@ -7,7 +7,7 @@ export const windowsPaths = [
   'C:\\work\\app', 'C:\\work\\app\\', 'c:/Work//app/./x', 'C:\\work\\..\\..\\x', 'D:\\other', '\\work\\app', '/work/app',
   '\\\\server\\share', '\\\\server\\share\\', '\\\\server\\share\\folder\\file.txt', '//server/share/a/../..', '\\\\server', '\\\\server\\\\share\\x',
   '\\\\wsl.localhost\\Ubuntu\\home\\dev', '\\\\wsl$\\Ubuntu', '\\\\.\\pipe\\name', '\\\\?\\C:\\long\\path', '\\\\.\\COM1:\\x', '\\\\.\\', '///a//b', '\\\\\\a',
-  'CON', 'CONx', 'nul:', 'nul:x', 'a\\NUL', 'LPT1:foo', 'com\u00b9:a', 'a:b:c', 'ab:c', './a:', 'a/../c:/x', 'é', 'é:x', '😀', '😀\\a',
+  'CON', 'CONx', 'CON😀', 'nul:', 'nul:x', 'a\\NUL', 'LPT1:foo', 'com\u00b9:a', 'a:b:c', 'ab:c', './a:', 'a/../c:/x', 'é', 'é:x', '😀', '😀\\a',
   'C:\\Users\\dev\\Projets été\\😀.tar.gz', 'C:\\work\\.git', 'C:\\work\\..name', 'C:\\work\\a.', 'C:\\work\\...', 'C:\\work\\.a.b', 'file.', '.x', '..x', 'C:\\İstanbul\\app',
 ];
 export const posixPaths = [
@@ -16,7 +16,7 @@ export const posixPaths = [
 ];
 
 // A suffix longer than the name, which Node answers in a way of its own.
-const suffixPairs = [['x/pp/', 'app'], ['x/pp', 'app'], ['//', 'a'], ['/', 'a'], ['x/app/', 'app'], ['x/an.app/', '.app'], ['app', 'app'], ['x/bb', 'app'], ['pp', 'app']];
+const suffixPairs = [['x/pp/', 'app'], ['x/pp', 'app'], ['//', 'a'], ['/', 'a'], ['x/app/', 'app'], ['x/an.app/', '.app'], ['app', 'app'], ['x/bb', 'app'], ['pp', 'app'], ['a/', 'éa'], ['ééé/a/', 'xxxxxxa']];
 
 const windowsPairs = [
   ['C:\\work\\app', 'C:\\work\\app'], ['C:\\work\\app', 'C:\\WORK\\APP\\src'], ['C:\\work\\app\\src', 'C:\\work'], ['C:\\work', 'C:\\workshop'], ['C:\\work\\a', 'C:\\work\\b\\c'],

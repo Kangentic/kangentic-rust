@@ -190,6 +190,9 @@ struct State {
     remembered_inflight: HashMap<String, (u64, Answer)>,
     /// Paths whose CLI was replaced and not found since. A NOT FOUND is not kept for one.
     lost_to_replacement: HashSet<String>,
+    /// Looks at the disk that run, each for an answer found before. The original looks without waiting, so
+    /// whoever asks meanwhile waits for the look.
+    looks: HashMap<String, (u64, SharedAnswer<()>)>,
     /// Starts that wait for an update, with the answer from before it.
     update_waits: HashMap<String, (u64, Arc<Detected>, Answer)>,
     started: u64,
@@ -300,54 +303,71 @@ enum Step {
     Give(Arc<Detected>),
     Wait(Answer),
     Detect,
-    /// A CLI was found before. Its file has to be looked at first.
-    Look(Arc<Detected>),
+    /// The file of a CLI that was found before is looked at first.
+    Look(SharedAnswer<()>),
 }
 
 impl Detector {
     async fn detect(self: &Arc<Self>, key: &str, allow_remembered: bool) -> Arc<Detected> {
+        let mut looked = false;
         loop {
             let step = {
-                let state = lock(&self.state);
-                match (state.update_waits.get(key), state.cached.get(key)) {
-                    (Some((_, found, _)), _) if allow_remembered => Step::Give(Arc::clone(found)),
-                    (Some((_, _, wait)), _) => Step::Wait(wait.clone()),
-                    (None, Some(found)) if !allow_remembered => Step::Look(Arc::clone(found)),
-                    _ => Step::Detect,
+                let mut state = lock(&self.state);
+                let found = state.cached.get(key).cloned();
+                let found = found.filter(|found| !allow_remembered && !looked && self.may_be_replaced(found));
+                match (state.update_waits.get(key), state.looks.get(key), found) {
+                    (Some((_, found, _)), ..) if allow_remembered => Step::Give(Arc::clone(found)),
+                    (Some((_, _, wait)), ..) => Step::Wait(wait.clone()),
+                    (None, Some((_, look)), _) => Step::Look(look.clone()),
+                    (None, None, Some(found)) => Step::Look(self.start_look(&mut state, key, found)),
+                    (None, None, None) => Step::Detect,
                 }
             };
-            let found = match step {
+            match step {
                 Step::Give(detected) => return detected,
                 Step::Wait(answer) => return answer.await,
                 Step::Detect => return self.detect_now(key, allow_remembered, false).await,
-                Step::Look(found) => found,
-            };
-            if !self.is_being_replaced(&found).await {
-                return self.detect_now(key, allow_remembered, false).await;
+                Step::Look(look) => look.await,
             }
-            let wait = {
-                let mut state = lock(&self.state);
-                // The look at the disk took time, and another caller can have been faster.
-                if state.update_waits.contains_key(key) || !state.holds(key, &found) {
-                    continue;
-                }
-                let id = state.next_id();
-                let (detector, own_key, before) = (Arc::clone(self), key.to_owned(), Arc::clone(&found));
-                let wait = share(async move {
-                    let detected = detector.detect_through_update(&own_key, &before).await;
-                    let waits = &mut lock(&detector.state).update_waits;
-                    if waits.get(&own_key).is_some_and(|(running, ..)| *running == id) {
-                        waits.remove(&own_key);
-                    }
-                    detected
-                });
-                state
-                    .update_waits
-                    .insert(key.to_owned(), (id, found, wait.clone()));
-                wait
-            };
-            return wait.await;
+            looked = true;
         }
+    }
+
+    /// Looks whether a CLI is being replaced, and if so starts the wait for it.
+    fn start_look(self: &Arc<Self>, state: &mut State, key: &str, found: Arc<Detected>) -> SharedAnswer<()> {
+        let id = state.next_id();
+        let (detector, own_key) = (Arc::clone(self), key.to_owned());
+        let look = share(async move {
+            let is_being_replaced = detector.is_being_replaced(&found).await;
+            let mut state = lock(&detector.state);
+            // An invalidation meanwhile forgot the look and the answer.
+            if state
+                .looks
+                .get(&own_key)
+                .is_some_and(|(running, _)| *running == id)
+            {
+                state.looks.remove(&own_key);
+                if is_being_replaced && state.holds(&own_key, &found) {
+                    detector.start_update_wait(&mut state, own_key, found);
+                }
+            }
+        });
+        state.looks.insert(key.to_owned(), (id, look.clone()));
+        look
+    }
+
+    fn start_update_wait(self: &Arc<Self>, state: &mut State, key: String, found: Arc<Detected>) {
+        let id = state.next_id();
+        let (detector, own_key, before) = (Arc::clone(self), key.clone(), Arc::clone(&found));
+        let wait = share(async move {
+            let detected = detector.detect_through_update(&own_key, &before).await;
+            let waits = &mut lock(&detector.state).update_waits;
+            if waits.get(&own_key).is_some_and(|(running, ..)| *running == id) {
+                waits.remove(&own_key);
+            }
+            detected
+        });
+        state.update_waits.insert(key, (id, found, wait));
     }
 
     /// `detectThroughUpdate(overridePath, found)`
@@ -381,6 +401,8 @@ impl Detector {
         allow_remembered: bool,
         mut replaced: bool,
     ) -> Arc<Detected> {
+        // Kept here too, because the listener it tells may invalidate the cache.
+        let mut dropped = false;
         loop {
             let cached = lock(&self.state).cached.get(key).cloned();
             if let Some(cached) = cached {
@@ -391,6 +413,7 @@ impl Detector {
                 }
                 if self.drop_replaced(key, &cached) {
                     replaced = false;
+                    dropped = true;
                 }
                 continue;
             }
@@ -399,7 +422,7 @@ impl Detector {
                 if state.cached.contains_key(key) {
                     continue;
                 }
-                let after_replacement = replaced || state.lost_to_replacement.contains(key);
+                let after_replacement = dropped || replaced || state.lost_to_replacement.contains(key);
                 if let Some((_, running)) = state.inflight.get(key) {
                     running.clone()
                 } else if !after_replacement && allow_remembered && self.services.store.is_enabled() {
@@ -536,12 +559,18 @@ impl Detector {
         blocking(move || files.exists(&path)).await
     }
 
+    /// What `isBeingReplaced` knows without a look at the disk.
+    fn may_be_replaced(&self, detected: &Detected) -> bool {
+        self.services.platform.is_windows()
+            && detected.identity.is_some()
+            && detected.found_path().is_some_and(|path| !path.is_empty())
+    }
+
     /// `isBeingReplaced(result)`: whether its program is gone or half written. Only Windows shows that, where
     /// an update cannot swap a file that runs.
     async fn is_being_replaced(&self, detected: &Detected) -> bool {
         let platform = self.services.platform;
-        let path = detected.found_path().filter(|path| !path.is_empty());
-        let Some(path) = path.filter(|_| platform.is_windows() && detected.identity.is_some()) else {
+        let Some(path) = detected.found_path().filter(|_| self.may_be_replaced(detected)) else {
             return false;
         };
         let (files, path) = (Arc::clone(&self.services.files), path.to_owned());

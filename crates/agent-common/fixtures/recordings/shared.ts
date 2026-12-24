@@ -145,19 +145,20 @@ export const recordings = {
     ].map((text) => [text]),
   },
   'map-with-concurrency': {
-    call: async (delays: number[], concurrency: number) => {
+    call: async (delays: number[], concurrency: number, failing: number[]) => {
       const time = virtualTime();
       const events: string[] = [];
       const work = mapWithConcurrency(delays, concurrency, async (delay, index) => {
         events.push(`start ${index}`);
         await time.sleep(delay);
         events.push(`end ${index}`);
+        if (failing.includes(index)) throw new Error(`no ${index}`);
         return index * 10;
-      });
+      }).catch((error: Error) => error.message);
       await time.runUntil(work);
       return [await work, events];
     },
-    inputs: [[[], 3], [[5], 3], [[50, 10, 20, 3, 100], 2], [[50, 10, 20, 3], 10], [[5, 1, 2], 1], [[5, 1, 2], 0]],
+    inputs: [[[], 3], [[5], 3], [[50, 10, 20, 3, 100], 2], [[50, 10, 20, 3], 10], [[5, 1, 2], 1], [[5, 1, 2], 0], [[10, 10, 5, 5], 2], [[50, 10, 20, 3], 2, [1]], [[5, 20, 10, 1], 3, [2, 1]]].map(([delays, concurrency, failing = []]) => [delays, concurrency, failing]) as [number[], number, number[]][],
   },
   'path-containment-win32': containment('win32', insideWindows),
   'path-containment-linux': containment('linux', insideLinux),

@@ -64,7 +64,7 @@ pub struct AnswerDirectories {
     user_id: Option<u32>,
     temp_directory: String,
     /// The private home that stands in for one others can reach.
-    fallback_homes: Mutex<HashMap<String, FallbackHome>>,
+    fallback_homes: Arc<Mutex<HashMap<String, FallbackHome>>>,
 }
 
 type FallbackHome = SharedAnswer<Result<String, AnswerDirectoryError>>;
@@ -85,7 +85,7 @@ impl AnswerDirectories {
             platform,
             user_id,
             temp_directory: temp_directory.into(),
-            fallback_homes: Mutex::default(),
+            fallback_homes: Arc::default(),
         }
     }
 
@@ -130,15 +130,7 @@ impl AnswerDirectories {
         {
             return self.disk(move |files| files.real_path(&home)).await;
         }
-        let fallback = self.fallback_home(&directory);
-        let made = fallback.clone().await;
-        if made.is_err() {
-            let mut homes = lock(&self.fallback_homes);
-            if homes.get(&directory).is_some_and(|kept| kept.ptr_eq(&fallback)) {
-                homes.remove(&directory);
-            }
-        }
-        made
+        self.fallback_home(&directory).await
     }
 
     fn fallback_home(&self, directory: &str) -> FallbackHome {
@@ -147,8 +139,13 @@ impl AnswerDirectories {
             return home.clone();
         }
         let (files, prefix) = (Arc::clone(&self.files), format!("{directory}-"));
+        let (kept, key) = (Arc::clone(&self.fallback_homes), directory.to_owned());
         let home = share(async move {
             let made = blocking(move || files.real_path(&files.create_temp_directory(&prefix)?)).await;
+            if made.is_err() {
+                // Here and not at the caller, which may have stopped waiting. The next call tries again.
+                lock(&kept).remove(&key);
+            }
             made.map_err(AnswerDirectoryError::from)
         });
         homes.insert(directory.to_owned(), home.clone());
@@ -357,6 +354,12 @@ mod tests {
         let homes = directories(&files, Some(1000), "/tmp");
         files.refuse_temp_directories(1);
         assert!(homes.ensure_answer_home_directory().await.is_err());
+        // Nobody waits for this one to its end.
+        files.refuse_temp_directories(1);
+        let failing = homes.fallback_home("/tmp/kangentic-ask-home-1000");
+        while failing.peek().is_none() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
         let used = homes.ensure_answer_home_directory().await.unwrap();
         assert_eq!(homes.ensure_answer_home_directory().await.unwrap(), used);
     }

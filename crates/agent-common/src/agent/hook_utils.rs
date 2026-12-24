@@ -4,7 +4,7 @@
 //! the command is `<app>/agent-hook event-bridge ...`: the script's old name is its first argument. That
 //! keeps a hook recognizable by the same words, whichever of the two apps wrote it.
 
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex};
 
 use base64::Engine;
 use base64::alphabet::STANDARD as STANDARD_ALPHABET;
@@ -21,10 +21,10 @@ use kangentic_shared_domain::utils::{
 };
 use kangentic_shared_types::SessionEvent;
 
-use crate::Platform;
 use crate::files::Files;
 use crate::shared::paths::to_forward_slash;
 use crate::text_enum::text_enum;
+use crate::{Platform, lock};
 
 /// `parseBridgeEventLine(line)`: one line of an events file as the event bridge wrote it.
 ///
@@ -367,6 +367,8 @@ enum SettingsError {
 /// change is in. A file that is not there is left alone, and so is one for which `transform` answers `None`.
 /// Nothing left in it removes the file, and its folder when that is empty. A failure is only logged.
 ///
+/// One update runs at a time, as in the original, which never waits inside one. So `transform` starts no other.
+///
 /// JSON Rust cannot hold, which is half an emoji or 128 levels, fails as broken JSON does, so the user's file
 /// stays as it is.
 pub fn safely_update_settings_file(
@@ -376,6 +378,8 @@ pub fn safely_update_settings_file(
     transform: impl FnOnce(Value) -> Option<Value>,
     label: &str,
 ) {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = lock(&ONE_AT_A_TIME);
     if !files.exists(path) {
         return;
     }
@@ -383,7 +387,7 @@ pub fn safely_update_settings_file(
     let mut backed_up = false;
     let update = || -> Result<(), SettingsError> {
         let parsed = serde_json::from_str(&files.read_text(path)?)?;
-        let Some(next) = transform(parsed) else {
+        let Some(next) = transform(parsed).filter(|next| !next.is_null()) else {
             return Ok(());
         };
         files.copy(path, &backup)?;

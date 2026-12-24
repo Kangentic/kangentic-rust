@@ -257,6 +257,8 @@ pub async fn run_exec(
     let (mut stdout, mut stderr) = (Collected::default(), Collected::default());
     let mut killed = false;
     let mut error: Option<NodeError> = None;
+    // A program can end and leave its output to one it started, which may hold it for good.
+    let mut exited: Option<ExitStatus> = None;
     let status = loop {
         let event = tokio::select! {
             biased;
@@ -269,6 +271,9 @@ pub async fn run_exec(
                 deadline = None;
                 killed = true;
                 child.handle.kill(Signal::Terminate);
+                if exited.is_some() {
+                    break exited;
+                }
                 continue;
             }
             event = child.events.recv() => event,
@@ -277,6 +282,10 @@ pub async fn run_exec(
             // The end of its output does not matter once it was ended: Node lets go of the output then.
             Some(ChildEvent::Close(status)) => break Some(status),
             Some(ChildEvent::Exit(status)) if killed => break Some(status),
+            Some(ChildEvent::Exit(status)) => {
+                exited = Some(status);
+                false
+            }
             Some(ChildEvent::Failed(failed)) => {
                 error = Some(failed);
                 break None;
@@ -287,18 +296,17 @@ pub async fn run_exec(
             Some(_) => false,
         };
         if too_long {
-            let stream = if stdout.is_full { "stdout" } else { "stderr" };
-            error = Some(NodeError {
-                message: format!("{stream} maxBuffer length exceeded"),
-                code: Some(MAX_BUFFER_CODE.to_owned()),
-            });
+            error = Some(max_buffer_exceeded(&stdout));
             killed = true;
             child.handle.kill(Signal::Terminate);
+            if exited.is_some() {
+                break exited;
+            }
         }
     };
-    if !killed {
-        stdout.finish();
-        stderr.finish();
+    let is_whole = killed || (stdout.finish(max_buffer) && stderr.finish(max_buffer));
+    if !is_whole {
+        error = Some(max_buffer_exceeded(&stdout));
     }
     let status = status.unwrap_or_default();
     let done = ExitStatus {
@@ -338,6 +346,15 @@ pub async fn run_exec(
     })
 }
 
+/// The error of the stream that is full, which is stderr when stdout is not.
+fn max_buffer_exceeded(stdout: &Collected) -> NodeError {
+    let stream = if stdout.is_full { "stdout" } else { "stderr" };
+    NodeError {
+        message: format!("{stream} maxBuffer length exceeded"),
+        code: Some(MAX_BUFFER_CODE.to_owned()),
+    }
+}
+
 #[derive(Default)]
 struct Collected {
     decoder: Utf8Decoder,
@@ -349,20 +366,26 @@ impl Collected {
     /// Whether the chunk still fitted. One that does not is cut.
     fn take(&mut self, chunk: &[u8], max_buffer: usize) -> bool {
         let decoded = self.decoder.write(chunk);
+        self.push(&decoded, max_buffer)
+    }
+
+    /// Takes what is left of a character that was cut off. Whether that still fitted.
+    fn finish(&mut self, max_buffer: usize) -> bool {
+        let decoded = self.decoder.end();
+        self.push(&decoded, max_buffer)
+    }
+
+    fn push(&mut self, decoded: &str, max_buffer: usize) -> bool {
         self.is_full = self.text.len() + decoded.len() > max_buffer;
         if self.is_full {
             // The original counts bytes and then cuts that many characters.
             let left = max_buffer - self.text.len();
             self.text
-                .push_str(kangentic_shared_domain::js::first_units(&decoded, left));
+                .push_str(kangentic_shared_domain::js::first_units(decoded, left));
         } else {
-            self.text.push_str(&decoded);
+            self.text.push_str(decoded);
         }
         !self.is_full
-    }
-
-    fn finish(&mut self) {
-        self.text.push_str(&self.decoder.end());
     }
 }
 
@@ -490,6 +513,55 @@ mod tests {
         assert_eq!(error.message, "Command failed: git log -1\n");
         let kind = exec_run_failure_of(&ExecError::Failed(Box::new(error)));
         assert_eq!(kind.kind, ExecFailureKind::Timeout);
+    }
+
+    /// Measured on Node 24: a run whose program ended while another process keeps its output open is over
+    /// at its limit, with the exit code it had.
+    #[tokio::test(start_paused = true)]
+    async fn is_over_at_its_limit_when_another_process_holds_the_output() {
+        let options = ExecOptions {
+            timeout: Some(Duration::from_millis(500)),
+            max_buffer: Some(5),
+            ..ExecOptions::default()
+        };
+        let exit = |code| {
+            ChildEvent::Exit(ExitStatus {
+                code: Some(code),
+                signal: None,
+            })
+        };
+        let output = play(options.clone(), async |child| {
+            child.prints("1.2.3");
+            child.tell(exit(0));
+        });
+        assert_eq!(output.await.unwrap().stdout, "1.2.3");
+        let error = failure(play(options.clone(), async |child| child.tell(exit(3))).await);
+        assert_eq!((error.exit_code, error.killed), (Some(3), true));
+        let error = failure(
+            play(options, async |child| {
+                child.tell(exit(0));
+                child.complains("too long");
+            })
+            .await,
+        );
+        assert_eq!(error.message, "stderr maxBuffer length exceeded");
+        assert_eq!(error.stderr, "too l");
+    }
+
+    /// Measured on Node 24, with these bytes and this limit.
+    #[tokio::test]
+    async fn counts_the_rest_of_a_cut_character_too() {
+        let options = ExecOptions {
+            max_buffer: Some(5),
+            ..ExecOptions::default()
+        };
+        let error = play(options, async |child| {
+            child.tell(ChildEvent::Stdout(vec![b'a', b'b', b'c', 0xC3]));
+            child.exits(0);
+        });
+        let error = failure(error.await);
+        assert_eq!(error.message, "stdout maxBuffer length exceeded");
+        assert_eq!(error.stdout, "abc\u{fffd}");
     }
 
     #[tokio::test]

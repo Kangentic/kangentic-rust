@@ -65,7 +65,7 @@ const transforms: Record<string, (parsed: unknown) => unknown> = {
 const updates = [
   ...settingsTexts.flatMap((text) => Object.keys(transforms).map((transform) => [transform, text, null, false])),
   ...['write', 'copy'].flatMap((refused) => ['keep', 'emptied'].map((transform) => [transform, '{"hooks":{"a":[1]}}', refused, false])),
-  ['emptied', '{}', null, true],
+  ['emptied', '{}', null, true], ['keep', 'null', null, false],
 ] as [string, string | undefined, 'write' | 'copy' | null, boolean][];
 
 type Directives = Record<string, (...values: unknown[]) => string>;

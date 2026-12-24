@@ -1,4 +1,4 @@
-//! `JSON.parse` for what a CLI prints.
+//! `JSON.parse` for what a CLI prints, and for files the Electron app keeps to itself.
 
 use std::sync::LazyLock;
 
@@ -7,8 +7,8 @@ use serde_json::Value;
 
 /// `JSON.parse(text)`, or `None` where it throws.
 ///
-/// A CLI that cuts its output inside an emoji prints half of it, as `\ud83d`. JavaScript reads that, and
-/// `serde_json` refuses the whole line, so such a half is read as U+FFFD.
+/// Text that was cut inside an emoji holds half of it, as `\ud83d`. JavaScript reads that, and `serde_json`
+/// refuses the whole text, so such a half is read as U+FFFD.
 pub(crate) fn parse(text: &str) -> Option<Value> {
     static ESCAPE: LazyLock<Regex> = LazyLock::new(|| {
         crate::pattern(concat!(

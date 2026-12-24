@@ -55,6 +55,14 @@ impl Processes for SystemProcesses {
     }
 }
 
+/// Electron tells how much memory a process has only on Windows.
+#[cfg(not(windows))]
+impl crate::utility_process::commit_ceiling::ProcessMemory for SystemProcesses {
+    fn private_kilobytes(&self, _pid: u32) -> Option<u64> {
+        None
+    }
+}
+
 struct StartFailure {
     error: NodeError,
     /// Node gives a child that could not start the number of the error as its exit code.
@@ -101,15 +109,9 @@ fn start_program(
     };
     let stdin = match &options.stdin_file {
         Some(file) if options.stdio == ChildStdio::Pipe => File::open(file)
-            .map_err(|error| {
-                let code = code_of(&error);
-                StartFailure {
-                    error: NodeError {
-                        message: format!("{code}: {}, open '{file}'", describe(code)),
-                        code: Some(code.to_owned()),
-                    },
-                    exit_code: None,
-                }
+            .map_err(|error| StartFailure {
+                error: file_error(&error, "open", file),
+                exit_code: None,
             })?
             .into(),
         _ => output(),
@@ -122,7 +124,16 @@ fn start_program(
         .map_err(|error| failure(&launch.file, code_of(&error)))
 }
 
-/// Node's words for an error on opening a file.
+/// The error Node throws when a call such as `open` fails on a file.
+pub(crate) fn file_error(error: &io::Error, call: &str, path: &str) -> NodeError {
+    let code = code_of(error);
+    NodeError {
+        message: format!("{code}: {}, {call} '{path}'", describe(code)),
+        code: Some(code.to_owned()),
+    }
+}
+
+/// Node's words for an error on a file.
 fn describe(code: &str) -> &'static str {
     match code {
         "ENOENT" => "no such file or directory",
@@ -131,6 +142,15 @@ fn describe(code: &str) -> &'static str {
         "EISDIR" => "illegal operation on a directory",
         "EBUSY" => "resource busy or locked",
         "EMFILE" => "too many open files",
+        "ENFILE" => "file table overflow",
+        "ENOTDIR" => "not a directory",
+        "ENAMETOOLONG" => "name too long",
+        "ELOOP" => "too many symbolic links encountered",
+        "ETXTBSY" => "text file is busy",
+        "ENOSPC" => "no space left on device",
+        "EROFS" => "read-only file system",
+        "ENOMEM" => "not enough memory",
+        "EINVAL" => "invalid argument",
         _ => "unknown error",
     }
 }
@@ -364,6 +384,12 @@ fn exit_status(status: Option<std::process::ExitStatus>, _killed_by: Option<Sign
             libc::SIGPIPE => "SIGPIPE".to_owned(),
             libc::SIGALRM => "SIGALRM".to_owned(),
             libc::SIGTERM => "SIGTERM".to_owned(),
+            libc::SIGXCPU => "SIGXCPU".to_owned(),
+            libc::SIGXFSZ => "SIGXFSZ".to_owned(),
+            libc::SIGVTALRM => "SIGVTALRM".to_owned(),
+            libc::SIGPROF => "SIGPROF".to_owned(),
+            libc::SIGIO => "SIGIO".to_owned(),
+            libc::SIGSYS => "SIGSYS".to_owned(),
             other => format!("SIG{other}"),
         }),
     }
@@ -414,6 +440,8 @@ fn code_of(error: &io::Error) -> &'static str {
         Some(5 | 1314) => "EPERM",
         Some(740 | 998) => "EACCES",
         Some(8 | 14 | 1450) => "ENOMEM",
+        Some(19) => "EROFS",
+        Some(39 | 112) => "ENOSPC",
         Some(32 | 33 | 231) => "EBUSY",
         Some(87) => "EINVAL",
         Some(109) => "EPIPE",
@@ -439,6 +467,11 @@ fn code_of(error: &io::Error) -> &'static str {
         Some(libc::ENOMEM) => "ENOMEM",
         Some(libc::EPIPE) => "EPIPE",
         Some(libc::EINVAL) => "EINVAL",
+        Some(libc::ENAMETOOLONG) => "ENAMETOOLONG",
+        Some(libc::ELOOP) => "ELOOP",
+        Some(libc::ETXTBSY) => "ETXTBSY",
+        Some(libc::ENOSPC) => "ENOSPC",
+        Some(libc::EROFS) => "EROFS",
         _ => "UNKNOWN",
     }
 }
@@ -565,6 +598,19 @@ mod tests {
                 ]
             );
         }
+    }
+
+    // runs-here: It starts nothing.
+    #[test]
+    fn tells_of_a_file_as_node() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("none").join("a.md");
+        let error = std::fs::write(&path, "").unwrap_err();
+        let path = path.to_str().unwrap();
+        assert_eq!(
+            file_error(&error, "open", path).message,
+            format!("ENOENT: no such file or directory, open '{path}'")
+        );
     }
 
     // runs-here: It asks whether this test's own process is there, and sends nothing.

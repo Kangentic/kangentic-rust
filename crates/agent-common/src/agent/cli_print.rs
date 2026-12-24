@@ -5,10 +5,11 @@
 //! [`in_current_chat`].
 
 use std::error::Error;
-use std::io;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
+use futures_util::FutureExt;
+use futures_util::future::{BoxFuture, ready};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::utils::{escape_percent_for_cmd, quote_cmd_executable};
 use regex::{Captures, Regex};
@@ -19,7 +20,7 @@ use tokio::time::Instant;
 use super::cli_target::{CliRunError, CliTarget, CliTargets, RunVariables, cli_path_for_target};
 use super::lines_of;
 use crate::files::Files;
-use crate::process::{Child, ChildEvent, CliStopMode, ExitStatus, NodeError, SpawnOptions};
+use crate::process::{Child, ChildEvent, CliStopMode, ExitStatus, NodeError, SpawnOptions, file_error};
 use crate::shared::child_env::child_process_env_over;
 use crate::shared::child_tree_stop::child_has_exited;
 use crate::text_decoder::Utf8Decoder;
@@ -94,8 +95,8 @@ pub struct CliPrintDefaults {
 pub enum CliPrintError {
     #[error("promptVia \"file\" needs a promptFileFlag")]
     NoPromptFileFlag,
-    #[error("{0}")]
-    PromptFile(#[source] io::Error),
+    #[error(transparent)]
+    PromptFile(NodeError),
     #[error("the chat ended")]
     ChatEnded,
     #[error(transparent)]
@@ -238,7 +239,9 @@ pub fn in_current_chat<T>(work: impl Future<Output = T>) -> impl Future<Output =
 
 struct LiveRun {
     number: u64,
-    stopper: ChildStopper,
+    /// None for a run whose prompt file is still being written. A stop then takes the run away, and nothing
+    /// starts.
+    stopper: Option<ChildStopper>,
     chat_id: Option<String>,
 }
 
@@ -246,6 +249,26 @@ struct LiveRun {
 struct LiveRuns {
     runs: Vec<LiveRun>,
     started: u64,
+}
+
+impl LiveRuns {
+    /// Adds a run of the current chat, and gives its number.
+    fn add(&mut self, stopper: Option<ChildStopper>) -> u64 {
+        self.started += 1;
+        self.runs.push(LiveRun {
+            number: self.started,
+            stopper,
+            chat_id: current_chat().map(|chat| chat.id),
+        });
+        self.started
+    }
+
+    /// Whether the run was still there.
+    fn forget(&mut self, number: u64) -> bool {
+        let count = self.runs.len();
+        self.runs.retain(|run| run.number != number);
+        self.runs.len() < count
+    }
 }
 
 /// The runs of agents' CLIs. The app has one.
@@ -278,15 +301,14 @@ impl CliRuns {
 
     /// `runCliPrint(options)`: gives the CLI a prompt, and answers with what it prints.
     ///
-    /// The run starts at once, and it goes on when its caller stops waiting, as a promise does.
+    /// The run starts before this returns, so a stop right after it ends the run. It goes on when its caller
+    /// stops waiting, as a promise does.
     pub fn run_cli_print(
         self: &Arc<Self>,
         options: RunCliPrintOptions,
         defaults: CliPrintDefaults,
     ) -> impl Future<Output = Result<String, CliPrintError>> + Send + 'static {
-        let runs = Arc::clone(self);
-        let work = async move { runs.print(options, defaults).await };
-        let answer = tokio::spawn(in_current_chat(work));
+        let answer = tokio::spawn(in_current_chat(self.print(options, defaults)));
         async move {
             match answer.await {
                 Ok(answer) => answer,
@@ -297,79 +319,80 @@ impl CliRuns {
         }
     }
 
-    async fn print(
-        &self,
+    fn print(
+        self: &Arc<Self>,
         mut options: RunCliPrintOptions,
         defaults: CliPrintDefaults,
-    ) -> Result<String, CliPrintError> {
+    ) -> BoxFuture<'static, Result<String, CliPrintError>> {
         let prompt = std::mem::take(&mut options.prompt);
         let start = &mut options.start;
         let (flag, directory) = match &options.prompt_via {
-            PromptVia::Stdin => return self.print_resolved(options, defaults, Some(prompt)).await,
+            PromptVia::Stdin => return self.print_resolved(options, defaults, Some(prompt)),
             PromptVia::Argument => {
                 start.args.push(prompt);
-                return self.print_resolved(options, defaults, None).await;
+                return self.print_resolved(options, defaults, None);
             }
             PromptVia::File { flag, directory } => (flag, directory),
         };
         if flag.is_empty() {
-            return Err(CliPrintError::NoPromptFileFlag);
+            return ready(Err(CliPrintError::NoPromptFileFlag)).boxed();
         }
         let directory = directory.as_ref().unwrap_or(&start.cwd);
         let path = self.platform.join(&[directory, PROMPT_FILE_NAME]);
         let place = start.cli_target.as_ref().map(CliTarget::place);
         let argument = cli_path_for_target(&path, place, self.platform);
         start.args.extend([flag.clone(), argument]);
+        let number = lock(&self.live).add(None);
         let (files, written) = (Arc::clone(&self.files), path.clone());
-        blocking(move || files.write(&written, prompt.as_bytes()))
-            .await
-            .map_err(CliPrintError::PromptFile)?;
-        let answer = self.print_resolved(options, defaults, None).await;
-        let files = Arc::clone(&self.files);
-        // Windows refuses while a stopped CLI still holds the file. The next run writes over it, and whoever
-        // owns the folder removes it.
-        let _ = blocking(move || files.remove_file(&path)).await;
-        answer
+        let written = blocking(move || {
+            let result = files.write(&written, prompt.as_bytes());
+            result.map_err(|error| file_error(&error, "open", &written))
+        });
+        let runs = Arc::clone(self);
+        let work = async move {
+            let written = written.await;
+            let goes_on = lock(&runs.live).forget(number);
+            written.map_err(CliPrintError::PromptFile)?;
+            let answer = if goes_on {
+                runs.print_resolved(options, defaults, None).await
+            } else {
+                // What a CLI answers that a signal ended before it printed anything.
+                Err(CliPrintError::Exited {
+                    code: None,
+                    stderr: String::new(),
+                })
+            };
+            // Windows refuses while a stopped CLI still holds the file. The next run writes over it, and
+            // whoever owns the folder removes it.
+            let _ = blocking(move || runs.files.remove_file(&path)).await;
+            answer
+        };
+        work.boxed()
     }
 
-    async fn print_resolved(
+    fn print_resolved(
         &self,
         options: RunCliPrintOptions,
         defaults: CliPrintDefaults,
         stdin: Option<String>,
-    ) -> Result<String, CliPrintError> {
-        if current_chat().is_some_and(|chat| (chat.ended)()) {
-            return Err(CliPrintError::ChatEnded);
+    ) -> BoxFuture<'static, Result<String, CliPrintError>> {
+        let has_ended = || current_chat().is_some_and(|chat| (chat.ended)());
+        if has_ended() {
+            return ready(Err(CliPrintError::ChatEnded)).boxed();
         }
-        let run = self.spawn_cli(&options.start)?;
-        let timeout = options.timeout.unwrap_or(defaults.timeout);
-        let budget = options.output_budget.unwrap_or(defaults.output_budget);
+        let run = match self.spawn_cli(&options.start) {
+            Ok(run) => run,
+            Err(error) => return ready(Err(error.into())).boxed(),
+        };
+        // Another thread can end the chat while the run starts, and then stops only what it finds.
+        if has_ended() {
+            stop_cli(&run.stopper);
+        }
         if let Some(prompt) = stdin {
             run.child.handle.write_stdin(prompt.as_bytes());
         }
         run.child.handle.end_stdin();
-        let printed = read_run(run, timeout, budget, options.on_chunk).await?;
-        let stdout = String::from_utf8_lossy(&printed.stdout).into_owned();
-        let candidate = match options.extract_raw {
-            Some(extract) => extract(&stdout).map_err(CliPrintError::Extract)?,
-            None => stdout,
-        };
-        let shaped = match options.shape {
-            Some(shape) => shape(&candidate),
-            None => (defaults.shape)(&candidate),
-        };
-        if !shaped.is_empty() {
-            Ok(shaped)
-        } else if printed.is_partial {
-            Err(CliPrintError::Terminated)
-        } else if printed.code != Some(0) {
-            Err(CliPrintError::Exited {
-                code: printed.code,
-                stderr: stderr_excerpt(&String::from_utf8_lossy(&printed.stderr)),
-            })
-        } else {
-            Err(CliPrintError::EmptyOutput)
-        }
+        answer_of(run, options, defaults).boxed()
     }
 
     /// `spawnCli(cliPath, args, cwd, env, cliTarget)`
@@ -412,18 +435,13 @@ impl CliRuns {
     /// Keeps the run among the live ones until it ends.
     fn follow(&self, run: OffMainChild) -> OffMainChild {
         let number = {
-            let mut live = lock(&self.live);
-            live.started += 1;
-            let number = live.started;
-            live.runs.push(LiveRun {
-                number,
-                stopper: run.stopper.clone(),
-                chat_id: current_chat().map(|chat| chat.id),
-            });
-            number
+            let stopper = run.stopper.clone();
+            lock(&self.live).add(Some(stopper))
         };
         let live = Arc::clone(&self.live);
-        let forget = move || lock(&live).runs.retain(|run| run.number != number);
+        let forget = move || {
+            lock(&live).forget(number);
+        };
         let mut told = run.child.events;
         let (events, receiver) = mpsc::unbounded_channel();
         tokio::spawn(async move {
@@ -455,19 +473,21 @@ impl CliRuns {
         Ok(())
     }
 
-    fn take_live(&self, is_taken: impl Fn(&LiveRun) -> bool) -> Vec<LiveRun> {
+    /// Takes runs away, and gives what stops the ones that started.
+    fn take_live(&self, is_taken: impl Fn(&LiveRun) -> bool) -> Vec<ChildStopper> {
         lock(&self.live)
             .runs
             .extract_if(.., |run| is_taken(run))
+            .filter_map(|run| run.stopper)
             .collect()
     }
 
     /// `stopAllCliRuns()`, at a quit.
     pub fn stop_all_cli_runs(&self) {
         for run in self.take_live(|_| true) {
-            stop_cli(&run.stopper);
+            stop_cli(&run);
             // The host may be gone before it reads the stop.
-            if let Some(pid) = run.stopper.handle().pid().filter(|_| run.stopper.is_hosted()) {
+            if let Some(pid) = run.handle().pid().filter(|_| run.is_hosted()) {
                 self.off_main.trees().kill_child_tree_by_pid(pid);
             }
         }
@@ -476,7 +496,7 @@ impl CliRuns {
     /// `stopCliRunsForChat(chatId)`
     pub fn stop_cli_runs_for_chat(&self, chat_id: &str) {
         for run in self.take_live(|run| run.chat_id.as_deref() == Some(chat_id)) {
-            stop_cli(&run.stopper);
+            stop_cli(&run);
         }
     }
 }
@@ -485,6 +505,38 @@ impl CliRuns {
 pub fn stop_cli(run: &ChildStopper) {
     if !child_has_exited(&**run.handle()) {
         run.stop(CliStopMode::Tree);
+    }
+}
+
+/// Waits for the run, and makes its answer of what it printed.
+async fn answer_of(
+    run: OffMainChild,
+    options: RunCliPrintOptions,
+    defaults: CliPrintDefaults,
+) -> Result<String, CliPrintError> {
+    let timeout = options.timeout.unwrap_or(defaults.timeout);
+    let budget = options.output_budget.unwrap_or(defaults.output_budget);
+    let printed = read_run(run, timeout, budget, options.on_chunk).await?;
+    let stdout = String::from_utf8_lossy(&printed.stdout).into_owned();
+    let candidate = match options.extract_raw {
+        Some(extract) => extract(&stdout).map_err(CliPrintError::Extract)?,
+        None => stdout,
+    };
+    let shaped = match options.shape {
+        Some(shape) => shape(&candidate),
+        None => (defaults.shape)(&candidate),
+    };
+    if !shaped.is_empty() {
+        Ok(shaped)
+    } else if printed.is_partial {
+        Err(CliPrintError::Terminated)
+    } else if printed.code != Some(0) {
+        Err(CliPrintError::Exited {
+            code: printed.code,
+            stderr: stderr_excerpt(&String::from_utf8_lossy(&printed.stderr)),
+        })
+    } else {
+        Err(CliPrintError::EmptyOutput)
     }
 }
 

@@ -98,7 +98,8 @@ impl EventLoopWatchdog {
     }
 }
 
-/// `startEventLoopWatchdog(options)`. It watches the tokio runtime it is called in. The thread that cannot
+/// `startEventLoopWatchdog(options)`. It watches the tokio runtime it is called in, which has to run on one
+/// thread: with more, the heartbeat goes on while a step holds one of them. The thread that cannot
 /// start costs only the lines. The watchdog runs until [`EventLoopWatchdog::stop`], also when the value is
 /// dropped, as in the original.
 pub fn start_event_loop_watchdog(

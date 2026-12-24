@@ -32,6 +32,8 @@ const inventory: unknown[] = [
   entry, null, { ...entry, agent: 1 }, { ...entry, path: null }, { ...entry, readAt: undefined }, { ...entry, version: null }, { ...entry, version: undefined }, { ...entry, version: 7 }, { ...entry, authenticated: true }, { ...entry, authenticated: null }, { ...entry, authenticated: 'yes' },
   ...capabilities.map((value) => ({ ...entry, capabilities: value })),
 ];
+// What an entry holds whose error text was cut inside an emoji. Nobody asks for it, and the others still count.
+const cut = { ...probe, detector: 'cut', outcome: { ok: false, detail: 'no \ud83d' } };
 const saved = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 const storeOf = (saveds: unknown[]) => saveds.map((value) => [saved(value)]);
 const same = { detector: 'cli', args: '--version', path: 'c:\\A.EXE' };
@@ -68,6 +70,7 @@ export const recordings = {
     inputs: storeOf([
       '', '{ not json', 'null', '[]', '1', { schema: 1 }, { schema: 2, probes: [probe] }, { schema: '1', probes: [probe] }, { schema: 1.0, probes: probe }, { schema: 1, probes: [probe, { ...probe, outcome: { ok: true, version: '2.0' } }] },
       { schema: 1, probes: [{ ...probe, detector: 'broken', files: 1 }, { ...probe, detector: 'other' }, probe], inventory: [entry, { ...entry, version: null }] },
+      { schema: 1, probes: [cut, probe], inventory: [entry] },
       ...probes.map((value) => ({ schema: 1, probes: [value] })), ...inventory.map((value) => ({ schema: 1, inventory: [value] })),
     ]),
   },
@@ -84,6 +87,7 @@ export const recordings = {
     inputs: [
       [null, [], []], [null, [probe], [{ ...entry, authenticated: null, capabilities: { models: ['a'] } }]],
       [saved({ schema: 1, probes: [probe, { ...probe, detector: 'old' }], inventory: [entry] }), [{ ...probe, path: 'c:\\a.EXE', outcome: { ok: false, detail: 'new' } }], [{ ...entry, version: '2.0' }]],
+      [saved({ schema: 1, inventory: [{ ...entry, more: 1, capabilities: { models: ['a'], later: { b: 1 }, effortLevels: [] }, authenticated: true }] }), [probe], []],
       [null, [probe, { ...probe, detector: 'b' }, probe], [entry, { ...entry, agent: 'b' }, { ...entry, path: 'c:\\A.exe', version: null }]],
       [null, Array.from({ length: 402 }, (_, index) => ({ ...probe, detector: `d${index}`, files: [] })), Array.from({ length: 101 }, (_, index) => ({ ...entry, agent: `a${index}` }))],
     ],

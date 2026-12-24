@@ -41,6 +41,7 @@
     {"input":["\\\\\\a"],"output":["\\a",true,"\\\\","a","","a","a"]},
     {"input":["CON"],"output":["CON",false,".","CON","","CON","CON"]},
     {"input":["CONx"],"output":[".\\CONx",false,".","CONx","","CONx","CONx"]},
+    {"input":["CON😀"],"output":["CON😀",false,".","CON😀","","CON😀","CON😀"]},
     {"input":["nul:"],"output":[".\\nul:.",false,".","nul:","","nul:","nul:"]},
     {"input":["nul:x"],"output":[".\\nul:x",false,".","nul:x","","nul:x","nul:x"]},
     {"input":["a\\NUL"],"output":["a\\NUL",false,"a","NUL","","NUL","NUL"]},
