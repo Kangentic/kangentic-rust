@@ -800,3 +800,25 @@ pub struct GitWorkState {
     #[serde(deserialize_with = "required")]
     pub create_pull_request_blocked: Option<PRCreateBlock>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Not recorded: the original sends a `Uint8Array` and never writes one as JSON.
+    #[test]
+    fn carries_the_bytes_of_an_image() {
+        let text =
+            r#"{"original":null,"modified":{"kind":"bytes","size":3,"bytes":"+/8A","fingerprint":"a"}}"#;
+        let read: GitImageContentResult = serde_json::from_str(text).unwrap();
+        assert_eq!(
+            read.modified,
+            Some(GitImageSide::Bytes {
+                size: Number::from(3),
+                bytes: Bytes(vec![251, 255, 0]),
+                fingerprint: "a".to_owned(),
+            })
+        );
+        assert_eq!(serde_json::to_string(&read).unwrap(), text);
+    }
+}
