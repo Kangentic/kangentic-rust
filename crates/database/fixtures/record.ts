@@ -196,6 +196,7 @@ const CONFIGS = [
   '{"promptTemplate":"{{task_xml}}{{attachments}}"}', '{"promptTemplate":null,"permissionMode":"x"}', '{"promptTemplate":0,"permissionMode":"x"}',
   '{"promptTemplate":7,"permissionMode":"x"}', '{"promptTemplate":{},"permissionMode":"x"}', '{"promptTemplate":true,"permissionMode":"x"}', '{"promptTemplate":false,"permissionMode":"x"}',
   '{"z":1.0,"a":{"b":[2.50,-0,1e3,9007199254740993]},"permissionMode":"x","m":"caf\\u00e9 \\ud83d\\ude80 \\u0007\\n"}',
+  '{"n":[9007199254740995,-9007199254740995,12345678901234567890,-1234567890123456789,1e16,0.00001,0.1],"permissionMode":"x"}',
   '{"b":1,"b":2,"permissionMode":"x"}', '', 'null', '[]', '"text"', '7', '{"promptTemplate":"cut',
 ];
 

@@ -89,6 +89,8 @@ pub const DEFAULT_SWIMLANES: [DefaultSwimlane; 7] = [
 
 /// The `SET` list that gives each `usage_history` row its own share of its conversation's running
 /// cost and time: what it reports, less the highest an earlier session of that conversation did.
+///
+/// From `src/main/db/repositories/usage-history-repository.ts`, which uses it too. Import it from here.
 pub const LINEAGE_DELTA_SET_SQL: &str = "
   total_cost_usd = MAX(0, COALESCE(cumulative_cost_usd, 0) - COALESCE((
     SELECT MAX(prior.cumulative_cost_usd) FROM usage_history prior
@@ -238,18 +240,21 @@ fn parsed_object(config_json: &str) -> Option<Map<String, Value>> {
 }
 
 /// JavaScript has one kind of number: `1.0` is written back as `1`, and a whole number past 2^53
-/// loses its last digits.
+/// keeps only the digits that tell it from the next one. This holds for whole numbers that fit 64
+/// bits. Past those, and below 0.000001, the two can differ in the form of the exponent.
 fn write_whole_numbers_plain(value: &mut Value) {
-    const LARGEST_EXACT: f64 = 9_007_199_254_740_992.0;
     match value {
         Value::Number(number) => {
             if let Some(float) = number.as_f64()
                 && float.fract() == 0.0
-                && float.abs() <= LARGEST_EXACT
             {
-                #[expect(clippy::cast_possible_truncation, reason = "whole and within 2^53")]
-                let whole = float as i64;
-                *number = Number::from(whole);
+                // Rust writes the same digits as JavaScript here, and never an exponent.
+                let digits = float.to_string();
+                if let Ok(whole) = digits.parse::<i64>() {
+                    *number = Number::from(whole);
+                } else if let Ok(whole) = digits.parse::<u64>() {
+                    *number = Number::from(whole);
+                }
             }
         }
         Value::Array(values) => values.iter_mut().for_each(write_whole_numbers_plain),

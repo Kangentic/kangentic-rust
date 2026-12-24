@@ -18,6 +18,7 @@
     {"input":["{\"promptTemplate\":true,\"permissionMode\":\"x\"}"],"output":null},
     {"input":["{\"promptTemplate\":false,\"permissionMode\":\"x\"}"],"output":"{\"promptTemplate\":false}"},
     {"input":["{\"z\":1.0,\"a\":{\"b\":[2.50,-0,1e3,9007199254740993]},\"permissionMode\":\"x\",\"m\":\"caf\\u00e9 \\ud83d\\ude80 \\u0007\\n\"}"],"output":"{\"z\":1,\"a\":{\"b\":[2.5,0,1000,9007199254740992]},\"m\":\"café 🚀 \\u0007\\n\"}"},
+    {"input":["{\"n\":[9007199254740995,-9007199254740995,12345678901234567890,-1234567890123456789,1e16,0.00001,0.1],\"permissionMode\":\"x\"}"],"output":"{\"n\":[9007199254740996,-9007199254740996,12345678901234567000,-1234567890123456800,10000000000000000,0.00001,0.1]}"},
     {"input":["{\"b\":1,\"b\":2,\"permissionMode\":\"x\"}"],"output":"{\"b\":2}"},
     {"input":[""],"output":null},
     {"input":["null"],"output":null},
