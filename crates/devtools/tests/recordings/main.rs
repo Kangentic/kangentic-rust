@@ -10,6 +10,7 @@ mod fakes;
 mod lag;
 mod memory;
 mod preview;
+mod scroll_latency;
 mod terminal;
 
 use kangentic_port_fixtures::Case;

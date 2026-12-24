@@ -4,6 +4,7 @@
 //! out, and nothing here is behind a setting.
 //!
 //! - [`lag`] writes down what held the app up.
+//! - [`scroll_latency`] times a wheel or a key in a terminal until its answer is on screen.
 //! - [`preview`] finds the previews that run, by the file each one writes.
 //! - [`terminal`] reads how wide an agent draws, and keeps the trace of the terminals on disk.
 //! - [`spawn_tracer`] times every start of a program.
@@ -15,6 +16,8 @@
 
 pub mod lag;
 pub mod preview;
+pub mod reply;
+pub mod scroll_latency;
 pub mod spawn_tracer;
 pub mod terminal;
 #[cfg(test)]

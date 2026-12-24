@@ -19,6 +19,8 @@ sources = [
     "src/devtools/main/lockfile.ts",
     "src/devtools/main/preview-task-title.ts",
     "src/devtools/main/screenshot.ts",
+    "src/devtools/main/scroll-latency-report.ts",
+    "src/devtools/main/scroll-latency-route.ts",
     "src/devtools/main/simulate-low-memory.ts",
     "src/devtools/main/spawn-tracer.ts",
     "src/devtools/main/stall-profiler.ts",
@@ -50,8 +52,10 @@ kangentic-agent-common = { path = "../agent-common" }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-pty-output = { path = "../pty-output" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
