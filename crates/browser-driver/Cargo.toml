@@ -9,6 +9,7 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/main/browser/cdp/ambiguous-selector.ts",
+    "src/main/browser/cdp/bounded-evaluate.ts",
     "src/main/browser/cdp/capture-bounds.ts",
     "src/main/browser/cdp/drive-tier-context.ts",
     "src/main/browser/cdp/key-combo.ts",
@@ -17,7 +18,7 @@ sources = [
     "src/main/browser/cdp/types.ts",
 ]
 partial = [
-    { path = "src/main/browser/cdp/cdp.ts", left = "selectors, input, evaluate and the screenshot" },
+    { path = "src/main/browser/cdp/cdp.ts", left = "the screenshot" },
 ]
 open = [
     { name = "cpuSpeedLimitBucket", from = "src/main/browser/cpu-speed-limit.ts" },

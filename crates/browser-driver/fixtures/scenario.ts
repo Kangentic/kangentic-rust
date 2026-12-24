@@ -3,6 +3,8 @@
 // A scenario is plain data, so the Rust test (tests/driver/scenario.rs) plays the same one on the port.
 import { mock } from 'node:test';
 import type { WebContents } from 'electron';
+import { AmbiguousSelectorError } from '../../../src/main/browser/cdp/ambiguous-selector';
+import { boundedEvaluate } from '../../../src/main/browser/cdp/bounded-evaluate';
 import * as driver from '../../../src/main/browser/cdp/cdp';
 import { runWithDriveTier } from '../../../src/main/browser/cdp/drive-tier-context';
 
@@ -41,7 +43,26 @@ export interface Scenario {
 const START = Date.parse('2026-01-01T00:00:00.000Z');
 
 type Call = (webContents: WebContents, ...args: never[]) => unknown;
-const calls = driver as unknown as Record<string, Call>;
+
+/** The key pair kangentic_browser_type sends to clear a field. */
+async function pressBackspace(webContents: WebContents): Promise<void> {
+  await driver.dispatchKeyEvent(webContents, { type: 'keyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+  await driver.dispatchKeyEvent(webContents, { type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+}
+
+/** One element read twice, as the inspection bridge does. */
+async function readTwice(webContents: WebContents, selector: string): Promise<object> {
+  const nodeId = (await driver.resolveSelectorPublic(webContents, selector)) as number;
+  return { html: await driver.getOuterHtmlByNodeId(webContents, nodeId), box: await driver.getBoundingBoxByNodeId(webContents, nodeId) ?? null };
+}
+
+const calls = { ...driver, boundedEvaluate, pressBackspace, readTwice } as unknown as Record<string, Call>;
+
+/** An error as the tools read it. */
+const failure = (error: Error): object => ({
+  error: error.message,
+  ...(error instanceof AmbiguousSelectorError ? { selector: error.selector, total: error.total, candidates: error.candidates } : {}),
+});
 
 const reads: Record<string, (webContents: WebContents) => unknown> = {
   attached: driver.isDebuggerAttached,
@@ -122,10 +143,10 @@ export async function play(scenario: Scenario): Promise<object> {
           const result = step.tier ? runWithDriveTier(step.tier, async () => run()) : run();
           Promise.resolve(result).then(
             (value) => settle({ value: value === undefined ? null : value }),
-            (error: Error) => settle({ error: error.message }),
+            (error: Error) => settle(failure(error)),
           );
         } catch (error) {
-          settle({ error: (error as Error).message });
+          settle(failure(error as Error));
         }
       } else if ('emit' in step) {
         emit('message', step.emit, step.params, step.session ?? '');

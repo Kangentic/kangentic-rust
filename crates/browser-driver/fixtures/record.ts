@@ -22,7 +22,14 @@ import { assertMayActOnPage, runWithDriveTier } from '../../../src/main/browser/
 import { chordKeyIdentity, parseKeyCombo } from '../../../src/main/browser/cdp/key-combo';
 import { keyboardFocusIsInHost, KeyboardFocusNotInGuestError } from '../../../src/main/browser/cdp/keyboard-focus';
 import { answeredBefore, answerOrNullBefore, pageReadDeadline } from '../../../src/main/browser/cdp/page-read';
-import { fetchPatternForSubstring } from '../../../src/main/browser/cdp/cdp';
+import {
+  buildActionableMatchesExpression,
+  buildSelectorAllExpression,
+  buildSelectorExpression,
+  fetchPatternForSubstring,
+  parseSelectorSpec,
+} from '../../../src/main/browser/cdp/cdp';
+import * as element from './element-scenarios';
 import { play, type Scenario } from './scenario';
 import * as session from './session-scenarios';
 
@@ -248,6 +255,17 @@ async function actingUnder(tier: 'observe' | 'interact' | 'navigate' | 'eval' | 
   return tier ? runWithDriveTier(tier, body) : body();
 }
 
+const selectors = [
+  'button.primary', '  .save-btn  ', '', 'textarea', 'aria-label', 'button[aria-label="Save"]', 'text', 'text=', 'text*=', 'aria=',
+  'text=Cancel', 'text="Cancel"', "text='Cancel'", 'text="Save changes"', 'text=Save changes', 'text=""', "text=''", 'text="Say "hi""',
+  "text='it's'", 'text="unclosed', 'text="a" b', 'text="a\nb"', 'text=a\nb', 'text=a\u2028b', 'text=\u{85}a', 'Text=Cancel', 'text = Cancel',
+  'text*=Save', 'text*="Save"', "text*='S'", 'aria=Cancel', 'aria="Close dialog"', "aria='x'", 'aria="Größe 😀 \\ \u0001 </script>"',
+  ':has-text("Save")', ":has-text('Save')", ':has-text(Save)', ':has-text("")', '[role=dialog] button:has-text("Save")',
+  '[role=dialog] :has-text("Save")', 'form > :has-text("Save")', 'form>:has-text("Save")', 'h2 ~ :has-text("Save")', 'h2 + :has-text("Save")',
+  'h2~:has-text("Save")', 'h2+:has-text("Save")', 'a\uFEFF:has-text("Save")', 'div:has-text("Save") > button', 'li:has-text("a"):has-text("b")', 'div:has-text("Save")  ',
+];
+const specs = ['.a > b[c="d"]', 'text="Save"', 'text*=Save \\ "it"', 'button[x="y"]:has-text("Sa\nve")', 'aria=Close', 'aria="Größe 😀\u2028"'].map(parseSelectorSpec);
+
 const played = (scenarios: Scenario[]): object => ({ call: play, inputs: scenarios.map((scenario) => [scenario]) });
 
 export default {
@@ -315,6 +333,16 @@ export default {
     ],
   },
   'fetch-pattern': { call: fetchPatternForSubstring, inputs: [['api'], [''], ['*.js?v=\\'], ['a.b+c[d]'], ['é😀']] },
+  'parse-selector-spec': { call: parseSelectorSpec, inputs: selectors.map((selector) => [selector]) },
+  'selector-expression': { call: buildSelectorExpression, inputs: specs.slice(1).map((spec) => [spec]) },
+  'actionable-matches-expression': { call: buildActionableMatchesExpression, inputs: specs.map((spec, index) => [spec, 5 + index]) },
+  'selector-all-expression': {
+    call: buildSelectorAllExpression,
+    inputs: specs.map((spec, index) => [spec, { includeHtml: index % 2 === 0, includeAttributes: index > 2, limit: 100 + index, htmlMaxChars: 1024 * (index % 2) }]),
+  },
+  elements: played(element.elements),
+  mouse: played(element.mouse),
+  keyboard: played(element.keyboard),
   'session-attaching': played(session.attaching),
   'session-events': played(session.pageEvents),
   'session-throttling': played(session.throttling),

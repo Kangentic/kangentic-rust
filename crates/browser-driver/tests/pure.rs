@@ -14,6 +14,9 @@ use kangentic_browser_driver::capture_bounds::{
 };
 use kangentic_browser_driver::key_combo::{chord_key_identity, parse_key_combo};
 use kangentic_browser_driver::page_read::{ReadDeadline, answer_or_none_before, answered_before};
+use kangentic_browser_driver::selector::{
+    actionable_matches_expression, parse_selector_spec, selector_all_expression, selector_expression,
+};
 use kangentic_browser_driver::{
     CommandError, DevTools, DriveTier, EventListener, FocusedFrame, FrameOptions, FrameReply, Host,
     KeyboardFocusNotInGuestError, Page, Reply, Subscription, Surface, WindowState, assert_may_act_on_page,
@@ -106,6 +109,30 @@ fn words_a_refusal_to_pick() {
             "message": error.to_string(),
             "detail": ambiguous_selector_detail(&error),
         }));
+    }
+}
+
+#[test]
+fn reads_a_selector() {
+    for case in cases("parse-selector-spec") {
+        case.assert_returns(&parse_selector_spec(&case.argument::<String>(0)));
+    }
+}
+
+/// The page runs this text, so it is the original's to the last character.
+#[test]
+fn writes_the_expressions_the_page_runs() {
+    for case in cases("selector-expression") {
+        case.assert_returns(&selector_expression(&case.argument(0)));
+    }
+    for case in cases("actionable-matches-expression") {
+        case.assert_returns(&actionable_matches_expression(
+            &case.argument(0),
+            case.argument(1),
+        ));
+    }
+    for case in cases("selector-all-expression") {
+        case.assert_returns(&selector_all_expression(&case.argument(0), &case.argument(1)));
     }
 }
 

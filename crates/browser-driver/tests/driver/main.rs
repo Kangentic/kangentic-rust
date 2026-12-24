@@ -46,6 +46,24 @@ async fn stands_in_for_passkeys() {
     plays_as_recorded("session-passkeys").await;
 }
 
+/// An action that takes the wrong element, or a hidden twin of the right one, still reports success.
+#[tokio::test(start_paused = true)]
+async fn finds_an_element_and_reads_it() {
+    plays_as_recorded("elements").await;
+}
+
+/// An observe tool reaches none of these, and an ambiguous selector touches nothing.
+#[tokio::test(start_paused = true)]
+async fn moves_the_mouse_as_a_hand_does() {
+    plays_as_recorded("mouse").await;
+}
+
+/// A key meant for the page must not land in the user's terminal.
+#[tokio::test(start_paused = true)]
+async fn types_into_the_page_and_nowhere_else() {
+    plays_as_recorded("keyboard").await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn lays_a_page_out_in_a_viewport_of_its_own() {
     plays_as_recorded("session-viewports").await;

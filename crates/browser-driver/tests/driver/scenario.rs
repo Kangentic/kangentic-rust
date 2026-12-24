@@ -1,11 +1,17 @@
 //! Plays a recorded scenario on the port. `fixtures/scenario.ts` plays the same one on the original.
 
 use std::future::Future;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use jiff::Timestamp;
-use kangentic_browser_driver::{DriveTier, PageDriver, run_with_drive_tier};
+use kangentic_browser_driver::capture_bounds::Point;
+use kangentic_browser_driver::selector::SelectorMatch;
+use kangentic_browser_driver::{
+    ClickButton, CommandError, DriveTier, DriverError, EvaluationError, KeyPress, PageDriver, SelectOutcome,
+    run_with_drive_tier,
+};
 use kangentic_port_fixtures::load;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -37,7 +43,58 @@ struct Player {
     settled: Settled,
 }
 
-fn argument<T: DeserializeOwned>(arguments: &Value, index: usize) -> T {
+/// An error as the tools read it.
+trait Failure {
+    fn describe(&self) -> Value;
+}
+
+impl Failure for CommandError {
+    fn describe(&self) -> Value {
+        json!({ "error": self.to_string() })
+    }
+}
+
+impl Failure for DriverError {
+    fn describe(&self) -> Value {
+        match self {
+            Self::AmbiguousSelector(refusal) => json!({
+                "error": refusal.to_string(),
+                "selector": refusal.selector,
+                "total": serde_json::Number::from_f64(refusal.total).map(whole),
+                "candidates": refusal.candidates,
+            }),
+            other => json!({ "error": other.to_string() }),
+        }
+    }
+}
+
+/// 3 for 3.0, as the recording has it.
+fn whole(number: serde_json::Number) -> Value {
+    number
+        .to_string()
+        .strip_suffix(".0")
+        .map_or(Value::Number(number.clone()), |text| {
+            Value::from(text.parse::<i64>().unwrap())
+        })
+}
+
+/// The envelope the original answers an evaluate with.
+async fn enveloped(evaluation: impl Future<Output = Result<Value, EvaluationError>>) -> Value {
+    match evaluation.await {
+        Ok(value) => json!({ "value": value, "error": null }),
+        Err(error) => json!({ "value": null, "error": error.to_string() }),
+    }
+}
+
+fn which(options: &Value) -> SelectorMatch {
+    if options["strict"] == true {
+        SelectorMatch::Only
+    } else {
+        SelectorMatch::First
+    }
+}
+
+fn argument<T: DeserializeOwned>(arguments: &Value, index: impl serde_json::value::Index) -> T {
     serde_json::from_value(arguments[index].clone()).unwrap_or_else(|error| panic!("{arguments}: {error}"))
 }
 
@@ -47,14 +104,14 @@ impl Player {
     where
         Answer: Future<Output: Serialize> + Send + 'static,
     {
-        self.note_result(async { Ok::<_, String>(work.await) });
+        self.note_result(async { Ok::<_, CommandError>(work.await) });
     }
 
-    fn note_result<Answer, Success, Failure>(&self, work: Answer)
+    fn note_result<Answer, Success, Refusal>(&self, work: Answer)
     where
-        Answer: Future<Output = Result<Success, Failure>> + Send + 'static,
+        Answer: Future<Output = Result<Success, Refusal>> + Send + 'static,
         Success: Serialize,
-        Failure: ToString,
+        Refusal: Failure,
     {
         let index = {
             let mut settled = self.settled.lock().unwrap();
@@ -65,10 +122,15 @@ impl Player {
         tokio::spawn(async move {
             let outcome = work.await;
             let at = page.at();
-            settled.lock().unwrap()[index] = match outcome {
-                Ok(value) => json!({ "at": at, "value": value }),
-                Err(error) => json!({ "at": at, "error": error.to_string() }),
-            };
+            let mut noted = json!({ "at": at });
+            match outcome {
+                Ok(value) => noted["value"] = json!(value),
+                Err(error) => noted
+                    .as_object_mut()
+                    .unwrap()
+                    .extend(error.describe().as_object().unwrap().clone()),
+            }
+            settled.lock().unwrap()[index] = noted;
         });
     }
 
@@ -101,6 +163,87 @@ impl Player {
                 let since = Timestamp::from_millisecond(argument(arguments, 0)).unwrap();
                 self.note(std::future::ready(driver.dismissed_beforeunload_since(since)));
             }
+            other => self.call_on_page(other, arguments),
+        }
+    }
+
+    /// The calls that look something up in the page, or act on it.
+    fn call_on_page(&self, name: &str, arguments: &Value) {
+        let driver = &self.driver;
+        let selector = arguments[0].as_str().unwrap_or_default();
+        match name {
+            "resolveSelectorPublic" => self.note_result(driver.resolve_selector(selector)),
+            "getOuterHtml" => self.note_result(driver.outer_html(selector)),
+            "getBoundingBox" => self.note_result(driver.bounding_box(selector)),
+            "readTwice" => {
+                let (driver, selector) = (driver.clone(), selector.to_owned());
+                self.note_result(async move {
+                    let node = driver.resolve_selector(&selector).await?.unwrap();
+                    let html = driver.outer_html_of(node).await?;
+                    Ok::<_, CommandError>(json!({ "html": html, "box": driver.bounding_box_of(node).await }))
+                });
+            }
+            "getComputedStyle" => self.note_result(driver.computed_style(selector)),
+            "getAccessibilityTree" => self.note(driver.accessibility_tree()),
+            "getLayoutMetrics" => self.note(driver.layout_metrics()),
+            "queryAllElements" => self.note(enveloped(driver.query_all(selector, &argument(arguments, 1)))),
+            "runtimeEvaluate" => {
+                let options = arguments
+                    .get(1)
+                    .map(|_| argument(arguments, 1))
+                    .unwrap_or_default();
+                self.note(enveloped(driver.evaluate(selector, options)));
+            }
+            "boundedEvaluate" => self.note(enveloped(driver.bounded_evaluate(selector))),
+            "clickAtCenterOfSelector" => {
+                let button = arguments.get(2).map(|_| argument(arguments, 2));
+                let button = button.unwrap_or(ClickButton::Left);
+                self.note_result(driver.click(selector, which(&arguments[1]), button));
+            }
+            "pressAndRelease" => {
+                let at = Point {
+                    x: argument(&arguments[0], "x"),
+                    y: argument(&arguments[0], "y"),
+                };
+                let button = arguments.get(1).map(|_| argument(arguments, 1));
+                self.note_result(driver.press_and_release(at, button.unwrap_or_default()));
+            }
+            "hoverSelector" => self.note_result(driver.hover(selector, which(&arguments[1]))),
+            "scrollBy" => {
+                let options = &arguments[0];
+                let delta = |name: &str| options[name].as_f64().unwrap_or(0.0);
+                let panel = options["selector"].as_str();
+                self.note_result(driver.scroll_by(panel, which(options), delta("deltaX"), delta("deltaY")));
+            }
+            "selectOptionOnSelector" => {
+                let choosing = driver.select_option(selector, argument(arguments, 1), which(&arguments[2]));
+                self.note_result(async {
+                    Ok::<_, DriverError>(match choosing.await? {
+                        SelectOutcome::Chosen(value) => json!({ "ok": true, "value": value }),
+                        SelectOutcome::NotFound => json!({ "ok": false, "reason": "not-found" }),
+                        SelectOutcome::NotASelect => json!({ "ok": false, "reason": "not-a-select" }),
+                        SelectOutcome::NoMatch => json!({ "ok": false, "reason": "no-match" }),
+                    })
+                });
+            }
+            "dragFromTo" => {
+                let options = &arguments[2];
+                let steps = options.get("steps").map(|_| argument(options, "steps"));
+                let onto = arguments[1].as_str().unwrap();
+                self.note_result(driver.drag(selector, onto, steps, which(options)));
+            }
+            "dropFilesOnSelector" => {
+                let files: Vec<PathBuf> = argument(arguments, 1);
+                self.note_result(driver.drop_files(selector, &files, which(&arguments[2])));
+            }
+            "typeText" => self.note_result(driver.type_text(selector)),
+            "dispatchKeypress" => self.note_result(driver.press_chord(selector)),
+            "pressBackspace" => self.note_result(driver.press_key(KeyPress {
+                key: "Backspace".into(),
+                code: Some("Backspace".into()),
+                windows_virtual_key_code: Some(8),
+                ..KeyPress::default()
+            })),
             other => panic!("no such call: {other}"),
         }
     }
@@ -157,12 +300,8 @@ async fn play(scenario: &Value) -> Value {
             "destroy" => player.page.destroy(),
             "refuseAttach" => player.page.refuse_attach(detail == true),
             "hostHasKeyboard" => player.page.give_host_the_keyboard(detail == true),
-            "advance" => {
-                for _ in 0..detail.as_u64().unwrap() {
-                    drain().await;
-                    sleep(Duration::from_millis(1)).await;
-                }
-            }
+            // Paused time stops at every timer on the way, and moves on once nothing can run.
+            "advance" => sleep(Duration::from_millis(detail.as_u64().unwrap())).await,
             "read" => readings.extend(
                 detail
                     .as_array()

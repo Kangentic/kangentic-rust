@@ -34,6 +34,11 @@ pub(crate) fn serialize_option<S: Serializer>(value: &Option<f64>, serializer: S
     serde::Serialize::serialize(&value.map(number), serializer)
 }
 
+/// The same for a list of numbers.
+pub(crate) fn serialize_all<S: Serializer>(values: &[f64], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(values.iter().copied().map(number))
+}
+
 /// `#[serde(serialize_with)]` for a moment, as `toISOString` writes it.
 pub(crate) fn serialize_moment<S: Serializer>(moment: &Timestamp, serializer: S) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(&iso_text(*moment))

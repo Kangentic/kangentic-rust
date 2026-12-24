@@ -1,7 +1,7 @@
 //! What a query for every element of a selector answers with, shared by the browser tools and the
 //! inspection bridge.
 //!
-//! The page builds these values, and [`crate::PageDriver::query_all_elements`] hands them on as the
+//! The page builds these values, and [`crate::PageDriver::query_all`] hands them on as the
 //! page wrote them. The types are for a caller that wants to read one.
 
 use indexmap::IndexMap;

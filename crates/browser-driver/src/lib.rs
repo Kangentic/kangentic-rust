@@ -7,13 +7,17 @@ pub mod ambiguous_selector;
 pub mod capture_bounds;
 mod drive_tier;
 mod driver;
+mod elements;
 mod error;
+mod evaluate;
+mod input;
 mod js;
 pub mod key_combo;
 mod keyboard_focus;
 mod page;
 pub mod page_read;
 mod passkey;
+pub mod selector;
 mod session;
 mod started;
 mod throttle;
@@ -21,7 +25,10 @@ pub mod types;
 
 pub use drive_tier::{DriveTier, assert_may_act_on_page, run_with_drive_tier};
 pub use driver::PageDriver;
+pub use elements::{BoxModel, LayoutMetrics, NodeId};
 pub use error::{DriverError, KeyboardFocusNotInGuestError, ObserveTierInputError};
+pub use evaluate::{EvaluateOptions, EvaluationError};
+pub use input::{ClickButton, KeyPress, SelectChoice, SelectOutcome};
 pub use keyboard_focus::{FocusedFrame, keyboard_focus_is_in_host};
 pub use page::{
     CommandError, CpuSpeedLimit, DevTools, EVENTS, EventListener, FrameOptions, FrameReply, Host,
