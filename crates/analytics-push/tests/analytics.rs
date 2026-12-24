@@ -370,7 +370,9 @@ fn crash_notices() {
                 match step.name() {
                     "arm" => holder.arm_window_reload(),
                     "wait" => clock.wait(step.number(1)),
-                    "sent" => holder.on_sent_event(step.value(1), status_code(step.value(2))),
+                    "sent" => {
+                        holder.on_sent_event(step.value(1).as_object().unwrap(), status_code(step.value(2)))
+                    }
                     _ => taken = holder.take(),
                 }
                 json!({ "waiting": *waiting.lock().unwrap(), "taken": taken })

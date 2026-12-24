@@ -13,6 +13,7 @@ sources = [
     "src/main/analytics/crash-notice.ts",
     "src/main/analytics/focus-clock.ts",
     "src/main/analytics/machine-id.ts",
+    "src/main/analytics/native-crash-event.ts",
     "src/main/analytics/os-props.ts",
     "src/main/analytics/renderer-classification.ts",
     "src/main/analytics/reportable-module-name.ts",
@@ -25,6 +26,7 @@ open = [
     { name = "atomicWriteJson", from = "src/main/config/board-config/atomic-write.ts" },
     { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
     { name = "quitByNoted", from = "src/main/quit-cause.ts" },
+    { name = "HARD_SHUTDOWN_DEADLINE_MS", from = "src/main/shutdown-deadline.ts" },
     { name = "sinceWakeBucket", from = "src/main/browser/wake-clock.ts" },
     { name = "cpuSpeedLimitBucket", from = "src/main/browser/cpu-speed-limit.ts" },
     # Defined here, because what is read back from a file or sent needs them. The files they come from
@@ -54,5 +56,6 @@ uuid.workspace = true
 windows-version = "0.101"
 
 [dev-dependencies]
+base64.workspace = true
 kangentic-port-fixtures.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -2050,6 +2050,7 @@ dependencies = [
 name = "kangentic-analytics-push"
 version = "0.74.0"
 dependencies = [
+ "base64",
  "hmac",
  "indexmap",
  "jiff",

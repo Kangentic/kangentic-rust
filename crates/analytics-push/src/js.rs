@@ -67,6 +67,11 @@ pub(crate) fn iso_time(milliseconds: i64) -> String {
         .to_string()
 }
 
+/// `Date.parse(text)` for a time [`iso_time`] wrote. The app compares no other kind.
+pub(crate) fn parse_iso_time(text: &str) -> Option<i64> {
+    Some(text.parse::<Timestamp>().ok()?.as_millisecond())
+}
+
 /// `JSON.stringify(value, null, 2)`.
 ///
 /// One difference is left. JavaScript moves a member whose name is a whole number to the front.

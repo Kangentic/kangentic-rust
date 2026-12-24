@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use kangentic_shared_types::{CrashNotice, CrashNoticeKind};
 use serde_json::Value;
 
+use super::event::{ErrorEvent, tag};
 use crate::js;
 use crate::outside::Clock;
 
@@ -14,14 +15,14 @@ pub const WINDOW_RELOAD_ARM_MS: i64 = 60_000;
 /// What a sent report earns. `status_code` is the server's answer, `None` when there was none.
 #[must_use]
 pub fn crash_notice_from_sent_event(
-    event: &Value,
+    event: &ErrorEvent,
     status_code: Option<u16>,
     window_reload_pending: bool,
 ) -> Option<CrashNotice> {
     if !status_code.is_some_and(|code| (200..300).contains(&code)) {
         return None;
     }
-    if js::text_member(event, "level") != Some("fatal") {
+    if event.get("level").and_then(Value::as_str) != Some("fatal") {
         return None;
     }
     let native_crash = event.get("contexts")?.get("native_crash")?;
@@ -36,10 +37,7 @@ pub fn crash_notice_from_sent_event(
         let abrupt = js::text_member(native_crash, "previous_run_exit") == Some("abrupt");
         return abrupt.then(|| notice(CrashNoticeKind::App));
     }
-    let is_window = event
-        .get("tags")
-        .and_then(|tags| js::text_member(tags, "event.process"))
-        == Some("renderer");
+    let is_window = tag(event, "event.process") == Some("renderer");
     (window_reload_pending && is_window).then(|| notice(CrashNoticeKind::Window))
 }
 
@@ -77,7 +75,7 @@ impl CrashNoticeHolder {
         self.state().window_reload_armed_at = Some(self.clock.now());
     }
 
-    pub fn on_sent_event(&self, event: &Value, status_code: Option<u16>) {
+    pub fn on_sent_event(&self, event: &ErrorEvent, status_code: Option<u16>) {
         let mut state = self.state();
         if state.earned {
             return;
