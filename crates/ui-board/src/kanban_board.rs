@@ -559,32 +559,20 @@ pub fn KanbanBoard() -> Element {
     if let Some(task) = active_task {
         held.replace(Some(task));
     }
+    let close_new_task = use_callback({
+        let page = page.clone();
+        move |()| {
+            page.board.set(|state| state.dismiss_new_task());
+        }
+    });
     if !hydrated {
         return VNode::empty();
     }
     let new_task = new_task_lane(&swimlanes)
         .filter(|_| is_new_task_open)
-        .map(|lane_id| {
-            let page = page.clone();
-            let onclose = EventHandler::new({
-                let page = page.clone();
-                move |()| {
-                    page.board.set(|state| state.dismiss_new_task());
-                }
-            });
-            page.others.new_task_dialog(&lane_id, onclose)
-        });
+        .map(|lane_id| page.others.new_task_dialog(&lane_id, close_new_task));
     let columns: Vec<DragId> = column_ids.iter().map(|id| id.as_str().into()).collect();
-    let [on_start, on_move, on_over, on_end] = [
-        kangentic_ui_hooks::use_board_drag_drop::BoardDrag::start,
-        kangentic_ui_hooks::use_board_drag_drop::BoardDrag::moved,
-        kangentic_ui_hooks::use_board_drag_drop::BoardDrag::over,
-        kangentic_ui_hooks::use_board_drag_drop::BoardDrag::end,
-    ]
-    .map(|act| {
-        let drag = drag.clone();
-        EventHandler::new(move |event| act(&drag, &event))
-    });
+    let [for_start, for_move, for_over, for_end] = [drag.clone(), drag.clone(), drag.clone(), drag.clone()];
     let (for_collision, for_modifier, for_motion, for_cancel) =
         (drag.clone(), drag.clone(), drag.clone(), drag);
     rsx! {
@@ -601,10 +589,10 @@ pub fn KanbanBoard() -> Element {
                     collision: move |input| for_collision.collision(&input),
                     modifier: move |input: kangentic_ui_kit::drag::ModifierInput| for_modifier.modifier(input.by),
                     drop_motion: move |_| for_motion.drop_motion(),
-                    on_start,
-                    on_move,
-                    on_over,
-                    on_end,
+                    on_start: move |event| for_start.start(&event),
+                    on_move: move |event| for_move.moved(&event),
+                    on_over: move |event| for_over.over(&event),
+                    on_end: move |event| for_end.end(&event),
                     on_cancel: move |_| for_cancel.cancel(),
                     SortableList { items: columns, direction: Direction::Horizontal,
                         div {

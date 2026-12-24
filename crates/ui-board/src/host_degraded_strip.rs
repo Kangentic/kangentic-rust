@@ -12,6 +12,7 @@ use kangentic_ui_kit::icon::{CIRCLE_EXCLAMATION_POINT, LOADER_CIRCLE, REFRESH_CW
 use kangentic_ui_stores_board::Shared;
 
 use crate::board_page::use_board_page;
+use crate::rich_text::without_tags;
 
 #[component]
 pub fn HostDegradedStrip(project: Shared<Project>) -> Element {
@@ -38,7 +39,7 @@ pub fn HostDegradedStrip(project: Shared<Project>) -> Element {
         .and_then(describe_host_link_detail)
         .filter(|detail| !detail.is_empty());
     let text = held_detail.clone().unwrap_or_else(|| {
-        if unreachable {
+        let text = if unreachable {
             t!(
                 "{hostName} is unreachable. Its agents keep running.",
                 hostName = host_name
@@ -48,7 +49,8 @@ pub fn HostDegradedStrip(project: Shared<Project>) -> Element {
                 "Reconnecting to {hostName}. Its agents keep running.",
                 hostName = host_name
             )
-        }
+        };
+        without_tags(&text)
     });
     let look = if unreachable {
         "border-danger/40 bg-danger/10 text-danger"

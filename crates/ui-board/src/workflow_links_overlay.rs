@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, WorkflowDetail, WorkflowTaskPlace};
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, SizeWatch, Timeout};
 use kangentic_ui_hooks::reactive::use_store;
@@ -205,11 +206,6 @@ fn box_of(card: &WebElement, origin: &DomRect) -> CardBox {
     }
 }
 
-/// `Math.round`: a half goes up.
-fn round(value: f64) -> f64 {
-    (value + 0.5).floor()
-}
-
 /// The lines as the cards stand now. `before` keeps its clip when the links or their card are gone.
 fn measured(board: Option<&WebElement>, relations: Option<&Relations>, before: &Lines) -> Lines {
     let gone = || Lines {
@@ -276,9 +272,9 @@ fn measured(board: Option<&WebElement>, relations: Option<&Relations>, before: &
             .get_bounding_client_rect()
             .top();
         Some(ClipArea {
-            top: round(list_top - origin.top()),
-            height: round(lanes.get_bounding_client_rect().bottom() - list_top),
-            width: round(origin.width()),
+            top: js::round(list_top - origin.top()),
+            height: js::round(lanes.get_bounding_client_rect().bottom() - list_top),
+            width: js::round(origin.width()),
         })
     });
     Lines {

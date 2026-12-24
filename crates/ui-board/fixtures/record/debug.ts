@@ -1,7 +1,7 @@
 // The debug panel: snapshots of the activity engine, and what its plain functions are asked.
-import type { ActivityReason, ActivityStatsSnapshot, SessionEvent } from '../../../../src/shared/types';
+import type { ActivityReason, ActivityStatsSnapshot, Session, SessionEvent } from '../../../../src/shared/types';
 import type { Scenario } from './draw';
-import { ago, NOW } from './scenarios';
+import { ago, NOW, overlayCase, session } from './scenarios';
 
 const counters = {
   staleThinking: 0, bgShellHatch: 0, stuckPendingTools: 0, forceThinking: 0, forceIdle: 0, unmatchedBgShellEnd: 0, ignoredInnerSubagentStop: 0,
@@ -40,15 +40,43 @@ export const snapshots: ActivityStatsSnapshot[] = [
   snapshot({ activity: 'permission', permissionPending: true, permissionWaitKind: 'question', reason: { kind: 'permission', since: ago(5000), waitKind: 'question' } }),
   snapshot({ activity: 'permission', permissionPending: true, permissionWaitKind: 'approval', reason: { kind: 'permission', since: ago(5000), waitKind: 'approval' } }),
   snapshot({ pendingIdleArmed: true, compensationCounters: { ...counters, staleThinking: 2, forceIdle: 1, duplicateSubagentStop: 4 }, msSinceLastSignal: 90_000, msSincePtyOutput: 61_000 }),
+  // What comes first of two things that keep an agent working, and none.
+  snapshot({ ...thinking, backgroundShellIds: ['a'] }),
+  snapshot({ ...thinking, turnActive: false, pendingToolCount: 1, anonymousBackgroundShellCount: 1 }),
+  snapshot({ ...thinking, turnActive: false, subagentDepth: 1, backgroundShellIds: ['a'] }),
+  snapshot({ ...thinking, turnActive: false }),
+  snapshot({ ...thinking, reason: { kind: 'idle', since: ago(5000) } }),
+  snapshot({ ...thinking, reason: { kind: 'permission', since: ago(5000) } }),
+  // A deadline that is near, one that has passed, and none.
+  ...[179_999, 180_000, 200_000, 2_000_000].map((age) => snapshot({ ...thinking, lastSignalAt: ago(age), msSinceLastSignal: age })),
+  snapshot({ ...thinking, lastSignalAt: null, msSinceLastSignal: null }),
+  snapshot({ ...thinking, lastSignalAt: ago(-500), recentTransitions: [step(10, 'idle', 'thinking', 'event:prompt'), step(0, 'thinking', 'idle', 'force-idle'), step(-0.5, 'idle', 'thinking', 'force-thinking')] }),
 ];
 const events = [
   { ts: ago(118_000), type: 'prompt' }, { ts: ago(90_000), type: 'tool_start', tool: 'Bash', toolUseId: 'one' }, { ts: ago(60_000), type: 'tool_end', tool: 'Bash', toolUseId: 'one' },
   { ts: ago(30_000), type: 'idle' }, { ts: ago(20_000), type: 'interrupted' }, { ts: ago(500_000), type: 'prompt' },
+  { ts: ago(110_000), type: 'subagent_start' }, { ts: ago(100_000), type: 'subagent_stop' }, { ts: ago(80_000), type: 'background_shell_start' },
+  { ts: ago(70_000), type: 'background_shell_end' }, { ts: ago(50_000), type: 'tool_selection_start' }, { ts: NOW, type: 'session_end' },
 ] as SessionEvent[];
-export const panels: Scenario[] = snapshots.flatMap((each, index) => [
-  { component: 'ActivityTimeline', props: { snapshot: each, pollNow: NOW, ...(index % 2 ? { sessionEvents: events } : {}) } },
-  { component: 'SnapshotRow', props: { snapshot: each, label: `#${index} Fix it`, pollNow: NOW }, session: index % 3 ? { sessionEvents: { 'session-1': events } } : {} },
-]);
+const usage = (id: string, displayName: string) => ({
+  contextWindow: { usedPercentage: 42, usedTokens: 84_000, cacheTokens: 0, totalInputTokens: 84_000, totalOutputTokens: 10, contextWindowSize: 200_000 },
+  cost: { totalCostUsd: 1.5, totalDurationMs: 60_000 }, model: { id, displayName, reportedByAgent: true },
+});
+const overlay = (isOn: boolean, sessions: object[]): Scenario => overlayCase({ config: { config: { developer: { activityDebugOverlay: isOn } } }, session: { sessions: sessions as Session[] } });
+export const panels: Scenario[] = [
+  overlay(false, [session()]), overlay(true, []), overlay(true, [session()]), overlay(true, [session(), session({ id: 'session-2', taskId: 'task-2' }), session({ id: 'session-3', status: 'suspended' })]),
+  overlay(true, [session({ projectId: 'project-2' })]), overlay(true, [session({ transient: true, commandTerminalSlot: 'slot-1' } as Partial<Session>)]),
+  ...[usage('claude-opus-4-8', 'Opus 4.8'), usage('', ''), usage('', 'Opus 4.8'), usage('claude-opus-4-8', '')].map((shown) => (
+    { component: 'SnapshotRow', props: { snapshot: snapshots[1], label: '#1 Fix it', pollNow: NOW }, session: { sessionUsage: { 'session-1': shown } } }
+  )),
+  ...snapshots.flatMap(rowsOf),
+];
+function rowsOf(each: ActivityStatsSnapshot, index: number): Scenario[] {
+  return [
+    { component: 'ActivityTimeline', props: { snapshot: each, pollNow: NOW, ...(index % 2 ? { sessionEvents: events } : {}) } },
+    { component: 'SnapshotRow', props: { snapshot: each, label: `#${index} Fix it`, pollNow: NOW }, session: index % 3 ? { sessionEvents: { 'session-1': events } } : {} },
+  ];
+}
 
 const since = NOW;
 const idle: ActivityReason = { kind: 'idle', since };

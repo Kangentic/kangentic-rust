@@ -4,6 +4,8 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::dialogs::confirm_dialog::ConfirmDialog;
 
+use crate::rich_text::without_tags;
+
 #[component]
 pub fn SendToBacklogDialog(
     #[props(into)] title: String,
@@ -19,7 +21,7 @@ pub fn SendToBacklogDialog(
         ConfirmDialog {
             title: t!("Send to Backlog"),
             message: rsx! {
-                p { {question} }
+                p { {without_tags(&question)} }
                 p { class: "text-fg-muted mt-1", {t!("You can move it back to the board later.")} }
             },
             confirm_label: t!("Send to Backlog"),

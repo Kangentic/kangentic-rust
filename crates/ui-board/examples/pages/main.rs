@@ -2,10 +2,12 @@
 //!
 //! It sits where the demo has it, and the time stands still at the moment the data was read. `&theme=light` shows
 //! the light look, and `&state=` takes the settings and the cards that the demo takes under that name. What other
-//! crates draw is a plain button with a name, and nothing here reaches an app.
+//! crates draw is a plain button with a name, and nothing here reaches an app. The page `walks` is the stage that
+//! `scripts/port-walk.ts` plays on.
 
 mod app;
 mod run_order;
+mod stage;
 
 use dioxus::prelude::*;
 use jiff::tz::TimeZone;
@@ -53,6 +55,10 @@ fn all() -> Element {
         Page {
             name: "activity-overlay",
             show: ActivityOverlay,
+        },
+        Page {
+            name: "walks",
+            show: stage::Walks,
         },
     ];
     use_hook(set_theme);

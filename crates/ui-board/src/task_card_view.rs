@@ -338,10 +338,14 @@ pub fn use_task_card_view_model(task: &Task) -> TaskCardViewModel {
         let project = state.current_project.as_ref()?;
         Some((project.id.clone(), project.default_agent.clone()))
     });
-    let open_windows = use_store(page.pop_outs.store(), |state| state.open_instance_keys.clone());
-    let popped_out = project
+    let window_key = project
         .as_ref()
-        .is_some_and(|(project_id, _)| open_windows.contains(&task_detail_pop_out_key(project_id, &task.id)));
+        .map(|(project_id, _)| task_detail_pop_out_key(project_id, &task.id));
+    let popped_out = use_store(page.pop_outs.store(), move |state| {
+        window_key
+            .as_ref()
+            .is_some_and(|key| state.open_instance_keys.contains(key))
+    });
     let default_agent = project.map(|(_, default_agent)| default_agent);
     let agent_name = task.agent.as_ref().or(default_agent.as_ref());
     let live_telemetry_unsupported = use_live_telemetry_unsupported(agent_name.map(String::as_str));

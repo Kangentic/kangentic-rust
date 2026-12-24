@@ -4,6 +4,8 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 
+use crate::rich_text::without_tags;
+
 #[component]
 pub fn DeleteTaskDialog(
     #[props(into)] title: String,
@@ -19,7 +21,7 @@ pub fn DeleteTaskDialog(
         ConfirmDialog {
             title: t!("Delete task"),
             message: rsx! {
-                p { {question} }
+                p { {without_tags(&question)} }
                 p { class: "text-red-400 font-medium", {t!("This action cannot be undone.")} }
             },
             confirm_label: t!("Delete"),

@@ -143,3 +143,4 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
+web-sys = { workspace = true, features = ["MouseEventInit", "PointerEventInit"] }

@@ -15,9 +15,10 @@ use kangentic_shared_types::{
     WorkflowColumnEnd, WorkflowRouteStep, WorkflowRouteStepState, WorkflowTaskPlace, WorkflowViewLink,
     WorkflowViewTask,
 };
+use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_board::card_strip::CardStrip;
 use kangentic_ui_board::open::{
-    BoardOthers, CommandTerminalControl, CompletedTab, CompletedTasksDialog, QueuedPlace, WorkflowCardStrip,
+    BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
 };
 use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::backlog::priority_meter::PriorityMeter;
@@ -30,13 +31,16 @@ use kangentic_ui_common::stack_chevron::StackChevron;
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_common::{Pill, Tooltip};
 use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::session_update_coalescer::ReloadKey;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{DOWNLOAD, LOADER_CIRCLE, TAGS, WALLPAPER, WORKFLOW};
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;
-use kangentic_ui_stores_board::screen::{SESSIONS, use_shown};
-use kangentic_ui_stores_board::sessions::{CommandTerminalTone, select_command_terminal_summary};
+use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
+use kangentic_ui_stores_board::sessions::{
+    CommandTerminalTone, CompletedTab as Tab, CompletedViewRequest, select_command_terminal_summary,
+};
 
 /// What a page starts with that no store holds.
 #[derive(Default)]
@@ -45,6 +49,8 @@ pub struct Others {
     pub time: Option<LocalTime>,
     pub project_id: Option<String>,
     pub prompts: Rc<Vec<BoardPrompt>>,
+    /// Set once the page is made, which needs this first.
+    pub page: RefCell<Option<BoardPage>>,
 }
 
 const UNCOLORED: &str = "var(--color-fg-faint)";
@@ -165,7 +171,6 @@ fn WorkflowStepTrack(strip: WorkflowCardStrip) -> Element {
 fn ToolbarTrigger(
     label: String,
     test_id: &'static str,
-    class: &'static str,
     collapse: ToolbarControlCollapse,
     label_hidden: bool,
     icon: Element,
@@ -183,7 +188,7 @@ fn ToolbarTrigger(
                     button {
                         r#type: "button",
                         aria_label: "{label}",
-                        class: "{class} {collapse.button}",
+                        class: "{POPOVER_TRIGGER} {collapse.button} {POPOVER_TRIGGER_REST}",
                         "data-testid": test_id,
                         ..tip,
                         {icon.clone()}
@@ -195,7 +200,8 @@ fn ToolbarTrigger(
     }
 }
 
-const POPOVER_TRIGGER: &str = "flex items-center gap-1.5 py-1.5 text-sm border rounded transition-colors text-fg-muted hover:text-fg border-edge/50 hover:bg-surface-hover/40";
+const POPOVER_TRIGGER: &str = "flex items-center gap-1.5 py-1.5 text-sm border rounded transition-colors";
+const POPOVER_TRIGGER_REST: &str = "text-fg-muted hover:text-fg border-edge/50 hover:bg-surface-hover/40";
 
 #[component]
 fn ArtifactsChip(names: Vec<String>, test_id: &'static str) -> Element {
@@ -264,15 +270,13 @@ impl BoardOthers for Others {
     fn use_now(&self, tick_ms: u32, is_on: bool) -> f64 {
         let held = self.time.as_ref().map(|time| time.now);
         let mut now = use_signal(|| held.unwrap_or_else(|| LocalTime::now().now));
-        let timer = use_hook(|| Rc::new(RefCell::new(None::<Timeout>)));
         let is_running = is_on && held.is_none();
-        use_effect(use_reactive((&is_running,), move |(is_running,)| {
-            // Each drawing of a new time sets the next timer.
-            now();
+        // Each new time sets the next timer.
+        use_effect_on((is_running, now()), move |(is_running, _)| {
             let delay = i32::try_from(tick_ms).unwrap_or(i32::MAX);
             let next = is_running.then(|| Timeout::new(delay, move || now.set(LocalTime::now().now)));
-            timer.replace(next.flatten());
-        }));
+            next.flatten()
+        });
         now()
     }
 
@@ -293,7 +297,7 @@ impl BoardOthers for Others {
     }
 
     fn use_project_board_prompts(&self, project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>> {
-        if is_on && project_path.is_some() {
+        if is_on && project_path.is_some_and(|path| !path.is_empty()) {
             Rc::clone(&self.prompts)
         } else {
             Rc::default()
@@ -327,7 +331,7 @@ impl BoardOthers for Others {
     fn workflow_glyph(&self, color_slot: Number) -> Element {
         let color = self.workflow_color(color_slot);
         rsx! {
-            Icon { icon: WORKFLOW, size: 12.0, stroke_width: 2.0, class: "shrink-0", style: "color:{color}" }
+            Icon { icon: WORKFLOW, size: 12.0, stroke_width: 2.0, class: "shrink-0", style: "color: {color}" }
         }
     }
 
@@ -399,8 +403,12 @@ impl BoardOthers for Others {
             .collect()
     }
 
+    /// No page here has the Agent Monitor.
     fn current_workflow_origin(&self) -> Option<WorkflowOrigin> {
-        None
+        let page = self.page.borrow().clone()?;
+        let is_there = page.workflows_page.get().page_open;
+        let project_id = page.project_id().filter(|_| !is_there)?;
+        Some(WorkflowOrigin::Board { project_id })
     }
 
     fn priorities_popover(&self, collapse: ToolbarControlCollapse, label_hidden: bool) -> Element {
@@ -408,7 +416,6 @@ impl BoardOthers for Others {
             ToolbarTrigger {
                 label: t!("Priorities", context: "toolbar button"),
                 test_id: "manage-priorities-btn",
-                class: POPOVER_TRIGGER,
                 collapse,
                 label_hidden,
                 icon: rsx! { PriorityMeter { level: 2, level_count: 5, color: "currentColor" } },
@@ -421,7 +428,6 @@ impl BoardOthers for Others {
             ToolbarTrigger {
                 label: t!("Labels", context: "toolbar button"),
                 test_id: "manage-labels-btn",
-                class: POPOVER_TRIGGER,
                 collapse,
                 label_hidden,
                 icon: rsx! { Icon { icon: TAGS, size: 14.0, class: "shrink-0" } },
@@ -439,7 +445,6 @@ impl BoardOthers for Others {
             ToolbarTrigger {
                 label: t!("Import Tasks"),
                 test_id: "import-sources-btn",
-                class: POPOVER_TRIGGER,
                 collapse,
                 label_hidden,
                 icon: rsx! { Icon { icon: DOWNLOAD, size: 14.0, class: "shrink-0" } },
@@ -517,9 +522,34 @@ impl BoardOthers for Others {
         }
     }
 
-    fn open_completed_task(&self, _: &str, _: CompletedTab) {}
+    fn open_completed_task(&self, task_id: &str, tab: CompletedTab) {
+        let Some(page) = self.page.borrow().clone() else {
+            return;
+        };
+        let request = CompletedViewRequest {
+            task_id: task_id.to_owned(),
+            tab: match tab {
+                CompletedTab::Conversation => Tab::Conversation,
+                CompletedTab::Changes => Tab::Changes,
+            },
+            conversation_tab: None,
+        };
+        page.sessions.set(|state| state.request_completed_view(request));
+        page.open_detail(task_id, false);
+    }
 
-    fn resync_board_after_monitor_write(&self, _: &str) {}
+    /// No page here has another project's board to forget.
+    fn resync_board_after_monitor_write(&self, project_id: &str) {
+        let page = self.page.borrow().clone();
+        let Some(page) = page.filter(|page| page.project_id().as_deref() == Some(project_id)) else {
+            return;
+        };
+        let (board, backlog) = (page.board.clone(), page.backlog.clone());
+        page.session_updates
+            .enqueue_reload(ReloadKey::Board, move || drop(board.load_board()));
+        page.session_updates
+            .enqueue_reload(ReloadKey::Backlog, move || drop(backlog.load_backlog()));
+    }
 
     fn task_changes_dialog(&self, task: Shared<Task>, onclose: EventHandler<()>) -> Element {
         let name = format!("changes of {}", task.id);
@@ -531,8 +561,8 @@ impl BoardOthers for Others {
         rsx! { NamedDialog { name, onclose } }
     }
 
-    fn completed_tasks_dialog(&self, dialog: CompletedTasksDialog) -> Element {
-        rsx! { NamedDialog { name: "completed tasks", onclose: dialog.onclose } }
+    fn completed_tasks_dialog(&self, onclose: EventHandler<()>) -> Element {
+        rsx! { NamedDialog { name: "completed tasks", onclose } }
     }
 
     fn board_manager_dialog(&self, initial_id: Option<&str>, onclose: EventHandler<()>) -> Element {

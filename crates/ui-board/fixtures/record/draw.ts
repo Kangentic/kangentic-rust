@@ -11,6 +11,7 @@ import { BoardDialogs } from '../../../../src/renderer/components/board/BoardDia
 import { CardMessageTrail } from '../../../../src/renderer/components/board/CardMessageTrail';
 import { CollapsedLane } from '../../../../src/renderer/components/board/CollapsedLane';
 import { ColumnHeaderMenu } from '../../../../src/renderer/components/board/ColumnHeaderMenu';
+import { CommandTerminalButton } from '../../../../src/renderer/components/board/CommandTerminalButton';
 import { ContextUsageFooter } from '../../../../src/renderer/components/board/ContextUsageFooter';
 import { DeleteTaskDialog } from '../../../../src/renderer/components/board/DeleteTaskDialog';
 import { DoneSwimlane } from '../../../../src/renderer/components/board/DoneSwimlane';
@@ -27,7 +28,7 @@ import { OpenWorkflowMenuItem } from '../../../../src/renderer/components/board/
 import {
   BrowserAliveGlobe, CardStatusBar, NoModelFooter, PendingFooter, TicketNumber, WorkflowWaitingBar, useTaskCardViewModel,
 } from '../../../../src/renderer/components/board/task-card-view';
-import { SnapshotRow } from '../../../../src/renderer/components/debug/ActivityDebugOverlay';
+import { ActivityDebugOverlay, SnapshotRow } from '../../../../src/renderer/components/debug/ActivityDebugOverlay';
 import { ActivityTimeline } from '../../../../src/renderer/components/debug/ActivityTimeline';
 import { useBacklogStore } from '../../../../src/renderer/stores/backlog-store';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
@@ -43,6 +44,8 @@ import type { Session, Task } from '../../../../src/shared/types';
 
 // The board asks the page whether motion is off.
 Object.assign(document.documentElement.classList, { contains: () => false });
+// The lines between cards look a card up by its id, and no id of a scenario needs escaping.
+Object.assign(globalThis, { CSS: { escape: (text: string) => text } });
 
 type Fields = Record<string, unknown>;
 export interface Scenario {
@@ -71,6 +74,7 @@ const word = (text: unknown) => createElement('span', null, text as string);
 
 const components: Record<string, (props: Any) => ReactElement> = {
   ActivityCellContent: (props) => createElement(ActivityCellContent, props),
+  ActivityDebugOverlay: () => createElement(ActivityDebugOverlay as ComponentType),
   ActivityReasonTooltip: (props) => createElement(ActivityReasonTooltip, props),
   ActivityReasonIcon: ({ reason }) => createElement('div', null, activityReasonIcon(reason)),
   ActivityTimeline: (props) => createElement(ActivityTimeline, props),
@@ -84,6 +88,7 @@ const components: Record<string, (props: Any) => ReactElement> = {
   CardStatusBar: ({ text, ...props }) => createElement(CardStatusBar, props, word(text)),
   CollapsedLane: (props) => createElement(CollapsedLane, props),
   ColumnHeaderMenu: (props) => createElement(ColumnHeaderMenu, props),
+  CommandTerminalButton: (props) => createElement(CommandTerminalButton, { onToggle: nothing, ...props }),
   ContextUsageFooter: (props) => createElement(ContextUsageFooter, props),
   DeleteTaskDialog: (props) => createElement(DeleteTaskDialog, { onConfirm: nothing, onCancel: nothing, ...props }),
   DoneSwimlane: (props) => createElement(DoneSwimlane, props),

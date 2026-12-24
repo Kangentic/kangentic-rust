@@ -14,6 +14,7 @@ use kangentic_ui_kit::icon::{
 };
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores::toasts::NewToast;
+use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Rows, Shared};
 use wasm_bindgen::JsCast;
@@ -133,23 +134,23 @@ pub fn TaskContextMenu(
         top: position.y,
         max_height: None,
     });
-    let measure = move |event: MountedEvent| {
-        menu.keep(&event);
-        let element = menu.get().and_then(|menu| menu.dyn_into::<HtmlElement>().ok());
+    let placed = menu.clone();
+    use_effect_on(position, move |position| {
+        let element = placed.get().and_then(|menu| menu.dyn_into::<HtmlElement>().ok());
         let Some(element) = element else {
             return;
         };
         let border_height = element.offset_height() - element.client_height();
         let (width, height) = page::window_size();
         placement.set(place_context_menu(
-            position,
+            *position,
             MenuSize {
                 width: f64::from(element.offset_width()),
                 height: f64::from(element.scroll_height() + border_height),
             },
             MenuSize { width, height },
         ));
-    };
+    });
     let move_targets = swimlanes
         .iter()
         .filter(|lane| lane.id != task.swimlane_id && !lane.is_archived && !lane.is_ghost);
@@ -194,7 +195,7 @@ pub fn TaskContextMenu(
             transform_origin: "top left",
             "data-dismissable-layer": "true",
             "data-testid": test_id,
-            onmounted: measure,
+            onmounted: move |event| menu.keep(&event),
             button {
                 r#type: "button",
                 onclick: move |_| {

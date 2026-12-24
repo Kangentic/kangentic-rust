@@ -7,10 +7,10 @@ export const ago = (milliseconds: number) => NOW - milliseconds;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const at = (milliseconds: number) => new Date(ago(milliseconds)).toISOString();
-const PROJECT = 'project-1';
+export const PROJECT = 'project-1';
 const flags = [false, true];
 
-const task = (changes: Partial<Task> = {}): Task => ({
+export const task = (changes: Partial<Task> = {}): Task => ({
   id: 'task-1', display_id: 41, title: 'Fix the resize race', description: 'The panel draws once with the old width.\n\nSee **the log**.',
   issue_links: [], artifacts: [], local_artifacts: [], swimlane_id: 'lane-code', position: 0, agent: 'claude', session_id: null,
   worktree_path: null, worktree_folder: null, worktree_skip_reason: null, branch_name: null, pr_number: null, pr_url: null,
@@ -34,12 +34,12 @@ const TODO = lane('lane-todo', 'To Do', { role: 'todo', color: '#6b7280', icon: 
 const CODE = lane('lane-code', 'Executing', { position: 1, description: 'Write the change', icon: 'code' });
 const REVIEW = lane('lane-review', 'Code Review', { position: 2, color: '#f59e0b', max_agents: 1 });
 const DONE = lane('lane-done', 'Done', { role: 'done', position: 3, color: '#10b981', icon: 'circle-check-big', auto_spawn: false });
-const LANES = [TODO, CODE, REVIEW, DONE];
-const project = (changes: Partial<Project> = {}): Project => ({
+export const LANES = [TODO, CODE, REVIEW, DONE];
+export const project = (changes: Partial<Project> = {}): Project => ({
   id: PROJECT, name: 'sample', path: 'C:\\Users\\dev\\sample', github_url: null, default_agent: 'claude', default_model: null, default_effort: null,
   group_id: null, position: 0, remote: null, last_opened: at(HOUR), created_at: at(900 * HOUR), ...changes,
 });
-const session = (changes: Partial<Session> = {}): Session => ({
+export const session = (changes: Partial<Session> = {}): Session => ({
   id: 'session-1', taskId: 'task-1', projectId: PROJECT, pid: 4242, status: 'running', shell: 'pwsh', cwd: 'C:\\Users\\dev\\sample',
   startedAt: at(HOUR), exitCode: null, resuming: false, agentSessionId: null, ...changes,
 }) as Session;
@@ -47,11 +47,11 @@ const usage = (percent: number, displayName = 'Opus 4.8', changes: Partial<Sessi
   contextWindow: { usedPercentage: percent, usedTokens: percent * 2000, cacheTokens: 0, totalInputTokens: percent * 2000, totalOutputTokens: 10, contextWindowSize: 200_000 },
   cost: { totalCostUsd: 1.5, totalDurationMs: 60_000 }, model: { id: 'claude-opus-4-8', displayName, reportedByAgent: true }, ...changes,
 }) as SessionUsage;
-const AGENTS = [
+export const AGENTS = [
   { name: 'claude', displayName: 'Claude Code', found: true, path: 'claude', version: '2.1.0', permissions: [], defaultPermission: 'default', reportsTurnEnd: true, reportsUserMessages: true },
   { name: 'aider', displayName: 'Aider', found: true, path: 'aider', version: '0.80', permissions: [], defaultPermission: 'default', liveTelemetryUnsupported: { unavailableLabel: 'No live data', unavailableTitle: 'Aider reports no usage while it runs.' } },
 ];
-const reasons: Record<string, ActivityReason> = {
+export const reasons: Record<string, ActivityReason> = {
   idle: { kind: 'idle', since: ago(3 * MINUTE) },
   stopped: { kind: 'idle', since: ago(9 * MINUTE), stopped: true },
   ownCall: { kind: 'idle', since: ago(5 * MINUTE), inOwnCall: true },
@@ -69,19 +69,21 @@ const trail = [
   { uuid: 'b', ts: ago(4 * MINUTE), text: 'The width is **stale** for one `frame`.\nI will measure it first.' },
   { uuid: 'c', ts: ago(MINUTE), text: 'Done <b>now</b> & tested.' },
 ];
-const base = (changes: Partial<Scenario> = {}): Scenario => ({
+export const base = (changes: Partial<Scenario> = {}): Scenario => ({
   component: 'TaskCard', ...changes,
   board: { swimlanes: LANES, hydrated: true, ...changes.board },
   projects: { projects: [project()], currentProject: project(), ...changes.projects },
   config: { agentList: AGENTS, ...changes.config },
 });
+/** The debug panel over a board with two cards. */
+export const overlayCase = (changes: Partial<Scenario>): Scenario => ({ ...base({ component: 'ActivityDebugOverlay', board: { tasks: [task(), task({ id: 'task-2', display_id: 42, title: 'Second' })] } }), ...changes });
 /** A card, with its session's state. */
 const card = (taskChanges: Partial<Task>, config: object = {}, sessionFields: object = {}, more: Partial<Scenario> = {}): Scenario => {
   const { props, board, ...rest } = more;
   const shown = task(taskChanges);
   return base({ props: { task: shown, ...props }, board: { tasks: [shown], ...board }, session: sessionFields, config: { agentList: AGENTS, config: config as Record<string, unknown> }, ...rest });
 };
-const running = (activity: string | null, reason?: ActivityReason, more: object = {}) => ({
+export const running = (activity: string | null, reason?: ActivityReason, more: object = {}) => ({
   sessions: [session()], sessionUsage: { 'session-1': usage(42) },
   ...(activity ? { sessionActivity: { 'session-1': activity } } : {}), ...(reason ? { sessionActivityReason: { 'session-1': reason } } : {}), ...more,
 });
@@ -96,7 +98,7 @@ const artifact = (id: string, name: string) => ({
 const queueTask = (taskId: string, title: string) => ({ sessionId: taskId.replace('task', 'session'), taskId, projectId: PROJECT, projectName: 'sample', title, displayId: 41 });
 const blocked = ['never-started', 'folder-missing', 'worktree-missing', 'worktree-taken', 'spawn-failed', 'prompt-too-long', 'shim-unreadable', 'host-terminal-live'];
 
-const workflow = (changes: Partial<Workflow> = {}): Workflow => ({
+export const workflow = (changes: Partial<Workflow> = {}): Workflow => ({
   id: 'workflow-1', title: 'Port the panel', brief: null, source_task_id: null, state: 'running', draft: null, color_slot: 3, revision: 4,
   created_at: at(40 * HOUR), started_at: at(30 * HOUR), finished_at: null, paused_at: null, reopened_tasks: null, agent_name: null,
   agent_session_id: null, agent_cwd: null, agent_cli_target: null, agent_read_project_ids: [], plan_approval: null, ...changes,
@@ -107,8 +109,8 @@ const summaries = (state: string, facts: object = {}) => [{
   boardTasks: { 'task-1': { displayId: 41, waitingFor: [], hasLinks: false, stallReason: null, ...facts } },
   agent: null, stalledTasks: [], hiddenBoards: [], pausedTasks: [],
 }];
-const inWorkflow = { workflow_id: 'workflow-1', workflow_project_id: PROJECT };
-const flow = (state: string, facts: object = {}): Partial<Scenario> => ({ workflows: { projectId: PROJECT, summaries: summaries(state, facts) } });
+export const inWorkflow = { workflow_id: 'workflow-1', workflow_project_id: PROJECT };
+export const flow = (state: string, facts: object = {}): Partial<Scenario> => ({ workflows: { projectId: PROJECT, summaries: summaries(state, facts) } });
 
 export const cards: Scenario[] = [
   ...densities.flatMap((cardDensity) => previews.flatMap((cardPreview) => [
@@ -162,21 +164,38 @@ export const cards: Scenario[] = [
   card(inWorkflow, {}, {}, flow('running', { stallReason: 'Its recovery ran out.' })),
   card(inWorkflow, {}, {}, { ...flow('running', { hasLinks: true }), props: { isDragOverlay: true } }),
   card({ ...inWorkflow, automations_disabled: true }, { cardDensity: 'comfortable' }, {}, {}),
+  ...densities.map((cardDensity) => card({}, { cardDensity, cardPreview: 'agent-messages' }, withTrail('thinking', reasons.tool))),
+  card({}, {}, running('thinking')),
+  card({}, { cardDensity: 'compact' }, { sessions: [session({ status: 'queued' })] }),
+  ...(['suspended', 'exited'] as const).map((status) => card({}, { cardDensity: 'compact' }, { sessions: [session({ status, startBlockedReason: 'never-started' } as Partial<Session>)] })),
+  card({}, {}, { sessions: [session({ status: 'queued' })], queueSnapshot: { columns: [], global: [queueTask('task-8', 'First'), queueTask('task-9', 'Other'), queueTask('task-1', 'Mine')] } }),
+  card({}, {}, {}, { popOut: { openInstanceKeys: { [`task-detail:${PROJECT}:task-1`]: true } } }),
+  card({}, {}, {}, { popOut: { openInstanceKeys: { 'task-detail:project-2:task-1': true, [`changes:${PROJECT}:task-1`]: true } } }),
+  ...['aider', 'claude'].map((default_agent) => card({ agent: null }, {}, running('thinking', reasons.turn, { sessionUsage: {} }), { projects: { projects: [project({ default_agent })], currentProject: project({ default_agent }) } })),
+  ...['thinking', 'idle'].map((designing) => card({}, {}, {
+    ...running('idle', reasons.idle), sessions: [session(), session({ id: 'session-9', taskId: 'design-1', transient: true, designAgentFor: 'task-1' } as Partial<Session>)],
+    sessionActivity: { 'session-1': 'idle', 'session-9': designing },
+  })),
+  ...[{}, { waitingFor: ['#12'], hasLinks: true }].map((facts) => card({ ...inWorkflow, workflow_project_id: 'project-2' }, {}, {}, {
+    workflows: { projectId: PROJECT, summaries: [], homeSummaries: { 'project-2': summaries('running', facts), 'project-3': summaries('paused') } },
+  })),
+  ...flags.map((interactive) => base({ component: 'WorkflowTaskCardBody', props: { task: task(inWorkflow), interactive }, ...flow('running', { waitingFor: ['#12'], hasLinks: true }) })),
 ];
 
 const automation = (id: string, trigger: string, enabled = true) => ({
   id, swimlane_id: 'lane-code', name: id, type: 'notify', trigger, position: 0, enabled, config: { message: 'Done' }, condition: null, final_line: null,
   filter: null, text_match_source: 'agent', max_runs: null, created_at: at(HOUR), updated_at: at(HOUR),
 });
-const some = [
+export const some = [
   task(), task({ id: 'task-2', display_id: 42, title: 'Second', position: 1, priority: 2, labels: ['bug'] }),
   task({ id: 'task-3', display_id: 43, title: 'In review', swimlane_id: 'lane-review' }),
   task({ id: 'task-4', display_id: 44, title: 'Waiting', swimlane_id: 'lane-todo' }),
 ];
-const archived = [0, 1, 2].map((index) => task({ id: `done-${index}`, display_id: 10 + index, title: `Finished ${index}`, swimlane_id: 'lane-done', archived_at: at((index + 1) * HOUR), position: index }));
+export const finished = (count: number) => Array.from({ length: count }, (_, index) => task({ id: `done-${index}`, display_id: 10 + index, title: `Finished ${index}`, swimlane_id: 'lane-done', archived_at: at((index + 1) * HOUR), position: index }));
+const archived = finished(3);
 const inLane = (id: string) => some.filter((each) => each.swimlane_id === id);
 const laneCase = (component: string, swimlane: Swimlane, tasks: Task[], more: Partial<Scenario> = {}): Scenario => base({ component, props: { swimlane, tasks }, ...more, board: { tasks: some, swimlanes: LANES, ...more.board } });
-const busy = { sessions: [session(), session({ id: 'session-2', taskId: 'task-2', status: 'suspended', suspendedBy: 'user' })], sessionActivity: { 'session-1': 'thinking' }, sessionActivityReason: { 'session-1': reasons.tool }, sessionUsage: { 'session-1': usage(42) } };
+export const busy = { sessions: [session(), session({ id: 'session-2', taskId: 'task-2', status: 'suspended', suspendedBy: 'user' })], sessionActivity: { 'session-1': 'thinking' }, sessionActivityReason: { 'session-1': reasons.tool }, sessionUsage: { 'session-1': usage(42) } };
 
 export const lanes: Scenario[] = [
   ...LANES.slice(0, 3).flatMap((each) => [laneCase('Swimlane', each, inLane(each.id)), laneCase('Swimlane', each, [])]),
@@ -194,6 +213,20 @@ export const lanes: Scenario[] = [
   laneCase('CollapsedLane', DONE, [], { props: { swimlane: { ...DONE, description: 'Finished work' }, count: 3 } }),
   laneCase('CollapsedLane', CODE, [], { props: { swimlane: CODE, count: 2 }, session: busy, board: { automations: [automation('one', 'enter'), automation('two', 'turn_end')], automationsLoaded: true } }),
   base({ component: 'ColumnHeaderMenu', props: { swimlaneId: 'lane-code' } }),
+  ...['The new task', 'Fix <b>bold</b><br/> text', '<0>first</0> & <strong>last</strong>'].map((title) => (
+    laneCase('DoneSwimlane', DONE, [], { board: { archivedTasks: archived, archivedTotalCount: 3 }, workflows: { projectId: PROJECT, supersededBy: { 'done-1': { sourceTaskId: 'done-1', workflowId: 'workflow-1', title, colorSlot: 3 } } } })
+  )),
+  laneCase('DoneSwimlane', DONE, [], { board: { archivedTasks: finished(20), archivedTotalCount: 20 } }),
+  laneCase('Swimlane', lane('lane-code', 'No color', { color: '' }), inLane('lane-code')),
+  laneCase('Swimlane', { ...TODO, is_ghost: true }, inLane('lane-todo')),
+  // Each set of moments, one automation and several, with the column's own words and without.
+  ...[['enter'], ['turn_end'], ['exit'], ['enter', 'enter'], ['enter', 'turn_end'], ['enter', 'exit'], ['turn_end', 'exit'], ['enter', 'turn_end', 'exit'], ['exit', 'exit', 'exit']].flatMap((moments) => (
+    [CODE, { ...CODE, description: null }].map((swimlane) => laneCase('CollapsedLane', swimlane, [], {
+      props: { swimlane, count: 2 }, board: { automations: moments.map((moment, index) => automation(`automation-${index}`, moment)), automationsLoaded: true },
+    }))
+  )),
+  laneCase('CollapsedLane', CODE, [], { props: { swimlane: CODE, count: 2 }, board: { swimlanes: [TODO, { ...CODE, agent_override: 'aider' }, REVIEW, DONE], automations: [automation('one', 'turn_end'), automation('two', 'enter')], automationsLoaded: true } }),
+  laneCase('CollapsedLane', CODE, [], { props: { swimlane: CODE, count: 2 }, board: { automations: [automation('one', 'enter', false)], automationsLoaded: true } }),
 ];
 
 // A move the core has not answered yet. The list still has the card where it came from.
@@ -207,6 +240,16 @@ const host = (state: string, detail: string | null = null) => ({
   host: { id: 'host-1', name: 'build box', destination: 'dev@build', key_path: null, key_created: false, created_at: at(HOUR), removed_at: null, reveal_pending: false },
   state, detail, since: at(MINUTE), projectCount: 1,
 });
+// Texts with tags of their own.
+const tagged = ['Fix <b>bold</b><br/> text', 'a <0>first</0> & <strong>last</strong> <1/>'];
+const placed = (each: Task): object => ({
+  key: `${PROJECT}:${each.id}`, projectId: PROJECT, task: each, planned: null, title: each.title, displayId: each.display_id, place: 'working', swimlaneId: each.swimlane_id,
+  steps: [], canvasX: null, canvasY: null, unnamedBlockerCount: 0, stallReason: null, planApproval: null,
+});
+export const linked = {
+  workflow: workflow(), homeProjectId: PROJECT, tasks: some.slice(0, 3).map(placed), projectNames: { [PROJECT]: 'sample' }, startedWaiters: [], boardEnds: {},
+  links: [{ blockerKey: `${PROJECT}:task-1`, blockedKey: `${PROJECT}:task-3` }, { blockerKey: `${PROJECT}:task-2`, blockedKey: `${PROJECT}:task-1` }],
+};
 export const boards: Scenario[] = [
   base({ component: 'KanbanBoard', board: { tasks: some, archivedTasks: archived, archivedTotalCount: 3 }, session: busy }),
   base({ component: 'KanbanBoard', board: { tasks: some, loading: true, hydrated: false } }),
@@ -241,6 +284,29 @@ export const boards: Scenario[] = [
   ))),
   base({ component: 'HostDegradedStrip', props: { project: remote } }),
   base({ component: 'HostDegradedStrip', props: { project: project() } }),
+  ...['unreachable', 'reconnecting'].flatMap((state) => ['build box', 'build <b>box</b><br/>'].flatMap((name) => [null, 'This host is in use by another Kangentic installation (laptop).'].map((detail) => {
+    const known = host(state, detail);
+    return base({ component: 'HostDegradedStrip', props: { project: remote }, projects: { projects: [remote], currentProject: remote }, ssh: { hosts: [{ ...known, host: { ...known.host, name } }], hostsLoaded: true } });
+  }))),
+  ...tagged.flatMap((title) => [
+    base({ component: 'BoardDialogs', board: { pendingMoveConfirm: { input: { taskId: 'task-1', targetSwimlaneId: 'lane-todo', targetPosition: 0 }, uncommittedFileCount: 1, unpushedCommitCount: 0, hasWorktree: true, taskTitle: title } } }),
+    base({ component: 'BoardDialogs', board: { pendingDoneConfirm: { task: task({ title }), uncommittedFileCount: 1, unpushedCommitCount: 0, hasPendingChanges: true, currentBranch: 'fix-it' } } }),
+    base({ component: 'BoardDialogs', board: { pendingDoneConfirm: { task: task({ branch_name: title }), uncommittedFileCount: 0, unpushedCommitCount: 2, hasPendingChanges: true, currentBranch: null } } }),
+  ]),
+  base({ component: 'BoardDialogs', board: { pendingDoneConfirm: { task: task({ branch_name: 'fix-it' }), uncommittedFileCount: 1, unpushedCommitCount: 0, hasPendingChanges: true, currentBranch: '' } } }),
+  // The column a new task goes to.
+  ...[LANES, [CODE, REVIEW, TODO, DONE], [CODE, REVIEW, DONE], [DONE, REVIEW], [DONE], []].map((swimlanes) => (
+    base({ component: 'KanbanBoard', board: { tasks: [], swimlanes, newTaskRequestNonce: 1, newTaskDismissNonce: 0 } })
+  )),
+  base({ component: 'KanbanBoard', board: { tasks: [], newTaskRequestNonce: 1, newTaskDismissNonce: 1 } }),
+  base({ component: 'KanbanBoard', board: { tasks: some, swimlanes: [TODO, CODE, lane('lane-old', 'Old column', { position: 2, is_ghost: true }), DONE] } }),
+  // A card on its way to Done.
+  base({ component: 'KanbanBoard', session: busy, board: {
+    tasks: some.slice(1), completingTaskIds: ['task-1'],
+    completingTask: { taskId: 'task-1', targetSwimlaneId: 'lane-done', targetPosition: 0, originSwimlaneId: 'lane-code', task: some[0], startRect: { left: 320, top: 180.5, width: 270, height: 96 }, projectId: PROJECT },
+  } }),
+  // The lines from a card, before the page is measured.
+  ...['task-1', 'task-2', 'task-4'].map((taskId) => base({ component: 'KanbanBoard', board: { tasks: some }, workflows: { projectId: PROJECT, summaries: summaries('running'), linkFocus: { taskId, homeProjectId: PROJECT, detail: linked, kept: false } } })),
 ];
 
 const prompts = [
@@ -250,6 +316,10 @@ const prompts = [
 const terminals = (activity: string) => ({
   sessions: [session({ id: 'terminal-1', taskId: 'terminal-task', transient: true, commandTerminalSlot: 'slot-1' })], sessionActivity: { 'terminal-1': activity },
 });
+const backlogItems = ['bug', 'Äpfel'].map((label, position) => ({
+  id: `item-${position}`, title: `Item ${position}`, description: '', priority: position + 1, labels: [label, 'ui'], position, assignee: null, due_date: null, item_type: null,
+  external_id: null, external_source: null, external_url: null, sync_status: null, external_metadata: null, attachment_count: 0, created_at: at(HOUR), updated_at: at(HOUR),
+}));
 const popover = { open: true, menuId: 'menu', projectPath: 'C:\\Users\\dev\\sample', testId: 'prompts-menu', optionTestIdPrefix: 'prompt' };
 export const toolbars: Scenario[] = [
   ...['board', 'backlog'].flatMap((activeView) => flags.map((commandTerminalOpen) => base({ component: 'ViewToggle', props: { commandTerminalOpen }, board: { tasks: some, activeView } }))),
@@ -257,7 +327,13 @@ export const toolbars: Scenario[] = [
   base({ component: 'ViewToggle', props: { commandTerminalOpen: false }, board: { tasks: some, activeView: 'board', boardSearchQuery: 'race', priorityFilters: [1, 2], labelFilters: ['bug'] } }),
   base({ component: 'ViewToggle', props: { commandTerminalOpen: false }, board: { activeView: 'board' }, session: { commandBarOpening: true } }),
   base({ component: 'ViewToggle', props: { commandTerminalOpen: false }, projects: { projects: [], currentProject: null } }),
+  ...['board', 'backlog'].flatMap((activeView) => [1, 2].map((count) => base({
+    component: 'ViewToggle', props: { commandTerminalOpen: false }, board: { tasks: some, activeView }, backlog: { items: backlogItems.slice(0, count), hydrated: true },
+  }))),
+  ...flags.flatMap((labelHidden) => flags.map((panelOpen) => base({ component: 'CommandTerminalButton', props: { collapse: { button: 'px-3', label: 'inline' }, labelHidden, panelOpen }, session: terminals('thinking') }))),
   base({ component: 'PromptsPopover', props: popover, prompts }),
+  base({ component: 'PromptsPopover', props: { ...popover, projectPath: '' }, prompts }),
+  base({ component: 'PromptsFlyout', props: { projectPath: '', testIdPrefix: 'task-prompt' }, prompts }),
   base({ component: 'PromptsPopover', props: { ...popover, showHeading: true, align: 'left' }, prompts }),
   base({ component: 'PromptsPopover', props: { ...popover, open: false }, prompts }),
   base({ component: 'PromptsPopover', props: { ...popover, projectPath: null }, prompts }),
@@ -267,6 +343,7 @@ export const toolbars: Scenario[] = [
 ];
 
 const position = { x: 100, y: 120 };
+const others = [...LANES, lane('lane-old', 'Old column', { is_ghost: true }), lane('lane-gone', 'Put away', { is_archived: true }), lane('lane-qa', 'QA')];
 const menuCase = (taskChanges: Partial<Task>, props: object = {}): Scenario => base({ component: 'TaskContextMenu', props: { position, task: task(taskChanges), swimlanes: LANES, ...props } });
 const boardWorkflow = { workflowId: 'workflow-1', homeProjectId: PROJECT, title: 'Port the panel', colorSlot: 3, state: 'running', waitingFor: [], hasLinks: true, stallReason: null };
 export const menus: Scenario[] = [
@@ -280,6 +357,15 @@ export const menus: Scenario[] = [
   base({ component: 'OpenWorkflowMenuItem', props: { workflow: boardWorkflow } }),
   base({ component: 'DeleteTaskDialog', props: { title: 'Fix the "race"' } }),
   base({ component: 'SendToBacklogDialog', props: { title: 'Fix the "race"' } }),
+  ...tagged.flatMap((title) => ['DeleteTaskDialog', 'SendToBacklogDialog'].map((component) => base({ component, props: { title } }))),
+  // Which columns a menu offers.
+  ...[others, [CODE], [DONE], [CODE, DONE], []].flatMap((swimlanes) => [
+    menuCase({}, { swimlanes }),
+    base({ component: 'ArchivedTaskContextMenu', props: { position, task: task({ archived_at: at(HOUR), swimlane_id: 'lane-done' }), swimlanes } }),
+  ]),
+  menuCase({ worktree_path: '', branch_name: 'fix-it' }),
+  menuCase({}, { refuses: { 'lane-review': '', 'lane-done': 'Not yet.' }, sendAwayRefusal: '' }),
+  menuCase({}, { toggles: { direction: 'pause', sessionState: 'active', refusal: '' } }),
 ];
 
 const footer = { modelName: 'Opus 4.8', percent: 42 };
@@ -301,6 +387,7 @@ export const cardParts = (lines: object[]): Scenario[] => [
   ...[0, 42, 49.5, 60, 80, 99.9, 130, -4].map((percent) => base({ component: 'ContextUsageFooter', props: { ...footer, percent } })),
   base({ component: 'ContextUsageFooter', props: { ...footer, occupancyKnown: false } }),
   base({ component: 'ContextUsageFooter', props: { ...footer, occupancyKnown: false, unknownLabel: 'Unknown size', testId: 'bar', className: 'px-2', divider: false } }),
+  base({ component: 'ContextUsageFooter', props: { ...footer, unknownLabel: 'Unknown size' } }),
   base({ component: 'CardStatusBar', props: { text: 'Waiting', testId: 'bar' } }),
   base({ component: 'CardStatusBar', props: { text: 'Waiting', testId: 'bar', tip: 'For a slot', divider: false, toneClass: 'text-attention' } }),
   ...flags.map((paused) => base({ component: 'WorkflowWaitingBar', props: { label: 'Waits for #12', paused } })),

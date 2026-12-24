@@ -18,7 +18,8 @@ pub fn ContextUsageFooter(
     #[props(default = true)]
     divider: bool,
 ) -> Element {
-    let clamped = percent.clamp(0.0, 100.0);
+    // Adding 0 makes -0 a 0, which JavaScript writes with no sign.
+    let clamped = percent.clamp(0.0, 100.0) + 0.0;
     let percent_label = unknown_label
         .filter(|_| !occupancy_known)
         .unwrap_or_else(|| format!("{clamped}%"));

@@ -26,6 +26,7 @@ pub fn Swimlane(
 ) -> Element {
     let page = use_board_page();
     let mut shows_new_task = use_signal(|| false);
+    let close_new_task = use_callback(move |()| shows_new_task.set(false));
     let mut options = DragItemOptions::target(swimlane.id.as_str());
     options.kind = Some("swimlane");
     let list = use_drag_item(options);
@@ -33,10 +34,7 @@ pub fn Swimlane(
     let tip = column_header_tip(swimlane.description.as_deref(), sentence);
 
     let is_ghost = swimlane.is_ghost;
-    let new_task = shows_new_task().then(|| {
-        let onclose = EventHandler::new(move |()| shows_new_task.set(false));
-        page.others.new_task_dialog(&swimlane.id, onclose)
-    });
+    let new_task = shows_new_task().then(|| page.others.new_task_dialog(&swimlane.id, close_new_task));
     rsx! {
         Tooltip {
             label: if is_ghost { t!("Removed from team config. Move tasks to continue.") } else { String::new() },

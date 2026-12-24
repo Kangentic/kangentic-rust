@@ -18,7 +18,7 @@ use serde_json::{Map, json};
 
 use crate::board_page::use_board_page;
 use crate::column_header_menu::ColumnHeaderMenu;
-use crate::open::CompletedTasksDialog;
+use crate::rich_text::without_tags;
 use crate::task_card::TaskCard;
 
 /// The workflow that took over from a finished task.
@@ -43,7 +43,7 @@ fn SupersededLine(task_id: String) -> Element {
                 style: "color: {page.others.workflow_color(superseder.color_slot)};",
             }
             span { class: "truncate",
-                {t!("Superseded by {workflowTitle}", workflowTitle = superseder.title.as_str())}
+                {without_tags(&t!("Superseded by {workflowTitle}", workflowTitle = superseder.title.as_str()))}
             }
         }
     }
@@ -54,6 +54,7 @@ pub fn DoneSwimlane(swimlane: Shared<Swimlane>, tasks: Rows<Task>) -> Element {
     let page = use_board_page();
     let mut pending_delete = use_signal(|| None::<String>);
     let mut shows_completed = use_signal(|| false);
+    let close_completed = use_callback(move |()| shows_completed.set(false));
     let (archived_tasks, archived_total, recently_archived) = use_shown(&BOARD, (), |state, ()| {
         (
             state.archived_tasks.clone(),
@@ -109,11 +110,7 @@ pub fn DoneSwimlane(swimlane: Shared<Swimlane>, tasks: Rows<Task>) -> Element {
         "border-transparent"
     };
     let previews = archived_tasks.iter().take(ARCHIVED_PREVIEW_LIMIT as usize);
-    let completed_dialog = shows_completed().then(|| {
-        page.others.completed_tasks_dialog(CompletedTasksDialog {
-            onclose: EventHandler::new(move |()| shows_completed.set(false)),
-        })
-    });
+    let completed_dialog = shows_completed().then(|| page.others.completed_tasks_dialog(close_completed));
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -176,24 +173,20 @@ pub fn DoneSwimlane(swimlane: Shared<Swimlane>, tasks: Rows<Task>) -> Element {
                     }
                 }
                 div { class: "flex-1 min-h-0 overflow-y-auto space-y-1",
-                    for task in previews {
-                        // Another key once it has grown in, as the original draws another element then.
-                        if recently_archived.as_ref() == Some(&task.id) {
-                            div {
-                                key: "{task.id}-grows",
-                                class: "grow-in",
-                                onanimationend: {
-                                    let clear_recent = clear_recent.clone();
-                                    move |_| clear_recent()
-                                },
-                                TaskCard { task: task.clone(), compact: true, ondelete }
-                                SupersededLine { task_id: task.id.clone() }
-                            }
-                        } else {
-                            div { key: "{task.id}",
-                                TaskCard { task: task.clone(), compact: true, ondelete }
-                                SupersededLine { task_id: task.id.clone() }
-                            }
+                    for (task, grows) in previews.map(|task| (task, recently_archived.as_ref() == Some(&task.id))) {
+                        div {
+                            key: "{task.id}",
+                            class: if grows { "grow-in" },
+                            onanimationend: {
+                                let clear_recent = clear_recent.clone();
+                                move |_| {
+                                    if grows {
+                                        clear_recent();
+                                    }
+                                }
+                            },
+                            TaskCard { task: task.clone(), compact: true, ondelete }
+                            SupersededLine { task_id: task.id.clone() }
                         }
                     }
                     if !has_archived {

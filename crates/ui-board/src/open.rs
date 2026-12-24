@@ -1,5 +1,5 @@
-//! What crates own that are not ported yet. `open` in `Cargo.toml` lists them with their originals, and the task
-//! that joins the screens gives the real ones.
+//! What the board takes from crates that are not ported yet. `open` in `Cargo.toml` lists the originals, and the
+//! task that joins the screens gives the real ones.
 
 use std::rc::Rc;
 
@@ -39,12 +39,6 @@ pub struct WorkflowCardStrip {
     pub steps: Rc<Vec<WorkflowRouteStep>>,
     pub ends: Rc<WorkflowBoardEnds>,
     pub place: WorkflowTaskPlace,
-}
-
-/// The properties of `CompletedTasksDialog`.
-#[derive(Clone, PartialEq)]
-pub struct CompletedTasksDialog {
-    pub onclose: EventHandler<()>,
 }
 
 /// What `useCommandTerminalControl` says about the open project's Command Terminal.
@@ -135,7 +129,7 @@ pub trait BoardOthers {
     /// `NewTaskDialog`
     fn new_task_dialog(&self, swimlane_id: &str, onclose: EventHandler<()>) -> Element;
     /// `CompletedTasksDialog`
-    fn completed_tasks_dialog(&self, dialog: CompletedTasksDialog) -> Element;
+    fn completed_tasks_dialog(&self, onclose: EventHandler<()>) -> Element;
     /// `BoardManagerDialog`
     fn board_manager_dialog(&self, initial_id: Option<&str>, onclose: EventHandler<()>) -> Element;
 

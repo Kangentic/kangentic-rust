@@ -25,7 +25,8 @@ struct Preview {
     home_project_id: String,
     workflow_id: String,
     timer: RefCell<Option<Timeout>>,
-    landing: RefCell<Option<Timeout>>,
+    /// One for each time the button went up, as the original keeps no hold of them.
+    landings: RefCell<Vec<Timeout>>,
     /// Hears the button go up anywhere, from the press on.
     release: RefCell<Vec<Listener>>,
     hovering: Cell<bool>,
@@ -50,13 +51,14 @@ impl Preview {
         )]
         let (x, y) = (event.client_x() as f32, event.client_y() as f32);
         let this = Rc::clone(self);
-        self.landing.replace(Timeout::new(DROP_LANDING_MS, move || {
+        let landing = Timeout::new(DROP_LANDING_MS, move || {
             let under = document().and_then(|document| document.element_from_point(x, y));
             let is_on_card = under.is_some_and(|under| this.card.contains(Some(&under)));
             if !this.card.is_connected() || !is_on_card {
                 this.end();
             }
-        }));
+        });
+        self.landings.borrow_mut().extend(landing);
     }
 
     fn down(self: &Rc<Self>, event: &PointerEvent) {
@@ -113,7 +115,7 @@ impl Drop for Running {
     fn drop(&mut self) {
         self.preview.release.take();
         self.preview.timer.take();
-        self.preview.landing.take();
+        self.preview.landings.take();
         self.preview.end();
     }
 }
@@ -141,7 +143,7 @@ pub fn use_card_links_preview(
             home_project_id,
             workflow_id,
             timer: RefCell::default(),
-            landing: RefCell::default(),
+            landings: RefCell::default(),
             release: RefCell::default(),
             hovering: Cell::default(),
             pressed: Cell::default(),

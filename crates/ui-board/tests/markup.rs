@@ -21,7 +21,7 @@ use kangentic_i18n::Locale;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{Number, OrUnknown};
 use kangentic_ui_board::activity_cell_content::{ActivityCellContent, ActivityCellTip};
-use kangentic_ui_board::activity_debug_overlay::SnapshotRow;
+use kangentic_ui_board::activity_debug_overlay::{ActivityDebugOverlay, SnapshotRow};
 use kangentic_ui_board::activity_line::{
     ActivityLine, ActivityLineMark, ActivityLineState, ActivityLineTone,
 };
@@ -35,6 +35,7 @@ use kangentic_ui_board::board_dialogs::BoardDialogs;
 use kangentic_ui_board::card_message_trail::{CardMessageTrail, ExcerptLines, TrailMode};
 use kangentic_ui_board::collapsed_lane::CollapsedLane;
 use kangentic_ui_board::column_header_menu::ColumnHeaderMenu;
+use kangentic_ui_board::command_terminal_button::CommandTerminalButton;
 use kangentic_ui_board::context_usage_footer::ContextUsageFooter;
 use kangentic_ui_board::delete_task_dialog::DeleteTaskDialog;
 use kangentic_ui_board::done_swimlane::DoneSwimlane;
@@ -55,6 +56,7 @@ use kangentic_ui_board::workflow_task_card_body::WorkflowTaskCardBody;
 use kangentic_ui_common::marks::ACTIVITY_MARK_NAMES;
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_common::popover_position::PopoverHorizontal;
+use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_helpers_board::board_workflow::BoardWorkflow;
 use kangentic_ui_helpers_text::session_toggle::{
@@ -387,6 +389,9 @@ fn Popover(given: Given) -> Element {
 fn whole(component: &str, props: &Given) -> Element {
     match component {
         "ActivityCellContent" => cell(props),
+        "ActivityDebugOverlay" => rsx! {
+            ActivityDebugOverlay {}
+        },
         "ActivityReasonIcon" => rsx! {
             div { {activity_reason_icon(&props.get("reason"))} }
         },
@@ -416,6 +421,21 @@ fn whole(component: &str, props: &Given) -> Element {
         "CollapsedLane" => rsx! {
             CollapsedLane { swimlane: props.get("swimlane"), count: props.get::<usize>("count") }
         },
+        "CommandTerminalButton" => {
+            let collapse = Given(props.get("collapse"));
+            rsx! {
+                CommandTerminalButton {
+                    collapse: ToolbarControlCollapse {
+                        button: collapse.class("button", ""),
+                        label: collapse.class("label", ""),
+                        button_with_count: None,
+                    },
+                    label_hidden: props.get::<bool>("labelHidden"),
+                    panel_open: props.get::<bool>("panelOpen"),
+                    ontoggle: |()| {},
+                }
+            }
+        }
         "DoneSwimlane" => rsx! {
             DoneSwimlane { swimlane: props.get("swimlane"), tasks: props.get("tasks") }
         },
@@ -522,7 +542,7 @@ fn as_shown(piece: &str) -> String {
                 })
                 .collect();
             styles.sort_unstable();
-            Some(format!("style={}", styles.join(";")))
+            (!styles.is_empty()).then(|| format!("style={}", styles.join(";")))
         }
         _ => Some(part.to_owned()),
     });
@@ -544,21 +564,24 @@ fn draws_as_the_original(name: &str) {
     let mut different = Vec::new();
     let cases = load(env!("CARGO_MANIFEST_DIR"), name);
     for (index, (case, original)) in cases.into_iter().zip(originals(name)).enumerate() {
+        let scenario: Value = case.argument(0);
+        let is_finished_menu = scenario["component"] == "ArchivedTaskContextMenu";
         // Every case that differs is named, not just the first.
         let is_same = std::panic::catch_unwind(AssertUnwindSafe(|| {
             let mut page = VirtualDom::new_with_props(
                 Shows,
                 ShowsProps {
-                    scenario: case.argument(0),
+                    scenario: scenario.clone(),
                 },
             );
             page.rebuild_in_place();
             let drawn = without_drag_help(pieces(&dioxus_ssr::render(&page)));
             // A finished task's menu keeps inside the window, and a test has none.
-            let drawn: Vec<String> = drawn
-                .iter()
-                .map(|piece| as_shown(piece).replace("left:-200px;top:-300px", "left:100px;top:120px"))
-                .collect();
+            let placed = |piece: String| match is_finished_menu {
+                true => piece.replace("left:-200px;top:-300px", "left:100px;top:120px"),
+                false => piece,
+            };
+            let drawn: Vec<String> = drawn.iter().map(|piece| placed(as_shown(piece))).collect();
             let original: Vec<String> = original.iter().map(|piece| as_shown(piece)).collect();
             assert_same(&original, &drawn);
         }));

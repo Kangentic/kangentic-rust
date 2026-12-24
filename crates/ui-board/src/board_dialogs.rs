@@ -13,6 +13,7 @@ use kangentic_ui_stores_board::screen::{BOARD, use_shown};
 use serde_json::{Map, json};
 
 use crate::board_page::use_board_page;
+use crate::rich_text::{text_inside, without_tags};
 
 const BRANCH_CODE_CLASS: &str = "font-mono text-[11px] bg-surface px-1 py-0.5 rounded break-all";
 const CHECK_CLASS: &str = "text-emerald-500 mt-0.5 shrink-0";
@@ -56,19 +57,16 @@ fn ConfigChangeDialog(
     }
 }
 
-/// A text whose numbered element is drawn by `inside`.
+/// A text whose element `<0>` is drawn by `inside`.
 fn with_element(text: &str, inside: impl Fn(String) -> Element) -> Element {
     let parts = pieces(text).into_iter().map(|piece| match piece {
         Piece::Text(text) => rsx! {
             {text}
         },
-        Piece::Element { inside: within, .. } => {
-            let words = within.into_iter().filter_map(|piece| match piece {
-                Piece::Text(text) => Some(text),
-                Piece::Element { .. } => None,
-            });
-            inside(words.collect())
-        }
+        Piece::Element { name, inside: within } if name == "0" => inside(text_inside(within)),
+        Piece::Element { inside: within, .. } => rsx! {
+            {text_inside(within)}
+        },
     });
     rsx! {
         {parts}
@@ -146,7 +144,7 @@ fn DoneConfirmMessage(pending: Shared<PendingDoneConfirm>) -> Element {
     rsx! {
         div { class: "space-y-2",
             p { class: "font-medium text-fg break-words",
-                {t!("\"{doneTaskTitle}\"", doneTaskTitle = pending.task.title.as_str())}
+                {without_tags(&t!("\"{doneTaskTitle}\"", doneTaskTitle = pending.task.title.as_str()))}
             }
             if files.get() > 0.0 {
                 ul {

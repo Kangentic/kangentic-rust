@@ -28,9 +28,12 @@ pub fn use_board_workflow(task: &Shared<Task>) -> Option<BoardWorkflow> {
     });
     let task = task.clone();
     use_store(page.workflows.store(), move |state| {
-        let homes = state.home_summaries.iter();
-        let homes = homes
-            .map(|(id, summaries)| (id.clone(), summaries.to_vec()))
+        // Every card reads this at each change, so it copies only the project its own workflow is in.
+        let home = task.workflow_project_id.as_ref();
+        let home = home.filter(|id| Some(id.as_str()) != board_project_id.as_deref());
+        let homes = home
+            .and_then(|id| Some((id.clone(), state.home_summaries.get(id)?.to_vec())))
+            .into_iter()
             .collect();
         let source = board_workflow_source(&state.summaries, &homes, &task, board_project_id.as_deref())?;
         Some(to_board_workflow(&source))

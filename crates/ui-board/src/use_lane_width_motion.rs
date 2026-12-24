@@ -24,7 +24,7 @@ use crate::lane_widths::{
 use crate::motion::{ARRIVAL_QUIET_MS, Animation, animate, motion_reduced};
 
 /// The attribute of each column's wrapper, with the column's id.
-pub const LANE_WRAPPER_ATTRIBUTE: &str = "data-lane-wrapper";
+const LANE_WRAPPER_ATTRIBUTE: &str = "data-lane-wrapper";
 
 /// A width that moved less than this did not move.
 const WIDTH_EPSILON_PX: f64 = 0.5;

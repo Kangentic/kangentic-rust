@@ -262,6 +262,7 @@ pub fn TaskCard(
     let item = use_drag_item(options);
     let mut menu_at = use_signal(|| None::<Pointer>);
     let mut dialog = use_signal(|| None::<Dialog>);
+    let close_dialog = use_callback(move |()| dialog.set(None));
     // The card can go while its task is being deleted.
     let life = use_hook(Life::default);
     use_hook({
@@ -314,10 +315,7 @@ pub fn TaskCard(
     });
     let shown_dialog = match dialog() {
         None => VNode::empty(),
-        Some(Dialog::Changes) => {
-            let onclose = EventHandler::new(move |()| dialog.set(None));
-            page.others.task_changes_dialog(task.clone(), onclose)
-        }
+        Some(Dialog::Changes) => page.others.task_changes_dialog(task.clone(), close_dialog),
         Some(Dialog::SendToBacklog) => {
             let (page, task) = (page.clone(), task.clone());
             rsx! {
@@ -330,7 +328,7 @@ pub fn TaskCard(
                         dialog.set(None);
                         send_to_backlog(&page, &task);
                     },
-                    oncancel: move |()| dialog.set(None),
+                    oncancel: close_dialog,
                 }
             }
         }
@@ -350,7 +348,7 @@ pub fn TaskCard(
                             }
                         });
                     },
-                    oncancel: move |()| dialog.set(None),
+                    oncancel: close_dialog,
                 }
             }
         }
@@ -458,11 +456,9 @@ fn live_menu(
     });
     let move_refusal = workflow.as_ref().map(|_| {
         let (page, task) = (page.clone(), task.clone());
-        Callback::new(move |lane_id: String| {
-            let board = page.board.get();
-            let lanes: Vec<_> = board.swimlanes.iter().map(|lane| (**lane).clone()).collect();
-            refused_board_move(&task, &lane_id, &lanes, &page)
-        })
+        let board = page.board.get();
+        let lanes: Vec<_> = board.swimlanes.iter().map(|lane| (**lane).clone()).collect();
+        Callback::new(move |lane_id: String| refused_board_move(&task, &lane_id, &lanes, &page))
     });
     let onmoveto = {
         let (page, task) = (page.clone(), task.clone());

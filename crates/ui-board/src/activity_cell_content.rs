@@ -35,8 +35,11 @@ pub fn ActivityCellContent(
     let measure = use_callback({
         let text_element = text_element.clone();
         move |()| {
-            if let Some(text) = text_element.get() {
-                is_cut.set(text.scroll_width() > text.client_width());
+            let cut = text_element
+                .get()
+                .map(|text| text.scroll_width() > text.client_width());
+            if let Some(cut) = cut.filter(|cut| *cut != *is_cut.peek()) {
+                is_cut.set(cut);
             }
         }
     });
@@ -69,7 +72,7 @@ pub fn ActivityCellContent(
                         }
                     },
                 };
-                // The tip listens to the same events on the element itself, so these are on what is around the text.
+                // The original measures on `pointerenter`, which the tip already listens to on this element.
                 rsx! {
                     span {
                         class: "flex min-w-0 items-center gap-1.5",

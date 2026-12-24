@@ -1,8 +1,9 @@
 //! A window with no app behind it. It keeps what the page itself changed, and every question about the rest
-//! fails.
+//! fails, unless a walk plays and has an answer.
 
 use std::cell::RefCell;
 use std::future::ready;
+use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
@@ -30,9 +31,12 @@ use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
-use serde_json::Value;
+use serde_json::{Value, json};
+
+use super::main_process::MainProcess;
 
 pub struct Quiet {
+    main: Rc<MainProcess>,
     screens: Screens,
     now: f64,
     /// The workflows a card's links can be read from.
@@ -42,13 +46,18 @@ pub struct Quiet {
 }
 
 impl Quiet {
-    pub fn here(now: f64, details: Vec<WorkflowDetail>) -> Self {
+    pub fn here(now: f64, details: Vec<WorkflowDetail>, main: Rc<MainProcess>) -> Self {
         Self {
+            main,
             screens: Screens::here(),
             now,
             details,
             page: RefCell::default(),
         }
+    }
+
+    fn page(&self) -> Option<BoardPage> {
+        self.page.borrow().clone()
     }
 
     fn with_page<T: 'static>(&self, read: impl FnOnce(&BoardPage) -> T) -> Answer<T> {
@@ -85,6 +94,15 @@ macro_rules! quiet {
     };
 }
 
+/// Functions a walk can answer, by their names in `window.electronAPI`. With no walk they do what comes last.
+macro_rules! asks {
+    ($(fn $name:ident($($argument:ident: $kind:ty),*) $call:literal -> $answer:ty = $without:expr;)*) => {
+        $(fn $name(&self, $($argument: $kind),*) -> Answer<$answer> {
+            self.main.answer($call, json!([$($argument),*])).unwrap_or_else($without)
+        })*
+    };
+}
+
 impl Window for Quiet {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
         self.screens.spawn(work);
@@ -105,8 +123,7 @@ impl Window for Quiet {
     }
 
     fn add_toast(&self, toast: Toast) {
-        let page = self.page.borrow().clone();
-        if let Some(page) = page {
+        if let Some(page) = self.page() {
             page.toasts
                 .add_toast(NewToast::timed(toast.variant, toast.title, toast.message));
         }
@@ -117,9 +134,10 @@ impl Window for Quiet {
     }
 
     fn failure_text(&self, error: &CaughtError, fallback: Option<&str>) -> FailureText {
+        let told = ipc_error::ipc_failure_toast_fields_or(error, fallback, None);
         FailureText {
-            message: ipc_error::describe_ipc_error(error, fallback),
-            reported: false,
+            message: told.message,
+            reported: told.reported,
         }
     }
 
@@ -127,8 +145,8 @@ impl Window for Quiet {
         ipc_error::as_sentence(reason)
     }
 
-    quiet! {
-        fn report_failure(&'static str, &'static str, &CaughtError);
+    fn report_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+        self.main.tell("report", json!([area, operation]));
     }
 }
 
@@ -176,6 +194,9 @@ pub fn clean_worktree() -> GitPendingChangesResult {
 
 impl BoardWindow for Quiet {
     fn list_tasks(&self) -> Answer<Vec<Task>> {
+        if let Some(answer) = self.main.answer("tasks.list", json!([])) {
+            return answer;
+        }
         self.with_page(|page| {
             page.board
                 .get()
@@ -187,13 +208,19 @@ impl BoardWindow for Quiet {
     }
 
     fn list_swimlanes(&self) -> Answer<Vec<Swimlane>> {
+        if let Some(answer) = self.main.answer("swimlanes.list", json!([])) {
+            return answer;
+        }
         self.with_page(|page| {
             let lanes = page.board.get();
             lanes.swimlanes.iter().map(|lane| (**lane).clone()).collect()
         })
     }
 
-    fn list_automations(&self, _: Option<&str>) -> Answer<Vec<ColumnAutomation>> {
+    fn list_automations(&self, project_id: Option<&str>) -> Answer<Vec<ColumnAutomation>> {
+        if let Some(answer) = self.main.answer("automations.list", json!([project_id])) {
+            return answer;
+        }
         self.with_page(|page| page.board.get().automations.to_vec())
     }
 
@@ -217,6 +244,24 @@ impl BoardWindow for Quiet {
         Box::pin(ready(()))
     }
 
+    fn set_spawn_progress(&self, task_id: &str, label: Option<&str>) {
+        if let Some(page) = self.page() {
+            page.session_replica.set_spawn_progress(task_id, label);
+        }
+    }
+
+    fn set_pending_command_label(&self, task_id: &str, label: &str) {
+        if let Some(page) = self.page() {
+            page.session_replica.set_pending_command_label(task_id, label);
+        }
+    }
+
+    fn clear_pending_command_label(&self, task_id: &str) {
+        if let Some(page) = self.page() {
+            page.session_replica.clear_pending_command_label(task_id);
+        }
+    }
+
     fn refused_board_move(&self, _: &Task, _: &str, _: &[Shared<Swimlane>]) -> Option<String> {
         None
     }
@@ -229,19 +274,23 @@ impl BoardWindow for Quiet {
         false
     }
 
-    fn check_pending_changes(&self, _: &GitPendingChangesInput) -> Answer<GitPendingChangesResult> {
-        Box::pin(ready(Ok(clean_worktree())))
+    asks! {
+        fn check_pending_changes(input: &GitPendingChangesInput) "git.checkPendingChanges" -> GitPendingChangesResult
+            = || Box::pin(ready(Ok(clean_worktree())));
+        fn list_archived_tasks() "tasks.listArchived" -> Vec<Task> = failed;
+        fn list_archived_preview(limit: u32) "tasks.listArchivedPreview" -> BoardArchivedPreview = failed;
+        fn update_task(input: &TaskUpdateInput, project_id: Option<&str>) "tasks.update" -> Task = failed;
+        fn delete_task(id: &str, project_id: Option<&str>) "tasks.delete" -> () = done;
+        fn move_task(input: &TaskMoveInput, project_id: Option<&str>) "tasks.move" -> () = done;
+        fn unarchive_task(input: &TaskUnarchiveInput, project_id: Option<&str>) "tasks.unarchive" -> Task = failed;
+        fn board_profiles(project_id: Option<&str>) "boardConfig.getBoardProfiles" -> Vec<BoardProfile> = failed;
+        fn shortcuts() "boardConfig.getShortcuts" -> Vec<BoardConfigGetShortcutsResultItem> = failed;
+        fn apply_board_config(project_id: &str) "boardConfig.apply" -> Vec<String> = failed;
     }
 
     quiet! {
-        fn list_archived_tasks() -> No<Vec<Task>>;
-        fn list_archived_preview(u32) -> No<BoardArchivedPreview>;
         fn create_task(&TaskCreateInput, Option<&str>) -> No<Task>;
-        fn update_task(&TaskUpdateInput, Option<&str>) -> No<Task>;
-        fn delete_task(&str, Option<&str>) -> Answer<()>;
-        fn move_task(&TaskMoveInput, Option<&str>) -> Answer<()>;
         fn set_runtime_override(&TaskSetRuntimeOverrideInput, Option<&str>) -> No<TaskSetRuntimeOverrideResult>;
-        fn unarchive_task(&TaskUnarchiveInput, Option<&str>) -> No<Task>;
         fn bulk_delete_tasks(&[String], Option<&str>) -> No<TaskBulkDeleteResult>;
         fn bulk_unarchive_tasks(&[String], &str, Option<&str>) -> Answer<()>;
         fn create_swimlane(&SwimlaneCreateInput, Option<&str>) -> No<Swimlane>;
@@ -250,34 +299,37 @@ impl BoardWindow for Quiet {
         fn reorder_swimlanes(&[String], Option<&str>) -> Answer<()>;
         fn replace_automations_for_column(&str, &[AutomationWriteInput], Option<&str>) -> Answer<()>;
         fn run_automation_again(&str, &str, Option<&str>) -> No<AutomationRunAgainResult>;
-        fn board_profiles(Option<&str>) -> No<Vec<BoardProfile>>;
         fn set_board_profiles(&[BoardProfile], Option<&str>) -> Answer<()>;
-        fn shortcuts() -> No<Vec<BoardConfigGetShortcutsResultItem>>;
         fn last_config_warnings(&str) -> No<Vec<String>>;
-        fn apply_board_config(&str) -> No<Vec<String>>;
         fn track_feature_used(&'static str);
         fn invalidate_project(&str);
         fn end_first_run();
-        fn set_spawn_progress(&str, Option<&str>);
-        fn set_pending_command_label(&str, &str);
-        fn clear_pending_command_label(&str);
         fn show_workflow_refusal(&Task, &str);
     }
 }
 
 impl ConfigWindow for Quiet {
     fn config(&self) -> Answer<AppConfig> {
+        if let Some(answer) = self.main.answer("config.get", json!([])) {
+            return answer;
+        }
         self.with_page(|page| (*page.configs.get().config).clone())
     }
 
     fn global_config(&self) -> Answer<AppConfig> {
+        if let Some(answer) = self.main.answer("config.getGlobal", json!([])) {
+            return answer;
+        }
         self.with_page(|page| (*page.configs.get().global_config).clone())
     }
 
+    asks! {
+        fn set_config(patch: &ConfigPatch) "config.set" -> ConfigSetResult = failed;
+        fn project_overrides(path: &str) "config.getProjectOverridesByPath" -> Option<ConfigPatch> = failed;
+    }
+
     quiet! {
-        fn set_config(&ConfigPatch) -> No<ConfigSetResult>;
         fn set_config_now(&ConfigPatch);
-        fn project_overrides(&str) -> No<Option<ConfigPatch>>;
         fn set_project_overrides(&str, &ConfigPatch) -> No<ConfigSetResult>;
         fn save_design_guide(&DesignGuideEdit) -> No<ConfigSetResult>;
         fn app_version() -> No<String>;
@@ -291,6 +343,15 @@ impl ConfigWindow for Quiet {
 }
 
 impl SessionReplicaWindow for Quiet {
+    asks! {
+        fn kill_session(id: &str) "sessions.kill" -> () = done;
+        fn suspend_session(task_id: &str, project_id: Option<&str>) "sessions.suspend" -> () = done;
+        fn resume_session_on_open(task_id: &str, project_id: Option<&str>) "sessions.resumeOnOpen" -> () = done;
+        fn live_session(task_id: &str, project_id: Option<&str>) "sessions.reconcile" -> Option<Session> = failed;
+        fn resume_session(task_id: &str, prompt: Option<&str>, project_id: Option<&str>) "sessions.resume" -> Option<Session>
+            = failed;
+    }
+
     quiet! {
         fn list_sessions() -> No<Vec<Session>>;
         fn session_usage(Option<&str>) -> No<IndexMap<String, SessionUsage>>;
@@ -302,12 +363,7 @@ impl SessionReplicaWindow for Quiet {
         fn session_message_trails() -> No<IndexMap<String, Vec<AssistantMessageTrailEntry>>>;
         fn session_queue() -> No<QueueSnapshot>;
         fn spawn_session(&Value, Option<&str>) -> No<Session>;
-        fn kill_session(&str) -> Answer<()>;
         fn reset_session(&str, Option<&str>) -> Answer<()>;
-        fn suspend_session(&str, Option<&str>) -> Answer<()>;
-        fn resume_session(&str, Option<&str>, Option<&str>) -> No<Option<Session>>;
-        fn resume_session_on_open(&str, Option<&str>) -> Answer<()>;
-        fn live_session(&str, Option<&str>) -> No<Option<Session>>;
         fn report_sync_failure(&'static str, &CaughtError);
         fn claim_terminal_focus(Option<&str>);
     }
@@ -361,15 +417,18 @@ impl SshWindow for Quiet {
 }
 
 impl BacklogWindow for Quiet {
+    asks! {
+        fn list_backlog() "backlog.list" -> Vec<BacklogTask> = failed;
+        fn demote_task(input: &BacklogDemoteInput, project_id: Option<&str>) "backlog.demote" -> BacklogTask = failed;
+    }
+
     quiet! {
-        fn list_backlog() -> No<Vec<BacklogTask>>;
         fn create_backlog_task(&BacklogTaskCreateInput) -> No<BacklogTask>;
         fn update_backlog_task(&BacklogTaskUpdateInput) -> No<BacklogTask>;
         fn delete_backlog_task(&str) -> Answer<()>;
         fn reorder_backlog(&[String], Option<&str>) -> Answer<()>;
         fn delete_backlog_tasks(&[String]) -> Answer<()>;
         fn promote_backlog_tasks(&BacklogPromoteInput) -> No<Vec<Task>>;
-        fn demote_task(&BacklogDemoteInput, Option<&str>) -> No<BacklogTask>;
         fn rename_label(&str, &str) -> No<Number>;
         fn delete_label(&str) -> No<Number>;
     }
@@ -385,7 +444,11 @@ impl IdWindow for Quiet {
 }
 
 impl WorkflowWindow for Quiet {
-    fn workflow_detail(&self, _: &str, workflow_id: &str) -> Answer<WorkflowDetail> {
+    fn workflow_detail(&self, home_project_id: &str, workflow_id: &str) -> Answer<WorkflowDetail> {
+        let asked = json!([home_project_id, workflow_id]);
+        if let Some(answer) = self.main.answer("workflows.get", asked) {
+            return answer;
+        }
         let known = self
             .details
             .iter()
@@ -393,11 +456,14 @@ impl WorkflowWindow for Quiet {
         known.map_or_else(failed, |detail| Box::pin(ready(Ok(detail.clone()))))
     }
 
+    asks! {
+        fn create_workflow(project_id: &str, source_task_id: Option<&str>) "workflows.create" -> Workflow = failed;
+        fn list_workflows(project_id: &str) "workflows.list" -> Vec<WorkflowSummary> = failed;
+        fn list_all_workflows() "workflows.listAll" -> Vec<WorkflowListEntry> = failed;
+        fn list_supersessions(project_id: &str) "workflows.listSupersessions" -> Vec<WorkflowSupersession> = failed;
+    }
+
     quiet! {
-        fn list_workflows(&str) -> No<Vec<WorkflowSummary>>;
-        fn list_all_workflows() -> No<Vec<WorkflowListEntry>>;
-        fn list_supersessions(&str) -> No<Vec<WorkflowSupersession>>;
-        fn create_workflow(&str, Option<&str>) -> No<Workflow>;
         fn rename_workflow(&str, &str, &str) -> No<Workflow>;
         fn delete_workflow(&str, &str, Option<&WorkflowDeleteOptions>) -> No<WorkflowDeleteReport>;
         fn start_workflow(&str, &str, &[String]) -> No<WorkflowStartReport>;

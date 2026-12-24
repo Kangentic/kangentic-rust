@@ -37,6 +37,7 @@ pub mod open;
 pub mod prompts_button;
 pub mod prompts_menu;
 pub mod resting_transform;
+mod rich_text;
 pub mod send_to_backlog_dialog;
 pub mod swimlane;
 pub mod task_card;

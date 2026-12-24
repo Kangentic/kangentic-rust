@@ -55,11 +55,15 @@ fn optional<T: serde::de::DeserializeOwned>(case: &Case, index: usize) -> Option
     read(case.raw_argument(index).cloned().unwrap_or(Value::Null))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "a recorded value the port cannot read has to fail the test"
+)]
 fn read<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
     if value.get("$js").is_some() {
         return None;
     }
-    serde_json::from_value(value).unwrap_or_default()
+    serde_json::from_value(value).expect("a value the port reads")
 }
 
 #[derive(Deserialize)]

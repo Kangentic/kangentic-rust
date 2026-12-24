@@ -29,14 +29,14 @@ impl Animation {
     }
 }
 
-/// `motionReduced`. With no page, motion is off.
+/// `motionReduced`. With no page nobody asked for less motion, so a test draws what most people see.
 pub(crate) fn motion_reduced() -> bool {
     let Some(window) = page::window() else {
-        return true;
+        return false;
     };
     let root = window.document().and_then(|document| document.document_element());
     let Some(root) = root else {
-        return true;
+        return false;
     };
     is_reduced(root.class_list().contains(NO_MOTION_CLASS), || {
         let query = window.match_media("(prefers-reduced-motion: reduce)");

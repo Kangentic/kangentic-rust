@@ -1,12 +1,12 @@
 //! The toolbar over the board and the backlog.
 
 use std::cell::Cell;
-use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexSet;
 use kangentic_i18n::t;
+use kangentic_shared_domain::js;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::app_chrome::BOARD_TOOLBAR_HEIGHT_PX;
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
@@ -38,10 +38,10 @@ const BACKLOG_SEARCH: &str = "backlog-search";
 
 /// Each label once, in the order of JavaScript's `sort()`.
 fn sorted_labels<'a>(labels: impl Iterator<Item = &'a String>) -> Vec<String> {
-    let sorted: BTreeSet<(Vec<u16>, &String)> = labels
-        .map(|label| (label.encode_utf16().collect(), label))
-        .collect();
-    sorted.into_iter().map(|(_, label)| label.clone()).collect()
+    let each: IndexSet<&String> = labels.collect();
+    let mut sorted: Vec<String> = each.into_iter().cloned().collect();
+    sorted.sort_by(|left, right| js::compare_units(left, right));
+    sorted
 }
 
 fn levels(filters: &Shared<IndexSet<i64>>) -> IndexSet<usize> {
@@ -78,6 +78,14 @@ pub fn ViewToggle(
     });
     let project_id = use_store(page.projects.store(), |state| {
         state.current_id().map(str::to_owned)
+    });
+
+    let open_import = use_callback({
+        let page = page.clone();
+        move |source| {
+            page.backlog
+                .set(|state| state.import_source = Some(Shared::new(source)));
+        }
     });
 
     use_effect_on(project_id.clone(), {
@@ -194,7 +202,7 @@ pub fn ViewToggle(
         let page = page.clone();
         move |view| page.board.set_active_view(view)
     };
-    // One handler of each store's change, as the components take them.
+    // A handler that changes the board's store.
     let on_board = |change: fn(&mut kangentic_ui_stores_board::board::BoardState)| {
         let page = page.clone();
         move || {
@@ -206,7 +214,7 @@ pub fn ViewToggle(
     let [search_board, search_backlog] = [page.clone(), page.clone()];
     let [toggle_board, toggle_backlog] = [page.clone(), page.clone()];
     let [label_board, label_backlog] = [page.clone(), page.clone()];
-    let [clear_backlog, new_task, import] = [page.clone(), page.clone(), page.clone()];
+    let [clear_backlog, new_task] = [page.clone(), page.clone()];
     rsx! {
         div {
             onmounted: move |event| row.keep(&event),
@@ -304,12 +312,7 @@ pub fn ViewToggle(
                             }
                         },
                     }
-                    {
-                        let onopen = EventHandler::new(move |source| {
-                            import.backlog.set(|state| state.import_source = Some(Shared::new(source)));
-                        });
-                        page.others.import_popover(onopen, collapse.filter_control, filters_hidden)
-                    }
+                    {page.others.import_popover(open_import, collapse.filter_control, filters_hidden)}
                     {command_terminal}
                 }
             } else {

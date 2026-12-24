@@ -7,16 +7,20 @@
 )]
 
 mod keyboard;
+pub mod main_process;
 mod others;
 mod outside;
 mod popover;
 mod quiet;
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::git::CheckPendingChanges;
 use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
+use kangentic_artifact_viewer::bridge::messages::tasks;
+use kangentic_core_link::Failure;
 use kangentic_shared_content::board::prompts::{BoardPrompt, BoardPromptTag, resolve_board_prompts};
 use kangentic_shared_types::{
     ActivityStatsSnapshot, AppConfig, BoardPromptFiles, Session, Task, TaskMoveInput, WorkflowDetail,
@@ -46,16 +50,17 @@ use kangentic_ui_stores::sessions::{SessionNeighbors, SessionReplica};
 use kangentic_ui_stores::ssh::{SshHosts, SshState};
 use kangentic_ui_stores::toasts::Toasts;
 use kangentic_ui_stores::updater::Updater;
-use kangentic_ui_stores::workflows::{Workflows, WorkflowsState};
+use kangentic_ui_stores::workflows::{LinkFocus, Workflows, WorkflowsState};
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::board::{DoneMove, PendingDoneConfirm};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, show_store};
 use kangentic_ui_stores_board::sessions::{plan_transient_recovery, set_sessions};
 use kangentic_ui_stores_board::{Board, BoardState, SessionState, Sessions, Shared, Store};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use keyboard::FocusWay;
+use main_process::MainProcess;
 use others::Others;
 use outside::AppOutside;
 use quiet::{AlwaysHere, Quiet};
@@ -70,8 +75,9 @@ pub fn read<T: DeserializeOwned>(value: &Value) -> T {
 
 /// Puts what the data has in the fields of a state, by their names in the original.
 macro_rules! filled {
-    ($data:expr, $state:ident; $($field:ident $name:literal),* $(,)?) => {{
-        let mut state = <$state>::default();
+    ($data:expr, $state:ident; $($rest:tt)*) => { filled!($data, over <$state>::default(); $($rest)*) };
+    ($data:expr, over $state:expr; $($field:ident $name:literal),* $(,)?) => {{
+        let mut state = $state;
         for (name, value) in $data.as_object().into_iter().flatten() {
             match name.as_str() {
                 $($name => state.$field = read(value),)*
@@ -164,34 +170,67 @@ fn done_confirm(data: &Value) -> Shared<PendingDoneConfirm> {
     })
 }
 
-fn board_state(data: &Value) -> BoardState {
+/// The windows that are open, which the original keeps as the names of an object.
+fn pop_out_state(data: &Value) -> PopOutState {
+    let keys = data["openInstanceKeys"].as_object().into_iter().flatten();
+    PopOutState {
+        open_instance_keys: Shared::new(keys.map(|(key, _)| key.clone()).collect()),
+    }
+}
+
+fn workflows_state(data: &Value) -> WorkflowsState {
+    let mut data = data.clone();
+    let focus = data.as_object_mut().and_then(|data| data.remove("linkFocus"));
+    let mut state = filled!(data, WorkflowsState;
+        project_id "projectId", summaries "summaries", home_summaries "homeSummaries",
+        superseded_by "supersededBy");
+    state.link_focus = focus.map(|focus| {
+        Shared::new(LinkFocus {
+            task_id: read(&focus["taskId"]),
+            home_project_id: read(&focus["homeProjectId"]),
+            detail: read(&focus["detail"]),
+            kept: read(&focus["kept"]),
+        })
+    });
+    state
+}
+
+/// Puts the fields `data` has over those of a state.
+pub fn board_state(state: BoardState, data: &Value) -> BoardState {
     let mut data = data.clone();
     let confirm = data
         .as_object_mut()
         .and_then(|data| data.remove("pendingDoneConfirm"));
-    let mut state = filled!(data, BoardState;
+    let mut state = filled!(data, over state;
         tasks "tasks", swimlanes "swimlanes", archived_tasks "archivedTasks",
         archived_total_count "archivedTotalCount", recently_archived_id "recentlyArchivedId",
+        completing_task "completingTask", new_task_request_nonce "newTaskRequestNonce",
+        new_task_dismiss_nonce "newTaskDismissNonce",
         completing_task_ids "completingTaskIds", lane_pins "lanePins", config_warnings "configWarnings", loading "loading",
         hydrated "hydrated", active_view "activeView", priority_filters "priorityFilters",
         label_filters "labelFilters", board_search_query "boardSearchQuery", automations "automations",
         automations_loaded "automationsLoaded", board_manager_open "boardManagerOpen",
         board_manager_initial_id "boardManagerInitialId", pending_move_confirm "pendingMoveConfirm",
         pending_config_change "pendingConfigChange");
-    state.pending_done_confirm = confirm.as_ref().filter(|data| !data.is_null()).map(done_confirm);
+    if let Some(confirm) = confirm {
+        state.pending_done_confirm = (!confirm.is_null()).then(|| done_confirm(&confirm));
+    }
     state
 }
 
 /// The page, with the time held at `now` when there is one.
-fn board_page(data: &Value, now: Option<LocalTime>, core: Core) -> BoardPage {
+fn board_page(data: &Value, now: Option<LocalTime>, core: Core, main: Rc<MainProcess>) -> BoardPage {
     let part = |name: &str| data.get(name).cloned().unwrap_or(Value::Null);
     // A project that saved none has the built-in ones, as the demo's has.
     let prompts: Vec<BoardPrompt> = data.get("prompts").and_then(Value::as_array).map_or_else(
         || {
-            let files = BoardPromptFiles {
-                team: Vec::new(),
-                local: Vec::new(),
-            };
+            let files = data.get("promptFiles").map_or_else(
+                || BoardPromptFiles {
+                    team: Vec::new(),
+                    local: Vec::new(),
+                },
+                read,
+            );
             resolve_board_prompts(&files, kangentic_i18n::language())
         },
         |prompts| prompts.iter().map(prompt).collect(),
@@ -201,21 +240,20 @@ fn board_page(data: &Value, now: Option<LocalTime>, core: Core) -> BoardPage {
     let quiet = Rc::new(Quiet::here(
         now.as_ref().map_or_else(|| LocalTime::now().now, |now| now.now),
         details,
+        main,
     ));
     let projects_state = filled!(part("projects"), ProjectsState;
         projects "projects", current_project "currentProject");
-    let others = Others {
+    let others = Rc::new(Others {
         time: now,
         project_id: projects_state.current_id().map(str::to_owned),
         prompts: Rc::new(prompts),
-    };
+        page: RefCell::default(),
+    });
     let configs = Configs::new(Store::new(config_state(&part("config"))), quiet.clone());
     let toasts = Toasts::new(Store::default(), quiet.clone(), configs.clone());
     let projects = Projects::new(Store::new(projects_state), quiet.clone(), configs.clone());
-    let pop_outs = PopOuts::new(
-        Store::new(filled!(part("popOut"), PopOutState; open_instance_keys "openInstanceKeys")),
-        quiet.clone(),
-    );
+    let pop_outs = PopOuts::new(Store::new(pop_out_state(&part("popOut"))), quiet.clone());
     let neighbors = SessionNeighbors {
         configs: configs.clone(),
         updater: Updater::new(Store::default(), quiet.clone()),
@@ -224,13 +262,12 @@ fn board_page(data: &Value, now: Option<LocalTime>, core: Core) -> BoardPage {
     let session_store = Store::new(session_state(&part("session")));
     let session_replica = SessionReplica::new(session_store.clone(), quiet.clone(), neighbors);
     let workflows = Workflows::new(
-        Store::new(filled!(part("workflows"), WorkflowsState;
-            project_id "projectId", summaries "summaries", home_summaries "homeSummaries")),
+        Store::new(workflows_state(&part("workflows"))),
         quiet.clone(),
         session_replica.clone(),
     );
     let board = Board::new(
-        Store::new(board_state(&part("board"))),
+        Store::new(board_state(BoardState::default(), &part("board"))),
         session_store.clone(),
         quiet.clone(),
     );
@@ -273,8 +310,9 @@ fn board_page(data: &Value, now: Option<LocalTime>, core: Core) -> BoardPage {
         configs,
         toasts,
         pop_outs,
-        others: Rc::new(others),
+        others: others.clone(),
     });
+    others.page.replace(Some(page.clone()));
     quiet.page.replace(Some(page.clone()));
     page
 }
@@ -314,8 +352,8 @@ impl DragHelp for Help {
     }
 }
 
-/// Answers what the activity panel asks.
-fn fake_core(data: &Value) -> FakeCore {
+/// Answers what the board asks the core itself.
+fn fake_core(data: &Value, main: &Rc<MainProcess>) -> FakeCore {
     let core = FakeCore::default();
     let stats: Vec<ActivityStatsSnapshot> = data.get("stats").map(read).unwrap_or_default();
     core.answer(move |asked: GetActivityStats| {
@@ -324,14 +362,28 @@ fn fake_core(data: &Value) -> FakeCore {
             .find(|snapshot| snapshot.session_id == asked.session_id);
         Ok(snapshot.cloned())
     });
-    core.answer(|_: CheckPendingChanges| Ok(quiet::clean_worktree()));
+    let checks = main.clone();
+    core.answer(move |asked: CheckPendingChanges| {
+        let answer = checks.answer_now("git.checkPendingChanges", json!([asked.input]));
+        answer.unwrap_or_else(|| Ok(quiet::clean_worktree()))
+    });
+    let moves = main.clone();
+    core.answer(move |asked: tasks::Move| {
+        let answer = moves.answer_now("tasks.move", json!([asked.input, asked.project_id]));
+        answer.unwrap_or_else(|| Err(Failure::new("NoAnswer", "Nothing answers here")))
+    });
     core
 }
 
 /// Gives a component below everything the board needs of the app.
 pub fn use_app(data: &Value, now: Option<LocalTime>) -> BoardPage {
-    let core = use_core_provider(|| Core::new(fake_core(data)));
-    let page = use_board_page_provider(|| board_page(data, now, core));
+    use_app_with(data, now, &Rc::default())
+}
+
+/// The same with a main process that a walk answers for.
+pub fn use_app_with(data: &Value, now: Option<LocalTime>, main: &Rc<MainProcess>) -> BoardPage {
+    let core = use_core_provider(|| Core::new(fake_core(data, main)));
+    let page = use_board_page_provider(|| board_page(data, now, core, main.clone()));
     let help = use_hook(|| Rc::new(Help(FocusWay::follow())));
     provide_drag_help(help);
     use_context_provider(|| page.drag_page());

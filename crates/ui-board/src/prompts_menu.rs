@@ -11,7 +11,7 @@ use kangentic_ui_common::popover_position::{
 use kangentic_ui_common::swimlane_icons::RegistryIcon;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_LEFT, CHEVRON_RIGHT, FEATHER, MESSAGE_SQUARE_TEXT, SETTINGS};
-use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_ui_stores_board::screen::{use_effect_after_children, use_effect_on};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
@@ -180,7 +180,7 @@ pub fn PromptsPopover(
     };
     let onmanage = move |()| {
         onclose.call(false);
-        if let Some(project_path) = &project_path {
+        if let Some(project_path) = project_path.as_ref().filter(|path| !path.is_empty()) {
             open_prompt_settings(&page, project_path);
         }
     };
@@ -251,11 +251,12 @@ pub fn PromptsFlyout(
         ..PopoverOptions::default()
     };
     let placement = use_popover_position(&trigger, &flyout, open(), options);
-    use_effect_on((open(), prompts.len()), {
+    // After the effect that places the flyout, which writes its `top` and its height too.
+    use_effect_after_children((open(), prompts.len()), {
         let (trigger, flyout) = (trigger.clone(), flyout.clone());
         move |(open, _)| open.then(|| fit_in_menu(&trigger, &flyout))
     });
-    let Some(project_path) = project_path else {
+    let Some(project_path) = project_path.filter(|path| !path.is_empty()) else {
         return VNode::empty();
     };
     let is_left = placement.horizontal == PopoverHorizontal::Left;
