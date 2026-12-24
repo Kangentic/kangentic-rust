@@ -19,9 +19,9 @@ pub const TERMINAL_REPAINT_LEG_GAP: Duration = Duration::from_millis(60);
 /// The size of a terminal only a phone shows.
 const RESTING_COLS: u32 = 210;
 const RESTING_ROWS: u32 = 48;
-/// A phone shows nothing useful in fewer rows.
 /// `DEFAULT_PTY_COLS` and `DEFAULT_PTY_ROWS`: the size a terminal starts with when nobody named one.
 pub(super) const DEFAULT_PTY_GRID: Grid = Grid { cols: 120, rows: 30 };
+/// A phone shows nothing useful in fewer rows.
 pub(super) const MOBILE_USABLE_MIN_ROWS: u32 = 20;
 
 /// The second of the two resizes, which is still to come.

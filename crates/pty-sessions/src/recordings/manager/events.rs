@@ -163,9 +163,7 @@ pub fn values_of(event: &ManagerEvent) -> Value {
             host_id,
             state,
             detail,
-        } => json!([without_missing(
-            json!({ "hostId": host_id, "state": state, "detail": detail })
-        )]),
+        } => json!([{ "hostId": host_id, "state": state, "detail": detail }]),
         ManagerEvent::RemoteHookFile(file) => json!([without_missing(json!({
             "type": "hookFile",
             "sessionId": file.session_id,

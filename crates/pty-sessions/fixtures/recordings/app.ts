@@ -38,7 +38,8 @@ export async function scene(body: (scene: Scene) => Promise<void>): Promise<unkn
   const time = new VirtualTime();
   const restore = time.install();
   const calls: unknown[][] = [];
-  const log = (...entry: unknown[]) => { calls.push([time.now - START, ...entry]); };
+  // As it is now: what a call hands out can change later.
+  const log = (...entry: unknown[]) => { calls.push(JSON.parse(JSON.stringify([time.now - START, ...entry]))); };
   const real = { log: console.log, info: console.info, warn: console.warn, error: console.error, track: UmamiClient.prototype.track, telemetry: process.env.KANGENTIC_TELEMETRY };
   for (const [name, value] of Object.entries(HANDLES)) Object.defineProperty(Object.prototype, name, { configurable: true, writable: true, value });
   try {

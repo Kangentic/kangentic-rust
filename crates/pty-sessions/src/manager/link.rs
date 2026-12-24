@@ -398,14 +398,14 @@ impl SessionManager {
     }
 
     fn note_event(&self, session_id: &str, event: &SessionEvent) {
-        let session = self.registry.get(session_id);
         if event.r#type == EventType::SessionStart {
             self.mark_agent_ready(session_id);
             if let Some(session) = self.registry.get(session_id) {
                 self.set_once(&session.agent_start_observed_at);
             }
         }
-        if let Some(session) = session.as_ref().filter(|_| event.r#type != EventType::SessionEnd) {
+        let session = self.registry.get(session_id);
+        if let Some(session) = session.filter(|_| event.r#type != EventType::SessionEnd) {
             self.set_once(&session.agent_hook_observed_at);
             let is_synthetic = is_synthetic_session_event(event);
             if !is_synthetic {
@@ -416,7 +416,7 @@ impl SessionManager {
             } else {
                 AgentRanBy::Hook
             };
-            self.note_agent_ran(session, by);
+            self.note_agent_ran(&session, by);
         }
         if event.r#type == EventType::Prompt {
             self.took_prompt.borrow_mut().insert(session_id.to_owned());

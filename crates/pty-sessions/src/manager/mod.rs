@@ -80,6 +80,7 @@ use crate::terminal_trace::{TerminalTrace, TerminalTraceProcess};
 use crate::turns::Answer;
 use crate::typing::automated_keys::AutomatedKeys;
 
+pub use self::host_events::DataTapHold;
 pub use self::input::AccountHome;
 pub use self::outside::{
     AllSessions, DistroReaper, EarlierRuns, GracefulEnd, MobileTerminals, OffMainDistroReaper, PtyKillReport,

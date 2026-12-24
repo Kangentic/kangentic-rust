@@ -21,8 +21,9 @@ use kangentic_pty_output::process_tag::wsl::{WslReapTask, wsl_reap_specs};
 use kangentic_shared_types::LeftoverStopOutcome;
 use tokio::sync::oneshot;
 
-use super::SessionManager;
 use super::launches::milliseconds;
+use super::{SessionManager, caught};
+use crate::reports::logged;
 use crate::reports::task_reap::{
     TaskReapCaller, TaskReapFailure, TaskReapFailureSettlement, TaskReapFailureToSettle, TaskReapReport,
     TaskReapReportHold, TaskReapStage,
@@ -274,7 +275,10 @@ impl SessionManager {
             let result = match asked.await {
                 Ok(result) => result,
                 Err(error) => {
-                    tracing::warn!("[TASK-REAP] host reap failed (non-fatal): {error}");
+                    tracing::warn!(
+                        "[TASK-REAP] host reap failed (non-fatal): {}",
+                        logged(&caught(&error))
+                    );
                     manager.settle_soon(TaskReapFailureToSettle {
                         report: TaskReapReport {
                             stage: TaskReapStage::Reap,
@@ -501,7 +505,7 @@ impl SessionManager {
                     result.outcome
                 }
                 Err(error) => {
-                    tracing::warn!("[TASK-REAP] stop failed (non-fatal): {error}");
+                    tracing::warn!("[TASK-REAP] stop failed (non-fatal): {}", logged(&caught(&error)));
                     manager.settle_stop(TaskReapFailure::from(&error), None, mark);
                     LeftoverStopOutcome::Failed
                 }
@@ -589,7 +593,10 @@ impl SessionManager {
                 Ok(result) => (!result.failed).then_some(result.entries),
                 Err(error) => {
                     manager.report(&super::caught(&error), "task_tree_probe");
-                    tracing::warn!("[STOP-SCRIPT] host probe failed (non-fatal): {error}");
+                    tracing::warn!(
+                        "[STOP-SCRIPT] host probe failed (non-fatal): {}",
+                        logged(&caught(&error))
+                    );
                     None
                 }
             }

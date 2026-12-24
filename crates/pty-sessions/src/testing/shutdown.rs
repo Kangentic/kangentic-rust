@@ -102,7 +102,9 @@ impl Shutdown for FakeShutdown {
                 report.killed_count += 1;
                 report.pids.extend((pid > 0).then_some(pid));
             }
-            drop(session.pty_disposables.take());
+            for dispose in session.pty_disposables.take() {
+                dispose();
+            }
             if is_on_host {
                 sessions.files.detach_preserving_files(&session.id);
             } else {

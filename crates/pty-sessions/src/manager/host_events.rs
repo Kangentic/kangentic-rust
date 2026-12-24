@@ -18,6 +18,7 @@ use crate::events::{EventKind, ManagerEvent, RemoteFileChunk, RemoteHookFile, Su
 use crate::registry::{AgentRanBy, ManagedSession};
 use crate::reports::launch::LaunchStep;
 use crate::reports::launch::facts::label_of;
+use crate::reports::logged;
 use crate::terminal_trace::TerminalTraceProcess;
 
 /// What made the terminal of a program that starts get its size again.
@@ -449,8 +450,9 @@ impl SessionManager {
         let manager = self.clone();
         async move {
             if let Err(error) = closed.await {
-                manager.report(&super::caught(&error), "project_close");
-                tracing::warn!("[pty-host] closing a project database failed: {error}");
+                let error = super::caught(&error);
+                manager.report(&error, "project_close");
+                tracing::warn!("[pty-host] closing a project database failed: {}", logged(&error));
             }
         }
     }

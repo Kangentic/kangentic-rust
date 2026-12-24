@@ -26,6 +26,7 @@ fn serialize_anchor<Target: Serializer>(
     struct Fields<'a> {
         agent_session_id: &'a str,
         byte_offset: u64,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
         opens_conversation: bool,
     }
     let fields = anchor.as_ref().map(|anchor| Fields {

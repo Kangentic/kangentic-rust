@@ -8,9 +8,18 @@ import { resetHistoryViewReports } from '../../../../src/main/pty/history-view-r
 import { PtyHostExitedError, PtyHostTimeoutError } from '../../../../src/main/pty/host/pty-host-request-errors';
 import type { PtyHostLifecycleListener, PtyHostRequestOptions, PtyHostTransport } from '../../../../src/main/pty/host/pty-host-client';
 import type { PtyHostEvent } from '../../../../src/main/pty/host/protocol';
+import { createChokepointReporter } from '../../../../src/main/analytics/handled-report';
+import { resetAutomatedKeysGuardForTests } from '../../../../src/main/pty/automated-keys-guard';
+// @ts-expect-error The recorder exports what a module keeps to itself.
+import { hostFailureReporter, resetPtyHostReports } from '../../../../src/main/pty/host/pty-host-report';
+import { sessionManagerReporter } from '../../../../src/main/pty/session-manager-report';
+import { resetTaskReapFailureReports } from '../../../../src/main/pty/task-reap-failure-report';
 import { resetNetworkState } from '../../../../src/main/pty/launch-network-state';
 import { SessionManager } from '../../../../src/main/pty/session-manager';
+import { toSession } from '../../../../src/main/pty/session-registry';
 import { START, aroundSteps, rest, scene } from './app';
+import { Looks } from './looks';
+import { STORIES } from './manager-stories';
 import { agentOf as outputAgentOf, type Agent as OutputAgent } from './outputs';
 
 /** An agent, by what its adapter can do. What is left out, its adapter lacks. */
@@ -58,8 +67,8 @@ const EVENTS = [
 
 /** What a host answers when the story says nothing. */
 const DEFAULTS: Record<string, unknown> = {
-  listProcesses: [], drainWrites: true, getPromptDraft: null, getScrollback: '', getRawScrollback: '', getOutputPeek: [], getSerializedFrame: '', getSeedFrame: { frame: '', barrierOffset: 0, settleMs: 0, serializeMs: 0 },
-  awaitAgentExit: { stillRunning: [], waitedMs: 0 }, getDiagnostics: { pipeline: [], dimensions: [] }, closeProject: null, openHistoryView: 'opened', remote: null,
+  listProcesses: [], drainWrites: true, getPromptDraft: null, getScrollback: '', getScrollbackForRenderer: { sentToPort: true }, getRawScrollback: '', getOutputPeek: [], getSerializedFrame: '', getSeedFrame: { frame: '', barrierOffset: 0, settleMs: 0, serializeMs: 0 },
+  awaitAgentExit: { found: [], stillRunning: [], waitedMs: 0 }, getDiagnostics: { pipeline: [], dimensions: [] }, closeProject: null, openHistoryView: 'opened', remote: null,
 };
 
 type Log = (...entry: unknown[]) => void;
@@ -76,6 +85,7 @@ function managerAgentOf(agent: Agent | undefined, log: Log): AgentParser | undef
     ...(isSet('graceful') ? { consoleCloseIsGraceful: () => agent.graceful } : {}),
     ...(isSet('pauseLoses') ? { pauseLosesConversation: () => agent.pauseLoses } : {}),
     ...(isSet('usage') ? { usageFromOutput: () => agent.usage } : {}),
+    ...(isSet('shellFile') ? { backgroundCommands: { source: 'hooks', launchHint: true } } : {}),
     ...(isSet('endKeys') ? { promptEndKeys: agent.endKeys } : {}),
     ...(isSet('holding') ? { promptHoldingKeys: (frame: string) => (frame.includes(agent.holding!) ? 'a dialog is open' : null) } : {}),
     ...(isSet('approves') ? { mayApprovePlanTool: (tool: string) => tool === agent.approves } : {}),
@@ -129,6 +139,7 @@ class PlayedHost implements PtyHostTransport {
 
 const plain = (value: unknown): unknown => {
   if (value === undefined || value === null) return null;
+  if (Array.isArray(value) && value.some((row) => row && typeof row === 'object' && 'pty' in row)) return value.map(toSession);
   if (value instanceof Set) return [...value];
   if (value instanceof RegExp) return value.source;
   if (value instanceof Error) return { error: value.name, message: value.message };
@@ -148,10 +159,16 @@ function traceOutputMarks(engine: Record<string, (sessionId: string) => void>, t
   }
 }
 
+/** Random ids by the order they come up in, and the short form that log lines name them by. */
+function withNumberedIds(text: string): string {
+  const ids = [...new Set(text.match(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g))];
+  return ids.reduce((left, id, index) => left.replaceAll(id, `random-${index}`).replaceAll(id.slice(0, 8), `random-${index}`), text);
+}
+
 export const managerStory = async (story: Story, _files: Record<string, string>): Promise<unknown> => {
   let engine: TraceEntry[] = [];
   const realEnvironment = { ...process.env };
-  const { kill } = process;
+  const { kill, pid: realPid } = process;
   try {
     const calls = await scene(async ({ time, log }) => {
       for (const name of Object.keys(process.env)) if (name !== 'KANGENTIC_TELEMETRY') delete process.env[name];
@@ -160,6 +177,12 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
       resetNetworkState();
       resetDetectedCliIdentities();
       resetHistoryViewReports();
+      resetTaskReapFailureReports();
+      resetPtyHostReports();
+      resetAutomatedKeysGuardForTests();
+      // A run of the app reports each kind of failure once, and a story is a run.
+      Object.assign(sessionManagerReporter, createChokepointReporter('session_manager'));
+      Object.assign(hostFailureReporter, createChokepointReporter('pty_host'));
       resetHookNodeForTests();
       const answers = Object.fromEntries(Object.entries(story.answers ?? {}).map(([method, given]) => [method, [...given]]));
       const ended = new Set<number>();
@@ -168,6 +191,7 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
         if (ended.has(pid)) throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
         return true;
       };
+      Object.defineProperty(process, 'pid', { configurable: true, value: 1000 });
       const host = new PlayedHost(log, answers, story.hostPid ?? null);
       const manager = new SessionManager({ ptyHostTransport: host as unknown as PtyHostTransport });
       const activityEngine = (manager as unknown as { telemetry: { activityEngine: never } }).telemetry.activityEngine;
@@ -177,7 +201,8 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
       for (const name of [...EVENTS, ...(story.hears ?? [])]) manager.on(name, (...values: unknown[]) => log('event', name, ...values.map(plain)));
 
       const parser = managerAgentOf(story.agent, log);
-      const undo: Record<string, () => void> = {};
+      const undo: Record<string, (...values: unknown[]) => void> = {};
+      const looks = new Looks();
       const aborts: Record<string, AbortController> = {};
       const answered = (name: string, answer: unknown): void => {
         if (!(answer instanceof Promise)) {
@@ -188,7 +213,11 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
       };
       const target = manager as unknown as Record<string, unknown>;
       const inputOf = (input: Record<string, unknown>): SpawnSessionInput => ({
-        taskId: 'task-0001', projectId: 'project-1', cwd: '/project', startPath: 'board', command: 'claude --resume abc', ...input, ...(parser && !input.bare ? { agentParser: parser } : {}),
+        taskId: '00000001-0000-0000-0000-000000000000', projectId: 'project-1', cwd: '/project', startPath: 'board', command: 'claude --resume abc', ...input, ...(parser && !input.bare ? { agentParser: parser } : {}),
+        ...(input.rebuilds ? { rebuildCommand: (settings: { model: string | null; effort: string | null }) => {
+          if (input.rebuilds === 'throws') throw new Error('no such model');
+          return `claude --model ${settings.model} --effort ${settings.effort}`;
+        } } : {}),
       }) as unknown as SpawnSessionInput;
       const steppers: Record<string, (...values: never[]) => unknown> = {
         ...aroundSteps as never,
@@ -201,16 +230,23 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
         late: (value: unknown) => { host.late!.onLateResult!(value); },
         answers: (method: string, given: Answer[]) => { answers[method] = [...given]; },
         call: (name: string, ...values: unknown[]) => { answered(name, (target[name] as (...all: unknown[]) => unknown)(...values)); },
-        get: (name: string) => { log('answer', name, plain(target[name])); },
+        look: (sessionIds: string[], taskIds: string[] = []) => { log('look', looks.changes(manager, sessionIds, taskIds)); },
+        reap: (projectPath: string | null, tasks: never[], options: Record<string, unknown>) => {
+          answered('reap', manager.reapTaskProcesses(projectPath, tasks, {
+            ...options, onLateEntries: (entries: unknown) => log('late entries', entries), onIncomplete: () => log('incomplete'),
+          } as never));
+        },
+        stops: (pid: number, startKey: string) => { answered('stops', manager.stopReportedProcess(pid, startKey, (outcome) => log('late outcome', outcome))); },
+        connect: (rendererId: number) => { manager.attachRendererPort(rendererId, {} as never); },
         // A call whose answer takes the call back.
         hold: (as: string, name: string, ...values: unknown[]) => { undo[as] = (target[name] as (...all: unknown[]) => () => void)(...values); },
-        release: (as: string) => { undo[as](); },
+        release: (as: string, ...values: unknown[]) => { undo[as](...values); },
         signalled: (as: string, name: string, ...values: unknown[]) => {
           aborts[as] = new AbortController();
           answered(name, (target[name] as (...all: unknown[]) => unknown)(...values, aborts[as].signal));
         },
         abort: (as: string) => { aborts[as].abort(); },
-        resolver: (homes: Record<string, string>) => { manager.setAccountHomeResolver((accountId) => homes[accountId]); },
+        resolver: (homes: Record<string, string | null>) => { manager.setAccountHomeResolver((accountId) => homes[accountId]); },
         gate: (blocked: string[]) => {
           const waits = (input: { taskId: string }) => blocked.includes(input.taskId);
           manager.setQueueGate({ mustWait: waits, pick: (entries: Array<{ taskId: string }>) => entries.findIndex((entry) => !waits(entry)), countBlocked: (entries: Array<{ taskId: string }>) => entries.filter(waits).length } as never);
@@ -235,9 +271,10 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
       manager.dispose();
       await rest();
     });
-    return JSON.parse(JSON.stringify({ calls, engine }));
+    return JSON.parse(withNumberedIds(JSON.stringify({ calls, engine })));
   } finally {
     process.kill = kill;
+    Object.defineProperty(process, 'pid', { configurable: true, value: realPid });
     for (const name of Object.keys(process.env)) delete process.env[name];
     Object.assign(process.env, realEnvironment);
   }
@@ -271,6 +308,18 @@ const first: Story[] = [{
 
 const files = { '/project/file': '', '/bin/bash': '', '/home/dev/file': '' };
 
+const told = (stories: Story[]) => ({ call: managerStory, platform: 'linux' as const, files, inputs: stories.map((story): [Story, Record<string, string>] => [story, files]) });
+
 export const recordings = {
-  'manager-first': { call: managerStory, platform: 'linux' as const, files, inputs: first.map((story): [Story, Record<string, string>] => [story, files]) },
+  'manager-first': told(first),
+  'manager-host-events': told(STORIES.hostEvents),
+  'manager-readiness': told(STORIES.readiness),
+  'manager-launches': told(STORIES.launches),
+  'manager-grids': told(STORIES.grids),
+  'manager-anchors': told(STORIES.anchors),
+  'manager-queue': told(STORIES.queue),
+  'manager-typed': told(STORIES.typed),
+  'manager-endings': told(STORIES.endings),
+  'manager-programs': told(STORIES.programs),
+  'manager-late': told(STORIES.late),
 };

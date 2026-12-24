@@ -1,16 +1,19 @@
 //! Whole stories of the session manager, over a terminal host that the story plays.
 
+mod around;
 mod calls;
 mod events;
+mod looks;
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
+use indexmap::IndexSet;
 use kangentic_activity_tracking::background_shell::{OutputFileSample, OutputFiles};
 use kangentic_activity_tracking::{ActivityEngine, CommandReader, TraceFiles, TraceRecorder};
 use kangentic_agent_common::agent::cli_identity::CliIdentities;
@@ -20,8 +23,10 @@ use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::hooks::HookNode;
 use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_port_fixtures::Case;
 use kangentic_pty_host::client::PtyHostClient;
+use kangentic_pty_host::report::{PtyHostReports, ReportParts};
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{
@@ -34,16 +39,20 @@ use kangentic_pty_output::process_tag::wsl::{WslReap, WslReapTask};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::task::LocalSet;
+use tokio_util::sync::CancellationToken;
 
+use self::around::{PlayedGate, PlayedPhone, PlayedRuns, PlayedTrail};
 use self::calls::{Reply, call, failure};
+use self::looks::Looks;
 use crate::agent::SessionAgent;
 use crate::events::Subscription;
 use crate::manager::{
-    DistroReaper, ManagerParts, RESTING_GRID_DELAY, SessionManager, StartInput, TaskFoldersOnDisk,
+    AccountHome, CommandSettings, DataTapHold, DistroReaper, ManagerParts, RESTING_GRID_DELAY, ReapOptions,
+    RebuildCommand, RemoteAdoption, RunSoFar, SessionManager, StartInput, TaskFoldersOnDisk,
 };
 use crate::reports::history_view::HistoryViewReports;
-use crate::reports::launch::{LaunchParts, LaunchReporter, describe_timeout};
-use crate::reports::task_reap::TaskReapReporter;
+use crate::reports::launch::{LaunchParts, LaunchReporter, LaunchRetryOutcome, describe_timeout};
+use crate::reports::task_reap::{TaskReapCaller, TaskReapReporter};
 use crate::terminal_trace::TerminalTrace;
 use crate::testing::agent::FakeAgent;
 use crate::testing::disk::MemoryDisk;
@@ -191,7 +200,17 @@ struct Player {
     manager: Rc<SessionManager>,
     engine: Rc<ReplayedEngine>,
     agent: Option<FakeAgent>,
+    looks: Looks,
+    held: RefCell<HashMap<String, Held>>,
+    aborts: RefCell<HashMap<String, CancellationToken>>,
     _listening: Vec<Subscription>,
+}
+
+/// What a call gave that can be taken back.
+enum Held {
+    Tap(DataTapHold),
+    Slot(Box<dyn FnOnce()>),
+    Retry(Box<dyn Fn(LaunchRetryOutcome)>),
 }
 
 impl Player {
@@ -227,12 +246,19 @@ impl Player {
             Arc::new(StoryClock(fake.log.clock.clone())),
             describe_timeout(main.clone()),
         );
-        let log = fake.log.clone();
+        let host_reports = PtyHostReports::new(ReportParts {
+            reports: outside.errors(),
+            run_state_tags: Box::new(Tags::new),
+            note_app_nap_process_failure: Box::new(|| {}),
+            redact_event_text: Box::new(str::to_owned),
+            atomic_write_json: Box::new(|_, _| panic!("no heartbeat is open at a quit here")),
+            files: disk.clone(),
+        });
         let parts = ManagerParts {
             host: client,
             host_gap: outside.gap(),
             report_host_error: Box::new(move |code, error| {
-                log.note(json!(["host error", code, error]));
+                host_reports.handled_error(code, error);
             }),
             errors: outside.errors(),
             usage: outside.usage(),
@@ -330,6 +356,9 @@ impl Player {
             host,
             processes,
             manager,
+            looks: Looks::default(),
+            held: RefCell::default(),
+            aborts: RefCell::default(),
             _listening: listening,
         }
     }
@@ -337,17 +366,19 @@ impl Player {
     /// `inputOf` of the recorder.
     fn start_input(&self, given: Map<String, Value>) -> StartInput {
         let mut input = json!({
-            "taskId": "task-0001", "projectId": "project-1", "cwd": "/project", "startPath": "board",
+            "taskId": "00000001-0000-0000-0000-000000000000", "projectId": "project-1", "cwd": "/project", "startPath": "board",
             "command": "claude --resume abc",
         });
         let fields = input.as_object_mut().unwrap();
         fields.extend(given);
         let is_bare = fields.shift_remove("bare").is_some();
+        let rebuilds = fields.shift_remove("rebuilds");
         let agent = self.agent.clone().filter(|_| !is_bare);
         StartInput {
             agent: agent.map(|agent| Rc::new(agent) as Rc<dyn SessionAgent>),
             input: serde_json::from_value(input).unwrap(),
-            rebuild_command: None,
+            rebuild_command: rebuilds
+                .map(|rebuilds| Rc::new(rebuild(rebuilds == "throws")) as RebuildCommand),
         }
     }
 
@@ -365,6 +396,48 @@ impl Player {
                 });
             }
         }
+    }
+
+    fn adopt(&self, mut given: Map<String, Value>) {
+        let run = given.shift_remove("runSoFar").map(|run| RunSoFar {
+            tool_breakdown: serde_json::from_value(run["toolBreakdown"].clone()).unwrap(),
+            compaction_count: serde_json::from_value(run["compactionCount"].clone()).unwrap(),
+        });
+        let model = given.shift_remove("modelSoFar");
+        let occupancy = given.shift_remove("occupancySoFar");
+        let adopted = self.manager.adopt_remote_session(RemoteAdoption {
+            start: self.start_input(given),
+            run_so_far: run,
+            model_so_far: model.map(|model| serde_json::from_value(model).unwrap()),
+            occupancy_so_far: occupancy.and_then(|occupancy| occupancy.as_f64()),
+        });
+        let answer = adopted.map(|adopted| match adopted {
+            Ok(session) => Ok(serde_json::to_value(session).unwrap()),
+            Err(error) => Err(failure(&error.into())),
+        });
+        self.answered("adopt", Reply::Later(answer.boxed_local()));
+    }
+
+    fn reap(&self, step: &Step) {
+        let project_path: Option<String> = step.get(1);
+        let options: Value = step.get(3);
+        let distros: Option<Vec<String>> = serde_json::from_value(options["wslDistros"].clone()).unwrap();
+        let (late, incomplete) = (self.fake.log.clone(), self.fake.log.clone());
+        let reaped = self.manager.reap_task_processes(
+            project_path.as_deref(),
+            calls::tasks_of(step.get(2)),
+            ReapOptions {
+                stop: options["stop"] == json!(true),
+                on_late_entries: Some(Rc::new(move |entries| {
+                    late.note(json!(["late entries", entries]))
+                })),
+                on_incomplete: Some(Box::new(move || incomplete.note(json!(["incomplete"])))),
+                wsl_distros: distros.unwrap_or_default(),
+                caller: TaskReapCaller::from_text(options["caller"].as_str().unwrap()).unwrap(),
+                report_hold: None,
+            },
+        );
+        self.answered("reap", calls::later(reaped));
     }
 
     async fn take(&self, step: &Step) {
@@ -398,11 +471,91 @@ impl Player {
             "up" => self.host.come_up(step.get(1)),
             "late" => self.host.answer_late(step.get(1)),
             "answers" => self.host.set_answers(step.text(1), step.get(2)),
-            "call" => self.answered(step.text(1), call(manager, step, 1)),
+            "call" => self.answered(step.text(1), call(manager, step, 1, None)),
+            "signalled" => {
+                let signal = CancellationToken::new();
+                let answer = call(manager, step, 2, Some(signal.clone()));
+                self.aborts.borrow_mut().insert(step.text(1).to_owned(), signal);
+                self.answered(step.text(2), answer);
+            }
+            "abort" => self.aborts.borrow()[step.text(1)].cancel(),
+            "look" => {
+                let task_ids: Option<Vec<String>> = step.get(2);
+                let session_ids: Vec<String> = step.get(1);
+                let changes = self
+                    .looks
+                    .changes(manager, &session_ids, &task_ids.unwrap_or_default());
+                self.fake.log.note(json!(["look", changes]));
+            }
+            "adopt" => self.adopt(step.get(1)),
+            "reap" => self.reap(step),
+            "stops" => {
+                let log = self.fake.log.clone();
+                let hear = Box::new(move |outcome| log.note(json!(["late outcome", outcome])));
+                let stopped = manager.stop_reported_process(step.get(1), step.text(2), Some(hear));
+                self.answered("stops", calls::later(stopped));
+            }
+            "connect" => {
+                // The window's own connection is made with the host.
+                manager.note_renderer_connected(step.get(1));
+                self.fake.log.note(json!(["port", step.get::<u64>(1)]));
+            }
+            "hold" => {
+                let held = match step.text(2) {
+                    "subscribeDataTap" => Held::Tap(manager.tap_output(step.text(3))),
+                    "holdColumnSlot" => Held::Slot(manager.hold_column_slot(step.text(3), step.text(4))),
+                    "launchRetryReporter" => Held::Retry(manager.launch_retry_reporter(step.text(3))),
+                    other => panic!("{other} cannot be taken back"),
+                };
+                self.held.borrow_mut().insert(step.text(1).to_owned(), held);
+            }
+            "release" => match self.held.borrow_mut().remove(step.text(1)).unwrap() {
+                Held::Tap(tap) => drop(tap),
+                Held::Slot(give_up) => give_up(),
+                Held::Retry(report) => report(LaunchRetryOutcome::from_text(step.text(2)).unwrap()),
+            },
+            "resolver" => {
+                let homes: HashMap<String, Option<String>> = step.get(1);
+                manager.set_account_home_resolver(move |account_id| match homes.get(account_id) {
+                    None => AccountHome::Unknown,
+                    Some(None) => AccountHome::Default,
+                    Some(Some(path)) => AccountHome::At(path.clone()),
+                });
+            }
+            "gate" => manager.set_queue_gate(Rc::new(PlayedGate(step.get(1)))),
+            "open" => {
+                let tasks: Vec<String> = step.get(1);
+                manager.set_task_window_lookup(move |_, task_id| tasks.iter().any(|open| open == task_id));
+            }
+            "approves" => {
+                let sessions: Vec<String> = step.get(1);
+                manager.set_plan_approval_lookup(move |id| sessions.iter().any(|approved| approved == id));
+            }
+            "phone" => manager.set_mobile_terminals(Rc::new(PlayedPhone {
+                held: step.get(1),
+                streaming: step.get(2),
+            })),
+            "trail" => manager.set_transcript_positions(Rc::new(step.get::<PlayedTrail>(1))),
+            "earlier" => manager.set_earlier_runs(Rc::new(PlayedRuns {
+                log: self.fake.log.clone(),
+                totals: step.get(1),
+            })),
             "wait" => self.fake.advance_on_local_set(step.get(1)).await,
             other => panic!("{other} is not a step here"),
         }
         rest().await;
+    }
+}
+
+/// The command that a queued start is given in place of its own.
+fn rebuild(throws: bool) -> impl Fn(&CommandSettings) -> Result<String, Caught> {
+    move |settings| {
+        if throws {
+            return Err(Caught::named("Error", "no such model"));
+        }
+        let word = |value: &Option<String>| value.clone().unwrap_or_else(|| "null".to_owned());
+        let (model, effort) = (word(&settings.model), word(&settings.effort));
+        Ok(format!("claude --model {model} --effort {effort}"))
     }
 }
 
@@ -415,6 +568,43 @@ fn with_every_value(mut calls: Vec<Value>) -> Vec<Value> {
         }
     }
     calls
+}
+
+/// A report is sent and forgotten, by work that runs beside everything else. Nobody can tell what else happened
+/// in the same moment before it, so within a moment the reports come last, in their own order.
+fn with_reports_last(calls: Vec<Value>) -> Vec<Value> {
+    let mut ordered = Vec::with_capacity(calls.len());
+    let mut reports: Vec<Value> = Vec::new();
+    for entry in calls {
+        if entry[1] == json!("report") {
+            reports.push(entry);
+            continue;
+        }
+        let is_over = reports
+            .last()
+            .is_some_and(|report| report[0] != entry[0] || entry[1] == json!("step"));
+        if is_over {
+            ordered.append(&mut reports);
+        }
+        ordered.push(entry);
+    }
+    ordered.append(&mut reports);
+    ordered
+}
+
+/// `withNumberedIds` of the recorder.
+fn with_numbered_ids(calls: Vec<Value>) -> Vec<Value> {
+    let pattern = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+    let mut text = Value::Array(calls).to_string();
+    let mut ids: IndexSet<String> = IndexSet::new();
+    for id in regex::Regex::new(pattern).unwrap().find_iter(&text) {
+        ids.insert(id.as_str().to_owned());
+    }
+    for (index, id) in ids.iter().enumerate() {
+        let name = format!("random-{index}");
+        text = text.replace(id, &name).replace(&id[..8], &name);
+    }
+    serde_json::from_str(&text).unwrap()
 }
 
 /// What the original did in each case: `{ calls, engine }`. The engine plays its part back.
@@ -434,6 +624,17 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
     let story: Story = case.argument(0);
     let trace = serde_json::from_value(recorded["engine"].clone()).unwrap();
     let expected = with_every_value(serde_json::from_value(recorded["calls"].clone()).unwrap());
+    // The engine is a crate of its own, and the one here only plays back what it did.
+    let is_of_engine = |entry: &Value| {
+        entry[2]
+            .as_str()
+            .is_some_and(|text| text.starts_with("[activity-engine]"))
+    };
+    let expected = expected
+        .into_iter()
+        .filter(|entry| !is_of_engine(entry))
+        .collect();
+    let expected = with_reports_last(expected);
     let local = LocalSet::new();
     let played = local.block_on(&runtime, async {
         let player = Player::new(&story, case.argument(1), platform, trace).await;
@@ -448,20 +649,46 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         rest().await;
         player.engine.assert_all_played();
         std::mem::forget(shown);
-        player.fake.log.take()
+        with_reports_last(with_numbered_ids(player.fake.log.take()))
     });
     for (index, (played, expected)) in played.iter().zip(&expected).enumerate() {
-        assert_eq!(played, expected, "{label}, call {index}");
+        let difference = first_difference(played, expected, "");
+        assert!(
+            difference.is_none(),
+            "{label}, call {index}{}\n{played}\n{expected}",
+            difference.unwrap()
+        );
     }
     assert_eq!(played.len(), expected.len(), "{label}");
+}
+
+/// Where two values differ first, so that a long state shows only what is wrong with it.
+fn first_difference(played: &Value, expected: &Value, at: &str) -> Option<String> {
+    match (played, expected) {
+        (Value::Array(left), Value::Array(right)) if left.len() == right.len() => {
+            let mut pairs = left.iter().zip(right).enumerate();
+            pairs.find_map(|(index, (left, right))| first_difference(left, right, &format!("{at}[{index}]")))
+        }
+        (Value::Object(left), Value::Object(right)) => {
+            let names: IndexSet<&String> = left.keys().chain(right.keys()).collect();
+            names
+                .into_iter()
+                .find_map(|name| match (left.get(name), right.get(name)) {
+                    (Some(left), Some(right)) => first_difference(left, right, &format!("{at}.{name}")),
+                    (left, right) => Some(format!("{at}.{name}: played {left:?}, recorded {right:?}")),
+                })
+        }
+        _ => (played != expected).then(|| format!("{at}: played {played}, recorded {expected}")),
+    }
 }
 
 struct ShownOnPanic(crate::testing::StoryLog);
 
 impl Drop for ShownOnPanic {
     fn drop(&mut self) {
-        for entry in self.0.take() {
-            println!("{entry}");
+        let entries = self.0.take();
+        for entry in &entries[entries.len().saturating_sub(6)..] {
+            println!("{}", entry.to_string().chars().take(400).collect::<String>());
         }
     }
 }
@@ -475,4 +702,54 @@ fn assert_all_play(name: &str, platform: Platform) {
 #[test]
 fn a_session_starts_works_and_ends_as_in_the_original() {
     assert_all_play("manager-first", Platform::Linux);
+}
+
+#[test]
+fn what_the_terminal_host_tells_reaches_the_app() {
+    assert_all_play("manager-host-events", Platform::Linux);
+}
+
+#[test]
+fn an_agent_is_waited_for_and_stays_hidden_until_its_task_takes_it() {
+    assert_all_play("manager-readiness", Platform::Linux);
+}
+
+#[test]
+fn a_launch_is_judged() {
+    assert_all_play("manager-launches", Platform::Linux);
+}
+
+#[test]
+fn a_terminal_has_the_size_that_who_shows_it_needs() {
+    assert_all_play("manager-grids", Platform::Linux);
+}
+
+#[test]
+fn a_turn_knows_where_its_conversation_began() {
+    assert_all_play("manager-anchors", Platform::Linux);
+}
+
+#[test]
+fn starts_wait_for_a_slot_and_a_place_in_their_column() {
+    assert_all_play("manager-queue", Platform::Linux);
+}
+
+#[test]
+fn what_is_typed_says_something_of_its_session() {
+    assert_all_play("manager-typed", Platform::Linux);
+}
+
+#[test]
+fn sessions_end_pause_and_leave() {
+    assert_all_play("manager-endings", Platform::Linux);
+}
+
+#[test]
+fn the_programs_of_a_task_are_found_and_ended() {
+    assert_all_play("manager-programs", Platform::Linux);
+}
+
+#[test]
+fn an_answer_that_comes_late_still_counts() {
+    assert_all_play("manager-late", Platform::Linux);
 }

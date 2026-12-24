@@ -41,7 +41,7 @@ use crate::registry::{ManagedSession, SessionCounts, SuspendedPlaceholderInput};
 use crate::reports::launch::facts::label_of;
 use crate::reports::launch::{LaunchStep, PreflightFailure};
 use crate::reports::logged;
-use crate::turns::{Answer, begin, settled, within};
+use crate::turns::{Answer, begin, next_turn, settled, within};
 
 /// How long an end waits for the starts it cancelled.
 const SPAWN_SETTLE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -221,6 +221,8 @@ impl SessionManager {
         let configured = self.configured_shell.borrow().clone();
         let shells = self.parts.shells.clone();
         Box::pin(async move {
+            // The caller goes on first, also when the shell is known.
+            next_turn().await;
             match configured.filter(|shell| !shell.is_empty()) {
                 Some(shell) => shell,
                 None => shells.default_shell().await,
