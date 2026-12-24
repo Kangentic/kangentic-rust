@@ -21,6 +21,7 @@ use tokio::runtime::Handle;
 
 use super::token::PairingToken;
 use crate::js;
+use crate::mobile_bridge::queue::Queue;
 use crate::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
 use crate::mobile_bridge::timers::Timers;
 use crate::outside::Clock;
@@ -122,6 +123,8 @@ struct State {
     unsubscribe_frame: Option<Unsubscribe>,
     pending: Option<SasPending>,
     phone_device_name: String,
+    /// It ended without the phone's yes.
+    is_called_off: bool,
     timers: Timers<()>,
 }
 
@@ -138,6 +141,9 @@ impl State {
 struct Shared {
     parts: PairingParts,
     state: Mutex<State>,
+    /// What `on_event` has yet to hear. An event joins it under the lock, so the order is the one the pairing
+    /// went through.
+    events: Queue<PairingEvent>,
 }
 
 /// What a frame leads to. It is carried out once the lock is free, because the transport may hand over the
@@ -169,11 +175,13 @@ impl PairingService {
             unsubscribe_frame: None,
             pending: None,
             phone_device_name: DEFAULT_DEVICE_NAME.to_owned(),
+            is_called_off: false,
             timers: Timers::new(parts.runtime.clone()),
         };
         Self(Arc::new(Shared {
             parts,
             state: Mutex::new(state),
+            events: Queue::default(),
         }))
     }
 
@@ -268,7 +276,13 @@ impl Shared {
                     let reason = t!("Pairing handshake failed while sending the response");
                     shared.end(PairingEvent::Failed { reason });
                 } else {
-                    (shared.parts.on_event)(event);
+                    // A code nobody waits for any more must not come up after a cancel.
+                    let state = shared.state();
+                    if !state.is_called_off {
+                        shared.events.push(event);
+                    }
+                    drop(state);
+                    shared.tell();
                 }
             }
             Next::Enroll(device, unsubscribe) => {
@@ -277,7 +291,8 @@ impl Shared {
                     display_name: device.display_name.clone(),
                 };
                 (shared.parts.enroll)(device);
-                shared.tell_end(event, unsubscribe);
+                shared.events.push(event);
+                shared.tell_end(unsubscribe);
             }
         }
     }
@@ -367,13 +382,19 @@ impl Shared {
             if state.phase == PairingPhase::Done {
                 return;
             }
+            state.is_called_off = true;
+            self.events.push(event);
             state.close()
         };
-        self.tell_end(event, unsubscribe);
+        self.tell_end(unsubscribe);
     }
 
-    fn tell_end(&self, event: PairingEvent, unsubscribe: Option<Unsubscribe>) {
-        (self.parts.on_event)(event);
+    fn tell(&self) {
+        self.events.drain(|event| (self.parts.on_event)(event));
+    }
+
+    fn tell_end(&self, unsubscribe: Option<Unsubscribe>) {
+        self.tell();
         if let Some(unsubscribe) = unsubscribe {
             unsubscribe();
         }

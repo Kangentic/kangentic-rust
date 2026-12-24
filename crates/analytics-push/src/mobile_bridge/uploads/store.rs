@@ -1,6 +1,6 @@
 //! The uploads this run of the app holds.
 //!
-//! Nothing is kept across a restart: a phone that asks about an upload after one is told it is gone, and
+//! Nothing is kept across a restart. A phone that asks about an upload after one is told it is gone, and
 //! begins again. An upload belongs to the device that began it and the project it named, and a lookup asks
 //! for both, so another device's id reads exactly as a missing one.
 //!
@@ -277,7 +277,7 @@ impl UploadStore {
             let (inner, upload) = (Arc::clone(&self.0), Arc::clone(upload));
             self.0.parts.runtime.spawn(async move {
                 if let Some(earlier) = earlier {
-                    // The sender is dropped, never used: the wait ends in an error.
+                    // The sender is dropped, never used, so the wait ends in an error.
                     let _ = earlier.await;
                 }
                 let outcome = inner.write_piece(&upload, offset, bytes).await;
@@ -528,7 +528,7 @@ impl Inner {
             }
         }
         let path = upload.facts.local_path.clone();
-        // At its offset, not at the end: a write that failed may have left bytes past what counts.
+        // At its offset, not at the end, because a write that failed may have left bytes past what counts.
         on_disk(&self.parts.files, move |files| {
             files.write_at(&path, offset, &bytes)
         })

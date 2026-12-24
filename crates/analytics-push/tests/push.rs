@@ -7,12 +7,12 @@
 
 mod common;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use common::{KeptReports, MemoryFiles, PausedClock, START, Step, cases, settle, steps, wait};
+use common::{KeptLog, KeptReports, MemoryFiles, PausedClock, START, Step, cases, settle, steps, wait};
 use kangentic_analytics_push::mobile_bridge::push::clear_ledger::{
     OutstandingNotification, PickedClear, PushClearIdentity, PushClearLedger,
 };
@@ -40,7 +40,7 @@ use kangentic_mobile_protocol::crypto::random::{RandomError, RandomSource, Syste
 use kangentic_mobile_protocol::events::event::BoardChange;
 use kangentic_mobile_protocol::events::payloads::PermissionWaitKind;
 use kangentic_mobile_protocol::wire::payloads::PushPlatform;
-use kangentic_shared_types::MobileDeviceConnectionState;
+use kangentic_shared_types::{ActivityState, MobileDeviceConnectionState};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -108,12 +108,19 @@ struct Facts {
     registrations: Vec<PushRegistrationEntry>,
     connected: Vec<String>,
     enabled: bool,
+    /// What is said of one session or task. Any other gets the value for all.
+    snapshots: HashMap<String, PushActivitySnapshot>,
+    contexts: HashMap<String, PushTaskContext>,
+    placements: HashMap<String, Value>,
     snapshot: Option<PushActivitySnapshot>,
     snapshot_follows: bool,
+    /// Happens while the notifier asks what a session does.
+    during_snapshot: Option<Box<dyn FnOnce() + Send>>,
     context: Option<PushTaskContext>,
     /// `throws`, `null`, or the place.
     placement: Value,
-    is_step_session: bool,
+    /// Whether every session is one, or the id of the one that is.
+    step_session: Value,
     hold: bool,
     has_key: bool,
     seal_fails: bool,
@@ -125,6 +132,15 @@ struct Facts {
 struct World {
     clock: Arc<PausedClock>,
     facts: Mutex<Facts>,
+}
+
+/// The push key and the public key of a phone.
+fn keys_of(device_id: &str) -> ([u8; 32], [u8; 32]) {
+    if device_id == "other-phone" {
+        ([0xcd; 32], [7; 32])
+    } else {
+        ([0xab; 32], [9; 32])
+    }
 }
 
 impl World {
@@ -152,11 +168,15 @@ impl World {
                 }],
                 connected: Vec::new(),
                 enabled: true,
+                snapshots: HashMap::new(),
+                contexts: HashMap::new(),
+                placements: HashMap::new(),
                 snapshot: snapshot(&json!({ "activity": "permission", "permissionPending": true })),
+                during_snapshot: None,
                 snapshot_follows: true,
                 context: Some(context(&task)),
                 placement: json!({ "swimlaneId": "lane-1", "archived": false }),
-                is_step_session: false,
+                step_session: json!(false),
                 hold: false,
                 has_key: true,
                 seal_fails: false,
@@ -180,36 +200,44 @@ impl PushWorld for World {
         self.facts().connected.iter().cloned().collect()
     }
 
-    fn task_context(&self, _session_id: &str) -> Option<PushTaskContext> {
-        self.facts().context.clone()
+    fn task_context(&self, session_id: &str) -> Option<PushTaskContext> {
+        let facts = self.facts();
+        facts.contexts.get(session_id).or(facts.context.as_ref()).cloned()
     }
 
-    fn task_context_by_task_id(&self, _task_id: &str) -> Option<PushTaskContext> {
-        self.facts().context.clone()
+    fn task_context_by_task_id(&self, task_id: &str) -> Option<PushTaskContext> {
+        self.task_context(task_id)
     }
 
-    fn read_task_placement(&self, _: &str, _: &str) -> Result<Option<PushTaskPlacement>, BoxError> {
-        let placement = self.facts().placement.clone();
-        if placement == "throws" {
+    fn read_task_placement(&self, _: &str, task_id: &str) -> Result<Option<PushTaskPlacement>, BoxError> {
+        let facts = self.facts();
+        if facts.placement == "throws" {
             return Err("database is locked".into());
         }
+        let placement = facts.placements.get(task_id).unwrap_or(&facts.placement);
         Ok(placement.is_object().then(|| PushTaskPlacement {
-            swimlane_id: text(&placement, "swimlaneId"),
+            swimlane_id: text(placement, "swimlaneId"),
             archived: placement["archived"].as_bool().unwrap(),
             last_move_origin: read(&placement["lastMoveOrigin"]),
         }))
     }
 
-    fn device_static_public_key(&self, _device_id: &str) -> Option<Vec<u8>> {
-        self.facts().has_key.then(|| vec![9; 32])
+    fn device_static_public_key(&self, device_id: &str) -> Option<Vec<u8>> {
+        self.facts().has_key.then(|| keys_of(device_id).1.to_vec())
     }
 
-    fn activity_snapshot(&self, _session_id: &str) -> Option<PushActivitySnapshot> {
-        self.facts().snapshot
+    fn activity_snapshot(&self, session_id: &str) -> Option<PushActivitySnapshot> {
+        let meanwhile = self.facts().during_snapshot.take();
+        if let Some(meanwhile) = meanwhile {
+            meanwhile();
+        }
+        let facts = self.facts();
+        facts.snapshots.get(session_id).copied().or(facts.snapshot)
     }
 
-    fn is_workflow_step_session(&self, _session_id: &str) -> bool {
-        self.facts().is_step_session
+    fn is_workflow_step_session(&self, session_id: &str) -> bool {
+        let step_session = &self.facts().step_session;
+        *step_session == true || *step_session == session_id
     }
 
     fn hold_for_design_agent(&self, session_id: &str, send_notice: SendNotice) -> bool {
@@ -250,6 +278,10 @@ fn answer_with(answer: &str) -> Result<WakeResult, BoxError> {
             detail: "Expo push API responded 500".to_owned(),
         }),
         "throws" => Err("socket reset".into()),
+        "failed with the token" => Ok(WakeResult::SendFailed {
+            detail: "refused for ExponentPushToken[android-1]".to_owned(),
+        }),
+        "throws with the token" => Err("no route to ExponentPushToken[android-1]".into()),
         _ => Ok(WakeResult::Delivered),
     }
 }
@@ -257,7 +289,9 @@ fn answer_with(answer: &str) -> Result<WakeResult, BoxError> {
 impl WakeChannel for World {
     #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds is exact")]
     fn send(&self, message: WakeMessage) -> Sending {
-        let (key, device, now) = ([0xab; 32], [9; 32], self.clock.now() as f64);
+        let device_id = message.token.strip_prefix("ExponentPushToken[").unwrap();
+        let (key, device) = keys_of(device_id.strip_suffix(']').unwrap());
+        let now = self.clock.now() as f64;
         let sealed = match message.data_key {
             DataKey::Envelope => {
                 serde_json::to_value(open_push_envelope(&key, &device, &message.blob, now).unwrap())
@@ -347,6 +381,7 @@ fn change(world: &World, step: &Step) {
     match step.name() {
         "snapshot" => {
             facts.snapshot_follows = false;
+            facts.snapshots.clear();
             facts.snapshot = snapshot(value);
         }
         "registrations" => {
@@ -360,8 +395,16 @@ fn change(world: &World, step: &Step) {
         "connected" => facts.connected = read(value),
         "enabled" => facts.enabled = is_on,
         "context" => facts.context = value.is_object().then(|| context(value)),
+        "context-of" => {
+            let known = context(step.value(2));
+            facts.contexts.insert(step.text(1).to_owned(), known);
+        }
         "placement" => facts.placement = value.clone(),
-        "step-session" => facts.is_step_session = is_on,
+        "placement-of" => {
+            let placement = step.value(2).clone();
+            facts.placements.insert(step.text(1).to_owned(), placement);
+        }
+        "step-session" => facts.step_session = value.clone(),
         "hold" => facts.hold = is_on,
         "key" => facts.has_key = is_on,
         "seal-fails" => facts.seal_fails = is_on,
@@ -380,44 +423,125 @@ fn change(world: &World, step: &Step) {
     }
 }
 
-#[tokio::test(start_paused = true)]
-async fn notifies_and_clears_as_the_original_does() {
-    for case in cases("push-notifier") {
-        let world = World::new();
-        let reports = Arc::new(KeptReports::default());
-        let notifier = PushNotifier::new(PushNotifierParts {
-            world: Arc::clone(&world) as Arc<dyn PushWorld>,
-            registrations: Arc::clone(&world) as Arc<dyn Registrations>,
-            wake_channel: Arc::clone(&world) as Arc<dyn WakeChannel>,
-            reports: Arc::clone(&reports) as _,
-            random: Arc::clone(&world) as Arc<dyn RandomSource>,
-            clock: Arc::clone(&world.clock) as Arc<dyn Clock>,
-            runtime: Handle::current(),
-        });
-        for step in steps(&case, 0) {
-            if step.name() == "activity" && world.facts().snapshot_follows {
-                world.facts().snapshot = snapshot(&json!({
-                    "activity": step.text(2),
-                    "permissionPending": step.text(2) == "permission",
-                    "permissionWaitKind": step.value(3),
-                }));
-            }
-            if step.name() == "wait" {
-                wait(step.number(1), step.value(2).as_i64().unwrap_or(500)).await;
-            } else if !tell(&notifier, &step) {
-                change(&world, &step);
-            }
-            settle().await;
+fn notifier(world: &Arc<World>, reports: &Arc<KeptReports>) -> PushNotifier {
+    PushNotifier::new(PushNotifierParts {
+        world: Arc::clone(world) as Arc<dyn PushWorld>,
+        registrations: Arc::clone(world) as Arc<dyn Registrations>,
+        wake_channel: Arc::clone(world) as Arc<dyn WakeChannel>,
+        reports: Arc::clone(reports) as _,
+        random: Arc::clone(world) as Arc<dyn RandomSource>,
+        clock: Arc::clone(&world.clock) as Arc<dyn Clock>,
+        runtime: Handle::current(),
+    })
+}
+
+/// Paused time, and one thread for work that waits for the disk, so that [`rest`] knows when it is done.
+fn in_paused_time(test: impl Future<Output = ()>) {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .max_blocking_threads(1)
+        .build()
+        .unwrap()
+        .block_on(test);
+}
+
+/// Lets everything go on that can, a registration that is being removed included.
+async fn rest() {
+    settle().await;
+    tokio::task::spawn_blocking(|| ()).await.unwrap();
+    settle().await;
+}
+
+async fn take_steps(notifier: &PushNotifier, world: &World, steps: &[Step]) {
+    for step in steps {
+        if step.name() == "activity" && world.facts().snapshot_follows {
+            let known = snapshot(&json!({
+                "activity": step.text(2),
+                "permissionPending": step.text(2) == "permission",
+                "permissionWaitKind": step.value(3),
+            }));
+            let session_id = step.text(1).to_owned();
+            world.facts().snapshots.insert(session_id, known.unwrap());
         }
-        notifier.dispose();
-        let facts = world.facts();
-        case.assert_returns(&json!({
-            "sends": facts.sends,
-            "removed": facts.removed,
-            "held": facts.held,
-            "reports": reports.all(),
-        }));
+        if step.name() == "wait" {
+            wait(step.number(1), step.value(2).as_i64().unwrap_or(500)).await;
+        } else if !tell(notifier, step) {
+            change(world, step);
+        }
+        rest().await;
     }
+}
+
+#[test]
+fn notifies_and_clears_as_the_original_does() {
+    in_paused_time(async {
+        for case in cases("push-notifier") {
+            let world = World::new();
+            let reports = Arc::new(KeptReports::default());
+            let notifier = notifier(&world, &reports);
+            take_steps(&notifier, &world, &steps(&case, 0)).await;
+            notifier.dispose();
+            let facts = world.facts();
+            case.assert_returns(&json!({
+                "sends": facts.sends,
+                "removed": facts.removed,
+                "held": facts.held,
+                "reports": reports.all(),
+            }));
+        }
+    });
+}
+
+/// The original has one thread, where no event can come in the middle of a step.
+#[test]
+fn an_answer_that_comes_while_its_prompt_goes_out_takes_it_back() {
+    in_paused_time(async {
+        let world = World::new();
+        let notifier = notifier(&world, &Arc::default());
+        let sessions = notifier.clone();
+        world.facts().during_snapshot = Some(Box::new(move || {
+            let answer = move || sessions.session_activity("session-1", ActivityState::Thinking);
+            std::thread::spawn(answer).join().unwrap();
+        }));
+        notifier.session_activity("session-1", ActivityState::Permission);
+        wait(10_000, 500).await;
+        let facts = world.facts();
+        let sent = facts.sends.iter();
+        let sent: Vec<_> = sent
+            .map(|send| (&send["at"], &send["message"]["dataKey"]))
+            .collect();
+        assert_eq!(
+            sent,
+            [(&json!(2000), &json!("blob")), (&json!(7000), &json!("clear"))]
+        );
+    });
+}
+
+#[test]
+fn a_send_that_fails_leaves_no_push_token_in_the_log() {
+    in_paused_time(async {
+        let log = KeptLog::default();
+        let _logs_here = log.keep_here();
+        let world = World::new();
+        let notifier = notifier(&world, &Arc::default());
+        for answer in ["failed with the token", "throws with the token"] {
+            world.facts().answers = vec![answer.to_owned()];
+            notifier.plan_exit("session-1");
+            rest().await;
+        }
+        world.facts().answers = vec!["ok".to_owned(), "failed with the token".to_owned()];
+        notifier.plan_exit("session-1");
+        notifier.board_changed(&BoardChanged {
+            project_id: "project-1".to_owned(),
+            change: BoardChange::TaskDeleted,
+            ids: vec!["task-1".to_owned()],
+        });
+        wait(6000, 500).await;
+        let lines = log.0.lock().unwrap().join("\n");
+        assert_eq!(lines.matches("ExponentPushToken[redacted]").count(), 3, "{lines}");
+        assert!(!lines.contains("ExponentPushToken[android-1]"));
+    });
 }
 
 #[test]
@@ -759,7 +883,7 @@ impl Files for HeldFiles {
     }
 }
 
-/// From the original's own test: the recorder cannot make a read fail.
+/// From the original's own test, because the recorder cannot make a read fail.
 #[test]
 fn writes_nothing_over_a_file_it_could_not_read() {
     let stored = json!({

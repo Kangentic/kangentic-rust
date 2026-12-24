@@ -33,33 +33,36 @@ impl Failure {
             ..Self::named("Error", &error.to_string())
         }
     }
-
-    #[must_use]
-    pub fn caused_by(mut self, cause: Self) -> Self {
-        self.cause = Some(Box::new(cause));
-        self
-    }
 }
 
 /// The name Node gives a failure of a file. `None` for one it has no common name for.
 #[must_use]
 pub fn system_code(error: &io::Error) -> Option<&'static str> {
-    // Node reports these Windows answers under names the kind does not tell apart.
-    if cfg!(windows) {
-        match error.raw_os_error() {
-            Some(5) => return Some("EPERM"),
-            Some(32 | 33) => return Some("EBUSY"),
+    // The answers of the system that the kind does not tell apart, or has no name for.
+    let known = match error.raw_os_error() {
+        Some(code) if cfg!(windows) => match code {
+            4 => Some("EMFILE"),
+            5 | 1314 => Some("EPERM"),
+            17 => Some("EXDEV"),
+            32 | 33 => Some("EBUSY"),
             // The name of a folder where a file is, or the other way round.
-            Some(123 | 161 | 267) => return Some("ENOENT"),
-            _ => {}
-        }
-    }
-    // The process, or the computer, has too many files open. They have no kind of their own.
-    match error.raw_os_error() {
-        Some(4) if cfg!(windows) => return Some("EMFILE"),
-        Some(24) if cfg!(unix) => return Some("EMFILE"),
-        Some(23) if cfg!(unix) => return Some("ENFILE"),
-        _ => {}
+            123 | 161 | 267 => Some("ENOENT"),
+            _ => None,
+        },
+        Some(code) => match code {
+            1 => Some("EPERM"),
+            5 => Some("EIO"),
+            9 => Some("EBADF"),
+            18 => Some("EXDEV"),
+            19 => Some("ENODEV"),
+            23 => Some("ENFILE"),
+            24 => Some("EMFILE"),
+            _ => None,
+        },
+        None => None,
+    };
+    if known.is_some() {
+        return known;
     }
     Some(match error.kind() {
         io::ErrorKind::NotFound => "ENOENT",

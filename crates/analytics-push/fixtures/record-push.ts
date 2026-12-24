@@ -59,6 +59,7 @@ function keepReports(): unknown[] {
 // ---------------------------------------------------------------- the notifier
 
 const TASK = { projectId: 'project-1', taskId: 'task-1', taskTitle: 'Café ☕ sync', swimlaneId: 'lane-1' };
+const OTHER_TASK = { projectId: 'project-1', taskId: 'task-2', taskTitle: 'Usage page', swimlaneId: 'lane-1' };
 const TERMINAL = { projectId: 'project-1', taskId: 'made-up', taskTitle: 'Audit flags', sessionKind: 'command-terminal' };
 const registration = (deviceId: string, more: Record<string, unknown> = {}): Record<string, unknown> => ({
   deviceId,
@@ -70,6 +71,8 @@ const registration = (deviceId: string, more: Record<string, unknown> = {}): Rec
 });
 const ANDROID = registration('android-1', { acceptsClears: true });
 const IOS = registration('ios-1', { platform: 'ios', acceptsClears: true });
+/** A phone with keys of its own. The test opens each message with the keys of the phone it is for. */
+const OTHER_PHONE = registration('other-phone', { pushKeyHex: 'cd'.repeat(32), acceptsClears: true, categories: ['input-required', 'session-failed'] });
 const PENDING_PROMPT = { activity: 'permission', permissionPending: true, permissionWaitKind: null };
 
 interface Send { at: number; message: Record<string, unknown> }
@@ -89,11 +92,15 @@ async function runNotifier(steps: Step[]): Promise<unknown> {
     let registrations: Array<Record<string, unknown>> = [ANDROID];
     let connected: string[] = [];
     let enabled = true;
+    /** What is said of one session or task. Any other gets the value for all. */
+    const snapshots = new Map<string, unknown>();
+    const contexts = new Map<string, unknown>();
+    const placements = new Map<string, unknown>();
     let snapshot: unknown = PENDING_PROMPT;
     let snapshotFollows = true;
     let context: unknown = TASK;
     let placement: unknown = { swimlaneId: 'lane-1', archived: false, lastMoveOrigin: null };
-    let stepSession = false;
+    let stepSession: unknown = false;
     let hold = false;
     let release: (() => void) | null = null;
     let hasKey = true;
@@ -112,7 +119,7 @@ async function runNotifier(steps: Step[]): Promise<unknown> {
       return JSON.stringify(plaintext);
     };
     const options = {
-      sessionManager: Object.assign(sessions, { getActivityStatsSnapshot: () => snapshot }),
+      sessionManager: Object.assign(sessions, { getActivityStatsSnapshot: (sessionId: string) => snapshots.get(sessionId) ?? snapshot }),
       registrationStore: {
         list: () => registrations,
         remove: (deviceId: string) => {
@@ -128,14 +135,14 @@ async function runNotifier(steps: Step[]): Promise<unknown> {
       },
       isBridgeEnabled: () => enabled,
       getConnectedDeviceIds: () => new Set(connected),
-      resolveTaskContext: () => context,
-      resolveTaskContextByTaskId: () => context,
-      readTaskPlacement: () => {
+      resolveTaskContext: (sessionId: string) => contexts.get(sessionId) ?? context,
+      resolveTaskContextByTaskId: (taskId: string) => contexts.get(taskId) ?? context,
+      readTaskPlacement: (_projectId: string, taskId: string) => {
         if (placement === 'throws') throw new Error('database is locked');
-        return placement;
+        return placements.get(taskId) ?? placement;
       },
-      getDeviceStaticPublicKey: () => (hasKey ? new Uint8Array(32).fill(9) : null),
-      isWorkflowStepSession: () => stepSession,
+      getDeviceStaticPublicKey: (deviceId: string) => (hasKey ? new Uint8Array(32).fill(deviceId === 'other-phone' ? 7 : 9) : null),
+      isWorkflowStepSession: (sessionId: string) => stepSession === true || stepSession === sessionId,
       holdForDesignAgent: (sessionId: string, sendNotice: () => void) => {
         if (!hold) return false;
         held.push(sessionId);
@@ -159,10 +166,10 @@ async function runNotifier(steps: Step[]): Promise<unknown> {
 
     for (const [what, first, second, third] of steps) {
       if (what === 'activity') {
-        if (snapshotFollows) snapshot = { activity: second, permissionPending: second === 'permission', permissionWaitKind: third ?? null };
+        if (snapshotFollows) snapshots.set(first as string, { activity: second, permissionPending: second === 'permission', permissionWaitKind: third ?? null });
         sessions.emit('activity', first, second, { kind: 'idle' });
       }
-      if (what === 'snapshot') { snapshotFollows = false; snapshot = first; }
+      if (what === 'snapshot') { snapshotFollows = false; snapshots.clear(); snapshot = first; }
       if (what === 'exit') sessions.emit('exit', first, second, third ?? undefined);
       if (what === 'plan-exit') sessions.emit('plan-exit', first);
       if (what === 'turn-ended') sessions.emit('turn-ended', { projectId: first, taskId: second, turnStartedAt: third === null ? null : START + (third as number) });
@@ -176,8 +183,10 @@ async function runNotifier(steps: Step[]): Promise<unknown> {
       if (what === 'connected') connected = first as string[];
       if (what === 'enabled') enabled = first as boolean;
       if (what === 'context') context = first;
+      if (what === 'context-of') contexts.set(first as string, second);
       if (what === 'placement') placement = first;
-      if (what === 'step-session') stepSession = first as boolean;
+      if (what === 'placement-of') placements.set(first as string, second);
+      if (what === 'step-session') stepSession = first;
       if (what === 'hold') hold = first as boolean;
       if (what === 'release') (release as unknown as () => void)();
       if (what === 'key') hasKey = first as boolean;
@@ -327,6 +336,15 @@ const notifierInputs: Step[][] = [
   [['registrations', [IOS]], ...prompt, answered, ['wait', 5000], ['wait', 25 * HOUR, 60_000], ...prompt],
   [...prompt, ['wait', 25 * HOUR, 60_000], ['plan-exit', 'session-9'], answered, ['wait', 6000]],
   [...prompt, answered, ['dispose'], ['wait', 10_000]],
+  [['answers', ['later']], ...prompt, ['dispose'], ['answer', 0, 'gone']],
+  // Two agents and two phones at once, each with facts of its own.
+  [
+    ['context-of', 'session-2', OTHER_TASK], ['context-of', 'task-2', OTHER_TASK], ['registrations', [ANDROID, OTHER_PHONE]],
+    ['activity', 'session-1', 'permission', 'approval'], ['activity', 'session-2', 'permission', 'question'], ['wait', 2000],
+    ['placement-of', 'task-2', { swimlaneId: 'lane-2', archived: false, lastMoveOrigin: 'renderer' }], ['board', 'task-updated', ['task-1', 'task-2']], ['wait', 6000],
+    ['step-session', 'session-2'], ...activity('session-1', 'thinking', 'idle'), ...activity('session-2', 'thinking', 'idle'), ['wait', 45_000],
+    ['stalled', 'task-2'], ['exit', 'session-2', 1], ['wait', 6000],
+  ],
   [...activity('session-1', 'permission'), ['dispose'], ['wait', 5000], ['stalled', 'task-1'], ['automation', automation], ['workflow-task', { ...TASK, detail: '' }], ['workflow-complete', { projectId: 'p', workflowId: 'w', title: 'W', taskCount: 1 }]],
 ];
 
@@ -485,7 +503,9 @@ const registrationInputs: Array<[string | null, Step[]]> = [
     empty: null,
   }), [['list'], ['upsert', 'device-1', stored]]],
   ['{}', [['list'], ['state', 'device-1']]],
-  ...['', '  \n', '\uFEFF', '\0'.repeat(64), '{"device-1": {"expoPushToken": "Expo', '[{"device-1": ', '{not json}', '[]', 'null', '42', '"text"', ' {"a": 1} x', '{"a": "\0'].map((file): [string, Step[]] => [file, afterCorrupt]),
+  // An id inside an entry wins over the entry's own name.
+  [JSON.stringify({ 'outer-1': { deviceId: 'inner-1', ...stored }, 'outer-2': stored }), [['list'], ['state', 'outer-1'], ['state', 'inner-1'], ['remove', 'inner-1'], ['remove', 'outer-1'], ['list']]],
+  ...[`\uFEFF${JSON.stringify({ 'device-1': stored })}`, '', '  \n', '\uFEFF', '\0'.repeat(64), '{"device-1": {"expoPushToken": "Expo', '[{"device-1": ', '{not json}', '[]', 'null', '42', '"text"', ' {"a": 1} x', '{"a": "\0'].map((file): [string, Step[]] => [file, afterCorrupt]),
 ];
 
 // ---------------------------------------------------------------- the rest

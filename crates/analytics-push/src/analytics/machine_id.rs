@@ -5,10 +5,10 @@ use std::path::Path;
 use std::pin::Pin;
 use std::time::Duration;
 
+use kangentic_mobile_protocol::crypto::primitives::bytes_to_hex;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-use super::client_id::hex;
 use crate::js;
 use crate::outside::{BoxError, Files, Platform};
 
@@ -114,5 +114,5 @@ pub async fn read_hashed_machine_id(
             linux_machine_id_source(&contents, &facts.host_name())
         }
     };
-    Ok(hex(&Sha256::digest(raw_machine_id)))
+    Ok(bytes_to_hex(&Sha256::digest(raw_machine_id)))
 }

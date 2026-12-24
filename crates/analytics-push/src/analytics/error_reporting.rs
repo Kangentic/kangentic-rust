@@ -1,7 +1,7 @@
 //! What the app hands to the SDK that sends error reports, and what it changes in a report before it goes.
 //!
 //! The port sends nothing. [`ErrorSinkOff`] is the only sink outside the tests. It has nowhere to send to,
-//! which the original also has a case for: it then never starts, and every call here does nothing.
+//! which the original also has a case for. It then never starts, and every call here does nothing.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -262,10 +262,13 @@ fn tag_truncated_stack(event: &mut ErrorEvent) {
     }
 }
 
-/// The folder a path is in, and its name there.
+/// The folder a path is in, and its name there. The top folder is in itself, and keeps its separator.
 fn split_path(path: &str, platform: Platform) -> (&str, &str) {
     let is_separator = |character| character == '/' || (platform == Platform::Windows && character == '\\');
-    path.rsplit_once(is_separator).unwrap_or((".", path))
+    match path.rfind(is_separator) {
+        None => (".", path),
+        Some(at) => (&path[..at.max(1)], &path[at + 1..]),
+    }
 }
 
 impl ErrorReporting {
@@ -342,7 +345,7 @@ impl ErrorReporting {
                 contexts.insert("descriptor_kinds".to_owned(), as_context(kinds));
             }
         } else if errno == Some("SQLITE_BUSY") {
-            // Not under the lock: the source is another part of the app.
+            // Not under the lock, because the source is another part of the app.
             let source = self.state().sqlite_busy.clone();
             if let Some(holders) = source.and_then(|holders| holders().ok()) {
                 contexts.insert("sqlite_busy".to_owned(), as_context(holders));
@@ -582,4 +585,31 @@ fn as_error(error: &Caught) -> Caught {
         },
         None,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As `path.dirname` and `path.basename` answer.
+    #[test]
+    fn the_top_folder_keeps_its_separator() {
+        for (path, platform, expected) in [
+            (
+                "/opt/Kangentic/kangentic",
+                Platform::Linux,
+                ("/opt/Kangentic", "kangentic"),
+            ),
+            ("/kangentic", Platform::Linux, ("/", "kangentic")),
+            ("/", Platform::MacOs, ("/", "")),
+            ("kangentic", Platform::Linux, (".", "kangentic")),
+            (
+                "C:\\Programs\\Kangentic.exe",
+                Platform::Windows,
+                ("C:\\Programs", "Kangentic.exe"),
+            ),
+        ] {
+            assert_eq!(split_path(path, platform), expected);
+        }
+    }
 }

@@ -63,6 +63,8 @@ struct UsageFlags {
     feature_first_use: Map<String, Value>,
     last_run_version: Option<String>,
     reported_artifact_domains: Option<Vec<String>>,
+    /// Whether the original made them with every member named, which fixes the order it writes them in.
+    has_every_member: bool,
     /// JavaScript writes members in the order they were first set.
     domains_come_first: bool,
 }
@@ -82,6 +84,7 @@ impl UsageFlags {
                 let texts = domains.iter().filter_map(Value::as_str);
                 texts.map(str::to_owned).collect()
             }),
+            has_every_member: true,
             domains_come_first: false,
         }
     }
@@ -240,7 +243,10 @@ impl UsageAnalytics {
         if reported.iter().any(|known| known == domain) || reported.len() >= MAX_REPORTED_ARTIFACT_DOMAINS {
             return false;
         }
-        if flags.reported_artifact_domains.is_none() && flags.last_run_version.is_none() {
+        if !flags.has_every_member
+            && flags.reported_artifact_domains.is_none()
+            && flags.last_run_version.is_none()
+        {
             flags.domains_come_first = true;
         }
         let reported = flags.reported_artifact_domains.get_or_insert_default();

@@ -2,6 +2,7 @@
 
 pub mod pairing;
 pub mod push;
+mod queue;
 pub mod report;
 mod timers;
 pub mod transport;

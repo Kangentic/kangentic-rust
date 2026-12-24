@@ -1,12 +1,11 @@
 //! Keeps one connection to the relay up.
 //!
-//! The relay joins the two ends that name the same slot. A slot is a label and no secret: it is part of the
-//! address, which every hop may log. The client still keeps it out of its own log.
+//! The relay joins the two ends that name the same slot. A slot is a label and no secret, because it
+//! is part of the address, which every hop may log. The client still keeps it out of its own log.
 //!
 //! Whether an open connection still carries anything is not decided here. The session above reads
 //! [`RelayClient::relay_ping_age_ms`] and calls [`RelayClient::redial_now`].
 
-use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_mobile_protocol::crypto::primitives::bytes_to_hex;
@@ -20,6 +19,7 @@ use tokio::sync::oneshot;
 use url::Url;
 
 use super::socket::{AddressError, RelaySocket, SocketEvent, WebSocketStack};
+use crate::mobile_bridge::queue::Queue;
 use crate::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
 use crate::mobile_bridge::timers::Timers;
 use crate::outside::Clock;
@@ -95,7 +95,7 @@ pub enum RelayDialCause {
     },
 }
 
-/// An expected failure: the network's. The client has planned its next dial by then.
+/// The network's failure, which is an expected one. The client has planned its next dial by then.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("Relay connection closed before it opened")]
 pub struct RelayDialError {
@@ -146,6 +146,8 @@ enum TimerKey {
 }
 
 type DialSettled = oneshot::Sender<Result<(), TransportError>>;
+/// The end of a dial, for whoever asked for it.
+type SettledDial = (DialSettled, Result<(), TransportError>);
 
 /// A dial, and the connection it became.
 struct Dial {
@@ -163,12 +165,11 @@ struct Dial {
 }
 
 impl Dial {
-    fn settle(&mut self, result: Result<(), RelayDialCause>) {
-        if let Some(settled) = self.settled.take() {
-            let result = result.map_err(|dial_cause| RelayDialError { dial_cause }.into());
-            // Whoever asked may have stopped waiting.
-            let _unheard = settled.send(result);
-        }
+    /// `None` when whoever asked knows already.
+    fn settle(&mut self, result: Result<(), RelayDialCause>) -> Option<SettledDial> {
+        let settled = self.settled.take()?;
+        let result = result.map_err(|dial_cause| RelayDialError { dial_cause }.into());
+        Some((settled, result))
     }
 
     /// For the log. Empty for a stack whose pings the original never sees.
@@ -191,6 +192,7 @@ enum Notice {
     Frame(Vec<u8>),
     Outcome(RelayDialOutcome),
     Report(BridgeReport),
+    Settled(SettledDial),
 }
 
 struct State {
@@ -206,15 +208,16 @@ struct State {
     bytes_sent_this_session: usize,
     explicitly_closed: bool,
     connected_at: i64,
-    notices: VecDeque<Notice>,
-    is_telling: bool,
+    notices: Arc<Queue<Notice>>,
+    /// The dials this step ended. Whoever waits for one goes on after the listeners heard of the step.
+    settled: Vec<SettledDial>,
 }
 
 impl State {
     fn set_state(&mut self, transport_state: TransportState) {
         if self.transport_state != transport_state {
             self.transport_state = transport_state;
-            self.notices.push_back(Notice::State(transport_state));
+            self.notices.push(Notice::State(transport_state));
         }
     }
 
@@ -224,7 +227,7 @@ impl State {
             stack,
             outcome,
         };
-        self.notices.push_back(Notice::Outcome(outcome));
+        self.notices.push(Notice::Outcome(outcome));
     }
 
     /// Gives up the connection or the dial. Nothing it still says counts.
@@ -232,7 +235,7 @@ impl State {
         if let Some(mut dial) = self.dial.take() {
             self.timers.clear(&TimerKey::DialWatchdog);
             dial.socket.close();
-            dial.settle(Err(cause));
+            self.settled.extend(dial.settle(Err(cause)));
         }
     }
 }
@@ -289,6 +292,7 @@ struct Shared {
     parts: RelayClientParts,
     log_prefix: String,
     state: Mutex<State>,
+    notices: Arc<Queue<Notice>>,
     frame_listeners: FrameShelf,
     state_listeners: StateShelf,
 }
@@ -300,6 +304,7 @@ impl RelayClient {
     #[must_use]
     pub fn new(parts: RelayClientParts) -> Self {
         let label = parts.log_label.as_deref().unwrap_or("relay");
+        let notices = Arc::<Queue<Notice>>::default();
         let state = State {
             transport_state: TransportState::Idle,
             dial: None,
@@ -313,13 +318,14 @@ impl RelayClient {
             bytes_sent_this_session: 0,
             explicitly_closed: false,
             connected_at: 0,
-            notices: VecDeque::new(),
-            is_telling: false,
+            notices: Arc::clone(&notices),
+            settled: Vec::new(),
         };
         Self(Arc::new(Shared {
             log_prefix: format!("[mobile-bridge/relay-client {label}]"),
             parts,
             state: Mutex::new(state),
+            notices,
             frame_listeners: Shelf::default(),
             state_listeners: Shelf::default(),
         }))
@@ -407,9 +413,12 @@ impl Transport for RelayClient {
         })
     }
 
+    /// Frames that listeners have not heard yet are dropped. This does not wait for a listener that is at
+    /// one, because a listener may be the caller.
     fn close(&self) {
         Shared::with_state(&self.0, |state| {
             state.explicitly_closed = true;
+            state.notices.retain(|notice| !matches!(notice, Notice::Frame(_)));
             state.timers.clear_all();
             let stack = state.last_dial_stack;
             state.abandon_dial(RelayDialCause::Aborted { stack });
@@ -465,7 +474,14 @@ impl Shared {
 
     /// Changes the state in one step, and then tells what came of it.
     fn with_state<Answer>(shared: &Arc<Self>, change: impl FnOnce(&mut State) -> Answer) -> Answer {
-        let answer = change(&mut shared.state());
+        let answer = {
+            let mut state = shared.state();
+            let answer = change(&mut state);
+            for settled in std::mem::take(&mut state.settled) {
+                state.notices.push(Notice::Settled(settled));
+            }
+            answer
+        };
         shared.tell();
         answer
     }
@@ -473,40 +489,28 @@ impl Shared {
     /// Empties the queue of notices. A call from inside a listener, or from another thread meanwhile,
     /// leaves its own to the call that is at it.
     fn tell(&self) {
-        {
-            let mut state = self.state();
-            if state.is_telling {
-                return;
+        self.notices.drain(|notice| match notice {
+            Notice::State(transport_state) => {
+                for listener in listening(&self.state_listeners) {
+                    listener(transport_state);
+                }
             }
-            state.is_telling = true;
-        }
-        loop {
-            let notice = {
-                let mut state = self.state();
-                let notice = state.notices.pop_front();
-                state.is_telling = notice.is_some();
-                notice
-            };
-            match notice {
-                None => return,
-                Some(Notice::State(transport_state)) => {
-                    for listener in listening(&self.state_listeners) {
-                        listener(transport_state);
-                    }
+            Notice::Frame(frame) => {
+                for listener in listening(&self.frame_listeners) {
+                    listener(&frame);
                 }
-                Some(Notice::Frame(frame)) => {
-                    for listener in listening(&self.frame_listeners) {
-                        listener(&frame);
-                    }
-                }
-                Some(Notice::Outcome(outcome)) => {
-                    if let Some(on_dial_outcome) = &self.parts.on_dial_outcome {
-                        on_dial_outcome(outcome);
-                    }
-                }
-                Some(Notice::Report(report)) => self.parts.reports.report(report),
             }
-        }
+            Notice::Outcome(outcome) => {
+                if let Some(on_dial_outcome) = &self.parts.on_dial_outcome {
+                    on_dial_outcome(outcome);
+                }
+            }
+            Notice::Report(report) => self.parts.reports.report(report),
+            Notice::Settled((settled, result)) => {
+                // Whoever asked may have stopped waiting.
+                let _unheard = settled.send(result);
+            }
+        });
     }
 
     fn info(&self, line: &str) {
@@ -552,10 +556,6 @@ impl Shared {
     /// Starts a dial. What is returned hears how it ended, and may be dropped.
     fn dial(shared: &Arc<Self>, state: &mut State) -> oneshot::Receiver<Result<(), TransportError>> {
         let (settled, answer) = oneshot::channel();
-        // A dial that is refused at once says so to whoever waits, who may be gone.
-        let refuse = |settled: DialSettled, error: TransportError| {
-            let _unheard = settled.send(Err(error));
-        };
         let parts = &shared.parts;
         state.set_state(if state.transport_state == TransportState::Idle {
             TransportState::Connecting
@@ -571,15 +571,16 @@ impl Shared {
                     ..Failure::named("TypeError", "Invalid URL")
                 };
                 let report = BridgeReport::at("relay_url", failure);
-                state.notices.push_back(Notice::Report(report));
-                refuse(settled, RelayClientError::InvalidUrl(error).into());
+                state.notices.push(Notice::Report(report));
+                let error = RelayClientError::InvalidUrl(error).into();
+                state.settled.push((settled, Err(error)));
                 return answer;
             }
         };
         let dial_id = match random_array::<8>(&*parts.random) {
             Ok(bytes) => bytes_to_hex(&bytes),
             Err(error) => {
-                refuse(settled, error.into());
+                state.settled.push((settled, Err(error.into())));
                 return answer;
             }
         };
@@ -616,7 +617,7 @@ impl Shared {
             }
             Err(error) => {
                 let report = BridgeReport::at("relay_socket_build", failure_of_dial(&error));
-                state.notices.push_back(Notice::Report(report));
+                state.notices.push(Notice::Report(report));
                 shared.note_dial_failed(state, stack.name);
                 let delay_ms = Self::schedule_reconnect(shared, state);
                 shared.warn(&format!(
@@ -625,7 +626,7 @@ impl Shared {
                     stack.name
                 ));
                 state.note_outcome(dial_id, stack.name, DialResult::Failed);
-                refuse(settled, error);
+                state.settled.push((settled, Err(error)));
             }
         }
         answer
@@ -638,7 +639,7 @@ impl Shared {
         };
         match event {
             SocketEvent::Opened => {
-                dial.settle(Ok(()));
+                state.settled.extend(dial.settle(Ok(())));
                 let (dial_id, stack) = (dial.id.clone(), dial.stack);
                 shared.info(&format!(
                     "connected after {} ms, dial {dial_id} (via {stack})",
@@ -652,7 +653,7 @@ impl Shared {
                 shared.note_dial_opened(state, stack, now);
                 state.set_state(TransportState::Connected);
             }
-            SocketEvent::Frame(frame) => state.notices.push_back(Notice::Frame(frame)),
+            SocketEvent::Frame(frame) => state.notices.push(Notice::Frame(frame)),
             SocketEvent::Ping => dial.last_ping_at = Some(now),
             SocketEvent::Error(message) => dial.error = Some(message),
             SocketEvent::Closed {
@@ -708,11 +709,12 @@ impl Shared {
         ));
         state.note_outcome(dial_id.clone(), stack, DialResult::Failed);
         let error_first = dial.error.is_some();
-        dial.settle(Err(RelayDialCause::Closed {
+        let cause = RelayDialCause::Closed {
             error_first,
             close_code: code,
             stack,
-        }));
+        };
+        state.settled.extend(dial.settle(Err(cause)));
     }
 
     /// Plans the next dial, and returns how long it waits. Each wait is twice the one before.

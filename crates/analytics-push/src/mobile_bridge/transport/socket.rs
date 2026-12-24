@@ -38,6 +38,8 @@ impl AddressError {
     pub const NAME: &'static str = "SyntaxError";
 }
 
+/// The client holds its lock when it calls one of these, so none of them may call `on_event` before it
+/// returns.
 pub trait RelaySocket: Send + Sync {
     /// Queues a binary message.
     fn send(&self, frame: Vec<u8>);

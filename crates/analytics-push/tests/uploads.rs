@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use common::{PausedClock, START, Step, cases, settle, steps, wait};
 use futures_util::future::join_all;
-use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports};
+use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, system_code};
 use kangentic_analytics_push::mobile_bridge::uploads::files::UploadFiles;
 use kangentic_analytics_push::mobile_bridge::uploads::names::{
     parse_upload_folder_name, stored_upload_name, upload_folder_name,
@@ -314,6 +314,38 @@ async fn rest() {
 }
 
 // ---------------------------------------------------------------- the names
+
+/// The names libuv gives these answers.
+#[test]
+fn failures_have_the_names_node_gives_them() {
+    let known: &[(i32, &str)] = if cfg!(windows) {
+        &[
+            (2, "ENOENT"),
+            (4, "EMFILE"),
+            (5, "EPERM"),
+            (17, "EXDEV"),
+            (32, "EBUSY"),
+            (267, "ENOENT"),
+            (1314, "EPERM"),
+        ]
+    } else {
+        &[
+            (1, "EPERM"),
+            (2, "ENOENT"),
+            (5, "EIO"),
+            (9, "EBADF"),
+            (13, "EACCES"),
+            (18, "EXDEV"),
+            (19, "ENODEV"),
+            (23, "ENFILE"),
+            (24, "EMFILE"),
+        ]
+    };
+    for (number, name) in known {
+        let error = io::Error::from_raw_os_error(*number);
+        assert_eq!(system_code(&error), Some(*name), "{number}");
+    }
+}
 
 #[test]
 fn names() {
@@ -668,6 +700,8 @@ struct Outside {
     disk: Arc<Disk>,
     shutting_down: AtomicBool,
     stuck: Option<PathBuf>,
+    /// The app begins to close while the first folder is deleted.
+    closes_midway: bool,
 }
 
 impl SweepOutside for Outside {
@@ -677,6 +711,10 @@ impl SweepOutside for Outside {
 
     fn delete_tree<'a>(&'a self, folder: &'a Path) -> DeletingTree<'a> {
         Box::pin(async move {
+            if self.closes_midway {
+                self.shutting_down.store(true, Ordering::SeqCst);
+                return Ok(TreeDeletion::Stopped);
+            }
             if self.stuck.as_deref() == Some(folder) {
                 return Err(BoxError::from("the folder is held open"));
             }
@@ -694,6 +732,7 @@ impl Sweep {
             disk: Arc::default(),
             shutting_down: AtomicBool::new(false),
             stuck: None,
+            closes_midway: false,
         })
     }
 
@@ -775,6 +814,16 @@ async fn the_sweep_ends_when_the_app_closes() {
     sweep.0.shutting_down.store(true, Ordering::SeqCst);
     assert_eq!(sweep.run(|_| false).await, 0);
     assert!(sweep.has(&old));
+}
+
+#[tokio::test]
+async fn the_sweep_ends_at_the_folder_the_app_closes_in() {
+    let mut sweep = Sweep::new();
+    let first = sweep.folder(START - 3 * UNUSED_UPLOAD_RETENTION_MS, ID_A, None);
+    let second = sweep.folder(START - 2 * UNUSED_UPLOAD_RETENTION_MS, ID_B, None);
+    sweep.0.closes_midway = true;
+    assert_eq!(sweep.run(|_| false).await, 0);
+    assert!(sweep.has(&first) && sweep.has(&second));
 }
 
 #[tokio::test]

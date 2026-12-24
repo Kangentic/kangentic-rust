@@ -3,9 +3,10 @@
 //! A report never has an error's message in it, which can hold a path or a user's text. It has the error's
 //! class, its frames, and tags of fixed words.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::panic::Location;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::ThreadId;
 
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, ErrorCode, HandledErrorContexts, errno_tag_of, error_code_of, error_name_of, frames_of,
@@ -89,7 +90,7 @@ pub const EXPECTED_FAILURE_NAMES: [&str; 38] = [
     "KeyboardFocusNotInGuestError",
     "PageNotAnsweringError",
     "NavigationRefusedByPageError",
-    // `isAbortError` as well: an abort is always called this.
+    // `isAbortError` as well, because an abort is always called this.
     "AbortError",
 ];
 
@@ -353,7 +354,7 @@ pub fn is_network_failure(error: &Caught) -> bool {
             .is_some_and(|code| CHROMIUM_NETWORK_CODES.contains(&code))
 }
 
-/// Whether nothing is wrong with the app: it refused, gave up, or lost its network.
+/// Whether nothing is wrong with the app, and it only refused, gave up, or lost its network.
 #[must_use]
 pub fn is_expected_failure(error: &Caught, is_shutting_down: bool) -> bool {
     is_shutting_down || error.with_cause().any(is_expected_by_itself)
@@ -509,13 +510,33 @@ pub struct ChokepointReporter {
     cap: usize,
     should_report: Option<Box<ShouldReport>>,
     reports: Arc<dyn ErrorReports>,
-    keys: Mutex<Keys>,
+    /// The failures reported so far.
+    reported: Mutex<HashMap<String, Arc<FirstReport>>>,
 }
 
-#[derive(Default)]
-struct Keys {
-    reported: HashSet<String>,
-    sent: HashSet<String>,
+/// The one report of a failure.
+struct FirstReport {
+    reporting_thread: ThreadId,
+    /// Whether it was sent. Locked while it is on its way, so that a repeat waits for the answer.
+    was_sent: Mutex<bool>,
+}
+
+impl FirstReport {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            reporting_thread: std::thread::current().id(),
+            was_sent: Mutex::new(false),
+        })
+    }
+
+    /// A repeat from inside the send itself cannot wait for it, and counts as not sent.
+    fn was_sent(&self) -> bool {
+        if self.reporting_thread == std::thread::current().id() {
+            self.was_sent.try_lock().is_ok_and(|was_sent| *was_sent)
+        } else {
+            *self.was_sent.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+    }
 }
 
 impl ChokepointReporter {
@@ -526,7 +547,7 @@ impl ChokepointReporter {
             cap: DEFAULT_CHOKEPOINT_KEY_CAP,
             should_report: None,
             reports,
-            keys: Mutex::default(),
+            reported: Mutex::default(),
         }
     }
 
@@ -579,19 +600,22 @@ impl ChokepointReporter {
             return false;
         }
         let key = Self::key(error, &details.tags);
+        let report = FirstReport::new();
+        let mut was_sent = report.was_sent.lock().unwrap_or_else(PoisonError::into_inner);
         {
-            let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
-            if keys.reported.contains(&key) {
+            let mut reported = self.reported();
+            if let Some(first) = reported.get(&key).map(Arc::clone) {
+                drop(reported);
                 error.mark_reported();
-                if keys.sent.contains(&key) {
+                if first.was_sent() {
                     error.mark_sent();
                 }
                 return false;
             }
-            if keys.reported.len() >= self.cap {
+            if reported.len() >= self.cap {
                 return false;
             }
-            keys.reported.insert(key.clone());
+            reported.insert(key, Arc::clone(&report));
         }
         let mut tags = details.correlation_tags;
         tags.extend(details.detail_tags);
@@ -602,15 +626,16 @@ impl ChokepointReporter {
             fingerprint: details.fingerprint,
             level: details.level,
         };
-        if send_handled_failure(&*self.reports, self.source, error, details) {
-            let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
-            keys.sent.insert(key);
-        }
+        *was_sent = send_handled_failure(&*self.reports, self.source, error, details);
         true
+    }
+
+    fn reported(&self) -> MutexGuard<'_, HashMap<String, Arc<FirstReport>>> {
+        self.reported.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Forgets what was reported.
     pub fn reset(&self) {
-        *self.keys.lock().unwrap_or_else(PoisonError::into_inner) = Keys::default();
+        self.reported().clear();
     }
 }

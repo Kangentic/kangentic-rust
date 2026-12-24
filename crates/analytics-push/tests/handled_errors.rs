@@ -36,6 +36,8 @@ use serde_json::{Value, json};
 #[derive(Default)]
 struct FakeReports {
     kept: Mutex<Vec<(Caught, ReportDetails)>>,
+    /// Happens while a report is on its way.
+    during_send: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     sends: AtomicBool,
     quits: AtomicBool,
 }
@@ -68,6 +70,10 @@ impl FakeReports {
 impl ErrorReports for FakeReports {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
         self.kept.lock().unwrap().push((error.clone(), details));
+        let meanwhile = self.during_send.lock().unwrap().take();
+        if let Some(meanwhile) = meanwhile {
+            meanwhile();
+        }
         self.sends.load(Ordering::SeqCst)
     }
 
@@ -375,6 +381,7 @@ fn a_callers_tag_wins_over_one_read_off_the_error_only() {
             ("relay_dial_id", "0123456789abcdef"),
             ("source", "x"),
         ]),
+        contexts: serde_json::from_value(json!({ "handler": { "attempt": 2 } })).unwrap(),
         ..ChokepointDetails::default()
     };
     assert!(reporter("mobile_verb", &reports).report(&defect("handler failed"), details));
@@ -383,6 +390,7 @@ fn a_callers_tag_wins_over_one_read_off_the_error_only() {
     assert_eq!(sent["ran_for"], "<1s");
     assert_eq!(sent["relay_dial_id"], "0123456789abcdef");
     assert_eq!(sent["source"], "mobile_verb");
+    assert_eq!(reports.details(1).contexts["handler"]["attempt"], 2);
 }
 
 #[test]
@@ -440,6 +448,31 @@ fn errors_that_were_sent_say_so() {
     assert!(reporter.report(&defect("first key"), ChokepointDetails::default()));
     assert!(!reporter.report(&past_the_cap, ChokepointDetails::default()));
     assert!(!expected.was_sent() && !past_the_cap.was_sent() && !past_the_cap.is_reported());
+}
+
+/// In the original a report is sent within one step, so a repeat always finds the answer.
+#[test]
+fn a_repeat_that_comes_while_the_first_is_sent_waits_for_the_answer() {
+    let reports = FakeReports::new(true);
+    let reporter = Arc::new(reporter("ipc", &reports));
+    let (nested, repeat) = (defect("same place"), defect("same place"));
+    let (tell, told) = std::sync::mpsc::channel();
+    let (own, others) = (
+        (Arc::clone(&reporter), nested.clone()),
+        (Arc::clone(&reporter), repeat.clone()),
+    );
+    *reports.during_send.lock().unwrap() = Some(Box::new(move || {
+        // From inside the send, where nobody can wait for it.
+        assert!(!own.0.report(&own.1, ChokepointDetails::default()));
+        let waiting = std::thread::spawn(move || others.0.report(&others.1, ChokepointDetails::default()));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        tell.send(waiting).unwrap();
+    }));
+    assert!(reporter.report(&defect("same place"), ChokepointDetails::default()));
+    assert!(!told.recv().unwrap().join().unwrap());
+    assert!(repeat.is_reported() && repeat.was_sent());
+    assert!(nested.is_reported() && !nested.was_sent());
+    assert_eq!(reports.count(), 1);
 }
 
 #[test]

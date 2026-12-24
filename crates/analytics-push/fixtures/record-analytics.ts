@@ -264,6 +264,8 @@ const usageCases: [string | null, Step[]][] = [
   [null, [['init'], ['domain', 'a.example'], ['update', '0.74.0', true], ['domain', 'b.example']]],
   [null, [['init'], ['update', '0.74.0', true], ['domain', 'a.example']]],
   [null, [['init'], ['domain', 'a.example'], ['domain', 'a.example'], ['domains', 101], ['domain', 'late.example'], ['domain', 'd3.example']]],
+  // A file that parses gives every member its place, whatever is in it.
+  ...['{}', 'null'].map((file): [string, Step[]] => [file, [['init'], ['domain', 'a.example'], ['update', '0.74.0', false]]]),
   ['{ not json', [['init'], ['update', '0.74.0', false], ['milestone', 'first_task']]],
   ['null', [['init'], ['update', '0.74.0', false], ['domain', 'a.example']]], ['5', [['init'], ['milestone', 'first_task']]], ['[]', [['init'], ['milestone', 'first_task']]],
   [usageFile({ milestones: [], featureFirstUse: 'x', lastRunVersion: 7, reportedArtifactDomains: {} }), [['init'], ['update', '0.74.0', false], ['milestone', 'first_task'], ['feature', 'settings']]],

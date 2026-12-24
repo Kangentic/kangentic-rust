@@ -288,7 +288,11 @@ impl Registrations for PushRegistrationStore {
         let registrations = state.registrations.iter().flatten();
         registrations
             .map(|(device_id, stored)| PushRegistrationEntry {
-                device_id: device_id.clone(),
+                // The original spreads the entry over the key, so a `deviceId` inside the entry wins.
+                device_id: match stored.members.get("deviceId") {
+                    Some(Value::String(inner)) => inner.clone(),
+                    _ => device_id.clone(),
+                },
                 registration: stored.registration.clone(),
             })
             .collect()

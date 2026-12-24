@@ -1,11 +1,11 @@
 //! The install's anonymous id.
 
-use std::fmt::Write as _;
 use std::future::Future;
 use std::path::Path;
 use std::time::Duration;
 
 use hmac::{Hmac, KeyInit, Mac};
+use kangentic_mobile_protocol::crypto::primitives::bytes_to_hex;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -19,24 +19,15 @@ pub const MACHINE_ID_TIMEOUT: Duration = Duration::from_millis(3000);
 /// How much of the digest is the id. The server and the deletion script match on these.
 pub const CLIENT_ID_LENGTH: usize = 32;
 
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut text, byte| {
-            let _ = write!(text, "{byte:02x}");
-            text
-        })
-}
-
 /// An id that is the same after a reinstall, differs for each user of a computer, and tells nobody
 /// either one.
 #[must_use]
 #[expect(clippy::expect_used, reason = "an HMAC takes a key of any length")]
 pub fn derive_client_id(machine_id: &str, home_folder: &str) -> String {
-    let home_digest = hex(&Sha256::digest(home_folder));
+    let home_digest = bytes_to_hex(&Sha256::digest(home_folder));
     let mut digest = Hmac::<Sha256>::new_from_slice(APP_SALT.as_bytes()).expect("a key of any length");
     digest.update(format!("{machine_id}:{home_digest}").as_bytes());
-    hex(&digest.finalize().into_bytes())
+    bytes_to_hex(&digest.finalize().into_bytes())
 }
 
 /// The id from the cache, else from the computer's own id, else a random one, which the cache then

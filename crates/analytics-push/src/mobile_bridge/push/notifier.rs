@@ -21,7 +21,8 @@ use tokio::runtime::Handle;
 
 use super::clear_ledger::{OutstandingNotification, PickedClear, PushClearIdentity, PushClearLedger};
 use super::registration_store::{PushRegistration, PushRegistrationEntry, Registrations};
-use super::wake_channel::{DataKey, WakeChannel, WakeMessage, WakePriority, WakeResult};
+use super::wake_channel::{DataKey, Sending, WakeChannel, WakeMessage, WakePriority, WakeResult};
+use crate::mobile_bridge::queue::Queue;
 use crate::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
 use crate::mobile_bridge::timers::Timers;
 use crate::outside::{BoxError, Clock};
@@ -119,7 +120,8 @@ pub struct AutomationNotice {
     pub body: String,
 }
 
-/// What the notifier asks the app. It holds no lock of its own while it asks.
+/// What the notifier asks the app. It holds no lock of its own while it asks, and an event it is told of
+/// meanwhile waits until the step that asks is done.
 pub trait PushWorld: Send + Sync {
     /// The Mobile bridge switch, read at every notification.
     fn is_bridge_enabled(&self) -> bool;
@@ -231,8 +233,8 @@ fn push_key(registration: &PushRegistration) -> Result<[u8; 32], BoxError> {
 #[derive(Debug, Default)]
 struct Dispatch {
     wait_kind: Option<PermissionWaitKind>,
-    /// A title and a body the user wrote. Such a notice is asked for: it is never held back, and nothing
-    /// takes it away.
+    /// A title and a body the user wrote. Such a notice is asked for, so it is never held back and
+    /// nothing takes it away.
     written: Option<(String, String)>,
 }
 
@@ -350,9 +352,15 @@ pub struct PushNotifierParts {
     pub runtime: Handle,
 }
 
+/// One event, one timer or the answer to one send, handled to its end.
+type Job = Box<dyn FnOnce(&Arc<Shared>) + Send>;
+
 struct Shared {
     parts: PushNotifierParts,
     state: Mutex<State>,
+    /// A step asks the app things with the lock free. Without the queue, the event that settles a prompt could
+    /// pass while that prompt is on its way into the ledger, and nothing would take the notification back.
+    jobs: Queue<Job>,
 }
 
 /// Tells phones that are not connected about what needs the user, and takes it back once it is settled.
@@ -376,79 +384,33 @@ impl PushNotifier {
         Self(Arc::new(Shared {
             parts,
             state: Mutex::new(state),
+            jobs: Queue::default(),
         }))
+    }
+
+    fn run(&self, job: impl FnOnce(&Arc<Shared>) + Send + 'static) {
+        Shared::run(&self.0, job);
     }
 
     /// The session manager's `activity`.
     pub fn session_activity(&self, session_id: &str, activity: ActivityState) {
-        let Some(mut state) = self.0.live_state() else {
-            return;
-        };
-        let previous = state.last_activity.insert(session_id.to_owned(), activity);
-        drop(state);
-        if previous == Some(activity) {
-            return;
-        }
-        match previous {
-            Some(ActivityState::Permission) => {
-                self.0
-                    .resolve_session_category(session_id, PushCategory::InputRequired);
-            }
-            Some(ActivityState::Idle) => {
-                self.0
-                    .resolve_session_category(session_id, PushCategory::TurnComplete);
-            }
-            Some(ActivityState::Thinking) | None => {}
-        }
-        let debounce = TimerKey::PermissionDebounce(session_id.to_owned());
-        let settle = TimerKey::IdleSettle(session_id.to_owned());
-        match activity {
-            ActivityState::Permission => {
-                self.0.clear_timers(&[settle]);
-                Shared::schedule(&self.0, debounce, PERMISSION_DEBOUNCE_MS);
-            }
-            ActivityState::Thinking => self.0.clear_timers(&[debounce, settle]),
-            ActivityState::Idle => {
-                self.0.clear_timers(&[debounce]);
-                if previous == Some(ActivityState::Thinking) {
-                    Shared::schedule(&self.0, settle, IDLE_SETTLE_MS);
-                }
-            }
-        }
+        let session_id = session_id.to_owned();
+        self.run(move |shared| shared.activity_changed(&session_id, activity));
     }
 
     /// The session manager's `exit`. `intentional` is what the app or the user ended.
     pub fn session_exit(&self, session_id: &str, exit_code: i32, intentional: bool) {
-        let Some(mut state) = self.0.live_state() else {
-            return;
-        };
-        state.last_activity.remove(session_id);
-        drop(state);
-        self.0.clear_timers(&[
-            TimerKey::PermissionDebounce(session_id.to_owned()),
-            TimerKey::IdleSettle(session_id.to_owned()),
-        ]);
-        self.0
-            .resolve_session_category(session_id, PushCategory::InputRequired);
-        if !intentional {
-            let detail = format!("exit code {exit_code}");
-            self.0.notify_session(
-                session_id,
-                PushCategory::SessionFailed,
-                detail,
-                Dispatch::default(),
-            );
-        }
+        let session_id = session_id.to_owned();
+        self.run(move |shared| shared.session_ended(&session_id, exit_code, intentional));
     }
 
     /// The session manager's `plan-exit`.
     pub fn plan_exit(&self, session_id: &str) {
-        self.0.notify_session(
-            session_id,
-            PushCategory::PlanComplete,
-            String::new(),
-            Dispatch::default(),
-        );
+        let session_id = session_id.to_owned();
+        self.run(move |shared| {
+            let category = PushCategory::PlanComplete;
+            shared.notify_session(&session_id, category, String::new(), Dispatch::default());
+        });
     }
 
     /// The session manager's `turn-ended`. A turn that began after the plan was shown settles it.
@@ -456,12 +418,15 @@ impl PushNotifier {
         let Some(turn_started_at) = turn.turn_started_at else {
             return;
         };
-        self.0.resolve_clears(|notification| {
-            let identity = &notification.identity;
-            identity.category == PushCategory::PlanComplete
-                && identity.project_id == turn.project_id
-                && identity.task_id == turn.task_id
-                && turn_started_at > notification.notified_at
+        let turn = turn.clone();
+        self.run(move |shared| {
+            shared.resolve_clears(|notification| {
+                let identity = &notification.identity;
+                identity.category == PushCategory::PlanComplete
+                    && identity.project_id == turn.project_id
+                    && identity.task_id == turn.task_id
+                    && turn_started_at > notification.notified_at
+            });
         });
     }
 
@@ -471,50 +436,42 @@ impl PushNotifier {
         if session.status != SessionStatus::Running || session.transient == Some(true) || is_workflow_agent {
             return;
         }
-        self.0.resolve_clears(|notification| {
-            let identity = &notification.identity;
-            identity.project_id == session.project_id
-                && identity.task_id == session.task_id
-                && match identity.category {
+        let (project_id, task_id) = (session.project_id.clone(), session.task_id.clone());
+        let session_id = session_id.to_owned();
+        self.run(move |shared| {
+            shared.resolve_task(&project_id, &task_id, |notification| {
+                match notification.identity.category {
                     PushCategory::SpawnStalled => true,
-                    PushCategory::SessionFailed => identity.session_id != session_id,
+                    PushCategory::SessionFailed => notification.identity.session_id != session_id,
                     _ => false,
                 }
+            });
         });
     }
 
     /// The board's own events. A task that left its column settles what was said about it there.
     pub fn board_changed(&self, event: &BoardChanged) {
-        for task_id in &event.ids {
-            match event.change {
-                BoardChange::TaskDeleted => self.0.resolve_task(&event.project_id, task_id, |_| true),
-                BoardChange::TaskUpdated => {
-                    if let Err(error) = self.0.reconcile_task_placement(&event.project_id, task_id) {
-                        self.0.report("push_resolve", &*error);
-                        tracing::warn!(%error, "resolving clears for a board change failed");
-                        return;
-                    }
-                }
-                _ => return,
-            }
-        }
+        let event = event.clone();
+        self.run(move |shared| shared.apply_board_change(&event));
     }
 
     /// The task's agent takes long to start.
     pub fn notify_task_stalled(&self, task_id: &str) {
-        if let Some(context) = self.0.parts.world.task_context_by_task_id(task_id) {
-            let category = PushCategory::SpawnStalled;
-            self.0
-                .notify(&Notice::new(context, task_id, "", category, String::new()));
-        }
+        let task_id = task_id.to_owned();
+        self.run(move |shared| {
+            if let Some(context) = shared.parts.world.task_context_by_task_id(&task_id) {
+                let category = PushCategory::SpawnStalled;
+                shared.notify(&Notice::new(context, &task_id, "", category, String::new()));
+            }
+        });
     }
 
     /// A workflow's task needs the user.
     pub fn notify_workflow_task(&self, notice: WorkflowTaskNotice) {
         let subject = format!("workflow-task:{}", notice.task.task_id);
         let category = PushCategory::InputRequired;
-        self.0
-            .notify(&Notice::new(notice.task, &subject, "", category, notice.detail));
+        let notice = Notice::new(notice.task, &subject, "", category, notice.detail);
+        self.run(move |shared| shared.notify(&notice));
     }
 
     pub fn notify_workflow_complete(&self, notice: WorkflowCompleteNotice) {
@@ -530,8 +487,8 @@ impl PushNotifier {
             swimlane_id: None,
         };
         let category = PushCategory::WorkflowComplete;
-        self.0
-            .notify(&Notice::new(context, &notice.workflow_id, "", category, detail));
+        let notice = Notice::new(context, &notice.workflow_id, "", category, detail);
+        self.run(move |shared| shared.notify(&notice));
     }
 
     /// A Notify me automation. It reaches a phone that is connected, or that wants no such kind.
@@ -549,7 +506,7 @@ impl PushNotifier {
         let (title, body) = fit_automation_text(sent.plaintext(now), &notice.title, &notice.body);
         sent.detail.clone_from(&body);
         sent.dispatch.written = Some((title, body));
-        self.0.notify(&sent);
+        self.run(move |shared| shared.notify(&sent));
     }
 
     /// Ends every timer. What is on its way arrives still.
@@ -571,6 +528,81 @@ impl Shared {
 
     fn live_state(&self) -> Option<MutexGuard<'_, State>> {
         Some(self.state()).filter(|state| !state.disposed)
+    }
+
+    /// Does `job` after the ones that came before it, and before this returns when nobody is at one.
+    fn run(shared: &Arc<Self>, job: impl FnOnce(&Arc<Self>) + Send + 'static) {
+        shared.jobs.push(Box::new(job));
+        shared.jobs.drain(|job| job(shared));
+    }
+
+    fn activity_changed(self: &Arc<Self>, session_id: &str, activity: ActivityState) {
+        let Some(mut state) = self.live_state() else {
+            return;
+        };
+        let previous = state.last_activity.insert(session_id.to_owned(), activity);
+        drop(state);
+        if previous == Some(activity) {
+            return;
+        }
+        match previous {
+            Some(ActivityState::Permission) => {
+                self.resolve_session_category(session_id, PushCategory::InputRequired);
+            }
+            Some(ActivityState::Idle) => {
+                self.resolve_session_category(session_id, PushCategory::TurnComplete);
+            }
+            Some(ActivityState::Thinking) | None => {}
+        }
+        let debounce = TimerKey::PermissionDebounce(session_id.to_owned());
+        let settle = TimerKey::IdleSettle(session_id.to_owned());
+        match activity {
+            ActivityState::Permission => {
+                self.clear_timers(&[settle]);
+                Self::schedule(self, debounce, PERMISSION_DEBOUNCE_MS);
+            }
+            ActivityState::Thinking => self.clear_timers(&[debounce, settle]),
+            ActivityState::Idle => {
+                self.clear_timers(&[debounce]);
+                if previous == Some(ActivityState::Thinking) {
+                    Self::schedule(self, settle, IDLE_SETTLE_MS);
+                }
+            }
+        }
+    }
+
+    fn session_ended(self: &Arc<Self>, session_id: &str, exit_code: i32, intentional: bool) {
+        let Some(mut state) = self.live_state() else {
+            return;
+        };
+        state.last_activity.remove(session_id);
+        drop(state);
+        self.clear_timers(&[
+            TimerKey::PermissionDebounce(session_id.to_owned()),
+            TimerKey::IdleSettle(session_id.to_owned()),
+        ]);
+        self.resolve_session_category(session_id, PushCategory::InputRequired);
+        if !intentional {
+            let detail = format!("exit code {exit_code}");
+            let category = PushCategory::SessionFailed;
+            self.notify_session(session_id, category, detail, Dispatch::default());
+        }
+    }
+
+    fn apply_board_change(self: &Arc<Self>, event: &BoardChanged) {
+        for task_id in &event.ids {
+            match event.change {
+                BoardChange::TaskDeleted => self.resolve_task(&event.project_id, task_id, |_| true),
+                BoardChange::TaskUpdated => {
+                    if let Err(error) = self.reconcile_task_placement(&event.project_id, task_id) {
+                        self.report("push_resolve", &*error);
+                        tracing::warn!(%error, "resolving clears for a board change failed");
+                        return;
+                    }
+                }
+                _ => return,
+            }
+        }
     }
 
     fn report(&self, stage: &str, error: &(dyn Error + 'static)) {
@@ -597,14 +629,16 @@ impl Shared {
         let weak = Arc::downgrade(shared);
         state.timers.arm(key.clone(), delay_ms, move |timer| {
             let Some(shared) = weak.upgrade() else { return };
-            if !shared.state().timers.take(&key, timer) {
-                return;
-            }
-            match key {
-                TimerKey::PermissionDebounce(session_id) => shared.prompt_stayed(&session_id),
-                TimerKey::IdleSettle(session_id) => Self::idle_settled(&shared, &session_id),
-                TimerKey::ClearFlush(device_id) => Self::flush_clears(&shared, &device_id),
-            }
+            Self::run(&shared, move |shared| {
+                if !shared.state().timers.take(&key, timer) {
+                    return;
+                }
+                match key {
+                    TimerKey::PermissionDebounce(session_id) => shared.prompt_stayed(&session_id),
+                    TimerKey::IdleSettle(session_id) => Self::idle_settled(shared, &session_id),
+                    TimerKey::ClearFlush(device_id) => Self::flush_clears(shared, &device_id),
+                }
+            });
         });
     }
 
@@ -641,7 +675,7 @@ impl Shared {
         let held_id = session_id.to_owned();
         let held = Box::new(move || {
             if let Some(shared) = weak.upgrade() {
-                send(&shared, &held_id);
+                Self::run(&shared, move |shared| send(shared, &held_id));
             }
         });
         if !world.hold_for_design_agent(session_id, held) {
@@ -810,26 +844,41 @@ impl Shared {
         let sending = self.parts.wake_channel.send(delivery.message.clone());
         let shared = Arc::clone(self);
         self.parts.runtime.spawn(async move {
-            let result = sending.await;
-            shared.delivered(delivery, result);
+            if let Some(result) = shared.sent(sending, &delivery.device_id, "push_send").await {
+                Self::run(&shared, move |shared| shared.delivered(delivery, result));
+            }
         });
     }
 
-    fn delivered(&self, delivery: VisibleDelivery, result: Result<WakeResult, BoxError>) {
-        let device_id = &delivery.device_id;
-        let reason = match &result {
-            Ok(WakeResult::Delivered) => {
-                self.state()
-                    .ledger
-                    .remove_if_unchanged(device_id, &delivery.piggybacked);
-                return;
+    /// Waits for a send, and gives why it failed. `None` when the phone is no longer registered, and was
+    /// dropped.
+    async fn sent(
+        self: &Arc<Self>,
+        sending: Sending,
+        device_id: &str,
+        stage: &str,
+    ) -> Option<Result<(), String>> {
+        match sending.await {
+            Ok(WakeResult::Delivered) => Some(Ok(())),
+            Ok(WakeResult::DeviceNotRegistered) => {
+                self.drop_unregistered_device(device_id.to_owned()).await;
+                None
             }
-            Ok(WakeResult::DeviceNotRegistered) => return self.drop_unregistered_device(device_id),
-            Ok(WakeResult::SendFailed { detail }) => redact_push_tokens(detail),
+            Ok(WakeResult::SendFailed { detail }) => Some(Err(redact_push_tokens(&detail))),
             Err(error) => {
-                self.report("push_send", &**error);
-                redact_push_tokens(&error.to_string())
+                self.report(stage, &*error);
+                Some(Err(redact_push_tokens(&error.to_string())))
             }
+        }
+    }
+
+    fn delivered(&self, delivery: VisibleDelivery, result: Result<(), String>) {
+        let device_id = &delivery.device_id;
+        let Err(reason) = result else {
+            self.state()
+                .ledger
+                .remove_if_unchanged(device_id, &delivery.piggybacked);
+            return;
         };
         tracing::warn!(device = short_id(device_id), category = %delivery.category, reason, "a push failed");
         let mut state = self.state();
@@ -847,13 +896,19 @@ impl Shared {
         }
     }
 
-    fn drop_unregistered_device(&self, device_id: &str) {
+    /// Removing the registration writes a file, so it is done on a thread that may wait for the disk.
+    async fn drop_unregistered_device(self: &Arc<Self>, device_id: String) {
         tracing::warn!(
-            device = short_id(device_id),
+            device = short_id(&device_id),
             "the phone is no longer registered with Expo; dropping its push registration"
         );
-        self.parts.registrations.remove(device_id);
-        self.state().ledger.drop_device(device_id);
+        let (shared, removed_id) = (Arc::clone(self), device_id.clone());
+        let removing =
+            tokio::task::spawn_blocking(move || shared.parts.registrations.remove(&removed_id)).await;
+        if let Err(error) = removing {
+            tracing::warn!(%error, "dropping a push registration failed");
+        }
+        Self::run(self, move |shared| shared.state().ledger.drop_device(&device_id));
     }
 
     fn resolve_session_category(self: &Arc<Self>, session_id: &str, category: PushCategory) {
@@ -1037,29 +1092,22 @@ impl Shared {
         let sending = self.parts.wake_channel.send(delivery.message.clone());
         let shared = Arc::clone(self);
         self.parts.runtime.spawn(async move {
-            let result = sending.await;
-            shared.clear_delivered(&delivery, result);
+            if let Some(result) = shared.sent(sending, &delivery.device_id, "push_clear").await {
+                Self::run(&shared, move |shared| shared.clear_delivered(&delivery, result));
+            }
         });
     }
 
-    fn clear_delivered(&self, delivery: &ClearDelivery, result: Result<WakeResult, BoxError>) {
+    fn clear_delivered(&self, delivery: &ClearDelivery, result: Result<(), String>) {
         let device_id = &delivery.device_id;
-        let reason = match &result {
-            Ok(WakeResult::Delivered) => {
-                let ledger = &mut self.state().ledger;
-                if delivery.platform == PushPlatform::Ios {
-                    ledger.mark_standalone_sent(device_id, &delivery.picked);
-                } else {
-                    ledger.remove_if_unchanged(device_id, &delivery.picked);
-                }
-                return;
+        let Err(reason) = result else {
+            let ledger = &mut self.state().ledger;
+            if delivery.platform == PushPlatform::Ios {
+                ledger.mark_standalone_sent(device_id, &delivery.picked);
+            } else {
+                ledger.remove_if_unchanged(device_id, &delivery.picked);
             }
-            Ok(WakeResult::DeviceNotRegistered) => return self.drop_unregistered_device(device_id),
-            Ok(WakeResult::SendFailed { detail }) => redact_push_tokens(detail),
-            Err(error) => {
-                self.report("push_clear", &**error);
-                redact_push_tokens(&error.to_string())
-            }
+            return;
         };
         tracing::warn!(device = short_id(device_id), reason, "a clear push failed");
         let stamps = &mut self.state().last_standalone_clear_at;

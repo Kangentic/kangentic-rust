@@ -447,6 +447,27 @@ async fn a_yes_that_comes_inside_send_still_enrolls() {
     }));
     desktop.hears(&first);
     assert_eq!(desktop.enrolled.lock().unwrap().len(), 1);
+    let confirmed = PairingEvent::Confirmed {
+        device_id: phone.device_id(),
+        display_name: "Fast Phone".to_owned(),
+    };
+    assert_eq!(desktop.take_events(), [confirmed, phone.sas_event()]);
+}
+
+/// A cancel can come from another thread while the answer goes out, which the original cannot see.
+#[tokio::test]
+async fn no_code_comes_up_after_a_cancel() {
+    let desktop = Desktop::new();
+    let token = desktop.start();
+    let phone = Phone::with_token(&desktop, &token.token);
+    let first = phone.first_message("Test Phone");
+    let service = Arc::clone(&desktop.service);
+    let _stays_subscribed = desktop
+        .phone_end
+        .on_frame(Box::new(move |_| service.cancel(None)));
+    desktop.hears(&first);
+    let reason = "Cancelled by user".to_owned();
+    assert_eq!(desktop.take_events(), [PairingEvent::Cancelled { reason }]);
 }
 
 #[test]

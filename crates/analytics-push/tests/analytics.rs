@@ -7,6 +7,7 @@
 
 mod common;
 
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -35,7 +36,7 @@ use kangentic_analytics_push::analytics::run_state::{
 };
 use kangentic_analytics_push::analytics::run_uptime::{self, QuitBy, RecordedExit, bucket_uptime_seconds};
 use kangentic_analytics_push::analytics::umami::{
-    self, PropValue, UmamiClient, UmamiContext, UmamiProps, UmamiRequest, UsageTransport, UsageTransportOff,
+    self, PropValue, UmamiClient, UmamiContext, UmamiProps, UmamiRequest, UsageTransport,
     build_umami_payload, build_umami_user_agent, hour_key, needs_page_view, resolve_umami_url,
 };
 use kangentic_analytics_push::analytics::usage::{
@@ -195,7 +196,7 @@ fn run_uptime_steps(files: &Arc<MemoryFiles>, steps: &[common::Step]) -> Vec<Val
                 runs.record_exit(kind, START + step.number(1));
             }
             "quit-by" => {
-                // As noteQuitBy does: the first one noted stands.
+                // As noteQuitBy does, where the first one noted stands.
                 let mut noted = quit_by.lock().unwrap();
                 if *noted == QuitBy::User {
                     *noted = QuitBy::from_text(step.text(1)).unwrap();
@@ -635,7 +636,6 @@ fn counting_is_off_unless_the_environment_or_the_build_turns_it_on() {
     }
 }
 
-/// An id that is known before the counting is on starts nothing, now or later.
 #[test]
 fn settings_snapshot() {
     use kangentic_analytics_push::analytics::settings_snapshot::{
@@ -697,6 +697,7 @@ fn settings_snapshot() {
     );
 }
 
+/// An id that is known before the counting is on starts nothing, now or later.
 #[test]
 fn an_id_before_init_starts_nothing() {
     let (analytics, transport) = analytics(telemetry(None, true));
@@ -705,17 +706,6 @@ fn an_id_before_init_starts_nothing() {
     analytics.app_ready(app_facts("en-US"));
     analytics.track_event("event", None);
     assert!(transport.events().is_empty());
-}
-
-#[test]
-fn the_only_real_transport_drops_everything() {
-    let body = UmamiRequest {
-        method: "POST",
-        url: String::new(),
-        headers: Vec::new(),
-        body: String::new(),
-    };
-    UsageTransportOff.post(body);
 }
 
 const CACHE: &str = "/data/config/analytics-client-id.json";
@@ -869,6 +859,11 @@ async fn machine_id_asks_each_system_its_own_way() {
     let written = MemoryFiles::with(&[("/etc/machine-id".to_owned(), "0123AB\n".to_owned())].into());
     let id = read_hashed_machine_id(Platform::Linux, &facts, &*written, timeout).await;
     assert_eq!(id.unwrap(), sha256("0123ab"));
+    let dbus = ("/var/lib/dbus/machine-id".to_owned(), "45CD\n".to_owned());
+    let both = [("/etc/machine-id".to_owned(), "0123AB\n".to_owned()), dbus];
+    let both = MemoryFiles::with(&both.into());
+    let id = read_hashed_machine_id(Platform::Linux, &facts, &*both, timeout).await;
+    assert_eq!(id.unwrap(), sha256("45cd"));
     assert!(facts.calls.lock().unwrap().is_empty());
 
     let facts = machine(Err("spawn reg.exe ENOENT"), None);
@@ -903,20 +898,48 @@ fn system_props_read_os_release_on_linux_only() {
     assert_eq!(read(Platform::MacOs, &files), pair("macOS", "15.1"));
 }
 
+/// Keeps every text it is asked to write, in order.
+#[derive(Default)]
+struct WrittenTexts(Mutex<Vec<String>>);
+
+impl Files for WrittenTexts {
+    fn read(&self, _path: &Path) -> io::Result<Vec<u8>> {
+        Err(io::ErrorKind::NotFound.into())
+    }
+
+    fn write(&self, path: &Path, text: &str) -> io::Result<()> {
+        if path.starts_with("/missing") {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        self.0.lock().unwrap().push(text.to_owned());
+        Ok(())
+    }
+
+    fn create_folder(&self, _path: &Path) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn rename(&self, _from: &Path, _to: &Path) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 #[test]
 fn background_writes_keep_their_order() {
-    let files = MemoryFiles::with(&[("/data/other.txt".to_owned(), String::new())].into());
+    let files = Arc::new(WrittenTexts::default());
     let writer = BackgroundFlagWriter::start(Arc::clone(&files) as Arc<dyn Files>).unwrap();
     writer.write("/missing/flags.json".into(), "dropped".to_owned());
     for index in 0..=50 {
         writer.write("/data/flags.json".into(), index.to_string());
     }
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    while files.all().get("/data/flags.json").map(String::as_str) != Some("50") {
+    while files.0.lock().unwrap().len() < 51 {
         assert!(
             std::time::Instant::now() < deadline,
             "the last write never landed"
         );
         std::thread::sleep(Duration::from_millis(1));
     }
+    let in_order: Vec<String> = (0..=50).map(|index| index.to_string()).collect();
+    assert_eq!(*files.0.lock().unwrap(), in_order);
 }

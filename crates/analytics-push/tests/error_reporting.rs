@@ -273,6 +273,14 @@ fn host_memory() -> Value {
     })
 }
 
+/// A report that makes a notice for the user.
+fn crash_of_the_last_run() -> Value {
+    json!({
+        "level": "fatal",
+        "contexts": { "native_crash": { "found_at_startup": true, "previous_run_exit": "abrupt" } },
+    })
+}
+
 /// Uses every call, and says what the two that answer said.
 fn use_everything(world: &World) -> [bool; 2] {
     let reporting = &world.reporting;
@@ -315,8 +323,9 @@ async fn nothing_leaves_when_reporting_is_off() {
         world.reporting.init(None, telemetry, reporting);
         assert!(!world.reporting.is_active());
         assert_eq!(use_everything(&world), [false, false]);
-        let crash = json!({ "level": "fatal", "tags": { "event.process": "GPU" } });
-        world.reporting.on_sent(crash.as_object().unwrap(), Some(200));
+        world
+            .reporting
+            .on_sent(crash_of_the_last_run().as_object().unwrap(), Some(200));
         assert!(world.crash_notices.take().is_none());
         assert!(world.sink.started.lock().unwrap().is_empty());
         assert!(world.sink.captures().is_empty() && world.sink.others().is_empty());
@@ -389,6 +398,11 @@ fn messages_that_are_never_sent() {
             true,
         ),
         ("TypeError: cannot read properties of undefined", false),
+        ("Error invoking remote method 'x:y': Error: boom", true),
+        (
+            "Error invoking remote method 'x:y': Error: No handler registered for 'x:y'",
+            false,
+        ),
     ] {
         assert_eq!(is_ignored_error(message), is_ignored, "{message}");
     }
@@ -505,12 +519,14 @@ async fn messages_and_what_later_reports_carry() {
     ];
     assert_eq!(world.sink.others(), expected);
 
-    let crash = json!({ "level": "fatal", "tags": { "event.process": "GPU", "exit.reason": "crashed" } });
+    let crash = crash_of_the_last_run();
     world.reporting.on_sent(crash.as_object().unwrap(), Some(200));
     // Which events make a notice is the holder's to say, and recorded with it.
     let direct = CrashNoticeHolder::new(PausedClock::start());
     direct.on_sent_event(crash.as_object().unwrap(), Some(200));
-    assert_eq!(world.crash_notices.take(), direct.take());
+    let notice = world.crash_notices.take();
+    assert!(notice.is_some());
+    assert_eq!(notice, direct.take());
 }
 
 #[tokio::test(start_paused = true)]
@@ -587,8 +603,13 @@ async fn a_report_of_a_locked_database_waits_for_who_held_it() {
     // At once, for the database every project shares.
     let global = with_tags([("database", "global"), ("errno", "SQLITE_BUSY")]);
     assert!(report(global));
-    assert_eq!(world.sink.captures().len(), 3);
-    assert!(!world.sink.captures()[2].tags.contains_key("main_window"));
+    let captures = world.sink.captures();
+    assert_eq!(captures.len(), 3);
+    assert!(!captures[2].tags.contains_key("main_window"));
+    assert_eq!(
+        captures[2].contexts["sqlite_busy"]["retrieval_longest_hold"],
+        "5-10s"
+    );
 }
 
 #[tokio::test(start_paused = true)]

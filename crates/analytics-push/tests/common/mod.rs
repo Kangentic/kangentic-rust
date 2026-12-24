@@ -2,10 +2,11 @@
 #![allow(dead_code, reason = "each test file uses some of them")]
 
 use std::collections::BTreeMap;
+use std::fmt::{Debug, Write as _};
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use kangentic_analytics_push::analytics::redact::ReplaceFolder;
@@ -16,6 +17,10 @@ use kangentic_analytics_push::outside::{Clock, Files};
 use kangentic_port_fixtures::Case;
 use regex::Regex;
 use serde_json::{Value, json};
+use tracing::field::{Field, Visit};
+use tracing::span;
+use tracing::subscriber::DefaultGuard;
+use tracing::{Dispatch, Event, Metadata, Subscriber};
 
 pub const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 
@@ -164,7 +169,62 @@ impl BridgeReports for KeptReports {
     }
 }
 
-/// Files in memory, as the recorder keeps them: a folder is there while a file is in it.
+/// Keeps the lines of the log, as the recorder writes them.
+#[derive(Clone, Default)]
+pub struct KeptLog(pub Arc<Mutex<Vec<String>>>);
+
+impl KeptLog {
+    /// Keeps what this thread logs until the guard is dropped.
+    pub fn keep_here(&self) -> DefaultGuard {
+        // With one subscriber alone, tracing asks the thread that reaches a line first whether anyone wants it,
+        // and keeps that answer for every thread. With a second one it asks them all.
+        static SECOND: OnceLock<Dispatch> = OnceLock::new();
+        SECOND.get_or_init(|| Dispatch::new(Self::default()));
+        tracing::subscriber::set_default(self.clone())
+    }
+}
+
+struct MessageOf(String);
+
+impl Visit for MessageOf {
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        match field.name() {
+            "message" => write!(self.0, "{value:?}").unwrap(),
+            name => write!(self.0, " {name}={value:?}").unwrap(),
+        }
+    }
+}
+
+impl Subscriber for KeptLog {
+    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+        metadata.is_event()
+    }
+
+    fn new_span(&self, _span: &span::Attributes<'_>) -> span::Id {
+        span::Id::from_u64(1)
+    }
+
+    fn record(&self, _span: &span::Id, _values: &span::Record<'_>) {}
+
+    fn record_follows_from(&self, _span: &span::Id, _follows: &span::Id) {}
+
+    fn event(&self, event: &Event<'_>) {
+        let level = match *event.metadata().level() {
+            tracing::Level::INFO => "log ",
+            tracing::Level::WARN => "warn ",
+            _ => return,
+        };
+        let mut message = MessageOf(level.to_owned());
+        event.record(&mut message);
+        self.0.lock().unwrap().push(message.0);
+    }
+
+    fn enter(&self, _span: &span::Id) {}
+
+    fn exit(&self, _span: &span::Id) {}
+}
+
+/// Files in memory, as the recorder keeps them. A folder is there while a file is in it.
 #[derive(Default)]
 pub struct MemoryFiles(Mutex<BTreeMap<String, String>>);
 

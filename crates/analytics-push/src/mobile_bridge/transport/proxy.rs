@@ -1,6 +1,7 @@
 //! Whether this computer reaches the relay through a proxy.
 
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -33,15 +34,35 @@ pub trait SystemProxy: Send + Sync {
 
 /// Reads the settings of Windows and macOS, and the `*_PROXY` variables everywhere.
 ///
-/// It does not run a proxy script (PAC) or look for one (WPAD), which Chromium does.
+/// Three things Chromium does are not done. It runs a proxy script (PAC) and looks for one (WPAD), it takes a
+/// `socks=` entry of the Windows settings, and `<local>` in their exceptions leaves out every name without a
+/// dot.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ReadSystemProxy;
+
+/// Whether Chromium reaches this host with no proxy, whatever the settings say. That is this computer, and an
+/// address that is good on the local link only.
+#[must_use]
+pub fn is_never_proxied(host: &str) -> bool {
+    let address = host.trim_start_matches('[').trim_end_matches(']');
+    match address.parse() {
+        Ok(IpAddr::V4(address)) => address.is_loopback() || address.is_link_local(),
+        Ok(IpAddr::V6(address)) => address.is_loopback() || address.is_unicast_link_local(),
+        Err(_) => {
+            let name = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
+            name == "localhost" || name.ends_with(".localhost")
+        }
+    }
+}
 
 impl SystemProxy for ReadSystemProxy {
     fn resolve(&self, origin: &str) -> ProxyLookup {
         let origin = origin.parse::<Uri>();
         Box::pin(async move {
             let origin = origin?;
+            if origin.host().is_some_and(is_never_proxied) {
+                return Ok(None);
+            }
             let found = tokio::task::spawn_blocking(move || Matcher::from_system().intercept(&origin));
             Ok(found.await?.map(|proxy| Proxy {
                 address: proxy.uri().clone(),

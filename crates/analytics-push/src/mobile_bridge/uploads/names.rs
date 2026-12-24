@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use kangentic_db_repositories::sanitize_attachment_filename;
 use kangentic_shared_domain::js as shared_js;
 
+use crate::analytics::reportable_module::module_basename;
 use crate::js;
 
 pub const UPLOADS_FOLDER: &str = "uploads";
@@ -20,10 +21,6 @@ const EARLIEST_UPLOAD_TIME_MS: f64 = 1_577_836_800_000.0;
 
 /// An id is 16 random bytes as base64url.
 const UPLOAD_ID_LENGTH: usize = 22;
-
-fn last_part(path: &str) -> &str {
-    path.rsplit(['/', '\\']).next().unwrap_or_default()
-}
 
 fn is_windows_device(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
@@ -49,7 +46,7 @@ fn extension(name: &str) -> &str {
 /// then written over it.
 #[must_use]
 pub fn stored_upload_name(filename: &str) -> String {
-    let mut safe = sanitize_attachment_filename(last_part(filename));
+    let mut safe = sanitize_attachment_filename(module_basename(filename));
     if safe.bytes().all(|byte| byte == b'.') {
         "upload".clone_into(&mut safe);
     }
@@ -69,7 +66,7 @@ pub fn stored_upload_name(filename: &str) -> String {
 
 /// The phone's name to show: one line, without a folder, and not too long.
 pub(super) fn display_name(filename: &str) -> String {
-    let one_line = last_part(filename).replace(|character: char| character.is_ascii_control(), "");
+    let one_line = module_basename(filename).replace(|character: char| character.is_ascii_control(), "");
     match js::trim(&one_line) {
         "" => "upload".to_owned(),
         name => js::first_units(name, MAX_DISPLAY_NAME_LENGTH),

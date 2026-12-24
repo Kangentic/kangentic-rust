@@ -4,13 +4,13 @@
 mod common;
 
 use std::collections::VecDeque;
-use std::fmt::{Debug, Write as _};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Waker};
 
-use common::{KeptReports, PausedClock, Step, cases, settle, steps, wait};
+use common::{KeptLog, KeptReports, PausedClock, Step, cases, settle, steps, wait};
 use kangentic_analytics_push::mobile_bridge::transport::proxy::{
-    Proxy, ProxyDecisions, ProxyLookup, SystemProxy,
+    Proxy, ProxyDecisions, ProxyLookup, SystemProxy, is_never_proxied,
 };
 use kangentic_analytics_push::mobile_bridge::transport::relay_client::{
     CHROMIUM_STACK, FallbackStack, NODE_STACK, NamedStack, RedialOptions, RelayClient, RelayClientParts,
@@ -21,57 +21,11 @@ use kangentic_analytics_push::mobile_bridge::transport::socket::{
 };
 use kangentic_analytics_push::outside::BoxError;
 use kangentic_mobile_protocol::crypto::random::{RandomError, RandomSource};
-use kangentic_mobile_protocol::transport::{Transport, TransportError};
+use kangentic_mobile_protocol::transport::{Connecting, Transport, TransportError, TransportState};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
-use tracing::field::{Field, Visit};
-use tracing::span;
-use tracing::{Event, Metadata, Subscriber};
 use url::Url;
-
-/// Keeps the lines of the log, as the recorder writes them.
-#[derive(Clone, Default)]
-struct KeptLog(Arc<Mutex<Vec<String>>>);
-
-struct MessageOf(String);
-
-impl Visit for MessageOf {
-    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
-        if field.name() == "message" {
-            write!(self.0, "{value:?}").unwrap();
-        }
-    }
-}
-
-impl Subscriber for KeptLog {
-    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.is_event()
-    }
-
-    fn new_span(&self, _span: &span::Attributes<'_>) -> span::Id {
-        span::Id::from_u64(1)
-    }
-
-    fn record(&self, _span: &span::Id, _values: &span::Record<'_>) {}
-
-    fn record_follows_from(&self, _span: &span::Id, _follows: &span::Id) {}
-
-    fn event(&self, event: &Event<'_>) {
-        let level = match *event.metadata().level() {
-            tracing::Level::INFO => "log ",
-            tracing::Level::WARN => "warn ",
-            _ => return,
-        };
-        let mut message = MessageOf(level.to_owned());
-        event.record(&mut message);
-        self.0.lock().unwrap().push(message.0);
-    }
-
-    fn enter(&self, _span: &span::Id) {}
-
-    fn exit(&self, _span: &span::Id) {}
-}
 
 /// Counts up, so that every dial has its own id.
 #[derive(Default)]
@@ -351,7 +305,7 @@ impl Bench {
 #[tokio::test(start_paused = true)]
 async fn keeps_a_connection_as_the_original_does() {
     let log = KeptLog::default();
-    let _logs_here = tracing::subscriber::set_default(log.clone());
+    let _logs_here = log.keep_here();
     for case in cases("relay-client") {
         let mut bench = Bench::new(case.argument::<Setup>(0));
         let mut after = Vec::new();
@@ -388,6 +342,68 @@ async fn keeps_a_connection_as_the_original_does() {
             "logs": taken(&log.0),
             "sockets": sockets,
         })));
+    }
+}
+
+/// In the original an awaiter goes on after the whole step that answers it.
+#[tokio::test(start_paused = true)]
+async fn whoever_connects_goes_on_after_the_listeners() {
+    let bench = Bench::new(Setup::default());
+    let client: &'static RelayClient = Box::leak(Box::new(Arc::clone(&bench.client)));
+    let connecting = Arc::new(Mutex::new(client.connect()));
+    let is_answered = |connecting: &Mutex<Connecting<'static>>| {
+        let mut waits = Context::from_waker(Waker::noop());
+        connecting.lock().unwrap().as_mut().poll(&mut waits).is_ready()
+    };
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (kept, asked) = (Arc::clone(&seen), Arc::clone(&connecting));
+    let _stays_subscribed = client.on_state_change(Box::new(move |state| {
+        kept.lock().unwrap().push((state, is_answered(&asked)));
+    }));
+    let socket = Arc::clone(&bench.sockets.lock().unwrap()[0]);
+    (socket.on_event)(SocketEvent::Opened);
+    assert_eq!(*seen.lock().unwrap(), [(TransportState::Connected, false)]);
+    assert!(is_answered(&connecting));
+}
+
+/// In the original no frame can wait, so none comes after a close.
+#[tokio::test(start_paused = true)]
+async fn a_frame_that_waits_is_dropped_when_a_listener_closes() {
+    let bench = Bench::new(Setup::default());
+    bench.connect();
+    settle().await;
+    let socket = Arc::clone(&bench.sockets.lock().unwrap()[0]);
+    (socket.on_event)(SocketEvent::Opened);
+    let (client, next) = (Arc::downgrade(&bench.client), Arc::clone(&socket));
+    let _stays_subscribed = bench.client.on_frame(Box::new(move |_| {
+        (next.on_event)(SocketEvent::Frame(vec![2]));
+        client.upgrade().unwrap().close();
+    }));
+    (socket.on_event)(SocketEvent::Frame(vec![1]));
+    assert_eq!(*bench.frames.lock().unwrap(), [[1]]);
+    assert_eq!(bench.client.state(), TransportState::Closed);
+}
+
+/// From Chromium's own rules, which the recorder cannot run.
+#[test]
+fn this_computer_and_its_link_are_never_proxied() {
+    for (host, expected) in [
+        ("localhost", true),
+        ("LOCALHOST.", true),
+        ("relay.localhost", true),
+        ("127.0.0.1", true),
+        ("127.8.9.10", true),
+        ("[::1]", true),
+        ("169.254.1.2", true),
+        ("[fe80::1]", true),
+        ("relay.example.com", false),
+        ("localhost.example.com", false),
+        ("notlocalhost", false),
+        ("192.168.1.10", false),
+        ("10.0.0.1", false),
+        ("[2001:db8::1]", false),
+    ] {
+        assert_eq!(is_never_proxied(host), expected, "{host}");
     }
 }
 
