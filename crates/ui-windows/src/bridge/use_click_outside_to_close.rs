@@ -15,6 +15,8 @@ use crate::app::use_windows_app;
 use crate::context::use_window_manager;
 use crate::dnd::gesture_page::Pointer;
 use crate::light_dismiss::resolve_light_dismiss_targets;
+use crate::store::window_close_registry::WindowClosers;
+use crate::store::window_store::WindowManager;
 
 /// The layer that a `[data-dismiss-layer]` part of the page belongs to. The Agent Monitor covers the board, so a
 /// click on it closes none of the board's windows.
@@ -147,6 +149,15 @@ impl DeadSpaceClicks {
     }
 }
 
+/// Asks the windows to close that a click on empty space closes.
+pub fn close_by_click(policy: WindowLightDismiss, layer: &WindowManager, closers: &WindowClosers) {
+    let state = layer.get();
+    let focused = state.focused_window_id.as_deref();
+    for id in resolve_light_dismiss_targets(policy, &state.windows, focused) {
+        closers.request_close(&id);
+    }
+}
+
 /// Call it once in each layer, below its provider. How many windows a click closes is a setting, and a window with
 /// changes that are not saved asks first.
 pub fn use_click_outside_to_close(scope: DismissScope) {
@@ -184,11 +195,7 @@ pub fn use_click_outside_to_close(scope: DismissScope) {
             Listener::bubble(&document, "pointerup", move |event| {
                 let released = pointer_of(&event);
                 if released.is_some_and(|(pointer, target)| clicks.up(pointer, target.as_ref(), scope)) {
-                    let state = layer.get();
-                    let focused = state.focused_window_id.as_deref();
-                    for id in resolve_light_dismiss_targets(policy, &state.windows, focused) {
-                        app.layers.closers.request_close(&id);
-                    }
+                    close_by_click(policy, &layer, &app.layers.closers);
                 }
             })
         };

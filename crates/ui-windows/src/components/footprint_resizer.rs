@@ -9,7 +9,7 @@ use kangentic_ui_stores_board::screen::use_effect_after_children;
 use crate::app::use_windows_app;
 use crate::context::use_window_manager;
 use crate::dnd::gesture_page::{GesturePage, LayoutPanes, Pane, Pointer, length, place};
-use crate::store::geometry::{ContainerSize, PixelRect, clamp, max, min};
+use crate::store::geometry::{ContainerSize, PixelRect, clamp, fractional_to_pixels, max, min};
 use crate::store::types::{FractionalRect, TileTree};
 use crate::store::window_store::WindowManager;
 use crate::terminal::manager_resize_gate::{ManagerResizeGate, ManagerResizeGesture};
@@ -70,12 +70,7 @@ pub struct FootprintPlace {
 impl FootprintPlace {
     /// Where the tiles are for a part of the layer.
     fn footprint(&self, part: FractionalRect) -> PixelRect {
-        PixelRect {
-            left: part.x * self.container.width,
-            top: part.y * self.container.height,
-            width: part.w * self.container.width,
-            height: part.h * self.container.height,
-        }
+        fractional_to_pixels(part, self.container)
     }
 
     fn layout(&self, footprint: PixelRect) -> TileLayout {

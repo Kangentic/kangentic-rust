@@ -1,5 +1,6 @@
 //! What the parts of a layer draw first. `fixtures/record/markup.ts` has the scenes.
 
+use std::cell::RefCell;
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
@@ -23,7 +24,7 @@ use kangentic_ui_windows::views::{
 };
 use kangentic_ui_windows::{
     ManagedWindow, TaskDetailRenderInput, WindowContentKind, WindowManager, WindowManagerLayerOptions,
-    use_window_manager_provider, use_windows_app_provider,
+    WindowsApp, use_window_manager_provider, use_windows_app_provider,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -48,7 +49,12 @@ pub struct FakeConversation {
 
 /// The views of other crates. Each draws what it was given, as the stand-ins of the recording do.
 #[derive(Default)]
-pub struct FakeViews(pub Option<FakeConversation>);
+pub struct FakeViews {
+    conversation: Option<FakeConversation>,
+    /// The calls that say the scroll target and what the terminal showed were used.
+    consumed: Consumed,
+}
+type Consumed = Rc<RefCell<Vec<Callback<()>>>>;
 
 impl WindowViews for FakeViews {
     fn use_conversation(&self, of: ConversationInput) -> ConversationView {
@@ -60,7 +66,9 @@ impl WindowViews for FakeViews {
         if let Some(tab) = of.tab_request {
             asked["tabRequest"] = json!(tab);
         }
-        let given = self.0.clone();
+        self.consumed
+            .replace(vec![of.on_scroll_consumed, of.on_tui_anchor_consumed]);
+        let given = self.conversation.clone();
         ConversationView {
             has_response: given.is_some(),
             task_id: given.as_ref().and_then(|given| given.task_id.clone()),
@@ -88,9 +96,14 @@ impl WindowViews for FakeViews {
         }
     }
 
-    fn task_detail(&self, _of: BoardTaskDetail) -> Element {
+    fn task_detail(&self, of: BoardTaskDetail) -> Element {
+        let given = json!({
+            "title": of.task.title, "lane": of.task.swimlane_id, "windowId": of.window_id, "isFocused": of.is_focused,
+            "isMaximized": of.is_maximized, "initialEdit": of.initial_edit, "retainedProjectId": of.retained_project_id,
+            "parked": of.parked,
+        });
         rsx! {
-            p { "TaskDetailWindow" }
+            p { {given.to_string()} }
         }
     }
 }
@@ -113,6 +126,34 @@ struct Drawn {
     given: Rc<Given>,
     part: Rc<Vec<Value>>,
     stores: Stores,
+    manager: WindowManager,
+    consumed: Consumed,
+}
+
+impl Drawn {
+    fn new(given: Given, part: Vec<Value>) -> Self {
+        let manager = WindowManager::new(WindowManagerOptions {
+            id_prefix: "w",
+            kind: WindowContentKind::TaskDetail,
+            anchor_to_task_id: None,
+        });
+        for action in &given.actions {
+            store::act(&manager, &store::Step(action.clone()));
+        }
+        Self {
+            stores: stores_of(&given),
+            given: Rc::new(given),
+            part: Rc::new(part),
+            manager,
+            consumed: Consumed::default(),
+        }
+    }
+
+    fn page(&self) -> VirtualDom {
+        let mut page = VirtualDom::new_with_props(Shows, self.clone());
+        page.rebuild_in_place();
+        page
+    }
 }
 
 fn draw_task(task: TaskDetailRenderInput) -> Element {
@@ -138,9 +179,9 @@ struct LayerLook {
     backdrop: Option<String>,
 }
 
-#[expect(non_snake_case, reason = "a component")]
-fn Shows(Drawn { given, part, stores }: Drawn) -> Element {
-    let app = use_windows_app_provider(|| stores.app_with(FakeViews(given.conversation.clone())));
+/// Gives the app, and what the parts of other crates in a window read.
+pub fn use_page(app: impl FnOnce() -> WindowsApp) {
+    let app = use_windows_app_provider(app);
     use_core_provider(|| app.core.clone());
     use_context_provider(|| Shortcuts {
         config: app.configs.clone(),
@@ -158,6 +199,23 @@ fn Shows(Drawn { given, part, stores }: Drawn) -> Element {
         pop_outs: app.pop_outs.clone(),
         close: Rc::new(|_| {}),
     });
+}
+
+#[expect(non_snake_case, reason = "a component")]
+fn Shows(drawn: Drawn) -> Element {
+    let Drawn {
+        given,
+        part,
+        stores,
+        manager,
+        consumed,
+    } = drawn;
+    use_page(|| {
+        stores.app_with(FakeViews {
+            conversation: given.conversation.clone(),
+            consumed,
+        })
+    });
     let reveal = use_callback(|_| {});
     let render = use_callback(draw_task);
     let min = given.min.unwrap_or(300.0);
@@ -171,17 +229,6 @@ fn Shows(Drawn { given, part, stores }: Drawn) -> Element {
         render_task_detail: given.draws_tasks.then_some(render),
         ..WindowManagerLayerOptions::default()
     };
-    let manager = use_hook(|| {
-        let manager = WindowManager::new(WindowManagerOptions {
-            id_prefix: "w",
-            kind: WindowContentKind::TaskDetail,
-            anchor_to_task_id: None,
-        });
-        for action in &given.actions {
-            store::act(&manager, &store::Step(action.clone()));
-        }
-        manager
-    });
     use_window_manager_provider(&manager, &layer);
     let overlay = use_element_ref();
     let state = manager.get();
@@ -280,11 +327,14 @@ fn comparable(html: &str) -> Vec<Value> {
 fn stores_of(given: &Given) -> Stores {
     let stores = Stores::default();
     stores.set_project(Some("open"));
-    stores.set_sessions(vec![FakeSession {
-        id: "s".to_owned(),
-        task: "t".to_owned(),
-        status: Some("queued".to_owned()),
-    }]);
+    let known: Option<Vec<FakeSession>> = read(&[given.sessions["sessions"].clone()], 0);
+    stores.set_sessions(known.unwrap_or_else(|| {
+        vec![FakeSession {
+            id: "s".to_owned(),
+            task: "t".to_owned(),
+            status: Some("queued".to_owned()),
+        }]
+    }));
     let text = |name: &str| given.sessions[name].as_str().map(str::to_owned);
     let anchor: Option<PendingTuiAnchor> = read(&[given.sessions["pendingTuiAnchor"].clone()], 0);
     stores.sessions.set(|sessions| {
@@ -299,18 +349,34 @@ fn stores_of(given: &Given) -> Stores {
 fn the_parts_of_a_layer() {
     let mut different = 0;
     for case in cases("markup") {
-        let given: Given = case.argument(0);
-        let shows = Drawn {
-            stores: stores_of(&given),
-            given: Rc::new(given),
-            part: Rc::new(case.argument(1)),
-        };
-        let mut page = VirtualDom::new_with_props(Shows, shows);
-        page.rebuild_in_place();
+        let page = Drawn::new(case.argument(0), case.argument(1)).page();
         let drawn = comparable(&dioxus_ssr::render(&page));
         // Every case that differs is printed, not just the first.
         let is_same = std::panic::catch_unwind(AssertUnwindSafe(|| case.assert_returns(&drawn)));
         different += usize::from(is_same.is_err());
     }
     assert_eq!(different, 0, "cases differ");
+}
+
+#[test]
+fn what_a_conversation_has_used() {
+    for case in cases("conversation-consumed") {
+        let part = vec![json!("frame"), json!("w-window-1")];
+        let shows = Drawn::new(case.argument(0), part);
+        let page = shows.page();
+        let consumed = shows.consumed.borrow().clone();
+        let left: Vec<Value> = consumed
+            .into_iter()
+            .map(|consumed| {
+                page.in_runtime(|| consumed.call(()));
+                let (windows, sessions) = (shows.manager.get(), shows.stores.sessions.get());
+                let window = windows.window("w-window-1").expect("a window");
+                json!({
+                    "window": window.scroll_to_turn_uuid, "shared": sessions.scroll_to_turn_uuid,
+                    "anchor": sessions.pending_tui_anchor.as_deref(),
+                })
+            })
+            .collect();
+        case.assert_returns(&left);
+    }
 }

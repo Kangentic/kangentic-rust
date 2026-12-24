@@ -202,6 +202,15 @@ proptest! {
         let held = held_split_sizes(&tree, container, 0.0, min_pane);
         if let [HeldSplitSizes { split_id, sizes }] = held.as_slice() {
             let adopted = set_split_sizes(&tree, split_id, sizes);
+            let options = LayoutOptions { min_pane: Some(min_pane), ..LayoutOptions::default() };
+            let panes = |tree: &TileTree| resolve_tile_layout(tree, container, options).rects;
+            for (before, after) in panes(&tree).values().zip(panes(&adopted).values()) {
+                let sides = [
+                    (before.left, after.left), (before.top, after.top),
+                    (before.width, after.width), (before.height, after.height),
+                ];
+                prop_assert!(sides.iter().all(|(before, after)| (before - after).abs() < 1e-6));
+            }
             prop_assert!(held_split_sizes(&adopted, container, 0.0, min_pane).is_empty());
         }
     }

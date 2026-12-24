@@ -4,8 +4,7 @@ import { endings, page, play, type Step } from '../../../ui-hooks/fixtures/recor
 import { mount } from '../../../ui-hooks/fixtures/record/hooks';
 import { FootprintResizer, type FootprintEdge } from '../../../../src/renderer/window-manager/components/FootprintResizer';
 import { TileSplitter } from '../../../../src/renderer/window-manager/components/TileSplitter';
-// The original does not export it. The recorder takes it all the same.
-// @ts-expect-error -- see above
+// @ts-expect-error The original does not export it. The recorder takes it all the same.
 import { WindowManagerContext } from '../../../../src/renderer/window-manager/context';
 import { useWindowDrag } from '../../../../src/renderer/window-manager/dnd/useWindowDrag';
 import { useWindowResize, type ResizeDirection } from '../../../../src/renderer/window-manager/dnd/useWindowResize';
@@ -218,6 +217,8 @@ export const gestureRecordings = {
       [[...open('a'), ['snapWindow', id(1), { x: 0.5, y: 0, w: 0.5, h: 1 }]], id(1), { left: 600, top: 0, width: 0, height: 0 }, { min: { width: 5000, height: 5000 } }, [['down', 1200, 60], ['move', 1190, 90], ['up', 1190, 90]]],
       [pair, id(2), { left: 600, top: 0, width: 600, height: 800 }, small, [['down', 800, 60], ['move', 780, 90], ['move', 400, 300], ['up', 400, 300]]],
       [row, id(2), { left: 400, top: 0, width: 400, height: 800 }, small, [['down', 800, 60], ['move', 780, 90], ['key', 'Escape']]],
+      // One that its layer arranged has no earlier place.
+      [[...open('a', 'b'), ['arrangeTiles', [id(1), id(2)]]], id(2), { left: 600, top: 0, width: 600, height: 800 }, small, [['down', 800, 60], ['move', 780, 90], ['up', 780, 90]]],
       // All the tiles together, because they do not fill the layer.
       [[...pair, part], id(1), { left: 240, top: 80, width: 360, height: 560 }, small, [['down', 400, 140], ['move', 420, 170], ['move', 2000, -500], ['up', 430, 160]]],
       [[...pair, part, ...open('c')], id(2), { left: 600, top: 80, width: 360, height: 560 }, small, [['down', 700, 140], ['move', 100, 170], ['key', 'Escape'], ['up', 100, 170]]],
@@ -240,6 +241,7 @@ export const gestureRecordings = {
       [floating, small, [['down', 'e', 500, 400], ['up', 500, 400], ['up', 500, 400]]],
       [floating, small, [['down', 'e', 500, 400, { button: 1 }], ['move', 510, 400], ['up', 510, 400]]],
       [floating, small, [['down', 'e', 500, 400], ['move', 510, 400, { pointerId: 2 }], ['move', 520, 400], ['up', 510, 400, { pointerId: 2 }], ['move', 540, 400]]],
+      [floating, small, [['down', 'e', 500, 400], ['up', 500, 400, { pointerId: 2 }], ['move', 520, 400], ['up', 520, 400]]],
       // The gate finds the button up, and the window goes away.
       [floating, small, [['down', 'e', 500, 400], ['move', 540, 400], ['gate', 'pointermove', up], ['up', 540, 400]]],
       [floating, small, [['down', 'sw', 500, 400], ['move', 540, 400], ['gate', 'pointerup', up], ['wait', 5], ['move', 600, 400]]],
@@ -252,6 +254,7 @@ export const gestureRecordings = {
     inputs: [
       [pair, 0, small, [['dragged'], ['down', 664, 300], ['dragged'], ['move', 700.5, 300], ['move', 0, 300], ['move', 5000, 300], ['move', 764, 300], ['up', 764, 300], ['dragged'], ['draw'], ['double', 764, 300], ['draw'], ['double', 664, 300]]],
       [stack, 0, small, [['down', 600, 440], ['move', 600, 500], ['up', 600, 500]]],
+      [stack, 0, small, [['down', 600, 440], ['move', 600, 0], ['up', 600, 0]]],
       [row, 1, small, [['down', 864, 300], ['move', 900, 300], ['up', 900, 300]]],
       [row, 0, { min: { width: 200, height: 200 } }, [['down', 464, 300], ['move', 520, 300], ['up', 520, 300], ['draw'], ['down', 520, 300], ['move', 500, 300], ['up', 500, 300]]],
       [[...mixed, part], 1, { min: { width: 100, height: 100 } }, [['down', 800, 400], ['move', 800, 460], ['up', 800, 460]]],

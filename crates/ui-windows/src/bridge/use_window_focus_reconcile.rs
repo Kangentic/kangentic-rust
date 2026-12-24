@@ -33,20 +33,27 @@ impl WindowFocusReconcile {
     }
 }
 
+/// Whether nothing has the keyboard: the page gives it to its body when the element that had it goes away.
+pub fn is_focus_lost<Element: PartialEq>(active: Option<&Element>, body: Option<&Element>) -> bool {
+    active.is_none() || active == body
+}
+
+/// Finds the part of a window's terminal that takes the keyboard.
+#[must_use]
+pub fn terminal_selector(window_id: &str) -> String {
+    format!(r#"[data-testid="window-frame-{window_id}"] .xterm-helper-textarea"#)
+}
+
 /// Focuses a window's terminal, unless something still has the keyboard.
 fn focus_terminal_of(window_id: &str) {
     let Some(document) = page::document() else {
         return;
     };
-    let body = document.body();
-    let is_lost = document
-        .active_element()
-        .is_none_or(|active| body.is_some_and(|body| *body == active));
-    if !is_lost {
+    let (active, body) = (document.active_element(), document.body());
+    if !is_focus_lost(active.as_ref(), body.as_deref()) {
         return;
     }
-    let selector = format!(r#"[data-testid="window-frame-{window_id}"] .xterm-helper-textarea"#);
-    if let Ok(Some(terminal)) = document.query_selector(&selector) {
+    if let Ok(Some(terminal)) = document.query_selector(&terminal_selector(window_id)) {
         page::focus(&terminal);
     }
 }

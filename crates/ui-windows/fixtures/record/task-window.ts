@@ -11,7 +11,7 @@ import { DialogFooterActions } from '../../../../src/renderer/components/dialogs
 import { ConfirmDialog } from '../../../../src/renderer/components/dialogs/ConfirmDialog';
 import { TaskDetailEditForm, TaskDetailHeader } from '../../../../src/renderer/components/dialogs/task-detail';
 import { TaskArtifactsButton } from '../../../../src/renderer/components/dialogs/task-detail/ArtifactsHeaderButton';
-// @ts-expect-error -- the original does not export it
+// @ts-expect-error The original does not export it.
 import { TaskDetailHostContext } from '../../../../src/renderer/components/dialogs/task-detail/task-detail-host';
 import { PopOutButton } from '../../../../src/renderer/pop-out/PopOutButton';
 import { TaskWorkflowPanel } from '../../../../src/renderer/components/workflows/TaskWorkflowPanel';
@@ -22,9 +22,9 @@ import { begin, floating, id, mixed, open, overlayRect, pair, place, small, stac
 
 const hold = (context: unknown, value: unknown) => { (context as { _currentValue: unknown })._currentValue = value; };
 
-interface Shown { role?: string | null; initialEdit?: boolean; isFocused?: boolean }
+interface Shown { role?: string | null; initialEdit?: boolean; isFocused?: boolean; projectId?: string | null }
 /** Opens the window. Its frame and the overlay are on the page when `rect` and `overlay` say where. */
-const openTaskWindow = (note: Note, actions: Step[], windowId: string, rect: Rect | null, overlay: Rect | null, { role = null, initialEdit, isFocused = true }: Shown = {}) => {
+const openTaskWindow = (note: Note, actions: Step[], windowId: string, rect: Rect | null, overlay: Rect | null, { role = null, initialEdit, isFocused = true, projectId = 'p' }: Shown = {}) => {
   const { act, known } = begin(note, actions, small);
   class HTMLElement {}
   replaceGlobals({ HTMLElement, dispatchEvent: () => true });
@@ -37,7 +37,7 @@ const openTaskWindow = (note: Note, actions: Step[], windowId: string, rect: Rec
   };
   hold(LinguiContext, { i18n, _: i18n._.bind(i18n) });
   const config = { labelColors: {}, defaultBaseBranch: 'main', worktreesEnabled: true, agentExecution: {}, browserEnabled: true };
-  hold(TaskDetailHostContext, { projectId: 'p', projectPath: '/mock/p', swimlanes: [{ id: 'l', role }], shortcuts: [], config, shortcutsSuppressed: false, updateTask: (change: { title: string }) => (globalThis as unknown as { electronAPI: { tasks: { update: (title: string) => unknown } } }).electronAPI.tasks.update(change.title) });
+  hold(TaskDetailHostContext, { projectId, projectPath: '/mock/p', swimlanes: [{ id: 'l', role }], shortcuts: [], config, shortcutsSuppressed: false, updateTask: (change: { title: string }) => (globalThis as unknown as { electronAPI: { tasks: { update: (title: string) => unknown } } }).electronAPI.tasks.update(change.title) });
   const task = { id: 't', display_id: 1, title: 'Task', description: '', swimlane_id: 'l', archived_at: null, run_mode: 'default', labels: [], priority: 0, attachment_count: 0, workflow_id: 'w' };
   const window = mount(TaskDetailWindow as never as (props: object) => ReactNode, { task, windowId, isFocused, isMaximized: false, initialEdit, titleBarPointerDown: () => {}, requestClose: () => note('close') });
   return { act, window };
@@ -261,6 +261,14 @@ export const taskWindowRecordings = {
       [{}, seen(['toggle', 'artifacts'], ['toggle', 'artifacts'], ['toggle', 'artifacts'], ['toggle', 'artifacts'], ['ended'])],
       // Another panel comes while it slides away.
       [{ open: ['artifacts'] }, toggles('artifacts', 'changes', 'artifacts', 'artifacts')],
+      // Nothing says that the slide ended, so it ends by itself. What changes in the window starts the wait again.
+      ...[{}, { isFocused: false }, { drawer: true }].map((world) => [world, seen(['toggle', 'artifacts'], ['wait', 399], ['wait', 1], ['toggle', 'artifacts'], ['wait', 399], ['wait', 1])]),
+      [{ open: ['artifacts'] }, seen(['toggle', 'artifacts'], ['wait', 300], ['toggle', 'changes'], ['wait', 399], ['wait', 1], ['toggle', 'artifacts'])],
+      [{ open: ['artifacts'] }, seen(['toggle', 'artifacts'], ['wait', 300], ['toggle', 'artifacts'], ['wait', 400], ['toggle', 'artifacts'], ['ended'], ['wait', 400])],
+      // A window with no project has no shell and shows no view.
+      ...names.map((name) => [{ projectId: null, shell: true, open: ['browser', 'changes', 'shell', 'artifacts'] }, toggles(name, name, name)]),
+      [{ projectId: null }, seen(['toggle', 'artifacts'], ['wait', 400], ['toggle', 'artifacts'], ['toggle', 'shell'])],
+      [{ projectId: null, initialEdit: true, open: ['artifacts'] }, seen(['cancel'], ['toggle', 'artifacts'])],
       // It opens by itself over what the window alone holds.
       [{}, seen(['toggle', 'workflow'], ['saved'], ['toggle', 'artifacts'], ['ended'])],
       [{}, seen(['toggle', 'description'], ['saved'])],

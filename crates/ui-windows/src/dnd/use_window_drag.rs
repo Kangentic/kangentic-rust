@@ -12,7 +12,9 @@ use super::gesture_page::{BrowserGestures, GesturePage, LandingPreview, Pane, Po
 use super::snap::{detect_screen_dock_edge, snap_edge_to_geometry};
 use crate::app::use_windows_app;
 use crate::context::use_window_manager;
-use crate::store::geometry::{ContainerSize, PixelRect, clamp, min, pixels_to_fractional};
+use crate::store::geometry::{
+    ContainerSize, PixelRect, clamp, fractional_to_pixels, min, pixels_to_fractional,
+};
 use crate::store::types::{FractionalRect, SnapEdge, WindowState};
 use crate::store::window_store::{DockEdge, WindowManager};
 use crate::tiling::resolve_layout::{LayoutOptions, resolve_tile_layout};
@@ -187,12 +189,7 @@ impl WindowDrag {
         if let Some(edge) = detect_screen_dock_edge(point.x, point.y, size) {
             *landing = Some(Landing::Edge(edge));
             let place = snap_edge_to_geometry(edge);
-            self.preview.show(PixelRect {
-                left: place.x * size.width,
-                top: place.y * size.height,
-                width: place.w * size.width,
-                height: place.h * size.height,
-            });
+            self.preview.show(fractional_to_pixels(place, size));
             return;
         }
         let target = resolve_dock_target(point, candidates);

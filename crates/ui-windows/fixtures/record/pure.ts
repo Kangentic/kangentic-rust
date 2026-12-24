@@ -173,6 +173,7 @@ export const pureRecordings = {
         [tree, sizes[1], 4, 6, { left: 0, top: 0 }, { width: 300, height: 220 }],
       ]),
       [short, sizes[0], 0, 6],
+      [short, sizes[0], 0, 6, { left: 0, top: 0 }, { width: 300, height: 220 }],
       [long, sizes[0], 0, 6],
       [long, sizes[0], 0, 6, { left: 0, top: 0 }, { width: 300, height: 220 }],
     ],
@@ -183,6 +184,7 @@ export const pureRecordings = {
       ...trees.flatMap((tree) => sizes.map((size) => [tree, size, 0, { width: 300, height: 220 }])),
       [deep, { width: 1000, height: 800 }, 10, { width: 260, height: 180 }],
       [thirds, { width: 900.4, height: 800 }, 0, { width: 180.4, height: 100 }],
+      [short, sizes[0], 0, { width: 300, height: 220 }],
     ],
   },
   'host-arrangement-tree': {

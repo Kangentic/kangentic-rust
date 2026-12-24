@@ -2,16 +2,27 @@
 //!
 //! In the original this is part of `TaskDetailWindow`: the `handleToggle...` functions, `finishArtifactsMotion`, and
 //! the states they change. The session store holds the panels that outlive the window, and [`TaskPanels`] the rest.
+//!
+//! The component of the task window still has to:
+//! - call [`TaskPanels::watch_artifacts_motion`] and [`TaskPanels::take_terminal_focus`] after each draw, and leave
+//!   the keyboard where it is when a text field, a terminal or an open overlay has it (`focusIsInTypingSurface`,
+//!   `isAnyOverlayOpen`)
+//! - ask for a resize of the window's terminals when the workflow panel opens or closes
+//!   (`scheduleWindowTerminalResize`)
 
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use kangentic_shared_types::ShellPaneOwner;
+use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_stores_board::sessions::select_shell_pane_open;
 use kangentic_ui_stores_board::{SessionState, Sessions, Store, Subscription, state};
 use serde::Serialize;
 
 use crate::dnd::gesture_page::{GesturePage, change_layout};
+
+/// A slide ends by itself after this long, for when the browser never says that it ended.
+const ARTIFACTS_MOTION_FALLBACK_MS: f64 = 400.0;
 
 /// A slide of the Artifacts view that the user asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -55,8 +66,9 @@ state! {
 /// What the window is like when one of its panels is asked for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WindowNow {
-    /// The project of the task, which can be another one than the open project.
-    pub project_id: String,
+    /// The project of the task, which can be another one than the open project. With none there is no shell and no
+    /// Artifacts view.
+    pub project_id: Option<String>,
     pub is_editing: bool,
     pub is_in_todo: bool,
     pub is_focused: bool,
@@ -70,14 +82,34 @@ impl WindowNow {
     }
 }
 
+/// What the wait for the end of a slide depends on. Another value starts it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Slide {
+    motion: ArtifactsMotion,
+    is_open: bool,
+    is_shown: bool,
+    is_focused: bool,
+    drawer_may_hold_session: bool,
+}
+
 struct Inner {
     task_id: String,
     window_id: String,
     sessions: Sessions,
     page: Rc<dyn GesturePage>,
+    timers: Rc<dyn Timers>,
     own: Store<OwnPanels>,
     focuses_terminal: Cell<bool>,
+    slide: Cell<Option<(Slide, TimerId)>>,
     hears: Cell<Option<Subscription>>,
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        if let Some((_, timer)) = self.slide.take() {
+            self.timers.clear_timeout(timer);
+        }
+    }
 }
 
 /// The panels of one task window. A clone is the same ones.
@@ -93,6 +125,7 @@ impl TaskPanels {
         is_in_todo: bool,
         sessions: Sessions,
         page: Rc<dyn GesturePage>,
+        timers: Rc<dyn Timers>,
     ) -> Self {
         let state = sessions.get();
         let request = state.artifacts_view_request.as_ref();
@@ -102,11 +135,13 @@ impl TaskPanels {
             task_id: task_id.to_owned(),
             window_id: window_id.to_owned(),
             page,
+            timers,
             own: Store::new(OwnPanels {
                 form_over_artifacts: is_in_todo && !is_view_asked_for,
                 ..OwnPanels::default()
             }),
             focuses_terminal: Cell::new(false),
+            slide: Cell::new(None),
             hears: Cell::new(None),
             sessions,
         }));
@@ -145,16 +180,20 @@ impl TaskPanels {
             TaskPanel::Browser => state.browser_open_tasks.contains(task_id),
             TaskPanel::Changes => state.changes_open_tasks.contains(task_id),
             TaskPanel::Description => self.0.own.get().description_open,
-            TaskPanel::Shell => select_shell_pane_open(&state, Some(&now.project_id), &self.shell_owner()),
+            TaskPanel::Shell => {
+                select_shell_pane_open(&state, now.project_id.as_deref(), &self.shell_owner())
+            }
             TaskPanel::Artifacts => state.artifacts_open_tasks.contains(task_id),
             TaskPanel::Workflow => self.0.own.get().workflow_open,
         }
     }
 
-    /// Whether the Artifacts view shows: it is open, and nothing is in front of it.
+    /// Whether the Artifacts view shows: it is open, the task has a project, and nothing is in front of it.
     #[must_use]
     pub fn shows_artifacts(&self, now: &WindowNow) -> bool {
-        self.is_open(TaskPanel::Artifacts, now) && !now.form_covers_artifacts(&self.0.own.get())
+        self.is_open(TaskPanel::Artifacts, now)
+            && !now.form_covers_artifacts(&self.0.own.get())
+            && now.project_id.is_some()
     }
 
     fn shell_owner(&self) -> ShellPaneOwner {
@@ -178,6 +217,9 @@ impl TaskPanels {
         let now = now.clone();
         self.change_layout(move |panels| {
             let opens = !panels.is_open(panel, &now);
+            if panel == TaskPanel::Shell && opens && now.project_id.is_none() {
+                return;
+            }
             if opens {
                 panels.close_all_but(panel, &now);
             }
@@ -202,7 +244,11 @@ impl TaskPanels {
             TaskPanel::Changes => sessions.toggle_changes_open(task_id),
             TaskPanel::Artifacts => sessions.toggle_artifacts_open(task_id),
             // The store starts the shell and tells of a failure. Nobody waits for it.
-            TaskPanel::Shell if open => drop(sessions.show_shell(&now.project_id, &self.shell_owner())),
+            TaskPanel::Shell if open => {
+                if let Some(project_id) = &now.project_id {
+                    drop(sessions.show_shell(project_id, &self.shell_owner()));
+                }
+            }
             TaskPanel::Shell => {
                 sessions.set(|state| state.set_shell_open(task_id, false));
             }
@@ -239,12 +285,16 @@ impl TaskPanels {
             let is_open = panels.is_open(TaskPanel::Artifacts, &now);
             if now.form_covers_artifacts(&panels.0.own.get()) {
                 panels.show_artifacts_over_form();
+                if is_open {
+                    panels.move_artifacts(Some(ArtifactsMotion::Enter));
+                    return;
+                }
             }
-            panels.move_artifacts(Some(ArtifactsMotion::Enter));
             if !is_open {
                 panels.close_all_but(TaskPanel::Artifacts, &now);
-                panels.set_open(TaskPanel::Artifacts, true, &now);
+                panels.move_artifacts(Some(ArtifactsMotion::Enter));
             }
+            panels.set_open(TaskPanel::Artifacts, !is_open, &now);
         });
     }
 
@@ -257,6 +307,38 @@ impl TaskPanels {
             self.change_layout(|panels| panels.0.sessions.toggle_artifacts_open(&panels.0.task_id));
         }
         self.move_artifacts(None);
+    }
+
+    /// Waits for the end of a slide, and ends it when nothing else does. Call it after each draw.
+    pub fn watch_artifacts_motion(&self, now: &WindowNow) {
+        let slide = self.0.own.get().artifacts_motion.map(|motion| Slide {
+            motion,
+            is_open: self.is_open(TaskPanel::Artifacts, now),
+            is_shown: self.shows_artifacts(now),
+            is_focused: now.is_focused,
+            drawer_may_hold_session: now.drawer_may_hold_session,
+        });
+        let before = self.0.slide.get();
+        if before.map(|(slide, _)| slide) == slide {
+            return;
+        }
+        if let Some((_, timer)) = before {
+            self.0.timers.clear_timeout(timer);
+        }
+        let waits = slide.map(|slide| {
+            let (known, now) = (Rc::downgrade(&self.0), now.clone());
+            let end = move || {
+                if let Some(panels) = known.upgrade() {
+                    Self(panels).finish_artifacts_motion(&now);
+                }
+            };
+            let timer = self
+                .0
+                .timers
+                .set_timeout(ARTIFACTS_MOTION_FALLBACK_MS, Box::new(end));
+            (slide, timer)
+        });
+        self.0.slide.set(waits);
     }
 
     /// Whether the terminal takes the keyboard, asked each time the Artifacts view is gone. It says yes once after

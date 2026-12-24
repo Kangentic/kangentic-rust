@@ -1,6 +1,6 @@
 // The markup of a layer's parts, as each is drawn first. Two parts belong to other crates, and what stands in for them
 // (`fixtures/stand-ins/`) draws what it was given.
-import { createElement as h } from 'react';
+import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { drawn } from '../../../../scripts/port-record-page';
 import type { Step } from '../../../ui-hooks/fixtures/record/page';
@@ -41,7 +41,7 @@ interface Scene {
 interface LayerLook { className: string; inert?: boolean; backdrop?: string }
 type Part = ['layer', LayerLook] | ['frame', string] | ['frame', string, { left: number; top: number; width: number; height: number }] | ['snap'] | ['seam', number] | ['edge', FootprintEdge];
 
-const draw = ({ actions, min = 300, hostArranged, reveals, drawsTasks, conversation, sessions = {} }: Scene, [part, ...of]: Part): unknown[] => {
+const drawIn = ({ actions, min = 300, hostArranged, reveals, drawsTasks, conversation, sessions = {} }: Scene, [part, ...of]: Part) => {
   const manager: WindowManager = createWindowManagerStore({ idPrefix: 'w', kind: 'task-detail' });
   for (const [name, ...values] of actions) {
     const state = manager.store.getState() as unknown as Record<string, (...given: unknown[]) => unknown>;
@@ -55,32 +55,45 @@ const draw = ({ actions, min = 300, hostArranged, reveals, drawsTasks, conversat
     minSize: { width: min, height: min },
     hostArranged,
     revealTaskDetail: reveals ? nothing : undefined,
-    renderTaskDetail: drawsTasks ? ({ titleBarPointerDown: _press, requestClose: _close, ...given }) => h('p', null, JSON.stringify(given)) : undefined,
+    renderTaskDetail: drawsTasks ? ({ titleBarPointerDown: _press, requestClose: _close, ...given }) => createElement('p', null, JSON.stringify(given)) : undefined,
   } as WindowManagerLayerOptions;
   const { windows, tileTree, tileTreeRect } = manager.store.getState();
   const element = (): ReactElement => {
     switch (part) {
       case 'layer': {
         const { className, inert, backdrop } = of[0] as LayerLook;
-        return h(WindowManagerLayer, {
+        return createElement(WindowManagerLayer, {
           manager, layer, portalHostId: 'host', portalHost: {} as HTMLElement, overlayTestId: 'overlay', overlayClassName: className,
-          overlayInert: inert, backdrop: backdrop && h('p', null, backdrop),
+          overlayInert: inert, backdrop: backdrop && createElement('p', null, backdrop),
         });
       }
       case 'frame':
-        return h(WindowFrame, { managedWindow: windows[of[0] as string], containerSize: container, overlayRef, tiledRect: (of[1] ?? null) as never });
+        return createElement(WindowFrame, { managedWindow: windows[of[0] as string], containerSize: container, overlayRef, tiledRect: (of[1] ?? null) as never });
       case 'snap':
-        return h(SnapPreview);
+        return createElement(SnapPreview);
       case 'seam': {
         const { seams } = resolveTileLayout(tileTree!, container, 0, 10);
-        return h(TileSplitter, { seam: seams[of[0] as number], tileTree: tileTree!, treeSize: container, treeOrigin: { left: 0, top: 0 }, gapPx: 0, seamPx: 10, overlayRef });
+        return createElement(TileSplitter, { seam: seams[of[0] as number], tileTree: tileTree!, treeSize: container, treeOrigin: { left: 0, top: 0 }, gapPx: 0, seamPx: 10, overlayRef });
       }
       case 'edge':
-        return h(FootprintResizer, { edge: of[0] as FootprintEdge, tileTree: tileTree!, tileTreeRect, containerSize: container, overlayRef, gapPx: 0, seamPx: 10 });
+        return createElement(FootprintResizer, { edge: of[0] as FootprintEdge, tileTree: tileTree!, tileTreeRect, containerSize: container, overlayRef, gapPx: 0, seamPx: 10 });
     }
   };
   // The type asks for the children among the props.
-  return pieces(drawn(h(WindowManagerProvider, { manager, layer, snap: createSnapPreviewController(), children: element() })));
+  const html = drawn(createElement(WindowManagerProvider, { manager, layer, snap: createSnapPreviewController(), children: element() }));
+  return { manager, html };
+};
+const draw = (scene: Scene, part: Part): unknown[] => pieces(drawIn(scene, part).html);
+
+/** What is still asked for after the conversation has scrolled, and then after it has used what the terminal showed. */
+const consume = (scene: Scene): unknown[] => {
+  const { manager } = drawIn(scene, ['frame', 'w-window-1']);
+  const { portConsumed } = globalThis as unknown as { portConsumed: Array<() => void> };
+  return portConsumed.map((consumed) => {
+    consumed();
+    const { scrollToTurnUuid, pendingTuiAnchor } = useSessionStore.getState();
+    return { window: manager.store.getState().windows['w-window-1'].scrollToTurnUuid ?? null, shared: scrollToTurnUuid, anchor: pendingTuiAnchor };
+  });
 };
 
 const open = (anchor: string, more: object = {}): Step => ['openWindow', { anchor, title: `Task ${anchor}`, ...more }];
@@ -90,6 +103,8 @@ const two = [open('a'), open('b')];
 const tiled: Step[] = [...two, ['arrangeTiles', ['w-window-1', 'w-window-2']]];
 const read = { title: 'Fix "it" & more', taskId: 't', copied: false };
 const place = { left: 0, top: 0, width: 595, height: 800 };
+const anchor = { sessionId: 's', visibleLines: ['one'], atBottom: false };
+const asked = { conversationSessionId: 's', scrollToTurnUuid: 'shared', pendingTuiAnchor: anchor };
 
 export const markupRecordings = {
   markup: {
@@ -134,8 +149,15 @@ export const markupRecordings = {
       [{ actions: [talk(), ['maximizeWindow', 'w-window-1']], conversation: read }, ['frame', 'w-window-1']],
       // What it is asked to show once.
       [{ actions: [talk({ scrollToTurnUuid: 'turn', conversationTab: { swimlaneId: 'doing' } })], conversation: read, sessions: { conversationSessionId: 's', scrollToTurnUuid: 'shared' } }, ['frame', 'w-window-1']],
-      [{ actions: [talk()], conversation: read, sessions: { conversationSessionId: 's', scrollToTurnUuid: 'shared', pendingTuiAnchor: { sessionId: 's', visibleLines: ['one'], atBottom: false } } }, ['frame', 'w-window-1']],
+      [{ actions: [talk()], conversation: read, sessions: asked }, ['frame', 'w-window-1']],
       [{ actions: [talk()], conversation: read, sessions: { conversationSessionId: 'another', scrollToTurnUuid: 'shared' } }, ['frame', 'w-window-1']],
+      // Which tasks have an agent.
+      [{ actions: [talk()], conversation: read, sessions: { sessions: [{ id: 's', taskId: 't', status: 'running' }, { id: 'v', taskId: 'u', status: 'suspended' }] } }, ['frame', 'w-window-1']],
+      [{ actions: [talk()], conversation: read, sessions: { sessions: [{ id: 's', taskId: 't', status: 'exited' }, { id: 'v', taskId: 'u', status: 'queued' }] } }, ['frame', 'w-window-1']],
     ],
+  },
+  'conversation-consumed': {
+    call: consume,
+    inputs: [talk({ scrollToTurnUuid: 'turn' }), talk({ scrollToTurnUuid: '' }), talk()].map((action) => [{ actions: [action], conversation: read, sessions: asked }]),
   },
 };

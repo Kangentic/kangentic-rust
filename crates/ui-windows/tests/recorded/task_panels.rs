@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::cases;
+use crate::gate::FakeWindow;
 use crate::gestures::{FakePage, Lines, note};
 use crate::samples;
 use crate::scene::{Step, read};
@@ -114,6 +115,7 @@ struct World {
     role: Option<String>,
     initial_edit: bool,
     is_focused: bool,
+    project_id: Option<String>,
 }
 
 impl Default for World {
@@ -126,6 +128,7 @@ impl Default for World {
             role: None,
             initial_edit: false,
             is_focused: true,
+            project_id: Some("p".to_owned()),
         }
     }
 }
@@ -186,6 +189,7 @@ struct TaskWindow {
     panels: TaskPanels,
     sessions: Sessions,
     now: RefCell<WindowNow>,
+    clock: Rc<FakeWindow>,
     lines: Lines,
 }
 
@@ -204,10 +208,12 @@ impl TaskWindow {
             "cancel" => self.now.borrow_mut().is_editing = false,
             "asks" => self.panels.show_artifacts_over_form(),
             "look" => self.look(&now),
+            "wait" => self.clock.wait(read(values, 0)),
             other => panic!("no step {other}"),
         }
         // The body, and with it the terminal, is there while the form is not.
         let now = self.now.borrow();
+        self.panels.watch_artifacts_motion(&now);
         if self.panels.take_terminal_focus(&now) && !now.is_editing {
             note(&self.lines, json!(["focus"]));
         }
@@ -234,13 +240,15 @@ fn one_panel_of_a_task_window_at_a_time() {
         let sessions = Sessions::new(Store::new(world.sessions()), Rc::new(Asked(Rc::clone(&lines))));
         let is_in_todo = world.role.as_deref() == Some("todo");
         let now = WindowNow {
-            project_id: "p".to_owned(),
+            project_id: world.project_id.clone(),
             is_editing: world.initial_edit,
             is_in_todo,
             is_focused: world.is_focused,
             drawer_may_hold_session: world.drawer,
         };
-        let panels = TaskPanels::new("t", "w-window-1", is_in_todo, sessions.clone(), page);
+        let clock = Rc::new(FakeWindow::default());
+        let timers = Rc::clone(&clock) as _;
+        let panels = TaskPanels::new("t", "w-window-1", is_in_todo, sessions.clone(), page, timers);
         let last = Cell::new(open_panels(&sessions.get()));
         let (written, store) = (Rc::clone(&lines), sessions.store().clone());
         let _hears = store.subscribe(move |state, _| {
@@ -253,6 +261,7 @@ fn one_panel_of_a_task_window_at_a_time() {
             panels,
             sessions,
             now: RefCell::new(now),
+            clock,
             lines,
         };
         let play = |step: &Step| {

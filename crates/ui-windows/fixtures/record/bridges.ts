@@ -9,6 +9,8 @@ import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { createOverlayEntry } from '../../../../src/renderer/utils/overlay-gate';
 import { setRendererFailureSink, resetRendererFailureReports } from '../../../../src/renderer/utils/renderer-failure';
+import * as closing from '../../../../src/renderer/utils/window-closing';
+import { captureRetainedTasks, pruneRetainedTasks } from '../../../../src/renderer/window-manager/bridge/retained-task-snapshots';
 import { resolvePaneOpenAction } from '../../../../src/renderer/window-manager/bridge/pane-open-action';
 import { useClickOutsideToClose, type DismissScope } from '../../../../src/renderer/window-manager/bridge/useClickOutsideToClose';
 import { useWindowFocusReconcile } from '../../../../src/renderer/window-manager/bridge/useWindowFocusReconcile';
@@ -21,15 +23,16 @@ import { useTaskDetailWindowBridge } from '../../../../src/renderer/window-manag
 import { useWindowAutoCloseOnDone } from '../../../../src/renderer/window-manager/bridge/useWindowAutoCloseOnDone';
 import { useWindowSessionClaims } from '../../../../src/renderer/window-manager/bridge/useWindowSessionClaims';
 import { useWorkspacePersistence } from '../../../../src/renderer/window-manager/bridge/useWorkspacePersistence';
-// The original does not export it. The recorder takes it all the same.
-// @ts-expect-error -- see above
+// @ts-expect-error The original does not export it. The recorder takes it all the same.
 import { WindowManagerContext } from '../../../../src/renderer/window-manager/context';
+// @ts-expect-error The original does not export it. The recorder takes it all the same.
+import { BoardTaskDetailContent } from '../../../../src/renderer/window-manager/components/WindowContent';
 import { onWorkspaceRestored, restoreWorkspaceForProject, resumeRestoredTasks } from '../../../../src/renderer/window-manager/persistence/restore-workspace';
 import { createWorkspaceSaver } from '../../../../src/renderer/window-manager/persistence/workspace-saver';
 import { markLayerMounted } from '../../../../src/renderer/window-manager/store/layer-mount-registry';
 import type { ManagedWindow } from '../../../../src/renderer/window-manager/store/types';
 import { registerWindowCloser, unregisterWindowCloser } from '../../../../src/renderer/window-manager/store/window-close-registry';
-import { allWindowManagers, boardWindowManager, type WindowManager } from '../../../../src/renderer/window-manager/store/window-store';
+import { allWindowManagers, boardWindowManager, useWindowStore, type WindowManager } from '../../../../src/renderer/window-manager/store/window-store';
 
 type Store = { getState: () => object; setState: (state: object, replace?: boolean) => void };
 const stores = [useBoardStore, useConfigStore, usePopOutStore, useProjectStore, useSessionStore, useToastStore, ...allWindowManagers.map(({ store }) => store)] as unknown as Store[];
@@ -118,8 +121,8 @@ const begin = (start: World, note: (...line: unknown[]) => void) => {
   return { board, state, tasks, archived, sessions, project };
 };
 
-const windowOf = ({ id, kind, anchor, sessionId, title, state, zIndex, initialEdit, openedDone, retainedProjectId, parked, guestPendingUntil, conversationTab }: ManagedWindow) =>
-  ({ id, kind, anchor, sessionId, title, state, zIndex, initialEdit: initialEdit || undefined, openedDone: openedDone || undefined, retainedProjectId: retainedProjectId ?? undefined, parked: parked || undefined, guestPendingUntil, conversationTab: conversationTab ?? undefined });
+const windowOf = ({ id, kind, anchor, sessionId, title, state, zIndex, initialEdit, openedDone, skipEnterAnimation, retainedProjectId, parked, guestPendingUntil, conversationTab }: ManagedWindow) =>
+  ({ id, kind, anchor, sessionId, title, state, zIndex, initialEdit: initialEdit || undefined, openedDone: openedDone || undefined, skipEnterAnimation: skipEnterAnimation || undefined, retainedProjectId: retainedProjectId ?? undefined, parked: parked || undefined, guestPendingUntil, conversationTab: conversationTab ?? undefined });
 const windowsOf = (manager: WindowManager) => {
   const { windows, focusedWindowId, order } = manager.store.getState();
   return { windows: Object.values(windows).map(windowOf), focusedWindowId, order };
@@ -190,7 +193,12 @@ const playBridges = (start: World, steps: Step[]) => play(steps, ({ note, push }
   endings.push(() => { for (const end of unmounts.values()) end(); });
   layer('board', true);
   let mounted: ReturnType<typeof mount> | undefined;
+  // The original never takes it back, because the window is gone by then.
+  const { windowClosingState } = closing as unknown as { windowClosingState: { closing: boolean } };
+  endings.push(() => { windowClosingState.closing = false; });
   return {
+    closing: () => { windowClosingState.closing = true; },
+    lanes: (lanes: [string, string | null][]) => board.setState({ swimlanes: lanes.map(([id, role]) => ({ id, role })) }),
     mount: () => { mounted = mount(useBoardBridges, undefined); },
     unmount: () => mounted?.unmount(),
     project,
@@ -231,9 +239,11 @@ const scenes: [World, Step[]][] = [
   [world({ allArchived: true }), [['mount'], ['push', openHere, 'p', 'gone', 'board'], ['push', openHere, 'p', 'old', 'board'], ['push', openHere, 'p', 'c', 'board']]],
   [world(), [['mount'], ['push', openHere, 'p', 'older', 'board'], ['answer', 'tasks.listArchived', { archived: [{ id: 'older', archived: true }] }], ['push', openHere, 'p', 'gone', 'board']]],
   [world(), [['mount'], ['push', openHere, 'p', 'older', 'board'], ['project', 'q'], ['answer', 'tasks.listArchived', { archived: [{ id: 'older', archived: true }] }]]],
+  [world(), [['mount'], ['push', openHere, 'p', 'older', 'board'], ['fail', 'tasks.listArchived', 'boom']]],
   // The task leaves the board.
   [world(), [...opened, ['tasks', [{ id: 'a', lane: 'doing' }]], ['tasks', [{ id: 'a', lane: 'done' }]]]],
   [world(), [...opened, ['completing', ['a']]]],
+  [world(), [...opened, ['lanes', [['todo', 'done'], ['doing', null], ['done', null]]]]],
   [world(), [...opened, ['tasks', []], ['push', openHere, 'p', 'old', 'board'], ['tasks', [{ id: 'b' }]]]],
   [world(), [...opened, ['do', 'board', 'retainWindows', 'p', ['a']], ['tasks', []], ['project', 'q']]],
   // A conversation: one, the same again at another place, another one, and closing.
@@ -241,6 +251,8 @@ const scenes: [World, Step[]][] = [
   // Whose terminal is in a window.
   [world(), [...opened, ['dialogs', []], ['sessions', [{ id: 's-new', task: 'a' }]], ['do', 'board', 'parkWindow', 'board-window-1'], ['sessions', []]]],
   [world(), [['mount'], ['do', 'mon', 'openWindow', taskWindow('q:b')], ['layer', 'mon', true], ['do', 'mon', 'openWindow', taskWindow('p:a')], ['do', 'mon', 'openWindow', taskWindow('nobody')], ['layer', 'mon', false], ['do', 'cmd', 'openWindow', { ...taskWindow('a'), kind: 'command-terminal' }], ['layer', 'cmd', true]]],
+  // One task in two places at once.
+  [world(), [...opened, ['do', 'mon', 'openWindow', taskWindow('p:a')], ['layer', 'mon', true], ['do', 'board', 'closeWindow', 'board-window-1'], ['layer', 'mon', false]]],
   // A hidden window: it comes back, or it ends with its page or its agent.
   [world(), [...opened, live, ['do', 'board', 'parkWindow', 'board-window-1'], ...open('a')]],
   [world(), [...opened, live, ['do', 'board', 'parkWindow', 'board-window-1'], ['panes', [], ['a'], ['a']], ['panes', [], ['a'], []]]],
@@ -255,13 +267,16 @@ const scenes: [World, Step[]][] = [
   [world(), [...opened, ['push', openPane, 'p', 'a', 'for-user'], ['push', openPane, 'q', 'x', 'for-user'], ['push', openPane, 'p', 'command-terminal::p::slot-1', 'for-user']]],
   [world(), [['mount'], ['detail', 'a'], ['push', openPane, 'p', 'a', 'for-user'], ['popped', ['task-detail:p:b']], ['push', openPane, 'p', 'b', 'for-user'], ['popped', ['browser:p:b']], ['push', openPane, 'p', 'b', 'for-user']]],
   [world(), [['mount'], ['layer', 'mon', true], ['do', 'mon', 'openWindow', taskWindow('p:a')], ['push', openPane, 'p', 'a', 'for-user']]],
+  [world(), [['mount'], ['push', openPane, 'p', 'a', 'own-work'], ['wait', 1000], ['do', 'mon', 'openWindow', taskWindow('p:a')], ['layer', 'mon', true], ['wait', 12_000]]],
   // The board does not have the task yet.
+  [world(), [['mount'], ['push', openPane, 'p', 'new', 'for-user'], ['wait', 1000], ['archived', [{ id: 'new', archived: true }], true], ['wait', 10_000]]],
   [world(), [['mount'], ['push', openPane, 'p', 'new', 'for-user'], ['wait', 1300], ['tasks', [{ id: 'a' }]], ['tasks', [{ id: 'a' }, { id: 'new' }]], ['wait', 10_000]]],
   [world(), [['mount'], ['push', openPane, 'p', 'new', 'own-work'], ['wait', 9999], ['push', openPane, 'p', 'new', 'own-work'], ['wait', 9999], ['wait', 1], ['tasks', [{ id: 'new' }]]]],
   [world(), [['mount'], ['push', openPane, 'p', 'new', 'for-user'], ['project', 'q'], ['tasks', [{ id: 'new' }]], ['wait', 10_000]]],
   [world(), [['mount'], ['push', openPane, 'p', 'new', 'for-user'], ['unmount'], ['tasks', [{ id: 'new' }]], ['wait', 10_000], ['push', openPane, 'p', 'a', 'for-user']]],
   // It closes some.
   [world(), [['mount'], ['panes', ['a', 'b'], [], []], ['popped', ['task-detail:p:b']], ['push', closePane, 'p', ['a', 'b', 'command-terminal::p::slot-1']], ['push', closePane, 'q', ['b']]]],
+  [world(), [['mount'], ['panes', ['a'], [], []], ['closing'], ['push', closePane, 'p', ['a']]]],
   // Downloads.
   [world(), [['mount'], ['push', download, { fileName: 'a.zip', filePath: '/downloads/a.zip', state: 'completed' }], ['click'], ['push', download, { fileName: 'b.zip', filePath: '/downloads/b.zip', state: 'interrupted' }], ['click'], ['push', download, { fileName: 'c.zip', filePath: '/downloads/c.zip', state: 'cancelled' }]]],
   // What the main process hears of the board's windows.
@@ -309,12 +324,41 @@ const playRestore = (start: World, workspaces: Record<string, object>, steps: St
   };
 });
 
-/** An element of the page: what is around it, whose layer it is in, and its cursor. */
-type Target = { in?: string[]; layer?: string; cursor?: string } | null;
+/** The board's window of a task: what it shows, who holds the archive open, and when it asks for it. */
+const playContent = (start: World, steps: Step[]) => play(steps, ({ note }) => {
+  const { tasks, archived } = begin(start, note);
+  boardWindowManager.store.getState().openWindow(taskWindow('a', { initialEdit: true }) as never);
+  let viewers = 0;
+  endings.push(useBoardStore.subscribe(({ archiveViewers }) => {
+    if (archiveViewers !== viewers) note('viewers', viewers = archiveViewers);
+  }));
+  endings.push(() => pruneRetainedTasks(new Set()));
+  type Shown = { props: { task?: { title: string; swimlane_id: string }; windowId: string; isFocused: boolean; isMaximized: boolean; initialEdit?: boolean; retainedProjectId?: string; parked: boolean } };
+  const content = (): Shown => BoardTaskDetailContent({
+    managedWindow: useWindowStore((state) => state.windows['board-window-1']), isFocused: true, isMaximized: false, titleBarPointerDown: () => {}, requestClose: () => {},
+  });
+  let mounted: { result: () => Shown; unmount: () => void } | undefined;
+  return {
+    mount: () => { mounted = mount(content, undefined); },
+    unmount: () => mounted?.unmount(),
+    tasks,
+    archived,
+    /** Keeps these tasks for windows whose project is not open. */
+    keep: (all: FakeTask[]) => captureRetainedTasks(all.map(task) as never),
+    do: (action: string, ...values: unknown[]) => { (boardWindowManager.store.getState() as unknown as Record<string, (...given: unknown[]) => void>)[action](...values); },
+    look: () => {
+      const { task: shown, windowId, isFocused, isMaximized, initialEdit = false, retainedProjectId = null, parked } = mounted!.result().props;
+      note('look', shown ? { title: shown.title, lane: shown.swimlane_id, windowId, isFocused, isMaximized, initialEdit, retainedProjectId, parked } : null);
+    },
+  };
+});
+
+/** An element of the page: what is around it, whose layer it is in (`null` is nobody's), and its cursor. */
+type Target = { in?: string[]; layer?: string | null; cursor?: string } | null;
 class FakeElement {
   constructor(readonly target: NonNullable<Target>) {}
   closest(selector: string): unknown {
-    if (selector === '[data-dismiss-layer]') return this.target.layer === undefined ? null : { getAttribute: () => this.target.layer };
+    if (selector === '[data-dismiss-layer]') return this.target.layer == null ? null : { getAttribute: () => this.target.layer };
     const around = this.target.in ?? [];
     return selector.split(', ').some((one) => around.includes(one)) ? this : null;
   }
@@ -342,6 +386,7 @@ const click = (target: Target = {}): Step[] => [['down', 10, 10, target], ['up',
 const windowAt = (id: string, zIndex: number, more: Partial<ManagedWindow> = {}) => ({ id, kind: 'task-detail', anchor: id, sessionId: null, geometry: { x: 0, y: 0, w: 1, h: 1 }, state: 'floating', zIndex, leafId: null, sessionStatus: 'closed', restoreGeometry: null, title: id, ...more });
 const [one, two, three] = [windowAt('one', 1), windowAt('two', 5), windowAt('three', 5)];
 
+const refused: Step = ['fail', 'tasks.listArchived', 'boom'];
 const facts = { projectId: 'p', currentProjectId: 'p' as string | null, hasBoardWindow: false, browserPoppedOut: false, monitorMountsDetail: false };
 
 export const bridgeRecordings = {
@@ -366,10 +411,23 @@ export const bridgeRecordings = {
       [world(), {}, [['listen', 'first', 'second', 'third'], ['listen', 'second'], ['restore', 'p'], ['restore', 'p']]],
     ] as [World, Record<string, object>, Step[]][],
   },
+  'window-content': {
+    call: playContent,
+    inputs: [
+      [world(), [['mount'], ['look'], ['tasks', []], ['look'], ['answer', 'tasks.listArchived', { archived: [{ id: 'a', lane: 'done', archived: true }] }], ['look'], ['unmount']]],
+      [world({ tasks: [] }), [['mount'], refused, ['look'], ['tasks', [{ id: 'a' }]], ['look'], ['unmount']]],
+      [world({ tasks: [], allArchived: true }), [['mount'], ['look'], ['archived', [{ id: 'a', archived: true }], true], ['look'], ['archived', [], true], ['unmount']]],
+      [world({ tasks: [] }), [['mount'], ['unmount'], ['answer', 'tasks.listArchived', { archived: [] }]]],
+      // One that is kept for another project shows what was kept, and looks nowhere else.
+      [world(), [['mount'], ['keep', [{ id: 'a', lane: 'doing' }]], ['do', 'retainWindows', 'p', ['a']], ['look'], ['tasks', []], ['look'], ['do', 'releaseRetainedWindows', 'p'], ['look'], ['unmount']]],
+      [world(), [['mount'], ['do', 'retainWindows', 'p', ['a']], ['tasks', []], ['look'], ['unmount']]],
+      [world(), [['mount'], ['do', 'parkWindow', 'board-window-1'], ['look'], ['unmount']]],
+    ] as [World, Step[]][],
+  },
   'click-outside': {
     call: playClicks,
     inputs: [
-      ['board', [...click(), ...click(null), ...click({ layer: 'monitor' }), ...click({ cursor: 'pointer' }), ...click({ cursor: 'grab' }), ['policy', 'off'], ...click(), ['policy', 'unheard-of'], ...click(), ['policy', 'all'], ...click()]],
+      ['board', [...click(), ...click(null), ...click({ layer: 'monitor' }), ...click({ layer: null }), ...click({ cursor: 'pointer' }), ...click({ cursor: 'grab' }), ['policy', 'off'], ...click(), ['policy', 'unheard-of'], ...click(), ['policy', 'all'], ...click()]],
       ['board', ['[data-window-layer-root]', '[data-task-id]', 'button', 'a', 'input', 'textarea', 'select', '[contenteditable="true"]', '[data-no-dismiss]', '.xterm', '[role="button"]'].flatMap((around) => click({ in: [around] }))],
       // How far a press may go, and where it may end.
       ['board', [['down', 0, 0], ['up', 4, 0], ['down', 0, 0], ['up', 3, 3], ['down', 0, 0], ['move', 5, 0], ['up', 0, 0], ['down', 0, 0], ['move', 0, 4], ['up', 0, 0], ['down', 0, 0], ['up', 0, 0, { in: ['button'] }], ['up', 0, 0]]],
@@ -380,10 +438,12 @@ export const bridgeRecordings = {
     ] as [DismissScope, Step[]][],
   },
   'window-focus-reconcile': {
-    call: (all: ManagedWindow[][]) => play(all.map((windows) => ['windows', windows]), ({ note }) => {
+    /** `active` is what has the keyboard: nothing, the page itself, or something on it. */
+    call: (all: ManagedWindow[][], active?: 'body' | 'field') => play(all.map((windows) => ['windows', windows]), ({ note }) => {
       reset();
-      Object.assign(page, { activeElement: null, querySelector: (frame: string) => ({ querySelector: (inside: string) => new FakeHtmlElement(() => note(`${frame} ${inside}`)) }) });
-      endings.push(() => Object.assign(page, { querySelector: () => null }));
+      const elements = { body: {}, field: {} };
+      Object.assign(page, { body: elements.body, activeElement: active ? elements[active] : null, querySelector: (frame: string) => ({ querySelector: (inside: string) => new FakeHtmlElement(() => note(`${frame} ${inside}`)) }) });
+      endings.push(() => { Object.assign(page, { activeElement: null, querySelector: () => null }); delete page.body; });
       const show = (windows: ManagedWindow[]) => boardWindowManager.store.setState({ windows: Object.fromEntries(windows.map((window) => [window.id, window])) });
       mount(useWindowFocusReconcile, undefined);
       return { windows: show };
@@ -391,6 +451,8 @@ export const bridgeRecordings = {
     inputs: [
       [[[one, two, three], [one, three], [one], [one, two], [{ ...one, parked: true }, two], []]],
       [[[one, two, three], [two, three, { ...one, retainedProjectId: 'q' }], [{ ...two, parked: true }, one], [one]]],
+      [[[one, two], [one]], 'body'],
+      [[[one, two], [one]], 'field'],
     ],
   },
   'pane-open-action': {
