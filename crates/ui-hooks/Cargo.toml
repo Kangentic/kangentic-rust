@@ -21,12 +21,16 @@ open = [
 ]
 sources = [
     "src/renderer/hooks/git-work-state-key.ts",
+    "src/renderer/hooks/panel-drag.ts",
+    "src/renderer/hooks/task-split-ratio.ts",
     "src/renderer/hooks/useAddProject.ts",
     "src/renderer/hooks/useAgentCapabilityResolution.ts",
     "src/renderer/hooks/useAgentDriveVeil.ts",
     "src/renderer/hooks/useAgentDrivenInvalidation.ts",
     "src/renderer/hooks/useAllExistingLabels.ts",
+    "src/renderer/hooks/useBacklogDragDrop.ts",
     "src/renderer/hooks/useBaseRefKind.ts",
+    "src/renderer/hooks/useBoardDragDrop.ts",
     "src/renderer/hooks/useBranchSettings.ts",
     "src/renderer/hooks/useBrowserMouseNavigation.ts",
     "src/renderer/hooks/useCommandBar.ts",
@@ -91,12 +95,14 @@ wasm-bindgen.workspace = true
 workspace = true
 features = [
     "AddEventListenerOptions",
+    "CssStyleDeclaration",
     "Document",
     "Element",
     "Event",
     "EventTarget",
     "HtmlElement",
     "KeyboardEvent",
+    "MouseEvent",
     "PointerEvent",
     "Window",
 ]
