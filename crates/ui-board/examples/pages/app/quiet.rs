@@ -164,6 +164,16 @@ impl SessionWindow for Quiet {
     }
 }
 
+/// Every worktree is clean, as in the demo.
+pub fn clean_worktree() -> GitPendingChangesResult {
+    GitPendingChangesResult {
+        has_pending_changes: false,
+        uncommitted_file_count: Number::ZERO,
+        unpushed_commit_count: Number::ZERO,
+        current_branch: None,
+    }
+}
+
 impl BoardWindow for Quiet {
     fn list_tasks(&self) -> Answer<Vec<Task>> {
         self.with_page(|page| {
@@ -219,6 +229,10 @@ impl BoardWindow for Quiet {
         false
     }
 
+    fn check_pending_changes(&self, _: &GitPendingChangesInput) -> Answer<GitPendingChangesResult> {
+        Box::pin(ready(Ok(clean_worktree())))
+    }
+
     quiet! {
         fn list_archived_tasks() -> No<Vec<Task>>;
         fn list_archived_preview(u32) -> No<BoardArchivedPreview>;
@@ -241,7 +255,6 @@ impl BoardWindow for Quiet {
         fn shortcuts() -> No<Vec<BoardConfigGetShortcutsResultItem>>;
         fn last_config_warnings(&str) -> No<Vec<String>>;
         fn apply_board_config(&str) -> No<Vec<String>>;
-        fn check_pending_changes(&GitPendingChangesInput) -> No<GitPendingChangesResult>;
         fn track_feature_used(&'static str);
         fn invalidate_project(&str);
         fn end_first_run();

@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_shared_content::artifacts::task_artifacts::artifact_display_name;
 use kangentic_shared_content::board::prompts::BoardPrompt;
 use kangentic_shared_domain::sessions::{QueuePlace, queue_place_of};
 use kangentic_shared_types::{
@@ -307,8 +308,7 @@ impl BoardOthers for Others {
             .iter()
             .flatten()
             .map(|artifact| artifact.name.clone());
-        let links = task.artifacts.iter();
-        let links = links.map(|link| link.name.clone().unwrap_or_else(|| link.url.clone()));
+        let links = task.artifacts.iter().map(artifact_display_name);
         let names: Vec<String> = own.chain(links).collect();
         rsx! {
             ArtifactsChip { names, test_id }

@@ -15,6 +15,7 @@ mod quiet;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_artifact_viewer::bridge::messages::git::CheckPendingChanges;
 use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
 use kangentic_shared_content::board::prompts::{BoardPrompt, BoardPromptTag, resolve_board_prompts};
 use kangentic_shared_types::{
@@ -171,7 +172,7 @@ fn board_state(data: &Value) -> BoardState {
     let mut state = filled!(data, BoardState;
         tasks "tasks", swimlanes "swimlanes", archived_tasks "archivedTasks",
         archived_total_count "archivedTotalCount", recently_archived_id "recentlyArchivedId",
-        completing_task_ids "completingTaskIds", config_warnings "configWarnings", loading "loading",
+        completing_task_ids "completingTaskIds", lane_pins "lanePins", config_warnings "configWarnings", loading "loading",
         hydrated "hydrated", active_view "activeView", priority_filters "priorityFilters",
         label_filters "labelFilters", board_search_query "boardSearchQuery", automations "automations",
         automations_loaded "automationsLoaded", board_manager_open "boardManagerOpen",
@@ -323,6 +324,7 @@ fn fake_core(data: &Value) -> FakeCore {
             .find(|snapshot| snapshot.session_id == asked.session_id);
         Ok(snapshot.cloned())
     });
+    core.answer(|_: CheckPendingChanges| Ok(quiet::clean_worktree()));
     core
 }
 

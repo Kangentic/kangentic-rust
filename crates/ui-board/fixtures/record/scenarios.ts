@@ -196,6 +196,12 @@ export const lanes: Scenario[] = [
   base({ component: 'ColumnHeaderMenu', props: { swimlaneId: 'lane-code' } }),
 ];
 
+// A move the core has not answered yet. The list still has the card where it came from.
+const pinTo = (laneId: string) => ({ laneId, fromLaneId: 'lane-code', fromUpdatedAt: at(HOUR) });
+// The column that runs one agent, with its running card behind two that wait.
+const waiting = ['queued', 'queued', 'running', 'suspended'].map((status, index) => session({ id: `session-${index + 1}`, taskId: `task-${index + 1}`, status, suspendedBy: status === 'suspended' ? 'user' : null } as Partial<Session>));
+const line = some.map((each, position) => ({ ...each, swimlane_id: 'lane-review', position }));
+
 const remote = project({ remote: { hostId: 'host-1', path: '/home/dev/sample' } });
 const host = (state: string, detail: string | null = null) => ({
   host: { id: 'host-1', name: 'build box', destination: 'dev@build', key_path: null, key_created: false, created_at: at(HOUR), removed_at: null, reveal_pending: false },
@@ -206,6 +212,11 @@ export const boards: Scenario[] = [
   base({ component: 'KanbanBoard', board: { tasks: some, loading: true, hydrated: false } }),
   base({ component: 'KanbanBoard', board: { tasks: [], swimlanes: [] } }),
   base({ component: 'KanbanBoard', board: { tasks: some, completingTaskIds: ['task-1'], boardSearchQuery: 'second' } }),
+  base({ component: 'KanbanBoard', board: { tasks: some, completingTaskIds: ['task-1', 'task-3'] }, config: { agentList: AGENTS, config: { shrinkEmptyColumns: true } } }),
+  base({ component: 'KanbanBoard', board: { tasks: some, lanePins: { 'task-1': pinTo('lane-todo'), 'task-2': pinTo('lane-gone') } } }),
+  base({ component: 'KanbanBoard', board: { tasks: some, lanePins: { 'task-1': pinTo('lane-review'), 'task-2': pinTo('lane-review') }, completingTaskIds: ['task-2'] }, session: busy }),
+  base({ component: 'KanbanBoard', board: { tasks: line }, session: { sessions: waiting } }),
+  base({ component: 'KanbanBoard', board: { tasks: some, lanePins: { 'task-1': pinTo('lane-review'), 'task-2': pinTo('lane-review') } }, session: { sessions: waiting } }),
   base({ component: 'KanbanBoard', board: { tasks: some, priorityFilters: [2], labelFilters: ['bug'] } }),
   base({ component: 'KanbanBoard', board: { tasks: some, configWarnings: ['Column "Ship" names an agent that is not installed.'] } }),
   base({ component: 'KanbanBoard', board: { tasks: some }, config: { agentList: AGENTS, config: { collapsedColumnsByProject: { [PROJECT]: ['lane-code', 'lane-done'] }, columnWidth: 'fill', shrinkEmptyColumns: true, cardDensity: 'comfortable' } } }),

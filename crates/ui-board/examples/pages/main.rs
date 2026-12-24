@@ -1,9 +1,11 @@
 //! The board with its toolbar, filled with what the original's web demo has in its scene of the same name.
 //!
 //! It sits where the demo has it, and the time stands still at the moment the data was read. `&theme=light` shows
-//! the light look. What other crates draw is a plain button with a name, and nothing here reaches an app.
+//! the light look, and `&state=` takes the settings and the cards that the demo takes under that name. What other
+//! crates draw is a plain button with a name, and nothing here reaches an app.
 
 mod app;
+mod run_order;
 
 use dioxus::prelude::*;
 use jiff::tz::TimeZone;
@@ -43,6 +45,10 @@ fn all() -> Element {
         Page {
             name: "board-workflow",
             show: BoardWorkflow,
+        },
+        Page {
+            name: "run-order",
+            show: RunOrder,
         },
         Page {
             name: "activity-overlay",
@@ -99,14 +105,49 @@ fn is_styled() -> bool {
     })
 }
 
+fn from_address(name: &str) -> Option<String> {
+    let search = web_sys::window()?.location().search().ok()?;
+    let mut pairs = search
+        .trim_start_matches('?')
+        .split('&')
+        .filter_map(|pair| pair.split_once('='));
+    pairs
+        .find(|(key, _)| *key == name)
+        .map(|(_, value)| value.to_owned())
+}
+
 /// Puts the look the address asks for on the page.
 fn set_theme() {
-    let window = web_sys::window();
-    let search = window.as_ref().and_then(|window| window.location().search().ok());
-    let root = window.and_then(|window| window.document()?.document_element());
-    if let (Some(root), true) = (root, search.is_some_and(|search| search.contains("theme=light"))) {
+    let root = web_sys::window().and_then(|window| window.document()?.document_element());
+    if let (Some(root), Some("light")) = (root, from_address("theme").as_deref()) {
         // Fails only for a class name with a space in it.
         let _ = root.class_list().add_1("theme-light");
+    }
+}
+
+/// Changes the data as the demo's `state=` does: base64url of JSON with `config` and `tasks`, each task with its
+/// `id` and the fields to replace.
+fn patch(data: &mut Value) {
+    let state = from_address("state").and_then(|state| {
+        let text = state.replace('-', "+").replace('_', "/");
+        web_sys::window()?.atob(&text).ok()
+    });
+    let Some(state) = state else {
+        return;
+    };
+    let state: Value = serde_json::from_str(&state).unwrap_or(Value::Null);
+    let assign = |to: &mut Value, from: &Value| {
+        for (key, value) in from.as_object().into_iter().flatten() {
+            to[key.as_str()] = value.clone();
+        }
+    };
+    assign(&mut data["config"]["config"], &state["config"]);
+    for task in data["board"]["tasks"].as_array_mut().into_iter().flatten() {
+        let patches = state["tasks"].as_array().into_iter().flatten();
+        let id = task["id"].clone();
+        for change in patches.filter(|change| change["id"] == id) {
+            assign(task, change);
+        }
     }
 }
 
@@ -126,23 +167,35 @@ fn BoardWorkflow() -> Element {
 }
 
 #[component]
+fn RunOrder() -> Element {
+    rsx! { Scene { data: include_str!("board.json"), is_run_order: true } }
+}
+
+#[component]
 fn ActivityOverlay() -> Element {
     rsx! { Scene { data: include_str!("activity-overlay.json") } }
 }
 
 #[component]
-fn Scene(data: &'static str) -> Element {
+fn Scene(data: &'static str, #[props(default)] is_run_order: bool) -> Element {
     let has_look = use_look();
     rsx! {
         if has_look {
-            Filled { data }
+            Filled { data, is_run_order }
         }
     }
 }
 
 #[component]
-fn Filled(data: &'static str) -> Element {
-    let data: Value = use_hook(|| app::read(&serde_json::from_str(data).unwrap_or(Value::Null)));
+fn Filled(data: &'static str, is_run_order: bool) -> Element {
+    let data: Value = use_hook(|| {
+        let mut data = app::read(&serde_json::from_str(data).unwrap_or(Value::Null));
+        if is_run_order {
+            run_order::fill(&mut data);
+        }
+        patch(&mut data);
+        data
+    });
     let now = data["now"].as_f64().unwrap_or_default();
     let time = LocalTime {
         now,
@@ -170,5 +223,8 @@ fn Filled(data: &'static str) -> Element {
             }
         }
         ActivityDebugOverlay {}
+        if is_run_order {
+            run_order::Pushes {}
+        }
     }
 }
