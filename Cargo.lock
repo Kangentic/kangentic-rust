@@ -3745,6 +3745,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-automations"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-workflow-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-boards-github-linear"
 version = "0.74.0"
 dependencies = [

@@ -1,0 +1,46 @@
+//! What a column does when a card enters, leaves or its agent ends a turn: `src/main/automations/` of the
+//! original, with the messages that wait for an agent and the Stop script.
+//!
+//! **One thread.** Like `kangentic-workflow-core`, nothing here is `Send`: the original relies on nothing coming
+//! between two lines unless there is an `await` between them. One thread owns it all, with one
+//! [`Timers`](kangentic_activity_tracking::Timers).
+//!
+//! **What another part of the app does** is a trait in [`app`], one for each part.
+
+mod abort;
+pub mod app;
+mod automation_agent;
+mod background_calls;
+mod column_message;
+mod condition_check;
+mod condition_prompt;
+mod interpolate;
+mod js;
+mod move_target;
+pub mod row_guards;
+mod started;
+
+#[cfg(test)]
+mod tests;
+
+pub use abort::{AbortController, AbortListener, AbortReason, AbortSignal, Aborted};
+pub use automation_agent::{
+    AutomationAgent, AutomationAgentGap, AutomationAgentGapCause, AutomationAgentJob, NamingCall,
+    ResolvedAutomationAgent,
+};
+pub use background_calls::{BackgroundCallMeta, BackgroundCalls, RecordedCall};
+pub use column_message::{
+    ColumnMessageWriteAction, ColumnMessageWriteResult, set_column_message, set_column_message_mode,
+    unique_name,
+};
+pub use condition_check::{
+    ConditionAnswers, ConditionCheckCall, ConditionCheckGap, ConditionCheckGapCause, ConditionCheckJob,
+    ConditionCheckLimits, ConditionCheckOutcome, ConditionChecks,
+};
+pub use condition_prompt::{
+    ConditionAnswer, ConditionMove, ConditionPromptInput, ConditionPromptRow, ConditionTask,
+    build_condition_prompt, parse_condition_reply,
+};
+pub use interpolate::{interpolate_automation_config, interpolate_text_match};
+pub use move_target::{column_name_key, resolve_move_target, route_of};
+pub use started::Started;
