@@ -6,7 +6,7 @@ use indexmap::IndexMap;
 use kangentic_shared_types::{ActivityState, Session, SessionStatus};
 
 use crate::focused_sessions::{PanelSessionInput, derive_panel_session_id};
-use crate::open::{FindSessionForTask, RequiresUserInteraction, TransientSessionEntry};
+use crate::open::{FindSessionForTask, TransientSessionEntry};
 use crate::page::Page;
 use crate::text_target::{is_password_field, resolve_focused_content_editable, resolve_focused_text_target};
 
@@ -107,7 +107,6 @@ pub struct TerminalView<'a> {
     pub transient_sessions: &'a IndexMap<String, TransientSessionEntry>,
     pub current_project_id: Option<&'a str>,
     pub find_session_for_task: FindSessionForTask,
-    pub requires_user_interaction: RequiresUserInteraction,
 }
 
 /// The terminal of the focused window.
@@ -215,7 +214,7 @@ pub fn resolve_dictation_target<CurrentPage: Page>(
             owned_session_ids: None,
             panel_shows_terminal: true,
         };
-        derive_panel_session_id(&input, view.requires_user_interaction)
+        derive_panel_session_id(&input)
             .filter(|_| !is_pop_out_window)
             .map(str::to_owned)
     };

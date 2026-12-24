@@ -13,7 +13,6 @@ use kangentic_ui_helpers_board::task_progress::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::fakes::requires_user_interaction;
 use crate::{cases, check};
 
 #[derive(Deserialize)]
@@ -82,7 +81,7 @@ fn sessions_on_the_screen() {
             owned_session_ids: panel.owned_session_ids.as_ref(),
             panel_shows_terminal: panel.panel_shows_terminal.unwrap_or(true),
         };
-        derive_panel_session_id(&input, requires_user_interaction).map(str::to_owned)
+        derive_panel_session_id(&input).map(str::to_owned)
     });
     check("auto-focus-target", |case| {
         let change: Change = case.argument(0);
@@ -95,7 +94,7 @@ fn sessions_on_the_screen() {
             session_activity: &change.session_activity,
             sessions: &change.sessions,
         };
-        resolve_auto_focus_target(&input, requires_user_interaction).map(str::to_owned)
+        resolve_auto_focus_target(&input).map(str::to_owned)
     });
 }
 
@@ -124,13 +123,6 @@ fn sidebar_order(projects: &[Project], groups: &[ProjectGroup]) -> Vec<Project> 
     }
     order.extend(inside(None));
     order
-}
-
-fn is_command_terminal_session(session: &Session) -> bool {
-    session.transient == Some(true)
-        && session.workflow_id.clone().flatten().is_none()
-        && session.shell_for.clone().flatten().is_none()
-        && session.design_agent_for.clone().flatten().is_none()
 }
 
 fn direction(value: &Value) -> CycleDirection {
@@ -173,15 +165,12 @@ fn stepping_through_terminals() {
     });
     check("terminal-cycle-list", |case| {
         let input: Value = case.argument(0);
-        build_terminal_cycle_list(
-            &TerminalCycleListInput {
-                project_ids: &read::<Vec<String>>(&input["projectIds"]),
-                sessions: &read::<Vec<Session>>(&input["sessions"]),
-                remote_detail_task_ids: &read::<Vec<String>>(&input["remoteDetailTaskIds"]),
-                command_terminals_elsewhere: &read(&input["commandTerminalsElsewhere"]),
-            },
-            is_command_terminal_session,
-        )
+        build_terminal_cycle_list(&TerminalCycleListInput {
+            project_ids: &read::<Vec<String>>(&input["projectIds"]),
+            sessions: &read::<Vec<Session>>(&input["sessions"]),
+            remote_detail_task_ids: &read::<Vec<String>>(&input["remoteDetailTaskIds"]),
+            command_terminals_elsewhere: &read(&input["commandTerminalsElsewhere"]),
+        })
     });
     check("cycle-step", |case| {
         let input: Value = case.argument(0);

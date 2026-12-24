@@ -2,13 +2,12 @@
 
 use indexmap::IndexMap;
 use kangentic_i18n::t;
+use kangentic_shared_domain::sessions::SessionLifecyclePhase;
 use kangentic_shared_types::{
     ActivityState, Number, Session, SessionDisplayState, SessionStatus, SessionUsage, Swimlane, SwimlaneRole,
     Task,
 };
 use serde::{Deserialize, Serialize};
-
-use crate::open::SessionLifecyclePhase;
 
 /// The kinds of [`SessionDisplayState`], without what each one holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

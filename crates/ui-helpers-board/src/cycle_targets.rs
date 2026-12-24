@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexSet;
+use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{Project, ProjectGroup, Session, SessionStatus};
 use serde::Serialize;
 
@@ -96,13 +97,8 @@ fn slot_number(slot: &str) -> f64 {
 }
 
 /// The terminals to step through: for each project its agents, then its Command Terminals by slot.
-///
-/// `is_command_terminal_session` is the one of `src/shared/sessions/session-owner.ts`.
 #[must_use]
-pub fn build_terminal_cycle_list(
-    input: &TerminalCycleListInput<'_>,
-    is_command_terminal_session: impl Fn(&Session) -> bool,
-) -> Vec<CycleTarget> {
+pub fn build_terminal_cycle_list(input: &TerminalCycleListInput<'_>) -> Vec<CycleTarget> {
     let mut list = Vec::new();
     for project_id in input.project_ids {
         let running = || {
@@ -123,7 +119,7 @@ pub fn build_terminal_cycle_list(
             continue;
         }
         let mut terminals: Vec<(&str, &str)> = running()
-            .filter(|session| is_command_terminal_session(session))
+            .filter(|session| is_command_terminal_session(*session))
             .filter_map(|session| {
                 let slot = session.command_terminal_slot.as_ref()?.as_deref()?;
                 (!slot.is_empty()).then_some((slot, session.id.as_str()))

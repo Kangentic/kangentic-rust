@@ -7,13 +7,7 @@ use std::task::{Context, Poll, Waker};
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, poll_fn};
-use kangentic_shared_types::ActivityState;
 use kangentic_ui_helpers_board::page::{Clock, Spawn};
-
-/// The one of `src/shared/activity-engine/activity-state.ts`, which another task ports.
-pub fn requires_user_interaction(state: Option<ActivityState>) -> bool {
-    matches!(state, Some(ActivityState::Idle | ActivityState::Permission))
-}
 
 #[derive(Default)]
 pub struct FakeClock(pub Cell<i64>);

@@ -1,9 +1,8 @@
 //! Which tab the bottom panel turns to when a session starts or stops waiting for the user.
 
 use indexmap::{IndexMap, IndexSet};
+use kangentic_shared_domain::activity_engine::requires_user_interaction;
 use kangentic_shared_types::{ACTIVITY_TAB, ActivityState, Session, SessionStatus};
-
-use crate::open::RequiresUserInteraction;
 
 /// A session's change, and what the panel shows when it comes.
 #[derive(Debug, Clone, Copy)]
@@ -20,10 +19,7 @@ pub struct AutoFocusInput<'a> {
 
 /// The session to turn to. `None` leaves the panel as it is.
 #[must_use]
-pub fn resolve_auto_focus_target<'a>(
-    input: &AutoFocusInput<'a>,
-    requires_user_interaction: RequiresUserInteraction,
-) -> Option<&'a str> {
+pub fn resolve_auto_focus_target<'a>(input: &AutoFocusInput<'a>) -> Option<&'a str> {
     let session_id = input.session_id;
     if input.current_active_session_id == Some(ACTIVITY_TAB)
         || input.previous_state == Some(input.new_state)

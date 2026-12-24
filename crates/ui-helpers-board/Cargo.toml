@@ -73,11 +73,6 @@ open = [
     { name = "knowledgeGraphWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
     { name = "monitorWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
     { name = "workflowsWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-    { name = "requiresUserInteraction", from = "src/shared/activity-engine/activity-state.ts" },
-    { name = "RunGroup", from = "src/shared/sessions/column-run-order.ts" },
-    { name = "RunOrderTask", from = "src/shared/sessions/column-run-order.ts" },
-    { name = "isCommandTerminalSession", from = "src/shared/sessions/session-owner.ts" },
-    { name = "SessionLifecyclePhase", from = "src/shared/sessions/session-resume-eligibility.ts" },
 ]
 
 [lints]
@@ -89,6 +84,7 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-i18n = { path = "../i18n" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 serde.workspace = true
 serde_json.workspace = true

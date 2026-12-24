@@ -2255,6 +2255,7 @@ dependencies = [
  "jiff",
  "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-shared-domain",
  "kangentic-shared-types",
  "proptest",
  "serde",

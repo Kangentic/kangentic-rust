@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::fake_page::{FakeElement, FakePage};
-use crate::fakes::{Background, FakeClock, Requests, requires_user_interaction};
+use crate::fakes::{Background, FakeClock, Requests};
 use crate::{cases, check};
 
 #[derive(Deserialize)]
@@ -115,7 +115,6 @@ impl Scene {
             transient_sessions: &self.transient_sessions,
             current_project_id: self.project_id.as_deref(),
             find_session_for_task,
-            requires_user_interaction,
         }
     }
 }

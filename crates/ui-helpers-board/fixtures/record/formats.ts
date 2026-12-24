@@ -26,6 +26,5 @@ export default {
   'format-span': { call: session.formatSpan, inputs: each(durations) },
   'format-span-compact': { call: session.formatSpanCompact, inputs: each(durations) },
   'format-call-duration': { call: session.formatCallDuration, inputs: each(durations) },
-  'to-fixed-1': { call: (value: number) => value.toFixed(1), inputs: each([0, -0, 1.25, 1.75, -1.25, 0.25, 2.25, 0.05, 0.15, 0.35, 1.45, 8.25, 99.95, 999.95, 1234.75, -0.04, 1e20, 1e21, 1.5, 123456789012.25, ...durations.filter(Number.isFinite).map((value) => value / 1000)]) },
   'format-cost': { call: session.formatCost, inputs: each(costs) },
 };

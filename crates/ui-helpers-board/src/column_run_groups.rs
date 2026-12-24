@@ -1,10 +1,10 @@
 //! Which cards of a column with an agent limit hold a slot, which wait in line and which are parked.
 
 use indexmap::IndexMap;
+use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{Number, OrUnknown, Session, SessionStatus, SuspendedBy};
 use serde::{Deserialize, Serialize};
 
-use crate::open::RunGroup;
 use crate::task_progress::{SessionDisplayKind, TaskProgressInputs, get_task_progress};
 
 fn group_of_kind(kind: SessionDisplayKind) -> RunGroup {

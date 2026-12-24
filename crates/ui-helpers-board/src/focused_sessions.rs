@@ -1,9 +1,8 @@
 //! Which sessions' terminals are on the screen, and which one the bottom panel shows.
 
 use indexmap::{IndexMap, IndexSet};
+use kangentic_shared_domain::activity_engine::requires_user_interaction;
 use kangentic_shared_types::{ACTIVITY_TAB, ActivityState, Session, SessionStatus};
-
-use crate::open::RequiresUserInteraction;
 
 /// What is on the screen now.
 #[derive(Debug, Clone, Copy, Default)]
@@ -64,10 +63,7 @@ pub struct PanelSessionInput<'a> {
 /// The session the bottom panel shows: the chosen tab, or else the first that waits for the user, or else the
 /// first that runs.
 #[must_use]
-pub fn derive_panel_session_id<'a>(
-    input: &PanelSessionInput<'a>,
-    requires_user_interaction: RequiresUserInteraction,
-) -> Option<&'a str> {
+pub fn derive_panel_session_id<'a>(input: &PanelSessionInput<'a>) -> Option<&'a str> {
     if !input.panel_shows_terminal || input.active_session_id == Some(ACTIVITY_TAB) {
         return None;
     }
