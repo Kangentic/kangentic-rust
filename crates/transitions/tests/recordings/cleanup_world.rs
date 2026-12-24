@@ -28,7 +28,7 @@ use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{LeftoverProcessOutcome, LeftoverProcessPlace, Session, Task, Workflow};
 use kangentic_transitions::cleanup_outside::{
     CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask, LateEntries,
-    LeftRunning, LeftoverSweep, SetAsideKind, TaskLock,
+    LeftRunning, LeftoverSweep, SessionEnds, SetAsideKind, TaskLock,
 };
 use kangentic_transitions::project_rows::ProjectRows;
 use kangentic_transitions::resource_cleanup::{CleanupMemory, ResourceCleanup, Uploads};
@@ -594,7 +594,7 @@ impl CleanupGit for FakeGit {
 
 struct FakeSessions(Rc<World>);
 
-impl CleanupSessions for FakeSessions {
+impl SessionEnds for FakeSessions {
     fn kill(&self, session_id: &str) -> Result<(), Caught> {
         self.0.log.push(json!(["kill", session_id]));
         self.0.fail_at("kill")
@@ -610,6 +610,9 @@ impl CleanupSessions for FakeSessions {
         self.0.log.push(json!(["remove", session_id]));
         self.0.fail_at("remove")
     }
+}
+
+impl CleanupSessions for FakeSessions {
     fn list_sessions(&self) -> Vec<Session> {
         self.0.sessions.borrow().clone()
     }

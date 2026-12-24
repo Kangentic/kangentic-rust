@@ -68,6 +68,21 @@ open = [
     { name = "removeSessionFolders", from = "src/main/ipc/helpers/session-folders.ts" },
     { name = "reapVerdictOf", from = "src/main/ipc/helpers/reap-verdict.ts" },
     { name = "holdsPRIdentity", from = "src/main/pr/pr-identity.ts" },
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+    { name = "appendCallerSession", from = "src/main/agent/mcp-http/caller-url.ts" },
+    { name = "conversationAccountOf", from = "src/main/accounts/account-service.ts" },
+    { name = "resolveSpawnAccount", from = "src/main/accounts/account-service.ts" },
+    { name = "resumeAccountMatch", from = "src/main/accounts/account-service.ts" },
+    { name = "buildSessionEnv", from = "src/main/accounts/account-env.ts" },
+    { name = "markRecapSession", from = "src/main/automations/turn-end/recap-turns.ts" },
+    { name = "recordKangenticTypedInProject", from = "src/main/automations/turn-end/typed-message-ledger.ts" },
+    { name = "getDevPortForTask", from = "src/main/dev-ports/dev-port-allocator.ts" },
+    { name = "readWorkflowPromptFacts", from = "src/main/workflows/workflow-prompt-facts.ts" },
+    { name = "resolveSpawnCli", from = "src/main/remote/remote-launch.ts" },
+    { name = "resolveRemoteLaunch", from = "src/main/remote/remote-launch.ts" },
+    { name = "withAttachmentsOnHost", from = "src/main/remote/host-attachments.ts" },
+    { name = "pullHostFilesFor", from = "src/main/remote/host-file-sync.ts" },
+    { name = "pushHostFilesForSpawn", from = "src/main/remote/host-file-sync.ts" },
 ]
 
 [lints]
@@ -94,6 +109,7 @@ kangentic-shared-types = { path = "../shared-types" }
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util = "0.7"
 tracing.workspace = true

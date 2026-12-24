@@ -170,8 +170,8 @@ pub struct EndedTask {
 /// What a look for left processes found.
 pub type LateEntries = Rc<dyn Fn(&[LeftoverEntry])>;
 
-/// The terminals (`SessionManager`).
-pub trait CleanupSessions {
+/// How a terminal is ended.
+pub trait SessionEnds {
     /// # Errors
     /// When there is no such session.
     fn kill(&self, session_id: &str) -> Result<(), Caught>;
@@ -182,7 +182,10 @@ pub trait CleanupSessions {
     /// # Errors
     /// When the session cannot be taken out.
     fn remove(&self, session_id: &str) -> Result<(), Caught>;
+}
 
+/// The terminals (`SessionManager`).
+pub trait CleanupSessions: SessionEnds {
     fn list_sessions(&self) -> Vec<Session>;
 
     /// Stops what the tasks left running in their folders, for a `startup_sweep`. What it finds after the

@@ -84,8 +84,12 @@ impl Files for RecordedFiles {
     fn remove_tree(&self, _: &str) -> io::Result<()> {
         unreachable!()
     }
-    fn create_directories(&self, _: &str) -> io::Result<()> {
-        unreachable!()
+    /// Nobody looks for a folder that was made.
+    fn create_directories(&self, path: &str) -> io::Result<()> {
+        match self.files.get(&path.replace('\\', "/")) {
+            Some(_) => Err(ErrorKind::AlreadyExists.into()),
+            None => Ok(()),
+        }
     }
     fn create_private_directory(&self, _: &str) -> io::Result<()> {
         unreachable!()

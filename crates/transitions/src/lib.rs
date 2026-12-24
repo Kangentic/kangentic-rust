@@ -34,6 +34,7 @@ pub mod spawn_preamble;
 pub mod spawn_progress;
 mod task_update;
 pub mod terminal_submit_scheduler;
+pub mod transition_engine;
 pub mod turn_completion;
 
 use kangentic_shared_types::{OrUnknown, PermissionMode};

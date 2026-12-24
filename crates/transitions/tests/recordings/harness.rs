@@ -137,8 +137,9 @@ impl<Listener: ?Sized + 'static> Event<Listener> {
     }
 }
 
-/// Ids that count up from 1, as in a recording.
-struct CountedStamps(Cell<u32>);
+/// Ids that count up from 1, as in a recording. A clone goes on with the same count.
+#[derive(Clone, Default)]
+pub struct CountedStamps(Rc<Cell<u32>>);
 
 impl Stamps for CountedStamps {
     fn now(&self) -> String {
@@ -153,12 +154,12 @@ impl Stamps for CountedStamps {
 
 pub struct TestRows {
     connection: Connection,
-    stamps: CountedStamps,
+    pub stamps: CountedStamps,
 }
 
 impl TestRows {
     pub fn with_rows(statements: &[String]) -> Rc<Self> {
-        let stamps = CountedStamps(Cell::new(0));
+        let stamps = CountedStamps::default();
         let connection = project_in_memory(&stamps).unwrap();
         let rows = Self { connection, stamps };
         for statement in statements {

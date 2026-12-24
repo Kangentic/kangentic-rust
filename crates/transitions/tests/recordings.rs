@@ -11,6 +11,8 @@ mod columns;
 mod delivery;
 #[path = "recordings/disk.rs"]
 mod disk;
+#[path = "recordings/engine.rs"]
+mod engine;
 #[path = "recordings/harness.rs"]
 mod harness;
 #[path = "recordings/prompts.rs"]

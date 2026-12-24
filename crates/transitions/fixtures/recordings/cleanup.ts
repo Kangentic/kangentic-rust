@@ -35,7 +35,7 @@ let nextNumber = 100;
 const taskRow = (id: string, values: object = {}) => unnumberedTask(id, { display_id: nextNumber++, ...values });
 const HEAD = { [`${PROJECT}/.git/HEAD`]: 'ref: refs/heads/main\n' };
 
-function openProject(statements: string[]): Database.Database {
+export function openProject(statements: string[]): Database.Database {
   const db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
   runProjectMigrations(db);

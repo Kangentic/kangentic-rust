@@ -4400,6 +4400,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "thiserror 2.0.24",
  "tokio",
  "tokio-util",
  "tracing",
