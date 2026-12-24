@@ -209,14 +209,20 @@ impl Drop for Unlocked {
     }
 }
 
-impl TaskLocks for Ending {
+impl TaskLocks for FakeApp {
     fn lock(&self, task_id: &str) -> LocalBoxFuture<'static, TaskLock> {
-        let locking = self.certain("lock-task", json!([task_id]));
-        let (bench, task_id) = (self.fake.bench.clone(), task_id.to_owned());
+        let locking = self.later("lock-task", json!([task_id]));
+        let (bench, task_id) = (self.bench.clone(), task_id.to_owned());
         Box::pin(async move {
-            locking.await;
+            locking.await.unwrap();
             Box::new(Unlocked(bench, task_id)) as TaskLock
         })
+    }
+}
+
+impl TaskLocks for Ending {
+    fn lock(&self, task_id: &str) -> LocalBoxFuture<'static, TaskLock> {
+        self.fake.lock(task_id)
     }
 }
 
@@ -525,19 +531,26 @@ struct DiskWork {
 }
 
 impl Background for DiskWork {
-    fn spawn(&self, mut work: LocalBoxFuture<'static, ()>) {
-        let runtime = self.runtime.clone();
-        self.bench.spawn(Box::pin(poll_fn(move |context| {
-            let _entered = runtime.enter();
-            let polled = work.poll_unpin(context);
-            if polled.is_pending() {
-                let (asked, answered) = mpsc::channel();
-                runtime.spawn_blocking(move || asked.send(()).unwrap());
-                answered.recv().unwrap();
-            }
-            polled
-        })));
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        self.bench.spawn(asks_disk(&self.runtime, work));
     }
+}
+
+pub(super) fn asks_disk<Done: 'static>(
+    runtime: &Rc<Runtime>,
+    mut work: LocalBoxFuture<'static, Done>,
+) -> LocalBoxFuture<'static, Done> {
+    let runtime = runtime.clone();
+    Box::pin(poll_fn(move |context| {
+        let _entered = runtime.enter();
+        let polled = work.poll_unpin(context);
+        if polled.is_pending() {
+            let (asked, answered) = mpsc::channel();
+            runtime.spawn_blocking(move || asked.send(()).unwrap());
+            answered.recv().unwrap();
+        }
+        polled
+    }))
 }
 
 fn session_disk(files: Arc<FakeDisk>, platform: Platform) -> SessionDisk {

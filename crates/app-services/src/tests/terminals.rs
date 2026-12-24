@@ -13,8 +13,8 @@ use kangentic_db_repositories::{CommandTerminalHistoryRow, TerminalGrid};
 use kangentic_i18n::Locale;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_shared_types::{
-    CommandTerminalHistorySearchResult, ResolvedExecutionTarget, Session, SessionEvent, SessionStartReport,
-    SessionUsage, StoredCliTarget,
+    CommandTerminalHistorySearchResult, ExitSequenceStep, ResolvedExecutionTarget, Session, SessionEvent,
+    SessionStartReport, SessionUsage, StoredCliTarget,
 };
 use kangentic_transitions::agent::{Agent, Asked, BackgroundMove, ResumePromptDelivery, StatusFile};
 use kangentic_transitions::transition_engine::{FreshConversation, LaunchAgent, SpawnCommandOptions};
@@ -83,7 +83,7 @@ type Opened = dyn Fn(AgentSessionReport<'_>);
 type Told<What> = dyn Fn(&str, &What);
 
 #[derive(Default)]
-struct Events {
+pub(super) struct Events {
     removed: Rc<Listeners<Removed>>,
     changed: Rc<Listeners<Removed>>,
     conversations: Rc<Listeners<Opened>>,
@@ -131,6 +131,8 @@ struct AgentFacts {
     /// It looks for folders that are gone.
     sweeps: bool,
     wsl: bool,
+    exit_sequence: Option<Vec<ExitSequenceStep>>,
+    remote_cli_name: Option<String>,
 }
 
 struct FakeAgent {
@@ -158,8 +160,8 @@ fn asked<'a, Answer: DeserializeOwned>(
 }
 
 impl StatusFile for FakeAgent {
-    fn parse_status(&self, _: &str) -> Option<SessionUsage> {
-        unreachable!()
+    fn parse_status(&self, raw: &str) -> Option<SessionUsage> {
+        serde_json::from_str(raw).ok()
     }
 
     fn reads_session_starts(&self) -> bool {
@@ -227,13 +229,30 @@ impl Agent for FakeAgent {
     }
 }
 
+struct NamedParser(String);
+
+impl AgentParser for NamedParser {
+    fn name(&self) -> Option<String> {
+        Some(self.0.clone())
+    }
+}
+
 impl LaunchAgent for FakeAgent {
     fn name(&self) -> &str {
         &self.name
     }
 
     fn display_name(&self) -> &str {
-        unreachable!()
+        &self.name
+    }
+
+    fn remote_cli_name(&self) -> Option<&str> {
+        self.facts.remote_cli_name.as_deref()
+    }
+
+    fn exit_sequence(&self) -> Vec<ExitSequenceStep> {
+        let own = self.facts.exit_sequence.clone();
+        own.unwrap_or_else(|| vec![ExitSequenceStep::Keys("".to_owned())])
     }
 
     fn session_type(&self) -> &str {
@@ -245,7 +264,7 @@ impl LaunchAgent for FakeAgent {
     }
 
     fn parser(&self) -> Rc<dyn AgentParser> {
-        unreachable!()
+        Rc::new(NamedParser(self.name.clone()))
     }
 
     fn supports_caller_session_id(&self) -> bool {
@@ -345,7 +364,7 @@ impl BackgroundStops for FakeApp {
 }
 
 impl FakeApp {
-    fn done(&self, name: &str, question: Value) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    pub(super) fn done(&self, name: &str, question: Value) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let asked = self.later(name, question);
         Box::pin(async { asked.await.map(drop) })
     }
@@ -549,6 +568,19 @@ struct Terminals {
     history: Rc<CommandTerminalHistory>,
 }
 
+pub(super) fn history_of(fake: &Rc<FakeApp>, events: Rc<dyn SessionEvents>) -> Rc<CommandTerminalHistory> {
+    CommandTerminalHistory::new(CommandTerminalHistoryParts {
+        sessions: fake.clone(),
+        events,
+        databases: fake.clone(),
+        stamps: fake.bench.clone(),
+        app: fake.clone(),
+        reports: fake.clone(),
+        timers: fake.bench.timers.clone(),
+        locale: Rc::new(|| Locale::En),
+    })
+}
+
 fn app(bench: &Rc<Bench>, world: World) -> Terminals {
     let fake = FakeApp::new(bench, world);
     let events = Rc::new(Events::default());
@@ -581,16 +613,7 @@ fn app(bench: &Rc<Bench>, world: World) -> Terminals {
             timers: bench.timers.clone(),
             locale: Rc::new(|| Locale::En),
         }),
-        history: CommandTerminalHistory::new(CommandTerminalHistoryParts {
-            sessions: fake.clone(),
-            events: events.clone(),
-            databases: fake.clone(),
-            stamps: bench.clone(),
-            app: fake.clone(),
-            reports: fake.clone(),
-            timers: bench.timers.clone(),
-            locale: Rc::new(|| Locale::En),
-        }),
+        history: history_of(&fake, events.clone()),
         fake,
         events,
     }

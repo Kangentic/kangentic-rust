@@ -9,6 +9,7 @@ mod delivery;
 #[path = "../../../agent-launch/tests/recordings/fake_disk.rs"]
 mod fake_disk;
 mod files;
+mod hosts;
 mod projects;
 mod real_git;
 mod report;
