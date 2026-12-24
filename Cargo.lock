@@ -5961,6 +5961,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-workflows"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "indexmap",
+ "jiff",
+ "kangentic-artifact-viewer",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-ui-board",
+ "kangentic-ui-common",
+ "kangentic-ui-helpers-board",
+ "kangentic-ui-hooks",
+ "kangentic-ui-kit",
+ "kangentic-ui-stores",
+ "kangentic-ui-stores-board",
+ "kangentic-ui-windows",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-workflow-core"
 version = "0.74.0"
 dependencies = [

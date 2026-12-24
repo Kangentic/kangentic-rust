@@ -1,0 +1,53 @@
+[package]
+name = "kangentic-ui-workflows"
+description = "The Workflows page with its canvas, the update notes and the search palette"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/updates/release-notes-sections.ts",
+    "src/renderer/components/workflows/canvas-arrange.ts",
+    "src/renderer/components/workflows/canvas-card-heights.ts",
+    "src/renderer/components/workflows/open-workflow-agent-settings.ts",
+    "src/renderer/components/workflows/plan-step-wait.ts",
+    "src/renderer/components/workflows/show-project-board.ts",
+    "src/renderer/components/workflows/workflow-aria-labels.ts",
+    "src/renderer/components/workflows/workflow-back.ts",
+    "src/renderer/components/workflows/workflow-breadcrumb.ts",
+    "src/renderer/components/workflows/workflow-graph.ts",
+    "src/renderer/components/workflows/workflow-layout.ts",
+    "src/renderer/components/workflows/workflow-live-tasks.ts",
+    "src/renderer/components/workflows/workflow-origin.ts",
+    "src/renderer/components/workflows/workflow-progress.ts",
+    "src/renderer/components/workflows/workflow-run-span.ts",
+    "src/renderer/components/workflows/workflow-text.ts",
+    "src/renderer/components/workflows/workflow-track.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-board = { path = "../ui-board" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-windows = { path = "../ui-windows" }
+serde.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true

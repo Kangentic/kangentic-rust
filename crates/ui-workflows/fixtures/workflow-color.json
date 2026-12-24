@@ -1,0 +1,14 @@
+{
+  "sources": ["src/renderer/components/board/activity-line.ts","src/renderer/components/board/activity-reason-text.ts","src/renderer/components/board/agent-wait.ts","src/renderer/components/updates/release-notes-sections.ts","src/renderer/components/workflows/canvas-arrange.ts","src/renderer/components/workflows/canvas-card-heights.ts","src/renderer/components/workflows/plan-step-wait.ts","src/renderer/components/workflows/workflow-aria-labels.ts","src/renderer/components/workflows/workflow-breadcrumb.ts","src/renderer/components/workflows/workflow-graph.ts","src/renderer/components/workflows/workflow-layout.ts","src/renderer/components/workflows/workflow-live-tasks.ts","src/renderer/components/workflows/workflow-progress.ts","src/renderer/components/workflows/workflow-run-span.ts","src/renderer/components/workflows/workflow-text.ts","src/renderer/components/workflows/workflow-track.ts","src/renderer/i18n/translate.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/activity-engine/activity-state.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/workflows/plan-approval.ts","src/shared/workflows/workflow-refusals.ts","src/shared/workflows/workflow-shown-state.ts","src/shared/workflows/workflow-waiting.ts"],
+  "cases": [
+    {"input":[0],"output":"var(--color-chart-1)"},
+    {"input":[1],"output":"var(--color-chart-1)"},
+    {"input":[2.4],"output":"var(--color-chart-2)"},
+    {"input":[2.5],"output":"var(--color-chart-3)"},
+    {"input":[6],"output":"var(--color-chart-6)"},
+    {"input":[7],"output":"var(--color-chart-6)"},
+    {"input":[-3],"output":"var(--color-chart-1)"},
+    {"input":[0.4],"output":"var(--color-chart-1)"},
+    {"input":[-0.5],"output":"var(--color-chart-1)"}
+  ]
+}

@@ -1,0 +1,62 @@
+//! What the screens of this crate need of the rest of the app. Whoever draws one hands a [`WorkflowsApp`] to it with
+//! [`use_workflows_app_provider`], and the page of `ui-board`, which has most of the stores.
+
+use std::ops::Deref;
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use kangentic_ui_board::board_page::BoardPage;
+use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_stores::monitor::Monitor;
+use kangentic_ui_stores::updater::Updater;
+use kangentic_ui_windows::WindowManager;
+
+use crate::open::WorkflowsOthers;
+
+/// The parts of a [`WorkflowsApp`].
+pub struct WorkflowsParts {
+    /// The stores, the core and the toasts.
+    pub board: BoardPage,
+    pub monitor: Monitor,
+    pub updater: Updater,
+    /// The task windows over the Workflows page: `window_managers().workflows`.
+    pub windows: WindowManager,
+    pub overlays: OverlayGate,
+    /// What crates own that are not ported yet.
+    pub others: Rc<dyn WorkflowsOthers>,
+}
+
+/// The app, as these screens see it. A clone is the same one.
+#[derive(Clone)]
+pub struct WorkflowsApp(Rc<WorkflowsParts>);
+
+impl PartialEq for WorkflowsApp {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Deref for WorkflowsApp {
+    type Target = WorkflowsParts;
+
+    fn deref(&self) -> &WorkflowsParts {
+        &self.0
+    }
+}
+
+impl WorkflowsApp {
+    #[must_use]
+    pub fn new(parts: WorkflowsParts) -> Self {
+        Self(Rc::new(parts))
+    }
+}
+
+/// Gives the app to every component below.
+pub fn use_workflows_app_provider(app: impl FnOnce() -> WorkflowsApp) -> WorkflowsApp {
+    use_context_provider(app)
+}
+
+#[must_use]
+pub fn use_workflows_app() -> WorkflowsApp {
+    use_context::<WorkflowsApp>()
+}
