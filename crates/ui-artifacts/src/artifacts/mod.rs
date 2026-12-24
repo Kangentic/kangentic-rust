@@ -2,4 +2,9 @@
 
 pub mod artifact_agent_state;
 pub mod artifact_draft;
+pub mod artifacts_first_save;
+pub mod artifacts_focus;
+pub mod design_guide_toast;
+pub mod publish_toasts;
+pub mod use_artifact_account_names;
 pub mod view;

@@ -5049,9 +5049,13 @@ dependencies = [
 name = "kangentic-ui-artifacts"
 version = "0.74.0"
 dependencies = [
+ "base64 0.23.1",
  "dioxus",
  "dioxus-ssr",
+ "futures-util",
  "indexmap",
+ "js-sys",
+ "kangentic-artifact-viewer",
  "kangentic-core-link",
  "kangentic-i18n",
  "kangentic-port-fixtures",
@@ -5067,6 +5071,10 @@ dependencies = [
  "kangentic-ui-stores-board",
  "serde",
  "serde_json",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

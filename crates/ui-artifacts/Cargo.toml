@@ -13,22 +13,39 @@ open = [
 sources = [
     "src/renderer/components/artifacts/artifact-agent-state.ts",
     "src/renderer/components/artifacts/artifact-draft.ts",
+    "src/renderer/components/artifacts/artifacts-first-save.ts",
+    "src/renderer/components/artifacts/artifacts-focus.ts",
+    "src/renderer/components/artifacts/design-guide-toast.ts",
+    "src/renderer/components/artifacts/publish-toasts.ts",
+    "src/renderer/components/artifacts/useArtifactAccountNames.ts",
     "src/renderer/components/artifacts/view/artifact-agent.ts",
     "src/renderer/components/artifacts/view/artifact-notes-model.ts",
     "src/renderer/components/artifacts/view/artifact-tool-choice.ts",
     "src/renderer/components/artifacts/view/artifacts-view-model.ts",
+    "src/renderer/components/artifacts/view/canvas-dots.ts",
+    "src/renderer/components/artifacts/view/file-to-base64.ts",
+    "src/renderer/components/artifacts/view/floating-pill-classes.ts",
     "src/renderer/components/artifacts/view/mark-note-place.ts",
+    "src/renderer/components/artifacts/view/message-image.ts",
+    "src/renderer/components/artifacts/view/open-artifact-link.ts",
+    "src/renderer/components/artifacts/view/open-artifacts-agent-settings.ts",
+    "src/renderer/components/artifacts/view/open-in-default-browser.ts",
     "src/renderer/components/artifacts/view/overview-layout.ts",
     "src/renderer/components/artifacts/view/publish-button-state.ts",
     "src/renderer/components/artifacts/view/timeline-model.ts",
+    "src/renderer/components/artifacts/view/use-artifact-picture-menu.ts",
+    "src/renderer/components/artifacts/view/use-artifact-stills.ts",
+    "src/renderer/components/artifacts/view/use-artifact-timeline.ts",
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+base64.workspace = true
 dioxus.workspace = true
 indexmap.workspace = true
+js-sys.workspace = true
 kangentic-core-link.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
@@ -43,7 +60,30 @@ kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
+url.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Blob",
+    "CanvasRenderingContext2d",
+    "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
+    "Document",
+    "Element",
+    "Event",
+    "File",
+    "FileList",
+    "HtmlCanvasElement",
+    "ImageBitmap",
+    "Window",
+]
 
 [dev-dependencies]
 dioxus-ssr.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-port-fixtures.workspace = true
