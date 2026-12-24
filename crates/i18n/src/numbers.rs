@@ -7,7 +7,7 @@ use icu_list::options::{ListFormatterOptions, ListLength};
 use icu_plurals::{PluralCategory, PluralRules};
 
 use crate::Locale;
-use crate::browser_data::NOT_A_NUMBER;
+use crate::browser_data::{NOT_A_NUMBER, PERCENTS};
 
 /// `Intl.NumberFormat(locale).format(value)`, and `value.toLocaleString(locale)`: grouped digits,
 /// and up to three decimals.
@@ -19,7 +19,25 @@ pub fn format_number(locale: Locale, value: f64) -> String {
 /// The same with `minimumFractionDigits` and `maximumFractionDigits`. An amount of money has 2 and 2.
 #[must_use]
 pub fn format_decimals(locale: Locale, value: f64, at_least: u8, at_most: u8) -> String {
-    let Some(decimal) = rounded(value, at_least, at_most) else {
+    write_number(locale, value, 0, at_least, at_most)
+}
+
+/// `Intl.NumberFormat(locale, { style: 'percent' })` and Lingui's `i18n.number` with that style: 0.8 is
+/// `80%`, with no decimals.
+#[must_use]
+pub fn format_percent(locale: Locale, value: f64) -> String {
+    let (positive, negative) = PERCENTS[locale as usize];
+    let pattern = if value.is_sign_negative() && !value.is_nan() {
+        negative
+    } else {
+        positive
+    };
+    pattern.replace("{0}", &write_number(locale, value.abs(), 2, 0, 0))
+}
+
+/// `value` times ten to the power `shift`, moved in decimal so that no digit changes.
+fn write_number(locale: Locale, value: f64, shift: i16, at_least: u8, at_most: u8) -> String {
+    let Some(decimal) = rounded(value, shift, at_least, at_most) else {
         let sign = if value < 0.0 { "-" } else { "" };
         let word = if value.is_nan() {
             NOT_A_NUMBER[locale as usize]
@@ -33,8 +51,10 @@ pub fn format_decimals(locale: Locale, value: f64, at_least: u8, at_most: u8) ->
 
 /// The number as `Intl` rounds it: half away from zero, on its shortest decimal form. `None` for NaN
 /// and the infinities.
-fn rounded(value: f64, at_least: u8, at_most: u8) -> Option<Decimal> {
+fn rounded(value: f64, shift: i16, at_least: u8, at_most: u8) -> Option<Decimal> {
     let mut decimal = Decimal::try_from_f64(value, FloatPrecision::RoundTrip).ok()?;
+    decimal.absolute.multiply_pow10(shift);
+    decimal.absolute.trim_start();
     decimal.round_with_mode(
         -i16::from(at_most),
         SignedRoundingMode::Unsigned(UnsignedRoundingMode::HalfExpand),
@@ -49,7 +69,7 @@ fn rounded(value: f64, at_least: u8, at_most: u8) -> Option<Decimal> {
 /// Differs from the browser from 1e21 up, where ICU gives up on the exact value. Nothing the app
 /// counts gets there.
 pub(crate) fn plural_form(locale: Locale, count: f64) -> &'static str {
-    let Some(decimal) = rounded(count, 0, 3) else {
+    let Some(decimal) = rounded(count, 0, 0, 3) else {
         return "other";
     };
     match plural_rules(locale).category_for(&decimal) {

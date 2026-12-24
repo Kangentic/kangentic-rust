@@ -10,7 +10,7 @@
 // writes recordings of the same shape. scripts/port-check.mjs does not check that they are up to
 // date. src/ is frozen, so they go stale only when Electron or a catalog changes.
 //
-// It also writes src/browser_data.rs, the date and relative time patterns taken apart with
+// It also writes src/browser_data.rs, the date, relative time and percent patterns taken apart with
 // `formatToParts`. The recordings come from `format`, on other moments than the patterns.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -159,7 +159,8 @@ const TAGGED = [
 write('rich-text', ['@lingui/react'], [
   ...TAGGED.map((message) => ({ input: [message, { value: 'v' }], output: pieces(message, { value: 'v' }) })),
   // A value can hold a tag of its own. Lingui fills the values in first, so it counts.
-  ...['<0>a</0>', '<1/>', '<b>'].map((value) => ({ input: ['{value} <0>x</0>', { value }], output: pieces('{value} <0>x</0>', { value }) })),
+  // A closed tag no component was given for, such as `<b>`, goes and leaves what is inside.
+  ...['<0>a</0>', '<1/>', '<b>', '<b>x</b>', '<b/>', '<b>x <1>y</1></b>', '<0>a <b>x</b></0>'].map((value) => ({ input: ['{value} <0>x</0>', { value }], output: pieces('{value} <0>x</0>', { value }) })),
   ...ids.filter(([, { message }]) => /<\d/.test(message)).map(([, { message }]) => ({ input: [message, {}], output: pieces(message, {}) })),
 ]);
 
@@ -171,6 +172,11 @@ write('numbers', ['Intl.NumberFormat'], NUMBERS.flatMap((value) => FRACTIONS.map
   input: [Object.is(value, -0) ? '-0' : String(value), minimumFractionDigits, maximumFractionDigits],
   output: APP_LOCALES.map((locale) => new Intl.NumberFormat(locale, { minimumFractionDigits, maximumFractionDigits }).format(value)),
 }))));
+
+write('percents', ['Intl.NumberFormat'], [...NUMBERS, 0.05, 0.145, 0.8, 1.255, 0.995, 12.5, 123.456, -0.25].map((value) => ({
+  input: [Object.is(value, -0) ? '-0' : String(value)],
+  output: APP_LOCALES.map((locale) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value)),
+})));
 
 const LISTS = [[], ['A'], ['A', 'B'], ['A', 'B', 'C'], ['A', 'B', 'C', 'D', 'E'], ['A', 'Ivan'], ['A', 'hielo'], ['A', 'historia'], ['A', 'oro'], ['A', 'hotel'], ['A', '8'], ['A', '11'], ['x', '10'], ['가', '나'], ['{0}', '{1}'], ['"a, b"', '', 'c']];
 const LIST_FORMS = { and: { type: 'conjunction', style: 'long' }, or: { type: 'disjunction', style: 'long' }, short: { type: 'unit', style: 'short' } };
@@ -284,9 +290,14 @@ function relativePattern(locale, style, unit) {
   return `RelativePattern { words: &[${words.join(', ')}], past: ${forms(-1)}, future: ${forms(1)} }`;
 }
 
+/** Where the sign of a percentage goes, for a value of the given sign. */
+const percentPattern = (locale, value) => new Intl.NumberFormat(locale, { style: 'percent' }).formatToParts(value)
+  .map((part) => (part.type === 'integer' ? '{0}' : part.value)).join('');
+
 const forms = Object.keys(DATE_FORMS);
 const rows = (values) => values.map((value) => `    ${value},\n`).join('');
-fs.writeFileSync(path.join(crate, 'src/browser_data.rs'), `//! How Electron ${process.versions.electron} (ICU ${process.versions.icu}) writes dates and relative times, one row per language.
+fs.writeFileSync(path.join(crate, 'src/browser_data.rs'), `//! How Electron ${process.versions.electron} (ICU ${process.versions.icu}) writes dates, relative times and percentages, one row per
+//! language.
 //!
 //! Written by \`node crates/i18n/fixtures/record-electron.mjs\`. Do not edit.
 
@@ -297,6 +308,11 @@ use crate::relative::RelativePattern;
 /// Not a number, by language.
 #[rustfmt::skip]
 pub(crate) const NOT_A_NUMBER: [&str; Locale::COUNT] = [${APP_LOCALES.map((locale) => rust(new Intl.NumberFormat(locale).format(NaN))).join(', ')}];
+
+/// A percentage from zero up and one below zero, by language.
+#[rustfmt::skip]
+pub(crate) const PERCENTS: [(&str, &str); Locale::COUNT] = [
+${rows(APP_LOCALES.map((locale) => `(${rust(percentPattern(locale, 0.5))}, ${rust(percentPattern(locale, -0.5))})`))}];
 
 /// By language, then by \`DateForm\` in its order.
 #[rustfmt::skip]

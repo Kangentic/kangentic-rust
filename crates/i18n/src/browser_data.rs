@@ -1,4 +1,5 @@
-//! How Electron 45.8.2 (ICU 78.2) writes dates and relative times, one row per language.
+//! How Electron 45.8.2 (ICU 78.2) writes dates, relative times and percentages, one row per
+//! language.
 //!
 //! Written by `node crates/i18n/fixtures/record-electron.mjs`. Do not edit.
 
@@ -9,6 +10,26 @@ use crate::relative::RelativePattern;
 /// Not a number, by language.
 #[rustfmt::skip]
 pub(crate) const NOT_A_NUMBER: [&str; Locale::COUNT] = ["NaN", "NaN", "非數值", "NaN", "NaN", "NaN", "NaN", "NaN", "NaN", "не\u{a0}число", "NaN", "NaN", "NaN", "NaN", "NaN"];
+
+/// A percentage from zero up and one below zero, by language.
+#[rustfmt::skip]
+pub(crate) const PERCENTS: [(&str, &str); Locale::COUNT] = [
+    ("{0}%", "-{0}%"),
+    ("{0}%", "-{0}%"),
+    ("{0}%", "-{0}%"),
+    ("{0}\u{a0}%", "-{0}\u{a0}%"),
+    ("{0}\u{a0}%", "-{0}\u{a0}%"),
+    ("{0}%", "-{0}%"),
+    ("{0}\u{a0}%", "-{0}\u{a0}%"),
+    ("{0}%", "-{0}%"),
+    ("{0}%", "-{0}%"),
+    ("{0}\u{a0}%", "-{0}\u{a0}%"),
+    ("{0}%", "-{0}%"),
+    ("%{0}", "-%{0}"),
+    ("{0}%", "-{0}%"),
+    ("{0}\u{a0}%", "-{0}\u{a0}%"),
+    ("{0}%", "-{0}%"),
+];
 
 /// By language, then by `DateForm` in its order.
 #[rustfmt::skip]

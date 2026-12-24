@@ -68,7 +68,7 @@
 //!
 //! # Numbers, lists and dates
 //!
-//! [`format_number`], [`format_decimals`], [`join_list`], [`format_date`] and [`format_relative_time`]
+//! [`format_number`], [`format_decimals`], [`format_percent`], [`join_list`], [`format_date`] and [`format_relative_time`]
 //! take the language as their first argument: [`language()`] where the original passes `i18n.locale`,
 //! [`Locale::En`] where it passes `'en-US'`. A screen's `toLocaleString()` with no language is English
 //! too, because the packaged app ships only Chromium's `en-US`. A date is the reader's own date and
@@ -93,7 +93,7 @@ use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 pub use catalog::Message;
 pub use dates::{DateForm, format_date};
 pub use locale::Locale;
-pub use numbers::{ListForm, format_decimals, format_number, join_list};
+pub use numbers::{ListForm, format_decimals, format_number, format_percent, join_list};
 pub use relative::{RelativeStyle, RelativeUnit, format_relative_time};
 pub use rich_text::{Piece, pieces};
 pub use text::{Text, Value};

@@ -4,7 +4,8 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Piece {
     Text(String),
-    /// `<0>inside</0>`, or `<0/>` with nothing inside. The screen draws its own element here.
+    /// `<0>inside</0>`, or `<0/>` with nothing inside. The screen draws its own
+    /// element here. For a name it has no element for, it draws `inside` in its place, as Lingui does.
     Element {
         name: String,
         inside: Vec<Piece>,
@@ -15,7 +16,8 @@ pub enum Piece {
 /// `<task>` in a command line, stays text.
 ///
 /// Lingui fills the values in first, so a value that holds `<0>` counts as a tag. That is also how
-/// an element goes in a placeholder: give it the text `<1/>`.
+/// an element goes in a placeholder: give it the text `<1/>`. It also means a task titled `<b>hi</b>`
+/// gives an element named `b`, which no screen has: draw what is inside it, `hi`.
 #[must_use]
 pub fn pieces(text: &str) -> Vec<Piece> {
     let mut found = Vec::new();

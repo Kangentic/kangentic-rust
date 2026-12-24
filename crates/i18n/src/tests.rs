@@ -10,8 +10,8 @@ use crate::numbers::plural_form;
 use crate::text::fill;
 use crate::{
     DateForm, ListForm, Locale, Message, Piece, RelativeStyle, RelativeUnit, Value, format_date,
-    format_decimals, format_number, format_relative_time, join_list, language, language_changes, pieces,
-    set_language,
+    format_decimals, format_number, format_percent, format_relative_time, join_list, language,
+    language_changes, pieces, set_language,
 };
 
 fn recorded(name: &str) -> Vec<Case> {
@@ -98,13 +98,15 @@ fn fills_odd_values_as_lingui_does() {
 
 #[test]
 fn splits_a_text_at_its_tags() {
-    fn plain(pieces: Vec<Piece>) -> Json {
+    fn plain(pieces: Vec<Piece>) -> Vec<Json> {
         pieces
             .into_iter()
-            .map(|piece| match piece {
-                Piece::Text(text) => Json::String(text),
+            .flat_map(|piece| match piece {
+                Piece::Text(text) => vec![Json::String(text)],
+                // The recording gave Lingui elements for 0 to 9, so any other name has none.
+                Piece::Element { name, inside } if name.parse::<u8>().is_err() => plain(inside),
                 Piece::Element { name, inside } => {
-                    serde_json::json!({ "element": name, "children": plain(inside) })
+                    vec![serde_json::json!({ "element": name, "children": plain(inside) })]
                 }
             })
             .collect()
@@ -128,6 +130,14 @@ fn writes_numbers_as_the_browser_does() {
         case.assert_returns(&in_every_language(|locale| {
             format_decimals(locale, value, at_least, at_most)
         }));
+    }
+}
+
+#[test]
+fn writes_percentages_as_the_browser_does() {
+    for case in recorded("percents") {
+        let value: f64 = case.argument::<String>(0).parse().unwrap();
+        case.assert_returns(&in_every_language(|locale| format_percent(locale, value)));
     }
 }
 
