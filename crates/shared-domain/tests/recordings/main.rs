@@ -6,8 +6,10 @@ mod agents;
 mod browser;
 mod command_terminal;
 mod config;
+mod git;
 mod i18n;
 mod js;
+mod links;
 mod terminal;
 mod windows;
 

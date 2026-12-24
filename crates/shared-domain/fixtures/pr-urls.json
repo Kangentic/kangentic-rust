@@ -1,0 +1,28 @@
+{
+  "sources": ["packages/protocol/src/pairing/relay-address.ts","src/shared/activity-engine/activity-state.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/agent-session-cap.ts","src/shared/agent/background-command-spec.ts","src/shared/agent/effort-levels.ts","src/shared/agent/model-id.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/browser/browser-crash.ts","src/shared/browser/browser-owner.ts","src/shared/browser/browser-pane-guest-shortcuts.ts","src/shared/browser/browser-partition.ts","src/shared/browser/external-url.ts","src/shared/browser/zoom-steps.ts","src/shared/command-terminal/command-terminal-name.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts","src/shared/dictation/model-licenses.ts","src/shared/git/git-minimum-version.ts","src/shared/git/git-utils.ts","src/shared/git/git-work-state.ts","src/shared/git/image-preview.ts","src/shared/git/pr-url.ts","src/shared/git/refresh-intervals.ts","src/shared/git/worktree-choice.ts","src/shared/git/worktree-refusals.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts","src/shared/issue-links/issue-reference.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/mobile-bridge/relay.ts","src/shared/notifications/notification-constants.ts","src/shared/notifications/notification-settings.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/pty/pty-host.ts","src/shared/pty/round-trip-input.ts","src/shared/release/announcements.ts","src/shared/release/release-urls.ts","src/shared/release/version-compare.ts","src/shared/remote/host-held.ts","src/shared/templates/task-template-vars.ts","src/shared/templates/template-escape.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-link-limits.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/terminal/terminal-paste.ts","src/shared/terminal/xterm-unicode11.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":[""],"output":[null,""]},
+    {"input":["https://github.com/o/r/pull/42"],"output":[42,"https://github.com/o/r/pull/42"]},
+    {"input":["https://github.com/o/r/pull/42/files"],"output":[42,"https://github.com/o/r/pull/42"]},
+    {"input":["https://github.com/o/r/pull/42#issuecomment-1"],"output":[42,"https://github.com/o/r/pull/42"]},
+    {"input":["https://github.com/o/r/pull/42x"],"output":[42,"https://github.com/o/r/pull/42"]},
+    {"input":["https://github.com/o/r/pull/new/123-fix"],"output":[null,"https://github.com/o/r/pull/new/123-fix"]},
+    {"input":["https://github.com/o/r/pulls/3"],"output":[null,"https://github.com/o/r/pulls/3"]},
+    {"input":["o/r#123"],"output":[null,"o/r#123"]},
+    {"input":["https://dev.azure.com/o/My%20Project/_git/r/pullrequest/1343?_a=files"],"output":[1343,"https://dev.azure.com/o/My%20Project/_git/r/pullrequest/1343"]},
+    {"input":["https://dev.azure.com/o/p/_git/r"],"output":[null,"https://dev.azure.com/o/p/_git/r"]},
+    {"input":["https://gitlab.com/g/s/p/-/merge_requests/31/pipelines"],"output":[31,"https://gitlab.com/g/s/p/-/merge_requests/31"]},
+    {"input":["https://gitlab.com/g/p/merge_requests/3"],"output":[3,"https://gitlab.com/g/p/merge_requests/3"]},
+    {"input":["https://bitbucket.org/a/w/pull-requests/12/diff?w=1"],"output":[12,"https://bitbucket.org/a/w/pull-requests/12"]},
+    {"input":["https://bitbucket.org/a/w/pull-requests/new?source=x"],"output":[null,"https://bitbucket.org/a/w/pull-requests/new?source=x"]},
+    {"input":["https://x/pull/1/pull/2"],"output":[1,"https://x/pull/1"]},
+    {"input":["https://x/pull/a/pull/2/c"],"output":[2,"https://x/pull/a/pull/2"]},
+    {"input":["/pull/7"],"output":[7,"/pull/7"]},
+    {"input":["pull/7"],"output":[null,"pull/7"]},
+    {"input":["https://x/pull/007"],"output":[7,"https://x/pull/007"]},
+    {"input":["https://x\n/pull/7"],"output":[null,"https://x\n/pull/7"]},
+    {"input":["https://x /pull/7"],"output":[null,"https://x /pull/7"]},
+    {"input":["https://x/pull/9999999999999999999999999"],"output":[1e+25,"https://x/pull/9999999999999999999999999"]},
+    {"input":["https://x/pull/٤"],"output":[null,"https://x/pull/٤"]}
+  ]
+}

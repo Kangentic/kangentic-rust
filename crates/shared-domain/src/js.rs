@@ -132,6 +132,24 @@ pub fn encode_uri_component(text: &str) -> String {
     encoded
 }
 
+/// `decodeURIComponent(text)`. `None` where it throws.
+#[must_use]
+pub fn decode_uri_component(text: &str) -> Option<String> {
+    let mut decoded = Vec::with_capacity(text.len());
+    let mut parts = text.split('%');
+    decoded.extend_from_slice(parts.next()?.as_bytes());
+    for part in parts {
+        let (digits, rest) = part.split_at_checked(2)?;
+        // `from_str_radix` takes a sign.
+        if !digits.bytes().all(|digit| digit.is_ascii_hexdigit()) {
+            return None;
+        }
+        decoded.push(u8::from_str_radix(digits, 16).ok()?);
+        decoded.extend_from_slice(rest.as_bytes());
+    }
+    String::from_utf8(decoded).ok()
+}
+
 /// `Date.parse(text)` for the ISO 8601 texts JavaScript itself writes, and for the same with fewer digits, a
 /// date alone or an offset, as milliseconds since 1970. `None` for `NaN`.
 ///
