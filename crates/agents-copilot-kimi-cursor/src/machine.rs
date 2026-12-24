@@ -1,9 +1,10 @@
 //! The computer an adapter reads.
 
 use std::fmt;
+use std::fs::{FileTimes as FileTimesToSet, OpenOptions};
 use std::io;
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::ReadEnvironment;
@@ -12,17 +13,23 @@ use kangentic_agent_common::files::{FileStat, SystemFiles};
 use kangentic_agent_common::shared::child_env::{process_environment, variable};
 use kangentic_agent_launch::disk::Disk;
 
-/// When a file or a folder was made, which [`Disk`] does not tell.
-pub trait CreationTimes: Send + Sync {
+/// The times of files that [`Disk`] neither tells nor sets.
+pub trait FileTimes: Send + Sync {
     /// `stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.mtimeMs`, in whole milliseconds. Some Linux file systems
     /// keep no time of creation.
     ///
     /// # Errors
     /// When there is nothing at the path, or it cannot be read.
     fn created_ms(&self, path: &str) -> io::Result<i64>;
+
+    /// `fs.utimesSync(path, now, now)`
+    ///
+    /// # Errors
+    /// When there is no file at the path, or it cannot be changed.
+    fn set_changed_ms(&self, path: &str, now_ms: i64) -> io::Result<()>;
 }
 
-impl CreationTimes for SystemFiles {
+impl FileTimes for SystemFiles {
     fn created_ms(&self, path: &str) -> io::Result<i64> {
         let metadata = std::fs::metadata(path)?;
         let after_1970 = |time: std::time::SystemTime| {
@@ -34,6 +41,12 @@ impl CreationTimes for SystemFiles {
             Some(created) => Ok(created),
             None => Ok(after_1970(metadata.modified()?).unwrap_or(0)),
         }
+    }
+
+    fn set_changed_ms(&self, path: &str, now_ms: i64) -> io::Result<()> {
+        let now = UNIX_EPOCH + Duration::from_millis(now_ms.unsigned_abs());
+        let times = FileTimesToSet::new().set_accessed(now).set_modified(now);
+        OpenOptions::new().write(true).open(path)?.set_times(times)
     }
 }
 
@@ -49,7 +62,7 @@ pub(crate) fn modified_ms(stat: &FileStat) -> f64 {
 #[derive(Clone)]
 pub struct Machine {
     pub disk: Arc<dyn Disk>,
-    pub creation_times: Arc<dyn CreationTimes>,
+    pub file_times: Arc<dyn FileTimes>,
     pub clock: Arc<dyn Clock>,
     pub platform: Platform,
     /// `process.env`, read each time as the original does.
@@ -64,7 +77,7 @@ impl Machine {
     pub fn system(home: impl Into<String>) -> Self {
         Self {
             disk: Arc::new(SystemFiles),
-            creation_times: Arc::new(SystemFiles),
+            file_times: Arc::new(SystemFiles),
             clock: Arc::new(SystemClock),
             platform: Platform::current(),
             environment: Arc::new(process_environment),

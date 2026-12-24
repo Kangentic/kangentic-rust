@@ -1,0 +1,76 @@
+//! What the original does with whole folders.
+
+use std::io::{self, ErrorKind};
+use std::thread;
+use std::time::Duration;
+
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::files::{EntryKind, Files};
+use kangentic_agent_launch::disk::Disk;
+
+/// The names of the folders in a folder, in the order Node lists them. None when it cannot be read.
+pub(crate) fn folder_names(disk: &dyn Disk, platform: Platform, folder: &str) -> Vec<String> {
+    let entries = disk.entries_in(folder).unwrap_or_default().into_iter();
+    let folders = entries.filter(|(_, kind)| *kind == EntryKind::Directory);
+    let mut names: Vec<String> = folders.map(|(name, _)| name).collect();
+    if !platform.is_windows() {
+        names.sort_unstable();
+    }
+    names
+}
+
+/// `fs.cpSync(from, to, { recursive: true })`, for a `to` that is not there. A link becomes a copy of what it leads
+/// to, where the original makes a link.
+pub(crate) fn copy_tree(disk: &dyn Disk, platform: Platform, from: &str, to: &str) -> io::Result<()> {
+    match disk.stat(from)?.kind {
+        EntryKind::File => disk.copy(from, to),
+        EntryKind::Directory => {
+            disk.create_directories(to)?;
+            for (name, _) in disk.entries_in(from)? {
+                let [from, to] = [from, to].map(|folder| platform.join(&[folder, &name]));
+                copy_tree(disk, platform, &from, &to)?;
+            }
+            Ok(())
+        }
+        EntryKind::Link | EntryKind::Other => Err(ErrorKind::Unsupported.into()),
+    }
+}
+
+/// `EPERM`, `EACCES` or `EBUSY`, which Windows answers while another program has the file open.
+fn is_held(error: &io::Error) -> bool {
+    /// `ERROR_SHARING_VIOLATION` and `ERROR_LOCK_VIOLATION`
+    const IN_USE: [i32; 2] = [32, 33];
+    matches!(
+        error.kind(),
+        ErrorKind::PermissionDenied | ErrorKind::ResourceBusy
+    ) || cfg!(windows) && error.raw_os_error().is_some_and(|code| IN_USE.contains(&code))
+}
+
+/// Renames, and tries again after 25 and 75 ms where Windows says that something holds it.
+pub(crate) fn rename_when_free(
+    files: &(impl Files + ?Sized),
+    platform: Platform,
+    from: &str,
+    to: &str,
+) -> io::Result<()> {
+    for wait_ms in [25, 75] {
+        match files.rename(from, to) {
+            Err(error) if platform.is_windows() && is_held(&error) => {
+                thread::sleep(Duration::from_millis(wait_ms));
+            }
+            result => return result,
+        }
+    }
+    files.rename(from, to)
+}
+
+/// `fs.rmSync(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })`, whose failure nobody reads.
+pub(crate) fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
+    for wait_ms in [100, 200, 300] {
+        if files.remove_tree(path).is_ok() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(wait_ms));
+    }
+    let _ = files.remove_tree(path);
+}

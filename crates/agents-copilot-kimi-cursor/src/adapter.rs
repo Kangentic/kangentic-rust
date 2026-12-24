@@ -1,13 +1,17 @@
 //! What an adapter is given, and what it answers with. The original keeps these in `agent-adapter.ts`.
 
 use std::collections::HashSet;
+use std::io;
 use std::sync::Arc;
 
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::answer_run_directory::{AnswerDirectories, AnswerDirectoryError};
 use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns};
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
+use kangentic_agent_launch::answer::AnswerStreamEvent;
+use kangentic_agent_launch::hooks::{SessionMcpServer, offers_mark_background_service};
 use kangentic_shared_types::{
     Activity, Number, PermissionMode, SessionEvent, SessionUsagePatch, StoredCliTarget, TranscriptEntry,
     TranscriptTurnUsage,
@@ -28,14 +32,38 @@ pub struct Limits {
     pub parse_window_bytes: u64,
 }
 
+/// What answers the bridge of a run's MCP server, until it is dropped.
+pub type RunRelay = Box<dyn Send>;
+
+/// Starts a [`RunRelay`] for a run's folder and its events file: `new WslHookInbox(...).start()`.
+pub type StartRunRelay = Arc<dyn Fn(&str, &str) -> RunRelay + Send + Sync>;
+
 /// What an adapter works with. All three adapters share one of it.
 #[derive(Clone)]
 pub struct AgentServices {
     pub machine: Machine,
     pub detection: Arc<DetectionServices>,
     pub runs: Arc<CliRuns>,
+    /// The folders of runs that answer a question.
+    pub answers: Arc<AnswerDirectories>,
+    pub start_run_relay: StartRunRelay,
     pub hook: AgentHook,
     pub limits: Limits,
+    /// `urlNamesTaskSessionCaller`: whether the address of the app's MCP server names a task's agent or a Command
+    /// Terminal as the caller.
+    pub names_task_session: fn(&str) -> bool,
+}
+
+impl AgentServices {
+    /// Whether a hint about background commands may name the tool that marks one.
+    pub(crate) fn offers_mark_background_service(&self, options: &SpawnCommandOptions) -> bool {
+        let server = SessionMcpServer {
+            enabled: options.mcp_server_enabled,
+            url: options.mcp_server_url.as_deref(),
+            token: options.mcp_server_token.as_deref(),
+        };
+        offers_mark_background_service(server, self.names_task_session)
+    }
 }
 
 /// How an adapter learns whether its agent works or waits.
@@ -44,7 +72,7 @@ pub enum ActivityDetection {
     /// `ActivityDetection.hooks()`
     Hooks,
     /// `ActivityDetection.hooksAndPty(detectIdle)`: from the screen as well, through the adapter's
-    /// `detect_idle`.
+    /// `detect_idle` where it has one.
     HooksAndPty,
     /// `ActivityDetection.pty(detectIdle)`
     Pty,
@@ -249,11 +277,47 @@ pub struct RemoteTranscriptIndex {
     pub session_ids_in: fn(text: &str, folder: &str) -> Vec<String>,
 }
 
-/// Why a run that names a conversation gave no name.
+/// A model or an effort level the user picked while the agent runs: `SettingsChangeSpec`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SettingsChangeSpec<'a> {
+    pub model: Option<&'a str>,
+    pub model_changed: bool,
+    pub effort: Option<&'a str>,
+    pub effort_changed: bool,
+}
+
+/// The app's MCP server for a run that may search: `AnswerFromContextOptions.retrieval`.
+#[derive(Clone)]
+pub struct Retrieval {
+    pub url: String,
+    pub token: String,
+}
+
+/// Is given what an agent does while it answers.
+pub type OnAnswerEvent = Box<dyn FnMut(AnswerStreamEvent) + Send>;
+
+/// How a question is asked: the members of `AnswerFromContextOptions` these adapters read, and the model. None of
+/// their CLIs reports what a run cost, so there is no `onUsage`.
+#[derive(Default)]
+pub struct AnswerOptions {
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub retrieval: Option<Retrieval>,
+    pub on_event: Option<OnAnswerEvent>,
+    /// A folder of this run alone, for what it hands on by path.
+    pub run_directory: Option<String>,
+}
+
+/// Why a run of a CLI without a terminal gave no answer.
 #[derive(Debug, thiserror::Error)]
-pub enum SummarizeError {
+pub enum AnswerError {
     #[error(transparent)]
     Target(#[from] WslFactsError),
+    #[error(transparent)]
+    Directory(#[from] AnswerDirectoryError),
+    /// What the run needs could not be written.
+    #[error(transparent)]
+    Disk(#[from] io::Error),
     #[error(transparent)]
     Run(#[from] CliPrintError),
 }

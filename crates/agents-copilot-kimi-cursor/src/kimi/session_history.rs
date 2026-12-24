@@ -191,11 +191,7 @@ impl KimiHome {
             .rev()
             .filter(|session| !claimed.contains(&session.session_id));
         candidates.find_map(|session| {
-            let created_ms = self
-                .machine
-                .creation_times
-                .created_ms(&session.session_dir)
-                .ok()?;
+            let created_ms = self.machine.file_times.created_ms(&session.session_dir).ok()?;
             Some((created_ms >= floor_ms).then_some(session.session_id))
         })?
     }

@@ -5,11 +5,12 @@ use std::ops::ControlFlow;
 
 use indexmap::IndexMap;
 use kangentic_agent_launch::conversation::stream_jsonl_records;
-use kangentic_shared_types::{Number, PerToolStat, TranscriptToolCounts, TranscriptUsage};
+use kangentic_shared_types::{Number, TranscriptToolCounts, TranscriptUsage};
 
 use super::wire::parse_record_time;
 use crate::Machine;
 use crate::json::{Record, count, filled_text, number, object, text};
+use crate::tool_counts::tool_counts;
 
 /// `kimiTranscriptUsage(filePath)`. `None` when the file cannot be read to its end, or tells no usage.
 #[must_use]
@@ -66,25 +67,11 @@ pub fn kimi_transcript_tool_counts(
         }
         ControlFlow::Continue(())
     });
-    if !read_whole_file || counts.is_empty() {
-        return None;
+    if read_whole_file {
+        tool_counts(counts)
+    } else {
+        None
     }
-    counts.sort_by(|_, first, _, second| second.cmp(first));
-    let stat = |(tool_name, calls): (String, u32)| PerToolStat {
-        tool_name,
-        call_count: Number::new(calls.into()),
-        total_duration_ms: Number::ZERO,
-        interrupted_count: Number::ZERO,
-        waited_count: None,
-        cost_usd: None,
-        input_tokens: None,
-        output_tokens: None,
-        result_tokens: None,
-    };
-    Some(TranscriptToolCounts {
-        tool_call_count: Number::new(counts.values().sum::<u32>().into()),
-        tool_breakdown: counts.into_iter().map(stat).collect(),
-    })
 }
 
 /// The event of a step or a tool, when it is of this kind.

@@ -8,6 +8,21 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/adapters/copilot/answer-stream.ts",
+    "src/main/agent/adapters/copilot/capability-discovery.ts",
+    "src/main/agent/adapters/copilot/command-builder.ts",
+    "src/main/agent/adapters/copilot/command-injection-verifier.ts",
+    "src/main/agent/adapters/copilot/copilot-adapter.ts",
+    "src/main/agent/adapters/copilot/copilot-home.ts",
+    "src/main/agent/adapters/copilot/detector.ts",
+    "src/main/agent/adapters/copilot/hook-manager.ts",
+    "src/main/agent/adapters/copilot/index.ts",
+    "src/main/agent/adapters/copilot/project-relocation.ts",
+    "src/main/agent/adapters/copilot/session-state.ts",
+    "src/main/agent/adapters/copilot/startup-failure.ts",
+    "src/main/agent/adapters/copilot/status-parser.ts",
+    "src/main/agent/adapters/copilot/stream-parser.ts",
+    "src/main/agent/adapters/copilot/transcript-parser.ts",
     "src/main/agent/adapters/kimi/cached-file.ts",
     "src/main/agent/adapters/kimi/capability-discovery.ts",
     "src/main/agent/adapters/kimi/command-builder.ts",
@@ -26,6 +41,7 @@ sources = [
 ]
 open = [
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+    { name = "AnswerFromContextOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "ParsedSubagentUsage", from = "src/main/agent/agent-adapter.ts" },
     { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
     { name = "ParsedTranscriptWindow", from = "src/main/agent/agent-adapter.ts" },
@@ -40,8 +56,10 @@ open = [
     { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+    { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
     { name = "HOOK_DETAIL_CAP", from = "src/main/git/push-command.ts" },
     { name = "SESSION_ID_CAPTURE_CEILING_MS", from = "src/main/pty/lifecycle/session-id-manager.ts" },
+    { name = "WslHookInbox", from = "src/main/pty/readers/wsl-hook-inbox.ts" },
 ]
 
 [lints]
@@ -51,6 +69,7 @@ workspace = true
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
@@ -60,6 +79,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+jiff.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

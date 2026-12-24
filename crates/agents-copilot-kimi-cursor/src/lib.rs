@@ -10,17 +10,22 @@
 //! for blocking work, and the async functions here do so themselves.
 
 mod adapter;
+pub mod copilot;
+mod folders;
+mod help;
 mod json;
 pub mod kimi;
 mod machine;
 mod text;
+mod tool_counts;
 
 pub use adapter::{
-    ActivityDetection, AgentServices, Limits, McpConnection, ParsedSubagentUsage, ParsedTranscript,
-    ParsedTranscriptWindow, RemoteTranscriptIndex, SessionIdSearch, SessionReading, SpawnCommandOptions,
-    SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, SummarizeError, TranscriptSource,
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, Limits, McpConnection, OnAnswerEvent,
+    ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, RemoteTranscriptIndex, Retrieval,
+    RunRelay, SessionIdSearch, SessionReading, SettingsChangeSpec, SpawnCommandOptions, StartRunRelay,
+    SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
 };
-pub use machine::{CreationTimes, Machine};
+pub use machine::{FileTimes, Machine};
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

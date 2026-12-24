@@ -1,21 +1,16 @@
 //! What the installed Kimi can be told: its models, their effort levels, and whether a launch may name one.
 
 use std::sync::{Arc, LazyLock};
-use std::time::Duration;
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_agent_common::agent::cli_target::{CliTarget, ExecCliOptions};
+use kangentic_agent_common::agent::cli_target::CliTarget;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
-use kangentic_shared_domain::utils::quote_cmd_executable;
 use kangentic_shared_types::AgentCapabilities;
 
 use super::adapter::KimiAdapter;
 use super::config_toml::KimiCodeConfig;
 use crate::blocking;
-
-const HELP_TIMEOUT: Duration = Duration::from_secs(5);
-const HELP_MAX_BUFFER: usize = 1024 * 1024;
+use crate::help::help_text;
 
 /// `helpTextHasModelFlag(helpText)`
 #[must_use]
@@ -50,41 +45,9 @@ impl KimiAdapter {
         let targets = &self.services.detection.targets;
         let target = targets.resolve_cli_target(Some(cli_path), true).await;
         let target = target.ok().flatten();
-        let help_text = self.read_help_text(cli_path, target.as_ref()).await;
+        let help_text = help_text(&self.services.detection, cli_path, target.as_ref()).await;
         let home = Arc::clone(&self.home);
         let config = blocking(move || home.config(target.as_ref().map(CliTarget::place))).await;
         capabilities_from_config(&config, help_text_has_model_flag(&help_text))
-    }
-
-    /// Empty when the CLI did not answer.
-    async fn read_help_text(&self, cli_path: &str, target: Option<&CliTarget>) -> String {
-        let detection = &self.services.detection;
-        let arguments = ["--help".to_owned()];
-        if let Some(target) = target {
-            let options = ExecCliOptions {
-                cwd: None,
-                timeout: HELP_TIMEOUT,
-                max_buffer: Some(HELP_MAX_BUFFER),
-                env: None,
-            };
-            let run = detection.targets.exec_cli_for_target(target, &arguments, options);
-            return run.await.map(|output| output.stdout).unwrap_or_default();
-        }
-        let is_windows = detection.platform.is_windows();
-        let options = ExecOptions {
-            cwd: None,
-            env: None,
-            timeout: Some(HELP_TIMEOUT),
-            max_buffer: Some(HELP_MAX_BUFFER),
-            windows_hide: is_windows,
-        };
-        let output = if is_windows {
-            let command = format!("{} --help", quote_cmd_executable(cli_path));
-            detection.off_main.exec_async(&command, options).await
-        } else {
-            let run = detection.off_main.exec_file_async(cli_path, &arguments, options);
-            run.await
-        };
-        output.map(|output| output.stdout).unwrap_or_default()
     }
 }

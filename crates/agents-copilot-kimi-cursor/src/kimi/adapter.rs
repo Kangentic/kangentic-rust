@@ -37,9 +37,9 @@ use super::wire::content_parts_text;
 use crate::json::{parse_record, text};
 use crate::text::{filled, lines};
 use crate::{
-    ActivityDetection, AgentServices, Machine, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow,
-    RemoteTranscriptIndex, SessionIdSearch, SpawnCommandOptions, SubagentTranscriptSignature, SummarizeError,
-    TranscriptSource, blocking,
+    ActivityDetection, AgentServices, AnswerError, Machine, ParsedSubagentUsage, ParsedTranscript,
+    ParsedTranscriptWindow, RemoteTranscriptIndex, SessionIdSearch, SpawnCommandOptions,
+    SubagentTranscriptSignature, TranscriptSource, blocking,
 };
 
 /// A folder with nothing in it. Kimi Code looks here for the data of the older Kimi CLI, and offers no move of it.
@@ -407,7 +407,7 @@ impl KimiAdapter {
         cli_path: &str,
         cwd: &str,
         model: Option<&str>,
-    ) -> Result<String, SummarizeError> {
+    ) -> Result<String, AnswerError> {
         static LINE_ENDS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s*\r?\n\s*", "g"));
         let targets = &self.services.detection.targets;
         let model = filled(model).map(|model| ["--model", model]);
