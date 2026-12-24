@@ -2916,6 +2916,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-pty-lifecycle"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-port-fixtures",
+ "kangentic-pty-output",
+ "kangentic-remote-link",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "proptest",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-pty-output"
 version = "0.74.0"
 dependencies = [
