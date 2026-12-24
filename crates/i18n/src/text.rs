@@ -10,7 +10,8 @@ use crate::{Locale, Message, language};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     /// `{name}` shows it as JavaScript writes a number, `1234.5`. Only a plural's `#` groups the
-    /// digits. Where a screen shows `1,234`, hand over the text of `format_number`.
+    /// digits. Where a screen shows `1,234`, hand over the text of `format_number`, in the language
+    /// the original names there.
     Number(f64),
     Text(Cow<'static, str>),
     /// Shows nothing.
@@ -26,7 +27,7 @@ macro_rules! value_from_number {
         }
     )*};
 }
-value_from_number!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, f32, f64);
+value_from_number!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, f64);
 
 impl From<String> for Value {
     fn from(text: String) -> Self {
@@ -72,18 +73,45 @@ impl Value {
     fn number(&self) -> f64 {
         match self {
             Self::Number(number) => *number,
-            Self::Text(text) if text.trim().is_empty() => 0.0,
-            // Rust also reads `inf` and `nan`, which JavaScript does not.
-            Self::Text(text)
-                if text
-                    .trim()
-                    .ends_with(|last: char| last.is_ascii_digit() || last == '.') =>
-            {
-                text.trim().parse().unwrap_or(f64::NAN)
-            }
-            Self::Text(_) | Self::Missing => f64::NAN,
+            Self::Text(text) => number_from_text(text),
+            Self::Missing => f64::NAN,
         }
     }
+}
+
+/// `Number(text)`, as JavaScript reads it.
+fn number_from_text(text: &str) -> f64 {
+    // JavaScript's white space has U+FEFF and not U+0085. Rust's has it the other way round.
+    let text = text.trim_matches(|character: char| {
+        character == '\u{feff}' || (character.is_whitespace() && character != '\u{85}')
+    });
+    let radix = match text.get(..2) {
+        Some("0x" | "0X") => 16,
+        Some("0o" | "0O") => 8,
+        Some("0b" | "0B") => 2,
+        _ => {
+            return match text {
+                "" => 0.0,
+                "Infinity" | "+Infinity" => f64::INFINITY,
+                "-Infinity" => f64::NEG_INFINITY,
+                // Rust also reads `inf` and `nan`, which JavaScript does not.
+                _ if text.ends_with(|last: char| last.is_ascii_digit() || last == '.') => {
+                    text.parse().unwrap_or(f64::NAN)
+                }
+                _ => f64::NAN,
+            };
+        }
+    };
+    let digits = &text[2..];
+    if digits.is_empty() {
+        return f64::NAN;
+    }
+    digits
+        .chars()
+        .try_fold(0.0, |number, digit| {
+            Some(number * f64::from(radix) + f64::from(digit.to_digit(radix)?))
+        })
+        .unwrap_or(f64::NAN)
 }
 
 /// A message with its values, in no language yet. Make one with [`text!`](crate::text!).

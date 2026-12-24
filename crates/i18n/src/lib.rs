@@ -31,10 +31,12 @@
 //! | a second `i18n` for one other language | `.in_language(locale)` |
 //!
 //! - **The build stops** when the English is not in the files, and when the names are not exactly the
-//!   text's placeholders. The error points at the text. Search the PO files for a few of its words:
-//!   the English there may hold a `<0>`, a plural or a context you cannot see on the screen.
+//!   text's placeholders. The error points at the text. Search the PO files for a few of its words.
+//!   The English there may hold a `<0>`, a plural or a context you cannot see on the screen.
 //! - **A `{count}` shows plain digits,** `1234`. Only a plural's `#` groups them. Where the original
-//!   hands over `count.toLocaleString()`, hand over [`format_number`].
+//!   hands over `count.toLocaleString()`, hand over `format_number(Locale::En, count as f64)`. That call
+//!   shows `1,234` in every language. Only where the original names `i18n.locale` is it
+//!   `format_number(language(), ...)`.
 //! - **Never keep a shown text in a constant or a cache.** Keep the [`Message`] or the [`Text`] and
 //!   show it where it is drawn, so it follows [`set_language`]. Where a cache is needed, build it again
 //!   when [`language_changes`] moves.
@@ -52,7 +54,7 @@
 //! assert_eq!(question.english(), "Switch to Deutsch?");
 //! ```
 //!
-//! A text that is not in the files, a missing context, a value too few, and a wrong name do not build:
+//! A text that is not in the files, a missing context, a value too few or too many, and a wrong name do not build:
 //!
 //! ```compile_fail
 //! kangentic_i18n::t!("Cancell");
@@ -65,6 +67,12 @@
 //! ```
 //! ```compile_fail
 //! kangentic_i18n::t!("Switch to {language}?", context: "Display language prompt", name = "Deutsch");
+//! ```
+//! ```compile_fail
+//! kangentic_i18n::t!("Switch to {language}?", context: "Display language prompt", language = "Deutsch", name = "x");
+//! ```
+//! ```compile_fail
+//! kangentic_i18n::t!("Cancel", name = "x");
 //! ```
 //!
 //! # Numbers, lists, dates and order
@@ -87,6 +95,7 @@ mod catalog;
 mod dates;
 mod icu_message;
 mod locale;
+mod locale_json;
 mod numbers;
 mod order;
 mod relative;
@@ -149,14 +158,20 @@ macro_rules! msg {
 /// A [`Text`]: a text of the app with its values and no language yet.
 #[macro_export]
 macro_rules! text {
-    ($english:literal, context: $context:literal $(, $name:tt = $value:expr)* $(,)?) => {{
-        const MESSAGE: $crate::Message = $crate::msg!($english, context: $context);
-        const _: () = MESSAGE.must_take(
-            &[$(stringify!($name)),*],
-            concat!("give exactly the placeholders of this text: ", $english),
-        );
-        $crate::Text::new(MESSAGE, ::std::vec![$((stringify!($name), $crate::Value::from($value))),*])
-    }};
+    ($english:literal, context: $context:literal $(, $name:tt = $value:expr)* $(,)?) => {
+        $crate::Text::new(
+            // In a block of its own, so that a value may name a constant `MESSAGE` of the caller.
+            {
+                const MESSAGE: $crate::Message = $crate::msg!($english, context: $context);
+                const _: () = MESSAGE.must_take(
+                    &[$(stringify!($name)),*],
+                    concat!("give exactly the placeholders of this text: ", $english),
+                );
+                MESSAGE
+            },
+            ::std::vec![$((stringify!($name), $crate::Value::from($value))),*],
+        )
+    };
     ($english:literal $(, $name:tt = $value:expr)* $(,)?) => {
         $crate::text!($english, context: "" $(, $name = $value)*)
     };

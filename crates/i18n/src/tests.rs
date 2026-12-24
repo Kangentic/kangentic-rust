@@ -1,5 +1,6 @@
 //! Compares with what Electron and the app's own Lingui answered (`fixtures/record-electron.mjs`).
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
@@ -7,6 +8,7 @@ use kangentic_port_fixtures::{Case, load};
 use proptest::prelude::*;
 use serde_json::{Map, Value as Json};
 
+use crate::icu_message::{MessageError, Part, parse};
 use crate::numbers::plural_form;
 use crate::text::fill;
 use crate::{
@@ -14,6 +16,10 @@ use crate::{
     format_date, format_decimals, format_number, format_percent, format_relative_time, join_list, language,
     language_changes, pieces, set_language, uppercase,
 };
+
+// A build script runs no tests, so its reader of PO files is tested here.
+#[path = "../build/po.rs"]
+mod po;
 
 fn recorded(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)
@@ -82,18 +88,30 @@ fn fills_odd_values_as_lingui_does() {
     for case in recorded("engine") {
         let (pattern, kind, given): (String, String, String) =
             (case.argument(0), case.argument(1), case.argument(2));
-        let value = match kind.as_str() {
-            "number" => Value::Number(given.parse().unwrap()),
-            "string" => given.into(),
-            _ => Value::Missing,
+        // Every way a caller can hand the value over.
+        let ways = match kind.as_str() {
+            "number" => {
+                let number: f64 = given.parse().unwrap();
+                if number.is_finite() && number >= 1e21 && pattern.contains("plural") {
+                    // From here up the plural form differs, see `plural_form`.
+                    continue;
+                }
+                vec![number.into(), Some(number).into()]
+            }
+            "string" => vec![
+                given.as_str().into(),
+                (&given).into(),
+                Cow::from(given.as_str()).into(),
+                Some(given.clone()).into(),
+                given.into(),
+            ],
+            _ => vec![Value::Missing, None::<f64>.into(), None::<&str>.into()],
         };
-        if value == Value::Number(1e21) && pattern.contains("plural") {
-            // From here up the plural form differs, see `plural_form`.
-            continue;
-        }
-        let values = [("value", value)];
         let locales = [Locale::En, Locale::Ru, Locale::Es, Locale::De];
-        case.assert_returns(&locales.map(|locale| fill(&pattern, locale, &values)));
+        for value in ways {
+            let values = [("value", value)];
+            case.assert_returns(&locales.map(|locale| fill(&pattern, locale, &values)));
+        }
     }
 }
 
@@ -139,6 +157,10 @@ fn writes_percentages_as_the_browser_does() {
     for case in recorded("percents") {
         let value: f64 = case.argument::<String>(0).parse().unwrap();
         case.assert_returns(&in_every_language(|locale| format_percent(locale, value)));
+        if value.is_nan() {
+            // JavaScript has one NaN. In Rust a calculation can give one with a sign.
+            case.assert_returns(&in_every_language(|locale| format_percent(locale, -value)));
+        }
     }
 }
 
@@ -261,6 +283,100 @@ fn shows_a_text_in_the_language_the_app_changed_to() {
     assert_eq!(crate::t!("Cancel"), "Cancel");
 }
 
+/// The values and the answer are a row of `fixtures/texts.json`.
+#[test]
+fn a_text_takes_a_named_and_a_numbered_value() {
+    // The name the macro uses inside. A value may still mean the caller's own.
+    const MESSAGE: &str = "it's {odd} # $&";
+    let text = crate::text!(
+        "Couldn't reach {failedServer}: {0}.",
+        failedServer = MESSAGE,
+        0 = "C:\\build\\x64"
+    );
+    let case = recorded("texts")
+        .into_iter()
+        .find(|case| case.argument::<String>(0) == "Couldn't reach {failedServer}: {0}.")
+        .unwrap();
+    case.assert_returns(&in_every_language(|locale| text.in_language(locale)));
+}
+
+/// What the crate itself refuses, so there is nothing to record.
+#[test]
+fn refuses_a_message_no_catalog_may_hold() {
+    let syntax = |at: &str| MessageError::Syntax(at.to_owned());
+    for (message, error) in [
+        ("{value", syntax("{value")),
+        ("{value, plural, other {a}", MessageError::Unfinished),
+        ("{value, plural, other {a", MessageError::Unfinished),
+        ("{}", syntax("{}")),
+        ("{when, date}", syntax("{when, date}")),
+        (
+            "{n, selectordinal, other {#}}",
+            syntax("{n, selectordinal, other {#}}"),
+        ),
+        (
+            "{n, plural, offset:1 other {#}}",
+            MessageError::PluralForm("offset".to_owned()),
+        ),
+        ("{n, plural, = 1 {a} other {b}}", syntax("= 1 {a} other {b}}")),
+        (
+            "{n, plural, =x {a} other {b}}",
+            MessageError::PluralForm("x".to_owned()),
+        ),
+        ("{n, plural, one a other {b}}", syntax("one a other {b}}")),
+        (
+            "{n, plural, one {a} one {b} other {c}}",
+            MessageError::CaseTwice("one".to_owned()),
+        ),
+        ("{n, select, one {a}}", MessageError::NoOther),
+        ("'#{'", syntax("'#{'")),
+        ("\\u0041", MessageError::Escape),
+        ("a \\x4f", MessageError::Escape),
+    ] {
+        assert_eq!(parse(message), Err(error), "{message}");
+    }
+    // A Windows path is no escape.
+    assert_eq!(parse("C:\\xyz\\u12"), Ok(vec![Part::Text("C:\\xyz\\u12".into())]));
+}
+
+#[test]
+fn reads_the_po_format_lingui_writes() {
+    let entries = po::parse(concat!(
+        "msgid \"\"\nmsgstr \"\"\n\"Language: de\\n\"\n\n",
+        "#. A comment\n#, fuzzy\nmsgctxt \"menu\"\nmsgid \"Open\"\nmsgstr \"\"\r\n\r\n",
+        "msgid \"\"\n\"one\\n\"\n\"\\\"two\\\"\\t\\\\\"\nmsgstr \"eins\"\n",
+    ))
+    .unwrap();
+    let read: Vec<(&str, &str, &str)> = entries
+        .iter()
+        .map(|entry| (&*entry.context, &*entry.message, &*entry.translation))
+        .collect();
+    assert_eq!(read, [("menu", "Open", ""), ("", "one\n\"two\"\t\\", "eins")]);
+
+    for (bad, problem) in [
+        ("msgstr \"a\"", "line 1: a translation with no msgid"),
+        ("msgid \"a", "line 1: not a quoted text"),
+        ("msgid \"a\"b\"", "line 1: not a quoted text"),
+        ("msgid \"a\\q\"", "line 1: not a quoted text"),
+        (
+            "msgid \"a\"\nmsgid_plural \"b\"",
+            "line 2: expected msgctxt, msgid, msgstr or a quoted text",
+        ),
+    ] {
+        assert_eq!(po::parse(bad).unwrap_err().to_string(), problem, "{bad}");
+    }
+}
+
+#[test]
+fn a_language_is_its_code_in_json() {
+    for locale in Locale::ALL {
+        let json = Json::String(locale.code().to_owned());
+        assert_eq!(serde_json::to_value(locale).unwrap(), json);
+        assert_eq!(serde_json::from_value::<Locale>(json).unwrap(), locale);
+    }
+    assert!(serde_json::from_str::<Locale>("\"zh-cn\"").is_err());
+}
+
 #[test]
 fn a_text_with_no_translation_shows_its_english() {
     // Every language lacks this one (`msgstr ""` in dialogs.po).
@@ -294,5 +410,15 @@ proptest! {
         let filled = fill(&pattern, Locale::Pl, &[("a", count.into())]);
         let _ = pieces(&filled);
         let _ = format_number(Locale::Pl, count);
+    }
+
+    /// Nor does a plural or a choice, for any count.
+    #[test]
+    fn any_count_can_be_filled(body in "[a-z#<>/0 =é]{0,20}", count in any::<f64>()) {
+        let pattern = format!("{{a, plural, =1 {{{body}}} few {{{body}}} other {{#{body}{{a, select, other {{{body}}}}}}}}}");
+        prop_assert!(parse(&pattern).is_ok());
+        for locale in Locale::ALL {
+            let _ = fill(&pattern, locale, &[("a", count.into())]);
+        }
     }
 }

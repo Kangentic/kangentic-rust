@@ -4,7 +4,7 @@
 //   node crates/i18n/fixtures/record-electron.mjs
 //
 // This does not go through scripts/port-record.mjs, for two reasons. That one runs in Node, and
-// Node's Intl does not answer like Electron's: at the same ICU version it writes `AM` where Electron
+// Node's Intl does not answer like Electron's. At the same ICU version it writes `AM` where Electron
 // writes `오전`, and another space in a Traditional Chinese date. It also cannot read a PO file.
 // So this script starts itself again inside Electron, running as plain Node with no window, and
 // writes recordings of the same shape. scripts/port-check.mjs does not check that they are up to
@@ -118,7 +118,9 @@ write('ids', ['src/locales'], ids.map(([id, { message, context }]) => ({ input: 
 write('texts', ['lingui.config.ts', 'src/locales'], ids.flatMap(([id, { message, context }]) => samples(message).map((values) => ({ input: [message, context, values], output: everyLanguage(id, values) }))));
 
 // How a text treats a value that is not a whole number or a short word.
-const ODD_VALUES = [-1, -0, 0.1, 1e21, 1e-7, 123456789012, 1234.56789, 1.0004, NaN, Infinity, -Infinity, '5', ' 5 ', 'five', '', undefined];
+const ODD_VALUES = [-1, -0, 0.1, 1e21, 1e-7, 123456789012, 1234.56789, 1.0004, NaN, Infinity, -Infinity, '5', ' 5 ', 'five', '', undefined,
+  1e-6, -1e-7, 1.5e21, 'Infinity', '+Infinity', '-Infinity', 'infinity', 'inf', 'nan', '0x1F', '0X1f', '0b101', '0o17', '0x', '-0x10', '0x+5', '1e3', '1e400', '.5', '5.', '+5', '.', '1_000', '5 5',
+  '\ufeff5\u00a0', '\u00855'];
 const translator = (locale, message) => setupI18n({ locale, messages: { [locale]: { id: compileMessageOrThrow(message) } } });
 const ENGINE_MESSAGES = [
   'plain {value} text',
@@ -130,6 +132,8 @@ const ENGINE_MESSAGES = [
   '{value, plural, other {# {value, select, five {# five} other {# other}} #}}',
   '{ value , plural , one {# a} other {{value, plural, one {# b} other {# c}} # d} }',
   'line one\nline {value}\n  {missing}|',
+  "{value, plural, one {'#'} other {'#'}}",
+  "'{a''b}' {value} '} never closed",
 ];
 write('engine', ['@lingui/core', '@lingui/message-utils'], ENGINE_MESSAGES.flatMap((message) => [0, 1, 2, 1234, ...ODD_VALUES].map((value) => ({
   // As text beside its type, because JSON has no -0 or NaN.
@@ -155,6 +159,7 @@ const TAGGED = [
   '', 'plain', '<0>a</0>', 'x <0>a</0> y <1/> z', '<0>a <1>b</1> c</0>', '<0></0>', '<0>a</0><0>b</0>', '<0>never closed', 'closed</0> only',
   'uses <workflow> and <task>', '<0>a</1>b</0>', '< 0>a</ 0>', 'a < b > c', '<<0>a</0>>', '<0>line\nbreak</0>', '<0/>', '<0>a<0>b</0>c</0>', '<0>{value}</0>', '{value} <0>x</0>', '<0 >a</0>',
   '<>a</>', '<-0>a</-0>', '<0->a</0->', 'é<0>ü🚀</0>é',
+  '<a.b>x</a.b>', '<a-b>x</a-b>', '<a_b/>', '<a-b/> <a.>x</a.>',
 ];
 write('rich-text', ['@lingui/react'], [
   ...TAGGED.map((message) => ({ input: [message, { value: 'v' }], output: pieces(message, { value: 'v' }) })),
@@ -178,7 +183,7 @@ write('percents', ['Intl.NumberFormat'], [...NUMBERS, 0.05, 0.145, 0.8, 1.255, 0
   output: APP_LOCALES.map((locale) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value)),
 })));
 
-const LISTS = [[], ['A'], ['A', 'B'], ['A', 'B', 'C'], ['A', 'B', 'C', 'D', 'E'], ['A', 'Ivan'], ['A', 'hielo'], ['A', 'historia'], ['A', 'oro'], ['A', 'hotel'], ['A', '8'], ['A', '11'], ['x', '10'], ['가', '나'], ['{0}', '{1}'], ['"a, b"', '', 'c']];
+const LISTS = [[], ['A'], ['A', 'B'], ['A', 'B', 'C'], ['A', 'B', 'C', 'D', 'E'], ['A', 'Ivan'], ['A', 'hielo'], ['A', 'historia'], ['A', 'oro'], ['A', 'hotel'], ['A', '8'], ['A', '11'], ['x', '10'], ['가', '나'], ['{0}', '{1}'], ['"a, b"', '', 'c'], ['A', 'B', 'Ivan'], ['A', 'B', 'hielo'], ['A', 'B', 'OpenCode'], ['A', 'B', 'C', '8'], ['Ivan', 'hotel', 'A']];
 const LIST_FORMS = { and: { type: 'conjunction', style: 'long' }, or: { type: 'disjunction', style: 'long' }, short: { type: 'unit', style: 'short' } };
 write('lists', ['Intl.ListFormat'], Object.entries(LIST_FORMS).flatMap(([form, options]) => LISTS.map((list) => ({
   input: [form, list],

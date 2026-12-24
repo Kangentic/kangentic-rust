@@ -1,5 +1,5 @@
 //! The part of the PO format Lingui writes: `msgctxt`, `msgid` and one `msgstr`, each quoted over
-//! one line or several. Comments and flags are skipped: a `fuzzy` text shows like any other.
+//! one line or several. Comments and flags are skipped. A `fuzzy` text shows like any other.
 
 #[derive(Debug, Default)]
 pub struct Entry {

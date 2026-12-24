@@ -1,6 +1,6 @@
 //! Dates and times, as `Intl.DateTimeFormat` writes them.
 //!
-//! `icu4x` has its own idea of a medium date: against Electron it wrote 568 of 2,288 dates another
+//! `icu4x` has its own idea of a medium date. Against Electron it wrote 568 of 2,288 dates another
 //! way. So the patterns here are Electron's own, taken apart by `fixtures/record-electron.mjs`.
 
 use std::fmt::Write as _;
@@ -97,7 +97,9 @@ pub fn format_date(locale: Locale, form: DateForm, moment: DateTime) -> String {
             "hh" => write!(written, "{twelve:02}"),
             "mm" => write!(written, "{:02}", moment.minute()),
             "ss" => write!(written, "{:02}", moment.second()),
-            _ => written.write_str(name(day_periods, moment.hour())),
+            "a" => written.write_str(name(day_periods, moment.hour())),
+            // The tables have no other field.
+            _ => Ok(()),
         };
     }
     written.push_str(rest);

@@ -17,6 +17,8 @@ pub fn format_number(locale: Locale, value: f64) -> String {
 }
 
 /// The same with `minimumFractionDigits` and `maximumFractionDigits`. An amount of money has 2 and 2.
+///
+/// `at_least` is never above `at_most`. `Intl` throws there, and this writes `at_least` decimals.
 #[must_use]
 pub fn format_decimals(locale: Locale, value: f64, at_least: u8, at_most: u8) -> String {
     write_number(locale, value, 0, at_least, at_most)

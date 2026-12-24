@@ -31,24 +31,27 @@ impl Table {
     /// How row `index` sorts against `text`. By hand, because a constant cannot call `cmp`.
     const fn compare(&self, index: usize, text: &str) -> Ordering {
         let (start, end) = self.bounds(index);
-        let row = self.text.as_bytes();
-        let text = text.as_bytes();
-        let mut at = 0;
-        loop {
-            match (start + at < end, at < text.len()) {
-                (false, false) => return Ordering::Equal,
-                (false, true) => return Ordering::Less,
-                (true, false) => return Ordering::Greater,
-                (true, true) => {}
-            }
-            if row[start + at] < text[at] {
-                return Ordering::Less;
-            }
-            if row[start + at] > text[at] {
-                return Ordering::Greater;
-            }
-            at += 1;
+        compare_part(self.text.as_bytes(), start, end, text.as_bytes())
+    }
+}
+
+/// How `row[start..end]` sorts against `text`.
+const fn compare_part(row: &[u8], start: usize, end: usize, text: &[u8]) -> Ordering {
+    let mut at = 0;
+    loop {
+        match (start + at < end, at < text.len()) {
+            (false, false) => return Ordering::Equal,
+            (false, true) => return Ordering::Less,
+            (true, false) => return Ordering::Greater,
+            (true, true) => {}
         }
+        if row[start + at] < text[at] {
+            return Ordering::Less;
+        }
+        if row[start + at] > text[at] {
+            return Ordering::Greater;
+        }
+        at += 1;
     }
 }
 
@@ -139,7 +142,7 @@ impl Message {
         TEXTS[locale as usize].row(self.0.into())
     }
 
-    /// For the macros: `find`, or a build that stops on one of the two problems.
+    /// For the macros: `find`, or a build that stops because the English is unknown or has another context.
     #[doc(hidden)]
     #[must_use]
     #[expect(
@@ -173,7 +176,10 @@ impl Message {
             let mut given = 0;
             let mut index = 0;
             while index < names.len() {
-                if same(row, name_start, at, names[index].as_bytes()) {
+                if matches!(
+                    compare_part(row, name_start, at, names[index].as_bytes()),
+                    Ordering::Equal
+                ) {
                     given += 1;
                 }
                 index += 1;
@@ -188,18 +194,4 @@ impl Message {
             panic!("{}", problem);
         }
     }
-}
-
-const fn same(row: &[u8], start: usize, end: usize, name: &[u8]) -> bool {
-    if end - start != name.len() {
-        return false;
-    }
-    let mut at = 0;
-    while at < name.len() {
-        if row[start + at] != name[at] {
-            return false;
-        }
-        at += 1;
-    }
-    true
 }

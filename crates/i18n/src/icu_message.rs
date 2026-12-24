@@ -2,7 +2,9 @@
 //!
 //! The build script includes this file too, and parses every message of every language with it. So
 //! what no catalog uses is an error here and not a feature: `selectordinal`, a plural `offset`, a
-//! format after a name (`{when, date}`), and Lingui's own `\u0041` and `\x41` escapes.
+//! format after a name (`{when, date}`), and Lingui's own `\u0041` and `\x41` escapes. So is what the
+//! original reads and a translator hardly means: braces with no name in them (`{}`), the same case
+//! twice, a plural or select with no `other`, and a name with anything but letters, digits and `_`.
 
 use std::borrow::Cow;
 
@@ -175,7 +177,11 @@ impl<'message> Parser<'message> {
                 return Err(MessageError::Unfinished);
             }
             let at = self.rest;
-            let exact = kind == "plural" && self.take('=');
+            // No white space may follow the `=`.
+            let exact = kind == "plural" && self.rest.starts_with('=');
+            if exact {
+                self.rest = &self.rest[1..];
+            }
             let key = self.word().ok_or_else(|| syntax(at))?;
             let known = if exact {
                 key.bytes().all(|digit| digit.is_ascii_digit())

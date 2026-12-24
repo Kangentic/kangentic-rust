@@ -514,6 +514,7 @@ dependencies = [
  "jiff",
  "kangentic-port-fixtures",
  "proptest",
+ "serde",
  "serde_json",
  "sha2",
  "thiserror",
