@@ -2921,6 +2921,8 @@ version = "0.74.0"
 dependencies = [
  "futures-util",
  "indexmap",
+ "jiff",
+ "kangentic-activity-tracking",
  "kangentic-agent-common",
  "kangentic-analytics-push",
  "kangentic-port-fixtures",

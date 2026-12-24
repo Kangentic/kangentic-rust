@@ -8,6 +8,12 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/pty/lifecycle/agent-output-tracker.ts",
+  "src/main/pty/lifecycle/deferred-kill.ts",
+  "src/main/pty/lifecycle/first-output-tracker.ts",
+  "src/main/pty/lifecycle/pty-kill.ts",
+  "src/main/pty/lifecycle/resize-manager.ts",
+  "src/main/pty/lifecycle/session-id-manager.ts",
   "src/main/pty/spawn/account-home-env.ts",
   "src/main/pty/spawn/agent-start-refused.ts",
   "src/main/pty/spawn/conpty-console-list.ts",
@@ -21,6 +27,7 @@ sources = [
   "src/main/pty/spawn/typed-launch-input.ts",
   "src/main/pty/spawn/typed-launch.ts",
   "src/main/pty/terminal-input-content.ts",
+  "src/main/pty/turn-settled.ts",
   "src/main/pty/virtual-screen.ts",
   "src/main/pty/write-queue.ts",
 ]
@@ -28,6 +35,10 @@ partial = [
   { path = "src/main/pty/spawn/pty-spawn.ts", left = "diagnoseSpawnFailure and recordSpawnFailure, which come with the spawn flow" },
 ]
 open = [
+  { name = "AgentParser", from = "src/shared/types.ts" },
+  { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+  { name = "PtyHandle", from = "src/main/pty/host/pty-host-client.ts" },
+  { name = "PtyDisposable", from = "src/main/pty/host/pty-host-client.ts" },
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
   { name = "writeExitSteps", from = "src/main/pty/shutdown/exit-sequence.ts" },
 ]
@@ -36,6 +47,7 @@ open = [
 workspace = true
 
 [dependencies]
+kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-pty-output = { path = "../pty-output" }
@@ -43,6 +55,7 @@ kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 indexmap.workspace = true
+jiff.workspace = true
 regex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
