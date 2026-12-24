@@ -1,3 +1,4 @@
+import cryptoRecordings from './record-crypto';
 import { BOARD_TOOL_READ_NAMES, BOARD_TOOL_WRITE_NAMES } from '../../../packages/protocol/src/capabilities/board-tools';
 import {
   capabilitiesForLevel,
@@ -21,6 +22,7 @@ const allVerbs = [...CAPABILITY_VERBS];
 const viewVerbs = [...MOBILE_VIEW_VERBS];
 
 export default {
+  ...cryptoRecordings,
   constants: {
     call: () => ({
       protocolVersion: PROTOCOL_VERSION,

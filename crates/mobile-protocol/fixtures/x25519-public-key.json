@@ -1,0 +1,12 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/crypto/noise/cipher-state.ts","packages/protocol/src/crypto/noise/handshake-state.ts","packages/protocol/src/crypto/noise/patterns.ts","packages/protocol/src/crypto/noise/symmetric-state.ts","packages/protocol/src/crypto/primitives.ts","packages/protocol/src/crypto/sas.ts","packages/protocol/src/crypto/secretstream.ts","packages/protocol/src/crypto/slot.ts","packages/protocol/src/pairing/confirm.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":["77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ac177fba51db92c2a"],"output":"2953e97dca1229f97c600bec2c17feeaab35ce4bedf66b1d42f16a449dc5c05f"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da"],"output":"c8feca81be196cdf2cadeabf13c4903d7632dce4955aa68b6e5d9adef54e2616"},
+    {"input":["0000000000000000000000000000000000000000000000000000000000000000"],"output":"2fe57da347cd62431528daac5fbb290730fff684afc4cfc2ed90995f58cb3b74"},
+    {"input":["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"],"output":"847c0d2c375234f365e660955187a3735a0f7613d1609d3a6a4d8c53aeaa5a22"},
+    {"input":[""],"threw":"x25519 secret key must be 32 bytes, got 0"},
+    {"input":["01"],"threw":"x25519 secret key must be 32 bytes, got 1"},
+    {"input":["000000000000000000000000000000000000000000000000000000000000000000"],"threw":"x25519 secret key must be 32 bytes, got 33"}
+  ]
+}

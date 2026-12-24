@@ -1,0 +1,11 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/crypto/noise/cipher-state.ts","packages/protocol/src/crypto/noise/handshake-state.ts","packages/protocol/src/crypto/noise/patterns.ts","packages/protocol/src/crypto/noise/symmetric-state.ts","packages/protocol/src/crypto/primitives.ts","packages/protocol/src/crypto/sas.ts","packages/protocol/src/crypto/secretstream.ts","packages/protocol/src/crypto/slot.ts","packages/protocol/src/pairing/confirm.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","0","",""],"threw":"\"ciphertext\" expected length >= tagLength=16"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","0","","00"],"threw":"\"ciphertext\" expected length >= tagLength=16"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","0","","000000000000000000000000000000"],"threw":"\"ciphertext\" expected length >= tagLength=16"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","0","","00000000000000000000000000000000"],"threw":"invalid tag"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","0","","00000000000000000000000000000000000000000000000000000000000000000000000000000000"],"threw":"invalid tag"},
+    {"input":["01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3da","0","","f92857af45b9bd951e15eeebbeb51b547d59"],"output":"aabb"}
+  ]
+}

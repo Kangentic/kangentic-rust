@@ -1,0 +1,18 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/crypto/noise/cipher-state.ts","packages/protocol/src/crypto/noise/handshake-state.ts","packages/protocol/src/crypto/noise/patterns.ts","packages/protocol/src/crypto/noise/symmetric-state.ts","packages/protocol/src/crypto/primitives.ts","packages/protocol/src/crypto/sas.ts","packages/protocol/src/crypto/secretstream.ts","packages/protocol/src/crypto/slot.ts","packages/protocol/src/pairing/confirm.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":[""],"output":{"$js":"bytes","value":[]}},
+    {"input":["00ff"],"output":{"$js":"bytes","value":[0,255]}},
+    {"input":["00FF"],"output":{"$js":"bytes","value":[0,255]}},
+    {"input":["aBcD"],"output":{"$js":"bytes","value":[171,205]}},
+    {"input":["0"],"threw":"hex string expected, got unpadded hex of length 1"},
+    {"input":["abc"],"threw":"hex string expected, got unpadded hex of length 3"},
+    {"input":["zz"],"threw":"hex string expected, got non-hex character \"zz\" at index 0"},
+    {"input":["00 1"],"threw":"hex string expected, got non-hex character \" 1\" at index 2"},
+    {"input":["00g0"],"threw":"hex string expected, got non-hex character \"g0\" at index 2"},
+    {"input":["000g"],"threw":"hex string expected, got non-hex character \"0g\" at index 2"},
+    {"input":["é0"],"threw":"hex string expected, got non-hex character \"é0\" at index 0"},
+    {"input":["😀"],"threw":"hex string expected, got non-hex character \"😀\" at index 0"},
+    {"input":["0é😀"],"threw":"hex string expected, got non-hex character \"0é\" at index 0"}
+  ]
+}
