@@ -260,7 +260,7 @@ impl Worktrees {
         let Some(job) = queue.and_then(|queue| queue.waiting.iter_mut().find(|job| job.id == job_id)) else {
             return;
         };
-        let timer = tokio::spawn(async move {
+        let timer = tokio::spawn(carry_project_log(async move {
             let mut ticks = interval_at(Instant::now() + WAIT_PROGRESS_INTERVAL, WAIT_PROGRESS_INTERVAL);
             loop {
                 ticks.tick().await;
@@ -274,7 +274,7 @@ impl Worktrees {
                 let Some(progress) = progress else { return };
                 on_progress(progress);
             }
-        });
+        }));
         job.wait_timer = Some(timer.abort_handle());
     }
 

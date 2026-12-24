@@ -6,6 +6,7 @@ use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, Shared};
 use indexmap::IndexMap;
 use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::git_read_queue::GitReadPriority;
 use kangentic_shared_domain::js;
 use serde::Serialize;
@@ -108,7 +109,9 @@ impl Worktrees {
                 return entry.remotes.clone();
             }
             let started = in_flight.entry(key.clone()).or_insert_with(|| {
-                let reading = self.clone().read_and_keep(key).boxed().shared();
+                let reading = carry_project_log(self.clone().read_and_keep(key))
+                    .boxed()
+                    .shared();
                 tokio::spawn(reading.clone());
                 reading
             });
