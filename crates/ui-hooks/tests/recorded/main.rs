@@ -20,6 +20,7 @@ mod reactive;
 mod samples;
 mod sessions;
 mod sync;
+mod terminal;
 mod texts;
 mod times;
 

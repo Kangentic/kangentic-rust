@@ -7,7 +7,8 @@ import leftovers from './record/leftovers';
 import panels from './record/panels';
 import sessions from './record/sessions';
 import sync from './record/sync';
+import terminal from './record/terminal';
 import texts from './record/texts';
 import times from './record/times';
 
-export default { ...data, ...drag, ...keys, ...leftovers, ...panels, ...sessions, ...sync, ...texts, ...times };
+export default { ...data, ...drag, ...keys, ...leftovers, ...panels, ...sessions, ...sync, ...terminal, ...texts, ...times };
