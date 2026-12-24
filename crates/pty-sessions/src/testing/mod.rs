@@ -14,6 +14,8 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{Clock, Timers};
 use kangentic_agent_common::files::SystemFiles;
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportDetails};
 use kangentic_pty_lifecycle::main_thread::{MainThread, Tasks};
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatches, WatchEvent};
 use serde_json::{Value, json};
@@ -119,6 +121,39 @@ impl Subscriber for Lines {
     fn enter(&self, _: &Id) {}
 
     fn exit(&self, _: &Id) {}
+}
+
+/// Reads a field that is there but `null` as `Some(None)`.
+pub fn present<'de, T, D>(value: D) -> Result<Option<Option<T>>, D::Error>
+where
+    T: serde::Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    serde::Deserialize::deserialize(value).map(Some)
+}
+
+/// Notes every report.
+struct LoggedReports(StoryLog);
+
+impl ErrorReports for LoggedReports {
+    fn report_handled_error(&self, error: &Caught, mut details: ReportDetails) -> bool {
+        // The reporter adds these two, and the recorder looks ahead of it.
+        for tag in ["source", "error_name"] {
+            details.tags.shift_remove(tag);
+        }
+        self.0.note(json!(["report", error.error().name, details.tags]));
+        true
+    }
+
+    fn is_shutting_down(&self) -> bool {
+        false
+    }
+}
+
+/// The session manager's reporter, into the log.
+pub fn session_manager_reporter(log: &StoryLog) -> Arc<ChokepointReporter> {
+    let reports = Arc::new(LoggedReports(log.clone()));
+    Arc::new(crate::reports::session_manager_reporter(reports))
 }
 
 #[derive(Default)]

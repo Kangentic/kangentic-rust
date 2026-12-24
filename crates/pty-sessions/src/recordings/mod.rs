@@ -2,6 +2,7 @@
 
 use kangentic_port_fixtures::Case;
 
+mod rows;
 mod typing;
 
 fn load(name: &str) -> Vec<Case> {

@@ -46,16 +46,11 @@ struct Script {
     at: Vec<(u64, Action)>,
     on_write: Vec<(String, usize, u64, Action)>,
     drain_ms: Option<u64>,
-    #[serde(deserialize_with = "present")]
+    #[serde(deserialize_with = "crate::testing::present")]
     screen_ms: Option<Option<u64>>,
     expects_turn: bool,
     shown_as: Option<String>,
     verifier: Option<VecDeque<(Value, u64)>>,
-}
-
-/// Tells `null` from a missing field.
-fn present<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Option<Option<u64>>, D::Error> {
-    Option::deserialize(value).map(Some)
 }
 
 /// A long text by its length and its ends.

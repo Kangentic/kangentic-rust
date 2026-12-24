@@ -15,6 +15,8 @@ sources = [
   "src/main/pty/paste-engine.ts",
   "src/main/pty/prompt-draft-ledger.ts",
   "src/main/pty/session-manager-report.ts",
+  "src/main/pty/session-queue.ts",
+  "src/main/pty/session-registry.ts",
   "src/main/pty/slash-command.ts",
   "src/main/pty/terminal-trace.ts",
 ]
@@ -23,6 +25,7 @@ sources = [
 workspace = true
 
 [dependencies]
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-pty-host = { path = "../pty-host" }
@@ -32,6 +35,7 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -39,6 +43,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 tokio-util = "0.7"
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-agent-common = { path = "../agent-common" }

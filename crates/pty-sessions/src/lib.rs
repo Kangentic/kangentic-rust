@@ -4,8 +4,11 @@
 //! cells. No borrow is held while a listener, a trait or an `.await` runs, because each of them can call back.
 
 pub mod events;
+pub mod queue;
+pub mod registry;
 pub mod reports;
 pub mod terminal_trace;
+mod turns;
 pub mod typing;
 
 #[cfg(test)]

@@ -4633,8 +4633,10 @@ name = "kangentic-pty-sessions"
 version = "0.74.0"
 dependencies = [
  "futures-util",
+ "indexmap",
  "kangentic-activity-tracking",
  "kangentic-agent-common",
+ "kangentic-agent-launch",
  "kangentic-analytics-push",
  "kangentic-port-fixtures",
  "kangentic-pty-host",
@@ -4651,6 +4653,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
