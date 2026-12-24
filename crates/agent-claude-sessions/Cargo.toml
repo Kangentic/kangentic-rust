@@ -8,6 +8,19 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/adapters/claude/conversation-gone.ts",
+    "src/main/agent/adapters/claude/history-view.ts",
+    "src/main/agent/adapters/claude/permission-rejection-transcript.ts",
+    "src/main/agent/adapters/claude/project-relocation.ts",
+    "src/main/agent/adapters/claude/queued-user-messages.ts",
+    "src/main/agent/adapters/claude/remote-trust.ts",
+    "src/main/agent/adapters/claude/resume-transcript.ts",
+    "src/main/agent/adapters/claude/session-history-parser.ts",
+    "src/main/agent/adapters/claude/startup-failure.ts",
+    "src/main/agent/adapters/claude/subscription-fallback.ts",
+    "src/main/agent/adapters/claude/tool-results-written.ts",
+    "src/main/agent/adapters/claude/transcript-cleanup.ts",
+    "src/main/agent/adapters/claude/trust-manager.ts",
     "src/main/agent/adapters/kilo/command-builder.ts",
     "src/main/agent/adapters/kilo/detector.ts",
     "src/main/agent/adapters/kilo/event-parser.ts",
@@ -34,8 +47,9 @@ open = [
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
     { name = "SummarizeOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
-    { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
+    { name = "AnswerSessionInput", from = "src/main/agent/agent-adapter.ts" },
+    { name = "HYPERLINK_ENV_KEY", from = "src/main/pty/hyperlink-env.ts" },
+    { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
 ]
 
 [lints]
@@ -45,14 +59,19 @@ workspace = true
 kangentic-agent-claude = { path = "../agent-claude" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
 kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

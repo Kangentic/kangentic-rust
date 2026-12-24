@@ -7,6 +7,7 @@
 //! for blocking work.
 
 pub mod adapter;
+pub mod claude;
 pub mod custom_sound;
 pub mod kilo;
 pub mod ollama;
@@ -18,6 +19,16 @@ use kangentic_agent_common::js_regex::JsRegex;
 /// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
 fn held<T>(state: &Mutex<T>) -> MutexGuard<'_, T> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Does work that waits for the disk on a thread for that.
+async fn blocking<Answer: Send + 'static>(work: impl FnOnce() -> Answer + Send + 'static) -> Answer {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(answer) => answer,
+        // The runtime ends before the work began, and with it this wait.
+        Err(failure) if failure.is_cancelled() => std::future::pending().await,
+        Err(failure) => std::panic::resume_unwind(failure.into_panic()),
+    }
 }
 
 /// A pattern of the original, made once.

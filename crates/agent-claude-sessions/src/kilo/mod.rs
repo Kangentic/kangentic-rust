@@ -11,6 +11,8 @@ mod session_id;
 mod startup_failure;
 mod version;
 
+use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_agents_codex_aider::handoff::{filter_noise_lines, finalize_transcript};
 use kangentic_agents_opencode_goose::handoff::HandoffText;
 use kangentic_agents_opencode_goose::opencode::clean_open_code_transcript;
 
@@ -30,8 +32,25 @@ pub use session_id::is_kilo_session_id;
 pub use startup_failure::{describe_kilo_startup_failure, kilo_names_missing_conversation};
 pub use version::{KILO_MEASURED_VERSION, kilo_supports_auto_approve, kilo_version_parts};
 
+/// The two functions that every agent's cleanup shares, for the one of OpenCode.
+struct SharedCleanup;
+
+impl HandoffText for SharedCleanup {
+    fn filter_noise_lines<'text>(
+        &self,
+        lines: Vec<&'text str>,
+        agent_patterns: &[JsRegex],
+    ) -> Vec<&'text str> {
+        filter_noise_lines(lines, agent_patterns)
+    }
+
+    fn finalize_transcript(&self, text: &str) -> Option<String> {
+        finalize_transcript(text)
+    }
+}
+
 /// `cleanKiloTranscript(rawTranscript)`
 #[must_use]
-pub fn clean_kilo_transcript(raw_transcript: &str, handoff: &dyn HandoffText) -> Option<String> {
-    clean_open_code_transcript(raw_transcript, handoff)
+pub fn clean_kilo_transcript(raw_transcript: &str) -> Option<String> {
+    clean_open_code_transcript(raw_transcript, &SharedCleanup)
 }
