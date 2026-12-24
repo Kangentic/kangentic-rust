@@ -113,6 +113,45 @@ async fn a_session_that_starts_again_has_a_terminal_of_its_own() {
     .await;
 }
 
+/// The first screen of the agent takes the shell's lines away, in the windows as in the original's.
+#[tokio::test(start_paused = true)]
+async fn the_windows_drop_what_the_shell_printed_before_the_agent_began() {
+    on_local_set(async {
+        for (pieces, shown) in [
+            (
+                &["PS> claude\r\n", "more\x1b[2J\x1b[Hagent"][..],
+                "PS> claude\r\nmore\x1b[2J\x1b[3J\x1b[Hagent",
+            ),
+            (
+                &["\x1b[2J\x1b[HPS> claude", "\x1b[", "2J\x1b[Hagent"],
+                "\x1b[2J\x1b[HPS> claude\x1b[2J\x1b[3J\x1b[Hagent",
+            ),
+            (
+                &["\x1b[2J\x1b[HPS> \x1b[2Jagent", "\x1b[2Jagain"],
+                "\x1b[2J\x1b[HPS> \x1b[2J\x1b[3Jagent\x1b[2Jagain",
+            ),
+        ] {
+            let (rig, _claim, _folder) = shown_rig();
+            let terminal = rig.spawn(json!({})).await;
+            // The app reads along, and gets what the original sends its windows.
+            rig.command(json!({ "type": "setTapped", "sessionIds": ["session-1"] }))
+                .await;
+            for piece in pieces {
+                rig.feed(&terminal, piece).await;
+            }
+            flush().await;
+            let output = rig.output("session-1").held().1;
+            assert_eq!(String::from_utf8(output).unwrap(), shown);
+            let taps = rig.of("tap");
+            let sent: String = taps.iter().map(|tap| tap["data"].as_str().unwrap()).collect();
+            assert_eq!(sent, shown);
+            let place = rig.snapshot().await.place.unwrap();
+            assert_eq!(place.offset, u64::try_from(shown.len()).unwrap());
+        }
+    })
+    .await;
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 

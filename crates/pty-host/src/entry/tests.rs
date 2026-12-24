@@ -236,7 +236,7 @@ impl Rig {
         id
     }
 
-    fn command(&self, command: Value) {
+    pub(super) fn command(&self, command: Value) {
         let command = HostCommand::read(serde_json::from_value(command).unwrap()).unwrap();
         self.host.post(ToHost::Command(command)).unwrap();
     }
@@ -265,7 +265,7 @@ impl Rig {
     }
 
     /// Waits for the end of the host, and gives what it said until then.
-    async fn ended(mut self) -> (HostEnd, Vec<FromHost>, String) {
+    pub(super) async fn ended(mut self) -> (HostEnd, Vec<FromHost>, String) {
         let end = soon(&mut self.running).await.unwrap().unwrap();
         let mut said = Vec::from(self.heard);
         while let Some(HostNews::Message(message)) = soon(self.news.recv()).await {
@@ -438,6 +438,18 @@ async fn a_quit_waits_for_the_terminals_and_the_app_hears_them_end() {
     assert!(said.iter().any(|message| is_exit(message, 1)), "{said:?}");
 }
 
+#[test]
+fn a_quit_waits_for_the_terminals_at_most_ten_seconds() {
+    for (asked_ms, waits_ms) in [
+        (None, 1_300),
+        (Some(0), 0),
+        (Some(9_000), 9_000),
+        (Some(60_000), 10_000),
+    ] {
+        assert_eq!(exit_wait(asked_ms), Duration::from_millis(waits_ms));
+    }
+}
+
 #[tokio::test]
 async fn a_host_whose_app_is_gone_ends() {
     let mut rig = started().await;
@@ -464,20 +476,27 @@ async fn a_crash_is_told_and_ends_the_host() {
 
 #[tokio::test]
 async fn a_projects_folder_of_another_data_folder_is_refused() {
-    let rig = start();
-    let other = tempfile::tempdir().unwrap();
-    rig.host
-        .post(ToHost::Init(HostInit {
-            projects_dir: other.path().to_str().unwrap().to_owned(),
-            main_executable: None,
-        }))
-        .unwrap();
-    let (end, _, stderr) = rig.ended().await;
-    assert_eq!(end, HostEnd::Crashed);
-    assert!(
-        stderr.ends_with("it is not in the data folder of this host"),
-        "{stderr}"
-    );
+    let elsewhere = tempfile::tempdir().unwrap();
+    for is_inside in [false, true] {
+        let rig = start();
+        let other = if is_inside {
+            rig.guard.data_dir().join("other")
+        } else {
+            elsewhere.path().to_owned()
+        };
+        rig.host
+            .post(ToHost::Init(HostInit {
+                projects_dir: other.to_str().unwrap().to_owned(),
+                main_executable: None,
+            }))
+            .unwrap();
+        let (end, _, stderr) = rig.ended().await;
+        assert_eq!(end, HostEnd::Crashed);
+        assert!(
+            stderr.ends_with("it is not in the data folder of this host"),
+            "{stderr}"
+        );
+    }
 }
 
 #[tokio::test]

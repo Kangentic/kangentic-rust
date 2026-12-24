@@ -433,6 +433,62 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_program_gets_what_the_app_asked_for() {
+        on_local_set(async {
+            let bench = bench(Platform::Windows);
+            let usual = bench.start(cli_params(1));
+            let expected = SpawnOptions {
+                cwd: Some("/mock".to_owned()),
+                env: cli_params(1).env,
+                ..SpawnOptions::default()
+            };
+            assert_eq!(usual.options, expected);
+            assert!(usual.options.windows_hide);
+
+            let other = bench.start(CliSpawnParams {
+                shell: true,
+                detached: true,
+                stdio: Some(CliStdio::Ignore),
+                windows_hide: Some(false),
+                outlives_app: Some(true),
+                stdin_file: Some("/tmp/in".to_owned()),
+                user_command: Some(true),
+                windows_verbatim_arguments: Some(true),
+                ..cli_params(2)
+            });
+            let expected = SpawnOptions {
+                shell: true,
+                detached: true,
+                stdio: ChildStdio::Ignore,
+                windows_hide: false,
+                outlives_app: true,
+                stdin_file: Some("/tmp/in".to_owned()),
+                user_command: true,
+                windows_verbatim_arguments: true,
+                ..expected
+            };
+            assert_eq!(other.options, expected);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_program_that_stopped_reading_is_no_error() {
+        on_local_set(async {
+            let bench = bench(Platform::Linux);
+            let child = bench.start(cli_params(1));
+            child.tell(ChildEvent::StdinFailed(NodeError {
+                message: "write EPIPE".to_owned(),
+                code: Some("EPIPE".to_owned()),
+            }));
+            child.tell(ChildEvent::Spawned);
+            settle().await;
+            assert!(matches!(bench.events()[..], [HostEvent::CliSpawned { .. }]));
+        })
+        .await;
+    }
+
+    #[tokio::test]
     async fn a_start_is_a_span_named_for_its_program() {
         on_local_set(async {
             let bench = bench(Platform::Linux);

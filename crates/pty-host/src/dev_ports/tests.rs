@@ -185,6 +185,43 @@ async fn a_port_in_use_on_the_projects_host_is_left_out() {
     assert_eq!(ports, Ok(vec![FIRST + 1]));
 }
 
+/// A ledger that was asked about this port just before another task took it.
+struct TakenSince<'a>(DevPortRepository<'a>, u16);
+
+impl DevPortLedger for TakenSince<'_> {
+    fn list_for_task(&self, task_id: &str) -> Vec<DevPortLease> {
+        DevPortLedger::list_for_task(&self.0, task_id)
+    }
+
+    fn get_by_port(&self, port: u16) -> Option<DevPortLease> {
+        DevPortLedger::get_by_port(&self.0, port).filter(|_| port != self.1)
+    }
+
+    fn claim(&self, port: u16, project_id: &str, task_id: &str) -> bool {
+        DevPortLedger::claim(&self.0, port, project_id, task_id)
+    }
+
+    fn release_by_task_id(&self, task_id: &str) {
+        DevPortLedger::release_by_task_id(&self.0, task_id);
+    }
+}
+
+#[tokio::test]
+async fn a_port_another_task_took_while_it_was_looked_at_is_left_to_it() {
+    let ledger = Ledger::new();
+    let request = DevPortRequest {
+        project_id: "proj-1",
+        task_id: "task-1",
+        count: 2,
+        range: DevPortRange::default(),
+        taken_on_host: None,
+    };
+    assert_eq!(ledger.reserve("proj-2", "task-2", 1).await, [FIRST]);
+    let ports = reserve_dev_ports(&TakenSince(ledger.open(), FIRST), &AllFree, request).await;
+    assert_eq!(ports, Ok(vec![FIRST + 1, FIRST + 2]));
+    assert_eq!(get_dev_ports_for_task(&ledger.open(), "task-2"), [FIRST]);
+}
+
 #[tokio::test]
 async fn a_range_that_runs_out_gives_a_short_list_and_its_holder_keeps_it() {
     let ledger = Ledger::new();

@@ -60,13 +60,22 @@ pub struct HostPrograms {
     transport: Arc<dyn HostTransport>,
     next_pty_id: AtomicU64,
     next_process_id: AtomicU64,
-    /// By number, which is the order they started in.
-    runs: Mutex<BTreeMap<u64, Run>>,
+    runs: Mutex<Runs>,
     raw_ptys: RawPtys,
+}
+
+#[derive(Default)]
+struct Runs {
+    /// By number, which is the order they started in.
+    by_id: BTreeMap<u64, Run>,
+    /// How many hosts this has heard to be lost.
+    losses_heard: u64,
 }
 
 /// A program, until its output has ended.
 struct Run {
+    /// How many hosts were lost when its start was sent, so which loss is its own. `None` while it is being sent.
+    sent_after: Option<u64>,
     handle: Arc<RemoteCliProcess>,
     tell: mpsc::UnboundedSender<ChildEvent>,
 }
@@ -105,14 +114,31 @@ impl HostPrograms {
         });
         let (tell, events) = mpsc::unbounded_channel();
         let run = Run {
+            sent_after: None,
             handle: Arc::clone(&handle),
             tell,
         };
-        lock(&self.runs).insert(process_id, run);
-        self.transport.post(HostCommand::CliSpawn {
+        lock(&self.runs).by_id.insert(process_id, run);
+        let losses = self.transport.post_start(HostCommand::CliSpawn {
             params: cli_params(process_id, command, args, options),
         });
+        self.sent(process_id, losses);
         Child { handle, events }
+    }
+
+    /// Notes which host has the start. That host may be lost by now, and another thread has told so.
+    fn sent(&self, process_id: u64, losses: u64) {
+        let lost = {
+            let mut runs = lock(&self.runs);
+            if let Some(run) = runs.by_id.get_mut(&process_id) {
+                run.sent_after = Some(losses);
+            }
+            let is_lost = losses < runs.losses_heard;
+            is_lost.then(|| runs.by_id.remove(&process_id)).flatten()
+        };
+        if let Some(run) = lost {
+            run.host_lost();
+        }
     }
 
     /// `spawnRaw(file, args, options)`
@@ -246,7 +272,7 @@ impl HostPrograms {
                 code,
                 signal,
             } => {
-                let run = lock(&self.runs).remove(&process_id);
+                let run = lock(&self.runs).by_id.remove(&process_id);
                 if let Some(run) = run {
                     run.close(ExitStatus { code, signal });
                 }
@@ -272,21 +298,28 @@ impl HostPrograms {
         None
     }
 
-    /// The host is gone. Ends what it had, also on this computer.
-    pub(super) fn host_lost(&self) {
+    /// The host is gone, and `losses` were until now. Ends what it had, also on this computer. A program whose start
+    /// went to the next host already goes on.
+    pub(super) fn host_lost(&self, losses: u64) {
         let raw_ptys = mem::take(&mut *lock(&self.raw_ptys));
         for pty in raw_ptys.into_values() {
             stop_lost_tree(&*self.transport, pty.handle.pid);
             pty.exit(PTY_HOST_LOST_EXIT_CODE.into(), None);
         }
-        let runs = mem::take(&mut *lock(&self.runs));
-        for run in runs.into_values() {
+        let lost: Vec<Run> = {
+            let mut runs = lock(&self.runs);
+            runs.losses_heard = losses;
+            let had_it = |run: &mut Run| run.sent_after.is_some_and(|sent_after| sent_after < losses);
+            let lost = runs.by_id.extract_if(.., |_, run| had_it(run));
+            lost.map(|(_, run)| run).collect()
+        };
+        for run in lost {
             run.host_lost();
         }
     }
 
     fn tell_run(&self, process_id: u64, event: impl FnOnce(&mut RunState) -> ChildEvent) {
-        if let Some(run) = lock(&self.runs).get(&process_id) {
+        if let Some(run) = lock(&self.runs).by_id.get(&process_id) {
             run.tell(event);
         }
     }

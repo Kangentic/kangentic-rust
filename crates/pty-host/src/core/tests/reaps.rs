@@ -284,6 +284,14 @@ async fn a_computer_whose_processes_cannot_be_read_ends_nothing() {
             "tagged": [], "otherSameUser": none, "unmeasuredCount": 0,
         });
         assert_eq!(census, empty);
+
+        // Elsewhere there is no census at all.
+        let rig = rig_with(Setup {
+            create_reaper: Some(Box::new(|_| None)),
+            ..Setup::default()
+        });
+        let census = rig.answer("censusHostMemory", self::census()).await;
+        assert_eq!(census, merged(empty, json!({ "supported": false })));
     })
     .await;
 }

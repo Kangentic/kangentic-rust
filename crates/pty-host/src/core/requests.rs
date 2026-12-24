@@ -460,7 +460,7 @@ impl<G: Grid + 'static> Core<G> {
         self.deps.programs.stop_all_cli();
     }
 
-    /// `null` for a message no request of this core has.
+    /// The error for a request this core does not have.
     pub(crate) fn unknown_method(method: &str) -> RemoteError {
         RemoteError::new(format!("unknown pty host method: {method}"))
     }

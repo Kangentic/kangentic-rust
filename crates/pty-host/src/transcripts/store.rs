@@ -498,6 +498,28 @@ pub(super) mod tests {
         .await;
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn a_lock_met_on_an_open_file_keeps_the_text_for_later() {
+        on_local_set(async {
+            let folder = Folder::with("project-a");
+            let store = folder.store();
+            append(&store, "before");
+            let other = folder.connect("project-a");
+            other.execute_batch("BEGIN IMMEDIATE").unwrap();
+            append(&store, "behind the lock");
+            append(&store, "after it");
+            assert_eq!(folder.written("project-a"), ["before"]);
+            other.execute_batch("ROLLBACK").unwrap();
+            drained(&store).await;
+            assert_eq!(
+                folder.written("project-a"),
+                ["before", "behind the lock", "after it"]
+            );
+            assert_eq!(folder.reported(), []);
+        })
+        .await;
+    }
+
     /// Each look at it is a second after the last.
     #[derive(Default)]
     struct Leaping(AtomicU32);

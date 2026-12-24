@@ -31,11 +31,10 @@ use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::remote_link::Answer;
 use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep};
 
 use self::deliveries::Deliveries;
 use self::heartbeat::{Beat, EndedStall, Holds, seconds};
-pub use self::heartbeat::{HOST_GAP_LINE_WAIT, LATE_BEAT_SETTLE};
 use crate::client::transport::{
     HearEvent, HostLifecycle, HostTransport, LateEnd, OnLate, RequestOptions, TakeAnswer,
 };
@@ -141,6 +140,7 @@ struct Pending {
     take: TakeAnswer,
     on_late: Option<OnLate>,
     timer: Timer,
+    due: Instant,
     is_guarded: bool,
     was_rearmed: bool,
     late_before_rearm_ms: i64,
@@ -156,7 +156,8 @@ struct State {
     runs: u64,
     /// By number, which is the order they were sent in.
     pending: BTreeMap<u64, Pending>,
-    late: BTreeMap<u64, OnLate>,
+    /// With when their time ran out. Of several at one moment, tokio may wake any first.
+    late: BTreeMap<u64, (Instant, OnLate)>,
     requests: u64,
     /// What waits for the next host.
     queued: Vec<ToHost>,
@@ -174,6 +175,8 @@ struct State {
     is_shutting_down: bool,
     had_host: bool,
     lost_since_ready: bool,
+    /// How many hosts ended that should have run on.
+    losses: u64,
 }
 
 impl State {
@@ -340,6 +343,7 @@ impl UtilityHostTransport {
             take,
             on_late: options.on_late,
             timer,
+            due: Instant::now() + budget,
             is_guarded: options.guards_late_timer,
             was_rearmed: false,
             late_before_rearm_ms: 0,
@@ -396,6 +400,7 @@ impl UtilityHostTransport {
                     pending.was_rearmed = true;
                     pending.late_before_rearm_ms = late_ms;
                     pending.timer = timer;
+                    pending.due = Instant::now() + budget;
                 }
                 return;
             }
@@ -418,9 +423,12 @@ impl UtilityHostTransport {
             return;
         }
         if let Some(on_late) = pending.on_late {
-            state.late.insert(id, on_late);
+            state.late.insert(id, (pending.due, on_late));
             if state.late.len() > MAX_LATE_RESULTS {
-                state.late.pop_first();
+                let waiting = state.late.iter().map(|(id, (due, _))| (*due, *id));
+                if let Some((_, oldest)) = waiting.min() {
+                    state.late.remove(&oldest);
+                }
             }
         }
         let (stderr, held_lines_before) = (pending.stderr, pending.held_lines_before);
@@ -493,6 +501,7 @@ impl UtilityHostTransport {
                     let timer = self.request_timer(state, id, budget, is_guarded);
                     if let Some(pending) = state.pending.get_mut(&id) {
                         pending.timer = timer;
+                        pending.due = Instant::now() + budget;
                     }
                 }
             }
@@ -510,7 +519,7 @@ impl UtilityHostTransport {
             let take = pending.take;
             self.deliveries
                 .add(move || take(answer.map_err(HostRequestError::Refused)));
-        } else if let Some(on_late) = state.late.remove(&id) {
+        } else if let Some((_, on_late)) = state.late.remove(&id) {
             self.deliveries
                 .add(move || on_late(answer.map_or(LateEnd::Failed, LateEnd::Answered)));
         }
@@ -539,23 +548,31 @@ impl UtilityHostTransport {
             .take()
             .map(|child| child.stderr as Arc<dyn StderrSource>);
         state.heartbeat = None;
-        for pending in std::mem::take(&mut state.pending).into_values() {
-            let take = pending.take;
-            self.deliveries.add(move || take(Err(HostRequestError::exited())));
-        }
-        for on_late in std::mem::take(&mut state.late).into_values() {
+        // A rejected promise tells whoever waits only after the code that rejected it, so after `host_down`.
+        let unanswered = std::mem::take(&mut state.pending);
+        let fail_unanswered = || {
+            for pending in unanswered.into_values() {
+                let take = pending.take;
+                self.deliveries.add(move || take(Err(HostRequestError::exited())));
+            }
+        };
+        for (_, on_late) in std::mem::take(&mut state.late).into_values() {
             self.deliveries.add(move || on_late(LateEnd::Lost));
         }
         if state.is_shutting_down {
+            fail_unanswered();
             return;
         }
         state.lost_since_ready = true;
+        state.losses += 1;
+        let losses = state.losses;
         let code = exit_code.map_or_else(|| "unknown".to_owned(), |code| code.to_string());
         tracing::error!("[pty-host] exited unexpectedly (code {code}); every terminal it held has ended");
         self.policy.record_crash(exit_code, stderr, None);
         if let Some(lifecycle) = state.lifecycle.clone() {
-            self.deliveries.add(move || lifecycle.host_down());
+            self.deliveries.add(move || lifecycle.host_down(losses));
         }
+        fail_unanswered();
         self.after_host_lost(state, Duration::ZERO);
     }
 
@@ -623,16 +640,21 @@ impl UtilityHostTransport {
 
 impl HostTransport for UtilityHostTransport {
     fn post(&self, command: HostCommand) {
-        let passed_on = self.change(|state| {
+        self.post_start(command);
+    }
+
+    fn post_start(&self, command: HostCommand) -> u64 {
+        let (losses, passed_on) = self.change(|state| {
             if let Some(fallback) = &state.fallback {
-                return Some((Arc::clone(fallback), command));
+                return (state.losses, Some((Arc::clone(fallback), command)));
             }
             self.send(state, ToHost::Command(command));
-            None
+            (state.losses, None)
         });
         if let Some((fallback, command)) = passed_on {
             fallback.post(command);
         }
+        losses
     }
 
     fn request(&self, request: HostRequest, options: RequestOptions, take: TakeAnswer) {

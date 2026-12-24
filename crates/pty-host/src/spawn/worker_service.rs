@@ -16,6 +16,7 @@ use kangentic_agent_common::shared::child_tree_stop::{ChildTrees, Unpin};
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::{LagMonitor, SpanRelay};
 use kangentic_remote_link::error::RemoteError;
+use kangentic_remote_link::node_error::code_of;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::{oneshot, watch};
 use tokio::task::AbortHandle;
@@ -88,7 +89,7 @@ struct Shared {
     options: WorkerSpawnOptions,
     errors: HostHandledErrors,
     trees: ChildTrees,
-    /// Never borrowed over a call out of this file.
+    /// Never borrowed over a call that can come back here.
     state: RefCell<State>,
 }
 
@@ -335,7 +336,7 @@ impl Shared {
                     "[pty-host] the spawn worker could not start; child processes start on the terminal \
                      thread: {error}"
                 );
-                let error = RemoteError::new(error.to_string());
+                let error = RemoteError::new(error.to_string()).with_code(code_of(&error));
                 self.errors.report(HandledErrorCode::SpawnWorkerFallback, &error);
                 return false;
             }

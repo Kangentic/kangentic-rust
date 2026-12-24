@@ -151,6 +151,18 @@ async fn an_agent_without_a_view_is_typed_nothing() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_sealed_terminal_opens_no_view() {
+    on_local_set(async {
+        let (rig, terminal) = agent_rig(0).await;
+        rig.command(json!({ "type": "sealUserInput", "ptyId": 1 })).await;
+        assert_eq!(open(&rig).await, "not-running");
+        assert_eq!(terminal.written(), [""; 0]);
+        assert!(!is_active(&rig));
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_view_ends_with_its_terminal_and_with_the_next_one() {
     on_local_set(async {
         let (rig, terminal) = opened().await;

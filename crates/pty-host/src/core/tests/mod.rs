@@ -48,7 +48,8 @@ use super::terminal::{
     StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart, TerminalStarter,
 };
 use super::{
-    Core, CoreDeps, CoreParts, CreateAppNap, CreateReaper, ListAll, LoadOrphanApi, PromptDrafts, Transcripts,
+    Core, CoreDeps, CoreParts, CreateAppNap, CreateReaper, ListAll, LoadOrphanApi, PromptDrafts,
+    TraceTerminal, Transcripts,
 };
 use crate::handled_errors::{EmitEvent, HostHandledErrors};
 use crate::lock;
@@ -71,6 +72,8 @@ struct FakeTerminal {
     called: Called,
     has_ended: Cell<bool>,
     kill_error: RefCell<Option<RemoteError>>,
+    /// Fails the next write, which it then does not note.
+    write_error: Cell<Option<io::Error>>,
     output: RefCell<Option<mpsc::Sender<Vec<u8>>>>,
     exited: Cell<Option<oneshot::Sender<TerminalExit>>>,
     input_failed: Cell<Option<oneshot::Sender<io::Error>>>,
@@ -114,6 +117,9 @@ impl Terminal for FakeTerminal {
     }
 
     fn write(&self, data: &str) -> io::Result<()> {
+        if let Some(error) = self.write_error.take() {
+            return Err(error);
+        }
         self.called.borrow_mut().push(format!("write {data}"));
         if let Some(on_write) = &*self.on_write.borrow() {
             on_write(data);
@@ -179,6 +185,7 @@ impl TerminalStarter for FakeTerminals {
             called: Rc::default(),
             has_ended: Cell::default(),
             kill_error: RefCell::default(),
+            write_error: Cell::default(),
             output: RefCell::new(Some(output)),
             exited: Cell::new(Some(exited)),
             input_failed: Cell::new(Some(input_failed)),
@@ -375,6 +382,7 @@ struct Setup {
     /// Hears the events too.
     also_emit: Option<EmitEvent>,
     windows: Option<Arc<Terminals>>,
+    trace: Option<TraceTerminal>,
 }
 
 fn no_processes() -> LocalBoxFuture<'static, Vec<ProcessInfo>> {
@@ -396,6 +404,7 @@ impl Default for Setup {
             is_alive: Rc::new(|_| false),
             also_emit: None,
             windows: None,
+            trace: None,
         }
     }
 }
@@ -503,7 +512,7 @@ fn parts_of(
         own_pids: vec![900, 901],
         probe: Arc::new(RoundTripProbe::new(Arc::clone(&measuring) as Arc<_>, false)),
         probe_clock: measuring,
-        trace: None,
+        trace: setup.trace,
     };
     CoreParts {
         new_grid: Box::new(ScreenGrid::new),

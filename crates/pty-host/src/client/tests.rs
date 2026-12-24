@@ -1,10 +1,11 @@
 //! The cases of the original's tests of its client, over a transport a test plays.
 //!
-//! The cases with the real core inside the app are in `core::tests::in_process`. Two have no counterpart: an
-//! error that is no `Error`, and a listener that throws.
+//! The cases with the real core inside the app are in `core::tests::in_process`. An error that is no `Error` has no
+//! counterpart.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use kangentic_agent_common::process::{Child, ChildEvent, ChildStdio, CliStopMode, Signal, SpawnOptions};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions, HostExecRequest};
@@ -13,7 +14,9 @@ use kangentic_agent_common::utility_process::off_main_pty::{
 };
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_pty_lifecycle::session_row::Grid;
-use kangentic_pty_output::process_tag::reap::TaskProbeRequest;
+use kangentic_pty_output::process_tag::reap::{
+    StopProcessRequest, TaggedReapRequest, TaggedReapResult, TaskProbeRequest,
+};
 use kangentic_remote_link::error::YesNo;
 use kangentic_remote_link::link::host_request_unanswered::{
     HOST_REQUEST_UNANSWERED_ERROR_NAME, host_request_wait_of,
@@ -56,11 +59,17 @@ struct FakeTransport {
     listener: Mutex<Option<HearEvent>>,
     lifecycle: Mutex<Option<Arc<dyn HostLifecycle>>>,
     stopped: Mutex<Vec<u32>>,
+    losses: AtomicU64,
 }
 
 impl HostTransport for FakeTransport {
     fn post(&self, command: HostCommand) {
         lock(&self.posted).push(serde_json::to_value(command).unwrap());
+    }
+
+    fn post_start(&self, command: HostCommand) -> u64 {
+        self.post(command);
+        self.losses.load(Ordering::SeqCst)
     }
 
     fn request(&self, request: HostRequest, options: RequestOptions, take: TakeAnswer) {
@@ -157,6 +166,7 @@ fn rig(answers: Answers) -> Rig {
         listener: Mutex::default(),
         lifecycle: Mutex::default(),
         stopped: Mutex::default(),
+        losses: AtomicU64::new(0),
     });
     let client = PtyHostClient::new(
         Arc::clone(&transport) as Arc<dyn HostTransport>,
@@ -225,8 +235,14 @@ impl Rig {
     }
 
     async fn host_down(&self) {
+        self.transport.losses.fetch_add(1, Ordering::SeqCst);
+        self.hear_host_down().await;
+    }
+
+    /// The loss is told, which can come a moment after it.
+    async fn hear_host_down(&self) {
         let lifecycle = lock(&self.transport.lifecycle).clone().unwrap();
-        lifecycle.host_down();
+        lifecycle.host_down(self.transport.losses.load(Ordering::SeqCst));
         settle().await;
     }
 
@@ -728,6 +744,134 @@ async fn sessions_an_ssh_host_lost_end_before_the_event_is_told() {
 }
 
 #[tokio::test]
+async fn a_listener_that_panics_keeps_the_news_from_nobody_else() {
+    on_local_set(async {
+        let rig = starting(4321);
+        let broken = [rig.start("s1", None).await, rig.start("s2", None).await];
+        let _keep = broken.each_ref().map(|pty| {
+            let panics = Box::new(|_| panic!("a defect of the app"));
+            rig.client.on_pty_exit(pty.pty_id(), panics)
+        });
+        let last = rig.start("s3", None).await;
+        let (exits, _keep) = rig.await_exit(&last);
+        rig.emit(exit_event(&broken[0], 0)).await;
+        rig.host_down().await;
+        assert_eq!(*exits.borrow(), [exit(-2)]);
+        let lost = ["s2", "s3"].map(str::to_owned).to_vec();
+        assert_eq!(*rig.lifecycle.lost.borrow(), [lost]);
+
+        rig.client
+            .set_event_handler(|_| panic!("another defect of the app"));
+        rig.emit(json!({ "type": "outputSeen", "sessionId": "s1", "chunks": 1 }))
+            .await;
+        let after = rig.start("s4", None).await;
+        let (exits, _keep) = rig.await_exit(&after);
+        rig.emit(exit_event(&after, 0)).await;
+        assert_eq!(*exits.borrow(), [exit(0)]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn who_hears_of_a_lost_session_can_stop_waiting_for_the_next() {
+    on_local_set(async {
+        let rig = starting(4321);
+        let first = rig.start("remote-1", Some("host-a")).await;
+        let second = rig.start("remote-2", Some("host-a")).await;
+        let (exits, keep) = rig.await_exit(&second);
+        let stop_waiting = Box::new(move |_| keep());
+        let _keep = rig.client.on_pty_exit(first.pty_id(), stop_waiting);
+        let lost = ["remote-1", "remote-2"];
+        rig.emit(json!({ "type": "remoteSessions", "hostId": "host-a", "lost": lost, "adoptable": [] }))
+            .await;
+        assert!(second.has_exited());
+        assert!(exits.borrow().is_empty());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_exit_can_have_only_a_signal() {
+    on_local_set(async {
+        let rig = starting(99);
+        let pty = rig.start("session-1", None).await;
+        let (exits, _keep) = rig.await_exit(&pty);
+        rig.emit(json!({
+            "type": "exit", "ptyId": 1, "sessionId": "session-1", "exitCode": 0, "signal": 15,
+        }))
+        .await;
+        let killed = PtyExit {
+            exit_code: 0,
+            signal: Some(15),
+        };
+        assert_eq!(*exits.borrow(), [killed]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_answer_about_processes_is_told_when_it_comes_too_late() {
+    on_local_set(async {
+        let rig = rig(Answers::Fails(HostRequestError::timeout("reapTaggedProcesses")));
+        let transport = rig.client.transport();
+        let wait = Duration::from_millis(5_000);
+        let killed = Arc::<Mutex<Vec<Value>>>::default();
+
+        let reap: TaggedReapRequest =
+            serde_json::from_value(json!({ "tasks": [], "mainPid": 1000, "stop": true })).unwrap();
+        let answer = serde_json::to_value(TaggedReapResult {
+            killed_pids: vec![7, 8],
+            ..TaggedReapResult::default()
+        })
+        .unwrap();
+        for (end, is_told) in [
+            (LateEnd::Answered(Some(answer)), true),
+            (LateEnd::Answered(Some(json!("no answer of this kind"))), false),
+            (LateEnd::Failed, false),
+            (LateEnd::Lost, false),
+        ] {
+            let kept = Arc::clone(&killed);
+            let hear = Box::new(move |late| lock(&kept).push(serde_json::to_value(late).unwrap()));
+            let asked = transport.reap_tagged_processes(reap.clone(), wait, Some(hear));
+            assert!(asked.await.is_err());
+            assert_eq!(rig.last_asked().2, Some(wait));
+            rig.end_late(end);
+            assert_eq!(!std::mem::take(&mut *lock(&killed)).is_empty(), is_told);
+        }
+
+        let stop: StopProcessRequest =
+            serde_json::from_value(json!({ "pid": 4242, "startKey": "start-4242", "mainPid": 1 })).unwrap();
+        let kept = Arc::clone(&killed);
+        let hear = Box::new(move |late| lock(&kept).push(serde_json::to_value(late).unwrap()));
+        assert!(
+            transport
+                .stop_reported_process(stop.clone(), wait, Some(hear))
+                .await
+                .is_err()
+        );
+        assert_eq!(rig.last_asked().0, "stopReportedProcess");
+        assert!(lock(&rig.transport.on_late).is_some());
+        // Nobody who wants to hear of it, nothing to keep.
+        assert!(transport.stop_reported_process(stop, wait, None).await.is_err());
+        assert!(lock(&rig.transport.on_late).is_none());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_screen_can_be_asked_for_as_it_is_now() {
+    on_local_set(async {
+        let rig = rig(Answers::Always(json!("SCREEN")));
+        let params = json!({ "sessionId": "s", "settle": false });
+        assert_eq!(rig.client.scrollback("s", false).await.unwrap(), "SCREEN");
+        assert_eq!(rig.last_asked(), ("getScrollback", params.clone(), None));
+        assert_eq!(rig.client.serialized_frame("s", false).await.unwrap(), "SCREEN");
+        assert_eq!(rig.last_asked(), ("getSerializedFrame", params, None));
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn the_raw_output_is_asked_for_with_what_was_set_and_nothing_else() {
     on_local_set(async {
         let rig = rig(Answers::Always(json!("ring")));
@@ -816,6 +960,18 @@ async fn the_questions_about_tasks_keep_the_time_they_are_given() {
             ("probeTaskProcesses", Some(Duration::from_millis(5_000)))
         );
         assert_eq!(params["mainPid"], 1000);
+
+        let unsupported = json!({ "outcome": "unsupported", "errorName": null });
+        *lock(&rig.transport.answers) = Answers::Always(unsupported.clone());
+        let checked = transport
+            .check_app_nap(Duration::from_millis(3_000))
+            .await
+            .unwrap();
+        assert_eq!(serde_json::to_value(checked).unwrap(), unsupported);
+        assert_eq!(
+            rig.last_asked(),
+            ("appNapSelfCheck", json!({}), Some(Duration::from_millis(3_000)))
+        );
 
         *lock(&rig.transport.answers) = Answers::Always(json!([]));
         assert!(transport.list_processes(None).await.unwrap().is_empty());
@@ -947,6 +1103,11 @@ async fn a_program_is_there_before_the_host_has_started_it() {
             windows_hide: false,
             outlives_app: true,
             stdin_file: Some("/work/input.bin".to_owned()),
+            user_command: true,
+            windows_verbatim_arguments: true,
+            detached: true,
+            shell: true,
+            caller: Some("script".to_owned()),
             ..cli_options()
         };
         run(&rig, &asked);
@@ -955,6 +1116,10 @@ async fn a_program_is_there_before_the_host_has_started_it() {
         assert_eq!(params["windowsHide"], false);
         assert_eq!(params["outlivesApp"], true);
         assert_eq!(params["stdinFile"], "/work/input.bin");
+        for set in ["userCommand", "windowsVerbatimArguments", "detached", "shell"] {
+            assert_eq!(params[set], true, "{set}");
+        }
+        assert_eq!(params["caller"], "script");
     })
     .await;
 }
@@ -1074,6 +1239,47 @@ async fn a_host_that_dies_fails_every_program_and_stops_what_does_not_outlive_th
         assert_eq!(told(&mut outliving), LOST);
         assert!(told(&mut finished).is_empty());
         assert_eq!(*lock(&rig.transport.stopped), [501]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_program_that_exited_before_its_host_died_keeps_its_exit() {
+    on_local_set(async {
+        let rig = starting(1);
+        let mut child = run(&rig, &cli_options());
+        rig.emit_now(json!({ "type": "cliSpawned", "processId": 1, "pid": 501 }));
+        rig.emit_now(json!({ "type": "cliExit", "processId": 1, "code": 0, "signal": null }));
+        told(&mut child);
+        rig.forget_posted();
+        rig.host_down().await;
+        assert_eq!(told(&mut child), [LOST[0], LOST[2]]);
+        assert_eq!(child.handle.exit_status().code, Some(0));
+        assert!(lock(&rig.transport.stopped).is_empty());
+        // A lost program is not started again: its answer would be paid for twice.
+        assert!(rig.posted().is_empty());
+    })
+    .await;
+}
+
+/// The transport tells of a loss on a thread of its own, so a start can go out before or after it is heard.
+#[tokio::test]
+async fn a_program_ends_with_the_host_its_start_went_to() {
+    on_local_set(async {
+        let rig = starting(1);
+        let mut before = run(&rig, &cli_options());
+        rig.transport.losses.store(1, Ordering::SeqCst);
+        let mut after = run(&rig, &cli_options());
+        rig.hear_host_down().await;
+        assert_eq!(told(&mut before), LOST);
+        assert!(told(&mut after).is_empty());
+        rig.emit_now(json!({ "type": "cliSpawned", "processId": 2, "pid": 502 }));
+        assert_eq!(told(&mut after), ["spawn Some(502)"]);
+
+        // Its start went out before the loss, which was heard before the start had been noted.
+        rig.transport.losses.store(0, Ordering::SeqCst);
+        let mut between = run(&rig, &cli_options());
+        assert_eq!(told(&mut between), LOST);
     })
     .await;
 }

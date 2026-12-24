@@ -79,7 +79,8 @@ impl RequestOptions {
 
 /// `PtyHostLifecycleListener`
 pub trait HostLifecycle: Send + Sync {
-    fn host_down(&self);
+    /// `losses` counts the hosts of this run that were lost, this one too.
+    fn host_down(&self, losses: u64);
     /// `is_restart` is false for the first host of the run.
     fn host_up(&self, is_restart: bool);
 }
@@ -91,6 +92,13 @@ pub trait HostLifecycle: Send + Sync {
 pub trait HostTransport: Send + Sync {
     /// Sends a command and does not wait for it. Never calls back from inside this call.
     fn post(&self, command: HostCommand);
+
+    /// Sends the start of a program, and gives how many hosts were lost before. So a loss that is told later, from
+    /// another thread, is known to be the loss of its host or not. The original has one thread and needs none.
+    fn post_start(&self, command: HostCommand) -> u64 {
+        self.post(command);
+        0
+    }
 
     /// Sends the request now. `take` never runs inside this call, and always before a later event is told.
     fn request(&self, request: HostRequest, options: RequestOptions, take: TakeAnswer);
@@ -106,7 +114,8 @@ pub trait HostTransport: Send + Sync {
     /// Ends what a terminal of a host that is gone left behind.
     fn stop_lost_pty_tree(&self, _pid: u32) {}
 
-    /// The app quits. Returns at once.
+    /// The app quits. A host of its own is told and not waited for. The core inside the app writes its transcripts
+    /// first, which holds the caller for a second at most.
     fn shut_down(&self, exit_wait: Option<Duration>);
 }
 

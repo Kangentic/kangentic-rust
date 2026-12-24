@@ -38,10 +38,13 @@ use super::ssh_programs::stop_tree;
 use super::{CoreWiring, HostEnd, HostParts, RemoteParts, run_host};
 use crate::core::agent::TerminalAgent;
 use crate::core::{
-    CoreDeps, CoreParts, ListAll, LoadOrphanApi, PromptDrafts, ReaperSurroundings, TaggedProcesses,
-    TraceTerminal,
+    CoreDeps, CoreParts, LoadOrphanApi, PromptDrafts, ReaperSurroundings, TaggedProcesses, TraceTerminal,
 };
+use crate::handled_errors::HostHandledErrors;
 use crate::host_link::Outbox;
+use crate::processes::process_table::HostProcessTable;
+#[cfg(windows)]
+use crate::processes::process_table::{ListWindows, list_windows_processes};
 use crate::protocol::{FromHost, HostEvent};
 use crate::spawn::cli_runs::PinRun;
 use crate::spawn::service::SpawnService;
@@ -66,7 +69,7 @@ pub struct ScreenParts<G> {
 }
 
 /// The host as a program runs it. Call it once in a process, which it logs for from then on. `is_development` is
-/// `__KANGENTIC_DEV__`: with it the host times its work and traces its terminals.
+/// `__KANGENTIC_DEV__`: with it the host tells the app of slow work and traces its terminals.
 ///
 /// # Errors
 /// As [`run_host`].
@@ -77,14 +80,15 @@ pub async fn run_system_host<G: Grid + 'static>(
 ) -> Result<HostEnd, LinkError> {
     let outbox = Arc::<Outbox>::default();
     tell_of_crashes(Arc::clone(&outbox));
-    let timing = is_development.then(|| SpanTimingLayer::new(Arc::clone(LagMonitor::global())));
+    // In every build: the watchdog's line names the step that held the thread.
+    let timing = SpanTimingLayer::new(Arc::clone(LagMonitor::global()));
     let subscriber = tracing_subscriber::registry()
         .with(HostLog(Arc::clone(&outbox)))
         .with(timing);
     // A program that logs somewhere already keeps doing so.
     let _ = tracing::subscriber::set_global_default(subscriber);
     let parts = HostParts {
-        make_core: Box::new(move |wiring| core_parts(wiring, is_development, make_screens())),
+        make_core: Box::new(move |wiring| core_parts(wiring, is_development, make_screens)),
         remote: remote_parts(),
     };
     run_host(guard, outbox, parts).await
@@ -101,7 +105,11 @@ fn remote_parts() -> RemoteParts {
     }
 }
 
-fn core_parts<G>(wiring: CoreWiring, is_development: bool, screens: ScreenParts<G>) -> CoreParts<G> {
+fn core_parts<G>(
+    wiring: CoreWiring,
+    is_development: bool,
+    make_screens: impl FnOnce() -> ScreenParts<G>,
+) -> CoreParts<G> {
     let CoreWiring {
         init,
         guard,
@@ -111,10 +119,12 @@ fn core_parts<G>(wiring: CoreWiring, is_development: bool, screens: ScreenParts<
         terminals,
     } = wiring;
     let monitor = Arc::clone(LagMonitor::global());
+    // First, so that it also sees what holds the thread while the rest is made.
     watch_the_thread(&outbox, &monitor);
     if is_development {
         tell_of_slow_work(&outbox, &monitor);
     }
+    let screens = make_screens();
     let on_slow_span =
         is_development.then(|| relay_worker_span(Arc::clone(&monitor), slow_spans_to(Arc::clone(&outbox))));
     let measuring: Arc<dyn MeasuringClock> = Arc::new(SystemMeasuringClock::default());
@@ -133,6 +143,7 @@ fn core_parts<G>(wiring: CoreWiring, is_development: bool, screens: ScreenParts<
         starter,
         on_slow_span.clone(),
     ));
+    let table = Rc::new(process_table(&programs, &errors));
     let agent_of = screens.agent_of;
     let on_batch = Arc::clone(&outbox);
     let deps = CoreDeps {
@@ -147,8 +158,8 @@ fn core_parts<G>(wiring: CoreWiring, is_development: bool, screens: ScreenParts<
         windows: Some(terminals),
         own,
         load_orphan_api: Some(load_orphan_api),
-        list_processes: list_all(&programs),
-        list_before_kill: Some(list_all(&programs)),
+        list_processes: HostProcessTable::lister(&table),
+        list_before_kill: Some(HostProcessTable::lister(&table)),
         programs,
         create_reaper: Some(Box::new(|surroundings| Some(reaper(surroundings)))),
         batch_started: Arc::new(move |method| on_batch.post(FromHost::BatchStarted(method))),
@@ -248,23 +259,17 @@ fn orphan_api() -> (LoadOrphanApi, PinRun) {
     (Box::new(load), Arc::new(|_| None))
 }
 
-/// `HostProcessTable.list()`
-#[cfg(windows)]
-fn list_all(_: &Rc<dyn SpawnService>) -> ListAll {
-    use futures_util::FutureExt;
-
-    use crate::processes::process_table::{list_windows_processes, process_info_of};
-
-    Box::new(|| {
-        let rows = list_windows_processes();
-        async move { rows.await.iter().map(process_info_of).collect() }.boxed_local()
-    })
-}
-
-#[cfg(not(windows))]
-fn list_all(programs: &Rc<dyn SpawnService>) -> ListAll {
+fn process_table(programs: &Rc<dyn SpawnService>, errors: &Arc<HostHandledErrors>) -> HostProcessTable {
+    #[cfg(windows)]
+    let list_windows: Option<ListWindows> = Some(Box::new(|| Box::pin(list_windows_processes())));
+    #[cfg(not(windows))]
+    let list_windows = None;
     let programs = Rc::clone(programs);
-    Box::new(move || programs.list_processes())
+    HostProcessTable::new(
+        list_windows,
+        Box::new(move || programs.list_processes()),
+        Arc::clone(errors),
+    )
 }
 
 /// `process.ppid`

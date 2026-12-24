@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures_util::future::BoxFuture;
 use kangentic_agent_common::utility_process::late_timer::MAIN_TIMER_LATE_MS;
 use kangentic_agent_common::utility_process::restart_policy::{ProcessAppNapState, STDERR_DRAIN_BOUND};
 use kangentic_agent_common::utility_process::stderr_tail::{StderrSource, StderrTail};
@@ -23,9 +24,9 @@ const HEARTBEAT_UNRESPONSIVE: Duration = Duration::from_millis(11_000);
 /// `HEARTBEAT_UNMEASURED_LATE_MS`: a timer this late says that the computer slept.
 const HEARTBEAT_UNMEASURED_LATE_MS: i64 = 60_000;
 /// `LATE_BEAT_SETTLE_MS`: how long the host's own line about a stall may take to arrive.
-pub const LATE_BEAT_SETTLE: Duration = HOST_STDERR_SETTLE;
+const LATE_BEAT_SETTLE: Duration = HOST_STDERR_SETTLE;
 /// `HOST_GAP_LINE_WAIT_MS`: how long that line is waited for when it would say that nothing is wrong.
-pub const HOST_GAP_LINE_WAIT: Duration = Duration::from_millis(10_000);
+const HOST_GAP_LINE_WAIT: Duration = Duration::from_millis(10_000);
 
 /// How many of the host's own lines there were at some moment.
 #[derive(Debug, Clone, Copy, Default)]
@@ -73,6 +74,36 @@ pub(super) struct EndedStall {
     stall: Stall,
     outcome: StallOutcome,
     answered_after_ms: Option<i64>,
+}
+
+/// A stall with its end, and what comes before it is told.
+struct Ending {
+    ended: Arc<EndedStall>,
+    /// macOS may have left the host unrun, which a line of the host would say.
+    may_be_os: bool,
+    /// It waits for what the host writes about it.
+    settles: bool,
+    /// Done once the last lines of a host that exited are read.
+    drained: Option<BoxFuture<'static, ()>>,
+}
+
+impl Ending {
+    fn of(ended: EndedStall) -> Self {
+        let host_app_nap = ended.stall.host_app_nap;
+        let may_be_os = ended.outcome == StallOutcome::Answered && is_held_or_none(host_app_nap.as_str());
+        let drained = match &ended.stderr {
+            Some(stderr) if ended.outcome == StallOutcome::HostExited => {
+                stderr.when_drained(STDERR_DRAIN_BOUND)
+            }
+            _ => None,
+        };
+        Self {
+            settles: ended.is_timer_late() || may_be_os,
+            may_be_os,
+            drained,
+            ended: Arc::new(ended),
+        }
+    }
 }
 
 impl Beat {
@@ -248,46 +279,51 @@ impl UtilityHostTransport {
     }
 
     fn on_heartbeat_answer(&self, number: u64, answer: HostAnswer) {
-        let beat = self.change(|state| state.beat.take_if(|beat| beat.number == number));
-        let Some(beat) = beat else { return };
-        let ended = match answer {
-            Ok(_) => {
-                let elapsed_ms = self.parts.clock.now_ms() - beat.started_at_ms;
-                if beat.stall.is_some() {
-                    tracing::warn!("[pty-host] answered a heartbeat after {elapsed_ms} ms");
+        let now_ms = self.parts.clock.now_ms();
+        let mut refusal = None;
+        // All in one go, so a quit on another thread finds the stall either open or waiting for its line.
+        let ending = self.change(|state| {
+            if state.is_shutting_down {
+                return None;
+            }
+            let beat = state.beat.take_if(|beat| beat.number == number)?;
+            let ended = match answer {
+                Ok(_) => {
+                    let elapsed_ms = now_ms - beat.started_at_ms;
+                    if beat.stall.is_some() {
+                        tracing::warn!("[pty-host] answered a heartbeat after {elapsed_ms} ms");
+                    }
+                    beat.ended(StallOutcome::Answered, Some(elapsed_ms))
                 }
-                beat.ended(StallOutcome::Answered, Some(elapsed_ms))
+                Err(HostRequestError::Exited(_)) => beat.ended(StallOutcome::HostExited, None),
+                Err(HostRequestError::Timeout { .. }) => beat.ended(StallOutcome::NoAnswer, None),
+                Err(HostRequestError::Refused(error)) => {
+                    refusal = Some(error);
+                    None
+                }
+            };
+            let ending = Ending::of(ended?);
+            if ending.settles && ending.drained.is_none() {
+                state.settling = Some(Arc::clone(&ending.ended));
             }
-            Err(HostRequestError::Exited(_)) => beat.ended(StallOutcome::HostExited, None),
-            Err(HostRequestError::Timeout { .. }) => beat.ended(StallOutcome::NoAnswer, None),
-            Err(HostRequestError::Refused(error)) => {
-                (self.parts.report_ping_failure)(&error);
-                None
-            }
-        };
-        if let Some(ended) = ended {
-            self.end_stall(ended);
+            Some(ending)
+        });
+        if let Some(error) = refusal {
+            (self.parts.report_ping_failure)(&error);
+        }
+        if let Some(ending) = ending {
+            self.end_stall(ending);
         }
     }
 
     /// `endStall(beat, outcome, answeredAfterMs)`
-    fn end_stall(&self, ended: EndedStall) {
-        if self.is_shutting_down() {
-            return;
-        }
-        let Stall {
-            host_app_nap,
-            is_agent_working,
-            ..
-        } = ended.stall;
-        let may_be_os = ended.outcome == StallOutcome::Answered && is_held_or_none(host_app_nap.as_str());
-        let settles = ended.is_timer_late() || may_be_os;
-        let drained = match &ended.stderr {
-            Some(stderr) if ended.outcome == StallOutcome::HostExited => {
-                stderr.when_drained(STDERR_DRAIN_BOUND)
-            }
-            _ => None,
-        };
+    fn end_stall(&self, ending: Ending) {
+        let Ending {
+            ended,
+            may_be_os,
+            settles,
+            drained,
+        } = ending;
         let this = self.this.clone();
         if let Some(drained) = drained {
             self.runtime.spawn(async move {
@@ -301,9 +337,7 @@ impl UtilityHostTransport {
                 && self
                     .parts
                     .reports
-                    .stall_may_be_os_scheduling(host_app_nap, is_agent_working);
-            let ended = Arc::new(ended);
-            self.change(|state| state.settling = Some(Arc::clone(&ended)));
+                    .stall_may_be_os_scheduling(ended.stall.host_app_nap, ended.stall.is_agent_working);
             let started_at_ms = self.parts.clock.now_ms();
             self.runtime.spawn(async move {
                 loop {

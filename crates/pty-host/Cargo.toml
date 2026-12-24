@@ -42,6 +42,7 @@ open = [
   # Defined here, because the messages name it. `pty-sessions` uses this one.
   { name = "WriteOrigin", from = "src/main/pty/prompt-draft-ledger.ts" },
   { name = "PromptDraftLedger", from = "src/main/pty/prompt-draft-ledger.ts" },
+  { name = "anyAgentWorking", from = "src/main/pty/agent-safe-point.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "ptyHostRequestTags", from = "src/main/pty/agent-launch-report.ts" },
   { name = "sessionManagerReporter", from = "src/main/pty/session-manager-report.ts" },

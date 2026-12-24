@@ -287,6 +287,30 @@ async fn activity_is_told_at_the_start_of_a_window_and_again_when_it_went_on() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn what_an_idle_agent_redraws_after_a_resize_is_no_activity() {
+    on_local_set(async {
+        let agent = Agent {
+            is_read_for_activity: true,
+            ..Agent::default()
+        };
+        let rig = rig_of(agent, 0);
+        let terminal = rig.spawn(json!({ "agentName": "fake" })).await;
+        rig.feed(&terminal, "first line").await;
+        assert_eq!(rig.of("ptyData").len(), 1);
+        rig.command(json!({ "type": "setActivity", "sessionId": "session-1", "activity": "idle" }))
+            .await;
+        rig.command(json!({ "type": "markResized", "sessionId": "session-1" }))
+            .await;
+        rig.feed(&terminal, "a redrawn line").await;
+        assert_eq!(rig.of("ptyData").len(), 1);
+        after(60_000).await;
+        rig.feed(&terminal, "a new line").await;
+        assert_eq!(rig.of("ptyData").len(), 2);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_agents_own_session_id_is_looked_for_until_it_is_known() {
     on_local_set(async {
         let prints_id = || Agent {

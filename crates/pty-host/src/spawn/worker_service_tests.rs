@@ -290,6 +290,22 @@ async fn a_pin_is_taken_before_the_stop_and_held_until_the_tree_kill_is_over() {
     .await;
 }
 
+#[tokio::test]
+async fn a_second_stop_pins_nothing_more_and_a_dead_worker_lets_its_pins_go() {
+    on_local_set(async {
+        let bench = bench();
+        bench.starts(1, 4242).await;
+        bench.service.stop_cli(1, TREE);
+        bench.service.stop_cli(1, TREE_NOW);
+        assert_eq!(bench.pins(), [(4242, 1)]);
+        assert_eq!(bench.sent()[1..], ["stop 1 tree", "stop 1 treeNow"]);
+        bench.tells(FromWorker::TreeKillStarted(4242)).await;
+        bench.dies().await;
+        assert_eq!(bench.released(), [4242]);
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_pin_is_let_go_after_half_a_minute() {
     on_local_set(async {
@@ -418,6 +434,7 @@ async fn a_worker_that_keeps_dying_is_done_without() {
             error: error.into(),
         };
         assert_eq!(bench.events(), [told]);
+        assert_eq!(bench.service.list_processes().await, []);
 
         let run = tokio::task::spawn_local(bench.service.exec(git()));
         settle().await;

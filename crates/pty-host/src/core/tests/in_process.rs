@@ -73,8 +73,10 @@ async fn a_session_starts_types_and_ends_through_the_transport() {
         let kept = Rc::clone(&exits);
         let listener = Box::new(move |exit| kept.borrow_mut().push(exit));
         let _keep = client.on_pty_exit(pty.pty_id(), listener);
-        transport.shut_down(None);
-        settle().await;
+        // On another thread, as in the app: it waits for the core. All is written when it returns.
+        let quitting = Arc::clone(&transport);
+        let quit = tokio::task::spawn_blocking(move || quitting.shut_down(None));
+        quit.await.unwrap();
         assert_eq!(rig.transcripts.text(), "what it printed");
         rig.exit(&terminal, 3).await;
         settle().await;

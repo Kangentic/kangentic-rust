@@ -278,8 +278,10 @@ pub struct Lifecycle {
 }
 
 impl HostLifecycle for Lifecycle {
-    fn host_down(&self) {
-        *lock(&self.downs) += 1;
+    fn host_down(&self, losses: u64) {
+        let mut downs = lock(&self.downs);
+        *downs += 1;
+        assert_eq!(losses, *downs as u64);
     }
 
     fn host_up(&self, is_restart: bool) {
@@ -325,6 +327,7 @@ pub struct Setup {
     pub is_focused: bool,
     pub agent_working: Option<AgentWorking>,
     pub has_fallback: bool,
+    pub is_packaged: bool,
     /// Where the stall at quit goes below the test's folder.
     pub stall_file: &'static str,
 }
@@ -336,6 +339,7 @@ impl Default for Setup {
             is_focused: false,
             agent_working: None,
             has_fallback: false,
+            is_packaged: false,
             stall_file: PTY_HOST_STALL_AT_QUIT_FILE_NAME,
         }
     }
@@ -453,7 +457,7 @@ impl Rig {
             crash_run: Arc::default(),
             home_directory: "/home/dev".to_owned(),
             platform: Platform::Linux,
-            is_packaged: false,
+            is_packaged: setup.is_packaged,
             stall_at_quit_file: Some(stall_file.clone()),
             is_agent_working: setup.agent_working,
             start_fallback,

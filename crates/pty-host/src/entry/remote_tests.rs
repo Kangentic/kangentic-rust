@@ -103,6 +103,11 @@ async fn started_with_a_host(home: &TempDir) -> Rig {
         let core = PtyHostCore::start(move || parts_with(emit, None, Box::new(programs)));
         Arc::new(core.unwrap())
     });
+    started_over(connect, flooded).await
+}
+
+/// The app with a host it connects to like this, and a session there.
+async fn started_over(connect: Connect, flooded: Arc<AtomicU64>) -> Rig {
     let mut rig = start_with(Arc::new(move |_| Arc::clone(&connect)), flooded);
     rig.init();
     assert_eq!(rig.next().await, FromHost::Ready);
@@ -139,6 +144,8 @@ struct FarCore {
     told: Mutex<Vec<Value>>,
     port: Mutex<Option<Arc<dyn RendererPort>>>,
     fails: AtomicBool,
+    /// It says that it sent the screen, and did not.
+    loses: AtomicBool,
     /// It has no port to send a screen on, so the answer has it.
     answers_itself: AtomicBool,
 }
@@ -176,6 +183,9 @@ impl PtyCore for FarEnd {
         if self.0.answers_itself.load(Ordering::SeqCst) {
             let answer = json!({ "sentToPort": false, "data": "in the answer" });
             return Box::pin(ready(Ok(Some(answer))));
+        }
+        if self.0.loses.load(Ordering::SeqCst) {
+            return Box::pin(ready(Ok(Some(json!({ "sentToPort": true })))));
         }
         self.0.post(if self.0.fails.load(Ordering::SeqCst) {
             json!({ "type": "scrollbackFailed", "requestId": params["requestId"], "message": "no screen" })
@@ -305,6 +315,57 @@ async fn a_terminal_nobody_reads_is_hidden_after_a_while() {
     let again = far.ask().await.unwrap().place.unwrap();
     assert_ne!(again.terminal, first.terminal);
     assert_eq!(far.core.told(), [shown(&["session-1"]), "a question".into()]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_replay_that_does_not_arrive_is_told_as_lost() {
+    let far = far().await;
+    far.core.loses.store(true, Ordering::SeqCst);
+    let lost = far.ask().await.unwrap_err().message;
+    assert_eq!(lost, "The host sent the terminal replay, and it did not arrive.");
+}
+
+/// The whole app with a made-up core on the host.
+async fn started_with_a_far_core(home: &TempDir) -> (Rig, Arc<FarCore>) {
+    let core = Arc::<FarCore>::default();
+    let far_end = FarEnd(Arc::clone(&core));
+    let connect = host_with(home, |_| Arc::new(far_end));
+    (started_over(connect, Arc::default()).await, core)
+}
+
+fn typed(data: &str) -> Value {
+    json!({ "type": "enqueueWrite", "ptyId": 1, "data": data, "origin": "system" })
+}
+
+#[tokio::test]
+async fn what_the_apps_windows_show_is_not_told_to_a_host() {
+    let home = tempfile::tempdir().unwrap();
+    let (rig, core) = started_with_a_far_core(&home).await;
+    core.told();
+    rig.command(shown(&["session-1"]));
+    rig.command(json!({ "type": "forgetRenderer", "rendererId": 1 }));
+    rig.command(typed("hello"));
+    let told = soon(async {
+        loop {
+            let told = core.told();
+            if !told.is_empty() {
+                return told;
+            }
+            pass().await;
+        }
+    })
+    .await;
+    assert_eq!(told, [typed("hello")]);
+}
+
+#[tokio::test]
+async fn a_command_too_large_for_the_way_to_a_host_ends_this_one() {
+    let home = tempfile::tempdir().unwrap();
+    let (rig, _core) = started_with_a_far_core(&home).await;
+    rig.command(typed(&"x".repeat(300 * 1024)));
+    let (end, _, stderr) = rig.ended().await;
+    assert_eq!(end, HostEnd::Crashed);
+    assert!(stderr.contains("FrameTooLargeError"), "{stderr}");
 }
 
 #[tokio::test(start_paused = true)]

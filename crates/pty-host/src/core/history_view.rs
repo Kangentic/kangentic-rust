@@ -783,6 +783,57 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_second_close_types_nothing_and_an_opening_outlives_the_agents_screen() {
+        on_local_set(async {
+            let test = with(Agent::default());
+            let entered = async { test.views.note_alt_screen_enter(SESSION) };
+            assert_eq!(join(test.open(), entered).await.0, Opening::Opened);
+            assert!(test.is_active());
+            test.close();
+            test.close();
+            assert_eq!(test.agent.writes(), [TOGGLE, "[", TOGGLE]);
+        })
+        .await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_view_that_was_not_left_waits_for_the_late_write_out() {
+        on_local_set(async {
+            // The user opened the first one, so it is not toggled. The second takes no key when it is.
+            for is_the_users in [true, false] {
+                let showing = if is_the_users {
+                    Showing::Transcript
+                } else {
+                    Showing::Prompt
+                };
+                let test = with(Agent {
+                    showing: Cell::new(showing),
+                    writes_out: Cell::new(false),
+                    ..Agent::default()
+                });
+                if !is_the_users {
+                    let agent = Rc::downgrade(&test.agent);
+                    *test.agent.on_write.borrow_mut() = Some(Box::new(move |keys| {
+                        if let Some(agent) = agent.upgrade().filter(|_| keys == "[") {
+                            agent.live.set(false);
+                        }
+                    }));
+                }
+                assert_eq!(test.open().await, Opening::DidNotOpen);
+                assert!(test.is_active());
+                let typed = test.agent.writes();
+                assert_eq!(typed.last().unwrap(), "[");
+                test.agent.live.set(true);
+                for _ in 0..2 {
+                    test.views.note_alt_screen_exit(&*test.agent, SESSION);
+                }
+                assert_eq!(test.agent.writes(), [&typed[..], &[TOGGLE.to_owned()]].concat());
+            }
+        })
+        .await;
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_late_write_out_is_toggled_back_once_and_not_after_the_wait() {
         on_local_set(async {
             for waits in [false, true] {

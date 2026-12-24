@@ -37,7 +37,7 @@ struct State {
 struct Shared {
     options: TranscriptStoreOptions,
     start_worker: StartTranscriptWorker,
-    /// Never borrowed over a call out of this file.
+    /// Never borrowed over a call that can come back here.
     state: RefCell<State>,
 }
 
@@ -226,6 +226,7 @@ mod tests {
 
     use super::*;
     use crate::lock;
+    use crate::protocol::HostEvent;
     use crate::shutdown_wait::wait_to_exit;
     use crate::spawn::testing::{on_local_set, settle};
     use crate::transcripts::store::tests::Folder;
@@ -405,10 +406,15 @@ mod tests {
                 assert_eq!(started.borrow().len(), crash + 1);
                 worker(&started, crash).ends().await;
             }
-            assert_eq!(
-                folder.reported(),
-                [(HandledErrorCode::TranscriptWorkerFallback, None)]
+            let error = RemoteError::named(
+                "TranscriptWorkerExitedError",
+                "The transcript worker exited with code 1",
             );
+            let told = HostEvent::HandledError {
+                code: HandledErrorCode::TranscriptWorkerFallback,
+                error: error.into(),
+            };
+            assert_eq!(*lock(&folder.events), [told]);
             transcripts.append("project-a", "session-1", "kept");
             transcripts.drain().await;
             transcripts.close_project("project-a").await;

@@ -70,8 +70,8 @@ pub trait Terminal {
     /// When the system could not end the program.
     fn kill(&self) -> Result<(), RemoteError>;
 
-    /// Lets go of what stays open when the program has ended: on Windows its console, which other programs may
-    /// still use.
+    /// Lets go of what nobody needs once the program has ended: on Windows the input of its console. The console
+    /// itself stays, for the programs that are still in it.
     fn release(&self);
 }
 
@@ -165,7 +165,9 @@ pub(super) async fn follow_terminal(
     let (mut has_ended, mut can_fail, mut can_pause) = (false, true, true);
     let mut exit: Option<(TerminalExit, Instant)> = None;
     let exit = loop {
-        if let Some((exit, _)) = exit.filter(|_| has_ended) {
+        // Output that is always there must not keep the limit from being looked at.
+        let is_over = |until| matches!(last_output, LastOutput::End(_)) && Instant::now() >= until;
+        if let Some((exit, _)) = exit.filter(|(_, until)| has_ended || is_over(*until)) {
             break exit;
         }
         let waits = *is_paused.borrow_and_update() && exit.is_none();
@@ -335,6 +337,26 @@ mod tests {
             assert_eq!(bench.heard.take(), ["still"]);
             after(51).await;
             assert_eq!(bench.heard.take(), ["exit 1"]);
+        })
+        .await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn output_without_end_holds_the_exit_up_for_200_ms_and_no_longer() {
+        on_local_set(async {
+            let mut bench = follow(END);
+            bench.exits(0).await;
+            let output = bench.output.take().unwrap();
+            let printer = tokio::task::spawn_local(async move {
+                // The clock goes on and there is output again each time it is looked at.
+                while output.send(b"y".to_vec()).await.is_ok() {
+                    tokio::time::advance(Duration::from_millis(10)).await;
+                }
+            });
+            printer.await.unwrap();
+            let heard = bench.heard.take();
+            assert_eq!(heard.last().unwrap(), "exit 0");
+            assert!(heard.len() < 40, "{heard:?}");
         })
         .await;
     }

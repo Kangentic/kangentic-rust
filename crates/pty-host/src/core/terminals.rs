@@ -10,6 +10,7 @@ use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdScanner;
 use kangentic_pty_output::buffer::grid::Grid;
 use kangentic_pty_output::buffer::manager::SessionStart;
 use kangentic_remote_link::error::RemoteError;
+use kangentic_remote_link::node_error::stream_error;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ActivityState, ExitSequenceStep, ProgramStatusFacts};
 use tokio::sync::watch;
@@ -357,10 +358,7 @@ impl<G: Grid + 'static> Core<G> {
     fn on_input_failed(&self, root: &Root, error: &io::Error) {
         if !root.is_killed.get() && !root.has_exited.get() && !self.is_shutting_down.get() {
             let errors = &self.deps.errors;
-            errors.report(
-                HandledErrorCode::ConsoleInputWrite,
-                &RemoteError::new(error.to_string()),
-            );
+            errors.report(HandledErrorCode::ConsoleInputWrite, &stream_error(error, "write"));
         }
     }
 

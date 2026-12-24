@@ -191,6 +191,27 @@ async fn a_scrollback_goes_only_to_the_port_that_asked() {
     .await;
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_window_that_gets_its_port_while_it_waits_has_the_scrollback_there() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        rig.feed(&terminal, "\x1b[?1049h\x1b[2Jheld for the redraw").await;
+        after(15).await;
+        rig.command(json!({ "type": "resizeBuffer", "sessionId": "session-1", "cols": 190, "rows": 30 }))
+            .await;
+        let answer = rig
+            .handle
+            .handle_request("getScrollbackForRenderer", ask_scrollback(2, 12, true));
+        settle().await;
+        let port = FakePort::default();
+        rig.handle.attach_renderer_port(2, port.host_end());
+        assert_eq!(answer.await.unwrap(), Some(json!({ "sentToPort": true })));
+        assert_eq!(port.received()[0]["requestId"], 12);
+    })
+    .await;
+}
+
 fn drafts(rig: &Rig) -> Vec<Value> {
     let drafts = rig.of("promptDraft");
     drafts.into_iter().map(|event| event["draft"].clone()).collect()

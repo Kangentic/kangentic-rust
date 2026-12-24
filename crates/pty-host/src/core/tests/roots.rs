@@ -75,6 +75,22 @@ async fn an_agent_whose_shell_is_gone_is_asked_to_exit_and_its_console_stays_unt
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_pause_in_the_exit_keys_is_kept() {
+    on_local_set(async {
+        let table = table_with(&[agent()]);
+        let rig = rig_with(setup_with(&table));
+        let keys = json!({ "exitSequence": ["\x03", { "delayMs": 400 }, "/exit\r"] });
+        let terminal = rig.spawn(task_session(keys)).await;
+        exit_on_its_own(&rig, &table, &terminal).await;
+        after(300).await;
+        assert_eq!(terminal.written(), ["\x03"]);
+        after(200).await;
+        assert_eq!(terminal.written(), ["\x03", "/exit\r"]);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn after_the_grace_only_what_the_shell_itself_started_is_ended() {
     on_local_set(async {
         let live_shell = ROOT_PID + 1;
@@ -284,6 +300,20 @@ async fn a_wait_is_over_at_once_for_another_task_and_for_a_shell_that_ended_long
 }
 
 #[tokio::test(start_paused = true)]
+async fn nothing_is_waited_for_after_the_kill_of_a_wsl_shell() {
+    on_local_set(async {
+        let table = table_with(&[agent()]);
+        let rig = rig_with(setup_with(&table));
+        let terminal = rig.spawn(task_session(json!({ "file": "wsl.exe" }))).await;
+        rig.command(KILL(1)).await;
+        assert_eq!(terminal.count("kill"), 1);
+        assert_eq!(wait_for(&rig, TASK).await.await.unwrap(), no_wait());
+        assert_eq!(table.lists(), 0);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn after_an_exit_the_wait_lasts_as_long_as_the_agent_has_to_exit_by_itself() {
     on_local_set(async {
         let table = table_with(&[agent()]);
@@ -441,6 +471,41 @@ async fn kills_and_the_app_share_a_list_that_is_being_made() {
             .await;
         rig.command(KILL(4)).await;
         assert_eq!(posix.before_kill.asked(), 1);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_list_for_the_app_leaves_the_one_a_kill_waits_for_alone() {
+    on_local_set(async {
+        let posix = posix();
+        let rig = &posix.rig;
+        let first = rig.spawn(task_session(json!({}))).await;
+        let second = json!({ "ptyId": 2, "sessionId": "session-2" });
+        let second = rig.spawn(task_session(second)).await;
+        rig.command(KILL(1)).await;
+        let listed = rig.handle.handle_request("listProcesses", json!({}));
+        settle().await;
+        rig.command(KILL(2)).await;
+        assert_eq!((posix.whole.asked(), posix.before_kill.asked()), (1, 1));
+        posix.whole.answers(&UNDER_THE_SHELL).await;
+        assert_eq!(listed.await.unwrap().unwrap().as_array().unwrap().len(), 4);
+        assert_eq!((first.count("kill"), second.count("kill")), (0, 0));
+        posix.before_kill.answers(&UNDER_THE_SHELL).await;
+        assert_eq!((first.count("kill"), second.count("kill")), (1, 1));
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shell_that_ends_while_its_kill_waits_is_not_killed() {
+    on_local_set(async {
+        let posix = posix();
+        let terminal = posix.rig.spawn(task_session(json!({}))).await;
+        posix.rig.command(KILL(1)).await;
+        posix.rig.exit(&terminal, 0).await;
+        posix.before_kill.answers(&UNDER_THE_SHELL).await;
+        assert_eq!(terminal.called(), [""; 0]);
     })
     .await;
 }

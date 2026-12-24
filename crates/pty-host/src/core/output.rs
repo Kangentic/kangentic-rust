@@ -20,6 +20,7 @@ use tokio::time::{Instant, sleep_until};
 use super::agent::{OutputActivity, TerminalAgent};
 use super::news::{News, NewsKeeper, trace_entry};
 use super::terminals::{Session, SessionPty};
+use super::windows::read_into_screen;
 use super::{Core, Sessions, Transcripts};
 use crate::lock;
 use crate::protocol::HostEvent;
@@ -353,8 +354,8 @@ impl<G: Grid + 'static> Core<G> {
         probe.note_stage(session_id, HostRoundTripStage::Data, data);
         // The conversation an agent writes out for the find bar is nothing new.
         let is_history_view = self.history_views.is_active(session_id);
-        self.with_buffers(|buffers, now| buffers.on_data(session_id, data, now));
-        self.show_in_windows(session_id, data);
+        let shown = self.with_buffers(|buffers, now| read_into_screen(buffers, session_id, data, now));
+        self.show_in_windows(session_id, &shown);
         let Some(session) = self.session(session_id) else {
             return;
         };

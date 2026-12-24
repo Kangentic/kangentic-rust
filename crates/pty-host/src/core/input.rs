@@ -31,6 +31,8 @@ const USER_INPUT_REPORT_INTERVAL_MS: i64 = 10_000;
 pub(super) struct Typing {
     /// A failed write ends a queue, and the next text gets a new one.
     queue: RefCell<Option<WriteQueue>>,
+    /// How many queues were dropped, so that what empties one leaves the next one alone.
+    queues_dropped: Cell<u64>,
     drained: Notify,
     /// Nobody may type into it any more.
     pub is_sealed: Cell<bool>,
@@ -40,6 +42,7 @@ impl Typing {
     /// `disposeWriteQueue(entry)`
     pub(super) fn drop_queue(&self) {
         *self.queue.borrow_mut() = None;
+        self.queues_dropped.set(self.queues_dropped.get() + 1);
         self.drained.notify_waiters();
     }
 
@@ -76,9 +79,9 @@ fn write_through_queue(
 ) {
     let mut target = Target(&*pty.root.terminal);
     let target = (!pty.root.has_exited.get()).then_some(&mut target as &mut dyn PtyWriteTarget);
-    let mut queue = pty.typing.queue.borrow_mut();
-    if write(queue.get_or_insert_default(), target).is_err() {
-        *queue = None;
+    let written = write(pty.typing.queue.borrow_mut().get_or_insert_default(), target);
+    if written.is_err() {
+        pty.typing.drop_queue();
     }
 }
 
@@ -188,10 +191,18 @@ impl<G: Grid + 'static> Core<G> {
         write_through_queue(pty, |queue, target| queue.enqueue(data, target));
         if was_drained && !pty.typing.is_drained() {
             let pty = Rc::clone(pty);
+            let queue = pty.typing.queues_dropped.get();
+            let is_its_queue = move |typing: &Typing| typing.queues_dropped.get() == queue;
             tokio::task::spawn_local(async move {
-                while !pty.typing.is_drained() {
+                loop {
                     yield_now().await;
+                    if !is_its_queue(&pty.typing) {
+                        return;
+                    }
                     write_through_queue(&pty, WriteQueue::write_next);
+                    if pty.typing.is_drained() {
+                        break;
+                    }
                 }
                 pty.typing.drained.notify_waiters();
             });

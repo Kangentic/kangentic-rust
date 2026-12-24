@@ -475,6 +475,35 @@ mod tests {
     }
 
     #[test]
+    fn a_shell_is_a_launcher_by_its_file_name_in_any_case() {
+        for image in [
+            "bash",
+            "cmd.exe",
+            "dash",
+            "env",
+            "fish",
+            "nu.exe",
+            "powershell.exe",
+            "PwSh.EXE",
+            "sh",
+            "/bin/zsh",
+            r"C:\Windows\System32\cmd.exe",
+        ] {
+            assert!(is_launcher(image), "{image}");
+        }
+        for image in [
+            "claude.exe",
+            "node",
+            "bash.cmd",
+            "zsh.exe.exe",
+            "",
+            "cmd.exe/tool",
+        ] {
+            assert!(!is_launcher(image), "{image}");
+        }
+    }
+
+    #[test]
     fn the_agent_is_what_the_shell_started_through_a_launcher() {
         let rows = [
             info(ROOT, 1, "bash"),

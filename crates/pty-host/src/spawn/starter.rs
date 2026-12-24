@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
-use kangentic_activity_tracking::background_shell::process_table::{PosixProcessTable, SystemStarter};
+use kangentic_activity_tracking::background_shell::process_table::{
+    PosixProcessTable, SystemStarter, WindowsProcessTable,
+};
 use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
@@ -13,8 +15,21 @@ use kangentic_diagnostics::event_loop_lag::LagMonitor;
 
 use super::own_executable::{OwnExecutables, SpawnKind, spawn_span_label};
 
-/// Lists every process, with `ps`. A question that failed gives an empty list.
+/// Lists every process, with `ps` or a `PowerShell` that stays. A question that failed gives an empty list.
 pub type ListProcesses = Arc<dyn Fn() -> BoxFuture<'static, Vec<ProcessInfo>> + Send + Sync>;
+
+/// `createProcessTreeProbe()`
+fn list_with_a_program(platform: Platform) -> ListProcesses {
+    if platform == Platform::Windows {
+        let table = Arc::new(WindowsProcessTable::new(SystemStarter));
+        Arc::new(move || {
+            let table = Arc::clone(&table);
+            async move { table.list_all().await }.boxed()
+        })
+    } else {
+        Arc::new(|| async { PosixProcessTable::new(SystemStarter).list_all().await }.boxed())
+    }
+}
 
 /// Starts programs and measures how long each start holds its thread.
 #[derive(Clone)]
@@ -43,7 +58,7 @@ impl ProgramStarter {
                 platform,
                 Arc::new(SystemFiles),
             )),
-            list: Arc::new(|| async { PosixProcessTable::new(SystemStarter).list_all().await }.boxed()),
+            list: list_with_a_program(platform),
             monitor,
         }
     }

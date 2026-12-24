@@ -3,10 +3,14 @@
 //! Three threads belong to each terminal. One reads, one writes, one waits for the program to end. None of them
 //! decides anything. A console is closed on a thread of its own, because older Windows waits there until the
 //! last output is read.
+//!
+//! Only a kill closes a console. After a shell that ended by itself it stays until this process ends, because
+//! closing it would end every program that shell left in it. node-pty forgets such a console, and never closes it.
 
 use std::cell::RefCell;
 use std::fs::File;
 use std::io::{self, Read, Write};
+use std::mem::ManuallyDrop;
 use std::os::windows::fs::MetadataExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::rc::Rc;
@@ -272,10 +276,15 @@ impl ConsoleTerminal {
         let Some(console) = self.console.take() else {
             return;
         };
+        // From here on only the thread closes it. Where there is none it stays, because closing it here could wait
+        // for output that nobody but this thread takes.
+        let console = ManuallyDrop::new(console);
+        if self.shell.has_exited.load(Ordering::SeqCst) {
+            return;
+        }
         let shell = Arc::clone(&self.shell);
-        // Without a thread the console is closed right here, where the work is dropped.
         let closed = on_a_thread("close", move || {
-            drop(console);
+            drop(ManuallyDrop::into_inner(console));
             shell.end();
         });
         if let Err(error) = closed {

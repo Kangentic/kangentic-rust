@@ -218,6 +218,62 @@ mod tests {
     }
 
     // runs-here: every program it asks for is a fake, so none is started or ended.
+    #[tokio::test]
+    async fn a_run_that_ends_well_answers_its_output_and_gets_its_options() {
+        let env: kangentic_agent_common::shared::child_env::Environment =
+            [("A".to_owned(), "1".to_owned())].into_iter().collect();
+        let options = ExecRequestOptions {
+            cwd: Some("/repo".to_owned()),
+            env: Some(env.clone()),
+            windows_hide: Some(true),
+            ..ExecRequestOptions::default()
+        };
+        let line = ExecRequest::Exec {
+            command: "git status".to_owned(),
+            options: options.clone(),
+            caller: None,
+        };
+        for (request, asked) in [(line, "git status"), (git(options), "git x")] {
+            let is_line = matches!(request, ExecRequest::Exec { .. });
+            let processes = Arc::new(FakeProcesses::default());
+            let starter = starter_over(&processes, Platform::Linux);
+            let play = async {
+                let child = processes.next().await;
+                child.tell(ChildEvent::Stdout(b"clean".to_vec()));
+                child.tell(ChildEvent::Stderr(b"a hint".to_vec()));
+                child.exits(0);
+            };
+            let (answer, ()) = tokio::join!(run_host_exec(request, &starter), play);
+            let printed = ExecPrinted {
+                stdout: "clean".to_owned(),
+                stderr: "a hint".to_owned(),
+            };
+            assert_eq!(answer, Outcome(Ok(printed)));
+            let child = processes.last();
+            assert_eq!(child.line(), asked);
+            assert_eq!(child.options.shell, is_line);
+            assert_eq!(child.options.cwd.as_deref(), Some("/repo"));
+            assert_eq!(child.options.env, env);
+            assert!(child.options.windows_hide);
+        }
+    }
+
+    // runs-here: every program it asks for is a fake, so none is started or ended.
+    #[tokio::test]
+    async fn a_start_node_refuses_names_no_command() {
+        // Node gives a program that is not there an exit code, and throws for any other failure.
+        for (code, exit_code, cmd) in [("EINVAL", None, None), ("ENOENT", Some(-2), Some("git x"))] {
+            let processes = Arc::new(FakeProcesses::default());
+            processes.refuse_next("spawn git", code, exit_code);
+            let starter = starter_over(&processes, Platform::Linux);
+            let answer = run_host_exec(git(ExecRequestOptions::default()), &starter).await;
+            let failure = answer.0.unwrap_err();
+            assert_eq!(failure.error.0.code.as_deref(), Some(code));
+            assert_eq!(failure.cmd.as_deref(), cmd);
+        }
+    }
+
+    // runs-here: every program it asks for is a fake, so none is started or ended.
     #[tokio::test(start_paused = true)]
     async fn a_run_past_its_time_is_ended_with_the_signal_it_names() {
         let processes = Arc::new(FakeProcesses::default());

@@ -13,6 +13,7 @@ mod tests;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
@@ -39,6 +40,7 @@ use self::remote_pty::{NewPty, RemotePty};
 use self::transport::{
     HostAnswer, HostLifecycle, HostTransport, LateEnd, REMOTE_ANSWER_GRACE, RequestOptions, read_answer,
 };
+use crate::core::handle::message_of;
 use crate::protocol::{self, HostCommand, HostEvent, HostRequest, SeedFrame, SpawnAnswer};
 use crate::request_errors::{HostRequestError, LateAnswer, LateOutcome, TimeoutFacts};
 
@@ -129,8 +131,8 @@ impl Ears {
 }
 
 impl HostLifecycle for Ears {
-    fn host_down(&self) {
-        self.programs.host_lost();
+    fn host_down(&self, losses: u64) {
+        self.programs.host_lost(losses);
         self.pass_on(News::HostDown);
     }
 
@@ -169,7 +171,7 @@ impl PtyHostClient {
         tokio::task::spawn_local(async move {
             while let Some(news) = heard.recv().await {
                 let Some(client) = weak.upgrade() else { break };
-                client.hear(news);
+                survive(|| client.hear(news));
             }
         });
 
@@ -604,7 +606,7 @@ impl PtyHostClient {
 
     fn tell_exit(&self, pty: Option<&Rc<RemotePty>>, listener: Option<ExitListener>, exit: PtyExit) {
         if let Some(listener) = listener {
-            listener(exit);
+            survive(|| listener(exit));
         } else if let Some(pty) = pty.filter(|pty| !pty.was_awaited.get()) {
             let mut unheard = self.unheard_exits.borrow_mut();
             unheard.retain(|_, (pty, _)| pty.strong_count() > 0);
@@ -612,26 +614,22 @@ impl PtyHostClient {
         }
     }
 
-    /// Takes out the terminals that end with something else than an exit of their own, with who waits for each.
-    fn take_ptys(
-        &self,
-        is_ending: impl Fn(&RemotePty) -> bool,
-    ) -> Vec<(Rc<RemotePty>, Option<ExitListener>)> {
-        let ending: Vec<_> = {
-            let ptys = self.ptys.borrow();
-            ptys.values().filter(|pty| is_ending(pty)).cloned().collect()
-        };
-        let mut taken = Vec::new();
-        for pty in ending {
-            let pty_id = pty.pty_id().0;
-            self.ptys.borrow_mut().shift_remove(&pty_id);
-            taken.push((pty, self.take_listener(pty_id)));
-        }
-        taken
+    /// The terminals that end with something else than an exit of their own.
+    fn ending(&self, is_ending: impl Fn(&RemotePty) -> bool) -> Vec<Rc<RemotePty>> {
+        let ptys = self.ptys.borrow();
+        ptys.values().filter(|pty| is_ending(pty)).cloned().collect()
+    }
+
+    /// Takes a terminal out, with who waits for it. `None` when it is out already.
+    fn take_pty(&self, pty: Rc<RemotePty>) -> Option<(Rc<RemotePty>, Option<ExitListener>)> {
+        let pty_id = pty.pty_id().0;
+        self.ptys.borrow_mut().shift_remove(&pty_id)?;
+        let listener = self.take_listener(pty_id);
+        Some((pty, listener))
     }
 
     /// Ends each of them as lost, and gives their sessions.
-    fn end_lost(&self, ptys: Vec<(Rc<RemotePty>, Option<ExitListener>)>) -> Vec<String> {
+    fn end_lost(&self, ptys: impl IntoIterator<Item = (Rc<RemotePty>, Option<ExitListener>)>) -> Vec<String> {
         let mut session_ids = Vec::new();
         for (pty, listener) in ptys {
             if let Some(pid) = pty.pid() {
@@ -652,7 +650,10 @@ impl PtyHostClient {
 
     /// `reportHostLost()`, for the sessions. A terminal on an SSH host goes on without the local host.
     fn on_host_lost(&self) {
-        let session_ids = self.end_lost(self.take_ptys(|pty| pty.pid().is_some()));
+        let ending = self.ending(|pty| pty.pid().is_some()).into_iter();
+        // All are out before the first is told, as in the original.
+        let taken: Vec<_> = ending.filter_map(|pty| self.take_pty(pty)).collect();
+        let session_ids = self.end_lost(taken);
         if let Some(handler) = self.lifecycle() {
             handler.host_lost(session_ids);
         }
@@ -662,7 +663,9 @@ impl PtyHostClient {
     fn end_lost_remote_sessions(&self, lost: &[String]) {
         let lost: HashSet<&str> = lost.iter().map(String::as_str).collect();
         let is_lost = |pty: &RemotePty| pty.pid().is_none() && lost.contains(pty.session_id());
-        let session_ids = self.end_lost(self.take_ptys(is_lost));
+        // One after the other here, so what hears of the first can still change who waits for the next.
+        let ending = self.ending(is_lost).into_iter();
+        let session_ids = self.end_lost(ending.filter_map(|pty| self.take_pty(pty)));
         if !session_ids.is_empty()
             && let Some(handler) = self.lifecycle()
         {
@@ -728,6 +731,15 @@ impl SessionHost for PtyHostClient {
     fn live_remote_sessions(&self, host_id: &str) -> Vec<String> {
         let live = self.live_remote_ptys(host_id).into_iter();
         live.map(|route| route.session_id).collect()
+    }
+}
+
+/// Does what the app has set to be told. When that panics, only the rest of that one is lost: the original's event
+/// loop goes on after an error too.
+fn survive(tell: impl FnOnce()) {
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(tell)) {
+        let message = message_of(&*panic);
+        tracing::error!("[pty-host] what the app does with news of a terminal has panicked: {message}");
     }
 }
 

@@ -105,6 +105,39 @@ async fn a_crash_fails_what_waited_and_starts_the_host_again() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn whoever_waits_for_an_answer_hears_of_a_lost_host_last() {
+    let rig = Rig::started();
+    let (lifecycle, told) = (Arc::clone(&rig.lifecycle), Arc::<Mutex<Vec<_>>>::default());
+    let downs = Arc::clone(&told);
+    let take = move |_| lock(&downs).push(*lock(&lifecycle.downs));
+    rig.transport
+        .request(peek(), RequestOptions::within(BUDGET), Box::new(take));
+    rig.host().exits(1);
+    assert_eq!(*lock(&told), [1]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_error_the_host_logged_is_logged_here_too_only_when_packaged() {
+    for is_packaged in [false, true] {
+        let rig = Rig::with(Setup {
+            is_packaged,
+            ..Setup::default()
+        });
+        rig.transport.start();
+        for (level, text) in [
+            (LogLevel::Log, "a line"),
+            (LogLevel::Warn, "a warning"),
+            (LogLevel::Error, "an error"),
+        ] {
+            let text = text.to_owned();
+            rig.host().says(FromHost::Log { level, text });
+        }
+        assert!(has_logged("[pty-host-log] a line") && has_logged("[pty-host-log] a warning"));
+        assert_eq!(has_logged("[pty-host-log] an error"), is_packaged);
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_first_crash_of_a_run_is_reported() {
     let rig = Rig::started();
     rig.host().exits(1);
@@ -188,6 +221,10 @@ async fn after_five_crashes_the_terminals_run_in_the_app_itself() {
     assert_eq!(*lock(&rig.lifecycle.ups), [true]);
     assert!(rig.fallback.has_listener.load(Ordering::SeqCst));
     assert_eq!(waiting.answer(), "pong");
+    // A listener that comes later goes there too.
+    rig.fallback.has_listener.store(false, Ordering::SeqCst);
+    rig.transport.set_event_listener(Arc::new(|_| {}));
+    assert!(rig.fallback.has_listener.load(Ordering::SeqCst));
 
     rig.transport.post(tapped());
     assert_eq!(*lock(&rig.fallback.posted), [tapped(), tapped()]);
@@ -379,6 +416,48 @@ async fn only_the_newest_late_answers_are_waited_for() {
     let told: Vec<_> = asked.iter().map(|asked| asked.late().len()).collect();
     assert_eq!(told[..2], [0, 1]);
     assert_eq!(told.iter().sum::<usize>(), MAX_LATE_RESULTS);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_first_late_answer_to_be_forgotten_is_the_one_waited_for_longest() {
+    let rig = Rig::started();
+    let slow = rig.ask(reap(), 2 * SHORT);
+    let first = rig.host().last_request();
+    let quick: Vec<_> = (0..MAX_LATE_RESULTS).map(|_| rig.ask(reap(), SHORT)).collect();
+    pass(200).await;
+    slow.timeout();
+    for id in first..=first + 64 {
+        rig.host().answers(id, json!(id));
+    }
+    assert_eq!(slow.late(), [json!(first)]);
+    let told: Vec<_> = quick.iter().map(|asked| asked.late().len()).collect();
+    assert_eq!((told[0], told[1]), (0, 1));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_is_told_how_many_hosts_were_lost_before() {
+    let rig = Rig::started();
+    assert_eq!(rig.transport.post_start(tapped()), 0);
+    rig.host().exits(1);
+    // It waits for the second host.
+    assert_eq!(rig.transport.post_start(tapped()), 1);
+    pass(1).await;
+    assert_eq!(rig.host().posted(), ["init", "setTapped"]);
+    assert_eq!(rig.transport.post_start(tapped()), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_that_exits_after_the_quit_leaves_no_request_open() {
+    let rig = Rig::started();
+    let waiting = rig.ask(peek(), BUDGET);
+    let late = rig.ask(reap(), SHORT);
+    pass(100).await;
+    rig.transport.shut_down(None);
+    assert!(!waiting.is_settled());
+    rig.host().exits(0);
+    assert!(waiting.has_exited());
+    assert_eq!(late.late(), ["lost"]);
+    assert_eq!(*lock(&rig.lifecycle.downs), 0);
 }
 
 #[tokio::test(start_paused = true)]

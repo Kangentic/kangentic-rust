@@ -71,6 +71,21 @@ async fn the_transcript_is_written_before_the_exit_is_told() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_app_can_have_a_transcript_written_while_the_program_runs() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        rig.feed(&terminal, "so far").await;
+        let finalize = |session_id| json!({ "type": "finalizeTranscript", "sessionId": session_id });
+        rig.command(finalize("another")).await;
+        assert_eq!(rig.transcripts.text(), "");
+        rig.command(finalize("session-1")).await;
+        assert_eq!(rig.transcripts.text(), "so far");
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_exit_says_which_signal_ended_the_shell() {
     on_local_set(async {
         for (signal, told) in [(Some(9), json!(9)), (Some(0), Value::Null), (None, Value::Null)] {
@@ -81,6 +96,10 @@ async fn an_exit_says_which_signal_ended_the_shell() {
                 "type": "exit", "ptyId": 1, "sessionId": "session-1", "exitCode": 0, "signal": told,
             });
             assert_eq!(rig.of("exit"), [exit]);
+            // Of a terminal that is no session it is told as it is.
+            let raw = rig.spawn_raw(json!({})).await;
+            rig.exit_with(&raw, 0, signal).await;
+            assert_eq!(rig.of("rawExit")[0]["signal"], json!(signal));
         }
     })
     .await;
@@ -150,6 +169,25 @@ async fn a_failed_start_hands_the_carried_output_back() {
         assert_eq!(raw["ok"], false);
         assert_eq!(raw["error"]["message"], "Cannot create process, error code: 2");
         assert_eq!(rig.of("handledError"), [Value::Null; 0]);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_start_leaves_the_session_as_it_was_and_a_failed_one_ends_it() {
+    on_local_set(async {
+        let refused = StartFailure::Refused(RemoteError::new("File not found: bash"));
+        for (failure, stays) in [(refused, true), (StartFailure::NotStarted { code: 2 }, false)] {
+            let rig = rig();
+            let terminal = rig.spawn(json!({})).await;
+            rig.feed(&terminal, "before").await;
+            *rig.terminals.failure.borrow_mut() = Some(failure);
+            let answer = rig.answer("spawn", spawn_params(json!({ "ptyId": 2 }))).await;
+            assert_eq!(answer["ok"], false);
+            let kept = if stays { "before" } else { "" };
+            assert_eq!(rig.raw_scrollback("session-1").await, kept);
+            assert_eq!(rig.core.sessions.borrow().contains_key("session-1"), stays);
+        }
     })
     .await;
 }
@@ -255,13 +293,14 @@ async fn input_a_terminal_took_and_lost_is_reported_once_while_it_runs() {
                 Before::Shutdown => rig.command(json!({ "type": "shutdown" })).await,
             }
             let failed = terminal.input_failed.take().unwrap();
-            failed.send(io::Error::other("write EAGAIN")).unwrap();
+            failed.send(io::ErrorKind::WouldBlock.into()).unwrap();
             settle().await;
             let reported = rig.of("handledError");
             if before == Before::Nothing {
                 assert_eq!(reported.len(), 1);
                 assert_eq!(reported[0]["code"], "console_input_write");
                 assert_eq!(reported[0]["error"]["message"], "write EAGAIN");
+                assert_eq!(reported[0]["error"]["code"], "EAGAIN");
             } else {
                 assert_eq!(reported, [Value::Null; 0], "{before:?}");
             }
@@ -308,6 +347,72 @@ async fn a_kill_drops_what_is_still_to_be_typed() {
     .await;
 }
 
+fn enqueue(data: &str) -> PtyCommand {
+    let write = json!({ "type": "enqueueWrite", "ptyId": 1, "data": data, "origin": "system" });
+    PtyCommand(object(write))
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_write_drops_the_rest_and_the_next_text_is_typed() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        let paste = "q".repeat(20 * 1024);
+        rig.handle.handle_command(enqueue(&paste));
+        tokio::task::yield_now().await;
+        assert_eq!(terminal.written().len(), 1);
+        terminal.write_error.set(Some(io::ErrorKind::BrokenPipe.into()));
+        after(1_000).await;
+        assert_eq!(terminal.written().len(), 1);
+        assert_eq!(rig.answer("drainWrites", json!({ "ptyId": 1 })).await, true);
+        rig.handle.handle_command(enqueue("next"));
+        settle().await;
+        assert_eq!(terminal.written()[1..], ["next"]);
+        // The original hears of it from the terminal and not from the write.
+        assert_eq!(rig.of("handledError"), [Value::Null; 0]);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_emptied_a_dropped_queue_leaves_the_next_one_alone() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        let paste = "q".repeat(20 * 1024);
+        rig.handle.handle_command(enqueue(&paste));
+        rig.handle.handle_command(PtyCommand(object(KILL(1))));
+        rig.handle.handle_command(enqueue(&paste));
+        let mut written = 2;
+        while terminal.written().iter().map(String::len).sum::<usize>() < paste.len() {
+            tokio::task::yield_now().await;
+            let now = terminal.written().len();
+            assert!(now <= written + 1, "{written} writes, and then {now}");
+            written = now.max(written);
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sealed_terminal_loses_the_rest_of_a_paste() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        rig.handle.handle_command(enqueue(&"q".repeat(20 * 1024)));
+        let seal = json!({ "type": "sealUserInput", "ptyId": 1 });
+        rig.handle.handle_command(PtyCommand(object(seal)));
+        rig.handle.handle_command(enqueue("late"));
+        after(1_000).await;
+        assert_eq!(terminal.written().len(), 1);
+        // The app's own keys, such as those that end the agent, still arrive.
+        rig.command(json!({ "type": "write", "ptyId": 1, "data": "\u{3}" }))
+            .await;
+        assert_eq!(terminal.written()[1..], ["\u{3}"]);
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_terminal_is_resized_while_it_runs() {
     on_local_set(async {
@@ -321,6 +426,32 @@ async fn a_terminal_is_resized_while_it_runs() {
         rig.command(resize(1)).await;
         assert_eq!(terminal.called(), ["resize 80x24"]);
         assert_eq!(raw.called(), ["resize 80x24"]);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_new_size_that_does_not_reach_the_terminal_is_traced() {
+    on_local_set(async {
+        let traced = Rc::<RefCell<Vec<Value>>>::default();
+        let kept = Rc::clone(&traced);
+        let rig = rig_with(Setup {
+            trace: Some(Box::new(move |session_id, event, detail| {
+                kept.borrow_mut().push(json!([session_id, event, detail]));
+            })),
+            ..Setup::default()
+        });
+        let terminal = rig.spawn(json!({})).await;
+        // Its program ended, and nobody was told yet.
+        terminal.has_ended.set(true);
+        rig.command(json!({ "type": "resizePty", "ptyId": 1, "cols": 80, "rows": 24 }))
+            .await;
+        let message = "Error: Cannot resize a pty that has already exited";
+        let failed = json!({ "cols": 80, "rows": 24, "message": message });
+        assert_eq!(
+            traced.borrow().last().unwrap(),
+            &json!(["session-1", "resize-failed", failed])
+        );
     })
     .await;
 }

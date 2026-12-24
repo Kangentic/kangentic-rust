@@ -3,7 +3,6 @@
 //! The original takes over `console.log` and its siblings. Here the crates write `tracing` events, as in the app,
 //! and `kangentic_diagnostics::log_mirror` has the table of which event is which line.
 
-use std::any::Any;
 use std::fmt::{Debug, Write as _};
 use std::panic::{PanicHookInfo, set_hook, take_hook};
 use std::sync::Arc;
@@ -15,7 +14,7 @@ use tracing::{Event, Level, Metadata, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::Context;
 
-use crate::core::handle::CORE_THREAD;
+use crate::core::handle::{CORE_THREAD, message_of};
 use crate::host_link::Outbox;
 use crate::protocol::{FromHost, LogLevel};
 
@@ -79,25 +78,32 @@ impl<S: Subscriber> Layer<S> for HostLog {
 }
 
 /// `process.on('uncaughtException')`: a panic on the thread of the core ends the host, because that thread has every
-/// terminal. A worker's panic does not: whoever started the worker sees it end.
+/// terminal. Any other is only written down: whoever started that thread or task sees it end.
 pub(super) fn tell_of_crashes(outbox: Arc<Outbox>) {
     let previous = take_hook();
     set_hook(Box::new(move |panic: &PanicHookInfo<'_>| {
-        if let Some(error) = crash_of(thread::current().name(), panic.payload()) {
-            outbox.crash(&error);
-            // The original writes the stack of the error here.
-            if let Some(place) = panic.location() {
-                outbox.write_stderr(&format!("    at {place}"));
-            }
-        }
+        let place = panic.location().map(ToString::to_string).unwrap_or_default();
+        tell_of(
+            &outbox,
+            thread::current().name(),
+            message_of(panic.payload()),
+            &place,
+        );
         previous(panic);
     }));
 }
 
-fn crash_of(thread: Option<&str>, payload: &(dyn Any + Send)) -> Option<RemoteError> {
-    let text = payload.downcast_ref::<&str>().copied();
-    let text = text.or_else(|| payload.downcast_ref::<String>().map(String::as_str));
-    (thread == Some(CORE_THREAD)).then(|| RemoteError::new(text.unwrap_or("a panic without a message")))
+fn tell_of(outbox: &Outbox, thread: Option<&str>, message: &str, place: &str) {
+    if thread == Some(CORE_THREAD) {
+        outbox.crash(&RemoteError::new(message));
+        // The original writes the stack of the error here.
+        outbox.write_stderr(&format!("    at {place}"));
+    } else {
+        let thread = thread.unwrap_or("without a name");
+        outbox.write_stderr(&format!(
+            "[pty-host] thread {thread} panicked at {place}: {message}"
+        ));
+    }
 }
 
 #[cfg(test)]
@@ -142,13 +148,33 @@ mod tests {
         );
     }
 
-    #[test]
-    fn only_a_panic_on_the_thread_of_the_core_is_a_crash() {
-        let formatted = String::from("index 3 is out of range");
-        let error = crash_of(Some(CORE_THREAD), &formatted).unwrap();
-        assert_eq!(error.message, "index 3 is out of range");
-        assert_eq!(crash_of(Some(CORE_THREAD), &"plain").unwrap().message, "plain");
-        assert!(crash_of(Some("pty-host-spawn-worker"), &formatted).is_none());
-        assert!(crash_of(None, &formatted).is_none());
+    #[tokio::test]
+    async fn only_a_panic_on_the_thread_of_the_core_is_a_crash() {
+        assert_eq!(message_of(&String::from("index 3")), "index 3");
+        assert_eq!(message_of(&"plain"), "plain");
+        assert_eq!(message_of(&7), "a panic without a message");
+
+        let outbox = Outbox::default();
+        tell_of(&outbox, Some("a-worker"), "index 3", "src/a.rs:1:2");
+        tell_of(&outbox, None, "plain", "src/b.rs:3:4");
+        let is_over = futures_util::FutureExt::now_or_never(outbox.crashed()).is_some();
+        assert!(!is_over);
+        tell_of(&outbox, Some(CORE_THREAD), "x is gone", "src/c.rs:5:6");
+        outbox.crashed().await;
+        let written: Vec<String> = outbox
+            .next(0)
+            .await
+            .iter()
+            .filter_map(|item| match serde_json::from_str(item.get()).unwrap() {
+                OutboxItem::Stderr(line) => Some(line),
+                OutboxItem::Message(_) => None,
+            })
+            .collect();
+        assert_eq!(
+            written.concat(),
+            "[pty-host] thread a-worker panicked at src/a.rs:1:2: index 3\n\
+             [pty-host] thread without a name panicked at src/b.rs:3:4: plain\n\
+             [pty-host] uncaught exception; the host exits: Error: x is gone\n    at src/c.rs:5:6\n"
+        );
     }
 }

@@ -102,6 +102,19 @@ async fn a_host_that_never_answers_is_reported_when_the_question_runs_out() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_host_that_never_answers_is_reported_whatever_the_system_did() {
+    let beating = Beating::new().await;
+    beating.app_nap(ProcessAppNapState::Held);
+    pass(6_000).await;
+    beating.rig.host().writes(NOT_SCHEDULED);
+    pass(9_000).await;
+    let (outcome, stall) = beating.rig.only_stall();
+    assert_eq!(outcome, "no_answer");
+    assert_eq!(stall["heldStep"], Value::Null);
+    assert!(!has_logged(NOT_RUN));
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_next_host_has_not_said_anything_about_app_nap() {
     let beating = Beating::new().await;
     beating.app_nap(ProcessAppNapState::Held);

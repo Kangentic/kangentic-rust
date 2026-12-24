@@ -64,6 +64,13 @@ const CLAIM_AGAIN: Duration = Duration::from_millis(50);
 
 const NOT_INITIALIZED: &str = "The pty host is not initialized";
 
+/// How long a quit that asked for this many milliseconds waits for the terminals.
+fn exit_wait(asked_ms: Option<u64>) -> Duration {
+    asked_ms
+        .map_or(DEFAULT_EXIT_WAIT, Duration::from_millis)
+        .min(LONGEST_EXIT_WAIT)
+}
+
 /// How the host ended, which decides its exit code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostEnd {
@@ -272,8 +279,7 @@ impl<G: Grid + 'static> Host<G> {
             }
             ToHost::Request { id, request } => self.request(id, &request),
             ToHost::Command(HostCommand::Shutdown { exit_wait_ms }) => {
-                let wait = exit_wait_ms.map_or(DEFAULT_EXIT_WAIT, Duration::from_millis);
-                self.end(wait.min(LONGEST_EXIT_WAIT));
+                self.end(exit_wait(exit_wait_ms));
             }
             ToHost::Command(
                 command @ (HostCommand::SetRendererFocus { .. } | HostCommand::ForgetRenderer { .. }),
@@ -305,7 +311,8 @@ impl<G: Grid + 'static> Host<G> {
         let refused = |why: String| RemoteError::new(format!("The projects folder was refused: {why}"));
         let projects =
             RunGuard::new(Path::new(&init.projects_dir)).map_err(|why| refused(why.to_string()))?;
-        if !projects.data_dir().starts_with(self.guard.data_dir()) {
+        // What is opened is `projects` in this host's own data folder.
+        if projects.data_dir() != self.guard.data_dir().join("projects") {
             return Err(refused("it is not in the data folder of this host".to_owned()));
         }
         let outbox = Arc::clone(&self.outbox);

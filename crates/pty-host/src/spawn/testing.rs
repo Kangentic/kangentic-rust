@@ -33,6 +33,7 @@ pub(crate) enum Asked {
 /// A child a test plays.
 pub(crate) struct FakeChild {
     line: String,
+    pub options: SpawnOptions,
     /// The first is 4321.
     pub pid: u32,
     was_started: bool,
@@ -145,13 +146,14 @@ impl FakeProcesses {
 pub(crate) const DEADLY_PROGRAM: &str = "deadly";
 
 impl Processes for FakeProcesses {
-    fn spawn(&self, command: &str, args: &[String], _options: &SpawnOptions) -> Child {
+    fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
         assert_ne!(command, DEADLY_PROGRAM, "the worker dies, as the test wants");
         let refusal = lock(&self.refusal).take();
         let mut started = lock(&self.started);
         let (events, receiver) = unbounded_channel();
         let child = Arc::new(FakeChild {
             line: [&[command.to_owned()], args].concat().join(" "),
+            options: options.clone(),
             pid: 4321 + u32::try_from(started.len()).unwrap(),
             was_started: refusal.is_none(),
             thread: std::thread::current().name().map(str::to_owned),

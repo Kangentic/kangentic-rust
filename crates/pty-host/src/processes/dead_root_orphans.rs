@@ -298,8 +298,9 @@ mod tests {
             process(600, ROOT, "claude.exe", 20_000),
             process(640, 600, "unrelated.exe", 15_000),
             process(650, 640, "unrelated-child.exe", 16_000),
+            process(660, 600, "at-once.exe", 20_000),
         ];
-        assert_eq!(plan(&processes, &[]), [600]);
+        assert_eq!(plan(&processes, &[]), [600, 660]);
     }
 
     #[test]

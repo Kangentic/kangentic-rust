@@ -1,7 +1,9 @@
 //! The core as other threads hold it.
 
+use std::any::Any;
 use std::collections::HashSet;
 use std::io;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::thread;
@@ -28,6 +30,8 @@ use crate::protocol::{HostCommand, HostRequest};
 pub(crate) const CORE_THREAD: &str = "kangentic-pty-host";
 /// How long a count of the programs may take, on a thread that is held up.
 const COUNT_WAIT: Duration = Duration::from_secs(1);
+/// How long a quit may wait for the transcripts, which a database can hold up.
+const TRANSCRIPTS_WAIT: Duration = Duration::from_secs(1);
 
 /// Takes an answer, on the thread of the core.
 pub type SendReply = Box<dyn FnOnce(Answer) + Send>;
@@ -52,7 +56,7 @@ enum Call {
     LiveChildCount(std::sync::mpsc::Sender<usize>),
     RemoteActivity(String, ActivityState),
     RemoteSessionEnded(String),
-    FinalizeTranscripts,
+    FinalizeTranscripts(std::sync::mpsc::Sender<()>),
     WaitToExit(Duration, oneshot::Sender<()>),
 }
 
@@ -64,58 +68,89 @@ pub struct PtyHostCore {
     mirror: Arc<Mirror>,
 }
 
+/// What a panic says.
+pub(crate) fn message_of(panic: &(dyn Any + Send)) -> &str {
+    let text = panic.downcast_ref::<&str>().copied();
+    let text = text.or_else(|| panic.downcast_ref::<String>().map(String::as_str));
+    text.unwrap_or("a panic without a message")
+}
+
 /// Does each call. Ends when nobody can call any more.
+///
+/// A call that panics is lost, and the terminals go on. In the app that is what the original's main process does
+/// after an error. In the host the panic has already told the host to end.
 async fn answer_calls<G: Grid + 'static>(
     core: Rc<Core<G>>,
     calls: mpsc::WeakUnboundedSender<Call>,
     mut queue: mpsc::UnboundedReceiver<Call>,
 ) {
     while let Some(call) = queue.recv().await {
-        match call {
-            Call::Command(command) => core.handle_command(command),
-            Call::Request(request, reply) => core.handle_request(request, reply),
-            Call::JsonRequest(method, params, reply) => core.handle_json_request(&method, params, reply),
-            Call::Attach(renderer_id, port) => {
-                let number = core.attach_port(renderer_id, Arc::clone(&port));
-                let calls = calls.clone();
-                port.listen(Box::new(move |input| {
-                    if let Some(calls) = calls.upgrade() {
-                        // A core that is gone has no use for it.
-                        let _ = calls.send(Call::Port {
-                            renderer_id,
-                            number,
-                            input,
-                        });
-                    }
-                }));
-            }
-            Call::Port {
-                renderer_id,
-                number,
-                input,
-            } => core.on_port_input(renderer_id, number, input),
-            Call::Snapshot {
-                session_id,
-                settle,
-                reply,
-            } => {
-                let core = Rc::clone(&core);
-                tokio::task::spawn_local(async move {
-                    // A window that is gone needs none.
-                    let _ = reply.send(core.snapshot(&session_id, settle).await);
-                });
-            }
-            Call::LiveChildCount(reply) => drop(reply.send(core.live_child_count())),
-            Call::RemoteActivity(session_id, activity) => core.note_remote_activity(&session_id, activity),
-            Call::RemoteSessionEnded(session_id) => core.note_session_gone(&session_id),
-            Call::FinalizeTranscripts => core.finalize_transcripts(),
-            Call::WaitToExit(wait, done) => {
-                let core = Rc::clone(&core);
-                tokio::task::spawn_local(async move {
-                    core.wait_to_exit(wait).await;
-                    let _ = done.send(());
-                });
-            }
+        let answer = || answer_call(&core, &calls, call);
+        if let Err(panic) = catch_unwind(AssertUnwindSafe(answer)) {
+            let message = message_of(&*panic);
+            tracing::error!("[pty-host] a call to the terminals panicked, and nothing came of it: {message}");
+        }
+    }
+}
+
+fn answer_call<G: Grid + 'static>(core: &Rc<Core<G>>, calls: &mpsc::WeakUnboundedSender<Call>, call: Call) {
+    match call {
+        Call::Command(command) => core.handle_command(command),
+        Call::Request(request, reply) => core.handle_request(request, reply),
+        Call::JsonRequest(method, params, reply) => core.handle_json_request(&method, params, reply),
+        Call::Attach(renderer_id, port) => {
+            let number = core.attach_port(renderer_id, Arc::clone(&port));
+            let calls = calls.clone();
+            port.listen(Box::new(move |input| {
+                if let Some(calls) = calls.upgrade() {
+                    // A core that is gone has no use for it.
+                    let _ = calls.send(Call::Port {
+                        renderer_id,
+                        number,
+                        input,
+                    });
+                }
+            }));
+        }
+        Call::Port {
+            renderer_id,
+            number,
+            input,
+        } => core.on_port_input(renderer_id, number, input),
+        Call::Snapshot {
+            session_id,
+            settle,
+            reply,
+        } => {
+            let core = Rc::clone(core);
+            tokio::task::spawn_local(async move {
+                // A window that is gone needs none.
+                let _ = reply.send(core.snapshot(&session_id, settle).await);
+            });
+        }
+        Call::LiveChildCount(reply) => drop(reply.send(core.live_child_count())),
+        Call::RemoteActivity(session_id, activity) => core.note_remote_activity(&session_id, activity),
+        Call::RemoteSessionEnded(session_id) => core.note_session_gone(&session_id),
+        Call::FinalizeTranscripts(done) => {
+            core.finalize_transcripts();
+            let written = core
+                .deps
+                .transcripts
+                .as_ref()
+                .map(|transcripts| transcripts.drain());
+            tokio::task::spawn_local(async move {
+                if let Some(written) = written {
+                    written.await;
+                }
+                let _ = done.send(());
+            });
+        }
+        Call::WaitToExit(wait, done) => {
+            let core = Rc::clone(core);
+            tokio::task::spawn_local(async move {
+                core.wait_to_exit(wait).await;
+                let _ = done.send(());
+            });
         }
     }
 }
@@ -136,9 +171,18 @@ impl PtyHostCore {
         thread::Builder::new()
             .name(CORE_THREAD.to_owned())
             .spawn(move || {
-                LocalSet::new().block_on(&runtime, async move {
-                    answer_calls(Core::new(build(), mirror), calls, queue).await;
-                });
+                let run = || {
+                    LocalSet::new().block_on(&runtime, async move {
+                        answer_calls(Core::new(build(), mirror), calls, queue).await;
+                    });
+                };
+                // Every call after this one is answered as one to a core that has ended.
+                if let Err(panic) = catch_unwind(AssertUnwindSafe(run)) {
+                    tracing::error!(
+                        "[pty-host] the terminals ended on a panic: {}",
+                        message_of(&*panic)
+                    );
+                }
             })?;
         Ok(core)
     }
@@ -216,9 +260,14 @@ impl PtyHostCore {
         self.call(Call::RemoteSessionEnded(session_id.to_owned()));
     }
 
-    /// `finalizeTranscripts()`: writes what every session has printed and is not yet written.
+    /// `finalizeTranscripts()`: writes what every session has printed and is not yet written. The app ends right
+    /// after it, so it holds its caller until that is done, but not for long. Never ask on the thread of the core.
     pub fn finalize_transcripts(&self) {
-        self.call(Call::FinalizeTranscripts);
+        let (done, is_done) = std::sync::mpsc::channel();
+        self.call(Call::FinalizeTranscripts(done));
+        if is_done.recv_timeout(TRANSCRIPTS_WAIT).is_err() {
+            tracing::warn!("[pty-host] the transcripts were not all written when the app quit");
+        }
     }
 
     /// After a [`HostCommand::Shutdown`]: done once every terminal and program has ended and the transcripts are

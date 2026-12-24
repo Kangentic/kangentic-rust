@@ -74,9 +74,11 @@ pub fn check_program(
     let folders = search_path.unwrap_or_default().rsplit_once(';');
     let is_found = !is_file(file)
         && folders.is_some_and(|(folders, _)| {
-            folders
-                .split(';')
-                .any(|folder| is_file(&format!("{}\\{file}", folder.trim_end_matches('\\'))))
+            folders.split(';').any(|folder| match folder {
+                // `PathCombineW` gives the name alone.
+                "" => is_file(file),
+                folder => is_file(&format!("{}\\{file}", folder.trim_end_matches('\\'))),
+            })
         });
     if is_found {
         Ok(())
@@ -129,6 +131,8 @@ mod tests {
             check("cmd.exe", r"C:\Windows\system32;", &[cmd, "cmd.exe"]),
             missing
         );
+        // An empty folder is not the root of the drive.
+        assert_eq!(check("cmd.exe", r";C:\a;", &[r"\cmd.exe"]), missing);
         assert_eq!(check_program("cmd.exe", None, &|_| false), missing);
     }
 }

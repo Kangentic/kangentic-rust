@@ -88,6 +88,9 @@ const COMMANDS: PtyHostCommand[] = [
 const failure = Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT', errno: -2 });
 delete failure.stack;
 
+/** Its bytes as a list, which is how the port writes them. A `Uint8Array` has no JSON of its own. */
+const cliData = (stream: 'stdout' | 'stderr', bytes: number[]): PtyHostEvent => ({ type: 'cliData', processId: 7, stream, data: bytes as unknown as Uint8Array });
+
 const EVENTS: PtyHostEvent[] = [
   { type: 'exit', ptyId: 1, sessionId: 's1', exitCode: 3221225786, signal: null },
   { type: 'exit', ptyId: 1, sessionId: 's1', exitCode: 0, signal: 15 },
@@ -106,12 +109,17 @@ const EVENTS: PtyHostEvent[] = [
   { type: 'agentSessionId', sessionId: 's1', capturedId: 'abc' },
   { type: 'streamTelemetry', sessionId: 's1' },
   { type: 'streamTelemetry', sessionId: 's1', usage: { model: { id: 'm', displayName: 'M' } }, events: [{ ts: 5, type: 'idle' }] },
+  { type: 'programStatus', sessionId: 's1', facts: { working: 'yes', lastScreen: 'blocked' } },
+  { type: 'programStatus', sessionId: 's1', facts: { working: 'no_records', lastScreen: 'unknown' } },
+  { type: 'programStatus', sessionId: 's1', facts: { working: 'no', lastScreen: 'startup_dialog' } },
   { type: 'trace', sessionId: 's1', event: 'spawned', ts: 1767225600000 },
   { type: 'trace', sessionId: 's1', event: 'resize', detail: { cols: 80, why: null }, ts: 1.5 },
   { type: 'rawData', ptyId: 2, data: 'x' },
   { type: 'rawExit', ptyId: 2, exitCode: -1, signal: null },
   { type: 'cliSpawned', processId: 7, pid: 4321 },
   { type: 'cliSpawned', processId: 7, pid: null },
+  cliData('stdout', [104, 105, 0, 255]),
+  cliData('stderr', []),
   { type: 'cliError', processId: 7, error: toPtyHostError(failure) },
   { type: 'cliExit', processId: 7, code: 0, signal: null },
   { type: 'cliExit', processId: 7, code: null, signal: 'SIGKILL' },
@@ -159,7 +167,11 @@ const REQUESTS: RequestCase[] = [
   ['listProcesses', {}],
   ['listProcesses', { shellPid: 12 }],
   ['reapTaggedProcesses', { tasks: [{ taskId: 't', directories: ['/repo'], worktreePath: null }], mainPid: 4, stop: true }],
+  ['stopReportedProcess', { pid: 5, startKey: 'k', mainPid: 4 }],
+  ['stopReportedProcess', { pid: 5, startKey: '', startedAtMs: 1767225600000, mainPid: 4 }],
   ['checkReportedProcesses', { identities: [{ pid: 5, startKey: 'k' }] }],
+  ['probeTaskProcesses', { tasks: [{ taskId: 't', directories: ['/repo'], worktreePath: '/repo/w' }], mainPid: 4, readConnections: true }],
+  ['censusHostMemory', { electronPids: [4, 6], agentProcessNames: ['claude'] }],
   ['awaitAgentExit', { taskIds: ['t'] }],
   ['spawnRaw', { ptyId: 2, file: 'cmd.exe', args: '/c "a b"', cwd: 'C:\\', env: {}, cols: 80, rows: 24, name: 'xterm-256color' }],
   ['spawnRaw', { ptyId: 2, file: 'sh', args: ['-c', 'a'], cwd: '/', env: {}, cols: 80, rows: 24, name: 'xterm-256color' }],

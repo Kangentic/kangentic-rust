@@ -33,6 +33,8 @@ struct Program {
     candidates: Vec<(CString, Vec<*const c_char>)>,
     args: Vec<*const c_char>,
     env: Vec<*const c_char>,
+    /// No descriptor of this process has this number or a higher one.
+    descriptors: RawFd,
     /// What the pointers point to.
     _texts: Vec<CString>,
 }
@@ -76,6 +78,7 @@ impl Program {
             candidates,
             args: arg_list,
             env: pointers(&env_texts),
+            descriptors: descriptor_limit(),
             _texts: arg_texts.into_iter().chain(env_texts).chain([shell]).collect(),
         }
     }
@@ -83,20 +86,21 @@ impl Program {
     /// Becomes the program, or ends with 1.
     ///
     /// # Safety
-    /// Only in a process that `fork` just made. It calls only what may be called there.
-    unsafe fn run(&self, old_signals: &libc::sigset_t) -> ! {
-        // SAFETY: the caller promises a new process, so its signals, descriptors and folder are its own. Every
-        // pointer is to a text or list that `self` holds.
+    /// Only in a process that `fork` just made.
+    unsafe fn run(&self, signals: &libc::sigset_t) -> ! {
+        // SAFETY: the caller promises a new process with only this thread, so its signals, descriptors, folder and
+        // `errno` are used by nobody else. Only calls that are safe after a `fork` are made, and nothing is
+        // allocated. Every pointer is to a text or list that `self` holds, and each list ends with a zero.
         unsafe {
             // A program would inherit an ignored signal, and this process ignores SIGPIPE.
             for signal in 1..=LAST_SIGNAL {
                 libc::signal(signal, libc::SIG_DFL);
             }
-            libc::pthread_sigmask(libc::SIG_SETMASK, old_signals, std::ptr::null_mut());
-            if !self.folder.is_empty() && libc::chdir(self.folder.as_ptr()) == -1 {
+            libc::pthread_sigmask(libc::SIG_SETMASK, signals, std::ptr::null_mut());
+            if libc::chdir(self.folder.as_ptr()) == -1 {
                 fail(c"chdir(2) failed.");
             }
-            close_inherited_when_it_runs();
+            close_inherited_when_it_runs(self.descriptors);
             let mut was_denied = false;
             for (path, as_script) in &self.candidates {
                 libc::execve(path.as_ptr(), self.args.as_ptr(), self.env.as_ptr());
@@ -105,10 +109,11 @@ impl Program {
                     libc::execve(as_script[0], as_script.as_ptr(), self.env.as_ptr());
                     error = errno();
                 }
-                match error {
-                    libc::EACCES => was_denied = true,
-                    libc::ENOENT | libc::ENOTDIR => {}
-                    _ => break,
+                if error == libc::EACCES {
+                    was_denied = true;
+                } else if !SKIPPED.contains(&error) {
+                    // It is the one that is told, also when an earlier file was denied.
+                    fail(c"execvp(3) failed.");
                 }
             }
             if was_denied {
@@ -118,6 +123,19 @@ impl Program {
         }
     }
 }
+
+/// The errors after which `execvp` tries the next folder, beside `EACCES`.
+const SKIPPED: &[c_int] = if cfg!(target_os = "macos") {
+    &[libc::ENOENT, libc::ENOTDIR, libc::ELOOP, libc::ENAMETOOLONG]
+} else {
+    &[
+        libc::ENOENT,
+        libc::ENOTDIR,
+        libc::ESTALE,
+        libc::ENODEV,
+        libc::ETIMEDOUT,
+    ]
+};
 
 const LAST_SIGNAL: c_int = if cfg!(target_os = "macos") { 31 } else { 64 };
 
@@ -157,9 +175,22 @@ unsafe fn fail(what: &'static std::ffi::CStr) -> ! {
     }
 }
 
-/// `pty_close_inherited_fds()`: leaves the program only its terminal.
-fn close_inherited_when_it_runs() {
-    // SAFETY: these calls only mark descriptors. Nothing here uses one that is closed when a program starts.
+/// How far to look for open descriptors. It is asked before the `fork`.
+fn descriptor_limit() -> RawFd {
+    const MOST: libc::c_long = 65_536;
+    // SAFETY: it takes a number and gives one.
+    let limit = unsafe { libc::sysconf(libc::_SC_OPEN_MAX) };
+    // It is -1 when there is none.
+    let limit = if limit < 0 { MOST } else { limit.clamp(16, MOST) };
+    RawFd::try_from(limit).unwrap_or(RawFd::MAX)
+}
+
+/// `pty_close_inherited_fds()`: leaves the program only its terminal. On macOS node-pty's `posix_spawn` does this.
+///
+/// # Safety
+/// Only in a process that `fork` just made. Its program gets no descriptor but the first three.
+unsafe fn close_inherited_when_it_runs(limit: RawFd) {
+    // SAFETY: these calls take numbers and only mark descriptors, which the caller promises nobody needs.
     unsafe {
         #[cfg(target_os = "linux")]
         if libc::syscall(
@@ -171,9 +202,9 @@ fn close_inherited_when_it_runs() {
         {
             return;
         }
-        let mut descriptor = 3;
-        while close_on_exec(descriptor).is_ok() || descriptor <= 15 {
-            descriptor += 1;
+        // An open one can come after many that are closed, so all are asked.
+        for descriptor in 3..limit {
+            close_on_exec(descriptor).ok();
         }
     }
 }
@@ -249,13 +280,15 @@ fn fork_into_terminal(program: &Program, columns: u32, rows: u32) -> io::Result<
     let mut settings = settings();
     let mut size = window_size(columns, rows);
     let mut terminal = -1;
-    // SAFETY: every pointer is to a value that lives through its call. The new process has only this thread. It
-    // goes into `run` at once, which never comes back. All signals wait meanwhile, so none is handled there
-    // before `run` has put them back.
+    // SAFETY: every pointer is to a value that lives through its call, and zeros are a value of a `sigset_t`. The
+    // new process has only this thread. It goes into `run` at once, which never comes back. All signals wait
+    // meanwhile, so no handler of this process runs there.
     let pid = unsafe {
         let mut all: libc::sigset_t = std::mem::zeroed();
         let mut old: libc::sigset_t = std::mem::zeroed();
+        let mut none: libc::sigset_t = std::mem::zeroed();
         libc::sigfillset(&raw mut all);
+        libc::sigemptyset(&raw mut none);
         libc::pthread_sigmask(libc::SIG_SETMASK, &raw const all, &raw mut old);
         let pid = libc::forkpty(
             &raw mut terminal,
@@ -264,7 +297,8 @@ fn fork_into_terminal(program: &Program, columns: u32, rows: u32) -> io::Result<
             &raw mut size,
         );
         if pid == 0 {
-            program.run(&old);
+            // As node-pty has it: on macOS the program holds no signal back, elsewhere those this thread does.
+            program.run(if cfg!(target_os = "macos") { &none } else { &old });
         }
         let error = errno();
         libc::pthread_sigmask(libc::SIG_SETMASK, &raw const old, std::ptr::null_mut());
@@ -435,7 +469,14 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
         return Err(refused("args as a string is not supported on unix."));
     };
     let mut env = start.env.clone();
-    env.insert("PWD".to_owned(), start.cwd.to_owned());
+    // `opt.cwd || process.cwd()`
+    let cwd = if start.cwd.is_empty() {
+        std::env::current_dir().map_err(|error| refused(error.to_string()))?
+    } else {
+        start.cwd.into()
+    };
+    let cwd = cwd.to_string_lossy();
+    env.insert("PWD".to_owned(), cwd.clone().into_owned());
     if !start.name.is_empty() {
         env.insert("TERM".to_owned(), start.name.to_owned());
     } else if env.get("TERM").is_none_or(String::is_empty) {
@@ -443,7 +484,7 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     }
     let file = if start.file.is_empty() { "sh" } else { start.file };
     let (columns, rows) = size_or_default(start.columns, start.rows);
-    let program = Program::new(file, args, start.cwd, &env);
+    let program = Program::new(file, args, &cwd, &env);
 
     let refuse = |error: io::Error| refused(error.to_string());
     let (pid, terminal) = fork_into_terminal(&program, columns, rows).map_err(refuse)?;
@@ -459,7 +500,8 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
         })
         .map_err(refuse)?;
     set_nonblocking(&terminal).map_err(refuse)?;
-    // SAFETY: the file has an open descriptor, which nothing replaces or closes before the file goes.
+    // SAFETY: `AsyncFd` owns the file from here on and gives it out only as a shared reference, so its descriptor
+    // stays the same open one until it is taken off the list and closed.
     let terminal = unsafe { AsyncFd::register(terminal) };
     let terminal = Arc::new(terminal.map_err(|error| refuse(error.into()))?);
 
