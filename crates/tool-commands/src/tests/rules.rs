@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use super::world::{agent_state, knowledge_read, on_one_thread, running_work};
 use crate::app::{Knowledge, TaskKnowledgeRead};
+use crate::app::{SessionFiles, ThisDisk};
 use crate::automations::read_condition_param;
 use crate::bounded_tail_read::{BoundedTail, read_bounded_tail};
 use crate::column_enums::{enum_words, parse_enum_param};
@@ -321,9 +322,10 @@ fn what_the_index_knows_of_the_first_tasks_is_told() {
 #[test]
 fn the_end_of_a_large_file_starts_at_a_whole_line() {
     let folder = tempfile::tempdir().unwrap();
-    let path = folder.path().join("log.jsonl");
+    let path_of = |name: &str| folder.path().join(name).to_str().unwrap().to_owned();
+    let path = path_of("log.jsonl");
     std::fs::write(&path, "first\nsecond\nthird\n").unwrap();
-    let read = |max_bytes| on_one_thread(read_bounded_tail(&path, max_bytes)).unwrap();
+    let read = |max_bytes| on_one_thread(read_bounded_tail(&ThisDisk, &path, max_bytes)).unwrap();
     let tail = |content: &str, truncated| BoundedTail {
         content: content.to_owned(),
         truncated,
@@ -334,6 +336,9 @@ fn the_end_of_a_large_file_starts_at_a_whole_line() {
     // A cut right after a line end still drops the first line, as the original does.
     assert_eq!(read(13), tail("third\n", true));
     assert_eq!(read(1), tail("", true));
-    let missing = on_one_thread(read_bounded_tail(&folder.path().join("none"), 5));
-    assert_eq!(missing.unwrap_err().kind(), std::io::ErrorKind::NotFound);
+    let none = path_of("none");
+    let missing = on_one_thread(read_bounded_tail(&ThisDisk, &none, 5)).unwrap_err();
+    let expected = format!("ENOENT: no such file or directory, stat '{none}'");
+    assert_eq!(missing.message, expected);
+    assert!(ThisDisk.exists(&path) && !ThisDisk.exists(&none));
 }

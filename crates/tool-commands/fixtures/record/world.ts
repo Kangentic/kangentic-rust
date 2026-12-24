@@ -1,8 +1,11 @@
 // Runs a list of commands of the original with a made-up app around it: real tables in memory, and a list of what the
 // commands asked of everything else. `src/tests/world.rs` has the same for the port.
+import { promises } from 'node:fs';
 import Database from 'better-sqlite3';
+import { agentRegistry } from '../../../../src/main/agent/agent-registry';
 import { commandHandlers } from '../../../../src/main/agent/commands';
-import type { CommandContext, CommandResponse, TaskKnowledgeRead, TaskRunningWork } from '../../../../src/main/agent/commands/types';
+import { renderStructuredTranscript, type StructuredTranscriptRequest } from '../../../../src/main/agent/commands/structured-transcript';
+import type { AgentSlotsReading, CommandContext, CommandResponse, TaskKnowledgeRead, TaskRunningWork } from '../../../../src/main/agent/commands/types';
 import { handleMoveTaskToProject } from '../../../../src/main/agent/commands/task-commands';
 import { PATHS } from '../../../../src/main/config/paths';
 import { projectDbs, resetGlobalDb } from '../../../../src/main/db/database';
@@ -17,10 +20,13 @@ import { setBoardPriorityLevelLookup } from '../../../../src/main/config/board-c
 import { agentPathsForProject } from '../../../../src/main/remote/host-paths';
 import { PortForwardPlan, setPortForwardPlan } from '../../../../src/main/remote/port-forward-plan';
 import type { PortForwardStatus } from '../../../../src/main/remote/protocol/messages';
+import type { CliPlace } from '../../../../src/main/agent/shared/cli-target';
+import { retrievalClient } from '../../../../src/main/retrieval/retrieval-client';
+import { usageStatsService } from '../../../../src/main/usage-stats/usage-stats-service';
 import { applyBoardPromptChange, normalizeBoardPromptEntries, type BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
 import { englishText } from '../../../../src/shared/i18n/english';
 import type { RunGroup } from '../../../../src/shared/sessions/column-run-order';
-import type { AutomationRunAgainResult, BoardProfile, PlanApproval, PRLinkStatus, ProjectRemote, ResolveIssueLinkResult, Swimlane, Task, TaskMoveInput } from '../../../../src/shared/types';
+import type { AutomationRunAgainResult, BoardProfile, GitTaskChangesResult, PlanApproval, PRLinkStatus, ProjectRemote, ResolveIssueLinkResult, SessionSummary, SubagentUsageTotals, Swimlane, Task, TaskFanOut, TaskMoveInput, TaskReport, TranscriptEntry, UsageDashboardStats } from '../../../../src/shared/types';
 
 export const NOW = '2026-12-24T09:08:07.654Z';
 export const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
@@ -56,9 +62,22 @@ export interface World {
   account?: TaskAccountSwitchResult;
   ports?: { range?: { rangeStart?: number; rangeEnd?: number }; leases?: Lease[]; busy?: number[] };
   /** The host of the project, when it can be reached. A text is why its ports cannot be read. */
-  host?: { listening: number[] | string; forwards?: PortForwardStatus[] | string; files?: Record<string, HostFile> } | null;
-  /** The files on this computer, with their text. */
-  disk?: Record<string, string>;
+  host?: { listening: number[] | string; forwards?: PortForwardStatus[] | string; files?: Record<string, HostFile>; presence?: Array<'present' | 'absent'> | string } | null;
+  /** The files on this computer, with their text. A long one is a text repeated before its end. */
+  disk?: Record<string, string | { text: string; times: number; end: string }>;
+  /** The files agents keep their conversations in, by the agent's own id. An error is why the search failed. */
+  located?: Record<string, string | { error: string }>;
+  /** What the file of a conversation says, and what the app kept of one whose file is gone. */
+  conversation?: { entries: TranscriptEntry[]; path?: string | null; saved?: { entries: TranscriptEntry[]; source: 'archive' | 'index' }; error?: string };
+  /** Why the search worker does not answer. */
+  noWorker?: string;
+  summaries?: Record<string, SessionSummary>;
+  subagents?: { bySubagentType: SubagentUsageTotals[]; fanOuts: TaskFanOut[] };
+  /** What these are, or why they cannot be read. */
+  usage?: UsageDashboardStats | string;
+  report?: TaskReport | string;
+  taskChanges?: GitTaskChangesResult | string;
+  slots?: AgentSlotsReading;
   /** Files a phone sent with the call. */
   staged?: Array<{ path: string; name?: string; text: string }>;
   baseBranch?: string;
@@ -202,6 +221,70 @@ function callsOf(world: World, note: (...entry: unknown[]) => void) {
   };
 }
 
+const seenPlace = (place: CliPlace | null | undefined) => (place ? [place.kind, place.kind === 'ssh' ? place.hostId : place.distro] : null);
+const orThrow = <Value>(value: Value | string | undefined, what: string): Value => {
+  if (value === undefined || typeof value === 'string') throw new Error(value ?? `No ${what}.`);
+  return structuredClone(value);
+};
+
+const adapterOf = agentRegistry.getBySessionType.bind(agentRegistry);
+/** The agents, with their files and what those say from the world. */
+function answerForAgents(world: World, note: (...entry: unknown[]) => void) {
+  agentRegistry.getBySessionType = (sessionType) => {
+    const adapter = adapterOf(sessionType);
+    if (!adapter) return undefined;
+    const read: typeof adapter.parseTranscript = async (agentSessionId, cwd, place, reportedPath) => {
+      note('parse', sessionType, agentSessionId, cwd, seenPlace(place), reportedPath ?? null);
+      const { entries = [], path = null, error } = world.conversation ?? {};
+      if (error) throw new Error(error);
+      return { entries: structuredClone(entries), sourcePath: path };
+    };
+    return Object.assign(Object.create(adapter) as typeof adapter, {
+      locateSessionHistoryFile: async (agentSessionId: string, cwd: string, place?: CliPlace | null, reportedPath?: string | null) => {
+        note('locate', sessionType, agentSessionId, cwd, seenPlace(place), reportedPath ?? null);
+        globalThis.recordedCalls.during();
+        const located = world.located?.[agentSessionId] ?? null;
+        if (located && typeof located !== 'string') throw new Error(located.error);
+        return located;
+      },
+      parseTranscript: adapter.parseTranscript && read,
+    });
+  };
+  const ask = (method: string, params: unknown) => {
+    note('ask', method, JSON.parse(JSON.stringify(params)));
+    globalThis.recordedCalls.during();
+    if (world.noWorker) throw new Error(world.noWorker);
+  };
+  const call = async (method: string, params: unknown) => {
+    ask(method, params);
+    if (method === 'usage.taskSubagents') return world.subagents ?? { bySubagentType: [], fanOuts: [] };
+    return await renderStructuredTranscript((params as { request: StructuredTranscriptRequest }).request, async (agentSessionId) => {
+      note('saved', agentSessionId);
+      return world.conversation?.saved ?? null;
+    });
+  };
+  retrievalClient.call = call as typeof retrievalClient.call;
+  usageStatsService.getDashboardStats = async (scope, period) => {
+    note('usage', scope, period);
+    return orThrow(world.usage, 'usage');
+  };
+  return {
+    listSessionSummaries: async () => {
+      ask('sessions.summaries', { projectId: 'a' });
+      return structuredClone(world.summaries ?? {});
+    },
+    readAgentSlots: () => world.slots ?? { running: 0, queued: 0, cap: 8 },
+    readTaskReport: async (taskId, options) => {
+      note('report', taskId, options.commitLimit ?? null, options.includeLedger === false, options.includeIndex === false);
+      return orThrow(world.report, 'report');
+    },
+    readTaskChanges: async (taskId) => {
+      note('changes', taskId);
+      return orThrow(world.taskChanges, 'changes');
+    },
+  } satisfies Partial<CommandContext>;
+}
+
 /** The answer of the host's shell to the script that reads a file. */
 function hostRead(files: Record<string, HostFile>, [, , , path, offset, , most]: string[]) {
   const file = files[path] ?? { lines: ['missing'] };
@@ -237,6 +320,9 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
       }, runCommand: async ({ args }: { args: string[] }) => {
         note('host-read', ...args.slice(3));
         return hostRead(host.files ?? {}, args);
+      }, pathPresence: async (paths: string[]) => {
+        note('path-presence', paths);
+        return typeof host.presence === 'string' ? orThrow(host.presence, '') : host.presence ?? paths.map(() => 'absent');
       } } as unknown as ReturnType<NonNullable<CommandContext['hostAccess']>>;
     },
     getDevServerPortRange: () => world.ports?.range ?? {},
@@ -304,6 +390,7 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
       return (known.indexOn ? { ...known, byTask: new Map(Object.entries(known.byTask)) } : known) as TaskKnowledgeRead;
     },
     ...world.caller,
+    ...answerForAgents(world, note),
     ...Object.assign({}, ...extend.map((more) => more(world, note))),
   } as CommandContext;
 }
@@ -327,7 +414,12 @@ function runner(extend: Extend[]) {
     globalThis.recordedCalls = callsOf(world, note);
     resetGlobalDb();
     const disk = (globalThis as unknown as { portRecordFiles: { files: Map<string, Buffer>; folders: Set<string> } }).portRecordFiles;
-    for (const [path, content] of Object.entries(world.disk ?? {})) disk.files.set(path, Buffer.from(content));
+    for (const [path, content] of Object.entries(world.disk ?? {})) disk.files.set(path, Buffer.from(typeof content === 'string' ? content : content.text.repeat(content.times) + content.end));
+    // The recorder's disk opens no files, and the original reads the end of a long one from an open file.
+    Object.assign(promises, { open: async (path: string) => ({
+      read: async (into: Buffer, offset: number, length: number, position: number) => disk.files.get(path.replaceAll('\\', '/'))?.copy(into, offset, position, position + length),
+      close: async () => {},
+    }) });
     // The global database makes the app's own folders as it opens.
     const onDisk = () => JSON.stringify([[...disk.files].map(([path, bytes]) => [path, bytes.toString('base64')]).sort(([left], [right]) => (left < right ? -1 : 1)), [...disk.folders].filter((folder) => folder.startsWith('/')).sort()]);
     setTaskAccountSwitcher(async (taskId, account) => {
@@ -392,6 +484,7 @@ function runner(extend: Extend[]) {
       recorded.push(JSON.parse(JSON.stringify(entry)));
     }
     projectDbs.clear();
+    for (const [path, content] of Object.entries(world.disk ?? {})) if (typeof content !== 'string') disk.files.delete(path);
     return recorded;
   };
 }

@@ -83,6 +83,7 @@ pub(crate) struct DesignSaveNoteInput<'a> {
 }
 
 /// `buildDesignSaveNote`: what the task's agent hears when the Design agent saved a version.
+#[cfg_attr(not(test), expect(dead_code, reason = "design_guide comes next"))]
 pub(crate) fn build_design_save_note(input: &DesignSaveNoteInput<'_>) -> String {
     let head = format!(
         "The Design agent saved v{} of \"{}\" while this task is in {}.",

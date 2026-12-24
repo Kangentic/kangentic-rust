@@ -7,8 +7,9 @@ use crate::error::{CommandError, Result};
 use crate::params::Params;
 use crate::response::CommandResponse;
 use crate::{
-    accounts, activity_intervals, automations, backlog, columns, dev_ports, handoffs, inventory, profiles,
-    prompts, search, tasks,
+    accounts, activity_intervals, automations, backlog, board_stats, column_detail, columns, dev_ports,
+    handoffs, inventory, profiles, prompts, query_db, search, session_files, sessions, task_report, tasks,
+    transcripts, usage,
 };
 
 /// Every command, in the original's order.
@@ -40,13 +41,24 @@ pub const COMMANDS: &[&str] = &[
     "list_tasks",
     "search_tasks",
     "find_task",
+    "get_task_report",
     "get_current_task",
+    "get_task_stats",
+    "get_usage_stats",
+    "board_summary",
+    "list_sessions",
+    "get_session_history",
+    "get_column_detail",
     "list_backlog",
     "create_backlog_task",
     "promote_backlog",
     "update_backlog_item",
     "delete_backlog_item",
     "get_handoff_context",
+    "get_transcript",
+    "query_db",
+    "get_session_files",
+    "get_session_events",
     "get_activity_intervals",
     "reserve_dev_ports",
     "check_dev_ports",
@@ -112,6 +124,17 @@ async fn answer(
         "reserve_dev_ports" => dev_ports::reserve_ports(params, context).await,
         "check_dev_ports" => dev_ports::check_ports(params, context).await,
         "switch_account" => accounts::switch_account(params, context).await,
+        "get_task_report" => task_report::get_task_report(params, context).await,
+        "get_task_stats" => board_stats::get_task_stats(params, context).await,
+        "get_usage_stats" => usage::get_usage_stats(params, context).await,
+        "board_summary" => board_stats::board_summary(context).await,
+        "list_sessions" => sessions::list_sessions(params, context),
+        "get_session_history" => sessions::get_session_history(params, context).await,
+        "get_column_detail" => column_detail::get_column_detail(params, context),
+        "get_transcript" => transcripts::get_transcript(params, context).await,
+        "query_db" => query_db::query_db(params, context),
+        "get_session_files" => session_files::get_session_files(params, context).await,
+        "get_session_events" => session_files::get_session_events(params, context).await,
         _ => return None,
     })
 }

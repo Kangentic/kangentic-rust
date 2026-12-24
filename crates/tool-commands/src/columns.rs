@@ -194,6 +194,11 @@ impl RowGuards for Guards {
     }
 }
 
+/// `resolveColumnMessage(rows)?.message`: what the column tells an agent that arrives.
+pub(crate) fn message_of(rows: &[ColumnAutomation]) -> Option<String> {
+    resolve_column_message(rows, None, &Guards).map(|message| message.message)
+}
+
 /// The column as an answer has it.
 fn shown(
     column: &Swimlane,
@@ -202,7 +207,7 @@ fn shown(
 ) -> Result<Map<String, Value>> {
     let database = context.database()?;
     let rows = context.automations(&database).list_for_column(&column.id)?;
-    let message = resolve_column_message(&rows, None, &Guards).map(|message| message.message);
+    let message = message_of(&rows);
     let members = [
         ("id", json!(column.id)),
         ("name", json!(column.name)),

@@ -11,8 +11,6 @@
 //!
 //! **What another part of the app does** is a trait in [`app`], one for each part.
 
-#![expect(dead_code, reason = "the commands that use the rest come next")]
-
 mod accounts;
 mod activity_intervals;
 pub mod app;
@@ -21,7 +19,9 @@ mod attachments;
 mod automations;
 mod background;
 mod backlog;
+mod board_stats;
 mod bounded_tail_read;
+mod column_detail;
 mod column_enums;
 mod column_resolver;
 mod column_task_order;
@@ -37,14 +37,22 @@ mod label_and_priority;
 mod params;
 mod profiles;
 mod prompts;
+mod query_db;
 mod response;
+pub mod retrieval;
 mod running_work_guard;
 mod search;
+mod session_files;
+mod sessions;
+mod structured_transcript;
 mod task_edit_note;
 mod task_knowledge_lines;
 mod task_ordering;
+mod task_report;
 mod task_resolver;
 mod tasks;
+mod transcripts;
+mod usage;
 
 #[cfg(test)]
 mod tests;
@@ -59,7 +67,11 @@ pub use kangentic_shared_content::board::task_description_limit::TASK_DESCRIPTIO
 pub use profiles::{Values, find_profile};
 pub use response::{CommandResponse, Picture, PictureType};
 pub use search::{BacklogHit, BoardHit, SearchScope, TaskStatus};
+pub use structured_transcript::{
+    ConversationReader, ParsedTranscript, SavedConversation, SavedFrom, render_structured_transcript,
+};
 pub use task_edit_note::{agent_can_run, column_with_agent_state};
+pub use task_report::to_task_report_wire;
 pub use task_resolver::resolve_task;
 pub use tasks::move_task_to_project;
 

@@ -1,6 +1,7 @@
 //! A made-up app around the commands, the same as `fixtures/record/world.ts`: real tables in memory, and a list of
 //! what the commands asked of everything else.
 
+mod sessions;
 mod tasks;
 
 use std::cell::Cell;
@@ -60,6 +61,7 @@ use crate::app::{
 };
 use crate::{Caller, CommandContext, CommandError, Values, move_task_to_project, run};
 
+use sessions::host_presence;
 use tasks::{Disk, ProjectTasks, host_read, staged_attachments};
 
 const NOW: &str = "2026-12-24T09:08:07.654Z";
@@ -285,8 +287,8 @@ impl HostAccess for TestHost {
         panic!("not asked")
     }
 
-    fn path_presence(&self, _: Vec<String>) -> Later<HostResult<Vec<PathPresence>>> {
-        panic!("not asked")
+    fn path_presence(&self, paths: Vec<String>) -> Later<HostResult<Vec<PathPresence>>> {
+        Box::pin(host_presence(self.0.clone(), paths))
     }
 
     fn remove_files(&self, _: Vec<String>) -> Later<HostResult<RemoveFilesResult>> {
@@ -724,6 +726,15 @@ impl TestApp {
             accounts: world.clone(),
             dev_ports: Rc::new(said.clone()),
             port_probe: Rc::new(said.clone()),
+            platform: Platform::Windows,
+            agent_registry: Arc::new(said.clone()),
+            remote_agents: world.clone(),
+            histories: world.clone(),
+            session_files: disk.clone(),
+            retrieval: Arc::new(said.clone()),
+            usage: world.clone(),
+            agent_slots: world.clone(),
+            task_reports: world.clone(),
             stamps: stamps.clone(),
             failure_log: world.clone(),
             databases: world.clone(),
@@ -807,6 +818,19 @@ pub(super) fn on_one_thread<T>(work: impl Future<Output = T>) -> T {
         .build()
         .unwrap();
     tokio::task::LocalSet::new().block_on(&runtime, work)
+}
+
+/// What the commands answer, one after the other, in a world that says nothing.
+pub(super) fn answers(commands: &[(&str, Value)]) -> Vec<Value> {
+    let app = TestApp::new(Map::new());
+    on_one_thread(async {
+        let mut answers = Vec::new();
+        for (command, params) in commands {
+            let mut entry = app.step(command, params.as_object().unwrap()).await;
+            answers.push(entry.remove("answer").unwrap());
+        }
+        answers
+    })
 }
 
 /// Repeats every list of commands of a recording.

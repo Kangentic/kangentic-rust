@@ -2,11 +2,15 @@
 //! connected one at a time. What has landed of it is connected already.
 
 use std::fmt;
+use std::io;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_activity_tracking::usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::issue_links::{IssueLinkHost, ready_issue_link_servers, resolve_issue_link};
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_app_config::config::{PriorityLevel, PrunedReferences};
@@ -16,22 +20,27 @@ use kangentic_db_repositories::{
     AttachmentFiles, DevPortListeners, DevPortRepository, FailureLog, GlobalDatabase, RepositoryError,
     TaskRepository, WorkflowHomeLinks,
 };
+use kangentic_diagnostics::artifacts::outside::Agents;
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_pty_host::dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_remote_hosts::host_transfer::HostAccess;
 use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
+use kangentic_search_index::calls::RetrievalCalls;
+use kangentic_search_index::remote_targets::RemoteExecutionAgents;
 use kangentic_search_index::task_knowledge::TaskKnowledge;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
     AppConfigBacklogPriority, AutomationRunAgainResult, BoardPromptChange, BoardPromptChangeResult,
-    BoardPromptFiles, Number, OrUnknown, PRLinkStatus, PRMergeReadiness, PRState, PlanApproval,
-    ResolveIssueLinkResult, Swimlane, SwimlaneRole, Task, TaskMoveInput,
+    BoardPromptFiles, GitTaskChangesResult, Number, OrUnknown, PRLinkStatus, PRMergeReadiness, PRState,
+    PlanApproval, ResolveIssueLinkResult, Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskReport,
+    UsageDashboardStats, UsageStatsScope, UsageTimePeriod, Workflow,
 };
 use kangentic_workflow_core::app::Databases;
 use kangentic_workflow_core::{TaskOnBoard, Workflows};
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use crate::error::CommandError;
 use crate::profiles::Values;
@@ -41,6 +50,8 @@ pub struct App {
     pub stamps: Rc<dyn Stamps>,
     pub failure_log: Rc<dyn FailureLog>,
     pub databases: Rc<dyn Databases>,
+    /// The system the app runs on.
+    pub platform: Platform,
     /// Where the agents of the project work.
     pub paths: AgentPaths,
     pub remote: Rc<dyn RemoteProject>,
@@ -63,6 +74,17 @@ pub struct App {
     pub branches: Rc<dyn Branches>,
     pub issue_links: Rc<dyn IssueLinks>,
     pub pull_requests: Rc<dyn PullRequests>,
+    /// `agentRegistry`, by the agents' names.
+    pub agent_registry: Arc<dyn Agents>,
+    /// The same agents, as far as they run on servers.
+    pub remote_agents: Rc<dyn RemoteExecutionAgents>,
+    pub histories: Rc<dyn AgentHistories>,
+    pub session_files: Rc<dyn SessionFiles>,
+    /// The search worker.
+    pub retrieval: Arc<dyn RetrievalCalls>,
+    pub usage: Rc<dyn Usage>,
+    pub agent_slots: Rc<dyn AgentSlots>,
+    pub task_reports: Rc<dyn TaskReports>,
     pub reports: Rc<dyn CommandReports>,
 }
 
@@ -385,6 +407,12 @@ pub trait TaskWorkflows {
         mover_is_task_agent: bool,
     ) -> Option<String>;
 
+    /// `resolveWorkflow`: by its id, or by a title that only one has.
+    ///
+    /// # Errors
+    /// When none or more than one has the title, or the workflows cannot be read.
+    fn resolve(&self, home_project_id: &str, selector: &str) -> Result<Workflow, CommandError>;
+
     /// `isInWorkflow`
     fn holds(&self, task: &Task, project_id: &str) -> bool;
 
@@ -414,6 +442,10 @@ impl TaskWorkflows for Workflows {
         mover_is_task_agent: bool,
     ) -> Option<String> {
         self.check_move_for_agent(project_id, task, to_swimlane_id, mover_is_task_agent)
+    }
+
+    fn resolve(&self, home_project_id: &str, selector: &str) -> Result<Workflow, CommandError> {
+        Ok(self.resolve_workflow(home_project_id, selector)?)
     }
 
     fn holds(&self, task: &Task, project_id: &str) -> bool {
@@ -569,6 +601,161 @@ pub trait PullRequests {
         external_url: &'a str,
         project_path: &'a str,
     ) -> LocalBoxFuture<'a, Result<Option<Task>, CommandError>>;
+}
+
+/// An agent that can run a session, as its adapter describes itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryAgent {
+    pub name: String,
+    pub display_name: String,
+    /// Whether the app can read its conversations (`parseTranscript`).
+    pub reads_transcripts: bool,
+}
+
+/// A conversation that an agent keeps in a file of its own.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredConversation {
+    pub agent_session_id: String,
+    pub cwd: String,
+    /// Where the agent ran, when that is not this computer.
+    pub place: Option<CliPlace>,
+    /// The file the agent named itself.
+    pub reported_path: Option<String>,
+}
+
+/// The conversations agents keep.
+pub trait AgentHistories {
+    /// `agentRegistry.getBySessionType`
+    fn agent(&self, session_type: &str) -> Option<HistoryAgent>;
+
+    /// `locateSessionHistoryFile` of the agent: its file on this computer, or `None` when there is none.
+    ///
+    /// # Errors
+    /// When looking for it failed.
+    fn locate<'a>(
+        &'a self,
+        session_type: &'a str,
+        conversation: &'a StoredConversation,
+    ) -> LocalBoxFuture<'a, Result<Option<String>, CommandError>>;
+}
+
+/// The files of sessions on this computer's disk.
+pub trait SessionFiles {
+    fn exists(&self, path: &str) -> bool;
+
+    /// How many bytes a file has.
+    ///
+    /// # Errors
+    /// When there is no such file.
+    fn size<'a>(&'a self, path: &'a str) -> LocalBoxFuture<'a, io::Result<u64>>;
+
+    /// At most `most` bytes of a file, from `start` on.
+    ///
+    /// # Errors
+    /// When it cannot be read.
+    fn read<'a>(&'a self, path: &'a str, start: u64, most: u64) -> LocalBoxFuture<'a, io::Result<Vec<u8>>>;
+}
+
+/// The disk itself.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ThisDisk;
+
+impl SessionFiles for ThisDisk {
+    fn exists(&self, path: &str) -> bool {
+        std::path::Path::new(path).exists()
+    }
+
+    fn size<'a>(&'a self, path: &'a str) -> LocalBoxFuture<'a, io::Result<u64>> {
+        Box::pin(async move { Ok(tokio::fs::metadata(path).await?.len()) })
+    }
+
+    fn read<'a>(&'a self, path: &'a str, start: u64, most: u64) -> LocalBoxFuture<'a, io::Result<Vec<u8>>> {
+        Box::pin(async move {
+            let mut file = tokio::fs::File::open(path).await?;
+            file.seek(io::SeekFrom::Start(start)).await?;
+            let mut bytes = Vec::new();
+            file.take(most).read_to_end(&mut bytes).await?;
+            Ok(bytes)
+        })
+    }
+}
+
+/// The usage statistics of every project.
+pub trait Usage {
+    /// `usageStatsService.getDashboardStats`
+    ///
+    /// # Errors
+    /// When they cannot be read.
+    fn dashboard(
+        &self,
+        scope: UsageStatsScope,
+        period: UsageTimePeriod,
+    ) -> LocalBoxFuture<'_, Result<UsageDashboardStats, CommandError>>;
+}
+
+impl<Host: UsageStatsHost> Usage for UsageStatsService<Host> {
+    fn dashboard(
+        &self,
+        scope: UsageStatsScope,
+        period: UsageTimePeriod,
+    ) -> LocalBoxFuture<'_, Result<UsageDashboardStats, CommandError>> {
+        Box::pin(async move {
+            let request = UsageStatsRequest {
+                scope,
+                period,
+                drill: None,
+                custom_window: None,
+                live_sessions: Vec::new(),
+            };
+            let stats = self.dashboard_stats(&request).await;
+            stats.map_err(|error| CommandError::App(Box::new(error)))
+        })
+    }
+}
+
+/// `AgentSlotsReading`: how many agents this computer runs, of every project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AgentSlotsReading {
+    pub running: usize,
+    pub queued: usize,
+    /// How many may run at once. `None` for no limit.
+    pub cap: Option<usize>,
+}
+
+pub trait AgentSlots {
+    /// `readAgentSlots`
+    fn read(&self) -> AgentSlotsReading;
+}
+
+/// What a report is read with (`TaskReportReadOptions`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TaskReportOptions {
+    /// How many commits it names. `None` for the usual number.
+    pub commit_limit: Option<usize>,
+    pub without_ledger: bool,
+    pub without_index: bool,
+}
+
+/// The report of a task, and what it changed.
+pub trait TaskReports {
+    /// `readTaskReport`
+    ///
+    /// # Errors
+    /// When it cannot be read.
+    fn read<'a>(
+        &'a self,
+        task_id: &'a str,
+        options: TaskReportOptions,
+    ) -> LocalBoxFuture<'a, Result<TaskReport, CommandError>>;
+
+    /// `readTaskChanges`, without links to the commits.
+    ///
+    /// # Errors
+    /// When git did not say.
+    fn changes<'a>(
+        &'a self,
+        task_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<GitTaskChangesResult, CommandError>>;
 }
 
 /// `mcpCommandReporter`: hears of a failure that ends no command.

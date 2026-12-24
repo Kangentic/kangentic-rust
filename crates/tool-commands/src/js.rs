@@ -1,8 +1,9 @@
 //! What JavaScript does and Rust does not, beside what `kangentic_shared_domain::js` has.
 
-use kangentic_shared_domain::js::trim;
+use kangentic_i18n::{Locale, format_number};
+use kangentic_shared_domain::js::{in_property_order, round, trim};
 use kangentic_shared_types::Number;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// `Number(text)`. `None` for `NaN`.
 pub(crate) fn to_number(text: &str) -> Option<f64> {
@@ -72,6 +73,34 @@ pub(crate) fn to_text(value: Option<&Value>) -> String {
         }
         Some(Value::Object(_)) => "[object Object]".to_owned(),
     }
+}
+
+/// A value that was read from JSON, as JavaScript writes it again: keys that are whole numbers come first, and
+/// `1.0` is `1`.
+pub(crate) fn rewritten(value: &Value) -> Value {
+    match value {
+        Value::Number(number) => json!(Number::new(number.as_f64().unwrap_or(f64::NAN))),
+        Value::Array(items) => items.iter().map(rewritten).collect(),
+        Value::Object(members) => {
+            let members = in_property_order(members).into_iter();
+            Value::Object(
+                members
+                    .map(|(key, member)| (key.clone(), rewritten(member)))
+                    .collect(),
+            )
+        }
+        value => value.clone(),
+    }
+}
+
+/// `number.toLocaleString()`
+pub(crate) fn grouped(value: f64) -> String {
+    format_number(Locale::En, value)
+}
+
+/// `Math.round(value)`, as text.
+pub(crate) fn rounded(value: f64) -> String {
+    Number::new(round(value)).to_string()
 }
 
 /// A count as the JSON the original writes.

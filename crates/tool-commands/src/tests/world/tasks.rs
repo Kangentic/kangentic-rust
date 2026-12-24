@@ -14,7 +14,8 @@ use kangentic_remote_hosts::error::{HostError, Result as HostResult};
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
-    OrUnknown, PRMergeReadiness, PRState, PlanApproval, ResolveIssueLinkResult, Swimlane, Task, TaskMoveInput,
+    OrUnknown, PRMergeReadiness, PRState, PlanApproval, ResolveIssueLinkResult, Swimlane, Task,
+    TaskMoveInput, Workflow,
 };
 use kangentic_workflow_core::TaskOnBoard;
 use serde_json::{Value, json};
@@ -34,8 +35,18 @@ pub(super) struct Disk {
 }
 
 impl Disk {
-    pub(super) fn new(files: BTreeMap<String, String>) -> Self {
-        let files = files.into_iter().map(|(path, text)| (path, text.into_bytes()));
+    /// A long file is a text that repeats, with an end.
+    pub(super) fn new(files: BTreeMap<String, Value>) -> Self {
+        let text = |file: &Value| match file {
+            Value::String(text) => text.clone(),
+            long => {
+                let times = usize::try_from(long["times"].as_u64().unwrap()).unwrap();
+                long["text"].as_str().unwrap().repeat(times) + long["end"].as_str().unwrap()
+            }
+        };
+        let files = files
+            .iter()
+            .map(|(path, file)| (path.clone(), text(file).into_bytes()));
         Self {
             files: RefCell::new(files.collect()),
             folders: RefCell::default(),
@@ -309,6 +320,10 @@ impl TaskWorkflows for World {
             mover_is_task_agent
         ]));
         self.text_of("moveRefusals", &task.id)
+    }
+
+    fn resolve(&self, _: &str, selector: &str) -> Result<Workflow, CommandError> {
+        self.workflow_named(selector)
     }
 
     fn holds(&self, task: &Task, _: &str) -> bool {

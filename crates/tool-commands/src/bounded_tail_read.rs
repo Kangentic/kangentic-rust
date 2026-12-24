@@ -1,10 +1,9 @@
 //! Reads the end of a file that can be large: `bounded-tail-read.ts`.
 
-use std::io::SeekFrom;
-use std::path::Path;
+use kangentic_remote_link::error::RemoteError;
+use kangentic_remote_link::node_error::file_error;
 
-use tokio::fs::File;
-use tokio::io::{AsyncReadExt, AsyncSeekExt};
+use crate::app::SessionFiles;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BoundedTail {
@@ -13,21 +12,28 @@ pub(crate) struct BoundedTail {
     pub(crate) total_bytes: u64,
 }
 
-/// `readBoundedTail`: the whole file, or its last `max_bytes` from the first whole line on.
-pub(crate) async fn read_bounded_tail(path: &Path, max_bytes: u64) -> std::io::Result<BoundedTail> {
-    let total_bytes = tokio::fs::metadata(path).await?.len();
-    if total_bytes <= max_bytes {
-        let bytes = tokio::fs::read(path).await?;
+/// `readBoundedTail`: the whole file, or its last `max_bytes` from the first whole line on. An error reads as
+/// Node words it.
+pub(crate) async fn read_bounded_tail(
+    files: &dyn SessionFiles,
+    path: &str,
+    max_bytes: u64,
+) -> Result<BoundedTail, RemoteError> {
+    let total_bytes = files.size(path).await;
+    let total_bytes = total_bytes.map_err(|error| file_error(&error, "stat", Some(path)))?;
+    let start = total_bytes.saturating_sub(max_bytes);
+    let truncated = start > 0;
+    // A small file is read whole, also when it grew in between.
+    let most = if truncated { max_bytes } else { u64::MAX };
+    let bytes = files.read(path, start, most).await;
+    let mut bytes = bytes.map_err(|error| file_error(&error, "open", Some(path)))?;
+    if !truncated {
         return Ok(BoundedTail {
             content: text_of(&bytes),
-            truncated: false,
+            truncated,
             total_bytes,
         });
     }
-    let mut file = File::open(path).await?;
-    file.seek(SeekFrom::Start(total_bytes - max_bytes)).await?;
-    let mut bytes = Vec::new();
-    file.take(max_bytes).read_to_end(&mut bytes).await?;
     // The original reads into a buffer of zeros, which stay when the file got shorter in between.
     bytes.resize(usize::try_from(max_bytes).unwrap_or(bytes.len()), 0);
     let tail = text_of(&bytes);
@@ -37,7 +43,7 @@ pub(crate) async fn read_bounded_tail(path: &Path, max_bytes: u64) -> std::io::R
     };
     Ok(BoundedTail {
         content,
-        truncated: true,
+        truncated,
         total_bytes,
     })
 }

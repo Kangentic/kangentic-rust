@@ -1,6 +1,7 @@
 //! Compares the commands with recordings of the original.
 
 mod links;
+mod queries;
 mod rules;
 mod world;
 
@@ -27,6 +28,45 @@ fn a_columns_automations_are_listed_set_and_run() {
     world::replay("automations");
     world::replay("automation-runs");
     world::replay("run-automation");
+}
+
+#[test]
+fn the_numbers_of_tasks_are_told() {
+    world::replay("task-stats");
+    world::replay("task-report");
+}
+
+#[test]
+fn the_usage_statistics_are_told() {
+    world::replay("usage-stats");
+}
+
+#[test]
+fn a_board_and_its_columns_are_described() {
+    world::replay("board-summary");
+    world::replay("column-detail");
+}
+
+#[test]
+fn the_sessions_of_a_task_are_listed_and_read() {
+    world::replay("sessions-list");
+    world::replay("session-history");
+}
+
+#[test]
+fn conversations_are_laid_out() {
+    world::replay("transcripts");
+}
+
+#[test]
+fn the_files_of_a_session_are_named_and_read() {
+    world::replay("session-files");
+    world::replay("session-events");
+}
+
+#[test]
+fn a_query_is_answered_as_a_table() {
+    world::replay("query-db");
 }
 
 #[test]

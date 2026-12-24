@@ -1,10 +1,10 @@
 //! What a command answers.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// `CommandResponse`
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CommandResponse {
     pub success: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -18,14 +18,14 @@ pub struct CommandResponse {
 }
 
 /// A picture that goes with an answer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Picture {
     pub base64: String,
     pub mime_type: PictureType,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PictureType {
     #[serde(rename = "image/png")]
     Png,

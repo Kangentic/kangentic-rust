@@ -10,6 +10,7 @@ publish.workspace = true
 sources = [
   "src/main/agent/commands/account-commands.ts",
   "src/main/agent/commands/activity-interval-commands.ts",
+  "src/main/agent/commands/analytics-commands.ts",
   "src/main/agent/commands/artifact-params.ts",
   "src/main/agent/commands/attachment-input.ts",
   "src/main/agent/commands/automation-commands.ts",
@@ -21,6 +22,7 @@ sources = [
   "src/main/agent/commands/column-task-order.ts",
   "src/main/agent/commands/dev-port-commands.ts",
   "src/main/agent/commands/handoff-commands.ts",
+  "src/main/agent/commands/inspect-commands.ts",
   "src/main/agent/commands/inventory-commands.ts",
   "src/main/agent/commands/label-and-priority.ts",
   "src/main/agent/commands/move-message-limit.ts",
@@ -28,11 +30,15 @@ sources = [
   "src/main/agent/commands/prompt-commands.ts",
   "src/main/agent/commands/running-work-guard.ts",
   "src/main/agent/commands/search-commands.ts",
+  "src/main/agent/commands/session-files-commands.ts",
+  "src/main/agent/commands/structured-transcript.ts",
   "src/main/agent/commands/task-commands.ts",
   "src/main/agent/commands/task-edit-note.ts",
   "src/main/agent/commands/task-knowledge-lines.ts",
   "src/main/agent/commands/task-ordering.ts",
+  "src/main/agent/commands/task-report-commands.ts",
   "src/main/agent/commands/task-resolver.ts",
+  "src/main/agent/commands/usage-commands.ts",
 ]
 open = [
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
@@ -41,7 +47,10 @@ open = [
   { name = "linkPromotedPullRequest", from = "src/main/pr/promoted-pull-request.ts" },
   { name = "mcpCommandReporter", from = "src/main/agent/mcp-http/tool-reporting.ts" },
   { name = "prReadinessNote", from = "src/main/pr/pr-readiness-note.ts" },
+  { name = "readTaskChanges", from = "src/main/ipc/handlers/git-diff.ts" },
+  { name = "readTaskReport", from = "src/main/ipc/helpers/task-report.ts" },
   { name = "switchTaskAccount", from = "src/main/accounts/account-task-switch.ts" },
+  { name = "truncateEntries", from = "src/main/agent/transcript-cache.ts" },
 ]
 
 [lints]
@@ -58,9 +67,11 @@ kangentic-app-config = { path = "../app-config" }
 kangentic-automations = { path = "../automations" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
@@ -79,6 +90,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
 base64.workspace = true
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-port-fixtures.workspace = true
