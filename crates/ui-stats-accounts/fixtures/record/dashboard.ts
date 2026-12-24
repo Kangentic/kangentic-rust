@@ -8,6 +8,7 @@ import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { useUsageDashboardStore } from '../../../../src/renderer/stores/usage-dashboard-store';
 import { DASHBOARDS } from './dashboard-cases';
 import type { DashboardCase } from './dashboard-cases';
+import { NOW } from './usage-data';
 
 /** Puts a case into the stores. The first state of a store is under what a case does not name. */
 export const fill = (shown: DashboardCase): void => {
@@ -27,6 +28,8 @@ export const dashboard = (drawn: (element: ReactElement) => string) => ({
       fill(shown);
       return drawn(createElement(StatsDashboardBody));
     },
+    // The table says how long ago each project was used.
+    now: new Date(NOW).toISOString(),
     inputs: DASHBOARDS.map((shown): [DashboardCase] => [shown]),
   },
   'dashboard-skeleton': { call: () => drawn(createElement(StatsDashboardSkeleton)), inputs: [[]] },

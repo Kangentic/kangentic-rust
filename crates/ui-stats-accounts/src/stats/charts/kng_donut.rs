@@ -4,7 +4,7 @@ use kangentic_ui_common::Tooltip;
 
 use super::chart_tooltip::ChartTooltipRow;
 use super::layout::{RingLayout, Sectors, Size};
-use super::motion::use_motion;
+use super::motion::use_ring_motion;
 use super::number::text;
 use super::pointing::Spot;
 use super::shapes::{Area, Point, sector};
@@ -141,7 +141,8 @@ fn Ring(
         outer,
         sectors,
     } = layout;
-    let Sectors(drawn) = use_motion(sectors, animate).state;
+    let look = (slices.clone(), highlighted_slice_id.clone(), animate);
+    let Sectors(drawn) = use_ring_motion(sectors, animate, look).state;
     let active = chart.seen(slices.len()).index;
     let count = drawn.len();
     let id = chart.number;
@@ -158,7 +159,7 @@ fn Ring(
         let is_faded = highlighted_slice_id
             .as_ref()
             .is_some_and(|highlighted| *highlighted != slice.id);
-        let (entered, left) = (chart.clone(), chart.clone());
+        let (entered, left, clicked) = (chart.clone(), chart.clone(), chart.clone());
         rsx! {
             g {
                 key: "{index}",
@@ -172,6 +173,7 @@ fn Ring(
                     left.exit();
                     hear(());
                 },
+                onclick: move |_| clicked.click(Spot { index, at }),
                 g { class: if active == Some(index) { "recharts-layer recharts-active-shape" } else { "recharts-layer recharts-shape" },
                     if part.start != part.end {
                         path {

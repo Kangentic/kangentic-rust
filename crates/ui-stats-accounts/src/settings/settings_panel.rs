@@ -3,7 +3,6 @@ use std::rc::Rc;
 
 use dioxus::core::schedule_update;
 use dioxus::prelude::*;
-use kangentic_i18n::language_changes;
 use kangentic_shared_domain::js;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
@@ -99,8 +98,10 @@ pub fn SettingsPanel() -> Element {
         move |(hydrated, path, projects)| {
             let path = path.as_ref().filter(|path| *hydrated && !path.is_empty());
             let is_listed = path.is_some_and(|path| projects.iter().any(|project| project.path == *path));
-            let was_listed = registered_path.replace(path.filter(|_| is_listed).cloned());
-            if path.is_some() && !is_listed && was_listed.as_ref() == path {
+            if path.is_none() || is_listed {
+                *registered_path.borrow_mut() = path.cloned();
+            } else if registered_path.borrow().as_ref() == path {
+                *registered_path.borrow_mut() = None;
                 configs.set(ConfigState::clear_project_settings_target);
             }
         }
@@ -200,18 +201,16 @@ pub fn SettingsPanel() -> Element {
     });
 
     let query = search_query();
-    let results = use_memo_with(
-        (query.clone(), has_project, language_changes()),
-        |(query, has_project, _)| {
-            let tabs = if *has_project {
-                SettingsTab::ALL
-            } else {
-                global_only_tabs()
-            };
-            let registry = settings_registry().filter(|setting| tabs.contains(&setting.tab));
-            compute_search_results(query, registry)
-        },
-    );
+    // Another language does not search again, as in the original. The next change of the query does.
+    let results = use_memo_with((query.clone(), has_project), |(query, has_project)| {
+        let tabs = if *has_project {
+            SettingsTab::ALL
+        } else {
+            global_only_tabs()
+        };
+        let registry = settings_registry().filter(|setting| tabs.contains(&setting.tab));
+        compute_search_results(query, registry)
+    });
     let is_searching = !js::trim(&query).is_empty();
     let counts = Rc::clone(&results.tab_match_counts);
     let search = use_callback({

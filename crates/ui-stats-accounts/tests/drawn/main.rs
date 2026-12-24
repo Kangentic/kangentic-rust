@@ -13,6 +13,7 @@ mod charts;
 mod charts_drawn;
 #[path = "../../examples/pages/dashboard.rs"]
 mod dashboard;
+mod panel;
 mod pieces;
 #[path = "../../examples/pages/quiet_window.rs"]
 mod quiet_window;

@@ -1,9 +1,10 @@
 /**
  * The original's charts at fixed sizes, to record what they draw. TypeScript, because the original is.
  *
- * `npx vite --port <port>` serves it at `/crates/ui-stats-accounts/examples/original/charts.html`. In that
- * page `await window.recordCharts()` gives the recording kept in `fixtures/drawn/charts.json`: the input of
+ * `node scripts/port-walk-serve.mjs <port>` serves it at `/crates/ui-stats-accounts/examples/original/charts.html`.
+ * In that page `await window.recordCharts()` gives the recording kept in `fixtures/drawn/charts.json`: the input of
  * each case, the size of each text a tick can show, and the markup at rest, under the pointer and after keys.
+ * `port-check.mjs` does not record it again, so record it by hand after an edit here.
  */
 import { useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

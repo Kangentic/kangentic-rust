@@ -9,10 +9,17 @@ use js_sys::{Object, Reflect};
 use kangentic_shared_types::{Session, SessionUsage};
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::page;
-use kangentic_ui_stats_accounts::app::{StatsAccountsApp, use_stats_accounts_app_provider};
+use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_kit::link::use_core_provider;
+use kangentic_ui_stats_accounts::app::{
+    StatsAccountsApp, use_stats_accounts_app, use_stats_accounts_app_provider,
+};
+use kangentic_ui_stats_accounts::settings::accounts::account_login_dialog::AccountLoginDialog;
 use kangentic_ui_stats_accounts::settings::shared::SettingTextInput;
 use kangentic_ui_stats_accounts::stats::stats_dashboard_body::StatsDashboardBody;
+use kangentic_ui_stats_accounts::stats::stats_page::StatsPage;
 use kangentic_ui_stores::Shared;
+use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::Screens;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -20,9 +27,11 @@ use serde_json::{Value, json};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
 
+use crate::accounts::{ListedRow, LoginCase, PlainMeter, RowCase};
 use crate::dashboard::DashboardCase;
-use crate::quiet_window::{Answers, Given, Talk, quiet_app};
-use crate::settings_live::PageOutside;
+use crate::quiet_window::{Answers, Given, Talk, quiet_app_with};
+use crate::settings_live::{LiveSettings, PageOutside};
+use crate::{named_cases, window_app};
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 struct Walk {
@@ -52,6 +61,8 @@ static SHOWN: GlobalSignal<Option<Shown>> = Signal::global(|| None);
 static TURN: GlobalSignal<usize> = Signal::global(|| 0);
 /// The value of the field on the stage.
 static VALUE: GlobalSignal<String> = Signal::global(String::new);
+/// The account row on the stage, by the name of its recording.
+static ROW: GlobalSignal<String> = Signal::global(String::new);
 /// Whether the walk took its component away.
 static IS_GONE: GlobalSignal<bool> = Signal::global(|| false);
 
@@ -99,6 +110,26 @@ fn fill(app: &StatsAccountsApp, state: &Value) {
     if let Some(value) = said(state, "value") {
         *VALUE.write() = value;
     }
+    if let Some(row) = said(state, "row") {
+        *ROW.write() = row;
+    }
+    if let Some(name) = said::<String>(state, "login") {
+        let cases = named_cases::<LoginCase>(include_str!("../../fixtures/account-login-dialog.json"));
+        let named = cases.into_iter().find(|(case, _)| *case == name);
+        if let Some((_, shown)) = named {
+            shown.fill(app);
+        }
+    }
+    if let Some(is_open) = said(state, "settingsOpen") {
+        app.configs.set(|state| state.settings_open = is_open);
+    }
+    if let Some(is_visible) = said(state, "statusBarVisible") {
+        app.configs.set(|state| {
+            let mut config = (*state.config).clone();
+            config.status_bar_visible = is_visible;
+            state.config = config.into();
+        });
+    }
     if let Some(is_gone) = said(state, "gone") {
         *IS_GONE.write() = is_gone;
     }
@@ -116,11 +147,12 @@ fn show(walk: Option<Walk>) {
     };
     let talk = Rc::new(Talk::default());
     talk.says.borrow_mut().extend(walk.answers.clone());
-    let app = quiet_app(Answers {
+    let answers = Answers {
         talk: Some(talk.clone()),
         now: Some(Rc::new(now)),
         ..Answers::default()
-    });
+    };
+    let app = quiet_app_with(answers, Rc::new(PlainMeter));
     hide(false);
     *IS_GONE.write() = false;
     fill(&app, &walk.state);
@@ -138,9 +170,20 @@ fn shown_now() -> Option<Shown> {
     SHOWN.peek().clone()
 }
 
+/// What the controls of `settings_live.rs` saved since the last call.
+fn saved() -> Option<String> {
+    let root = page::document()?.document_element()?;
+    let saved = root.get_attribute("data-saved")?;
+    // Fails only for a name that is no attribute.
+    let _ = root.remove_attribute("data-saved");
+    Some(saved)
+}
+
 fn heard() -> String {
     let asked = shown_now().map(|shown| shown.talk.asked.take());
-    json!({ "asked": asked.unwrap_or_default() }).to_string()
+    let mut asked = asked.unwrap_or_default();
+    asked.extend(saved().map(|saved| ("saved", json!([saved]))));
+    json!({ "asked": asked }).to_string()
 }
 
 /// Puts the stage where `port-walk.ts` finds it: `window.stage`.
@@ -214,25 +257,82 @@ fn OneWalk(shown: Shown) -> Element {
     let Shown { walk, app, talk, .. } = shown;
     use_outside_provider(|| Rc::new(PageOutside));
     use_stats_accounts_app_provider(|| app);
+    match walk.draw.as_str() {
+        "dashboard" => rsx! {
+            div { class: "flex flex-col bg-surface", height: "800px", StatsDashboardBody {} }
+        },
+        "controls" => rsx! {
+            LiveSettings {}
+        },
+        "row" => rsx! {
+            Row { talk: Told(talk) }
+        },
+        "login" => rsx! {
+            AccountLoginDialog {}
+        },
+        "usage" => rsx! {
+            Usage {}
+        },
+        _ => rsx! {
+            Field { talk: Told(talk) }
+        },
+    }
+}
+
+/// Where a component writes down what it was told.
+#[derive(Clone)]
+struct Told(Rc<Talk>);
+
+impl PartialEq for Told {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+#[component]
+fn Field(talk: Told) -> Element {
     // Saves into what it shows, as a tab of the settings does.
     let save = use_callback(move |next: String| {
-        talk.asked.borrow_mut().push(("told", json!(["save", next])));
+        let told = ("told", json!(["save", next]));
+        talk.0.asked.borrow_mut().push(told);
         // One that is going away has no value to draw.
         if !*IS_GONE.peek() {
             *VALUE.write() = next;
         }
     });
-    if walk.draw == "dashboard" {
-        return rsx! {
-            div { class: "flex flex-col bg-surface", height: "800px", StatsDashboardBody {} }
-        };
-    }
     rsx! {
         SettingTextInput {
             value: VALUE(),
             oncommit: save,
             test_id: "branch",
             aria_label: "Branch",
+        }
+    }
+}
+
+#[component]
+fn Row(talk: Told) -> Element {
+    let act = use_callback(move |what: &'static str| {
+        talk.0.asked.borrow_mut().push(("told", json!(["row", what])));
+    });
+    let rows = use_hook(|| named_cases::<RowCase>(include_str!("../../fixtures/account-row.json")));
+    let shown = rows.into_iter().find(|(name, _)| *name == ROW());
+    rsx! {
+        for (_ , shown) in shown {
+            ListedRow { shown, onact: act }
+        }
+    }
+}
+
+#[component]
+fn Usage() -> Element {
+    let window = use_pop_out_app_provider(window_app::quiet_app);
+    use_core_provider(|| window.core.clone());
+    let app = use_stats_accounts_app();
+    let is_open = use_store(app.dashboard.store(), |state| state.stats_open);
+    rsx! {
+        if is_open {
+            StatsPage {}
         }
     }
 }

@@ -23,12 +23,8 @@ pub fn StatsScopePicker(
     onselectall: EventHandler<()>,
     /// Gets the id of the picked project.
     onselectproject: EventHandler<String>,
-    /// What stands for all of them, "All Projects" unless it is given.
-    #[props(into)]
-    all_label: Option<String>,
-    #[props(default = "stats-scope-trigger")] test_id: &'static str,
 ) -> Element {
-    let all_label = all_label.unwrap_or_else(|| t!("All Projects"));
+    let all_label = t!("All Projects");
     let mut open = use_signal(|| false);
     let trigger = page::use_element_ref();
     let popover = page::use_element_ref();
@@ -78,7 +74,7 @@ pub fn StatsScopePicker(
                 onclick: move |_| open.toggle(),
                 class: "flex items-center gap-1.5 bg-accent/15 border border-accent/40 rounded-full pl-3 pr-2.5 py-1 text-sm font-semibold text-fg cursor-pointer hover:bg-accent/25 focus:outline-none focus:border-accent transition-colors",
                 aria_label: t!("Project scope"),
-                "data-testid": test_id,
+                "data-testid": "stats-scope-trigger",
                 {label}
                 Icon { icon: CHEVRON_DOWN, size: 14.0, class: "text-fg-muted" }
             }

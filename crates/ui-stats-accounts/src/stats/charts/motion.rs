@@ -13,6 +13,8 @@ use kangentic_ui_common::page::{self, Frame};
 
 /// `animationDuration` of every chart.
 const DURATION_MS: f64 = 250.0;
+/// `animationBegin` of a ring: how long it stands still before it moves. The other charts have none.
+pub const RING_BEGIN_MS: f64 = 400.0;
 
 /// `ease-out` as the original works it out: Newton's method, which stops early in one odd case.
 #[must_use]
@@ -87,6 +89,8 @@ pub struct Motion<State> {
     /// Whether the way that runs has drawn its own start.
     has_started: bool,
     is_active: bool,
+    /// How long it stands still before it moves, in milliseconds.
+    begin: f64,
     progress: f64,
     clock: Clock,
 }
@@ -94,7 +98,8 @@ pub struct Motion<State> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Clock {
     New,
-    Waiting,
+    /// It stands still since then.
+    Waiting(f64),
     Since(f64),
 }
 
@@ -107,13 +112,31 @@ impl<State: Moves> Motion<State> {
             seen: None,
             has_started: true,
             is_active,
+            begin: 0.0,
             progress: if is_active { 0.0 } else { 1.0 },
             clock: Clock::New,
         }
     }
 
+    /// Lets every way stand still this long first.
+    #[must_use]
+    pub fn after(self, begin: f64) -> Self {
+        Self { begin, ..self }
+    }
+
     pub fn go_to(&mut self, next: &State, is_active: bool) {
-        if self.next != *next {
+        self.set_out(next, is_active, false);
+    }
+
+    /// As `go_to`, and the way that runs starts again from what is drawn, with its whole time before it.
+    pub fn go_anew(&mut self, next: &State, is_active: bool) {
+        // From the end to the end nothing moves.
+        let is_there = self.is_done() && self.has_started;
+        self.set_out(next, is_active, !is_there);
+    }
+
+    fn set_out(&mut self, next: &State, is_active: bool, is_anew: bool) {
+        if is_anew || self.next != *next {
             self.next = next.clone();
             self.before.clone_from(&self.seen);
             self.has_started = false;
@@ -159,11 +182,13 @@ impl<State: Moves> Motion<State> {
         drawn
     }
 
-    /// A frame of the page, at a time in milliseconds. The first two only start the clock.
+    /// A frame of the page, at a time in milliseconds. The first one starts the wait, and the first one after the
+    /// wait starts the way. Neither moves anything.
     pub fn frame(&mut self, now: f64) {
         self.clock = match self.clock {
-            Clock::New => Clock::Waiting,
-            Clock::Waiting => Clock::Since(now),
+            Clock::New => Clock::Waiting(now),
+            Clock::Waiting(since) if now - since >= self.begin => Clock::Since(now),
+            Clock::Waiting(since) => Clock::Waiting(since),
             Clock::Since(start) => {
                 self.progress = ease_out(((now - start) / DURATION_MS).clamp(0.0, 1.0));
                 Clock::Since(start)
@@ -181,18 +206,47 @@ pub struct Drawn<State> {
 
 /// Draws the component again on every frame while `next` is not reached.
 pub fn use_motion<State: Moves>(next: State, is_active: bool) -> Drawn<State> {
-    // Where there is no page there is no frame, so it draws the end.
-    let is_active = is_active && page::window().is_some();
-    let motion = use_hook(|| Rc::new(RefCell::new(Motion::new(next.clone(), is_active))));
+    let motion = use_hook(|| Rc::new(RefCell::new(Motion::new(next.clone(), can_move(is_active)))));
+    motion.borrow_mut().go_to(&next, can_move(is_active));
+    use_frames(&motion)
+}
+
+/// The motion of a ring. It stands still for a while first, and starts again whenever `look` changes: the
+/// original takes all that a ring is given for what moves.
+pub fn use_ring_motion<State: Moves, Look: PartialEq + 'static>(
+    next: State,
+    is_active: bool,
+    look: Look,
+) -> Drawn<State> {
+    let motion = use_hook(|| {
+        let motion = Motion::new(next.clone(), can_move(is_active));
+        Rc::new(RefCell::new(motion.after(RING_BEGIN_MS)))
+    });
+    let drawn_look = use_hook(|| Rc::new(RefCell::new(None)));
+    let before = drawn_look.replace(Some(look));
+    let is_other = before.is_some() && before != *drawn_look.borrow();
+    if is_other {
+        motion.borrow_mut().go_anew(&next, can_move(is_active));
+    } else {
+        motion.borrow_mut().go_to(&next, can_move(is_active));
+    }
+    use_frames(&motion)
+}
+
+/// Where there is no page there is no frame, so it draws the end.
+fn can_move(is_active: bool) -> bool {
+    is_active && page::window().is_some()
+}
+
+fn use_frames<State: Moves>(motion: &Rc<RefCell<Motion<State>>>) -> Drawn<State> {
     let waiting = use_hook(|| Rc::new(RefCell::new(None::<Frame>)));
     let mut frames = use_signal(|| 0_u32);
     frames();
     let mut now = motion.borrow_mut();
-    now.go_to(&next, is_active);
     let (progress, is_entrance) = (now.progress(), now.is_entrance());
     let state = now.draw();
     if !now.is_done() && waiting.borrow().is_none() {
-        let (motion, done) = (Rc::downgrade(&motion), Rc::downgrade(&waiting));
+        let (motion, done) = (Rc::downgrade(motion), Rc::downgrade(&waiting));
         *waiting.borrow_mut() = Frame::new(move || {
             if let Some(waiting) = done.upgrade() {
                 let ended = waiting.borrow_mut().take();

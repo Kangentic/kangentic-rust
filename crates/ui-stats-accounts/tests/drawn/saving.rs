@@ -14,9 +14,11 @@ use dioxus::core::{ElementId, Mutation, Mutations, NoOpMutations};
 use dioxus::prelude::*;
 use dioxus_html::{
     PlatformEventData, SerializedFocusData, SerializedFormData, SerializedHtmlEventConverter,
-    set_event_converter,
+    SerializedMouseData, set_event_converter,
 };
-use kangentic_shared_types::{AgentDetectionInfo, ConfigPatch, Number, Project};
+use kangentic_shared_types::{
+    AgentDetectionInfo, BoardPromptChange, ConfigPatch, DesignGuideEdit, Number, Project,
+};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stats_accounts::app::{OpenParts, StatsAccountsApp, use_stats_accounts_app_provider};
 use kangentic_ui_stats_accounts::settings::app_settings_panel::SettingsTabContext;
@@ -43,6 +45,8 @@ struct Saves(Callback<(SettingScope, Value)>);
 #[derive(Clone, Default)]
 struct SavingTab {
     saves: Rc<RefCell<Option<Saves>>>,
+    /// What the panel gives every tab.
+    given: Rc<RefCell<Option<SettingsTabContext>>>,
     /// Whether the field is a setting of the app, not of the project.
     is_global: Rc<Cell<bool>>,
 }
@@ -52,7 +56,8 @@ impl OpenParts for SavingTab {
         VNode::empty()
     }
 
-    fn settings_tab(&self, _: SettingsTab, _: SettingsTabContext) -> Element {
+    fn settings_tab(&self, _: SettingsTab, given: SettingsTabContext) -> Element {
+        self.given.replace(Some(given));
         let global = use_scoped_update(SettingScope::Global);
         let project = use_scoped_update(SettingScope::Project);
         let save = use_callback(move |(scope, change): (SettingScope, Value)| {
@@ -77,17 +82,27 @@ impl OpenParts for SavingTab {
 }
 
 /// The settings panel on its own, with a disk that answers what a test says.
-struct Panel {
+pub(super) struct Panel {
     page: VirtualDom,
     app: Rc<RefCell<Option<StatsAccountsApp>>>,
     tab: SavingTab,
     talk: Rc<Talk>,
     clock: Rc<Cell<i64>>,
-    /// The field of the tab.
+    /// The search of the panel, and the field of the tab.
+    search: ElementId,
     field: ElementId,
 }
 
 type Shown = Rc<RefCell<Option<StatsAccountsApp>>>;
+
+/// The elements that began to listen for an event of this name, in the order they were drawn.
+fn listeners(drawn: &Mutations, event: &str) -> Vec<ElementId> {
+    let listeners = drawn.edits.iter().filter_map(|edit| match edit {
+        Mutation::NewEventListener { name, id } if name == event => Some(*id),
+        _ => None,
+    });
+    listeners.collect()
+}
 
 #[derive(Clone, Props)]
 struct RootProps {
@@ -123,7 +138,7 @@ impl Panel {
     }
 
     /// Opens the settings of an app that something happened to before.
-    fn open_after(disk: &Value, before: fn(&StatsAccountsApp)) -> Self {
+    pub(super) fn open_after(disk: &Value, before: fn(&StatsAccountsApp)) -> Self {
         let (tab, talk) = (SavingTab::default(), Rc::new(Talk::default()));
         let clock = Rc::new(Cell::new(1_000_000));
         let shown = Shown::default();
@@ -133,6 +148,8 @@ impl Panel {
         };
         answer("config.set");
         answer("config.setProjectOverridesByPath");
+        answer("localArtifacts.saveDesignGuide");
+        answer("boardConfig.applyPromptChange");
         let make = {
             let (tab, talk, clock) = (tab.clone(), talk.clone(), clock.clone());
             move || {
@@ -156,17 +173,14 @@ impl Panel {
         let mut drawn = Mutations::default();
         page.rebuild(&mut drawn);
         // The tab comes after the search field.
-        let mut fields = drawn.edits.iter().filter_map(|edit| match edit {
-            Mutation::NewEventListener { name, id } if name == "input" => Some(*id),
-            _ => None,
-        });
-        let field = fields.next_back().expect("a field");
+        let [search, field] = listeners(&drawn, "input").try_into().expect("two fields");
         let mut panel = Self {
             page,
             app: shown,
             tab,
             talk,
             clock,
+            search,
             field,
         };
         panel.settle();
@@ -186,14 +200,55 @@ impl Panel {
         self.settle();
     }
 
-    fn type_in_the_field(&mut self, text: &str) {
+    fn tell<Told: 'static>(&self, name: &str, told: Told, element: ElementId) {
         set_event_converter(Box::new(SerializedHtmlEventConverter));
-        let typed = SerializedFormData::new(text.to_owned(), Vec::new());
-        let event = Event::new(
-            Rc::new(PlatformEventData::new(Box::new(typed))) as Rc<dyn Any>,
-            true,
+        let event = PlatformEventData::new(Box::new(told));
+        let event = Event::new(Rc::new(event) as Rc<dyn Any>, true);
+        self.page.runtime().handle_event(name, event, element);
+    }
+
+    fn type_in_the_field(&mut self, text: &str) {
+        self.tell(
+            "input",
+            SerializedFormData::new(text.to_owned(), Vec::new()),
+            self.field,
         );
-        self.page.runtime().handle_event("input", event, self.field);
+        self.settle();
+    }
+
+    /// Types in the search of the panel. Gives the buttons that came with what it found.
+    pub(super) fn search(&mut self, query: &str) -> Vec<ElementId> {
+        self.tell(
+            "input",
+            SerializedFormData::new(query.to_owned(), Vec::new()),
+            self.search,
+        );
+        let mut drawn = Mutations::default();
+        self.page.render_immediate(&mut drawn);
+        self.settle();
+        listeners(&drawn, "click")
+    }
+
+    pub(super) fn click(&mut self, button: ElementId) {
+        self.tell("click", SerializedMouseData::default(), button);
+        self.settle();
+    }
+
+    pub(super) fn app(&self) -> StatsAccountsApp {
+        self.app.borrow().clone().expect("an app")
+    }
+
+    fn given(&self) -> SettingsTabContext {
+        self.tab.given.borrow().clone().expect("a tab on screen")
+    }
+
+    pub(super) fn html(&self) -> String {
+        dioxus_ssr::render(&self.page)
+    }
+
+    /// Something of the app changes meanwhile.
+    pub(super) fn inside(&mut self, change: impl FnOnce()) {
+        self.page.in_scope(ScopeId::ROOT, change);
         self.settle();
     }
 
@@ -318,6 +373,48 @@ fn a_refused_change_says_why_and_is_reported() {
     assert_eq!(panel.toasts(), [not_saved("Unknown project path.")]);
     let reported = panel.asked("report");
     assert!(reported.contains(&json!(["settings", "write"])), "{reported:?}");
+}
+
+fn removed_prompt() -> BoardPromptChange {
+    serde_json::from_value(json!({ "kind": "delete", "id": "one" })).expect("a change")
+}
+
+#[test]
+fn a_design_guide_that_is_not_saved_says_so() {
+    for (disk, toast) in [
+        (full_disk(), no_file()),
+        (
+            json!({ "error": "The guide is locked" }),
+            not_saved("The guide is locked."),
+        ),
+    ] {
+        let mut panel = Panel::open(&disk);
+        let save = panel.given().save_design_guide;
+        let edit = DesignGuideEdit {
+            opened: Vec::new(),
+            changes: Vec::new(),
+        };
+        panel.inside(|| save.call(edit));
+        assert_eq!(panel.asked("localArtifacts.saveDesignGuide").len(), 1);
+        assert_eq!(panel.toasts(), [toast]);
+    }
+}
+
+/// The toast is for the project whose settings show. Another one's failure is only reported.
+#[test]
+fn a_prompt_that_is_not_saved_says_so_while_its_project_shows() {
+    for (project, toasts) in [
+        (PROJECT, vec![not_saved("The file is locked.")]),
+        ("/work/other", Vec::new()),
+    ] {
+        let mut panel = Panel::open(&json!({ "error": "The file is locked" }));
+        let save = panel.given().save_board_prompt;
+        panel.inside(|| drop(save.call((project.to_owned(), removed_prompt()))));
+        assert_eq!(panel.asked("boardConfig.applyPromptChange").len(), 1);
+        assert_eq!(panel.toasts(), toasts);
+        let reported = panel.asked("report");
+        assert!(reported.contains(&json!(["settings", "write"])), "{reported:?}");
+    }
 }
 
 #[test]

@@ -58,6 +58,7 @@ fn an_account_is_drawn_the_same() {
     }
     for (case, original) in load("account-row-overlay") {
         let (name, shown): (String, RowCase) = (case.argument(0), case.argument(1));
+        let original = in_this_zone(&original, &shown);
         let port = draw(app, move || {
             let onact = use_callback(|_| {});
             rsx! { AccountRowOverlay { ..shown.props(onact) } }

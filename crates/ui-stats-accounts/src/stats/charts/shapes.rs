@@ -57,7 +57,7 @@ pub fn square_bar(bar: Area) -> String {
 
 /// A bar whose two upper corners are round, less so when the bar is small.
 #[must_use]
-pub fn round_bar(bar: Area, radius: f64) -> String {
+fn round_bar(bar: Area, radius: f64) -> String {
     let Area { x, y, width, height } = bar;
     let largest = (super::number::round4(width) / 2.0).min(super::number::round4(height) / 2.0);
     if largest <= 0.0 {
@@ -72,6 +72,19 @@ pub fn round_bar(bar: Area, radius: f64) -> String {
         text4(x + radius),
         text4(x + width - radius),
     )
+}
+
+/// The outline of one bar, or of its part of a stack. One with no width or no height is not drawn at all.
+#[must_use]
+pub fn bar_outline(bar: Area, is_stacked: bool) -> Option<String> {
+    let has_room = bar.width != 0.0 && bar.height != 0.0;
+    has_room.then(|| {
+        if is_stacked {
+            square_bar(bar)
+        } else {
+            round_bar(bar, 4.0)
+        }
+    })
 }
 
 /// The point at an angle in degrees. 0 is to the right, and it goes round against the clock.
@@ -130,6 +143,10 @@ fn slope_between(before: Point, at: Point, after: Point) -> f64 {
     let slope_before = (at.y - before.y) / width_before;
     let slope_after = (after.y - at.y) / width_after;
     let middle = (slope_before * width_after + slope_after * width_before) / (width_before + width_after);
+    // The smallest of the three is no number when one of them is none, which Rust's `min` passes over.
+    if slope_before.is_nan() || slope_after.is_nan() || middle.is_nan() {
+        return 0.0;
+    }
     let slope = (sign(slope_before) + sign(slope_after))
         * slope_before.abs().min(slope_after.abs()).min(0.5 * middle.abs());
     if slope.is_nan() { 0.0 } else { slope }

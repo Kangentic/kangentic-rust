@@ -2,7 +2,7 @@
  * The original's settings with the data of `fixtures/record/`, to compare them in a browser. TypeScript, because the
  * original is.
  *
- * `npx vite --port <port>` serves them at `/crates/ui-stats-accounts/examples/original/settings.html?page=<name>`:
+ * `node scripts/port-walk-serve.mjs <port>` serves them at `/crates/ui-stats-accounts/examples/original/settings.html?page=<name>`:
  * `accounts`, `login` (`&case=<index>`), `pieces` (with `&piece=<name>` one alone), `panel` (`&case=<index>`), `controls`, and `usage` (`&case=<index>`), which is the page
  * around the usage dashboard.
  */

@@ -120,9 +120,17 @@ export const LOGINS: Record<string, LoginCase> = {
   'in the list already with no name': { login: login(), ended: over({ duplicateOf: account({ email: null }) }), cards },
   'another one signed in': { login: login(), ended: over({ account: account({ status: 'replaced' }) }), cards },
   'signed in': { login: login(), ended: over({ account: account() }), cards },
+  'running on its own screen': { login: login({ agent: 'gemini' }), ended: null, cards },
+  'with an empty id': { login: login({ loginId: '' }), ended: null, cards },
+  'in the list already with an empty name': { login: login(), ended: over({ duplicateOf: account({ email: '' }) }), cards },
+  'signed in with a status nobody knows': { login: login(), ended: over({ account: account({ status: 'gone' as AgentAccountStatus }) }), cards },
+  'called off': { login: login(), ended: over({ cancelled: true }), cards },
 };
 
 export const fillLogin = (shown: LoginCase): void => useAccountsStore.setState({ login: shown.login, loginEnded: shown.ended, cards: shown.cards });
+
+/** The rows drawn on the pointer: each action slot, with a menu and without. */
+const ON_THE_POINTER = ['active', 'active with a grip', 'another one', 'full with no reset', 'no plan', 'signed out', 'own login beside key files'];
 
 const named = <Case,>(cases: Record<string, Case>) => Object.entries(cases).map(([name, shown]): [string, Case] => [name, shown]);
 
@@ -130,7 +138,7 @@ export const accounts = (drawn: (element: ReactElement) => string) => ({
   'account-row': { call: (_name: string, shown: RowCase) => drawn(rowInList(shown)), inputs: named(ROWS) },
   'account-row-overlay': {
     call: (_name: string, shown: RowCase) => drawn(<AccountRowOverlay {...shown} onSwitchTo={nothing} onSignIn={nothing} onRemove={nothing} onTryAgain={nothing} />),
-    inputs: named(ROWS).slice(0, 2),
+    inputs: named(ROWS).filter(([name]) => ON_THE_POINTER.includes(name)),
   },
   'account-row-skeleton': { call: () => drawn(<AccountRowSkeleton />), inputs: [[]] as [][] },
   'account-row-layout': { call: () => ({ ...layout }), inputs: [[]] as [][] },

@@ -1,12 +1,13 @@
 //! What Recharts works out for the charts. `tests/drawn/` compares what is drawn of it.
 
+use kangentic_ui_stats_accounts::stats::charts::kng_line_area_chart::uncovered;
 use kangentic_ui_stats_accounts::stats::charts::layout::{
     Bar, Bars, Line, LinePoint, RingLayout, Sectors, Size,
 };
-use kangentic_ui_stats_accounts::stats::charts::motion::{Motion, Moves, ease_out};
-use kangentic_ui_stats_accounts::stats::charts::pointing::{ChartKey, Field, Pointing, tip_place};
+use kangentic_ui_stats_accounts::stats::charts::motion::{Motion, Moves, RING_BEGIN_MS, ease_out};
+use kangentic_ui_stats_accounts::stats::charts::pointing::{ChartKey, Field, Pointing, Spot, tip_place};
 use kangentic_ui_stats_accounts::stats::charts::shapes::{
-    Area, Point, area_under, line, round_bar, sector, square_bar,
+    Area, Point, area_under, bar_outline, line, sector,
 };
 use kangentic_ui_stats_accounts::stats::charts::ticks::{Keep, fixed_ticks, labels_that_fit, nice_ticks};
 use kangentic_ui_stats_accounts::stats::use_stats_data::DonutSlice;
@@ -166,11 +167,7 @@ fn outlines_are_the_same_text() {
             width: case.argument(2),
             height: case.argument(3),
         };
-        case.assert_returns(&if case.argument(4) {
-            round_bar(area, 4.0)
-        } else {
-            square_bar(area)
-        });
+        case.assert_returns(&bar_outline(area, !case.argument::<bool>(4)));
     }
     for case in load("chart-sector-path") {
         let center = Point { x: 70.0, y: 70.0 };
@@ -197,6 +194,59 @@ fn outlines_are_the_same_text() {
     }
     for case in load("chart-area-path") {
         case.assert_returns(&some(area_under(&points(case.argument(0)), case.argument(1))));
+    }
+}
+
+#[test]
+fn a_new_line_is_uncovered_the_same_way() {
+    for case in load("chart-uncovered") {
+        let points = case.argument::<Vec<(f64, f64)>>(0).into_iter();
+        let line = Line {
+            points: points
+                .map(|(x, y)| LinePoint {
+                    bucket: x,
+                    at: Point { x, y },
+                })
+                .collect(),
+            ground: case.argument(1),
+        };
+        let stroke_width = case.argument::<f64>(2).to_string();
+        let shown = uncovered(&line, &stroke_width, case.argument(3));
+        case.assert_returns(&shown.map(|area| (area.x, area.width, area.height)));
+    }
+}
+
+#[test]
+fn a_click_on_a_slice_takes_the_tooltip_from_the_keyboard() {
+    for case in load("chart-slice-pointing") {
+        let mut pointing = Pointing::default();
+        let shown = case
+            .argument::<Vec<Vec<serde_json::Value>>>(0)
+            .into_iter()
+            .map(|play| {
+                let spot = play.get(1).map(|index| {
+                    let index = index.as_u64().expect("an index");
+                    Spot {
+                        index: usize::try_from(index).expect("an index"),
+                        at: Point {
+                            x: index as f64 * 10.0,
+                            y: 5.0,
+                        },
+                    }
+                });
+                // The keyboard comes to a chart at its first slice, and goes on from there.
+                let spots = [0.0, 10.0, 20.0].map(|x| Point { x, y: 5.0 });
+                pointing = pointing.then(|now| match (play[0].as_str().expect("a name"), spot) {
+                    ("enter", spot) => now.moved_to(spot),
+                    ("click", spot) => now.clicked(spot),
+                    ("key", Some(spot)) => (0..spot.index)
+                        .fold(now.focused(&spots), |now, _| now.pressed(ChartKey::Right, &spots)),
+                    _ => now.left(),
+                });
+                let seen = pointing.seen(3);
+                (seen.index, seen.at.map(|at| at.x))
+            });
+        case.assert_returns(&shown.collect::<Vec<_>>());
     }
 }
 
@@ -282,13 +332,32 @@ fn play(motion: &mut Motion<Number>, times: &[f64]) -> Vec<f64> {
 }
 
 #[test]
-fn a_motion_takes_250_ms_from_its_second_frame() {
-    let mut motion = Motion::new(Number(10.0), true);
-    assert_eq!(motion.draw().0, 0.0);
-    let drawn = play(&mut motion, &[1000.0, 1016.0, 1141.0, 1266.0]);
-    assert_eq!(drawn[..2], [0.0, 0.0]);
-    assert_eq!(drawn[2], 10.0 * ease_out(0.5));
-    assert_eq!(drawn[3], 10.0);
+fn a_motion_takes_the_same_time() {
+    for case in load("chart-motion-times") {
+        let mut motion = Motion::new(Number(1.0), true);
+        if case.argument::<String>(0) == "pie" {
+            motion = motion.after(RING_BEGIN_MS);
+        }
+        assert_eq!(motion.draw().0, 0.0);
+        let times: Vec<f64> = case.argument(1);
+        let drawn = play(&mut motion, &times).into_iter().map(digits12);
+        case.assert_returns(&drawn.collect::<Vec<_>>());
+    }
+}
+
+/// `AnimatedItems.js` keys a motion by what it is given, and a ring is given all of its props.
+#[test]
+fn a_ring_that_changes_on_the_way_waits_again() {
+    let mut motion = Motion::new(Number(10.0), true).after(RING_BEGIN_MS);
+    motion.draw();
+    let on_the_way = play(&mut motion, &[0.0, 400.0, 500.0])[2];
+    assert!(on_the_way > 0.0 && on_the_way < 10.0);
+    motion.go_anew(&Number(10.0), true);
+    assert_eq!(motion.draw().0, on_the_way);
+    let drawn = play(&mut motion, &[516.0, 915.0, 916.0, 1166.0]);
+    assert_eq!(drawn, [on_the_way, on_the_way, on_the_way, 10.0]);
+    // At its end there is nothing left to move.
+    motion.go_anew(&Number(10.0), true);
     assert!(motion.is_done());
 }
 

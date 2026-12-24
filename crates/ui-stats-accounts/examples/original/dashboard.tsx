@@ -2,7 +2,7 @@
  * The original's usage dashboard with the data of `fixtures/record/dashboard.ts`, to compare it in a browser.
  * TypeScript, because the original is.
  *
- * `npx vite --port <port>` serves it at `/crates/ui-stats-accounts/examples/original/dashboard.html?case=<index>`.
+ * `node scripts/port-walk-serve.mjs <port>` serves it at `/crates/ui-stats-accounts/examples/original/dashboard.html?case=<index>`.
  */
 import { createRoot } from 'react-dom/client';
 import { i18n } from '@lingui/core';

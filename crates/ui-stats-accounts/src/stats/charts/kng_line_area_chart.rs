@@ -221,7 +221,7 @@ fn LineShape(id: String, line: Line, plot: Area, look: LineLook, animate: bool) 
     };
     // What is new is uncovered from the left.
     let uncovered = (drawn.is_entrance && drawn.progress < 1.0)
-        .then(|| uncovered(&drawn.state, drawn.progress))
+        .then(|| uncovered(&drawn.state, look.width, drawn.progress))
         .flatten();
     rsx! {
         g { class: "recharts-layer recharts-area",
@@ -265,19 +265,21 @@ fn LineShape(id: String, line: Line, plot: Area, look: LineLook, animate: bool) 
 }
 
 /// The part of a new line that shows.
-fn uncovered(line: &Line, progress: f64) -> Option<Area> {
+#[must_use]
+pub fn uncovered(line: &Line, stroke_width: &str, progress: f64) -> Option<Area> {
     let (first, last) = (line.points.first()?.at, line.points.last()?.at);
     let lowest = line
         .points
         .iter()
         .map(|point| point.at.y)
         .fold(line.ground, f64::max);
-    // The line itself is up to 2 px wide.
+    // The original reads the width of the line as a whole number, so 1.5 is 1.
+    let below = stroke_width.parse().map_or(1.0, f64::trunc);
     Some(Area {
         x: first.x,
         y: 0.0,
         width: progress * (first.x - last.x).abs(),
-        height: (lowest + 2.0).floor(),
+        height: (lowest + below).floor(),
     })
 }
 

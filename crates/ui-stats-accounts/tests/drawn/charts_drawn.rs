@@ -3,7 +3,7 @@
 //! `fixtures/drawn/charts.json` comes from `examples/original/charts.tsx`. A chart needs a page that measures it,
 //! so `scripts/port-record.mjs` cannot make this one.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use super::charts::{CaseChart, Drawing, Input};
@@ -18,7 +18,8 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 struct Recorded {
     input: Input,
-    texts: HashMap<String, (f64, f64)>,
+    /// In order, so a text of the same length is always the same one.
+    texts: BTreeMap<String, (f64, f64)>,
     markup: String,
     steps: Vec<Played>,
 }
@@ -96,6 +97,17 @@ fn is_alike(port: Option<&String>, original: Option<&String>) -> bool {
     port == original && at.into_iter().zip(original_at).all(is_near)
 }
 
+/// What stands after the number of an id: `_r_9a_` of React, `9` or `9-0` here.
+fn after_number(id: &str) -> &str {
+    let is_digit = |letter: char| letter.is_ascii_digit();
+    if let Some(number) = id.strip_prefix("_r_") {
+        return number.split_once('_').map_or("", |(_, after)| after);
+    }
+    let after = id.trim_start_matches(is_digit);
+    let part = after.strip_prefix('-').filter(|part| part.starts_with(is_digit));
+    part.map_or(after, |part| part.trim_start_matches(is_digit))
+}
+
 /// The markup with what may differ taken out: the numbers in ids.
 fn compared(html: &str) -> Vec<String> {
     let plain = |part: &str| {
@@ -103,8 +115,8 @@ fn compared(html: &str) -> Vec<String> {
             return part.to_owned();
         };
         for id in ["recharts-bar-", "recharts-area-", "recharts-pie-"] {
-            if let Some((before, _)) = value.split_once(id) {
-                return format!("{name}={before}{id}");
+            if let Some((before, number)) = value.split_once(id) {
+                return format!("{name}={before}{id}{}", after_number(number));
             }
         }
         if name == "id" && value.starts_with("recharts") && value.ends_with("-clip") {

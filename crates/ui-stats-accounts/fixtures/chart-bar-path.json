@@ -14,6 +14,10 @@
     {"input":[0,0,8,4,true],"output":"M0,2A 2,2,0,0,1,2,0L 6,0A 2,2,0,0,1,\n        8,2L 8,4L 0,4Z"},
     {"input":[0,0,8,4,false],"output":"M 0,0 h 8 v 4 h -8 Z"},
     {"input":[5,5,0.4,90,true],"output":"M5,5.2A 0.2,0.2,0,0,1,5.2,5L 5.2,5A 0.2,0.2,0,0,1,\n        5.4,5.2L 5.4,95L 5,95Z"},
-    {"input":[5,5,0.4,90,false],"output":"M 5,5 h 0.4 v 90 h -0.4 Z"}
+    {"input":[5,5,0.4,90,false],"output":"M 5,5 h 0.4 v 90 h -0.4 Z"},
+    {"input":[5,40,18,0,true],"output":null},
+    {"input":[5,40,18,0,false],"output":null},
+    {"input":[5,40,0,30,true],"output":null},
+    {"input":[5,40,0,30,false],"output":null}
   ]
 }

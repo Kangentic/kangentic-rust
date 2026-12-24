@@ -12,6 +12,7 @@ use std::rc::Rc;
 use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, SizeWatch, WebEvent};
+use kangentic_ui_stores_board::screen::use_effect_on;
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
 
@@ -173,16 +174,50 @@ fn measure_text(label: &str) -> Option<(f64, f64)> {
     Some((area.width(), area.height()))
 }
 
+/// What waits for the next frame.
+type Waiting = Rc<RefCell<Option<Frame>>>;
+
+fn call_off(waiting: &Waiting) {
+    let ended = waiting.borrow_mut().take();
+    drop(ended);
+}
+
+/// The width and height of the tooltip.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct TipSize {
+    /// The last one measured. It is nothing while the tooltip is empty.
+    measured: (f64, f64),
+    /// The last one with something in it. The tooltip is placed by it.
+    filled: Option<(f64, f64)>,
+}
+
+impl TipSize {
+    /// Lets a change of a pixel be.
+    fn then(self, measured: (f64, f64)) -> Self {
+        let is_other = |one: f64, other: f64| (one - other).abs() > 1.0;
+        if !is_other(self.measured.0, measured.0) && !is_other(self.measured.1, measured.1) {
+            return self;
+        }
+        let has_size = measured.0 > 0.0 && measured.1 > 0.0;
+        Self {
+            measured,
+            filled: if has_size { Some(measured) } else { self.filled },
+        }
+    }
+}
+
 /// What a chart remembers of the pointer and the keyboard.
 #[derive(Clone)]
 pub struct Chart {
     /// Tells its elements from those of another chart.
     pub number: usize,
     pointing: Signal<Pointing>,
-    tip_size: Signal<Option<(f64, f64)>>,
+    tip_size: Signal<TipSize>,
     wrapper: ElementRef,
-    /// The move that waits for the next frame.
-    waiting: Rc<RefCell<Option<Frame>>>,
+    /// The move of the mouse that waits for the next frame.
+    mouse: Waiting,
+    /// The one of a finger. Neither replaces the other.
+    finger: Waiting,
     /// A finger tapped the chart. Its tooltip stays until something outside is touched.
     tap: Rc<RefCell<Vec<Listener>>>,
 }
@@ -199,9 +234,13 @@ pub fn use_chart() -> Chart {
     Chart {
         number: use_hook(|| current_scope_id().0),
         pointing: use_signal(|| start.map(|start| start.pointing).unwrap_or_default()),
-        tip_size: use_signal(|| tip),
+        tip_size: use_signal(|| TipSize {
+            measured: tip.unwrap_or_default(),
+            filled: tip,
+        }),
         wrapper: page::use_element_ref(),
-        waiting: use_hook(Rc::default),
+        mouse: use_hook(Rc::default),
+        finger: use_hook(Rc::default),
         tap: use_hook(Rc::default),
     }
 }
@@ -222,28 +261,23 @@ impl Chart {
         }
     }
 
-    fn call_off(&self) {
-        let waiting = self.waiting.borrow_mut().take();
-        drop(waiting);
-    }
-
-    /// Runs `call` before the next frame, in place of the one that waits.
-    fn at_next_frame(&self, call: impl FnOnce(&Self) + 'static) {
-        self.call_off();
-        let (chart, waiting) = (self.clone(), Rc::downgrade(&self.waiting));
-        // The frame is kept by the chart, so what it keeps of the chart must not keep the frame.
+    /// Runs `call` before the next frame, in place of the one that waits there.
+    fn at_next_frame(&self, place: &Waiting, call: impl FnOnce(&Self) + 'static) {
+        call_off(place);
+        let waiting = Rc::downgrade(place);
+        // The frame is kept by the chart, so what it keeps of the chart must keep no frame.
         let chart = Self {
-            waiting: Rc::default(),
-            ..chart
+            mouse: Rc::default(),
+            finger: Rc::default(),
+            ..self.clone()
         };
         let frame = Frame::new(move || {
             if let Some(waiting) = waiting.upgrade() {
-                let ended = waiting.borrow_mut().take();
-                drop(ended);
+                call_off(&waiting);
             }
             call(&chart);
         });
-        *self.waiting.borrow_mut() = frame;
+        *place.borrow_mut() = frame;
     }
 
     /// A point of the page, from the chart's top left in whole pixels.
@@ -264,7 +298,7 @@ impl Chart {
 
     fn leave(&self) {
         if self.tap.borrow().is_empty() {
-            self.call_off();
+            call_off(&self.mouse);
             self.point(Pointing::left);
         }
     }
@@ -275,7 +309,7 @@ impl Chart {
             return;
         };
         let listen = |name| {
-            let held = Rc::downgrade(&self.tap);
+            let (held, mouse) = (Rc::downgrade(&self.tap), Rc::downgrade(&self.mouse));
             let (pointing, wrapper) = (self.pointing, self.wrapper.clone());
             Listener::capture(&document, name, move |event| {
                 if wrapper.contains(page::target_node(&event).as_ref()) {
@@ -284,6 +318,9 @@ impl Chart {
                 if let Some(held) = held.upgrade() {
                     let ended = held.take();
                     drop(ended);
+                }
+                if let Some(mouse) = mouse.upgrade() {
+                    call_off(&mouse);
                 }
                 let mut pointing = pointing;
                 let next = pointing.peek().then(Pointing::left);
@@ -304,6 +341,11 @@ impl Chart {
     pub fn exit(&self) {
         self.point(Pointing::left);
     }
+
+    /// A part of a ring was clicked.
+    pub fn click(&self, spot: Spot) {
+        self.point(|pointing| pointing.clicked(Some(spot)));
+    }
 }
 
 /// What the pointer can be on.
@@ -316,17 +358,11 @@ pub enum Spots {
 }
 
 impl Spots {
-    #[must_use]
-    pub fn len(&self) -> usize {
+    fn count(&self) -> usize {
         match self {
             Self::Buckets(field) => field.buckets.len(),
             Self::Parts(parts) => parts.len(),
         }
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
     }
 
     fn at(&self, point: Point) -> Option<Spot> {
@@ -435,7 +471,7 @@ impl Stage {
             layers,
         } = self;
         let is_ring = matches!(spots, Spots::Parts(_));
-        let count = spots.len();
+        let count = spots.count();
         let (width, height) = (text(size.width), text(size.height));
         let around = is_ring.then_some("50%");
         let spots = Rc::new(spots);
@@ -447,7 +483,7 @@ impl Stage {
                 let point = chart.point_in(at.x, at.y).filter(|_| !is_ring);
                 if let Some(point) = point {
                     let spots = Rc::clone(&spots);
-                    chart.at_next_frame(move |chart| {
+                    chart.at_next_frame(&chart.mouse, move |chart| {
                         chart.point(|pointing| pointing.moved_to(spots.at(point)));
                     });
                 }
@@ -464,7 +500,7 @@ impl Stage {
                     return;
                 };
                 let spots = Rc::clone(&spots);
-                chart.at_next_frame(move |chart| {
+                chart.at_next_frame(&chart.finger, move |chart| {
                     let spot = match &*spots {
                         Spots::Buckets(field) => field.at(point),
                         Spots::Parts(parts) => part_under(at.x, at.y).and_then(|index| {
@@ -618,13 +654,16 @@ fn TipBox(chart: Chart, tips: Tips, count: usize, room: Area) -> Element {
 
     let seen = chart.seen(count);
     let is_shown = seen.index.is_some() && !seen.is_dismissed;
-    let place = seen.at.zip((chart.tip_size)()).map(|(at, (width, height))| {
-        let place = Point {
-            x: tip_place(at.x, width, room.x, room.width),
-            y: tip_place(at.y, height, room.y, room.height),
-        };
-        (at, place)
-    });
+    let place = seen
+        .at
+        .zip((chart.tip_size)().filled)
+        .map(|(at, (width, height))| {
+            let place = Point {
+                x: tip_place(at.x, width, room.x, room.width),
+                y: tip_place(at.y, height, room.y, room.height),
+            };
+            (at, place)
+        });
     let class = match place {
         None => "recharts-tooltip-wrapper",
         Some((at, place)) => match (place.x >= at.x, place.y >= at.y) {
@@ -647,6 +686,11 @@ fn TipBox(chart: Chart, tips: Tips, count: usize, room: Area) -> Element {
     let transform = place.map(|(_, place)| format!("translate({}px, {}px)", text(place.x), text(place.y)));
     let tip = seen.index.map(|index| (tips.0)(index));
     let tip_size = chart.tip_size;
+    // Another text is measured at once. The watch below tells only before the next picture.
+    use_effect_on(tip.clone(), {
+        let element = element.clone();
+        move |_| measure_tip(&element, tip_size)
+    });
     rsx! {
         div {
             class,
@@ -670,18 +714,48 @@ fn TipBox(chart: Chart, tips: Tips, count: usize, room: Area) -> Element {
     }
 }
 
-/// Keeps the last size that had something in it, and lets a change of a pixel be.
-fn measure_tip(element: &ElementRef, mut size: Signal<Option<(f64, f64)>>) {
-    let Some(area) = element.get().map(|element| element.get_bounding_client_rect()) else {
+fn measure_tip(element: &ElementRef, mut size: Signal<TipSize>) {
+    let Some(measured) = element.get().and_then(|element| layout_size(&element)) else {
         return;
     };
-    let (width, height) = (area.width(), area.height());
     let before = *size.peek();
-    let is_other =
-        before.is_none_or(|before| (before.0 - width).abs() > 1.0 || (before.1 - height).abs() > 1.0);
-    if width > 0.0 && height > 0.0 && is_other {
-        size.set(Some((width, height)));
+    let next = before.then(measured);
+    if next != before {
+        size.set(next);
     }
+}
+
+/// How large the element is laid out, to a part of a pixel. A window that is drawn smaller does not change it.
+fn layout_size(element: &WebElement) -> Option<(f64, f64)> {
+    let style = page::window()?.get_computed_style(element).ok()??;
+    let value = |name| style.get_property_value(name).unwrap_or_default();
+    let pixels = |name| value(name).strip_suffix("px")?.parse::<f64>().ok();
+    if let (Some(width), Some(height)) = (pixels("width"), pixels("height"))
+        && element.get_client_rects().length() > 0
+    {
+        if value("box-sizing") == "border-box" {
+            return Some((width, height));
+        }
+        let around = |names: [&'static str; 4]| names.into_iter().filter_map(pixels).sum::<f64>();
+        return Some((
+            width
+                + around([
+                    "padding-left",
+                    "padding-right",
+                    "border-left-width",
+                    "border-right-width",
+                ]),
+            height
+                + around([
+                    "padding-top",
+                    "padding-bottom",
+                    "border-top-width",
+                    "border-bottom-width",
+                ]),
+        ));
+    }
+    let own: &HtmlElement = element.dyn_ref()?;
+    Some((f64::from(own.offset_width()), f64::from(own.offset_height())))
 }
 
 /// The lines behind a chart with axes, at these heights.

@@ -2,14 +2,19 @@
 import { createElement, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultAreaProps } from '../../../../node_modules/recharts/es6/cartesian/Area.js';
+import { AreaRevealShape } from '../../../../node_modules/recharts/es6/cartesian/AreaRevealShape.js';
 import { defaultBarProps } from '../../../../node_modules/recharts/es6/cartesian/Bar.js';
 import { getTicks } from '../../../../node_modules/recharts/es6/cartesian/getTicks.js';
+import { animationControllerImpl } from '../../../../node_modules/recharts/es6/animation/AnimationControllerImpl.js';
+import { JavascriptAnimation } from '../../../../node_modules/recharts/es6/animation/AnimationHandle.js';
 import { configBezier } from '../../../../node_modules/recharts/es6/animation/easing.js';
 import { matchAnimationItems, matchByDataKey } from '../../../../node_modules/recharts/es6/animation/matchBy.js';
 import { computePieSectors, defaultPieProps } from '../../../../node_modules/recharts/es6/polar/Pie.js';
 import { getPath } from '../../../../node_modules/recharts/es6/shape/Curve.js';
 import { Rectangle } from '../../../../node_modules/recharts/es6/shape/Rectangle.js';
 import { Sector } from '../../../../node_modules/recharts/es6/shape/Sector.js';
+import { combineTooltipInteractionState } from '../../../../node_modules/recharts/es6/state/selectors/combiners/combineTooltipInteractionState.js';
+import { mouseLeaveItem, setActiveClickItemIndex, setActiveMouseOverItemIndex, setKeyboardInteraction, tooltipReducer } from '../../../../node_modules/recharts/es6/state/tooltipSlice.js';
 import { Global } from '../../../../node_modules/recharts/es6/util/Global.js';
 import { getNiceTickValues, getTickValuesFixedDomain } from '../../../../node_modules/recharts/es6/util/scale/getNiceTickValues.js';
 import { getTooltipTranslateXY } from '../../../../node_modules/recharts/es6/util/tooltip/translate.js';
@@ -131,6 +136,7 @@ const lines = [
   [point(0, 5), point(0, 9), point(4, 1), point(4, 3), point(9, 3)], [point(1, 1), point(1, 1)], [point(1, 1), point(1, 1), point(1, 1)],
   [point(0, 10), point(5, 10), point(9, 10), point(20, 2)], list(24, (index) => point(52 + index * 14.7826, 6 + next() * 144)),
   list(40, (index) => point(index * 3.1, next() < 0.4 ? 28 : next() * 28)),
+  [point(0, 1), point(0, 2), point(0, 5), point(4, 9)], [point(3, 9), point(3, 4), point(3, 1)],
 ];
 
 /** The outline a shape draws, or null when it draws nothing. */
@@ -139,7 +145,82 @@ const outline = (shape: ComponentType<object>, props: object) => / d="([^"]*)"/.
 /** The last digits of a sine are not the same everywhere. */
 const digits12 = (value: number) => Number(value.toPrecision(12));
 
+type Kind = 'bar' | 'area' | 'pie';
+const BEGIN: Record<Kind, number> = { bar: defaultBarProps.animationBegin, area: defaultAreaProps.animationBegin, pie: defaultPieProps.animationBegin };
+
+/** How far a chart is on its way after each frame of the page, at these times. */
+function motionTimes(kind: Kind, times: number[]): number[] {
+  let now = times[0];
+  let progress = 0;
+  let waiting: { call: (now: number) => void; since: number; delay: number } | undefined;
+  // `RequestAnimationFrameTimeoutController`, with the frames of this list.
+  const frames = {
+    setTimeout(call: (now: number) => void, delay: number) {
+      waiting = { call, since: now, delay };
+      return () => { waiting = undefined; };
+    },
+  };
+  const animation = new JavascriptAnimation({
+    animationId: 'one', easing: configBezier('ease-out'), animationDuration: 250, animationBegin: BEGIN[kind], from: 0, to: 1,
+  } as never);
+  animationControllerImpl(frames as never, animation as never, ((drawn: number) => { progress = drawn; }) as never);
+  return times.map((time) => {
+    now = time;
+    const due = waiting;
+    if (due && now - due.since >= due.delay) {
+      waiting = undefined;
+      due.call(now);
+    }
+    return digits12(progress);
+  });
+}
+
+type Play = ['key' | 'enter' | 'click', number] | ['leave'];
+
+/** Which slice shows its tooltip after each of these, and where the tooltip stands. */
+function slicePointing(plays: Play[]) {
+  let state = tooltipReducer(undefined, { type: 'start' });
+  return plays.map(([name, index]) => {
+    const slice = { activeIndex: String(index), activeDataKey: 'value', activeGraphicalItemId: 'pie', activeCoordinate: { x: Number(index) * 10, y: 5 } };
+    const actions = {
+      key: () => setKeyboardInteraction({ active: true, activeIndex: slice.activeIndex, activeCoordinate: slice.activeCoordinate } as never),
+      enter: () => setActiveMouseOverItemIndex(slice as never), click: () => setActiveClickItemIndex(slice as never), leave: () => mouseLeaveItem(),
+    };
+    state = tooltipReducer(state, actions[name]());
+    const shown = combineTooltipInteractionState(state, 'item', 'hover', undefined);
+    return [shown.active ? Number(shown.index) : null, shown.coordinate?.x ?? null];
+  });
+}
+
+/** The left edge, the width and the height of the part of a new line that shows. */
+function uncovered(places: number[][], ground: number, strokeWidth: number, progress: number) {
+  const points = places.map(([x, y]) => ({ x, y }));
+  const drawn = renderToStaticMarkup(createElement(AreaRevealShape as never as ComponentType<object>, {
+    points, baseLine: ground, strokeWidth, stroke: '#000', animationElapsedTime: progress, isAnimating: true, isEntrance: true,
+  }));
+  const rect = /<rect ([^>]*)>/.exec(drawn)?.[1];
+  return rect === undefined ? null : ['x', 'width', 'height'].map((name) => Number(new RegExp(`(?:^| )${name}="([^"]*)"`).exec(rect)?.[1]));
+}
+
 export const charts = {
+  'chart-motion-times': {
+    call: motionTimes,
+    inputs: ([
+      list(48, (index) => 1000 + index * 16), [5, 21, 146, 271], [0, 0, 100, 250], [0, 100, 399, 400, 500, 649, 650, 700], [0, 1000, 1001, 1250, 1300],
+    ] as number[][]).flatMap((times): [Kind, number[]][] => [['bar', times], ['area', times], ['pie', times]]),
+  },
+  'chart-slice-pointing': {
+    call: slicePointing,
+    inputs: ([
+      [['enter', 1], ['leave']], [['key', 0], ['enter', 1], ['leave']], [['enter', 1], ['key', 0], ['leave']], [['enter', 1], ['key', 0], ['click', 1], ['leave']],
+      [['key', 2], ['click', 1]], [['click', 1], ['key', 0], ['enter', 2], ['click', 2], ['leave'], ['key', 1]],
+    ] as Play[][]).map((plays): [Play[]] => [plays]),
+  },
+  'chart-uncovered': {
+    call: uncovered,
+    inputs: ([[[0, 4], [30, 12.7], [60, 2]], [[52, 150], [400, 6]], [[3, 40]], []] as number[][][]).flatMap((places) => [2, 1.5].flatMap((width) =>
+      [[28, 0], [28, 0.4], [28.6, 0.9], [150, 0.25]].map(([ground, progress]): [number[][], number, number, number] => [places, ground, width, progress]))),
+  },
   'chart-ease-out': { call: (time: number) => digits12((configBezier('ease-out') as (time: number) => number)(time)), inputs: [...list(101, (index) => index / 100), 1e-5, 4e-5, 5e-5, 1e-4, 1.3].map((time): [number] => [time]) },
   'chart-nice-ticks': {
     call: (highest: number, isWhole: boolean) => getNiceTickValues([0, highest], 5, !isWhole),
@@ -164,7 +245,7 @@ export const charts = {
   'chart-pie-motion': { call: pieMotion, inputs: over<Slices>([[null, slices[0]], [slices[0], slices[2]], [slices[2], slices[0]], [slices[0], slices[7]], [slices[1], slices[6]], [null, slices[3]], [slices[3], slices[1]]]) },
   'chart-bar-path': {
     call: (x: number, y: number, width: number, height: number, isRound: boolean) => outline(Rectangle as never, { x, y, width, height, radius: isRound ? [4, 4, 0, 0] : 0 }),
-    inputs: [[54.9, 75.966, 18, 114.034], [10, 20, 6, 50], [10, 20, 28, 3], [10.123456, 20.98765, 28.33333, 0.5], [1, 2, 3, 0.00001], [0, 0, 8, 4], [5, 5, 0.4, 90]]
+    inputs: [[54.9, 75.966, 18, 114.034], [10, 20, 6, 50], [10, 20, 28, 3], [10.123456, 20.98765, 28.33333, 0.5], [1, 2, 3, 0.00001], [0, 0, 8, 4], [5, 5, 0.4, 90], [5, 40, 18, 0], [5, 40, 0, 30]]
       .flatMap((area): [number, number, number, number, boolean][] => [true, false].map((isRound) => [area[0], area[1], area[2], area[3], isRound])),
   },
   'chart-sector-path': {

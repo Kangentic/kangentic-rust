@@ -4,7 +4,7 @@ use super::chart_tooltip::ChartTooltipRow;
 use super::layout::{BarLayout, Bars, Size};
 use super::motion::use_motion;
 use super::number::{round4, text};
-use super::shapes::{round_bar, square_bar};
+use super::shapes::bar_outline;
 use super::stage::{
     BarCursor, Format, Layers, Spots, Stage, TipText, Tips, axes, grid, labels, use_chart, use_room,
     use_text_sizes,
@@ -141,17 +141,19 @@ fn BarPart(id: String, bars: Bars, color_var: String, is_stacked: bool, animate:
                     for (index, bar) in drawn.0.iter().enumerate() {
                         g { key: "{index}", class: "recharts-layer recharts-bar-rectangle",
                             g { class: "recharts-layer recharts-inactive-bar",
-                                path {
-                                    class: "recharts-rectangle",
-                                    fill: "var({color_var})",
-                                    stroke: "var(--kng-surface-raised)",
-                                    stroke_width: if is_stacked { "1" } else { "0" },
-                                    "x": text(round4(bar.area.x)),
-                                    "y": text(round4(bar.area.y)),
-                                    "width": text(round4(bar.area.width)),
-                                    "height": text(round4(bar.area.height)),
-                                    "radius": is_stacked.then_some("0"),
-                                    d: if is_stacked { square_bar(bar.area) } else { round_bar(bar.area, 4.0) },
+                                if let Some(outline) = bar_outline(bar.area, is_stacked) {
+                                    path {
+                                        class: "recharts-rectangle",
+                                        fill: "var({color_var})",
+                                        stroke: "var(--kng-surface-raised)",
+                                        stroke_width: if is_stacked { "1" } else { "0" },
+                                        "x": text(round4(bar.area.x)),
+                                        "y": text(round4(bar.area.y)),
+                                        "width": text(round4(bar.area.width)),
+                                        "height": text(round4(bar.area.height)),
+                                        "radius": is_stacked.then_some("0"),
+                                        d: outline,
+                                    }
                                 }
                             }
                         }

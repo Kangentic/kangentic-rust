@@ -252,10 +252,14 @@ impl ConfigWindow for QuietWindow {
         self.ask("config.set", json!([patch])).unwrap_or_else(failed)
     }
 
+    fn save_design_guide(&self, edit: &DesignGuideEdit) -> Answer<ConfigSetResult> {
+        let answer = self.ask("localArtifacts.saveDesignGuide", json!([edit]));
+        answer.unwrap_or_else(failed)
+    }
+
     quiet! {
         fn set_config_now(&ConfigPatch);
         fn project_overrides(&str) -> Answer<Option<ConfigPatch>>;
-        fn save_design_guide(&DesignGuideEdit) -> Answer<ConfigSetResult>;
         fn app_version() -> Answer<String>;
         fn detect_git(Option<bool>) -> Answer<GitDetectResult>;
         fn remember_theme(&OrUnknown<ThemeMode>);
@@ -322,10 +326,14 @@ impl AccountsWindow for QuietWindow {
         Toast::new(ToastVariant::Warning, String::new(), String::new())
     }
 
+    fn cancel_account_login(&self, login_id: &str) -> Answer<()> {
+        let answer = self.ask("accounts.cancelLogin", json!([login_id]));
+        answer.unwrap_or_else(failed)
+    }
+
     quiet! {
         fn refresh_account_usage() -> Answer<()>;
         fn start_account_login(&AgentAccountLoginRequest) -> Answer<AgentAccountLoginStart>;
-        fn cancel_account_login(&str) -> Answer<()>;
         fn reorder_accounts(&str, &[String]) -> Answer<()>;
         fn switch_account(&str) -> Answer<AgentAccountSwitchResult>;
         fn remove_account(&str) -> Answer<()>;
@@ -353,8 +361,10 @@ impl LoginWindow for QuietWindow {
         "win32".to_owned()
     }
 
-    fn login_backlog(&self, _: &str) -> Answer<String> {
-        self.answers.login.backlog.clone().map_or_else(failed, answered)
+    fn login_backlog(&self, login_id: &str) -> Answer<String> {
+        let answer = self.ask("accounts.loginBacklog", json!([login_id]));
+        let backlog = || self.answers.login.backlog.clone().map_or_else(failed, answered);
+        answer.unwrap_or_else(backlog)
     }
 
     fn login_input(&self, _: &str, data: &str) {
@@ -398,10 +408,19 @@ impl SettingsWindow for QuietWindow {
         self.note("analytics.trackFeatureUsed", json!([feature]));
     }
 
+    fn apply_prompt_change(
+        &self,
+        project_path: &str,
+        change: &BoardPromptChange,
+    ) -> Answer<BoardPromptChangeResult> {
+        let asked = json!([project_path, change]);
+        let answer = self.ask("boardConfig.applyPromptChange", asked);
+        answer.unwrap_or_else(failed)
+    }
+
     quiet! {
         fn available_shells() -> Answer<Vec<ShellGetAvailableResultItem>>;
         fn available_fonts() -> Answer<Vec<String>>;
-        fn apply_prompt_change(&str, &BoardPromptChange) -> Answer<BoardPromptChangeResult>;
     }
 }
 

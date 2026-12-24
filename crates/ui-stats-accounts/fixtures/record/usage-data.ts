@@ -10,7 +10,7 @@ export const NOW = Date.UTC(2026, 5, 9, 15, 20);
 /** Numbers that look random and are the same on every run. */
 const noise = (index: number, size: number): number => ((index * 7919 + 104729) % 1000) * size / 1000;
 
-const kpis = (changes: Partial<UsageKpis> = {}): UsageKpis => ({
+export const kpis = (changes: Partial<UsageKpis> = {}): UsageKpis => ({
   totalCostUsd: 184.327, costKnown: true, totalInputTokens: 900_000, totalOutputTokens: 120_000, totalTokens: 1_020_000,
   sessionCount: 42, toolCallCount: 3127, linesAdded: 5210, linesRemoved: 1834, filesChanged: 97, compactionCount: 3,
   totalDurationMs: 30 * HOUR, activeMs: 14.2 * HOUR, waitingMs: 3.1 * HOUR, activeSessionsCovered: 38,
