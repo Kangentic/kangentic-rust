@@ -1,0 +1,16 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/darwin-reader.ts","src/main/pty/process-tag/linux-reader.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/tagged-reap.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts","src/main/pty/process-tag/win32-reader.ts","src/main/pty/process-tag/wsl-reap.ts","src/main/shared/child-env.ts"],
+  "cases": [
+    {"input":[[80,65,84,72,61,47,117,115,114,47,98,105,110,0,75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61,55,97,49,102,50,99,51,100,45,52,98,53,101,45,52,102,54,48,45,56,97,55,49,45,57,50,98,51,99,52,100,53,101,54,102,55,0,65,80,73,95,84,79,75,69,78,61,115,101,99,114,101,116,0]],"output":"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"},
+    {"input":[[80,65,84,72,61,47,117,115,114,47,98,105,110,0,78,79,84,95,75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61,120,0]],"output":null},
+    {"input":[[75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61,0]],"output":""},
+    {"input":[[75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61]],"output":""},
+    {"input":[[75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68]],"output":null},
+    {"input":[[]],"output":null},
+    {"input":[[0,0,75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61,108,97,116,101]],"output":"late"},
+    {"input":[[75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61,110,111,32,101,110,100]],"output":"no end"},
+    {"input":[[75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61,99,97,102,195,169,0,75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61,115,101,99,111,110,100,0]],"output":"café"},
+    {"input":[[107,97,110,103,101,110,116,105,99,95,116,97,115,107,95,105,100,61,120]],"output":null},
+    {"input":[[75,65,78,71,69,78,84,73,67,95,84,65,83,75,95,73,68,61,97,255,0]],"output":"a�"}
+  ]
+}

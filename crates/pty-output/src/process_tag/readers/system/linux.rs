@@ -1,0 +1,37 @@
+//! `/proc` of this computer.
+
+use std::io;
+
+use crate::process_tag::readers::linux::{ProcError, ProcFiles};
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SystemProc;
+
+fn error_of(error: io::Error) -> ProcError {
+    match error.raw_os_error() {
+        Some(libc::ENOENT) => ProcError::Missing,
+        Some(libc::ESRCH) => ProcError::Ended,
+        _ => ProcError::Other(error.to_string()),
+    }
+}
+
+impl ProcFiles for SystemProc {
+    fn list(&self, folder: &str) -> Result<Vec<String>, ProcError> {
+        std::fs::read_dir(format!("/proc/{folder}"))
+            .and_then(|entries| {
+                entries
+                    .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+                    .collect()
+            })
+            .map_err(error_of)
+    }
+
+    fn read(&self, file: &str) -> Result<Vec<u8>, ProcError> {
+        std::fs::read(format!("/proc/{file}")).map_err(error_of)
+    }
+
+    fn link(&self, file: &str) -> Result<String, ProcError> {
+        let target = std::fs::read_link(format!("/proc/{file}")).map_err(error_of)?;
+        Ok(target.to_string_lossy().into_owned())
+    }
+}

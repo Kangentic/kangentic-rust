@@ -1,0 +1,7 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/darwin-reader.ts","src/main/pty/process-tag/linux-reader.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/tagged-reap.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts","src/main/pty/process-tag/win32-reader.ts","src/main/pty/process-tag/wsl-reap.ts","src/main/shared/child-env.ts"],
+  "cases": [
+    {"input":[""],"output":[]},
+    {"input":[" 1) \"Google Chrome\" ASN:0x0-0x1001:\n    pid = 3390 type=\"Foreground\" flavor=3\n    pid = 412 type=\"UIElement\"\n    pid = 413 type=\"BackgroundOnly\"\n    pid = 3390 type=\"Foreground\""],"output":[412,3390]}
+  ]
+}

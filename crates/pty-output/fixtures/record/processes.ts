@@ -1,4 +1,4 @@
-import type { ScannedProcess } from '../../../../src/main/pty/process-tag/process-scan';
+import type { ProcessScan, ScannedProcess } from '../../../../src/main/pty/process-tag/process-scan';
 import { numbers, pick } from './random';
 
 export const TASK = '7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7';
@@ -68,3 +68,18 @@ export function randomConnections(next: Next, processes: ScannedProcess[]): { pa
 }
 
 export const seeds = (count: number, first = 1): Next[] => Array.from({ length: count }, (_, index) => numbers(first + index * 7919));
+
+/** A process with a value for every field, so an absent one and a missing one read the same. */
+const shown = (scanned: ScannedProcess) => ({
+  pid: scanned.pid,
+  parent: scanned.ppid,
+  startKey: scanned.startKey,
+  startedAtMs: scanned.startedAtMs,
+  tag: scanned.tagValue,
+  folder: scanned.workingDirectory ?? null,
+  flags: [scanned.environmentWithheld && 'withheld', scanned.environmentUnreadable && 'unreadable', scanned.exited && 'exited'].filter(Boolean),
+  role: scanned.role ?? null,
+  commit: scanned.commitBytes === undefined ? 'not read' : scanned.commitBytes ?? 'unreadable',
+});
+
+export const shownScan = (scan: ProcessScan) => ({ processes: scan.processes.map(shown), unreadableCount: scan.unreadableCount });

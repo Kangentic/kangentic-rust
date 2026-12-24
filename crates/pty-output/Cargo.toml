@@ -12,18 +12,26 @@ sources = [
   "src/main/pty/buffer/output-peek.ts",
   "src/main/pty/buffer/spawn-handoff.ts",
   "src/main/pty/buffer/terminal-mode-reset.ts",
+  "src/main/pty/process-tag/darwin-reader.ts",
+  "src/main/pty/process-tag/linux-reader.ts",
   "src/main/pty/process-tag/local-connections.ts",
   "src/main/pty/process-tag/memory-census.ts",
   "src/main/pty/process-tag/process-label.ts",
   "src/main/pty/process-tag/process-scan.ts",
+  "src/main/pty/process-tag/reader-factory.ts",
   "src/main/pty/process-tag/reap-plan.ts",
   "src/main/pty/process-tag/tagged-reap.ts",
   "src/main/pty/process-tag/task-directories.ts",
   "src/main/pty/process-tag/task-process-tag.ts",
   "src/main/pty/process-tag/task-tree-probe.ts",
+  "src/main/pty/process-tag/win32-reader.ts",
   "src/main/pty/process-tag/wsl-reap.ts",
 ]
 open = [
+  { name = "childProcessEnv", from = "src/main/shared/child-env.ts" },
+  { name = "recordSyncSpan", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "DeadRootOrphanApi", from = "src/main/pty/host/dead-root-orphans.ts" },
   { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
 ]
 
@@ -37,6 +45,24 @@ regex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = [
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

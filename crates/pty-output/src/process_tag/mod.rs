@@ -1,6 +1,7 @@
 //! Which processes belong to a task, by the tag every terminal of the task hands down.
 //!
 //! - [`tag`] names the tag, and [`scan`] says what one look at the computer's processes gives.
+//! - [`readers`] take that look, one for each system.
 //! - [`plan`] decides which processes one scan lets a finished task stop. It is the only place that
 //!   decides it.
 //! - [`census`] adds up the memory, and [`probe`] finds what a paused task still runs.
@@ -21,6 +22,7 @@ pub mod label;
 pub mod paths;
 pub mod plan;
 pub mod probe;
+pub mod readers;
 pub mod reap;
 pub mod scan;
 pub mod tag;

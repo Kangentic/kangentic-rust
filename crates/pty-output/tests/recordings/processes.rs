@@ -4,12 +4,14 @@
     reason = "a recording that does not read as expected fails the test"
 )]
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use kangentic_pty_output::process_tag::paths::{Files, Platform};
-use kangentic_pty_output::process_tag::scan::{CommitRead, ProcessIdentity, ScannedProcess};
+use kangentic_pty_output::process_tag::scan::{
+    CommitRead, LocalConnectionRead, ProcessIdentity, ProcessScan, ReaderError, ScanStep, ScannedProcess,
+};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 #[derive(Deserialize)]
 #[serde(from = "Value")]
@@ -86,4 +88,67 @@ impl Files for RecordedFiles<'_> {
     fn is_file(&self, path: &str) -> bool {
         self.0.contains_key(&path.replace('\\', "/"))
     }
+}
+
+/// A scan as `shownScan` in the recorder writes it.
+pub fn shown_scan(scan: &ProcessScan) -> Value {
+    let shown = |scanned: &ScannedProcess| {
+        let flags = [
+            (scanned.environment_withheld, "withheld"),
+            (scanned.environment_unreadable, "unreadable"),
+            (scanned.exited, "exited"),
+        ];
+        let flags: Vec<&str> = flags
+            .iter()
+            .filter(|(is_set, _)| *is_set)
+            .map(|(_, name)| *name)
+            .collect();
+        json!({
+            "pid": scanned.pid,
+            "parent": scanned.parent_pid,
+            "startKey": scanned.start_key,
+            "startedAtMs": scanned.started_at_ms,
+            "tag": scanned.tag,
+            "folder": scanned.working_directory,
+            "flags": flags,
+            "role": scanned.role,
+            "commit": match scanned.commit {
+                CommitRead::NotRead => json!("not read"),
+                CommitRead::Unreadable => json!("unreadable"),
+                CommitRead::Bytes(bytes) => json!(bytes),
+            },
+        })
+    };
+    json!({
+        "processes": scan.processes.iter().map(shown).collect::<Vec<Value>>(),
+        "unreadableCount": scan.unreadable_count,
+    })
+}
+
+/// The name the original gives a step.
+pub fn step_name(step: ScanStep) -> &'static str {
+    match step {
+        ScanStep::ProcessList => "process_list",
+        ScanStep::WindowList => "window_list",
+        ScanStep::ConnectionList => "connection_list",
+    }
+}
+
+/// The connections, or the step that failed.
+pub fn shown_connections(read: Result<LocalConnectionRead, ReaderError>) -> Value {
+    match read {
+        Ok(read) => json!(read),
+        Err(error) => json!({ "failed": error.step.map(step_name) }),
+    }
+}
+
+/// Labels as pairs, by pid.
+pub fn shown_labels(labels: HashMap<u32, String>) -> Value {
+    json!(
+        labels
+            .into_iter()
+            .collect::<BTreeMap<_, _>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+    )
 }

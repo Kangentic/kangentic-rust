@@ -2216,11 +2216,13 @@ dependencies = [
  "indexmap",
  "kangentic-port-fixtures",
  "kangentic-shared-types",
+ "libc",
  "regex",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
  "tracing",
+ "windows",
 ]
 
 [[package]]

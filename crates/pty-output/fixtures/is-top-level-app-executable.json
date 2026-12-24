@@ -1,0 +1,15 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/darwin-reader.ts","src/main/pty/process-tag/linux-reader.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/tagged-reap.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts","src/main/pty/process-tag/win32-reader.ts","src/main/pty/process-tag/wsl-reap.ts","src/main/shared/child-env.ts"],
+  "cases": [
+    {"input":["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],"output":true},
+    {"input":["/System/Applications/TextEdit.app/Contents/MacOS/TextEdit"],"output":true},
+    {"input":["/Users/dev/Applications/Visual Studio Code.app/Contents/MacOS/Electron"],"output":true},
+    {"input":["/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"],"output":true},
+    {"input":["/Applications/a/b/Terminal.app/Contents/MacOS/Terminal"],"output":false},
+    {"input":["/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python"],"output":false},
+    {"input":["/Users/dev/project/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"],"output":false},
+    {"input":["/usr/local/bin/node"],"output":false},
+    {"input":[""],"output":false},
+    {"input":["/Applications/A.app/Contents/MacOS/a\n"],"output":true}
+  ]
+}
