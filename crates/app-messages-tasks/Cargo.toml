@@ -11,6 +11,7 @@ sources = [
   "src/main/fs/directory-move.ts",
   "src/main/ipc/handlers/git-actions.ts",
   "src/main/ipc/handlers/git-diff.ts",
+  "src/main/ipc/handlers/local-artifacts.ts",
   "src/main/ipc/handlers/mcp-server.ts",
   "src/main/ipc/handlers/metrics-snapshot-timer.ts",
   "src/main/ipc/handlers/mobile-bridge.ts",
@@ -57,6 +58,7 @@ kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
+kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
@@ -68,6 +70,7 @@ kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pull-requests = { path = "../pull-requests" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }

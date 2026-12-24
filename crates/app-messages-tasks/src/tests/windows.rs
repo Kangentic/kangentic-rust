@@ -27,20 +27,29 @@ use crate::monitor::{MonitorMessages, MonitorParts, MonitorPeeks, MonitorPushes,
 use crate::pop_out::{Desk, OpenerWindow, PopOutMessages, PopOutWindows};
 
 /// The app of a recording, with a main window that can close, and pages that asked for something.
-struct Desktop {
-    fake: Rc<FakeApp>,
+pub(super) struct Desktop {
+    pub(super) fake: Rc<FakeApp>,
     is_window_gone: Cell<bool>,
     peeking: RefCell<HashSet<u32>>,
     warming: RefCell<HashSet<u32>>,
 }
 
 impl Desktop {
+    pub(super) fn new(bench: &Rc<Bench>, world: World) -> Rc<Self> {
+        Rc::new(Self {
+            fake: FakeApp::new(bench, world),
+            is_window_gone: Cell::default(),
+            peeking: RefCell::default(),
+            warming: RefCell::default(),
+        })
+    }
+
     fn log(&self, event: Value) {
         self.fake.bench.log(event);
     }
 }
 
-fn typed<T: DeserializeOwned>(answer: Value) -> T {
+pub(super) fn typed<T: DeserializeOwned>(answer: Value) -> T {
     serde_json::from_value(answer).unwrap()
 }
 
@@ -332,13 +341,8 @@ struct App {
 }
 
 fn app(bench: &Rc<Bench>, world: World) -> App {
-    let fake = FakeApp::new(bench, world);
-    let desktop = Rc::new(Desktop {
-        fake: fake.clone(),
-        is_window_gone: Cell::default(),
-        peeking: RefCell::default(),
-        warming: RefCell::default(),
-    });
+    let desktop = Desktop::new(bench, world);
+    let fake = desktop.fake.clone();
     let window = fake.clone();
     App {
         monitor: MonitorMessages::new(MonitorParts {
@@ -440,7 +444,7 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
     Answer::Nothing
 }
 
-fn page_event(name: &str, details: &Value) -> PageEvent {
+pub(super) fn page_event(name: &str, details: &Value) -> PageEvent {
     match name {
         "did-start-navigation" => PageEvent::StartedNavigation {
             is_main_frame: details["isMainFrame"] == true,

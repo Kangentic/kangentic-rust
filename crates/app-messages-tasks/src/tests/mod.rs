@@ -1,5 +1,6 @@
 //! The port against the recordings of the original.
 
+mod artifacts;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
