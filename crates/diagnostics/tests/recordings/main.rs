@@ -6,8 +6,10 @@
     reason = "the helpers here run only in tests"
 )]
 
+mod append_queue;
 mod facts;
 mod lag;
+mod logs;
 mod memory;
 
 use kangentic_port_fixtures::Case;

@@ -1,5 +1,5 @@
 {
-  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "sources": ["src/main/config/data-dir-failure.ts","src/main/config/paths.ts","src/main/diagnostics/async-file-queue.ts","src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/ipc-recorder.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/log-mirror.ts","src/main/diagnostics/project-log-context.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/source-map-resolver.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
   "cases": [
     {"input":["123 (my (weird) name) Z 45 45 45 0 -1"],"output":{"state":"Z","parentPid":45}},
     {"input":["1 (app) S 2 2 0 -1 4194624\n"],"output":{"state":"S","parentPid":2}},

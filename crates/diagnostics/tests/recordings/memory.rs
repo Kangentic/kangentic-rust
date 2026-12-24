@@ -6,6 +6,7 @@ use std::io;
 use std::sync::Mutex;
 
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
+use kangentic_diagnostics::append_queue::AppendFiles;
 
 #[derive(Default)]
 struct Entries {
@@ -27,8 +28,11 @@ impl Entries {
     }
 }
 
+/// Runs before a change, with its name and its path. It can wait, and it can fail the change.
+type Hook = Box<dyn Fn(&str, &str) -> io::Result<()> + Send + Sync>;
+
 #[derive(Default)]
-pub struct MemoryFiles(Mutex<Entries>);
+pub struct MemoryFiles(Mutex<Entries>, Option<Hook>);
 
 fn key(path: &str) -> String {
     path.replace('\\', "/").trim_end_matches('/').to_owned()
@@ -39,14 +43,46 @@ impl MemoryFiles {
         let files = files
             .iter()
             .map(|(path, text)| (key(path), text.clone().into_bytes()));
-        Self(Mutex::new(Entries {
-            files: files.collect(),
-            directories: BTreeSet::new(),
-        }))
+        Self(
+            Mutex::new(Entries {
+                files: files.collect(),
+                directories: BTreeSet::new(),
+            }),
+            None,
+        )
     }
 
+    pub fn with_hook(hook: impl Fn(&str, &str) -> io::Result<()> + Send + Sync + 'static) -> Self {
+        Self(Mutex::default(), Some(Box::new(hook)))
+    }
+
+    /// Every file, path to text, for `Case::assert_files`.
+    pub fn left(&self) -> BTreeMap<String, String> {
+        let entries = self.0.lock().unwrap();
+        let text = |(path, contents): (&String, &Vec<u8>)| {
+            (path.clone(), String::from_utf8_lossy(contents).into_owned())
+        };
+        entries.files.iter().map(text).collect()
+    }
+
+    fn before(&self, change: &str, path: &str) -> io::Result<()> {
+        self.1.as_ref().map_or(Ok(()), |hook| hook(change, path))
+    }
     fn unused<T>() -> io::Result<T> {
         Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+impl AppendFiles for MemoryFiles {
+    fn append(&self, path: &str, text: &str) -> io::Result<()> {
+        self.before("append", path)?;
+        let mut entries = self.0.lock().unwrap();
+        entries
+            .files
+            .entry(key(path))
+            .or_default()
+            .extend_from_slice(text.as_bytes());
+        Ok(())
     }
 }
 
@@ -119,6 +155,7 @@ impl Files for MemoryFiles {
     }
 
     fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        self.before("rename", from)?;
         self.copy(from, to)?;
         self.remove_file(from)
     }
@@ -145,6 +182,7 @@ impl Files for MemoryFiles {
     }
 
     fn create_directories(&self, path: &str) -> io::Result<()> {
+        self.before("mkdir", path)?;
         self.0.lock().unwrap().directories.insert(key(path));
         Ok(())
     }

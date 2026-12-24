@@ -1,0 +1,10 @@
+{
+  "sources": ["src/main/config/data-dir-failure.ts","src/main/config/paths.ts","src/main/diagnostics/async-file-queue.ts","src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/ipc-recorder.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/log-mirror.ts","src/main/diagnostics/project-log-context.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/source-map-resolver.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "cases": [
+    {"input":[1780491845007],"output":"09:04:05.007"},
+    {"input":[1767414181123],"output":"23:23:01.123"},
+    {"input":[1780459200000],"output":"00:00:00.000"},
+    {"input":[1793512799999],"output":"01:59:59.999"},
+    {"input":[1793512800000],"output":"01:00:00.000"}
+  ]
+}
