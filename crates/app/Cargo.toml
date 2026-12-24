@@ -17,23 +17,58 @@ workspace = true
 # One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
 [dependencies]
 kangentic-core-link.workspace = true
+kangentic-shared-types = { path = "../shared-types" }
 serde.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-terminal-view = { path = "../terminal-view" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-kit.workspace = true
+js-sys.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies.web-sys]
+workspace = true
+features = [
+    "CssStyleDeclaration",
+    "Document",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlCollection",
+    "HtmlElement",
+    "KeyboardEvent",
+    "Navigator",
+    "Node",
+    "NodeList",
+    "Window",
+]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-run-guard.workspace = true
+kangentic-shared-content = { path = "../shared-content" }
+rusqlite.workspace = true
 sha2.workspace = true
 # custom-protocol: the window shows the screens inside the program, also in a debug build.
 tauri = { version = "2.13", features = ["custom-protocol"] }
 thiserror.workspace = true
+tokio.workspace = true
 
 # A build script runs on the computer that builds, so this is no part of the wasm program.
 [build-dependencies]
 tauri-build = "2.8"
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

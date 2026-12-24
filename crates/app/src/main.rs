@@ -4,6 +4,7 @@
 //! - `cargo run -p kangentic-app -- live` opens it with live updates: save a screen and it changes.
 //! - `cargo run -p kangentic-app -- live --pages <crate>` shows the example pages of one screen crate.
 //! - `cargo run -p kangentic-app -- screens` builds the screens a release program holds.
+//! - `cargo run -p kangentic-app -- stop` asks the core to end. It goes on when the window closes.
 //!
 //! `--unfocused` opens the window without taking the keyboard from the program in front.
 
@@ -14,6 +15,13 @@ mod messages;
 
 #[cfg(target_family = "wasm")]
 mod root;
+// The board's own logic is tested on this computer, where nothing else uses it.
+#[cfg(any(target_family = "wasm", test))]
+#[cfg_attr(
+    not(target_family = "wasm"),
+    expect(dead_code, reason = "only the page draws it")
+)]
+mod screen;
 
 #[cfg(target_family = "wasm")]
 fn main() {
@@ -21,6 +29,8 @@ fn main() {
     dioxus::launch(root::Root);
 }
 
+#[cfg(not(target_family = "wasm"))]
+mod bridge;
 #[cfg(not(target_family = "wasm"))]
 mod command;
 #[cfg(not(target_family = "wasm"))]
@@ -65,6 +75,25 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     let arguments = std::env::args_os().skip(1);
     match Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))? {
         Command::Open { unfocused } => window::open(&guard, &window::Shows::Inside, unfocused),
+        Command::Core { build } => {
+            let ended = core::run(&guard, build);
+            if let Err(error) = &ended {
+                core::write_failure(&guard, error);
+            }
+            ended
+        }
+        Command::Stop => {
+            let was_there = tauri::async_runtime::block_on(core::stop_core(&guard))?;
+            println!(
+                "{}",
+                if was_there {
+                    "The core has stopped."
+                } else {
+                    "No core is running."
+                }
+            );
+            Ok(std::process::ExitCode::SUCCESS)
+        }
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
         Command::Screens => live::build_screens(&place),
     }

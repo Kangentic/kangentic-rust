@@ -1,0 +1,502 @@
+//! What the window passes on between its page and the core: a message by its name, with JSON text both ways,
+//! and a terminal's bytes. The window never needs to know what is in a message, so a new one changes nothing
+//! here.
+//!
+//! The core can go away and come back. A followed state then starts over with the whole state, and a terminal
+//! goes on where it was, when it is the same run of the core.
+
+use std::collections::HashMap;
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use std::time::Duration;
+
+use kangentic_core_link::{Failure, JoinFrom, LinkError, TerminalEvent, TerminalId, Window};
+use serde_json::value::RawValue;
+use tokio::runtime::Handle;
+use tokio::sync::{Notify, mpsc, oneshot, watch};
+use tokio::task::AbortHandle;
+use tokio::time::Instant;
+
+use crate::error::AppError;
+
+/// A core that is gone sooner than this after it was found counts as one that does not work.
+const WORKS: Duration = Duration::from_secs(30);
+/// After this many of those in a row, no other is started.
+const TRIES: u32 = 3;
+
+/// Hears each update of a state, as the text of `ui-kit`'s `RawUpdate`.
+pub type Hear = Box<dyn Fn(String) + Send + Sync>;
+
+/// What a page hears of a terminal. The next output comes once it says that the last is drawn.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Heard {
+    Output(Vec<u8>),
+    /// Some output is no longer held.
+    Gap,
+    /// The terminal has ended.
+    Ended,
+    /// The terminal went away with its core.
+    Lost,
+}
+
+pub type HearTerminal = Box<dyn Fn(Heard) + Send + Sync>;
+
+#[derive(Clone)]
+enum Link {
+    Looking,
+    Up(Arc<Window>),
+    /// Given up, and why.
+    Down(String),
+}
+
+struct Asked {
+    name: String,
+    params: String,
+    answer: oneshot::Sender<Result<String, Failure>>,
+}
+
+struct Joined {
+    task: AbortHandle,
+    typed: mpsc::UnboundedSender<String>,
+    drawn: Arc<Notify>,
+}
+
+/// What the page has open. It all goes when the page loads again.
+#[derive(Default)]
+struct Open {
+    last: u32,
+    followers: HashMap<u32, AbortHandle>,
+    terminals: HashMap<u32, Joined>,
+}
+
+pub struct Bridge {
+    runtime: Handle,
+    link: watch::Receiver<Link>,
+    asked: mpsc::UnboundedSender<Asked>,
+    open: Mutex<Open>,
+}
+
+impl Bridge {
+    /// Starts looking for the core. `find` gets true the first time, when a core of another build has to go.
+    pub fn start<F>(runtime: Handle, find: impl Fn(bool) -> F + Send + 'static) -> Self
+    where
+        F: Future<Output = Result<Window, AppError>> + Send + 'static,
+    {
+        let (found, link) = watch::channel(Link::Looking);
+        runtime.spawn(keep_connected(find, found));
+        let (asked, questions) = mpsc::unbounded_channel();
+        runtime.spawn(pass_on(questions, link.clone()));
+        Self {
+            runtime,
+            link,
+            asked,
+            open: Mutex::default(),
+        }
+    }
+
+    /// The message is in the queue when this returns, so two of them reach the core in their order.
+    pub fn request(
+        &self,
+        name: String,
+        params: String,
+    ) -> impl Future<Output = Result<String, Failure>> + Send + use<> {
+        let (answer, answered) = oneshot::channel();
+        let queued = self.asked.send(Asked { name, params, answer });
+        async move {
+            let gone = || Failure::new("LinkError", "the window is closing");
+            queued.map_err(|_| gone())?;
+            answered.await.map_err(|_| gone())?
+        }
+    }
+
+    /// The number to give to [`Self::unfollow`].
+    pub fn follow(&self, topic: String, hear: Hear) -> u32 {
+        let task = self.runtime.spawn(follow(self.link.clone(), topic, hear));
+        let mut open = self.open();
+        open.last += 1;
+        let number = open.last;
+        open.followers.insert(number, task.abort_handle());
+        number
+    }
+
+    pub fn unfollow(&self, number: u32) {
+        if let Some(task) = self.open().followers.remove(&number) {
+            task.abort();
+        }
+    }
+
+    /// The number the other calls about a terminal take.
+    pub fn join(&self, terminal: TerminalId, hear: HearTerminal) -> u32 {
+        let (typed, keys) = mpsc::unbounded_channel();
+        let drawn = Arc::new(Notify::new());
+        let reading = join(self.link.clone(), terminal, hear, keys, Arc::clone(&drawn));
+        let task = self.runtime.spawn(reading).abort_handle();
+        let mut open = self.open();
+        open.last += 1;
+        let number = open.last;
+        open.terminals.insert(number, Joined { task, typed, drawn });
+        number
+    }
+
+    pub fn drawn(&self, number: u32) {
+        if let Some(joined) = self.open().terminals.get(&number) {
+            joined.drawn.notify_one();
+        }
+    }
+
+    pub fn type_text(&self, number: u32, text: String) {
+        if let Some(joined) = self.open().terminals.get(&number) {
+            // Fails only when the terminal has ended.
+            let _ = joined.typed.send(text);
+        }
+    }
+
+    pub fn leave(&self, number: u32) {
+        if let Some(joined) = self.open().terminals.remove(&number) {
+            joined.task.abort();
+        }
+    }
+
+    /// The page is loaded again, and nothing in the old one hears any more.
+    pub fn forget_page(&self) {
+        let mut open = self.open();
+        for (_, task) in open.followers.drain() {
+            task.abort();
+        }
+        for (_, joined) in open.terminals.drain() {
+            joined.task.abort();
+        }
+    }
+
+    /// Nothing under this lock can leave the maps half written, so a poisoned one is still good.
+    fn open(&self) -> MutexGuard<'_, Open> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+async fn keep_connected<F>(find: impl Fn(bool) -> F, link: watch::Sender<Link>)
+where
+    F: Future<Output = Result<Window, AppError>>,
+{
+    let mut short_lived = 0;
+    let mut first = true;
+    while short_lived < TRIES {
+        let window = match find(first).await {
+            Ok(window) => Arc::new(window),
+            Err(error) => {
+                link.send_replace(Link::Down(error.to_string()));
+                return;
+            }
+        };
+        first = false;
+        let since = Instant::now();
+        link.send_replace(Link::Up(Arc::clone(&window)));
+        window.lost().await;
+        link.send_replace(Link::Looking);
+        short_lived = if since.elapsed() < WORKS {
+            short_lived + 1
+        } else {
+            0
+        };
+    }
+    let why = "the core ended again and again. Close this window and open it again to try once more";
+    link.send_replace(Link::Down(why.to_owned()));
+}
+
+/// The core, once there is one that is not `old`.
+async fn other_than(
+    link: &mut watch::Receiver<Link>,
+    old: Option<&Arc<Window>>,
+) -> Result<Arc<Window>, Failure> {
+    let is_new = |link: &Link| match link {
+        Link::Looking => false,
+        Link::Up(window) => old.is_none_or(|old| !Arc::ptr_eq(old, window)),
+        Link::Down(_) => true,
+    };
+    let found = link.wait_for(is_new).await.map(|link| link.clone());
+    match found {
+        Ok(Link::Up(window)) => Ok(window),
+        Ok(Link::Down(why)) => Err(Failure::new("LinkError", why)),
+        Ok(Link::Looking) | Err(_) => Err(Failure::new("LinkError", "the window is closing")),
+    }
+}
+
+/// Sends the page's messages in their order. The answers come in any.
+async fn pass_on(mut questions: mpsc::UnboundedReceiver<Asked>, mut link: watch::Receiver<Link>) {
+    while let Some(Asked { name, params, answer }) = questions.recv().await {
+        let window = match other_than(&mut link, None).await {
+            Ok(window) => window,
+            Err(failure) => {
+                let _ = answer.send(Err(failure));
+                continue;
+            }
+        };
+        // On its way before the next one is looked at. Two tasks could send them in either order.
+        let asked = match RawValue::from_string(params) {
+            Ok(params) => window.ask_by_name(&name, params).await,
+            Err(error) => Err(error.into()),
+        };
+        tokio::spawn(async move {
+            let answered = match asked {
+                Ok(asked) => asked.await,
+                Err(error) => Err(error),
+            };
+            let answered = answered.map(|value| value.get().to_owned());
+            let _ = answer.send(answered.map_err(failure));
+        });
+    }
+}
+
+fn failure(error: LinkError) -> Failure {
+    match error {
+        LinkError::Failed(failure) => failure,
+        error => Failure::new("LinkError", error.to_string()),
+    }
+}
+
+async fn follow(mut link: watch::Receiver<Link>, topic: String, hear: Hear) {
+    let mut old = None;
+    loop {
+        let Ok(window) = other_than(&mut link, old.as_ref()).await else {
+            return;
+        };
+        match hear_all(&window, &topic, &hear).await {
+            LinkError::ConnectionLost => old = Some(window),
+            error => {
+                eprintln!("kangentic-app: cannot follow {topic}: {error}");
+                return;
+            }
+        }
+    }
+}
+
+/// Passes on every update, and answers why there are no more.
+async fn hear_all(window: &Window, topic: &str, hear: &Hear) -> LinkError {
+    let mut follower = match window.follow_by_name(topic).await {
+        Ok(follower) => follower,
+        Err(error) => return error,
+    };
+    loop {
+        match follower.next().await {
+            Ok(update) => match serde_json::to_string(&update) {
+                Ok(update) => hear(update),
+                Err(error) => return error.into(),
+            },
+            Err(error) => return error,
+        }
+    }
+}
+
+async fn join(
+    mut link: watch::Receiver<Link>,
+    terminal: TerminalId,
+    hear: HearTerminal,
+    mut typed: mpsc::UnboundedReceiver<String>,
+    drawn: Arc<Notify>,
+) {
+    let mut old: Option<Arc<Window>> = None;
+    let mut position = None;
+    let mut is_drawn = true;
+    loop {
+        let Ok(window) = other_than(&mut link, old.as_ref()).await else {
+            return hear(Heard::Lost);
+        };
+        // The number means another terminal in another run.
+        if old.as_ref().is_some_and(|old| old.run() != window.run()) {
+            return hear(Heard::Lost);
+        }
+        let from = position.map_or(JoinFrom::Oldest, JoinFrom::Offset);
+        let (mut view, input) = match window.join_terminal(terminal, from).await {
+            Ok(joined) => joined,
+            Err(LinkError::ConnectionLost) => {
+                old = Some(window);
+                continue;
+            }
+            Err(_) => return hear(Heard::Lost),
+        };
+        loop {
+            tokio::select! {
+                text = typed.recv() => {
+                    let Some(text) = text else { return };
+                    // A lost connection shows in the next read.
+                    let _ = input.send(text.as_bytes()).await;
+                }
+                () = drawn.notified(), if !is_drawn => is_drawn = true,
+                event = view.next(), if is_drawn => match event {
+                    Ok(TerminalEvent::Output { bytes, .. }) => {
+                        position = Some(view.position());
+                        is_drawn = false;
+                        hear(Heard::Output(bytes));
+                    }
+                    Ok(TerminalEvent::Gap { to, .. }) => {
+                        position = Some(to);
+                        hear(Heard::Gap);
+                    }
+                    Ok(TerminalEvent::Ended) => return hear(Heard::Ended),
+                    Err(LinkError::ConnectionLost) => break,
+                    Err(_) => return hear(Heard::Lost),
+                },
+            }
+        }
+        old = Some(window);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kangentic_core_link::{OutputLimits, Request, Role, Services, SharedState, Topic, claim};
+    use kangentic_run_guard::RunGuard;
+    use serde::{Deserialize, Serialize};
+    use std::sync::mpsc::{Receiver, channel};
+    use std::time::Duration;
+
+    #[derive(Serialize, Deserialize)]
+    struct Add(u32);
+
+    impl Request for Add {
+        const NAME: &'static str = "add";
+        type Answer = u32;
+    }
+
+    struct Numbers;
+
+    impl Topic for Numbers {
+        const NAME: &'static str = "numbers";
+        type State = Vec<u32>;
+        type Change = u32;
+    }
+
+    /// One run of a small core. It ends with the sender.
+    fn core(
+        guard: &RunGuard,
+    ) -> (
+        TerminalId,
+        Arc<kangentic_core_link::TerminalOutput>,
+        oneshot::Sender<()>,
+    ) {
+        let claim = claim(guard, Role::Core).unwrap();
+        let terminal = claim.terminals().open(OutputLimits::default());
+        let numbers = Arc::new(SharedState::<Numbers>::new(Vec::new()));
+        let mut services = Services::new();
+        services.share(Arc::clone(&numbers)).unwrap();
+        services
+            .answer(move |_, Add(number)| {
+                let count = numbers.change(|all| {
+                    all.push(number);
+                    (vec![number], u32::try_from(all.len()).unwrap())
+                });
+                async move { Ok(count) }
+            })
+            .unwrap();
+        let (stop, stopped) = oneshot::channel();
+        tokio::spawn(async move {
+            let _input = terminal.input;
+            let stopped = async { drop(stopped.await) };
+            claim.serve(services, stopped).await;
+        });
+        (terminal.id, terminal.output, stop)
+    }
+
+    fn bridge(guard: &RunGuard) -> Bridge {
+        let guard = guard.clone();
+        Bridge::start(Handle::current(), move |_| {
+            let guard = guard.clone();
+            async move {
+                loop {
+                    if let Ok(window) = Window::connect(&guard, Role::Core).await {
+                        return Ok(window);
+                    }
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            }
+        })
+    }
+
+    /// The next thing heard. The wait is on another thread, so the core goes on.
+    async fn next<T: Send + 'static>(heard: &Arc<Mutex<Receiver<T>>>) -> T {
+        let heard = Arc::clone(heard);
+        let waiting = move || {
+            heard
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(10))
+                .unwrap()
+        };
+        tokio::task::spawn_blocking(waiting).await.unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn messages_arrive_in_their_order_and_a_new_core_starts_over() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (_, _, stop) = core(&guard);
+        let bridge = bridge(&guard);
+        let (sender, heard) = channel();
+        let heard = Arc::new(Mutex::new(heard));
+        bridge.follow(
+            "numbers".to_owned(),
+            Box::new(move |update| drop(sender.send(update))),
+        );
+        assert_eq!(next(&heard).await, r#"{"whole":{"revision":0,"state":[]}}"#);
+
+        let asking: Vec<_> = (0..200)
+            .map(|number| bridge.request("add".to_owned(), number.to_string()))
+            .collect();
+        for (index, answer) in asking.into_iter().enumerate() {
+            assert_eq!(answer.await.unwrap(), (index + 1).to_string());
+        }
+        for number in 0..200 {
+            let update = next(&heard).await;
+            assert!(update.ends_with(&format!(r#""change":{number}}}}}"#)), "{update}");
+        }
+        let unknown = bridge.request("nothing".to_owned(), "{}".to_owned()).await;
+        assert_eq!(unknown.unwrap_err().name, "LinkError");
+
+        drop(stop);
+        // The first one holds its claim until it has ended.
+        let _second = loop {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            if claim(&guard, Role::Core).is_ok() {
+                break core(&guard);
+            }
+        };
+        assert_eq!(next(&heard).await, r#"{"whole":{"revision":0,"state":[]}}"#);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_terminal_sends_more_only_when_the_last_is_drawn() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (terminal, output, stop) = core(&guard);
+        let bridge = bridge(&guard);
+        let (sender, heard) = channel();
+        let heard = Arc::new(Mutex::new(heard));
+        output.append(b"one");
+        let number = bridge.join(terminal, Box::new(move |event| drop(sender.send(event))));
+        assert_eq!(next(&heard).await, Heard::Output(b"one".to_vec()));
+        output.append(b"two");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(heard.lock().unwrap().try_recv().is_err(), "the page still draws");
+        bridge.drawn(number);
+        assert_eq!(next(&heard).await, Heard::Output(b"two".to_vec()));
+        drop(stop);
+        bridge.drawn(number);
+        let _second = loop {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            if claim(&guard, Role::Core).is_ok() {
+                break core(&guard);
+            }
+        };
+        assert_eq!(next(&heard).await, Heard::Lost, "another run has other terminals");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn without_a_core_a_message_fails_with_the_reason() {
+        let find = |_| async { Err(AppError::Core("no database".to_owned())) };
+        let bridge = Bridge::start(Handle::current(), find);
+        let failed = bridge.request("add".to_owned(), "1".to_owned()).await;
+        assert_eq!(failed.unwrap_err().message, "no database");
+    }
+}

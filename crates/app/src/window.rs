@@ -1,19 +1,22 @@
-//! The window, and the three commands its page has.
+//! The window, and the commands its page has.
 
 use std::io;
 use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use kangentic_core_link::Failure;
+use kangentic_core_link::{Failure, TerminalId};
 use kangentic_run_guard::RunGuard;
-use tauri::ipc::{CapabilityBuilder, Channel};
+use serde::Deserialize;
+use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
-use tauri::{App, Manager, RunEvent, State, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{App, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::core::{CoreByName, WindowCore};
+use crate::bridge::{Bridge, Heard};
+use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
+use crate::place::named_data_dir;
 
 const MAIN: &str = "main";
 
@@ -29,58 +32,130 @@ pub enum Shows {
 }
 
 /// The core, for the commands.
-struct Behind(Arc<dyn CoreByName>);
+type Behind<'a> = State<'a, Arc<Bridge>>;
 
 /// A refused command reaches the page as the text of a `Failure`.
 fn refusal(failure: &Failure) -> String {
     serde_json::to_string(failure).unwrap_or_else(|_| failure.message.clone())
 }
 
-#[tauri::command]
-async fn core_request(name: String, params: String, core: State<'_, Behind>) -> Result<String, String> {
-    let answer = core.0.request(&name, &params);
-    answer.await.map_err(|failure| refusal(&failure))
+#[derive(Deserialize)]
+struct Asked {
+    name: String,
+    params: String,
+}
+
+/// `core_request`. Tauri would start an ordinary command that waits on any of its threads, and two messages
+/// could change places. This one queues its message before the next command is looked at.
+fn request(bridge: &Bridge, invoke: Invoke) {
+    let asked = match invoke.message.payload() {
+        InvokeBody::Json(json) => Asked::deserialize(json).map_err(|error| error.to_string()),
+        InvokeBody::Raw(_) => Err("core_request takes JSON".to_owned()),
+    };
+    match asked {
+        Ok(Asked { name, params }) => {
+            let answer = bridge.request(name, params);
+            invoke.resolver.respond_async(async move {
+                answer
+                    .await
+                    .map_err(|failure| InvokeError::from(refusal(&failure)))
+            });
+        }
+        Err(why) => invoke.resolver.reject(refusal(&Failure::new("TypeError", why))),
+    }
 }
 
 #[tauri::command]
-fn core_follow(topic: String, updates: Channel<String>, core: State<'_, Behind>) -> Result<u32, String> {
+fn core_follow(topic: String, updates: Channel<String>, core: Behind<'_>) -> u32 {
     let hear = Box::new(move |update| {
         // Fails only when the page is gone, and then nobody has to hear it.
         let _ = updates.send(update);
     });
-    core.0.follow(&topic, hear).map_err(|failure| refusal(&failure))
+    core.follow(topic, hear)
 }
 
 #[tauri::command]
-fn core_unfollow(number: u32, core: State<'_, Behind>) {
-    core.0.unfollow(number);
+fn core_unfollow(number: u32, core: Behind<'_>) {
+    core.unfollow(number);
 }
 
-/// Opens the window and stays until it is closed.
+/// Output comes as bytes, and everything else as a word.
+#[tauri::command]
+fn terminal_join(terminal: TerminalId, updates: Channel<InvokeResponseBody>, core: Behind<'_>) -> u32 {
+    let hear = Box::new(move |heard| {
+        let word = |word: &str| InvokeResponseBody::Json(format!("\"{word}\""));
+        let _ = updates.send(match heard {
+            Heard::Output(bytes) => InvokeResponseBody::Raw(bytes),
+            Heard::Gap => word("gap"),
+            Heard::Ended => word("ended"),
+            Heard::Lost => word("lost"),
+        });
+    });
+    core.join(terminal, hear)
+}
+
+#[tauri::command]
+fn terminal_drawn(number: u32, core: Behind<'_>) {
+    core.drawn(number);
+}
+
+#[tauri::command]
+fn terminal_type(number: u32, text: String, core: Behind<'_>) {
+    core.type_text(number, text);
+}
+
+#[tauri::command]
+fn terminal_leave(number: u32, core: Behind<'_>) {
+    core.leave(number);
+}
+
+/// The original's `window:close`.
+#[tauri::command]
+fn window_close(window: WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|error| error.to_string())
+}
+
+/// Opens the window and stays until it is closed. The core goes on after that.
 pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode, AppError> {
     let context = tauri::generate_context!();
-    let name = context.config().product_name.clone().unwrap_or_default();
-    let core = WindowCore::new(&name, guard.data_dir());
+    let core = CoreProgram::of_this_program(guard).map_err(AppError::io("cannot prepare the core"))?;
+    let runtime = tauri::async_runtime::handle();
+    let look_in = guard.clone();
+    // The window opens while the core starts.
+    let bridge = Arc::new(Bridge::start(runtime.inner().clone(), move |replace| {
+        let (guard, core) = (look_in.clone(), core.clone());
+        async move { find_core(&guard, &core, replace).await }
+    }));
+    let asks = Arc::clone(&bridge);
+    let others: fn(Invoke) -> bool = tauri::generate_handler![
+        core_follow,
+        core_unfollow,
+        terminal_join,
+        terminal_drawn,
+        terminal_type,
+        terminal_leave,
+        window_close
+    ];
     let app = tauri::Builder::default()
-        .manage(Behind(core.clone()))
-        .invoke_handler(tauri::generate_handler![core_request, core_follow, core_unfollow])
+        .manage(Arc::clone(&bridge))
+        .invoke_handler(move |invoke| {
+            if invoke.message.command() == "core_request" {
+                request(&asks, invoke);
+                return true;
+            }
+            others(invoke)
+        })
         .build(context)?;
-    show(&app, core.clone(), guard, shows, unfocused)?;
-    let code = app.run_return(move |_, event| {
-        if let RunEvent::WindowEvent {
-            event: WindowEvent::Focused(now),
-            ..
-        } = event
-        {
-            core.set_in_front(now);
-        }
-    });
+    // A script that names the data folder shares the screen with a person at the keyboard.
+    let unfocused = unfocused || named_data_dir().is_some();
+    show(&app, bridge, guard, shows, unfocused)?;
+    let code = app.run_return(|_, _| {});
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
 }
 
 fn show(
     app: &App,
-    core: Arc<dyn CoreByName>,
+    bridge: Arc<Bridge>,
     guard: &RunGuard,
     shows: &Shows,
     unfocused: bool,
@@ -89,7 +164,12 @@ fn show(
         .window(MAIN)
         .permission("allow-core-request")
         .permission("allow-core-follow")
-        .permission("allow-core-unfollow");
+        .permission("allow-core-unfollow")
+        .permission("allow-terminal-join")
+        .permission("allow-terminal-drawn")
+        .permission("allow-terminal-type")
+        .permission("allow-terminal-leave")
+        .permission("allow-window-close");
     let (address, may_ask, browser) = match shows {
         Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),
         // Only this address, and only in a program that was started for live updates.
@@ -110,7 +190,7 @@ fn show(
         .background_color(BACKGROUND)
         .on_page_load(move |_, page| {
             if page.event() == PageLoadEvent::Started {
-                core.unfollow_all();
+                bridge.forget_page();
             }
         })
         .inner_size(1400.0, 900.0)

@@ -1,61 +1,44 @@
-//! The root of the screens. `ui-app` puts the app here. Until then it shows that the window answers.
+//! The root of the screens. `ui-app` puts the app here.
 
 use dioxus::prelude::*;
-use kangentic_core_link::Update;
+use js_sys::{Promise, Reflect};
+use kangentic_ui_kit::Styles;
 use kangentic_ui_kit::link::{Core, FakeCore, WindowLink, use_core_provider};
-use kangentic_ui_kit::{Styles, use_core};
+use wasm_bindgen::prelude::*;
 
-use crate::messages::{About, AskAbout, InFront};
+use crate::screen::FirstScreen;
 
-/// A followed state is a `GlobalSignal`, because a component's own state is lost when its code is patched.
-static IN_FRONT: GlobalSignal<Option<bool>> = Signal::global(|| None);
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "core"], js_name = invoke, catch)]
+    fn invoke(command: &str) -> Result<Promise, JsValue>;
+}
+
+/// Makes the page's `window.close()` close the window, as it does in Electron. The browser in a Tauri window
+/// takes away only the page, and leaves an empty frame.
+fn close_the_whole_window() {
+    let close = Closure::<dyn Fn()>::new(|| {
+        // Fails only while the window is already on its way out.
+        let _ = invoke("window_close");
+    });
+    if let Some(window) = web_sys::window() {
+        let _ = Reflect::set(&window, &"close".into(), close.as_ref());
+    }
+    close.forget();
+}
 
 #[component]
 pub fn Root() -> Element {
     // In a plain browser nothing answers, and each request says so.
     use_core_provider(|| match WindowLink::new() {
-        Some(window) => Core::new(window),
+        Some(window) => {
+            close_the_whole_window();
+            Core::new(window)
+        }
         None => Core::new(FakeCore::default()),
     });
     rsx! {
         Styles {}
         FirstScreen {}
-    }
-}
-
-#[component]
-fn FirstScreen() -> Element {
-    let core = use_core();
-    let _following = use_hook(|| {
-        std::rc::Rc::new(core.follow::<InFront>(|update| {
-            *IN_FRONT.write() = Some(match update {
-                Update::Whole { state, .. } => state,
-                Update::Change { change, .. } => change,
-            });
-        }))
-    });
-    let about = use_resource(move || {
-        let core = core.clone();
-        async move { core.request(&AskAbout {}).await }
-    });
-    let place = match IN_FRONT() {
-        Some(true) => "This window is in front.",
-        Some(false) => "Another window is in front.",
-        None => "No window.",
-    };
-    rsx! {
-        main { class: "p-6 space-y-1 text-sm text-fg-muted",
-            match &*about.read() {
-                Some(Ok(About { name, version, data_folder })) => rsx! {
-                    h1 { class: "text-base font-medium text-fg", "{name} {version}" }
-                    p { "Its data is in {data_folder}" }
-                },
-                Some(Err(failure)) => rsx! {
-                    p { class: "text-danger", "{failure}" }
-                },
-                None => rsx! {},
-            }
-            p { {place} }
-        }
     }
 }

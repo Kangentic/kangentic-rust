@@ -25,8 +25,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fs::write(page, NO_SCREENS)?;
     }
     // Named here, a command needs a permission, and only the app's own page gets one (`src/window.rs`).
-    let commands =
-        tauri_build::AppManifest::new().commands(&["core_request", "core_follow", "core_unfollow"]);
+    let commands = tauri_build::AppManifest::new().commands(&[
+        "core_request",
+        "core_follow",
+        "core_unfollow",
+        "terminal_join",
+        "terminal_drawn",
+        "terminal_type",
+        "terminal_leave",
+        "window_close",
+    ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))?;
     Ok(())
 }

@@ -6,11 +6,16 @@ use std::path::PathBuf;
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
     #[error(transparent)]
+    Link(#[from] kangentic_core_link::LinkError),
+    /// In the words of the core itself, which is another process.
+    #[error("{0}")]
+    Core(String),
+    #[error(transparent)]
     Refused(#[from] kangentic_run_guard::RunRefused),
     #[error("cannot tell where to keep the port's data, because {variable} is not set")]
     NoDataHome { variable: &'static str },
     #[error(
-        "unknown argument {argument}. Use nothing, `live [--pages <crate>]` or `screens`, and `--unfocused`"
+        "unknown argument {argument}. Use nothing, `live [--pages <crate>]`, `screens` or `stop`, and `--unfocused`"
     )]
     UnknownArgument { argument: String },
     #[error("this program is not in a checkout of the repo, so there are no screens to build")]

@@ -10,12 +10,26 @@ pub enum Command {
     Live { pages: Option<String>, unfocused: bool },
     /// Builds the screens a release program holds.
     Screens,
+    /// The process behind the window. A window starts it, and says which build it is.
+    Core { build: String },
+    /// Asks the core to end.
+    Stop,
 }
 
 impl Command {
     pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let mut arguments = arguments.peekable();
-        let named = arguments.next_if(|argument| argument == "live" || argument == "screens");
+        let known = ["live", "screens", "stop", "core"];
+        let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
+        if named.as_deref() == Some("core") {
+            return match (arguments.next(), arguments.next()) {
+                (Some(build), None) => Ok(Self::Core { build }),
+                (None, _) => Err(AppError::UnknownArgument {
+                    argument: "core".to_owned(),
+                }),
+                (_, Some(argument)) => Err(AppError::UnknownArgument { argument }),
+            };
+        }
         let (mut pages, mut unfocused) = (None, false);
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
@@ -31,6 +45,7 @@ impl Command {
         }
         Ok(match named.as_deref() {
             Some("live") => Self::Live { pages, unfocused },
+            Some("stop") => Self::Stop,
             Some(_) => Self::Screens,
             None => Self::Open { unfocused },
         })
@@ -46,10 +61,13 @@ mod tests {
     }
 
     #[test]
-    fn knows_its_three_commands() {
+    fn knows_its_commands() {
         assert_eq!(parse("").unwrap(), Command::Open { unfocused: false });
         assert_eq!(parse("--unfocused").unwrap(), Command::Open { unfocused: true });
         assert_eq!(parse("screens").unwrap(), Command::Screens);
+        assert_eq!(parse("stop").unwrap(), Command::Stop);
+        let build = "1f-2e".to_owned();
+        assert_eq!(parse("core 1f-2e").unwrap(), Command::Core { build });
         let live = Command::Live {
             pages: Some("kangentic-ui-kit".to_owned()),
             unfocused: true,
@@ -65,6 +83,9 @@ mod tests {
             "live --pages",
             "live --pages --unfocused",
             "screens --unfocused",
+            "stop --unfocused",
+            "core",
+            "core 1f-2e --unfocused",
             "--pages x",
         ] {
             let refused = parse(line);
