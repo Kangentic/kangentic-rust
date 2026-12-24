@@ -8,6 +8,7 @@ mod paging;
 mod play;
 mod rows;
 mod state;
+mod virtual_list;
 
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::TranscriptEntry;

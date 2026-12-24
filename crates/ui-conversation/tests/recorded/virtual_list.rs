@@ -1,0 +1,309 @@
+//! The list beside the library of the original, in a page made of numbers: `fixtures/record/virtual-list.ts`.
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+
+use kangentic_ui_conversation::conversation::virtual_list::{ListOptions, ListRows, ScrollPage, VirtualList};
+use kangentic_ui_stores_board::Shared;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::check;
+use crate::play::read;
+
+const FRAME_MS: f64 = 16.0;
+const RESTS_AFTER_MS: f64 = 150.0;
+
+#[derive(Deserialize, Default, Clone)]
+struct World {
+    estimates: Vec<f64>,
+    heights: Vec<f64>,
+    outer: f64,
+    /// The page scrolls in steps of this size.
+    pixel: f64,
+}
+
+#[derive(Deserialize, Default, Clone)]
+#[serde(default)]
+struct Listed {
+    first: usize,
+    count: usize,
+    gone: Vec<usize>,
+    top: bool,
+    bottom: bool,
+    paged: bool,
+}
+
+#[derive(Default)]
+struct Rows(Vec<(usize, String, f64)>);
+
+impl ListRows for Rows {
+    fn count(&self) -> usize {
+        self.0.len()
+    }
+    fn key(&self, index: usize) -> &str {
+        &self.0[index].1
+    }
+    fn estimated_height(&self, index: usize) -> f64 {
+        self.0[index].2
+    }
+}
+
+/// The element that scrolls.
+#[derive(Default)]
+struct Page {
+    pixel: Cell<f64>,
+    outer: Cell<f64>,
+    content: Cell<f64>,
+    top: Cell<f64>,
+    glide: Cell<Option<f64>>,
+    has_scrolled: Cell<bool>,
+    lines: RefCell<Vec<Value>>,
+}
+
+impl Page {
+    fn note(&self, line: Value) {
+        self.lines.borrow_mut().push(line);
+    }
+
+    fn limit(&self, top: f64) -> f64 {
+        let pixel = self.pixel.get();
+        ((top.max(0.0) / pixel).round() * pixel).min(self.max_offset())
+    }
+
+    fn move_to(&self, top: f64) {
+        let next = self.limit(top);
+        if self.top.replace(next) != next {
+            self.has_scrolled.set(true);
+        }
+    }
+
+    fn glide_on(&self) {
+        let Some(glide) = self.glide.get() else {
+            return;
+        };
+        let (end, top) = (self.limit(glide), self.top.get());
+        let left = end - top;
+        let to = if left.abs() < 4.0 {
+            end
+        } else {
+            top + (left / 3.0).trunc()
+        };
+        if to == end {
+            self.glide.set(None);
+        }
+        self.move_to(to);
+    }
+}
+
+impl ScrollPage for Page {
+    fn max_offset(&self) -> f64 {
+        self.content.get().max(self.outer.get()) - self.outer.get()
+    }
+
+    fn scroll_to(&self, offset: f64, is_smooth: bool) {
+        self.note(json!(["to", number(offset), is_smooth]));
+        self.glide.set(is_smooth.then(|| self.limit(offset)));
+        if !is_smooth {
+            self.move_to(offset);
+        }
+    }
+}
+
+/// As JSON writes it: no zero after the point.
+fn number(value: f64) -> Value {
+    json!(kangentic_shared_types::Number::new(value))
+}
+
+/// The component around the list.
+#[derive(Default)]
+struct Host {
+    list: VirtualList<Rows>,
+    world: World,
+    listed: Listed,
+    rows: Shared<Rows>,
+    page: Page,
+    is_attached: bool,
+    must_draw: bool,
+    /// The rows in the page, in the order they came, and their places.
+    nodes: Vec<(usize, usize)>,
+    /// The rows whose height the size watch tells in this frame, in the order it was asked.
+    news: Vec<usize>,
+    has_new_outer: bool,
+    now: f64,
+    rests_at: Option<f64>,
+    waits_for_frame: bool,
+}
+
+impl Host {
+    /// Does what the list asks for.
+    fn follow(&mut self) {
+        let asks = self.list.take_asks();
+        self.must_draw |= asks.redraw;
+        self.waits_for_frame |= asks.frame;
+        if asks.measure {
+            self.news = self.nodes.iter().map(|(row, _)| *row).collect();
+        }
+    }
+
+    fn draw(&mut self) {
+        self.must_draw = false;
+        let padding = |is_on: bool| if is_on { 48.0 } else { 0.0 };
+        let options = ListOptions {
+            padding_start: padding(self.listed.top),
+            padding_end: padding(self.listed.bottom),
+            keeps_place: self.listed.paged,
+        };
+        self.list.set_rows(self.rows.clone(), options);
+        let drawn = self.list.drawn_rows();
+        let start = drawn.and_then(|drawn| self.list.item(drawn.first));
+        let total = self.list.total_size();
+        self.page.note(json!([
+            "drawn",
+            drawn.map(|drawn| drawn.first),
+            drawn.map(|drawn| drawn.last),
+            start.map(|item| number(item.start)),
+            number(total)
+        ]));
+        self.page.content.set(total);
+        self.page.move_to(self.page.top.get());
+        let drawn: BTreeMap<usize, usize> = drawn
+            .map(|drawn| {
+                (drawn.first..=drawn.last)
+                    .map(|index| (self.rows.0[index].0, index))
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.nodes.retain(|(row, _)| drawn.contains_key(row));
+        self.news.retain(|row| drawn.contains_key(row));
+        for (row, index) in &mut self.nodes {
+            *index = drawn[row];
+        }
+        for (row, index) in drawn {
+            if self.nodes.iter().all(|(known, _)| *known != row) {
+                self.nodes.push((row, index));
+                self.news.push(row);
+                self.list.row_mounted(index, self.world.heights[row], &self.page);
+                self.follow();
+            }
+        }
+        if !self.is_attached {
+            self.is_attached = true;
+            self.has_new_outer = true;
+            self.list
+                .attach(self.page.outer.get(), self.page.top.get(), &self.page);
+        }
+        self.list.after_draw(&self.page);
+        self.follow();
+    }
+
+    fn draw_all(&mut self) {
+        self.follow();
+        for _ in 0..20 {
+            if self.must_draw {
+                self.draw();
+            }
+        }
+    }
+
+    fn frame(&mut self) {
+        self.now += FRAME_MS;
+        if self.rests_at.is_some_and(|at| at <= self.now) {
+            self.rests_at = None;
+            self.list.scrolled(self.page.top.get(), false, &self.page);
+            self.draw_all();
+        }
+        self.page.glide_on();
+        if self.page.has_scrolled.take() {
+            self.rests_at = Some(self.now + RESTS_AFTER_MS);
+            self.list.scrolled(self.page.top.get(), true, &self.page);
+            self.draw_all();
+        }
+        if std::mem::take(&mut self.waits_for_frame) {
+            self.list.frame(self.now, &self.page);
+        }
+        self.draw_all();
+        if std::mem::take(&mut self.has_new_outer) {
+            self.list.resize_outer(self.page.outer.get());
+        }
+        self.draw_all();
+        let news = std::mem::take(&mut self.news);
+        let place = |row: &usize| self.nodes.iter().find(|(known, _)| known == row);
+        let changed: Vec<(usize, f64)> = news
+            .iter()
+            .filter_map(place)
+            .map(|(row, index)| (*index, self.world.heights[*row]))
+            .collect();
+        self.list.measured(&changed, &self.page);
+        self.draw_all();
+    }
+
+    fn step(&mut self, name: &str, values: &[Value]) {
+        match name {
+            "list" => {
+                self.listed = read(&values[0]);
+                let rows = self.listed.first..self.listed.first + self.listed.count;
+                let rows = rows.filter(|row| !self.listed.gone.contains(row));
+                let rows = rows.map(|row| (row, format!("row-{row}"), self.world.estimates[row]));
+                self.rows = Shared::new(Rows(rows.collect()));
+                self.draw();
+                self.draw_all();
+            }
+            "user" | "push" => {
+                self.page.glide.set(None);
+                self.page
+                    .move_to(self.page.top.get() + values[0].as_f64().unwrap());
+                if name == "user" {
+                    self.frame();
+                }
+            }
+            "frames" => (0..values[0].as_u64().unwrap()).for_each(|_| self.frame()),
+            "end" => {
+                self.list.scroll_to_end(values[0] == true, self.now, &self.page);
+                self.follow();
+            }
+            "grow" => {
+                let row = read(&values[0]);
+                self.world.heights[row] = read(&values[1]);
+                let is_in_page = self.nodes.iter().any(|(known, _)| *known == row);
+                if is_in_page && !self.news.contains(&row) {
+                    self.news.push(row);
+                }
+            }
+            "outer" => {
+                self.page.outer.set(read(&values[0]));
+                self.page.move_to(self.page.top.get());
+                self.has_new_outer = true;
+            }
+            "at" => {
+                let item = self.list.item_at_offset(read(&values[0]));
+                let item = item.map(|item| json!([item.index, number(item.start), number(item.size)]));
+                self.page.note(json!(["item", item]));
+            }
+            _ => panic!("no step {name}"),
+        }
+    }
+}
+
+#[test]
+fn scrolls_as_the_library_does() {
+    check("virtual-list", |case| {
+        let mut host = Host {
+            world: case.argument(0),
+            ..Host::default()
+        };
+        host.page.outer.set(host.world.outer);
+        host.page.pixel.set(host.world.pixel);
+        let steps: Vec<Vec<Value>> = case.argument(1);
+        let answers = steps.iter().map(|step| {
+            let (name, values) = step.split_first().unwrap();
+            host.step(name.as_str().unwrap(), values);
+            json!([
+                number(host.page.top.get()),
+                number(host.list.offset()),
+                host.page.lines.take()
+            ])
+        });
+        case.assert_returns(&answers.collect::<Vec<_>>());
+    });
+}

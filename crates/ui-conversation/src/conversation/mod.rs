@@ -14,4 +14,5 @@ pub mod settle_scroll;
 pub mod tui_anchor;
 pub mod use_conversation_paging;
 pub mod use_conversation_state;
+pub mod virtual_list;
 pub mod window;
