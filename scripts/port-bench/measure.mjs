@@ -45,9 +45,6 @@ export const NUMBERS = [
   { id: 'diff', name: 'Large diff, click until it shows', unit: 'ms', needsAgents: true },
 ];
 
-/** Raised when the page draws slower than the display, so its times would be false. */
-class SlowedPage extends Error {}
-
 export async function measureOnce(program, home, seeded, { refreshMs, allowAgents, only = null, environment, logFile, say }) {
   const values = {};
   const skipped = {};
@@ -82,17 +79,28 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
     page.waitFor(placeOf, { selector, scroll }, { what: what ?? selector })
   );
 
-  /** Throw unless the page draws at the display's rate while nothing else happens. */
-  const checkRate = async () => {
+  const drawsFully = async () => {
+    const start = await page.evaluate(pageNow);
+    await sleep(500);
+    const end = await page.evaluate(pageNow);
+    const frames = summarizeFrames(await page.evaluate(framesBetween, { start, end }), refreshMs);
+    return frames !== null && drawsAtFullRate(frames.usualGapMs, refreshMs);
+  };
+
+  /**
+   * Take a number that counts frames. The page has to draw at the display's rate before and after,
+   * while nothing else happens. When it did not, the browser had slowed it down, and the number is
+   * thrown out and taken again.
+   */
+  const atFullRate = async (work) => {
     for (let tries = 0; tries < 3; tries += 1) {
-      const start = await page.evaluate(pageNow);
-      await sleep(500);
-      const end = await page.evaluate(pageNow);
-      const frames = summarizeFrames(await page.evaluate(framesBetween, { start, end }), refreshMs);
-      if (frames && drawsAtFullRate(frames.usualGapMs, refreshMs)) return;
+      if (await drawsFully()) {
+        const result = await work();
+        if (await drawsFully()) return result;
+      }
       await sleep(1000);
     }
-    throw new SlowedPage('the page does not draw at the display\'s rate');
+    throw new Error('the page does not draw at the display\'s rate');
   };
 
   /** Drag a card to a lane with trusted mouse events, as scripts/drag-perf-rig.mjs does. */
@@ -149,18 +157,20 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
   };
 
   const measureKeys = async (id) => {
-    await checkRate();
-    await focusTerminal();
-    const end = openWindow();
-    const times = [];
-    for (let index = 0; index < KEYS_PER_RUN; index += 1) {
-      await page.evaluate(watchForSwap);
-      await page.press(index % 2 === 0 ? ERASE : LETTER);
-      times.push((await waitForSwap(5000)).milliseconds);
-      // Not a whole number of frames, so the keys do not all fall at the same point of one.
-      await sleep(KEY_GAP_MS + (index % 7));
-    }
-    put(id, median(times), end().outsidePercent, { slowest: Math.max(...times) });
+    const { times, outsidePercent } = await atFullRate(async () => {
+      await focusTerminal();
+      const end = openWindow();
+      const taken = [];
+      for (let index = 0; index < KEYS_PER_RUN; index += 1) {
+        await page.evaluate(watchForSwap);
+        await page.press(index % 2 === 0 ? ERASE : LETTER);
+        taken.push((await waitForSwap(5000)).milliseconds);
+        // Not a whole number of frames, so the keys do not all fall at the same point of one.
+        await sleep(KEY_GAP_MS + (index % 7));
+      }
+      return { times: taken, outsidePercent: end().outsidePercent };
+    });
+    put(id, median(times), outsidePercent, { slowest: Math.max(...times) });
   };
 
   const measureLoad = async (memoryId, cpuId, terminals = 0) => {
@@ -207,15 +217,16 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
     await attempt(['memoryIdle', 'cpuIdle'], () => measureLoad('memoryIdle', 'cpuIdle'));
 
     await attempt(['framesDropped', 'longestFrame'], async () => {
-      await checkRate();
       const [home0, away] = DRAG_LANES;
       const [card] = seeded.cards[home0];
       // The first drags after a start run slow while the program compiles its code.
       for (const lane of [away, home0]) await dragCard(card, lane);
-      const end = openWindow();
-      const drags = [];
-      for (const lane of [away, home0, away, home0]) drags.push(await dragCard(card, lane));
-      const { outsidePercent } = end();
+      const { drags, outsidePercent } = await atFullRate(async () => {
+        const end = openWindow();
+        const taken = [];
+        for (const lane of [away, home0, away, home0]) taken.push(await dragCard(card, lane));
+        return { drags: taken, outsidePercent: end().outsidePercent };
+      });
       const all = [];
       for (const drag of drags) all.push(summarizeFrames(await page.evaluate(framesBetween, drag), refreshMs));
       const frames = all.reduce((total, one) => total + one.frames, 0);
