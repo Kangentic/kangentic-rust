@@ -245,7 +245,11 @@ fn differences(before: &[Task], now: Vec<Task>) -> Vec<BoardChange> {
     changes
 }
 
-type Job = Box<dyn FnOnce(&Desk) + Send>;
+enum Job {
+    Work(Box<dyn FnOnce(&Desk) + Send>),
+    /// Closes the databases, says so and ends the thread.
+    End(oneshot::Sender<()>),
+}
 
 /// What the board's thread holds. Without databases there is still a state, which says why.
 struct Desk {
@@ -306,7 +310,15 @@ impl BoardThread {
         let (jobs, waiting) = mpsc::channel::<Job>();
         thread::Builder::new().name("board".to_owned()).spawn(move || {
             for job in waiting {
-                job(&desk);
+                match job {
+                    Job::Work(work) => work(&desk),
+                    Job::End(closed) => {
+                        drop(desk);
+                        // Fails only when nobody waits for it any more.
+                        let _ = closed.send(());
+                        return;
+                    }
+                }
             }
         })?;
         Ok(Self { jobs, state })
@@ -323,24 +335,22 @@ impl BoardThread {
         W: FnOnce(&Databases) -> Result<T> + Send + 'static,
     {
         let (answer, answered) = oneshot::channel();
-        let queued = self.jobs.send(Box::new(move |desk| {
+        let queued = self.jobs.send(Job::Work(Box::new(move |desk| {
             // Fails only when nobody waits for the answer any more.
             let _ = answer.send(desk.write(project.as_deref(), work));
-        }));
+        })));
         async move {
             queued.map_err(|_| BoardError::Stopped)?;
             Ok(answered.await.map_err(|_| BoardError::Stopped)??)
         }
     }
 
-    /// Returns once everything that was asked before is done.
+    /// Returns once everything that was asked before is done and the databases are closed. What is asked after
+    /// this is refused.
     pub async fn finish(&self) {
-        let (done, is_done) = oneshot::channel();
-        let queued = self.jobs.send(Box::new(move |_| {
-            let _ = done.send(());
-        }));
-        if queued.is_ok() {
-            let _ = is_done.await;
+        let (closed, is_closed) = oneshot::channel();
+        if self.jobs.send(Job::End(closed)).is_ok() {
+            let _ = is_closed.await;
         }
     }
 

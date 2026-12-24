@@ -36,8 +36,6 @@ pub fn run(guard: &RunGuard, build: String) -> Result<ExitCode, AppError> {
         };
         let board = BoardThread::start(guard).map_err(AppError::io("the core cannot start its threads"))?;
         serve(claim, &board, build).await?;
-        // What was asked before the stop is written after this.
-        board.finish().await;
         Ok(ExitCode::SUCCESS)
     })
 }
@@ -84,7 +82,12 @@ async fn serve(claim: Claim, board: &BoardThread, build: String) -> Result<(), L
         asked.notify_one();
         async { Ok(()) }
     })?;
-    claim.serve(services, async move { stop.notified().await }).await;
+    let ended = async {
+        stop.notified().await;
+        // While the claim still holds. After it another core may open the same databases.
+        board.finish().await;
+    };
+    claim.serve(services, ended).await;
     Ok(())
 }
 
@@ -95,6 +98,16 @@ mod tests {
     use kangentic_core_link::{JoinFrom, TerminalEvent, Update, Window};
 
     use std::time::Duration;
+
+    /// SQLite takes away the `-wal` file of a database when the last connection to it closes.
+    fn open_databases(guard: &RunGuard) -> Vec<String> {
+        let folders = [guard.data_dir().to_owned(), guard.data_dir().join("projects")];
+        let files = folders
+            .iter()
+            .flat_map(|folder| std::fs::read_dir(folder).unwrap());
+        let names = files.map(|file| file.unwrap().file_name().to_string_lossy().into_owned());
+        names.filter(|name| name.ends_with("-wal")).collect()
+    }
 
     /// The whole core inside this process, and a window's end of the link to it.
     #[tokio::test]
@@ -114,6 +127,7 @@ mod tests {
         let project = state.project.map(|project| project.id);
         let create = CreateTask::new("one", "", &state.columns[0].id, project).unwrap();
         let task = window.request(&create).await.unwrap();
+        assert_eq!(open_databases(&guard).len(), 2);
         let Update::Change { change, .. } = follower.next().await.unwrap() else {
             panic!("a new task is a change");
         };
@@ -142,6 +156,13 @@ mod tests {
 
         // The core can be gone before its answer is here.
         let _ = window.request(&StopCore {}).await;
+        let lost = tokio::time::timeout(Duration::from_secs(5), window.lost()).await;
+        assert!(lost.is_ok());
+        assert_eq!(
+            open_databases(&guard),
+            Vec::<String>::new(),
+            "closed before it lets go"
+        );
         tokio::time::timeout(Duration::from_secs(5), core)
             .await
             .unwrap()

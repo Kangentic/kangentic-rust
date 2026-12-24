@@ -210,9 +210,20 @@ fn Done(lane: Lane) -> Element {
                     color: if over { lane.color.clone() },
                     ..zone.node(),
                     div { class: "relative z-10 w-full",
-                        div { class: "flex flex-col items-center gap-1.5",
-                            Icon { icon: icon::ARROW_DOWN_TO_LINE, size: 20.0, class: "opacity-50" }
-                            span { class: "text-xs", {t!("Drop here to complete")} }
+                        // A task can be in Done and not be finished. The count above is of these.
+                        SortableList { items: ids(&lane.cards), direction: Direction::Vertical,
+                            if lane.cards.is_empty() {
+                                div { class: "flex flex-col items-center gap-1.5",
+                                    Icon { icon: icon::ARROW_DOWN_TO_LINE, size: 20.0, class: "opacity-50" }
+                                    span { class: "text-xs", {t!("Drop here to complete")} }
+                                }
+                            } else {
+                                div { class: "space-y-2 w-full",
+                                    for task in lane.cards {
+                                        TaskCard { key: "{task.id}", task }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

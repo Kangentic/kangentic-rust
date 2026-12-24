@@ -166,7 +166,7 @@ const KEYS = {
 
 async function picture(page, file, clip) {
   const { data: bytes } = await page.send('Page.captureScreenshot', { format: 'png', ...(clip && { clip: { ...clip, scale: 1 } }) });
-  if (file) fs.writeFileSync(path.join(pictures, file), Buffer.from(bytes, 'base64'));
+  if (file) fs.writeFileSync(path.resolve(pictures, file), Buffer.from(bytes, 'base64'));
   return bytes;
 }
 
@@ -292,7 +292,14 @@ try {
   assert.equal(await columnOf(app.page, first), 'Done');
   await close(app);
 } catch (error) {
-  await picture(app.page, 'failed.png').catch(() => {});
+  // Beside the data, where the next run does not write over it.
+  await picture(app.page, path.join(home, 'failed.png')).catch(() => {});
+  const seen = await app.page.evaluate(() => ({
+    size: [innerWidth, innerHeight],
+    keyboard: document.activeElement?.outerHTML.slice(0, 200),
+    text: document.body.innerText.slice(0, 1000),
+  })).catch(() => 'the page is gone');
+  say(`the page when it failed: ${JSON.stringify(seen)}`);
   await close(app).catch(() => app.window.kill());
   throw error;
 } finally {
