@@ -155,5 +155,6 @@ export const HABITS: Record<string, GridCase> = {
   'letter sets on each level': [[14, 4], 10, [`${ESC}*0${ESC}nq${ESC}+A${ESC}o#${ESC}-A\x0e#\x0f${ESC}.A${ESC}n#`, `${ESC}%@#${ESC}%G#`, `${ESC}(0q${CSI}?2hq`]],
   'rare styles': [[12, 3], 10, [`${CSI}1;2ma${CSI}221mb${CSI}1;2mc${CSI}222md${CSI}0m`, `${CSI}38:5:200me${CSI}48:5:17mf${CSI}4;58:5:9mg`]],
   'rare codes': [[12, 5], 10, [`${CSI}2;3fx`, `\r\n1\r\n2\r\n3${CSI}2^y`, `${CSI}2"qa${CSI}1"qb${CSI}2"qc${CSI}?2J`]],
+  'colors asked for and put back': [[12, 3], 10, [`${OSC}4;1;#102030;2;rgb:ff/00/00\x07${OSC}10;#aabbcc;#ddeeff;red\x07`, `${OSC}4;1;?;300;?\x07${OSC}10;?;?;?\x07`, `${OSC}104;1\x07${OSC}104;x;2\x07`, `${OSC}104\x07${OSC}110\x07${OSC}111\x07${OSC}112\x07`]],
   'rare modes': [[12, 3], 10, [`${CSI}?1006h${CSI}?1005h${CSI}?1015h${CSI}?1005$p${CSI}?1006$p${CSI}?1015$p`, `${CSI}?67h${CSI}?67$p${CSI}?67l`]],
 };

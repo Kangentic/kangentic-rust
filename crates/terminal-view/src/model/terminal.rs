@@ -172,9 +172,12 @@ pub enum Event {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Activity {
     /// The line at the top of the view after the last scroll, and the last one before it that differs.
+    /// Scrolls while the program held a frame back are not among them.
     pub tops: [Option<i32>; 2],
-    /// The first of them, but only counting scrolls while no frame was held back.
-    pub open_top: Option<i32>,
+    /// How many lines there were at the last of those scrolls.
+    pub length: usize,
+    /// Lines scrolled while the program held a frame back.
+    pub scrolled_in_frame: bool,
     pub line_feed: bool,
     pub history_cleared: bool,
     /// The program ended a frame it held back. It can have begun the next one since.
@@ -561,12 +564,14 @@ impl Content {
         if !user_scrolling {
             buffer.display_top = buffer.base;
         }
-        let top = Some(buffer.display_top);
-        if self.activity.tops[0] != top {
-            self.activity.tops = [top, self.activity.tops[0]];
-        }
-        if !self.modes.synchronized_output {
-            self.activity.open_top = top;
+        let (top, length) = (Some(buffer.display_top), buffer.lines.len());
+        if self.modes.synchronized_output {
+            self.activity.scrolled_in_frame = true;
+        } else {
+            self.activity.length = length;
+            if self.activity.tops[0] != top {
+                self.activity.tops = [top, self.activity.tops[0]];
+            }
         }
         self.mark_margins();
     }

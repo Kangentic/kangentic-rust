@@ -102,6 +102,11 @@ impl Shown {
         })?)
     }
 
+    /// Sets the colors it has again, which drops the ones a program set.
+    pub fn renew_theme(&self) -> Result<(), JsError> {
+        Ok(self.0.set_theme(Options::default().theme)?)
+    }
+
     pub fn focus(&self) {
         self.0.focus();
     }

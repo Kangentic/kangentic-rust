@@ -235,6 +235,8 @@ export const VIEW_HABITS: Record<string, ViewCase> = {
   'a held back frame': [[12, 3], 5, [{ write: `${CSI}?2026h${FIVE}` }, { scroll: -1 }, { wait: 500 }, { wait: 600 }]],
   'a full reset': [[12, 3], 5, [{ write: `${FIVE}${CSI}?1000h` }, { find: '4', older: true }, { call: 'reset' }, { wait: 20 }]],
   'a held back frame ends and the next begins at once': [[12, 3], 5, [{ write: `${CSI}?2026h${FIVE}` }, { wait: 600 }, { write: `${CSI}?2026l\r\n6${CSI}?2026h` }, { wait: 500 }, { wait: 600 }]],
+  'a whole frame in one write': [[6, 3], 20, [{ write: FIVE }, { wait: 600 }, { write: `${CSI}?2026h\r\n6\r\n7${CSI}?2026l` }, { wait: 20 }, { wait: 600 }, { scroll: -1 }, { write: `${CSI}?2026h\r\n8${CSI}?2026l` }, { wait: 20 }]],
+  'lines on both sides of where a held back frame begins': [[6, 3], 20, [{ write: FIVE }, { wait: 600 }, { write: `\r\n6${CSI}?2026h\r\n7\r\n8` }, { wait: 20 }, { write: `\r\n9${CSI}?2026l\r\n10${CSI}?2026h\r\n11` }, { wait: 20 }, { write: `${CSI}?2026l` }, { wait: 20 }]],
   'a frame held back while nothing can be seen': [[12, 3], 5, [{ write: FIVE }, { wait: 20 }, { hidden: true }, { write: `${CSI}?2026h\r\n6` }, { wait: 1100 }, { hidden: false }, { wait: 20 }, { wait: 1100 }]],
   'a link is looked up again when it can be seen again': [[12, 3], 5, [{ links: [[1, 0, [[1, 1, 5, 1, 'first']]]] }, hoverAt(14, 5), { hidden: true }, { write: 'x' }, { wait: 20 }, { hidden: false }, { wait: 20 }]],
   'a link is looked up again when a search ends': [[12, 3], 5, [{ write: 'one' }, { links: [[1, 0, [[1, 1, 5, 1, 'first']]]] }, { find: 'on', older: false }, { wait: 20 }, hoverAt(14, 5), { closeFind: true }, { wait: 20 }, { closeFind: true }, { wait: 20 }]],

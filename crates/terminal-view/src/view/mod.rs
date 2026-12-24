@@ -371,20 +371,20 @@ impl View {
             // The next frame began already, and it gets the full time.
             self.redraw.is_waiting = false;
         }
-        let tops = if self.is_held_back() {
-            self.needs_sync |= activity.tops[0].is_some();
-            [activity.open_top, None]
-        } else {
-            activity.tops
-        };
-        if tops[0].is_some() {
-            self.measure();
-            let place = tops.into_iter().flatten().find(|top| Some(*top) != self.latest);
+        self.needs_sync |= activity.scrolled_in_frame;
+        let has_moved = activity.tops[0].is_some();
+        if has_moved {
+            self.measure(activity.length);
+            let place = activity
+                .tops
+                .into_iter()
+                .flatten()
+                .find(|top| Some(*top) != self.latest);
             if let Some(top) = place {
                 self.set_position(self.position.moved(f64::from(top) * self.cell_height));
             }
         }
-        if activity.tops[0].is_some() || activity.history_cleared {
+        if has_moved || activity.scrolled_in_frame || activity.history_cleared {
             self.queue_sync();
             self.redraw_marks();
             self.effects.push(Effect::Scrolled);
@@ -649,9 +649,9 @@ impl View {
     }
 
     /// Takes the content's height in.
-    fn measure(&mut self) {
+    fn measure(&mut self, lines: usize) {
         let height = self.content().rows() as f64 * self.cell_height;
-        let scroll_height = self.content().buffer().lines.len() as f64 * self.cell_height;
+        let scroll_height = lines as f64 * self.cell_height;
         self.set_position(self.position.sized(height, scroll_height));
     }
 
@@ -725,7 +725,7 @@ impl View {
             return;
         }
         self.is_syncing = true;
-        self.measure();
+        self.measure(self.content().buffer().lines.len());
         if Some(top) != self.latest {
             self.move_to(f64::from(top) * self.cell_height);
         }
