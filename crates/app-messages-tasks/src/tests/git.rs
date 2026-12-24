@@ -61,6 +61,8 @@ impl FakeApp {
             .quiet("config-branch", "")
             .unwrap_or_else(|| "main".to_owned());
         config.git.auto_fetch = self.quiet("auto-fetch", "").unwrap_or(true);
+        config.agent.cli_paths = self.quiet("cli-paths", "").unwrap_or_default();
+        config.mcp_server.enabled = self.quiet("mcp-enabled", "").unwrap_or(true);
         Rc::new(config)
     }
 }

@@ -11,8 +11,12 @@ sources = [
   "src/main/fs/directory-move.ts",
   "src/main/ipc/handlers/git-actions.ts",
   "src/main/ipc/handlers/git-diff.ts",
+  "src/main/ipc/handlers/mcp-server.ts",
   "src/main/ipc/handlers/metrics-snapshot-timer.ts",
+  "src/main/ipc/handlers/mobile-bridge.ts",
+  "src/main/ipc/handlers/monitor.ts",
   "src/main/ipc/handlers/own-call-turn-wait.ts",
+  "src/main/ipc/handlers/pop-out.ts",
   "src/main/ipc/handlers/project-paused-tasks.ts",
   "src/main/ipc/handlers/project-relocate.ts",
   "src/main/ipc/handlers/session-grid-persistence.ts",
@@ -26,9 +30,14 @@ open = [
   { name = "applySuspendDbWrites", from = "src/main/ipc/handlers/session-reconcile.ts" },
   { name = "captureSessionMetrics", from = "src/main/ipc/handlers/session-metrics.ts" },
   { name = "captureWorkflowAgentUsage", from = "src/main/ipc/handlers/session-metrics.ts" },
+  { name = "checkMcpConnection", from = "src/main/agent/mcp-connection-check.ts" },
   { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
   { name = "reconcileTaskSessionRef", from = "src/main/ipc/handlers/session-reconcile.ts" },
+  { name = "mcpServerStartFailure", from = "src/main/agent/mcp-server-start-failure.ts" },
+  { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
+  { name = "previewStaysInBackground", from = "src/main/background-preview.ts" },
   { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+  { name = "wslDistrosOfCliPaths", from = "src/main/agent/mcp-connection-check.ts" },
   { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
@@ -43,15 +52,20 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-automations = { path = "../automations" }
+kangentic-boards-github-linear = { path = "../boards-github-linear" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-search-index = { path = "../search-index" }
@@ -69,7 +83,6 @@ tokio-util = "0.7"
 tracing.workspace = true
 
 [dev-dependencies]
-kangentic-agent-launch = { path = "../agent-launch" }
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true

@@ -9,6 +9,7 @@ mod git;
 mod relocations;
 mod sendable;
 mod sessions;
+mod windows;
 #[path = "../../../app-services/src/tests/world.rs"]
 mod world;
 

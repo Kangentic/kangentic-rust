@@ -245,11 +245,10 @@ impl UsageCaptures for FakeApp {
 impl ErrorFacts for FakeApp {
     fn caught(&self, error: &(dyn Error + 'static)) -> Caught {
         let message = error.to_string();
+        let is_code = message.starts_with("SQLITE_") || message == "EPERM";
         let error = CaughtError {
             name: Some("Error".to_owned()),
-            code: message
-                .starts_with("SQLITE_")
-                .then(|| serde_json::from_value(json!(message)).unwrap()),
+            code: is_code.then(|| serde_json::from_value(json!(message)).unwrap()),
             message,
             ..CaughtError::default()
         };

@@ -59,3 +59,56 @@ pub trait TaskSessions {
         suspended_by: SuspendedBy,
     ) -> Result<(), Failure>;
 }
+
+/// Something that happened to a page that sends messages. The original listens for it on the page's `webContents`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageEvent {
+    /// `did-start-navigation`
+    StartedNavigation {
+        is_main_frame: bool,
+        is_same_document: bool,
+    },
+    /// `did-navigate`: the new document has taken the place of the old one.
+    Navigated,
+    /// `render-process-gone`
+    RendererGone,
+    /// `destroyed`
+    Destroyed,
+}
+
+impl PageEvent {
+    /// Whether the page that was there is about to go, or went. A new document counts from its start on.
+    pub(crate) const fn ends_page(self) -> bool {
+        match self {
+            Self::StartedNavigation {
+                is_main_frame,
+                is_same_document,
+            } => is_main_frame && !is_same_document,
+            Self::Navigated => false,
+            Self::RendererGone | Self::Destroyed => true,
+        }
+    }
+}
+
+/// The app's main window, when something brings it forward.
+pub trait RaisedWindow: MainWindow {
+    /// `__KANGENTIC_DEV__ && previewStaysInBackground()`
+    fn stays_in_background(&self) -> bool;
+
+    fn is_minimized(&self) -> bool;
+
+    fn restore(&self);
+
+    fn focus(&self);
+}
+
+/// Shows a window that is there, unless it stays in the background.
+pub(crate) fn raise(window: &dyn RaisedWindow) {
+    if window.stays_in_background() {
+        return;
+    }
+    if window.is_minimized() {
+        window.restore();
+    }
+    window.focus();
+}
