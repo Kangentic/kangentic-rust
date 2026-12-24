@@ -12,49 +12,50 @@
 // that builds an object, feeds it events and returns its state. The result goes to
 // fixtures/parse-branch.json, which crates/port-fixtures reads in a Rust test.
 //
+// A name the original does not export can be imported all the same. A recording may also set:
+//
+//   files      { '/repo/a.json': '{}' }, or a function of the arguments that returns that. The original
+//              then reads and writes these files in memory, and each case records them before and after.
+//   now        '2026-01-01T00:00:00.000Z' holds the clock there, and random ids count up from 1.
+//   platform   'win32', 'darwin' or 'linux': process.platform and the path module of that system.
+//   timeZone   'America/New_York'. It is UTC otherwise.
+//
 // The original runs cut off from this computer: the modules below are stand-ins that refuse every
 // use, and the process cannot write files, start programs or load native code. So a pure function can
 // be recorded even when its file also imports `fs`. A recording that touches one of them stops here,
 // even when the original swallows the error: test that part of the port against fakes instead.
+// better-sqlite3 is the exception. `new Database(':memory:')` works, over Node's own SQLite.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import esbuild from 'esbuild';
+import { standIn } from './port-record-standins.mjs';
 
 const OUTSIDE = new RegExp(`^(${[
-  '(node:)?(fs|fs/promises|child_process|cluster|worker_threads|net|tls|http|https|http2|dgram|dns|dns/promises|inspector|repl|readline|sqlite)',
+  '(node:)?(fs|fs/promises|path|child_process|cluster|worker_threads|net|tls|http|https|http2|dgram|dns|dns/promises|inspector|repl|readline|sqlite)',
   'electron', 'electron/.*', 'original-fs', 'electron-updater', '@sentry/.*',
   'better-sqlite3', 'sqlite-vec', 'node-pty', 'koffi', 'sherpa-onnx-node', '@huggingface/transformers', 'libheif-js', 'simple-git', 'ws',
 ].join('|')})$`);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// The bundler resolves `import { readFile } from 'fs'` through an object made from the module's prototype,
-// so getPrototypeOf has to answer with the stand-in as well.
-const standIn = (name) => `
-const refuse = (what) => {
-  globalThis.portRecordRefused ??= what;
-  throw new Error('port-record: the original used ' + what);
-};
-const known = (key) => typeof key === 'symbol' || ['prototype', 'name', 'length', 'then', '__esModule'].includes(key);
-const member = (path) => new Proxy(function () {}, {
-  get: (target, key) => known(key) ? Reflect.get(target, key) : refuse(path + '.' + key),
-  set: (_, key) => refuse(path + '.' + String(key)),
-  apply: () => refuse(path + '()'),
-  construct: () => refuse('new ' + path + '()'),
-});
-const stand = new Proxy(function () {}, {
-  getPrototypeOf: () => stand,
-  get: (target, key) => key === 'default' ? stand : known(key) ? Reflect.get(target, key) : member(${JSON.stringify(name)} + '.' + key),
-  apply: () => refuse(${JSON.stringify(name)} + '()'),
-  construct: () => refuse('new ' + ${JSON.stringify(name)} + '()'),
-});
-module.exports = stand;
-`;
-
 const RUNNER = `
+if (process.env.PORT_RECORD_PLATFORM) Object.defineProperty(process, 'platform', { value: process.env.PORT_RECORD_PLATFORM });
+const crypto = require('node:crypto');
+const { mock } = require('node:test');
+// Installed before the original loads, because a library may keep a reference to these.
+let nextId = 0;
+const counted = (length) => { const bytes = Buffer.alloc(length); bytes.writeUIntBE(++nextId, Math.max(0, length - 6), Math.min(6, length)); return bytes; };
+const real = { randomUUID: crypto.randomUUID, randomBytes: crypto.randomBytes, randomFillSync: crypto.randomFillSync, random: Math.random };
+let held = false;
+crypto.randomUUID = (...values) => held ? '00000000-0000-4000-8000-' + String(++nextId).padStart(12, '0') : real.randomUUID(...values);
+crypto.randomBytes = (length, ...rest) => held ? counted(length) : real.randomBytes(length, ...rest);
+crypto.randomFillSync = (bytes, ...rest) => { if (!held) return real.randomFillSync(bytes, ...rest); bytes.set(counted(bytes.length)); return bytes; };
+Math.random = () => held ? (++nextId % 1000) / 1000 : real.random();
+globalThis.crypto.randomUUID = crypto.randomUUID;
+const filesNow = () => Object.fromEntries([...globalThis.portRecordFiles.files].sort(([left], [right]) => (left < right ? -1 : 1)).map(([file, bytes]) => [file, encode(bytes.toString('utf8'))]));
 // A plain function, because calling new on an arrow function throws before the refusal is noted.
 const refuseGlobal = (name) => function () {
   globalThis.portRecordRefused ??= name;
@@ -85,23 +86,36 @@ const encode = (value) => {
 (async () => {
   const recordings = require('port-record-entry').default;
   const recorded = {};
-  for (const [name, { call, inputs }] of Object.entries(recordings)) {
+  const platforms = [...new Set(Object.values(recordings).map((recording) => recording.platform ?? ''))];
+  for (const [name, { call, inputs, files, now, platform = '', timeZone = 'UTC' }] of Object.entries(recordings)) {
+    if (platform !== process.env.PORT_RECORD_PLATFORM) continue;
+    process.env.TZ = timeZone;
     recorded[name] = [];
     for (const [index, input] of inputs.entries()) {
       const entry = { input: encode(input) };
+      if (files) {
+        const start = typeof files === 'function' ? files(...input) : files;
+        globalThis.portRecordFiles = { files: new Map(Object.entries(start).map(([file, text]) => [file.replaceAll('\\\\', '/'), Buffer.from(text)])), folders: new Set() };
+        entry.files = filesNow();
+      }
+      if (now) { mock.timers.enable({ apis: ['Date'], now: Date.parse(now) }); held = true; nextId = 0; }
       let output;
       try {
         output = await call(...input);
       } catch (error) {
         entry.threw = error instanceof Error ? error.message : String(error);
         if (error?.code === 'ERR_ACCESS_DENIED') globalThis.portRecordRefused ??= error.message;
+      } finally {
+        if (now) { mock.timers.reset(); held = false; }
       }
       if (globalThis.portRecordRefused) throw new Error(name + ' case ' + index + ' used ' + globalThis.portRecordRefused);
       if (!('threw' in entry)) entry.output = encode(output);
+      if (files) entry.filesAfter = filesNow();
+      globalThis.portRecordFiles = undefined;
       recorded[name].push(entry);
     }
   }
-  process.stdout.write(JSON.stringify(recorded));
+  process.stdout.write(JSON.stringify({ platforms, recorded }));
 })().catch((error) => { console.error(error?.stack ?? error); process.exitCode = 1; });
 `;
 
@@ -120,6 +134,20 @@ const workFolder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 
 process.on('exit', () => fs.rmSync(workFolder, { recursive: true, force: true }));
 const bundle = path.join(workFolder, 'bundle.cjs');
 
+// The names a file declares at its top level and does not export.
+async function hiddenNames(file, text) {
+  const { default: ts } = await import('typescript');
+  const { statements } = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false);
+  const has = (statement, kind) => statement.modifiers?.some((modifier) => modifier.kind === kind);
+  const exported = new Set(statements.flatMap((statement) => (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause) ? statement.exportClause.elements.map((element) => element.name.text) : [])));
+  const names = statements.filter((statement) => !has(statement, ts.SyntaxKind.ExportKeyword) && !has(statement, ts.SyntaxKind.DeclareKeyword)).flatMap((statement) => {
+    if ((ts.isFunctionDeclaration(statement) && statement.body) || ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) return statement.name ? [statement.name.text] : [];
+    if (ts.isVariableStatement(statement)) return statement.declarationList.declarations.flatMap(({ name }) => (ts.isIdentifier(name) ? [name.text] : []));
+    return [];
+  });
+  return [...new Set(names)].filter((name) => !exported.has(name));
+}
+
 const build = await esbuild.build({
   stdin: { contents: RUNNER, resolveDir: root, loader: 'js' },
   alias: { 'port-record-entry': recordFile },
@@ -132,37 +160,53 @@ const build = await esbuild.build({
   metafile: true,
   logLevel: 'error',
   define: { __KANGENTIC_DEV__: 'false', 'import.meta.env': '{}' },
-  loader: { '.css': 'empty', '.wav': 'empty', '.svg': 'empty', '.png': 'empty' },
+  loader: { '.css': 'empty', '.wav': 'empty', '.svg': 'empty', '.png': 'empty', '.jsonl': 'text', '.txt': 'text' },
   plugins: [{
     name: 'port-record-outside',
     setup(builder) {
-      builder.onResolve({ filter: OUTSIDE }, ({ path: name }) => ({ path: name, namespace: 'outside' }));
+      // A stand-in reaches the real module it wraps. Nothing else does.
+      builder.onResolve({ filter: OUTSIDE }, ({ path: name, namespace }) => (namespace === 'outside' ? { path: name, external: true } : { path: name, namespace: 'outside' }));
       builder.onLoad({ filter: /.*/, namespace: 'outside' }, ({ path: name }) => ({ contents: standIn(name.replace(/^node:/, '')), loader: 'js' }));
+      builder.onLoad({ filter: /\.(ts|tsx|js|mjs|cjs)$/ }, async ({ path: file }) => {
+        if (!/^(src|packages)[\\/](?!.*node_modules)/.test(path.relative(root, file))) return undefined;
+        const text = fs.readFileSync(file, 'utf8');
+        const names = (await hiddenNames(file, text)).join(', ');
+        const isScript = /^\s*(module\.)?exports\b/m.test(text);
+        const extra = !names ? '' : isScript ? `\nObject.assign(module.exports, { ${names} });\n` : `\nexport { ${names} };\n`;
+        return { contents: text + extra, loader: path.extname(file).slice(1).replace(/^[cm]js$/, 'js'), resolveDir: path.dirname(file) };
+      });
     },
   }],
 }).catch((error) => fail(`cannot bundle ${recordArgument}: ${error.message}`));
 const sources = Object.keys(build.metafile.inputs).map((file) => file.replaceAll('\\', '/')).filter((file) => /^(src|packages)\//.test(file)).sort();
 
-function run() {
+function run(platform) {
   const result = spawnSync(process.execPath, ['--permission', `--allow-fs-read=${workFolder}${path.sep}*`, bundle], {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
     timeout: 120_000,
-    env: { SystemRoot: process.env.SystemRoot, TZ: 'UTC', LANG: 'en_US.UTF-8' },
+    env: { SystemRoot: process.env.SystemRoot, TZ: 'UTC', LANG: 'en_US.UTF-8', PORT_RECORD_PLATFORM: platform },
   });
   if (result.status !== 0) fail(`nothing was recorded (exit ${result.status}):\n${result.stderr || result.error}`);
   return result.stdout;
 }
 
-const first = run();
-if (first !== run()) fail('two runs gave different answers, so the original reads the clock or a random number. Pass those in from record.ts.');
+// A constant such as `isWindows` is worked out while the original loads, so each platform is a run of its own.
+function twice(platform) {
+  const text = run(platform);
+  if (text !== run(platform)) fail('two runs gave different answers, so the original reads the clock or a random number. Pass those in from record.ts, or give the recording a `now`.');
+  return JSON.parse(text);
+}
+const { platforms, recorded } = twice('');
+for (const platform of platforms.filter(Boolean)) Object.assign(recorded, twice(platform).recorded);
+const first = JSON.stringify(recorded);
 const home = os.homedir();
 if ([home, home.replaceAll('\\', '/'), JSON.stringify(home).slice(1, -1)].some((text) => first.includes(text))) {
   fail('a recording holds this computer\'s home folder. Pass a made-up one in from record.ts.');
 }
 
 const stale = [];
-for (const [name, cases] of Object.entries(JSON.parse(first))) {
+for (const [name, cases] of Object.entries(recorded)) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) fail(`name the recording in kebab-case: ${name}`);
   if (cases.length === 0) fail(`${name} has no inputs`);
   const text = `{\n  "sources": ${JSON.stringify(sources)},\n  "cases": [\n${cases.map((entry) => `    ${JSON.stringify(entry)}`).join(',\n')}\n  ]\n}\n`;
