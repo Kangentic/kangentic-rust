@@ -22,6 +22,7 @@ use super::oauth::{IsNetworkFailure, sign_in_options};
 use super::site;
 use crate::answer::{field, filled};
 use crate::js::to_iso_string;
+use crate::service::server_label;
 
 /// Connects the app to a Jira.
 pub struct JiraConnection {
@@ -106,7 +107,7 @@ impl JiraConnection {
             Err(error) if error.is_refusal() => return Ok(invalid()),
             Err(error) => return Err(error),
         };
-        let label = site::label(&site).to_owned();
+        let label = server_label(&site).to_owned();
         let deployment = site::detect_deployment(&*self.accounts.http, &site).await?;
         let credential = JiraCredential {
             site,
@@ -222,7 +223,7 @@ impl JiraConnection {
         Ok(match result {
             LoopbackSignInResult::Done(credential) => {
                 let (site, account) = (
-                    site::label(&credential.site).to_owned(),
+                    server_label(&credential.site).to_owned(),
                     credential.account.clone(),
                 );
                 self.accounts.save(credential).await?;

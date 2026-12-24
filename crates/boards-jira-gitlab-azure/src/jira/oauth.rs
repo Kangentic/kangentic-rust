@@ -19,10 +19,9 @@ use url::Url;
 
 use super::accounts::{JiraAccounts, JiraCredential, JiraTokens, parse_token_answer};
 use super::client::{JiraClient, as_http_error, fetch_cloud_id, http_error};
-use super::site;
 use crate::answer::{field, filled, items};
 use crate::js::to_iso_string;
-use crate::service::host_of;
+use crate::service::{host_of, server_label};
 
 const AUTHORIZE_URL: &str = "https://auth.atlassian.com/authorize";
 const REDIRECT_URI: &str = "https://kangentic.com/oauth/jira/callback";
@@ -134,7 +133,7 @@ async fn check_sign_in(
     site: &str,
     tokens: JiraTokens,
 ) -> Result<JiraCredential, BoardError> {
-    let label = site::label(site);
+    let label = server_label(site);
     let cloud_id = resolve_cloud_id(&*accounts.http, site, &tokens).await?;
     let credential = JiraCredential {
         site: site.to_owned(),
@@ -174,7 +173,7 @@ pub(super) async fn finish(
 ) -> Result<JiraCredential, BoardError> {
     let checked = check_sign_in(accounts, site, tokens).await;
     checked.map_err(|error| match as_http_error(&error).map(|error| error.status) {
-        Some(401 | 403) => cannot_open(site::label(site)),
+        Some(401 | 403) => cannot_open(server_label(site)),
         Some(429 | 500..) => BoardError::SignInFailed(atlassian_unavailable()),
         None if is_network_failure(&error) => BoardError::SignInFailed(atlassian_unavailable()),
         _ => error,

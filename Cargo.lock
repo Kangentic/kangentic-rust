@@ -2455,6 +2455,7 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "futures-util",
+ "getrandom 0.4.4",
  "indexmap",
  "jiff",
  "kangentic-boards-github-linear",

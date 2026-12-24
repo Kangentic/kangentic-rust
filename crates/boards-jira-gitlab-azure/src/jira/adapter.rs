@@ -35,7 +35,7 @@ use super::source::{JiraSource, SourceKind, is_source, parse};
 use crate::answer::{field, text};
 use crate::downloads::run_downloads;
 use crate::js::lock;
-use crate::service::sign_in_refused;
+use crate::service::{server_label, sign_in_refused};
 
 const COMMENT_CONCURRENCY: usize = 4;
 const ID_PAGE_SIZE: Number = Number::new(1000.0);
@@ -105,7 +105,7 @@ pub(super) async fn auth_status(
     let none = status(false, Some(JiraAuthStatusReason::None));
     let connected = |credential: JiraCredential| JiraAuthStatus {
         prefill: Some(BoardConnectPrefill {
-            site: Some(site::label(&credential.site).to_owned()),
+            site: Some(server_label(&credential.site).to_owned()),
             method: Some(credential.method.as_str().to_owned()),
             email: credential.email,
             username: credential.username,
@@ -139,7 +139,7 @@ pub(super) async fn auth_status(
         Some(credential) => connected(credential),
         None => JiraAuthStatus {
             prefill: Some(BoardConnectPrefill {
-                site: Some(site::label(&source.site).to_owned()),
+                site: Some(server_label(&source.site).to_owned()),
                 ..BoardConnectPrefill::default()
             }),
             site: Some(source.site),
@@ -207,7 +207,7 @@ impl JiraAdapter {
         match self.accounts.load().await.shift_remove(site) {
             Some(credential) => Ok(JiraClient::new(self.accounts.clone(), credential)),
             None => Err(BoardError::refusal(
-                not_connected_message(site::label(site)).english(),
+                not_connected_message(server_label(site)).english(),
             )),
         }
     }
@@ -565,7 +565,7 @@ impl BoardAdapter for JiraAdapter {
         };
         let source = JiraSource::decode(repository)?;
         let Some(credential) = credentials.shift_remove(&source.site) else {
-            let message = not_connected_message(site::label(&source.site));
+            let message = not_connected_message(server_label(&source.site));
             return Ok(result(Some(message.show())));
         };
         let client = JiraClient::new(self.accounts.clone(), credential);

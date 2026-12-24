@@ -1,14 +1,16 @@
 //! What the services with a sign-in of their own have in common.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, Shared};
 use kangentic_boards_github_linear::error::{BoardError, ServiceError};
+use kangentic_shared_domain::js::trim;
+use regex::Regex;
 use url::Url;
 
-use crate::js::lock;
+use crate::js::{lock, pattern};
 
 /// The class whose name makes the screen open the connect dialog.
 const SIGN_IN_REFUSED: &str = "SignInRefusedError";
@@ -93,6 +95,44 @@ impl<T: Clone + Send + Sync + 'static> OnceAtATime<T> {
         };
         running.await
     }
+}
+
+/// Whether a text starts with `http://` or `https://`.
+pub(crate) fn has_scheme(text: &str) -> bool {
+    ["http://", "https://"].iter().any(|scheme| {
+        text.get(..scheme.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(scheme))
+    })
+}
+
+/// `siteLabel` and `serverLabel`: an address as the user reads it.
+pub(crate) fn server_label(base: &str) -> &str {
+    const SCHEME: &str = "https://";
+    match base.get(..SCHEME.len()) {
+        Some(start) if start.eq_ignore_ascii_case(SCHEME) => &base[SCHEME.len()..],
+        _ => base,
+    }
+}
+
+/// `toUrl`: a web address as the user typed it, with or without its scheme.
+pub(crate) fn to_web_url(text: &str) -> Option<Url> {
+    static SCHEME: LazyLock<Regex> = LazyLock::new(|| pattern("^(?i-u:[a-z][a-z0-9+.-]*)://"));
+    let text = trim(text);
+    if text.is_empty() {
+        return None;
+    }
+    let url = if SCHEME.is_match(text) {
+        Url::parse(text)
+    } else {
+        Url::parse(&format!("https://{text}"))
+    };
+    url.ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https") && url.has_host())
+}
+
+/// `hostOf`: the server of an address, or the address when it is none.
+pub(crate) fn host_label(base: &str) -> String {
+    Url::parse(base).map_or_else(|_| base.to_owned(), |url| host_of(&url))
 }
 
 /// `new URL(url).host`: with the port, unless it is the scheme's own.

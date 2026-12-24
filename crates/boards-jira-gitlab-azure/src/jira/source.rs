@@ -8,8 +8,9 @@ use kangentic_shared_domain::js::{is_digits, is_space, trim};
 use regex::Regex;
 use url::Url;
 
-use super::site::{base_of, has_scheme};
+use super::site::base_of;
 use crate::js::pattern;
+use crate::service::has_scheme;
 
 /// Reads a link, or a search typed as text.
 pub const URL_PARSER: SourceUrlParser = SourceUrlParser {

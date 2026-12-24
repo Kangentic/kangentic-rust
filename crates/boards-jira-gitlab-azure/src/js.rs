@@ -9,6 +9,10 @@ use regex::Regex;
 /// `new Date(0).toISOString()`
 pub(crate) const EPOCH: &str = "1970-01-01T00:00:00.000Z";
 
+/// What JavaScript's `\s` matches, for use between brackets.
+pub(crate) const SPACES: &str =
+    r"\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
+
 /// JavaScript's `\S`.
 pub(crate) const NOT_SPACE: &str =
     r"[^\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";

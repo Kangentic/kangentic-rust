@@ -32,6 +32,45 @@ pub(crate) fn number(value: &Value) -> Option<Number> {
     value.as_f64().map(Number::new)
 }
 
+/// `String(value)` for an id.
+pub(crate) fn id_text(id: &Value) -> String {
+    match id {
+        Value::String(id) => id.clone(),
+        _ => number(id).map_or_else(|| "undefined".to_owned(), |id| id.to_string()),
+    }
+}
+
+/// `String(value)`
+pub(crate) fn shown(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_owned(),
+        Value::Bool(value) => value.to_string(),
+        Value::Number(_) => id_text(value),
+        Value::String(text) => text.clone(),
+        Value::Array(values) => joined(values, ","),
+        Value::Object(_) => "[object Object]".to_owned(),
+    }
+}
+
+/// `values.join(separator)`
+pub(crate) fn joined(values: &[Value], separator: &str) -> String {
+    let text = |value: &Value| {
+        if value.is_null() {
+            String::new()
+        } else {
+            shown(value)
+        }
+    };
+    let texts: Vec<_> = values.iter().map(text).collect();
+    texts.join(separator)
+}
+
+/// The texts of a list. `None` when it is no list.
+pub(crate) fn strings(value: &Value) -> Option<Vec<String>> {
+    let texts = value.as_array()?.iter().filter_map(Value::as_str);
+    Some(texts.map(str::to_owned).collect())
+}
+
 /// `value[key]`, which fails in JavaScript when `value` is nothing.
 pub(crate) fn field<'answer>(value: &'answer Value, key: &str) -> Result<&'answer Value, BoardError> {
     if value.is_null() {

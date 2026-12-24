@@ -21,6 +21,21 @@ sources = [
     "src/main/boards/adapters/azure-devops/index.ts",
     "src/main/boards/adapters/azure-devops/url-parser.ts",
     "src/main/boards/adapters/azure-devops/wiql.ts",
+    "src/main/boards/adapters/gitlab/adapter.ts",
+    "src/main/boards/adapters/gitlab/client.ts",
+    "src/main/boards/adapters/gitlab/constants.ts",
+    "src/main/boards/adapters/gitlab/credential-scopes.ts",
+    "src/main/boards/adapters/gitlab/credential-store.ts",
+    "src/main/boards/adapters/gitlab/fresh-credential.ts",
+    "src/main/boards/adapters/gitlab/gitlab-error.ts",
+    "src/main/boards/adapters/gitlab/index.ts",
+    "src/main/boards/adapters/gitlab/instance.ts",
+    "src/main/boards/adapters/gitlab/ipc-handlers.ts",
+    "src/main/boards/adapters/gitlab/mapper.ts",
+    "src/main/boards/adapters/gitlab/oauth-tokens.ts",
+    "src/main/boards/adapters/gitlab/oauth.ts",
+    "src/main/boards/adapters/gitlab/status.ts",
+    "src/main/boards/adapters/gitlab/url-parser.ts",
     "src/main/boards/adapters/jira/adapter.ts",
     "src/main/boards/adapters/jira/client.ts",
     "src/main/boards/adapters/jira/constants.ts",
@@ -47,6 +62,7 @@ workspace = true
 [dependencies]
 async-trait = "0.1"
 base64.workspace = true
+getrandom = "0.4"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true

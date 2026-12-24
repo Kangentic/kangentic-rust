@@ -9,7 +9,7 @@ use kangentic_shared_types::JiraDeployment;
 use url::Url;
 
 use crate::answer::field;
-use crate::service::host_of;
+use crate::service::{has_scheme, host_of};
 
 /// Where Jira's own part of a path starts, whatever folder it is installed in.
 const ROOT_SEGMENTS: [&str; 7] = [
@@ -22,14 +22,6 @@ const ROOT_SEGMENTS: [&str; 7] = [
     "/login.jsp",
 ];
 const DETECT_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Whether a text starts with `http://` or `https://`.
-pub(super) fn has_scheme(text: &str) -> bool {
-    ["http://", "https://"].iter().any(|scheme| {
-        text.get(..scheme.len())
-            .is_some_and(|start| start.eq_ignore_ascii_case(scheme))
-    })
-}
 
 fn is_cloud(url: &Url) -> bool {
     let host = url.host_str().unwrap_or_default();
@@ -78,15 +70,6 @@ pub(super) fn normalize(input: &str) -> Result<String, BoardError> {
         return Ok(base_of(&url));
     }
     Ok(format!("{}{}", origin(&url), url.path().trim_end_matches('/')))
-}
-
-/// `siteLabel`: the address as the user reads it.
-pub(super) fn label(base: &str) -> &str {
-    const SCHEME: &str = "https://";
-    match base.get(..SCHEME.len()) {
-        Some(start) if start.eq_ignore_ascii_case(SCHEME) => &base[SCHEME.len()..],
-        _ => base,
-    }
 }
 
 /// `detectDeployment`: asks the site what it is. When it does not say, its name decides.
