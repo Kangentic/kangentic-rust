@@ -1,8 +1,8 @@
 //! `bitbucket-remote.ts`: the repository a remote or a pull request's address names.
 
-use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use indexmap::IndexMap;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_boards_jira_gitlab_azure::bitbucket::{BitbucketSource, project_key_of};
 use kangentic_shared_domain::js;
@@ -84,7 +84,7 @@ impl BitbucketRemote {
     /// `parseBitbucketRemote`. `connected_sites` has the address of each server the user signed in to, by its
     /// name.
     #[must_use]
-    pub fn parse(remote_url: &str, connected_sites: &HashMap<String, String>) -> Option<Self> {
+    pub fn parse(remote_url: &str, connected_sites: &IndexMap<String, String>) -> Option<Self> {
         let parts = AddressParts::of(js::trim(remote_url))?;
         let mut host_name = parts.host.to_lowercase();
         if host_name == "altssh.bitbucket.org" {
@@ -124,7 +124,7 @@ impl BitbucketRemote {
 
     /// `firstBitbucketRemote(remoteUrls, connectedSites)`
     #[must_use]
-    pub fn first_of(remote_urls: &[String], connected_sites: &HashMap<String, String>) -> Option<Self> {
+    pub fn first_of(remote_urls: &[String], connected_sites: &IndexMap<String, String>) -> Option<Self> {
         remote_urls
             .iter()
             .find_map(|url| Self::parse(url, connected_sites))
@@ -132,7 +132,7 @@ impl BitbucketRemote {
 
     /// `parseBitbucketPullRequestUrl`: the repository and the number.
     #[must_use]
-    pub fn of_pull_request(url: &str, connected_sites: &HashMap<String, String>) -> Option<(Self, Number)> {
+    pub fn of_pull_request(url: &str, connected_sites: &IndexMap<String, String>) -> Option<(Self, Number)> {
         let found = PULL_REQUEST_URL.captures(js::trim(url))?;
         let text = |group: usize| found.get(group).map_or("", |found| found.as_str());
         let mut host_name = text(2).to_lowercase();
@@ -234,7 +234,7 @@ mod tests {
     fn reads_addresses_like_the_original() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "bitbucket-remote") {
             let url: String = case.argument(0);
-            let sites: HashMap<String, String> = case.argument(1);
+            let sites: IndexMap<String, String> = case.argument(1);
             let pull_request = BitbucketRemote::of_pull_request(&url, &sites)
                 .map(|(remote, number)| json!({ "of": described(&remote), "number": number }));
             case.assert_returns(&json!({
@@ -247,7 +247,7 @@ mod tests {
     #[test]
     fn takes_the_first_like_the_original() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-bitbucket-remote") {
-            let first = BitbucketRemote::first_of(&case.argument::<Vec<String>>(0), &HashMap::new());
+            let first = BitbucketRemote::first_of(&case.argument::<Vec<String>>(0), &IndexMap::new());
             case.assert_returns(&first.map(|remote| remote.web_url()));
         }
     }

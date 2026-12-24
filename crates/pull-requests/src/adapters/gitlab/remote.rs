@@ -2,9 +2,9 @@
 //!
 //! A company's own server may have any name, so the ones the user signed in to are taken for GitLab too.
 
-use std::collections::HashSet;
 use std::sync::LazyLock;
 
+use indexmap::IndexSet;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
@@ -75,7 +75,7 @@ impl<'url> AddressParts<'url> {
 impl GitLabRemote {
     /// `parseGitLabRemote(remoteUrl, connectedHosts)`
     #[must_use]
-    pub fn parse(remote_url: &str, connected_hosts: &HashSet<String>) -> Option<Self> {
+    pub fn parse(remote_url: &str, connected_hosts: &IndexSet<String>) -> Option<Self> {
         let parts = AddressParts::of(js::trim(remote_url))?;
         let mut host_name = parts.host.to_lowercase();
         if host_name == "altssh.gitlab.com" {
@@ -105,7 +105,7 @@ impl GitLabRemote {
 
     /// `firstGitLabRemote(remoteUrls, connectedHosts)`
     #[must_use]
-    pub fn first_of(remote_urls: &[String], connected_hosts: &HashSet<String>) -> Option<Self> {
+    pub fn first_of(remote_urls: &[String], connected_hosts: &IndexSet<String>) -> Option<Self> {
         remote_urls
             .iter()
             .find_map(|url| Self::parse(url, connected_hosts))
@@ -113,7 +113,7 @@ impl GitLabRemote {
 
     /// `parseGitLabMergeRequestUrl`: the project and the number.
     #[must_use]
-    pub fn of_merge_request(url: &str, connected_hosts: &HashSet<String>) -> Option<(Self, Number)> {
+    pub fn of_merge_request(url: &str, connected_hosts: &IndexSet<String>) -> Option<(Self, Number)> {
         let found = MERGE_REQUEST_URL.captures(js::trim(url))?;
         let remote = Self::parse(found.get(1)?.as_str(), connected_hosts)?;
         Some((remote, number_of(found.get(2)?.as_str())?))
@@ -168,7 +168,7 @@ mod tests {
     fn reads_addresses_like_the_original() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "gitlab-remote") {
             let url: String = case.argument(0);
-            let hosts: HashSet<String> = case.argument(1);
+            let hosts: IndexSet<String> = case.argument(1);
             let sites: Vec<String> = case.argument(2);
             let merge_request = GitLabRemote::of_merge_request(&url, &hosts)
                 .map(|(remote, iid)| json!({ "of": described(&remote, &sites), "iid": iid }));
@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn takes_the_first_like_the_original() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-gitlab-remote") {
-            let first = GitLabRemote::first_of(&case.argument::<Vec<String>>(0), &HashSet::new());
+            let first = GitLabRemote::first_of(&case.argument::<Vec<String>>(0), &IndexSet::new());
             case.assert_returns(&first.map(|remote| remote.web_url()));
         }
     }

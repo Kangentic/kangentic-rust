@@ -5,13 +5,11 @@ use std::sync::Arc;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_boards_github_linear::github::{GitHubClient, GitHubParts};
 use kangentic_git_core::Git;
-use serde_json::json;
 
 use super::{GitHubConnector, GitHubConnectorParts};
-use crate::shared::connector::PrConnector as _;
-use crate::test_support::play::{World, replay, replay_text};
+use crate::test_support::play::{World, replay};
 
-fn connector(world: &Arc<World>, git: Git) -> GitHubConnector {
+async fn connector(world: Arc<World>, git: Git) -> GitHubConnector {
     let client = GitHubClient::new(GitHubParts {
         commands: world.clone(),
         http: world.clone(),
@@ -60,7 +58,5 @@ async fn creates_a_pull_request() {
 
 #[tokio::test]
 async fn reads_addresses_and_terminal_text() {
-    replay_text("github-text", connector, |connector, text| {
-        json!(connector.head_repository_url(text, "fork/web"))
-    });
+    replay("github-text", connector).await;
 }

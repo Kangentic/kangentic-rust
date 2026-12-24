@@ -1,7 +1,7 @@
 // The Azure DevOps connector over the real az client, with a scripted az.
 import { azureDevOpsPRConnector } from '../../../src/main/pr/adapters/azure-devops/azure-devops-connector';
 import type { PRCreateInput } from '../../../src/main/pr/shared/pr-connector';
-import { driver, FILES, type Answer, type Outside, type Step } from './outside';
+import { driver, FILES, texts, type Answer, type Outside, type Step } from './outside';
 
 const drive = driver(azureDevOpsPRConnector);
 const json = JSON.stringify;
@@ -98,14 +98,13 @@ export default {
     ] as Array<[Outside, Step[]]>,
   },
   'azure-text': {
-    call: (text: string) => ({
-      remote: azureDevOpsPRConnector.matchesRemote([text]), command: azureDevOpsPRConnector.matchesCommand(text), extract: azureDevOpsPRConnector.extract(text), commit: azureDevOpsPRConnector.commitWebUrl!([text], 'abc'),
-      pullRequest: azureDevOpsPRConnector.pullRequestRepository!(text), repository: azureDevOpsPRConnector.remoteRepository!(text), head: ['Their Project/web', 'web', '/web', 'a/', 'a/b/c'].map((fork) => azureDevOpsPRConnector.headRepositoryUrl!(text, fork)),
-    }),
-    inputs: [
+    call: drive,
+    files: FILES,
+    platform: 'linux',
+    inputs: [texts([
       '', LINK, `${LINK}\n${LINK.replace('7', '8')} and`, `${ESC}[32m${LINK}${ESC}[0m`, `${ESC}]8;;${LINK}\u0007${LINK}${ESC}]8;;\u0007`, `${ESC}]8;;x${ESC}\\${LINK}${ESC}]8;;${ESC}\\`, `${LINK}${'x'.repeat(4_096)}`, `${LINK}${' '.repeat(4_096 - LINK.length)}`,
       'https://my-org.visualstudio.com/Web/_git/site/pullrequest/12', 'https://my-org.visualstudio.com/DefaultCollection/Web/_git/site/pullrequest/12', 'https://dev.azure.com/my-org/Web/_git/site', 'https://github.com/a/b/pull/7',
       'az repos pr create --title x', 'az  repos pr show', 'az repos pr update', 'az repos pr list', ' az repos pr create', 'gh pr create', REMOTE, 'https://me@dev.azure.com/my-org/My%20Project/_git/my-repo', 'my-org@vs-ssh.visualstudio.com:v3/my-org/Web/site',
-    ].map((text) => [text]),
+    ], ['Their Project/web', 'web', '/web', 'a/', 'a/b/c'])],
   },
 };

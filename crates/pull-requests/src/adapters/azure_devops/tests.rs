@@ -5,13 +5,11 @@ use std::sync::Arc;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_boards_jira_gitlab_azure::azure_devops::{AzureDevOpsClient, AzureParts};
 use kangentic_git_core::Git;
-use serde_json::json;
 
 use super::{AzureDevOpsConnector, AzureDevOpsConnectorParts};
-use crate::shared::connector::PrConnector as _;
-use crate::test_support::play::{World, replay, replay_text};
+use crate::test_support::play::{World, replay};
 
-fn connector(world: &Arc<World>, _git: Git) -> AzureDevOpsConnector {
+async fn connector(world: Arc<World>, _git: Git) -> AzureDevOpsConnector {
     let client = AzureDevOpsClient::new(AzureParts {
         commands: world.clone(),
         http: world.clone(),
@@ -48,8 +46,5 @@ async fn creates_a_pull_request() {
 
 #[tokio::test]
 async fn reads_addresses_and_terminal_text() {
-    replay_text("azure-text", connector, |connector, text| {
-        let forks = ["Their Project/web", "web", "/web", "a/", "a/b/c"];
-        json!(forks.map(|fork| connector.head_repository_url(text, fork)))
-    });
+    replay("azure-text", connector).await;
 }

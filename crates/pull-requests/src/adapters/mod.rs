@@ -4,6 +4,9 @@ pub mod azure_devops;
 pub mod bitbucket;
 pub mod github;
 pub mod gitlab;
+mod site;
+
+pub use site::SiteConnectorParts;
 
 use kangentic_shared_types::Number;
 

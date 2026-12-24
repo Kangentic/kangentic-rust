@@ -1,20 +1,28 @@
 //! Plays a recording that `fixtures/outside.ts` made: the same script answers, and every question is noted.
 
-use std::fs;
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+use std::{fs, io};
 
 use async_trait::async_trait;
-use futures_util::future::BoxFuture;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use futures_util::future::{BoxFuture, join_all};
 use jiff::tz::TimeZone;
 use kangentic_agent_common::clock::Clock;
 use kangentic_boards_github_linear::error::{BoardError, CommandCode, CommandFailure, NetworkFailure};
 use kangentic_boards_github_linear::outside::{
-    self, CommandOutput, CommandRequest, Commands, Http, HttpRequest, HttpResponse,
+    self, CommandOutput, CommandRequest, Commands, DecryptedText, Http, HttpMethod, HttpRequest,
+    HttpResponse, SecretFiles, SecretStore,
 };
-use kangentic_boards_github_linear::shared::reports::{HandledReport, Reporter};
-use kangentic_boards_github_linear::shared::unclassified_defect::DefectReports;
+use kangentic_boards_github_linear::shared::reports::{HandledReport, ReportLevel, Reporter};
+use kangentic_boards_github_linear::shared::secrets::SecretVault;
+use kangentic_boards_github_linear::shared::service_parts::ServiceParts;
+use kangentic_boards_github_linear::shared::unclassified_defect::{DefectReports, PrLookupCaller};
+use kangentic_boards_jira_gitlab_azure::{SiteAccount, SiteAccounts};
 use kangentic_git_core::Git;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{Number, PRCheck, PRCheckStatus};
@@ -39,7 +47,17 @@ enum Scripted {
         exit_code: Option<i64>,
         unreachable: Option<bool>,
     },
+    Status {
+        status: u16,
+        body: Option<String>,
+        headers: Option<HashMap<String, String>>,
+    },
+    Offline {
+        offline: String,
+    },
 }
+
+type Saver = Box<dyn Fn(Value) -> BoxFuture<'static, ()> + Send + Sync>;
 
 /// `Outside`
 #[derive(Default, Deserialize)]
@@ -48,6 +66,8 @@ struct Outside {
     remotes: Option<Vec<String>>,
     on_host: Option<bool>,
     missing: Option<bool>,
+    #[serde(default)]
+    sign_ins: Vec<Value>,
     answers: Vec<Vec<Value>>,
 }
 
@@ -60,6 +80,11 @@ pub(crate) struct World {
     on_host: bool,
     /// Neither gh nor az is installed.
     missing: bool,
+    sign_ins: Vec<Value>,
+    /// The encrypted files of the sign-ins.
+    files: Mutex<HashMap<PathBuf, String>>,
+    /// Saves a sign-in, for a service that has some.
+    save: OnceLock<Saver>,
     answers: Mutex<Vec<(String, Vec<Scripted>)>>,
     asked: Mutex<Vec<String>>,
     now: AtomicI64,
@@ -80,6 +105,9 @@ impl World {
             remotes: outside.remotes,
             on_host: outside.on_host == Some(true),
             missing: outside.missing == Some(true),
+            sign_ins: outside.sign_ins,
+            files: Mutex::default(),
+            save: OnceLock::new(),
             answers: Mutex::new(answers.collect()),
             asked: Mutex::default(),
             now: AtomicI64::new(START),
@@ -96,34 +124,80 @@ impl World {
         self.folder.path().to_str().unwrap()
     }
 
+    /// The sign-ins of a service, read from its file the way the app does when it starts.
+    pub async fn signed_in<Account: SiteAccount>(
+        self: &Arc<Self>,
+        file_name: &str,
+        accounts_of: fn(&ServiceParts) -> SiteAccounts<Account>,
+    ) -> SiteAccounts<Account> {
+        let sites = self.sign_ins.iter().map(|sign_in| {
+            let site = sign_in["site"].as_str().unwrap().to_owned();
+            (site, sign_in.clone())
+        });
+        let sites = json!({ "sites": sites.collect::<serde_json::Map<_, _>>() });
+        let stored = json!({ "encrypted": format!("p{}", STANDARD.encode(sites.to_string())) });
+        let folder = PathBuf::from("/config");
+        self.files
+            .lock()
+            .unwrap()
+            .insert(folder.join(file_name), stored.to_string());
+        let accounts = accounts_of(&ServiceParts {
+            http: self.clone(),
+            clock: self.clone(),
+            vault: Arc::new(SecretVault::new(self.clone())),
+            files: self.clone(),
+            config_folder: folder,
+        });
+        accounts.warm().await;
+        let saving = accounts.clone();
+        let save: Saver = Box::new(move |sign_in| {
+            let accounts = saving.clone();
+            Box::pin(async move {
+                accounts
+                    .save(Account::from_stored(&sign_in).unwrap())
+                    .await
+                    .unwrap()
+            })
+        });
+        assert!(self.save.set(save).is_ok());
+        accounts
+    }
+
+    fn note(&self, line: String) {
+        self.asked.lock().unwrap().push(line);
+    }
+
+    /// The next answer to a command or a request. `None` when the script has none.
+    fn next_answer(&self, line: &str) -> Option<Scripted> {
+        self.note(line.to_owned());
+        let mut answers = self.answers.lock().unwrap();
+        let (_, left) = answers
+            .iter_mut()
+            .find(|(part, _)| line.contains(part.as_str()))?;
+        Some(if left.len() > 1 {
+            left.remove(0)
+        } else {
+            left[0].clone()
+        })
+    }
+
     fn answer(&self, line: &str) -> Answer {
         let line = line.replace(self.repository(), "/repo");
-        let mut answers = self.answers.lock().unwrap();
-        let found = answers.iter_mut().find(|(part, _)| line.contains(part.as_str()));
-        let answer = match found {
-            Some((_, left)) if left.len() > 1 => left.remove(0),
-            Some((_, left)) => left[0].clone(),
-            None => Scripted::Failed {
-                stderr: format!("nothing answers {line}"),
-                exit_code: None,
-                unreachable: None,
-            },
-        };
-        self.asked.lock().unwrap().push(line);
-        match answer {
-            Scripted::Printed(stdout) => Answer::printed(&stdout),
-            Scripted::Failed {
+        match self.next_answer(&line) {
+            Some(Scripted::Printed(stdout)) => Answer::printed(&stdout),
+            Some(Scripted::Failed {
                 stderr,
                 unreachable: Some(true),
                 ..
-            } => Answer::Unreachable(stderr),
-            Scripted::Failed {
+            }) => Answer::Unreachable(stderr),
+            Some(Scripted::Failed {
                 stderr, exit_code, ..
-            } => Answer::failed(exit_code.unwrap_or(1), &stderr),
+            }) => Answer::failed(exit_code.unwrap_or(1), &stderr),
+            None => Answer::failed(1, &format!("nothing answers {line}")),
+            Some(_) => panic!("{line} does not go over the network"),
         }
     }
 }
-
 impl Remotes for World {
     fn read_remote_urls<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Vec<String>>> {
         Box::pin(async { self.remotes.clone() })
@@ -207,15 +281,109 @@ impl Commands for World {
 
 #[async_trait]
 impl Http for World {
-    async fn send(&self, _request: HttpRequest) -> Result<HttpResponse, NetworkFailure> {
-        panic!("no recording asks the network yet")
+    async fn send(&self, request: HttpRequest) -> Result<HttpResponse, NetworkFailure> {
+        let method = match request.method {
+            HttpMethod::Get => "GET",
+            HttpMethod::Post => "POST",
+            HttpMethod::Delete => "DELETE",
+        };
+        let is_sign_in = |(name, _): &&(String, String)| name.eq_ignore_ascii_case("authorization");
+        let sign_in = request.headers.iter().find(is_sign_in);
+        let sign_in = sign_in.map_or("nobody", |(_, value)| value.as_str());
+        let body = request.body.map(|body| format!(" {body}"));
+        let line = format!(
+            "{method} {} as {sign_in}{}",
+            request.url,
+            body.unwrap_or_default()
+        );
+        let answer = self.next_answer(&line);
+        // The others who ask at the same time get their turn, as over a real network.
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        match answer {
+            Some(Scripted::Printed(body)) => Ok(HttpResponse::whole(200, Vec::new(), body)),
+            Some(Scripted::Status {
+                status,
+                body,
+                headers,
+            }) => {
+                let headers = headers.unwrap_or_default().into_iter().collect();
+                let body = body.unwrap_or_else(|| "{}".to_owned());
+                Ok(HttpResponse::whole(status, headers, body))
+            }
+            Some(Scripted::Offline { offline }) if offline == "timeout" => Err(NetworkFailure::TimedOut),
+            Some(Scripted::Offline { offline }) => Err(NetworkFailure::Failed { code: Some(offline) }),
+            Some(Scripted::Failed { .. }) => panic!("{line} is not a command"),
+            None => Ok(HttpResponse::whole(404, Vec::new(), "{}")),
+        }
+    }
+}
+
+/// A computer that cannot encrypt, where the app keeps a sign-in as it is.
+#[async_trait]
+impl SecretStore for World {
+    fn is_ready(&self) -> bool {
+        true
+    }
+
+    async fn is_available(&self) -> bool {
+        false
+    }
+
+    async fn encrypt(&self, _text: &str) -> Result<Vec<u8>, BoardError> {
+        panic!("nothing is encrypted here")
+    }
+
+    async fn decrypt(&self, _bytes: &[u8]) -> Result<DecryptedText, BoardError> {
+        panic!("nothing is encrypted here")
+    }
+}
+
+impl SecretFiles for World {
+    fn exists(&self, path: &Path) -> bool {
+        self.files.lock().unwrap().contains_key(path)
+    }
+
+    fn read(&self, path: &Path) -> io::Result<String> {
+        let text = self.files.lock().unwrap().get(path).cloned();
+        text.ok_or_else(|| io::ErrorKind::NotFound.into())
+    }
+
+    fn write_json(&self, path: &Path, value: &Value, _source: &str) -> bool {
+        let mut files = self.files.lock().unwrap();
+        files.insert(path.to_owned(), value.to_string());
+        true
+    }
+
+    fn copy(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let text = SecretFiles::read(self, from)?;
+        self.files.lock().unwrap().insert(to.to_owned(), text);
+        Ok(())
+    }
+
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        self.files.lock().unwrap().remove(path);
+        Ok(())
     }
 }
 
 impl Reporter for World {
-    fn report(&self, _error: &BoardError, _report: HandledReport) {}
+    fn report(&self, _error: &BoardError, report: HandledReport) {
+        let level = match report.level {
+            ReportLevel::Error => "error",
+            ReportLevel::Warning => "warning",
+        };
+        let tag = |tags: &[(&str, String)], wanted: &str| {
+            let found = tags.iter().find(|(name, _)| *name == wanted);
+            found.map(|(_, value)| value.clone())
+        };
+        let [provider, stage, requested_by] =
+            ["provider", "stage", "requested_by"].map(|name| tag(&report.tags, name).unwrap_or_default());
+        let caller = tag(&report.detail_tags, "caller").unwrap_or_else(|| "nobody".to_owned());
+        self.note(format!(
+            "report {level} {provider} {stage} {requested_by} {caller}"
+        ));
+    }
 }
-
 impl DefectReports for World {
     fn ran_for_bucket(&self, _milliseconds: f64) -> String {
         String::new()
@@ -252,13 +420,20 @@ impl Step {
     fn options(&self, index: usize) -> PrResolveOptions {
         let options = self.given::<Option<Options>>(index);
         options.map_or_else(PrResolveOptions::default, |options| {
-            // It only names the asker in a report, and what is asked does not change.
-            assert!(matches!(
-                options.lookup_caller.as_deref(),
-                None | Some("refresh_poll")
-            ));
+            let callers = [
+                PrLookupCaller::RefreshPoll,
+                PrLookupCaller::LinkPass,
+                PrLookupCaller::Person,
+                PrLookupCaller::Agent,
+            ];
+            let caller_of = |name: String| {
+                callers
+                    .into_iter()
+                    .find(|caller| caller.as_str() == name)
+                    .unwrap()
+            };
             PrResolveOptions {
-                lookup_caller: None,
+                lookup_caller: options.lookup_caller.map(caller_of),
                 bypass_counts_as_ready: options.bypass_counts_as_ready,
             }
         })
@@ -299,7 +474,7 @@ impl Step {
             }
             "log" => {
                 let check = PRCheck {
-                    id: String::new(),
+                    id: text(0).unwrap(),
                     name: String::new(),
                     group: None,
                     url: text(0).unwrap(),
@@ -325,7 +500,56 @@ impl Step {
                 assert_eq!(world.temp.path().read_dir().unwrap().count(), 0);
                 created.map(|created| json!({ "number": created.number, "url": created.url }))
             }
+            "blocked" => {
+                let asking = connector.create_blocked_reason(here).unwrap();
+                asking.await.map(|block| json!(block))
+            }
+            "sign-in missing" => {
+                let url = text(0).unwrap();
+                let asking = connector.sign_in_missing_for(&url).unwrap();
+                asking.await.map(|provider| json!(provider))
+            }
+            "save" => {
+                world.save.get().unwrap()(self.given(0)).await;
+                Ok(Value::Null)
+            }
+            "together" => {
+                let steps = self.given.iter().map(|step| Self::of(step.clone()));
+                let outcomes = steps.map(|step| async move { step.outcome(connector, world).await });
+                Ok(Box::pin(join_all(outcomes)).await.into())
+            }
+            "text" => {
+                let text = text(0).unwrap();
+                let remotes = [text.clone()];
+                let extracted = connector.extract(&text);
+                let extracted = extracted.map(|found| json!({ "url": found.url, "number": found.number }));
+                let heads = (1..self.given.len())
+                    .map(|index| connector.head_repository_url(&text, &self.given::<String>(index)));
+                Ok(json!({
+                    "remote": connector.matches_remote(&remotes),
+                    "command": connector.matches_command(&text),
+                    "extract": extracted,
+                    "commit": connector.commit_web_url(&remotes, "abc"),
+                    "pullRequest": connector.pull_request_repository(&text).unwrap(),
+                    "repository": connector.remote_repository(&text).unwrap(),
+                    "heads": heads.collect::<Vec<_>>(),
+                }))
+            }
             other => panic!("{other}"),
+        }
+    }
+
+    fn of(step: Value) -> Self {
+        let mut given: Vec<Value> = serde_json::from_value(step).unwrap();
+        let method = given.remove(0).as_str().unwrap().to_owned();
+        Self { method, given }
+    }
+
+    /// `outcomeOf`
+    async fn outcome(&self, connector: &dyn PrConnector, world: &World) -> Value {
+        match self.run(connector, world).await {
+            Ok(answer) => json!({ "answer": answer }),
+            Err(error) => json!({ "failure": failure_of(&error) }),
         }
     }
 }
@@ -334,8 +558,10 @@ impl Step {
 /// other, and has to ask and answer all that the original did.
 pub(crate) async fn replay<Connector: PrConnector>(
     recording: &str,
-    build: impl Fn(&Arc<World>, Git) -> Connector,
+    build: impl AsyncFn(Arc<World>, Git) -> Connector,
 ) {
+    // A client that waits before it asks again does not wait here.
+    tokio::time::pause();
     for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
         let outside: Outside = case.argument(0);
         let world = Arc::new(World::new(outside));
@@ -346,49 +572,24 @@ pub(crate) async fn replay<Connector: PrConnector>(
         } else {
             ScriptedGit::local(script)
         };
-        let connector = build(&world, git.git.clone());
+        let connector = build(Arc::clone(&world), git.git.clone()).await;
         let mut told = Vec::new();
-        for mut given in case.argument::<Vec<Vec<Value>>>(1) {
-            let method = given.remove(0).as_str().unwrap().to_owned();
-            if method == "wait" {
-                world.now.fetch_add(given[0].as_i64().unwrap(), Ordering::SeqCst);
+        for step in case.argument::<Vec<Value>>(1) {
+            let step = Step::of(step);
+            if step.method == "wait" {
+                world.now.fetch_add(step.given(0), Ordering::SeqCst);
                 continue;
             }
-            let outcome = Step { method, given }.run(&connector, &world).await;
+            let outcome = step.outcome(&connector, &world).await;
+            // Work that nobody waits for ends before the next step.
+            tokio::time::sleep(Duration::from_secs(600)).await;
             let asked = std::mem::take(&mut *world.asked.lock().unwrap());
-            told.push(match outcome {
-                Ok(answer) => json!({ "asked": asked, "answer": answer }),
-                Err(error) => json!({ "asked": asked, "failure": failure_of(&error) }),
-            });
+            let mut told_here = json!({ "asked": asked });
+            let (name, value) = outcome.as_object().unwrap().iter().next().unwrap();
+            told_here[name] = value.clone();
+            told.push(told_here);
         }
         case.assert_returns(&told);
-    }
-}
-
-/// Compares what a connector reads from a text and an address, which asks nobody. `head` is what it makes of
-/// the address of a fork.
-pub(crate) fn replay_text<Connector: PrConnector>(
-    recording: &str,
-    build: impl Fn(&Arc<World>, Git) -> Connector,
-    head: impl Fn(&Connector, &str) -> Value,
-) {
-    let world = Arc::new(World::new(Outside::default()));
-    let connector = build(&world, ScriptedGit::local(|line| panic!("{line}")).git.clone());
-    for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
-        let text: String = case.argument(0);
-        let remotes = [text.clone()];
-        let extracted = connector
-            .extract(&text)
-            .map(|found| json!({ "url": found.url, "number": found.number }));
-        case.assert_returns(&json!({
-            "remote": connector.matches_remote(&remotes),
-            "command": connector.matches_command(&text),
-            "extract": extracted,
-            "commit": connector.commit_web_url(&remotes, "abc"),
-            "pullRequest": connector.pull_request_repository(&text).unwrap(),
-            "repository": connector.remote_repository(&text).unwrap(),
-            "head": head(&connector, &text),
-        }));
     }
 }
 /// The class and the text of a failure.

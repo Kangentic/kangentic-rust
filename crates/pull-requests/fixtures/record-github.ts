@@ -1,7 +1,7 @@
 // The GitHub connector over the real gh client, with a scripted gh.
 import { actionsJobId, gitHubPRConnector, resetBaseRuleCachesForTests, stripActionsLogPrefix } from '../../../src/main/pr/adapters/github/github-connector';
 import type { PRCreateInput } from '../../../src/main/pr/shared/pr-connector';
-import { driver, FILES, type Answer, type Outside, type Step } from './outside';
+import { driver, FILES, texts, type Answer, type Outside, type Step } from './outside';
 
 const BYPASS = { bypassCountsAsReady: true };
 const drive = driver(gitHubPRConnector, resetBaseRuleCachesForTests);
@@ -175,16 +175,14 @@ export default {
     inputs: ['a\tb\t2026-06-01T00:00:00.0000000Z text', 'a\tb\tc\td', 'a\tb', '2026-06-01T00:00:00Z only', '', '\t\t'].map((line) => [line]),
   },
   'github-text': {
-    call: (text: string) => ({
-      remote: gitHubPRConnector.matchesRemote([text]), command: gitHubPRConnector.matchesCommand(text), extract: gitHubPRConnector.extract(text),
-      commit: gitHubPRConnector.commitWebUrl!([text], 'abc'), pullRequest: gitHubPRConnector.pullRequestRepository!(text), repository: gitHubPRConnector.remoteRepository!(text),
-      head: gitHubPRConnector.headRepositoryUrl!(text, 'fork/web'),
-    }),
-    inputs: [
+    call: drive,
+    files: FILES,
+    platform: 'linux',
+    inputs: [texts([
       '', LINK, `${LINK}\n`, `Creating\n${LINK}\nhttps://github.com/owner/repo/pull/8 and`, 'https://github.com/owner/repo/pull/new/work', 'owner/repo#7', `${ESC}[32m${LINK}${ESC}[0m`, `title:\tx\nurl:\t${LINK}`, `{"url":"${LINK}"}`,
       `${ESC}]8;;${LINK}\u0007${LINK}${ESC}]8;;\u0007`, `${ESC}]8;;x${ESC}\\${LINK}${ESC}]8;;${ESC}\\`, `https://github.com/ow${ESC}[1mner/repo/pull/7`, `${LINK}${'x'.repeat(4_096)}`, `${LINK}${' '.repeat(4_096 - LINK.length)}`, 'https://github.com/my-org.x/re.po/pull/99',
       'gh pr create --fill', 'gh  pr view', 'gh pr merge 7', 'gh pr list', ' gh pr create', 'git push', 'git@github.com:owner/repo.git', 'https://github.example.com/a/b.git', 'https://gitlab.com/github/b', 'https://user@my-github:80/a/b',
       'ssh://git@github.com/owner/repo.git', 'github.com:a/b', 'https://gitlab.com/a/b.git',
-    ].map((text) => [text]),
+    ], ['fork/web'])],
   },
 };
