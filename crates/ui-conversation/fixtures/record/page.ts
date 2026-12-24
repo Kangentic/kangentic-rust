@@ -1,7 +1,8 @@
 // The page the originals run in: the one that draws, with the main process of the hooks' recordings behind it.
 import '../../../../scripts/port-record-page';
-import { play as playSteps, replaceGlobals, type Scene, type Step } from '../../../ui-hooks/fixtures/record/page';
+import { computer, play as playSteps, replaceGlobals, type Scene, type Step } from '../../../ui-hooks/fixtures/record/page';
 
+export { endings, page, replaceGlobals } from '../../../ui-hooks/fixtures/record/page';
 export { drawn } from '../../../../scripts/port-record-page';
 export { mount, type Mounted } from '../../../ui-hooks/fixtures/record/hooks';
 export type { Step } from '../../../ui-hooks/fixtures/record/page';
@@ -13,6 +14,8 @@ const nothing = () => {};
 const media = { matches: false, addEventListener: nothing, removeEventListener: nothing };
 Object.assign(globalThis, { matchMedia: () => media, devicePixelRatio: 1, innerWidth: 1280, innerHeight: 800 });
 const drawingDocument = globalThis.document;
+// The title bar reads the system once, as it loads. A recording with a `platform` runs on that one.
+computer.platform = process.env.PORT_RECORD_PLATFORM || 'win32';
 
 type Bridge = Record<string, Record<string, (...values: unknown[]) => Promise<unknown>>>;
 
