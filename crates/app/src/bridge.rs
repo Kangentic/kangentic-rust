@@ -314,6 +314,8 @@ async fn join(
             Err(_) => return hear(Heard::Lost),
         };
         loop {
+            // A branch that loses is dropped. None of the three loses anything by that: `TerminalView::next`
+            // keeps what it has read in its reader.
             tokio::select! {
                 text = typed.recv() => {
                     let Some(text) = text else { return };

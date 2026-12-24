@@ -99,8 +99,7 @@ async function replace(page, selector, text) {
   await write(page, text);
 }
 
-async function dragTo(page, id, column) {
-  const target = column === 'Done' ? '[data-done-drop-zone]' : `[data-swimlane-name="${column}"] [data-swimlane-task-list]`;
+async function drag(page, id, target) {
   // A card held near the edge of the window scrolls the board, so both ends go in the middle first.
   await page.evaluate((selectors) => {
     const [from, to] = selectors.map((selector) => document.querySelector(selector).getBoundingClientRect());
@@ -117,13 +116,49 @@ async function dragTo(page, id, column) {
     await sleep(16);
   }
   await page.mouse('mouseReleased', to);
+}
+
+async function dragTo(page, id, column) {
+  await drag(page, id, column === 'Done' ? '[data-done-drop-zone]' : `[data-swimlane-name="${column}"] [data-swimlane-task-list]`);
   await settled(page, id, column);
+}
+
+/** Gives a card the keyboard with Tab, as a person does. */
+async function tabTo(page, id) {
+  await press(page, 'header');
+  for (let turn = 0; turn < 40; turn += 1) {
+    await page.press(KEYS.Tab);
+    if (await page.evaluate((wanted) => document.activeElement?.dataset.taskId === wanted, id)) return;
+  }
+  throw new Error('Tab never reached the card');
+}
+
+async function dragByKeyboard(page, id, arrow) {
+  await tabTo(page, id);
+  await page.press(KEYS.Space);
+  await page.waitFor(() => document.querySelector('.drag-overlay'), undefined, { what: 'the card to be held' });
+  await sleep(300);
+  await page.press(arrow);
+  await sleep(300);
+  await page.press(KEYS.Space);
+}
+
+/** The numbers of the cards in To Do, once the drop is over and the core has had time to answer. */
+async function expectOrder(page, order) {
+  await page.waitFor((wanted) => {
+    const cards = [...document.querySelectorAll('[data-swimlane-name="To Do"] [data-task-id]')];
+    return !document.querySelector('.drag-overlay') && cards.map((card) => card.innerText.split('#')[1]).join() === wanted;
+  }, order.join(), { what: `the order ${order}` });
+  await sleep(500);
+  const cards = (await board(page))['To Do'].map((card) => Number(card.split('#')[1]));
+  assert.deepEqual(cards, order, 'the order after the core has answered');
 }
 
 const KEYS = {
   Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
   Space: { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
   ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
+  ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
   Backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
   Escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
@@ -186,19 +221,12 @@ try {
   const first = await idOf(page, 'Task 1');
   for (const column of COLUMNS.slice(1)) await dragTo(page, first, column);
   say('moved Task 1 by mouse through every column to Done');
+  await dragTo(page, first, 'Merge');
+  await dragTo(page, first, 'Done');
+  say('moved Task 1 out of Done and back');
 
   const second = await idOf(page, 'Task 2');
-  await press(page, 'header');
-  for (let turn = 0; turn < 40; turn += 1) {
-    await page.press(KEYS.Tab);
-    if (await page.evaluate((id) => document.activeElement?.dataset.taskId === id, second)) break;
-  }
-  await page.press(KEYS.Space);
-  await page.waitFor(() => document.querySelector('.drag-overlay'), undefined, { what: 'the card to be held' });
-  await sleep(300);
-  await page.press(KEYS.ArrowRight);
-  await sleep(300);
-  await page.press(KEYS.Space);
+  await dragByKeyboard(page, second, KEYS.ArrowRight);
   await settled(page, second, 'Planning');
   say('moved Task 2 by keyboard to Planning');
 
@@ -229,6 +257,13 @@ try {
   await gone(page, `[data-task-id="${tenth}"]`);
   await gone(page, '[data-testid="task-window"]');
   say('deleted Task 10');
+
+  const [fourth, seventh] = [await idOf(page, 'Task 4'), await idOf(page, 'Task 7')];
+  await drag(page, seventh, `[data-task-id="${fourth}"]`);
+  await expectOrder(page, [7, 4, 5, 6, 8, 9]);
+  await dragByKeyboard(page, fourth, KEYS.ArrowDown);
+  await expectOrder(page, [7, 5, 4, 6, 8, 9]);
+  say('changed the order in To Do by mouse and by keyboard');
 
   const shown = await board(page);
   say(JSON.stringify(shown, null, 2));
