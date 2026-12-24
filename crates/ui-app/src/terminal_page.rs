@@ -8,33 +8,46 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::sessions::CopyFileToHost;
+use kangentic_artifact_viewer::bridge::messages::clipboard::{ReadImage, WriteText};
+use kangentic_artifact_viewer::bridge::messages::sessions::{
+    CopyFileToHost, NotifyUserInterrupt, ResolveLinkPaths, RevealLinkPath,
+};
 use kangentic_artifact_viewer::bridge::pty_port::{PtyPort, PtyPortClient};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::Number;
+use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_helpers_board::dictation_target::LastFocusedTerminal;
 use kangentic_ui_helpers_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_helpers_board::open::{self as helpers, PersistentToastInput, TimedToastInput, Toasts};
 use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
+use kangentic_ui_helpers_board::terminal_anchor_registry::TerminalAnchors;
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
-use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_helpers_board::terminal_grid_registry::{TerminalGrids, TerminalTrace};
 use kangentic_ui_helpers_text::page::{Microtasks, Timers};
 use kangentic_ui_helpers_text::parked_terminals::ParkedTerminals;
 use kangentic_ui_helpers_text::scroll_latency_probe::ScrollLatencyProbe;
 use kangentic_ui_helpers_text::terminal_clipboard::{Clipboard, UserInterrupts};
 use kangentic_ui_helpers_text::terminal_file_place::{HostFiles, TerminalFilePlace};
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_helpers_text::terminal_links::link_path_cache::{LookupFailed, PathAnswers};
+use kangentic_ui_helpers_text::terminal_links::register_terminal_links::SessionLinkPaths;
 use kangentic_ui_helpers_text::terminal_mount_registry::MountedTerminals;
 use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
 use kangentic_ui_helpers_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_helpers_text::tooltip::TipSlot;
+use kangentic_ui_stores::agent_drive::AgentDriveState;
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_stores_board::{Store, Subscription};
 use kangentic_ui_windows::terminal::browser::PageElement;
 use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
 
+use wasm_bindgen_futures::JsFuture;
+
+use crate::browser_page::BrowserElement;
 use crate::frame::Frame;
+use crate::hooks::use_terminal::WebTerminal;
 
 /// Hears the id of a session and what it printed.
 pub type HearOutput = Box<dyn Fn(&str, &str)>;
@@ -129,6 +142,11 @@ pub struct TerminalPageParts {
     pub focused: Rc<FocusedTerminals>,
     pub mounted: Rc<MountedTerminals>,
     pub captures: Rc<TerminalCaptures>,
+    /// The terminals on the page, for the tools of the people who write the app.
+    pub grids: TerminalGrids<WebTerminal>,
+    /// The elements that draw each session.
+    pub anchors: TerminalAnchors<BrowserElement>,
+    pub tip_slot: Rc<TipSlot>,
     pub last_focused: Rc<LastFocusedTerminal>,
     pub typing: Rc<TerminalTyping>,
     pub saved_places: SavedPlaces,
@@ -160,9 +178,16 @@ impl Deref for TerminalPage {
     }
 }
 
-/// Gives the window to every terminal below.
+/// Gives the window to every terminal below, and tells it of each press in the window.
 pub fn use_terminal_page_provider(page: impl FnOnce() -> TerminalPage) -> TerminalPage {
-    use_context_provider(page)
+    let page = use_context_provider(page);
+    let typing = Rc::clone(&page.typing);
+    use_hook(move || {
+        let listener = page::window()
+            .map(|window| Listener::capture(&window, "pointerdown", move |_| typing.note_pointer_down()));
+        Rc::new(listener)
+    });
+    page
 }
 
 #[must_use]
@@ -226,5 +251,72 @@ impl HostFiles for Frame {
                 shell_name: Some(file.shell_name),
             }))
         })
+    }
+}
+
+impl SessionLinkPaths for Frame {
+    fn resolve_link_paths(&self, session_id: &str, paths: Vec<String>) -> PathAnswers {
+        let answers = self.ask(ResolveLinkPaths {
+            session_id: session_id.to_owned(),
+            printed_paths: paths,
+        });
+        Box::pin(async move { answers.await.map_err(|_| LookupFailed) })
+    }
+
+    fn reveal_link_path(&self, session_id: &str, path: &str, shown: Box<dyn FnOnce(bool)>) {
+        let answer = self.ask(RevealLinkPath {
+            session_id: session_id.to_owned(),
+            printed_path: path.to_owned(),
+        });
+        self.host.spawn(Box::pin(async move {
+            shown(answer.await.unwrap_or_default());
+        }));
+    }
+
+    fn now(&self) -> f64 {
+        #[expect(clippy::cast_precision_loss, reason = "a time is far below 2^53")]
+        let now = self.host.now() as f64;
+        now
+    }
+}
+
+/// The computer's clipboard. It is written and its images are read through the main process.
+#[derive(Clone)]
+pub struct PageClipboard(pub Frame);
+
+impl Clipboard for PageClipboard {
+    fn write_text(&self, text: &str) {
+        drop(self.0.ask(WriteText {
+            text: text.to_owned(),
+        }));
+    }
+
+    fn read_text(&self) -> LocalBoxFuture<'static, Option<String>> {
+        let reading = page::window().map(|window| window.navigator().clipboard().read_text());
+        Box::pin(async move { JsFuture::from(reading?).await.ok()?.as_string() })
+    }
+
+    fn read_image(&self) -> LocalBoxFuture<'static, Option<String>> {
+        let image = self.0.ask(ReadImage {});
+        Box::pin(async move { image.await.ok().flatten() })
+    }
+}
+
+/// Whom to tell that the user stopped an agent with a key: the veil over its browser, and the main process.
+#[derive(Clone)]
+pub struct AgentInterrupts {
+    pub frame: Frame,
+    pub drives: Store<AgentDriveState>,
+}
+
+impl UserInterrupts for AgentInterrupts {
+    fn note_user_interrupt(&self, session_id: &str) {
+        self.drives.set(|drives| drives.note_user_interrupt(session_id));
+    }
+
+    fn notify_user_interrupt(&self, session_id: &str) {
+        drop(self.frame.ask(NotifyUserInterrupt {
+            session_id: session_id.to_owned(),
+        }));
     }
 }

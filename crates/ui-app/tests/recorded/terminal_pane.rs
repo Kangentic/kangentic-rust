@@ -20,10 +20,11 @@ use kangentic_ui_helpers_board::Registration;
 use kangentic_ui_helpers_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_helpers_board::page::{Clock, Rect};
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
+use kangentic_ui_helpers_board::terminal_anchor_registry::TerminalAnchors;
 use kangentic_ui_helpers_board::terminal_capture_registry::{
     ReadableTerminal, TerminalBuffer, TerminalLine, read_viewport_lines,
 };
-use kangentic_ui_helpers_board::terminal_grid_registry::{ScrollRegion, TerminalTrace};
+use kangentic_ui_helpers_board::terminal_grid_registry::{ScrollRegion, TerminalGrids, TerminalTrace};
 use kangentic_ui_helpers_text::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
 use kangentic_ui_helpers_text::incoming_write_queue::OutputTerminal;
 use kangentic_ui_helpers_text::page::{Frames, Timers};
@@ -584,6 +585,9 @@ fn terminal_page(window: &Rc<FakeWindow>) -> TerminalPage {
             drop(mounts.call::<Value>("sessions.setMounted", &[json!(sessions)]));
         }),
         captures: Rc::default(),
+        grids: TerminalGrids::new(Rc::clone(&trace)),
+        anchors: TerminalAnchors::default(),
+        tip_slot: Rc::default(),
         last_focused: Rc::default(),
         typing: Rc::default(),
         saved_places: SavedPlaces::default(),

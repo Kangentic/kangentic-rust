@@ -7,12 +7,15 @@ mod echo;
 mod find;
 mod frame_hold;
 mod held_grid;
+mod hook;
 mod mounting;
 pub mod page_terminal;
 pub mod pty_echo;
 mod replay;
 pub mod replay_width;
 pub mod theme;
+mod web;
+mod web_link_tip;
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -48,8 +51,10 @@ use crate::terminal_page::TerminalPage;
 pub use find::{HISTORY_VIEW_SCROLLBACK_LINES, TERMINAL_SCROLLBACK_LINES};
 pub use frame_hold::TERMINAL_FRAME_HOLD_ATTRIBUTE;
 pub use held_grid::CONFORM_MAX_SCALE;
+pub use hook::{TerminalHandle, use_terminal};
 pub use mounting::{OpenTerminal, PageMenu, PaneLinks};
 pub use replay::ReloadOptions;
+pub use web::WebTerminal;
 
 use echo::EchoState;
 use find::FindState;
@@ -205,6 +210,14 @@ impl TerminalPane {
     }
 
     // ---- What the parts share.
+
+    pub(crate) const fn frame(&self) -> &Frame {
+        &self.frame
+    }
+
+    pub(crate) const fn page(&self) -> &TerminalPage {
+        &self.page
+    }
 
     pub(crate) fn terminal(&self) -> Option<Rc<dyn PageTerminal>> {
         let mounted = self.mounted.borrow();

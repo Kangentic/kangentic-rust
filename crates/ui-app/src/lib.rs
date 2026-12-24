@@ -7,6 +7,7 @@
 //! - **A hook has its original's name** in a module of that name below [`hooks`]. Its logic that needs no page
 //!   is a function or a type beside it.
 
+pub mod browser_page;
 pub mod diff_viewer;
 pub mod error_reporting;
 pub mod frame;
