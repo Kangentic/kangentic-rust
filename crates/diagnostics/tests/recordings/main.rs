@@ -7,6 +7,7 @@
 )]
 
 mod facts;
+mod lag;
 mod memory;
 
 use kangentic_port_fixtures::Case;

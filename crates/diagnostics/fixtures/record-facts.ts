@@ -6,7 +6,6 @@ import {
   createDescriptorTableProbe,
   getDescriptorKindsContext,
   readDescriptorKinds,
-  readLowestFreeDescriptor,
   refreshDescriptorKinds,
   resetDescriptorKindsCache,
   type DescriptorKindCounts,
@@ -90,16 +89,6 @@ function keptKinds(socketCount: number, keptUptime: number) {
   return getDescriptorKindsContext(() => null, 'linux');
 }
 
-function lowestFree(answer: number | string) {
-  return readLowestFreeDescriptor({
-    open: () => {
-      if (typeof answer === 'number') return answer;
-      throw Object.assign(new Error('open failed'), { code: answer });
-    },
-    close: () => { throw new Error('EBADF'); },
-    devNull: 'null-device',
-  });
-}
 
 const BROWSER = 3037;
 const ZYGOTE = 3041;
@@ -215,7 +204,6 @@ export default {
       [[null, 0, 10], [0]],
     ],
   },
-  'lowest-free-descriptor': { call: lowestFree, inputs: [[412], ['EMFILE'], ['ENFILE'], ['ENOENT']] },
   'linux-descriptor-kinds': { call: linuxKinds, inputs: [[links], [{}], [null]] },
   'descriptor-kinds-context': {
     call: kindsContext,

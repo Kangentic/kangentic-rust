@@ -1,5 +1,5 @@
 {
-  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
   "cases": [
     {"input":["/dev/null"],"output":"char_device"},
     {"input":["/dev/pts/3"],"output":"char_device"},

@@ -1,5 +1,5 @@
 {
-  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
+  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
   "cases": [
     {"input":[[0,1000,2000,3000,4000]],"output":[true,true,true,false,false]},
     {"input":[[0,100,200,599999,600000,600001,600100]],"output":[true,true,true,false,true,false,true]}

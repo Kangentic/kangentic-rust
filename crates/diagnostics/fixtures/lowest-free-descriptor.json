@@ -1,9 +1,0 @@
-{
-  "sources": ["src/main/diagnostics/debug-dump-resolver.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/linux-gpu-zygote.ts","src/main/diagnostics/renderer-recovery.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts"],
-  "cases": [
-    {"input":[412],"output":412},
-    {"input":["EMFILE"],"output":"full"},
-    {"input":["ENFILE"],"output":"full"},
-    {"input":["ENOENT"],"output":null}
-  ]
-}
