@@ -5,7 +5,6 @@
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target};
-use kangentic_agent_common::clock::Clock;
 use kangentic_agent_launch::conversation::{
     JsonlHistory, JsonlLine, JsonlWindowOptions, TranscriptPageRead, TranscriptPageReadRequest,
     jsonl_earlier_history, prepend_truncation_marker, read_jsonl_history_page, read_jsonl_window,
@@ -50,17 +49,17 @@ pub fn parse_gemini_transcript(
     if is_whole_file && trimmed.starts_with('{') && trimmed.ends_with('}') && !trimmed.contains('\n') {
         // The original takes one line for one document, so a chat whose only line is a message shows nothing.
         return tracing::trace_span!("transcript:parse-gemini").in_scope(|| {
-            let mut conversation = Conversation::of(agent_session_id);
+            let mut conversation = Conversation::of(machine, agent_session_id);
             let mut document = parse_record(trimmed).unwrap_or_default();
             for (index, message) in taken_list(&mut document, "messages").into_iter().enumerate() {
                 conversation.keep(message, 0, Some(index), None);
             }
-            conversation.entries(&*machine.clock)
+            conversation.entries()
         });
     }
     let first_line = i64::try_from(window.omitted_line_count).ok();
     let lines = split_jsonl_lines(&window.text, window.start_byte, first_line);
-    let (entries, _) = parse_gemini_lines(&*machine.clock, agent_session_id, &lines);
+    let (entries, _) = parse_gemini_lines(machine, agent_session_id, &lines);
     if window.omitted_bytes == 0 {
         return entries;
     }
@@ -94,8 +93,7 @@ pub fn read_gemini_transcript_page(
         now_ms: &|| machine.clock.now_ms(),
         count_lines: UUIDS_NUMBER_LINES,
     };
-    let mut parse_lines =
-        |lines: &[JsonlLine<'_>]| parse_gemini_lines(&*machine.clock, agent_session_id, lines).0;
+    let mut parse_lines = |lines: &[JsonlLine<'_>]| parse_gemini_lines(machine, agent_session_id, lines).0;
     read_jsonl_history_page(&history, request, &mut parse_lines)
 }
 
@@ -138,13 +136,13 @@ pub fn parse_gemini_transcript_window(
     let mut window = read(false);
     let first_line = (window.start_byte == 0).then_some(0);
     let lines = split_jsonl_lines(&window.text, window.start_byte, first_line);
-    let (mut entries, is_named_by_line) = parse_gemini_lines(&*machine.clock, agent_session_id, &lines);
+    let (mut entries, is_named_by_line) = parse_gemini_lines(machine, agent_session_id, &lines);
     if is_named_by_line && window.start_byte > 0 {
         // Counting the lines before the window costs a read of all of them, so only a file that needs it pays.
         window = read(true);
         let first_line = i64::try_from(window.omitted_line_count).ok();
         let lines = split_jsonl_lines(&window.text, window.start_byte, first_line);
-        (entries, _) = parse_gemini_lines(&*machine.clock, agent_session_id, &lines);
+        (entries, _) = parse_gemini_lines(machine, agent_session_id, &lines);
     }
     ParsedTranscriptWindow {
         entries,
@@ -184,16 +182,16 @@ fn taken_list(record: &mut Record, key: &str) -> Vec<Value> {
 
 /// `parseGeminiLines(agentSessionId, lines)`, and whether a message was named by the number of its line.
 fn parse_gemini_lines(
-    clock: &dyn Clock,
+    machine: &Machine,
     agent_session_id: &str,
     lines: &[JsonlLine<'_>],
 ) -> (Vec<TranscriptEntry>, bool) {
     tracing::trace_span!("transcript:parse-gemini").in_scope(|| {
-        let mut conversation = Conversation::of(agent_session_id);
+        let mut conversation = Conversation::of(machine, agent_session_id);
         for line in lines {
             conversation.add_line(line);
         }
-        (conversation.entries(clock), conversation.is_named_by_line)
+        (conversation.entries(), conversation.is_named_by_line)
     })
 }
 
@@ -212,16 +210,18 @@ enum Kept {
     },
 }
 
-struct Conversation<'id> {
-    id: &'id str,
+struct Conversation<'a> {
+    machine: &'a Machine,
+    id: &'a str,
     kept: IndexMap<String, Kept>,
     latest_message_ts: Option<i64>,
     is_named_by_line: bool,
 }
 
-impl<'id> Conversation<'id> {
-    fn of(id: &'id str) -> Self {
+impl<'a> Conversation<'a> {
+    fn of(machine: &'a Machine, id: &'a str) -> Self {
         Self {
+            machine,
             id,
             kept: IndexMap::new(),
             latest_message_ts: None,
@@ -243,7 +243,7 @@ impl<'id> Conversation<'id> {
         } else if let Some(patch) = object(&record, "$patch") {
             self.patch(patch, line.byte);
         } else {
-            let ts = text(&record, "timestamp").and_then(parse_date);
+            let ts = date_of(self.machine, &record);
             self.latest_message_ts = ts.or(self.latest_message_ts);
             self.keep(Value::Object(record), line_number, None, Some(line.byte));
         }
@@ -339,13 +339,13 @@ impl<'id> Conversation<'id> {
     }
 
     /// `entriesFromMessages(agentSessionId, kept)`
-    fn entries(&self, clock: &dyn Clock) -> Vec<TranscriptEntry> {
+    fn entries(&self) -> Vec<TranscriptEntry> {
         let mut entries = Vec::new();
         for (key, kept) in &self.kept {
             let first_new = entries.len();
             let position = match kept {
                 Kept::Message { message, position } => {
-                    add_message_entries(clock, key, message, &mut entries);
+                    add_message_entries(self.machine, key, message, &mut entries);
                     *position
                 }
                 Kept::PatchedResults {
@@ -354,7 +354,7 @@ impl<'id> Conversation<'id> {
                     position,
                     ts,
                 } => {
-                    let ts = Number::new(ts.unwrap_or_else(|| clock.now_ms()) as f64);
+                    let ts = Number::new(ts.unwrap_or_else(|| self.machine.clock.now_ms()) as f64);
                     let results = calls.iter().map(|call| tool_result(message_uuid, ts, call, None));
                     entries.extend(results);
                     Some(*position)
@@ -376,6 +376,11 @@ fn is_same_id(left: Option<&Value>, right: Option<&Value>) -> bool {
         (Some(Value::Array(_) | Value::Object(_)), _) => false,
         (left, right) => left == right,
     }
+}
+
+/// The time a record names.
+fn date_of(machine: &Machine, record: &Record) -> Option<i64> {
+    parse_date(text(record, "timestamp")?, &machine.time_zone)
 }
 
 fn has_tool_result(call: &Record) -> bool {
@@ -433,9 +438,9 @@ fn thinking_blocks(message: &Record) -> impl Iterator<Item = TranscriptBlock> {
 }
 
 /// `appendMessageEntries(uuid, message, entries)`
-fn add_message_entries(clock: &dyn Clock, uuid: &str, message: &Record, entries: &mut Vec<TranscriptEntry>) {
-    let ts = text(message, "timestamp").and_then(parse_date);
-    let ts = Number::new(ts.unwrap_or_else(|| clock.now_ms()) as f64);
+fn add_message_entries(machine: &Machine, uuid: &str, message: &Record, entries: &mut Vec<TranscriptEntry>) {
+    let ts = date_of(machine, message);
+    let ts = Number::new(ts.unwrap_or_else(|| machine.clock.now_ms()) as f64);
     let content = message.get("content");
     if text(message, "type") == Some("user") {
         let text = content_text(content);

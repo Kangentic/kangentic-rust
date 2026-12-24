@@ -3,6 +3,7 @@
 use std::ops::ControlFlow;
 
 use indexmap::IndexMap;
+use jiff::tz::TimeZone;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::conversation::stream_jsonl_records;
 use kangentic_shared_types::Number;
@@ -112,7 +113,7 @@ pub fn parse_gemini_subagent_usage(
             ControlFlow::Continue(())
         });
         usage.complete &= is_whole;
-        usage.turns.extend(subagent.turns());
+        usage.turns.extend(subagent.turns(&machine.time_zone));
     }
     usage
 }
@@ -154,7 +155,7 @@ impl Subagent {
         self.replies.insert(key, reply.collect());
     }
 
-    fn turns(&self) -> impl Iterator<Item = SubagentUsageTurn> {
+    fn turns(&self, zone: &TimeZone) -> impl Iterator<Item = SubagentUsageTurn> {
         self.replies.iter().filter_map(|(key, reply)| {
             let usage = turn_usage_from_tokens(reply.get("tokens"))?;
             let total = usage.input_tokens.get()
@@ -164,7 +165,7 @@ impl Subagent {
             if total == 0.0 {
                 return None;
             }
-            let ts = text(reply, "timestamp").and_then(parse_date);
+            let ts = text(reply, "timestamp").and_then(|text| parse_date(text, zone));
             Some(SubagentUsageTurn {
                 turn_uuid: format!("{}:{key}", self.id),
                 subagent_id: self.id.clone(),

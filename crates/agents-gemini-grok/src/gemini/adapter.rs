@@ -46,6 +46,7 @@ use super::transcript::{
 };
 use super::transcript_usage::GeminiUsageCursors;
 use super::trust::GeminiTrust;
+use crate::adapter::window_without_source;
 use crate::json::{members_of, parse};
 use crate::text::filled;
 use crate::{
@@ -418,7 +419,7 @@ impl GeminiAdapter {
                 max_bytes,
                 self.services.limits.parse_window_bytes,
             ),
-            None => ParsedTranscriptWindow::without_source(start_byte),
+            None => window_without_source(start_byte),
         }
     }
 
@@ -486,7 +487,7 @@ impl GeminiAdapter {
     #[must_use]
     pub fn transcript_usage(&self, source: TranscriptSource<'_>) -> Option<TranscriptUsage> {
         let path = self.transcript_path_of(source)?;
-        self.usage.usage(&*self.machine().disk, &path)
+        self.usage.usage(self.machine(), &path)
     }
 
     #[must_use]
@@ -496,7 +497,7 @@ impl GeminiAdapter {
         window: CallWindow,
     ) -> Option<TranscriptToolCounts> {
         let path = self.transcript_path_of(source)?;
-        self.usage.tool_counts(&*self.machine().disk, &path, window)
+        self.usage.tool_counts(self.machine(), &path, window)
     }
 
     #[must_use]
@@ -506,8 +507,7 @@ impl GeminiAdapter {
         window: CallWindow,
     ) -> Option<IndexMap<String, Number>> {
         let path = self.transcript_path_of(source)?;
-        self.usage
-            .tool_result_tokens(&*self.machine().disk, &path, window)
+        self.usage.tool_result_tokens(self.machine(), &path, window)
     }
 
     /// The model a command names.

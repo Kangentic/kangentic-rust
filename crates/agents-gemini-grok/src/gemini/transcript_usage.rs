@@ -5,9 +5,10 @@ use std::io;
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
+use jiff::tz::TimeZone;
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_agent_launch::conversation::{CallWindow, for_each_complete_line};
-use kangentic_agent_launch::disk::{Disk, OpenFile};
+use kangentic_agent_launch::disk::OpenFile;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, PerToolStat, TranscriptToolCounts, TranscriptUsage};
 use serde_json::Value;
@@ -15,8 +16,8 @@ use serde_json::Value;
 use super::answer_stream::as_gemini_message;
 use super::transcript::turn_usage_from_tokens;
 use crate::json::{Record, filled_text, list, object, parse_record, text};
-use crate::lock;
 use crate::text::parse_date;
+use crate::{Machine, lock};
 
 const CURSOR_LIMIT: usize = 16;
 const BYTES_PER_ENTRY: u64 = 128;
@@ -72,8 +73,8 @@ impl GeminiUsageCursors {
 
     /// `geminiTranscriptUsage(filePath)`
     #[must_use]
-    pub fn usage(&self, disk: &dyn Disk, path: &str) -> Option<TranscriptUsage> {
-        self.read(disk, path, |cursor| {
+    pub fn usage(&self, machine: &Machine, path: &str) -> Option<TranscriptUsage> {
+        self.read(machine, path, |cursor| {
             let mut total = cursor.anonymous_tokens;
             for tokens in cursor.tokens_by_message.values() {
                 total.input += tokens.input;
@@ -91,11 +92,11 @@ impl GeminiUsageCursors {
     #[must_use]
     pub fn tool_counts(
         &self,
-        disk: &dyn Disk,
+        machine: &Machine,
         path: &str,
         window: CallWindow,
     ) -> Option<TranscriptToolCounts> {
-        self.read(disk, path, |cursor| {
+        self.read(machine, path, |cursor| {
             let mut tools: IndexMap<&str, (f64, Option<f64>)> = IndexMap::new();
             for call in cursor.calls_in(window) {
                 let (count, tokens) = tools.entry(&call.tool_name).or_default();
@@ -126,11 +127,11 @@ impl GeminiUsageCursors {
     #[must_use]
     pub fn tool_result_tokens(
         &self,
-        disk: &dyn Disk,
+        machine: &Machine,
         path: &str,
         window: CallWindow,
     ) -> Option<IndexMap<String, Number>> {
-        self.read(disk, path, |cursor| {
+        self.read(machine, path, |cursor| {
             let mut by_tool: IndexMap<String, Number> = IndexMap::new();
             for call in cursor.calls_in(window) {
                 if let Some(tokens) = call.result_tokens {
@@ -142,11 +143,11 @@ impl GeminiUsageCursors {
     }
 
     /// Reads what was added to the file, and shows the whole. Two reads of one file come after one another.
-    fn read<Seen>(&self, disk: &dyn Disk, path: &str, view: impl FnOnce(&Cursor) -> Seen) -> Option<Seen> {
+    fn read<Seen>(&self, machine: &Machine, path: &str, view: impl FnOnce(&Cursor) -> Seen) -> Option<Seen> {
         let held = lock(&self.by_path).get(path).map(|held| Arc::clone(&held.cursor));
         let shared = held.unwrap_or_default();
         let mut cursor = lock(&shared);
-        if cursor.advance(disk, path).is_err() {
+        if cursor.advance(machine, path).is_err() {
             // What was read may be half of a change, so the next read starts anew.
             *cursor = Cursor::default();
             lock(&self.by_path).shift_remove(path);
@@ -178,7 +179,8 @@ fn read_tail(file: &dyn OpenFile, offset: u64) -> io::Result<Vec<u8>> {
 }
 
 impl Cursor {
-    fn advance(&mut self, disk: &dyn Disk, path: &str) -> io::Result<()> {
+    fn advance(&mut self, machine: &Machine, path: &str) -> io::Result<()> {
+        let (disk, zone) = (&*machine.disk, &machine.time_zone);
         // A plain `stat` has no file number on Windows.
         let stat = disk.identity(path)?;
         let is_same_file = stat.inode == self.inode;
@@ -189,7 +191,7 @@ impl Cursor {
             let document = disk.read_text(path)?;
             *self = Self::default();
             if let Some(document) = parse_record(js::trim(&document)) {
-                self.apply_record(&document);
+                self.apply_record(&document, zone);
             }
             self.offset = stat.size;
         } else {
@@ -203,7 +205,7 @@ impl Cursor {
             }
             let start = self.offset;
             self.offset =
-                for_each_complete_line(&*file, path, start, stat.size, |line| self.apply_line(line))?;
+                for_each_complete_line(&*file, path, start, stat.size, |line| self.apply_line(line, zone))?;
             self.tail = read_tail(&*file, self.offset)?;
         }
         self.inode = stat.inode;
@@ -220,16 +222,16 @@ impl Cursor {
             .filter(move |call| call.time_ms >= since_ms && is_before_end(call))
     }
 
-    fn apply_line(&mut self, line: &str) {
+    fn apply_line(&mut self, line: &str, zone: &TimeZone) {
         let may_count = ["\"tokens\"", "\"toolCalls\"", "\"messages\""];
         if may_count.iter().any(|key| line.contains(key))
             && let Some(record) = parse_record(js::trim(line))
         {
-            self.apply_record(&record);
+            self.apply_record(&record, zone);
         }
     }
 
-    fn apply_record(&mut self, record: &Record) {
+    fn apply_record(&mut self, record: &Record, zone: &TimeZone) {
         if let Some(patch) = object(record, "$patch") {
             self.apply_patch(patch);
             return;
@@ -237,15 +239,15 @@ impl Cursor {
         match list(object(record, "$set").unwrap_or(record), "messages") {
             Some(messages) => {
                 for message in messages.iter().filter_map(as_gemini_message) {
-                    self.apply_message(message);
+                    self.apply_message(message, zone);
                 }
             }
-            None if text(record, "type") == Some("gemini") => self.apply_message(record),
+            None if text(record, "type") == Some("gemini") => self.apply_message(record, zone),
             None => {}
         }
     }
 
-    fn apply_message(&mut self, message: &Record) {
+    fn apply_message(&mut self, message: &Record, zone: &TimeZone) {
         if let Some(usage) = turn_usage_from_tokens(message.get("tokens")) {
             let tokens = Tokens {
                 input: usage.input_tokens.get() + usage.cache_read_input_tokens.get(),
@@ -258,7 +260,7 @@ impl Cursor {
                 self.anonymous_tokens.output += tokens.output;
             }
         }
-        let time_of = |record: &Record| text(record, "timestamp").and_then(parse_date);
+        let time_of = |record: &Record| parse_date(text(record, "timestamp")?, zone);
         let calls = list(message, "toolCalls").into_iter().flatten();
         for call in calls.filter_map(Value::as_object) {
             let id = filled_text(call, "id");

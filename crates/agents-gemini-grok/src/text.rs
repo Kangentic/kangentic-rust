@@ -23,9 +23,9 @@ pub(crate) fn filled(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
 }
 
-/// `Date.parse(text)`, or `None` for `NaN`.
-pub(crate) fn parse_date(text: &str) -> Option<i64> {
-    js::parse_date(text, &TimeZone::system())
+/// `Date.parse(text)`, or `None` for `NaN`. A time that names no zone is in `zone`.
+pub(crate) fn parse_date(text: &str, zone: &TimeZone) -> Option<i64> {
+    js::parse_date(text, zone)
 }
 
 #[cfg(test)]

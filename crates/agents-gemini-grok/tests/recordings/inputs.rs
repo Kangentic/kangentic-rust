@@ -36,6 +36,12 @@ pub struct Launch {
     mcp_server_token: Option<String>,
     project_root: Option<String>,
     readable_directories: Vec<String>,
+    account: Option<Account>,
+}
+
+#[derive(Deserialize)]
+struct Account {
+    kind: String,
 }
 
 impl Default for Launch {
@@ -60,6 +66,7 @@ impl Default for Launch {
             mcp_server_token: None,
             project_root: None,
             readable_directories: Vec::new(),
+            account: None,
         }
     }
 }
@@ -88,6 +95,7 @@ impl Launch {
             cli_target: None,
             project_root: self.project_root,
             readable_directories: self.readable_directories,
+            has_account_folder: self.account.is_some_and(|account| account.kind == "folder"),
         }
     }
 }

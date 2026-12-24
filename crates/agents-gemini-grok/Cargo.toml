@@ -31,23 +31,8 @@ sources = [
 ]
 open = [
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-    { name = "AnswerFromContextOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedSubagentUsage", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedTranscriptWindow", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SettingsChangeSpec", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SummarizeOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
-    { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
-    { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
-    { name = "HOOK_DETAIL_CAP", from = "src/main/git/push-command.ts" },
-    { name = "SESSION_ID_CAPTURE_CEILING_MS", from = "src/main/pty/lifecycle/session-id-manager.ts" },
-    { name = "WslHookInbox", from = "src/main/pty/readers/wsl-hook-inbox.ts" },
 ]
 
 [lints]
@@ -56,6 +41,8 @@ workspace = true
 [dependencies]
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
+kangentic-agents-copilot-kimi-cursor = { path = "../agents-copilot-kimi-cursor" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

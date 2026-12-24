@@ -3,8 +3,7 @@
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
-
-use crate::handoff::HandoffText;
+use kangentic_agents_codex_aider::handoff::{filter_noise_lines, finalize_transcript};
 
 static NOISE_PATTERNS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
     [
@@ -37,21 +36,21 @@ static NOISE_PATTERNS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
 
 /// `cleanGeminiTranscript(rawText)`: the last answer with the prompt before it, when they are shown.
 #[must_use]
-pub fn clean_gemini_transcript(raw_text: &str, handoff: &dyn HandoffText) -> Option<String> {
+pub fn clean_gemini_transcript(raw_text: &str) -> Option<String> {
     static FOOTER: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\?\s*for shortcuts", "g"));
     static BLANK_LINES: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\n{3,}", "g"));
     static PROMPT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\s*>\s+\S", ""));
     static RESPONSE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\s*✦\s", ""));
 
     let text = FOOTER.replace_all(raw_text, "");
-    let kept = handoff.filter_noise_lines(text.split('\n').collect(), &NOISE_PATTERNS);
+    let kept = filter_noise_lines(text.split('\n'), &NOISE_PATTERNS);
     let text = BLANK_LINES.replace_all(&kept.join("\n"), "\n\n");
     let lines: Vec<&str> = text.split('\n').collect();
     let Some(response) = lines.iter().rposition(|line| RESPONSE.is_match(line)) else {
-        return handoff.finalize_transcript(&text);
+        return finalize_transcript(&text);
     };
     let answer = lines[response..].join("\n");
     let prompt = lines[..response].iter().rfind(|line| PROMPT.is_match(line));
     let shown = prompt.map_or_else(|| answer.clone(), |prompt| format!("{prompt}\n\n{answer}"));
-    handoff.finalize_transcript(&shown)
+    finalize_transcript(&shown)
 }

@@ -1,13 +1,10 @@
 //! What Gemini prints and what its files say, from their text alone: `record/gemini-texts.ts`.
 
-use std::sync::LazyLock;
-
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::hook_utils::AgentHook;
-use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::accounts::{HardlinkHolds, SharedEntry, SharedHow};
 use kangentic_agents_gemini_grok::gemini::*;
-use kangentic_agents_gemini_grok::{ActivityDetection, HandoffText, Machine, SettingsChangeSpec};
+use kangentic_agents_gemini_grok::{ActivityDetection, Machine, SettingsChangeSpec};
 use kangentic_port_fixtures::Case;
 use serde_json::{Map, Value, json};
 
@@ -16,27 +13,6 @@ use crate::fake_disk::FakeDisk;
 use crate::inputs::without_programs;
 use crate::outside::logged;
 use crate::{assert_constant, each_case, finish, value_argument};
-
-/// Stands in for the cleanup another crate has. No recorded text has a line or a paragraph that one drops.
-struct Cleanup;
-
-impl HandoffText for Cleanup {
-    fn filter_noise_lines<'text>(
-        &self,
-        lines: Vec<&'text str>,
-        agent_patterns: &[JsRegex],
-    ) -> Vec<&'text str> {
-        let is_noise = |line: &str| agent_patterns.iter().any(|pattern| pattern.is_match(line));
-        lines.into_iter().filter(|line| !is_noise(line)).collect()
-    }
-
-    fn finalize_transcript(&self, text: &str) -> Option<String> {
-        static EMPTY_LINES: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("\n{3,}", "g"));
-        let text = EMPTY_LINES.replace_all(text, "\n\n");
-        let text = text.trim();
-        (!text.is_empty()).then(|| text.to_owned())
-    }
-}
 
 /// The computer of a case whose first argument is a variable, or `null`.
 fn machine_with(platform: Platform, name: &str, case: &Case) -> Machine {
@@ -71,7 +47,7 @@ fn reads_what_the_cli_prints() {
         case.assert_returns(&GeminiAdapter::parse_event(&case.argument::<String>(0)));
     });
     each_case("gemini-cleanup", |case| {
-        case.assert_returns(&clean_gemini_transcript(&case.argument::<String>(0), &Cleanup));
+        case.assert_returns(&clean_gemini_transcript(&case.argument::<String>(0)));
     });
     for (fixture, platform) in [
         ("gemini-setup-failure-linux", LINUX),

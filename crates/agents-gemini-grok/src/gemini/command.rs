@@ -158,7 +158,7 @@ impl Launch<'_> {
         let (services, options) = (self.services, self.options);
         let (disk, platform) = (&*services.machine.disk, services.machine.platform);
         let spec = gemini_background_command_spec();
-        let is_offered = services.offers_mark_background_service(options);
+        let is_offered = options.offers_mark_background_service(services);
         let (call, hint) = if let Some(place) = options.place() {
             let session = prepare_wsl_hook_transport(disk, &platform.dirname(events_path), platform)?;
             // Every session of the folder shares the commands, and one session's own script goes with its task.

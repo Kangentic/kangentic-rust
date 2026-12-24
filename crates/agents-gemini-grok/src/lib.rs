@@ -13,19 +13,16 @@ mod adapter;
 mod cli;
 mod disk;
 pub mod gemini;
-mod handoff;
 mod json;
-mod machine;
 mod text;
 
-pub use adapter::{
-    ActivityDetection, AgentServices, AnswerError, AnswerOptions, Limits, McpConnection, OnAnswerEvent,
-    ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, Retrieval, RunRelay, SessionIdSearch,
-    SessionReading, SettingsChangeSpec, SpawnCommandOptions, StartRunRelay, SubagentSpawnLink,
+pub use adapter::SpawnCommandOptions;
+pub use kangentic_agents_copilot_kimi_cursor::{
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine, McpConnection,
+    OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, Retrieval, RunRelay,
+    SessionIdSearch, SessionReading, SettingsChangeSpec, StartRunRelay, SubagentSpawnLink,
     SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
 };
-pub use handoff::HandoffText;
-pub use machine::{FileTimes, Machine};
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

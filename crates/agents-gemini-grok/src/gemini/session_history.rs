@@ -211,7 +211,7 @@ fn read_session_start(machine: &Machine, path: &str) -> Option<(String, i64)> {
     let first_line = lines(&content).next().unwrap_or_default();
     [content.as_str(), first_line].into_iter().find_map(|candidate| {
         let record = parse_record(candidate)?;
-        let started_at_ms = parse_date(text(&record, "startTime")?)?;
+        let started_at_ms = parse_date(text(&record, "startTime")?, &machine.time_zone)?;
         Some((text(&record, "sessionId")?.to_owned(), started_at_ms))
     })
 }

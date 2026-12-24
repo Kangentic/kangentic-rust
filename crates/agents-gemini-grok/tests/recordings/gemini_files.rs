@@ -57,19 +57,20 @@ fn reads_a_conversation() {
 fn adds_up_what_a_chat_used() {
     each_case("gemini-totals", |case| {
         let computer = Computer::of(LINUX, case);
-        let (disk, cursors) = (&*computer.disk, GeminiUsageCursors::new());
+        let (disk, machine) = (&*computer.disk, &computer.machine);
+        let cursors = GeminiUsageCursors::new();
         let path: String = case.argument(1);
         let windows: Vec<(Option<f64>, Option<f64>)> = case.argument(2);
         let read = || {
             let of_window = |&(since_ms, until_ms): &(Option<f64>, Option<f64>)| {
                 let window = CallWindow { since_ms, until_ms };
                 (
-                    cursors.tool_counts(disk, &path, window),
-                    cursors.tool_result_tokens(disk, &path, window),
+                    cursors.tool_counts(machine, &path, window),
+                    cursors.tool_result_tokens(machine, &path, window),
                 )
             };
             let windows: Vec<_> = windows.iter().map(of_window).collect();
-            json!({ "usage": cursors.usage(disk, &path), "windows": windows })
+            json!({ "usage": cursors.usage(machine, &path), "windows": windows })
         };
         let mut answers = vec![read()];
         for index in 3.. {

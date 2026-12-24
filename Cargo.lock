@@ -2484,6 +2484,8 @@ dependencies = [
  "jiff",
  "kangentic-agent-common",
  "kangentic-agent-launch",
+ "kangentic-agents-codex-aider",
+ "kangentic-agents-copilot-kimi-cursor",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

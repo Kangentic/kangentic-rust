@@ -365,11 +365,11 @@ impl Files for FakeDisk {
 }
 
 impl FileTimes for FakeDisk {
-    fn created_ms(&self, path: &str) -> io::Result<i64> {
+    fn created_ms(&self, path: &str) -> io::Result<Option<i64>> {
         self.stat(path)?;
         let state = self.call("created", path)?;
         let created = state.created.get(&state.resolved(path));
-        Ok(created.copied().unwrap_or(RECORDED_AT_MS))
+        Ok(Some(created.copied().unwrap_or(RECORDED_AT_MS)))
     }
 
     fn set_changed_ms(&self, path: &str, now_ms: i64) -> io::Result<()> {

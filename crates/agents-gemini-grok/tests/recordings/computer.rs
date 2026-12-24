@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
@@ -159,6 +160,7 @@ impl Computer {
             platform,
             environment: Arc::new(Environment::new),
             home: home_of(platform).to_owned(),
+            time_zone: TimeZone::UTC,
         };
         Self {
             platform,
