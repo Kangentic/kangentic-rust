@@ -1,0 +1,8 @@
+{
+  "sources": ["src/renderer/components/browser/BrowserEmptyState.utils.ts","src/renderer/components/browser/annotations/annotation-layout.ts","src/renderer/components/browser/annotations/annotation-model.ts","src/renderer/components/browser/annotations/annotationLayerScript.ts","src/renderer/components/browser/browser-badge-kind.ts","src/renderer/components/browser/browser-url-resolution.ts","src/renderer/components/browser/inspectScript.ts"],
+  "cases": [
+    {"input":["clear"],"output":"\n(function () {\n  var outline = document.querySelector('[data-kangentic-inspector]');\n  if (outline) outline.remove();\n})();\n"},
+    {"input":["hold"],"output":"\n(function () {\n  window.__kangenticMarkCaptureHolds = (window.__kangenticMarkCaptureHolds || 0) + 1;\n  var outline = document.querySelector('[data-kangentic-inspector]');\n  if (!outline) return true;\n  outline.remove();\n  return new Promise(function (resolve) {\n    var done = false;\n    var finish = function () { if (!done) { done = true; resolve(true); } };\n    requestAnimationFrame(function () { requestAnimationFrame(finish); });\n    setTimeout(finish, 250);\n  });\n})();\n"},
+    {"input":["release"],"output":"\n(function () {\n  window.__kangenticMarkCaptureHolds = Math.max(0, (window.__kangenticMarkCaptureHolds || 0) - 1);\n})();\n"}
+  ]
+}

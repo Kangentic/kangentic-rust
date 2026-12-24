@@ -5028,6 +5028,7 @@ version = "0.74.0"
 dependencies = [
  "futures-channel",
  "futures-util",
+ "indexmap",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-shared-types",

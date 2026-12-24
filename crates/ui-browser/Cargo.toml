@@ -9,9 +9,12 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/renderer/components/browser/BrowserEmptyState.utils.ts",
+    "src/renderer/components/browser/annotations/annotation-layout.ts",
     "src/renderer/components/browser/annotations/annotation-model.ts",
+    "src/renderer/components/browser/annotations/annotationLayerScript.ts",
     "src/renderer/components/browser/browser-badge-kind.ts",
     "src/renderer/components/browser/browser-url-resolution.ts",
+    "src/renderer/components/browser/inspectScript.ts",
     "src/renderer/components/browser/latest-only-runner.ts",
 ]
 
@@ -24,6 +27,7 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 url.workspace = true

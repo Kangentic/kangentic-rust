@@ -1,0 +1,10 @@
+{
+  "sources": ["src/renderer/components/browser/BrowserEmptyState.utils.ts","src/renderer/components/browser/annotations/annotation-layout.ts","src/renderer/components/browser/annotations/annotation-model.ts","src/renderer/components/browser/annotations/annotationLayerScript.ts","src/renderer/components/browser/browser-badge-kind.ts","src/renderer/components/browser/browser-url-resolution.ts","src/renderer/components/browser/inspectScript.ts"],
+  "cases": [
+    {"input":["scroll"],"output":"\nwindow.__kangenticAnnotations.scroll();"},
+    {"input":["nextBadgeClick"],"output":"\nwindow.__kangenticAnnotations.nextBadgeClick();"},
+    {"input":["cancelBadgeWait"],"output":"\nwindow.__kangenticAnnotations.cancelBadgeWait();"},
+    {"input":["clear"],"output":"\nwindow.__kangenticAnnotations.clear();"},
+    {"input":["afterPaint"],"output":"\nwindow.__kangenticAnnotations.afterPaint();"}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "sources": ["src/renderer/components/browser/BrowserEmptyState.utils.ts","src/renderer/components/browser/annotations/annotation-layout.ts","src/renderer/components/browser/annotations/annotation-model.ts","src/renderer/components/browser/annotations/annotationLayerScript.ts","src/renderer/components/browser/browser-badge-kind.ts","src/renderer/components/browser/browser-url-resolution.ts","src/renderer/components/browser/inspectScript.ts"],
+  "cases": [
+    {"input":[{"hoveredNumber":null,"hoveredItemId":null}],"output":"window.__kangenticAnnotations && window.__kangenticAnnotations.hover({\"hoveredNumber\":null,\"hoveredItemId\":null});"},
+    {"input":[{"hoveredNumber":2,"hoveredItemId":"a\"b"}],"output":"window.__kangenticAnnotations && window.__kangenticAnnotations.hover({\"hoveredNumber\":2,\"hoveredItemId\":\"a\\\"b\"});"}
+  ]
+}

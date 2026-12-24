@@ -5,6 +5,8 @@ import { normalizeUrl } from '../../../src/renderer/components/browser/BrowserEm
 import { resolveBrowserUrl } from '../../../src/renderer/components/browser/browser-url-resolution';
 import { samePage, sessionFromDraft, sessionToDraft, strokeJoinsDrawing } from '../../../src/renderer/components/browser/annotations/annotation-model';
 import { draftInputs, line } from './record/model';
+import * as scripts from './record/scripts';
+import { hoverAtPointScript, pickAtPointScript } from '../../../src/renderer/components/browser/inspectScript';
 
 const task = 'http://task.example.com/';
 const project = 'http://project.example.com/';
@@ -37,6 +39,13 @@ export default {
     call: resolveBrowserUrl,
     inputs: [task, '', null].flatMap((override) => [project, '', null].map((fallback) => [override, fallback])),
   },
+  'layer-source': { call: scripts.layerSource, inputs: [[]] },
+  'layer-calls': { call: scripts.layerCall, inputs: Object.keys(scripts.calls).map((name): [string] => [name]) },
+  'layer-render': { call: scripts.renderCall, inputs: scripts.states },
+  'layer-hover': { call: scripts.hoverCall, inputs: scripts.hovers },
+  'mark-scripts': { call: scripts.markScript, inputs: scripts.markNames },
+  'pick-at-point': { call: pickAtPointScript, inputs: scripts.points },
+  'hover-at-point': { call: hoverAtPointScript, inputs: scripts.points },
   'normalize-url': {
     call: normalizeUrl,
     inputs: [
