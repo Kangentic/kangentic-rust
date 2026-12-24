@@ -12,6 +12,8 @@
  * is still the same object as before shows as `=<its key>`.
  */
 import { main, settle, timers } from './window';
+import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
+import { DEFAULT_CONFIG } from '../../../../src/shared/types';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
 
 export type Data = Record<string, unknown>;
@@ -26,6 +28,8 @@ export interface Part {
   rows?: Record<string, string>;
   /** Fields that hold `true` for each key. */
   sets?: string[];
+  /** Large objects, of which only the members that differ from before are written. */
+  differences?: string[];
   /** Actions that are functions of their own, not of the store. */
   actions?: Record<string, Action>;
   /** Forgets what the module remembers besides the state. */
@@ -36,6 +40,8 @@ export interface Scenario {
   about: string;
   /** What the stores hold when it starts, by store and field. */
   start?: Record<string, Data>;
+  /** What the settings hold besides the defaults when it starts, project and global alike. */
+  settings?: Data;
   /** Answers that come at once. A call that is not here waits for an `answer` or a `fail` step. */
   replies?: Data;
   steps: Step[];
@@ -47,7 +53,11 @@ export type Step =
   | { answer: string; value?: unknown; nth?: number }
   /** With no `message`, nothing answers this call, the kind of failure the original reports itself. */
   | { fail: string; message?: string; nth?: number }
+  /** Answers the oldest `config.get` and `config.getGlobal`, with these over the defaults. */
+  | { settings: Data; global?: Data }
   | { wait: number };
+
+const settingsOf = (settings: Data): Data => deepMergeConfig(structuredClone(DEFAULT_CONFIG), settings) as unknown as Data;
 
 const dataOf = (state: object): Data => Object.fromEntries(Object.entries(state).filter(([, value]) => typeof value !== 'function'));
 
@@ -61,8 +71,15 @@ export function plain(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).filter(([, member]) => member !== undefined).sort(([left], [right]) => (left < right ? -1 : 1)).map(([key, member]) => [key, plain(member)]));
 }
 
+function differences(value: Data, before: Data): Data {
+  const keys = [...new Set([...Object.keys(value), ...Object.keys(before)])].sort();
+  const text = (member: unknown) => JSON.stringify(plain(member) ?? null);
+  return Object.fromEntries(keys.filter((key) => text(value[key]) !== text(before[key])).map((key) => [key, plain(value[key]) ?? null]));
+}
+
 function shown(part: Part, field: string, value: unknown, before: unknown): unknown {
   if (value === undefined || value === null) return null;
+  if (part.differences?.includes(field)) return before ? differences(value as Data, before as Data) : plain(value);
   if (part.sets?.includes(field)) return Object.keys(value as object);
   if (part.ordered?.includes(field)) {
     const pairs = value instanceof Map ? [...value] : Object.entries(value as object);
@@ -107,14 +124,17 @@ export function playOn(parts: Record<string, Part>) {
       const given = [...args];
       while (given.length > 0 && given.at(-1) === undefined) given.pop();
       log.push(['call', name, ...given.map((argument) => (argument === undefined ? null : plain(argument)))]);
-      if (name in replies) return Promise.resolve(replies[name]);
+      if (name in replies) return Promise.resolve(structuredClone(replies[name]));
       return new Promise((resolve, reject) => { waiting.push({ name, resolve, reject }); });
     };
     setRendererFailureSink((_error, tags) => { log.push(['report', tags.area, tags.op]); });
+    main.note = (...entry) => { log.push(entry); };
     for (const [name, part] of Object.entries(parts)) {
       part.reset?.();
-      part.store.setState({ ...part.store.getInitialState(), ...scenario.start?.[name] } as never, true as never);
+      const settings = name === 'config' && scenario.settings ? { config: settingsOf(scenario.settings), globalConfig: settingsOf(scenario.settings) } : {};
+      part.store.setState({ ...part.store.getInitialState(), ...settings, ...scenario.start?.[name] } as never, true as never);
     }
+    log = [];
 
     const outcome: unknown[] = [];
     try {
@@ -139,12 +159,19 @@ export function playOn(parts: Record<string, Part>) {
           }
         } else if ('wait' in step) {
           timers.advance(step.wait);
+        } else if ('settings' in step) {
+          for (const [name, settings] of [['config.get', step.settings], ['config.getGlobal', step.global ?? step.settings]] as const) {
+            const call = waiting.find((waits) => waits.name === name);
+            if (!call) throw new Error(`nothing waits for ${name} in "${scenario.about}"`);
+            waiting.splice(waiting.indexOf(call), 1);
+            call.resolve(settingsOf(settings));
+          }
         } else {
           const name = 'answer' in step ? step.answer : step.fail;
           const call = waiting.filter((waits) => waits.name === name).at(step.nth ?? 0);
           if (!call) throw new Error(`nothing waits for ${name} in "${scenario.about}"`);
           waiting.splice(waiting.indexOf(call), 1);
-          if ('answer' in step) call.resolve(step.value);
+          if ('answer' in step) call.resolve(structuredClone(step.value));
           else call.reject(new Error(`Error invoking remote method '${name}': ${step.message ?? `Error: No handler registered for '${name}'`}`));
         }
         await settle();
@@ -164,6 +191,7 @@ export function playOn(parts: Record<string, Part>) {
       Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout, Date: real.Date });
       crypto.randomUUID = real.randomUUID;
       main.call = () => undefined;
+      main.note = () => undefined;
       setRendererFailureSink(null);
     }
     return outcome;

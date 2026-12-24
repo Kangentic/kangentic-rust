@@ -8,6 +8,7 @@ use std::task::{Context, Poll, Waker};
 use futures_util::future::{LocalBoxFuture, poll_fn};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
+use kangentic_ui_stores::toasts::{Callback, NewToast, Toasts};
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -28,6 +29,9 @@ pub struct FakeWindow {
     work: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     timers: RefCell<BTreeMap<u64, Timer>>,
     now: Cell<i64>,
+    pub next_id: Cell<u64>,
+    /// Where the toasts of the other stores go, as in the app.
+    pub toasts: RefCell<Option<Toasts>>,
 }
 
 impl FakeWindow {
@@ -40,6 +44,8 @@ impl FakeWindow {
             timers: RefCell::default(),
             // 2026-05-01T08:00:00.000Z, the time every scenario starts at.
             now: Cell::new(1_777_622_400_000),
+            next_id: Cell::new(0),
+            toasts: RefCell::default(),
         }
     }
 
@@ -128,6 +134,34 @@ impl FakeWindow {
     }
 }
 
+/// `describeIpcError` for the errors of a scenario. The real one belongs to another crate.
+fn describe(error: &CaughtError, fallback: &str) -> String {
+    let text = &error.message;
+    let text = text
+        .strip_prefix("Error invoking remote method '")
+        .and_then(|rest| Some(rest.split_once("':")?.1))
+        .unwrap_or(text)
+        .trim();
+    let text = text.strip_prefix("Error: ").unwrap_or(text);
+    if text.is_empty() { fallback } else { text }.to_owned()
+}
+
+/// `asSentence`, likewise.
+fn sentence(reason: &str) -> String {
+    let mut text = reason.trim().to_owned();
+    if text.is_empty() {
+        return "No reason was given.".to_owned();
+    }
+    let word = text.split([' ', ',', ':', ';']).next().unwrap_or_default();
+    if word.chars().all(|character| character.is_ascii_lowercase()) {
+        text[..1].make_ascii_uppercase();
+    }
+    if !text.ends_with(['.', '!', '?']) {
+        text.push('.');
+    }
+    text
+}
+
 impl Window for FakeWindow {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
         self.work.borrow_mut().push(work);
@@ -141,7 +175,14 @@ impl Window for FakeWindow {
         None
     }
 
-    fn add_toast(&self, _toast: Toast) {}
+    fn add_toast(&self, toast: Toast) {
+        let toasts = self.toasts.borrow().clone().unwrap();
+        toasts.add_toast(NewToast {
+            on_open: toast.opens.map(|_| Callback::new(|| {})),
+            reported: toast.reported == Some(true),
+            ..NewToast::timed(toast.variant, toast.title, toast.message)
+        });
+    }
 
     /// Leaves out what the original's reporter leaves out: a failure the main process saw, and a second one
     /// of the same kind.
@@ -154,17 +195,17 @@ impl Window for FakeWindow {
     }
 
     fn describe_error(&self, error: &CaughtError) -> String {
-        error.message.clone()
+        describe(error, "Unknown error")
     }
 
-    fn failure_text(&self, error: &CaughtError, _reason_fallback: Option<&str>) -> FailureText {
+    fn failure_text(&self, error: &CaughtError, reason_fallback: Option<&str>) -> FailureText {
         FailureText {
-            message: error.message.clone(),
+            message: sentence(&describe(error, reason_fallback.unwrap_or("Unknown error"))),
             reported: false,
         }
     }
 
     fn as_sentence(&self, reason: &str) -> String {
-        reason.to_owned()
+        sentence(reason)
     }
 }

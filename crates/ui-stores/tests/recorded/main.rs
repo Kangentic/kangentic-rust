@@ -8,6 +8,7 @@
 mod fake_window;
 mod play;
 mod project_cache;
+mod settings;
 mod small_stores;
 mod stage;
 

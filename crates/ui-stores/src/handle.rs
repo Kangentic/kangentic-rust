@@ -73,20 +73,45 @@ macro_rules! initial {
     };
 }
 
-/// Writes the handle of a store: its state, the window it asks, and what it remembers besides the state.
+/// Writes the handle of a store: its state, the window it asks, what it remembers besides the state, and the
+/// other stores it calls.
 macro_rules! handle {
     ($(#[$meta:meta])* $handle:ident: $state:ident, $fields:ident, $window:ident, $memory:ty) => {
-        $(#[$meta])*
-        #[derive(Clone)]
-        pub struct $handle(std::rc::Rc<$crate::handle::Parts<$state, dyn $window, $memory>>);
+        $crate::handle::handle! { @shape $(#[$meta])* $handle: $state, $fields, $window, $memory, () }
 
         impl $handle {
             #[must_use]
             pub fn new(store: $crate::Store<$state>, window: std::rc::Rc<dyn $window>) -> Self {
+                Self::of(store, window, ())
+            }
+        }
+    };
+    ($(#[$meta:meta])* $handle:ident: $state:ident, $fields:ident, $window:ident, $memory:ty, $others:ty) => {
+        $crate::handle::handle! { @shape $(#[$meta])* $handle: $state, $fields, $window, $memory, $others }
+
+        impl $handle {
+            #[must_use]
+            pub fn new(store: $crate::Store<$state>, window: std::rc::Rc<dyn $window>, others: $others) -> Self {
+                Self::of(store, window, others)
+            }
+
+            fn others(&self) -> &$others {
+                &self.0.others
+            }
+        }
+    };
+    (@shape $(#[$meta:meta])* $handle:ident: $state:ident, $fields:ident, $window:ident, $memory:ty, $others:ty) => {
+        $(#[$meta])*
+        #[derive(Clone)]
+        pub struct $handle(std::rc::Rc<$crate::handle::Parts<$state, dyn $window, $memory, $others>>);
+
+        impl $handle {
+            fn of(store: $crate::Store<$state>, window: std::rc::Rc<dyn $window>, others: $others) -> Self {
                 Self(std::rc::Rc::new($crate::handle::Parts {
                     store,
                     window,
                     memory: Default::default(),
+                    others,
                 }))
             }
 
@@ -110,6 +135,7 @@ macro_rules! handle {
                 &*self.0.window
             }
 
+            #[allow(dead_code, reason = "a store whose actions wait for nothing has no use for it")]
             fn start<T: 'static>(
                 &self,
                 work: impl std::future::Future<Output = T> + 'static,
@@ -121,10 +147,11 @@ macro_rules! handle {
 }
 pub(crate) use {handle, initial, state};
 
-pub(crate) struct Parts<S: State, W: ?Sized, M> {
+pub(crate) struct Parts<S: State, W: ?Sized, M, O> {
     pub store: Store<S>,
     pub window: Rc<W>,
     pub memory: M,
+    pub others: O,
 }
 
 /// Counts the calls of one kind, so that an answer that comes after a newer call's can be told.

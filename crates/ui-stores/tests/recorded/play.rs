@@ -1,14 +1,16 @@
 //! Plays a recorded scenario on the port. `fixtures/record/stage.ts` says what each part means.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_ui_stores::State;
+use kangentic_shared_domain::config::deep_merge_config;
+use kangentic_shared_types::AppConfig;
 use kangentic_ui_stores::window::Window as _;
+use kangentic_ui_stores::{Rows, State};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -91,6 +93,8 @@ pub fn plain(value: Value) -> Value {
 /// How the fields of a store are written: the maps whose order counts, and the lists whose rows do.
 pub struct Shown<S> {
     pub ordered: &'static [&'static str],
+    /// Large objects, of which only the members that differ from before are written.
+    pub differences: &'static [&'static str],
     #[expect(clippy::type_complexity, reason = "one closure of a table")]
     pub rows: Option<fn(&S, &S, &str) -> Option<Value>>,
 }
@@ -99,14 +103,29 @@ impl<S> Default for Shown<S> {
     fn default() -> Self {
         Self {
             ordered: &[],
+            differences: &[],
             rows: None,
         }
     }
 }
 
+/// A list of rows as a recording shows it: a row the list had before is only its key.
+pub fn rows_since<T: Serialize>(now: &Rows<T>, before: &Rows<T>, key: fn(&T) -> &str) -> Value {
+    let known: HashSet<*const T> = before.iter().map(|row| std::ptr::from_ref::<T>(row)).collect();
+    now.iter()
+        .map(|row| {
+            if known.contains(&std::ptr::from_ref::<T>(row)) {
+                json!(format!("={}", key(row)))
+            } else {
+                plain(json!(row))
+            }
+        })
+        .collect()
+}
+
 /// The fields of these names, in the order of the alphabet.
 pub fn fields<S: State + Serialize>(now: &S, before: &S, names: &[&str], shown: &Shown<S>) -> Value {
-    let mut written = json!(now);
+    let (mut written, mut written_before) = (json!(now), json!(before));
     let mut names = names.to_vec();
     names.sort_unstable();
     names
@@ -118,6 +137,7 @@ pub fn fields<S: State + Serialize>(now: &S, before: &S, names: &[&str], shown: 
                     .into_iter()
                     .map(|(key, member)| json!([key, plain(member)]))
                     .collect(),
+                value if shown.differences.contains(&name) => differences(value, written_before[name].take()),
                 value => plain(value),
             });
             (name.to_owned(), value)
@@ -126,10 +146,29 @@ pub fn fields<S: State + Serialize>(now: &S, before: &S, names: &[&str], shown: 
         .into()
 }
 
+fn differences(now: Value, before: Value) -> Value {
+    let (now, before): (Map<String, Value>, Map<String, Value>) = (read(plain(now)), read(plain(before)));
+    let keys: BTreeSet<&String> = now.keys().chain(before.keys()).collect();
+    let value = |members: &Map<String, Value>, key: &String| members.get(key).cloned().unwrap_or_default();
+    keys.into_iter()
+        .filter(|key| value(&now, key) != value(&before, key))
+        .map(|key| (key.clone(), value(&now, key)))
+        .collect::<Map<String, Value>>()
+        .into()
+}
+
+/// The settings a scenario names, over the defaults.
+pub fn settings_of(settings: &Value) -> Value {
+    let Value::Object(defaults) = json!(AppConfig::default()) else {
+        unreachable!("the settings are an object")
+    };
+    deep_merge_config(defaults, settings.as_object().unwrap()).into()
+}
+
 pub fn play(case: &Case) {
     let scenario: Value = case.argument(0);
     let window = Rc::new(FakeWindow::new(scenario["replies"].clone()));
-    let stage = Stage::new(&window, &scenario["start"]);
+    let stage = Stage::new(&window, &scenario);
 
     let settled: Rc<RefCell<Vec<Value>>> = Rc::default();
     let mut parts = Vec::new();
@@ -150,6 +189,10 @@ pub fn play(case: &Case) {
             }
         } else if let Some(milliseconds) = step["wait"].as_i64() {
             window.wait(milliseconds);
+        } else if let Some(settings) = step.get("settings") {
+            let global = step.get("global").unwrap_or(settings);
+            window.settle_call("config.get", 0, Ok(settings_of(settings)));
+            window.settle_call("config.getGlobal", 0, Ok(settings_of(global)));
         } else {
             let (name, outcome) = match step["answer"].as_str() {
                 Some(name) => (name, Ok(step.get("value").cloned().unwrap_or_default())),

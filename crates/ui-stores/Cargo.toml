@@ -8,8 +8,10 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/stores/accounts-store.ts",
     "src/renderer/stores/agent-drive-store.ts",
     "src/renderer/stores/announcements-store.ts",
+    "src/renderer/stores/config-store.ts",
     "src/renderer/stores/hmr-store-pin.ts",
     "src/renderer/stores/leftover-processes-store.ts",
     "src/renderer/stores/mobile-store.ts",
@@ -17,10 +19,17 @@ sources = [
     "src/renderer/stores/pr-sign-in-store.ts",
     "src/renderer/stores/project-cache.ts",
     "src/renderer/stores/session-lifecycle-hooks.ts",
+    "src/renderer/stores/toast-store.ts",
     "src/renderer/stores/updater-store.ts",
 ]
 open = [
     { name = "LeftoverStopState", from = "src/renderer/lib/leftover-processes.ts" },
+    { name = "asSentence", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "describeAccountSwitchResult", from = "src/renderer/lib/account-toasts.ts" },
+    { name = "describeIpcError", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "describePlanStillRefused", from = "src/renderer/lib/account-toasts.ts" },
+    { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "readPanelPlaces", from = "src/renderer/utils/command-terminal-panel.ts" },
     { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
 ]
 

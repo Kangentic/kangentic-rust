@@ -2,25 +2,30 @@
 
 use std::rc::Rc;
 
+use kangentic_ui_stores::accounts::{Accounts, AccountsState};
 use kangentic_ui_stores::agent_drive::AgentDriveState;
 use kangentic_ui_stores::announcements::{Announcements, AnnouncementsState};
+use kangentic_ui_stores::config::{ConfigState, Configs};
 use kangentic_ui_stores::leftover_processes::{LeftoverProcesses, LeftoverProcessesState};
 use kangentic_ui_stores::mobile::{Mobile, MobileState};
 use kangentic_ui_stores::pop_out::{PopOutState, PopOuts};
 use kangentic_ui_stores::pr_sign_in::{PrSignInState, PrSignIns};
+use kangentic_ui_stores::toasts::{Toasts, ToastsState};
 use kangentic_ui_stores::updater::{Updater, UpdaterState};
-use kangentic_ui_stores::{State, Store};
+use kangentic_ui_stores::{Shared, State, Store, Subscription};
 use serde_json::{Map, Value};
 
 use crate::fake_window::FakeWindow;
-use crate::play::{Arguments, Gave, Shown, fields};
-use crate::small_stores;
+use crate::play::{Arguments, Gave, Shown, fields, read, settings_of};
+use crate::{settings, small_stores};
 
 /// Lists the stores once: how the stage holds each, and how its changes are written.
 macro_rules! stage {
     ($($name:ident $text:literal: $kind:ty, $state:ty, $shown:expr;)+) => {
         pub struct Stage {
             $(pub $name: $kind,)+
+            pub window: Rc<FakeWindow>,
+            _appearance: Subscription,
         }
 
         /// The states of one moment.
@@ -53,7 +58,7 @@ macro_rules! stage {
                     let written = serde_json::to_value(&*now).unwrap();
                     let names: Vec<&str> = written.as_object().unwrap().keys().map(String::as_str).collect();
                     let shown: Shown<$state> = $shown;
-                    everything.insert($text.to_owned(), fields(&*now, &<$state>::default(), &names, &shown));
+                    everything.insert($text.to_owned(), all_fields(&*now, &names, &shown));
                 })+
                 everything.into()
             }
@@ -61,8 +66,20 @@ macro_rules! stage {
     };
 }
 
+/// The fields as they are, with nothing to compare them with.
+fn all_fields<S: State + serde::Serialize>(now: &S, names: &[&str], shown: &Shown<S>) -> Value {
+    let whole = Shown {
+        ordered: shown.ordered,
+        ..Shown::default()
+    };
+    fields(now, now, names, &whole)
+}
+
 fn ordered<S>(ordered: &'static [&'static str]) -> Shown<S> {
-    Shown { ordered, rows: None }
+    Shown {
+        ordered,
+        ..Shown::default()
+    }
 }
 
 stage! {
@@ -74,6 +91,10 @@ stage! {
     pop_out "popOut": PopOuts, PopOutState, ordered(&[]);
     pr_sign_in "prSignIn": PrSignIns, PrSignInState, ordered(&["missingByUrl", "askInFlight"]);
     updater "updater": Updater, UpdaterState, ordered(&[]);
+    config "config": Configs, ConfigState,
+        Shown { differences: &["config", "globalConfig"], ..Shown::default() };
+    toasts "toasts": Toasts, ToastsState, Shown { rows: Some(settings::toast_rows), ..Shown::default() };
+    accounts "accounts": Accounts, AccountsState, ordered(&[]);
 }
 
 /// Puts what a scenario starts with in the fields of a state, by their names in the original.
@@ -92,7 +113,16 @@ macro_rules! started {
 }
 
 impl Stage {
-    pub fn new(window: &Rc<FakeWindow>, start: &Value) -> Self {
+    pub fn new(window: &Rc<FakeWindow>, scenario: &Value) -> Self {
+        let start = &scenario["start"];
+        let mut settings = ConfigState::default();
+        if let Some(named) = scenario.get("settings") {
+            settings.config = Shared::new(read(settings_of(named)));
+            settings.global_config = settings.config.clone();
+        }
+        let config = Configs::new(Store::new(settings), window.clone());
+        let toasts = Toasts::new(Store::default(), window.clone(), config.clone());
+        window.toasts.replace(Some(toasts.clone()));
         Self {
             agent_drive: Store::default(),
             announcements: Announcements::new(Store::default(), window.clone()),
@@ -104,10 +134,17 @@ impl Stage {
                 window.clone(),
             ),
             updater: Updater::new(Store::default(), window.clone()),
+            _appearance: config.follow_appearance(),
+            config,
+            toasts,
+            accounts: Accounts::new(Store::default(), window.clone()),
+            window: window.clone(),
         }
     }
 
     pub fn act(&self, name: &str, arguments: &Arguments) -> Gave {
-        small_stores::act(self, name, arguments).unwrap_or_else(|| panic!("no action {name}"))
+        small_stores::act(self, name, arguments)
+            .or_else(|| settings::act(self, name, arguments))
+            .unwrap_or_else(|| panic!("no action {name}"))
     }
 }

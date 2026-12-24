@@ -1,0 +1,387 @@
+//! The settings, the toasts and the accounts.
+
+use std::rc::Rc;
+
+use indexmap::IndexMap;
+use kangentic_shared_types::{
+    AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult, AgentAccountSwitchResult,
+    AgentAccountsCard, AgentAccountsList, AgentDetectionInfo, AppConfig, CommandTerminalPanelPlaces,
+    ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult, Number, OrUnknown, SerializedWorkspace,
+    ThemeMode,
+};
+use kangentic_ui_stores::accounts::{AccountsWindow, account_name_for, artifact_account_name_for};
+use kangentic_ui_stores::config::{ConfigState, ConfigWindow, OverrideEdit};
+use kangentic_ui_stores::toasts::{
+    Callback, NewToast, ToastAction, ToastActionIcon, ToastPatch, ToastStay, ToastWindow, ToastsState,
+};
+use kangentic_ui_stores::window::{Answer, Toast, ToastVariant};
+use serde_json::{Value, json};
+
+use crate::fake_window::FakeWindow;
+use crate::play::{Arguments, Gave, later, nothing, now, or_error, plain, read, rows_since};
+use crate::recorded;
+use crate::stage::Stage;
+
+pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+    act_on_config(stage, name, given)
+        .or_else(|| act_on_toasts(stage, name, given))
+        .or_else(|| act_on_accounts(stage, name, given))
+}
+
+fn act_on_config(Stage { config, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+    let force = || given.has(0).then(|| given.flag(0));
+    Some(match name {
+        "config.loadConfig" => or_error(config.load_config()),
+        "config.updateConfig" => or_error(config.update_config(given.at(0))),
+        "config.saveDesignGuide" => or_error(config.save_design_guide(&given.at(0))),
+        "config.markProjectOnboarded" => nothing(config.mark_project_onboarded(given.text(0))),
+        "config.captureOnboardingBaseline" => {
+            nothing(config.capture_onboarding_baseline(given.text(0), given.at(1)))
+        }
+        "config.resetOnboarding" => or_error(config.reset_onboarding(given.text(0))),
+        "config.saveWorkspaceForProject" => {
+            nothing(config.save_workspace_for_project(given.text(0), given.at(1)))
+        }
+        "config.flushWorkspaceForProject" => {
+            nothing(config.flush_workspace_for_project(given.text(0), given.at(1)))
+        }
+        "config.setColumnCollapsed" => {
+            nothing(config.set_column_collapsed(given.text(0), given.text(1), given.flag(2)))
+        }
+        "config.saveCommandTerminalWorkspace" => {
+            nothing(config.save_command_terminal_workspace(&given.at(0)))
+        }
+        "config.flushCommandTerminalWorkspace" => {
+            nothing(config.flush_command_terminal_workspace(&given.at(0)))
+        }
+        "config.saveCommandTerminalPanelPlaces" => {
+            nothing(config.save_command_terminal_panel_places(given.at(0)))
+        }
+        "config.saveCommandTerminalRail" => nothing(config.save_command_terminal_rail(given.at(0))),
+        "config.adoptCommandTerminalRail" => {
+            nothing(config.set(|state| state.adopt_command_terminal_rail(given.at(0))))
+        }
+        "config.saveCommandTerminalOpenProject" => {
+            nothing(config.save_command_terminal_open_project(given.maybe_text(0)))
+        }
+        "config.saveMonitorWorkspace" => {
+            nothing(config.save_monitor_workspace(&given.at::<SerializedWorkspace>(0)))
+        }
+        "config.flushMonitorWorkspace" => {
+            nothing(config.flush_monitor_workspace(&given.at::<SerializedWorkspace>(0)))
+        }
+        "config.loadAppVersion" => or_error(config.load_app_version()),
+        "config.detectGit" => or_error(config.detect_git(force())),
+        "config.loadAgentList" => or_error(config.load_agent_list(force())),
+        "config.rememberDiscoveredModel" => {
+            nothing(config.remember_discovered_model(given.text(0), given.text(1)))
+        }
+        "config.rememberModelContextWindow" => {
+            nothing(config.remember_model_context_window(given.text(0), given.text(1), given.at(2)))
+        }
+        "config.rescanModels" => nothing(config.rescan_models()),
+        "config.setOnboardingChecklistOpen" => {
+            nothing(config.set(|state| state.set_onboarding_checklist_open(given.flag(0))))
+        }
+        "config.setWalkthroughStep" => nothing(config.set(|state| state.set_walkthrough_step(given.at(0)))),
+        "config.markOnboardingStepCompleted" => {
+            nothing(config.set(|state| state.mark_onboarding_step_completed(given.text(0), given.at(1))))
+        }
+        "config.setSettingsOpen" => nothing(config.set_settings_open(given.flag(0))),
+        "config.leaveSettings" => now(config.leave_settings()),
+        "config.setLastSettingsTab" => {
+            nothing(config.set(|state| state.set_last_settings_tab(given.text(0))))
+        }
+        "config.setThemePreview" => nothing(config.set(|state| state.set_theme_preview(given.at(0)))),
+        "config.setSystemPrefersDark" => {
+            nothing(config.set(|state| state.system_prefers_dark = given.flag(0)))
+        }
+        "config.openProjectSettings" => {
+            nothing(config.open_project_settings(given.text(0), given.text(1), given.maybe_text(2)))
+        }
+        "config.clearProjectSettingsTarget" => {
+            nothing(config.set(ConfigState::clear_project_settings_target))
+        }
+        "config.loadProjectOverrides" => or_error(config.load_project_overrides()),
+        "config.updateProjectOverride" => {
+            or_error(config.update_project_override(OverrideEdit::Patch(given.at(0)), given.maybe_text(1)))
+        }
+        "config.addHotkeys" => {
+            let added: IndexMap<String, String> = given.at(0);
+            let edit = move |current: &ConfigPatch| {
+                let held = current.0.get("hotkeyOverrides").cloned();
+                let mut hotkeys: IndexMap<String, String> = held.map(read).unwrap_or_default();
+                hotkeys.extend(added);
+                read(json!({ "hotkeyOverrides": hotkeys }))
+            };
+            or_error(
+                config.update_project_override(OverrideEdit::FromSaved(Box::new(edit)), given.maybe_text(1)),
+            )
+        }
+        _ => return None,
+    })
+}
+
+fn callback(window: &Rc<FakeWindow>, happened: &'static str, about: Value) -> Callback {
+    let window = Rc::clone(window);
+    Callback::new(move || window.log.borrow_mut().push(json!([happened, about])))
+}
+
+/// The parts of a toast a scenario can name, with a callback for each `true`.
+fn patch_of(window: &Rc<FakeWindow>, given: &Value) -> ToastPatch {
+    let text = |key: &str| given[key].as_str().map(str::to_owned);
+    ToastPatch {
+        title: text("title"),
+        message: text("message"),
+        variant: text("variant").map(|variant| match &*variant {
+            "info" => ToastVariant::Info,
+            "success" => ToastVariant::Success,
+            "warning" => ToastVariant::Warning,
+            _ => ToastVariant::Error,
+        }),
+        since: text("since"),
+        action: given.get("action").map(|action| ToastAction {
+            label: read(action["label"].clone()),
+            icon: action.get("icon").map(|_| ToastActionIcon::Retry),
+            on_click: callback(window, "clicked", action["label"].clone()),
+        }),
+        on_open: given
+            .get("onOpen")
+            .map(|_| callback(window, "opened", given["title"].clone())),
+        reported: given["reported"].as_bool(),
+    }
+}
+
+fn act_on_toasts(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+    let toasts = &stage.toasts;
+    Some(match name {
+        "toasts.add" => {
+            let toast: Value = given.at(0);
+            let patch = patch_of(&stage.window, &toast);
+            let stay = if toast["persistent"] == true {
+                let on_dismiss = toast.get("onDismiss");
+                ToastStay::Persistent {
+                    action: patch.action,
+                    on_dismiss: on_dismiss
+                        .map(|_| callback(&stage.window, "dismissed", toast["title"].clone())),
+                }
+            } else {
+                ToastStay::Timed {
+                    duration_ms: toast["durationMs"].as_f64().map(Number::new),
+                }
+            };
+            now(toasts.add_toast(NewToast {
+                title: patch.title.unwrap(),
+                title_tag: toast["titleTag"].as_str().map(str::to_owned),
+                message: patch.message.unwrap(),
+                variant: patch.variant.unwrap_or(ToastVariant::Info),
+                since: patch.since,
+                on_open: patch.on_open,
+                reported: patch.reported == Some(true),
+                stay,
+            }))
+        }
+        "toasts.update" => {
+            let patch = patch_of(&stage.window, &given.at(1));
+            nothing(toasts.set(|state| state.update_toast(given.text(0), patch)))
+        }
+        "toasts.click" => {
+            let state = toasts.get();
+            let toast = state.toasts.iter().find(|toast| toast.id == given.text(0));
+            if let Some(toast) = toast {
+                let clicked = toast.action.as_ref().map(|action| &action.on_click);
+                let ran = [clicked, toast.on_open.as_ref(), toast.on_dismiss.as_ref()];
+                ran.into_iter().flatten().for_each(Callback::run);
+            }
+            nothing(())
+        }
+        "toasts.dismissToast" => nothing(toasts.set(|state| state.dismiss_toast(given.text(0)))),
+        "toasts.holdCountdown" => {
+            nothing(toasts.set(|state| state.hold_countdown(given.text(0), given.at(1))))
+        }
+        "toasts.releaseCountdown" => {
+            nothing(toasts.set(|state| state.release_countdown(given.text(0), given.at(1))))
+        }
+        _ => return None,
+    })
+}
+
+pub fn toast_rows(now: &ToastsState, before: &ToastsState, _: &str) -> Option<Value> {
+    Some(rows_since(&now.toasts, &before.toasts, |toast| &toast.id))
+}
+
+fn act_on_accounts(Stage { accounts, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+    Some(match name {
+        "accounts.loadAccounts" => later(accounts.load_accounts()),
+        "accounts.refreshUsage" => later(accounts.refresh_usage()),
+        "accounts.startLogin" => later(accounts.start_login(given.text(0))),
+        "accounts.startLoginAgain" => later(accounts.start_login_again(&given.at(0))),
+        "accounts.receiveLoginEnded" => nothing(accounts.receive_login_ended(given.at(0))),
+        "accounts.closeLogin" => nothing(accounts.close_login()),
+        "accounts.reorder" => later(accounts.reorder(given.text(0), given.at(1))),
+        "accounts.switchTo" => later(accounts.switch_to(given.text(0))),
+        "accounts.remove" => later(accounts.remove(given.text(0))),
+        "accounts.checkPlan" => later(accounts.check_plan(given.text(0))),
+        "accounts.nameFor" => {
+            let cards: Vec<AgentAccountsCard> = given.at(0);
+            now(account_name_for(&cards, given.maybe_text(1)))
+        }
+        "accounts.artifactNameFor" => {
+            let cards: Vec<AgentAccountsCard> = given.at(0);
+            now(artifact_account_name_for(&cards, &given.at(1), given.text(2)))
+        }
+        _ => return None,
+    })
+}
+
+recorded! {
+    config "config",
+    toasts "toasts",
+    accounts "accounts",
+}
+
+impl FakeWindow {
+    fn note(&self, entry: Value) {
+        self.log.borrow_mut().push(entry);
+    }
+}
+
+impl ConfigWindow for FakeWindow {
+    fn config(&self) -> Answer<AppConfig> {
+        self.call("config.get", Vec::new())
+    }
+
+    fn global_config(&self) -> Answer<AppConfig> {
+        self.call("config.getGlobal", Vec::new())
+    }
+
+    fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
+        self.call("config.set", vec![json!(patch)])
+    }
+
+    fn set_config_now(&self, patch: &ConfigPatch) {
+        drop(self.call::<()>("config.setSync", vec![json!(patch)]));
+    }
+
+    fn project_overrides(&self, project_path: &str) -> Answer<Option<ConfigPatch>> {
+        self.call("config.getProjectOverridesByPath", vec![json!(project_path)])
+    }
+
+    fn set_project_overrides(&self, project_path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult> {
+        self.call(
+            "config.setProjectOverridesByPath",
+            vec![json!(project_path), json!(overrides)],
+        )
+    }
+
+    fn save_design_guide(&self, edit: &DesignGuideEdit) -> Answer<ConfigSetResult> {
+        self.call("localArtifacts.saveDesignGuide", vec![json!(edit)])
+    }
+
+    fn app_version(&self) -> Answer<String> {
+        self.call("app.getVersion", Vec::new())
+    }
+
+    fn detect_git(&self, force_refresh: Option<bool>) -> Answer<GitDetectResult> {
+        self.call("git.detect", vec![json!(force_refresh)])
+    }
+
+    fn agents(&self, force_refresh: Option<bool>) -> Answer<Vec<AgentDetectionInfo>> {
+        self.call("agents.list", vec![json!(force_refresh)])
+    }
+
+    fn read_panel_places(&self, saved: &CommandTerminalPanelPlaces) -> CommandTerminalPanelPlaces {
+        saved.clone()
+    }
+
+    fn leave_settings_field(&self) {
+        self.note(json!(["blur"]));
+    }
+
+    fn remember_theme(&self, theme: &OrUnknown<ThemeMode>) {
+        self.note(json!(["remember", "kng-resolved-theme", theme]));
+    }
+
+    fn paint_theme(&self, theme: &OrUnknown<ThemeMode>) {
+        // The original puts no class on for the dark theme, and a class is what the recording has.
+        if *theme != ThemeMode::Dark {
+            self.note(json!(["paint", theme]));
+        }
+    }
+
+    fn turn_motion(&self, on: bool) {
+        self.note(json!(["motion", on]));
+    }
+}
+
+impl ToastWindow for FakeWindow {
+    fn new_id(&self) -> String {
+        self.next_id.set(self.next_id.get() + 1);
+        format!("id-{}", self.next_id.get())
+    }
+}
+
+impl AccountsWindow for FakeWindow {
+    fn accounts(&self) -> Answer<AgentAccountsList> {
+        self.call("accounts.list", Vec::new())
+    }
+
+    fn refresh_account_usage(&self) -> Answer<()> {
+        self.call("accounts.refreshUsage", Vec::new())
+    }
+
+    fn start_account_login(&self, request: &AgentAccountLoginRequest) -> Answer<AgentAccountLoginStart> {
+        self.call("accounts.startLogin", vec![plain(json!(request))])
+    }
+
+    fn cancel_account_login(&self, login_id: &str) -> Answer<()> {
+        self.call("accounts.cancelLogin", vec![json!(login_id)])
+    }
+
+    fn reorder_accounts(&self, agent: &str, ordered_ids: &[String]) -> Answer<()> {
+        self.call("accounts.reorder", vec![json!(agent), json!(ordered_ids)])
+    }
+
+    fn switch_account(&self, account_id: &str) -> Answer<AgentAccountSwitchResult> {
+        self.call("accounts.switchTo", vec![json!(account_id)])
+    }
+
+    fn remove_account(&self, account_id: &str) -> Answer<()> {
+        self.call("accounts.remove", vec![json!(account_id)])
+    }
+
+    fn check_account_plan(&self, account_id: &str) -> Answer<AgentAccountPlanCheckResult> {
+        self.call("accounts.checkPlan", vec![json!(account_id)])
+    }
+
+    /// The words of `account-toasts.ts` for the two results in the scenarios. Another crate has the rest.
+    fn account_switch_toast(&self, result: &AgentAccountSwitchResult) -> Toast {
+        let (title, message) = if result.ok {
+            let failed = result.failed;
+            (
+                "Couldn't move every session",
+                format!("{failed} running sessions could not move."),
+            )
+        } else {
+            (
+                "Couldn't switch account",
+                "That account can't take a session now.".to_owned(),
+            )
+        };
+        Toast::new(ToastVariant::Error, title.to_owned(), message)
+    }
+
+    fn plan_still_refused_toast(&self, result: &AgentAccountPlanCheckResult) -> Toast {
+        let (agent, account) = (result.agent.as_deref(), result.account_name.as_deref());
+        let agent = if agent == Some("claude") {
+            "Claude Code"
+        } else {
+            "?"
+        };
+        Toast::new(
+            ToastVariant::Warning,
+            "Still no subscription".to_owned(),
+            format!("{agent} still refuses {}.", account.unwrap_or(agent)),
+        )
+    }
+}

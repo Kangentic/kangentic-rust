@@ -8,7 +8,10 @@
 import { i18n } from '@lingui/core';
 import { compileMessage } from '@lingui/message-utils/compileMessage';
 
-export const main: { call: (name: string, args: unknown[]) => unknown } = { call: () => undefined };
+export const main: { call: (name: string, args: unknown[]) => unknown; note: (...entry: unknown[]) => void } = {
+  call: () => undefined,
+  note: () => undefined,
+};
 
 const group = (groupName: string) => new Proxy({}, {
   get: (_target, method) => (...args: unknown[]) => main.call(`${groupName}.${String(method)}`, args),
@@ -22,7 +25,30 @@ const electronAPI = new Proxy({}, {
     return groups.get(key);
   },
 });
-Object.assign(globalThis, { window: globalThis, electronAPI, location: { hash: '', search: '' } });
+
+/** A field in the settings panel that has the focus, always. */
+class Field {
+  closest(): this { return this; }
+  blur(): void { main.note('blur'); }
+}
+/** What the settings do to the document: `paint` names the theme it was given, dark when no class was put on. */
+const classList = {
+  forEach: () => undefined,
+  add: (name: string) => { main.note('paint', name.slice('theme-'.length)); },
+  remove: () => undefined,
+  toggle: (_name: string, off: boolean) => { main.note('motion', !off); },
+};
+Object.assign(globalThis, {
+  window: globalThis,
+  electronAPI,
+  location: { hash: '', search: '' },
+  HTMLElement: Field,
+  document: { activeElement: new Field(), documentElement: { classList } },
+});
+Object.defineProperty(globalThis, 'localStorage', { value: { setItem: (key: string, value: string) => { main.note('remember', key, value); } } });
+
+// An action nobody waits for can fail with nobody told. The app goes on, and so does the recording.
+process.on('unhandledRejection', () => undefined);
 
 export const START = Date.parse('2026-05-01T08:00:00.000Z');
 
