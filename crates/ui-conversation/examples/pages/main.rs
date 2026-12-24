@@ -2,6 +2,7 @@
 //! `scripts/port-walk.ts` plays the walks of `../original/walks.ts` on both.
 
 mod conversation;
+mod layout;
 #[path = "../../../ui-common/examples/pages/outside.rs"]
 mod outside;
 mod stage;

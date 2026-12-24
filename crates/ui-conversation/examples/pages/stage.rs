@@ -9,7 +9,7 @@ use futures_util::FutureExt;
 use js_sys::{Array, Object, Promise, Reflect};
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::ipc;
+use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation, ipc};
 use kangentic_ui_common::outside::{KeybindingOptions, LinkOpener, Outside, use_outside_provider};
 use kangentic_ui_common::page;
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
@@ -28,24 +28,25 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::conversation;
+use crate::layout::{Layout, ShownLayout};
 use crate::outside::Example;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-struct Given {
+pub struct Given {
     /// Comes this many milliseconds after it was asked for.
-    after: Option<i32>,
+    pub after: Option<i32>,
     #[serde(flatten)]
-    says: Says,
+    pub says: Says,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(untagged)]
-enum Says {
+pub enum Says {
     Ok { ok: Value },
     Error { error: String },
 }
 
-type Answers = HashMap<String, Given>;
+pub type Answers = HashMap<String, Given>;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 struct Walk {
@@ -53,6 +54,8 @@ struct Walk {
     #[serde(default)]
     props: Map<String, Value>,
     width: Option<f64>,
+    /// What the stores hold. A walk of what is around the board has one, and one of a conversation has none.
+    state: Option<Value>,
     #[serde(default)]
     answers: Answers,
 }
@@ -61,6 +64,7 @@ struct Walk {
 struct Shown {
     walk: Walk,
     main: Rc<Main>,
+    layout: Option<Layout>,
     turn: usize,
 }
 
@@ -75,6 +79,10 @@ fn method(channel: &str) -> Option<(&'static str, &'static [&'static str])> {
         ipc::TRANSCRIPT_LOCATE => ("transcripts.locate", &["input"]),
         ipc::TRANSCRIPT_TIMELINE => ("transcripts.timeline", &["input"]),
         ipc::SESSION_GET_TASK_ROUTE => ("sessions.getTaskRoute", &["projectId", "taskId"]),
+        ipc::SHELL_OPEN_EXTERNAL => ("shell.openExternal", &["url"]),
+        ipc::WINDOW_MINIMIZE => ("window.minimize", &[]),
+        ipc::WINDOW_MAXIMIZE => ("window.maximize", &[]),
+        ipc::WINDOW_CLOSE => ("window.close", &[]),
         _ => return None,
     })
 }
@@ -88,7 +96,7 @@ struct Main {
 }
 
 /// By the page's own timer, which `port-walk.ts` runs.
-async fn after(milliseconds: i32) {
+pub async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
             let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
@@ -178,17 +186,27 @@ fn show(walk: Option<Walk>) {
         answers: RefCell::new(walk.answers.clone()),
         ..Main::default()
     };
+    let layout = walk.state.as_ref().map(|state| {
+        let layout = Layout::new(&walk.props, state);
+        layout.answer(&walk.answers);
+        layout
+    });
     let turn = *TURN.peek() + 1;
     *TURN.write() = turn;
     *SHOWN.write() = Some(Shown {
         walk,
         main: Rc::new(main),
+        layout,
         turn,
     });
 }
 
 fn shown_main() -> Option<Rc<Main>> {
     SHOWN.peek().as_ref().map(|shown| Rc::clone(&shown.main))
+}
+
+fn shown_layout() -> Option<Layout> {
+    SHOWN.peek().as_ref().and_then(|shown| shown.layout.clone())
 }
 
 /// The keys in one order, because an object of the original has its own.
@@ -227,8 +245,15 @@ fn written() -> Vec<String> {
 }
 
 fn heard() -> String {
-    let asked = shown_main().map(|main| main.heard.take()).unwrap_or_default();
-    sorted(json!({ "asked": asked, "written": written(), "toasts": [] })).to_string()
+    let mut asked = shown_main().map(|main| main.heard.take()).unwrap_or_default();
+    let written = written();
+    let heard = if let Some(layout) = shown_layout() {
+        asked.extend(layout.asked());
+        json!({ "asked": asked, "written": written, "toasts": layout.shown_toasts(), "open": layout.pages_open() })
+    } else {
+        json!({ "asked": asked, "written": written, "toasts": [] })
+    };
+    sorted(heard).to_string()
 }
 
 /// Puts the stage where `port-walk.ts` finds it: `window.stage`.
@@ -256,6 +281,9 @@ fn offer() {
         "set",
         Box::new(|text| {
             if let Ok(mut state) = serde_json::from_str::<Value>(text) {
+                if let Some(layout) = shown_layout() {
+                    layout.fill(&state["state"]);
+                }
                 change(state["props"].take());
             }
         }),
@@ -264,6 +292,9 @@ fn offer() {
         "answers",
         Box::new(|text| {
             if let (Some(main), Ok(answers)) = (shown_main(), serde_json::from_str::<Answers>(text)) {
+                if let Some(layout) = shown_layout() {
+                    layout.answer(&answers);
+                }
                 main.answers.borrow_mut().extend(answers);
             }
         }),
@@ -284,6 +315,7 @@ fn offer() {
 struct Around {
     example: Example,
     main: Rc<Main>,
+    layout: Option<Layout>,
 }
 
 impl Outside for Around {
@@ -321,6 +353,15 @@ impl Outside for Around {
         self.example.use_link_opener(task_id)
     }
 
+    fn agent_list(&self) -> Vec<AgentDetectionInfo> {
+        let layout = self.layout.as_ref();
+        layout.map_or_else(|| self.example.agent_list(), Layout::agent_list)
+    }
+
+    fn automation_config(&self) -> Option<AppConfigAutomation> {
+        self.layout.as_ref().and_then(Layout::automation_config)
+    }
+
     fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
         // The app sends one of a kind in a run.
         if self.main.reported.borrow_mut().insert((area, operation)) {
@@ -336,7 +377,7 @@ pub fn Walks() -> Element {
     let shown = SHOWN();
     rsx! {
         main { "data-walk": "true",
-            for Shown { walk, main, turn } in shown {
+            for Shown { walk, main, layout, turn } in shown {
                 div {
                     key: "{turn}",
                     width: "{walk.width.unwrap_or(640.0)}px",
@@ -344,7 +385,7 @@ pub fn Walks() -> Element {
                     margin: "24px",
                     display: "flex",
                     flex_direction: "column",
-                    OneWalk { draw: walk.draw, props: walk.props.clone(), told: Told(main) }
+                    OneWalk { draw: walk.draw, props: walk.props.clone(), told: Told(main), layout }
                 }
             }
         }
@@ -352,11 +393,12 @@ pub fn Walks() -> Element {
 }
 
 #[component]
-fn OneWalk(draw: String, props: Map<String, Value>, told: Told) -> Element {
+fn OneWalk(draw: String, props: Map<String, Value>, told: Told, layout: Option<Layout>) -> Element {
     use_outside_provider(|| {
         Rc::new(Around {
             example: Example::default(),
             main: Rc::clone(&told.0),
+            layout: layout.clone(),
         })
     });
     use_core_provider(|| Core::new(Link(Rc::clone(&told.0))));
@@ -366,6 +408,11 @@ fn OneWalk(draw: String, props: Map<String, Value>, told: Told) -> Element {
         page: Rc::new(BrowserInput),
         is_mac: false,
     });
+    if let Some(layout) = layout {
+        return rsx! {
+            ShownLayout { layout, draw, walked: props }
+        };
+    }
     match draw.as_str() {
         "view" => rsx! {
             conversation::ShownView { walked: props, told }

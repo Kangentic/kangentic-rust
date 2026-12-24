@@ -1,7 +1,7 @@
 /**
  * The original's components on the stage that `scripts/port-walk.ts` plays on. `../pages/stage.rs` is the port's.
- * TypeScript, because the original is. `npx vite --port 7359 --strictPort` serves it at
- * `/crates/ui-conversation/examples/original/index.html`, and `?theme=light` shows another theme.
+ * TypeScript, because the original is. `scripts/port-walk-serve.mjs` serves it, and
+ * `?theme=light` shows another theme.
  */
 import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,22 +14,27 @@ import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
 import type { Answers, Stage, State, Walk } from '../../../../scripts/port-walk';
 import { CONVERSATION } from './conversation';
-import { type Props, type Told } from './told';
+import { fill, startOver, type LayoutState } from '../../fixtures/layout-state';
+import { LAYOUT, pagesOpen } from './layout';
+import type { Props, Told } from './told';
 
-const DRAWS: Record<string, (given: { props: Props; told: Told }) => ReactNode> = { ...CONVERSATION };
+const DRAWS: Record<string, (given: { props: Props; told: Told }) => ReactNode> = { ...CONVERSATION, ...LAYOUT };
 
 let heard: unknown[] = [];
 let answers: Answers = {};
+const AREAS = ['agents', 'announcements', 'app', 'config', 'dialog', 'git', 'popOut', 'projects', 'sessions', 'shell', 'transcripts', 'updater', 'window'];
+const did = (what: string) => { heard.push(['did', [what]]); };
 
 /** Main says only what a walk makes it say, and what it is asked is written down. */
 function holdMain() {
   const api = window.electronAPI as unknown as Record<string, Record<string, unknown>>;
-  for (const area of ['sessions', 'transcripts']) {
+  for (const area of AREAS) {
     for (const [method, does] of Object.entries(api[area] ?? {})) {
       if (typeof does !== 'function' || method.startsWith('on')) continue;
       const name = `${area}.${method}`;
       api[area][method] = (...given: unknown[]) => {
-        heard.push([name, given]);
+        // The port asks for a window with one value, which has its kind in it.
+        heard.push([name, area === 'popOut' ? given.slice(0, 1) : given]);
         const answer = answers[name];
         if (!answer) return new Promise(() => {});
         const says = () => ('error' in answer ? Promise.reject(new Error(answer.error)) : Promise.resolve(structuredClone(answer.ok)));
@@ -57,21 +62,26 @@ function Walked() {
     show: (text) => {
       const walk = JSON.parse(text) as Walk | null;
       flushSync(() => setShown(({ turn }) => ({ walk: null, turn })));
-      useToastStore.setState(useToastStore.getInitialState(), true);
+      startOver();
       resetRendererFailureReports();
       heard = [];
       answers = walk?.answers ?? {};
+      Object.assign(window.electronAPI, { dev: { previewTaskTitle: walk?.props?.previewTaskTitle } });
+      if (walk?.state) fill(walk.state as LayoutState, did);
       flushSync(() => setShown(({ turn }) => ({ walk, turn: turn + 1 })));
     },
     set: (state) => {
-      const { props } = JSON.parse(state) as State;
-      flushSync(() => change(props as Props));
+      const given = JSON.parse(state) as State;
+      flushSync(() => {
+        fill((given.state ?? {}) as LayoutState, did);
+        change((given.props ?? {}) as Props);
+      });
     },
     answers: (more) => { answers = { ...answers, ...(JSON.parse(more) as Answers) }; },
     heard: () => {
       const toasts = useToastStore.getState().toasts.map((toast) => [toast.variant, toast.title, toast.message]);
       const { written = [] } = window as { written?: string[] };
-      return JSON.stringify({ asked: heard.splice(0), written: written.splice(0), toasts }, sorted);
+      return JSON.stringify({ asked: heard.splice(0), written: written.splice(0), toasts, ...(walk?.state && { open: pagesOpen() }) }, sorted);
     },
   };
   Object.assign(window, { stage });
