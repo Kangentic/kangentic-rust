@@ -13,8 +13,8 @@ use crate::js::SPACE;
 use crate::shared::adapter::{
     BoardAdapter, Downloads, FindImported, IssueLookupResult, PrerequisiteResult, SourceProject, Supported,
 };
-use crate::shared::issue_link::ParsedIssueLink;
 use crate::shared::source_store::SourceUrlParser;
+use kangentic_shared_domain::issue_links::ParsedIssueLink;
 
 /// Reads a link to a repository.
 pub const URL_PARSER: SourceUrlParser = SourceUrlParser {

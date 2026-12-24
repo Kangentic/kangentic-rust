@@ -27,6 +27,15 @@ sources = [
     "src/main/boards/adapters/linear/oauth-tokens.ts",
     "src/main/boards/adapters/linear/oauth.ts",
     "src/main/boards/adapters/linear/url-parser.ts",
+    "src/main/boards/adapters/trello/adapter.ts",
+    "src/main/boards/adapters/trello/client.ts",
+    "src/main/boards/adapters/trello/constants.ts",
+    "src/main/boards/adapters/trello/credential-store.ts",
+    "src/main/boards/adapters/trello/index.ts",
+    "src/main/boards/adapters/trello/ipc-handlers.ts",
+    "src/main/boards/adapters/trello/mapper.ts",
+    "src/main/boards/adapters/trello/oauth.ts",
+    "src/main/boards/adapters/trello/url-parser.ts",
     "src/main/boards/board-registry.ts",
     "src/main/boards/shared/auth.ts",
     "src/main/boards/shared/comments-section.ts",
@@ -77,6 +86,8 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 p256 = { version = "0.14", features = ["ecdh"] }
 regex.workspace = true

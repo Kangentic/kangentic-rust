@@ -7,7 +7,6 @@ pub mod download_file;
 pub mod encrypted_secret_file;
 pub mod html_to_markdown;
 pub mod in_order;
-pub mod issue_link;
 pub mod loopback_sign_in;
 pub mod mapping;
 pub mod network_error;

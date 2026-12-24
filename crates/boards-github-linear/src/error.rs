@@ -3,6 +3,7 @@
 //! The classes matter beyond this crate: error reports leave some out by their name, a refusal is shown to
 //! the user as it is, and a lookup answers "unavailable" for some and passes the others on.
 
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, is_runtime_defect};
 use thiserror::Error;
 
 /// A failure of an import, a sign-in or a lookup. Its text is the original's `message`.
@@ -174,6 +175,16 @@ impl BoardError {
         }
     }
 
+    /// What an error report starts from.
+    #[must_use]
+    pub fn caught(&self) -> CaughtError {
+        CaughtError {
+            name: Some(self.name().to_owned()),
+            message: self.to_string(),
+            ..CaughtError::default()
+        }
+    }
+
     /// Whether this is something the user can put right.
     #[must_use]
     pub const fn is_refusal(&self) -> bool {
@@ -183,7 +194,7 @@ impl BoardError {
     /// `isRuntimeDefect`. A failed connection is one too, because `fetch` throws a `TypeError` for it.
     #[must_use]
     pub fn is_runtime_defect(&self) -> bool {
-        matches!(self.name(), "TypeError" | "RangeError" | "ReferenceError")
+        is_runtime_defect(&self.caught())
     }
 
     /// The service's answer, when this is one.

@@ -9,8 +9,8 @@ use kangentic_shared_types::{
     ImportFetchResult, ImportSourceScopeKind,
 };
 
-use super::issue_link::ParsedIssueLink;
 use crate::error::BoardError;
+use kangentic_shared_domain::issue_links::ParsedIssueLink;
 
 /// A file that was downloaded for a task.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

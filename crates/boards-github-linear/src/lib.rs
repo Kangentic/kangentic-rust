@@ -16,3 +16,4 @@ pub mod shared;
 pub mod sign_in_keep_alive;
 #[cfg(test)]
 mod testing;
+pub mod trello;

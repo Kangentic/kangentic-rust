@@ -2290,6 +2290,8 @@ dependencies = [
  "jiff",
  "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
  "kangentic-shared-types",
  "p256",
  "proptest",
