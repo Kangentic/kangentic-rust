@@ -3,6 +3,7 @@
 
 mod agent_list;
 mod computer;
+mod connection_check;
 mod registry;
 mod stand_in;
 mod transcripts;

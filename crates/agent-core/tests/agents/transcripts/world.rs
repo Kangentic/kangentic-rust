@@ -29,9 +29,14 @@ use crate::stand_in::{held, plain_facts};
 /// The time the recorder gives every file.
 const FILES_CHANGED_NS: i128 = 1_767_225_600_000_000_000;
 
-/// The conversations. Only their names, sizes and contents can be asked for.
+/// Files in memory, the conversations among them.
 #[derive(Default)]
 pub struct Conversations(Mutex<BTreeMap<String, Vec<u8>>>);
+
+/// A recording names every file with `/`, a Windows one too.
+fn key(path: &str) -> String {
+    path.replace('\\', "/")
+}
 
 struct Opened(Vec<u8>);
 
@@ -63,6 +68,16 @@ impl Conversations {
             .extend_from_slice(text.as_bytes());
     }
 
+    /// Every file with its text.
+    pub fn texts(&self) -> BTreeMap<String, String> {
+        let files = held(&self.0);
+        let text = |bytes: &Vec<u8>| String::from_utf8_lossy(bytes).into_owned();
+        files
+            .iter()
+            .map(|(path, bytes)| (path.clone(), text(bytes)))
+            .collect()
+    }
+
     pub fn remove(&self, id: &str) {
         held(&self.0).remove(&Self::path(id));
     }
@@ -79,7 +94,7 @@ macro_rules! never {
 impl Files for Conversations {
     fn stat(&self, path: &str) -> io::Result<FileStat> {
         let files = held(&self.0);
-        let bytes = files.get(path).ok_or(ErrorKind::NotFound)?;
+        let bytes = files.get(&key(path)).ok_or(ErrorKind::NotFound)?;
         Ok(FileStat {
             kind: EntryKind::File,
             size: bytes.len() as u64,
@@ -91,8 +106,35 @@ impl Files for Conversations {
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        let bytes = held(&self.0).get(path).cloned();
+        let bytes = held(&self.0).get(&key(path)).cloned();
         bytes.ok_or_else(|| ErrorKind::NotFound.into())
+    }
+
+    fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        held(&self.0).insert(key(path), contents.to_vec());
+        Ok(())
+    }
+
+    fn create_directories(&self, _path: &str) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn remove_tree(&self, path: &str) -> io::Result<()> {
+        let inside = format!("{}/", key(path));
+        held(&self.0).retain(|file, _| !file.starts_with(&inside));
+        Ok(())
+    }
+
+    /// Only a folder with a file in it is there.
+    fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
+        let name = key(prefix);
+        let parent = &name[..=name.rfind('/').unwrap_or_default()];
+        let is_there = held(&self.0).keys().any(|file| file.starts_with(parent));
+        if is_there {
+            Ok(format!("{prefix}000001"))
+        } else {
+            Err(ErrorKind::NotFound.into())
+        }
     }
 
     never! {
@@ -102,16 +144,12 @@ impl Files for Conversations {
         is_executable(&str) -> bool;
         read_start(&str, usize) -> io::Result<Vec<u8>>;
         names_in(&str) -> io::Result<Vec<String>>;
-        write(&str, &[u8]) -> io::Result<()>;
         copy(&str, &str) -> io::Result<()>;
         rename(&str, &str) -> io::Result<()>;
         remove_file(&str) -> io::Result<()>;
         remove_directory(&str) -> io::Result<()>;
-        remove_tree(&str) -> io::Result<()>;
-        create_directories(&str) -> io::Result<()>;
         create_private_directory(&str) -> io::Result<()>;
         make_private(&str) -> io::Result<()>;
-        create_temp_directory(&str) -> io::Result<String>;
     }
 }
 

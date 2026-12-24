@@ -3708,6 +3708,7 @@ dependencies = [
 name = "kangentic-agent-core"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "http-body-util",
  "hyper",
  "hyper-util",
@@ -3731,6 +3732,7 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-port-fixtures",
  "kangentic-pty-lifecycle",
+ "kangentic-pty-output",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
  "kangentic-search-index",

@@ -15,6 +15,7 @@ sources = [
     "src/main/agent/browser-policy-bridge.js",
     "src/main/agent/design-edit-bridge.js",
     "src/main/agent/event-bridge.js",
+    "src/main/agent/mcp-connection-check.ts",
     "src/main/agent/mcp-relay-bridge.js",
     "src/main/agent/mcp-server-start-failure.ts",
     "src/main/agent/message-trail-read.ts",
@@ -54,6 +55,7 @@ kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-search-index = { path = "../search-index" }
@@ -62,6 +64,7 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-workflow-core = { path = "../workflow-core" }
 
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http-body-util = "0.1"
 # The relay posts to the app's own server on this computer. It needs no TLS, proxy or pool, and the hook program
 # stays small without them.

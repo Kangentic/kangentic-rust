@@ -3,6 +3,7 @@
 //! - [`adapter`]: what the app asks of an agent, and each agent's answer.
 //! - [`registry`]: every agent by its name.
 //! - [`agent_list`]: which agents a project can use, and what each can do.
+//! - [`server`]: what agents call the app's tools through.
 //! - [`server_start_failure`]: why the server agents connect to is not there.
 //! - [`transcripts`]: what an agent and its user said, read from the agent's own files.
 //! - [`hook`]: what an agent's CLI starts as a hook. `src/bin/agent-hook.rs` is the program.
@@ -11,5 +12,6 @@ pub mod adapter;
 pub mod agent_list;
 pub mod hook;
 pub mod registry;
+pub mod server;
 pub mod server_start_failure;
 pub mod transcripts;
