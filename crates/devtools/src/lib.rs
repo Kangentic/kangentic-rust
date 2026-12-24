@@ -6,6 +6,7 @@
 //! - [`lag`] writes down what held the app up.
 //! - [`scroll_latency`] times a wheel or a key in a terminal until its answer is on screen.
 //! - [`preview`] finds and stops the previews that run, and makes the projects they open.
+//! - [`seed`] fills a preview with something to look at.
 //! - [`cookie_jars`] and [`workflow_launch`] answer two questions of experiments and recordings.
 //! - [`terminal`] reads how wide an agent draws, and keeps the trace of the terminals on disk.
 //! - [`spawn_tracer`] times every start of a program.
@@ -21,6 +22,7 @@ pub mod lag;
 pub mod preview;
 pub mod reply;
 pub mod scroll_latency;
+pub mod seed;
 pub mod spawn_tracer;
 pub mod terminal;
 #[cfg(test)]

@@ -24,7 +24,7 @@ use crate::fakes::TestData;
 
 /// Every folder an agent was told of.
 #[derive(Default)]
-struct Agents(Mutex<Vec<String>>);
+pub struct Agents(Mutex<Vec<String>>);
 
 #[async_trait]
 impl PreviewAgents for Agents {
@@ -49,7 +49,7 @@ struct Rig {
     worktree: PathBuf,
 }
 
-fn git(folder: &Path, args: &[&str]) -> String {
+pub fn git(folder: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .current_dir(folder)
         .args(args)
@@ -59,7 +59,7 @@ fn git(folder: &Path, args: &[&str]) -> String {
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
 
-fn repository(folder: &Path) {
+pub fn repository(folder: &Path) {
     fs::create_dir_all(folder).unwrap();
     git(folder, &["init", "-b", "main"]);
     for (key, value) in [
@@ -72,7 +72,7 @@ fn repository(folder: &Path) {
     }
 }
 
-fn text(path: &Path) -> String {
+pub fn text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 

@@ -148,6 +148,10 @@ impl PreviewClones {
         }
     }
 
+    pub(crate) fn parts(&self) -> &PreviewCloneParts {
+        &self.parts
+    }
+
     /// `previewProjectsRoot()`. The original keeps them in the data folder itself. The port opens projects
     /// only in the folder its guard names, so here they are in that one.
     ///
