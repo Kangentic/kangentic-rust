@@ -2288,6 +2288,7 @@ dependencies = [
  "hyper-util",
  "indexmap",
  "jiff",
+ "kangentic-browser-driver",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
@@ -2304,6 +2305,7 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "unicode-normalization",
  "url",
  "uuid",
 ]

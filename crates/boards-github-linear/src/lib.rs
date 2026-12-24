@@ -11,6 +11,7 @@ pub mod error;
 pub mod github;
 mod js;
 pub mod linear;
+pub mod obsidian;
 pub mod outside;
 pub mod shared;
 pub mod sign_in_keep_alive;
