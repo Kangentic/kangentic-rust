@@ -3,10 +3,11 @@
 //! Windows keeps it in a block the process can write to, so every size in it is checked before it is used.
 //! A 32-bit program has a second block with 32-bit addresses, and that is the one it keeps up to date.
 
+use kangentic_shared_domain::js::length;
+
 use super::{OpenProcess, WindowsApi};
 use crate::process_tag::readers::{bytes_at, u32_at, u64_at};
 use crate::process_tag::tag::TASK_PROCESS_TAG_ENV;
-use crate::text::units;
 
 const BASIC_INFORMATION: i32 = 0;
 const BASIC_INFORMATION_BYTES: usize = 48;
@@ -59,7 +60,7 @@ fn utf16(bytes: &[u8]) -> String {
 #[must_use]
 pub fn find_tag_in_windows_environment(block: &[u8]) -> Option<String> {
     let text = utf16(block);
-    let name_length = units(TASK_PROCESS_TAG_ENV);
+    let name_length = length(TASK_PROCESS_TAG_ENV);
     let mut entries = text.split("\0\0").next().unwrap_or_default().split('\0');
     entries.find_map(|entry| {
         // A letter such as the dotless i has a capital of its own in ASCII, so the name is not cut by bytes.

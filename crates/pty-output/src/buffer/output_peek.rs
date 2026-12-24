@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use crate::text::{trim, trim_end, units};
+use kangentic_shared_domain::js::{length, trim, trim_end};
 
 /// The most lines a card draws.
 pub const PEEK_LINE_COUNT: usize = 4;
@@ -27,7 +27,7 @@ fn strip_decorative_prefix(text: &str) -> &str {
 /// The original checks the length in UTF-16 units and cuts in whole characters, so a line of emoji can
 /// stay twice as long.
 fn cap_line_length(text: &str) -> Cow<'_, str> {
-    if units(text) <= PEEK_MAX_LINE_LENGTH {
+    if length(text) <= PEEK_MAX_LINE_LENGTH {
         Cow::Borrowed(text)
     } else {
         Cow::Owned(text.chars().take(PEEK_MAX_LINE_LENGTH).collect())

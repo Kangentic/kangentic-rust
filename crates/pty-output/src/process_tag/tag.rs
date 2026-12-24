@@ -1,8 +1,7 @@
 //! The tag itself, and how a WSL shell gets it.
 
 use indexmap::IndexMap;
-
-use crate::text::{is_space, trim};
+use kangentic_shared_domain::js::{is_space, trim};
 
 /// The variable every terminal of a task hands down. Its name holds none of `KEY`, `SECRET` and `TOKEN`,
 /// which some agents filter out of the environment they pass on.

@@ -5,6 +5,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::LazyLock;
 
 use indexmap::IndexSet;
+use kangentic_shared_domain::js::{is_space, trim};
 use regex::Regex;
 
 use super::{Signals, has_task_tag};
@@ -19,7 +20,7 @@ use crate::process_tag::scan::{
     ScanOptions, ScanStep, ScannedProcess, seeds_and_descendants,
 };
 use crate::process_tag::tag::TASK_PROCESS_TAG_ENV;
-use crate::text::{is_space, pattern, trim};
+use crate::text::pattern;
 
 /// How many clients' open files are read before looking whether every connection has its other end.
 const CLIENT_BATCH: usize = 16;

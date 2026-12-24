@@ -11,8 +11,11 @@ sources = [
   "src/main/pty/buffer/backpressure-controller.ts",
   "src/main/pty/buffer/headless-frame.ts",
   "src/main/pty/buffer/output-peek.ts",
+  "src/main/pty/buffer/pty-buffer-manager.ts",
+  "src/main/pty/buffer/scrollback-utils.ts",
   "src/main/pty/buffer/spawn-handoff.ts",
   "src/main/pty/buffer/terminal-mode-reset.ts",
+  "src/main/pty/buffer/transcript-writer.ts",
   "src/main/pty/process-tag/darwin-reader.ts",
   "src/main/pty/process-tag/linux-reader.ts",
   "src/main/pty/process-tag/local-connections.ts",
@@ -35,6 +38,11 @@ open = [
   { name = "DeadRootOrphanApi", from = "src/main/pty/host/dead-root-orphans.ts" },
   { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
   { name = "SERIALIZED_SCROLLBACK_LINES", from = "src/main/pty/host/protocol.ts" },
+  { name = "SeedFrameResult", from = "src/main/pty/host/protocol.ts" },
+  { name = "isRoundTripProbeArmed", from = "src/main/diagnostics/pty-round-trip-probe.ts" },
+  { name = "noteFlushTimer", from = "src/main/diagnostics/pty-round-trip-probe.ts" },
+  { name = "traceTerminal", from = "src/main/pty/terminal-trace.ts" },
+  { name = "RepaintSettleReason", from = "src/main/pty/terminal-trace.ts" },
   { name = "activateUnicode11", from = "src/shared/terminal/xterm-unicode11.ts" },
 ]
 
@@ -42,6 +50,7 @@ open = [
 workspace = true
 
 [dependencies]
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 indexmap.workspace = true
 regex.workspace = true

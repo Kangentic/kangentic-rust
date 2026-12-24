@@ -1,39 +1,7 @@
-//! Text as JavaScript counts and trims it.
+//! Text as the originals hold it: patterns, and lengths in UTF-16 units.
 
+use kangentic_shared_domain::js;
 use regex::Regex;
-
-/// `text.length`
-pub fn units(text: &str) -> usize {
-    text.chars().map(char::len_utf16).sum()
-}
-
-/// What `trim()` takes off, which is also what JavaScript's `\s` matches.
-pub const fn is_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t'..='\r'
-            | ' '
-            | '\u{A0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200A}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202F}'
-            | '\u{205F}'
-            | '\u{3000}'
-            | '\u{FEFF}'
-    )
-}
-
-/// `text.trim()`
-pub fn trim(text: &str) -> &str {
-    text.trim_matches(is_space)
-}
-
-/// `text.trimEnd()`
-pub fn trim_end(text: &str) -> &str {
-    text.trim_end_matches(is_space)
-}
 
 /// A pattern of the original, which is a constant.
 pub fn pattern(source: &str) -> Regex {
@@ -42,4 +10,56 @@ pub fn pattern(source: &str) -> Regex {
         reason = "the patterns are constants, and the tests use every one"
     )]
     Regex::new(source).expect("a pattern in the source is valid")
+}
+
+/// A text that grows by pieces and knows its length in UTF-16 units.
+#[derive(Debug, Default)]
+pub struct CountedText {
+    text: String,
+    units: usize,
+}
+
+impl CountedText {
+    pub fn push(&mut self, piece: &str) {
+        self.text.push_str(piece);
+        self.units += js::length(piece);
+    }
+
+    pub const fn units(&self) -> usize {
+        self.units
+    }
+
+    pub const fn as_str(&self) -> &str {
+        self.text.as_str()
+    }
+
+    pub const fn is_empty(&self) -> bool {
+        self.text.is_empty()
+    }
+
+    /// Everything, which leaves this empty.
+    pub fn take(&mut self) -> String {
+        self.units = 0;
+        std::mem::take(&mut self.text)
+    }
+
+    /// Up to `units` from the front. A character that does not fit whole stays.
+    pub fn take_front(&mut self, units: usize) -> String {
+        if self.units <= units {
+            return self.take();
+        }
+        let front = js::first_units(&self.text, units).to_owned();
+        self.text.drain(..front.len());
+        self.units -= js::length(&front);
+        front
+    }
+}
+
+impl From<String> for CountedText {
+    fn from(text: String) -> Self {
+        Self {
+            units: js::length(&text),
+            text,
+        }
+    }
 }

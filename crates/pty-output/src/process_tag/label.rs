@@ -6,10 +6,11 @@
 
 use std::sync::LazyLock;
 
+use kangentic_shared_domain::js::{is_space, trim};
 use regex::Regex;
 
 use super::paths::{Files, Platform};
-use crate::text::{is_space, pattern, trim};
+use crate::text::pattern;
 
 static INTERPRETER: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"^(?i-u:node|nodejs|bun|deno|python(?:\d+(?:\.\d+)*)?|pythonw|py|ruby|perl|php)$")

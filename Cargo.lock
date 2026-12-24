@@ -2215,6 +2215,7 @@ version = "0.74.0"
 dependencies = [
  "indexmap",
  "kangentic-port-fixtures",
+ "kangentic-shared-domain",
  "kangentic-shared-types",
  "libc",
  "regex",

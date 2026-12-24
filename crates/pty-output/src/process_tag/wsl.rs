@@ -4,10 +4,10 @@
 //! waits a second and forces the rest.
 
 use indexmap::{IndexMap, IndexSet};
+use kangentic_shared_domain::js::{is_space, trim};
 use serde::{Deserialize, Serialize};
 
 use super::tag::{TASK_PROCESS_TAG_ENV, WslShellSpec, is_valid_task_tag};
-use crate::text::{is_space, trim};
 
 pub const WSL_LIST_TIMEOUT_MS: i64 = 5_000;
 /// For all the scripts of one reap together.
