@@ -376,6 +376,7 @@ impl PaneDriver {
                 log.start();
                 let mut _burst = None;
                 if takes_pane {
+                    guest.page.give_keyboard_back();
                     let pane_saw_it = input.begin(guest.id, guest.page.host().is_some());
                     _burst = Some(InputBurst {
                         input,

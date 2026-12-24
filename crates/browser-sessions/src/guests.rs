@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
-use kangentic_browser_driver::{CommandError, Machine, Page, PageDriver, Subscription};
+use kangentic_browser_driver::{CommandError, DialogResponse, Machine, Page, PageDriver, Subscription};
 use tokio::runtime::Handle;
 
 use crate::guest_stores::GuestId;
@@ -52,6 +52,14 @@ pub trait GuestPage: Page {
 
     /// Until it is dropped, the page may be left once although it asks to stay (`will-prevent-unload`).
     fn allow_unload(&self) -> Subscription;
+
+    /// How the page's next dialog is answered. [`Guest::set_dialog_response`] sets it, together with the
+    /// driver's own.
+    fn arm_dialog(&self, response: DialogResponse);
+
+    /// An agent begins to drive. When the page has the keyboard, the app takes it back first, so that what the
+    /// user types meanwhile does not reach the page.
+    fn give_keyboard_back(&self);
 }
 
 /// Where a page is shown.
@@ -80,6 +88,18 @@ impl Guest {
     #[must_use]
     pub fn is_destroyed(&self) -> bool {
         self.page.is_destroyed()
+    }
+
+    /// Arms how the next dialog is answered, or every later one. `false` when no agent drives the page.
+    ///
+    /// The driver writes down what it was armed with, and the page answers with its own copy, because the
+    /// driver hears of a dialog too late. So set it here, never on the driver alone.
+    pub fn set_dialog_response(&self, response: DialogResponse) -> bool {
+        let is_armed = self.driver.set_dialog_response(response.clone());
+        if is_armed {
+            self.page.arm_dialog(response);
+        }
+        is_armed
     }
 
     pub(crate) fn now(&self) -> Timestamp {

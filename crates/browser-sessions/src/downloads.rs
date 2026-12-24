@@ -63,6 +63,7 @@ pub fn unique_download_path(folder: &Path, file_name: &str, exists: impl Fn(&Pat
 }
 
 /// A download that runs. It keeps the window it began in, also when its page moves to another one.
+#[derive(Clone)]
 pub struct Download {
     path: PathBuf,
     window: Option<Arc<dyn DownloadWindow>>,
