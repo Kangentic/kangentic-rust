@@ -12,12 +12,16 @@ use tokio_util::sync::CancellationToken;
 
 use crate::javascript::object;
 use crate::schema::ObjectSchema;
+#[cfg(test)]
+use crate::schema::object as object_schema;
 
 type Answer = Result<ToolResult, ToolFailure>;
 type Running = Pin<Box<dyn Future<Output = Answer> + Send>>;
 /// Reads the JSON of a request.
 type Look = Box<dyn FnOnce(&Value) + Send + Sync>;
 type Handler = Arc<dyn Fn(ToolCall) -> Running + Send + Sync>;
+/// The tools of a request, shared by the calls that run at the same time.
+pub(crate) type SharedTools = Arc<Tools>;
 
 /// What a tool tells an agent about itself. [`Definition::run`] makes a [`Tool`] of it.
 ///
@@ -209,7 +213,7 @@ impl Tool {
         self
     }
 
-    /// The same tool with `around` in between: it gets each call, and the tool to pass it on to.
+    /// The same tool with `around` in between. `around` gets each call, and the tool to pass it on to.
     #[must_use]
     pub fn wrap<Around, Work>(self, around: Around) -> Self
     where
@@ -242,9 +246,12 @@ impl Next {
 /// One call of a tool.
 #[derive(Debug, Clone)]
 pub struct ToolCall {
-    /// The arguments after the checks: defaults filled in, unknown keys dropped.
+    /// The arguments after the checks, with defaults filled in. A key the schema does not name is gone,
+    /// unless the schema keeps those.
     pub arguments: Map<String, Value>,
-    /// Cancelled once the agent takes the call back. The tool still runs to its end.
+    /// Whether the agent took the call back, in the HTTP request that holds the call. It is set before the
+    /// tool starts or never, as in the original, where a request of its own takes nothing back and neither
+    /// does hanging up. The tool still runs to its end.
     pub cancelled: CancellationToken,
 }
 
@@ -254,7 +261,7 @@ impl ToolCall {
     /// # Errors
     /// When the type asks for something the tool's schema does not promise.
     pub fn parse<T: DeserializeOwned>(&self) -> Result<T, ToolFailure> {
-        Ok(serde_json::from_value(Value::Object(self.arguments.clone()))?)
+        Ok(T::deserialize(&self.arguments)?)
     }
 }
 
@@ -333,17 +340,17 @@ impl ToolResult {
         }
     }
 
-    pub(crate) fn to_json(&self) -> Value {
+    pub(crate) fn into_json(self) -> Value {
         let mut result = Map::new();
-        if let Some(meta) = &self.meta {
-            result.insert("_meta".to_owned(), Value::Object(meta.clone()));
+        if let Some(meta) = self.meta {
+            result.insert("_meta".to_owned(), Value::Object(meta));
         }
         result.insert(
             "content".to_owned(),
-            self.content.iter().map(Content::to_json).collect(),
+            self.content.into_iter().map(Content::into_json).collect(),
         );
-        if let Some(structured) = &self.structured {
-            result.insert("structuredContent".to_owned(), Value::Object(structured.clone()));
+        if let Some(structured) = self.structured {
+            result.insert("structuredContent".to_owned(), Value::Object(structured));
         }
         if let Some(is_error) = self.is_error {
             result.insert("isError".to_owned(), Value::from(is_error));
@@ -353,25 +360,22 @@ impl ToolResult {
 }
 
 impl Content {
-    fn to_json(&self) -> Value {
+    fn into_json(self) -> Value {
         let part = match self {
-            Self::Text(text) => object([
-                ("type", Value::from("text")),
-                ("text", Value::from(text.as_str())),
-            ]),
+            Self::Text(text) => object([("type", Value::from("text")), ("text", Value::from(text))]),
             Self::Image { data, mime_type } => object([
                 ("type", Value::from("image")),
-                ("data", Value::from(data.as_str())),
-                ("mimeType", Value::from(mime_type.as_str())),
+                ("data", Value::from(data)),
+                ("mimeType", Value::from(mime_type)),
             ]),
             Self::Link(link) => {
-                let mut part = object([("name", Value::from(link.name.as_str()))]);
+                let mut part = object([("name", Value::from(link.name))]);
                 let members = [
-                    ("title", link.title.as_deref()),
-                    ("uri", Some(link.uri.as_str())),
-                    ("description", link.description.as_deref()),
-                    ("mimeType", link.mime_type.as_deref()),
-                    ("type", Some("resource_link")),
+                    ("title", link.title),
+                    ("uri", Some(link.uri)),
+                    ("description", link.description),
+                    ("mimeType", link.mime_type),
+                    ("type", Some("resource_link".to_owned())),
                 ];
                 for (key, member) in members {
                     if let Some(member) = member {
@@ -420,7 +424,11 @@ impl Tools {
         Ok(())
     }
 
-    /// Hands over the request's JSON as it came, before any check and before any tool runs.
+    /// Hands over the JSON of a POST, before the protocol checks it and before any tool runs. So `look` also
+    /// sees a message that is then refused. A request with a wrong token, a project nobody knows or broken
+    /// JSON never gets here.
+    ///
+    /// It runs on a thread that serves other requests too, so it must not block.
     #[must_use]
     pub fn on_message(mut self, look: impl FnOnce(&Value) + Send + Sync + 'static) -> Self {
         self.on_message = Some(Box::new(look));
@@ -429,5 +437,56 @@ impl Tools {
 
     pub fn iter(&self) -> impl Iterator<Item = &Tool> {
         self.by_name.values()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::string;
+
+    #[test]
+    fn a_name_is_taken_once() {
+        let tool = |words: &'static str| {
+            Definition::new("a").run(move |_| async move { Ok(ToolResult::text(words)) })
+        };
+        let mut tools = Tools::new("Words.");
+        assert_eq!(tools.add(tool("first")), Ok(()));
+        assert_eq!(tools.add(tool("second")), Err(DuplicateTool("a".to_owned())));
+        assert_eq!(tools.iter().count(), 1);
+    }
+
+    /// What `tool-server` does to a tool of the workflow agent.
+    #[tokio::test]
+    async fn a_redefined_tool_keeps_its_work() {
+        #[derive(serde::Deserialize)]
+        struct Arguments {
+            title: String,
+        }
+        let tool = Definition::new("name")
+            .description("Before.")
+            .arguments(object_schema().field("project", string()))
+            .run(|call| async move { Ok(ToolResult::text(call.parse::<Arguments>()?.title)) })
+            .redefine(|definition| {
+                let arguments = definition
+                    .argument_schema()
+                    .cloned()
+                    .unwrap_or_else(object_schema);
+                definition
+                    .description("After.")
+                    .arguments(arguments.omit("project"))
+            });
+        let entry = tool.definition().to_json();
+        assert_eq!(entry["description"], "After.");
+        assert_eq!(entry["inputSchema"]["properties"], Value::Object(Map::new()));
+
+        let call = |arguments| ToolCall {
+            arguments: object([arguments]),
+            cancelled: CancellationToken::new(),
+        };
+        let title = tool.answer(call(("title", Value::from("a")))).await;
+        assert_eq!(title, Ok(ToolResult::text("a")));
+        let failure = tool.answer(call(("title", Value::from(1)))).await.unwrap_err();
+        assert!(failure.message().contains("expected a string"), "{failure:?}");
     }
 }

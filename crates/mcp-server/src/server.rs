@@ -1,9 +1,9 @@
 //! The HTTP server itself.
 
 use std::convert::Infallible;
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 use std::io;
-use std::net::SocketAddr;
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -37,8 +37,8 @@ const KEEPALIVE: Duration = Duration::from_secs(15);
 pub trait ToolHost: Send + Sync + 'static {
     /// The tools of one request, or `None` for a project it does not know.
     ///
-    /// It is asked once per request, so the tools always match the settings of the moment. It may
-    /// block: it runs on a thread that can wait.
+    /// It is asked once per request, so the tools always match the settings of the moment. It may block,
+    /// because it runs on a thread that can wait.
     fn tools(&self, caller: &Caller) -> Option<Tools>;
 }
 
@@ -72,11 +72,20 @@ pub enum StartError {
 }
 
 /// A running server. It ends when this is closed or dropped.
-#[derive(Debug)]
 pub struct McpServer {
     base_url: String,
     token: String,
     closed: CancellationToken,
+}
+
+/// Without the token, so that it never ends up in a log.
+impl fmt::Debug for McpServer {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("McpServer")
+            .field("base_url", &self.base_url)
+            .finish_non_exhaustive()
+    }
 }
 
 impl McpServer {
@@ -145,21 +154,21 @@ fn random_token() -> Result<String, getrandom::Error> {
 }
 
 async fn listen(bind_address: &str) -> Result<(TcpListener, u16), StartError> {
-    // An empty address means every one, in Node too.
-    let name = if bind_address.is_empty() {
-        "::"
-    } else {
-        bind_address
-    };
     let failed = |source| StartError::Listen {
-        address: name.to_owned(),
+        address: bind_address.to_owned(),
         source,
     };
-    let mut addresses = lookup_host((name, 0)).await.map_err(failed)?;
-    let address = addresses
-        .next()
-        .ok_or_else(|| StartError::UnknownAddress(name.to_owned()))?;
-    let listener = TcpListener::from_std(bind(address).map_err(failed)?).map_err(failed)?;
+    let socket = if bind_address.is_empty() {
+        // Every address, in Node too, which also takes IPv4 alone where IPv6 is off.
+        bind((Ipv6Addr::UNSPECIFIED, 0).into()).or_else(|_| bind((Ipv4Addr::UNSPECIFIED, 0).into()))
+    } else {
+        let mut addresses = lookup_host((bind_address, 0)).await.map_err(failed)?;
+        let address = addresses
+            .next()
+            .ok_or_else(|| StartError::UnknownAddress(bind_address.to_owned()))?;
+        bind(address)
+    };
+    let listener = TcpListener::from_std(socket.map_err(failed)?).map_err(failed)?;
     let port = listener.local_addr().map_err(failed)?.port();
     Ok((listener, port))
 }
@@ -219,26 +228,26 @@ async fn serve_connection(stream: TcpStream, gate: Arc<Gate>, closed: Cancellati
 
 /// An answer, before it is written as HTTP.
 #[derive(Debug)]
-struct Reply {
+struct HttpReply {
     status: u16,
     headers: Vec<(HeaderName, &'static str)>,
-    body: ReplyBody,
+    body: HttpBody,
 }
 
 #[derive(Debug)]
-enum ReplyBody {
+enum HttpBody {
     Nothing,
     Text(String),
     /// A stream that stays open and says nothing.
     Stream,
 }
 
-impl Reply {
+impl HttpReply {
     fn empty(status: u16) -> Self {
         Self {
             status,
             headers: Vec::new(),
-            body: ReplyBody::Nothing,
+            body: HttpBody::Nothing,
         }
     }
 
@@ -246,7 +255,7 @@ impl Reply {
         Self {
             status,
             headers: vec![(CONTENT_TYPE, "application/json")],
-            body: ReplyBody::Text(body),
+            body: HttpBody::Text(body),
         }
     }
 
@@ -260,12 +269,12 @@ impl Reply {
         Self {
             status: 200,
             headers,
-            body: ReplyBody::Stream,
+            body: HttpBody::Stream,
         }
     }
 }
 
-impl From<Refusal> for Reply {
+impl From<Refusal> for HttpReply {
     fn from(refusal: Refusal) -> Self {
         let mut reply = Self::json(refusal.status(), refusal.body());
         if refusal == Refusal::Method {
@@ -275,12 +284,12 @@ impl From<Refusal> for Reply {
     }
 }
 
-impl From<Reply> for Response<BoxBody<Bytes, Infallible>> {
-    fn from(reply: Reply) -> Self {
+impl From<HttpReply> for Response<BoxBody<Bytes, Infallible>> {
+    fn from(reply: HttpReply) -> Self {
         let body = match reply.body {
-            ReplyBody::Nothing => Empty::new().boxed(),
-            ReplyBody::Text(text) => Full::new(Bytes::from(text)).boxed(),
-            ReplyBody::Stream => {
+            HttpBody::Nothing => Empty::new().boxed(),
+            HttpBody::Text(text) => Full::new(Bytes::from(text)).boxed(),
+            HttpBody::Stream => {
                 let beats = stream::unfold(Instant::now() + KEEPALIVE, |next| async move {
                     sleep_until(next).await;
                     let beat = Frame::data(Bytes::from_static(b": keepalive\n\n"));
@@ -313,7 +322,7 @@ impl Gate {
         let (parts, body) = request.into_parts();
         if !parts.headers.contains_key(HOST) {
             // Node refuses this before the app sees it.
-            return Reply::empty(400).into();
+            return HttpReply::empty(400).into();
         }
         let head = Head {
             method: parts.method.to_string(),
@@ -335,31 +344,34 @@ impl Gate {
     }
 
     /// The checks of the app's own, then the protocol's.
-    async fn answer(&self, head: &Head, body: impl Future<Output = Option<Bytes>>) -> Reply {
+    async fn answer(&self, head: &Head, body: impl Future<Output = Option<Bytes>>) -> HttpReply {
         if !head
             .token()
             .is_some_and(|token| is_same_token(&token, &self.token))
         {
-            return Reply::empty(401);
+            return HttpReply::empty(401);
         }
         let caller = match caller_of(&head.target) {
             Ok(Some(caller)) => caller,
-            Ok(None) => return Reply::empty(404),
-            Err(_) => return Reply::empty(500),
+            Ok(None) => return HttpReply::empty(404),
+            Err(_) => {
+                tracing::error!("a request to the MCP server has an address nobody can read");
+                return HttpReply::empty(500);
+            }
         };
         let host = self.host.clone();
         let tools = match tokio::task::spawn_blocking(move || host.tools(&caller)).await {
             Ok(Some(tools)) => tools,
-            Ok(None) => return Reply::empty(404),
+            Ok(None) => return HttpReply::empty(404),
             Err(error) => {
                 tracing::error!(%error, "the tools of a request could not be set up");
-                return Reply::empty(500);
+                return HttpReply::empty(500);
             }
         };
         let message = if head.method == "POST" {
             match body.await.as_deref().and_then(parse_json) {
                 Some(message) => Some(message),
-                None => return Reply::json(400, error_message(PARSE_ERROR, "Parse error")),
+                None => return HttpReply::json(400, error_message(PARSE_ERROR, "Parse error")),
             }
         } else {
             None
@@ -369,18 +381,23 @@ impl Gate {
 }
 
 /// The part of the protocol, for a caller who may be here.
-async fn exchange(head: &Head, message: Option<Value>, mut tools: Tools, allowed_hosts: &[String]) -> Reply {
+async fn exchange(
+    head: &Head,
+    message: Option<Value>,
+    mut tools: Tools,
+    allowed_hosts: &[String],
+) -> HttpReply {
     if let (Some(look), Some(message)) = (tools.on_message.take(), &message) {
         look(message);
     }
     match accept(head, message.as_ref(), allowed_hosts) {
         Err(refusal) => refusal.into(),
-        Ok(Accepted::Stream) => Reply::stream(),
-        Ok(Accepted::Goodbye) => Reply::empty(200),
-        Ok(Accepted::Nothing) => Reply::empty(202),
+        Ok(Accepted::Stream) => HttpReply::stream(),
+        Ok(Accepted::Goodbye) => HttpReply::empty(200),
+        Ok(Accepted::Nothing) => HttpReply::empty(202),
         Ok(Accepted::Requests(messages)) => {
             let answer = session::answer(Arc::new(tools), messages).await;
-            Reply::json(200, answer.to_string())
+            HttpReply::json(200, answer.to_string())
         }
     }
 }
@@ -408,12 +425,24 @@ mod tests {
         (head, Bytes::from(text("body", "")))
     }
 
-    fn headers(reply: &Reply) -> BTreeMap<String, String> {
-        reply
+    /// The status, headers and body as they go out. A stream never ends, so it has no body here.
+    async fn written(reply: HttpReply) -> (u16, BTreeMap<String, String>, Option<String>) {
+        let (parts, body) = Response::from(reply).into_parts();
+        let headers: BTreeMap<String, String> = parts
             .headers
             .iter()
-            .map(|(name, value)| (name.to_string(), (*value).to_owned()))
-            .collect()
+            .map(|(name, value)| (name.to_string(), value.to_str().unwrap().to_owned()))
+            .collect();
+        let is_stream = headers
+            .get("content-type")
+            .is_some_and(|kind| kind == "text/event-stream");
+        let body = if is_stream {
+            None
+        } else {
+            let bytes = body.collect().await.unwrap().to_bytes();
+            Some(String::from_utf8(bytes.to_vec()).unwrap())
+        };
+        (parts.status.as_u16(), headers, body)
     }
 
     /// Every answer of the original's library, words and key order included.
@@ -424,13 +453,8 @@ mod tests {
             let (head, body) = head(&case, "POST", "/mcp/project");
             let message = (head.method == "POST").then(|| parse_json(&body).unwrap());
             let reply = exchange(&head, message, test_tools::all(), &allowed_hosts(4000, &network)).await;
-            let headers = headers(&reply);
-            let body = match reply.body {
-                ReplyBody::Nothing => Some(String::new()),
-                ReplyBody::Text(text) => Some(text),
-                ReplyBody::Stream => None,
-            };
-            case.assert_returns(&json!({ "status": reply.status, "headers": headers, "body": body }));
+            let (status, headers, body) = written(reply).await;
+            case.assert_returns(&json!({ "status": status, "headers": headers, "body": body }));
         }
     }
 
@@ -444,7 +468,7 @@ mod tests {
             let reply = exchange(&head, Some(case.argument(0)), test_tools::all(), &hosts);
             let answer = tokio::time::timeout(Duration::from_secs(1), reply).await.ok();
             case.assert_returns(&answer.map(|reply| match reply.body {
-                ReplyBody::Text(text) => text,
+                HttpBody::Text(text) => text,
                 other => format!("{other:?}"),
             }));
         }
@@ -474,7 +498,7 @@ mod tests {
             let tools = recorded::app_server(&case.argument::<String>(1), &case.argument(2));
             let request = json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params });
             let reply = exchange(&head, Some(request), tools, &["localhost".to_owned()]).await;
-            let ReplyBody::Text(text) = reply.body else {
+            let HttpBody::Text(text) = reply.body else {
                 return Value::Null;
             };
             serde_json::from_str::<Value>(&text).unwrap()["result"].take()
@@ -491,39 +515,60 @@ mod tests {
 
     impl ToolHost for OneProject {
         fn tools(&self, caller: &Caller) -> Option<Tools> {
+            assert_ne!(
+                caller.project_id, "broken",
+                "the tools of this project cannot be set up"
+            );
             (caller.project_id == "project").then(test_tools::all)
         }
+    }
+
+    fn gate() -> Gate {
+        Gate {
+            token: "the-token".to_owned(),
+            allowed_hosts: allowed_hosts(4000, &NetworkConfig::default()),
+            host: Arc::new(OneProject),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_host_that_panics_is_an_error_of_the_server() {
+        let mut head = json_head();
+        head.target = "/mcp/broken".to_owned();
+        head.headers
+            .push(("x-kangentic-token".to_owned(), "the-token".to_owned()));
+        let reply = gate().answer(&head, async { Some(Bytes::from("{}")) }).await;
+        assert_eq!(written(reply).await, (500, BTreeMap::new(), Some(String::new())));
+    }
+
+    #[test]
+    fn only_this_computer_reaches_it_by_default() {
+        let address: std::net::IpAddr = NetworkConfig::default().bind_address.parse().unwrap();
+        assert!(address.is_loopback());
     }
 
     /// Every request the app turns away before its library sees it.
     #[tokio::test]
     async fn refuses_as_the_app_does() {
-        let gate = Gate {
-            token: "the-token".to_owned(),
-            allowed_hosts: allowed_hosts(4000, &NetworkConfig::default()),
-            host: Arc::new(OneProject),
-        };
+        let gate = gate();
         for case in load(env!("CARGO_MANIFEST_DIR"), "refusals") {
             let (head, body) = head(&case, "POST", "/mcp/project");
             let reply = gate.answer(&head, async { Some(body) }).await;
-            if reply.status == 500 {
+            let (status, headers, body) = written(reply).await;
+            if status == 500 {
                 // The original throws here, and its server answers 500 with nothing in it.
                 case.assert_result(&Err::<Value, _>("Invalid URL"));
                 continue;
             }
             let mut answer = Map::new();
-            answer.insert("status".to_owned(), Value::from(reply.status));
-            if !reply.headers.is_empty() {
+            answer.insert("status".to_owned(), Value::from(status));
+            if !headers.is_empty() {
+                assert_eq!(headers.len(), 1, "{headers:?}");
                 answer.insert(
                     "headers".to_owned(),
-                    json!({ "Content-Type": reply.headers[0].1 }),
+                    json!({ "Content-Type": headers["content-type"] }),
                 );
             }
-            let body = if let ReplyBody::Text(text) = reply.body {
-                text
-            } else {
-                String::new()
-            };
             answer.insert("body".to_owned(), Value::from(body));
             case.assert_returns(&answer);
         }
@@ -533,7 +578,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn an_open_stream_beats_every_15_seconds() {
         let start = Instant::now();
-        let mut body = Response::from(Reply::stream()).into_body();
+        let mut body = Response::from(HttpReply::stream()).into_body();
         for beat in 1..=3 {
             let frame = body.frame().await.unwrap().unwrap();
             assert_eq!(frame.data_ref().unwrap().as_ref(), b": keepalive\n\n");

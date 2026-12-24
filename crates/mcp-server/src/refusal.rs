@@ -204,8 +204,11 @@ fn accept_messages(head: &Head, body: &Value) -> Result<Accepted, Refusal> {
     };
     let messages: Option<Vec<Message>> = messages.iter().map(read).collect();
     let messages = messages.ok_or_else(|| invalid(PARSE_ERROR, "Parse error: Invalid JSON-RPC message"))?;
-    let is_opening =
-        |message: &Message| matches!(message, Message::Request(request) if request.opens_connection());
+    let is_opening = |message: &Message| match message {
+        Message::Request(request) => request.opens_connection(),
+        Message::Opening => true,
+        Message::Cancel(_) | Message::Other => false,
+    };
     if messages.iter().any(is_opening) {
         if messages.len() > 1 {
             return Err(invalid(
@@ -259,24 +262,19 @@ impl Refusal {
     }
 }
 
-/// The parameters of a content type, as the `content-type` package reads them. `None` cannot happen:
-/// the pattern is fixed, and a test compiles it.
-static PARAMETERS: LazyLock<Option<Regex>> = LazyLock::new(|| {
+/// The parameters of a content type, as the `content-type` package reads them.
+#[expect(clippy::expect_used, reason = "the pattern is fixed, and a test compiles it")]
+static PARAMETERS: LazyLock<Regex> = LazyLock::new(|| {
     let word = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
     let quoted = "\"(?:[\\x0B\\x20\\x21\\x23-\\x5B\\x5D-\\x7E\\u{80}-\\u{FF}]|\\\\[\\x0B\\x20-\\u{FF}])*\"";
-    Regex::new(&format!("^(?:; *{word} *= *(?:{quoted}|{word}) *)*$")).ok()
+    Regex::new(&format!("^(?:; *{word} *= *(?:{quoted}|{word}) *)*$")).expect("a fixed pattern")
 });
 
 /// Whether a `Content-Type` header says JSON, parameters or not.
 fn is_json(header: &str) -> bool {
     let (kind, parameters) = header.split_at(header.find(';').unwrap_or(header.len()));
     // A comma means two headers were joined, unless it sits inside a quoted parameter.
-    let is_single = || {
-        !parameters.contains(',')
-            || PARAMETERS
-                .as_ref()
-                .is_some_and(|pattern| pattern.is_match(parameters))
-    };
+    let is_single = || !parameters.contains(',') || PARAMETERS.is_match(parameters);
     trim(kind).eq_ignore_ascii_case("application/json") && is_single()
 }
 
@@ -310,12 +308,5 @@ mod tests {
             };
             case.assert_returns(&allowed_hosts(case.argument(0), &network));
         }
-    }
-
-    #[test]
-    fn compiles_the_parameter_pattern() {
-        assert!(PARAMETERS.is_some());
-        assert!(is_json("application/json; a=\"b,c\""));
-        assert!(!is_json("application/json; a=\"b,c"));
     }
 }

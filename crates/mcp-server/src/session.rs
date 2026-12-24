@@ -1,6 +1,6 @@
 //! Runs the messages of one HTTP request and collects their answers.
 //!
-//! `rmcp` runs the tool calls: all at once, each with a signal that says when its agent took it back.
+//! `rmcp` runs the tool calls, all at once, and hands each its signal.
 //! What an agent can send and what it reads stays with [`crate::protocol`], because `rmcp` words both
 //! another way.
 
@@ -9,9 +9,8 @@ use std::future::{Future, pending, ready};
 use std::vec;
 
 use rmcp::model::{
-    CallToolRequest, CallToolRequestParams, CancelledNotification, CancelledNotificationParam,
-    ClientNotification, ClientRequest, CustomResult, ErrorCode, ErrorData, InitializeResult, JsonRpcMessage,
-    RequestId, ServerResult,
+    CallToolRequest, CallToolRequestParams, ClientNotification, ClientRequest, CustomResult, ErrorCode,
+    ErrorData, InitializeResult, JsonRpcMessage, RequestId, ServerResult,
 };
 use rmcp::service::{
     NotificationContext, RequestContext, RxJsonRpcMessage, TxJsonRpcMessage, serve_directly,
@@ -22,8 +21,8 @@ use serde_json::{Map, Value};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
-use crate::protocol::{Message, Reply, Request, SharedTools, Step};
-use crate::tool::{ToolCall, ToolResult};
+use crate::protocol::{Message, Reply, Request, Step};
+use crate::tool::{SharedTools, ToolCall, ToolResult};
 
 /// The answer to the requests in `messages`: one message, or a list when there are several ids.
 ///
@@ -46,7 +45,7 @@ async fn run(tools: SharedTools, messages: Vec<Message>, reply: oneshot::Sender<
         match message {
             Message::Request(request) => requests.push(request),
             Message::Cancel(id) => taken_back.push(id),
-            Message::Other => {}
+            Message::Opening | Message::Other => {}
         }
     }
     // The original keeps one signal per id, so only the last request of an id can be taken back.
@@ -84,14 +83,15 @@ async fn run(tools: SharedTools, messages: Vec<Message>, reply: oneshot::Sender<
     }
 }
 
-/// The answers so far, one for each id.
+/// The answers so far, one for each id. The original keeps one per id too, so of two requests that share
+/// an id only one is answered.
 struct Answers {
     by_id: Vec<(Value, Option<Value>)>,
-    reply: Option<oneshot::Sender<Value>>,
+    sender: Option<oneshot::Sender<Value>>,
 }
 
 impl Answers {
-    fn new(requests: &[Request], reply: oneshot::Sender<Value>) -> Self {
+    fn new(requests: &[Request], sender: oneshot::Sender<Value>) -> Self {
         let mut by_id: Vec<(Value, Option<Value>)> = Vec::new();
         for request in requests {
             if !by_id.iter().any(|(id, _)| *id == request.id) {
@@ -100,7 +100,7 @@ impl Answers {
         }
         Self {
             by_id,
-            reply: Some(reply),
+            sender: Some(sender),
         }
     }
 
@@ -112,11 +112,10 @@ impl Answers {
         if self.by_id.iter().any(|(_, answer)| answer.is_none()) {
             return;
         }
-        if let Some(reply) = self.reply.take() {
-            let mut answers: Vec<Value> = self
-                .by_id
-                .iter()
-                .filter_map(|(_, answer)| answer.clone())
+        if let Some(sender) = self.sender.take() {
+            let mut answers: Vec<Value> = std::mem::take(&mut self.by_id)
+                .into_iter()
+                .filter_map(|(_, answer)| answer)
                 .collect();
             let answer = if answers.len() == 1 {
                 answers.remove(0)
@@ -124,7 +123,7 @@ impl Answers {
                 Value::Array(answers)
             };
             // Nobody listens any more once the client hung up.
-            let _ = reply.send(answer);
+            let _ = sender.send(answer);
         }
     }
 }
@@ -138,25 +137,22 @@ struct Call {
 
 /// Runs the calls and reports each result, until every call that was not taken back has one.
 async fn run_calls(tools: SharedTools, calls: Vec<Call>, mut report: impl FnMut(usize, Value)) {
-    let mut open = calls.iter().filter(|call| !call.is_taken_back).count();
-    let cancels: Vec<_> = calls
+    let taken_back: Vec<usize> = calls
         .iter()
         .filter(|call| call.is_taken_back)
+        .map(|call| call.index)
+        .collect();
+    let mut open = calls.len() - taken_back.len();
+    let messages: Vec<_> = calls
+        .into_iter()
         .map(|call| {
-            let params = CancelledNotificationParam::new(Some(rmcp_id(call.index)), None);
-            JsonRpcMessage::notification(ClientNotification::CancelledNotification(
-                CancelledNotification::new(params),
-            ))
+            let params = CallToolRequestParams::new(call.name).with_arguments(call.arguments);
+            JsonRpcMessage::request(
+                ClientRequest::CallToolRequest(CallToolRequest::new(params)),
+                rmcp_id(call.index),
+            )
         })
         .collect();
-    let requests = calls.into_iter().map(|call| {
-        let params = CallToolRequestParams::new(call.name).with_arguments(call.arguments);
-        JsonRpcMessage::request(
-            ClientRequest::CallToolRequest(CallToolRequest::new(params)),
-            rmcp_id(call.index),
-        )
-    });
-    let messages: Vec<_> = requests.chain(cancels).collect();
     let (results, mut arrived) = mpsc::unbounded_channel();
     let all_answered = CancellationToken::new();
     let batch = Batch {
@@ -164,11 +160,21 @@ async fn run_calls(tools: SharedTools, calls: Vec<Call>, mut report: impl FnMut(
         results,
         all_answered: all_answered.clone(),
     };
-    let running = serve_directly(ToolRunner { tools }, batch, None);
+    let running = serve_directly(
+        ToolRunner {
+            tools,
+            taken_back: taken_back.iter().copied().map(rmcp_id).collect(),
+        },
+        batch,
+        None,
+    );
     while open > 0 {
         let Some((index, result)) = arrived.recv().await else {
             break;
         };
+        if taken_back.contains(&index) {
+            continue;
+        }
         open -= 1;
         report(index, result);
     }
@@ -205,12 +211,13 @@ impl Transport<RoleServer> for Batch {
             // `ToolRunner` answers every call with a result. An answer all the same, so nobody waits.
             JsonRpcMessage::Error(error) => error
                 .id
-                .map(|id| (id, ToolResult::error(error.error.message).to_json())),
+                .map(|id| (id, ToolResult::error(error.error.message).into_json())),
             _ => None,
         };
         if let Some((RequestId::Number(id), result)) = sent
             && let Ok(index) = usize::try_from(id)
         {
+            // Nobody listens any more once every call that counts has its answer.
             let _ = self.results.send((index, result));
         }
         ready(Ok(()))
@@ -232,6 +239,7 @@ impl Transport<RoleServer> for Batch {
 
 struct ToolRunner {
     tools: SharedTools,
+    taken_back: Vec<RequestId>,
 }
 
 impl Service<RoleServer> for ToolRunner {
@@ -247,6 +255,11 @@ impl Service<RoleServer> for ToolRunner {
                 None,
             ));
         };
+        // The original reads the whole HTTP request before a tool starts, so a call it takes back starts
+        // with its signal set.
+        if self.taken_back.contains(&context.id) {
+            context.ct.cancel();
+        }
         let tools = self.tools.clone();
         let call = ToolCall {
             arguments: request.params.arguments.unwrap_or_default(),
@@ -267,7 +280,7 @@ impl Service<RoleServer> for ToolRunner {
             tracing::error!(%error, "a tool panicked");
             ToolResult::error("Internal error")
         });
-        Ok(ServerResult::CustomResult(CustomResult::new(result.to_json())))
+        Ok(ServerResult::CustomResult(CustomResult::new(result.into_json())))
     }
 
     async fn handle_notification(
@@ -278,8 +291,49 @@ impl Service<RoleServer> for ToolRunner {
         Ok(())
     }
 
-    /// Nobody asks: `initialize` never reaches `rmcp`.
+    /// Nobody asks, because `initialize` never reaches `rmcp`.
     fn get_info(&self) -> InitializeResult {
         InitializeResult::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::protocol::read;
+    use crate::schema::{object, string};
+    use crate::{Definition, Tools};
+    use serde_json::json;
+
+    /// The original reads the whole HTTP request before a tool starts, so the first look at the signal
+    /// already tells. Several threads and many rounds, because a signal that comes late is a race.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn only_the_call_taken_back_starts_with_its_signal_set() {
+        for _ in 0..200 {
+            let (said, mut heard) = mpsc::unbounded_channel();
+            let tool = Definition::new("look")
+                .arguments(object().field("name", string()))
+                .run(move |call| {
+                    let said = said.clone();
+                    async move {
+                        let is_cancelled = call.cancelled.is_cancelled();
+                        said.send((call.arguments["name"].clone(), is_cancelled))?;
+                        Ok(ToolResult::text("done"))
+                    }
+                });
+            let mut tools = Tools::default();
+            tools.add(tool).unwrap();
+            let call = |id: u8, name: &str| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": "look", "arguments": { "name": name } } });
+            let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 2 } });
+            let messages = [call(1, "kept"), call(2, "taken back"), cancel];
+            let messages = messages.iter().map(|message| read(message).unwrap()).collect();
+            let waiting = tokio::spawn(answer(Arc::new(tools), messages));
+            let mut seen = [heard.recv().await.unwrap(), heard.recv().await.unwrap()];
+            seen.sort_by_key(|(_, is_cancelled)| *is_cancelled);
+            assert_eq!(seen, [(json!("kept"), false), (json!("taken back"), true)]);
+            waiting.abort();
+        }
     }
 }

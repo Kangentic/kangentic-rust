@@ -3,7 +3,7 @@
 //! The shapes are those of `@modelcontextprotocol/sdk` 1.32.3, and so are the words. An agent reads the
 //! issues of a malformed request as they are, so the schemas follow the library's key by key.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
 use serde_json::{Map, Value};
 
@@ -37,6 +37,9 @@ pub(crate) enum Message {
     Request(Request),
     /// Takes back the request of this id.
     Cancel(Value),
+    /// An `initialize` without an id. The library counts it as one that opens a connection, and answers
+    /// nothing.
+    Opening,
     /// A notification or an answer. Neither gets a reply.
     Other,
 }
@@ -176,11 +179,15 @@ pub(crate) fn read(message: &Value) -> Option<Message> {
         }));
     }
     if fits(&shapes.notification) {
+        if opens_connection(&text("method"), message.get("params")) {
+            return Some(Message::Opening);
+        }
         let cancelled = message
             .get("params")
             .filter(|_| text("method") == "notifications/cancelled")
             .and_then(|params| shapes.cancel.check(params).ok()?.get("requestId").cloned())
-            // The library asks whether the id is truthy, so a request of id 0 cannot be taken back.
+            // The library asks whether the id is truthy, so a request with the id 0 or an
+            // empty text cannot be taken back.
             .filter(|id| id.as_i64() != Some(0) && id.as_str() != Some(""));
         return Some(cancelled.map_or(Message::Other, Message::Cancel));
     }
@@ -193,7 +200,8 @@ struct RequestShapes {
     ping: Schema,
     list: Schema,
     call: Schema,
-    task: Schema,
+    /// Fits a request that asks to run as a task, which this server does not do.
+    asks_for_task: Schema,
 }
 
 static REQUEST_SHAPES: LazyLock<RequestShapes> = LazyLock::new(|| {
@@ -215,7 +223,7 @@ static REQUEST_SHAPES: LazyLock<RequestShapes> = LazyLock::new(|| {
                 .field("arguments", record(string(), unknown()).optional())
                 .into(),
         ),
-        task: request(fields().field("task", task()).into()),
+        asks_for_task: request(fields().field("task", task()).into()),
     }
 });
 
@@ -284,25 +292,19 @@ impl Request {
 
     /// Whether it opens a connection, with everything that takes.
     pub(crate) fn opens_connection(&self) -> bool {
-        self.method == "initialize" && self.checked(&REQUEST_SHAPES.initialize).is_ok()
+        opens_connection(&self.method, self.params.as_ref())
     }
 
-    /// `params` after the checks, or the answer that says what is wrong with it.
     fn checked(&self, shape: &Schema) -> Result<Map<String, Value>, Reply> {
-        let mut request = Map::new();
-        if let Some(params) = &self.params {
-            request.insert("params".to_owned(), params.clone());
-        }
-        match shape.check(&Value::Object(request)) {
-            Ok(mut request) => Ok(match request.get_mut("params").map(Value::take) {
-                Some(Value::Object(params)) => params,
-                _ => Map::new(),
-            }),
-            Err(issues) => Err(Reply::Error {
-                code: INTERNAL_ERROR,
-                message: issues.to_json_text(),
-            }),
-        }
+        checked(self.params.as_ref(), shape)
+    }
+
+    fn asks_for_task(&self) -> bool {
+        // Nearly no request does, so the arguments of a tool are not read for it.
+        self.params
+            .as_ref()
+            .is_some_and(|params| params.get("task").is_some())
+            && self.checked(&REQUEST_SHAPES.asks_for_task).is_ok()
     }
 
     /// Answers the request, or says which tool has to run.
@@ -318,7 +320,7 @@ impl Request {
             });
         }
         let shapes = &*REQUEST_SHAPES;
-        if self.checked(&shapes.task).is_ok() {
+        if self.asks_for_task() {
             return Err(Reply::Error {
                 code: INTERNAL_ERROR,
                 message: format!(
@@ -341,6 +343,28 @@ impl Request {
             }
         };
         Ok(Step::Answer(Reply::Result(Value::Object(result))))
+    }
+}
+
+fn opens_connection(method: &str, params: Option<&Value>) -> bool {
+    method == "initialize" && checked(params, &REQUEST_SHAPES.initialize).is_ok()
+}
+
+/// `params` after the checks, or the answer that says what is wrong with it.
+fn checked(params: Option<&Value>, shape: &Schema) -> Result<Map<String, Value>, Reply> {
+    let mut request = Map::new();
+    if let Some(params) = params {
+        request.insert("params".to_owned(), params.clone());
+    }
+    match shape.check(&Value::Object(request)) {
+        Ok(mut request) => Ok(match request.get_mut("params").map(Value::take) {
+            Some(Value::Object(params)) => params,
+            _ => Map::new(),
+        }),
+        Err(issues) => Err(Reply::Error {
+            code: INTERNAL_ERROR,
+            message: issues.to_json_text(),
+        }),
     }
 }
 
@@ -379,7 +403,7 @@ fn call(mut params: Map<String, Value>, tools: &Tools) -> Step {
         .to_owned();
     let refused = |problem: String| {
         let result = ToolResult::error(format!("MCP error {INVALID_PARAMS}: {problem}"));
-        Step::Answer(Reply::Result(result.to_json()))
+        Step::Answer(Reply::Result(result.into_json()))
     };
     let Some(tool) = tools.by_name.get(&name) else {
         // The original looks a tool up in a plain object, so it takes `toString` for a tool that is off.
@@ -411,5 +435,23 @@ fn call(mut params: Map<String, Value>, tools: &Tools) -> Step {
     }
 }
 
-/// The tools of a request, shared by the calls that run at the same time.
-pub(crate) type SharedTools = Arc<Tools>;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_tools;
+    use serde_json::json;
+
+    /// The app's handler of such a tool gets no arguments at all, whatever was sent.
+    #[test]
+    fn a_tool_without_a_schema_gets_no_arguments() {
+        let message = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "bare", "arguments": { "any": 1 } } });
+        let Some(Message::Request(request)) = read(&message) else {
+            panic!("no request");
+        };
+        let step = request.step(&test_tools::all());
+        assert!(
+            matches!(&step, Step::Call { name, arguments } if name == "bare" && arguments.is_empty()),
+            "{step:?}"
+        );
+    }
+}

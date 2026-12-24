@@ -6,7 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_mcp_server::schema::{SchemaExt, object, string};
-use kangentic_mcp_server::{Caller, Definition, McpServer, NetworkConfig, ToolHost, ToolResult, Tools};
+use kangentic_mcp_server::{
+    Caller, Definition, McpServer, NetworkConfig, StartError, ToolHost, ToolResult, Tools,
+};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -74,18 +76,31 @@ impl Session {
         Self { server, said, go_on }
     }
 
+    /// The `127.0.0.1:<port>` it is reached at.
+    fn host(&self) -> String {
+        let address = self.server.base_url().strip_prefix("http://").unwrap();
+        address.split_once('/').unwrap().0.to_owned()
+    }
+
     /// Sends a request, and leaves the connection to the test.
     async fn send(&self, body: &Value) -> TcpStream {
-        let address = self.server.url_for_project("project");
-        let (host, _) = address.strip_prefix("http://").unwrap().split_once('/').unwrap();
-        let mut connection = TcpStream::connect(host).await.unwrap();
+        let head = format!(
+            "Host: {}\r\nAccept: application/json, text/event-stream",
+            self.host()
+        );
+        self.send_with(head.as_bytes(), body).await
+    }
+
+    /// Sends a request with these header lines beside those of its token and body.
+    async fn send_with(&self, head: &[u8], body: &Value) -> TcpStream {
+        let mut connection = TcpStream::connect(self.host()).await.unwrap();
         let (token, body) = (self.server.token(), body.to_string());
-        let request = format!(
-            "POST /mcp/project/session-1 HTTP/1.1\r\nHost: {host}\r\nX-Kangentic-Token: {token}\r\nContent-Type: application/json\r\n\
-             Accept: application/json, text/event-stream\r\nContent-Length: {}\r\n\r\n{body}",
+        let start = format!(
+            "POST /mcp/project/session-1 HTTP/1.1\r\nX-Kangentic-Token: {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n",
             body.len()
         );
-        connection.write_all(request.as_bytes()).await.unwrap();
+        let request = [start.as_bytes(), head, b"\r\n\r\n", body.as_bytes()].concat();
+        connection.write_all(&request).await.unwrap();
         connection
     }
 
@@ -115,6 +130,92 @@ async fn answer(connection: &mut TcpStream) -> Option<Value> {
             return Some(answer);
         }
     }
+}
+
+/// The first line of the next answer.
+async fn status_line(connection: &mut TcpStream) -> String {
+    let mut received = Vec::new();
+    while !received.ends_with(b"\r\n") {
+        received.push(connection.read_u8().await.unwrap());
+    }
+    String::from_utf8(received).unwrap().trim_end().to_owned()
+}
+
+/// Node refuses it before the app sees it.
+#[tokio::test]
+async fn a_request_without_a_host_is_refused() {
+    let session = Session::start("127.0.0.1").await;
+    let head = b"Accept: application/json, text/event-stream";
+    let mut connection = session.send_with(head, &call("greet")).await;
+    assert_eq!(status_line(&mut connection).await, "HTTP/1.1 400 Bad Request");
+}
+
+/// Node joins the lines of one header, and reads each byte as one character.
+#[tokio::test]
+async fn header_lines_are_read_as_node_reads_them() {
+    let session = Session::start("127.0.0.1").await;
+    let mut head = format!(
+        "Host: {}\r\nAccept: application/json\r\nAccept: text/event-stream",
+        session.host()
+    )
+    .into_bytes();
+    let mut connection = session.send_with(&head, &call("greet")).await;
+    let greeting = answer(&mut connection).await.unwrap();
+    assert_eq!(greeting["result"]["content"][0]["text"], "Hello \"session-1\"");
+
+    head.extend(b"\r\nMcp-Protocol-Version: \xE9");
+    let mut connection = session.send_with(&head, &call("greet")).await;
+    let refusal = answer(&mut connection).await.unwrap();
+    let words = refusal["error"]["message"].as_str().unwrap();
+    assert!(
+        words.starts_with("Bad Request: Unsupported protocol version: \u{E9} ("),
+        "{words}"
+    );
+}
+
+/// The app's usage count looks at a message before its library does.
+#[tokio::test]
+async fn a_refused_message_is_looked_at_all_the_same() {
+    let mut session = Session::start("127.0.0.1").await;
+    let mut connection = session.send(&json!({ "id": 5, "hello": 1 })).await;
+    session.hears("message 5").await;
+    let refusal = answer(&mut connection).await.unwrap();
+    assert_eq!(
+        refusal["error"]["message"],
+        "Parse error: Invalid JSON-RPC message"
+    );
+}
+
+#[tokio::test]
+async fn an_address_of_another_computer_cannot_be_listened_on() {
+    let (sender, _said) = mpsc::unbounded_channel();
+    let host = SlowTool {
+        said: sender,
+        go_on: Arc::new(Notify::new()),
+    };
+    // From the range kept for documentation, so no computer has it.
+    let network = NetworkConfig {
+        bind_address: "203.0.113.1".to_owned(),
+        callback_host: None,
+    };
+    let started = McpServer::start(Arc::new(host), &network).await;
+    assert!(
+        matches!(&started, Err(StartError::Listen { address, .. }) if address == "203.0.113.1"),
+        "{started:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_server_that_is_dropped_closes() {
+    let session = Session::start("127.0.0.1").await;
+    let host = session.host();
+    let mut connection = session.send(&call("slow")).await;
+    drop(session);
+    let answered = timeout(Duration::from_secs(20), answer(&mut connection))
+        .await
+        .unwrap();
+    assert_eq!(answered, None);
+    assert!(TcpStream::connect(host).await.is_err());
 }
 
 #[tokio::test]
@@ -175,13 +276,7 @@ async fn close_drops_every_connection_and_stops_listening() {
         .await
         .unwrap();
     assert_eq!(answered, None);
-    let address = session
-        .server
-        .base_url()
-        .trim_start_matches("http://")
-        .trim_end_matches("/mcp")
-        .to_owned();
-    assert!(TcpStream::connect(address).await.is_err());
+    assert!(TcpStream::connect(session.host()).await.is_err());
 }
 
 /// An agent on this computer dials 127.0.0.1, also when the server listens on every IPv6 address.

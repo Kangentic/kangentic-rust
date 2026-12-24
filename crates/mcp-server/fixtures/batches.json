@@ -10,6 +10,7 @@
     {"input":[[{"jsonrpc":"2.0","id":"","method":"ping","params":{}},{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":""}}]],"output":"{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":\"\"}"},
     {"input":[[{"jsonrpc":"2.0","id":1,"method":"ping","params":{}},{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1,"reason":4}}]],"output":"{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}"},
     {"input":[[{"jsonrpc":"2.0","id":1,"method":"ping","params":{}},{"jsonrpc":"2.0","method":"notifications/cancelled"}]],"output":"{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}"},
+    {"input":[[{"jsonrpc":"2.0","id":1,"method":"ping","params":{}},{"jsonrpc":"2.0","method":"notifications/progress","params":{"requestId":1,"progressToken":1,"progress":1}}]],"output":"{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":1}"},
     {"input":[[{"jsonrpc":"2.0","id":1,"method":"nope","params":{}},{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}]],"output":"{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}"},
     {"input":[[{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}},{"jsonrpc":"2.0","id":2,"method":"ping","params":{}},{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}]],"output":null},
     {"input":[[{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}},{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}]],"output":null},

@@ -272,6 +272,17 @@ const MEMBERS: [Tree, Json[]][] = [
   [describe(union(text(), text()), 'Outside'), [true]],
   [describe(list(describe(text(), 'Inside')), 'Outside'), [[1]]],
   [describe(rescue(text(), 'x'), 'Outside'), [1]],
+  [union(optional(text()), number()), ['x', 1, null]],
+  [union(fallback(text(), 'x'), number()), ['y', 1, null]],
+  [record(choice('p', 'q'), optional(number())), [{ p: 1, q: 2 }, { p: 'x', r: 1 }]],
+  [record(choice('p', 'q'), fallback(number(), 5)), [{ p: 1 }, {}]],
+  [record(choice('p', 'q'), rescue(number(), 5)), [{ p: 'x' }, {}]],
+  [record(choice('p', 'q'), rescue(optional(number()), 5)), [{ p: 'x', q: 1 }]],
+  [text(max(2), max(5), min(1), min(2)), ['abc', 'a']],
+  [text(is('startsWith', 'a+(b)')), ['a+(b)c', 'aab']],
+  [text({ check: 'regex', value: '^[/]a\\/b/$' }), ['/a/b/', 'x']],
+  [number(is('multipleOf', 2), is('multipleOf', 3)), [6, 4, 9]],
+  [number(max(4611686018427387904)), [9e18, 1e19]],
   [describe(object({ b: describe(text(), 'Inside') }), 'Outside'), [{}]],
   [describe(record(text(), describe(unknown, 'Inside')), 'Outside'), [1]],
   [describe(unknown, 'Outside'), [1]],
@@ -286,6 +297,8 @@ const SCHEMAS: [Tree, Json[]][] = [
   [object({ a: text() }, 'strict'), [{ b: 1 }, { a: 'x', b: 1, c: 2 }]],
   [describe(object({ a: text() }, unknown), 'The root'), [{ b: 1, a: 'x' }]],
   [object({ '1': text(), b: text(), __proto__x: optional(text()) }), [{}, { b: 'x', 1: 'y' }]],
+  ...[object({ b: text() }), object({ b: text() }, 'strict'), object({ b: text() }, unknown), record(text(), text())]
+    .map((tree): [Tree, Json[]] => [tree, [JSON.parse('{"b":"x","__proto__":"y"}'), JSON.parse('{"b":"x","__proto__":1}')]]),
 ];
 
 // The app's own tools.
@@ -353,7 +366,16 @@ async function refusal({ method = 'POST', path = '/mcp/project', headers = {}, b
     end: (sent?: string) => { written.body = sent ?? ''; },
     set statusCode(status: number) { written.status = status; },
   };
-  const request = { method, url: path, headers, socket: { localPort: 4000 }, async *[Symbol.asyncIterator]() { yield Buffer.from(body); } };
+  // The body comes once the app listens for its end, as it does from a socket.
+  const listeners: Record<string, (part?: Buffer) => void> = {};
+  const request = {
+    method, url: path, headers, socket: { localPort: 4000 },
+    on: (event: string, listener: (part?: Buffer) => void) => {
+      listeners[event] = listener;
+      if (event === 'end') queueMicrotask(() => { listeners.data(Buffer.from(body)); listeners.end(); });
+      return request;
+    },
+  };
   type Handler = Parameters<typeof handleHttpRequest>;
   await handleHttpRequest(
     loose<Handler[0]>(request), loose<Handler[1]>(response), Buffer.from(TOKEN), (project: string) => (project === 'project' ? resolver : null), counter, browserOn,
@@ -408,6 +430,8 @@ const post = (body: Json, headers: Record<string, string> = {}): [Exchange] => [
 const without = (name: string): [Exchange] => [{ headers: Object.fromEntries(Object.entries(JSON_HEADERS).filter(([key]) => key !== name)), body: JSON.stringify(call('ping')) }];
 const hello = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'trial', version: '1' } };
 const tool = (name: Json, values: Json = { text: 'a' }): Json => call('tools/call', { name, arguments: values });
+/** An `initialize` with no id, so a notification. */
+const opening = (params: Json = hello): Json => ({ jsonrpc: '2.0', method: 'initialize', params });
 const bare = (method: string, headers: Record<string, string>): [Exchange] => [{ method, headers: { host: 'localhost', ...headers } }];
 
 const EXCHANGES: [Exchange][] = [
@@ -415,6 +439,7 @@ const EXCHANGES: [Exchange][] = [
   post(call('initialize', hello), { 'mcp-protocol-version': '1999-01-01' }),
   post([call('initialize', hello)]),
   post([call('initialize', hello), call('ping')]),
+  post(opening()), post(opening(), { 'mcp-protocol-version': '1999-01-01' }), post(opening({}), { 'mcp-protocol-version': '1999-01-01' }), post([opening(), call('ping')]), post([opening({}), call('ping')]),
   post(call('initialize', { ...hello, capabilities: { experimental: { a: {}, b: [] }, sampling: { context: {}, tools: {} }, elicitation: {}, roots: { listChanged: true }, tasks: { list: {}, cancel: {}, requests: { sampling: { createMessage: {} }, elicitation: { create: {} } } }, extensions: { x: {} } } })),
   post(call('initialize', { ...hello, capabilities: { elicitation: { form: { applyDefaults: true, other: 1 }, url: {}, more: 1 } }, clientInfo: { name: 'a', title: 'A', version: '1', websiteUrl: 'x', description: 'd', icons: [{ src: 'a', mimeType: 'b', sizes: ['any'], theme: 'dark' }] }, _meta: { progressToken: 1 } })),
   post(call('initialize', { ...hello, capabilities: { experimental: { a: 1 }, sampling: { context: 1, tools: 'x' }, elicitation: 'x', roots: { listChanged: 1 }, tasks: { list: 1, requests: { sampling: { createMessage: 1 }, elicitation: 4 } }, extensions: 4 } })),
@@ -429,7 +454,7 @@ const EXCHANGES: [Exchange][] = [
   post(call('ping', undefined, 'abc')), post(call('ping')), post(call('ping', { other: 1 })), post(call('ping', undefined, 0)), post(call('ping', undefined, '')), post(call('ping', undefined, -5)), post(call('ping', undefined, 1.5)), post(call('ping', undefined, null)),
   post(call('ping', { _meta: { progressToken: 'x', 'io.modelcontextprotocol/related-task': { taskId: 't' }, other: 1 } })), post(call('ping', { _meta: { progressToken: 1.5 } })), post(call('ping', { _meta: 1 })), post(call('ping', [])),
   post(call('ping', { task: {} })), post(call('ping', { task: { ttl: 'x' } })), post(call('nope/nope', { task: {} })),
-  ...['text', 'failed', 'not_failed', 'image', 'link', 'structured', 'meta', 'empty', 'big', 'throws', 'bare', 'echo', 'nope', 'toString', 'constructor', '__proto__', ''].map((name) => post(tool(name))),
+  ...['text', 'failed', 'not_failed', 'image', 'link', 'structured', 'meta', 'empty', 'big', 'throws', 'bare', 'echo', 'nope', ...Object.getOwnPropertyNames(Object.prototype), ''].map((name) => post(tool(name))),
   post(tool('text', {})), post(tool('text', { text: 4, count: 9, kind: 'c' })), post(tool('echo', { other: 1, kind: 'b', text: 'x' })), post(tool('bare', { any: 1 })), post(tool('throws', { any: 1 })),
   post(call('tools/call', { name: 'text' })), post(call('tools/call', { name: 'bare' })), post(call('tools/call', { arguments: {} })), post(call('tools/call')), post(tool(4)), post(tool('text', [])), post(tool('text', 'x')), post(tool('text', null)),
   post(call('tools/call', { name: 'text', arguments: { text: 'a' }, task: {} })), post(call('tools/call', { name: 'text', arguments: { text: 'a' }, task: { ttl: 5 } })), post(call('tools/call', { name: 'text', arguments: { text: 'a' }, task: { ttl: 'x' } })), post(call('tools/call', { name: 'text', arguments: { text: 'a' }, task: 4 })),
@@ -442,11 +467,11 @@ const EXCHANGES: [Exchange][] = [
   bare('GET', { accept: 'application/json, text/event-stream' }), bare('GET', { accept: 'text/event-stream' }), bare('GET', { accept: 'application/json' }), bare('GET', { accept: '*/*' }), bare('GET', {}), bare('GET', { accept: 'text/event-stream', 'mcp-protocol-version': '1' }), bare('GET', { accept: 'text/event-stream', host: 'evil.example' }),
   bare('DELETE', {}), bare('DELETE', { 'mcp-protocol-version': '1' }), bare('DELETE', { 'mcp-protocol-version': '2025-06-18' }), bare('DELETE', { host: 'evil.example' }), bare('PUT', {}), bare('PATCH', {}), bare('OPTIONS', {}), bare('HEAD', {}), bare('PUT', { host: 'evil.example' }),
   ...['application/json', 'text/event-stream', '*/*', 'text/event-stream;q=0.5,application/json;q=0.1', 'APPLICATION/JSON, TEXT/EVENT-STREAM', ''].map((accept) => post(call('ping'), { accept })),
-  ...['text/plain', 'application/json; charset=utf-8', 'APPLICATION/JSON', 'application/json;', 'application/json; charset', 'application/json; charset="utf-8"', 'application/json; charset="a', 'application/json, text/plain', 'application/json; a=1, text/plain', 'application/json;charset=utf-8;', 'application/jsonx', 'x/y; a=application/json', 'application/json ; a=b', ';', '', 'application/json; charset=utf-8, x', 'application/json;;'].map((type) => post(call('ping'), { 'content-type': type })),
-  ...['127.0.0.1', '127.0.0.1:4000', '127.0.0.1:4001', 'localhost', 'localhost:4000', 'LOCALHOST', '[::1]', '[::1]:4000', 'evil.example', ''].map((host) => post(call('ping'), { host })),
+  ...['text/plain', 'application/json; charset=utf-8', 'APPLICATION/JSON', 'application/json;', 'application/json; charset', 'application/json; charset="utf-8"', 'application/json; charset="a', 'application/json, text/plain', 'application/json; a=1, text/plain', 'application/json;charset=utf-8;', 'application/jsonx', 'x/y; a=application/json', 'application/json ; a=b', ';', '', 'application/json; charset=utf-8, x', 'application/json;;', 'application/json; a="b,c"', 'application/json; a="b,c'].map((type) => post(call('ping'), { 'content-type': type })),
+  ...['127.0.0.1', '127.0.0.1:4000', '127.0.0.1:4001', 'localhost', 'localhost:4000', 'LOCALHOST', '[::1]', '[::1]:4000', 'evil.example'].map((host) => post(call('ping'), { host })),
   without('host'), without('accept'), without('content-type'),
   post(call('ping'), { origin: 'https://evil.example' }),
-  ...['2025-06-18', '2024-10-07', '2026-07-28', '1999-01-01', '', 'x"y'].map((version) => post(call('ping'), { 'mcp-protocol-version': version })),
+  ...['2025-06-18', '2024-10-07', '2026-07-28', '1999-01-01', '', 'x"y', '\u00e9'].map((version) => post(call('ping'), { 'mcp-protocol-version': version })),
   post({ jsonrpc: '2.0', method: 'x' }, { 'mcp-protocol-version': '1' }), post({ hello: 1 }, { 'mcp-protocol-version': '1' }), post({ hello: 1 }, { accept: 'x', host: 'evil.example' }), post({ hello: 1 }, { accept: 'x', 'content-type': 'x' }),
 ];
 
@@ -463,6 +488,7 @@ const numbered = (method: string, id: Json): Json => call(method, method === 'to
 const BATCHES: [Json[]][] = [
   [numbered('tools/call', 1), takeBack(1)], [takeBack(1), numbered('ping', 1)], [numbered('ping', 1), takeBack(2)], [numbered('ping', 1), takeBack('1')], [numbered('ping', 'a'), takeBack('a')],
   [numbered('ping', 0), takeBack(0)], [numbered('ping', ''), takeBack('')], [numbered('ping', 1), takeBack(1, { reason: 4 })], [numbered('ping', 1), { jsonrpc: '2.0', method: 'notifications/cancelled' }],
+  [numbered('ping', 1), { jsonrpc: '2.0', method: 'notifications/progress', params: { requestId: 1, progressToken: 1, progress: 1 } }],
   [numbered('nope', 1), takeBack(1)], [numbered('tools/list', 1), numbered('ping', 2), takeBack(1)], [call('initialize', {}, 1), takeBack(1)],
   [numbered('tools/call', 1), numbered('ping', 1), takeBack(1)], [numbered('ping', 1), numbered('tools/call', 1), takeBack(1)], [numbered('ping', 1), numbered('nope', 1), takeBack(1)],
   [numbered('tools/call', 1), numbered('nope', 1)], [numbered('ping', 1), numbered('nope', 1)], [numbered('tools/call', 1), numbered('ping', 1)], [numbered('ping', 1), numbered('tools/list', 1), numbered('nope', 2)], [numbered('tools/call', 2), numbered('ping', 1), numbered('nope', 1)],
@@ -494,7 +520,7 @@ const APP_SERVERS = (Object.keys(servers) as (keyof typeof servers)[]).map((name
 const allowed = { 'x-kangentic-token': TOKEN };
 const REFUSALS: [Exchange][] = [
   [{}], [{ headers: { 'x-kangentic-token': 'the-tokeN' } }], [{ headers: { 'x-kangentic-token': '' } }], [{ headers: { 'x-kangentic-token': 'longer-than-the-token' } }],
-  [{ headers: { 'x-kangentic-token': 'wrong', authorization: `Bearer ${TOKEN}` } }], [{ headers: { authorization: TOKEN } }], [{ headers: { authorization: 'Bearer wrong' } }], [{ headers: { authorization: `Bearer ${TOKEN} x` } }],
+  [{ headers: { 'x-kangentic-token': 'wrong', authorization: `Bearer ${TOKEN}` } }], [{ headers: { authorization: TOKEN } }], [{ headers: { authorization: 'Bearer wrong' } }], [{ headers: { authorization: `Bearer ${TOKEN} x` } }], [{ headers: { authorization: `Bearer${TOKEN}` } }],
   [{ path: '/nope' }],
   ...[`Bearer ${TOKEN}`, `bearer   ${TOKEN}  `, `BEARER\t${TOKEN}`].map((authorization): [Exchange] => [{ headers: { authorization }, body: '{' }]),
   ...['/', '/mcp', '/mcp/', '/nope/project', '/mcp/other', '/mcp/other/session', '/MCP/project', '/mcp/../mcp', 'http://[bad'].map((path): [Exchange] => [{ headers: allowed, path }]),
@@ -510,6 +536,11 @@ export default {
   exchanges: { call: exchange, inputs: EXCHANGES },
   batches: { call: batch, inputs: BATCHES },
   refusals: { call: refusal, inputs: REFUSALS },
+  /** Three fields, one of them taken away and one replaced, as the workflow agent's tools are. */
+  'replaced-fields': {
+    call: ([first, second, third, omitted, replaced]: string[]) => jsonSchema(z.object({ [first]: z.string(), [second]: z.string(), [third]: z.string() }).omit({ [omitted]: true }).extend({ [replaced]: z.string().optional() })),
+    inputs: [[['workflow', 'project', 'title', 'project', 'workflow']], [['workflow', 'project', 'title', 'workflow', 'added']]],
+  },
   'request-paths': { call: parseMcpRequestPath, inputs: ['/', '', '/mcp', '/mcp/a', '/mcp/a/', '//mcp//a//b', '/mcp/a/b/c', '/x/a', '/mcp/a%20b', '/mcp/%2F'].map((path) => [path]) },
   'allowed-hosts': {
     call: buildAllowedHosts,

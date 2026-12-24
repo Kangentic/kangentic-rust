@@ -85,6 +85,12 @@ struct Check {
     message: Option<String>,
 }
 
+impl Rule {
+    fn is_length(&self) -> bool {
+        matches!(self, Self::MinLength(_) | Self::MaxLength(_) | Self::Length(_))
+    }
+}
+
 #[derive(Debug, Clone)]
 enum Rule {
     MinLength(u64),
@@ -112,6 +118,10 @@ impl Schema {
     }
 
     /// The words for a value that does not fit, in place of zod's.
+    ///
+    /// Say them before `.optional()`, `.nullable()`, `.default_to(..)` and `.catch(..)`. Those raise no
+    /// issue of their own, so words given to them never show. After `.describe(..)` they are for the whole
+    /// value, not for the last check.
     #[must_use]
     pub fn message(mut self, words: impl Into<String>) -> Self {
         self.message = Some(words.into());
@@ -201,11 +211,7 @@ pub struct ArraySchema(Schema);
 
 /// An object with named fields. A tool's arguments are one.
 #[derive(Debug, Clone)]
-pub struct ObjectSchema {
-    shape: IndexMap<String, Schema>,
-    rest: Rest,
-    message: Option<String>,
-}
+pub struct ObjectSchema(Schema);
 
 impl From<StringSchema> for Schema {
     fn from(schema: StringSchema) -> Self {
@@ -226,13 +232,8 @@ impl From<ArraySchema> for Schema {
 }
 
 impl From<ObjectSchema> for Schema {
-    fn from(object: ObjectSchema) -> Self {
-        let mut schema = Self::new(Kind::Object {
-            shape: object.shape,
-            rest: object.rest,
-        });
-        schema.message = object.message;
-        schema
+    fn from(schema: ObjectSchema) -> Self {
+        schema.0
     }
 }
 
@@ -299,11 +300,10 @@ pub fn array(element: impl Into<Schema>) -> ArraySchema {
 /// `z.object({..})`. Keys it does not name are dropped.
 #[must_use]
 pub fn object() -> ObjectSchema {
-    ObjectSchema {
+    ObjectSchema(Schema::new(Kind::Object {
         shape: IndexMap::new(),
         rest: Rest::Drop,
-        message: None,
-    }
+    }))
 }
 
 /// `z.record(key, value)`. The key is a text, or a [`one_of`] whose every key is then required.
@@ -327,7 +327,7 @@ pub(crate) fn any_object() -> Schema {
     Schema::new(Kind::AnyObject)
 }
 
-/// `z.intersection(left, right)`, for a value nobody reads back: it keeps what `left` made of it.
+/// `z.intersection(left, right)`. It keeps what `left` made of the value, because nobody reads it back.
 pub(crate) fn both(left: impl Into<Schema>, right: impl Into<Schema>) -> Schema {
     Schema::new(Kind::Both(Box::new(left.into()), Box::new(right.into())))
 }
@@ -371,7 +371,8 @@ impl StringSchema {
         self.with(Rule::Trim)
     }
 
-    /// An address any URL parser takes, `mailto:` included.
+    /// An address any URL parser takes, `mailto:` included. As in zod, the cleaned text has no space around
+    /// it, and no tab or line break in it.
     #[must_use]
     pub fn url(self) -> Self {
         self.with(Rule::Url)
@@ -507,28 +508,38 @@ impl ObjectSchema {
     /// Adds a field. One of the same name is replaced where it stands, as `.extend` does.
     #[must_use]
     pub fn field(mut self, name: impl Into<String>, schema: impl Into<Schema>) -> Self {
-        self.shape.insert(name.into(), schema.into());
+        if let Kind::Object { shape, .. } = &mut self.0.kind {
+            shape.insert(name.into(), schema.into());
+        }
         self
     }
 
     /// Takes a field away. Nothing happens when there is none.
     #[must_use]
     pub fn omit(mut self, name: &str) -> Self {
-        self.shape.shift_remove(name);
+        if let Kind::Object { shape, .. } = &mut self.0.kind {
+            shape.shift_remove(name);
+        }
         self
     }
 
     /// Whether it names this field.
     #[must_use]
     pub fn has_field(&self, name: &str) -> bool {
-        self.shape.contains_key(name)
+        matches!(&self.0.kind, Kind::Object { shape, .. } if shape.contains_key(name))
+    }
+
+    fn with_rest(mut self, new: Rest) -> Self {
+        if let Kind::Object { rest, .. } = &mut self.0.kind {
+            *rest = new;
+        }
+        self
     }
 
     /// A key it does not name is an error.
     #[must_use]
-    pub fn strict(mut self) -> Self {
-        self.rest = Rest::Refuse;
-        self
+    pub fn strict(self) -> Self {
+        self.with_rest(Rest::Refuse)
     }
 
     /// A key it does not name is kept as it is.
@@ -539,16 +550,14 @@ impl ObjectSchema {
 
     /// A key it does not name is kept when its value fits `schema`.
     #[must_use]
-    pub fn catchall(mut self, schema: impl Into<Schema>) -> Self {
-        self.rest = Rest::Keep(Box::new(schema.into()));
-        self
+    pub fn catchall(self, schema: impl Into<Schema>) -> Self {
+        self.with_rest(Rest::Keep(Box::new(schema.into())))
     }
 
     /// The words for a value that is no object, or has a key a strict one refuses.
     #[must_use]
-    pub fn message(mut self, words: impl Into<String>) -> Self {
-        self.message = Some(words.into());
-        self
+    pub fn message(self, words: impl Into<String>) -> Self {
+        Self(self.0.message(words))
     }
 
     /// The cleaned value, or everything that is wrong with it.
@@ -556,20 +565,21 @@ impl ObjectSchema {
     /// # Errors
     /// When the value does not fit.
     pub fn check(&self, value: &Value) -> Result<Value, Issues> {
-        Schema::from(self.clone()).check(value)
+        self.0.check(value)
     }
 
     /// The JSON schema an agent's tool list shows.
     #[must_use]
     pub fn to_json_schema(&self) -> Value {
-        Schema::from(self.clone()).to_json_schema()
+        self.0.to_json_schema()
     }
 }
 
 /// A JavaScript regular expression.
 ///
 /// Only one that means the same in Rust is taken. `.`, `\s`, `[^a]`, a backreference and a look-ahead
-/// are refused, and so is every flag but `i`. The app's tools use none of them.
+/// are refused, and so is every flag but `i`. So is what only Rust gives a meaning, such as `[a-z&&b]`
+/// and `\A`. The app's tools use none of them.
 #[derive(Debug, Clone)]
 pub struct Pattern {
     source: String,
@@ -595,8 +605,7 @@ impl Pattern {
             pattern: source.to_owned(),
             flags: flags.to_owned(),
         };
-        let has_space_class = source.contains("\\s") || source.contains("\\S");
-        if !matches!(flags, "" | "i") || has_space_class || !source.is_ascii() {
+        if !matches!(flags, "" | "i") || !source.is_ascii() || has_other_meaning(source) {
             return Err(refused());
         }
         // Without Unicode, `\d`, `\w`, `\b` and `i` mean ASCII, as in JavaScript. The library then
@@ -611,6 +620,60 @@ impl Pattern {
             flags: flags.to_owned(),
             regex,
         })
+    }
+}
+
+/// Whether a pattern has a part that Rust takes, and reads another way than JavaScript.
+fn has_other_meaning(source: &str) -> bool {
+    let mut rest = source;
+    let mut in_brackets = false;
+    while let Some(character) = rest.chars().next() {
+        let after = &rest[character.len_utf8()..];
+        let next = after.chars().next();
+        let is_other = match character {
+            // Rust has `\A`, `\z`, `\<`, `\x{41}` and `\b{start}`, and reads more as a space in `\s`.
+            '\\' => match next {
+                Some('b') => after[1..].starts_with('{'),
+                Some(letter) if letter.is_ascii_alphanumeric() => !"dwnrtfv".contains(letter),
+                Some(sign) => matches!(sign, '<' | '>'),
+                None => false,
+            },
+            // Rust reads a class inside a class, and sets of classes.
+            '[' if in_brackets => true,
+            '&' | '-' | '~' if in_brackets => next == Some(character),
+            '[' => matches!(after.strip_prefix('^').unwrap_or(after).chars().next(), Some(']')),
+            // Groups with a name or with flags.
+            '(' if !in_brackets => after.starts_with('?') && !after.starts_with("?:"),
+            '{' if !in_brackets => !is_repetition(after),
+            _ => false,
+        };
+        if is_other {
+            return true;
+        }
+        match character {
+            '[' => in_brackets = true,
+            ']' => in_brackets = false,
+            _ => {}
+        }
+        let skipped = if character == '\\' {
+            next.map_or(0, char::len_utf8)
+        } else {
+            0
+        };
+        rest = &after[skipped..];
+    }
+    false
+}
+
+/// Whether `3}`, `3,}` or `3,5}` comes next. JavaScript reads any other brace as itself.
+fn is_repetition(text: &str) -> bool {
+    let Some((counts, _)) = text.split_once('}') else {
+        return false;
+    };
+    let is_number = |digits: &str| !digits.is_empty() && digits.bytes().all(|digit| digit.is_ascii_digit());
+    match counts.split_once(',') {
+        Some((least, most)) => is_number(least) && (most.is_empty() || is_number(most)),
+        None => is_number(counts),
     }
 }
 
@@ -680,24 +743,43 @@ mod tests {
             ("a(?=b)", ""),
             ("é", "i"),
             ("a", "g"),
+            ("[a-z&&m]", ""),
+            ("[a--b]", ""),
+            ("[a~~b]", ""),
+            ("[[:alpha:]]", ""),
+            ("[]a]", ""),
+            ("\\Aa", ""),
+            ("a\\z", ""),
+            ("\\<a", ""),
+            ("\\x{41}", ""),
+            ("\\b{start}a", ""),
+            ("(?i)a", ""),
+            ("a{,2}", ""),
+            ("a{2 }", ""),
         ] {
             assert!(Pattern::new(source, flags).is_err(), "/{source}/{flags}");
         }
-        assert!(Pattern::new("^\\w+-[0-9]{2}$", "i").is_ok());
+        for source in [
+            "^\\w+-[0-9]{2}$",
+            "\\bx{1,}[a\\]\\-b-]{1,2}\\b",
+            "^(?:a|\\[b\\])\\\\$",
+        ] {
+            assert!(Pattern::new(source, "i").is_ok(), "/{source}/");
+        }
     }
 
     #[test]
     fn a_replaced_field_keeps_its_place() {
-        let shape = object()
-            .field("workflow", string())
-            .field("project", string())
-            .field("title", string())
-            .omit("project")
-            .field("workflow", string().optional());
-        assert!(!shape.has_field("project"));
-        assert_eq!(
-            shape.to_json_schema().to_string(),
-            r#"{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","properties":{"workflow":{"type":"string"},"title":{"type":"string"}},"required":["title"]}"#
-        );
+        for case in load(env!("CARGO_MANIFEST_DIR"), "replaced-fields") {
+            let [first, second, third, omitted, replaced] = case.argument::<[String; 5]>(0);
+            let shape = object()
+                .field(first, string())
+                .field(second, string())
+                .field(third, string())
+                .omit(&omitted)
+                .field(replaced, string().optional());
+            assert!(!shape.has_field(&omitted));
+            case.assert_returns(&shape.to_json_schema());
+        }
     }
 }

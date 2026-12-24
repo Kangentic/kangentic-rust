@@ -42,8 +42,17 @@ impl Outcome {
         self.issues.iter().any(|issue| issue.after != After::GoOn)
     }
 
+    /// Whether as many issues were found as the protocol library reads at most.
+    fn is_at_limit(&self, issue_limit: Option<usize>) -> bool {
+        issue_limit.is_some_and(|limit| self.issues.len() >= limit)
+    }
+
     /// Takes over the issues of the value at `step`.
-    fn add_nested(&mut self, step: &Step, issues: Vec<Issue>) {
+    fn add_nested(&mut self, step: impl FnOnce() -> Step, issues: Vec<Issue>) {
+        if issues.is_empty() {
+            return;
+        }
+        let step = step();
         for mut issue in issues {
             issue.path.insert(0, step.clone());
             self.issues.push(issue);
@@ -150,11 +159,11 @@ impl Schema {
                 let mut outcome = Outcome::fits(None);
                 let mut cleaned = Vec::with_capacity(items.len());
                 for (index, item) in items.iter().enumerate() {
-                    if issue_limit.is_some_and(|limit| outcome.issues.len() >= limit) {
+                    if outcome.is_at_limit(*issue_limit) {
                         break;
                     }
                     let result = element.run(Some(item));
-                    outcome.add_nested(&Step::Index(index), result.issues);
+                    outcome.add_nested(|| Step::Index(index), result.issues);
                     cleaned.push(result.value.unwrap_or_default());
                 }
                 outcome.value = Some(Value::Array(cleaned));
@@ -247,10 +256,13 @@ impl Schema {
             let mut result = schema.run(member);
             if member.is_none() {
                 let absent = schema.when_absent();
+                // Left out and allowed to be. A field that would put a value in its place, and failed to, is
+                // left out as well.
                 if schema.may_stay_absent() && (absent == Some(Absent::Allowed) || !result.issues.is_empty())
                 {
                     continue;
                 }
+                // A field that has to be there and took `undefined` all the same, as `unknown` does.
                 if absent.is_none() {
                     if result.issues.is_empty() {
                         let facts = object([
@@ -268,7 +280,7 @@ impl Schema {
                     result.value = None;
                 }
             }
-            outcome.add_nested(&Step::Key(key.clone()), result.issues);
+            outcome.add_nested(|| Step::Key(key.clone()), result.issues);
             if let Some(value) = result.value {
                 cleaned.insert(key.clone(), value);
             }
@@ -285,7 +297,7 @@ impl Schema {
             Rest::Keep(schema) => {
                 for (key, member) in unnamed.filter(|(key, _)| !is_prototype_key(key)) {
                     let result = schema.run(Some(member));
-                    outcome.add_nested(&Step::Key(key.clone()), result.issues);
+                    outcome.add_nested(|| Step::Key(key.clone()), result.issues);
                     if let Some(value) = result.value {
                         cleaned.insert(key.clone(), value);
                     }
@@ -296,7 +308,7 @@ impl Schema {
         outcome
     }
 
-    /// A record whose keys are listed: each has to be there, and no other may be.
+    /// A record whose keys are listed. Each has to be there, and no other may be.
     fn parse_closed_record(
         &self,
         allowed: &[Value],
@@ -307,7 +319,7 @@ impl Schema {
         let mut cleaned = Map::new();
         for key in allowed.iter().filter_map(Value::as_str) {
             let result = value.run(members.get(key));
-            outcome.add_nested(&Step::Key(key.to_owned()), result.issues);
+            outcome.add_nested(|| Step::Key(key.to_owned()), result.issues);
             if let Some(member) = result.value {
                 cleaned.insert(key.to_owned(), member);
             }
@@ -333,10 +345,10 @@ impl Schema {
         let mut outcome = Outcome::fits(None);
         let mut cleaned = Map::new();
         for (name, member) in members.iter().filter(|(name, _)| !is_prototype_key(name)) {
-            if issue_limit.is_some_and(|limit| outcome.issues.len() >= limit) {
+            if outcome.is_at_limit(issue_limit) {
                 break;
             }
-            let step = Step::Key(name.clone());
+            let step = || Step::Key(name.clone());
             let name_result = key.run(Some(&Value::String(name.clone())));
             if !name_result.issues.is_empty() {
                 let facts = object([
@@ -345,11 +357,11 @@ impl Schema {
                     ("issues", name_result.issues.iter().map(Issue::to_json).collect()),
                 ]);
                 let issue = self.issue(facts, "Invalid key in record".to_owned(), After::Stop);
-                outcome.add_nested(&step, vec![issue]);
+                outcome.add_nested(step, vec![issue]);
                 continue;
             }
             let result = value.run(Some(member));
-            outcome.add_nested(&step, result.issues);
+            outcome.add_nested(step, result.issues);
             if let (Some(Value::String(name)), Some(member)) = (name_result.value, result.value) {
                 cleaned.insert(name, member);
             }
@@ -391,7 +403,7 @@ impl Schema {
         let check = self
             .checks
             .iter()
-            .take_while(|check| matches!(check.rule, Rule::MinLength(_) | Rule::MaxLength(_) | Rule::Length(_)))
+            .take_while(|check| check.rule.is_length())
             .find(|check| matches!(check.rule, Rule::MaxLength(most) | Rule::Length(most) if count as u64 > most))?;
         let mut issue = self.length_issue(check, input?)?;
         issue.after = After::StopAll;
@@ -401,10 +413,7 @@ impl Schema {
     fn run_checks(&self, outcome: &mut Outcome) {
         let mut is_aborted = outcome.is_aborted();
         for check in &self.checks {
-            let is_length = matches!(
-                check.rule,
-                Rule::MinLength(_) | Rule::MaxLength(_) | Rule::Length(_)
-            );
+            let is_length = check.rule.is_length();
             let skipped = if is_length {
                 outcome.issues.iter().any(|issue| issue.after == After::StopAll)
             } else {
@@ -434,7 +443,8 @@ impl Schema {
     }
 
     /// A length check also runs on a value of the wrong type that has a length, so a list where a text
-    /// belongs can be too short as well. That is zod's doing.
+    /// belongs can be too short as well. That is zod's doing. It does the same for an object with a
+    /// `length` key, which this leaves out.
     fn length_issue(&self, check: &Check, value: &Value) -> Option<Issue> {
         let (origin, unit, length) = match value {
             Value::String(text) => ("string", "characters", text.chars().count() as u64),
@@ -602,7 +612,7 @@ impl Schema {
 
 /// Once a list reached its limit the rest is unread, so nothing may build on it.
 fn stop_at_limit(outcome: &mut Outcome, issue_limit: Option<usize>) {
-    if issue_limit.is_some_and(|limit| outcome.issues.len() >= limit) {
+    if outcome.is_at_limit(issue_limit) {
         for issue in &mut outcome.issues {
             issue.after = After::StopAll;
         }

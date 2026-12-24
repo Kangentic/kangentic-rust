@@ -7,8 +7,9 @@ pub(crate) const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 /// `JSON.parse`, or `None` where it throws.
 ///
-/// Two differences remain. Text nested more than 127 levels deep is refused, and half of a surrogate
-/// pair reads as U+FFFD, because Rust text cannot hold it.
+/// Three differences remain. Text nested more than 127 levels deep is refused, and so is a number too
+/// large for a double, such as `1e999`. Half of a surrogate pair reads as U+FFFD, because Rust text
+/// cannot hold it.
 pub(crate) fn parse_json(body: &[u8]) -> Option<Value> {
     let text = String::from_utf8_lossy(body);
     let value = serde_json::from_str(&text)
@@ -66,8 +67,9 @@ fn normalized(value: Value) -> Value {
 
 /// The number a key stands for when JavaScript sorts it to the front: `0` to `4294967294`.
 fn array_index(key: &str) -> Option<u32> {
-    let index: u32 = key.parse().ok()?;
-    (index != u32::MAX && index.to_string() == key).then_some(index)
+    let is_plain = key == "0" || !key.starts_with(['0', '+']);
+    let index = key.parse().ok().filter(|_| is_plain)?;
+    (index != u32::MAX).then_some(index)
 }
 
 fn normalized_number(number: Number) -> Number {
@@ -75,13 +77,23 @@ fn normalized_number(number: Number) -> Number {
 }
 
 /// A double as JSON, whole numbers without a decimal point.
+///
+/// Past 2^53 JavaScript writes the fewest digits that name the double, and fills up with zeros. Two
+/// ranges are written another way here, with the same value: from 2^64, and below 0.00001.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "a whole number in the i64 range converts exactly"
+    reason = "a whole number up to MAX_SAFE_INTEGER converts exactly"
 )]
 pub(crate) fn number_of(double: f64) -> Number {
-    if double.fract() == 0.0 && double.abs() < 9_223_372_036_854_775_808.0 {
-        return Number::from(double as i64);
+    if double.fract() == 0.0 {
+        if double.abs() <= MAX_SAFE_INTEGER {
+            return Number::from(double as i64);
+        }
+        let digits = double.to_string();
+        let whole = digits.parse::<i64>().map(Number::from);
+        if let Ok(whole) = whole.or_else(|_| digits.parse::<u64>().map(Number::from)) {
+            return whole;
+        }
     }
     Number::from_f64(double).unwrap_or_else(|| Number::from(0))
 }
@@ -101,7 +113,7 @@ pub(crate) fn trim(text: &str) -> &str {
     })
 }
 
-/// The object without a `__proto__` key, which zod never copies.
+/// Whether this is the one key zod never copies.
 pub(crate) fn is_prototype_key(key: &str) -> bool {
     key == "__proto__"
 }
@@ -146,6 +158,10 @@ mod tests {
             ("[1.0,1e3,-0,-0.0,0.5]", "[1,1000,0,0,0.5]"),
             ("[9007199254740993]", "[9007199254740992]"),
             (
+                "[4611686018427387904,-4611686018427387904,1e19]",
+                "[4611686018427388000,-4611686018427388000,10000000000000000000]",
+            ),
+            (
                 r#"{"b":1,"10":2,"9":3,"01":4,"a":5}"#,
                 r#"{"9":3,"10":2,"b":1,"01":4,"a":5}"#,
             ),
@@ -154,6 +170,7 @@ mod tests {
                 r#"{"4294967295":1,"4294967294":2}"#,
                 r#"{"4294967294":2,"4294967295":1}"#,
             ),
+            (r#"{"+1":1,"0":2,"00":3}"#, r#"{"0":2,"+1":1,"00":3}"#),
         ] {
             assert_eq!(read(text).as_deref(), Some(printed));
         }

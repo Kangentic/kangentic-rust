@@ -21,8 +21,9 @@ fn of(schema: &Schema) -> Map<String, Value> {
         Kind::String => string(schema, &mut json),
         Kind::Number => number(schema, &mut json),
         Kind::Boolean => set(&mut json, "type", "boolean"),
-        // Neither reaches a tool's schema, and zod has no form for them.
-        Kind::Unknown | Kind::AnyObject | Kind::Both(..) => {}
+        Kind::Unknown => {}
+        // No tool's schema has one, because only the protocol's own shapes use them.
+        Kind::AnyObject | Kind::Both(..) => {}
         Kind::Values { allowed, is_literal } => values(allowed, *is_literal, &mut json),
         Kind::Array { element, .. } => {
             let lengths = Lengths::of(schema);
@@ -55,7 +56,9 @@ fn of(schema: &Schema) -> Map<String, Value> {
             set(&mut json, "type", "object");
             set(&mut json, "propertyNames", nested(key));
             set(&mut json, "additionalProperties", nested(value));
-            if let Kind::Values { allowed, .. } = &key.kind {
+            if let Kind::Values { allowed, .. } = &key.kind
+                && is_required(value)
+            {
                 set(&mut json, "required", allowed.clone());
             }
         }

@@ -9,6 +9,7 @@
     {"input":[{"headers":{"authorization":"the-token"}}],"output":{"status":401,"body":""}},
     {"input":[{"headers":{"authorization":"Bearer wrong"}}],"output":{"status":401,"body":""}},
     {"input":[{"headers":{"authorization":"Bearer the-token x"}}],"output":{"status":401,"body":""}},
+    {"input":[{"headers":{"authorization":"Bearerthe-token"}}],"output":{"status":401,"body":""}},
     {"input":[{"path":"/nope"}],"output":{"status":401,"body":""}},
     {"input":[{"headers":{"authorization":"Bearer the-token"},"body":"{"}],"output":{"status":400,"headers":{"Content-Type":"application/json"},"body":"{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}"}},
     {"input":[{"headers":{"authorization":"bearer   the-token  "},"body":"{"}],"output":{"status":400,"headers":{"Content-Type":"application/json"},"body":"{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}"}},
