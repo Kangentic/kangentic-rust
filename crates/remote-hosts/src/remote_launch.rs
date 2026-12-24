@@ -82,14 +82,15 @@ pub struct LaunchAgent<'a> {
 
 /// What a resolver asks about projects and hosts.
 pub trait LaunchHosts: Send + Sync {
-    fn remote_of_project_path(&self, project_path: &str) -> Option<ProjectRemote>;
+    /// Like the two about a host below, it fails when the look fails, and the start then fails with it.
+    fn remote_of_project_path(&self, project_path: &str) -> Result<Option<ProjectRemote>>;
     fn host_info(&self, host_id: &str) -> Later<Result<HostInfo>>;
     fn files(&self, host_id: &str) -> Arc<dyn HostFiles>;
     /// This computer's folder that stands in for the host's home.
     fn home_mirror(&self, host_id: &str) -> String;
     fn probe_agent(&self, host_id: &str, cli_name: &str) -> Later<HostAgentProbe>;
-    fn host_name(&self, host_id: &str) -> Option<String>;
-    fn is_host_removed(&self, host_id: &str) -> bool;
+    fn host_name(&self, host_id: &str) -> Result<Option<String>>;
+    fn is_host_removed(&self, host_id: &str) -> Result<bool>;
     fn is_host_updating(&self, host_id: &str) -> bool;
 }
 
@@ -115,11 +116,11 @@ impl RemoteLaunchResolver {
         let Some(project_path) = project_path.filter(|path| !path.is_empty()) else {
             return Ok(None);
         };
-        let Some(remote) = self.hosts.remote_of_project_path(project_path) else {
+        let Some(remote) = self.hosts.remote_of_project_path(project_path)? else {
             return Ok(None);
         };
-        let name = self.hosts.host_name(&remote.host_id);
-        if self.hosts.is_host_removed(&remote.host_id) {
+        let name = self.hosts.host_name(&remote.host_id)?;
+        if self.hosts.is_host_removed(&remote.host_id)? {
             return Err(host_removed(name.as_deref().unwrap_or("The host")));
         }
         if self.hosts.is_host_updating(&remote.host_id) {
@@ -164,7 +165,7 @@ impl RemoteLaunchResolver {
         };
         let probe = self.hosts.probe_agent(&remote.host_id, cli_name).await;
         if probe.status == HostAgentStatus::Missing {
-            let host_name = self.hosts.host_name(&remote.host_id);
+            let host_name = self.hosts.host_name(&remote.host_id)?;
             let host_name = host_name.as_deref().unwrap_or("the host");
             return Err(agent_missing(agent.display_name, cli_name, host_name));
         }

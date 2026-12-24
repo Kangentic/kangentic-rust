@@ -56,18 +56,21 @@ pub struct HostScriptRunner {
 }
 
 /// `None` for a project on this computer.
-#[must_use]
 pub fn host_script_runner(
     hosts: &ProjectHosts,
     project_path: Option<&str>,
     local_folder: &str,
-) -> Option<HostScriptRunner> {
-    let paths = hosts.paths_of(project_path.filter(|path| !path.is_empty())?);
-    Some(HostScriptRunner {
+) -> Result<Option<HostScriptRunner>> {
+    let Some(project_path) = project_path.filter(|path| !path.is_empty()) else {
+        return Ok(None);
+    };
+    let paths = hosts.paths_of(project_path)?;
+    let folder = paths.to_agent(local_folder);
+    Ok(paths.host_id.map(|host_id| HostScriptRunner {
         hosts: hosts.clone(),
-        folder: paths.to_agent(local_folder),
-        host_id: paths.host_id?,
-    })
+        folder,
+        host_id,
+    }))
 }
 
 impl HostScriptRunner {

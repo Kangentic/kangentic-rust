@@ -502,10 +502,9 @@ pub struct RemoteWorktreeResolver {
 
 impl RemoteWorktreeResolver {
     /// `None` for a project on this computer.
-    #[must_use]
-    pub fn worktrees_of(&self, project_path: &str) -> Option<HostWorktrees> {
+    pub fn worktrees_of(&self, project_path: &str) -> Result<Option<HostWorktrees>> {
         let remote = (self.remote_of_project)(project_path)?;
-        Some(HostWorktrees {
+        Ok(remote.map(|remote| HostWorktrees {
             access: (self.access)(&remote.host_id),
             host_repo_path: remote.path,
             shell_folder: project_path.to_owned(),
@@ -514,7 +513,7 @@ impl RemoteWorktreeResolver {
             platform: self.platform,
             log: self.log.clone(),
             reporter: self.reporter.clone(),
-        })
+        }))
     }
 }
 

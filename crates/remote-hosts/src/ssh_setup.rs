@@ -136,7 +136,7 @@ pub(crate) fn scratch_folder(platform: Platform, temporary_directory: &str, purp
 }
 
 /// The words of a program that said no: what it printed, or else these.
-fn words_or(printed: &str, otherwise: &str) -> String {
+pub(crate) fn words_or(printed: &str, otherwise: &str) -> String {
     match trim(printed) {
         "" => otherwise.to_owned(),
         words => words.to_owned(),
@@ -300,7 +300,7 @@ pub fn pick_known_hosts_entry(text: &str, token: &str) -> Option<KnownHostsEntry
 
 impl SshSetup {
     /// A look at the disk, which blocks. `call` and `path` are what Node names in the error.
-    async fn on_disk<T: Send + 'static>(
+    pub(crate) async fn on_disk<T: Send + 'static>(
         &self,
         call: &str,
         path: &str,
@@ -339,7 +339,12 @@ impl SshSetup {
     }
 
     /// Runs `ssh` with the options every run of it has, then these.
-    async fn ssh(&self, args: &[&str], variables: &[(&str, &str)], timeout_ms: u64) -> Result<SshRunResult> {
+    pub(crate) async fn ssh(
+        &self,
+        args: &[&str],
+        variables: &[(&str, &str)],
+        timeout_ms: u64,
+    ) -> Result<SshRunResult> {
         let own = args.iter().map(|argument| (*argument).to_owned());
         let args = self.ssh_options.iter().cloned().chain(own).collect();
         self.run(&self.ssh_path, args, variables, timeout_ms).await
@@ -564,4 +569,4 @@ impl SshSetup {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

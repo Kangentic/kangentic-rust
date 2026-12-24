@@ -214,8 +214,10 @@ impl Run {
         let deps = RemoteHostServiceDeps {
             ssh_path: "ssh".to_owned(),
             hosts: Arc::new(move |id| {
-                let host = hosts.get(id)?.clone();
-                Some(SshHost {
+                let Some(host) = hosts.get(id).cloned() else {
+                    return Ok(None);
+                };
+                Ok(Some(SshHost {
                     id: id.to_owned(),
                     name: host.name.unwrap_or_else(|| "Lab".to_owned()),
                     destination: host.destination.unwrap_or_else(|| "dev@lab".to_owned()),
@@ -224,7 +226,7 @@ impl Run {
                     created_at: String::new(),
                     removed_at: host.removed_at,
                     reveal_pending: false,
-                })
+                }))
             }),
             send: {
                 let (told, requests) = (told.clone(), requests.clone());

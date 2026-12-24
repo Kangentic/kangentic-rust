@@ -37,7 +37,8 @@ async fn runs_a_script_on_the_projects_host() {
         let access = replies.map(|replies| FakeAccess(Arc::new(FakeHost::new(replies))));
         let hosts = ProjectHosts::for_tests(access.clone());
         let project: Option<String> = case.argument(0);
-        let outcome = match host_script_runner(&hosts, project.as_deref(), &case.argument::<String>(1)) {
+        let runner = host_script_runner(&hosts, project.as_deref(), &case.argument::<String>(1));
+        let outcome = match runner.unwrap() {
             None => Ok(json!("runs here")),
             Some(runner) => {
                 let run = HostScriptRun {

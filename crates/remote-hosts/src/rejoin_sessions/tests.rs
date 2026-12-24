@@ -112,11 +112,11 @@ struct FakeProject {
 }
 
 impl LaunchHosts for FakeProject {
-    fn remote_of_project_path(&self, project_path: &str) -> Option<ProjectRemote> {
-        project_path.ends_with("shell").then(|| ProjectRemote {
+    fn remote_of_project_path(&self, project_path: &str) -> Result<Option<ProjectRemote>> {
+        Ok(project_path.ends_with("shell").then(|| ProjectRemote {
             host_id: "host-a".to_owned(),
             path: "/home/dev/api".to_owned(),
-        })
+        }))
     }
 
     fn host_info(&self, _: &str) -> Later<Result<HostInfo>> {
@@ -143,12 +143,12 @@ impl LaunchHosts for FakeProject {
         })
     }
 
-    fn host_name(&self, _: &str) -> Option<String> {
-        Some("Lab box".to_owned())
+    fn host_name(&self, _: &str) -> Result<Option<String>> {
+        Ok(Some("Lab box".to_owned()))
     }
 
-    fn is_host_removed(&self, _: &str) -> bool {
-        self.setting.removed
+    fn is_host_removed(&self, _: &str) -> Result<bool> {
+        Ok(self.setting.removed)
     }
 
     fn is_host_updating(&self, _: &str) -> bool {

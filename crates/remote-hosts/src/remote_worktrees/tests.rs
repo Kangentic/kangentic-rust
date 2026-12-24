@@ -238,10 +238,10 @@ async fn a_project_on_this_computer_has_no_host_worktrees() {
     let requests = asked.clone();
     let resolver = RemoteWorktreeResolver {
         remote_of_project: Arc::new(|path| {
-            (path == SHELL).then(|| kangentic_shared_types::ProjectRemote {
+            Ok((path == SHELL).then(|| kangentic_shared_types::ProjectRemote {
                 host_id: "host-1".to_owned(),
                 path: REPO.to_owned(),
-            })
+            }))
         }),
         access: Arc::new(move |host_id| {
             Arc::new(Willing {
@@ -260,7 +260,7 @@ async fn a_project_on_this_computer_has_no_host_worktrees() {
         let mut found = Vec::new();
         for project in case.argument::<Vec<String>>(0) {
             let path = format!("{SHELL}/.kangentic/worktrees/7");
-            found.push(match resolver.worktrees_of(&project) {
+            found.push(match resolver.worktrees_of(&project).unwrap() {
                 Some(worktrees) => {
                     let ownership = worktrees.worktree_ownership(&path, &owner()).await.unwrap();
                     assert_eq!(ownership, RemoteWorktreeOwnership::Ours);

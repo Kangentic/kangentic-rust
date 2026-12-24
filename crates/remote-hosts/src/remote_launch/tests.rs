@@ -154,11 +154,11 @@ impl HostFiles for FakeFiles {
 }
 
 impl LaunchHosts for FakeLaunch {
-    fn remote_of_project_path(&self, project_path: &str) -> Option<ProjectRemote> {
-        (project_path == self.project()).then(|| ProjectRemote {
+    fn remote_of_project_path(&self, project_path: &str) -> Result<Option<ProjectRemote>> {
+        Ok((project_path == self.project()).then(|| ProjectRemote {
             host_id: "host-a".to_owned(),
             path: "/home/dev/api".to_owned(),
-        })
+        }))
     }
 
     fn host_info(&self, host_id: &str) -> Later<Result<HostInfo>> {
@@ -203,12 +203,12 @@ impl LaunchHosts for FakeLaunch {
         })
     }
 
-    fn host_name(&self, _host_id: &str) -> Option<String> {
-        (!self.has("unnamed")).then(|| "Lab box".to_owned())
+    fn host_name(&self, _host_id: &str) -> Result<Option<String>> {
+        Ok((!self.has("unnamed")).then(|| "Lab box".to_owned()))
     }
 
-    fn is_host_removed(&self, _host_id: &str) -> bool {
-        self.has("removed")
+    fn is_host_removed(&self, _host_id: &str) -> Result<bool> {
+        Ok(self.has("removed"))
     }
 
     fn is_host_updating(&self, _host_id: &str) -> bool {

@@ -39,7 +39,7 @@ pub type ListProjectHosts = Arc<dyn Fn() -> Result<Vec<ProjectHost>> + Send + Sy
 
 pub struct PortForwardPlanDeps {
     pub leases: ListLeases,
-    /// Every project, hidden ones included.
+    /// The projects in use. A removed host's are hidden, and its ports are not wanted.
     pub projects: ListProjectHosts,
     pub send: SendToLinks,
     pub log: Log,

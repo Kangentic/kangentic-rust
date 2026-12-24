@@ -140,6 +140,8 @@ impl Reply {
 pub struct Answer {
     pub value: Option<Value>,
     pub throws: Option<String>,
+    /// The code of what it throws.
+    pub code: Option<String>,
 }
 
 struct InTurn<Method> {
@@ -194,8 +196,13 @@ impl<Method: Copy + Eq + Hash + Send + 'static> Answers<Method> {
             let answer = match queued {
                 Some(Answer {
                     throws: Some(message),
+                    code,
                     ..
-                }) => Err(HostError::new(message)),
+                }) => {
+                    let mut error = HostError::new(message);
+                    error.error.code = code;
+                    Err(error)
+                }
                 Some(Answer { value, .. }) => Ok(value.unwrap_or_default()),
                 None => usual(),
             };

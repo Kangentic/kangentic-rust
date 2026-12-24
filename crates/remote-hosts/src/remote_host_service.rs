@@ -75,8 +75,8 @@ pub fn ssh_args_for(destination: &str, key_path: Option<&str>) -> Result<Vec<Str
     Ok(args.into_iter().map(str::to_owned).collect())
 }
 
-/// `SshHostRepository.getById`
-pub type HostLookup = Arc<dyn Fn(&str) -> Option<SshHost> + Send + Sync>;
+/// `SshHostRepository.getById`. A read that failed is no answer, so never `None`.
+pub type HostLookup = Arc<dyn Fn(&str) -> Result<Option<SshHost>> + Send + Sync>;
 /// `HostRouter.remoteHost`: a request to the links, and what came back if it has an answer.
 pub type SendToLinks = Arc<dyn Fn(RemoteHostRequest) -> Later<Result<Option<Value>>> + Send + Sync>;
 /// Puts the host's program on a host, over an `ssh` with these arguments.
@@ -360,7 +360,7 @@ impl RemoteHostService {
 
     async fn install(self, host_id: String) -> Result<()> {
         let deps = &self.0.deps;
-        let host = (deps.hosts)(&host_id)
+        let host = (deps.hosts)(&host_id)?
             .filter(|host| host.removed_at.as_deref().unwrap_or_default().is_empty())
             .ok_or_else(|| HostError::refusal("That host is not set up in Kangentic."))?;
         let args = ssh_args_for(&host.destination, host.key_path.as_deref())?;
@@ -734,7 +734,7 @@ impl RemoteHostService {
     ) -> Result<Option<Value>> {
         if !self.supports(host_id, method) {
             let version = self.program_version(host_id).flatten();
-            return Err(too_old(&self.host_name(host_id), method, version.as_deref()));
+            return Err(too_old(&self.host_name(host_id)?, method, version.as_deref()));
         }
         self.when_ready(host_id).await?;
         let clock = &self.0.deps.clock;
@@ -780,7 +780,7 @@ impl RemoteHostService {
                 _ if is_connected => return Ok(()),
                 (Some(Err(error)), None) => return Err(self.not_connected_error(host_id, Some(error))),
                 (None, _) => {
-                    let message = format!("{} is still connecting.", self.host_name(host_id));
+                    let message = format!("{} is still connecting.", self.host_name(host_id)?);
                     return Err(HostUnreachableError::new(host_id, message, None).into());
                 }
                 (Some(Ok(())), Some(newer)) => newer,
@@ -791,27 +791,31 @@ impl RemoteHostService {
 
     fn not_connected_error(&self, host_id: &str, cause: Option<HostError>) -> HostError {
         let cause = cause.map(|cause| *cause.error);
-        HostUnreachableError::new(host_id, self.not_connected_sentence(host_id), cause).into()
+        match self.not_connected_sentence(host_id) {
+            Ok(sentence) => HostUnreachableError::new(host_id, sentence, cause).into(),
+            Err(error) => error,
+        }
     }
 
-    fn known_name(&self, host_id: &str) -> Option<String> {
+    fn known_name(&self, host_id: &str) -> Result<Option<String>> {
         let host = (self.0.deps.hosts)(host_id)?;
-        Some(host.name).filter(|name| !name.is_empty())
+        Ok(host.map(|host| host.name).filter(|name| !name.is_empty()))
     }
 
-    fn host_name(&self, host_id: &str) -> String {
-        self.known_name(host_id).unwrap_or_else(|| "This host".to_owned())
+    fn host_name(&self, host_id: &str) -> Result<String> {
+        let name = self.known_name(host_id)?;
+        Ok(name.unwrap_or_else(|| "This host".to_owned()))
     }
 
-    fn not_connected_sentence(&self, host_id: &str) -> String {
+    fn not_connected_sentence(&self, host_id: &str) -> Result<String> {
         let reason = lock(&self.0.state).last_connect_failure.get(host_id).cloned();
         if let Some(reason) = reason.filter(|reason| !reason.is_empty()) {
-            return format!("{} is not connected: {reason}", self.host_name(host_id));
+            return Ok(format!("{} is not connected: {reason}", self.host_name(host_id)?));
         }
-        self.known_name(host_id).map_or_else(
+        Ok(self.known_name(host_id)?.map_or_else(
             || HOST_NOT_CONNECTED_SENTENCE.to_owned(),
             |name| format!("{name} is not connected."),
-        )
+        ))
     }
 }
 

@@ -22,11 +22,12 @@ use crate::lock;
 use crate::ssh_key_prompt::{KeyPromptDeps, capture_askpass_program, capture_key_prompt, prompting_args};
 use crate::testing::outcome_of;
 
-const PLATFORMS: [(&str, Platform); 2] = [("linux", Platform::Linux), ("win32", Platform::Windows)];
+pub(crate) const PLATFORMS: [(&str, Platform); 2] =
+    [("linux", Platform::Linux), ("win32", Platform::Windows)];
 const PUBLIC_KEY: &str =
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOgIJuDZuvCDEVMrBvKoQm4R5vVmmcYCuZ1F8rK2mSyP kangentic";
 
-fn place(platform: Platform, name: &str) -> String {
+pub(crate) fn place(platform: Platform, name: &str) -> String {
     let root = if platform.is_windows() {
         r"C:\data"
     } else {
@@ -80,7 +81,7 @@ fn present<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(default)]
-struct Setting {
+pub(crate) struct Setting {
     temporary: Option<String>,
     options: Vec<String>,
     env: IndexMap<String, String>,
@@ -94,13 +95,13 @@ struct Setting {
 }
 
 /// The `ssh`, `ssh-keygen` and `icacls` of `fixtures/sign-in.ts`.
-struct Programs {
-    setting: Setting,
-    disk: Arc<MemoryDisk>,
-    calls: Mutex<Vec<Value>>,
+pub(crate) struct Programs {
+    pub(crate) setting: Setting,
+    pub(crate) disk: Arc<MemoryDisk>,
+    pub(crate) calls: Mutex<Vec<Value>>,
 }
 
-fn env_shown(env: &Environment) -> Value {
+pub(crate) fn env_shown(env: &Environment) -> Value {
     let names = [
         "SSH_ASKPASS",
         "SSH_ASKPASS_REQUIRE",
@@ -116,7 +117,7 @@ fn env_shown(env: &Environment) -> Value {
     Value::Object(shown.collect())
 }
 
-fn kind_of(program: &str, args: &[String]) -> &'static str {
+pub(crate) fn kind_of(program: &str, args: &[String]) -> &'static str {
     let has = |wanted: &str| args.iter().any(|argument| argument == wanted);
     match (program, args[0].as_str()) {
         (program, _) if program.contains("icacls") => "icacls",
@@ -168,7 +169,7 @@ impl Programs {
         })
     }
 
-    fn answer(&self, kind: &str, args: &[String]) -> SshRunResult {
+    pub(crate) fn answer(&self, kind: &str, args: &[String]) -> SshRunResult {
         let write = |path: &str, text: &str| self.disk.write(path, text.as_bytes()).unwrap();
         match kind {
             "version" => done(0, "", "OpenSSH_9.5p1, OpenSSL 3.2.0\r\nmore\n"),
@@ -256,7 +257,7 @@ impl Programs {
     }
 }
 
-fn unnamed(value: &Map<String, Value>) -> Value {
+pub(crate) fn unnamed(value: &Map<String, Value>) -> Value {
     let name = Regex::new("kangentic-(probe|askpass|prompt)-[0-9a-f]{12}").unwrap();
     let text = serde_json::to_string(value).unwrap();
     serde_json::from_str(&name.replace_all(&text, "kangentic-$1-RANDOM")).unwrap()

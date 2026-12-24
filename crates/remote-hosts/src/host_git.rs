@@ -289,7 +289,7 @@ pub struct RemoteProjectFolder {
     pub remote: ProjectRemote,
 }
 
-pub type ListRemoteProjects = Arc<dyn Fn() -> Vec<RemoteProjectFolder> + Send + Sync>;
+pub type ListRemoteProjects = Arc<dyn Fn() -> Result<Vec<RemoteProjectFolder>> + Send + Sync>;
 
 /// `createRemoteGitResolver`: finds the git of a folder of this computer that stands in for one on a host.
 #[derive(Clone)]
@@ -302,10 +302,9 @@ pub struct RemoteGitResolver {
 
 impl RemoteGitResolver {
     /// `None` for a folder of a project on this computer.
-    #[must_use]
-    pub fn runner_for(&self, directory: &str) -> Option<HostGit> {
+    pub fn runner_for(&self, directory: &str) -> Result<Option<HostGit>> {
         let mut owner: Option<(Vec<SshRoot>, String)> = None;
-        for RemoteProjectFolder { path, remote } in (self.remote_projects)() {
+        for RemoteProjectFolder { path, remote } in (self.remote_projects)()? {
             let is_longer = owner
                 .as_ref()
                 .is_none_or(|(roots, _)| length(&path) > length(&roots[0].local));
@@ -317,11 +316,10 @@ impl RemoteGitResolver {
                 owner = Some((roots, remote.host_id));
             }
         }
-        let (roots, host_id) = owner?;
-        Some(HostGit {
+        Ok(owner.map(|(roots, host_id)| HostGit {
             access: (self.access)(&host_id),
             host_directory: local_path_to_host(directory, &roots, self.platform),
-        })
+        }))
     }
 }
 

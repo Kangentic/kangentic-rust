@@ -12,6 +12,8 @@ use kangentic_agent_common::agent::cli_target::{
 };
 use kangentic_shared_types::{ProjectRemote, ValueLocation};
 
+use crate::error::Result;
+
 /// Where the agents of a project work, and how its paths read there.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentPaths {
@@ -88,8 +90,9 @@ impl AgentPaths {
     }
 }
 
-/// The host of the project at a path of this computer, if it is on one.
-pub type RemoteProjectLookup = Arc<dyn Fn(&str) -> Option<ProjectRemote> + Send + Sync>;
+/// The host of the project at a path of this computer, if it is on one. A failed look says so, because a
+/// project on a host that passed for a local one would run in the empty folder that stands in for it.
+pub type RemoteProjectLookup = Arc<dyn Fn(&str) -> Result<Option<ProjectRemote>> + Send + Sync>;
 
 #[cfg(test)]
 mod tests {
@@ -104,7 +107,7 @@ mod tests {
             let host_ids: Vec<_> = case
                 .argument::<Vec<String>>(0)
                 .iter()
-                .map(|path| hosts.paths_of(path).host_id)
+                .map(|path| hosts.paths_of(path).unwrap().host_id)
                 .collect();
             case.assert_returns(&host_ids);
         }

@@ -16,9 +16,18 @@ struct Entries {
     directories: BTreeSet<String>,
     unwritable: BTreeSet<String>,
     modes: BTreeMap<String, u32>,
+    /// The calls that fail, each with the path it fails on.
+    refused: BTreeSet<(&'static str, String)>,
 }
 
 impl Entries {
+    fn check(&self, call: &'static str, path: &str) -> io::Result<()> {
+        match self.refused.contains(&(call, path.to_owned())) {
+            true => Err(io::ErrorKind::PermissionDenied.into()),
+            false => Ok(()),
+        }
+    }
+
     fn kind(&self, path: &str) -> io::Result<EntryKind> {
         let below = format!("{path}/");
         let holds = |entry: &String| entry.starts_with(&below);
@@ -95,6 +104,11 @@ impl MemoryDisk {
         lock(&self.entries).unwritable.remove(&key(path));
     }
 
+    /// Every later `access` or `rm` of the path fails.
+    pub fn refuse(&self, call: &'static str, path: &str) {
+        lock(&self.entries).refused.insert((call, key(path)));
+    }
+
     /// The mode the path was made with, if one was given.
     pub fn mode_of(&self, path: &str) -> Option<u32> {
         lock(&self.entries).modes.get(&key(path)).copied()
@@ -103,7 +117,9 @@ impl MemoryDisk {
 
 impl Files for MemoryDisk {
     fn stat(&self, path: &str) -> io::Result<FileStat> {
-        lock(&self.entries).stat(&key(path))
+        let entries = lock(&self.entries);
+        entries.check("access", &key(path))?;
+        entries.stat(&key(path))
     }
 
     fn link_stat(&self, path: &str) -> io::Result<FileStat> {
@@ -169,8 +185,20 @@ impl Files for MemoryDisk {
     }
 
     fn rename(&self, from: &str, to: &str) -> io::Result<()> {
-        self.copy(from, to)?;
-        self.remove_file(from)
+        if self.stat(from)?.kind == EntryKind::File {
+            self.copy(from, to)?;
+            return self.remove_file(from);
+        }
+        let (from, to) = (key(from), key(to));
+        let moved = |path: &str| match path.strip_prefix(&from) {
+            Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{to}{rest}"),
+            _ => path.to_owned(),
+        };
+        let mut entries = lock(&self.entries);
+        let files = std::mem::take(&mut entries.files).into_iter();
+        entries.files = files.map(|(path, bytes)| (moved(&path), bytes)).collect();
+        entries.directories = entries.directories.iter().map(|path| moved(path)).collect();
+        Ok(())
     }
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
@@ -189,6 +217,7 @@ impl Files for MemoryDisk {
             rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         };
         let mut entries = lock(&self.entries);
+        entries.check("rm", &path)?;
         entries.files.retain(|entry, _| !inside(entry));
         entries.directories.retain(|entry| !inside(entry));
         Ok(())

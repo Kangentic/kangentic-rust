@@ -30,21 +30,22 @@ export const outcomeOf = async (work: Promise<unknown>): Promise<unknown> => wor
 
 export type AnswerStep<Method> =
   /** The next answer to this method, or with `always` every later one. */
-  | { do: 'answer'; method: Method; value?: unknown; throws?: string; always?: boolean }
+  | { do: 'answer'; method: Method; value?: unknown; throws?: string; code?: string; always?: boolean }
   /** Later calls of this method wait until a `free` lets the oldest go on. */
   | { do: 'hold' | 'unhold'; method: Method }
   | { do: 'free' };
 /** Answers by method, which steps queue, hold and let go. */
 export function answersInTurn<Method extends string>(): { ask(method: Method, usual: () => unknown): Promise<never>; take(step: AnswerStep<Method>): void } {
-  const next = new Map<Method, Array<{ value?: unknown; throws?: string }>>();
-  const always = new Map<Method, { value?: unknown; throws?: string }>();
+  type Given = { value?: unknown; throws?: string; code?: string };
+  const next = new Map<Method, Given[]>();
+  const always = new Map<Method, Given>();
   const holding = new Set<Method>();
   const gates: Array<() => void> = [];
   return {
     async ask(method, usual) {
       if (holding.has(method)) await new Promise<void>((resolve) => { gates.push(resolve); });
-      const answer = next.get(method)?.shift() ?? always.get(method) ?? { value: usual() };
-      if (answer.throws !== undefined) throw new Error(answer.throws);
+      const answer: Given = next.get(method)?.shift() ?? always.get(method) ?? { value: usual() };
+      if (answer.throws !== undefined) throw Object.assign(new Error(answer.throws), answer.code ? { code: answer.code } : {});
       return answer.value as never;
     },
     take(step) {

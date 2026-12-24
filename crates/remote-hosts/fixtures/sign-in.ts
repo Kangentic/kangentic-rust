@@ -9,12 +9,12 @@ import {
 } from '../../../src/main/remote/ssh-setup';
 import { outcomeOf } from './host-access';
 
-type Platform = 'linux' | 'win32';
-const platformNow = (): Platform => (path.sep === '/' ? 'linux' : 'win32');
+export type Platform = 'linux' | 'win32';
+export const platformNow = (): Platform => (path.sep === '/' ? 'linux' : 'win32');
 const ROOT = { linux: '/data', win32: 'C:\\data' };
-const place = (platform: Platform, ...names: string[]): string => [ROOT[platform], ...names].join(platform === 'linux' ? '/' : '\\');
+export const place = (platform: Platform, ...names: string[]): string => [ROOT[platform], ...names].join(platform === 'linux' ? '/' : '\\');
 /** The random part of a folder's name is another one each time. */
-const unnamed = <Value>(value: Value): Value => JSON.parse(JSON.stringify(value).replace(/kangentic-(probe|askpass|prompt)-[0-9a-f]{12}/g, 'kangentic-$1-RANDOM')) as Value;
+export const unnamed = <Value>(value: Value): Value => JSON.parse(JSON.stringify(value).replace(/kangentic-(probe|askpass|prompt)-[0-9a-f]{12}/g, 'kangentic-$1-RANDOM')) as Value;
 
 // ---- The words of the setup, one function at a time.
 
@@ -27,13 +27,13 @@ const words: Record<string, (...values: never[]) => unknown> = {
 const callWord = (name: string, ...values: unknown[]): unknown => (words[name] as (...given: unknown[]) => unknown)(...values);
 
 const PUBLIC_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOgIJuDZuvCDEVMrBvKoQm4R5vVmmcYCuZ1F8rK2mSyP kangentic';
-const HOST_ID = '3f2a9c1e-0d4b-4c7a-9a1e-5b6c7d8e9f01';
+export const HOST_ID = '3f2a9c1e-0d4b-4c7a-9a1e-5b6c7d8e9f01';
 const blobOf = (text: string): string => Buffer.from(text).toString('base64');
-const KEY = blobOf('a real looking public key blob, long enough to hash');
-const OLD_KEY = blobOf('the key this host presented before it was rebuilt, long enough');
-const SHOWN = fingerprintOf(KEY);
+export const KEY = blobOf('a real looking public key blob, long enough to hash');
+export const OLD_KEY = blobOf('the key this host presented before it was rebuilt, long enough');
+export const SHOWN = fingerprintOf(KEY);
 /** An OpenSSH key body: the magic, then the cipher's name with its length before it. */
-const opensshKey = (cipher: string, length = cipher.length): string => {
+export const opensshKey = (cipher: string, length = cipher.length): string => {
   const size = Buffer.alloc(4);
   size.writeUInt32BE(length);
   return `-----BEGIN OPENSSH PRIVATE KEY-----\n${Buffer.concat([Buffer.from('openssh-key-v1\0'), size, Buffer.from(cipher), Buffer.alloc(24)]).toString('base64')}\n-----END OPENSSH PRIVATE KEY-----\n`;
@@ -65,7 +65,7 @@ const wordInputs = (platform: Platform): unknown[][] => {
 
 // ---- The steps, with an `ssh` and an `ssh-keygen` that work on the files a case starts with.
 
-type ProgramKind = 'version' | 'config' | 'probe' | 'make' | 'find' | 'remove' | 'icacls' | 'install';
+export type ProgramKind = 'version' | 'config' | 'probe' | 'make' | 'find' | 'remove' | 'icacls' | 'install';
 interface FakeAnswer { code?: number | null; stdout?: string; stderr?: string; throws?: string }
 interface SignInSetting {
   files?: Record<string, string>;
@@ -83,9 +83,9 @@ interface SignInSetting {
   prompts?: string | null;
 }
 const ENV_SHOWN = ['SSH_ASKPASS', 'SSH_ASKPASS_REQUIRE', 'DISPLAY', 'KANGENTIC_SSH_PASSWORD', 'KANGENTIC_ASKPASS_PROMPT_FILE', 'CHROME_CRASHPAD_PIPE_NAME', 'KEPT'];
-const envShown = (env: NodeJS.ProcessEnv | undefined): Record<string, string> => Object.fromEntries(ENV_SHOWN.flatMap((name) => (env?.[name] === undefined ? [] : [[name, env[name]]])));
+export const envShown = (env: NodeJS.ProcessEnv | undefined): Record<string, string> => Object.fromEntries(ENV_SHOWN.flatMap((name) => (env?.[name] === undefined ? [] : [[name, env[name]]])));
 
-function kindOf(program: string, args: string[]): ProgramKind {
+export function kindOf(program: string, args: string[]): ProgramKind {
   if (program.includes('icacls')) return 'icacls';
   if (program === 'ssh-keygen') return args[0] === '-F' ? 'find' : args[0] === '-R' ? 'remove' : 'make';
   if (args.includes('-V')) return 'version';
@@ -93,7 +93,7 @@ function kindOf(program: string, args: string[]): ProgramKind {
   return args.some((argument) => argument.startsWith('UserKnownHostsFile=')) ? 'probe' : 'install';
 }
 
-function answerOf(kind: ProgramKind, args: string[], setting: SignInSetting): RunResult {
+export function answerOf(kind: ProgramKind, args: string[], setting: SignInSetting): RunResult {
   const done = (code: number, stdout = '', stderr = ''): RunResult => ({ code, stdout, stderr });
   switch (kind) {
     case 'version': return done(0, '', 'OpenSSH_9.5p1, OpenSSL 3.2.0\r\nmore\n');
@@ -119,6 +119,22 @@ function answerOf(kind: ProgramKind, args: string[], setting: SignInSetting): Ru
       return done(0);
     }
     default: return done(0);
+  }
+}
+
+/** Runs the work as user `dev`, with only these variables of the ones a step reads. */
+export async function inEnvironment<Value>(variables: Record<string, string>, work: () => Promise<Value>): Promise<Value> {
+  const environment = { ...process.env };
+  const { userInfo } = os;
+  os.userInfo = (() => ({ username: 'dev' })) as never;
+  for (const name of ['SystemRoot', 'USERDOMAIN', 'DISPLAY']) delete process.env[name];
+  Object.assign(process.env, { CHROME_CRASHPAD_PIPE_NAME: 'pipe', KEPT: 'yes', ...variables });
+  try {
+    return await work();
+  } finally {
+    os.userInfo = userInfo;
+    for (const name of Object.keys(process.env)) delete process.env[name];
+    Object.assign(process.env, environment);
   }
 }
 
@@ -154,18 +170,7 @@ async function runStep(step: string, given: string[], setting: SignInSetting): P
       },
     }),
   };
-  const environment = { ...process.env };
-  const { userInfo } = os;
-  os.userInfo = (() => ({ username: 'dev' })) as never;
-  for (const name of ['SystemRoot', 'USERDOMAIN', 'DISPLAY']) delete process.env[name];
-  Object.assign(process.env, { CHROME_CRASHPAD_PIPE_NAME: 'pipe', KEPT: 'yes', ...setting.env });
-  try {
-    return unnamed({ ...await outcomeOf(steps[step]()) as object, calls });
-  } finally {
-    os.userInfo = userInfo;
-    for (const name of Object.keys(process.env)) delete process.env[name];
-    Object.assign(process.env, environment);
-  }
+  return inEnvironment(setting.env ?? {}, async () => unnamed({ ...await outcomeOf(steps[step]()) as object, calls }));
 }
 
 const stepInputs = (platform: Platform): Array<[string, string[], SignInSetting]> => {
@@ -198,7 +203,7 @@ const stepInputs = (platform: Platform): Array<[string, string[], SignInSetting]
   return steps.map(([step, given, setting]) => [step, given, setting ?? {}]);
 };
 
-const onEach = <Entry>(name: string, entry: (platform: Platform) => Entry): Record<string, Entry> => Object.fromEntries((['linux', 'win32'] as const).map((platform) => [`${name}-${platform}`, entry(platform)]));
+export const onEach = <Entry>(name: string, entry: (platform: Platform) => Entry): Record<string, Entry> => Object.fromEntries((['linux', 'win32'] as const).map((platform) => [`${name}-${platform}`, entry(platform)]));
 export const signIn = {
   ...onEach('ssh-setup-words', (platform) => ({ call: callWord, inputs: wordInputs(platform), platform })),
   ...onEach('ssh-setup-steps', (platform) => ({ call: runStep, inputs: stepInputs(platform), files: (_step: string, _given: string[], setting: SignInSetting) => setting.files ?? {}, now: '2026-01-01T00:00:00.000Z', platform })),

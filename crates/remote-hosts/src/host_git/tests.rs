@@ -122,7 +122,7 @@ async fn a_folder_belongs_to_the_project_with_the_longest_path() {
     let asked = Asked::default();
     let hosts = asked.clone();
     let resolver = RemoteGitResolver {
-        remote_projects: Arc::new(move || projects.clone()),
+        remote_projects: Arc::new(move || Ok(projects.clone())),
         access: Arc::new(move |host_id| {
             Arc::new(Unreachable {
                 host_id: host_id.to_owned(),
@@ -134,7 +134,7 @@ async fn a_folder_belongs_to_the_project_with_the_longest_path() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "host-git-folders") {
         let mut found = Vec::new();
         for directory in case.argument::<Vec<String>>(0) {
-            found.push(match resolver.runner_for(&directory) {
+            found.push(match resolver.runner_for(&directory).unwrap() {
                 Some(git) => json!(outcome_of(&git.fingerprint().await)),
                 None => Value::Null,
             });

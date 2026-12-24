@@ -33,13 +33,13 @@ pub async fn copy_attachments_to_host(
     local_paths: &[String],
     signal: Option<StopCheck<'_>>,
     budget: Duration,
-) -> Vec<AttachmentCopyFailure> {
+) -> Result<Vec<AttachmentCopyFailure>> {
     let Some(project_path) = project_path.filter(|path| !path.is_empty() && !local_paths.is_empty()) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    let paths = hosts.paths_of(project_path);
+    let paths = hosts.paths_of(project_path)?;
     let Some(host_id) = &paths.host_id else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let host_paths: Vec<String> = local_paths.iter().map(|path| paths.to_agent(path)).collect();
     let all_failed = |reason: &str| {
@@ -50,11 +50,11 @@ pub async fn copy_attachments_to_host(
         host_paths.iter().map(failure).collect()
     };
     let Some(access) = (hosts.access)(host_id) else {
-        return all_failed(HOST_NOT_AVAILABLE);
+        return Ok(all_failed(HOST_NOT_AVAILABLE));
     };
     let sizes_on_host = match host_file_sizes(&*access, &host_paths).await {
         Ok(sizes) => sizes,
-        Err(error) => return all_failed(error.message()),
+        Err(error) => return Ok(all_failed(error.message())),
     };
     let ends_at = Instant::now() + budget;
     let stop = || {
@@ -82,7 +82,7 @@ pub async fn copy_attachments_to_host(
         }
     });
     match failures.await {
-        Ok(failures) => failures.into_iter().flatten().collect(),
+        Ok(failures) => Ok(failures.into_iter().flatten().collect()),
         Err(never) => match never {},
     }
 }
@@ -134,14 +134,14 @@ pub async fn with_attachments_on_host(
     local_paths: &[String],
     attachments_text: Option<String>,
     signal: Option<StopCheck<'_>>,
-) -> Option<String> {
+) -> Result<Option<String>> {
     let failures =
-        copy_attachments_to_host(hosts, disk, project_path, local_paths, signal, COPY_BUDGET).await;
+        copy_attachments_to_host(hosts, disk, project_path, local_paths, signal, COPY_BUDGET).await?;
     if failures.is_empty() {
-        return attachments_text;
+        return Ok(attachments_text);
     }
     let text = attachments_text.unwrap_or_default();
-    Some(with_failed_attachments_noted(&text, &failures))
+    Ok(Some(with_failed_attachments_noted(&text, &failures)))
 }
 
 #[cfg(test)]

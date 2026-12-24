@@ -87,10 +87,10 @@ pub struct ProjectHosts {
 
 impl ProjectHosts {
     /// `agentPathsForProjectPath(projectPath)`
-    #[must_use]
-    pub fn paths_of(&self, project_path: &str) -> AgentPaths {
-        let remote = (self.remote_of_project)(project_path);
-        AgentPaths::for_project(project_path, remote.as_ref(), self.platform)
+    pub fn paths_of(&self, project_path: &str) -> Result<AgentPaths> {
+        let remote = (self.remote_of_project)(project_path)?;
+        let paths = AgentPaths::for_project(project_path, remote.as_ref(), self.platform);
+        Ok(paths)
     }
 }
 
@@ -101,10 +101,11 @@ impl ProjectHosts {
         Self {
             platform: Platform::Linux,
             remote_of_project: Arc::new(|path| {
-                (path == "/data/shells/lab").then(|| kangentic_shared_types::ProjectRemote {
+                let is_remote = path == "/data/shells/lab";
+                Ok(is_remote.then(|| kangentic_shared_types::ProjectRemote {
                     host_id: "host-1".to_owned(),
                     path: "/home/dev/lab".to_owned(),
-                })
+                }))
             }),
             access: Arc::new(move |_| {
                 let access = access.clone()?;

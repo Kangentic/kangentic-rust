@@ -1,6 +1,7 @@
 import { takeAwayDisk } from './empty-disk';
 import { files } from './files';
 import { hostAccess } from './host-access';
+import { hostAdmin } from './host-admin';
 import { hostGit } from './host-git';
 import { leaves } from './leaves';
 import { programUpdate } from './program-update';
@@ -11,4 +12,4 @@ import { signIn } from './sign-in';
 
 takeAwayDisk();
 
-export default { ...leaves, ...hostAccess, ...routing, ...hostGit, ...files, ...signIn, ...relay, ...programUpdate, ...rejoin };
+export default { ...leaves, ...hostAccess, ...routing, ...hostGit, ...files, ...signIn, ...relay, ...programUpdate, ...rejoin, ...hostAdmin };
