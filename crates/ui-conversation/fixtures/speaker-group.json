@@ -1,0 +1,9 @@
+{
+  "sources": ["src/renderer/components/conversation/conversation-paging.ts","src/renderer/components/conversation/display-rows.ts","src/renderer/components/conversation/route-slice.ts","src/renderer/components/conversation/scrollbar-math.ts","src/renderer/components/conversation/settle-scroll.ts","src/renderer/components/conversation/tui-anchor.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/conversation/conversation-history.ts","src/shared/conversation/tool-diff.ts","src/shared/conversation/transcript-format.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[{"kind":"user","uuid":"u1","ts":1,"text":"first \u001b[31mred\u001b[0m question 😀 é"}],"output":"user"},
+    {"input":[{"kind":"assistant","uuid":"a1","ts":1759000000000.5,"model":"opus","agentName":"reviewer","blocks":[{"type":"thinking","text":"hm\u001b[1m, think"},{"type":"text","text":"one\ntwo\n\nthree"},{"type":"text","text":""},{"type":"tool_use","id":"t1","name":"Read","input":{"2":1,"10":"ten","path":"/a b"}},{"type":"tool_use","id":"t2","name":"Bash","input":"ls -l"},{"type":"tool_use","id":"t3","name":"Bash","input":null},{"type":"tool_use","id":"t4","name":"Count","input":12},{"type":"tool_use","id":"t1","name":"Again","input":[]}]}],"output":"agent"},
+    {"input":[{"kind":"tool_result","uuid":"r1","ts":4,"toolUseId":"t1","content":"contents 😀","approval":"automatic"}],"output":"tool"},
+    {"input":[{"kind":"system","uuid":"s1","ts":9,"subtype":"compaction","text":"Compacted"}],"output":"system"}
+  ]
+}

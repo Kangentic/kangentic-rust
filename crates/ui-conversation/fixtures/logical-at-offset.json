@@ -1,0 +1,15 @@
+{
+  "sources": ["src/renderer/components/conversation/conversation-paging.ts","src/renderer/components/conversation/display-rows.ts","src/renderer/components/conversation/route-slice.ts","src/renderer/components/conversation/scrollbar-math.ts","src/renderer/components/conversation/settle-scroll.ts","src/renderer/components/conversation/tui-anchor.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/conversation/conversation-history.ts","src/shared/conversation/tool-diff.ts","src/shared/conversation/transcript-format.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[0,[1000,1500,1500,1800]],"output":1000},
+    {"input":[10,[1000,1500,1500,1800]],"output":1000},
+    {"input":[60,[1000,1500,1500,1800]],"output":1250},
+    {"input":[110,[1000,1500,1500,1800]],"output":1500},
+    {"input":[130,[1000,1500,1500,1800]],"output":1500},
+    {"input":[160,[1000,1500,1500,1800]],"output":1800},
+    {"input":[280,[1000,1500,1500,1800]],"output":2200},
+    {"input":[900,[1000,1500,1500,1800]],"output":2600},
+    {"input":[60,[]],"output":2600},
+    {"input":[280,[1000,1500]],"output":2600}
+  ]
+}

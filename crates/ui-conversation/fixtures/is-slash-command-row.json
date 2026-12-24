@@ -1,0 +1,18 @@
+{
+  "sources": ["src/renderer/components/conversation/conversation-paging.ts","src/renderer/components/conversation/display-rows.ts","src/renderer/components/conversation/route-slice.ts","src/renderer/components/conversation/scrollbar-math.ts","src/renderer/components/conversation/settle-scroll.ts","src/renderer/components/conversation/tui-anchor.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/conversation/conversation-history.ts","src/shared/conversation/tool-diff.ts","src/shared/conversation/transcript-format.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["/commit"],"output":true},
+    {"input":["  /commit now"],"output":true},
+    {"input":["/a\nb"],"output":true},
+    {"input":["/commit/now"],"output":false},
+    {"input":["/1"],"output":false},
+    {"input":["/"],"output":false},
+    {"input":[""],"output":false},
+    {"input":["commit"],"output":false},
+    {"input":["/übung"],"output":false},
+    {"input":["/com-mit_2 x"],"output":true},
+    {"input":["/x y"],"output":true},
+    {"input":["/x.y"],"output":false},
+    {"input":["/x﻿"],"output":true}
+  ]
+}

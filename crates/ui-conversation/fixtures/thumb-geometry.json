@@ -1,0 +1,16 @@
+{
+  "sources": ["src/renderer/components/conversation/conversation-paging.ts","src/renderer/components/conversation/display-rows.ts","src/renderer/components/conversation/route-slice.ts","src/renderer/components/conversation/scrollbar-math.ts","src/renderer/components/conversation/settle-scroll.ts","src/renderer/components/conversation/tui-anchor.ts","src/renderer/lib/datetime.ts","src/renderer/utils/format-session.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/conversation/conversation-history.ts","src/shared/conversation/tool-diff.ts","src/shared/conversation/transcript-format.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[0,1000,500,400],"output":{"thumb":{"thumbTop":0,"thumbSize":200},"back":0}},
+    {"input":[250,1000,500,400],"output":{"thumb":{"thumbTop":100,"thumbSize":200},"back":250}},
+    {"input":[500,1000,500,400],"output":{"thumb":{"thumbTop":200,"thumbSize":200},"back":500}},
+    {"input":[9999,1000,500,400],"output":{"thumb":{"thumbTop":200,"thumbSize":200},"back":500}},
+    {"input":[-5,1000,500,400],"output":{"thumb":{"thumbTop":0,"thumbSize":200},"back":0}},
+    {"input":[1234,100000,500,400],"output":{"thumb":{"thumbTop":4.365507537688442,"thumbSize":48},"back":1234}},
+    {"input":[0,0,500,400],"output":{"thumb":{"thumbTop":0,"thumbSize":400},"back":0}},
+    {"input":[0,10,0,400],"output":{"thumb":{"thumbTop":0,"thumbSize":400},"back":0}},
+    {"input":[0,10,10,-4],"output":{"thumb":{"thumbTop":0,"thumbSize":0},"back":0}},
+    {"input":[3,1000,500,30],"output":{"thumb":{"thumbTop":0,"thumbSize":30},"back":0}},
+    {"input":[0,400,500,400],"output":{"thumb":{"thumbTop":0,"thumbSize":400},"back":0}}
+  ]
+}

@@ -5274,6 +5274,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-conversation"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-ui-hooks",
+ "kangentic-ui-stores-board",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-ui-dialogs"
 version = "0.74.0"
 dependencies = [
