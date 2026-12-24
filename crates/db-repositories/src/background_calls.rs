@@ -8,8 +8,8 @@ use rusqlite::{Connection, params, params_from_iter, types::Value};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
-use crate::js::round;
 use crate::sql::{all, column, run};
+use kangentic_shared_domain::js::round;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]

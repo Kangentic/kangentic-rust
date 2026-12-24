@@ -8,8 +8,9 @@ use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
 use crate::error::{RepositoryError, Result};
-use crate::js::{earlier, trim};
+use crate::js::earlier;
 use crate::sql::{exists, run};
+use kangentic_shared_domain::js::trim;
 
 /// How long a delivery is remembered: 30 days. A conversation left that long costs one more copy.
 pub const GUIDE_DELIVERY_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;

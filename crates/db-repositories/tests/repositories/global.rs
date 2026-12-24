@@ -6,17 +6,17 @@ use std::collections::HashMap;
 use kangentic_database::DatabaseKind::Global;
 use kangentic_database::{DatabaseError, DatabaseKind, OpenFailure, OpenStage};
 use kangentic_db_repositories::{
-    DevPortListener, DevPortListeners, DevPortRepository, GlobalDatabase, ProjectGroupRepository,
-    ProjectRepository, RepositoryError, SshHostRepository,
+    AgentAccountRepository, DevPortListener, DevPortListeners, DevPortRepository, GlobalDatabase,
+    ProjectGroupRepository, ProjectRepository, RepositoryError, SshHostRepository,
 };
-use kangentic_shared_types::{Number, ProjectRemote};
+use kangentic_shared_types::{Number, ProjectRemote, RateLimitWindow};
 use rusqlite::Connection;
 use serde_json::json;
 
 use crate::harness::{Asked, World, answer, replay, sure};
 
 /// Listeners that note each change, as the recording's listener does.
-fn listeners(asked: &Asked) -> DevPortListeners {
+pub fn listeners(asked: &Asked) -> DevPortListeners {
     let listeners = DevPortListeners::default();
     let asked = asked.clone();
     listeners.on_change(move || {
@@ -24,6 +24,46 @@ fn listeners(asked: &Asked) -> DevPortListeners {
         Ok(())
     });
     listeners
+}
+
+#[test]
+fn agent_accounts() {
+    replay("agent-accounts", Global, |world, method, values| {
+        let accounts = AgentAccountRepository::new(&world.connection, &world.stamps);
+        let first = || values.text(0);
+        match method {
+            "list" => answer(accounts.list()),
+            "listForAgent" => answer(accounts.list_for_agent(&first())),
+            "getById" => answer(accounts.get_by_id(&first())),
+            "insert" => answer(accounts.insert(&values.get(0))),
+            "updateIdentity" => answer(accounts.update_identity(&first(), &values.get(1))),
+            "setFolderPath" => answer(accounts.set_folder_path(&first(), &values.text(1))),
+            "clearUsage" => answer(accounts.clear_usage(&first())),
+            "updateStatus" => answer(accounts.update_status(&first(), values.get(1))),
+            "setRefusal" => {
+                let text = values.optional_text(2);
+                answer(accounts.set_refusal(&first(), &values.text(1), text.as_deref()))
+            }
+            "clearRefusal" => answer(accounts.clear_refusal(&first())),
+            "pickedFor" => answer(accounts.picked_for(&first())),
+            "setPick" => answer(accounts.set_pick(&first(), &values.text(1))),
+            "clearPick" => answer(accounts.clear_pick(&first())),
+            "clearAllPicks" => answer(accounts.clear_all_picks()),
+            "setHistoryPrivate" => answer(accounts.set_history_private(&first(), values.get(1))),
+            "updateUsage" => {
+                let absent: Option<Vec<String>> = values.get(2);
+                let windows: Vec<RateLimitWindow> = values.get(1);
+                answer(accounts.update_usage(&first(), &windows, absent.as_deref(), values.get(3)))
+            }
+            "usageSourceOf" => answer(accounts.usage_source_of(&first())),
+            "reorder" => answer(accounts.reorder(&first(), &values.get::<Vec<_>>(1))),
+            "delete" => answer(accounts.delete(&first())),
+            "hide" => answer(accounts.hide(&first())),
+            "reveal" => answer(accounts.reveal(&first())),
+            "removedNames" => answer(accounts.removed_names()),
+            other => panic!("{other}"),
+        }
+    });
 }
 
 #[test]

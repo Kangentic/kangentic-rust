@@ -2097,17 +2097,19 @@ dependencies = [
 name = "kangentic-db-repositories"
 version = "0.74.0"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "indexmap",
  "jiff",
  "kangentic-database",
  "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
  "kangentic-shared-types",
  "rusqlite",
  "serde",
  "serde_json",
  "sha2",
- "thiserror",
+ "thiserror 2.0.24",
  "tracing",
 ]
 

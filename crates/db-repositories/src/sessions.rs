@@ -13,7 +13,7 @@ use rusqlite::{Connection, Params, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::command_terminal_history::TerminalGrid;
-use crate::error::{RepositoryError, Result};
+use crate::error::{RepositoryError, Result, as_json, not_json};
 use crate::session_marks::{
     CarriedOwnerTurn, HELD_PAUSE_SOURCES, OwedMessage, StoredTurnPosition, parse_carried_owner_turn,
     parse_stored_turn_position, serialize_owed_messages,
@@ -1269,13 +1269,4 @@ fn set_git_stats(
         id,
     );
     run(connection, sql, values)
-}
-
-fn as_json(value: &impl Serialize) -> Result<String> {
-    serde_json::to_string(value).map_err(not_json)
-}
-
-/// These types always have a JSON form, so this is not reached.
-fn not_json(error: serde_json::Error) -> RepositoryError {
-    RepositoryError::Failed(error.to_string())
 }

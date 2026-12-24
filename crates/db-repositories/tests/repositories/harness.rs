@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use kangentic_database::{DatabaseKind, Stamps, global_in_memory, project_in_memory};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, RepositoryError, SoftAccess};
 use kangentic_port_fixtures::load;
+use kangentic_shared_types::Number;
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
 use serde::Serialize;
@@ -47,14 +48,19 @@ impl Asked {
         self.0.lock().unwrap().push(value);
     }
 
-    fn take(&self) -> Vec<Value> {
+    pub fn take(&self) -> Vec<Value> {
         std::mem::take(&mut self.0.lock().unwrap())
     }
 }
 
 impl FailureLog for Asked {
     fn report(&self, error: &(dyn Error + 'static), stage: &'static str) {
-        self.push(json!(["reported", stage, error.to_string()]));
+        // Each JSON reader words its errors its own way.
+        let message = match error.downcast_ref::<serde_json::Error>() {
+            Some(_) => "not JSON".to_owned(),
+            None => error.to_string(),
+        };
+        self.push(json!(["reported", stage, message]));
     }
 
     /// The original's `softly` reports as this stage when no dialog is asked for.
@@ -120,6 +126,12 @@ impl Values<'_> {
     pub fn optional_text(&self, index: usize) -> Option<String> {
         self.get(index)
     }
+
+    /// An argument that says which priority each one becomes. The recording has it as an object.
+    pub fn new_levels(&self, index: usize) -> impl Fn(Number) -> Option<Number> {
+        let levels: BTreeMap<String, Number> = self.get(index);
+        move |level| levels.get(&level.to_string()).copied()
+    }
 }
 
 /// An answer as JSON.
@@ -164,6 +176,7 @@ pub fn replay(fixture: &str, kind: DatabaseKind, mut call: impl FnMut(&World, &s
                 Err(error) => {
                     let name = match error {
                         RepositoryError::Refused(_) => "RefusalError",
+                        RepositoryError::StaleWorkflowRevision { .. } => "StaleWorkflowRevisionError",
                         RepositoryError::Failed(_) | RepositoryError::File(_) => "Error",
                         _ => "SqliteError",
                     };

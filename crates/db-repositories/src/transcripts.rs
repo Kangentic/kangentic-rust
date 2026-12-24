@@ -11,8 +11,9 @@ use rusqlite::{Connection, params, params_from_iter};
 use serde::Serialize;
 
 use crate::error::Result;
-use crate::js::{length, tail};
+use crate::js::tail;
 use crate::sql::{at, column, column_of_all, first, run};
+use kangentic_shared_domain::js::length;
 
 /// The end of a transcript, and how large all of it is.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -119,7 +120,8 @@ impl<'a> TranscriptRepository<'a> {
 
         let (mut text, collected) = self.newest_pieces(condition, &values, max_chars)?;
         if collected < max_chars && legacy.as_ref().is_some_and(|legacy| legacy.chars > Number::ZERO) {
-            // SQLite counts characters and not UTF-16 units, so this can be longer than what is missing.
+            // KEPT BUG: SQLite counts characters where the newer table counts UTF-16 units, so this can be longer
+            // than what is missing, and `full_length` adds the two.
             let missing = Number::from(max_chars - collected).get();
             let sql = "SELECT substr(transcript, ?) FROM session_transcripts WHERE session_id = ?";
             let older: Option<String> = first(self.connection, sql, params![-missing, session_id], |row| {

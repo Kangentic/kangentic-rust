@@ -3,6 +3,7 @@ import { mock } from 'node:test';
 import Database from 'better-sqlite3';
 import { PATHS } from '../../../../src/main/config/paths';
 import { getGlobalDb, resetGlobalDb } from '../../../../src/main/db/database';
+import { dbReporter } from '../../../../src/main/db/db-report';
 import { runProjectMigrations } from '../../../../src/main/db/migrations';
 import { repositoryLookupChain } from '../../../../src/main/shared/project-roots';
 
@@ -131,6 +132,22 @@ export const task = (taskId: string, values: Row = {}) =>
 /** An INSERT for a session. */
 export const session = (sessionId: string, taskId: string, values: Row = {}) =>
   row('sessions', { id: sessionId, task_id: taskId, session_type: 'claude_agent', command: 'claude', cwd: '/repo', started_at: '2026-12-01T00:00:00.000Z', ...values });
+
+/** A failure the original reports. Its own reporter would send it. */
+export function noteReports(asked: unknown[]) {
+  Object.assign(dbReporter, {
+    report: (error: Error, options: { tags: { stage: string } }) => // Each JSON reader words its errors its own way.
+      asked.push(['reported', options.tags.stage, error instanceof SyntaxError ? 'not JSON' : error.message]),
+  });
+}
+
+/** A repository with methods of the recording's own, for arguments that are not plain data. */
+export function withMethods<Repository extends object>(repository: Repository, methods: Record<string, (repository: Repository, ...values: unknown[]) => unknown>): object {
+  return new Proxy(repository, {
+    get: (target, method: string) => (...values: unknown[]) =>
+      (Object.hasOwn(methods, method) ? methods[method](target, ...values) : (target as unknown as Record<string, (...values: unknown[]) => unknown>)[method](...values)),
+  });
+}
 
 /** A recording of lists of calls on a project's database. */
 export const projectCalls = (make: (db: Database.Database, asked: unknown[]) => object, lists: Call[][]) =>

@@ -1,18 +1,7 @@
 //! What JavaScript does and Rust does not, where a stored value depends on it.
 
 use jiff::{SignedDuration, Timestamp};
-
-/// `text.trim()`, which takes U+FEFF off and leaves U+0085, where Rust's does the opposite.
-pub(crate) fn trim(text: &str) -> &str {
-    text.trim_matches(|character: char| {
-        character == '\u{FEFF}' || (character.is_whitespace() && character != '\u{85}')
-    })
-}
-
-/// `text.length`
-pub(crate) fn length(text: &str) -> usize {
-    text.chars().map(char::len_utf16).sum()
-}
+use kangentic_shared_domain::js::{decode_uri_component, to_iso_string};
 
 /// `text.slice(text.length - units)`. Half an emoji becomes U+FFFD, as it does when the original's text is
 /// written anywhere.
@@ -29,19 +18,30 @@ pub(crate) fn tail(text: &str, units: usize) -> String {
     text.to_owned()
 }
 
-/// `Math.round(value)`, where a half goes up.
-pub(crate) fn round(value: f64) -> f64 {
-    let floor = value.floor();
-    if value - floor >= 0.5 { floor + 1.0 } else { floor }
-}
-
 /// The time `milliseconds` before `time`, both as `toISOString()` writes them. A text that is no time stays as
 /// it is, and no clock gives one.
 pub(crate) fn earlier(time: &str, milliseconds: i64) -> String {
     time.parse::<Timestamp>()
         .ok()
         .and_then(|time| time.checked_sub(SignedDuration::from_millis(milliseconds)).ok())
-        .map_or_else(|| time.to_owned(), iso)
+        .map_or_else(|| time.to_owned(), to_iso_string)
+}
+
+/// `decodeURI(text)`, which leaves the escapes of the characters that divide an address. `None` when it throws.
+pub(crate) fn decode_uri(text: &str) -> Option<String> {
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('%') {
+        kept.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let escape = rest.get(1..3)?;
+        let is_divider = u8::from_str_radix(escape, 16).is_ok_and(|byte| b";/?:@&=+$,#".contains(&byte));
+        // The `%` of an escape that stays is escaped itself, so that decoding gives it back.
+        kept.push_str(if is_divider { "%25" } else { "%" });
+        rest = &rest[1..];
+    }
+    kept.push_str(rest);
+    decode_uri_component(&kept)
 }
 
 /// Whether `Date.parse(text)` gives a time, for the times this app writes.
@@ -49,25 +49,19 @@ pub(crate) fn is_time(text: &str) -> bool {
     text.parse::<Timestamp>().is_ok()
 }
 
-/// `new Date(...).toISOString()`
-pub(crate) fn iso(time: Timestamp) -> String {
-    time.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// From `decodeURI` in Node.
     #[test]
-    fn trims_what_javascript_trims() {
-        assert_eq!(trim("\u{FEFF}\t a \u{A0}\n"), "a");
-        assert_eq!(trim("\u{85}a\u{85}"), "\u{85}a\u{85}");
-    }
-
-    #[test]
-    fn a_half_rounds_up() {
-        for (value, rounded) in [(2.5, 3.0), (-2.5, -2.0), (0.499_999_999_999_999_94, 0.0)] {
-            assert!((round(value) - rounded).abs() < f64::EPSILON, "{value}");
+    fn decodes_an_address() {
+        assert_eq!(
+            decode_uri("/a%20b%2Fc%c3%A9%23%25").as_deref(),
+            Some("/a b%2Fc\u{e9}%23%")
+        );
+        for broken in ["/%", "/%4", "/%zz", "/%c3"] {
+            assert_eq!(decode_uri(broken), None, "{broken}");
         }
     }
 

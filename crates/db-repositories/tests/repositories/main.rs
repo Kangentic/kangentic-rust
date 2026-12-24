@@ -5,9 +5,13 @@
     reason = "a helper of a test fails it by panicking"
 )]
 
+mod board;
 mod files;
 mod global;
 mod harness;
+mod runs;
 mod session_rows;
 mod sessions;
 mod small;
+mod tasks;
+mod workflows;

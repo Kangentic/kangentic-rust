@@ -1,11 +1,11 @@
 // The repositories of the global database.
-import { dbReporter } from '../../../../src/main/db/db-report';
+import { AgentAccountRepository } from '../../../../src/main/db/repositories/agent-account-repository';
 import { DevPortRepository, devPortRepository } from '../../../../src/main/db/repositories/dev-port-repository';
 import { ProjectGroupRepository } from '../../../../src/main/db/repositories/project-group-repository';
 import { ProjectRepository } from '../../../../src/main/db/repositories/project-repository';
 import { SshHostRepository } from '../../../../src/main/db/repositories/ssh-host-repository';
 import { knownProjectRoots } from '../../../../src/main/shared/project-roots';
-import { globalCalls, id, row } from './harness';
+import { globalCalls, id, noteReports, row } from './harness';
 
 const project = (projectId: string, position: number, values: object = {}) =>
   row('projects', { id: projectId, name: projectId, path: `/repo/${projectId}`, last_opened: `2026-12-0${position + 1}`, created_at: 't', position, ...values });
@@ -13,18 +13,15 @@ const host = (hostId: string, values: object = {}) => row('ssh_hosts', { id: hos
 const port = (number: number, projectId: string, taskId: string) => row('dev_ports', { port: number, project_id: projectId, task_id: taskId, allocated_at: 't' });
 const group = (groupId: string, position: number) => row('project_groups', { id: groupId, name: groupId, position });
 
+const account = (accountId: string, position: number, values: object = {}) =>
+  row('agent_accounts', { id: accountId, agent: 'claude', kind: 'folder', position, created_at: 't', ...values });
+const usageWindow = (windowId: string, values: object = {}) => ({ id: windowId, label: 'Session é🚀', iconKind: 'session', usedPercentage: 12.5, resetsAt: 1_766_480_000, ...values });
+
 /** What the dev port listeners were told, for the length of one list of calls. */
 let stopListening = () => {};
 function listen(asked: unknown[]) {
   stopListening();
   stopListening = devPortRepository.onChange(() => asked.push('ports changed'));
-}
-
-/** A failure the original reports. Its own reporter would send it. */
-function noteReports(asked: unknown[]) {
-  Object.assign(dbReporter, {
-    report: (error: Error, options: { tags: { stage: string } }) => asked.push(['reported', options.tags.stage, error.message]),
-  });
 }
 
 const roots = (asked: unknown[]) => {
@@ -52,6 +49,34 @@ const threeProjects = ['sql', project('p-1', 0, { group_id: 'g-1' }), project('p
   host('h-1'), host('h-2', { removed_at: '2026-12-10' })] as [string, ...unknown[]];
 
 export default {
+  'agent-accounts': globalCalls(() => new AgentAccountRepository(), [
+    [
+      ['sql', 'DELETE FROM agent_accounts'],
+      ['list'], ['getById', 'gone'], ['pickedFor', 'claude'], ['usageSourceOf', 'gone'], ['insert', { agent: 'claude', kind: 'default' }], ['at', '2026-12-24T00:00:00.000Z'],
+      ['insert', { agent: 'claude', kind: 'folder', folderPath: 'C:\\accounts\\1', email: 'dev@example.com', orgId: 'org', plan: 'max', status: 'signed-out' }],
+      ['insert', { agent: 'codex', kind: 'key-file', keyFilePath: '/keys/é', keyNames: ['A', 'B'], folderPath: null, email: null, orgId: null, plan: null }], ['insert', { agent: 'claude', kind: 'folder' }],
+      ['list'], ['listForAgent', 'claude'], ['listForAgent', 'gone'], ['updateIdentity', id(2), { email: null, orgId: null, plan: 'pro', status: 'ok' }], ['updateIdentity', 'gone', { email: null, orgId: null, plan: null, status: 'ok' }],
+      ['setFolderPath', id(1), '/x'], ['setFolderPath', id(2), '/x'], ['updateStatus', id(2), 'signed-out'], ['setHistoryPrivate', id(2), true], ['getById', id(2)], ['setHistoryPrivate', id(2), false],
+      ['updateStatus', id(2), 'ok'], ['setRefusal', id(2), 'r-1', null], ['getById', id(2)], ['setRefusal', id(2), 'r-2', 'No plan'], ['setRefusal', id(2), 'r-3', null], ['updateStatus', id(2), 'signed-out'], ['getById', id(2)], ['clearRefusal', id(2)],
+      ['clearPick', 'claude'], ['clearAllPicks'], ['setPick', 'claude', id(1)], ['pickedFor', 'claude'], ['setPick', 'claude', id(2)], ['pickedFor', 'claude'], ['pickedFor', 'codex'], ['setPick', 'claude', id(3)], ['pickedFor', 'claude'], ['setPick', 'codex', id(3)], ['clearPick', 'codex'], ['setPick', 'claude', id(1)], ['clearAllPicks'],
+      ['reorder', 'claude', [id(4), 'gone', id(3), id(4), id(2)]], ['reorder', 'claude', []], ['reorder', 'gone', [id(1)]], ['delete', id(4)], ['delete', 'gone'], ['delete', id(3)], ['removedNames'],
+    ],
+    [
+      ['sql', 'DELETE FROM agent_accounts', account('a-1', 1)], ['updateUsage', 'a-1', [usageWindow('five')]], ['usageSourceOf', 'a-1'], ['updateUsage', 'a-1', [], ['seven'], 'live'], ['usageSourceOf', 'a-1'], ['clearUsage', 'a-1'],
+      ['updateUsage', 'a-1', [usageWindow('five', { agent: 'claude', accountId: 'a-1', windowDurationSeconds: 18000, generation: 2 })], undefined, 'live'], ['usageSourceOf', 'a-1'], ['updateUsage', 'a-1', [], [], 'idle'], ['usageSourceOf', 'a-1'], ['updateUsage', 'a-1', [], ['x'], 'live'], ['getById', 'a-1'], ['updateUsage', 'gone', []],
+    ],
+    // The agent's own sign-in is hidden, never deleted, and keeps its name.
+    [
+      ['sql', 'DELETE FROM agent_accounts', account('own', 1, { kind: 'default', email: 'dev@example.com', picked_at: 'x' }), account('folder', 2, { email: 'two@example.com', folder_path: '/a' }), account('key', 3, { kind: 'key-file', key_file_path: '/keys/work.env' }), account('bare', 4)],
+      ['hide', 'folder'], ['hide', 'gone'], ['reveal', 'own'], ['reveal', 'gone'], ['hide', 'own'], ['hide', 'own'], ['getById', 'own'], ['removedNames'], ['reveal', 'own'], ['removedNames'], ['delete', 'folder'], ['delete', 'key'], ['delete', 'bare'], ['removedNames'],
+    ],
+    // What an earlier or a later version stored.
+    [
+      ['sql', 'DELETE FROM agent_accounts', account('a-1', 1, { key_names: 'broken', last_usage_json: '{}', absent_windows_json: '["a",5,null]', refused_at: '', usage_source: 'later', history_private: 2 }), account('a-2', 2, { key_names: '', last_usage_json: '', absent_windows_json: '{}', status: 'later', refused_at: 'x' })],
+      ['list'], ['usageSourceOf', 'a-1'],
+    ],
+  ]),
+
   'project-groups': globalCalls(() => new ProjectGroupRepository(), [
     [
       ['list'], ['create', { name: 'Work é' }], ['create', { name: '' }], ['create', { name: 'Third' }], ['list'],
