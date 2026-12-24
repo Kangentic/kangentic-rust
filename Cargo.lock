@@ -4751,6 +4751,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-graph-view"
+version = "0.74.0"
+dependencies = [
+ "js-sys",
+ "kangentic-port-fixtures",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "kangentic-i18n"
 version = "0.74.0"
 dependencies = [
