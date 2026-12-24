@@ -1,0 +1,144 @@
+/**
+ * A small client for the browser debugging protocol. Electron, a packaged Electron app and a Tauri
+ * window (WebView2) all answer it, so one driver measures them the same way.
+ */
+import net from 'node:net';
+import WebSocket from 'ws';
+
+const POLL_MS = 5;
+
+export const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+/** A port nothing listens on. */
+export function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+async function findPage(port) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) });
+    const targets = await response.json();
+    return targets.find((target) => target.type === 'page' && !target.url.startsWith('devtools:')) ?? null;
+  } catch {
+    // Nothing listens yet.
+    return null;
+  }
+}
+
+/** Wait for the program's page and connect to it. `isAlive` ends the wait when the program is gone. */
+export async function attachToPage(port, { timeoutMs, isAlive }) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!isAlive()) throw new Error('the program ended before it showed a page');
+    const target = await findPage(port);
+    if (target) return Page.connect(target.webSocketDebuggerUrl);
+    await sleep(POLL_MS);
+  }
+  throw new Error(`no page answered on port ${port} within ${timeoutMs} ms`);
+}
+
+export class Page {
+  static async connect(url) {
+    const socket = new WebSocket(url, { perMessageDeflate: false, maxPayload: 256 * 1024 * 1024 });
+    await new Promise((resolve, reject) => {
+      socket.once('open', resolve);
+      socket.once('error', reject);
+    });
+    return new Page(socket);
+  }
+
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 1;
+    this.waiting = new Map();
+    socket.on('message', (data) => {
+      const message = JSON.parse(data.toString());
+      const waiter = this.waiting.get(message.id);
+      if (!waiter) return;
+      this.waiting.delete(message.id);
+      if (message.error) waiter.reject(new Error(`${waiter.method}: ${message.error.message}`));
+      else waiter.resolve(message.result);
+    });
+    const dropAll = () => {
+      for (const waiter of this.waiting.values()) waiter.reject(new Error(`${waiter.method}: the page is gone`));
+      this.waiting.clear();
+    };
+    socket.on('close', dropAll);
+    socket.on('error', dropAll);
+  }
+
+  send(method, params = {}) {
+    if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error(`${method}: the page is gone`));
+    const id = this.nextId;
+    this.nextId += 1;
+    return new Promise((resolve, reject) => {
+      this.waiting.set(id, { method, resolve, reject });
+      this.socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  /** Run a self-contained function in the page and return what it returns or resolves to. */
+  async evaluate(pageFunction, argument) {
+    const input = argument === undefined ? '' : JSON.stringify(argument);
+    const { result, exceptionDetails } = await this.send('Runtime.evaluate', {
+      expression: `(${pageFunction})(${input})`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  }
+
+  /** Poll the page until the function returns something truthy, and return that. */
+  async waitFor(pageFunction, argument, { timeoutMs = 15_000, what = 'the page' } = {}) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const value = await this.evaluate(pageFunction, argument);
+      if (value) return value;
+      await sleep(50);
+    }
+    throw new Error(`waited ${timeoutMs} ms for ${what}`);
+  }
+
+  mouse(type, point, buttons = 0) {
+    return this.send('Input.dispatchMouseEvent', {
+      type,
+      x: point.x,
+      y: point.y,
+      button: type === 'mouseMoved' && buttons === 0 ? 'none' : 'left',
+      buttons,
+      clickCount: type === 'mouseMoved' ? 0 : 1,
+    });
+  }
+
+  async click(point) {
+    await this.mouse('mouseMoved', point);
+    await this.mouse('mousePressed', point, 1);
+    await this.mouse('mouseReleased', point);
+  }
+
+  /** Press a key. `modifiers` is the protocol's bit field: 1 Alt, 2 Ctrl, 4 Meta, 8 Shift. */
+  async press({ key, code, keyCode, text, modifiers = 0 }) {
+    const event = { key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers };
+    await this.send('Input.dispatchKeyEvent', { ...event, type: text ? 'keyDown' : 'rawKeyDown', text });
+    await this.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
+  }
+
+  async type(text) {
+    for (const letter of text) {
+      const upper = letter.toUpperCase();
+      await this.press({ key: letter, code: `Key${upper}`, keyCode: upper.charCodeAt(0), text: letter });
+    }
+  }
+
+  close() {
+    this.socket.close();
+  }
+}

@@ -1,0 +1,198 @@
+/**
+ * Functions that run inside the measured page. Each is sent as source text, so none may use anything
+ * from outside itself. They look only at what any page has: animation frames, key events, elements
+ * and canvases.
+ */
+
+/** The two colors the mock agent swaps between (BLOCK_COLORS in mock-terminal-agent.js). */
+export const BLOCK_COLORS = [[255, 0, 200], [0, 255, 120]];
+
+/**
+ * Install the frame log and the pixel watch.
+ *
+ * A WebGL canvas can be read only in the frame that drew it, before the browser takes the picture. So
+ * the watch wraps requestAnimationFrame and looks right after each drawing callback. The reading time
+ * is taken before the look, so the look costs the measured key nothing.
+ */
+export function installProbes(options) {
+  if (window.__portBench) return;
+  const nativeFrame = window.requestAnimationFrame.bind(window);
+  const bench = { frames: [], keyAt: null, watch: null };
+  window.__portBench = bench;
+
+  const logFrame = (now) => {
+    bench.frames.push(now);
+    if (bench.frames.length > 200_000) bench.frames.splice(0, 100_000);
+    nativeFrame(logFrame);
+  };
+  nativeFrame(logFrame);
+  window.addEventListener('keydown', (event) => { bench.keyAt = event.timeStamp; }, true);
+
+  /** The pixels of a canvas region, from the bottom left for WebGL and the top left for 2D. */
+  const readPixels = (canvas, x, y, width, height) => {
+    const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+    if (gl) {
+      const pixels = new Uint8Array(width * height * 4);
+      gl.readPixels(x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return pixels;
+    }
+    return canvas.getContext('2d')?.getImageData(x, y, width, height).data ?? null;
+  };
+  const isColor = (pixels, index, color) => (
+    Math.abs(pixels[index] - color[0]) < 12
+    && Math.abs(pixels[index + 1] - color[1]) < 12
+    && Math.abs(pixels[index + 2] - color[2]) < 12
+  );
+
+  bench.lookFor = {
+    /** Find the block on any canvas under the selector. Resolves its place and which color it has. */
+    block: () => {
+      for (const canvas of document.querySelectorAll(`${options.terminal} canvas`)) {
+        if (canvas.width === 0 || canvas.height === 0) continue;
+        const pixels = readPixels(canvas, 0, 0, canvas.width, canvas.height);
+        if (!pixels) continue;
+        for (let color = 0; color < options.colors.length; color += 1) {
+          let count = 0;
+          let sumX = 0;
+          let sumY = 0;
+          for (let index = 0; index < pixels.length; index += 4) {
+            if (!isColor(pixels, index, options.colors[color])) continue;
+            count += 1;
+            sumX += (index / 4) % canvas.width;
+            sumY += Math.floor(index / 4 / canvas.width);
+          }
+          if (count > 200) return { canvas, x: Math.round(sumX / count), y: Math.round(sumY / count), color };
+        }
+      }
+      return null;
+    },
+    /** Whether the block now has the wanted color. */
+    color: (place, color) => {
+      const pixels = readPixels(place.canvas, place.x, place.y, 1, 1);
+      return pixels !== null && isColor(pixels, 0, options.colors[color]);
+    },
+  };
+
+  window.requestAnimationFrame = (callback) => nativeFrame((now) => {
+    callback(now);
+    if (!bench.watch) return;
+    const drawnAt = performance.now();
+    const found = bench.watch.look();
+    if (!found) return;
+    const { resolve } = bench.watch;
+    bench.watch = null;
+    // The picture reaches the screen at the refresh after the one that drew it.
+    const refreshes = Math.max(1, Math.ceil((drawnAt - now) / options.refreshMs));
+    resolve({ found, shownAt: now + refreshes * options.refreshMs });
+  });
+}
+
+/** Watch for the block, from now until it is found. The answer is read with `readWatch`. */
+export function watchForBlock() {
+  const bench = window.__portBench;
+  bench.place = null;
+  bench.result = null;
+  bench.watch = {
+    look: () => bench.lookFor.block(),
+    resolve: ({ found }) => {
+      bench.place = found;
+      bench.result = { color: found.color };
+    },
+  };
+}
+
+/**
+ * Keep the block's color up to date until the next watch. In a busy terminal the block can be found
+ * before the answer to the last key is drawn, and the color found then is already old.
+ */
+export function followBlock() {
+  const bench = window.__portBench;
+  bench.watch = {
+    look: () => {
+      const { place } = bench;
+      if (bench.lookFor.color(place, 1 - place.color)) place.color = 1 - place.color;
+      return false;
+    },
+    resolve: () => {},
+  };
+}
+
+/** Watch for the block's other color. The time runs from the page's own key event. */
+export function watchForSwap() {
+  const bench = window.__portBench;
+  const wanted = 1 - bench.place.color;
+  bench.result = null;
+  bench.keyAt = null;
+  bench.watch = {
+    look: () => bench.keyAt !== null && bench.lookFor.color(bench.place, wanted),
+    resolve: ({ shownAt }) => {
+      bench.place.color = wanted;
+      bench.result = { milliseconds: shownAt - bench.keyAt };
+    },
+  };
+}
+
+export function readWatch() {
+  return window.__portBench.result;
+}
+
+export function stopWatch() {
+  window.__portBench.watch = null;
+}
+
+export function pageNow() {
+  return performance.now();
+}
+
+export function framesBetween({ start, end }) {
+  return window.__portBench.frames.filter((time) => time >= start && time <= end);
+}
+
+/** The board shows once every card is in the page and two frames have passed. */
+export function waitForBoard({ card, count }) {
+  const readyAtOnce = document.querySelectorAll(card).length >= count;
+  return new Promise((resolve) => {
+    const look = () => {
+      if (document.querySelectorAll(card).length < count) {
+        requestAnimationFrame(look);
+        return;
+      }
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve({ at: Date.now(), readyAtOnce })));
+    };
+    look();
+  });
+}
+
+/** The middle of the first visible element, and its box. */
+export function placeOf({ selector, scroll }) {
+  const element = [...document.querySelectorAll(selector)].find((candidate) => candidate.getClientRects().length > 0);
+  if (!element) return null;
+  if (scroll) element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const box = element.getBoundingClientRect();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.x, top: box.y, width: box.width, height: box.height };
+}
+
+/**
+ * Note the time of the frame that first draws an element holding the text. `also` names one more
+ * element that has to be there.
+ */
+export function watchForText({ selector, text, also = null }) {
+  const bench = window.__portBench;
+  bench.textAt = null;
+  const look = () => {
+    const shown = [...document.querySelectorAll(selector)].some((element) => (
+      element.getClientRects().length > 0 && element.textContent.replaceAll('\u00a0', ' ').includes(text)
+    ));
+    if (shown && (also === null || document.querySelector(also))) requestAnimationFrame((now) => { bench.textAt = now; });
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+export function readTextAt() {
+  return window.__portBench.textAt;
+}
+
+export function readKeyAt() {
+  return window.__portBench.keyAt;
+}
