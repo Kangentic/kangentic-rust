@@ -23,6 +23,12 @@ sources = [
     "src/main/retrieval/embedder/embedding-config.ts",
     "src/main/retrieval/embedder/embedding-model.ts",
     "src/main/retrieval/embedder/embedding-runtime-support.ts",
+    "src/main/retrieval/summary/summary-pass-store.ts",
+    "src/main/retrieval/summary/summary-pass.ts",
+    "src/main/retrieval/summary/summary-prompt.ts",
+    "src/main/retrieval/summary/summary-scheduler.ts",
+    "src/main/retrieval/summary/summary-sources.ts",
+    "src/main/retrieval/summary/summary-store.ts",
     "src/main/retrieval/task/task-indexer.ts",
     "src/main/retrieval/task/task-record.ts",
 ]
@@ -34,6 +40,7 @@ open = [
 workspace = true
 
 [dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
@@ -67,3 +74,4 @@ kangentic-port-fixtures.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
