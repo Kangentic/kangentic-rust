@@ -1,7 +1,7 @@
 //! Repeats the lists of steps in `fixtures/record/board-database.ts`, and one column's automations.
 
-use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use kangentic_database::{Stamps, project_in_memory};
 use kangentic_i18n::Text;
@@ -41,7 +41,7 @@ pub(crate) fn unique_name(base: &str, taken: &[String]) -> String {
 
 /// The recording's clock, which stands still, and its ids, which count up from 1.
 #[derive(Default)]
-pub(crate) struct CountedStamps(Cell<u32>);
+pub(crate) struct CountedStamps(AtomicU32);
 
 impl Stamps for CountedStamps {
     fn now(&self) -> String {
@@ -49,8 +49,8 @@ impl Stamps for CountedStamps {
     }
 
     fn new_id(&self) -> String {
-        self.0.set(self.0.get() + 1);
-        format!("00000000-0000-4000-8000-{:012}", self.0.get())
+        let number = self.0.fetch_add(1, Ordering::Relaxed) + 1;
+        format!("00000000-0000-4000-8000-{number:012}")
     }
 }
 
@@ -92,9 +92,9 @@ fn reads_a_columns_automations() {
     }
 }
 
-type Tables = Vec<BTreeMap<i64, Values>>;
+pub(crate) type Tables = Vec<BTreeMap<i64, Values>>;
 
-fn tables(connection: &Connection) -> Tables {
+pub(crate) fn tables(connection: &Connection) -> Tables {
     TABLES.map(|table| rows(connection, table)).into()
 }
 
@@ -124,7 +124,7 @@ fn rows(connection: &Connection, table: &str) -> BTreeMap<i64, Values> {
 }
 
 /// The same as `changes` of the recording.
-fn changes(before: &Tables, after: &Tables) -> Value {
+pub(crate) fn changes(before: &Tables, after: &Tables) -> Value {
     let mut changed = Values::new();
     for (table, (before, after)) in TABLES.iter().zip(before.iter().zip(after)) {
         let mut numbers: Vec<&i64> = before.keys().chain(after.keys()).collect();

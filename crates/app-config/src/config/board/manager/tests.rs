@@ -1,0 +1,599 @@
+//! Repeats the lists of steps in `fixtures/record/board-manager.ts`, with its stand-ins for the watcher, the host
+//! and time. The files and the database are real ones in a folder of their own.
+
+use std::collections::BTreeSet;
+use std::io;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use kangentic_port_fixtures::{Case, load};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use tokio::sync::oneshot;
+use tokio::time::Instant;
+
+use super::*;
+use crate::config::board::format::parse_config_json;
+use crate::config::board::host::{HostTeamFile, HostTeamRead, HostTeamWrite};
+use crate::config::board::tests::{CountedStamps, changes, tables, unique_name};
+use crate::config::{AppPaths, LaunchEnvironment};
+use crate::databases::{ProjectAccess, SoftDatabase};
+use crate::disk::{FileStamp, LocalDisk};
+use crate::fakes::{Quitting, Reports};
+use crate::outside::{HandledReport, caught_error};
+
+const PROJECT: &str = "p";
+
+/// Everything the rest of the app was told, in order.
+#[derive(Clone, Default)]
+struct Events(Arc<Mutex<Vec<Value>>>);
+
+impl Events {
+    fn push(&self, event: Value) {
+        self.0.lock().push(event);
+    }
+
+    fn take(&self) -> Vec<Value> {
+        std::mem::take(&mut self.0.lock())
+    }
+}
+
+impl BoardWindow for Events {
+    fn config_changed(&self, project_id: &str) {
+        self.push(json!(["changed", project_id]));
+    }
+    fn local_config_applied(&self, project_id: &str) {
+        self.push(json!(["localApplied", project_id]));
+    }
+    fn config_warnings(&self, project_id: &str, warnings: &[String]) {
+        self.push(json!(["warnings", project_id, warnings]));
+    }
+}
+
+impl ErrorReports for Events {
+    fn report(&self, source: &'static str, _: &CaughtError, tags: ReportTags, level: ReportLevel) {
+        assert_eq!((source, level), ("board_config", ReportLevel::Error));
+        self.push(json!(["report", tags["stage"]]));
+    }
+    fn send(&self, _: HandledReport) {}
+}
+
+/// The real disk, on which another program can hold a file, and which can be full.
+#[derive(Default)]
+struct BusyDisk {
+    busy: Mutex<HashMap<String, io::ErrorKind>>,
+    is_full: AtomicBool,
+}
+
+impl Disk for BusyDisk {
+    fn exists(&self, path: &Path) -> bool {
+        LocalDisk.exists(path)
+    }
+    fn is_link(&self, path: &Path) -> bool {
+        LocalDisk.is_link(path)
+    }
+    fn create_folder(&self, path: &Path) -> io::Result<()> {
+        LocalDisk.create_folder(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        let name = path.file_name().unwrap().to_string_lossy();
+        match self.busy.lock().get(&*name) {
+            Some(kind) => Err((*kind).into()),
+            None => LocalDisk.read(path),
+        }
+    }
+    fn write(&self, path: &Path, content: &[u8]) -> io::Result<()> {
+        if self.is_full.load(Ordering::Relaxed) {
+            return Err(io::ErrorKind::StorageFull.into());
+        }
+        LocalDisk.write(path, content)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        LocalDisk.rename(from, to)
+    }
+    fn stamp(&self, path: &Path) -> io::Result<FileStamp> {
+        LocalDisk.stamp(path)
+    }
+}
+
+type OnChange = Arc<dyn Fn() + Send + Sync>;
+
+/// Watches nothing. The test says when a file changed.
+#[derive(Clone, Default)]
+struct Watches(Arc<Mutex<Vec<(PathBuf, OnChange)>>>);
+
+struct Watch {
+    watches: Watches,
+    on_change: OnChange,
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let mut watches = self.watches.0.lock();
+        watches.retain(|(_, on_change)| !Arc::ptr_eq(on_change, &self.on_change));
+    }
+}
+
+impl FileWatching for Watches {
+    fn watch(
+        &self,
+        file: &Path,
+        debounce: Duration,
+        on_change: Box<dyn Fn() + Send + Sync>,
+    ) -> Box<dyn Send + Sync> {
+        assert_eq!(debounce, Duration::from_millis(300));
+        let on_change: OnChange = on_change.into();
+        self.0.lock().push((file.to_path_buf(), Arc::clone(&on_change)));
+        Box::new(Watch {
+            watches: self.clone(),
+            on_change,
+        })
+    }
+}
+
+/// The host of the project, with the switches of the recording.
+#[derive(Default)]
+struct HostState {
+    text: Option<String>,
+    answers: String,
+    held_reads: u32,
+    held_writes: u32,
+    releases: Vec<oneshot::Sender<()>>,
+    asked: Vec<Value>,
+}
+
+impl HostState {
+    fn passes(&mut self, held: fn(&mut Self) -> &mut u32) -> Option<oneshot::Receiver<()>> {
+        let count = held(self);
+        *count = count.checked_sub(1)?;
+        let (release, released) = oneshot::channel();
+        self.releases.push(release);
+        Some(released)
+    }
+}
+
+struct Host {
+    project: Option<PathBuf>,
+    started: Instant,
+    state: Arc<Mutex<HostState>>,
+}
+
+impl Host {
+    fn now(&self) -> u128 {
+        self.started.elapsed().as_millis()
+    }
+}
+
+fn link_is_down() -> Option<CaughtError> {
+    Some(caught_error(&io::Error::other("link is down")))
+}
+
+impl HostTeamFiles for Host {
+    fn place_of(&self, project: &Path) -> Option<HostTeamFile> {
+        (self.project.as_deref() == Some(project)).then(|| HostTeamFile {
+            host_id: "host".to_owned(),
+            file: "/home/dev/app/kangentic.json".to_owned(),
+        })
+    }
+
+    fn read(&self, place: &HostTeamFile) -> Later<HostTeamRead> {
+        let mut state = self.state.lock();
+        state
+            .asked
+            .push(json!(["read", self.now(), place.host_id, place.file]));
+        let answer = match (&*state.answers, state.text.clone()) {
+            ("nothing" | "no reads", _) => {
+                return Box::pin(async { HostTeamRead::Unreachable(link_is_down()) });
+            }
+            ("too much", _) => HostTeamRead::TooLarge,
+            (_, Some(text)) => HostTeamRead::Present(text),
+            (_, None) => HostTeamRead::Missing,
+        };
+        let held = state.passes(|state| &mut state.held_reads);
+        Box::pin(async move {
+            if let Some(released) = held {
+                released.await.ok();
+            }
+            answer
+        })
+    }
+
+    fn write(&self, _: &HostTeamFile, content: String, expected: Option<String>) -> Later<HostTeamWrite> {
+        let mut state = self.state.lock();
+        state.asked.push(json!(["write", self.now(), expected, content]));
+        if matches!(&*state.answers, "nothing" | "no writes") {
+            return Box::pin(async { HostTeamWrite::Failed(link_is_down()) });
+        }
+        let held = state.passes(|state| &mut state.held_writes);
+        let state = Arc::clone(&self.state);
+        Box::pin(async move {
+            if let Some(released) = held {
+                released.await.ok();
+            }
+            let mut state = state.lock();
+            if state.answers == "no writes" {
+                return HostTeamWrite::Failed(link_is_down());
+            }
+            if state.text != expected {
+                return HostTeamWrite::Conflict;
+            }
+            state.text = Some(content);
+            HostTeamWrite::Written
+        })
+    }
+}
+
+/// A manager, its project and all that is around them.
+struct Setup {
+    manager: BoardConfigManager,
+    databases: Arc<Databases>,
+    project: PathBuf,
+    events: Events,
+    disk: Arc<BusyDisk>,
+    watches: Watches,
+    host: Arc<Mutex<HostState>>,
+    _root: tempfile::TempDir,
+}
+
+impl Setup {
+    /// Call it on a runtime whose time stands still.
+    fn new(is_remote: bool, is_ephemeral: bool) -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let text = |name: &str| root.path().join(name).to_string_lossy().into_owned();
+        let paths = AppPaths::new(&LaunchEnvironment {
+            data_dir: Some(text("data")),
+            app_data: Some(text("settings")),
+            ..LaunchEnvironment::default()
+        })
+        .unwrap();
+        let project = paths.config_dir().join("test-projects").join("one");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(paths.projects_dir()).unwrap();
+        let disk = Arc::new(BusyDisk::default());
+        let databases = Arc::new(Databases::new(
+            paths,
+            Arc::new(LocalDisk),
+            Arc::new(CountedStamps::default()),
+            ProjectAccess::Owner,
+        ));
+        drop(databases.project(PROJECT).unwrap());
+        let (events, watches) = (Events::default(), Watches::default());
+        let host = Host {
+            project: is_remote.then(|| project.clone()),
+            started: Instant::now(),
+            state: Arc::default(),
+        };
+        let host_state = Arc::clone(&host.state);
+        let mut manager = BoardConfigManager::new(BoardConfigOutside {
+            databases: Arc::clone(&databases),
+            disk: Arc::<BusyDisk>::clone(&disk),
+            log: Arc::new(SoftDatabase::new(
+                Arc::new(Reports::default()),
+                Arc::new(Quitting::default()),
+            )),
+            reports: Arc::new(events.clone()),
+            hosts: Arc::new(host),
+            watcher: Arc::new(watches.clone()),
+            priority_levels: None,
+            unique_name: Arc::new(unique_name),
+            host_name: String::new(),
+            user_name: String::new(),
+            is_ephemeral,
+            runtime: Handle::current(),
+        });
+        Arc::get_mut(&mut manager.inner).unwrap().fingerprint = "me".to_owned();
+        let applied = events.clone();
+        manager.set_on_config_applied(Arc::new(move || applied.push(json!(["applied"]))));
+        Self {
+            manager,
+            databases,
+            project,
+            events,
+            disk,
+            watches,
+            host: host_state,
+            _root: root,
+        }
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.project.join(file_name(name))
+    }
+
+    fn read_both(&self) -> [Option<String>; 2] {
+        ["team", "local"].map(|name| std::fs::read_to_string(self.file(name)).ok())
+    }
+
+    /// One of the steps the recording does not record.
+    fn prepare(&self, step: &[Value]) -> bool {
+        let text = |index: usize| step.get(index).and_then(Value::as_str);
+        match text(0).unwrap() {
+            "remote" | "ephemeral" => {}
+            "attach" => self
+                .manager
+                .attach(PROJECT, &self.project, Arc::new(self.events.clone())),
+            "sql" => {
+                let connection = self.databases.project(PROJECT).unwrap();
+                for index in 1..step.len() {
+                    connection.execute_batch(text(index).unwrap()).unwrap();
+                }
+            }
+            "file" => {
+                let file = self.file(text(1).unwrap());
+                match text(2) {
+                    Some(content) => std::fs::write(file, content).unwrap(),
+                    None => std::fs::remove_file(file).unwrap(),
+                }
+            }
+            "busy" => {
+                let name = file_name(text(1).unwrap()).to_owned();
+                let mut busy = self.disk.busy.lock();
+                match text(2) {
+                    Some("EBUSY") => busy.insert(name, io::ErrorKind::ResourceBusy),
+                    Some(_) => busy.insert(name, io::ErrorKind::PermissionDenied),
+                    None => busy.remove(&name),
+                };
+            }
+            "full" => self.disk.is_full.store(step[1] == true, Ordering::Relaxed),
+            "host" => self.host.lock().text = text(1).map(str::to_owned),
+            "answers" => self.host.lock().answers = text(1).unwrap().to_owned(),
+            "hold" if text(1) == Some("read") => self.host.lock().held_reads += 1,
+            "hold" => self.host.lock().held_writes += 1,
+            _ => return false,
+        }
+        true
+    }
+
+    /// The answer of the original's method, whose shapes differ here and there from the port's.
+    fn call(&self, method: &str, values: &[Value]) -> Result<Value, BoardFileError> {
+        let (manager, project) = (&self.manager, &*self.project);
+        let applied =
+            |applied: BoardApplied| json!({ "warnings": applied.warnings, "applied": applied.is_applied });
+        let text = |index: usize| values.get(index).and_then(Value::as_str);
+        let file = || match values.get(1).and_then(Value::as_str) {
+            Some("team") => BoardFile::Team,
+            _ => BoardFile::Local,
+        };
+        Ok(match method {
+            "applyConfig" => applied(manager.apply_config(PROJECT, project).unwrap()),
+            "applyConfigFromContent" => {
+                let answer = manager.apply_config_from_content(PROJECT, text(0)).unwrap();
+                let mut shown = applied(answer.applied);
+                if let Some(branch) = answer.default_base_branch {
+                    shown["defaultBaseBranch"] = branch.into();
+                }
+                shown
+            }
+            "applyConfigOnOpen" => json!(manager.apply_config_on_open().unwrap()),
+            "applyFileChange" => json!(manager.apply_file_change(PROJECT, project).unwrap()),
+            "readyForReconcile" => json!(manager.ready_for_reconcile().is_some()),
+            "rememberHostTeamFile" => {
+                manager.remember_host_team_file(project, text(0).map(str::to_owned));
+                Value::Null
+            }
+            "writeBack" => {
+                manager.write_back();
+                Value::Null
+            }
+            "writeBackForProject" => json!(manager.write_back_for_project(PROJECT, project)),
+            "exportFromDb" => {
+                manager.export_from_database();
+                Value::Null
+            }
+            "removeLocalColumn" => {
+                manager.remove_local_column(PROJECT, project, text(0).unwrap());
+                Value::Null
+            }
+            "detach" => {
+                manager.detach();
+                Value::Null
+            }
+            "getLastWarnings" => json!(manager.last_warnings(PROJECT)),
+            "getDefaultBaseBranch" => json!(manager.default_base_branch()),
+            "getStopScript" => json!(manager.stop_script_for_path(project)),
+            "setDefaultBaseBranch" => json!(manager.set_default_base_branch(text(0).unwrap())?),
+            "setStopScript" => json!(manager.set_stop_script(project, text(0))?),
+            "setBoardProfiles" => {
+                json!(manager.set_board_profiles(parsed(&values[0]), Some(project))?)
+            }
+            "setShortcuts" => {
+                let shortcuts: Vec<ShortcutConfig> = parsed(&values[0]);
+                json!(manager.set_shortcuts(&shortcuts, file())?)
+            }
+            "setPrompts" => {
+                let prompts: Vec<BoardPromptEntry> = parsed(&values[0]);
+                json!(manager.set_prompts(&prompts, file(), project)?)
+            }
+            "read" => {
+                let prompts = manager.prompt_entries_for_path(project);
+                json!([
+                    manager.exists_for_path(project),
+                    manager.default_base_branch_for_path(project),
+                    manager.stop_script_for_path(project),
+                    manager.serve_for_path(project),
+                    manager.board_profiles(Some(project)),
+                    manager.shortcuts_for_path(project),
+                    [json!(prompts.team), json!(prompts.local)],
+                ])
+            }
+            "readActive" => json!([
+                manager.exists(),
+                manager
+                    .team_reconcile_blocked_reason()
+                    .map(|reason| reason.english()),
+                manager.default_base_branch(),
+                manager.board_profiles(None),
+                manager.shortcuts(),
+                manager.load_team_config(),
+                manager.load_local_overrides(),
+                manager.effective_config(),
+            ]),
+            method => panic!("no method {method}"),
+        })
+    }
+
+    /// Lets time pass. It goes on only once all other work waits for it, as in the recording.
+    async fn wait(&self, milliseconds: u64) {
+        tokio::time::sleep(Duration::from_millis(milliseconds)).await;
+    }
+
+    async fn step(&self, step: &[Value]) -> Value {
+        match step[0].as_str().unwrap() {
+            "wait" => self.wait(step[1].as_u64().unwrap()).await,
+            "release" => {
+                for release in std::mem::take(&mut self.host.lock().releases) {
+                    release.send(()).ok();
+                }
+            }
+            "changed" => {
+                let name = file_name(step[1].as_str().unwrap());
+                let watches = self.watches.0.lock().clone();
+                for (_, on_change) in watches.iter().filter(|(path, _)| path.ends_with(name)) {
+                    on_change();
+                }
+            }
+            "call" => match self.call(step[1].as_str().unwrap(), &step[2..]) {
+                Ok(answer) => return answer,
+                Err(BoardFileError::Write(_)) => return json!(["threw", "NOT WRITTEN"]),
+                Err(error) => return json!(["threw", error.to_string()]),
+            },
+            step => panic!("no step {step}"),
+        }
+        Value::Null
+    }
+}
+
+fn file_name(name: &str) -> &'static str {
+    if name == "team" { TEAM_FILE } else { LOCAL_FILE }
+}
+
+fn parsed<T: DeserializeOwned>(value: &Value) -> T {
+    serde_json::from_value(value.clone()).unwrap()
+}
+
+/// The parser's words for a file that is no JSON are its own.
+fn without_parser_text(value: Value, messages: &BTreeSet<String>) -> Value {
+    match value {
+        Value::String(text) => messages
+            .iter()
+            .fold(text, |text, message| text.replace(message, "NOT JSON"))
+            .into(),
+        Value::Array(items) => items
+            .into_iter()
+            .map(|item| without_parser_text(item, messages))
+            .collect(),
+        Value::Object(fields) => fields
+            .into_iter()
+            .map(|(key, item)| (key, without_parser_text(item, messages)))
+            .collect(),
+        value => value,
+    }
+}
+
+async fn replay(case: &Case) {
+    let steps: Vec<Vec<Value>> = case.argument(0);
+    let has = |name: &str| steps.iter().any(|step| step[0] == name);
+    let setup = Setup::new(has("remote"), has("ephemeral"));
+    let mut messages = BTreeSet::new();
+    let mut recorded = Vec::new();
+    for step in &steps {
+        let texts = step.iter().filter_map(Value::as_str);
+        messages.extend(texts.filter_map(|text| Some(parse_config_json(text).err()?.to_string())));
+        if setup.prepare(step) {
+            continue;
+        }
+        let files = setup.read_both();
+        let rows = tables(&setup.databases.project(PROJECT).unwrap());
+        let answer = setup.step(step).await;
+        setup.wait(1).await;
+        let mut written = Values::new();
+        for ((name, before), after) in ["team", "local"].iter().zip(files).zip(setup.read_both()) {
+            if before != after {
+                written.insert((*name).to_owned(), after.into());
+            }
+        }
+        let mut result = vec![
+            without_parser_text(answer, &messages),
+            without_parser_text(setup.events.take().into(), &messages),
+            written.into(),
+            changes(&rows, &tables(&setup.databases.project(PROJECT).unwrap())),
+        ];
+        if has("remote") {
+            result.push(std::mem::take(&mut setup.host.lock().asked).into());
+        }
+        recorded.push(result);
+    }
+    case.assert_returns(&recorded);
+}
+
+/// A runtime whose time passes only while nothing else can run.
+fn runtime() -> tokio::runtime::Runtime {
+    let mut builder = tokio::runtime::Builder::new_current_thread();
+    builder.enable_time().start_paused(true).build().unwrap()
+}
+
+#[test]
+fn does_with_a_boards_files_what_the_original_does() {
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "board-manager");
+    std::thread::scope(|scope| {
+        for cases in cases.chunks(cases.len().div_ceil(4)) {
+            scope.spawn(|| cases.iter().for_each(|case| runtime().block_on(replay(case))));
+        }
+    });
+}
+
+#[test]
+fn keeps_the_file_on_a_host_as_the_original_does() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "board-manager-host") {
+        runtime().block_on(replay(&case));
+    }
+}
+
+fn setup_with(content: &str) -> Setup {
+    let setup = Setup::new(false, false);
+    std::fs::write(setup.file("team"), content).unwrap();
+    setup
+}
+
+/// The port keeps out of every folder but the test projects. The original has no such limit, so its recording
+/// cannot say this: a file it may not read must not look like one that is not there, or a save would make it.
+#[tokio::test]
+async fn refuses_a_project_outside_the_test_folder() {
+    let setup = setup_with("{}");
+    let outside = tempfile::tempdir().unwrap();
+    let manager = &setup.manager;
+    manager.set_stop_script(outside.path(), Some("x")).unwrap_err();
+    assert!(manager.write_back_for_project(PROJECT, outside.path()).is_some());
+    assert!(!manager.apply_config(PROJECT, outside.path()).unwrap().is_applied);
+    assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
+}
+
+/// Starting agents after an apply reads the board's files again, from inside the listener.
+#[tokio::test]
+async fn a_listener_can_call_the_manager() {
+    let setup = setup_with(r#"{ "version": 1, "columns": [], "stopScript": "stop" }"#);
+    let (manager, project) = (setup.manager.clone(), setup.project.clone());
+    let events = setup.events.clone();
+    setup.manager.set_on_config_applied(Arc::new(move || {
+        events.push(json!(manager.stop_script_for_path(&project)));
+    }));
+    setup.manager.apply_config(PROJECT, &setup.project).unwrap();
+    assert_eq!(setup.events.take(), [json!("stop")]);
+}
+
+/// What `prune-profile-references.test.ts` checks on the real file.
+#[tokio::test]
+async fn a_deleted_column_leaves_the_profiles_in_the_file() {
+    let content = json!({ "version": 1, "columns": [], "profiles": [{
+        "id": "fast",
+        "columns": { "gone": {}, "build": { "planExitTarget": " gone ", "later": 1 } },
+    }] });
+    let setup = setup_with(&content.to_string());
+    let project = Some(&*setup.project);
+    let pruned = setup.manager.prune_deleted_column("gone", "Gone", project);
+    assert_eq!((pruned.removed_entries, pruned.cleared_plan_exit_targets), (1, 1));
+    let expected = json!([{ "id": "fast", "columns": { "build": { "later": 1 } } }]);
+    let written: Value = serde_json::from_str(&setup.read_both()[0].take().unwrap()).unwrap();
+    assert_eq!(written["profiles"], expected);
+}

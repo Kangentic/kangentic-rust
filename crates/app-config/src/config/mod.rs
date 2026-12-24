@@ -1,10 +1,5 @@
 //! `src/main/config/` of the original.
 
-// Only the board's manager uses the rest of it, which the next commit adds.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the board's manager uses it, in the next commit")
-)]
 mod board;
 mod data_folder;
 mod manager;
@@ -15,9 +10,13 @@ mod values;
 mod write_failures;
 
 pub use board::{
-    BoardFileError, CURRENT_VERSION, LOCAL_FILE, PriorityLevel, PriorityLevelLookup, PrunedReferences,
-    TEAM_FILE, Translate, UniqueName, board_fingerprint, board_priority_levels, file_format_version_for,
-    is_newer_file_format, merge_board_configs, newer_format_reason, read_serve_config, validate_board_config,
+    BoardApplied, BoardConfigManager, BoardConfigOutside, BoardContentApplied, BoardFile, BoardFileError,
+    BoardPromptLists, BoardWindow, CURRENT_VERSION, FileWatching, HOST_TEAM_POLL, HOST_TEAM_RESEND_MAX,
+    HOST_TEAM_TOO_LARGE_POLL, HostTeamFile, HostTeamFiles, HostTeamProblem, HostTeamRead, HostTeamWrite,
+    LOCAL_FILE, PriorityLevel, PriorityLevelLookup, PrunedReferences, TEAM_FILE, Translate, UniqueName,
+    board_fingerprint, board_priority_levels, file_format_version_for, is_newer_file_format,
+    log_has_details_reason, merge_board_configs, newer_format_reason, read_serve_config,
+    team_not_applied_warning, validate_board_config,
 };
 pub use data_folder::{
     DataFolderError, DataFolderFailure, DataFolderKind, DataFolderOrigin, DataFolderState,

@@ -13,7 +13,7 @@ use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use serde_json::Value;
 
-use crate::config::DataFolderError;
+use crate::config::{BoardFileError, DataFolderError};
 use crate::databases::OpenError;
 use crate::disk::{DiskError, errno_name};
 
@@ -109,6 +109,9 @@ pub fn caught_error(error: &(dyn Error + 'static)) -> CaughtError {
     }
     if let Some(error) = error.downcast_ref::<DataFolderError>() {
         return caught_disk(&error.error);
+    }
+    if let Some(BoardFileError::Write(error)) = error.downcast_ref::<BoardFileError>() {
+        return caught_disk(error);
     }
     if let Some(error) = error.downcast_ref::<DiskError>() {
         return caught_disk(error);

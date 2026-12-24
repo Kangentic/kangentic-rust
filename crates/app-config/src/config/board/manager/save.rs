@@ -1,0 +1,489 @@
+//! From the app to the files: single settings, and the whole board from the database.
+//!
+//! What a failed write does differs from setting to setting in the original, and so it does here.
+
+use std::error::Error;
+use std::path::Path;
+
+use kangentic_i18n::Text;
+use kangentic_shared_domain::js::trim;
+use kangentic_shared_types::{BoardPromptEntry, ShortcutConfig};
+use serde_json::{Value, json};
+
+use super::apply::unreadable_automations_reason;
+use super::host_file::HostText;
+use super::load::ReadProblem;
+use super::{BoardFile, Turn, WRITE_BACK_AFTER, WRITE_BACK_RETRIES, WRITE_BACK_RETRY_AFTER};
+use crate::config::Values;
+use crate::config::board::check::validate_board_config;
+use crate::config::board::columns::{BoardLanes, json_of};
+use crate::config::board::file::{BoardFileError, MODIFIED_BY, content_matches, write_board_file};
+use crate::config::board::format::{FORMAT_WITH_PROMPTS, LOCAL_FILE, TEAM_FILE};
+use crate::config::board::host::HostTeamProblem;
+use crate::config::board::json::{is_nothing, is_truthy, json_equal, list, text};
+use crate::config::board::split::split_board_config;
+use crate::outside::caught_error;
+
+/// Whether the file has columns, or something in their place.
+fn carries_columns(config: &Values) -> bool {
+    let columns = config.get("columns");
+    !is_nothing(columns) && list(columns).is_none_or(|columns| !columns.is_empty())
+}
+
+fn has_same_columns(left: Option<&Values>, right: Option<&Values>) -> bool {
+    let columns = |config: Option<&Values>| config.and_then(|config| config.get("columns")).cloned();
+    match (columns(left), columns(right)) {
+        (None, None) => true,
+        (Some(left), Some(right)) => json_equal(&left, &right),
+        _ => false,
+    }
+}
+
+/// Sets a list, or takes its key out when there is nothing in it.
+fn set_list(config: &mut Values, key: &str, entries: Vec<Value>) {
+    if entries.is_empty() {
+        config.shift_remove(key);
+    } else {
+        config.insert(key.to_owned(), entries.into());
+    }
+}
+
+impl Turn<'_> {
+    fn sign(&self, config: &mut Values) {
+        config.insert(MODIFIED_BY.to_owned(), self.inner.fingerprint.clone().into());
+    }
+
+    /// Writes a file on this computer, and answers the hash of its text.
+    fn write_here(&self, project: &Path, file: BoardFile, config: &Values) -> Result<String, BoardFileError> {
+        let path = self
+            .path_of(project, file)
+            .map_err(|refused| BoardFileError::unreadable(file.name(), &refused.to_string(), false))?;
+        Ok(write_board_file(&*self.inner.outside.disk, &path, config)?)
+    }
+
+    /// Writes one file, and remembers its text when its project is the open one, so that the watcher does not
+    /// take it for a change of somebody else.
+    fn write(
+        &mut self,
+        project: &Path,
+        file: BoardFile,
+        config: &Values,
+        is_active: bool,
+    ) -> Result<(), BoardFileError> {
+        let hash = if file == BoardFile::Team && self.host_file(project).is_some() {
+            self.write_host_file(project, config)
+        } else {
+            self.write_here(project, file, config)?
+        };
+        if is_active {
+            match file {
+                BoardFile::Team => self.state.team_hash = Some(hash),
+                BoardFile::Local => self.state.local_hash = Some(hash),
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes a file with one setting changed, unless it says so already.
+    fn write_setting(
+        &mut self,
+        project: &Path,
+        file: BoardFile,
+        config: &Values,
+        is_active: bool,
+    ) -> Result<(), BoardFileError> {
+        let (matches, hash) = self.matches(project, file, config);
+        if matches {
+            if is_active && file == BoardFile::Team {
+                self.state.team_hash = hash;
+            }
+            return Ok(());
+        }
+        if is_active {
+            self.state.is_writing_back = true;
+        }
+        let written = self.write(project, file, config, is_active);
+        if is_active {
+            self.release_suppression_soon();
+        }
+        written
+    }
+
+    pub(super) fn set_default_base_branch(&mut self, branch: &str) -> Result<(), BoardFileError> {
+        let Some(project) = self.active_project() else {
+            return Ok(());
+        };
+        self.forget_files();
+        self.check_writable(&project, BoardFile::Team, "setDefaultBaseBranch")?;
+        let mut config = self.existing_for_write(&project, BoardFile::Team)?;
+        config.insert("defaultBaseBranch".to_owned(), branch.into());
+        self.sign(&mut config);
+        if let Err(error) = self.write_setting(&project, BoardFile::Team, &config, true) {
+            tracing::warn!("[BOARD_CONFIG] setDefaultBaseBranch failed: {error}");
+        }
+        Ok(())
+    }
+
+    pub(super) fn set_stop_script(
+        &mut self,
+        project: &Path,
+        script: Option<&str>,
+    ) -> Result<(), BoardFileError> {
+        self.forget_files();
+        self.check_writable(project, BoardFile::Local, "setStopScript")?;
+        let local = self.existing_for_write(project, BoardFile::Local)?;
+        let script = trim(script.unwrap_or_default());
+        let (file, config) = if local.contains_key("stopScript") {
+            let mut config = local;
+            config.insert("stopScript".to_owned(), script.into());
+            (BoardFile::Local, config)
+        } else {
+            self.check_writable(project, BoardFile::Team, "setStopScript")?;
+            let mut config = self.existing_for_write(project, BoardFile::Team)?;
+            if script.is_empty() {
+                config.shift_remove("stopScript");
+            } else {
+                config.insert("stopScript".to_owned(), script.into());
+            }
+            self.sign(&mut config);
+            (BoardFile::Team, config)
+        };
+        let is_active = self.is_active_path(project);
+        self.write_setting(project, file, &config, is_active)
+            .inspect_err(|error| tracing::warn!("[BOARD_CONFIG] setStopScript failed: {error}"))
+    }
+
+    pub(super) fn set_board_profiles(
+        &mut self,
+        mut profiles: Vec<Values>,
+        project: Option<&Path>,
+    ) -> Result<(), BoardFileError> {
+        let project = project.map(Path::to_path_buf).or_else(|| self.active_project());
+        let Some(project) = project else {
+            return Ok(());
+        };
+        let is_active = self.is_active_path(&project);
+        if is_active {
+            self.forget_files();
+        }
+        self.check_writable(&project, BoardFile::Team, "setBoardProfiles")?;
+        for profile in &mut profiles {
+            if !is_truthy(profile.get("id")) {
+                let id = self.inner.outside.databases.stamps().new_id();
+                profile.insert("id".to_owned(), id.into());
+            }
+        }
+        let mut config = self.existing_for_write(&project, BoardFile::Team)?;
+        let profiles = profiles.into_iter().map(Value::Object).collect();
+        set_list(&mut config, "profiles", profiles);
+        self.sign(&mut config);
+        self.write_setting(&project, BoardFile::Team, &config, is_active)
+            .inspect_err(|error| tracing::warn!("[BOARD_CONFIG] setBoardProfiles failed: {error}"))
+    }
+
+    pub(super) fn set_shortcuts(
+        &mut self,
+        shortcuts: &[ShortcutConfig],
+        file: BoardFile,
+    ) -> Result<(), BoardFileError> {
+        let Some(project) = self.active_project() else {
+            return Ok(());
+        };
+        self.forget_files();
+        let operation = format!("setShortcuts({})", file.word());
+        self.check_writable(&project, file, &operation)?;
+        let shortcuts = shortcuts.iter().map(|shortcut| {
+            let id = shortcut.id.clone().filter(|id| !id.is_empty());
+            json_of(&ShortcutConfig {
+                id: Some(id.unwrap_or_else(|| self.inner.outside.databases.stamps().new_id())),
+                ..shortcut.clone()
+            })
+        });
+        let shortcuts = shortcuts.collect();
+        let mut config = self.existing_for_write(&project, file)?;
+        set_list(&mut config, "shortcuts", shortcuts);
+        if file == BoardFile::Team {
+            self.sign(&mut config);
+        }
+        if let Err(error) = self.write_setting(&project, file, &config, true) {
+            tracing::warn!("[BOARD_CONFIG] {operation} failed: {error}");
+        }
+        Ok(())
+    }
+
+    pub(super) fn set_prompts(
+        &mut self,
+        prompts: &[BoardPromptEntry],
+        file: BoardFile,
+        project: &Path,
+    ) -> Result<(), BoardFileError> {
+        let is_active = self.is_active_path(project);
+        if is_active {
+            self.forget_files();
+        }
+        self.check_writable(project, file, &format!("setPrompts({})", file.word()))?;
+        let mut config = self.existing_for_write(project, file)?;
+        if prompts.is_empty() && file == BoardFile::Local {
+            // An empty list of the user's own still counts over the team's.
+            config.insert("prompts".to_owned(), json!([]));
+        } else {
+            set_list(&mut config, "prompts", prompts.iter().map(json_of).collect());
+        }
+        if file == BoardFile::Team {
+            let version = config.get("version").filter(|version| version.is_number());
+            let version = version.and_then(Value::as_f64).unwrap_or(0.0);
+            if !prompts.is_empty() && version < f64::from(FORMAT_WITH_PROMPTS) {
+                config.insert("version".to_owned(), FORMAT_WITH_PROMPTS.into());
+            }
+            self.sign(&mut config);
+        }
+        self.write_setting(project, file, &config, is_active)
+    }
+
+    pub(super) fn write_back_soon(&mut self) {
+        if self.inner.outside.is_ephemeral || self.state.active.is_none() {
+            return;
+        }
+        let number = self.next_number();
+        self.state.write_back = Some(number);
+        self.after(WRITE_BACK_AFTER, move |turn| {
+            if turn.state.write_back == Some(number) {
+                turn.state.write_back = None;
+                turn.export();
+            }
+        });
+    }
+
+    pub(super) fn export(&mut self) {
+        if self.inner.outside.is_ephemeral {
+            return;
+        }
+        if let Some((project_id, project)) = self.active() {
+            self.write_back(&project_id, &project, 0);
+        }
+    }
+
+    /// Writes a project's board to its files. The answer is why it did not, in English.
+    pub(super) fn write_back(&mut self, project_id: &str, project: &Path, attempt: u32) -> Option<String> {
+        let is_active = self.is_active(project_id, project);
+        // The open project's file is polled. Any other is read first, so that no newer text is written over.
+        if !is_active
+            && attempt < WRITE_BACK_RETRIES
+            && let Some(host_file) = self.host_file(project)
+            && host_file.is_old()
+        {
+            let is_reachable = host_file.trouble.is_none();
+            self.write_back_after_read(project_id, project, attempt);
+            if is_reachable {
+                return None;
+            }
+        }
+        for file in [BoardFile::Team, BoardFile::Local] {
+            if let Some(problem) = self.read_problem(project, file) {
+                return self.skip_write_back(project_id, project, file, &problem, attempt);
+            }
+        }
+        let stored = self.store_board(project_id, project, is_active);
+        if is_active {
+            self.forget_files();
+            if self.state.is_writing_back {
+                self.release_suppression_soon();
+            }
+        }
+        match stored {
+            Ok(None) => None,
+            Ok(Some(reason)) => {
+                tracing::warn!("[BOARD_CONFIG] Write-back skipped: {reason}");
+                Some(reason)
+            }
+            Err(error) => {
+                tracing::warn!("[BOARD_CONFIG] Write-back failed: {error}");
+                self.report(caught_error(&*error), "write_back");
+                Some(format!("Writing {TEAM_FILE} failed. The log has the details."))
+            }
+        }
+    }
+
+    fn skip_write_back(
+        &mut self,
+        project_id: &str,
+        project: &Path,
+        file: BoardFile,
+        problem: &ReadProblem,
+        attempt: u32,
+    ) -> Option<String> {
+        let host_file = self.host_file(project).filter(|_| file == BoardFile::Team);
+        if problem.is_transient() && attempt < WRITE_BACK_RETRIES {
+            if host_file.is_some() {
+                self.write_back_after_read(project_id, project, attempt);
+            } else {
+                let (project_id, project) = (project_id.to_owned(), project.to_path_buf());
+                self.after(WRITE_BACK_RETRY_AFTER, move |turn| {
+                    turn.write_back(&project_id, &project, attempt + 1);
+                });
+            }
+            return None;
+        }
+        if let Some(host_file) = host_file
+            && host_file.trouble.is_some()
+            && host_file.confirmed != HostText::Unread
+        {
+            host_file.has_unsaved_edit = true;
+        }
+        let reason = problem.reason(Text::english);
+        // These reasons name the file themselves.
+        let names_file = match problem {
+            ReadProblem::Host(problem) => *problem != HostTeamProblem::Unreachable,
+            problem => problem.is_newer_format(),
+        };
+        let skipped = if names_file {
+            reason
+        } else {
+            format!("{} could not be read. {reason}", file.name())
+        };
+        tracing::warn!("[BOARD_CONFIG] Write-back skipped: {skipped}");
+        Some(skipped)
+    }
+
+    /// The write itself. The answer is why the files were left as they are.
+    fn store_board(
+        &mut self,
+        project_id: &str,
+        project: &Path,
+        is_active: bool,
+    ) -> Result<Option<String>, Box<dyn Error>> {
+        let team = self.load_team(project);
+        // A file that cannot be applied would lose what a hand can still repair.
+        let checked = team.as_ref().filter(|team| carries_columns(team));
+        if let Some(problem) = checked.and_then(|team| validate_board_config(team, Text::english)) {
+            return Ok(Some(problem));
+        }
+        if let Some(effective) = self.effective(project)
+            && self.holds_unreadable_automations(project_id, &effective)
+        {
+            return Ok(Some(unreadable_automations_reason().english()));
+        }
+        let local = self.load_local(project);
+        let applied = self.state.applied_local.get(project_id);
+        // The database holds what was applied. A local file that changed since is not split by, or written.
+        let is_local_applied =
+            applied.is_none_or(|applied| has_same_columns(applied.as_ref(), local.as_ref()));
+        let split_by = if is_local_applied {
+            local.clone()
+        } else {
+            applied.cloned().flatten()
+        };
+        let split = {
+            let outside = &self.inner.outside;
+            let connection = outside.databases.project(project_id)?;
+            let levels = self.priority_levels(project_id);
+            let board = BoardLanes::read(&connection, outside.databases.stamps(), &*outside.log, levels)?;
+            split_board_config(&board, team.as_ref(), split_by.as_ref(), &self.inner.fingerprint)
+        };
+        if let Some(host_file) = self.host_file(project)
+            && host_file.pushes_in_flight == 0
+            && let HostText::Present(confirmed) = &host_file.confirmed
+            && content_matches(confirmed, &split.team)
+        {
+            host_file.content = host_file.confirmed.clone();
+            host_file.has_unsaved_edit = false;
+        }
+        let (matches, hash) = self.matches(project, BoardFile::Team, &split.team);
+        if matches {
+            if is_active {
+                self.state.team_hash = hash;
+            }
+            self.send_unsent_text(project);
+        } else {
+            if is_active {
+                self.state.is_writing_back = true;
+            }
+            self.write(project, BoardFile::Team, &split.team, is_active)?;
+        }
+        self.mark_host_file_applied(project);
+        if let Some(mut local) = local.filter(|_| is_local_applied)
+            && let Some(columns) = split.local_columns
+        {
+            local.insert("columns".to_owned(), columns.into());
+            self.write_local_overrides(project_id, project, local)?;
+        }
+        Ok(None)
+    }
+
+    fn write_local_overrides(
+        &mut self,
+        project_id: &str,
+        project: &Path,
+        config: Values,
+    ) -> Result<(), BoardFileError> {
+        if self.matches(project, BoardFile::Local, &config).0 {
+            return Ok(());
+        }
+        let is_active = self.is_active(project_id, project);
+        if is_active {
+            self.state.is_writing_back = true;
+        }
+        self.write(project, BoardFile::Local, &config, is_active)?;
+        if let Some(applied) = self.state.applied_local.get_mut(project_id) {
+            *applied = Some(config);
+        }
+        Ok(())
+    }
+
+    pub(super) fn remove_local_column(
+        &mut self,
+        project_id: &str,
+        project: &Path,
+        column_id: &str,
+        attempt: u32,
+    ) {
+        if self.inner.outside.is_ephemeral {
+            return;
+        }
+        if let Some(problem) = self.read_problem(project, BoardFile::Local) {
+            if problem.is_transient() && attempt < WRITE_BACK_RETRIES {
+                let (project_id, project) = (project_id.to_owned(), project.to_path_buf());
+                let column_id = column_id.to_owned();
+                self.after(WRITE_BACK_RETRY_AFTER, move |turn| {
+                    turn.remove_local_column(&project_id, &project, &column_id, attempt + 1);
+                });
+            } else {
+                tracing::warn!(
+                    "[BOARD_CONFIG] {LOCAL_FILE} could not be read, so the deleted column's entry was left in it. {}",
+                    problem.reason(Text::english)
+                );
+            }
+            return;
+        }
+        if let Err(error) = self.drop_local_entry(project_id, project, column_id) {
+            tracing::warn!("[BOARD_CONFIG] Removing a deleted column from the local file failed: {error}");
+        }
+        if self.is_active(project_id, project) {
+            self.forget_files();
+            if self.state.is_writing_back {
+                self.release_suppression_soon();
+            }
+        }
+    }
+
+    fn drop_local_entry(
+        &mut self,
+        project_id: &str,
+        project: &Path,
+        column_id: &str,
+    ) -> Result<(), BoardFileError> {
+        let mut config = self.existing_for_write(project, BoardFile::Local)?;
+        let Some(Value::Array(columns)) = config.get_mut("columns") else {
+            return Ok(());
+        };
+        let count = columns.len();
+        columns.retain(|column| {
+            let id = column.as_object().and_then(|column| text(column.get("id")));
+            id != Some(column_id)
+        });
+        if columns.len() == count {
+            return Ok(());
+        }
+        self.write_local_overrides(project_id, project, config)
+    }
+}

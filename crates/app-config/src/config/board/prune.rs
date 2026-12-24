@@ -24,11 +24,11 @@ pub struct PrunedReferences {
 /// Takes the column out of `profiles`, and writes them when that changed one. A write that fails is only
 /// logged, because the column is gone by then.
 pub(crate) fn prune_deleted_column(
-    mut profiles: Vec<Value>,
+    mut profiles: Vec<Values>,
     column_id: &str,
     column_name: &str,
     reports: &dyn ErrorReports,
-    write: impl FnOnce(Vec<Value>) -> Result<(), BoardFileError>,
+    write: impl FnOnce(Vec<Values>) -> Result<(), BoardFileError>,
 ) -> PrunedReferences {
     let pruned = prune(&mut profiles, column_id, column_name);
     if pruned == PrunedReferences::default() {
@@ -45,11 +45,11 @@ pub(crate) fn prune_deleted_column(
     PrunedReferences::default()
 }
 
-fn prune(profiles: &mut [Value], column_id: &str, column_name: &str) -> PrunedReferences {
+fn prune(profiles: &mut [Values], column_id: &str, column_name: &str) -> PrunedReferences {
     let normalized = |name: &str| trim(name).to_lowercase();
     let deleted = normalized(column_name);
     let mut pruned = PrunedReferences::default();
-    for profile in profiles.iter_mut().filter_map(Value::as_object_mut) {
+    for profile in profiles {
         let mut columns = match profile.get_mut("columns") {
             Some(Value::Object(columns)) => std::mem::take(columns),
             _ => Values::new(),
@@ -84,7 +84,7 @@ mod tests {
             let mut written = Value::Null;
             let pruned =
                 prune_deleted_column(case.argument(0), &id, &name, &Reports::default(), |profiles| {
-                    written = profiles.into();
+                    written = json!(profiles);
                     Ok(())
                 });
             case.assert_returns(&(pruned, written));
@@ -94,7 +94,7 @@ mod tests {
     /// `prune-profile-references.test.ts`: a refused write is no defect, and any other failure is reported.
     #[test]
     fn a_failed_write_is_told_apart_from_a_refused_one() {
-        let profiles = || vec![json!({ "id": "p", "columns": { "gone": {} } })];
+        let profiles = || vec![Values::from_iter([("columns".to_owned(), json!({ "gone": {} }))])];
         let failed = BoardFileError::Write(crate::disk::DiskError {
             syscall: crate::disk::Syscall::Open,
             path: "kangentic.json".into(),

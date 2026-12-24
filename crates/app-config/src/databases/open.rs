@@ -147,6 +147,16 @@ impl Databases {
         &self.paths
     }
 
+    pub(crate) fn stamps(&self) -> &dyn Stamps {
+        &*self.stamps
+    }
+
+    /// Keeps every other thread away from the databases, without opening one. A caller with a lock of its own
+    /// takes this first, or it could wait for a thread that waits for that lock.
+    pub(crate) fn hold(&self) -> impl Drop + '_ {
+        self.open.lock()
+    }
+
     /// Set the write-ahead log's checkpoint, in pages, on every project's connection and on those opened later.
     /// 0 while the search worker does it for both processes, and None for `SQLite`'s usual 1000.
     pub fn set_wal_auto_checkpoint(&self, pages: Option<u32>) {

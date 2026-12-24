@@ -23,7 +23,7 @@ const read = (db: Database.Database): Tables => Object.fromEntries(TABLES.map((t
 }));
 
 /** Per table, each row that changed by its number, with its new values that are not null. A deleted row is null. */
-function changes(before: Tables, after: Tables): Json {
+export function changes(before: Tables, after: Tables): Json {
   return Object.fromEntries(TABLES.flatMap((table) => {
     const numbers = [...new Set([...before[table].keys(), ...after[table].keys()])].sort((left, right) => left - right);
     const rows = numbers.flatMap((number) => {
@@ -42,16 +42,18 @@ function plainConfig(table: string, row: Row): Row {
   return { ...row, config_json: Object.fromEntries(Object.entries(config).sort(([left], [right]) => (left < right ? -1 : 1))) };
 }
 
+/** Every table as it stands. */
+export function snapshot(db: Database.Database): Tables {
+  const tables = read(db);
+  for (const table of TABLES) for (const [number, row] of tables[table]) tables[table].set(number, plainConfig(table, row));
+  return tables;
+}
+
 function run(steps: Step[]): Json {
   Object.assign(PATHS, { configDir: '/data', projectDb: () => ':memory:' });
   closeProjectDb(PROJECT);
   setBoardPriorityLevelLookup(null);
   const db = getProjectDb(PROJECT);
-  const snapshot = () => {
-    const tables = read(db);
-    for (const table of TABLES) for (const [number, row] of tables[table]) tables[table].set(number, plainConfig(table, row));
-    return tables;
-  };
   const recorded: Json[] = [];
   for (const [step, ...values] of steps) {
     if (step === 'sql') {
@@ -68,7 +70,7 @@ function run(steps: Step[]): Json {
       recorded.push([split.team, split.localColumns]);
       continue;
     }
-    const before = snapshot();
+    const before = snapshot(db);
     const resets = Object.entries((values[1] ?? {}) as Record<string, (keyof BoardColumnConfig)[]>);
     let answer: Json;
     try {
@@ -79,7 +81,7 @@ function run(steps: Step[]): Json {
       if (!(error instanceof Error) || !error.message.includes('cannot be bound')) throw error;
       answer = 'failed';
     }
-    recorded.push([answer, changes(before, snapshot())]);
+    recorded.push([answer, changes(before, snapshot(db))]);
   }
   closeProjectDb(PROJECT);
   return recorded;

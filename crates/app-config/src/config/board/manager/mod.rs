@@ -1,0 +1,698 @@
+//! Keeps a project's database and its board's files the same (`board-config-manager.ts`).
+//!
+//! The original does everything on one thread, and hands work to it with timers and promises. Here each such
+//! piece of work is a [`Turn`]: it has the open databases and the manager's state to itself, in that order, so
+//! that no other thread can hold one and wait for the other. What the rest of the app is told comes after the
+//! turn, in the order it was said, because that code can come back here.
+//!
+//! Every function that is not `async` can wait for the disk and for other threads. Call it from
+//! `spawn_blocking`, never from a task.
+
+mod apply;
+mod host_file;
+mod load;
+mod save;
+
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Weak};
+use std::time::Duration;
+
+use kangentic_db_repositories::{FailureLog, RepositoryError};
+use kangentic_i18n::Text;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{BoardPromptEntry, BoardServeConfig, ShortcutConfig};
+use parking_lot::{Mutex, MutexGuard};
+use tokio::runtime::Handle;
+
+use self::host_file::HostFile;
+use super::automations::UniqueName;
+use super::file::{BoardFileError, board_fingerprint};
+use super::format::{LOCAL_FILE, TEAM_FILE};
+use super::host::HostTeamFiles;
+use super::priorities::{PriorityLevel, PriorityLevelLookup, board_priority_levels};
+use super::prune::{PrunedReferences, REPORT_SOURCE, prune_deleted_column};
+use crate::config::Values;
+use crate::databases::Databases;
+use crate::disk::Disk;
+use crate::outside::{ErrorReports, Later, ReportLevel, ReportTags};
+
+/// How long changes of the board are collected before they are written.
+const WRITE_BACK_AFTER: Duration = Duration::from_millis(500);
+
+/// How often a file that is held by another program is tried again, and after how long.
+const WRITE_BACK_RETRIES: u32 = 3;
+const WRITE_BACK_RETRY_AFTER: Duration = Duration::from_millis(500);
+
+/// How long after a write a change of the team's file still counts as that write.
+const WRITE_SUPPRESSION: Duration = Duration::from_secs(1);
+
+/// How long a file has to be left alone before a change of it counts.
+const WATCH_DEBOUNCE: Duration = Duration::from_millis(300);
+
+/// Watches files (`FileWatcher` of `src/main/pty/readers/file-watcher.ts`).
+pub trait FileWatching: Send + Sync {
+    /// Calls `on_change` once a change of the file is `debounce` old, until the answer is dropped. The file
+    /// need not be there yet. The call can come from any thread, and does not wait.
+    fn watch(
+        &self,
+        file: &Path,
+        debounce: Duration,
+        on_change: Box<dyn Fn() + Send + Sync>,
+    ) -> Box<dyn Send + Sync>;
+}
+
+/// The window that shows the board. It drops what it is told once it is closed.
+pub trait BoardWindow: Send + Sync {
+    /// The team's file changed, so the user is asked whether to take it over.
+    fn config_changed(&self, project_id: &str);
+
+    /// The user's own file changed, and the board follows it already.
+    fn local_config_applied(&self, project_id: &str);
+
+    /// What the board's banner says of the files. No line takes it away.
+    fn config_warnings(&self, project_id: &str, warnings: &[String]);
+}
+
+/// What the manager needs of the rest of the app.
+pub struct BoardConfigOutside {
+    pub databases: Arc<Databases>,
+    pub disk: Arc<dyn Disk>,
+    /// Told of the automations in the database that cannot be read.
+    pub log: Arc<dyn FailureLog + Send + Sync>,
+    pub reports: Arc<dyn ErrorReports>,
+    pub hosts: Arc<dyn HostTeamFiles>,
+    pub watcher: Arc<dyn FileWatching>,
+    pub priority_levels: Option<PriorityLevelLookup>,
+    pub unique_name: Arc<UniqueName>,
+    /// This computer and its user. The files get a mark made of both, which names neither.
+    pub host_name: String,
+    pub user_name: String,
+    /// A throwaway window, which reads the files and never writes them back.
+    pub is_ephemeral: bool,
+    /// Where the timers run, and the work with hosts.
+    pub runtime: Handle,
+}
+
+/// How an apply went.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BoardApplied {
+    pub warnings: Vec<String>,
+    /// False when there was no file to apply, or none that can be.
+    pub is_applied: bool,
+}
+
+/// The same for a text that is not in a project's folder yet.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BoardContentApplied {
+    pub applied: BoardApplied,
+    pub default_base_branch: Option<String>,
+}
+
+/// Which of the two files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoardFile {
+    Team,
+    Local,
+}
+
+impl BoardFile {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Team => TEAM_FILE,
+            Self::Local => LOCAL_FILE,
+        }
+    }
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Team => "team",
+            Self::Local => "local",
+        }
+    }
+}
+
+/// The `prompts` of each file.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BoardPromptLists {
+    pub team: Vec<Values>,
+    /// None when the file has no such key.
+    pub local: Option<Vec<Values>>,
+}
+
+/// The board's files. A copy is the same manager.
+#[derive(Clone)]
+pub struct BoardConfigManager {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    outside: BoardConfigOutside,
+    fingerprint: String,
+    state: Mutex<State>,
+}
+
+type Notice = Box<dyn FnOnce() + Send>;
+
+#[derive(Default)]
+struct State {
+    active: Option<Active>,
+    /// It stays after a detach.
+    window: Option<Arc<dyn BoardWindow>>,
+    /// The number of the last timer or attached project. Each has its own.
+    last_number: u64,
+    /// While true, a change of the team's file is taken for the app's own.
+    is_writing_back: bool,
+    /// The write-back that waits. One with another number does nothing.
+    write_back: Option<u64>,
+    /// The last text of each file that was seen or written.
+    team_hash: Option<String>,
+    local_hash: Option<String>,
+    /// The active project's files, once read. `Some(None)` is a file that is not there or cannot be read.
+    team: Option<Option<Values>>,
+    local: Option<Option<Values>>,
+    warnings: HashMap<String, Vec<String>>,
+    /// The local file as it was last applied, by the project's id.
+    applied_local: HashMap<String, Option<Values>>,
+    on_applied: Option<Arc<dyn Fn() + Send + Sync>>,
+    host_files: HashMap<PathBuf, HostFile>,
+    notices: VecDeque<Notice>,
+    is_telling: bool,
+}
+
+/// The project whose board is open.
+struct Active {
+    number: u64,
+    id: String,
+    project: PathBuf,
+    is_team_local: bool,
+    /// Kept only to be dropped.
+    _watches: Vec<Box<dyn Send + Sync>>,
+}
+
+/// One piece of work, which nothing else gets between.
+struct Turn<'inner> {
+    inner: &'inner Arc<Inner>,
+    state: MutexGuard<'inner, State>,
+}
+
+impl Inner {
+    fn turn<T>(self: &Arc<Self>, work: impl FnOnce(&mut Turn<'_>) -> T) -> T {
+        let answer = {
+            let _databases = self.outside.databases.hold();
+            let mut turn = Turn {
+                inner: self,
+                state: self.state.lock(),
+            };
+            work(&mut turn)
+        };
+        self.tell();
+        answer
+    }
+
+    /// Passes on what was said, one at a time. A thread that finds another at it leaves its own to that one.
+    fn tell(&self) {
+        struct Telling<'inner>(&'inner Inner);
+        impl Drop for Telling<'_> {
+            fn drop(&mut self) {
+                self.0.state.lock().is_telling = false;
+            }
+        }
+        loop {
+            let notice = {
+                let mut state = self.state.lock();
+                if state.is_telling {
+                    return;
+                }
+                let Some(notice) = state.notices.pop_front() else {
+                    return;
+                };
+                state.is_telling = true;
+                notice
+            };
+            let telling = Telling(self);
+            notice();
+            drop(telling);
+        }
+    }
+}
+
+/// [`Inner::turn`] for a task. None when the manager is gone.
+async fn turn_later<T: Send + 'static>(
+    inner: &Weak<Inner>,
+    work: impl FnOnce(&mut Turn<'_>) -> T + Send + 'static,
+) -> Option<T> {
+    let inner = inner.upgrade()?;
+    tokio::task::spawn_blocking(move || inner.turn(work)).await.ok()
+}
+
+impl Turn<'_> {
+    fn next_number(&mut self) -> u64 {
+        self.state.last_number += 1;
+        self.state.last_number
+    }
+
+    /// `setTimeout`
+    fn after(&self, delay: Duration, work: impl FnOnce(&mut Turn<'_>) + Send + 'static) {
+        let inner = Arc::downgrade(self.inner);
+        self.inner.outside.runtime.spawn(async move {
+            tokio::time::sleep(delay).await;
+            turn_later(&inner, work).await;
+        });
+    }
+
+    fn say(&mut self, notice: impl FnOnce() + Send + 'static) {
+        self.state.notices.push_back(Box::new(notice));
+    }
+
+    fn report(&mut self, error: CaughtError, stage: &'static str) {
+        let reports = Arc::clone(&self.inner.outside.reports);
+        self.say(move || {
+            let tags = ReportTags::from([("stage", stage.to_owned())]);
+            reports.report(REPORT_SOURCE, &error, tags, ReportLevel::Error);
+        });
+    }
+
+    fn tell_window(&mut self, project_id: &str, tell: impl FnOnce(&dyn BoardWindow, &str) + Send + 'static) {
+        if let Some(window) = self.state.window.clone() {
+            let project_id = project_id.to_owned();
+            self.say(move || tell(&*window, &project_id));
+        }
+    }
+
+    /// The open project's id and folder.
+    fn active(&self) -> Option<(String, PathBuf)> {
+        let active = self.state.active.as_ref()?;
+        Some((active.id.clone(), active.project.clone()))
+    }
+
+    fn active_project(&self) -> Option<PathBuf> {
+        self.active().map(|(_, project)| project)
+    }
+
+    fn is_active_path(&self, project: &Path) -> bool {
+        self.state
+            .active
+            .as_ref()
+            .is_some_and(|active| active.project == project)
+    }
+
+    fn is_active(&self, project_id: &str, project: &Path) -> bool {
+        self.is_active_path(project)
+            && self
+                .state
+                .active
+                .as_ref()
+                .is_some_and(|active| active.id == project_id)
+    }
+
+    fn is_current(&self, number: u64) -> bool {
+        self.state
+            .active
+            .as_ref()
+            .is_some_and(|active| active.number == number)
+    }
+
+    fn forget_files(&mut self) {
+        self.state.team = None;
+        self.state.local = None;
+    }
+
+    fn priority_levels(&self, project_id: &str) -> Vec<PriorityLevel> {
+        board_priority_levels(self.inner.outside.priority_levels.as_ref(), project_id)
+    }
+
+    fn attach(&mut self, project_id: &str, project: &Path, window: Arc<dyn BoardWindow>) {
+        self.detach();
+        self.state.window = Some(window);
+        let number = self.next_number();
+        self.state.active = Some(Active {
+            number,
+            id: project_id.to_owned(),
+            project: project.to_path_buf(),
+            is_team_local: false,
+            _watches: Vec::new(),
+        });
+        let mut watches = Vec::from_iter(self.watch(project, BoardFile::Local, number));
+        let is_team_local = match self.host_file(project) {
+            Some(file) => {
+                file.is_applied = false;
+                self.poll_host_file(project, number);
+                false
+            }
+            None => {
+                watches.extend(self.watch(project, BoardFile::Team, number));
+                true
+            }
+        };
+        if let Some(active) = &mut self.state.active {
+            active.is_team_local = is_team_local;
+            active._watches = watches;
+        }
+    }
+
+    fn watch(&self, project: &Path, file: BoardFile, number: u64) -> Option<Box<dyn Send + Sync>> {
+        let path = self.path_of(project, file).ok()?;
+        let inner = Arc::downgrade(self.inner);
+        let on_change = move || {
+            let Some(inner) = inner.upgrade() else { return };
+            let runtime = inner.outside.runtime.clone();
+            // The watcher's thread must not wait for a turn, because a turn can wait for the watcher to stop.
+            runtime.spawn_blocking(move || inner.turn(|turn| turn.file_changed(number, file)));
+        };
+        let watcher = &self.inner.outside.watcher;
+        Some(watcher.watch(&path, WATCH_DEBOUNCE, Box::new(on_change)))
+    }
+
+    /// The timers that end a write's suppression, and those that try a write again, go on as in the original.
+    fn detach(&mut self) {
+        self.state.write_back = None;
+        self.state.active = None;
+        self.state.is_writing_back = false;
+        self.state.team_hash = None;
+        self.state.local_hash = None;
+        self.forget_files();
+    }
+
+    /// Ends the suppression a while from now. One that a second write began meanwhile ends with the first, as in
+    /// the original.
+    fn release_suppression_soon(&self) {
+        self.after(WRITE_SUPPRESSION, |turn| turn.state.is_writing_back = false);
+    }
+
+    fn send_changed(&mut self, project_id: &str) {
+        self.tell_window(project_id, |window, id| window.config_changed(id));
+    }
+
+    fn send_local_applied(&mut self, project_id: &str) {
+        self.tell_window(project_id, |window, id| window.local_config_applied(id));
+    }
+
+    fn send_warnings(&mut self, project_id: &str, warnings: Vec<String>) {
+        let lines = warnings.clone();
+        self.state.warnings.insert(project_id.to_owned(), warnings);
+        self.tell_window(project_id, move |window, id| window.config_warnings(id, &lines));
+    }
+}
+
+impl BoardConfigManager {
+    #[must_use]
+    pub fn new(outside: BoardConfigOutside) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                fingerprint: board_fingerprint(&outside.host_name, &outside.user_name),
+                outside,
+                state: Mutex::default(),
+            }),
+        }
+    }
+
+    /// Set what runs after every apply, such as starting the agents that a column's new limit lets run.
+    pub fn set_on_config_applied(&self, listener: Arc<dyn Fn() + Send + Sync>) {
+        self.inner.turn(|turn| turn.state.on_applied = Some(listener));
+    }
+
+    /// Makes a project the open one, and watches its files.
+    pub fn attach(&self, project_id: &str, project: &Path, window: Arc<dyn BoardWindow>) {
+        self.inner.turn(|turn| turn.attach(project_id, project, window));
+    }
+
+    /// Leaves the open project. A write-back that waits is dropped.
+    pub fn detach(&self) {
+        self.inner.turn(|turn| turn.detach());
+    }
+
+    /// Applies a project's files to its database. The warnings are in the user's language.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub fn apply_config(&self, project_id: &str, project: &Path) -> Result<BoardApplied, RepositoryError> {
+        self.inner
+            .turn(|turn| turn.apply_config(project_id, project, Text::show))
+    }
+
+    /// The same for an agent, with the warnings in English.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub fn apply_config_for_agent(
+        &self,
+        project_id: &str,
+        project: &Path,
+    ) -> Result<BoardApplied, RepositoryError> {
+        self.inner
+            .turn(|turn| turn.apply_config(project_id, project, Text::english))
+    }
+
+    /// Applies the text of a team's file, for a project that was just made. Warnings are in English.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub fn apply_config_from_content(
+        &self,
+        project_id: &str,
+        content: Option<&str>,
+    ) -> Result<BoardContentApplied, RepositoryError> {
+        self.inner
+            .turn(|turn| turn.apply_config_from_content(project_id, content))
+    }
+
+    /// Applies the open project's files, and answers the warnings.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub fn apply_config_on_open(&self) -> Result<Vec<String>, RepositoryError> {
+        self.inner.turn(|turn| turn.apply_config_on_open())
+    }
+
+    /// Takes over a change of the files that the user said yes to.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub fn apply_file_change(
+        &self,
+        project_id: &str,
+        project: &Path,
+    ) -> Result<Vec<String>, RepositoryError> {
+        self.inner
+            .turn(|turn| turn.apply_file_change(project_id, project))
+    }
+
+    /// Remember a project's warnings, and show them.
+    pub fn send_open_warnings(&self, project_id: &str, warnings: Vec<String>) {
+        self.inner.turn(|turn| turn.send_warnings(project_id, warnings));
+    }
+
+    /// The warnings shown last, for a window that opened since.
+    #[must_use]
+    pub fn last_warnings(&self, project_id: &str) -> Vec<String> {
+        self.inner
+            .turn(|turn| turn.state.warnings.get(project_id).cloned())
+            .unwrap_or_default()
+    }
+
+    /// Whether the open project has a team's file.
+    #[must_use]
+    pub fn exists(&self) -> bool {
+        self.inner.turn(|turn| {
+            let project = turn.active_project();
+            project.is_some_and(|project| turn.exists(&project))
+        })
+    }
+
+    #[must_use]
+    pub fn exists_for_path(&self, project: &Path) -> bool {
+        self.inner.turn(|turn| turn.exists(project))
+    }
+
+    /// What to wait for before the open project's files are applied. None when they are on this computer.
+    #[must_use]
+    pub fn ready_for_reconcile(&self) -> Option<Later<()>> {
+        let read = self.inner.turn(|turn| {
+            let project = turn.active_project()?;
+            turn.read_host_file(&project)
+        })?;
+        Some(Box::pin(host_file::until_read(read)))
+    }
+
+    /// Why the team's file cannot be applied now, when it is on a host.
+    #[must_use]
+    pub fn team_reconcile_blocked_reason(&self) -> Option<Text> {
+        self.inner.turn(|turn| {
+            let project = turn.active_project()?;
+            Some(turn.host_file(&project)?.problem()?.reason())
+        })
+    }
+
+    /// Takes the text that was read from the host while the project was being made. None is no file.
+    pub fn remember_host_team_file(&self, project: &Path, content: Option<String>) {
+        self.inner.turn(|turn| turn.remember_host_file(project, content));
+    }
+
+    /// The open project's team file. Its keys are as the file has them.
+    #[must_use]
+    pub fn load_team_config(&self) -> Option<Values> {
+        self.of_active(|turn, project| turn.load_team(project))
+    }
+
+    /// The open project's local file.
+    #[must_use]
+    pub fn load_local_overrides(&self) -> Option<Values> {
+        self.of_active(|turn, project| turn.load_local(project))
+    }
+
+    /// The open project's team file with the local one over it.
+    #[must_use]
+    pub fn effective_config(&self) -> Option<Values> {
+        self.of_active(|turn, project| turn.effective(project))
+    }
+
+    fn of_active<T>(&self, read: impl FnOnce(&mut Turn<'_>, &Path) -> Option<T>) -> Option<T> {
+        self.inner.turn(|turn| {
+            let project = turn.active_project()?;
+            read(turn, &project)
+        })
+    }
+
+    #[must_use]
+    pub fn default_base_branch(&self) -> Option<String> {
+        self.of_active(|turn, project| turn.default_base_branch(project))
+    }
+
+    #[must_use]
+    pub fn default_base_branch_for_path(&self, project: &Path) -> Option<String> {
+        self.inner.turn(|turn| turn.default_base_branch(project))
+    }
+
+    /// Saves the open project's base branch in the team's file. A write that fails is only logged, as in the
+    /// original.
+    ///
+    /// # Errors
+    /// When the file as it stands cannot be read.
+    pub fn set_default_base_branch(&self, branch: &str) -> Result<(), BoardFileError> {
+        self.inner.turn(|turn| turn.set_default_base_branch(branch))
+    }
+
+    /// What stops a project's processes, or None.
+    #[must_use]
+    pub fn stop_script_for_path(&self, project: &Path) -> Option<String> {
+        self.inner.turn(|turn| turn.stop_script(project))
+    }
+
+    /// Saves the Stop script in the file that has it already, and else in the team's.
+    ///
+    /// # Errors
+    /// When a file cannot be read or written.
+    pub fn set_stop_script(&self, project: &Path, script: Option<&str>) -> Result<(), BoardFileError> {
+        self.inner.turn(|turn| turn.set_stop_script(project, script))
+    }
+
+    /// How a task's work is served, for its Design agent.
+    #[must_use]
+    pub fn serve_for_path(&self, project: &Path) -> Option<BoardServeConfig> {
+        self.inner.turn(|turn| turn.serve(project))
+    }
+
+    /// The profiles of a project, or of the open one.
+    #[must_use]
+    pub fn board_profiles(&self, project: Option<&Path>) -> Vec<Values> {
+        self.inner.turn(|turn| turn.board_profiles(project))
+    }
+
+    /// Replaces the profiles of a project, or of the open one. One without an id gets one.
+    ///
+    /// # Errors
+    /// When the team's file cannot be read or written.
+    pub fn set_board_profiles(
+        &self,
+        profiles: Vec<Values>,
+        project: Option<&Path>,
+    ) -> Result<(), BoardFileError> {
+        self.inner.turn(|turn| turn.set_board_profiles(profiles, project))
+    }
+
+    /// Takes a deleted column out of the profiles. Do it before the write-back, which carries the profiles over
+    /// from the file as it stands.
+    pub fn prune_deleted_column(
+        &self,
+        column_id: &str,
+        column_name: &str,
+        project: Option<&Path>,
+    ) -> PrunedReferences {
+        self.inner.turn(|turn| {
+            let profiles = turn.board_profiles(project);
+            let reports = Arc::clone(&turn.inner.outside.reports);
+            prune_deleted_column(profiles, column_id, column_name, &*reports, |pruned| {
+                turn.set_board_profiles(pruned, project)
+            })
+        })
+    }
+
+    /// The open project's shortcuts, each with the file it is from as its `source`.
+    #[must_use]
+    pub fn shortcuts(&self) -> Vec<Values> {
+        self.of_active(|turn, project| Some(turn.shortcuts(project)))
+            .unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn shortcuts_for_path(&self, project: &Path) -> Vec<Values> {
+        self.inner.turn(|turn| turn.shortcuts(project))
+    }
+
+    /// Replaces the shortcuts of one of the open project's files. A write that fails is only logged, as in the
+    /// original.
+    ///
+    /// # Errors
+    /// When the file as it stands cannot be read.
+    pub fn set_shortcuts(&self, shortcuts: &[ShortcutConfig], file: BoardFile) -> Result<(), BoardFileError> {
+        self.inner.turn(|turn| turn.set_shortcuts(shortcuts, file))
+    }
+
+    #[must_use]
+    pub fn prompt_entries_for_path(&self, project: &Path) -> BoardPromptLists {
+        self.inner.turn(|turn| turn.prompt_entries(project))
+    }
+
+    /// Replaces the prompts of one file.
+    ///
+    /// # Errors
+    /// When the file cannot be read or written.
+    pub fn set_prompts(
+        &self,
+        prompts: &[BoardPromptEntry],
+        file: BoardFile,
+        project: &Path,
+    ) -> Result<(), BoardFileError> {
+        self.inner.turn(|turn| turn.set_prompts(prompts, file, project))
+    }
+
+    /// Writes the open project's board to its files, once no change came for a moment.
+    pub fn write_back(&self) {
+        self.inner.turn(|turn| turn.write_back_soon());
+    }
+
+    /// Writes a project's board to its files now. The answer is why it was not saved, in English.
+    pub fn write_back_for_project(&self, project_id: &str, project: &Path) -> Option<String> {
+        self.inner.turn(|turn| {
+            if turn.inner.outside.is_ephemeral {
+                return None;
+            }
+            turn.write_back(project_id, project, 0)
+        })
+    }
+
+    /// Writes the open project's board to its files now.
+    pub fn export_from_database(&self) {
+        self.inner.turn(|turn| turn.export());
+    }
+
+    /// Takes a deleted column out of the local file.
+    pub fn remove_local_column(&self, project_id: &str, project: &Path, column_id: &str) {
+        self.inner
+            .turn(|turn| turn.remove_local_column(project_id, project, column_id, 0));
+    }
+}
+
+#[cfg(test)]
+mod tests;

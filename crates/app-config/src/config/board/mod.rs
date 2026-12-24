@@ -10,7 +10,9 @@ mod check;
 mod columns;
 mod file;
 mod format;
+mod host;
 mod json;
+mod manager;
 mod merge;
 mod priorities;
 mod prune;
@@ -23,6 +25,14 @@ pub use file::{BoardFileError, board_fingerprint};
 pub use format::{
     CURRENT_VERSION, LOCAL_FILE, TEAM_FILE, file_format_version_for, is_newer_file_format,
     newer_format_reason, read_serve_config,
+};
+pub use host::{
+    HOST_TEAM_POLL, HOST_TEAM_RESEND_MAX, HOST_TEAM_TOO_LARGE_POLL, HostTeamFile, HostTeamFiles,
+    HostTeamProblem, HostTeamRead, HostTeamWrite, log_has_details_reason, team_not_applied_warning,
+};
+pub use manager::{
+    BoardApplied, BoardConfigManager, BoardConfigOutside, BoardContentApplied, BoardFile, BoardPromptLists,
+    BoardWindow, FileWatching,
 };
 pub use merge::merge_board_configs;
 pub use priorities::{PriorityLevel, PriorityLevelLookup, board_priority_levels};
