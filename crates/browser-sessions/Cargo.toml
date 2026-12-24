@@ -39,7 +39,9 @@ sources = [
     "src/main/browser/surface-reach.ts",
     "src/main/browser/terminal-key-encoding.ts",
     "src/main/browser/throttle-store.ts",
+    "src/main/browser/throttle.ts",
     "src/main/browser/viewport-override-store.ts",
+    "src/main/browser/viewport-override.ts",
     "src/main/browser/wake-clock.ts",
 ]
 open = [

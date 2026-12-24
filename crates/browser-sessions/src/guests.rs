@@ -86,6 +86,16 @@ impl Guest {
         self.machine.now()
     }
 
+    /// A zoom that cannot be read counts as none.
+    pub(crate) fn zoom(&self) -> f64 {
+        let factor = self.page.zoom_factor();
+        if factor == 0.0 || factor.is_nan() {
+            1.0
+        } else {
+            factor
+        }
+    }
+
     pub(crate) fn keep(&self, listening: Subscription) {
         lock(&self.kept).push(listening);
     }

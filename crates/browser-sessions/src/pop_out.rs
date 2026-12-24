@@ -2,7 +2,10 @@
 
 use std::sync::Arc;
 
+use kangentic_browser_driver::{CommandError, Subscription};
 use kangentic_shared_domain::browser::{EMBEDDED_BROWSER_SCHEMES, is_allowed_external_url};
+
+use crate::app_windows::AppWindow;
 
 /// Whose window: a project, and the owner of the pane in it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -11,9 +14,8 @@ pub struct PopOutOwner {
     pub owner_key: String,
 }
 
-pub trait PopOutWindow: Send + Sync {
-    /// The window or its page is gone.
-    fn is_destroyed(&self) -> bool;
+pub trait PopOutWindow: AppWindow {
+    fn maximize(&self);
     fn is_loading(&self) -> bool;
     /// Calls `listener` once, when the window's own page has loaded.
     fn when_loaded(&self, listener: Box<dyn FnOnce() + Send>);
@@ -23,9 +25,20 @@ pub trait PopOutWindow: Send + Sync {
 
 /// The app's Browser pop-out windows.
 pub trait PopOutWindows: Send + Sync {
+    /// A window that is still there.
     fn window_for(&self, owner: &PopOutOwner) -> Option<Arc<dyn PopOutWindow>>;
     /// Raises it, from the taskbar too.
     fn focus(&self, owner: &PopOutOwner);
+    /// Opens it for an agent: it takes no focus. `None` when no more may be open.
+    ///
+    /// # Errors
+    /// When the window cannot be made.
+    fn open(&self, owner: &PopOutOwner) -> Result<Option<Arc<dyn PopOutWindow>>, CommandError>;
+    fn close(&self, owner: &PopOutOwner);
+    /// Until it is dropped, and a moment longer, a new size of the window is not saved as the user's.
+    fn suppress_bounds_save(&self, owner: &PopOutOwner) -> Subscription;
+    /// Whether the project's Command Terminal panel is in a window of its own.
+    fn has_command_terminal(&self, project_id: &str) -> bool;
 }
 
 /// Sends a link the user clicked to its owner's pop-out window, and raises that window. False when there is no

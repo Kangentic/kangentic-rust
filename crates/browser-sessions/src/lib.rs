@@ -5,6 +5,7 @@
 
 pub mod agent_input;
 pub mod annotation_drafts;
+pub mod app_windows;
 pub mod automation_config;
 pub mod cookies;
 pub mod design_browser;
@@ -36,6 +37,8 @@ pub mod state_files;
 pub mod surface_reach;
 pub mod targets;
 pub mod terminal_keys;
+pub mod throttle;
 pub mod user_agent;
+pub mod viewport;
 
 mod sync;
