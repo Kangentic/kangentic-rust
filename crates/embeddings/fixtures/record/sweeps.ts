@@ -1,16 +1,14 @@
 // The four sweeps and the commit search over a real database with the app's own tables. Only git is scripted.
-// Apart from record.ts because the change sweep brings in every agent, which cannot load as Linux here. So
-// `port-check` does not see these: run `port-record` with --check on this file by hand.
 import Database from 'better-sqlite3';
-import { runProjectMigrations } from '../../../src/main/db/migrations/project-schema';
-import type { TreeEntry } from '../../../src/main/retrieval/branch-git';
-import { sweepChangeRecords } from '../../../src/main/retrieval/change/change-indexer';
-import { batchesBySize, purgeCodeRecords, sweepCodeRecords } from '../../../src/main/retrieval/code/code-indexer';
-import { branchSizeOf, codeStatus } from '../../../src/main/retrieval/code/code-status';
-import { sweepCommitRecords } from '../../../src/main/retrieval/commit/commit-indexer';
-import { searchCommits } from '../../../src/main/retrieval/commit/commit-search';
-import type { CommitEntry } from '../../../src/main/retrieval/commit/commit-record';
-import { readTaskRecordSources, sweepTaskRecords } from '../../../src/main/retrieval/task/task-indexer';
+import { runProjectMigrations } from '../../../../src/main/db/migrations/project-schema';
+import type { TreeEntry } from '../../../../src/main/retrieval/branch-git';
+import { sweepChangeRecords } from '../../../../src/main/retrieval/change/change-indexer';
+import { batchesBySize, purgeCodeRecords, sweepCodeRecords } from '../../../../src/main/retrieval/code/code-indexer';
+import { branchSizeOf, codeStatus } from '../../../../src/main/retrieval/code/code-status';
+import { sweepCommitRecords } from '../../../../src/main/retrieval/commit/commit-indexer';
+import { searchCommits } from '../../../../src/main/retrieval/commit/commit-search';
+import type { CommitEntry } from '../../../../src/main/retrieval/commit/commit-record';
+import { readTaskRecordSources, sweepTaskRecords } from '../../../../src/main/retrieval/task/task-indexer';
 
 type Json = unknown;
 type Step = [string, ...Json[]];
