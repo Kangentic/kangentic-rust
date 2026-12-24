@@ -4,7 +4,7 @@
 //! there is an `await` between them. So nothing here is `Send`. One thread owns it all, with one
 //! [`Timers`](kangentic_activity_tracking::Timers), and a caller on another thread sends it a message.
 //!
-//! **What another part of the app does** is a trait in [`app`], one for each part, so that they can be
+//! **What another part of the app does** is a trait in [`app`] or [`agent_app`], one for each part, so that they can be
 //! connected one at a time. A database is handed out as an `Rc<Connection>`, and the repositories of
 //! `kangentic-db-repositories` run on it.
 //!
@@ -19,7 +19,10 @@
     )
 )]
 
+mod agent;
+pub mod agent_app;
 mod agent_effort;
+mod agent_prompt;
 mod agent_record;
 mod announce;
 pub mod app;
@@ -37,6 +40,7 @@ mod project_probe;
 mod prompt_facts;
 mod recovery_state;
 mod requests;
+mod service;
 mod session_refresh;
 mod step_condition;
 mod task_plan_approval;
@@ -48,7 +52,9 @@ mod workflows;
 #[cfg(test)]
 mod tests;
 
+pub use agent::{AgentGrid, ProjectAccess, ProjectAccessWhen, ReadableProject, RestartOutcome};
 pub use agent_effort::AgentEfforts;
+pub use agent_prompt::{WORKFLOW_AGENT_VARIABLE_NAMES, WorkflowAgentContinueReason};
 pub use agent_record::{AgentRecordInput, workflow_agent_session_record};
 pub use catch_up::{CatchUp, ResumedBy, ResumedSession};
 pub use changed::{ChangedListener, ChangedWindow, ListenerId};

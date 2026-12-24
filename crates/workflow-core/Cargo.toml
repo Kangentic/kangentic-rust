@@ -9,7 +9,9 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
   "src/main/workflows/workflow-agent-effort.ts",
+  "src/main/workflows/workflow-agent-prompt.ts",
   "src/main/workflows/workflow-agent-record.ts",
+  "src/main/workflows/workflow-agent.ts",
   "src/main/workflows/workflow-board-announce.ts",
   "src/main/workflows/workflow-catch-up.ts",
   "src/main/workflows/workflow-changed.ts",
@@ -62,18 +64,46 @@ open = [
   { name = "SessionResumedPayload", from = "src/main/pty/session-manager.ts" },
   { name = "resolveTargetAgent", from = "src/main/transition-engine/agent-resolver.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "buildSessionEnv", from = "src/main/accounts/account-env.ts" },
+  { name = "RestartOutcome", from = "src/main/accounts/account-session-move.ts" },
+  { name = "resolveSpawnAccount", from = "src/main/accounts/account-service.ts" },
+  { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+  { name = "listAgents", from = "src/main/agent/agent-list.ts" },
+  { name = "resolveShimLaunch", from = "src/main/agent/shared/shim-launch.ts" },
+  { name = "appendWorkflowAgentCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
+  { name = "isExpectedFailure", from = "src/main/analytics/handled-report.ts" },
+  { name = "pasteAgentMessageInBackground", from = "src/main/automations/turn-end/agent-message-delivery.ts" },
+  { name = "resolveBrowserAutomationConfig", from = "src/main/browser/browser-automation-config.ts" },
+  { name = "isClosedConnectionError", from = "src/main/db/sqlite-error.ts" },
+  { name = "isSqliteError", from = "src/main/db/sqlite-error.ts" },
+  { name = "captureWorkflowAgentUsage", from = "src/main/ipc/handlers/session-metrics.ts" },
+  { name = "resolveProjectDefaultBaseBranch", from = "src/main/ipc/helpers/default-base-branch.ts" },
+  { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
+  { name = "releaseCommandHold", from = "src/main/pty/lifecycle/adapter-lifecycle.ts" },
+  { name = "unreadShimStartOf", from = "src/main/pty/spawn/typed-launch-input.ts" },
+  { name = "pullHostFilesFor", from = "src/main/remote/host-file-sync.ts" },
+  { name = "pushHostFilesForSpawn", from = "src/main/remote/host-file-sync.ts" },
+  { name = "withHostFilePull", from = "src/main/remote/host-file-sync.ts" },
+  { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },
+  { name = "resolveSpawnCli", from = "src/main/remote/remote-launch.ts" },
+  { name = "collectRemoteTargets", from = "src/main/retrieval/remote-targets.ts" },
+  { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
+  { name = "promptMayBeTypedInstead", from = "src/main/transition-engine/resume-prompt-delivery.ts" },
+  { name = "promptRidesCommandLine", from = "src/main/transition-engine/resume-prompt-delivery.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

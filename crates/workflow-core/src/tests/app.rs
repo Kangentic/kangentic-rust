@@ -1,12 +1,18 @@
 //! Repeats a list of calls on the port with a made-up app around it: real tables in memory, and a list of what
 //! the calls asked of everything else. `fixtures/record/app.ts` has the same for the original.
 
-use std::cell::{Cell, RefCell};
+mod launch;
+
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
-use std::rc::Rc;
+use std::pin::pin;
+use std::rc::{Rc, Weak};
+use std::task::Poll;
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{Clock, Timers};
+use kangentic_agent_common::Platform;
 use kangentic_agent_launch::plan_approval::AgentChoice;
 use kangentic_database::{Stamps, project_in_memory};
 use kangentic_db_repositories::{FailureLog, RepositoryError, SoftAccess};
@@ -14,8 +20,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{Route, is_forward_of, is_on_route, next_on_route};
 use kangentic_shared_types::{
     ActivityState, AutomationTrigger, BoardProfile, ColumnAutomation, Project, Session, SessionStatus,
-    SessionTarget, Swimlane, SwimlaneRole, Task, WorkflowChangedEvent, WorkflowCompletedEvent,
-    WorkflowStepPlan,
+    SessionTarget, SpawnSessionInput, StoredCliTarget, Swimlane, SwimlaneRole, Task, WorkflowChangedEvent,
+    WorkflowCompletedEvent, WorkflowStepPlan,
 };
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
@@ -23,6 +29,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use self::launch::{AgentChanges, Jobs, MemoryFolders, WorldAccount, WorldConfig, soon};
 use super::{TestClock, cases, whole_milliseconds};
 use crate::app::{
     Agents, App, AutomationRules, BoardProfiles, Databases, Deliveries, Notices, Projects, Reports, Sessions,
@@ -38,6 +45,8 @@ struct WorldProject {
     at: Option<String>,
     #[serde(default)]
     hidden: bool,
+    remote: Option<Value>,
+    path: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -65,6 +74,19 @@ struct World {
     profiles: Vec<BoardProfile>,
     board_listener_fails: bool,
     not_ready: bool,
+    agents: HashMap<String, AgentChanges>,
+    config: WorldConfig,
+    no_mcp_server: bool,
+    folders: Vec<String>,
+    session_agents: HashMap<String, String>,
+    transcripts: HashMap<String, String>,
+    accounts: HashMap<String, WorldAccount>,
+    host_fails: Option<String>,
+    /// The start brings files from a host. `push fails` when they cannot go back.
+    host_files: Option<String>,
+    fails: Vec<String>,
+    /// Calls made while the app waits for something. Each once.
+    during: HashMap<String, Vec<Vec<Value>>>,
 }
 
 /// The time of the test's clock, and ids that count up from 1.
@@ -115,41 +137,94 @@ impl Reports for Log {
     fn report(&self, error: &WorkflowError, stage: &'static str) {
         self.push(json!(["report", stage, error.to_string()]));
     }
+
+    fn is_expected(&self, error: &WorkflowError) -> bool {
+        matches!(
+            name_of(error),
+            "WorkflowRequestError" | "RefusalError" | "StaleWorkflowRevisionError"
+        )
+    }
+
+    fn report_preflight_failure(&self, _: &WorkflowError) {}
 }
 
 /// Where a project's database is.
 enum Database {
     Open(Rc<Connection>),
     Closed,
+    /// The app closed it.
+    Shut,
 }
 
 struct FakeApp {
     log: Rc<Log>,
     world: World,
     databases: BTreeMap<String, Database>,
+    timers: Rc<Timers>,
+    stamps: Rc<TestStamps>,
+    sessions: RefCell<Vec<Session>>,
+    activity: RefCell<HashMap<String, ActivityState>>,
+    session_agents: RefCell<HashMap<String, String>>,
+    during: RefCell<HashMap<String, Vec<Vec<Value>>>>,
+    jobs: Jobs,
+    workflows: OnceCell<Weak<Workflows>>,
 }
 
 /// A project as the recording has it.
-fn project(id: &str) -> Project {
-    serde_json::from_value(json!({
-        "id": id, "name": format!("Project {id}"), "path": format!("/{id}"), "github_url": null,
+fn project(entry: &WorldProject) -> Project {
+    let id = &entry.id;
+    let mut project = json!({
+        "id": id, "name": format!("Project {id}"), "path": entry.path.clone().unwrap_or_else(|| format!("/{id}")), "github_url": null,
         "default_agent": "planner", "default_model": null, "default_effort": null, "group_id": null,
         "position": 0, "last_opened": "t", "created_at": "t",
-    }))
-    .unwrap()
+    });
+    if let Some(remote) = &entry.remote {
+        project["remote"] = remote.clone();
+    }
+    serde_json::from_value(project).unwrap()
 }
 
 impl FakeApp {
     fn projects_that(&self, is_wanted: impl Fn(&WorldProject) -> bool) -> Vec<Project> {
         let projects = self.world.projects.iter().flatten();
         let wanted = projects.filter(|entry| is_wanted(entry));
-        wanted.map(|entry| project(&entry.id)).collect()
+        wanted.map(project).collect()
     }
 
     fn open(&self, project_id: &str) -> Rc<Connection> {
         match self.databases.get(project_id) {
             Some(Database::Open(connection)) => connection.clone(),
             _ => panic!("no open database for {project_id}"),
+        }
+    }
+
+    fn run_sql(&self, values: &Values<'_>) {
+        let database = self.open(&values.text(0));
+        for index in 1..values.0.len() {
+            database.execute_batch(&values.text(index)).unwrap();
+        }
+    }
+
+    /// The calls that come in while the app waits at this point.
+    fn meanwhile(&self, point: &str) {
+        let calls = self.during.borrow_mut().remove(point);
+        for call in calls.into_iter().flatten() {
+            let values = Values(&call[1..]);
+            let method = call[0].as_str().unwrap();
+            if method == "sql" {
+                self.run_sql(&values);
+                continue;
+            }
+            let workflows = self.workflows.get().and_then(Weak::upgrade).unwrap();
+            let (caller, id, method) = (workflows.clone(), values.text(0), method.to_owned());
+            workflows.detach(async move {
+                match method.as_str() {
+                    "pause" => drop(caller.pause_agent(&id).await),
+                    "end" => caller.end_agent(&id).await,
+                    "endProject" => caller.end_agents_of_project(&id).await,
+                    _ => panic!("no method {method}"),
+                }
+            });
         }
     }
 }
@@ -184,6 +259,7 @@ impl Databases for FakeApp {
         match self.databases.get(project_id) {
             Some(Database::Open(connection)) => Ok(Some(connection.clone())),
             Some(Database::Closed) => Err(WorkflowError::App("The database connection is not open".into())),
+            Some(Database::Shut) => Err(WorkflowError::DatabaseClosed),
             None => Ok(None),
         }
     }
@@ -194,13 +270,23 @@ impl Databases for FakeApp {
     }
 }
 
+impl FakeApp {
+    fn set_status(&self, session_id: &str, status: SessionStatus) {
+        for session in self.sessions.borrow_mut().iter_mut() {
+            if session.id == session_id {
+                session.status = status;
+            }
+        }
+    }
+}
+
 impl Sessions for FakeApp {
     fn list(&self) -> Vec<Session> {
-        self.world.sessions.clone()
+        self.sessions.borrow().clone()
     }
 
     fn activity(&self, session_id: &str) -> Option<ActivityState> {
-        self.world.activity.get(session_id).copied()
+        self.activity.borrow().get(session_id).copied()
     }
 
     fn current_work_serial(&self, session_id: &str) -> Option<f64> {
@@ -212,7 +298,7 @@ impl Sessions for FakeApp {
             session.task_id == task_id
                 && matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
         };
-        self.world.sessions.iter().find(is_live).cloned()
+        self.sessions.borrow().iter().find(is_live).cloned()
     }
 
     fn has_live_or_starting(&self, task_id: &str) -> bool {
@@ -221,6 +307,96 @@ impl Sessions for FakeApp {
 
     fn is_blocked_for_automated_keys(&self, session_id: &str) -> bool {
         self.world.blocked_keys.iter().any(|id| id == session_id)
+    }
+
+    fn get(&self, session_id: &str) -> Option<Session> {
+        let sessions = self.sessions.borrow();
+        sessions.iter().find(|session| session.id == session_id).cloned()
+    }
+
+    fn agent_name(&self, session_id: &str) -> Option<String> {
+        self.session_agents.borrow().get(session_id).cloned()
+    }
+
+    fn cli_target(&self, _: &str) -> Option<StoredCliTarget> {
+        None
+    }
+
+    fn reported_transcript_path(&self, session_id: &str) -> Option<String> {
+        self.world.transcripts.get(session_id).cloned()
+    }
+
+    fn shell(&self) -> LocalBoxFuture<'_, Result<String>> {
+        self.meanwhile("shell");
+        soon(self.fail_if_told("shell").map(|()| "sh".to_owned()))
+    }
+
+    fn spawn(&self, input: SpawnSessionInput) -> LocalBoxFuture<'_, Result<Session>> {
+        let recorded = serde_json::to_value(&input).unwrap();
+        let mut started = json!({
+            "id": input.id, "pid": 1, "status": "running", "startedAt": self.stamps.now(), "exitCode": null,
+            "transient": true,
+        });
+        let kept = [
+            "taskId",
+            "projectId",
+            "workflowId",
+            "cwd",
+            "shell",
+            "agentSessionId",
+            "resuming",
+            "accountId",
+        ];
+        for key in kept {
+            started[key] = recorded[key].clone();
+        }
+        self.log.push(json!(["spawn", recorded]));
+        self.meanwhile("spawn");
+        if let Err(error) = self.fail_if_told("spawn") {
+            return soon(Err(error));
+        }
+        let started: Session = serde_json::from_value(started).unwrap();
+        self.sessions.borrow_mut().push(started.clone());
+        let agent = input.agent_name.unwrap();
+        self.session_agents.borrow_mut().insert(started.id.clone(), agent);
+        soon(Ok(started))
+    }
+
+    fn suspend<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, Result<()>> {
+        self.log.push(json!(["suspend", session_id]));
+        self.meanwhile("suspend");
+        if let Err(error) = self.fail_if_told("suspend") {
+            return soon(Err(error));
+        }
+        self.set_status(session_id, SessionStatus::Suspended);
+        soon(Ok(()))
+    }
+
+    fn kill(&self, session_id: &str) {
+        self.log.push(json!(["kill", session_id]));
+    }
+
+    fn await_exit(&self, session_id: &str) -> LocalBoxFuture<'static, ()> {
+        self.log.push(json!(["await-exit", session_id]));
+        soon(())
+    }
+
+    fn remove(&self, session_id: &str) {
+        self.log.push(json!(["remove", session_id]));
+        self.sessions
+            .borrow_mut()
+            .retain(|session| session.id != session_id);
+    }
+
+    fn raw_scrollback<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, Result<String>> {
+        soon(Ok(format!("output of {session_id}")))
+    }
+
+    fn mark_idle(&self, session_id: &str) {
+        self.log.push(json!(["mark-idle", session_id]));
+        self.activity
+            .borrow_mut()
+            .insert(session_id.to_owned(), ActivityState::Idle);
     }
 }
 
@@ -335,6 +511,10 @@ impl AutomationRules for FakeApp {
 }
 
 impl BoardProfiles for FakeApp {
+    fn list(&self, _: &str) -> Result<Vec<BoardProfile>> {
+        Ok(self.world.profiles.clone())
+    }
+
     fn task_profile(&self, _: &str, profile_id: Option<&str>, _: Option<&str>) -> Option<BoardProfile> {
         let mut profiles = self.world.profiles.iter();
         profiles
@@ -400,6 +580,7 @@ pub(super) struct TestApp {
     pub(super) workflows: Rc<Workflows>,
     pub(super) refresh: SessionRefresh,
     fake: Rc<FakeApp>,
+    folders: Rc<MemoryFolders>,
     clock: Rc<TestClock>,
     timers: Rc<Timers>,
 }
@@ -420,6 +601,8 @@ impl TestApp {
                 id: "a".to_owned(),
                 at: None,
                 hidden: false,
+                remote: None,
+                path: None,
             }]
         });
         let mut databases = BTreeMap::new();
@@ -433,14 +616,28 @@ impl TestApp {
             }
             let database = match entry.at.as_deref() {
                 Some("closed") => Database::Closed,
+                Some("shut") => Database::Shut,
                 _ => Database::Open(Rc::new(connection)),
             };
             databases.insert(entry.id.clone(), database);
         }
         let is_ready = !world.not_ready;
         let log = Rc::new(Log::default());
+        let folders = Rc::new(MemoryFolders::default());
+        for entry in world.projects.iter().flatten() {
+            folders.0.borrow_mut().insert(project(entry).path);
+        }
+        folders.0.borrow_mut().extend(world.folders.iter().cloned());
         let fake = Rc::new(FakeApp {
             log: log.clone(),
+            timers: timers.clone(),
+            stamps: stamps.clone(),
+            sessions: RefCell::new(world.sessions.clone()),
+            activity: RefCell::new(world.activity.clone()),
+            session_agents: RefCell::new(world.session_agents.clone()),
+            during: RefCell::new(std::mem::take(&mut world.during)),
+            jobs: Jobs::default(),
+            workflows: OnceCell::new(),
             world,
             databases,
         });
@@ -457,7 +654,20 @@ impl TestApp {
             automation_rules: fake.clone(),
             board_profiles: fake.clone(),
             agents: fake.clone(),
+            // The recordings of the agent's start have the paths of Windows.
+            platform: Platform::Windows,
+            background: fake.clone(),
+            settings: fake.clone(),
+            folders: folders.clone(),
+            mcp_server: fake.clone(),
+            adapters: fake.clone(),
+            accounts: fake.clone(),
+            hosts: fake.clone(),
+            launch_rules: fake.clone(),
+            spending: fake.clone(),
+            messages: fake.clone(),
         });
+        assert!(fake.workflows.set(Rc::downgrade(&workflows)).is_ok());
         workflows.set_ready(is_ready);
         let wakes = log.clone();
         workflows.set_wake(Some(Rc::new(move |workflow_id| {
@@ -480,6 +690,7 @@ impl TestApp {
             refresh: SessionRefresh::new(workflows.clone()),
             workflows,
             fake,
+            folders,
             clock,
             timers,
         };
@@ -492,6 +703,14 @@ impl TestApp {
         let send = move |event: &WorkflowChangedEvent| log.push(json!(["window", "workflow:changed", event]));
         self.workflows
             .set_changed_window(is_shown.then(|| Rc::new(send) as crate::ChangedWindow));
+    }
+
+    /// What was asked since the last look, by its first word.
+    pub(super) fn asked(&self) -> Vec<String> {
+        self.settle();
+        let events = self.fake.log.0.take();
+        let names = events.iter().map(|event| event[0].as_str().unwrap().to_owned());
+        names.collect()
     }
 
     /// A function that adds to the list of what was asked.
@@ -512,11 +731,39 @@ impl TestApp {
     }
 
     pub(super) fn session(&self, session_id: &str) -> Session {
-        let mut sessions = self.fake.world.sessions.iter();
-        let session = sessions.find(|session| session.id == session_id);
-        session
-            .unwrap_or_else(|| panic!("no session {session_id}"))
-            .clone()
+        Sessions::get(&*self.fake, session_id).unwrap_or_else(|| panic!("no session {session_id}"))
+    }
+
+    pub(super) fn set_activity(&self, session_id: &str, activity: ActivityState) {
+        let mut all = self.fake.activity.borrow_mut();
+        all.insert(session_id.to_owned(), activity);
+    }
+
+    pub(super) fn set_exited(&self, session_id: &str) {
+        self.fake.set_status(session_id, SessionStatus::Exited);
+    }
+
+    pub(super) fn has_folder(&self, path: &str) -> bool {
+        crate::agent_app::Folders::exists(&*self.folders, path)
+    }
+
+    /// Waits for an answer while everything else goes on.
+    pub(super) fn run<T>(&self, work: impl Future<Output = T>) -> T {
+        let mut work = pin!(work);
+        let mut answer = None;
+        self.fake.jobs.run_with(|context| {
+            if answer.is_none()
+                && let Poll::Ready(ready) = work.as_mut().poll(context)
+            {
+                answer = Some(ready);
+            }
+        });
+        answer.expect("it waits for something that never comes")
+    }
+
+    /// Lets everything that can go on do so.
+    fn settle(&self) {
+        self.fake.jobs.run_with(|_| ());
     }
 
     /// Lets time pass, and runs each timer at its own time, as Node's stand-in for timers does.
@@ -537,7 +784,7 @@ impl TestApp {
             .iter()
             .filter_map(|(id, database)| match database {
                 Database::Open(connection) => Some((id.clone(), tables(connection))),
-                Database::Closed => None,
+                Database::Closed | Database::Shut => None,
             });
         open.collect()
     }
@@ -562,6 +809,7 @@ impl Values<'_> {
 /// The name the original's error has.
 fn name_of(error: &WorkflowError) -> &'static str {
     match error {
+        WorkflowError::Shared(error) => name_of(error),
         WorkflowError::Request(_) => "WorkflowRequestError",
         WorkflowError::Refused(_) => "RefusalError",
         WorkflowError::Repository(RepositoryError::StaleWorkflowRevision { .. }) => {
@@ -590,10 +838,7 @@ pub(super) fn replay(
             let method = step[0].as_str().unwrap();
             let values = Values(&step[1..]);
             if method == "sql" {
-                let database = app.fake.open(&values.text(0));
-                for index in 1..step.len() - 1 {
-                    database.execute_batch(&values.text(index)).unwrap();
-                }
+                app.fake.run_sql(&values);
                 before = app.tables();
                 continue;
             }
@@ -613,6 +858,7 @@ pub(super) fn replay(
                     entry.insert("threw".to_owned(), json!([name_of(&error), error.to_string()]));
                 }
             }
+            app.settle();
             let events = app.fake.log.0.take();
             if !events.is_empty() {
                 entry.insert("events".to_owned(), Value::Array(events));

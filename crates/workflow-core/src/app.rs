@@ -3,17 +3,22 @@
 use std::fmt;
 use std::rc::Rc;
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
+use kangentic_agent_common::Platform;
 use kangentic_agent_launch::plan_approval::AgentChoice;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::FailureLog;
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
-    ActivityState, BoardProfile, ColumnAutomation, HostMemorySample, Number, Project, Session, Swimlane,
-    WorkflowCompletedEvent, WorkflowStepPlan,
+    ActivityState, BoardProfile, ColumnAutomation, HostMemorySample, Number, Project, Session,
+    SpawnSessionInput, StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowStepPlan,
 };
 use rusqlite::Connection;
 
+use crate::agent_app::{
+    Accounts, AgentAdapters, Background, Folders, Hosts, LaunchRules, McpServer, Messages, Settings, Spending,
+};
 use crate::error::Result;
 
 /// Every part of the app that workflows use.
@@ -31,6 +36,18 @@ pub struct App {
     pub automation_rules: Rc<dyn AutomationRules>,
     pub board_profiles: Rc<dyn BoardProfiles>,
     pub agents: Rc<dyn Agents>,
+    /// The system this runs on, for the paths of this computer.
+    pub platform: Platform,
+    pub background: Rc<dyn Background>,
+    pub settings: Rc<dyn Settings>,
+    pub folders: Rc<dyn Folders>,
+    pub mcp_server: Rc<dyn McpServer>,
+    pub adapters: Rc<dyn AgentAdapters>,
+    pub accounts: Rc<dyn Accounts>,
+    pub hosts: Rc<dyn Hosts>,
+    pub launch_rules: Rc<dyn LaunchRules>,
+    pub spending: Rc<dyn Spending>,
+    pub messages: Rc<dyn Messages>,
 }
 
 impl fmt::Debug for App {
@@ -43,6 +60,12 @@ impl fmt::Debug for App {
 pub trait Reports {
     /// Sends a failure that was caught here. `stage` is one of a few fixed words.
     fn report(&self, error: &crate::WorkflowError, stage: &'static str);
+
+    /// `isExpectedFailure`: a refusal, or the user's own environment, and not a defect.
+    fn is_expected(&self, error: &crate::WorkflowError) -> bool;
+
+    /// `reportPreflightFailure` with the cause `workflow_agent` and the start path `workflow`.
+    fn report_preflight_failure(&self, error: &crate::WorkflowError);
 }
 
 /// `projectRepo`: the projects of the app.
@@ -73,7 +96,8 @@ pub trait Databases {
     /// `getProjectDb`: opens it, and makes one where there is none.
     ///
     /// # Errors
-    /// When the database does not open.
+    /// When the database does not open. [`DatabaseClosed`](crate::WorkflowError::DatabaseClosed) when the app has
+    /// closed it, on its way out.
     fn get(&self, project_id: &str) -> Result<Rc<Connection>>;
 
     /// `getExistingProjectDb`: `None` when the project has no database file.
@@ -89,7 +113,8 @@ pub trait Databases {
     fn peek(&self, project_id: &str, read: &mut dyn FnMut(&Connection) -> Result<()>) -> Result<()>;
 }
 
-/// `sessionManager`, as far as workflows ask it.
+/// `sessionManager`, as far as workflows ask it. Whoever has it tells the workflows what the sessions of their
+/// agents do: [`Workflows::agent_activity`](crate::Workflows::agent_activity) and the methods beside it.
 pub trait Sessions {
     /// `listSessions`
     fn list(&self) -> Vec<Session>;
@@ -108,6 +133,42 @@ pub trait Sessions {
 
     /// `automatedKeysBlocker(sessionId) !== null`: keys the app types would answer something else.
     fn is_blocked_for_automated_keys(&self, session_id: &str) -> bool;
+
+    /// `getSession`
+    fn get(&self, session_id: &str) -> Option<Session>;
+
+    /// `getSessionAgentName`
+    fn agent_name(&self, session_id: &str) -> Option<String>;
+
+    /// `getSessionCliTarget`
+    fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget>;
+
+    /// `getReportedTranscriptPath`
+    fn reported_transcript_path(&self, session_id: &str) -> Option<String>;
+
+    /// `getShell`
+    fn shell(&self) -> LocalBoxFuture<'_, Result<String>>;
+
+    /// `spawn`. The adapter is the one that `agent_name` names.
+    fn spawn(&self, input: SpawnSessionInput) -> LocalBoxFuture<'_, Result<Session>>;
+
+    /// `suspend`
+    fn suspend<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, Result<()>>;
+
+    /// `kill`
+    fn kill(&self, session_id: &str);
+
+    /// `awaitExit`. Looks the session up when it is called, because a caller removes it next.
+    fn await_exit(&self, session_id: &str) -> LocalBoxFuture<'static, ()>;
+
+    /// `remove`
+    fn remove(&self, session_id: &str);
+
+    /// `getRawScrollback`
+    fn raw_scrollback<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, Result<String>>;
+
+    /// `markIdleAuthoritative`
+    fn mark_idle(&self, session_id: &str);
 }
 
 /// What is about to reach a task's agent.
@@ -164,6 +225,12 @@ pub trait AutomationRules {
 
 /// What a board profile changes in a column, for a task that has one.
 pub trait BoardProfiles {
+    /// `getBoardProfiles`
+    ///
+    /// # Errors
+    /// When the board's file cannot be read.
+    fn list(&self, project_path: &str) -> Result<Vec<BoardProfile>>;
+
     /// `loadTaskProfile`
     fn task_profile(
         &self,

@@ -3,13 +3,16 @@
 use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::{Rc, Weak};
+use std::task::{Context, Waker};
 
+use futures_util::FutureExt;
 use kangentic_db_repositories::{
     AutomationRepository, SessionRepository, SwimlaneRepository, TaskLinkRepository, TaskRepository,
     WorkflowRepository,
 };
 use rusqlite::Connection;
 
+use crate::agent::AgentState;
 use crate::agent_effort::AgentEfforts;
 use crate::app::App;
 use crate::catch_up::CatchUp;
@@ -27,6 +30,7 @@ pub struct Workflows {
     pub(crate) changed: ChangedPushes,
     recovery: RecoveryStates,
     efforts: AgentEfforts,
+    pub(crate) agent: AgentState,
     wake: RefCell<Option<Wake>>,
     pub(crate) catch_up: RefCell<Option<CatchUp>>,
     is_ready: Cell<bool>,
@@ -49,6 +53,7 @@ impl Workflows {
             changed: ChangedPushes::default(),
             recovery: RecoveryStates::new(app.timers.clone()),
             efforts: AgentEfforts::default(),
+            agent: AgentState::default(),
             wake: RefCell::default(),
             catch_up: RefCell::default(),
             is_ready: Cell::new(false),
@@ -108,6 +113,17 @@ impl Workflows {
     /// Reports a failure that was caught here to the chokepoint `workflow_engine`. `stage` is a fixed word.
     pub(crate) fn report(&self, error: &WorkflowError, stage: &'static str) {
         self.app.reports.report(error, stage);
+    }
+
+    /// Runs work that nobody waits for. As with a call of an `async` function, what comes before the first wait
+    /// happens now.
+    pub(crate) fn detach(&self, work: impl Future<Output = ()> + 'static) {
+        let mut work = work.boxed_local();
+        let mut now = Context::from_waker(Waker::noop());
+        // Whoever runs it polls it again, which is when its first wait learns whom to wake.
+        if work.poll_unpin(&mut now).is_pending() {
+            self.app.background.spawn(work);
+        }
     }
 
     /// `getProjectDb`

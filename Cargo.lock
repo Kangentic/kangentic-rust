@@ -4303,6 +4303,7 @@ dependencies = [
 name = "kangentic-workflow-core"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "indexmap",
  "jiff",
  "kangentic-activity-tracking",
@@ -4310,6 +4311,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
