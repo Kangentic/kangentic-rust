@@ -23,16 +23,24 @@ sources = [
   "src/main/db/repositories/project-repository.ts",
   "src/main/db/repositories/remote-command-terminal-repository.ts",
   "src/main/db/repositories/sent-session-message-repository.ts",
+  "src/main/db/repositories/session-own-record.ts",
+  "src/main/db/repositories/session-repository.ts",
   "src/main/db/repositories/ssh-host-repository.ts",
   "src/main/db/repositories/task-link-repository.ts",
   "src/main/db/repositories/task-move-repository.ts",
   "src/main/db/repositories/transcript-repository.ts",
   "src/main/db/repositories/usage-history-repository.ts",
 ]
-# attachmentDiskName is here and public, because the crate that owns it uses this one. Its owner takes it from here.
+# attachmentDiskName, ToolCallTotals, HELD_PAUSE_SOURCES, serializeOwedMessages and OwedMessage are here and public,
+# because the crate that owns each uses this one. Its owner takes it from here.
 open = [
   { name = "replacePathPrefix", from = "src/main/shared/paths.ts" },
   { name = "attachmentDiskName", from = "src/main/db/attachment-filename.ts" },
+  { name = "mergeToolBreakdowns", from = "src/main/usage-stats/tool-call-totals.ts" },
+  { name = "ToolCallTotals", from = "src/main/usage-stats/tool-call-totals.ts" },
+  { name = "HELD_PAUSE_SOURCES", from = "src/main/transition-engine/held-pause.ts" },
+  { name = "serializeOwedMessages", from = "src/main/transition-engine/owed-messages.ts" },
+  { name = "OwedMessage", from = "src/main/transition-engine/owed-messages.ts" },
   { name = "rememberProjectRoots", from = "src/main/shared/project-roots.ts" },
   { name = "getGlobalDb", from = "src/main/db/database.ts" },
   { name = "dbReporter", from = "src/main/db/db-report.ts" },

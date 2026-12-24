@@ -8,5 +8,6 @@
 mod files;
 mod global;
 mod harness;
+mod session_rows;
 mod sessions;
 mod small;

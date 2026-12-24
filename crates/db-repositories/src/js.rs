@@ -44,6 +44,11 @@ pub(crate) fn earlier(time: &str, milliseconds: i64) -> String {
         .map_or_else(|| time.to_owned(), iso)
 }
 
+/// Whether `Date.parse(text)` gives a time, for the times this app writes.
+pub(crate) fn is_time(text: &str) -> bool {
+    text.parse::<Timestamp>().is_ok()
+}
+
 /// `new Date(...).toISOString()`
 pub(crate) fn iso(time: Timestamp) -> String {
     time.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()

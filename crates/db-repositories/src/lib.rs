@@ -29,9 +29,12 @@ mod project_groups;
 mod projects;
 mod remote_command_terminals;
 mod sent_session_messages;
+mod session_marks;
+mod sessions;
 mod ssh_hosts;
 mod task_links;
 mod task_moves;
+mod tool_breakdowns;
 mod transcripts;
 mod usage_history;
 
@@ -60,9 +63,19 @@ pub use remote_command_terminals::{RemoteCommandTerminalRecord, RemoteCommandTer
 pub use sent_session_messages::{
     HeldMessageCaller, HeldSessionMessage, MessageTarget, SentSessionMessageRepository,
 };
+pub use session_marks::{
+    CarriedOwnerTurn, HELD_PAUSE_SOURCES, OwedMessage, StoredTurnPosition, parse_carried_owner_turn,
+    parse_stored_turn_position, serialize_owed_messages,
+};
+pub use sessions::{
+    AppliedSettings, EarlierRunRecord, IsolatedRunRecord, LatestAgentSessionRecord, SessionInput,
+    SessionMetricsInput, SessionRepository, StatusChange, TaskReportSessionRecord,
+    resolve_own_session_record,
+};
 pub use ssh_hosts::SshHostRepository;
 pub use task_links::{TaskLinkInput, TaskLinkRepository};
 pub use task_moves::{CappedColumnTask, FinishedColumnVisits, TaskMoveRepository, TaskVisit};
+pub use tool_breakdowns::{MergeToolBreakdowns, ToolCallTotals, parse_tool_breakdown};
 pub use transcripts::{TranscriptRepository, TranscriptTail};
 pub use usage_history::{
     DesignAgentGroupRow, RecordSessionUsageInput, RepresentedUsage, TurnWindow, UsageCostGroupRow,
