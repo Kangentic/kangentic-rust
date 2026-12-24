@@ -156,7 +156,8 @@ async fn a_core_goes_on_when_the_window_that_started_it_crashes() {
     soon(window.lost()).await;
 }
 
-/// Not a test of its own: what the second processes do.
+/// Not a test of its own: what the second processes do. In an ordinary run it returns at once.
+// runs-here: starts only this test program again, as a core that a request or its own deadline ends
 #[tokio::test]
 async fn again() {
     let Some((task, folder)) = asked_to() else { return };
