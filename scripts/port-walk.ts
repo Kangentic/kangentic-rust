@@ -6,7 +6,7 @@
  * A crate has three files of its own:
  * - `examples/original/walks.ts` exports `walks: Walk[]`.
  * - `examples/original/index.html` and `main.tsx` draw the originals and put a `Stage` in `window.stage`.
- *   `npx vite --port <free port> --strictPort` in the root serves them.
+ *   `node scripts/port-walk-serve.mjs <free port>` serves them.
  * - `examples/pages/stage.rs` does the same with the port's components.
  * Each draws a walk inside one element with `data-walk`. `crates/ui-dialogs/examples` is the one to look at.
  *
