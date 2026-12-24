@@ -1,0 +1,6 @@
+{
+  "sources": ["src/renderer/components/settings/mcp-tool-manifest.ts","src/renderer/components/settings/saved-item-copy-name.ts","src/renderer/components/settings/settings-registry.ts","src/renderer/components/settings/settings-search.tsx","src/renderer/components/settings/settings-tabs.ts","src/renderer/components/settings/settings-target-project.ts","src/renderer/components/settings/split-path-list.ts","src/renderer/i18n/translate.ts","src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/git/refresh-intervals.ts","src/shared/i18n/text.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[],"output":[["agent.launchOptions","Per-agent startup toggles, rendered only for the project's selected agent when it declares the capability."],["agent.executionServerUrl","Per-agent remote-execution server address, edited inline in the Agent tab's Execution block for the selected agent."],["agent.executionServerAuth","Per-agent remote-execution credentials, edited alongside executionServerUrl."],["browser.clearStorage","Wipes the embedded Browser pane's data; kept next to the pane it clears rather than a general system tab."]]}
+  ]
+}

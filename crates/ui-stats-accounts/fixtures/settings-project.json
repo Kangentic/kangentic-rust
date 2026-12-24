@@ -1,0 +1,18 @@
+{
+  "sources": ["src/renderer/components/settings/mcp-tool-manifest.ts","src/renderer/components/settings/saved-item-copy-name.ts","src/renderer/components/settings/settings-registry.ts","src/renderer/components/settings/settings-search.tsx","src/renderer/components/settings/settings-tabs.ts","src/renderer/components/settings/settings-target-project.ts","src/renderer/components/settings/split-path-list.ts","src/renderer/i18n/translate.ts","src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/git/refresh-intervals.ts","src/shared/i18n/text.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[null,null,[]],"output":null},
+    {"input":[null,null,[{"id":"one","name":"one","path":"/repo/one"}]],"output":null},
+    {"input":[null,{"id":"one","name":"one","path":"/repo/one"},[{"id":"one","name":"One in the list","path":"/repo/one"},{"id":"two","name":"two","path":"/repo/two"}]],"output":"one"},
+    {"input":["",{"id":"one","name":"one","path":"/repo/one"},[{"id":"two","name":"two","path":"/repo/two"}]],"output":"one"},
+    {"input":["",null,[{"id":"one","name":"one","path":"/repo/one"}]],"output":null},
+    {"input":["/repo/two",{"id":"one","name":"one","path":"/repo/one"},[{"id":"one","name":"One in the list","path":"/repo/one"},{"id":"two","name":"two","path":"/repo/two"}]],"output":"two"},
+    {"input":["/repo/gone",{"id":"one","name":"one","path":"/repo/one"},[{"id":"one","name":"One in the list","path":"/repo/one"},{"id":"two","name":"two","path":"/repo/two"}]],"output":null},
+    {"input":["/repo/one",{"id":"one","name":"one","path":"/repo/one"},[{"id":"one","name":"One in the list","path":"/repo/one"},{"id":"two","name":"two","path":"/repo/two"}]],"output":"one"},
+    {"input":["/repo/one",{"id":"one","name":"one","path":"/repo/one"},[]],"output":"one"},
+    {"input":["/repo/one",null,[]],"output":null},
+    {"input":["/repo/one",null,[{"id":"one","name":"One in the list","path":"/repo/one"}]],"output":"One in the list"},
+    {"input":["/REPO/one",null,[{"id":"one","name":"one","path":"/repo/one"}]],"output":null},
+    {"input":[null,{"id":"empty","name":"empty","path":""},[{"id":"listed","name":"listed","path":""}]],"output":null}
+  ]
+}

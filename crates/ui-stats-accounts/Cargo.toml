@@ -1,0 +1,44 @@
+[package]
+name = "kangentic-ui-stats-accounts"
+description = "The usage dashboard, the frame of the settings panel, and the accounts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/settings/mcp-tool-manifest.ts",
+    "src/renderer/components/settings/saved-item-copy-name.ts",
+    "src/renderer/components/settings/setting-scope.tsx",
+    "src/renderer/components/settings/settings-registry.ts",
+    "src/renderer/components/settings/settings-search.tsx",
+    "src/renderer/components/settings/settings-tabs.ts",
+    "src/renderer/components/settings/settings-target-project.ts",
+    "src/renderer/components/settings/split-path-list.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true

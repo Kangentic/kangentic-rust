@@ -1,0 +1,20 @@
+{
+  "sources": ["src/renderer/components/settings/mcp-tool-manifest.ts","src/renderer/components/settings/saved-item-copy-name.ts","src/renderer/components/settings/settings-registry.ts","src/renderer/components/settings/settings-search.tsx","src/renderer/components/settings/settings-tabs.ts","src/renderer/components/settings/settings-target-project.ts","src/renderer/components/settings/split-path-list.ts","src/renderer/i18n/translate.ts","src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/git/refresh-intervals.ts","src/shared/i18n/text.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[""],"output":[]},
+    {"input":[" "],"output":[]},
+    {"input":[","],"output":[]},
+    {"input":[",,"],"output":[]},
+    {"input":[".env"],"output":[".env"]},
+    {"input":[" .env , .env.local,,config/"],"output":[".env",".env.local","config/"]},
+    {"input":["*.{js,ts}, a"],"output":["*.{js,ts}","a"]},
+    {"input":["{a,{b,c},d},e"],"output":["{a,{b,c},d}","e"]},
+    {"input":["}a,b"],"output":["}a","b"]},
+    {"input":["a},b"],"output":["a}","b"]},
+    {"input":["{a,b"],"output":["{a,b"]},
+    {"input":["{{a},b},c"],"output":["{{a},b}","c"]},
+    {"input":["﻿ a  ,b"],"output":["a","b"]},
+    {"input":["été,🎉"],"output":["été","🎉"]},
+    {"input":["a\nb,\tc"],"output":["a\nb","c"]}
+  ]
+}

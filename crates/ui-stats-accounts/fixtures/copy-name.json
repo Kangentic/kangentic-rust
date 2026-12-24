@@ -1,0 +1,20 @@
+{
+  "sources": ["src/renderer/components/settings/mcp-tool-manifest.ts","src/renderer/components/settings/saved-item-copy-name.ts","src/renderer/components/settings/settings-registry.ts","src/renderer/components/settings/settings-search.tsx","src/renderer/components/settings/settings-tabs.ts","src/renderer/components/settings/settings-target-project.ts","src/renderer/components/settings/split-path-list.ts","src/renderer/i18n/translate.ts","src/shared/agent/agent-accounts.ts","src/shared/board/board-prompts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/docs-links.ts","src/shared/git/refresh-intervals.ts","src/shared/i18n/text.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["Review",[],"copy"],"output":"Review copy"},
+    {"input":["Review",["Review copy"],"copy"],"output":"Review copy 2"},
+    {"input":["Review",["Review copy","Review copy 2","Review copy 3"],"copy"],"output":"Review copy 4"},
+    {"input":["Review",[" review COPY ","REVIEW copy 2"],"copy"],"output":"Review copy 3"},
+    {"input":["Review",["Review copy"],"Kopie"],"output":"Review Kopie"},
+    {"input":["Review",["Review copy 2"],"copy"],"output":"Review copy"},
+    {"input":["Review the board and say what is stuck, what is waiting for a person, and what can go on",[],"copy"],"output":"Review the board and say what is stuck, what is waiting for a person, and w copy"},
+    {"input":["Review the board and say what is stuck, what is waiting for a person, and what can go on",["Review the board and say what is stuck, what is waiting for a person, and w copy"],"copy"],"output":"Review the board and say what is stuck, what is waiting for a person, and copy 2"},
+    {"input":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bcd",[],"copy"],"output":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa copy"},
+    {"input":["",[],"copy"],"output":" copy"},
+    {"input":["",[" copy"],"copy"],"output":" copy"},
+    {"input":["  Review  ",[],"copy"],"output":"  Review copy"},
+    {"input":["x",[],"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"],"output":" yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"},
+    {"input":["ÉTÉ",["été copy"],"copy"],"output":"ÉTÉ copy 2"},
+    {"input":["🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉",[],"copy"],"output":"🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉 copy"}
+  ]
+}
