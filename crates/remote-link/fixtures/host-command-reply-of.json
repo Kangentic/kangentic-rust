@@ -1,0 +1,17 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":["{\"id\":2,\"result\":{\"b\":1,\"a\":2}}",2],"output":{"id":2,"result":{"b":1,"a":2}}},
+    {"input":["{\"id\":2,\"error\":{\"message\":\"no\"}}",2],"output":{"id":2,"error":{"message":"no"}}},
+    {"input":["{\"id\":2,\"result\":null}",2],"output":{"id":2,"result":null}},
+    {"input":["{\"id\":3,\"result\":{}}",2],"output":null},
+    {"input":["{\"id\":\"2\",\"result\":{}}",2],"output":null},
+    {"input":["{\"id\":2,\"method\":\"ask\",\"result\":{}}",2],"output":null},
+    {"input":["{\"id\":2}",2],"output":null},
+    {"input":["{\"result\":{}}",2],"output":null},
+    {"input":["[2]",2],"output":null},
+    {"input":["null",2],"output":null},
+    {"input":["a warning",2],"output":null},
+    {"input":["",2],"output":null}
+  ]
+}

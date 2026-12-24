@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":[129,4328719365,{"a":1},"78797a"],"output":"4b4746318100000000000007000000030000000102030405b17d9a650d2c106d7b2261223a317d78797a"},
+    {"input":[1,0,{"protocol":{"min":1,"max":1},"role":"link","identity":{"name":"café 😀","a\"b":1.5}},null],"output":"4b4746310100000000000058000000000000000000000000930796f0398020a47b2270726f746f636f6c223a7b226d696e223a312c226d6178223a317d2c22726f6c65223a226c696e6b222c226964656e74697479223a7b226e616d65223a22636166c3a920f09f9880222c22615c2262223a312e357d7d"},
+    {"input":[3,0,{"$js":"undefined"},null],"output":"4b4746310300000000000000000000000000000000000000000000007ca0d8f3"},
+    {"input":[129,7,null,""],"output":"4b474631810000000000000400000000000000000000000725cbfc4f7d76ce546e756c6c"},
+    {"input":[2,21474836497,{"$js":"undefined"},null],"output":"4b474631020000000000000000000000000000050000001100000000ea9246a9"},
+    {"input":[129,9007199254740991,{"text":"\u0000\u001f\n\t\"\\/ "},"00ff0a0d"],"output":"4b474631810000000000002400000004001fffffffffffff225b5475ee81eef67b2274657874223a225c75303030305c75303031667f5c6e5c745c225c5c2fe280a8227d00ff0a0d"}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":[{"t":"command","command":{"type":"write","ptyId":3,"data":"ls\r","later":{"kept":true}}}],"output":{"t":"command","command":{"type":"write","ptyId":3,"data":"ls\r","later":{"kept":true}}}},
+    {"input":[{"t":"command","command":{"ptyId":3}}],"output":null},
+    {"input":[{"t":"command","command":null}],"output":null},
+    {"input":[{"t":"command"}],"output":null},
+    {"input":[{"t":"request","id":4,"method":"snapshot","params":{}}],"output":{"t":"request","id":4,"method":"snapshot","params":{}}},
+    {"input":[{"t":"request","id":5,"method":"aMethodFromANewerLink","params":{"sessionId":"a","b":[1]}}],"output":{"t":"request","id":5,"method":"aMethodFromANewerLink","params":{"sessionId":"a","b":[1]}}},
+    {"input":[{"t":"request","id":"4","method":"snapshot","params":{}}],"output":null},
+    {"input":[{"t":"request","id":4,"params":{}}],"output":null},
+    {"input":[{"t":"port","message":{"type":"write","sessionId":"a"}}],"output":{"t":"port","message":{"type":"write","sessionId":"a"}}},
+    {"input":[{"t":"port","message":{"sessionId":"a"}}],"output":{"t":"port","message":{"sessionId":"a"}}},
+    {"input":[{"t":"port","message":"write"}],"output":null},
+    {"input":[{"t":"other"}],"output":null},
+    {"input":[{}],"output":null},
+    {"input":[null],"output":null},
+    {"input":["command"],"output":null}
+  ]
+}

@@ -2624,6 +2624,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-remote-link"
+version = "0.74.0"
+dependencies = [
+ "bytes",
+ "crc32fast",
+ "indexmap",
+ "kangentic-port-fixtures",
+ "kangentic-shared-types",
+ "proptest",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "kangentic-run-guard"
 version = "0.74.0"
 dependencies = [

@@ -1,0 +1,9 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":[1,{"t":"reply","id":3,"ok":true},"68656c6c6f",524288],"output":[{"json":{"t":"part","splitId":1,"index":0,"last":true},"raw":"0000001e7b2274223a227265706c79222c226964223a332c226f6b223a747275657d68656c6c6f"}]},
+    {"input":[2,{"text":"café 😀"},"f09f9880f09f9880f09f9880f09f9880f09f9880f09f9880f09f9880f09f9880f09f9880",7],"output":[{"json":{"t":"part","splitId":2,"index":0,"last":false},"raw":"000000157b2274"},{"json":{"t":"part","splitId":2,"index":1,"last":false},"raw":"657874223a2263"},{"json":{"t":"part","splitId":2,"index":2,"last":false},"raw":"6166c3a920f09f"},{"json":{"t":"part","splitId":2,"index":3,"last":false},"raw":"9880227df09f98"},{"json":{"t":"part","splitId":2,"index":4,"last":false},"raw":"80f09f9880f09f"},{"json":{"t":"part","splitId":2,"index":5,"last":false},"raw":"9880f09f9880f0"},{"json":{"t":"part","splitId":2,"index":6,"last":false},"raw":"9f9880f09f9880"},{"json":{"t":"part","splitId":2,"index":7,"last":false},"raw":"f09f9880f09f98"},{"json":{"t":"part","splitId":2,"index":8,"last":true},"raw":"80f09f9880"}]},
+    {"input":[3,null,"",8],"output":[{"json":{"t":"part","splitId":3,"index":0,"last":true},"raw":"000000046e756c6c"}]},
+    {"input":[4,null,"",4],"output":[{"json":{"t":"part","splitId":4,"index":0,"last":false},"raw":"00000004"},{"json":{"t":"part","splitId":4,"index":1,"last":true},"raw":"6e756c6c"}]}
+  ]
+}

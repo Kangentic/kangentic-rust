@@ -1,0 +1,17 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":[{"message":"plain"}],"output":{"message":"plain","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"","name":"RangeError","code":"ENOTDIR","errno":-20}],"output":{"message":"","name":"RangeError","code":"ENOTDIR","errno":-20,"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","name":"Not A Name"}],"output":{"message":"m","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","name":"$Ab_9"}],"output":{"message":"m","name":"$Ab_9","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","name":"9ab"}],"output":{"message":"m","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","name":""}],"output":{"message":"m","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","name":"café"}],"output":{"message":"m","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"output":{"message":"m","name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"output":{"message":"m","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","name":"Error\n"}],"output":{"message":"m","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}},
+    {"input":[{"message":"m","hostGap":"yes","hostTookRequest":"no"}],"output":{"message":"m","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":"yes","hostTookRequest":"no"}},
+    {"input":[{"message":"m","hostGap":"maybe","hostTookRequest":true}],"output":{"message":"m","name":"Error","code":{"$js":"undefined"},"errno":{"$js":"undefined"},"hostGap":{"$js":"undefined"},"hostTookRequest":{"$js":"undefined"}}}
+  ]
+}

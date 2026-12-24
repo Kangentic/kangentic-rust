@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":[{"type":"data","sessionId":"a"},"636166c3a920f09f9880"],"output":{"type":"data","sessionId":"a","data":"café 😀"}},
+    {"input":[{"type":"write","sessionId":"a"},"e29482ff"],"output":{"type":"write","sessionId":"a","data":"│�"}},
+    {"input":[{"type":"scrollback","requestId":4},""],"output":{"type":"scrollback","requestId":4,"data":""}},
+    {"input":[{"type":"data","data":"old","sessionId":"a"},"6e6577"],"output":{"type":"data","data":"new","sessionId":"a"}},
+    {"input":[{"type":"ack","sessionId":"a","bytes":12},"6c656674206f7574"],"output":{"type":"ack","sessionId":"a","bytes":12}},
+    {"input":[{"sessionId":"a"},"6c656674206f7574"],"output":{"sessionId":"a"}}
+  ]
+}

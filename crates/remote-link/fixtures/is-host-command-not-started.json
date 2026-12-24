@@ -1,0 +1,15 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":["spawn codex ENOENT"],"output":true},
+    {"input":["ENOENT"],"output":true},
+    {"input":["ENOENTRY"],"output":false},
+    {"input":["xENOENT"],"output":false},
+    {"input":["_ENOENT"],"output":false},
+    {"input":["éENOENTé"],"output":true},
+    {"input":["(ENOENT)"],"output":true},
+    {"input":["enoent"],"output":false},
+    {"input":["the folder is not there"],"output":false},
+    {"input":[""],"output":false}
+  ]
+}

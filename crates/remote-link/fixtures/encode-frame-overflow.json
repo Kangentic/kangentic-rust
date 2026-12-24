@@ -1,0 +1,9 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":[262142,1048576],"output":null},
+    {"input":[262143,10],"output":{"message":"a 262145 byte JSON body is over the 262144 byte limit","jsonBytes":262145,"rawBytes":10,"packed":262159}},
+    {"input":[300000,2000000],"output":{"message":"a 300002 byte JSON body is over the 262144 byte limit","jsonBytes":300002,"rawBytes":2000000,"packed":2300006}},
+    {"input":[5,1048577],"output":{"message":"a 1048577 byte raw body is over the 1048576 byte limit","jsonBytes":7,"rawBytes":1048577,"packed":1048588}}
+  ]
+}

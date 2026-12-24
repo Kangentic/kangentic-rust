@@ -1,0 +1,6 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":[],"output":{"hostInfo":"0.58.0","rebind":"0.58.0","snapshot":"0.58.0","suspendAll":"0.58.0","writeFiles":"0.58.0","writeFileRaw":"0.58.0","jsonPatch":"0.58.0","watchHooks":"0.58.0","watchFiles":"0.58.0","unwatchFiles":"0.58.0","unwatchHooks":"0.58.0","removeFiles":"0.58.0","removeEmptyDirectories":"0.58.0","runCommand":"0.58.0","readFile":"0.58.0","pathPresence":"0.58.0","listeningPorts":"0.58.0","programInfo":"0.58.0","pruneVersions":"0.58.0","retireIfIdle":"0.65.0"}}
+  ]
+}

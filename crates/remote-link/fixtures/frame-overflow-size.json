@@ -1,0 +1,14 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":["a 300002 byte JSON body is over the 262144 byte limit"],"output":300002},
+    {"input":["a 1048577 byte raw body is over the 1048576 byte limit"],"output":1048577},
+    {"input":["a  byte raw body is over the 1048576 byte limit"],"output":null},
+    {"input":["a 5 byte text body is over the 1048576 byte limit"],"output":null},
+    {"input":["a 5 byte raw body is over the  byte limit"],"output":null},
+    {"input":["a 5 byte raw body is over the 10 byte limit."],"output":null},
+    {"input":["Error: a 5 byte raw body is over the 10 byte limit"],"output":null},
+    {"input":["frame kind 256 does not fit one byte"],"output":null},
+    {"input":[""],"output":null}
+  ]
+}

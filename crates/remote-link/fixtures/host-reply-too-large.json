@@ -1,0 +1,6 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":["getRawScrollback",7000000],"output":{"name":"HostReplyTooLargeError","code":"HOST_REPLY_TOO_LARGE","message":"The host's answer to getRawScrollback is too large to send back (7000000 bytes)."}}
+  ]
+}

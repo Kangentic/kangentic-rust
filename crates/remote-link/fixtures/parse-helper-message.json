@@ -1,0 +1,31 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "cases": [
+    {"input":[{"t":"event","event":{"type":"exit","ptyId":1,"sessionId":"a","exitCode":0,"signal":null}}],"output":{"t":"event","event":{"type":"exit","ptyId":1,"sessionId":"a","exitCode":0,"signal":null}}},
+    {"input":[{"t":"event","event":{"ptyId":1}}],"output":null},
+    {"input":[{"t":"reply","id":1,"ok":true,"result":{"z":1,"a":[null]}}],"output":{"t":"reply","id":1,"ok":true,"result":{"z":1,"a":[null]}}},
+    {"input":[{"t":"reply","id":1,"ok":true,"result":null}],"output":{"t":"reply","id":1,"ok":true,"result":null}},
+    {"input":[{"t":"reply","id":1,"ok":true}],"output":{"t":"reply","id":1,"ok":true}},
+    {"input":[{"t":"reply","id":1,"ok":true,"rawResult":true}],"output":{"t":"reply","id":1,"ok":true,"rawResult":true}},
+    {"input":[{"t":"reply","id":1,"ok":false,"error":{"message":"no such file","name":"Error","code":"ENOENT","errno":-2}}],"output":{"t":"reply","id":1,"ok":false,"error":{"message":"no such file","name":"Error","code":"ENOENT","errno":-2}}},
+    {"input":[{"t":"reply","id":1,"ok":false,"error":{"message":"gone","name":"Error","hostGap":"yes","hostTookRequest":"no"}}],"output":{"t":"reply","id":1,"ok":false,"error":{"message":"gone","name":"Error","hostGap":"yes","hostTookRequest":"no"}}},
+    {"input":[{"t":"reply","id":1,"ok":false,"error":{"name":"Error"}}],"output":null},
+    {"input":[{"t":"reply","id":1,"ok":false}],"output":null},
+    {"input":[{"t":"reply","id":1}],"output":null},
+    {"input":[{"t":"reply","id":"one","ok":true}],"output":null},
+    {"input":[{"t":"port","message":{"type":"data","sessionId":"a"}}],"output":{"t":"port","message":{"type":"data","sessionId":"a"}}},
+    {"input":[{"t":"port","message":{"sessionId":"a"}}],"output":null},
+    {"input":[{"t":"part","splitId":4,"index":2,"last":false}],"output":{"t":"part","splitId":4,"index":2,"last":false}},
+    {"input":[{"t":"part","splitId":4,"index":-1,"last":false}],"output":null},
+    {"input":[{"t":"part","splitId":-1,"index":2,"last":false}],"output":null},
+    {"input":[{"t":"part","splitId":4,"index":"2","last":false}],"output":null},
+    {"input":[{"t":"part","splitId":4,"index":1.5,"last":false}],"output":null},
+    {"input":[{"t":"part","splitId":null,"index":2,"last":false}],"output":null},
+    {"input":[{"t":"part","index":2,"last":false}],"output":null},
+    {"input":[{"t":"part","splitId":4,"index":2}],"output":null},
+    {"input":[{"t":"part","splitId":4,"index":2,"last":"true"}],"output":null},
+    {"input":[{"t":"part","splitId":9007199254740992,"index":2,"last":true}],"output":null},
+    {"input":[[]],"output":null},
+    {"input":[null],"output":null}
+  ]
+}
