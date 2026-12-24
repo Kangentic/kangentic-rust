@@ -79,16 +79,17 @@ async fn has_owner(connection: &Connection, service: &Service) -> zbus::Result<b
 }
 
 async fn ask(connection: &Connection, service: &Service) -> zbus::Result<u32> {
-    let program = env::args().next().unwrap_or_default();
+    let program = env::args_os().next().unwrap_or_default();
+    let program = program.to_string_lossy();
     let (name, path, interface) = (Some(service.name), service.path, Some(service.interface));
     let reply = if service.name == GNOME.name {
         // The 0 stands for no window.
-        let body = (program.as_str(), 0_u32, STAY_AWAKE_REASON, SUSPEND);
+        let body = (&*program, 0_u32, STAY_AWAKE_REASON, SUSPEND);
         connection
             .call_method(name, path, interface, "Inhibit", &body)
             .await?
     } else {
-        let body = (program.as_str(), STAY_AWAKE_REASON);
+        let body = (&*program, STAY_AWAKE_REASON);
         connection
             .call_method(name, path, interface, "Inhibit", &body)
             .await?

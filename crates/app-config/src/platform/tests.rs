@@ -448,6 +448,7 @@ fn stays_awake_while_an_agent_runs() {
 #[derive(Default)]
 struct Window {
     is_destroyed: AtomicBool,
+    handle: Option<isize>,
     events: Mutex<Vec<String>>,
     restored: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
 }
@@ -457,7 +458,7 @@ impl MinimizableWindow for Window {
         self.is_destroyed.load(Ordering::Relaxed)
     }
     fn native_handle(&self) -> Option<isize> {
-        Some(0x1234)
+        self.handle
     }
     fn minimize(&self) {
         self.events.lock().push("minimize".to_owned());
@@ -490,17 +491,36 @@ thread_local! {
 fn windows_shows_a_window_minimized_without_taking_the_focus() {
     let show = |window: &Arc<Window>| show_through(window, Some(|handle| SHOWN.set(Some(handle))));
 
-    let destroyed = Arc::new(Window::default());
+    let with_handle = || {
+        Arc::new(Window {
+            handle: Some(0x1234),
+            ..Window::default()
+        })
+    };
+
+    let destroyed = with_handle();
     destroyed.is_destroyed.store(true, Ordering::Relaxed);
     show(&destroyed);
     assert_eq!(SHOWN.take(), None);
     assert!(destroyed.restore().is_empty());
 
-    let window = Arc::new(Window::default());
+    let window = with_handle();
     show(&window);
     assert_eq!(SHOWN.take(), Some(0x1234));
     assert_eq!(*window.events.lock(), ["once restore"]);
     assert_eq!(window.restore(), ["once restore", "showInactive"]);
+
+    let destroyed_later = with_handle();
+    show(&destroyed_later);
+    destroyed_later.is_destroyed.store(true, Ordering::Relaxed);
+    assert_eq!(destroyed_later.restore(), ["once restore"]);
+
+    // Windows cannot be asked, so the window is still minimized the plain way.
+    SHOWN.take();
+    let without_handle = Arc::new(Window::default());
+    show(&without_handle);
+    assert_eq!(SHOWN.take(), None);
+    assert_eq!(without_handle.restore(), ["minimize"]);
 }
 
 #[test]
