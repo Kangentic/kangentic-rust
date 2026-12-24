@@ -524,9 +524,9 @@ pub struct FakeElsewhere {
 }
 
 impl Elsewhere for FakeElsewhere {
-    /// As `agentWaitKind` does with no reason: an agent that is idle waits.
+    /// As `agentWaitKind`: only a permission wait is one. An agent that is idle has finished its turn.
     fn agent_waits(&self, activity: Option<ActivityState>, _: Option<&ActivityReason>) -> bool {
-        activity == Some(ActivityState::Idle)
+        activity == Some(ActivityState::Permission)
     }
 
     fn focus_is_in_typing_surface(&self) -> bool {
