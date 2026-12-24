@@ -164,14 +164,17 @@ impl Page {
         self.settle();
     }
 
-    /// What stands on the stage.
+    /// What stands on the stage, then the popovers, then the dialogs.
     fn markup(&self) -> Vec<String> {
-        // On a dialog that is still fading in, which ends by the clock and not by a step.
-        let markup = dioxus_ssr::render(&self.dom).replace("overlay-backdrop-in", "");
-        let mut pieces = drawn::drawn(&markup.replace("overlay-content-in", ""));
+        let mut markup = dioxus_ssr::render(&self.dom);
+        // On a layer that is still fading in, which ends by the clock and not by a step.
+        for fade in ["overlay-backdrop-in", "overlay-content-in", "overlay-popover-in"] {
+            markup = markup.replace(fade, "");
+        }
+        let mut pieces = drawn::drawn(&markup);
         pieces.remove(0);
         pieces.pop();
-        pieces
+        drawn::by_layer(pieces)
     }
 }
 

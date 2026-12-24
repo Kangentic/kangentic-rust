@@ -16,6 +16,10 @@ export type Step =
   /** Main answers the oldest call that waits on this channel. */
   | { answer: [channel: string, value: unknown] }
   | { refuse: [channel: string, message: string] }
+  /** A mouse button goes down on it, or on nothing for `page`. Only the document listens. */
+  | { press: string }
+  /** A key that only the document listens to. */
+  | { keyOnPage: string }
   /** The screen that opened it takes it away. */
   | { remove: true };
 
@@ -25,6 +29,8 @@ export interface Walk {
   draw: string;
   props?: Record<string, unknown>;
   steps: Step[];
+  /** It needs a browser: something of the document, or where something stands. The recording leaves it out. */
+  inBrowser?: true;
 }
 
 /** What a page gives. Everything crosses as JSON, because one of the two pages is not made of JavaScript. */
@@ -48,7 +54,7 @@ const ENTITIES: Record<string, string> = { '&quot;': '"', '&#x27;': "'", '&lt;':
 const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|nbsp|amp);/g, (entity) => ENTITIES[entity]);
 
 /** On a dialog that is still fading in, which ends by the clock and not by a step. */
-const FADES = new Set(['overlay-backdrop-in', 'overlay-content-in']);
+const FADES = new Set(['overlay-backdrop-in', 'overlay-content-in', 'overlay-popover-in']);
 
 const cleaned = (key: string, value: string) => {
   if (key === 'class') return value.split(/\s+/).filter((name) => name && !FADES.has(name)).join(' ');
@@ -68,11 +74,36 @@ const pieces = (html: string): string[] => (html.replace(/<!--.*?-->/g, '').matc
 });
 
 const root = () => document.querySelector('[data-walk]');
-/** A dialog of the original stands beside the page, and one of the port in it. */
-const drawn = (): Element[] => {
-  const dialogs = [...document.querySelectorAll('[data-base-dialog]')];
-  return dialogs.length > 0 ? dialogs : [...(root()?.children ?? [])];
+const POPOVER = '[data-dismissable-layer]';
+const DIALOG = '[data-base-dialog]';
+/** Fades out, for as long as the clock takes. */
+const LEAVES = '.overlay-popover-out';
+/**
+ * What stands on the stage, then the popovers, then the dialogs. Where one of those is in the page differs: at the
+ * end of it, or, with no browser and for a dialog of the port, where it was written.
+ */
+const drawn = (): Element[] => [
+  ...(root()?.children ?? []), ...document.querySelectorAll(`${POPOVER}, ${DIALOG}`),
+].filter((element, index, all) => all.indexOf(element) === index && !element.closest(LEAVES))
+  .sort((one, other) => rank(one) - rank(other));
+const rank = (element: Element) => (element.matches(DIALOG) ? 2 : element.matches(POPOVER) ? 1 : 0);
+const LAYERS = `${POPOVER}, ${DIALOG}, ${LEAVES}`;
+
+/** The markup of one of those, without the ones inside it. */
+const alone = (element: Element): string => {
+  const copy = element.cloneNode(true) as Element;
+  for (const layer of copy.querySelectorAll(LAYERS)) layer.remove();
+  // React writes the text of one here too, and Dioxus does not.
+  for (const field of copy.querySelectorAll('textarea')) field.textContent = '';
+  // Says where it stands, which the boxes compare.
+  if (copy.matches(POPOVER)) copy.removeAttribute('style');
+  return copy.outerHTML;
 };
+/** All of it, without the elements of a layer inside it. */
+const within = (element: Element): Element[] => [element, ...element.querySelectorAll('*')].filter((inner) => {
+  const layer = inner.closest(LAYERS);
+  return !layer || layer === element || !element.contains(layer);
+});
 
 const find = (testId: string): HTMLElement => {
   const element = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
@@ -106,6 +137,8 @@ const act = (stage: Stage, step: Step) => {
     find(step.blur).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   } else if ('answer' in step) stage.answer(step.answer[0], JSON.stringify(step.answer[1]));
   else if ('refuse' in step) stage.refuse(step.refuse[0], step.refuse[1]);
+  else if ('press' in step) (step.press === 'page' ? document.body : find(step.press)).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  else if ('keyOnPage' in step) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: step.keyOnPage, bubbles: true, cancelable: true }));
   else stage.show('null');
 };
 
@@ -123,17 +156,19 @@ const STYLES = ['color', 'backgroundColor', 'borderTopColor', 'borderTopWidth', 
 
 const look = (stage: Stage, withBoxes: boolean): Seen => {
   if (withBoxes) still();
+  // The browser takes the focus away from what is inert when it draws next, and that can be a second from now.
+  if (document.activeElement?.closest('[inert]')) (document.activeElement as HTMLElement).blur();
   const markup = drawn().flatMap((element) => {
     // React keeps the attribute in step with what is typed. The property is what shows in both.
-    for (const field of element.querySelectorAll('input')) {
+    for (const field of element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) {
       if (field.type !== 'checkbox' && field.type !== 'radio') field.setAttribute('value', field.value);
     }
-    return pieces(element.outerHTML);
+    return pieces(alone(element));
   });
   const focus = document.activeElement?.getAttribute('data-testid') ?? null;
   const seen: Seen = { heard: JSON.parse(stage.heard()), focus, markup };
   if (withBoxes) {
-    seen.boxes = drawn().flatMap((element) => [element, ...element.querySelectorAll('*')]).map((element) => {
+    seen.boxes = drawn().flatMap(within).map((element) => {
       const { x, y, width, height } = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       return [element.tagName.toLowerCase(), ...[x, y, width, height].map((side) => side.toFixed(1)), ...STYLES.map((name) => style[name])].join(' ');
@@ -145,7 +180,7 @@ const look = (stage: Stage, withBoxes: boolean): Seen => {
 export async function record(withBoxes = false, named?: string) {
   const { stage } = window as unknown as { stage: Stage };
   const cases = [];
-  for (const walk of walks.filter(({ name }) => named === undefined || name === named)) {
+  for (const walk of walks.filter(({ name, inBrowser }) => (named === undefined ? withBoxes || !inBrowser : name.includes(named)))) {
     try {
       stage.heard();
       stage.show(JSON.stringify(walk));

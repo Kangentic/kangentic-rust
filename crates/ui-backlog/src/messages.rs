@@ -27,8 +27,7 @@ pub use kangentic_artifact_viewer::bridge::messages::backlog_jira::{
     DetectSite as DetectJiraSite, ReopenSignIn as ReopenJiraSignIn, SignIn as SignInToJira,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_linear::{
-    AuthStatus as AskLinearAuthStatus, CancelSignIn as CancelLinearSignIn,
-    ReopenSignIn as ReopenLinearSignIn,
+    AuthStatus as AskLinearAuthStatus, CancelSignIn as CancelLinearSignIn, ReopenSignIn as ReopenLinearSignIn,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_trello::{
     AuthStatus as AskTrelloAuthStatus, CancelSignIn as CancelTrelloSignIn, Connect as ConnectTrello,

@@ -168,4 +168,124 @@ const bitbucketWalks = [
   bitbucket('closed while it connects', [ownBucket, bucketToken('token'), click('bitbucket-connect-connect-btn'), remove, refuse(bucket.connect, 'boom')], at('bitbucket.example.com')),
 ];
 
-export const walks: Walk[] = [...asanaWalks, ...jiraWalks, ...trelloWalks, ...boardWalks, ...gitlabWalks, ...bitbucketWalks];
+const menu = walk('import-popover');
+/** One that listens to the document. */
+const menuInBrowser = (name: string, steps: Step[], props?: Record<string, unknown>): Walk => ({ ...menu(name, steps, props), inBrowser: true });
+const press = (testId: string): Step => ({ press: testId });
+const escape: Step = { keyOnPage: 'Escape' };
+const SOURCES = 'backlog:importSourcesList';
+const CHECK = 'backlog:importCheckCli';
+const ADD = 'backlog:importSourcesAdd';
+const UPDATE = 'backlog:importSourcesUpdate';
+const REMOVE = 'backlog:importSourcesRemove';
+const FOLDER = 'dialog:selectFolder';
+const MISSING = 'git:prSignInsMissing';
+const RESOLVE = 'task:resolvePr';
+const LAB_STATUS = 'boards:gitlab:authStatus';
+const source = (id: string, kind: string, label: string, more: object = {}) => ({ id, source: kind, label, repository: `acme/${id}`, url: `https://example.com/${id}`, createdAt: '2026-01-01T00:00:00.000Z', ...more });
+const saved = [
+  source('hub', 'github_issues', 'acme/web', { taskLabel: 'web' }),
+  source('lab', 'gitlab', 'acme/platform', { scopeKind: 'group', host: 'git.example.com' }),
+  source('notes', 'obsidian_notes', 'Notes & plans', { url: '/mock/vault/Notes & plans' }),
+  source('script', 'script', 'Changes', { url: 'node a.js\nnode b.js', taskLabel: 'ours' }),
+  source('gone', 'mystery', 'A very long name that has to be cut because no menu is ever as wide as this one is'),
+];
+const openMenu = click('import-sources-btn');
+const opened = [openMenu, answer(SOURCES, saved)];
+const addTo = (provider: string) => [openMenu, answer(SOURCES, []), click('add-import-source-btn'), click(`import-provider-${provider}`)];
+const back = click('import-submenu-back-btn');
+const url = (text: string) => type('import-source-url-input', text);
+const label = (text: string) => type('import-source-label-input', text);
+const sourceName = (text: string) => type('import-source-name-input', text);
+const connect = click('import-source-connect-btn');
+const ready = answer(CHECK, { available: true, authenticated: true });
+const connected = (channel: string, more: object = {}) => answer(channel, { connected: true, signInAvailable: false, ...more });
+const missing = (channel: string, more: object = {}) => answer(channel, { connected: false, signInAvailable: false, ...more });
+const sourceMenu = (id: string) => click(`import-source-menu-btn-${id}`);
+const refusedSignIn = (channel: string, text: string) => refuse(channel, `Error invoking remote method '${channel}': SignInRefusedError: ${text}`);
+const pullRequest = (id: string, pr_url: string | null) => ({
+  id, display_id: 1, title: id, description: '', issue_links: [], artifacts: [], swimlane_id: 's', position: 0, agent: null, session_id: null, worktree_path: null, worktree_folder: null, worktree_skip_reason: null,
+  branch_name: null, pr_number: null, pr_url, pr_state: null, pr_merge_readiness: null, pr_head_sha: null, pr_head_branch: null, pr_head_repository: null, pr_maintainer_can_push: null, pr_head_local_sha: null,
+  head_sha: null, pushed_branch: null, external_id: null, external_source: null, external_url: null, base_branch: null, resolved_base_branch: null, use_worktree: null, labels: [], priority: 0, model_override: null,
+  effort_override: null, agent_override: null, permission_mode: null, auto_command: null, profile_id: null, run_mode: 'auto', automations_disabled: false, workflow_id: null, workflow_project_id: null,
+  route_start_swimlane_id: null, route_last_swimlane_id: null, skipped_swimlane_ids: [], wait_swimlane_ids: [], canvas_x: null, canvas_y: null, plan_approval: null, attachment_count: 0, auto_command_state: null,
+  auto_command_text: null, auto_command_error: null, auto_command_at: null, detail_view_state: null, archived_at: null, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z',
+});
+const LAB_PR = 'https://gitlab.com/acme/web/-/merge_requests/1';
+const HUB_PR = 'https://github.com/acme/web/pull/2';
+const waitingPullRequests = {
+  tasks: [pullRequest('t1', LAB_PR), pullRequest('t2', HUB_PR), pullRequest('t3', null), pullRequest('t4', LAB_PR)],
+  missingSignIns: { [LAB_PR]: 'GitLab', [HUB_PR]: null },
+};
+const menuWalks = [
+  menu('opened with nothing in it', [openMenu, answer(SOURCES, []), openMenu, openMenu]),
+  menu('in the toolbar', [openMenu, refuse(SOURCES, 'boom')], { inToolbar: true, labelHidden: true }),
+  menu('a saved source', [...opened, click('import-source-notes'), openMenu, click('import-source-hub'), openMenu, answer(SOURCES, [])]),
+  menu('a type, its form and the way back', [
+    ...addTo('github'), click('import-source-type-github_projects'), back, back, click('import-provider-github'), click('import-source-type-github_issues'), connect, enter('import-source-url-input'), url('  '), connect,
+    url(' https://github.com/acme/web.git '), url('https://github.com/acme/site'), label('mine'), url('https://github.com/acme/web'), connect, connect, answer(CHECK, { available: false, authenticated: false }), enter('import-source-url-input'),
+    answer(CHECK, { available: true, authenticated: false, error: 'Run gh auth login.' }), label('  '), enter('import-source-label-input'), ready, answer(ADD, source('new', 'github_issues', 'acme/web')), openMenu,
+  ]),
+  menu('a label goes with it', [...addTo('azure'), url('https://dev.azure.com/acme/web'), connect, ready, refuse(ADD, ''), connect, ready, refuse(ADD, `Error invoking remote method '${ADD}': Error: There is no such project.`), back]),
+  menu('a source that is known already', [...opened, click('add-import-source-btn'), click('import-provider-azure'), url('x'), connect, ready, answer(ADD, saved[0]), openMenu]),
+  menu('left while it connects', [...addTo('azure'), url('https://dev.azure.com/acme/web'), connect, back, click('import-provider-obsidian'), click('import-source-type-obsidian_notes'), ready, answer(ADD, source('new', 'azure_devops', 'web')), openMenu]),
+  menu('taken away while it connects', [...addTo('azure'), url('https://dev.azure.com/acme/web'), connect, ready, remove, answer(ADD, source('new', 'azure_devops', 'web'))]),
+  menu('taken away before the list', [openMenu, remove, answer(SOURCES, saved)]),
+  menu('a provider with a sign-in', [...addTo('asana'), connected('boards:asana:authStatus'), url('https://app.asana.com/0/1/list'), back, click('import-provider-asana'), click('import-provider-jira'), connected('boards:asana:authStatus'), connected(STATUS)]),
+  menu('a provider with no sign-in', [
+    ...addTo('trello'), missing(TRELLO_STATUS), notOffered, click('trello-setup-cancel-btn'), click('import-provider-asana'), refuse('boards:asana:authStatus', 'boom'), pat('1/abc'), click('asana-setup-save-btn'), answer(PAT, { ok: true, email: 'you@example.com' }),
+  ]),
+  menu('an answer for a provider somebody left', [...addTo('gitlab'), back, missing(LAB_STATUS), click('add-import-source-btn'), click('import-provider-gitlab'), click('import-provider-github'), connected(LAB_STATUS)]),
+  menu('a link with no sign-in for its site', [
+    ...addTo('jira'), connected(STATUS), url(' assignee = me '), connect, missing(STATUS, { reason: 'ambiguous-site' }), url('https://jira.example.com/browse/ENG-1'), connect,
+    missing(STATUS, { prefill: { site: 'https://jira.example.com' } }), click('jira-connect-cancel-btn'), connect, missing(STATUS, { prefill: { site: 'https://jira.example.com', method: 'pat' } }), signIn(false), signIn(false), answer(DETECT, dataCenter), answer(DETECT, dataCenter),
+    secret('token'), click('jira-connect-connect-btn'), answer(CONNECT, { ok: true, site: dataCenter.site, account: 'You' }), connected(STATUS), ready, answer(ADD, source('new', 'jira', 'ENG')),
+  ]),
+  menu('a sign-in main refuses', [
+    ...addTo('jira'), connected(STATUS), url('https://acme.atlassian.net/browse/ENG-1'), connect, connected(STATUS, { prefill: { site: 'https://acme.atlassian.net', method: 'api-token', email: 'you@example.com' } }), ready, refusedSignIn(ADD, 'Jira refused the saved token.'),
+    signIn(true), answer(DETECT, cloud), click('jira-connect-cancel-btn'), connect, refuse(STATUS, 'The network is down'),
+  ]),
+  menu('a sign-in that can only read', [
+    ...addTo('gitlab'), connected(LAB_STATUS), url('https://gitlab.com/acme/web'), connect, connected(LAB_STATUS, { readOnly: true, prefill: { site: 'https://gitlab.com', method: 'token' } }), isLab(true), click('gitlab-connect-cancel-btn'),
+    connected(LAB_STATUS, { readOnly: true }), ready, answer(ADD, source('new', 'gitlab', 'acme/web')),
+  ]),
+  menu('a sign-in that is replaced, and the pull requests that waited for it', [
+    ...addTo('gitlab'), connected(LAB_STATUS), url('https://gitlab.com/acme/web'), connect, connected(LAB_STATUS, { readOnly: true }), isLab(false), labToken('token'), click('gitlab-connect-connect-btn'), answer(lab.connect, { ok: true, site: 'https://gitlab.com', account: 'you' }),
+    answer(MISSING, {}), answer(RESOLVE, { task: null, linked: false, reason: 'not-found' }), refuse(RESOLVE, 'boom'), connected(LAB_STATUS), ready, answer(ADD, source('new', 'gitlab', 'acme/web')),
+  ], waitingPullRequests),
+  menu('a saved source is changed', [
+    ...opened, sourceMenu('hub'), click('edit-source-hub'), label(' front '), click('import-source-save-btn'), click('import-source-save-btn'), refuse(UPDATE, 'The file is locked'), enter('import-source-label-input'), refuse(UPDATE, ''), back,
+    sourceMenu('hub'), click('edit-source-hub'), label(''), enter('import-source-label-input'), answer(UPDATE, source('hub', 'github_issues', 'acme/web')), sourceMenu('notes'), click('edit-source-notes'), back,
+  ]),
+  menu('a saved script is changed', [
+    ...opened, sourceMenu('script'), click('edit-source-script'), sourceName(' '), enter('import-source-name-input'), click('import-source-save-btn'), sourceName(' Ours '), enter('import-source-name-input'), answer(UPDATE, { ...saved[3], label: 'Ours' }),
+  ]),
+  menu('a source of no known kind', [...opened, sourceMenu('gone'), click('edit-source-gone'), sourceMenu('gone'), click('remove-source-gone'), refuse(REMOVE, 'boom'), sourceMenu('gone'), click('remove-source-gone'), answer(REMOVE, null)]),
+  menu('connected again', [
+    ...opened, sourceMenu('lab'), click('reconnect-source-lab'), connected(LAB_STATUS, { readOnly: true, prefill: { site: 'https://git.example.com', method: 'token' } }), ownLab, click('gitlab-connect-cancel-btn'),
+    sourceMenu('lab'), click('reconnect-source-lab'), refuse(LAB_STATUS, 'boom'), isLab(false), labToken('token'), click('gitlab-connect-connect-btn'), answer(lab.connect, { ok: true, site: 'https://gitlab.com', account: 'you' }), answer(MISSING, { [LAB_PR]: 'GitLab' }),
+  ], waitingPullRequests),
+  menu('a folder', [
+    ...addTo('obsidian'), click('import-source-type-obsidian_notes'), answer(FOLDER, null), click('import-source-type-obsidian_checklist'), refuse(FOLDER, 'boom'), click('import-source-type-obsidian_checklist'), answer(FOLDER, '/mock/vault/Daily notes'),
+    connect, answer(CHECK, { available: false, authenticated: false, error: 'The folder is gone.' }), back,
+  ]),
+  menu('a script', [
+    ...addTo('script'), sourceName('Ours'), enter('import-source-name-input'), url('node list.js'), sourceName('  '), enter('import-source-label-input'), sourceName(' Ours '), label('ours'), connect, ready, answer(ADD, source('new', 'script', 'Ours')),
+  ]),
+  menu('a board from a list', [
+    openMenu, answer(SOURCES, existingSources), click('add-import-source-btn'), click('import-provider-trello'), connected(TRELLO_STATUS), answer(LIST, listed), click('trello-board-short1'), answer(CHECK, { available: true, authenticated: false }),
+    click('trello-board-short1'), ready, answer(ADD, source('new', 'trello', 'Sprint')), openMenu, click('add-import-source-btn'), click('import-provider-trello'), connected(TRELLO_STATUS), answer(LIST, listed), click('trello-board-short3'),
+  ]),
+  menu('a list of boards that is refused', [
+    ...addTo('trello'), connected(TRELLO_STATUS), answer(LIST, { boards: [], error: 'invalid token' }), notOffered, key('key'), token('token'), click('trello-setup-save-btn'), answer(TRELLO_CONNECT, { ok: true }), answer(LIST, { boards: [], error: 'invalid key' }),
+    click('trello-setup-cancel-btn'),
+  ]),
+  menuInBrowser('a press outside', [...opened, press('import-popover'), press('import-sources-btn'), sourceMenu('hub'), press('edit-source-hub'), press('page'), click('add-import-source-btn'), press('page'), openMenu]),
+  menuInBrowser('a press beside a dialog', [...addTo('asana'), missing('boards:asana:authStatus'), press('page'), escape]),
+  menuInBrowser('Escape goes back', [
+    ...addTo('github'), click('import-source-type-github_issues'), escape, escape, escape, escape,
+    openMenu, answer(SOURCES, saved), sourceMenu('hub'), escape, sourceMenu('hub'), click('edit-source-hub'), escape, click('add-import-source-btn'), click('import-provider-azure'), escape, escape, escape,
+  ]),
+];
+
+export const walks: Walk[] = [...menuWalks, ...asanaWalks, ...jiraWalks, ...trelloWalks, ...boardWalks, ...gitlabWalks, ...bitbucketWalks];

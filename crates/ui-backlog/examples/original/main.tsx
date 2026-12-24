@@ -17,6 +17,7 @@ import { KebabMenu } from '../../../../src/renderer/components/KebabMenu';
 import {
   ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote, ConnectOpenLink, ConnectSteps, ConnectStepText, ConnectWaiting,
 } from '../../../../src/renderer/components/backlog/connect/ConnectParts';
+import { ImportPopover } from '../../../../src/renderer/components/backlog/ImportPopover';
 import { ImportSubmenuBack, ImportSubmenuHeader } from '../../../../src/renderer/components/backlog/ImportSubmenu';
 import { PROVIDERS, type ProviderSetupDialogProps } from '../../../../src/renderer/components/backlog/import-providers';
 import { IssueKebabItems } from '../../../../src/renderer/components/issue-links/IssueKebabItems';
@@ -27,6 +28,11 @@ import { GitLabConnectDialog } from '../../../../src/renderer/components/backlog
 import { JiraConnectDialog } from '../../../../src/renderer/components/jira/JiraConnectDialog';
 import { TrelloBoardPicker } from '../../../../src/renderer/components/trello/TrelloBoardPicker';
 import { TrelloSetupDialog } from '../../../../src/renderer/components/trello/TrelloSetupDialog';
+import { TOOLBAR_COLLAPSE } from '../../../../src/renderer/components/board/toolbar-collapse';
+import { useBoardStore } from '../../../../src/renderer/stores/board-store';
+import { usePrSignInStore } from '../../../../src/renderer/stores/pr-sign-in-store';
+import { useProjectStore } from '../../../../src/renderer/stores/project-store';
+import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import type { Stage, Walk } from './walk';
 
 const nothing = () => {};
@@ -126,8 +132,19 @@ const next = (channel: string) => {
 const told = (what: string) => (value?: unknown) => { heard.push(value === undefined ? ['told', what] : ['told', what, value]); };
 
 function holdMain() {
-  const { backlog, shell } = window.electronAPI;
+  const { backlog, dialog, git, shell, tasks } = window.electronAPI;
+  Object.assign(git, { prSignInsMissing: held('git:prSignInsMissing', ['prUrls']) });
+  Object.assign(tasks, { resolvePr: held('task:resolvePr', ['taskId', 'projectId']) });
+  Object.assign(dialog, { selectFolder: held('dialog:selectFolder', ['options']) });
+  Object.assign(backlog, {
+    importCheckCli: held('backlog:importCheckCli', ['source', 'repository']),
+    importSourcesList: held('backlog:importSourcesList', []),
+    importSourcesAdd: held('backlog:importSourcesAdd', ['input']),
+    importSourcesUpdate: held('backlog:importSourcesUpdate', ['input']),
+    importSourcesRemove: held('backlog:importSourcesRemove', ['id']),
+  });
   const server = (area: 'gitlab' | 'bitbucket') => ({
+    authStatus: held(`boards:${area}:authStatus`, ['target']),
     detectServer: held(`boards:${area}:detectServer`, ['siteOrUrl']),
     connectToken: held(`boards:${area}:connectToken`, ['input']),
     signIn: held(`boards:${area}:signIn`, ['site']),
@@ -135,7 +152,7 @@ function holdMain() {
     cancelSignIn: held(`boards:${area}:cancelSignIn`, []),
   });
   Object.assign(shell, { openExternal: held('shell:openExternal', ['url']) });
-  Object.assign(backlog.asana, { setPat: held('boards:asana:setPat', ['input']) });
+  Object.assign(backlog.asana, { authStatus: held('boards:asana:authStatus', []), setPat: held('boards:asana:setPat', ['input']) });
   Object.assign(backlog.jira, {
     authStatus: held('boards:jira:authStatus', ['target']),
     detectSite: held('boards:jira:detectSite', ['siteOrUrl']),
@@ -164,6 +181,10 @@ const DIALOGS: Record<string, React.ComponentType<ProviderSetupDialogProps>> = {
 function Walked({ walk }: { walk: Walk }) {
   const Dialog = DIALOGS[walk.draw];
   if (Dialog) return <Dialog {...walk.props} onClose={() => told('close')()} onSaved={() => told('saved')()} />;
+  if (walk.draw === 'import-popover') {
+    const { inToolbar, labelHidden } = (walk.props ?? {}) as { inToolbar?: boolean; labelHidden?: boolean };
+    return <ImportPopover onOpenImportDialog={(source) => told('open')(source.id)} collapse={inToolbar ? TOOLBAR_COLLAPSE.filterControl : undefined} labelHidden={labelHidden} />;
+  }
   const props = walk.props as { existingSources?: ImportSource[]; busy?: boolean; error?: string } | undefined;
   return (
     <div style={{ width: 300 }}>
@@ -181,12 +202,21 @@ function Walked({ walk }: { walk: Walk }) {
   );
 }
 
+interface Filled { tasks?: Task[]; missingSignIns?: Record<string, string | null> }
+function fill({ tasks = [], missingSignIns = {} }: Filled = {}) {
+  resetRendererFailureReports();
+  useBoardStore.setState({ tasks });
+  usePrSignInStore.setState({ missingByUrl: missingSignIns, askInFlight: {} });
+}
+
 function Walks() {
   const [shown, setShown] = useState<{ walk: Walk | null; turn: number }>({ walk: null, turn: 0 });
   const stage: Stage = {
     show: (walk) => {
       if (walk !== 'null') waiting.length = 0;
-      flushSync(() => setShown(({ turn }) => ({ walk: JSON.parse(walk), turn: turn + 1 })));
+      const shows = JSON.parse(walk) as Walk | null;
+      if (shows) fill(shows.props as Filled | undefined);
+      flushSync(() => setShown(({ turn }) => ({ walk: shows, turn: turn + 1 })));
     },
     answer: (channel, value) => next(channel)?.resolve(JSON.parse(value)),
     refuse: (channel, message) => next(channel)?.reject(new Error(message)),
@@ -204,6 +234,8 @@ document.documentElement.className = `theme-${query.get('theme') ?? 'night'}`;
 const isWalks = query.get('page') === 'walks';
 if (isWalks) {
   holdMain();
+  useProjectStore.setState({ currentProject: { id: 'p', path: '/mock/project' } as never });
+  useToastStore.setState({ addToast: (toast) => { heard.push(['toast', toast]); return ''; } });
   setRendererFailureSink((_, { area, op }) => { heard.push(['reported', area, op]); });
 }
 await activateLocale('en');

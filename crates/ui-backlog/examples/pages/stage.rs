@@ -1,6 +1,9 @@
 //! What `../original/walk.ts` plays on, made of the port's components: the stage of `../original/main.tsx`.
 //! `tests/walks.rs` plays the same walks on it with no browser.
 
+#[path = "held_app.rs"]
+mod held_app;
+
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::future::Future;
@@ -9,16 +12,24 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use dioxus::prelude::*;
+use indexmap::IndexMap;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{BoardConnectPrefill, ImportSource};
+use kangentic_shared_types::{BoardConnectPrefill, ImportSource, Task};
 use kangentic_ui_backlog::asking::{Host, use_life};
+use kangentic_ui_backlog::import_popover::ImportPopover;
 use kangentic_ui_backlog::import_providers::{
     PROVIDERS, ProviderSetupDialogProps, SignInKind, SourcePicker, SourcePickerProps,
 };
+use kangentic_ui_backlog::stores::BacklogStores;
 use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside_provider};
+use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_helpers_board::open::TimedToastInput;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
+use kangentic_ui_stores::rows;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -120,6 +131,27 @@ impl Outside for Reporting {
     fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _error: &CaughtError) {
         self.core.hear(json!(["reported", area, operation]));
     }
+
+    fn place_popover(
+        &self,
+        trigger: &web_sys::Element,
+        popover: &web_sys::Element,
+        options: PopoverOptions,
+    ) -> PopoverPlacement {
+        self.outside.place_popover(trigger, popover, options)
+    }
+
+    fn add_toast(&self, toast: TimedToastInput) {
+        self.core.hear(json!(["toast", toast]));
+    }
+
+    fn describe_ipc_error(&self, error: &CaughtError) -> String {
+        describe_ipc_error(error, None)
+    }
+
+    fn current_project_id(&self) -> Option<String> {
+        Some(held_app::PROJECT.to_owned())
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -131,7 +163,21 @@ pub struct WalkProps {
     existing_sources: Vec<ImportSource>,
     busy: bool,
     error: Option<String>,
+    /// In the toolbar, whose buttons can shrink.
+    in_toolbar: bool,
+    label_hidden: bool,
+    /// What is on the board.
+    tasks: Vec<Task>,
+    /// The pull requests asked about, with the service that has no sign-in.
+    missing_sign_ins: IndexMap<String, Option<String>>,
 }
+
+/// `filterControl` of `TOOLBAR_COLLAPSE` in `board/toolbar-collapse.ts`, which another crate has.
+const IN_TOOLBAR: ToolbarControlCollapse = ToolbarControlCollapse {
+    button: "shrink-0 justify-center px-3 group-data-[collapse-filters]/toolbar:w-9 group-data-[collapse-filters]/toolbar:h-[34px] group-data-[collapse-filters]/toolbar:px-0",
+    label: "group-data-[collapse-filters]/toolbar:hidden",
+    button_with_count: None,
+};
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Walk {
@@ -167,6 +213,7 @@ pub fn Stage() -> Element {
         })
     });
     use_core_provider(|| Core::new(core.clone()));
+    let stores = use_context_provider(|| held_app::held_stores(Core::new(core.clone()), core.clone()));
     let told = use_callback(move |what: Value| core.hear(what));
     let onclose = use_callback(move |()| told.call(json!(["told", "close"])));
     let onsaved = use_callback(move |()| told.call(json!(["told", "saved"])));
@@ -185,6 +232,16 @@ pub fn Stage() -> Element {
             "trello" => SignInKind::Trello,
             "gitlab" => SignInKind::GitLab,
             "bitbucket" => SignInKind::Bitbucket,
+            "import-popover" => {
+                fill(&stores, props.tasks, props.missing_sign_ins);
+                return rsx! {
+                    ImportPopover {
+                        open_import_dialog: move |source| onopenexisting.call(source),
+                        collapse: props.in_toolbar.then_some(IN_TOOLBAR),
+                        label_hidden: props.label_hidden,
+                    }
+                };
+            }
             _ => {
                 let provider = PROVIDERS.iter().find(|provider| provider.id == "trello");
                 let picker = provider.map(|provider| {
@@ -219,6 +276,14 @@ pub fn Stage() -> Element {
             }
         }
     }
+}
+
+fn fill(stores: &BacklogStores, tasks: Vec<Task>, missing_sign_ins: IndexMap<String, Option<String>>) {
+    stores.board.set(|board| board.tasks = rows(tasks).into());
+    stores
+        .pr_sign_ins
+        .set(|sign_ins| sign_ins.missing_by_url = missing_sign_ins.into());
+    stores.failures.reset_renderer_failure_reports();
 }
 
 /// An app with nothing around the stage.
