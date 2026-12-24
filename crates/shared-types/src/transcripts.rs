@@ -226,7 +226,7 @@ pub enum TranscriptEntry {
         #[serde(skip_serializing_if = "Option::is_none")]
         earlier_history: Option<TranscriptEarlierHistory>,
     },
-    /// One this version does not know, kept as it was read.
+    /// One with another tag, or with fields that do not fit its tag, kept as it was read.
     #[serde(untagged)]
     Unknown(Value),
 }
@@ -258,7 +258,7 @@ pub enum TranscriptBlock {
         #[serde(skip_serializing_if = "Option::is_none")]
         asks_user: Option<bool>,
     },
-    /// One this version does not know, kept as it was read.
+    /// One with another tag, or with fields that do not fit its tag, kept as it was read.
     #[serde(untagged)]
     Unknown(Value),
 }

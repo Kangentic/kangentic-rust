@@ -21,8 +21,9 @@
 //! | an object type written inside another | a struct named after the path to it, such as [`AppConfigTerminal`] |
 //!
 //! A union of objects told apart by one key's text is an enum with that key as its tag. When it can come
-//! from a file, it has a last variant that keeps an object with another tag as it was read. Any other union
-//! is an enum whose variants are tried in order.
+//! from a file, it has a last variant, `Unknown`, that keeps an object as it was read. It takes one with
+//! another tag, and also one with a known tag whose fields do not fit. Any other union is an enum whose
+//! variants are tried in order.
 //!
 //! A struct drops a key it does not have, where the original's object would carry it along. Code that writes
 //! a file back holds the file as JSON, as [`ConfigPatch`] does for the settings.

@@ -5,18 +5,26 @@
 //! each union's values.
 #![expect(clippy::panic, clippy::unwrap_used, reason = "helpers of the tests below")]
 
+use std::fmt::Debug;
+
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::*;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-fn check_shape<T: Serialize + DeserializeOwned>(case: &Case, name: &str) {
+fn check_shape<T: Debug + Serialize + DeserializeOwned>(case: &Case, name: &str) {
     let texts: Vec<String> = case.argument(1);
     let written: Vec<String> = texts
         .iter()
         .map(|text| {
             let read: T =
                 serde_json::from_str(text).unwrap_or_else(|error| panic!("{name}: {error}\n{text}"));
+            // An `Unknown` writes back whatever it read, so a wrong field in a variant would pass unseen.
+            let shown = format!("{read:?}");
+            assert!(
+                !shown.contains("Unknown("),
+                "{name} fell back to Unknown: {text}\n{shown}"
+            );
             serde_json::to_string(&read).unwrap()
         })
         .collect();

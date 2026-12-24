@@ -375,7 +375,7 @@ pub enum AgentExecutionServerAuth {
     Basic { username: String, password: String },
     #[serde(rename = "bearerEnv")]
     BearerEnv { env_var_name: String },
-    /// One this version does not know, kept as it was read.
+    /// One with another tag, or with fields that do not fit its tag, kept as it was read.
     #[serde(untagged)]
     Unknown(Value),
 }

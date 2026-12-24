@@ -127,7 +127,7 @@ pub enum BrowserAnnotationItem {
         id: String,
         strokes: Vec<BrowserAnnotationStroke>,
     },
-    /// One this version does not know, kept as it was read.
+    /// One with another tag, or with fields that do not fit its tag, kept as it was read.
     #[serde(untagged)]
     Unknown(Value),
 }

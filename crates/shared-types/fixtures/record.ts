@@ -18,6 +18,7 @@ import type {
 } from '../../../src/shared/types';
 import { modules } from './samples';
 import { samples as agentSamples } from './samples/agents';
+import { samples as swimlaneSamples } from './samples/swimlanes';
 import { samples as transcriptSamples } from './samples/transcripts';
 import { samples as usageSamples } from './samples/usage';
 
@@ -128,6 +129,22 @@ export default {
         }),
       ],
     ],
+  },
+
+  // What a newer version, an older one or a hand edit leaves in a file, a database or an agent's output.
+  'unknown-values': {
+    call: (_name: string, text: string) => JSON.stringify(JSON.parse(text)),
+    inputs: [
+      ['Swimlane', { ...swimlaneSamples.Swimlane[0], role: 'planning', permission_mode: 'from-a-newer-version' }],
+      ['AgentExecutionServerAuth', { kind: 'token', value: 'a' }],
+      ['BrowserAnnotationItem', { kind: 'arrow', id: 'a', from: [1, 2] }],
+      ['SerializedTileNode', { kind: 'tabs', children: [] }],
+      ['TranscriptEntry', { kind: 'progress', uuid: 'a', ts: 1 }],
+      ['TranscriptBlock', { type: 'image', source: null }],
+      // A known tag whose fields do not fit.
+      ['AgentExecutionServerAuth', { kind: 'basic', username: 'a' }],
+      ['SerializedTileNode', { kind: 'leaf', taskId: 1 }],
+    ].map(([name, value]) => [name, JSON.stringify(value)]),
   },
 
   'event-type-activity': {
