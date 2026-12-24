@@ -8,9 +8,14 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/retrieval/change/change-indexer.ts",
     "src/main/retrieval/change/change-record.ts",
+    "src/main/retrieval/code/code-indexer.ts",
     "src/main/retrieval/code/code-record.ts",
+    "src/main/retrieval/code/code-status.ts",
+    "src/main/retrieval/commit/commit-indexer.ts",
     "src/main/retrieval/commit/commit-record.ts",
+    "src/main/retrieval/commit/commit-search.ts",
     "src/main/retrieval/embedder/embed-client.ts",
     "src/main/retrieval/embedder/embed-engine.ts",
     "src/main/retrieval/embedder/embed-store-access.ts",
@@ -18,7 +23,11 @@ sources = [
     "src/main/retrieval/embedder/embedding-config.ts",
     "src/main/retrieval/embedder/embedding-model.ts",
     "src/main/retrieval/embedder/embedding-runtime-support.ts",
+    "src/main/retrieval/task/task-indexer.ts",
     "src/main/retrieval/task/task-record.ts",
+]
+open = [
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
 ]
 
 [lints]
@@ -31,6 +40,7 @@ kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-database = { path = "../database" }
 kangentic-dictation = { path = "../dictation" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-search-index = { path = "../search-index" }
@@ -41,6 +51,7 @@ kangentic-shared-types = { path = "../shared-types" }
 # loaded by path at run time. The default features would download another one while building.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["api-30", "directml", "load-dynamic", "std", "webgpu"] }
 regex.workspace = true
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha1 = "0.11"
@@ -52,9 +63,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
-kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
-rusqlite.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
