@@ -496,7 +496,10 @@ const spawnScripts: Script[] = [
     spawn(), spawn('claude', 'own'), spawn('claude', 'two', 'own', RESUME), spawn('claude', 'gone', null, RESUME), spawn('claude', null, null, RESUME), { fail: 'carry' }, spawn('claude', '', 'two', RESUME), spawn('claude', null, 'undefined', 'undefined', false), { fail: 'readBeforeRanking' }, spawn(), call('switchTo', 'two'), spawn(), { hold: 'readBeforeRanking' }, spawn(), call('recordUsage', [weekly(100, 9000, { accountId: 'two' })]), { release: 'readBeforeRanking' },
     { fail: 'readBeforeRanking' }, call('resolveSpawnAccount', 'claude', null, null, RESUME), { release: 'readBeforeRanking' }, call('resolveBackgroundRunAccount', 'claude', '/bin/claude'),
   ]]),
+  // The same choice as a start asks for it.
+  [PAIR, {}, [call('resolveSpawnAccount', 'claude', null, 'own', RESUME), call('resolveSpawnAccount', 'claude', null, 'two', RESUME), call('resolveSpawnAccount', 'claude', 'two', 'own', RESUME), call('resolveSpawnAccount', 'claude', 'own'), call('resolveSpawnAccount', 'claude', null, null), { fail: 'carry' }, call('resolveSpawnAccount', 'claude', 'two', 'own', RESUME)]],
   // An agent whose conversations stay where they are.
+  [list(['own', { ...OWN, agent: 'codex' }], ['six', { agent: 'codex' }]), {}, [call('resolveSpawnAccount', 'codex', null, 'six'), call('resolveSpawnAccount', 'codex', null, 'own', RESUME), call('resolveSpawnAccount', 'codex', null, null)]],
   [list(['own', { ...OWN, agent: 'codex' }], ['six', { agent: 'codex' }], ['seven', { agent: 'codex', status: 'signed-out' }]), {}, [spawn('codex'), spawn('codex', null, 'six'), spawn('codex', null, null), spawn('codex', null, 'seven'), spawn('codex', null, 'gone'), spawn('codex', 'own', 'six', RESUME)]],
   [list(['own', { ...HIDDEN, agent: 'codex' }], ['six', { agent: 'codex' }]), {}, [spawn('codex', null, null), spawn('codex'), call('noteSessionNotSignedIn', 'six'), spawn('codex'), spawn('codex', 'own')]],
   // Nothing can run.

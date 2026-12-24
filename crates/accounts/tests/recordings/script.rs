@@ -21,12 +21,12 @@ use crate::lock;
 
 /// Runs the work on one thread, on a clock that stands still until it is moved.
 pub fn replay<Answer>(work: impl Future<Output = Answer>) -> Answer {
-    tokio::runtime::Builder::new_current_thread()
+    let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .start_paused(true)
         .build()
-        .unwrap()
-        .block_on(work)
+        .unwrap();
+    tokio::task::LocalSet::new().block_on(&runtime, work)
 }
 
 /// Lets every task that is ready run.

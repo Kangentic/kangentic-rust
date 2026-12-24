@@ -542,6 +542,8 @@ const autoCases: Case[] = [
   [line(ended), {}, [{ fail: 'spawn' }, AUTO]],
   [line(ended), {}, [{ hold: 'spawn' }, AUTO, { release: 'spawn' }, { fail: 'spawn' }, { release: 'spawn' }, { release: 'spawn' }, { release: 'spawn' }]],
   [line(ended).replace("'z', 'Task z', 'free', 0", "'z', 'Task z', 'free', 0"), { spawned: 'aborted' }, [AUTO]],
+  // The free task goes first, though the board lists it last, and its agent is another one.
+  [board(lane('capped', { max_agents: 2 }), lane('free', { position: 1 }), task('a', 'capped'), task('z', 'free', { agent_override: 'codex' }), record('old-a', 'a', ended), record('old-z', 'z', ended)), {}, [{ fail: 'spawn' }, AUTO]],
 ];
 
 const turns = { total_input_tokens: 50, total_output_tokens: 5, total_cost_usd: 0.1 };
@@ -641,6 +643,8 @@ const hostCases: Case[] = [
   ...[{ alive: ['old'] }, { alive: ['dead-old'] }, { alive: [] }, { alive: ['old'], adopts: false }].map((facts): Case => [
     [oneTask({}, { ...onHost, last_pty_cols: 90, last_pty_rows: 30, started_at: '2026-02-01T00:00:05.000Z' }), record('older', 'a'), record('side', 'a', { isolated_swimlane_id: 'other' }), record('newer', 'a', { started_at: '2026-02-01T00:00:09.000Z' })].join('\n'), { host: 'host-1', ...facts }, [resumeWith({ rejoins: true })],
   ]),
+  // A record as old as the agent that was taken back is not behind it.
+  [[oneTask({}, { ...onHost, started_at: '2026-02-01T00:00:05.000Z' }), record('tied', 'a', { started_at: '2026-02-01T00:00:05.000Z' })].join('\n'), { host: 'host-1', alive: ['old'] }, [resumeWith({ rejoins: true })]],
   ...['snapshot', 'adopt', 'hostInfo'].map((name): Case => [[oneTask({}, onHost), record('older', 'a', { started_at: '2026-01-01T00:00:00.000Z' })].join('\n'), { host: 'host-1', alive: ['old'] }, [{ fail: name }, resumeWith({ rejoins: true })]]),
   [oneTask({}, onHost), { host: 'host-1', alive: ['old'] }, [RESUME]],
   [oneTask({}, onHost), { host: 'host-1', alive: ['old'] }, [resumeWith({ rejoins: true }, ['old'])]],

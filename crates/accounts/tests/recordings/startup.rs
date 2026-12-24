@@ -443,7 +443,21 @@ impl FakeAgent {
     }
 }
 
+/// An agent that is only asked for its name, and whether it stops sessions in the background.
+pub fn agent_that_stops(name: &str, stops: bool) -> Rc<dyn LaunchAgent> {
+    let world = Arc::new(World {
+        outside: Arc::default(),
+        facts: std::sync::Mutex::default(),
+        disk: Arc::default(),
+    });
+    FakeAgent::new(&world, json!({ "name": name, "stopsBackgroundSessions": stops }))
+}
+
 impl Agent for FakeAgent {
+    fn stops_background_sessions(&self) -> bool {
+        self.core.has("stopsBackgroundSessions")
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         read(self.core.spec["resumePromptDelivery"].clone())
     }

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use jiff::Timestamp;
+use kangentic_accounts::accounts::SpawnAccounts;
 use kangentic_accounts::background_stop::stop_background_session_on_account;
 use kangentic_accounts::folder::{
     AccountFolderReport, AccountFolders, FolderDisk, FolderError, FolderHost, ProvisionInput,
@@ -41,15 +42,18 @@ use kangentic_db_repositories::{AccountUsageSource, AgentAccountRepository};
 use kangentic_pty_host::scheduling_gap::{GapMark, GapSource, SchedulingGap};
 use kangentic_shared_domain::agent::ListedAgent;
 use kangentic_shared_types::{AgentAccount, AgentAccountsConfig, Number, RateLimitWindow};
+use kangentic_transitions::transition_engine::{ResumedConversation, StartAccounts};
 use rusqlite::Connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Handle;
+use tokio::sync::oneshot;
 
 use crate::fake_disk::FakeDisk;
 use crate::folder::{JsonOn, NothingRead};
 use crate::script::{Outside, assign, replay, settle, text};
+use crate::startup::agent_that_stops;
 use crate::{NOW_SECONDS, each_case, lock};
 
 type Facts = Arc<Mutex<Value>>;
@@ -803,6 +807,9 @@ fn call(host: &Host, all: &Arc<AccountService>, running: &mut bool, name: &str, 
         }
         "resolveSpawnAccount" => {
             let request = values.spawn();
+            if !request.skips_usage_reads {
+                return on_this_thread(resolve_for_start(given, request));
+            }
             Box::pin(async move {
                 Ok(shown_resolved(
                     resolve_spawn_account(given.as_deref(), request).await,
@@ -818,15 +825,17 @@ fn call(host: &Host, all: &Arc<AccountService>, running: &mut bool, name: &str, 
         }),
         "stopBackgroundSession" => {
             let (facts, outside) = (Arc::clone(&host.facts), Arc::clone(&host.outside));
+            let stop = move |env: Option<&Environment>| {
+                let facts = Arc::clone(&facts);
+                let home = env.and_then(|env| env.values().next()).map(String::as_str);
+                let home = json!(home_name(home));
+                outside.later(json!(["stop", env]), move || lock(&facts)["stopsIn"] == home)
+            };
+            let (agent, account): (String, Option<String>) = (values.text(0), values.get(1));
+            if account.is_none() {
+                return on_this_thread(stop_for_start(given, agent, stop));
+            }
             Box::pin(async move {
-                let account: Option<String> = values.get(1);
-                let stop = |env: Option<&Environment>| {
-                    let facts = Arc::clone(&facts);
-                    let home = env.and_then(|env| env.values().next()).map(String::as_str);
-                    let home = json!(home_name(home));
-                    outside.later(json!(["stop", env]), move || lock(&facts)["stopsIn"] == home)
-                };
-                let agent = values.text(0);
                 let stopped =
                     stop_background_session_on_account(given.as_deref(), &agent, account.as_deref(), &stop);
                 Ok(json!(stopped.await?))
@@ -834,6 +843,61 @@ fn call(host: &Host, all: &Arc<AccountService>, running: &mut bool, name: &str, 
         }
         _ => unreachable!("no call {name}"),
     }
+}
+
+/// The answer of work that stays on the thread of the test, as a start does.
+fn on_this_thread(work: impl Future<Output = Result<Value, AnyError>> + 'static) -> Answer {
+    let (tell, told) = oneshot::channel();
+    tokio::task::spawn_local(async move { tell.send(work.await).unwrap() });
+    Box::pin(async move { told.await? })
+}
+
+/// `resolveSpawnAccount`, as a start asks for it.
+async fn resolve_for_start(
+    service: Option<Arc<AccountService>>,
+    request: SpawnRequest,
+) -> Result<Value, AnyError> {
+    let accounts = SpawnAccounts {
+        service: service.as_deref().cloned(),
+        stop: Arc::new(|_| unreachable!("nothing is stopped")),
+    };
+    let conversation = request.conversation_account_id.as_ref().map(Option::as_deref);
+    let resume = request.resume.as_ref().map(|resume| ResumedConversation {
+        agent_session_id: &resume.agent_session_id,
+        cwd: &resume.cwd,
+    });
+    let chosen = request.override_account_id.as_deref();
+    let account = accounts
+        .resolve(&request.agent, chosen, conversation, resume)
+        .await;
+    Ok(json!(account.map(|account| {
+        json!({ "id": account.id, "agent": account.agent, "kind": account.kind, "env": account.env })
+    })))
+}
+
+/// `stopBackgroundSessionOnAccount`, as a start asks for it.
+async fn stop_for_start(
+    service: Option<Arc<AccountService>>,
+    agent: String,
+    stop: impl Fn(Option<&Environment>) -> Later<Result<bool, AnyError>> + Send + Sync + 'static,
+) -> Result<Value, AnyError> {
+    let asked_agent = agent.clone();
+    let accounts = SpawnAccounts {
+        service: service.as_deref().cloned(),
+        stop: Arc::new(move |asked| {
+            let what = [&asked.agent, &asked.agent_session_id, &asked.cli_path];
+            assert_eq!(what, [&asked_agent, "talk", "/bin/agent"]);
+            stop(asked.env.as_ref())
+        }),
+    };
+    let stopped = |stops: bool| {
+        accounts.stop_background_session(&agent_that_stops(&agent, stops), "talk", "/bin/agent")
+    };
+    assert!(
+        !stopped(false).await?,
+        "an agent without such sessions is not asked"
+    );
+    Ok(json!(stopped(true).await?))
 }
 
 fn lock_account(host: &Host, account_id: &str) -> AgentAccount {
