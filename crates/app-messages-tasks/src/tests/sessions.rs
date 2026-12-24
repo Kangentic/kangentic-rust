@@ -14,6 +14,7 @@ use kangentic_app_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_app_config::databases::{Databases as AppDatabases, ProjectAccess};
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_automations::app::ErrorFacts;
+use kangentic_automations::{AbortController, AbortListener};
 use kangentic_database::Stamps;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
@@ -80,7 +81,7 @@ impl Signals {
         signal
     }
 
-    fn are_called_off(&self) -> Value {
+    pub(super) fn are_called_off(&self) -> Value {
         let signals = self.0.borrow();
         let called_off = signals.iter().filter(|(_, signal)| signal.is_cancelled());
         called_off.map(|(name, _)| json!(name)).collect()
@@ -136,16 +137,16 @@ impl TaskSessions for FakeTasks {
 
 /// What listens to the session manager.
 #[derive(Default)]
-struct Listeners {
+pub(super) struct Listeners {
     count: u32,
     activity: IndexMap<u32, ActivityListener>,
     output: IndexMap<u32, SessionListener>,
     exit: IndexMap<u32, SessionListener>,
 }
 
-struct FakeTurns {
-    fake: Rc<FakeApp>,
-    listeners: Rc<RefCell<Listeners>>,
+pub(super) struct FakeTurns {
+    pub(super) fake: Rc<FakeApp>,
+    pub(super) listeners: Rc<RefCell<Listeners>>,
 }
 
 struct StopsListening(Rc<RefCell<Listeners>>, u32);
@@ -300,7 +301,8 @@ struct App {
     resumes: ResumesInFlight,
     resuming: RefCell<IndexMap<String, ResumeInFlight>>,
     moves: MovesInFlight,
-    moving: RefCell<IndexMap<String, MoveInFlight>>,
+    /// With what cancels the move's signal here.
+    moving: RefCell<IndexMap<String, (MoveInFlight, AbortListener)>>,
     grids: TerminalGrids,
     snapshots: MetricsSnapshots,
     transcripts: TranscriptPaths,
@@ -519,8 +521,10 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "resuming" => return now(json!(app.resumes.is_in_flight(&values.text(0)))),
         "move" => {
             let name = values.text(0);
-            let running = app.moves.register(task_of(&name), app.signals.start(&name));
-            app.moving.borrow_mut().insert(name, running);
+            let (controller, signal) = (AbortController::new(), app.signals.start(&name));
+            let listener = controller.signal().on_abort(move || signal.cancel());
+            let running = app.moves.register(task_of(&name), controller);
+            app.moving.borrow_mut().insert(name, (running, listener));
         }
         "move-over" => drop(app.moving.borrow_mut().swap_remove(&values.text(0))),
         "stop-move" => {

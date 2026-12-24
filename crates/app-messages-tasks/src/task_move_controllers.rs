@@ -4,12 +4,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use tokio_util::sync::CancellationToken;
+use kangentic_automations::AbortController;
 
 #[derive(Debug, Default)]
 struct Running {
     count: u64,
-    by_task: HashMap<String, (u64, CancellationToken)>,
+    by_task: HashMap<String, (u64, AbortController)>,
 }
 
 /// A clone is the same one.
@@ -27,11 +27,11 @@ pub struct MoveInFlight {
 
 impl MovesInFlight {
     /// `registerMoveController`, in the place of the task's last one.
-    pub fn register(&self, task_id: &str, signal: CancellationToken) -> MoveInFlight {
+    pub fn register(&self, task_id: &str, controller: AbortController) -> MoveInFlight {
         let mut running = self.0.borrow_mut();
         running.count += 1;
         let number = running.count;
-        running.by_task.insert(task_id.to_owned(), (number, signal));
+        running.by_task.insert(task_id.to_owned(), (number, controller));
         MoveInFlight {
             moves: self.clone(),
             task_id: task_id.to_owned(),
@@ -42,8 +42,8 @@ impl MovesInFlight {
     /// `abortInFlightMove`
     pub fn abort(&self, task_id: &str) {
         let last = self.0.borrow().by_task.get(task_id).cloned();
-        if let Some((_, signal)) = last {
-            signal.cancel();
+        if let Some((_, controller)) = last {
+            controller.abort();
         }
     }
 

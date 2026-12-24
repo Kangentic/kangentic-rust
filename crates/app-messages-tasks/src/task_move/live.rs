@@ -1,0 +1,418 @@
+//! A move into a column where the agent that runs goes on, or makes room for another one.
+
+use std::rc::Rc;
+
+use kangentic_agent_launch::prompt::{TemplateMove, interpolate_task_template};
+use kangentic_app_services::exit_message_carry::CarriedTo;
+use kangentic_automations::row_guards;
+use kangentic_automations::turn_end::{BackgroundPaste, PasteSource};
+use kangentic_database::Stamps;
+use kangentic_db_repositories::RepositoryError;
+use kangentic_shared_content::automations::manifest::can_task_run_automations;
+use kangentic_shared_domain::js;
+use kangentic_shared_domain::templates::{TaskTemplateVarName, template_uses_var};
+use kangentic_shared_types::{
+    AutoCommandMode, AutomationTrigger, ColumnAutomation, Project, Task, TaskUpdateInput,
+};
+use kangentic_transitions::agent::Agent;
+use kangentic_transitions::column_strategy::{
+    ColumnMessage, RowGuards, resolve_column_message, resolve_effective_auto_command,
+};
+use kangentic_transitions::injection_plan::{
+    InjectionPlan, InjectionPlanInput, prepare_injection_plan, resolve_reported_effort, restart_phase_for,
+};
+use kangentic_transitions::project_rows::ProjectRows;
+use kangentic_transitions::session_isolation::{resolve_force_fresh, resolve_isolated_swimlane_id};
+use kangentic_transitions::spawn_preamble::SpawnPreambleProjectDefaults;
+use kangentic_transitions::spawn_progress::SpawnPhase;
+use kangentic_transitions::terminal_submit_scheduler::ScheduleKeystrokesOptions;
+use rusqlite::Connection;
+
+use super::columns::{Carried, EnterGroup, mode_of};
+use super::commit::{Live, Moved};
+use super::outside::LiveSessionFate;
+use super::reports::report_of_paste;
+use super::unchanged::no_change;
+use super::{Move, Planned, filled, short};
+use crate::app::{Failure, ProjectRepos};
+
+/// `row-guards.ts`, as the column's message is read.
+struct Guards;
+
+impl RowGuards for Guards {
+    fn has_guard(&self, row: &ColumnAutomation) -> bool {
+        row_guards::has_guard(row)
+    }
+
+    fn has_guard_besides_task_lines(&self, row: &ColumnAutomation) -> bool {
+        row_guards::has_guard_besides_task_lines(row)
+    }
+
+    fn row_matches_task_filter(&self, row: &ColumnAutomation, task: &Task) -> bool {
+        row_guards::row_matches_task_filter(row, task)
+    }
+}
+
+/// The rows of one project.
+struct RowsOf {
+    repos: ProjectRepos,
+    project_id: String,
+}
+
+impl ProjectRows for RowsOf {
+    fn with(
+        &self,
+        work: &mut dyn FnMut(&Connection, &dyn Stamps) -> Result<(), RepositoryError>,
+    ) -> Result<(), RepositoryError> {
+        let database = self.repos.databases.get(&self.project_id);
+        let database = database.map_err(|error| RepositoryError::Failed(error.to_string()))?;
+        work(&database, &*self.repos.stamps)
+    }
+}
+
+/// What the agent is told as its task comes to the column.
+struct Message {
+    text: String,
+    /// There is a message, even when nothing is left of it once its variables are filled in.
+    has_template: bool,
+    mode: AutoCommandMode,
+    /// The row it comes from, when it is the column's.
+    row_id: Option<String>,
+}
+
+impl Move {
+    /// `suspendLiveSessionForRespawn`
+    async fn suspend_for_restart(
+        &self,
+        moved: &Moved,
+        session_id: &str,
+        phase: SpawnPhase,
+        changes: TaskUpdateInput,
+    ) -> Result<(), Failure> {
+        let active = self.parts.with_sessions(&moved.project.id, |sessions| {
+            sessions.get_latest_for_task(&moved.task.id)
+        })?;
+        // The record may have changed while the turn went on.
+        let record = if self.wait_if_own_session(moved, session_id).await {
+            self.own_record(moved, Some(session_id))?
+        } else {
+            active
+        };
+        self.parts.progress.emit(&moved.task.id, phase);
+        let ended = async {
+            self.settle_record(moved, session_id, record.as_ref(), true)?;
+            self.end_session(moved, session_id, changes).await
+        }
+        .await;
+        if ended.is_err() {
+            self.parts.progress.clear(&moved.task.id);
+        }
+        ended
+    }
+
+    /// Does to the session that runs what the column asks for. `None` when the agent that follows is planned as if
+    /// none had run.
+    pub(super) async fn change_live(
+        &self,
+        moved: &Moved,
+        live: Live,
+        carried: Carried,
+    ) -> Result<Option<Planned>, Failure> {
+        let task = &moved.task;
+        let short_id = short(&task.id);
+        let session_id = live.session_id.as_str();
+        self.parts.keystrokes.cancel(&task.id);
+        match &live.fate {
+            LiveSessionFate::Switch => {
+                let changes = no_change(&task.id);
+                self.suspend_for_restart(moved, session_id, SpawnPhase::NewSession, changes)
+                    .await?;
+                let target = resolve_isolated_swimlane_id(Some(&moved.to_lane)).unwrap_or("main");
+                let is_fresh = resolve_force_fresh(Some(&moved.to_lane));
+                let how = if is_fresh {
+                    "force-fresh"
+                } else {
+                    "resume-or-spawn"
+                };
+                tracing::info!(
+                    "[TASK_MOVE] Session switch for task {short_id}: to {target} ({how}; suspended live session; \
+                     Phase 3 will spawn/resume the target)."
+                );
+                Ok(Some(Planned::Start(Box::new(moved.start(task.clone(), None)))))
+            }
+            LiveSessionFate::Handoff { target_agent } => {
+                let is_locked = filled(task.agent_override.as_deref()).is_some();
+                let changes = TaskUpdateInput {
+                    model_override: (!is_locked).then_some(None),
+                    effort_override: (!is_locked).then_some(None),
+                    ..no_change(&task.id)
+                };
+                self.suspend_for_restart(moved, session_id, SpawnPhase::SwitchingAgent, changes)
+                    .await?;
+                let overrides = if is_locked { "Kept" } else { "Cleared" };
+                let agent = task.agent.as_deref().unwrap_or("null");
+                tracing::info!(
+                    "[TASK_MOVE] Suspending session for task {short_id} (agent change: {agent} -> {target_agent}). \
+                     {overrides} model/effort overrides. Will handoff to new agent."
+                );
+                Ok(None)
+            }
+            LiveSessionFate::Restart(reason) => {
+                let phase = restart_phase_for(*reason);
+                self.restart(moved, session_id, phase, &carried).await.map(Some)
+            }
+            LiveSessionFate::Yield => {
+                let phase = SpawnPhase::QueuingForColumn;
+                self.restart(moved, session_id, phase, &carried).await.map(Some)
+            }
+            LiveSessionFate::Keep => {
+                let project = live.project.as_ref();
+                self.keep(moved, session_id, project).await.map(Some)
+            }
+        }
+    }
+
+    /// Ends the agent so that it comes back in the same conversation. Its old column's messages wait for it.
+    async fn restart(
+        &self,
+        moved: &Moved,
+        session_id: &str,
+        phase: SpawnPhase,
+        carried: &Carried,
+    ) -> Result<Planned, Failure> {
+        let task = &moved.task;
+        let suspended = self
+            .suspend_for_restart(moved, session_id, phase, no_change(&task.id))
+            .await;
+        let to = CarriedTo {
+            project_id: &moved.project.id,
+            task_id: &task.id,
+            column_name: &moved.to_lane.name,
+            restart_failed: suspended.is_err(),
+        };
+        self.parts.carried.hold(&mut carried.borrow_mut(), to);
+        suspended?;
+        tracing::info!(
+            "[TASK_MOVE] Suspending session for task {} ({}). It goes on in the same conversation.",
+            short(&task.id),
+            phase.as_str()
+        );
+        let continuation_prompt = self.asked.continuation_prompt.clone();
+        let start = moved.start(task.clone(), continuation_prompt);
+        Ok(Planned::Start(Box::new(start)))
+    }
+
+    /// The message for the agent, with its variables filled in. It is empty when there is none.
+    async fn message(&self, moved: &Moved) -> Result<Message, Failure> {
+        let (task, to_lane) = (&moved.task, &moved.to_lane);
+        let column_message: Option<ColumnMessage> = {
+            let repos = self.parts.repos.of(Some(&moved.project.id))?;
+            let current = repos.tasks().get_by_id(&task.id)?;
+            let is_disabled = current.as_ref().unwrap_or(task).automations_disabled;
+            if can_task_run_automations(is_disabled).is_ok() {
+                let rows = repos.automations().list_for_column(&to_lane.id)?;
+                resolve_column_message(&rows, None, &Guards)
+            } else {
+                None
+            }
+        };
+        let column_message = column_message.filter(|message| !message.guarded);
+        let of_column = column_message.as_ref().map(|message| message.message.as_str());
+        let template = resolve_effective_auto_command(task.auto_command.as_deref(), of_column);
+        let mut text = String::new();
+        let mut has_template = false;
+        if let Some(template) = template.filter(|template| !js::trim(template).is_empty()) {
+            has_template = true;
+            let project_path = moved.project.path.as_deref();
+            let attachment_paths = {
+                let repos = self.parts.repos.of(Some(&moved.project.id))?;
+                repos.attachments().get_paths_for_task(&task.id)?
+            };
+            let task_move = TemplateMove {
+                column: to_lane.name.clone(),
+                from_column: moved.from_lane.as_ref().map(|lane| lane.name.clone()),
+                to_column: Some(to_lane.name.clone()),
+                trigger: AutomationTrigger::Enter,
+            };
+            let variables = &self.parts.variables;
+            let mut vars = variables.of_move(
+                &moved.project,
+                task,
+                &attachment_paths,
+                &moved.base_branch,
+                Some(&task_move),
+            )?;
+            if template_uses_var(template, TaskTemplateVarName::Attachments) {
+                vars = variables
+                    .with_attachments_on_host(project_path, &attachment_paths, vars, &self.token)
+                    .await?;
+            }
+            text = interpolate_task_template(template, &vars);
+        }
+        let sent_row = column_message.filter(|row| !text.is_empty() && template_is(row, task));
+        Ok(Message {
+            mode: sent_row
+                .as_ref()
+                .map_or(AutoCommandMode::Immediate, |row| mode_of(&row.mode)),
+            row_id: sent_row.map(|row| row.id),
+            text,
+            has_template,
+        })
+    }
+
+    fn injection_plan(
+        &self,
+        moved: &Moved,
+        session_id: &str,
+        project: Option<&Project>,
+        auto_command: &str,
+    ) -> Result<Option<InjectionPlan>, Failure> {
+        let task = &moved.task;
+        let agent = filled(task.agent.as_deref()).and_then(|name| self.parts.agents.get(name));
+        let rows: Rc<dyn ProjectRows> = Rc::new(RowsOf {
+            repos: self.parts.repos.clone(),
+            project_id: moved.project.id.clone(),
+        });
+        let project = project.map(|project| SpawnPreambleProjectDefaults {
+            default_agent: Some(project.default_agent.clone()),
+            default_model: project.default_model.clone(),
+            default_effort: project.default_effort.clone(),
+        });
+        Ok(prepare_injection_plan(&InjectionPlanInput {
+            agent: agent.as_deref().map(|agent| agent as &dyn Agent),
+            rows: Some(&rows),
+            timers: &self.parts.timers,
+            task,
+            to_lane: Some(&moved.to_lane),
+            project: project.as_ref(),
+            auto_command: Some(auto_command),
+            reported_effort: &resolve_reported_effort(&*self.parts.efforts, Some(session_id)),
+            plan_mode: None,
+        })?)
+    }
+
+    /// The agent runs on. It is given the column's settings and message, if there are any.
+    async fn keep(
+        &self,
+        moved: &Moved,
+        session_id: &str,
+        project: Option<&Project>,
+    ) -> Result<Planned, Failure> {
+        let task = &moved.task;
+        let message = self.message(moved).await?;
+        if message.has_template && self.is_aborted() {
+            return Ok(Planned::Settled(None));
+        }
+        let trimmed = js::trim(&message.text);
+        let is_pasted = !trimmed.is_empty() && self.parts.messages.should_paste(trimmed);
+        let typed = if is_pasted { "" } else { message.text.as_str() };
+        let plan = self.injection_plan(moved, session_id, project, typed)?;
+        let short_id = short(&task.id);
+        if plan.is_none() && !is_pasted {
+            tracing::info!(
+                "[TASK_MOVE] Task {short_id} keeping active session alive (no model/effort/plan-mode change, same \
+                 agent)."
+            );
+            return Ok(moved.settled());
+        }
+        let delivered = message
+            .row_id
+            .map(|row_id| (row_id, self.parts.repos.stamps.new_id()));
+        let run_id = delivered.as_ref().map(|(_, run_id)| run_id.clone());
+        let to_card = self.parts.reports_outcome(&moved.project.id, task);
+        let to_row = self
+            .parts
+            .revising_sent_run(&moved.project.id, run_id, to_card.clone());
+        if let Some(plan) = plan {
+            // The message is reported by its paste.
+            let on_outcome = if is_pasted { to_card } else { to_row.clone() };
+            self.type_plan(moved, session_id, plan, message.mode, on_outcome);
+        }
+        if is_pasted {
+            let length = js::length(trimmed);
+            tracing::info!("[TASK_MOVE] Pasting a {length}-character message for task {short_id}");
+            let (task_id, pasted) = (task.id.clone(), trimmed.to_owned());
+            let messages = &self.parts.messages;
+            messages.paste_in_background(BackgroundPaste {
+                task_id: task.id.clone(),
+                session_id: session_id.to_owned(),
+                message: trimmed.to_owned(),
+                on_outcome: Box::new(move |sent| {
+                    if let Err(error) = to_row(report_of_paste(&task_id, &pasted, sent)) {
+                        let task = short(&task_id);
+                        tracing::error!("[agent-message] Outcome handler threw for task {task}: {error}");
+                    }
+                }),
+                accept_held: false,
+                into_running_turn: messages.pastes_mid_turn(session_id, message.mode, false),
+                source: PasteSource::Automation,
+                on_entered: None,
+            });
+        }
+        Ok(Planned::Settled(Some(Box::new(EnterGroup {
+            delivered,
+            ..moved.enter()
+        }))))
+    }
+
+    /// Types the commands of the plan. Those that do not arrive are sent again to a restarted agent.
+    fn type_plan(
+        &self,
+        moved: &Moved,
+        session_id: &str,
+        plan: InjectionPlan,
+        mode: AutoCommandMode,
+        on_outcome: super::outside::OnMessageOutcome,
+    ) {
+        if plan.sequence.is_empty() {
+            return;
+        }
+        let task_id = &moved.task.id;
+        let texts: Vec<&str> = plan
+            .sequence
+            .iter()
+            .map(|command| command.text.as_str())
+            .collect();
+        tracing::info!(
+            "[TASK_MOVE] Injecting {} command(s) for task {} into running session{}: {}",
+            texts.len(),
+            short(task_id),
+            if plan.verifier.is_some() {
+                " (with command verification)"
+            } else {
+                ""
+            },
+            texts.join(" | ")
+        );
+        let (mover, project, restarted) = (self.parts.clone(), moved.project.clone(), task_id.clone());
+        let options = ScheduleKeystrokesOptions {
+            verifier: plan.verifier,
+            mode: Some(mode),
+            escalate: Some(Rc::new(move |commands: Vec<String>| {
+                let (mover, project, task_id) = (mover.clone(), project.clone(), restarted.clone());
+                Box::pin(async move {
+                    if filled(project.path.as_deref()).is_none() {
+                        return Ok(false);
+                    }
+                    let _lock = mover.tasks.lock(&task_id).await;
+                    let resume_prompt = commands.join("\n");
+                    mover.restarts.resend(&project, &task_id, resume_prompt).await
+                })
+            })),
+            on_outcome: Some(Rc::new(move |report| {
+                if let Err(error) = on_outcome(report) {
+                    tracing::error!("[TerminalSubmitScheduler] onOutcome handler threw: {error}");
+                }
+            })),
+            ..ScheduleKeystrokesOptions::default()
+        };
+        let keystrokes = &self.parts.keystrokes;
+        keystrokes.schedule(task_id, session_id, &plan.sequence, options);
+    }
+}
+
+/// Whether what the agent is told is the column's own message. A task with a message of its own can have the
+/// same one, and the original takes that for the column's.
+fn template_is(row: &ColumnMessage, task: &Task) -> bool {
+    resolve_effective_auto_command(task.auto_command.as_deref(), Some(&row.message)) == Some(&row.message)
+}

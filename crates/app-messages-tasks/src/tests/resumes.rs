@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::error::Error;
 use std::rc::Rc;
+use std::time::Duration;
 
 use futures_util::future::{LocalBoxFuture, pending, ready};
 use kangentic_agent_common::js_regex::JsRegex;
@@ -31,6 +32,7 @@ use kangentic_transitions::spawn_progress::SpawnProgress;
 use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides};
 use kangentic_workflow_core::app::Databases;
 use serde_json::{Value, json};
+use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::bench::{Answer, Bench, Values, replay};
@@ -50,7 +52,7 @@ use crate::session_resume_on_open::{OpenResumeOutcome, ResumeOnOpenOptions, Resu
 use crate::session_start::{SessionStarts, TaskOpen, TaskStart};
 
 /// The tasks' lock, with the task as its row has it.
-struct RowTasks(FakeTasks);
+pub(super) struct RowTasks(pub(super) FakeTasks);
 
 impl TaskSessions for RowTasks {
     fn lock(&self, task_id: &str) -> LocalBoxFuture<'static, Held> {
@@ -72,11 +74,11 @@ impl TaskSessions for RowTasks {
 }
 
 /// The sessions, and what types into their terminals.
-struct Terminals {
+pub(super) struct Terminals {
     fake: Rc<FakeApp>,
     outcomes: RefCell<Vec<Option<OnReport>>>,
     /// The sessions that something is pasted into. No agent comes up to take it.
-    pastes: RefCell<Vec<String>>,
+    pub(super) pastes: RefCell<Vec<String>>,
 }
 
 impl AgentSessions for Terminals {
@@ -118,7 +120,16 @@ impl AgentSessions for Terminals {
 
     fn agent_launched(&self, session_id: &str, _: f64, _: &AbortSignal) -> LocalBoxFuture<'static, bool> {
         self.pastes.borrow_mut().push(session_id.to_owned());
-        Box::pin(ready(false))
+        let Some(wait) = self.fake.quiet("launches-after", "") else {
+            return Box::pin(ready(false));
+        };
+        let (over, waits) = oneshot::channel();
+        let timers = &self.fake.bench.timers;
+        timers.after(Duration::from_millis(wait), move || over.send(()).unwrap());
+        Box::pin(async move {
+            waits.await.unwrap();
+            false
+        })
     }
 
     fn agent_ready(&self, _: &str) -> LocalBoxFuture<'static, bool> {
@@ -156,11 +167,22 @@ impl KeyScheduler for Terminals {
 
     fn deliver(
         &self,
-        _: AgentMessage,
+        message: AgentMessage,
         _: &AbortSignal,
-        _: &str,
+        abort_reason: &str,
     ) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        unreachable!()
+        let delivered = self.fake.later(
+            "deliver",
+            json!([
+                message.task_id,
+                message.session_id,
+                message.message,
+                message.mode,
+                message.verifier.is_some(),
+                abort_reason
+            ]),
+        );
+        Box::pin(async move { delivered.await.map(drop) })
     }
 
     fn has_pending(&self, _: &str) -> bool {
@@ -214,7 +236,7 @@ impl PromptVariables for Terminals {
 }
 
 /// Small rules that other crates have.
-struct TestRules;
+pub(super) struct TestRules;
 
 impl MessageRules for TestRules {
     fn is_slash_command(&self, message: &str) -> bool {
@@ -310,7 +332,7 @@ impl StartFailures for FakeApp {
 }
 
 /// Starts no agent. An answer says which session a start would have made.
-struct Launches(Rc<FakeApp>);
+pub(super) struct Launches(pub(super) Rc<FakeApp>);
 
 fn started(fake: &FakeApp, task_id: &str, answer: &Value) {
     if let Some(session_id) = answer["starts"].as_str() {
@@ -324,7 +346,7 @@ fn started(fake: &FakeApp, task_id: &str, answer: &Value) {
     }
 }
 
-fn throw_if_called_off(signal: &CancellationToken) -> Result<(), Failure> {
+pub(super) fn throw_if_called_off(signal: &CancellationToken) -> Result<(), Failure> {
     if signal.is_cancelled() {
         return Err(AbortError.into());
     }
@@ -501,13 +523,15 @@ struct App {
 }
 
 /// The messages held for the tasks, and what they are made of.
-struct HeldOnes {
-    terminals: Rc<Terminals>,
+pub(super) struct HeldOnes {
+    pub(super) terminals: Rc<Terminals>,
+    pub(super) passes: Rc<TurnEndPasses>,
+    pub(super) to_agents: Rc<AgentMessages>,
     recaps: Rc<RecapTurns>,
-    messages: Rc<HeldMessages>,
+    pub(super) messages: Rc<HeldMessages>,
 }
 
-fn held_ones(fake: &Rc<FakeApp>) -> HeldOnes {
+pub(super) fn held_ones(fake: &Rc<FakeApp>) -> HeldOnes {
     let bench = &fake.bench;
     let terminals = Rc::new(Terminals {
         fake: fake.clone(),
@@ -515,14 +539,15 @@ fn held_ones(fake: &Rc<FakeApp>) -> HeldOnes {
         pastes: RefCell::default(),
     });
     let recaps = RecapTurns::new(bench.timers.clone());
-    let messages = AgentMessages::new(MessageParts {
+    let passes = TurnEndPasses::new(Rc::new(AbandonedTurns::default()));
+    let to_agents = AgentMessages::new(MessageParts {
         sessions: terminals.clone(),
         turns: terminals.clone(),
         keys: terminals.clone(),
         terminal: terminals.clone(),
         paste_errors: terminals.clone(),
         rules: Rc::new(TestRules),
-        passes: TurnEndPasses::new(Rc::new(AbandonedTurns::default())),
+        passes: passes.clone(),
         timers: bench.timers.clone(),
         background: bench.clone(),
     });
@@ -532,10 +557,12 @@ fn held_ones(fake: &Rc<FakeApp>) -> HeldOnes {
             stamps: bench.clone(),
             variables: terminals.clone(),
             reports: fake.clone(),
-            messages,
+            messages: to_agents.clone(),
             recaps: recaps.clone(),
         }),
         terminals,
+        passes,
+        to_agents,
         recaps,
     }
 }
@@ -550,6 +577,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
         terminals,
         recaps,
         messages,
+        ..
     } = held_ones(&fake);
     let window = fake.clone();
     let resumes = SessionResumes {
@@ -655,7 +683,7 @@ fn asked_options(fake: &Rc<FakeApp>, asked: &Value) -> ResumeOptions {
     options
 }
 
-fn held_message(task_id: &str, message: &str) -> HoldTaskMessage {
+pub(super) fn held_message(task_id: &str, message: &str) -> HoldTaskMessage {
     HoldTaskMessage {
         project_id: "p".to_owned(),
         task_id: task_id.to_owned(),

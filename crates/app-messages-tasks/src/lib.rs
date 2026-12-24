@@ -33,6 +33,7 @@ pub mod session_resume_for_agent;
 pub mod session_resume_on_open;
 pub mod session_start;
 pub mod session_transcript_path;
+pub mod task_move;
 pub mod task_move_controllers;
 
 // The tests share stand-ins with this crate, which look for its module here.

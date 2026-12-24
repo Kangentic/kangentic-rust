@@ -17,6 +17,7 @@ mod resumes;
 mod search;
 mod sendable;
 mod sessions;
+mod task_move;
 mod windows;
 #[path = "../../../app-services/src/tests/world.rs"]
 mod world;
