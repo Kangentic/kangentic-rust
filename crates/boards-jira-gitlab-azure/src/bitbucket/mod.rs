@@ -10,7 +10,7 @@ mod source;
 #[cfg(test)]
 mod tests;
 
-pub use accounts::{BitbucketAccounts, BitbucketCredential};
+pub use accounts::{BitbucketAccounts, BitbucketCredential, BitbucketMethod};
 pub use adapter::BitbucketAdapter;
 pub use client::{BitbucketClient, http_error_of};
 pub use connection::BitbucketConnection;

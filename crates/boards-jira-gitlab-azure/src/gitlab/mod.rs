@@ -12,7 +12,7 @@ mod status;
 #[cfg(test)]
 mod tests;
 
-pub use accounts::{GitLabAccounts, GitLabCredential};
+pub use accounts::{GitLabAccounts, GitLabCredential, GitLabMethod};
 pub use adapter::GitLabAdapter;
 pub use client::{GitLabClient, http_error_of};
 pub use connection::GitLabConnection;
