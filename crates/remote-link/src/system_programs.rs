@@ -22,6 +22,8 @@ use crate::process::{
     ProgramWriter, ProgramWrites, RunningProgram, StopMode,
 };
 
+#[cfg(windows)]
+mod job;
 #[cfg(unix)]
 pub(crate) mod session;
 
@@ -142,9 +144,18 @@ impl SystemPrograms {
         if start.leads_group {
             session::lead_a_session(command.as_std_mut());
         }
-        command
+        let child = command
             .spawn()
-            .map_err(|error| start_error(&error, &start.program))
+            .map_err(|error| start_error(&error, &start.program))?;
+        #[cfg(windows)]
+        if !start.leads_group
+            && let Some(handle) = child.raw_handle()
+            && let Err(error) = job::end_with_this_program(handle)
+        {
+            // It runs all the same. Only a crash of this program would leave it behind.
+            tracing::warn!(%error, "a started program does not end with this one");
+        }
+        Ok(child)
     }
 }
 
