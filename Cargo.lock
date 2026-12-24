@@ -4038,6 +4038,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-app-messages-tasks"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-analytics-push",
+ "kangentic-app-config",
+ "kangentic-app-services",
+ "kangentic-automations",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-git-core",
+ "kangentic-git-worktrees",
+ "kangentic-mobile-protocol",
+ "kangentic-port-fixtures",
+ "kangentic-pull-requests",
+ "kangentic-search-index",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-workflow-core",
+ "libc",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-app-services"
 version = "0.74.0"
 dependencies = [

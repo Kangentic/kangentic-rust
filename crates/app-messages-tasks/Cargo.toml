@@ -1,0 +1,59 @@
+[package]
+name = "kangentic-app-messages-tasks"
+description = "What the screens ask of the app about tasks, projects and files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/fs/directory-move.ts",
+  "src/main/ipc/handlers/git-actions.ts",
+  "src/main/ipc/handlers/git-diff.ts",
+]
+open = [
+  { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+  { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-app-services = { path = "../app-services" }
+kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pull-requests = { path = "../pull-requests" }
+kangentic-search-index = { path = "../search-index" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-workflow-core = { path = "../workflow-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
+jiff.workspace = true
+kangentic-automations = { path = "../automations" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-port-fixtures.workspace = true
+kangentic-shared-domain = { path = "../shared-domain" }
+rusqlite.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
