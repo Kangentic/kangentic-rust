@@ -1,0 +1,29 @@
+//! The state behind the screens besides the board and the sessions: `src/renderer/stores/` in the original.
+//!
+//! It has the shape of `ui-stores-board`. A [`Store`] holds a state and tells who listens which fields
+//! changed. A change that touches nothing else is a function of the state, such as
+//! [`agent_drive::AgentDriveState::set_agent_driving`]. An action that calls the main process is a function of
+//! a handle, such as [`mobile::Mobile`], which asks the window through a trait and gives back a [`Running`].
+//!
+//! - **A handle is one store.** Its clones are the same store, so give each window one and hand out clones.
+//! - **An error comes back** as `Running<Result<_, CaughtError>>` only where the original lets it through.
+//!   Where the original catches it, the action reports it or drops it itself.
+//! - **Nothing is kept for Vite's hot reload,** which `hmr-store-pin.ts` and the `import.meta.hot` parts of the
+//!   originals are for. A Rust window has none.
+//!
+//! No screen library, files, threads or clock are in here, and it builds for `wasm32-unknown-unknown`.
+
+pub mod agent_drive;
+pub mod announcements;
+mod base;
+mod handle;
+pub mod leftover_processes;
+pub mod mobile;
+pub mod open;
+pub mod pop_out;
+pub mod pr_sign_in;
+pub mod project_cache;
+pub mod session_lifecycle_hooks;
+pub mod updater;
+
+pub use base::{ById, Ids, Rows, Running, Shared, State, Store, Subscription, rows, start, window};

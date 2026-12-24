@@ -2791,6 +2791,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-stores"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-ui-stores-board"
 version = "0.74.0"
 dependencies = [

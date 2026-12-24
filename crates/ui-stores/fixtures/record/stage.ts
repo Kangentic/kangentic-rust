@@ -1,0 +1,178 @@
+/**
+ * Plays a list of steps on the real stores and writes down, after each step, what the original did:
+ *
+ * - `log`: every call to the main process and every failure report, in order;
+ * - `<store>`: the fields of a store that are another object or value than before the step, which is what
+ *   makes a screen draw again;
+ * - `settled`: the actions that finished, with what they gave back.
+ *
+ * `tests/recorded/play.rs` plays the same steps on the port. Both sides sort the keys of every object,
+ * because the order a store writes them in says nothing. Where the order of a map does say something, the
+ * store lists the field under `ordered`, and it is written as pairs. In a field under `rows`, an item that
+ * is still the same object as before shows as `=<its key>`.
+ */
+import { main, settle, timers } from './window';
+import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
+
+export type Data = Record<string, unknown>;
+type Action = (...args: never[]) => unknown;
+
+/** A store a scenario acts on. */
+export interface Part {
+  store: { getState: () => object; getInitialState: () => object; setState: (state: never, replace?: never) => void };
+  /** Fields that are maps, in the order they were filled. */
+  ordered?: string[];
+  /** Lists of objects whose identity counts, with the key that names one. */
+  rows?: Record<string, string>;
+  /** Fields that hold `true` for each key. */
+  sets?: string[];
+  /** Actions that are functions of their own, not of the store. */
+  actions?: Record<string, Action>;
+  /** Forgets what the module remembers besides the state. */
+  reset?: () => void;
+}
+
+export interface Scenario {
+  about: string;
+  /** What the stores hold when it starts, by store and field. */
+  start?: Record<string, Data>;
+  /** Answers that come at once. A call that is not here waits for an `answer` or a `fail` step. */
+  replies?: Data;
+  steps: Step[];
+}
+
+export type Step =
+  | { do: string; with?: unknown[] }
+  /** `nth` picks among the calls of this name that wait, the oldest first. */
+  | { answer: string; value?: unknown; nth?: number }
+  /** With no `message`, nothing answers this call, the kind of failure the original reports itself. */
+  | { fail: string; message?: string; nth?: number }
+  | { wait: number };
+
+const dataOf = (state: object): Data => Object.fromEntries(Object.entries(state).filter(([, value]) => typeof value !== 'function'));
+
+/** Plain data with sorted keys. A function shows as text, and a field with no value is left out. */
+export function plain(value: unknown): unknown {
+  if (typeof value === 'function') return 'a function';
+  if (Array.isArray(value)) return value.map(plain);
+  if (value instanceof Map) return new Map([...value].map(([key, member]) => [key, plain(member)]));
+  if (value instanceof Set) return [...value].map(plain);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).filter(([, member]) => member !== undefined).sort(([left], [right]) => (left < right ? -1 : 1)).map(([key, member]) => [key, plain(member)]));
+}
+
+function shown(part: Part, field: string, value: unknown, before: unknown): unknown {
+  if (value === undefined || value === null) return null;
+  if (part.sets?.includes(field)) return Object.keys(value as object);
+  if (part.ordered?.includes(field)) {
+    const pairs = value instanceof Map ? [...value] : Object.entries(value as object);
+    return pairs.map(([key, member]) => [key, plain(member)]);
+  }
+  const key = part.rows?.[field];
+  if (key !== undefined && Array.isArray(value)) {
+    const known = Array.isArray(before) ? before : [];
+    return value.map((item) => (known.includes(item) ? `=${(item as Data)[key]}` : plain(item)));
+  }
+  return plain(value);
+}
+
+export function playOn(parts: Record<string, Part>) {
+  return async (scenario: Scenario): Promise<unknown> => {
+    let log: unknown[] = [];
+    const settled: unknown[] = [];
+    const waiting: { name: string; resolve: (value: unknown) => void; reject: (error: Error) => void }[] = [];
+    const replies = scenario.replies ?? {};
+    let nextId = 0;
+
+    timers.reset();
+    const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, Date, randomUUID: crypto.randomUUID };
+    class HeldDate extends real.Date {
+      constructor(...values: unknown[]) {
+        super(...(values.length === 0 ? [timers.now] : values) as [number]);
+      }
+      static now(): number { return timers.now; }
+    }
+    Object.assign(globalThis, {
+      setTimeout: (run: () => void, delay: number) => {
+        const id = timers.next++;
+        timers.waiting.set(id, { due: timers.now + (delay ?? 0), run });
+        return id;
+      },
+      clearTimeout: (id: number) => { timers.waiting.delete(id); },
+      Date: HeldDate,
+    });
+    crypto.randomUUID = (() => `id-${++nextId}`) as never;
+
+    main.call = (name, args) => {
+      const given = [...args];
+      while (given.length > 0 && given.at(-1) === undefined) given.pop();
+      log.push(['call', name, ...given.map((argument) => (argument === undefined ? null : plain(argument)))]);
+      if (name in replies) return Promise.resolve(replies[name]);
+      return new Promise((resolve, reject) => { waiting.push({ name, resolve, reject }); });
+    };
+    setRendererFailureSink((_error, tags) => { log.push(['report', tags.area, tags.op]); });
+    for (const [name, part] of Object.entries(parts)) {
+      part.reset?.();
+      part.store.setState({ ...part.store.getInitialState(), ...scenario.start?.[name] } as never, true as never);
+    }
+
+    const outcome: unknown[] = [];
+    try {
+      for (const step of scenario.steps) {
+        const before = Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, dataOf(part.store.getState())]));
+        resetRendererFailureReports();
+        settled.length = 0;
+        if ('do' in step) {
+          const [name, action] = step.do.split('.');
+          const part = parts[name];
+          const run = part?.actions?.[action] ?? (part?.store.getState() as Record<string, Action> | undefined)?.[action];
+          if (!run) throw new Error(`no action ${step.do}`);
+          const finish = (kind: string) => (value: unknown) => {
+            settled.push([step.do, kind, kind === 'threw' ? (value as Error).message : plain(value) ?? null]);
+          };
+          try {
+            const given = run(...((step.with ?? []) as never[]));
+            if (given instanceof Promise) given.then(finish('gave'), finish('threw'));
+            else finish('gave')(given);
+          } catch (error) {
+            finish('threw')(error);
+          }
+        } else if ('wait' in step) {
+          timers.advance(step.wait);
+        } else {
+          const name = 'answer' in step ? step.answer : step.fail;
+          const call = waiting.filter((waits) => waits.name === name).at(step.nth ?? 0);
+          if (!call) throw new Error(`nothing waits for ${name} in "${scenario.about}"`);
+          waiting.splice(waiting.indexOf(call), 1);
+          if ('answer' in step) call.resolve(step.value);
+          else call.reject(new Error(`Error invoking remote method '${name}': ${step.message ?? `Error: No handler registered for '${name}'`}`));
+        }
+        await settle();
+        const changed: Data = {};
+        for (const [name, part] of Object.entries(parts)) {
+          const fields = Object.entries(dataOf(part.store.getState())).filter(([field, value]) => !Object.is(before[name][field], value));
+          if (fields.length > 0) changed[name] = Object.fromEntries(fields.sort(([left], [right]) => (left < right ? -1 : 1)).map(([field, value]) => [field, shown(part, field, value, before[name][field])]));
+        }
+        outcome.push({
+          ...(log.length > 0 ? { log } : {}),
+          ...changed,
+          ...(settled.length > 0 ? { settled: [...settled] } : {}),
+        });
+        log = [];
+      }
+    } finally {
+      Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout, Date: real.Date });
+      crypto.randomUUID = real.randomUUID;
+      main.call = () => undefined;
+      setRendererFailureSink(null);
+    }
+    return outcome;
+  };
+}
+
+/** What each store holds before anything happened. */
+export const startOf = (parts: Record<string, Part>) => (): unknown => Object.fromEntries(
+  Object.entries(parts).map(([name, part]) => [name, Object.fromEntries(
+    Object.entries(dataOf(part.store.getInitialState())).sort(([left], [right]) => (left < right ? -1 : 1)).map(([field, value]) => [field, shown(part, field, value, undefined)]),
+  )]),
+);
