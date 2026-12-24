@@ -11,6 +11,8 @@ open = [
     { name = "BaseKindIcon", from = "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx" },
     { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
     { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
+    { name = "useTaskBoardFacts", from = "src/renderer/hooks/useTaskBoardFacts.ts" },
+    { name = "useWorkflowAgentWorking", from = "src/renderer/hooks/useWorkflowAgentWorking.ts" },
     { name = "ReportedError", from = "src/renderer/components/settings/shared.tsx" },
     { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
 ]
@@ -24,6 +26,7 @@ sources = [
     "src/renderer/components/dialogs/IconPickerDialog.tsx",
     "src/renderer/components/dialogs/LeftoverProcessesDialog.tsx",
     "src/renderer/components/dialogs/ModelCombobox.tsx",
+    "src/renderer/components/dialogs/NewTaskDialog.tsx",
     "src/renderer/components/dialogs/ProjectPathMissingDialog.tsx",
     "src/renderer/components/dialogs/TaskBranchRow.tsx",
     "src/renderer/components/dialogs/TaskChangesDialog.tsx",
@@ -37,7 +40,9 @@ workspace = true
 
 [dependencies]
 dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+js-sys.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -49,16 +54,35 @@ kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["Element", "Event", "EventTarget", "FocusEvent", "HtmlElement", "Node"]
+features = [
+    "Blob",
+    "ClipboardEvent",
+    "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "File",
+    "FileList",
+    "FocusEvent",
+    "HtmlElement",
+    "HtmlFormElement",
+    "Node",
+    "Url",
+]
 
 [dev-dependencies]
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true
 serde.workspace = true

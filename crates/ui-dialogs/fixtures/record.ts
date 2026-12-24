@@ -4,6 +4,7 @@ import { addProjectChoice, choiceInputs, remoteInputs, remoteProject } from './r
 import { branchMenu, branchPicker, branchRow, howItRuns, menuInputs, pickerInputs, rowInputs, runInputs } from './record/branch';
 import { markup, names } from './record/markup';
 import { field, fieldNames, fontMenu, modelMenu, optionMenu } from './record/menus';
+import { attached, attachedInputs, closing, closingInputs, newTask, newTaskInputs, offered, offeredInputs, submitted, submittedInputs } from './record/new-task';
 import { breadcrumbOf, chooseFolder, matchingFolders, splitTypedDirectory } from '../../../src/renderer/components/dialogs/remote-directory';
 import { runSettingsFrom, showsPlannedTaskRows } from '../../../src/renderer/components/dialogs/workflow-task-form';
 
@@ -37,6 +38,11 @@ export default {
   'how-it-runs': { call: howItRuns, inputs: runInputs },
   'add-project-choice': { call: addProjectChoice, inputs: choiceInputs },
   'remote-project': { call: remoteProject, inputs: remoteInputs },
+  'new-task': { call: newTask, inputs: newTaskInputs },
+  'new-task-closing': { call: closing, inputs: closingInputs },
+  'new-task-submitted': { call: submitted, inputs: submittedInputs },
+  'new-task-attached': { call: attached, inputs: attachedInputs },
+  'new-task-projects': { call: offered, inputs: offeredInputs },
   'split-typed-directory': {
     call: splitTypedDirectory,
     inputs: ['', '  ', '~', ' ~ ', '~/', 'src', ' src ', '~/src', '~/src/', '~/src/app', '/', '/srv', '/srv//www', 'a/b', '~x', '\u{feff}~/été/日本', '~/a b/c d', 'C:\\work'].map((text): [string] => [text]),

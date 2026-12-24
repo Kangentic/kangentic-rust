@@ -13,5 +13,17 @@ pub fn drawn(html: &str) -> Vec<String> {
         });
         attributes.collect::<Vec<_>>().join(" | ")
     };
-    pieces::pieces(html).into_iter().map(lower).collect()
+    let pieces = pieces::pieces(html).into_iter().map(lower);
+    pieces.flat_map(with_its_text).collect()
+}
+
+/// React writes what is in a `textarea` as its text, and Dioxus as its `value`. A page shows both alike.
+fn with_its_text(piece: String) -> Vec<String> {
+    match piece.split_once(" | value=") {
+        Some((field, value)) if field.starts_with("<textarea") => {
+            let text = (!value.is_empty()).then(|| value.to_owned());
+            std::iter::once(field.to_owned()).chain(text).collect()
+        }
+        _ => vec![piece],
+    }
 }

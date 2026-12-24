@@ -13,7 +13,8 @@ use jiff::tz::TimeZone;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_dialogs::app::{
-    DialogPieces, DialogsApp, DialogsParts, Elsewhere, Pieces, SelectField, use_dialogs_app_provider,
+    DialogPieces, DialogsApp, DialogsParts, Elsewhere, Pieces, SelectField, TaskBoardFacts,
+    use_dialogs_app_provider,
 };
 use kangentic_ui_helpers_board::git_branches::{BranchSource, BranchesAnswer, GitBranches};
 use kangentic_ui_helpers_board::page::{Clock, Spawn};
@@ -21,6 +22,7 @@ use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_helpers_text::project_probe::{ProjectPaths, ProjectProbes};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_add_project::{AddProject, AddProjectWindow};
 use kangentic_ui_hooks::use_base_ref_kind::{BaseRefWindow, BaseRefs};
 use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
@@ -440,13 +442,58 @@ impl Clock for StillPage {
 }
 
 /// What other crates give the dialogs.
+#[derive(Default)]
 pub struct FakeElsewhere {
     pub now: Cell<f64>,
+    pub is_agent_working: Cell<bool>,
+    app: RefCell<Option<DialogsApp>>,
 }
 
 impl Elsewhere for FakeElsewhere {
     fn use_now(&self, _tick_ms: u32) -> f64 {
         self.now.get()
+    }
+
+    /// Another board's facts never arrive.
+    fn use_task_board_facts(&self, project_id: Option<&str>) -> TaskBoardFacts {
+        let app = self.app.borrow().clone().unwrap();
+        let projects = use_store(app.projects.store(), |state| {
+            (state.current_project.clone(), state.projects.clone())
+        });
+        let board = use_store(app.board.store(), |state| {
+            (state.swimlanes.clone(), state.board_profiles.clone())
+        });
+        let configs = use_store(app.configs.store(), |state| {
+            (state.config.clone(), state.global_config.clone())
+        });
+        let (open_project, projects) = projects;
+        let is_open_board =
+            project_id.is_none_or(|id| open_project.as_ref().is_some_and(|project| project.id == id));
+        let config = if is_open_board { configs.0 } else { configs.1 };
+        let mut lanes = board.0.iter().filter(|_| is_open_board);
+        let is_todo = |lane: &&Shared<Swimlane>| lane.role == Some(SwimlaneRole::Todo.into());
+        TaskBoardFacts {
+            project: if is_open_board {
+                open_project
+            } else {
+                let mut projects = projects.iter();
+                projects
+                    .find(|project| Some(project.id.as_str()) == project_id)
+                    .cloned()
+            },
+            todo_lane: lanes.find(is_todo).cloned(),
+            board_profiles: if is_open_board { board.1 } else { Shared::default() },
+            default_base_branch: config.git.default_base_branch.clone(),
+            worktrees_enabled: config.git.worktrees_enabled,
+            agent_execution: config.agent.execution.clone(),
+            permission_mode: config.agent.permission_mode.clone(),
+            is_open_board,
+            is_loading: !is_open_board,
+        }
+    }
+
+    fn use_workflow_agent_working(&self, workflow_id: Option<&str>) -> bool {
+        workflow_id.is_some() && self.is_agent_working.get()
     }
 
     fn changes_panel(&self, panel: ChangesPanel, empty_message: String) -> Element {
@@ -555,7 +602,7 @@ impl FakeApp {
         window.toasts.replace(Some(toasts.clone()));
         let projects = Projects::new(project_state, window.clone(), configs.clone());
         let leftovers = LeftoverProcesses::new(Store::default(), window.clone());
-        let elsewhere = Rc::new(FakeElsewhere { now: Cell::new(0.0) });
+        let elsewhere = Rc::new(FakeElsewhere::default());
         let page = Rc::new(StillPage);
         let recheck = LeftoverRecheckPage {
             leftovers: leftovers.clone(),
@@ -576,15 +623,19 @@ impl FakeApp {
             window: window.clone(),
             ssh: hosts.store().clone(),
         };
+        let sessions = Store::default();
         let app = DialogsApp::new(DialogsParts {
             window: window.clone(),
             hosts: hosts.clone(),
-            board: Board::new(Store::default(), Store::default(), window.clone()),
+            board: Board::new(Store::default(), sessions.clone(), window.clone()),
             configs,
             projects,
             leftovers,
+            sessions,
+            workflows: Store::default(),
             elsewhere: elsewhere.clone(),
         });
+        elsewhere.app.replace(Some(app.clone()));
         Self {
             window,
             elsewhere,

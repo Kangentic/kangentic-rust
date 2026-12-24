@@ -105,26 +105,26 @@ export const rowInputs: Parameters<typeof branchRow>[] = [
   [{ worktreeBlocker: 'no-commits' }, false],
 ];
 
-const agent = (name: string, displayName: string, more: object = {}) => ({
+export const agent = (name: string, displayName: string, more: object = {}) => ({
   name, displayName, found: true, path: `/bin/${name}`, version: '1', defaultPermission: 'default',
   permissions: [{ mode: 'default', label: 'Ask "first"' }, { mode: 'plan', label: 'Plan' }], ...more,
 });
-const claude = agent('claude', 'Claude Code', {
+export const claude = agent('claude', 'Claude Code', {
   capabilities: { supportsModelOverride: true, models: ['claude-opus-5-5', 'claude-sonnet-5'], effortLevels: ['low', 'high'], modelDisplayNames: { 'claude-opus-5-5': 'Opus 5.5' } },
 });
-const codex = agent('codex', 'Codex', { capabilities: { supportsModelOverride: false, effortLevels: ['minimal'] } });
+export const codex = agent('codex', 'Codex', { capabilities: { supportsModelOverride: false, effortLevels: ['minimal'] } });
 const other = agent('other', 'Other', { permissions: [] });
-const project = (more: object = {}) => ({
+export const project = (more: object = {}) => ({
   id: 'p', name: 'Sample', path: '/work', github_url: null, default_agent: 'claude', default_model: null, default_effort: null, group_id: null,
   position: 0, last_opened: '', created_at: '', ...more,
 });
-const lane = (more: object = {}) => ({
+export const lane = (more: object = {}) => ({
   id: 'lane', name: 'To Do', description: null, role: 'todo', position: 0, color: '#fff', icon: null, is_archived: false, is_ghost: false,
   permission_mode: null, auto_spawn: false, auto_command: null, auto_command_mode: 'immediate', first_message_enabled: false, first_message: null,
   first_message_filter: null, first_message_condition: null, plan_exit_target_id: null, plan_approval: 'user', agent_override: null, model_override: null,
   effort_override: null, handoff_context: false, session_target: 'main', session_spawn_strategy: 'resume', max_agents: null, created_at: '', ...more,
 });
-const profiles = [{ id: 'fast', name: 'Fast <one>', columns: {} }, { id: 'deep', name: 'Deep', columns: {} }];
+export const profiles = [{ id: 'fast', name: 'Fast <one>', columns: {} }, { id: 'deep', name: 'Deep', columns: {} }];
 const board = (more: object) => ({ project: project(), lane: lane(), boardProfiles: profiles, permissionMode: 'plan', isOpenBoard: false, loading: false, ...more });
 const override = { runMode: 'agent_override' };
 export const runInputs = [

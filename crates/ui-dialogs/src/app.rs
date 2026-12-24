@@ -5,13 +5,19 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::GitResolveRefResultOkKind;
+use indexmap::IndexMap;
+use kangentic_shared_types::{
+    AgentProjectExecution, BoardProfile, GitResolveRefResultOkKind, OrUnknown, PermissionMode, Project,
+    Swimlane,
+};
 use kangentic_ui_hooks::use_add_project::AddProjectWindow;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::leftover_processes::LeftoverProcesses;
 use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::ssh::SshHosts;
-use kangentic_ui_stores::{Board, Running, start};
+use kangentic_ui_stores::workflows::WorkflowsState;
+use kangentic_ui_stores::{Board, Running, Shared, Store, start};
+use kangentic_ui_stores_board::SessionState;
 use kangentic_ui_stores_board::pop_out::app::ChangesPanel;
 
 /// The parts of a [`DialogsApp`].
@@ -22,6 +28,8 @@ pub struct DialogsParts {
     pub hosts: SshHosts,
     pub projects: Projects,
     pub leftovers: LeftoverProcesses,
+    pub sessions: Store<SessionState>,
+    pub workflows: Store<WorkflowsState>,
     pub elsewhere: Rc<dyn Elsewhere>,
 }
 
@@ -101,10 +109,36 @@ pub(crate) fn use_dialog_pieces() -> Rc<dyn Pieces> {
     use_context::<DialogPieces>().0
 }
 
+/// What the form of a new task reads of the board the task goes on: `TaskBoardFacts`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskBoardFacts {
+    /// `None` for one that is not registered.
+    pub project: Option<Shared<Project>>,
+    /// `None` until the columns of a board that is not open are here.
+    pub todo_lane: Option<Shared<Swimlane>>,
+    pub board_profiles: Shared<Vec<BoardProfile>>,
+    /// Can be empty.
+    pub default_base_branch: String,
+    pub worktrees_enabled: bool,
+    /// By the agent's name.
+    pub agent_execution: IndexMap<String, AgentProjectExecution>,
+    /// The project's own, under a column's.
+    pub permission_mode: OrUnknown<PermissionMode>,
+    pub is_open_board: bool,
+    /// Whether the facts of a board that is not open are still on their way.
+    pub is_loading: bool,
+}
+
 /// What crates that are not here yet own. `open` in `Cargo.toml` names each original.
 pub trait Elsewhere {
     /// The time in milliseconds, which moves every `tick_ms`. A hook: `useNow`.
     fn use_now(&self, tick_ms: u32) -> f64;
+
+    /// The facts of a project's board. `None` is the open one. A hook: `useTaskBoardFacts`.
+    fn use_task_board_facts(&self, project_id: Option<&str>) -> TaskBoardFacts;
+
+    /// Whether the agent of a workflow is in the middle of a turn. A hook: `useWorkflowAgentWorking`.
+    fn use_workflow_agent_working(&self, workflow_id: Option<&str>) -> bool;
 
     /// `<ChangesPanel>`, with the text it shows when nothing changed.
     fn changes_panel(&self, panel: ChangesPanel, empty_message: String) -> Element;

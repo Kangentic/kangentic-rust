@@ -18,6 +18,7 @@ pub mod font_combobox;
 pub mod icon_picker_dialog;
 pub mod leftover_processes_dialog;
 pub mod model_combobox;
+pub mod new_task_dialog;
 pub mod project_path_missing_dialog;
 pub mod remote_directory;
 mod rich_text;

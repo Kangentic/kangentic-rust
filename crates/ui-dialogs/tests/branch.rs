@@ -7,94 +7,25 @@
     reason = "a case that does not read as expected fails its test"
 )]
 
-use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
-use dioxus::core::NoOpMutations;
+use compare::{compare, given, text};
 use dioxus::prelude::*;
-use kangentic_port_fixtures::{Case, load};
+use kangentic_port_fixtures::Case;
 use kangentic_shared_types::TaskRunMode;
-use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_dialogs::advanced_overrides_section::{AdvancedOverridesBoard, AdvancedOverridesSection};
 use kangentic_ui_dialogs::branch_picker::{
     BranchMenu, BranchPicker, BranchPickerVariant, BranchSearch, TypedRefCheck, TypedRefState,
 };
 use kangentic_ui_dialogs::task_branch_row::TaskBranchRow;
 use kangentic_ui_helpers_text::worktree_placement::WorktreeBlocker;
-use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_stores::Shared;
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue};
 
+mod compare;
 mod drawn;
 mod shared;
-
-/// An app around it that does nothing.
-struct Quiet;
-
-impl Outside for Quiet {}
-
-#[derive(Clone)]
-struct Draws {
-    app: FakeApp,
-    draw: Rc<dyn Fn(&FakeApp) -> Element>,
-}
-
-impl PartialEq for Draws {
-    fn eq(&self, _: &Self) -> bool {
-        true
-    }
-}
-
-#[component]
-fn Shows(draws: Draws) -> Element {
-    use_outside_provider(|| Rc::new(Quiet));
-    use_core_provider(|| Core::new(FakeCore::default()));
-    draws.app.provide();
-    (draws.draw)(&draws.app)
-}
-
-/// Compares every case, and prints each that differs. `fill` readies the app before anything is drawn.
-fn compare(
-    recording: &str,
-    fill: impl Fn(&Case, &FakeApp, &Queue),
-    draw: impl Fn(&Case, &FakeApp) -> Element + Clone + 'static,
-) {
-    let mut different = 0;
-    for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
-        let queue = Queue::default();
-        let app = queue.app();
-        fill(&case, &app, &queue);
-        let case = Rc::new(case);
-        let (given, draw) = (Rc::clone(&case), draw.clone());
-        let draws = Draws {
-            app,
-            draw: Rc::new(move |app| draw(&given, app)),
-        };
-        let mut page = VirtualDom::new_with_props(Shows, ShowsProps { draws });
-        page.rebuild_in_place();
-        // A panic of a component is caught and drawn as nothing, and some come only with a second drawing.
-        page.mark_all_dirty();
-        page.render_immediate(&mut NoOpMutations);
-        let drawn = drawn::drawn(&dioxus_ssr::render(&page));
-        let is_same = std::panic::catch_unwind(AssertUnwindSafe(|| case.assert_returns(&drawn)));
-        different += usize::from(is_same.is_err());
-    }
-    assert_eq!(different, 0, "cases of {recording} differ");
-}
-
-/// A property of the original, or `otherwise` when the case leaves it out.
-fn given<T: DeserializeOwned>(props: &Value, name: &str, otherwise: T) -> T {
-    match props.get(name) {
-        Some(value) => serde_json::from_value(value.clone()).unwrap(),
-        None => otherwise,
-    }
-}
-
-fn text(props: &Value, name: &str) -> String {
-    given(props, name, String::new())
-}
 
 #[test]
 fn a_shut_picker_draws_what_the_original_draws() {
