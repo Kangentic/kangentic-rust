@@ -1,5 +1,5 @@
 {
-  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/tagged-reap.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts","src/main/pty/process-tag/wsl-reap.ts"],
   "cases": [
     {"input":["/repo/node_modules/vite/bin/vite.js"],"output":"vite"},
     {"input":["node_modules/.bin/vite"],"output":"vite"},

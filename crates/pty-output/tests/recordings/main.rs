@@ -3,6 +3,8 @@
 mod buffer;
 mod process_tag;
 mod processes;
+mod reaps;
+mod wsl;
 
 use kangentic_port_fixtures::Case;
 

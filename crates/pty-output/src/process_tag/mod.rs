@@ -4,6 +4,8 @@
 //! - [`plan`] decides which processes one scan lets a finished task stop. It is the only place that
 //!   decides it.
 //! - [`census`] adds up the memory, and [`probe`] finds what a paused task still runs.
+//! - [`reap`] carries the plan out: it asks, waits, forces what is left, and reports.
+//! - [`wsl`] does the same inside WSL, with a script.
 //!
 //! **Everything here blocks,** so a caller on an async runtime runs it on a blocking thread. The original
 //! awaited to keep its one thread free, and stopped every few processes to let terminals through. A
@@ -19,5 +21,7 @@ pub mod label;
 pub mod paths;
 pub mod plan;
 pub mod probe;
+pub mod reap;
 pub mod scan;
 pub mod tag;
+pub mod wsl;

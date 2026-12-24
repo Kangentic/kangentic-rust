@@ -17,9 +17,14 @@ sources = [
   "src/main/pty/process-tag/process-label.ts",
   "src/main/pty/process-tag/process-scan.ts",
   "src/main/pty/process-tag/reap-plan.ts",
+  "src/main/pty/process-tag/tagged-reap.ts",
   "src/main/pty/process-tag/task-directories.ts",
   "src/main/pty/process-tag/task-process-tag.ts",
   "src/main/pty/process-tag/task-tree-probe.ts",
+  "src/main/pty/process-tag/wsl-reap.ts",
+]
+open = [
+  { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
 ]
 
 [lints]
@@ -31,6 +36,7 @@ indexmap.workspace = true
 regex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
