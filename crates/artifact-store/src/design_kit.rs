@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use futures_util::future::join_all;
+use futures_util::future::{OptionFuture, join_all};
 use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_agent_common::js_regex::{JsRegex, escape};
@@ -340,11 +340,12 @@ pub async fn write_design_kit(
         .into_iter()
         .map(|entry| entry.name)
         .collect();
-    let assets = capture
-        .kit
-        .assets
-        .iter()
-        .filter(|(name, _)| !present.contains(*name));
+    let mut assets = Vec::new();
+    for (name, bytes) in &capture.kit.assets {
+        if !present.contains(name) {
+            assets.push((name, bytes));
+        }
+    }
     let written_assets = map_in_batches(assets, COPY_CONCURRENCY, async |(name, bytes)| {
         kit.write_file(&at(&[KIT_ASSETS_FOLDER, name]), bytes).await
     })
@@ -505,10 +506,10 @@ pub struct KitChoice {
 
 /// Picks a kit from the project's, the newest first: the build served for the task, then the newest one on its
 /// branch, then the newest of any build, then any.
-pub async fn choose_kit_to_copy(
+pub async fn choose_kit_to_copy<Answer: Future<Output = bool>>(
     records: &[KitRecord],
     served_key: Option<&str>,
-    on_branch: impl AsyncFn(&str) -> bool,
+    on_branch: impl Fn(String) -> Answer,
 ) -> Option<KitChoice> {
     let choice = |record: &KitRecord, on_branch| {
         Some(KitChoice {
@@ -522,15 +523,16 @@ pub async fn choose_kit_to_copy(
     {
         return choice(served, true);
     }
-    let on_branch = &on_branch;
-    let answers = join_all(records.iter().map(|record| async move {
-        match &record.build {
-            Some(build) => on_branch(&build.commit).await,
-            None => false,
-        }
-    }))
-    .await;
-    if let Some((record, _)) = records.iter().zip(answers).find(|(_, on_branch)| *on_branch) {
+    let asked = records.iter().map(|record| {
+        let commit = record.build.as_ref().map(|build| build.commit.clone());
+        OptionFuture::from(commit.map(&on_branch))
+    });
+    let answers = join_all(asked.collect::<Vec<_>>()).await;
+    if let Some((record, _)) = records
+        .iter()
+        .zip(answers)
+        .find(|(_, on_branch)| *on_branch == Some(true))
+    {
         return choice(record, true);
     }
     let any_build = records.iter().find(|record| record.build.is_some());

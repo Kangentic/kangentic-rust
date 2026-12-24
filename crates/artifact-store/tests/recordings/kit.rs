@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
+use futures_util::future::ready;
 use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_artifact_store::builds::{ArtifactBuilds, BuildTurn, build_turn_of};
@@ -216,9 +217,10 @@ async fn chooses_a_kit_as_the_original_does() {
         let served: Option<String> = case.argument(1);
         let branch: Vec<String> = case.argument(2);
         let asked = RefCell::new(Vec::new());
-        let choice = choose_kit_to_copy(&records, served.as_deref(), async |commit: &str| {
-            asked.borrow_mut().push(commit.to_owned());
-            branch.iter().any(|known| known == commit)
+        let choice = choose_kit_to_copy(&records, served.as_deref(), |commit: String| {
+            let is_on_branch = branch.contains(&commit);
+            asked.borrow_mut().push(commit);
+            ready(is_on_branch)
         })
         .await;
         let choice = choice.map(|choice| json!([choice.record.key, choice.on_branch]));
