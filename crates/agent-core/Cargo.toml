@@ -17,6 +17,7 @@ sources = [
     "src/main/agent/event-bridge.js",
     "src/main/agent/mcp-connection-check.ts",
     "src/main/agent/mcp-http-server.ts",
+    "src/main/agent/mcp-project-context.ts",
     "src/main/agent/mcp-relay-bridge.js",
     "src/main/agent/mcp-server-start-failure.ts",
     "src/main/agent/message-trail-read.ts",
@@ -61,6 +62,7 @@ kangentic-agents-gemini-grok = { path = "../agents-gemini-grok" }
 kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-app-services = { path = "../app-services" }
 kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
 kangentic-browser-driver = { path = "../browser-driver" }
@@ -85,6 +87,7 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-tool-commands = { path = "../tool-commands" }
 kangentic-tool-server = { path = "../tool-server" }
+kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 
 async-trait = "0.1"

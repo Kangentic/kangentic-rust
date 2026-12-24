@@ -16,6 +16,7 @@ use kangentic_app_config::databases::{Databases, ProjectAccess};
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
+use kangentic_diagnostics::artifacts::outside::Projects;
 use kangentic_tool_server::context::{Answering, CallFacts, CommandContext, CommandResponse};
 use kangentic_tool_server::error::ToolError;
 use serde_json::{Map, Value, json};
@@ -114,7 +115,8 @@ struct Setup {
     _root: tempfile::TempDir,
 }
 
-fn setup() -> Setup {
+/// Contexts over databases of their own, in a folder that goes with the last value.
+pub fn contexts_of(projects: Arc<dyn Projects>) -> (ToolContexts, AppThreadWork, tempfile::TempDir) {
     let root = tempfile::tempdir().unwrap();
     let text = |name: &str| root.path().join(name).to_string_lossy().into_owned();
     let paths = AppPaths::new(&LaunchEnvironment {
@@ -133,10 +135,16 @@ fn setup() -> Setup {
     let (thread, work) = app_thread();
     let contexts = ToolContexts {
         platform: Platform::Windows,
-        projects: Arc::new(World::new(&json!({}), Log::default())),
+        projects,
         databases: Arc::new(databases),
         thread,
     };
+    (contexts, work, root)
+}
+
+fn setup() -> Setup {
+    let projects = World::new(&json!({}), Log::default());
+    let (contexts, work, root) = contexts_of(Arc::new(projects));
     assert!(contexts.of("gone").unwrap().is_none());
     Setup {
         context: contexts.of("p1").unwrap().unwrap(),

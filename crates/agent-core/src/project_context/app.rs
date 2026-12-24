@@ -10,6 +10,7 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_app_config::config::{BoardFileError, PriorityLevelLookup, PrunedReferences, Values};
+use kangentic_app_services::task_delete::TaskArtifacts;
 use kangentic_artifact_store::error::ArtifactError;
 use kangentic_artifact_store::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
@@ -28,6 +29,8 @@ use kangentic_workflow_core::agent_app::Background;
 
 use super::ContextError;
 use super::commands::ToolCommands;
+use super::deletes::TaskEnds;
+use super::services::TaskServices;
 
 /// The app around the projects' tools.
 #[derive(Clone)]
@@ -45,6 +48,9 @@ pub struct ContextApp {
     pub approvals: Rc<dyn Approvals>,
     pub running_agents: Rc<dyn RunningAgents>,
     pub task_work: Rc<dyn TaskWork>,
+    pub task_services: Rc<dyn TaskServices>,
+    pub task_ends: Rc<dyn TaskEnds>,
+    pub task_artifacts: Rc<dyn TaskArtifacts>,
     pub task_locks: Arc<dyn TaskLocks>,
     pub pull_requests: Rc<dyn PullRequestLinks>,
     /// The search worker.

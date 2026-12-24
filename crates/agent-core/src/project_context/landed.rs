@@ -34,7 +34,7 @@ use super::app::{
     AgentLinks, AgentMessages, Approvals, BoardRows, PrunedProfiles, PullRequestLinks, SavedFiles,
 };
 
-fn app_failed(error: impl Into<Box<dyn Error>>) -> ContextError {
+pub(super) fn app_failed(error: impl Into<Box<dyn Error>>) -> ContextError {
     ContextError::App(error.into())
 }
 

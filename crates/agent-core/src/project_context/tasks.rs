@@ -30,7 +30,7 @@ pub(super) fn tell_link_changed(announcements: &dyn Announcements, project_id: &
 
 impl ProjectContext {
     /// `reportAgentArtifactDomains`: a host is reported once for each install, so a link may come again.
-    fn report_agent_links(&self, task: &Task) {
+    pub(super) fn report_agent_links(&self, task: &Task) {
         let by_agent = OrUnknown::Known(TaskArtifactSource::Agent);
         let added = task.artifacts.iter().filter(|link| link.source == by_agent);
         let urls: Vec<&str> = added.map(|link| link.url.as_str()).collect();

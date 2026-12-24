@@ -18,7 +18,7 @@ use tokio::task::{LocalSet, spawn_local, yield_now};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Metadata, Subscriber, span};
 
-use super::calls::call;
+use super::calls::context_call;
 use super::world::World;
 
 /// More turns than any of the calls takes.
@@ -147,7 +147,7 @@ async fn play(log: Log, scene: Value, steps: Vec<Vec<Value>>) -> Vec<Value> {
         let values = Values(&step[1..]);
         match step[0].as_str().unwrap() {
             "tick" => tokio::time::advance(Duration::from_millis(values.get(0))).await,
-            method => match call(&context, &log, method, &values) {
+            method => match context_call(&context, &log, method, &values) {
                 Answer::Nothing => {}
                 Answer::Now(result) => {
                     answers.borrow_mut().insert(index, ended(result));

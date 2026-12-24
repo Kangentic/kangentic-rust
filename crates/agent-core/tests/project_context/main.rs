@@ -5,7 +5,9 @@
 
 mod bench;
 mod calls;
+mod ends;
 mod links;
+mod resolver;
 mod rows;
 mod threads;
 mod world;
@@ -35,4 +37,14 @@ fn moves_a_task_and_hands_its_message_on() {
 #[test]
 fn reads_what_the_index_and_git_know() {
     replay("context-reads");
+}
+
+#[test]
+fn cleans_up_after_a_deleted_task() {
+    replay("context-deletes");
+}
+
+#[test]
+fn starts_and_reads_what_the_app_does_for_a_task() {
+    replay("context-services");
 }

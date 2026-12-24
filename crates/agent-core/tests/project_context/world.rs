@@ -51,7 +51,7 @@ pub struct World {
     window_is_gone: bool,
 }
 
-fn failure(text: &str) -> ContextError {
+pub fn failure(text: &str) -> ContextError {
     ContextError::App(text.into())
 }
 
@@ -93,6 +93,9 @@ impl World {
             approvals: own.clone(),
             running_agents: own.clone(),
             task_work: own.clone(),
+            task_services: own.clone(),
+            task_ends: own.clone(),
+            task_artifacts: own.clone(),
             task_locks: shared.clone(),
             pull_requests: own.clone(),
             retrieval: shared,
@@ -118,14 +121,14 @@ impl World {
     }
 
     /// Writes a question down, and answers it.
-    fn ask(&self, question: Value) -> Result<Value, String> {
+    pub fn ask(&self, question: Value) -> Result<Value, String> {
         let name = question[0].as_str().unwrap().to_owned();
         self.log.add(question);
         self.answer(&name)
     }
 
     /// Writes a question down once it is polled, and answers it when the scene says.
-    fn later(&self, question: Value) -> impl Future<Output = Result<Value, String>> + Send + use<> {
+    pub fn later(&self, question: Value) -> impl Future<Output = Result<Value, String>> + Send + use<> {
         let world = self.clone();
         async move {
             let name = question[0].as_str().unwrap().to_owned();

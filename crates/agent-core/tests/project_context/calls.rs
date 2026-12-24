@@ -6,10 +6,11 @@ use indexmap::IndexMap;
 use kangentic_agent_core::project_context::ProjectContext;
 use kangentic_agent_launch::running_work::OwnerApproval;
 use kangentic_automations::turn_app::TaskAgentState;
-use kangentic_shared_types::SwimlaneRole;
+use kangentic_shared_domain::sessions::RunGroup;
+use kangentic_shared_types::{AutomationRunAgainResult, SwimlaneRole};
 use kangentic_tool_commands::app::{
     AgentSlots, Columns, Knowledge, MovedSettings, ProjectSettings, Prompts, RemoteProject,
-    TaskKnowledgeRead, TaskMoveOptions,
+    TaskKnowledgeRead, TaskMoveOptions, TaskReportOptions, TaskWorktreeRead,
 };
 use serde_json::{Map, Value, json};
 
@@ -111,6 +112,17 @@ fn task_call(context: &ProjectContext, log: &Log, method: &str, values: &Values<
             context.task_updated(&task(&values.raw(0)));
             Answer::Nothing
         }
+        "onTaskCreated" => {
+            let (column_name, column_id): (String, String) = (values.get(1), values.get(2));
+            context.task_created(&task(&values.raw(0)), &column_name, &column_id);
+            log.add(json!(["returns"]));
+            Answer::Nothing
+        }
+        "onTaskDeleted" => {
+            context.task_deleted(&task(&values.raw(0)), &values.get::<Vec<String>>(1));
+            log.add(json!(["returns"]));
+            Answer::Nothing
+        }
         "onTaskPrLinkChanged" => {
             context.task_pr_link_changed(&task(&values.raw(0)));
             Answer::Nothing
@@ -187,11 +199,52 @@ fn read_call(context: &Rc<ProjectContext>, method: &str, values: &Values<'_>) ->
     })
 }
 
-pub fn call(context: &Rc<ProjectContext>, log: &Log, method: &str, values: &Values<'_>) -> Answer {
+/// What the stand-ins made up of an answer is left out again.
+fn service_call(context: &Rc<ProjectContext>, method: &str, values: &Values<'_>) -> Option<Answer> {
+    let context = context.clone();
+    Some(match method {
+        "readRunGroups" => {
+            assert_eq!(context.task_run_groups()("t1"), RunGroup::Holding);
+            Answer::Now(Ok(json!("groups")))
+        }
+        "readTaskReport" => {
+            let (task, options): (String, _) = (values.get(0), values.raw(1));
+            let commit_limit = options["commitLimit"].as_u64().unwrap();
+            let options = TaskReportOptions {
+                commit_limit: Some(usize::try_from(commit_limit).unwrap()),
+                ..TaskReportOptions::default()
+            };
+            Answer::later(async move { Ok(json!(context.task_report(&task, options).await?.started_at)) })
+        }
+        "onRunAutomation" => {
+            let (automation, task): (String, String) = (values.get(0), values.get(1));
+            Answer::later(async move {
+                let ran = context.run_automation(&automation, &task).await?;
+                Ok(json!({ "ok": matches!(ran, AutomationRunAgainResult::Ok { .. }) }))
+            })
+        }
+        "readTaskRunningWork" => {
+            // The commands always name the project, and the original leaves out the context's own.
+            let owner = values.get::<Option<String>>(1).unwrap_or_else(|| "p1".to_owned());
+            let task = task(&values.raw(0));
+            Answer::later(async move {
+                let work = context.task_running_work(&task, &owner).await?;
+                let Some(TaskWorktreeRead::Read { base_branch, .. }) = work.worktree else {
+                    panic!("the stand-in reads one");
+                };
+                Ok(json!({ "live": work.live_agent, "base": base_branch }))
+            })
+        }
+        _ => return None,
+    })
+}
+
+pub fn context_call(context: &Rc<ProjectContext>, log: &Log, method: &str, values: &Values<'_>) -> Answer {
     settings_call(context, method, values)
         .map(|value| Answer::Now(Ok(value)))
         .or_else(|| board_call(context, method, values))
         .or_else(|| task_call(context, log, method, values))
         .or_else(|| read_call(context, method, values))
+        .or_else(|| service_call(context, method, values))
         .unwrap_or_else(|| panic!("no call {method}"))
 }
