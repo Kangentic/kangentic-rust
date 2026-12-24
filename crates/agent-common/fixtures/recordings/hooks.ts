@@ -4,9 +4,11 @@ import { inUploadGroups } from '../../../../src/main/agent/shared/artifact-publi
 import * as hint from '../../../../src/main/agent/shared/background-shell-hint-hook';
 import * as policy from '../../../../src/main/agent/shared/browser-policy-hook';
 import type { CliPlace } from '../../../../src/main/agent/shared/cli-target';
+import { buildDesignEditCommand, designEditDenyText } from '../../../../src/main/agent/shared/design-edit-hook';
 import * as directives from '../../../../src/main/agent/shared/directive-builders';
 import * as hooks from '../../../../src/main/agent/shared/hook-utils';
 import * as relay from '../../../../src/main/agent/shared/mcp-relay-env';
+import { buildPlanApprovalCommand } from '../../../../src/main/agent/shared/plan-approval-hook';
 import * as wsl from '../../../../src/main/agent/shared/wsl-hook-transport';
 
 const each = <Value>(values: Value[]): [Value][] => values.map((value) => [value]);
@@ -32,7 +34,18 @@ const policyInput = { toolField: 'tool_name', servers: ['claude-in-chrome', 'old
 const policySpec = policy.browserPolicySpec(policyInput);
 
 const known = 'C:/p/.kangentic/sessions/s/events.jsonl';
+// What an installed 0.74.0 wrote, from folders with no other mark. The recorder runs from another folder, so
+// the original finds these without its own path, as the port has to. Goose's variable has no mark, and the
+// original never looks for its hooks this way.
+const installed = ['/Applications/Kangentic.app/Contents/Resources/app.asar.unpacked/.vite/build', '/opt/Kangentic/resources/app.asar.unpacked/.vite/build'].flatMap((folder) => [
+  ...[known, 'env:KANGENTIC_EVENTS_PATH', 'env:KANGENTIC_EVENTS_PATH_INTERACTIVE', 'env:KANGENTIC_GOOSE_EVENTS_PATH'].map((events) => hooks.buildBridgeCommand('sh-or-powershell', `${folder}/event-bridge.js`, events, 'tool_start', directives.extractTool('tool_name'))),
+  buildPlanApprovalCommand('sh-or-powershell', `${folder}/plan-approval-bridge.js`, '/p/.kangentic/sessions/s/plan-approval.json', '/p/.kangentic/sessions/s/events.jsonl', { toolField: 'tool_name', tool: 'ExitPlanMode', inputField: 'tool_input', reply: {} }),
+  hint.buildBackgroundShellHintCommand('sh-or-powershell', `${folder}/background-shell-hint-bridge.js`, hintSpec),
+  policy.buildBrowserPolicyCommand('sh-or-powershell', `${folder}/browser-policy-bridge.js`, policySpec),
+  buildDesignEditCommand('sh-or-powershell', `${folder}/design-edit-bridge.js`, { toolField: 'tool_name', inputField: 'tool_input', cwdField: 'cwd', tools: { Write: 'file_path' }, folders: ['/p/drawings'], pathStyle: 'posix', reply: { reason: designEditDenyText('/p/drawings') } }),
+]);
 const recognized = [
+  ...installed,
   '', 'node guard.js', `node "/opt/x/event-bridge.js" "${known}" idle`, `node "/opt/x/activity-bridge.js" "${known}" idle`, `node "/opt/x/status-bridge.js" "${known}"`, `node "/opt/x/mcp-relay-bridge.js" "${known}"`, 'node C:/kangentic/event-bridge.js /tmp/x idle', 'node /opt/Kangentic/event-bridge.js /tmp/x idle', 'node /opt/x/event-bridge.js env:KANGENTIC_EVENTS_PATH idle', `node "/opt/x/plan-approval-bridge.js" "${known}"`, 'node /opt/x/plan-approval-bridge.js /tmp/decision.json',
   ...([['background-shell-hint-bridge', 'kangentic_mark_background_service'], ['browser-policy-bridge', 'kangentic_browser_open_pane'], ['design-edit-bridge', 'kangentic_artifact_save']]).flatMap(([name, marker]) => [
     `node '/opt/Other/${name}.js' ${base64(`{"reply":"call ${marker}"}`)}`, `node '/opt/Other/${name}.js' ${base64(`caf\u00e9 ${marker}`).replace(/=+$/, '')} \n`, `node '/opt/Other/${name}.js' ${base64(`${marker}`)}A`, `node '/opt/Other/${name}.js' ${base64(`{"${marker}":1}`)}===`, `node '/opt/Other/${name}.js' ${base64(`x ${marker}`)} last`, `node '/opt/Other/${name}.js' 'call ${marker}'`, `node '/opt/Other/${name}.js'`, `node '/opt/Other/${name}.js' ${base64('{"reply":"other"}')}`,
