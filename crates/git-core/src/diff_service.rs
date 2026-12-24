@@ -21,7 +21,7 @@ use serde::Serialize;
 
 use crate::error::{GitError, PlainError};
 use crate::git::{Git, node_error};
-use crate::git_client::{GitClient, GitDiffFile};
+use crate::git_client::{GitClient, GitDiffFile, into_text};
 use crate::git_command_error::lines;
 use crate::git_object_reader::{GitObjectRead, GitObjectReadOptions};
 use crate::git_quoted_path::unquote_git_path;
@@ -459,9 +459,7 @@ impl DiffService {
                     .read_working_file(&relative_path, REMOTE_TEXT_MAX_BYTES)
                     .await
                     .map(|file| match file {
-                        RemoteWorkingFile::Bytes { bytes, .. } => {
-                            String::from_utf8_lossy(&bytes).into_owned()
-                        }
+                        RemoteWorkingFile::Bytes { bytes, .. } => into_text(bytes),
                         RemoteWorkingFile::TooLarge { .. } | RemoteWorkingFile::Missing => String::new(),
                     }),
                 None => {

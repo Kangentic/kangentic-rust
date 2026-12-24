@@ -194,7 +194,7 @@ impl Git {
         run.child.handle.end_stdin();
 
         let mut reading = Reading::Header(Vec::new());
-        let mut stderr = String::new();
+        let (mut stderr, mut stderr_units) = (String::new(), 0);
         let failure = loop {
             match run.child.events.recv().await {
                 Some(ChildEvent::Stdout(data)) => match reading.take(&data, options) {
@@ -209,8 +209,10 @@ impl Git {
                 },
                 Some(ChildEvent::Stderr(data)) => {
                     // Kept: the original decodes each chunk alone, so a character cut in two is lost.
-                    let room = STDERR_KEPT.saturating_sub(js::length(&stderr));
-                    stderr.push_str(js::first_units(&String::from_utf8_lossy(&data), room));
+                    let text = String::from_utf8_lossy(&data);
+                    stderr.push_str(js::first_units(&text, STDERR_KEPT - stderr_units));
+                    // Half an emoji at the cut is not kept here, and still counts.
+                    stderr_units = STDERR_KEPT.min(stderr_units + js::length(&text));
                 }
                 Some(ChildEvent::Failed(error)) => {
                     break PlainError::new(format!("git cat-file could not start: {}", error.message));
@@ -320,6 +322,26 @@ mod tests {
         })
         .await;
         assert_eq!((result.unwrap(), stops(&child)), (blob(""), vec![]));
+        // Exactly as big as is allowed.
+        let (result, child) = read(false, up_to(5), |child| {
+            child.prints(&format!("{ID} blob 5\nabcde\n"));
+        })
+        .await;
+        assert_eq!((result.unwrap(), stops(&child)), (blob("abcde"), vec![]));
+    }
+
+    /// The original ends on half an emoji there, which Rust text cannot hold.
+    #[tokio::test]
+    async fn keeps_nothing_after_an_emoji_that_the_limit_cuts() {
+        let kept = "a".repeat(STDERR_KEPT - 1);
+        let (result, _) = read(true, up_to(100), |child| {
+            child.complains(&format!("{kept}\u{1F600}"));
+            child.complains("more");
+            child.exits(128);
+        })
+        .await;
+        let message = format!("git cat-file exited with 128 before it answered: {kept}");
+        assert_eq!(result.unwrap_err().to_string(), message);
     }
 
     #[tokio::test]

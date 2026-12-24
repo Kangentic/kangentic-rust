@@ -351,7 +351,7 @@ fn what_git_said(error: &ExecError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, real_git};
+    use crate::test_support::{Repository, fake_git, real_git};
     use kangentic_port_fixtures::load;
     use serde_json::json;
     use std::collections::BTreeMap;
@@ -442,6 +442,28 @@ mod tests {
         let (why, said) = reason(show("v9.9.9").await);
         assert_eq!(why, GitResolveRefFailure::Git);
         assert!(said.starts_with("fatal:"), "{said}");
+    }
+
+    #[tokio::test]
+    async fn says_why_git_did_not_run_when_git_said_nothing() {
+        let fake = fake_git();
+        for _ in 0..4 {
+            fake.answer(Err(ExecError::Other("spawn git ENOENT".to_owned())));
+        }
+        let shown = fake.git.resolve_ref_for_display("/p", "v9.9.9", false).await;
+        let expected = (GitResolveRefFailure::Git, "spawn git ENOENT".to_owned());
+        assert_eq!(reason(shown), expected);
+        assert_eq!(fake.lines().len(), 4);
+    }
+
+    #[tokio::test]
+    async fn has_no_tag_when_the_fetch_is_called_off() {
+        let fake = fake_git();
+        let signal = CancellationToken::new();
+        signal.cancel();
+        let fetched = fake.git.fetch_tag_from_origin("/p", "v1", Some(&signal));
+        assert!(!fetched.await);
+        assert!(fake.processes.started().is_empty() && fake.lines().is_empty());
     }
 
     // runs-here: it starts only git, in repositories of its own, one a clone of the other.

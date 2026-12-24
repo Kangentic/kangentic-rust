@@ -17,6 +17,8 @@ interface Host {
   objects?: Record<string, HostObject>;
   /** The lines of each untracked file, or -1 for one that is not text. */
   lines?: Record<string, number>;
+  /** How many of the files it counts, when that is not all of them. */
+  counted?: number;
 }
 type Step = ['files', Partial<GitDiffFilesInput>] | ['churn', string] | ['content', Partial<GitFileContentInput>] | ['image', Partial<GitFileImageInput>] | ['host', Host];
 
@@ -58,7 +60,7 @@ async function playDiff(first: Host, steps: Step[]): Promise<Array<{ answer: unk
     },
     countUntracked: async (relativePaths: readonly string[]) => {
       reach(`count ${relativePaths.join(' ')}`);
-      return relativePaths.map((path) => {
+      return relativePaths.slice(0, host.counted).map((path) => {
         const lines = host.lines?.[path] ?? 0;
         return { insertions: Math.max(0, lines), binary: lines < 0 };
       });
@@ -178,6 +180,7 @@ const scoped = (args: string, more: Record<string, string> = {}): Host => ({
   lines: { 'new.ts': 2 },
 });
 const RANGE = { base: A, head: B };
+const BAD_RANGES = [[A.slice(1), B], [A, 'HEAD'], ['', B], [A, `${B}${B}`]].map(([base, head]) => ({ base, head }));
 const SCOPES: Array<[Host, Step[]]> = [
   [scoped('', { [`${DIFF} --name-status`]: 'M\ta.ts\n' }), [['files', { scope: 'working' }]]],
   [scoped('--cached', { [`${DIFF} --cached --name-status`]: 'M\ta.ts\n' }), [['files', { scope: 'staged' }]]],
@@ -196,7 +199,8 @@ const SCOPES: Array<[Host, Step[]]> = [
   [{ ...both(FORKS[8], FORKS[8]), down: [MERGE_BASE] }, FILES],
   // Refused before git is asked.
   [{ git: {} }, ['', 'abc', '--output=x', `${A}${A}`, 'HEAD', `${A}\n`].map((commitOid): Step => ['files', { commitOid }])],
-  [{ git: {} }, [[A.slice(1), B], [A, 'HEAD'], ['', B], [A, `${B}${B}`]].map(([base, head]): Step => ['files', { range: { base, head } }])],
+  [{ git: {} }, BAD_RANGES.map((range): Step => ['files', { range }])],
+  [{ ...scoped('', { [`${DIFF} --name-status`]: '' }), counted: 0 }, [['files', { scope: 'working' }]]],
 ];
 
 const TREE: Record<string, string> = {
@@ -225,6 +229,7 @@ const TEXTS: Array<[Host, Step[]]> = [
   [{ git: TREE, files: DISK, down: [`file a.ts ${64 * 1024 * 1024}`] }, [['content', { scope: 'working' }], ['content', { scope: 'working', status: 'D' }]]],
   [{ git: {} }, [...REFUSED, ...ALLOWED].flatMap((path): Step[] => [['content', { filePath: path, scope: 'working' }], ['content', { oldPath: path, scope: 'working' }]])],
   [{ git: {} }, ['', '--output=x', 'abc', 'ABCD'].map((commitOid): Step => ['content', { commitOid }])],
+  [{ git: {} }, BAD_RANGES.map((range): Step => ['content', { range }])],
   [{ git: {} }, NAMES.map((filePath): Step => ['content', { filePath, status: 'U' }])],
 ];
 
@@ -258,6 +263,7 @@ const IMAGES: Array<[Host, Step[]]> = [
   ]],
   [{ git: {}, files: PICTURES, objects: OBJECTS, down: [`object :a.png - ${LIMIT}`] }, [['image', { filePath: 'a.png', scope: 'working' }], ['image', { filePath: 'a.png', scope: 'working', status: 'A' }]]],
   [{ git: {} }, STATUSES.map((status): Step => ['image', { filePath: '../a.png', status }])],
+  [{ git: {} }, BAD_RANGES.map((range): Step => ['image', { range }])],
 ];
 
 const play = (cases: Array<[Host, Step[]]>) => ({ call: playDiff, now: NOW, files: { [`${FOLDER}/.git/HEAD`]: 'ref' }, inputs: cases });

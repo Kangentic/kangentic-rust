@@ -182,7 +182,10 @@ impl DesignServeApp for FakeApp {
 
 fn deps_of(app: FakeApp) -> (AppDeps, Arc<FakeApp>) {
     let app = Arc::new(app);
-    (AppDeps::new(fake_git().git, Arc::clone(&app) as _), app)
+    (
+        AppDeps::new(fake_git().git, Arc::clone(&app) as _, Arc::new(SystemConnector)),
+        app,
+    )
 }
 
 fn target_with(app: FakeApp) -> Option<ServeTarget> {
@@ -238,7 +241,7 @@ fn runs_in_the_worktree_when_it_is_there() {
             is_remote,
             ..FakeApp::default()
         };
-        let deps = AppDeps::new(real_git(), Arc::new(app));
+        let deps = AppDeps::new(real_git(), Arc::new(app), Arc::new(SystemConnector));
         deps.target(PROJECT, TASK).unwrap().unwrap().cwd
     };
     assert_eq!(cwd(&here, false), here);
@@ -307,7 +310,11 @@ async fn reads_the_build_of_a_real_worktree() {
     let repository = Repository::new();
     repository.write("app.txt", b"one\n");
     repository.commit("first");
-    let deps = AppDeps::new(real_git(), Arc::new(FakeApp::default()));
+    let deps = AppDeps::new(
+        real_git(),
+        Arc::new(FakeApp::default()),
+        Arc::new(SystemConnector),
+    );
     let clean = deps.read_build(&repository.path()).await.unwrap();
     let commit = repository.git(&["rev-parse", "HEAD"]).trim().to_owned();
     let expected = WorktreeBuild {
@@ -384,6 +391,38 @@ async fn finds_a_server_on_either_loopback_address() {
     }
 }
 
+/// Listens on the addresses it holds, and notes the ones it was asked for.
+struct FakeConnector(Vec<SocketAddr>, Mutex<Vec<(SocketAddr, Duration)>>);
+
+impl Connector for FakeConnector {
+    fn connects(&self, address: SocketAddr, timeout: Duration) -> BoxFuture<'_, bool> {
+        self.1.lock().unwrap().push((address, timeout));
+        let listens = self.0.contains(&address);
+        Box::pin(async move { listens })
+    }
+}
+
+#[tokio::test]
+async fn tries_the_second_loopback_address_only_when_the_first_has_no_answer() {
+    let first = SocketAddr::from((Ipv4Addr::LOCALHOST, 7123));
+    let second = SocketAddr::from((Ipv6Addr::LOCALHOST, 7123));
+    for (listening, asked) in [
+        (vec![first, second], vec![first]),
+        (vec![second], vec![first, second]),
+        (Vec::new(), vec![first, second]),
+    ] {
+        let connector = Arc::new(FakeConnector(listening.clone(), Mutex::default()));
+        let app = Arc::new(FakeApp::default());
+        let deps = AppDeps::new(fake_git().git, app, Arc::clone(&connector) as _);
+        assert_eq!(deps.is_listening(PROJECT, 7123).await, !listening.is_empty());
+        let asked: Vec<_> = asked
+            .into_iter()
+            .map(|address| (address, Duration::from_secs(1)))
+            .collect();
+        assert_eq!(*connector.1.lock().unwrap(), asked);
+    }
+}
+
 #[tokio::test]
 async fn hands_the_rest_on_and_listens_to_the_sessions() {
     let app = Arc::new(FakeApp {
@@ -407,7 +446,7 @@ async fn hands_the_rest_on_and_listens_to_the_sessions() {
     assert_eq!(serves.served_build_for(TASK).unwrap().failure, Some(failure));
 
     app.asked.lock().unwrap().clear();
-    let deps = AppDeps::new(fake_git().git, as_app);
+    let deps = AppDeps::new(fake_git().git, as_app, Arc::new(SystemConnector));
     deps.close_browser(TASK, "http://127.0.0.1:7123/demo/");
     drop(deps.subscribe_output("serve-1"));
     deps.end_session("serve-1").await.unwrap();

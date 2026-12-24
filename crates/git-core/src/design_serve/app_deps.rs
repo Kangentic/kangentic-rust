@@ -2,7 +2,7 @@
 //! other parts of the app do for them is behind [`DesignServeApp`], because those parts are not ported yet.
 
 use std::collections::HashSet;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -55,6 +55,24 @@ pub type ExitListener = Box<dyn Fn(&str, Option<i64>) + Send + Sync>;
 /// Told of what a session that is subscribed to prints.
 pub type DataTapListener = Box<dyn Fn(&str, &str) + Send + Sync>;
 
+/// Whether something listens on an address of this computer.
+pub trait Connector: Send + Sync {
+    /// Connects and lets go again. `false` when nothing answered in time.
+    fn connects(&self, address: SocketAddr, timeout: Duration) -> BoxFuture<'_, bool>;
+}
+
+/// The network of this computer.
+pub struct SystemConnector;
+
+impl Connector for SystemConnector {
+    fn connects(&self, address: SocketAddr, timeout: Duration) -> BoxFuture<'_, bool> {
+        Box::pin(async move {
+            let connection = tokio::time::timeout(timeout, TcpStream::connect(address)).await;
+            matches!(connection, Ok(Ok(_)))
+        })
+    }
+}
+
 /// The parts of the app's `IpcContext`, and of modules another task ports, that a server needs.
 ///
 /// A function that gives a `Result`, and the port ledger and the host of a project, may read a database or a
@@ -106,7 +124,8 @@ pub trait DesignServeApp: Send + Sync {
 
 /// `registerDesignServe(context)`
 pub fn register_design_serve(serves: &DesignServes, git: &Git, app: &Arc<dyn DesignServeApp>) {
-    serves.set_deps(Some(Arc::new(AppDeps::new(git.clone(), Arc::clone(app)))));
+    let deps = AppDeps::new(git.clone(), Arc::clone(app), Arc::new(SystemConnector));
+    serves.set_deps(Some(Arc::new(deps)));
     let told = serves.clone();
     app.on_exit(Box::new(move |session_id, exit_code| {
         told.note_serve_exit(session_id, exit_code);
@@ -121,13 +140,20 @@ pub fn register_design_serve(serves: &DesignServes, git: &Git, app: &Arc<dyn Des
 pub struct AppDeps {
     git: Git,
     app: Arc<dyn DesignServeApp>,
+    connector: Arc<dyn Connector>,
 }
 
 impl AppDeps {
     /// The ones of this app.
     #[must_use]
-    pub fn new(git: Git, app: Arc<dyn DesignServeApp>) -> Self {
-        Self { git, app }
+    pub fn new(git: Git, app: Arc<dyn DesignServeApp>, connector: Arc<dyn Connector>) -> Self {
+        Self { git, app, connector }
+    }
+
+    /// `acceptsConnection(port)`: some servers listen on one kind of address only.
+    async fn accepts_connection(&self, port: u16) -> bool {
+        let accepts = |address: SocketAddr| self.connector.connects(address, CONNECT_TIMEOUT);
+        accepts((Ipv4Addr::LOCALHOST, port).into()).await || accepts((Ipv6Addr::LOCALHOST, port).into()).await
     }
 }
 
@@ -265,7 +291,7 @@ impl DesignServeDeps for AppDeps {
                     return false;
                 }
             }
-            accepts_connection(port).await
+            self.accepts_connection(port).await
         })
     }
 
@@ -280,15 +306,6 @@ impl DesignServeDeps for AppDeps {
     fn sleep(&self, duration: Duration) -> BoxFuture<'_, ()> {
         Box::pin(tokio::time::sleep(duration))
     }
-}
-
-/// `acceptsConnection(port)`: some servers listen on one kind of address only.
-async fn accepts_connection(port: u16) -> bool {
-    let accepts = async |address: IpAddr| {
-        let connection = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect((address, port))).await;
-        matches!(connection, Ok(Ok(_)))
-    };
-    accepts(Ipv4Addr::LOCALHOST.into()).await || accepts(Ipv6Addr::LOCALHOST.into()).await
 }
 
 #[cfg(test)]

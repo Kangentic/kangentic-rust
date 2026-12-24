@@ -8,12 +8,13 @@ use kangentic_agent_common::process::{ChildEvent, CliStopMode, ExitStatus, Spawn
 use kangentic_agent_common::shared::child_env::{Environment, without_crashpad_pipe_name};
 use kangentic_agent_common::shared::child_tree_stop::child_has_exited;
 use kangentic_agent_common::text_decoder::Utf8Decoder;
+use kangentic_agent_common::utility_process::off_main_cli::{OffMain, OffMainChild};
 use kangentic_shared_domain::js;
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{GitError, PlainError, as_a};
-use crate::git::Git;
+use crate::git::{Git, joined};
 
 /// `MAX_CAPTURED_OUTPUT_CHARS`, in UTF-16 units.
 pub const MAX_CAPTURED_OUTPUT_CHARS: usize = 1_000_000;
@@ -168,14 +169,17 @@ impl Captured {
 }
 
 /// The outputs of a run, and the error it ends in.
-struct Run<'a> {
-    target: SpawnTarget<'a>,
+struct Run {
+    label: String,
+    signal_kill_asserts_timeout: bool,
     timeout: Duration,
+    /// `abortCause`
+    cause: Option<AbortCause>,
     stdout: Captured,
     stderr: Captured,
 }
 
-impl Run<'_> {
+impl Run {
     fn failure(&self, message: String, end: ExitStatus, timed_out: bool) -> GitError {
         let is_over = end.code.is_some() || end.signal.is_some() || timed_out;
         SpawnFailure {
@@ -198,21 +202,24 @@ impl Run<'_> {
             AbortCause::Timeout => format!("timeout after {}ms", self.timeout.as_millis()),
             AbortCause::External => "external abort".to_owned(),
         };
-        let message = format!("{} aborted ({reason}) (child process killed)", self.target.label);
+        let message = format!("{} aborted ({reason}) (child process killed)", self.label);
         self.failure(message, ExitStatus::default(), cause == AbortCause::Timeout)
     }
 
     fn closed(self, end: ExitStatus) -> Result<RunOutput, GitError> {
-        let label = self.target.label;
+        let label = &self.label;
         if let Some(signal) = &end.signal {
-            let suffix = if self.target.signal_kill_asserts_timeout {
+            if self.cause == Some(AbortCause::External) {
+                return Err(self.aborted(AbortCause::External));
+            }
+            let suffix = if self.signal_kill_asserts_timeout {
                 format!(" after {}ms timeout", self.timeout.as_millis())
             } else {
                 String::new()
             };
             let message = format!("{label} killed by signal {signal}{suffix}");
             let end = ExitStatus { code: None, ..end };
-            return Err(self.failure(message, end, false));
+            return Err(self.failure(message, end, self.cause == Some(AbortCause::Timeout)));
         }
         if end.code != Some(0) {
             let code = end
@@ -241,15 +248,18 @@ async fn cancelled(signal: Option<&CancellationToken>) {
 
 impl Git {
     /// `spawnWithAbort(target, options)`. A line of the shell is ended with everything it started, and the
-    /// answer waits for that. The limits hold for as long as the caller waits: a call that is dropped leaves
-    /// the program running.
+    /// answer waits for that. The limits hold for a call that is dropped too, as they do for a promise nobody
+    /// waits for.
     pub async fn spawn_with_abort(
         &self,
         target: SpawnTarget<'_>,
         options: SpawnWithAbortOptions,
     ) -> Result<RunOutput, GitError> {
-        let signal = options.signal.as_ref();
-        if signal.is_some_and(CancellationToken::is_cancelled) {
+        if options
+            .signal
+            .as_ref()
+            .is_some_and(CancellationToken::is_cancelled)
+        {
             return Err(PlainError::new(format!("{} aborted before spawn", target.label)).into());
         }
         let parts = self.parts();
@@ -263,7 +273,7 @@ impl Git {
             },
             None => (parts.resolve_shell_launch)(target.command),
         };
-        let env = options.env.unwrap_or_else(|| (parts.environment)());
+        let env = options.env.clone().unwrap_or_else(|| (parts.environment)());
         let spawn_options = SpawnOptions {
             cwd: Some(target.cwd.to_owned()),
             env: without_crashpad_pipe_name(&env),
@@ -273,21 +283,41 @@ impl Git {
             user_command: kills_tree,
             ..SpawnOptions::default()
         };
-        let mut started = parts
+        let started = parts
             .off_main
             .spawn_off_main(&launch.file, &launch.args, &spawn_options);
-        let handle = Arc::clone(&started.child.handle);
-        let is_hosted = started.stopper.is_hosted();
-        handle.end_stdin();
-
-        let mut run = Run {
-            target,
+        started.child.handle.end_stdin();
+        let run = Run {
+            label: target.label.to_owned(),
+            signal_kill_asserts_timeout: target.signal_kill_asserts_timeout,
             timeout: options.timeout,
+            cause: None,
             stdout: Captured::new(),
             stderr: Captured::new(),
         };
+        let off_main = Arc::clone(&parts.off_main);
+        joined(tokio::spawn(
+            run.run_to_the_end(started, off_main, options, deadline, kills_tree),
+        ))
+        .await
+    }
+}
+
+impl Run {
+    async fn run_to_the_end(
+        mut self,
+        mut started: OffMainChild,
+        off_main: Arc<OffMain>,
+        options: SpawnWithAbortOptions,
+        deadline: Instant,
+        kills_tree: bool,
+    ) -> Result<RunOutput, GitError> {
+        let handle = Arc::clone(&started.child.handle);
+        let is_hosted = started.stopper.is_hosted();
+        let signal = options.signal.as_ref();
         let (keep, limit) = (options.keep_output, options.max_output_chars);
-        let mut killed: Option<(AbortCause, Instant)> = None;
+        // When a tree that was ended has to be over.
+        let mut over_by: Option<Instant> = None;
         loop {
             let event = tokio::select! {
                 biased;
@@ -297,29 +327,36 @@ impl Git {
                         () = cancelled(signal) => AbortCause::External,
                         () = sleep_until(deadline) => AbortCause::Timeout,
                     }
-                }, if killed.is_none() => {
+                }, if self.cause.is_none() => {
+                    self.cause = Some(cause);
                     if !kills_tree {
+                        // Node stops listening for the abort once the program is gone, and `close` answers.
+                        if !is_hosted && child_has_exited(&*handle) {
+                            continue;
+                        }
                         started.stopper.stop(if is_hosted { CliStopMode::Tree } else { CliStopMode::Process });
-                        return Err(run.aborted(cause));
+                        return Err(self.aborted(cause));
                     }
                     if !is_hosted && handle.pid().is_none() {
-                        return Err(run.aborted(cause));
+                        return Err(self.aborted(cause));
                     }
-                    killed = Some((cause, Instant::now() + TREE_EXIT_WAIT));
+                    over_by = Some(Instant::now() + TREE_EXIT_WAIT);
                     started.stopper.stop(CliStopMode::TreeNow);
                     continue;
                 }
-                event = started.child.events.recv() => event,
+                // Before the events, because a tree that never stops printing would hold it off.
                 () = async {
-                    match killed {
-                        Some((_, over_by)) => sleep_until(over_by).await,
+                    match over_by {
+                        Some(over_by) => sleep_until(over_by).await,
                         None => std::future::pending().await,
                     }
                 } => None,
+                event = started.child.events.recv() => event,
             };
-            match (event, killed) {
-                (Some(ChildEvent::Stdout(chunk)), _) => run.stdout.append(&chunk, keep, limit),
-                (Some(ChildEvent::Stderr(chunk)), _) => run.stderr.append(&chunk, keep, limit),
+            let killed_for = self.cause.filter(|_| over_by.is_some());
+            match (event, killed_for) {
+                (Some(ChildEvent::Stdout(chunk)), _) => self.stdout.append(&chunk, keep, limit),
+                (Some(ChildEvent::Stderr(chunk)), _) => self.stderr.append(&chunk, keep, limit),
                 (Some(ChildEvent::Spawned | ChildEvent::StdinFailed(_) | ChildEvent::Exit(_)), _) => {}
                 (Some(ChildEvent::Failed(error)), _) => {
                     // The host is gone, and what it ran for the user is not.
@@ -328,10 +365,10 @@ impl Git {
                         && let Some(pid) = handle.pid()
                         && !child_has_exited(&*handle)
                     {
-                        parts.off_main.trees().kill_child_tree_by_pid(pid);
+                        off_main.trees().kill_child_tree_by_pid(pid);
                     }
-                    if let Some((cause, _)) = killed.filter(|_| is_hosted) {
-                        return Err(run.aborted(cause));
+                    if let Some(cause) = killed_for.filter(|_| is_hosted) {
+                        return Err(self.aborted(cause));
                     }
                     return Err(SpawnFailure {
                         message: error.message,
@@ -343,9 +380,9 @@ impl Git {
                     }
                     .into());
                 }
-                (Some(ChildEvent::Close(_)) | None, Some((cause, _))) => return Err(run.aborted(cause)),
-                (Some(ChildEvent::Close(end)), None) => return run.closed(end),
-                (None, None) => return run.closed(ExitStatus::default()),
+                (Some(ChildEvent::Close(_)) | None, Some(cause)) => return Err(self.aborted(cause)),
+                (Some(ChildEvent::Close(end)), None) => return self.closed(end),
+                (None, None) => return self.closed(ExitStatus::default()),
             }
         }
     }
@@ -456,6 +493,21 @@ mod tests {
             assert_eq!(options.detached, detached);
             assert_eq!(options.env, environment(&[("A", "yes")]));
         }
+    }
+
+    #[tokio::test]
+    async fn starts_a_script_with_the_arguments_its_shell_takes() {
+        let fake = fake_git();
+        let target = SpawnTarget {
+            command: "wsl npm install",
+            ..SCRIPT
+        };
+        let running = start(&fake, target, within(60)).await;
+        let child = fake.processes.last();
+        child.exits(0);
+        running.await.unwrap().unwrap();
+        assert_eq!(fake.processes.lines(), ["wsl.exe -e npm install"]);
+        assert!(!child.options.shell && child.options.outlives_app && child.options.user_command);
     }
 
     #[tokio::test]
@@ -663,6 +715,92 @@ mod tests {
         assert_eq!(failure.timed_out, Some(true));
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn stops_waiting_for_a_script_that_never_stops_printing() {
+        let fake = fake_git();
+        fake.host_children(true);
+        let running = start(&fake, SCRIPT, within(1)).await;
+        let child = fake.processes.last();
+        let printing = tokio::spawn(async move {
+            loop {
+                child.prints("more\n");
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        });
+        let started = Instant::now();
+        let failure = running.await.unwrap().unwrap_err();
+        assert_eq!(started.elapsed(), Duration::from_secs(1) + TREE_EXIT_WAIT);
+        assert!(
+            captured_output_of(&*failure)
+                .unwrap()
+                .stdout
+                .starts_with("more\n")
+        );
+        printing.abort();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn keeps_its_limit_when_nobody_waits_for_it() {
+        let fake = fake_git();
+        fake.host_children(true);
+        let running = start(&fake, SCRIPT, within(1)).await;
+        running.abort();
+        assert!(running.await.unwrap_err().is_cancelled());
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(
+            fake.processes.last().asked(),
+            [Asked::EndStdin, Asked::StopTree(CliStopMode::TreeNow)]
+        );
+    }
+
+    /// What it started can hold its output open after it is gone. Node ends nothing then.
+    #[tokio::test]
+    async fn waits_for_the_output_of_a_git_that_is_gone() {
+        let signalled = ExitStatus {
+            code: None,
+            signal: Some("SIGKILL".to_owned()),
+        };
+        let done = ExitStatus {
+            code: Some(0),
+            signal: None,
+        };
+        for (end, told) in [
+            (done, Ok("late")),
+            (
+                signalled,
+                Err("git fetch aborted (external abort) (child process killed)"),
+            ),
+        ] {
+            let fake = fake_git();
+            let signal = CancellationToken::new();
+            let args: &'static [String] = Vec::leak(vec!["fetch".to_owned()]);
+            let target = SpawnTarget {
+                command: "git",
+                args: Some(args),
+                label: "git fetch",
+                ..SCRIPT
+            };
+            let options = SpawnWithAbortOptions {
+                signal: Some(signal.clone()),
+                ..within(60)
+            };
+            let running = start(&fake, target, options).await;
+            let child = fake.processes.last();
+            child.tell(ChildEvent::Exit(end.clone()));
+            signal.cancel();
+            settle().await;
+            assert!(!running.is_finished());
+            assert_eq!(child.asked(), [Asked::EndStdin]);
+            child.prints("late");
+            child.tell(ChildEvent::Close(end));
+            let outcome = running.await.unwrap();
+            let outcome = outcome
+                .map(|output| output.stdout)
+                .map_err(|error| error.to_string());
+            assert_eq!(outcome.as_deref().map_err(String::as_str), told);
+        }
+    }
+
     #[tokio::test]
     async fn ends_what_a_script_left_when_its_host_is_lost() {
         for (hosted, pid, signals) in [(true, Some(4242), 1), (true, None, 0), (false, Some(4242), 0)] {
@@ -679,6 +817,50 @@ mod tests {
             assert_eq!(failure.code.as_deref(), Some("ENOENT"));
             assert_eq!(fake.processes.signals().len(), signals);
         }
+    }
+
+    /// The host is lost while a script it was told to end still runs: the call was ended, not the host's fault.
+    #[tokio::test]
+    async fn says_a_script_was_called_off_when_its_host_is_lost_after_that() {
+        let fake = fake_git_on(Platform::Linux);
+        fake.host_children(true);
+        let signal = CancellationToken::new();
+        let options = SpawnWithAbortOptions {
+            signal: Some(signal.clone()),
+            ..within(60)
+        };
+        let running = start(&fake, SCRIPT, options).await;
+        signal.cancel();
+        settle().await;
+        fake.processes.last().tell(ChildEvent::Failed(NodeError {
+            message: "the host is gone".to_owned(),
+            code: None,
+        }));
+        assert_eq!(
+            running.await.unwrap().unwrap_err().to_string(),
+            "init script aborted (external abort) (child process killed)"
+        );
+        assert_eq!(fake.processes.signals().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn waits_for_no_script_that_did_not_start() {
+        let fake = fake_git();
+        fake.processes.give_pid(None);
+        let signal = CancellationToken::new();
+        let options = SpawnWithAbortOptions {
+            signal: Some(signal.clone()),
+            ..within(60)
+        };
+        let running = start(&fake, SCRIPT, options).await;
+        signal.cancel();
+        settle().await;
+        assert!(running.is_finished());
+        assert_eq!(
+            running.await.unwrap().unwrap_err().to_string(),
+            "init script aborted (external abort) (child process killed)"
+        );
+        assert!(fake.processes.signals().is_empty());
     }
 
     #[tokio::test]

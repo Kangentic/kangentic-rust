@@ -13,6 +13,8 @@ use kangentic_agent_common::shared::cached_singleton::CachedSingleton;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_analytics_push::analytics::handled_report::{ChokepointReporter, ErrorReports};
+use kangentic_remote_link::node_error;
+use tokio::task::JoinHandle;
 
 use crate::branch_adds_nothing::AddsNothing;
 use crate::fetch_throttle::Fetches;
@@ -32,6 +34,8 @@ pub struct GitParts {
     pub platform: Platform,
     /// `process.env`
     pub environment: ReadEnvironment,
+    /// `process.cwd()`. `None` when the folder is gone.
+    pub current_directory: Arc<dyn Fn() -> Option<String> + Send + Sync>,
     /// `which`
     pub look_up: ProgramLookup,
     /// `Date.now()`
@@ -151,7 +155,12 @@ pub(crate) async fn on_disk<T: Send + 'static>(
 
 /// Work that blocks, off the threads that must not wait for it.
 pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
-    match tokio::task::spawn_blocking(work).await {
+    joined(tokio::task::spawn_blocking(work)).await
+}
+
+/// What a task gives. Its panic goes on here.
+pub(crate) async fn joined<T>(task: JoinHandle<T>) -> T {
+    match task.await {
         Ok(value) => value,
         Err(error) => match error.try_into_panic() {
             Ok(panic) => std::panic::resume_unwind(panic),
@@ -164,30 +173,20 @@ pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send 
 /// An error of the disk's as Node words it: `ENOENT: no such file or directory, stat 'x'`.
 pub(crate) fn node_error(error: &io::Error, call: &str, path: &str) -> NodeError {
     let code = code_of(error);
-    let text = match code {
-        "ENOENT" => "no such file or directory",
-        "ENOTDIR" => "not a directory",
-        "EACCES" => "permission denied",
-        "EPERM" => "operation not permitted",
-        "EBUSY" => "resource busy or locked",
-        "EISDIR" => "illegal operation on a directory",
-        "ELOOP" => "too many symbolic links encountered",
-        "EMFILE" => "too many open files",
-        "ENAMETOOLONG" => "name too long",
-        "EINVAL" => "invalid argument",
-        "EIO" => "i/o error",
-        _ => "unknown error",
+    let text = match code.as_str() {
+        "UNKNOWN" => "unknown error",
+        code => node_error::text_of(code).unwrap_or(code),
     };
     NodeError {
         message: format!("{code}: {text}, {call} '{path}'"),
-        code: Some(code.to_owned()),
+        code: Some(code),
     }
 }
 
 /// `uv_translate_sys_error`, for what the disk answers.
 #[cfg(windows)]
-fn code_of(error: &io::Error) -> &'static str {
-    match error.raw_os_error() {
+fn code_of(error: &io::Error) -> String {
+    let code = match error.raw_os_error() {
         Some(2 | 3 | 15 | 123 | 126 | 161 | 203 | 267 | 4392) => "ENOENT",
         Some(1) => "EISDIR",
         Some(4) => "EMFILE",
@@ -204,43 +203,45 @@ fn code_of(error: &io::Error) -> &'static str {
         Some(13 | 87 | 122 | 1464) => "EINVAL",
         Some(8 | 14) => "ENOMEM",
         Some(23 | 1117) => "EIO",
-        None => code_of_kind(error.kind()),
         Some(_) => "UNKNOWN",
-    }
+        // No system call made it.
+        None => return node_error::code_of(error),
+    };
+    code.to_owned()
 }
 
+/// A number the system has no name for here is `Unknown system error -N`.
 #[cfg(unix)]
-fn code_of(error: &io::Error) -> &'static str {
-    match error.raw_os_error() {
-        Some(libc::ENOENT) => "ENOENT",
-        Some(libc::ENOTDIR) => "ENOTDIR",
-        Some(libc::EISDIR) => "EISDIR",
-        Some(libc::EACCES) => "EACCES",
-        Some(libc::EPERM) => "EPERM",
-        Some(libc::EBUSY) => "EBUSY",
-        Some(libc::EEXIST) => "EEXIST",
-        Some(libc::ENOTEMPTY) => "ENOTEMPTY",
-        Some(libc::ENOSPC) => "ENOSPC",
-        Some(libc::EROFS) => "EROFS",
-        Some(libc::EXDEV) => "EXDEV",
-        Some(libc::ENAMETOOLONG) => "ENAMETOOLONG",
-        Some(libc::ELOOP) => "ELOOP",
-        Some(libc::EMFILE) => "EMFILE",
-        Some(libc::ENFILE) => "ENFILE",
-        Some(libc::EINVAL) => "EINVAL",
-        Some(libc::ENOMEM) => "ENOMEM",
-        Some(libc::EIO) => "EIO",
-        None => code_of_kind(error.kind()),
-        Some(_) => "UNKNOWN",
-    }
+fn code_of(error: &io::Error) -> String {
+    node_error::code_of(error)
 }
 
-/// For an error no system call made.
-fn code_of_kind(kind: io::ErrorKind) -> &'static str {
-    match kind {
-        io::ErrorKind::NotFound => "ENOENT",
-        io::ErrorKind::NotADirectory => "ENOTDIR",
-        io::ErrorKind::PermissionDenied => "EACCES",
-        _ => "UNKNOWN",
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The words are libuv's, which `util.getSystemErrorMap()` lists.
+    #[test]
+    fn words_an_error_of_the_disk_as_node_does() {
+        let cases = if cfg!(windows) {
+            [
+                (145, "ENOTEMPTY: directory not empty, open 'a'"),
+                (112, "ENOSPC: no space left on device, open 'a'"),
+                (31, "UNKNOWN: unknown error, open 'a'"),
+            ]
+        } else {
+            [
+                (17, "EEXIST: file already exists, open 'a'"),
+                (28, "ENOSPC: no space left on device, open 'a'"),
+                (
+                    4095,
+                    "Unknown system error -4095: Unknown system error -4095, open 'a'",
+                ),
+            ]
+        };
+        for (number, message) in cases {
+            let error = node_error(&io::Error::from_raw_os_error(number), "open", "a");
+            assert_eq!(error.message, message);
+        }
     }
 }

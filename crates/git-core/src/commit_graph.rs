@@ -130,14 +130,17 @@ impl Git {
             return result;
         };
         result.commits = parse_commit_graph_log(&log);
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a limit is a small whole number"
-        )]
-        let limit = max_commits as usize;
-        result.truncated = result.commits.len() > limit;
-        result.commits.truncate(limit);
+        let found = result.commits.len() as f64;
+        result.truncated = found > max_commits;
+        if result.truncated {
+            // `slice(0, maxCommits)`, where a negative end counts from the last.
+            let end = if max_commits < 0.0 {
+                found + max_commits.trunc()
+            } else {
+                max_commits
+            };
+            result.commits.truncate(end as usize);
+        }
         if let Some(fork) = fork {
             result.base_hash = Some(fork.base_hash);
             result.merge_base_hash = Some(fork.merge_base_hash);
@@ -244,6 +247,13 @@ mod tests {
                 &["HEAD main --not fork~5"],
                 Some("base"),
             ),
+            // The branch here counts with a fork point of its own.
+            (
+                &[Some("other"), None, fork, base, commit],
+                None,
+                &["HEAD main --not fork~5"],
+                Some("base"),
+            ),
             // A base with a fork point and no commit of its own is no base.
             (&[fork, None, None, commit], None, &["HEAD"], None),
             (
@@ -272,7 +282,7 @@ mod tests {
             let graph = fake.git.get_commit_graph(&input).await;
             assert_eq!(graph.commits.len(), 1);
             assert_eq!(graph.base_hash.as_deref(), *base_hash);
-            assert_eq!(graph.merge_base_hash.is_some(), base_hash.is_some());
+            assert_eq!(graph.merge_base_hash.as_deref(), base_hash.map(|_| "fork"));
             assert_eq!(graph.tip_hash.as_deref(), Some("tip"));
             assert_eq!(graph.current_branch.as_deref(), Some("task"));
             let start = format!("git log --topo-order --max-count=201 --format={COMMIT_FORMAT} ");
@@ -315,6 +325,9 @@ mod tests {
         for (limit, subjects, truncated) in [
             (2.0, vec!["three", "two"], true),
             (4.0, vec!["three", "two", "one", "base"], false),
+            // Git gives none for a count of 0, and all for -1.
+            (-1.0, vec![], true),
+            (-2.0, vec!["three", "two"], true),
         ] {
             let input = GitCommitGraphInput {
                 max_commits: Some(Number::new(limit)),

@@ -27,6 +27,7 @@ use serde_json::Value;
 
 use crate::error::Cause;
 use crate::git::Git;
+use crate::git_client::leading_number;
 use crate::text_enum::text_enum;
 
 const DEFAULT_SCAN_TIMEOUT: Duration = Duration::from_millis(1500);
@@ -501,12 +502,8 @@ pub fn parse_cim_creation_date(value: &Value) -> Option<i64> {
 /// `parseLivePidsFromPs(stdout)`
 #[must_use]
 pub fn parse_live_pids_from_ps(stdout: &str) -> HashSet<u32> {
-    let number_of = |line| {
-        let line = js::trim(line);
-        let end = line.find(|character: char| !character.is_ascii_digit());
-        line[..end.unwrap_or(line.len())].parse().ok()
-    };
-    stdout.split('\n').filter_map(number_of).collect()
+    let lines = stdout.split('\n');
+    lines.filter_map(|line| leading_number(js::trim(line))).collect()
 }
 
 /// `parseLivePidsFromJson(stdout)`

@@ -1,10 +1,11 @@
 //! `base-branch.ts`: the base a new worktree is cut from.
 
+use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_shared_domain::js;
 use tokio_util::sync::CancellationToken;
 
 use crate::base_ref::{BaseRef, KnownTips};
-use crate::error::{GitError, PlainError};
+use crate::error::GitError;
 use crate::fetch_throttle::{FetchFailureReason, FetchIfStaleOutcome, FetchOptions};
 use crate::git::Git;
 
@@ -120,7 +121,7 @@ impl Git {
         self.git_at(project_path).await?;
         for candidate in &candidates {
             if signal.is_some_and(CancellationToken::is_cancelled) {
-                return Err(PlainError::new("This operation was aborted").into());
+                return Err(AbortError.into());
             }
             let options = FetchOptions {
                 signal: signal.cloned(),
@@ -193,7 +194,7 @@ pub fn describe_unresolvable_base(failure: &UnresolvableBase) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, real_git};
+    use crate::test_support::{Repository, fake_git, printed, real_git};
     use kangentic_port_fixtures::load;
     use serde_json::Value;
 
@@ -305,6 +306,63 @@ mod tests {
         );
     }
 
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[tokio::test]
+    async fn takes_no_tag_of_origin_for_a_base_the_task_did_not_name() {
+        let origin = Repository::new();
+        origin.commit_file("init");
+        origin.git(&["branch", "-m", "trunk"]);
+        let clone = origin.clone_here();
+        origin.commit_file("tagged");
+        origin.git(&["tag", "main"]);
+        assert_eq!(
+            resolve(&clone, None, "main").await,
+            unresolvable(&["main", "master"], false, &["trunk"])
+        );
+        assert_eq!(
+            resolve(&clone, Some("main"), "main").await,
+            cut("main", "refs/tags/main")
+        );
+    }
+
+    #[tokio::test]
+    async fn asks_for_a_tag_only_when_origin_answered() {
+        for (said, fetches) in [
+            ("fatal: unable to access 'x': Could not resolve host: x", 1),
+            ("fatal: couldn't find remote ref v1", 2),
+        ] {
+            let folder = tempfile::tempdir().unwrap();
+            let path = folder.path().to_str().unwrap().to_owned();
+            let fake = fake_git();
+            // It has a commit, and no ref is known.
+            fake.answer(printed("a1b2c3d\n"));
+            let git = fake.git.clone();
+            let resolving =
+                tokio::spawn(async move { git.resolve_worktree_base(&path, Some("v1"), "main", None).await });
+            for fetch in 1..=fetches {
+                let is_asked = async {
+                    while fake.processes.started().len() < fetch {
+                        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                    }
+                };
+                tokio::time::timeout(std::time::Duration::from_secs(20), is_asked)
+                    .await
+                    .unwrap();
+                fake.processes.last().complains(said);
+                fake.processes.last().exits(128);
+            }
+            assert_eq!(
+                resolving.await.unwrap().unwrap(),
+                unresolvable(&["v1"], true, &[])
+            );
+            let lines = [
+                "git fetch --no-auto-gc origin v1",
+                "git fetch --no-auto-gc --no-tags origin refs/tags/v1:refs/tags/v1",
+            ];
+            assert_eq!(fake.processes.lines(), lines[..fetches]);
+        }
+    }
+
     // runs-here: it starts only git, in a repository of its own that has no origin.
     #[tokio::test]
     async fn stops_when_it_is_called_off() {
@@ -316,7 +374,10 @@ mod tests {
         let stopped = git
             .resolve_worktree_base(&repository.path(), Some("nowhere"), "main", Some(&signal))
             .await;
-        assert_eq!(stopped.unwrap_err().to_string(), "This operation was aborted");
+        // An `AbortError`, which its callers and the reports tell from a failure.
+        let stopped = stopped.unwrap_err();
+        assert!(matches!(stopped, GitError::Aborted(AbortError)));
+        assert_eq!(stopped.to_string(), "This operation was aborted");
     }
 
     #[test]

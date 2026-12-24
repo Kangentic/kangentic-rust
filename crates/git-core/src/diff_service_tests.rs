@@ -50,6 +50,7 @@ struct Script {
     files: HashMap<String, HostFile>,
     objects: HashMap<String, HostFile>,
     lines: HashMap<String, i64>,
+    counted: Option<usize>,
 }
 
 /// The computer the recordings were made against.
@@ -142,6 +143,7 @@ impl RemoteGitRunner for ScriptedHost {
         self.answer(format!("count {}", paths.join(" ")), |script| {
             let lines = paths
                 .iter()
+                .take(script.counted.unwrap_or(paths.len()))
                 .map(|path| script.lines.get(path).copied().unwrap_or(0));
             lines
                 .map(|lines| RemoteLineCount {
@@ -616,6 +618,24 @@ async fn reads_an_image_on_the_disk_again_only_when_it_may_have_changed() {
     }
 }
 
+// runs-here: it starts only git, in repositories of its own.
+#[tokio::test]
+async fn reads_the_working_side_from_the_worktree() {
+    let checkout = Checkout::new();
+    checkout.repository.write("a.png", b"here");
+    checkout.commit_all("one");
+    let elsewhere = tempfile::tempdir().unwrap();
+    std::fs::write(elsewhere.path().join("a.png"), b"elsewhere").unwrap();
+    let worktree_path = elsewhere.path().to_str().unwrap();
+    let asked = json!({ "filePath": "a.png", "scope": "working", "worktreePath": worktree_path });
+    assert_eq!(checkout.sides(asked.clone()).await.1, "elsewhere");
+    let (_, image) = checkout.images(asked).await;
+    let GitImageSide::Bytes { bytes, .. } = image else {
+        panic!("{image:?}");
+    };
+    assert_eq!(bytes.0, b"elsewhere");
+}
+
 #[tokio::test]
 async fn reads_no_picture_over_the_cap() {
     let of_size = async |size: u64| {
@@ -634,6 +654,24 @@ async fn reads_no_picture_over_the_cap() {
         fingerprint: fingerprint(cap + 1),
     };
     assert_eq!(of_size(cap + 1).await, Some(too_large));
+}
+
+/// A pipe would hold a read for ever, so only a file is read. This disk reads everything.
+#[tokio::test]
+async fn reads_nothing_that_is_no_file() {
+    let fake = local(ScriptedFiles::holding(4, b"text"), no_worker());
+    let service = DiffService::new(fake.git.clone(), FOLDER);
+    for (path, text, is_read) in [("pipe", "", false), ("file.txt", "text", true)] {
+        let given = json!({ "filePath": path, "scope": "working", "status": "A" });
+        let content = service.get_file_content(&input(&given)).await.unwrap();
+        assert_eq!(content.modified, text);
+        let image = service.get_image_content(&input(&given)).await.unwrap();
+        assert_eq!(
+            image.modified != Some(GitImageSide::Unreadable),
+            is_read,
+            "{path}"
+        );
+    }
 }
 
 /// The folder itself is looked at first, and its loss is not an empty side.

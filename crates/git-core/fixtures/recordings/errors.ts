@@ -195,6 +195,12 @@ const CHAINS: Link[][] = [
   [{ kind: 'setup', message: 'script' }, { kind: 'plain', message: 'x', exitCode: 1, timedOut: true }],
   [{ kind: 'setup', message: 'script' }, { kind: 'plain', message: 'x', exitCode: 1, code: 'ENOENT' }],
   [{ kind: 'setup', message: 'script' }, { kind: 'plain', message: 'x', exitCode: 1, code: 7 }],
+  [{ kind: 'plain', message: "fatal: '/w' already exists" }, { kind: 'plain', message: 'fatal: x: smudge filter lfs failed' }],
+  [{ kind: 'plain', message: 'FATAL: X: SMUDGE FILTER LFS FAILED' }],
+  ...[4, 5].map((depth) => [
+    ...Array.from({ length: depth }, (_, index) => ({ kind: 'plain', message: String(index) })),
+    { kind: 'plain', message: 'fatal: x: smudge filter lfs failed' },
+  ]),
   [{ kind: 'plain', message: 'cmake failed' }, { kind: 'plain', message: 'The filename or extension is too long.' }],
   [{ kind: 'plain', message: 'mkdir ENAMETOOLONG' }],
   [{ kind: 'plain', message: "ninja: error: manifest 'build.ninja' still dirty after 100 tries" }],

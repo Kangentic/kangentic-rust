@@ -216,6 +216,23 @@ mod tests {
         assert!((2..=LINE_COUNT_CONCURRENCY).contains(&scripted.most_open_at_once()));
     }
 
+    #[tokio::test]
+    async fn gives_each_count_to_its_own_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let paths: Vec<String> = (0..100)
+            .map(|index| {
+                let path = folder.path().join(format!("{index}.txt"));
+                // The first ones take the longest.
+                std::fs::write(&path, "a\n".repeat((100 - index) * 100)).unwrap();
+                path.to_str().unwrap().to_owned()
+            })
+            .collect();
+        let files: Arc<dyn Files> = Arc::new(SystemFiles);
+        let counts = count_lines_in_files(&files, &paths, |_| {}).await;
+        let expected: Vec<LineCount> = (0..100).map(|index| lines((100 - index) * 100)).collect();
+        assert_eq!(counts, expected);
+    }
+
     #[test]
     fn lets_the_first_of_each_failure_through() {
         let with_code = |code: &str| NodeError {

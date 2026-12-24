@@ -12,6 +12,7 @@
     {"input":["?? ends in space \u0000??  starts with space\u0000"],"output":{"files":[{"path":"ends in space","index":"?","working_dir":"?"},{"path":" starts with space","index":"?","working_dir":"?"}],"not_added":["ends in space"," starts with space"]}},
     {"input":["C  copy.txt\u0000original.txt\u0000"],"output":{"files":[{"path":"copy.txt","index":"C","working_dir":" "}],"not_added":[]}},
     {"input":["x\u0000xy\u0000xyz\u0000x y\u0000xy z\u0000é a\u0000"],"output":{"files":[{"path":"y","index":" ","working_dir":"x"},{"path":"z","index":"x","working_dir":"y"},{"path":"a","index":" ","working_dir":"é"}],"not_added":[]}},
-    {"input":["?? a\nb\u0000﻿?? c\u0000"],"output":{"files":[{"path":"a\nb","index":"?","working_dir":"?"},{"path":"c","index":"?","working_dir":"?"}],"not_added":["a\nb","c"]}}
+    {"input":["?? a\nb\u0000﻿?? c\u0000"],"output":{"files":[{"path":"a\nb","index":"?","working_dir":"?"},{"path":"c","index":"?","working_dir":"?"}],"not_added":["a\nb","c"]}},
+    {"input":["😀 b.txt\u0000??😀 b.txt\u0000"],"output":{"files":[{"path":"b.txt","index":{"$js":"utf16","value":[55357]},"working_dir":{"$js":"utf16","value":[56832]}}],"not_added":[]}}
   ]
 }

@@ -6,6 +6,7 @@
 use std::error::Error;
 
 use kangentic_agent_common::process::NodeError;
+use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure};
 use kangentic_analytics_push::analytics::caught::{Caught, Facts};
 use kangentic_analytics_push::analytics::handled_report::{
@@ -90,6 +91,9 @@ fn name_of(error: &(dyn Error + 'static)) -> &'static str {
         WorktreeCopyLimitError,
         WorktreeSetupScriptError
     );
+    if is_abort_error(peel(error)) {
+        return "AbortError";
+    }
     let run = as_a::<GitRunError>(error).map(|run| &run.error);
     match run.or_else(|| as_a::<ExecError>(error)) {
         Some(ExecError::HostTimeout { .. }) => "PtyHostTimeoutError",
@@ -146,6 +150,7 @@ fn known_facts(error: &(dyn Error + 'static)) -> Facts {
     }
     if let Some(error) = as_a::<NodeError>(error) {
         let mut facts = error.code.as_deref().map(with_code).unwrap_or_default();
+        facts.error.errno = error.code.as_deref().and_then(unnamed_errno_in);
         facts.error.syscall = syscall_in(&error.message).map(str::to_owned);
         return facts;
     }
@@ -182,6 +187,13 @@ fn with_code(code: &str) -> Facts {
     }
 }
 
+/// The `errno` of an error the system has no name for, which is -102 for `Unknown system error -102`. Node sets
+/// it on every error, and the reports read it only on these.
+fn unnamed_errno_in(code: &str) -> Option<Number> {
+    let number: f64 = code.strip_prefix("Unknown system error ")?.parse().ok()?;
+    Some(Number::new(number))
+}
+
 /// The `open` of `EMFILE: too many open files, open 'a.txt'`.
 fn syscall_in(message: &str) -> Option<&str> {
     let (_, after) = message.split_once(": ")?;
@@ -195,6 +207,7 @@ mod tests {
     use crate::error::{Cause, GitError, PlainError};
     use crate::test_support::fake_git;
     use crate::worktree_errors::ScriptEnd;
+    use kangentic_agent_common::shared::abort_utils::AbortError;
     use std::sync::Arc;
 
     /// What is sent for one error, or nothing.
@@ -261,6 +274,14 @@ mod tests {
             sent(&missing),
             ["stage=head_read source=git_worktree error_name=Error errno=EMFILE syscall=open error"]
         );
+        let unnamed = NodeError {
+            message: "Unknown system error -102: Unknown system error -102, open 'a'".to_owned(),
+            code: Some("Unknown system error -102".to_owned()),
+        };
+        assert_eq!(
+            sent(&unnamed),
+            ["stage=head_read source=git_worktree error_name=Error errno=-102 syscall=open error"]
+        );
         let folder = GitDirectoryMissingError { cause: Some(missing) };
         assert_eq!(
             sent(&folder),
@@ -280,8 +301,9 @@ mod tests {
             exit_code: Some(3),
             ..ScriptEnd::default()
         };
-        let expected: [Box<dyn Error>; 5] = [
+        let expected: [Box<dyn Error>; 6] = [
             Box::new(timeout),
+            Box::new(GitError::from(AbortError)),
             Box::new(ExecError::HostExited("gone".to_owned())),
             Box::new(RemoteGitUnavailableError::new("down", None)),
             Box::new(ProjectFolderMissingError::new(None)),

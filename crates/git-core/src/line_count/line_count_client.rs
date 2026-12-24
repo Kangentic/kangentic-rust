@@ -622,6 +622,32 @@ mod tests {
         assert!(!setup.worker().was_killed());
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn waits_the_whole_time_for_an_answer_and_for_the_next_request() {
+        let setup = setup();
+        let answer = setup.count("a.txt").await;
+        advance(14_999).await;
+        assert!(!answer.is_finished());
+        setup.worker().answers(1, 0).await;
+        assert_eq!(answer.await.unwrap(), lines(0));
+
+        // A request starts the idle time over.
+        advance(IDLE_SHUTDOWN_MS - 1).await;
+        let answer = setup.count("b.txt").await;
+        advance(2).await;
+        setup.worker().answers(2, 0).await;
+        answer.await.unwrap();
+        advance(IDLE_SHUTDOWN_MS - 1).await;
+        assert!(!setup.worker().was_killed());
+        advance(1).await;
+        assert!(setup.worker().was_killed());
+
+        let answer = setup.count("c.txt").await;
+        advance(15_000).await;
+        assert!(answer.is_finished());
+        assert_eq!(answer.await.unwrap(), None);
+    }
+
     /// The original cannot stop waiting. Here a caller can, and the worker still ends when it is idle.
     #[tokio::test(start_paused = true)]
     async fn ends_an_idle_worker_whose_caller_left() {

@@ -8,13 +8,7 @@ pub(crate) fn path_segments(path: &str) -> Vec<&str> {
 }
 
 /// `isKangenticWorktree(projectPath)`: whether the folder is right inside a project's `.kangentic/worktrees`.
-#[must_use]
-pub fn is_kangentic_worktree(project_path: &str) -> bool {
-    matches!(
-        path_segments(project_path).as_slice(),
-        [.., ".kangentic", "worktrees", _]
-    )
-}
+pub use kangentic_shared_domain::git::is_worktree_path as is_kangentic_worktree;
 
 #[cfg(test)]
 mod tests {

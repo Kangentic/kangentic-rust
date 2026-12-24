@@ -87,6 +87,9 @@ struct FakeDeps {
     build_gate: Gate,
     shell_gate: Gate,
     end_gate: Gate,
+    spawn_gate: Gate,
+    listen_gate: Gate,
+    release_gate: Gate,
     on_spawn: Mutex<Option<OnSpawn>>,
     spawned: Mutex<Vec<SpawnSessionInput>>,
     ended: Mutex<Vec<String>>,
@@ -118,6 +121,9 @@ impl Default for FakeDeps {
             build_gate: Gate::default(),
             shell_gate: Gate::default(),
             end_gate: Gate::default(),
+            spawn_gate: Gate::default(),
+            listen_gate: Gate::default(),
+            release_gate: Gate::default(),
             on_spawn: Mutex::default(),
             spawned: Mutex::default(),
             ended: Mutex::default(),
@@ -195,7 +201,10 @@ impl DesignServeDeps for FakeDeps {
     }
 
     fn release_port<'a>(&'a self, task_id: &'a str) -> BoxFuture<'a, ()> {
-        Box::pin(async { self.released.lock().unwrap().push(task_id.to_owned()) })
+        Box::pin(async {
+            self.release_gate.pass().await;
+            self.released.lock().unwrap().push(task_id.to_owned());
+        })
     }
 
     fn read_build<'a>(&'a self, _cwd: &'a str) -> Answer<'a, WorktreeBuild> {
@@ -219,6 +228,7 @@ impl DesignServeDeps for FakeDeps {
         Box::pin(async {
             let session_id = input.id.clone().unwrap();
             self.spawned.lock().unwrap().push(input);
+            self.spawn_gate.pass().await;
             match &*self.on_spawn.lock().unwrap() {
                 Some(on_spawn) => on_spawn(&session_id),
                 None => Ok(()),
@@ -244,7 +254,10 @@ impl DesignServeDeps for FakeDeps {
 
     fn is_listening<'a>(&'a self, _project_id: &'a str, port: u16) -> BoxFuture<'a, bool> {
         assert_eq!(Some(port), self.port);
-        Box::pin(async { self.listening.load(Ordering::SeqCst) })
+        Box::pin(async {
+            self.listen_gate.pass().await;
+            self.listening.load(Ordering::SeqCst)
+        })
     }
 
     fn close_browser(&self, task_id: &str, served_url: &str) {
@@ -666,6 +679,97 @@ async fn a_move_right_after_the_ask_finds_the_column_the_start_was_made_in() {
     assert_eq!(serves.served_build_for(TASK), None);
     assert_eq!(deps.spawns(), 0);
     assert_eq!(deps.released(), [TASK]);
+}
+
+/// A server that failed at its start.
+async fn failed_start() -> (DesignServes, Arc<FakeDeps>) {
+    let (serves, deps, _) = serves();
+    let start = serves.ensure_design_serve(PROJECT, TASK);
+    deps.is_polling().await;
+    serves.note_serve_exit(&deps.session(0), Some(3));
+    deps.tick();
+    start.wait().await;
+    deps.listens(true);
+    (serves, deps)
+}
+
+#[tokio::test]
+async fn a_move_right_after_a_second_ask_finds_the_column_too() {
+    let (serves, deps) = failed_start().await;
+    let again = serves.ensure_design_serve(PROJECT, TASK);
+    *deps.lane.lock().unwrap() = "lane-review";
+    serves.stop_design_serve_if_left_column(TASK, "lane-review").await;
+    again.wait().await;
+    assert_eq!(serves.served_build_for(TASK), None);
+    assert_eq!(deps.spawns(), 1);
+}
+
+/// The original waits there, so whoever waits for the start knows that the old server is gone.
+#[tokio::test]
+async fn a_second_start_that_is_called_off_still_waits_for_the_stop_it_made() {
+    let (serves, deps) = failed_start().await;
+    deps.release_gate.close();
+    let again = serves.ensure_design_serve(PROJECT, TASK);
+    let stop = serves.stop_design_serve(TASK);
+    deps.release_gate.is_reached(1).await;
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert!(!again.0.is_cancelled() && !stop.0.is_cancelled());
+    deps.release_gate.open();
+    again.wait().await;
+    stop.wait().await;
+    assert_eq!(deps.released(), [TASK]);
+    assert_eq!(deps.spawns(), 1);
+}
+
+#[tokio::test]
+async fn ends_a_session_that_was_stopped_while_it_started() {
+    let (serves, deps, _) = serves();
+    deps.listens(true);
+    deps.spawn_gate.close();
+    let start = serves.ensure_design_serve(PROJECT, TASK);
+    deps.spawn_gate.is_reached(1).await;
+    let stop = serves.stop_design_serve(TASK);
+    deps.end_gate.is_reached(1).await;
+    deps.spawn_gate.open();
+    start.wait().await;
+    stop.wait().await;
+    // The stop asked before there was a session to end, so the start asks again.
+    let session_id = deps.session(0);
+    assert_eq!(deps.ended(), [session_id.clone(), session_id]);
+    assert_eq!(serves.served_build_for(TASK), None);
+    assert_eq!(deps.released(), [TASK]);
+}
+
+#[tokio::test]
+async fn a_server_that_exits_while_it_is_looked_for_is_not_ready() {
+    let (serves, deps, _) = serves();
+    deps.listens(true);
+    deps.listen_gate.close();
+    let start = serves.ensure_design_serve(PROJECT, TASK);
+    deps.listen_gate.is_reached(1).await;
+    serves.note_serve_exit(&deps.session(0), Some(4));
+    deps.listen_gate.open();
+    start.wait().await;
+    let failure = failure_of(&serves);
+    assert_eq!((failure.exit_code, failure.after_ready), (Some(4), false));
+}
+
+/// The original publishes that failure although the start was called off, and the stop then takes it away.
+#[tokio::test]
+async fn a_stop_takes_a_failure_away_that_comes_after_it() {
+    let (serves, deps, _) = serves();
+    *deps.build.lock().unwrap() = Err(Arc::new(PlainError::new("unreadable")));
+    deps.build_gate.close();
+    let start = serves.ensure_design_serve(PROJECT, TASK);
+    deps.build_gate.is_reached(1).await;
+    let stop = serves.stop_design_serve(TASK);
+    deps.build_gate.open();
+    start.wait().await;
+    stop.wait().await;
+    assert_eq!(serves.served_build_for(TASK), None);
+    assert_eq!(deps.closed_browsers(), [(TASK.to_owned(), URL.to_owned(), 0)]);
+    assert_eq!(deps.released(), [TASK]);
+    assert_eq!(deps.spawns(), 0);
 }
 
 #[tokio::test]

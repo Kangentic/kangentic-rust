@@ -241,6 +241,40 @@ async fn sweeps_nothing_without_a_whole_picture() {
     assert_eq!(last.options.timeout, Some(DEFAULT_WORKTREE_SCAN_TIMEOUT));
 }
 
+/// A process under the worktree that is this app, or one that started it, is never ended.
+#[tokio::test(start_paused = true)]
+async fn spares_itself_and_its_parents_in_a_worktree() {
+    for platform in [Platform::Linux, Platform::Windows] {
+        let (fake, reaper) = reaper_on(platform);
+        let command_line = format!("node {WORKTREE}/a.js");
+        fake.answer(if platform == Platform::Windows {
+            let row = |pid: u32, parent: u32| {
+                json!({ "ProcessId": pid, "ParentProcessId": parent, "CommandLine": command_line })
+            };
+            printed(&json!([row(OWN_PID, 9999), row(9999, 1), row(200, 1)]).to_string())
+        } else {
+            printed(&format!(
+                "{OWN_PID} 9999 {command_line}\n9999 1 {command_line}\n200 1 {command_line}\n"
+            ))
+        });
+        fake.answer(printed(""));
+        let reaped = reaper.reap_processes_for_worktree(WORKTREE, None).await;
+        assert_eq!(pids(&reaped), [200]);
+        let signalled: Vec<_> = fake
+            .processes
+            .signals()
+            .into_iter()
+            .map(|(target, _)| target)
+            .collect();
+        if platform == Platform::Windows {
+            assert_eq!(fake.lines()[1..], ["taskkill /PID 200 /T /F"]);
+            assert!(signalled.is_empty());
+        } else {
+            assert_eq!(signalled, [SignalTarget::Process(200); 2]);
+        }
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn ends_an_orphan_with_two_signals_off_windows() {
     let (fake, reaper) = reaper_on(Platform::Linux);

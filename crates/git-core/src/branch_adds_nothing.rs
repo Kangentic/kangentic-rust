@@ -131,6 +131,8 @@ impl Git {
                     .boxed()
                     .shared();
                 answers.in_flight.insert(key, check.clone());
+                // So that it ends, and is forgotten, when nobody waits for it any more.
+                tokio::spawn(check.clone());
                 check
             }
         };
@@ -269,5 +271,34 @@ mod tests {
             .count();
         assert_eq!(merge_bases, 1);
         assert!(git.adds_nothing().lock().in_flight.is_empty());
+    }
+
+    #[tokio::test]
+    async fn ends_a_question_nobody_waits_for() {
+        let git = fake_git().git;
+        let (open, gate) = watch::channel(false);
+        let (answers, asked) = reader(script(&"5".repeat(40), &"6".repeat(40), "a\na\na\n"));
+        let read: ReadGit = Arc::new(move |args| {
+            let (answer, mut gate) = (answers(args.clone()), gate.clone());
+            Box::pin(async move {
+                if args[0] == "merge-base" {
+                    gate.wait_for(|open| *open).await.unwrap();
+                }
+                answer.await
+            })
+        });
+        let dropped = tokio::time::timeout(
+            std::time::Duration::ZERO,
+            git.branch_adds_nothing(read.clone(), "main", "HEAD"),
+        );
+        assert!(dropped.await.is_err());
+        open.send(true).unwrap();
+        while !git.adds_nothing().lock().in_flight.is_empty() {
+            tokio::task::yield_now().await;
+        }
+        let before = asked.lock().unwrap().len();
+        assert!(git.branch_adds_nothing(read, "main", "HEAD").await.unwrap());
+        // Only which commits they are, because the answer is known.
+        assert_eq!(asked.lock().unwrap().len() - before, 1);
     }
 }

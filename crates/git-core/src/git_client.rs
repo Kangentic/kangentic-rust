@@ -240,13 +240,18 @@ impl Git {
     }
 }
 
+/// `bytes.toString('utf8')`, with no second copy of a text that is whole.
+pub(crate) fn into_text(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
+}
+
 /// `runRemoteGitCommand(remote, args)`
 pub async fn run_remote_git_command(
     remote: &dyn RemoteGitRunner,
     args: &[String],
 ) -> Result<String, GitError> {
     let result = remote.run(args, None).await?;
-    let stdout = String::from_utf8_lossy(&result.stdout).into_owned();
+    let stdout = into_text(result.stdout);
     if result.code == 0 || result.stderr.is_empty() {
         return Ok(stdout);
     }
@@ -268,7 +273,7 @@ static STAT_DELETIONS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(\d+)
 static RENAMED: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^(.+)\0(.+)$", ""));
 
 /// `Number.parseInt(text, 10)` for a count, which has no sign and no space before it. `None` for `NaN`.
-pub(crate) fn leading_number(text: &str) -> Option<u64> {
+pub(crate) fn leading_number<Count: std::str::FromStr>(text: &str) -> Option<Count> {
     let end = text
         .find(|character: char| !character.is_ascii_digit())
         .unwrap_or(text.len());
@@ -331,8 +336,17 @@ pub fn parse_status_summary(output: &str) -> GitStatusSummary {
         let trimmed = js::trim(&line);
         let mut characters = trimmed.chars();
         let start = [characters.next(), characters.next(), characters.next()];
+        // The original counts UTF-16 units, so a letter outside the first plane is two of them.
+        let is_letter = |character: char| character.len_utf16() == 1;
         let (index, working_dir, path) = match start {
-            [Some(index), Some(working_dir), Some(' ')] => (index, working_dir, characters.as_str()),
+            [Some(pair), Some(' '), _] if !is_letter(pair) => {
+                // Its two halves, which are no characters.
+                let half = char::REPLACEMENT_CHARACTER;
+                (half, half, &trimmed[pair.len_utf8() + 1..])
+            }
+            [Some(index), Some(working_dir), Some(' ')] if is_letter(index) && is_letter(working_dir) => {
+                (index, working_dir, characters.as_str())
+            }
             [Some(working_dir), Some(' '), third] => {
                 // The two letters started with a space, which the trim took.
                 let after = trimmed.len() - characters.as_str().len() - third.map_or(0, char::len_utf8);
@@ -604,6 +618,12 @@ mod tests {
             failure.stdout = "Preparing\n".to_owned();
             failure.stderr = "fatal: not a git repository\n".to_owned();
         }));
+        fake.answer(failed(|failure| {
+            failure.message = "stdout maxBuffer length exceeded".to_owned();
+            failure.code = Some("ERR_CHILD_PROCESS_STDIO_MAXBUFFER".to_owned());
+            failure.signal = Some("SIGTERM".to_owned());
+            failure.stdout = "cut".to_owned();
+        }));
         fake.answer(Err(ExecError::HostExited("The host stopped".to_owned())));
         let args = ["rev-parse", "HEAD"];
         assert_eq!(fake.git.run_git_command("/p", &args).await.unwrap(), "some");
@@ -620,6 +640,8 @@ mod tests {
             (128, GitFailureCause::NotARepository, "rev-parse")
         );
         assert_eq!(refused.source().unwrap().to_string(), "Command failed: git");
+        let too_much = fake.git.run_git_command("/p", &args).await.unwrap_err();
+        assert_eq!(too_much.to_string(), "stdout maxBuffer length exceeded");
         let lost = fake.git.run_git_command("/p", &args).await.unwrap_err();
         assert_eq!(lost.to_string(), "The host stopped");
     }

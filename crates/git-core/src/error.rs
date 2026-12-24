@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use kangentic_agent_common::process::NodeError;
+use kangentic_agent_common::shared::abort_utils::AbortError;
 
 use crate::git_client::{GitNotOnPathError, GitRunError};
 use crate::git_command_error::GitCommandError;
@@ -41,6 +42,9 @@ pub enum GitError {
     /// The other computer cannot be reached.
     #[error(transparent)]
     RemoteUnavailable(#[from] RemoteGitUnavailableError),
+    /// The caller called it off.
+    #[error(transparent)]
+    Aborted(#[from] AbortError),
     /// Anything else.
     #[error(transparent)]
     Plain(#[from] PlainError),
@@ -75,6 +79,7 @@ impl GitError {
             Self::Run(error) => error,
             Self::Spawn(error) => &**error,
             Self::RemoteUnavailable(error) => error,
+            Self::Aborted(error) => error,
             Self::Plain(error) => error,
         }
     }

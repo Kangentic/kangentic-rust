@@ -501,6 +501,7 @@ pub(crate) fn fake_git_over(
             let environment = Arc::clone(&environment);
             Arc::new(move || environment.lock().unwrap().clone())
         },
+        current_directory: Arc::new(current_directory),
         look_up: {
             let (on_path, look_ups) = (Arc::clone(&on_path), Arc::clone(&look_ups));
             Arc::new(move |_program| {
@@ -528,7 +529,19 @@ pub(crate) fn fake_git_over(
     }
 }
 
+fn current_directory() -> Option<String> {
+    Some(std::env::temp_dir().to_str().unwrap().to_owned())
+}
+
+/// The shell takes a command as it is. One that starts with `wsl ` gets a program and its arguments.
 fn shell_line(command: &str) -> ShellLaunch {
+    if let Some(line) = command.strip_prefix("wsl ") {
+        return ShellLaunch {
+            file: "wsl.exe".to_owned(),
+            args: vec!["-e".to_owned(), line.to_owned()],
+            shell: false,
+        };
+    }
     ShellLaunch {
         file: command.to_owned(),
         args: Vec::new(),
@@ -560,6 +573,7 @@ fn real_git_over(clock: Arc<FakeClock>) -> (Git, Arc<Reports>) {
         files: files.clone(),
         platform,
         environment: Arc::new(process_environment),
+        current_directory: Arc::new(current_directory),
         look_up: look_up_on_path(files, Arc::new(process_environment), platform),
         clock,
         reports: Arc::clone(&reports) as _,

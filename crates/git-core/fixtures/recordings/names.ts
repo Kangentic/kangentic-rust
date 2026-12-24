@@ -84,6 +84,10 @@ const PUSHES = [
   'git push origin -x',
   'git push origin -- -x',
   'git push origin -- feature/after-dashes',
+  'git push -- -n feature/x',
+  'git push origin "a\\b"',
+  'git push origin "a\\`b"',
+  'git push origin a\\`b',
   'git push origin feature/x..y',
   'git push origin feature/é😀',
   'git push\u00a0origin feature/nbsp',
@@ -98,6 +102,8 @@ const TAIL = ' && git push -u origin feature/cut';
 const CAPPED = `echo ${'a'.repeat(HOOK_DETAIL_CAP - TAIL.length - 5)}${TAIL}`;
 const WHOLE_TAIL = ' && git push origin feature/whole --force';
 const CAPPED_WHOLE = `echo ${'a'.repeat(HOOK_DETAIL_CAP - WHOLE_TAIL.length - 5)}${WHOLE_TAIL}`;
+/** At the cap in UTF-16 units, under it in characters. */
+const ASTRAL = `echo ${'a'.repeat(HOOK_DETAIL_CAP - TAIL.length - 7)}😀${TAIL}`;
 /** Under the cap in UTF-16 units, over it in bytes. */
 const WIDE = `echo ${'é'.repeat(HOOK_DETAIL_CAP - TAIL.length - 6)}${TAIL}`;
 
@@ -167,7 +173,7 @@ const STAT_PATHS = [
 export const recordings = {
   'pushed-branch': {
     call: (command: string) => parsePushedBranch(command),
-    inputs: [...PUSHES, CAPPED, CAPPED_WHOLE, WIDE, `${CAPPED} `].map((command) => [command]),
+    inputs: [...PUSHES, CAPPED, CAPPED_WHOLE, ASTRAL, WIDE, `${CAPPED} `].map((command) => [command]),
   },
   'pushed-branch-told': {
     call: (command: string, possiblyTruncated: boolean) => parsePushedBranch(command, { possiblyTruncated }),

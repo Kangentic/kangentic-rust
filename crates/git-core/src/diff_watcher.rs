@@ -7,7 +7,7 @@
 pub mod folder_watches;
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -119,22 +119,39 @@ struct Inner {
 #[derive(Default)]
 struct Known {
     entries: IndexMap<String, Arc<Entry>>,
+    /// Entries that are out of the way and may still hold their folder.
+    closing: Vec<Arc<Entry>>,
     /// `gitDirCache`
     git_directories: IndexMap<String, String>,
+}
+
+impl Known {
+    /// Takes the entries of these folders out of the way. It gives them, and those of the same folders that
+    /// another call is closing.
+    fn release(&mut self, is_released: impl Fn(&str) -> bool) -> Vec<Arc<Entry>> {
+        let entries = std::mem::take(&mut self.entries);
+        let (released, kept): (IndexMap<_, _>, IndexMap<_, _>) =
+            entries.into_iter().partition(|(path, _)| is_released(path));
+        self.entries = kept;
+        self.closing.extend(released.into_values());
+        let closing = self.closing.iter().filter(|entry| is_released(&entry.path));
+        closing.cloned().collect()
+    }
 }
 
 /// A watched folder.
 struct Entry {
     path: String,
     callbacks: Mutex<BTreeMap<u64, OnDiffChange>>,
-    /// It is locked while a watch opens, so that whoever closes the entry finds that watch.
+    is_closed: AtomicBool,
+    /// It is locked while a watch opens, so that whoever closes the entry finds that watch. Nobody asks for
+    /// [`Known`] while it is locked.
     opened: Mutex<Opened>,
     tell: UnboundedSender<Told>,
 }
 
 #[derive(Default)]
 struct Opened {
-    is_closed: bool,
     watches: HashMap<WatchKind, Box<dyn OpenWatch>>,
     tasks: Vec<AbortHandle>,
 }
@@ -144,9 +161,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Entry {
+    fn is_closed(&self) -> bool {
+        self.is_closed.load(Ordering::SeqCst)
+    }
+
     /// Keeps a task until the entry closes. One that is closed ends it now.
-    fn keep(opened: &mut Opened, task: AbortHandle) {
-        if opened.is_closed {
+    fn keep(&self, opened: &mut Opened, task: AbortHandle) {
+        if self.is_closed() {
             task.abort();
         } else {
             opened.tasks.push(task);
@@ -154,8 +175,11 @@ impl Entry {
     }
 
     /// `for (const callback of entry.callbacks) callback()`. One that a callback before it took away is not
-    /// called, and one that it added is.
+    /// called, and one that it added is. When a callback closes the entry, those after it are still called.
     fn dispatch(&self) {
+        if self.is_closed() {
+            return;
+        }
         let mut last = 0;
         loop {
             let next = lock(&self.callbacks)
@@ -172,9 +196,8 @@ impl Entry {
 
     /// Closes every watch, and waits for one that is opening. The folder can be removed after that.
     fn close(&self) {
-        lock(&self.callbacks).clear();
+        self.is_closed.store(true, Ordering::SeqCst);
         let mut opened = lock(&self.opened);
-        opened.is_closed = true;
         for task in opened.tasks.drain(..) {
             task.abort();
         }
@@ -222,78 +245,74 @@ impl DiffWatcher {
     #[must_use = "the folder is watched until the teardown runs"]
     pub fn subscribe(&self, worktree_path: &str, callback: OnDiffChange) -> Teardown {
         let number = self.next_number();
-        let (entry, told) = {
-            let mut known = self.known();
-            if let Some(entry) = known.entries.get(worktree_path) {
-                lock(&entry.callbacks).insert(number, callback);
-                (Arc::clone(entry), None)
-            } else {
-                let (tell, told) = unbounded_channel();
-                let entry = Arc::new(Entry {
-                    path: worktree_path.to_owned(),
-                    callbacks: Mutex::new(BTreeMap::from([(number, callback)])),
-                    opened: Mutex::default(),
-                    tell,
-                });
-                known.entries.insert(worktree_path.to_owned(), Arc::clone(&entry));
-                (entry, Some(told))
-            }
-        };
-        match told {
-            Some(told) => self.start(&entry, told),
-            // Another subscriber may still be opening the watch.
-            None => drop(lock(&entry.opened)),
-        }
+        self.add_callback(worktree_path, number, callback);
         let (watcher, path) = (self.clone(), worktree_path.to_owned());
         Box::new(move || watcher.remove_callback(&path, number))
     }
 
-    fn start(&self, entry: &Arc<Entry>, told: UnboundedReceiver<Told>) {
-        let remote = self.inner.git.remote_git_runner_for(&entry.path);
+    fn add_callback(&self, worktree_path: &str, number: u64, callback: OnDiffChange) {
+        let remote = self.inner.git.remote_git_runner_for(worktree_path);
+        let mut known = self.known();
+        if let Some(entry) = known.entries.get(worktree_path) {
+            let entry = Arc::clone(entry);
+            lock(&entry.callbacks).insert(number, callback);
+            drop(known);
+            // Another subscriber may still be opening the watch.
+            drop(lock(&entry.opened));
+            return;
+        }
+        let (tell, told) = unbounded_channel();
+        let entry = Arc::new(Entry {
+            path: worktree_path.to_owned(),
+            callbacks: Mutex::new(BTreeMap::from([(number, callback)])),
+            is_closed: AtomicBool::new(false),
+            opened: Mutex::default(),
+            tell,
+        });
+        // Locked before anyone can find the entry, so that the next subscriber waits for the watch.
         let mut opened = lock(&entry.opened);
-        let mut driver = Driver::new(self.clone(), Arc::clone(entry));
+        known.entries.insert(worktree_path.to_owned(), Arc::clone(&entry));
+        let git_directory = known.git_directories.get(worktree_path).cloned();
+        drop(known);
+
+        let mut driver = Driver::new(self.clone(), Arc::clone(&entry));
         if let Some(remote) = remote {
-            Entry::keep(&mut opened, tokio::spawn(driver.run(told, None)).abort_handle());
-            let polling = poll_host(remote, entry.tell.clone());
-            Entry::keep(&mut opened, tokio::spawn(polling).abort_handle());
+            let running = tokio::spawn(driver.run(told, Vec::new()));
+            entry.keep(&mut opened, running.abort_handle());
+            let polling = tokio::spawn(poll_host(remote, entry.tell.clone()));
+            entry.keep(&mut opened, polling.abort_handle());
             return;
         }
-        if opened.is_closed {
-            return;
-        }
-        let first = driver.open_now(WatchKind::Tree, &mut opened);
-        Entry::keep(
-            &mut opened,
-            tokio::spawn(driver.run(told, Some(first))).abort_handle(),
-        );
+        let first = driver.open_first(git_directory, &mut opened);
+        let running = tokio::spawn(driver.run(told, first));
+        entry.keep(&mut opened, running.abort_handle());
     }
 
     fn remove_callback(&self, worktree_path: &str, number: u64) {
-        let entry = {
-            let mut known = self.known();
-            let Some(entry) = known.entries.get(worktree_path) else {
-                return;
-            };
+        let is_last = self.known().entries.get(worktree_path).is_none_or(|entry| {
             let mut callbacks = lock(&entry.callbacks);
             callbacks.remove(&number);
-            if !callbacks.is_empty() {
-                return;
-            }
-            drop(callbacks);
-            known.entries.shift_remove(worktree_path)
-        };
-        if let Some(entry) = entry {
+            callbacks.is_empty()
+        });
+        if is_last {
+            self.unsubscribe(worktree_path);
+        }
+    }
+
+    /// Closes what [`Known::release`] gave, and waits for what another call closes.
+    fn close(&self, entries: &[Arc<Entry>]) {
+        for entry in entries {
             entry.close();
         }
+        let is_done = |closing: &Arc<Entry>| entries.iter().any(|entry| Arc::ptr_eq(entry, closing));
+        self.known().closing.retain(|closing| !is_done(closing));
     }
 
     /// `unsubscribe(worktreePath)`: closes the watch of a folder, whoever subscribed. It blocks as a teardown
     /// does.
     pub fn unsubscribe(&self, worktree_path: &str) {
-        let entry = self.known().entries.shift_remove(worktree_path);
-        if let Some(entry) = entry {
-            entry.close();
-        }
+        let released = self.known().release(|path| path == worktree_path);
+        self.close(&released);
     }
 
     /// `releaseUnder(pathPrefix)`: closes the watch of every folder at or below this path and forgets what is
@@ -301,31 +320,18 @@ impl DiffWatcher {
     pub fn release_under(&self, path_prefix: &str) {
         let platform = self.platform();
         let is_under = |path: &str| replace_path_prefix(path, path_prefix, path_prefix, platform).is_some();
-        let released: Vec<Arc<Entry>> = {
+        let released = {
             let mut known = self.known();
             known.git_directories.retain(|path, _| !is_under(path));
-            let paths: Vec<String> = known
-                .entries
-                .keys()
-                .filter(|path| is_under(path))
-                .cloned()
-                .collect();
-            paths
-                .iter()
-                .filter_map(|path| known.entries.shift_remove(path))
-                .collect()
+            known.release(is_under)
         };
-        for entry in released {
-            entry.close();
-        }
+        self.close(&released);
     }
 
     /// `closeAll()`
     pub fn close_all(&self) {
-        let entries = std::mem::take(&mut self.known().entries);
-        for entry in entries.values() {
-            entry.close();
-        }
+        let released = self.known().release(|_| true);
+        self.close(&released);
     }
 }
 
@@ -395,11 +401,32 @@ impl Driver {
         }
     }
 
-    /// Runs until the entry closes, which ends the task.
-    async fn run(mut self, mut told: UnboundedReceiver<Told>, first: Option<Opening>) {
-        if let Some(first) = first {
-            self.settle_first_arm(WatchKind::Tree, first);
-            self.watch_git_metadata().await;
+    /// Opens the first watches: the tree, and what git writes when it is known where that is.
+    fn open_first(
+        &mut self,
+        git_directory: Option<String>,
+        opened: &mut Opened,
+    ) -> Vec<(WatchKind, Opening)> {
+        let mut first = vec![(WatchKind::Tree, self.opener(WatchKind::Tree)(opened))];
+        if let Some(git_directory) = git_directory {
+            self.git_directory = git_directory;
+            first.push((WatchKind::GitMeta, self.opener(WatchKind::GitMeta)(opened)));
+            let logs = self.path_of(WatchKind::GitLogs);
+            if self.watcher.inner.git.parts().files.exists(&logs) {
+                first.push((WatchKind::GitLogs, self.opener(WatchKind::GitLogs)(opened)));
+            }
+        }
+        first
+    }
+
+    /// Runs until the entry closes, which ends the task. `first` is empty for a folder on a host.
+    async fn run(mut self, mut told: UnboundedReceiver<Told>, first: Vec<(WatchKind, Opening)>) {
+        let is_here = !first.is_empty();
+        for (kind, opening) in first {
+            self.settle_first_arm(kind, opening);
+        }
+        if is_here && self.git_directory.is_empty() {
+            self.ask_for_the_git_directory();
         }
         loop {
             let next = self.timers.iter().map(|(at, _)| *at).min();
@@ -517,16 +544,12 @@ impl Driver {
         }
     }
 
-    fn open_now(&mut self, kind: WatchKind, opened: &mut Opened) -> Opening {
-        self.opener(kind)(opened)
-    }
-
     /// Work on the open watches, off the threads that must not wait for it.
     async fn on_opened<T: Send + 'static>(&self, work: impl FnOnce(&mut Opened) -> T + Send + 'static) -> T {
         let entry = Arc::clone(&self.entry);
         let done = tokio::task::spawn_blocking(move || {
             let mut opened = lock(&entry.opened);
-            (!opened.is_closed).then(|| work(&mut opened))
+            (!entry.is_closed()).then(|| work(&mut opened))
         });
         match done.await {
             Ok(Some(done)) => done,
@@ -572,14 +595,9 @@ impl Driver {
         }
     }
 
-    /// `watchGitMetadata(...)`. The question to git runs beside the driver.
-    async fn watch_git_metadata(&mut self) {
+    /// `watchGitMetadata(...)`, for a folder that is new. The question to git runs beside the driver.
+    fn ask_for_the_git_directory(&self) {
         let path = self.entry.path.clone();
-        let cached = self.watcher.known().git_directories.get(&path).cloned();
-        if let Some(cached) = cached {
-            self.arm_git_metadata(cached).await;
-            return;
-        }
         let (watcher, entry) = (self.watcher.clone(), Arc::clone(&self.entry));
         let asking = tokio::spawn(async move {
             // A folder that is no repository has no such watch.
@@ -595,7 +613,8 @@ impl Driver {
             }
             let _ = entry.tell.send(Told::GitDirectory(directory));
         });
-        Entry::keep(&mut lock(&self.entry.opened), asking.abort_handle());
+        self.entry
+            .keep(&mut lock(&self.entry.opened), asking.abort_handle());
     }
 
     /// `armGitMetadataWatches(...)`

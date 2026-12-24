@@ -40,6 +40,7 @@ const STATUSES = [
   ['C  copy.txt', 'original.txt', ''],
   ['x', 'xy', 'xyz', 'x y', 'xy z', 'é a', ''],
   ['?? a\nb', '\ufeff?? c', ''],
+  ['😀 b.txt', '??😀 b.txt', ''],
 ].map((entries) => entries.join('\0'));
 
 const ID = 'a1b2c3d4e5'.repeat(4);

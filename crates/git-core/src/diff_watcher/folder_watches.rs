@@ -4,12 +4,16 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
 
 use kangentic_agent_common::process::NodeError;
 use notify::event::{EventKindMask, ModifyKind, RemoveKind};
-use notify::{Config, ErrorKind, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{
+    Config, ErrorKind, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher,
+    WindowsPathSeparatorStyle,
+};
 
 use crate::git::node_error;
 
@@ -66,9 +70,11 @@ impl FolderWatches for SystemFolderWatches {
     }
 }
 
-/// Reads are no changes, so nothing tells of them.
+/// Reads are no changes, so nothing tells of them. Windows names a path with `\\`, however the folder was named.
 fn config() -> Config {
-    Config::default().with_event_kinds(EventKindMask::CORE)
+    Config::default()
+        .with_event_kinds(EventKindMask::CORE)
+        .with_windows_path_separator_style(WindowsPathSeparatorStyle::Backslash)
 }
 
 fn node_error_of(error: notify::Error, path: &str) -> NodeError {
@@ -167,6 +173,7 @@ enum Told {
 /// A watch of each folder in a tree. A thread of its own adds the folders that appear, because the library's
 /// thread cannot open a watch while it tells of a change.
 struct EachFolder {
+    is_closed: Arc<AtomicBool>,
     to_thread: mpsc::Sender<Told>,
     thread: Option<JoinHandle<()>>,
 }
@@ -175,6 +182,8 @@ impl OpenWatch for EachFolder {}
 
 impl Drop for EachFolder {
     fn drop(&mut self) {
+        // It may have a long way to go through the changes, or through a new tree.
+        self.is_closed.store(true, Ordering::SeqCst);
         // A thread that is gone needs no telling.
         let _ = self.to_thread.send(Told::Stop);
         if let Some(thread) = self.thread.take() {
@@ -187,6 +196,7 @@ struct Tree {
     watcher: RecommendedWatcher,
     translator: Translator,
     ignore: Ignore,
+    is_closed: Arc<AtomicBool>,
 }
 
 fn open_each_folder(path: &str, ignore: Ignore, tell: TellWatch) -> notify::Result<Box<dyn OpenWatch>> {
@@ -199,10 +209,12 @@ fn open_each_folder(path: &str, ignore: Ignore, tell: TellWatch) -> notify::Resu
         },
         config(),
     )?;
+    let is_closed = Arc::new(AtomicBool::new(false));
     let mut tree = Tree {
         watcher,
         translator: Translator::new(path, tell),
         ignore,
+        is_closed: Arc::clone(&is_closed),
     };
     tree.watch_folder(Path::new(path))?;
     tree.watch_below(Path::new(path))?;
@@ -211,6 +223,7 @@ fn open_each_folder(path: &str, ignore: Ignore, tell: TellWatch) -> notify::Resu
         .spawn(move || tree.listen(&told))
         .map_err(notify::Error::io)?;
     Ok(Box::new(EachFolder {
+        is_closed,
         to_thread,
         thread: Some(thread),
     }))
@@ -243,6 +256,9 @@ impl Tree {
     fn watch_below(&mut self, top: &Path) -> notify::Result<()> {
         let mut waiting = vec![top.to_owned()];
         while let Some(folder) = waiting.pop() {
+            if self.is_closed.load(Ordering::SeqCst) {
+                return Ok(());
+            }
             let entries = match fs::read_dir(&folder).map_err(notify::Error::io) {
                 Ok(entries) => entries,
                 Err(error) if folder != top && is_passed_over(&error) => continue,
@@ -266,6 +282,9 @@ impl Tree {
 
     fn listen(mut self, told: &mpsc::Receiver<Told>) {
         while let Ok(Told::Event(event)) = told.recv() {
+            if self.is_closed.load(Ordering::SeqCst) {
+                return;
+            }
             let appeared = match &event {
                 Ok(event) if may_add_a_folder(event.kind) => event.paths.clone(),
                 _ => Vec::new(),
@@ -363,6 +382,39 @@ mod tests {
             fs::remove_file(root.join("src/nested/app.ts")).unwrap();
             hears(&events, "src/nested/app.ts");
             drop(watch);
+        }
+    }
+
+    #[test]
+    fn hears_changes_deep_in_a_folder_that_is_moved_in() {
+        for open in WAYS {
+            let (outside, root) = folder();
+            fs::create_dir_all(outside.path().join("moved/deep")).unwrap();
+            let (tell, events) = listener();
+            let _watch = open(root.to_str().unwrap(), tell).unwrap();
+            fs::rename(outside.path().join("moved"), root.join("src/moved")).unwrap();
+            hears(&events, "src/moved");
+            let name = ["src", "moved", "deep", "new.ts"].join(std::path::MAIN_SEPARATOR_STR);
+            // The watches in it come a moment after the folder.
+            let heard = (0..100).any(|round| {
+                fs::write(root.join("src/moved/deep/new.ts"), round.to_string()).unwrap();
+                std::iter::from_fn(|| events.recv_timeout(Duration::from_millis(100)).ok())
+                    .any(|event| event == WatchEvent::Changed(name.clone()))
+            });
+            assert!(heard);
+        }
+    }
+
+    /// What is left out is told by the parts of a name, and Windows parts them with `\\`.
+    #[test]
+    fn names_a_change_as_the_system_does_however_the_folder_is_named() {
+        for open in WAYS {
+            let (_outside, root) = folder();
+            let named = root.to_str().unwrap().replace('\\', "/");
+            let (tell, events) = listener();
+            let _watch = open(&named, tell).unwrap();
+            fs::write(root.join("src/nested/app.ts"), "two").unwrap();
+            hears(&events, "src/nested/app.ts");
         }
     }
 

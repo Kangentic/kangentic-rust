@@ -15,6 +15,11 @@ use crate::git_version::number;
 /// 40 digits only, so in a repository with SHA-256 ids the original finds no lines. Kept.
 static BLAME_HEADER: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^([0-9a-f]{40}) \d+ (\d+)", ""));
 
+/// The furthest a date of JavaScript goes from 1970, in milliseconds.
+const LAST_DATE: i64 = 8_640_000_000_000_000;
+/// 400 years, after which the calendar repeats.
+const CYCLE: i64 = 146_097 * 86_400_000;
+
 /// `new Date(seconds * 1000).toISOString()`. `None` for a time no date can hold, where the original throws.
 fn iso_date(seconds: f64) -> Option<String> {
     #[expect(
@@ -22,9 +27,18 @@ fn iso_date(seconds: f64) -> Option<String> {
         reason = "a date drops the part below a millisecond, and a number that is too big is no date"
     )]
     let milliseconds = (seconds * 1000.0) as i64;
-    Timestamp::from_millisecond(milliseconds)
-        .ok()
-        .map(js::to_iso_string)
+    if !(-LAST_DATE..=LAST_DATE).contains(&milliseconds) {
+        return None;
+    }
+    // A date of jiff ends with the year 9999, so the text is that of the same day between 1970 and 2369.
+    let same_day = Timestamp::from_millisecond(milliseconds.rem_euclid(CYCLE)).ok()?;
+    let text = js::to_iso_string(same_day);
+    let (year, rest) = text.split_once('-')?;
+    let year = year.parse::<i64>().ok()? + 400 * milliseconds.div_euclid(CYCLE);
+    Some(match year {
+        0..=9999 => format!("{year:04}-{rest}"),
+        _ => format!("{year:+07}-{rest}"),
+    })
 }
 
 /// `parseBlamePorcelain(stdout)`. `None` where the original throws, for a time no date can hold.

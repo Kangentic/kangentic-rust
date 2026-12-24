@@ -176,7 +176,7 @@ impl Git {
             let range = format!("{from_sha}..HEAD");
             let head = client.revparse(&["--short", "HEAD"]).await.ok()?;
             let count = ["rev-list", "--count", "--first-parent", &range];
-            let total = leading_number(js::trim(&client.raw(&count).await.ok()?))?;
+            let total = leading_number::<u64>(js::trim(&client.raw(&count).await.ok()?))?;
             if head.is_empty() {
                 return None;
             }
@@ -227,7 +227,7 @@ impl Git {
         let range = format!("{base_branch}..{sha}");
         self.queued_raw(repo_cwd, &["rev-list", "--count", &range])
             .await
-            .and_then(|count| leading_number(&count))
+            .and_then(|count| leading_number::<u64>(&count))
             .is_some_and(|count| count > 0)
     }
 
@@ -242,7 +242,7 @@ impl Git {
             for candidate in [format!("origin/{reference}"), reference.to_owned()] {
                 let range = format!("{candidate}..{sha}");
                 if let Ok(output) = client.raw(&["rev-list", "--count", &range]).await {
-                    return leading_number(js::trim(&output)).map(|ahead| ahead == 0);
+                    return leading_number::<u64>(js::trim(&output)).map(|ahead| ahead == 0);
                 }
             }
             None
@@ -365,7 +365,7 @@ async fn count_commits_not_on_base(client: &GitClient, base_branch: &str) -> Opt
         let range = format!("{candidate}...HEAD");
         let args = ["rev-list", "--count", "--right-only", "--cherry-pick", &range];
         if let Ok(output) = client.raw(&args).await {
-            return leading_number(js::trim(&output));
+            return leading_number::<u64>(js::trim(&output));
         }
     }
     None
@@ -398,9 +398,10 @@ async fn base_tag_points_at(client: &GitClient, base_branch: &str, full_sha: &st
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::remote_git::RemoteGitResult;
     use crate::remote_git::RemoteGitUnavailableError;
     use crate::test_support::{FakeGit, FakeRemote, Repository, fake_git, printed, real_git, real_git_with};
-    use kangentic_agent_common::utility_process::off_main_exec::ExecError;
+    use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure};
     use std::fs;
 
     const SHA: &str = "abc1234def5678abc1234def5678abc1234def56";
@@ -844,5 +845,67 @@ mod tests {
         );
         let missing = repository.at("missing");
         assert_eq!(git.read_worktree_work(&missing, "main").await, None);
+        // The branch on origin comes first, when there is one.
+        repository.git(&["update-ref", "refs/remotes/origin/main", "task"]);
+        let work = git.read_worktree_work(&folder, "main").await.unwrap();
+        assert_eq!(work.commits_not_on_base, Some(0));
+    }
+
+    /// An answer that is no number is an answer, so the branch here is not asked about.
+    #[tokio::test]
+    async fn asks_no_second_branch_after_an_answer() {
+        let checkout = Checkout::answering(&[Some(""), Some("task"), Some("x"), Some("3")]);
+        let git = &checkout.fake.git;
+        let work = git.read_worktree_work(checkout.path(), "main").await.unwrap();
+        assert_eq!(work.commits_not_on_base, None);
+        assert_eq!(checkout.fake.lines().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn keeps_a_commit_without_a_subject() {
+        let checkout = Checkout::answering(&[Some("abc1235"), Some("2"), Some("abc1234\t\nabc1235\tone\n")]);
+        let git = &checkout.fake.git;
+        let since = git.read_commits_since(checkout.path(), SHA, 20).await.unwrap();
+        let commits: Vec<(&str, &str)> = since
+            .commits
+            .iter()
+            .map(|commit| (commit.sha.as_str(), commit.subject.as_str()))
+            .collect();
+        assert_eq!(commits, [("abc1234", ""), ("abc1235", "one")]);
+    }
+
+    /// Git says the same of a plain folder and of a worktree whose repository is lost. Only the second is told
+    /// of, and nobody can tell them apart on another computer.
+    #[tokio::test]
+    async fn reports_a_lost_repository_and_not_a_plain_folder() {
+        const SAID: &str = "fatal: not a git repository (or any of the parent directories): .git\n";
+        for (has_git, is_remote, reported) in [(false, false, 0), (true, false, 1), (true, true, 0)] {
+            let checkout = Checkout::answering(&[]);
+            let git = &checkout.fake.git;
+            if has_git {
+                fs::write(checkout.folder.path().join(".git"), "gitdir: /gone\n").unwrap();
+            }
+            if is_remote {
+                FakeRemote::answering_for(git, "").answer(RemoteGitResult {
+                    code: 128,
+                    stdout: Vec::new(),
+                    stderr: SAID.to_owned(),
+                });
+            }
+            checkout.fake.answer(Err(ExecError::Failed(Box::new(ExecFailure {
+                message: "Command failed: git".to_owned(),
+                code: None,
+                exit_code: Some(128),
+                killed: false,
+                signal: None,
+                stdout: String::new(),
+                stderr: SAID.to_owned(),
+                cmd: None,
+            }))));
+            let found = git.read_refs_pointing_at_sha(checkout.path(), SHA, "main").await;
+            assert_eq!(found, RefsPointingAtSha::default());
+            let reports = checkout.fake.reports.all();
+            assert_eq!(reports.len(), reported, "{has_git} {is_remote} {reports:?}");
+        }
     }
 }

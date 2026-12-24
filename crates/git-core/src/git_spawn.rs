@@ -9,6 +9,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::{GitError, PlainError};
 use crate::git::Git;
+use crate::git_client::into_text;
 use crate::remote_git::RemoteGitRunner;
 use crate::spawn_with_abort::{MAX_CAPTURED_OUTPUT_CHARS, RunOutput, SpawnTarget, SpawnWithAbortOptions};
 
@@ -83,7 +84,7 @@ async fn run_on_host(
         return Err(PlainError::new(format!("{label} aborted before spawn")).into());
     }
     let result = remote.run(args, Some(options.timeout)).await?;
-    let stdout = String::from_utf8_lossy(&result.stdout).into_owned();
+    let stdout = into_text(result.stdout);
     if result.code != 0 {
         let detail = match js::trim(&result.stderr) {
             "" => js::trim(&stdout),

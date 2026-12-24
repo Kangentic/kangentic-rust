@@ -416,6 +416,7 @@ impl DesignServes {
         if let Some(start) = state.starts.get(task_id) {
             return start.settled.clone();
         }
+        let was_stopping = state.stops.contains_key(task_id);
         let before = match state.records.get(task_id) {
             Some(record) if record.build.state != ServeState::Failed => return Settled::already(),
             // Before the start is noted: a stop calls off a start it finds, and waits for it.
@@ -432,10 +433,9 @@ impl DesignServes {
             task_id: task_id.to_owned(),
             start,
         };
-        // After a failure the original reads it once that server's stop is over.
-        let read = before
-            .is_none()
-            .then(|| finish.start.read_target(&*deps, project_id, task_id));
+        // The original reads it after the stop. One made here has no session to end, so there it is over at once.
+        let waits_for_older_stop = before.is_some() && was_stopping;
+        let read = (!waits_for_older_stop).then(|| finish.start.read_target(&*deps, project_id, task_id));
         let project_id = project_id.to_owned();
         tokio::spawn(async move {
             let FinishStart {
@@ -444,10 +444,14 @@ impl DesignServes {
                 start,
             } = &finish;
             if let Some(stop) = before {
-                // A stop that still runs may be waiting for this very start.
-                tokio::select! {
-                    () = stop.wait() => {}
-                    () = start.cancelled.cancelled() => {}
+                if waits_for_older_stop {
+                    // It may be waiting for this very start.
+                    tokio::select! {
+                        () = stop.wait() => {}
+                        () = start.cancelled.cancelled() => {}
+                    }
+                } else {
+                    stop.wait().await;
                 }
                 if start.cancelled.is_cancelled() {
                     return;
@@ -659,11 +663,14 @@ impl DesignServes {
 
     /// `noteServeOutput(sessionId, data)`
     pub fn note_serve_output(&self, session_id: &str, data: &str) {
+        if self.state().record_of_session(session_id).is_none() {
+            return;
+        }
+        let data = strip_ansi_escapes(data).replace("\r\n", "\n").replace('\r', "\n");
         let mut state = self.state();
         let Some(record) = state.record_of_session(session_id) else {
             return;
         };
-        let data = strip_ansi_escapes(data).replace("\r\n", "\n").replace('\r', "\n");
         let text = std::mem::take(&mut record.partial_line) + &data;
         let (lines, partial) = text.rsplit_once('\n').unwrap_or(("", &text));
         let lines = lines.split('\n').filter(|line| !js::trim(line).is_empty());

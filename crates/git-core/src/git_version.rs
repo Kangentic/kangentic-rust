@@ -45,8 +45,8 @@ impl Git {
         let git = self.clone();
         let version = self.installed_version().get(
             move || async move {
-                let here = std::env::current_dir().map_err(|_| ())?;
-                let client = git.git_at(&here.to_string_lossy()).await.map_err(|_| ())?;
+                let here = (git.parts().current_directory)().ok_or(())?;
+                let client = git.git_at(&here).await.map_err(|_| ())?;
                 let output = client.raw(&["--version"]).await.map_err(|_| ())?;
                 parse_git_version(&output).ok_or(())
             },
@@ -60,6 +60,7 @@ impl Git {
 mod tests {
     use super::*;
     use crate::test_support::{fake_git, printed};
+    use kangentic_agent_common::utility_process::off_main_exec::ExecError;
     use kangentic_port_fixtures::load;
 
     #[test]
@@ -79,14 +80,17 @@ mod tests {
     async fn asks_once_and_again_only_after_no_answer() {
         let fake = fake_git();
         fake.answer(printed("nonsense"));
+        fake.answer(Err(ExecError::Other("spawn git ENOENT".to_owned())));
         fake.answer(printed("git version 2.43.0\n"));
-        assert_eq!(fake.git.get_installed_git_version().await, None);
+        for _ in 0..2 {
+            assert_eq!(fake.git.get_installed_git_version().await, None);
+        }
         for _ in 0..2 {
             assert_eq!(
                 fake.git.get_installed_git_version().await.as_deref(),
                 Some("2.43.0")
             );
         }
-        assert_eq!(fake.lines(), ["git --version", "git --version"]);
+        assert_eq!(fake.lines(), ["git --version"; 3]);
     }
 }

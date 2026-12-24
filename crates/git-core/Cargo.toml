@@ -69,6 +69,7 @@ kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
@@ -81,9 +82,6 @@ tokio.workspace = true
 tokio-util = "0.7"
 tracing.workspace = true
 uuid.workspace = true
-
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
 
 [dev-dependencies]
 kangentic-database = { path = "../database" }

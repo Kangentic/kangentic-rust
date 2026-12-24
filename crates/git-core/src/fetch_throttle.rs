@@ -307,6 +307,7 @@ mod tests {
     use crate::remote_git::RemoteGitResult;
     use crate::test_support::{FakeGit, FakeRemote, fake_git, fake_git_on};
     use kangentic_agent_common::Platform;
+    use kangentic_agent_common::process::{ChildEvent, ExitStatus};
     use kangentic_port_fixtures::load;
     use std::sync::Arc;
 
@@ -405,6 +406,86 @@ mod tests {
             assert_eq!(env.get("PROBE").map(String::as_str), Some("present"));
             assert!(!env.contains_key("CHROME_CRASHPAD_PIPE_NAME"));
         }
+    }
+
+    /// The refresh of every remote, and the question which repository it is.
+    #[tokio::test]
+    async fn never_asks_for_a_password_when_it_refreshes_every_remote() {
+        let fake = fake_git();
+        let has_started = async |count: usize| {
+            let started = async {
+                while fake.processes.started().len() < count {
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
+            };
+            tokio::time::timeout(Duration::from_secs(20), started)
+                .await
+                .unwrap();
+            fake.processes.last()
+        };
+        let git = fake.git.clone();
+        let refresh = tokio::spawn(async move { git.fetch_all_remotes_if_stale("/repo/a", true).await });
+        for count in 1..=2 {
+            has_started(count).await.exits(0);
+        }
+        refresh.await.unwrap();
+        let git = fake.git.clone();
+        let asking = tokio::spawn(async move { git.last_all_remotes_fetch_at("/repo/a").await });
+        has_started(3).await.exits(0);
+        assert_eq!(asking.await.unwrap(), Some(0));
+        for child in fake.processes.started() {
+            let env = &child.options.env;
+            assert_eq!(env.get("GIT_TERMINAL_PROMPT").map(String::as_str), Some("0"));
+            assert_eq!(env.get("GCM_INTERACTIVE").map(String::as_str), Some("never"));
+        }
+    }
+
+    #[tokio::test]
+    async fn can_be_called_off() {
+        let fake = fake_git();
+        let signal = CancellationToken::new();
+        let options = FetchOptions {
+            signal: Some(signal.clone()),
+            ..FetchOptions::default()
+        };
+        let git = fake.git.clone();
+        let fetching = tokio::spawn(async move { git.fetch_if_stale("/p", "main", options).await });
+        tokio::task::yield_now().await;
+        signal.cancel();
+        tokio::task::yield_now().await;
+        let killed = ExitStatus {
+            code: None,
+            signal: Some("SIGKILL".to_owned()),
+        };
+        let child = fake.processes.last();
+        child.tell(ChildEvent::Exit(killed.clone()));
+        child.tell(ChildEvent::Close(killed));
+        let fetched = fetching.await.unwrap();
+        assert_eq!(fetched.start_point, "main");
+        assert!(
+            matches!(
+                fetched.outcome,
+                FetchIfStaleOutcome::Failed {
+                    reason: FetchFailureReason::Abort,
+                    ..
+                }
+            ),
+            "{fetched:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_folder_git_cannot_name_goes_by_its_own_path() {
+        let (fake, remote) = remote_git(Platform::Linux);
+        let no_repository = || refused("fatal: not a git repository");
+        for answer in [no_repository(), worked(""), no_repository(), no_repository()] {
+            remote.answer(answer);
+        }
+        for _ in 0..2 {
+            fake.git.fetch_all_remotes_if_stale("/other", false).await;
+        }
+        assert_eq!(remote.asked().len(), 3, "it was fresh the second time");
+        assert_eq!(fake.git.last_all_remotes_fetch_at("/other").await, Some(0));
     }
 
     #[tokio::test]
