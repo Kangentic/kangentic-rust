@@ -210,6 +210,19 @@ impl Player {
                 self.note_result(driver.press_and_release(at, button.unwrap_or_default()));
             }
             "hoverSelector" => self.note_result(driver.hover(selector, which(&arguments[1]))),
+            "dispatchMouseEvent" => {
+                let options = &arguments[0];
+                assert_eq!(
+                    options["type"], "mouseWheel",
+                    "the only one with a caller outside the driver"
+                );
+                let number = |name: &str| options[name].as_f64().unwrap_or(0.0);
+                let at = Point {
+                    x: number("x"),
+                    y: number("y"),
+                };
+                self.note_result(driver.turn_wheel(at, number("deltaX"), number("deltaY")));
+            }
             "scrollBy" => {
                 let options = &arguments[0];
                 let delta = |name: &str| options[name].as_f64().unwrap_or(0.0);

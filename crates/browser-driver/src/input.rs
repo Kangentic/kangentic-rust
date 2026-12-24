@@ -290,6 +290,15 @@ impl PageDriver {
         })
     }
 
+    /// Turns the wheel at a point of the viewport. The inspection bridge times a terminal's scrolling with it.
+    pub fn turn_wheel(&self, at: Point, delta_x: f64, delta_y: f64) -> Started<Result<(), DriverError>> {
+        self.run(move |driver| async move {
+            driver
+                .mouse(MouseEvent::Wheel { delta_x, delta_y }, at, Buttons::default())
+                .await
+        })
+    }
+
     /// Turns the wheel over an element, or over the middle of the page. `false` when nothing matches.
     pub fn scroll_by(
         &self,
