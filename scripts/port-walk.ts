@@ -31,22 +31,38 @@ export type Step =
   | { click: string }
   /** The mouse goes down on it, or on nothing for `page`. */
   | { press: string }
+  /** The right button goes down on its middle, and asks for a menu. */
+  | { rightClick: string }
   | { hover: string }
-  /** The mouse goes down on its middle, moves that far from there, and goes up. */
-  | { down: string }
-  | { moveTo: [x: number, y: number] }
-  | { up: true }
+  /** The mouse moves on it. Its tip shows after a `wait` of 500. */
+  | { moveOn: string }
+  /**
+   * The mouse goes down on its middle, moves that far from there, and goes up. `button` is 1 for the middle one. With
+   * `on` the element hears it that took the mouse for itself, and a move counts from its middle. `isFree` is a move
+   * with no button down.
+   */
+  | { down: string; button?: number }
+  | { moveTo: [x: number, y: number]; on?: string; isFree?: true }
+  | { up: true; on?: string }
   /** Into what has the focus. */
   | { type: string }
   /** On what has the focus, such as `Mod+s`. A key that is held down repeats. */
   | { key: string; repeats?: true }
   /** One key right after the other, while what the first one started still moves. */
   | { keys: string[] }
+  /** The key is let go. A `key` says nothing of it, and what has the keyboard by then hears it. */
+  | { keyUp: string }
   | { focus: string }
   | { choose: [select: string, value: string] }
   /** This list goes to this place. */
   | { scroll: [list: string, top: number] }
-  | { paste: File[] }
+  /** The wheel turns over its middle. That moves nothing by itself. */
+  | { wheel: [x: number, y: number]; on: string; mod?: true }
+  /** Marks all of its text and copies it. What lands in the clipboard is heard. */
+  | { copy: string }
+  | { paste: File[] | string }
+  /** What is selected in the field that has the focus. */
+  | { select: [start: number, end: number] }
   | { drag: 'over' | 'leave'; on: string }
   | { drop: File[]; on: string }
   /** Something of the app changes meanwhile. The stage knows what. */
@@ -72,6 +88,12 @@ export interface Walk {
   state?: State;
   answers?: Answers;
   steps?: Step[];
+  /**
+   * It is about scrolling, sizes or a pointer that is held. A page nobody looks at tells of those once a second. When one
+   * walk of a list has this, the page tells of them at the pace of the walks, a smooth scroll arrives at once, and a drag
+   * reaches the element that holds the pointer.
+   */
+  moves?: boolean;
 }
 
 /** What a page gives. Everything crosses as JSON, because one of the two pages is not made of JavaScript. */
@@ -97,6 +119,8 @@ const cleaned = (key: string, value: string) => {
   if (/^Dnd\w+-\d+$/.test(value)) return value.replace(/\d+$/, 'N');
   if (key === 'class') return value.split(/\s+/).filter((name) => name && !FADES.has(name)).join(' ');
   if (key === 'src' && value.startsWith('blob:')) return 'blob:';
+  // Vite and Dioxus each have an address of their own for a picture of the app.
+  if (key === 'src' && /\/assets\/[^?]*\.\w+$/.test(value)) return value.replace(/^.*\//, '').replace(/-dxh\w+(?=\.\w+$)/, '');
   if (key !== 'style') return value;
   // A sortable row keeps its transition for a while after a drag. With nothing to move it shows nothing.
   return (/(^|; )transform:/.test(value) ? value : value.replace(/(; )?transition: transform[^;]*/, '')).replace(/;+$/, '')
@@ -116,7 +140,7 @@ const pieces = (html: string): string[] => (html.replace(/<!--.*?-->/g, '').matc
   return [[name, ...attributes].join(' | ')];
 });
 
-const POPOVER = '[data-dismissable-layer]';
+const POPOVER = '[data-dismissable-layer], [data-tooltip]';
 const DIALOG = '[data-base-dialog]';
 const LAYERS = `${POPOVER}, ${DIALOG}`;
 const rank = (element: Element) => (element.matches(DIALOG) ? 2 : element.matches(POPOVER) ? 1 : 0);
@@ -133,7 +157,7 @@ const alone = (element: Element): string => {
   for (const field of copy.querySelectorAll('textarea')) field.textContent = '';
   // As the browser writes it, however it was given.
   for (const styled of [copy, ...copy.querySelectorAll('[style]')]) {
-    if (styled instanceof HTMLElement && styled.hasAttribute('style')) styled.setAttribute('style', styled.style.cssText);
+    if ((styled instanceof HTMLElement || styled instanceof SVGElement) && styled.hasAttribute('style')) styled.setAttribute('style', styled.style.cssText);
   }
   return copy.outerHTML;
 };
@@ -154,26 +178,41 @@ const find = (name: string): HTMLElement => {
 
 /** The timers and frames the page waits for. */
 const waiting = new Map<number, { at: number; call: () => void }>();
+/** The frames it waits for while walks move, which come in a frame's own place. */
+const frames = new Map<number, FrameRequestCallback>();
 let lastWait = 1_000_000;
+const FRAME_MS = 8;
+const realNow = performance.now.bind(performance);
+/** What `performance.now()` answers once walks play. */
+let pageNow = 0;
 
 /**
  * A page nobody looks at has one frame a second and runs its timers as rarely. Here both pages get theirs while a walk
- * waits, each at its time.
+ * waits, each at its time. The clock goes on by one frame each turn of `settle`, so what comes first is the same in every
+ * run, however long the page takes to draw. By the real clock, 6 of 521 looks differed between two runs of one page while
+ * other programs built.
  */
 const tellTime = () => {
   const page = window as unknown as { toldTime?: true } & Record<string, unknown>;
   if (page.toldTime) return;
   page.toldTime = true;
+  pageNow = Math.ceil(realNow());
+  performance.now = () => pageNow;
   const wait = (milliseconds: number, call: () => void) => {
     lastWait += 1;
     waiting.set(lastWait, { at: performance.now() + milliseconds, call });
     return lastWait;
   };
   const forget = (native: (id?: number) => void) => (id?: number) => {
-    if (id === undefined || !waiting.delete(id)) native.call(window, id);
+    if (id === undefined || !(waiting.delete(id) || frames.delete(id))) native.call(window, id);
   };
   page.setTimeout = (call: (...given: unknown[]) => void, milliseconds = 0, ...given: unknown[]) => wait(milliseconds, () => call(...given));
-  page.requestAnimationFrame = (call: FrameRequestCallback) => wait(8, () => call(performance.now()));
+  page.requestAnimationFrame = (call: FrameRequestCallback) => {
+    if (!isMoving) return wait(8, () => call(performance.now()));
+    lastWait += 1;
+    frames.set(lastWait, call);
+    return lastWait;
+  };
   page.clearTimeout = forget(window.clearTimeout);
   page.cancelAnimationFrame = forget(window.cancelAnimationFrame as (id?: number) => void);
 };
@@ -182,17 +221,124 @@ const runDue = () => {
   for (const [id, { call }] of due) if (waiting.delete(id)) call();
 };
 
-/** Until both have drawn. A message comes at once in a page nobody looks at, too. */
-const settle = async (milliseconds: number) => {
-  const end = performance.now() + milliseconds;
-  while (performance.now() < end) {
-    await new Promise<void>((resolve) => {
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = () => { port1.close(); resolve(); };
-      port2.postMessage(null);
-    });
-    runDue();
+/** How large its content is, as a `ResizeObserver` counts. */
+const contentOf = (element: Element) => {
+  if (!element.isConnected) return { width: 0, height: 0 };
+  const style = getComputedStyle(element);
+  const without = (whole: number, ...sides: string[]) => sides.reduce((rest, side) => rest - (parseFloat(side) || 0), whole);
+  const { offsetWidth, offsetHeight } = element as HTMLElement;
+  return {
+    width: without(offsetWidth, style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth),
+    height: without(offsetHeight, style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth),
+  };
+};
+
+/** One of the browser's own classes with these values. The port asks what class it got. */
+const madeOf = <T extends object>(kind: { prototype: T }, values: Partial<T>): T =>
+  Object.create(kind.prototype, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { value }]))) as T;
+
+/** Everything that watches sizes. */
+const watching = new Set<WatchedSizes>();
+/** The page's `ResizeObserver` while walks move. An element that is watched already is not told of again, as in Chromium. */
+class WatchedSizes {
+  private readonly known = new Map<Element, string>();
+  constructor(private readonly call: ResizeObserverCallback) {}
+  observe(element: Element) {
+    if (!this.known.has(element)) this.known.set(element, '0 0');
+    watching.add(this);
   }
+  unobserve(element: Element) { this.known.delete(element); }
+  disconnect() {
+    this.known.clear();
+    watching.delete(this);
+  }
+  tell() {
+    const entries = [...this.known].flatMap(([element, known]) => {
+      const { width, height } = contentOf(element);
+      const size = `${width} ${height}`;
+      if (size === known) return [];
+      this.known.set(element, size);
+      const { offsetWidth = 0, offsetHeight = 0 } = element.isConnected ? element as HTMLElement : {};
+      const sizeOf = (inlineSize: number, blockSize: number) => [madeOf(ResizeObserverSize, { inlineSize, blockSize })];
+      return [madeOf(ResizeObserverEntry, {
+        target: element, contentRect: new DOMRect(0, 0, width, height),
+        contentBoxSize: sizeOf(width, height), borderBoxSize: sizeOf(offsetWidth, offsetHeight),
+      })];
+    });
+    if (entries.length > 0) this.call(entries, this as unknown as ResizeObserver);
+  }
+}
+
+/** Each element somebody hears scroll, and where it was. */
+const scrolling = new Map<Element, string>();
+/** The element that holds the pointer. */
+let holdsPointer: Element | null = null;
+let isMoving = false;
+const placeOf = ({ scrollLeft, scrollTop }: Element) => `${scrollLeft} ${scrollTop}`;
+
+/** See `moves` of a walk. */
+const tellMoves = () => {
+  if (isMoving) return;
+  isMoving = true;
+  window.ResizeObserver = WatchedSizes as unknown as typeof ResizeObserver;
+  // The page's own ones come late, so only those of `tellFrame` count.
+  window.addEventListener('scroll', (event) => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
+  const hears = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (this: EventTarget, name: string, ...given: [EventListenerOrEventListenerObject | null, (AddEventListenerOptions | boolean)?]) {
+    if (name === 'scroll' && this instanceof Element && !scrolling.has(this)) scrolling.set(this, placeOf(this));
+    hears.call(this, name, ...given);
+  };
+  const page = Element.prototype;
+  const scrollTo = page.scrollTo as (this: Element, options: ScrollToOptions) => void;
+  page.scrollTo = function (this: Element, given?: ScrollToOptions | number, top?: number) {
+    scrollTo.call(this, { ...(typeof given === 'object' ? given : { left: given, top }), behavior: 'instant' });
+  } as typeof page.scrollTo;
+  page.setPointerCapture = function (this: Element) { holdsPointer = this; };
+  page.releasePointerCapture = () => { holdsPointer = null; };
+  page.hasPointerCapture = function (this: Element) { return holdsPointer === this; };
+};
+/** What waits for the code that runs now to end, and what that leaves waiting. */
+const microtasks = async () => { for (let hop = 0; hop < 50; hop += 1) await null; };
+/** What a browser does in a frame, in its order: the scrolls, the frames somebody asked for, the sizes. */
+const tellFrame = async () => {
+  for (const [element, known] of [...scrolling]) {
+    const place = placeOf(element);
+    if (!element.isConnected) scrolling.delete(element);
+    else if (place !== known) {
+      scrolling.set(element, place);
+      element.dispatchEvent(new Event('scroll'));
+    }
+  }
+  await microtasks();
+  for (const [id, call] of [...frames]) {
+    if (!frames.delete(id)) continue;
+    call(performance.now());
+    await microtasks();
+  }
+  for (const sizes of [...watching]) {
+    sizes.tell();
+    await microtasks();
+  }
+};
+
+/** A message comes at once in a page nobody looks at, too. */
+const turn = () => new Promise<void>((resolve) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); resolve(); };
+  port2.postMessage(null);
+});
+/** Until both have drawn. */
+const settle = async (milliseconds: number) => {
+  const start = realNow();
+  for (let gone = FRAME_MS; gone < milliseconds + FRAME_MS; gone += FRAME_MS) {
+    // Both libraries draw within a few messages. What comes from elsewhere, such as a module, needs its time too.
+    for (let turns = 0; turns < 4 || realNow() < start + gone; turns += 1) await turn();
+    pageNow += FRAME_MS;
+    runDue();
+    await microtasks();
+    if (isMoving) await tellFrame();
+  }
+  for (let turns = 0; turns < 4; turns += 1) await turn();
 };
 
 /** A window that is not in front moves its focus and tells nobody. This tells it, at the same moment as a browser. */
@@ -233,11 +379,28 @@ const press = (target: HTMLElement) => {
 
 /** Where the mouse went down. */
 let pressedAt = { x: 0, y: 0 };
-const mouse = (target: EventTarget, what: 'down' | 'move' | 'up', x = 0, y = 0) => {
+const middleOf = (element: Element) => {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  return { x: x + width / 2, y: y + height / 2 };
+};
+const mouse = (over: EventTarget, what: 'down' | 'move' | 'up', x = 0, y = 0) => {
+  const target = holdsPointer ?? over;
   const at = { clientX: pressedAt.x + x, clientY: pressedAt.y + y, buttons: what === 'up' ? 0 : 1, bubbles: true, cancelable: true };
   target.dispatchEvent(new PointerEvent(`pointer${what}`, { ...at, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
   target.dispatchEvent(new MouseEvent(`mouse${what}`, at));
+  if (what === 'up') holdsPointer = null;
 };
+/** The same on one element, as a browser tells it: a move names no button. */
+const mouseOn = (target: Element, what: 'down' | 'move' | 'up', button: number, x: number, y: number, isFree = false) => {
+  const middle = middleOf(target);
+  const buttons = what === 'up' || isFree ? 0 : button === 1 ? 4 : 1;
+  const at = { clientX: middle.x + x, clientY: middle.y + y, buttons, button: what === 'move' ? -1 : button, bubbles: true, cancelable: true };
+  target.dispatchEvent(new PointerEvent(`pointer${what}`, { ...at, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
+  if (what === 'up') holdsPointer = null;
+};
+/** The button that is down, and where the mouse is from the middle of what took it. */
+let heldButton = 0;
+let movedTo: [number, number] = [0, 0];
 
 const pressKey = (combo: string, repeat: boolean) => {
   const names = combo.split('+');
@@ -254,12 +417,26 @@ const pressKey = (combo: string, repeat: boolean) => {
   }
 };
 
-const carrying = (files: File[]) => {
+const carrying = (given: File[] | string) => {
   const carried = new DataTransfer();
-  for (const { name, type, base64 } of files) carried.items.add(new window.File([Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0))], name, { type }));
+  if (typeof given === 'string') {
+    carried.setData('text/plain', given);
+    return carried;
+  }
+  for (const { name, type, base64 } of given) carried.items.add(new window.File([Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0))], name, { type }));
   return carried;
 };
 const dragged = (over: string, name: string, dataTransfer: DataTransfer) => find(over).dispatchEvent(new DragEvent(name, { dataTransfer, bubbles: true, cancelable: true }));
+
+/** What a step put in the clipboard. */
+const copied: string[] = [];
+const copy = (from: HTMLElement) => {
+  getSelection()?.selectAllChildren(from);
+  const clipboardData = new DataTransfer();
+  from.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+  getSelection()?.removeAllRanges();
+  copied.push(clipboardData.getData('text/plain'));
+};
 
 const act = async (step: Step) => {
   if ('click' in step) {
@@ -269,16 +446,37 @@ const act = async (step: Step) => {
     target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
     if (target.isConnected && !target.closest('button:disabled')) target.click();
   } else if ('press' in step) press(step.press === 'page' ? document.body : find(step.press));
-  else if ('hover' in step) {
+  else if ('rightClick' in step) {
+    const target = find(step.rightClick);
+    const { x, y } = middleOf(target);
+    const at = { clientX: Math.round(x), clientY: Math.round(y), button: 2, bubbles: true, cancelable: true };
+    target.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }));
+    target.dispatchEvent(new MouseEvent('mousedown', at));
+    target.dispatchEvent(new PointerEvent('contextmenu', { ...at, pointerType: 'mouse' }));
+  } else if ('moveOn' in step) {
+    const target = find(step.moveOn);
+    const { x, y } = middleOf(target);
+    const at = { clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'mouse' };
+    for (const name of ['pointerover', 'mouseover']) target.dispatchEvent(new PointerEvent(name, at));
+    // React makes these two of the ones above. The port hears them.
+    for (const name of ['pointerenter', 'mouseenter']) target.dispatchEvent(new PointerEvent(name, { ...at, bubbles: false }));
+    for (const name of ['pointermove', 'mousemove']) target.dispatchEvent(new PointerEvent(name, at));
+  } else if ('hover' in step) {
     const target = find(step.hover);
     // React makes its `onMouseEnter` of the first one.
     for (const name of ['pointerover', 'mouseover']) target.dispatchEvent(new PointerEvent(name, { bubbles: true, cancelable: true, pointerType: 'mouse' }));
     for (const name of ['pointerenter', 'mouseenter']) target.dispatchEvent(new PointerEvent(name, { pointerType: 'mouse' }));
   } else if ('down' in step) {
-    const { x, y, width, height } = find(step.down).getBoundingClientRect();
-    pressedAt = { x: x + width / 2, y: y + height / 2 };
-    mouse(find(step.down), 'down');
+    pressedAt = middleOf(find(step.down));
+    heldButton = step.button ?? 0;
+    movedTo = [0, 0];
+    if (step.button === undefined) mouse(find(step.down), 'down');
+    else mouseOn(find(step.down), 'down', heldButton, 0, 0);
+  } else if ('moveTo' in step && step.on) {
+    movedTo = step.moveTo;
+    mouseOn(find(step.on), 'move', heldButton, ...step.moveTo, step.isFree);
   } else if ('moveTo' in step) mouse(document.body, 'move', ...step.moveTo);
+  else if ('up' in step && step.on) mouseOn(find(step.on), 'up', heldButton, ...movedTo);
   else if ('up' in step) mouse(document.body, 'up');
   else if ('type' in step) {
     const field = focused();
@@ -287,6 +485,7 @@ const act = async (step: Step) => {
     Object.getOwnPropertyDescriptor(kind.prototype, 'value')?.set?.call(field, step.type);
     field.dispatchEvent(new InputEvent('input', { bubbles: true }));
   } else if ('key' in step) pressKey(step.key, step.repeats ?? false);
+  else if ('keyUp' in step) focused().dispatchEvent(new KeyboardEvent('keyup', { key: step.keyUp, bubbles: true, cancelable: true }));
   else if ('keys' in step) {
     for (const key of step.keys) {
       pressKey(key, false);
@@ -301,9 +500,20 @@ const act = async (step: Step) => {
     const list = find(step.scroll[0]);
     list.scrollTop = step.scroll[1];
     // The page tells of it when it draws next, which can be a second from now.
-    list.dispatchEvent(new Event('scroll'));
-  } else if ('paste' in step) focused().dispatchEvent(new ClipboardEvent('paste', { clipboardData: carrying(step.paste), bubbles: true, cancelable: true }));
-  else if ('drop' in step) dragged(step.on, 'drop', carrying(step.drop));
+    if (!isMoving) list.dispatchEvent(new Event('scroll'));
+  } else if ('wheel' in step) {
+    const { x, y } = middleOf(find(step.on));
+    const [deltaX, deltaY] = step.wheel;
+    find(step.on).dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaX, deltaY, ctrlKey: step.mod, bubbles: true, cancelable: true }));
+  } else if ('copy' in step) copy(find(step.copy));
+  else if ('paste' in step) focused().dispatchEvent(new ClipboardEvent('paste', { clipboardData: carrying(step.paste), bubbles: true, cancelable: true }));
+  else if ('select' in step) {
+    const field = focused();
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) throw new Error('no field has the focus');
+    field.setSelectionRange(...step.select);
+    // React and the port both look at the caret then.
+    field.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  } else if ('drop' in step) dragged(step.on, 'drop', carrying(step.drop));
   else if ('drag' in step) dragged(step.on, step.drag === 'over' ? 'dragover' : 'dragleave', new DataTransfer());
   else if ('set' in step) stageOf().set(JSON.stringify(step.set));
   else if ('answers' in step) stageOf().answers(JSON.stringify(step.answers));
@@ -358,13 +568,16 @@ const look = () => {
     const scrolled = `${element.scrollTop},${element.scrollHeight}`;
     return [element.tagName.toLowerCase(), chosen, ...[x, y, width, height].map((side) => side.toFixed(1)), scrolled, ...STYLES.map((name) => style[name])].join(' ').replace('matrix(1, 0, 0, 1, 0, 0)', 'none');
   });
-  return { heard: JSON.parse(stageOf().heard()) as unknown, focus: whereFocus(all), markup, boxes };
+  const heard = JSON.parse(stageOf().heard()) as unknown;
+  const texts = copied.splice(0);
+  return { heard: texts.length > 0 ? [heard, { copied: texts }] : heard, focus: whereFocus(all), markup, boxes };
 };
 
 /** Every walk with `named` in its name. Each piece of markup and each box is written once, and a step has their places. */
 export async function record(walks: Walk[], named = '') {
   tellFocus();
   tellTime();
+  if (walks.some(({ moves }) => moves)) tellMoves();
   const places = new Map<string, number>();
   const place = (piece: string) => {
     if (!places.has(piece)) places.set(piece, places.size);
@@ -417,6 +630,7 @@ export async function pose(walks: Walk[], name: string, steps = Infinity) {
   tellTime();
   const walk = walks.find((each) => each.name === name);
   if (!walk) throw new Error(`there is no walk ${name}`);
+  if (walk.moves) tellMoves();
   stageOf().show(JSON.stringify(walk));
   await settle(60);
   for (const step of (walk.steps ?? []).slice(0, steps)) {
