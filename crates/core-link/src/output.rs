@@ -1,0 +1,436 @@
+//! What one terminal wrote, numbered by byte, held so that a window can leave and come back.
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use tokio::sync::Notify;
+use tokio::time::Instant;
+
+use crate::error::LinkError;
+use crate::message::JoinFrom;
+
+/// How much a terminal keeps, and when a window that falls behind holds it up.
+///
+/// The pause, resume and stall values are the ones 0.74.0 uses between a terminal and its window.
+#[derive(Debug, Clone, Copy)]
+pub struct OutputLimits {
+    /// Bytes kept for a window that comes back. More than `pause_at`, or a window that is only a
+    /// little slow loses output.
+    pub retain: usize,
+    /// A window this many bytes behind holds the source up.
+    pub pause_at: u64,
+    /// The source goes on once that window is down to this.
+    pub resume_at: u64,
+    /// A window that has taken nothing for this long holds nothing up until it takes something.
+    pub stall: Duration,
+}
+
+impl Default for OutputLimits {
+    fn default() -> Self {
+        Self {
+            retain: 2 * 1024 * 1024,
+            pause_at: 1024 * 1024,
+            resume_at: 256 * 1024,
+            stall: Duration::from_secs(10),
+        }
+    }
+}
+
+/// One terminal's output. The process that owns the terminal appends, and any number of windows read.
+pub struct TerminalOutput {
+    limits: OutputLimits,
+    held: Mutex<Held>,
+    /// More output, or the end of it.
+    grew: Notify,
+    /// A window took some, came or left.
+    moved: Notify,
+}
+
+struct Held {
+    bytes: VecDeque<u8>,
+    /// The offset of the first byte in `bytes`.
+    start: u64,
+    ended: bool,
+    readers: HashMap<u64, Reader>,
+    next_reader: u64,
+}
+
+struct Reader {
+    /// Every byte before this one has been handed to the window's connection.
+    position: u64,
+    /// When it last took something, or when it began to hold the source up.
+    progress: Instant,
+    holding: bool,
+}
+
+impl Held {
+    fn end(&self) -> u64 {
+        self.start + self.bytes.len() as u64
+    }
+}
+
+impl TerminalOutput {
+    pub(crate) fn new(limits: OutputLimits) -> Self {
+        Self {
+            limits,
+            held: Mutex::new(Held {
+                bytes: VecDeque::new(),
+                start: 0,
+                ended: false,
+                readers: HashMap::new(),
+                next_reader: 0,
+            }),
+            grew: Notify::new(),
+            moved: Notify::new(),
+        }
+    }
+
+    /// Add what the terminal wrote. It never waits: past the limit the oldest bytes go. Wait for
+    /// [`room`](Self::room) before reading more from the terminal, so that a slow window slows it down.
+    pub fn append(&self, bytes: &[u8]) {
+        if bytes.is_empty() {
+            return;
+        }
+        {
+            let mut held = self.lock();
+            held.bytes.extend(bytes);
+            let over = held.bytes.len().saturating_sub(self.limits.retain);
+            held.bytes.drain(..over);
+            held.start += over as u64;
+        }
+        self.grew.notify_waiters();
+    }
+
+    /// The terminal has written its last byte. A window reads what is held and then learns of the end.
+    pub fn end(&self) {
+        self.lock().ended = true;
+        self.grew.notify_waiters();
+    }
+
+    /// The offset the next byte will have: what a screen snapshot taken now is "as of".
+    #[must_use]
+    pub fn offset(&self) -> u64 {
+        self.lock().end()
+    }
+
+    /// The bytes still held, and the offset of the first.
+    #[must_use]
+    pub fn held(&self) -> (u64, Vec<u8>) {
+        let held = self.lock();
+        (held.start, held.bytes.iter().copied().collect())
+    }
+
+    /// How many windows are reading this terminal.
+    #[must_use]
+    pub fn windows(&self) -> usize {
+        self.lock().readers.len()
+    }
+
+    /// Wait until no window is too far behind. With no window reading it returns at once, so a closed
+    /// window never stops an agent.
+    pub async fn room(&self) {
+        loop {
+            let moved = self.moved.notified();
+            tokio::pin!(moved);
+            moved.as_mut().enable();
+            let Some(released_at) = self.held_up_until() else {
+                return;
+            };
+            tokio::select! {
+                () = moved => {}
+                () = tokio::time::sleep_until(released_at) => {}
+            }
+        }
+    }
+
+    /// When the source may go on whatever the windows do, or `None` when nothing holds it up now.
+    fn held_up_until(&self) -> Option<Instant> {
+        let mut held = self.lock();
+        let end = held.end();
+        let now = Instant::now();
+        let mut until = None;
+        for reader in held.readers.values_mut() {
+            let behind = end - reader.position;
+            let limit = if reader.holding {
+                self.limits.resume_at + 1
+            } else {
+                self.limits.pause_at
+            };
+            if behind < limit {
+                reader.holding = false;
+                continue;
+            }
+            if !reader.holding {
+                reader.holding = true;
+                reader.progress = now;
+            }
+            let released_at = reader.progress + self.limits.stall;
+            if released_at > now {
+                until = until.max(Some(released_at));
+            }
+        }
+        until
+    }
+
+    /// Start reading for one window.
+    pub(crate) fn join(self: &Arc<Self>, from: JoinFrom) -> Result<OutputReader, LinkError> {
+        let mut held = self.lock();
+        let position = match from {
+            JoinFrom::Oldest => held.start,
+            JoinFrom::Offset(asked) if asked > held.end() => {
+                return Err(LinkError::PastEnd {
+                    asked,
+                    end: held.end(),
+                });
+            }
+            JoinFrom::Offset(asked) => asked,
+        };
+        let id = held.next_reader;
+        held.next_reader += 1;
+        held.readers.insert(
+            id,
+            Reader {
+                position,
+                progress: Instant::now(),
+                holding: false,
+            },
+        );
+        Ok(OutputReader {
+            output: Arc::clone(self),
+            id,
+            position,
+        })
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Chunk {
+    Bytes { at: u64, bytes: Vec<u8> },
+    Gap { from: u64, to: u64 },
+    Ended { at: u64 },
+}
+
+/// One window's place in a terminal's output.
+pub(crate) struct OutputReader {
+    output: Arc<TerminalOutput>,
+    id: u64,
+    position: u64,
+}
+
+impl OutputReader {
+    pub fn position(&self) -> u64 {
+        self.position
+    }
+
+    /// The next piece, at most `limit` bytes. Asking for it says the piece before was delivered.
+    pub async fn next(&mut self, limit: usize) -> Chunk {
+        self.delivered();
+        loop {
+            // Cloned, so that the wait does not borrow `self`.
+            let output = Arc::clone(&self.output);
+            let grew = output.grew.notified();
+            tokio::pin!(grew);
+            grew.as_mut().enable();
+            if let Some(chunk) = self.take(limit) {
+                return chunk;
+            }
+            grew.await;
+        }
+    }
+
+    fn delivered(&self) {
+        {
+            let mut held = self.output.lock();
+            let Some(reader) = held.readers.get_mut(&self.id) else {
+                return;
+            };
+            if reader.position == self.position {
+                return;
+            }
+            reader.position = self.position;
+            reader.progress = Instant::now();
+        }
+        self.output.moved.notify_waiters();
+    }
+
+    fn take(&mut self, limit: usize) -> Option<Chunk> {
+        let held = self.output.lock();
+        let at = self.position;
+        if at < held.start {
+            self.position = held.start;
+            return Some(Chunk::Gap {
+                from: at,
+                to: held.start,
+            });
+        }
+        // It fits: `at` is at most the end, and what is held is in memory.
+        let skip = (at - held.start) as usize;
+        let count = limit.min(held.bytes.len() - skip);
+        if count == 0 {
+            return held.ended.then_some(Chunk::Ended { at });
+        }
+        let (front, back) = held.bytes.as_slices();
+        let mut bytes = Vec::with_capacity(count);
+        if skip < front.len() {
+            bytes.extend_from_slice(&front[skip..front.len().min(skip + count)]);
+        }
+        if bytes.len() < count {
+            let from = skip.saturating_sub(front.len());
+            bytes.extend_from_slice(&back[from..from + count - bytes.len()]);
+        }
+        self.position += count as u64;
+        Some(Chunk::Bytes { at, bytes })
+    }
+}
+
+impl Drop for OutputReader {
+    fn drop(&mut self) {
+        self.output.lock().readers.remove(&self.id);
+        self.output.moved.notify_waiters();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+    use std::future::Future;
+    use std::task::Poll;
+
+    const SMALL: OutputLimits = OutputLimits {
+        retain: 100,
+        pause_at: 40,
+        resume_at: 10,
+        stall: Duration::from_secs(10),
+    };
+
+    fn output(limits: OutputLimits) -> Arc<TerminalOutput> {
+        Arc::new(TerminalOutput::new(limits))
+    }
+
+    /// Whether the source has to wait at this moment.
+    async fn waits(output: &TerminalOutput) -> bool {
+        let mut room = Box::pin(output.room());
+        std::future::poll_fn(|context| Poll::Ready(room.as_mut().poll(context).is_pending())).await
+    }
+
+    proptest! {
+        #[test]
+        fn a_reader_gets_each_byte_once_and_names_what_it_missed(
+            steps in prop::collection::vec((prop::collection::vec(any::<u8>(), 0..60), 0_usize..4, 1_usize..50), 1..40),
+        ) {
+            let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+            runtime.block_on(async {
+                let output = output(SMALL);
+                let mut written = Vec::new();
+                let mut reader = output.join(JoinFrom::Oldest).unwrap();
+                let mut expected = 0_u64;
+                let mut check = |chunk: Chunk, written: &[u8]| match chunk {
+                    Chunk::Bytes { at, bytes } => {
+                        assert_eq!(at, expected);
+                        assert_eq!(bytes, &written[at as usize..at as usize + bytes.len()]);
+                        expected += bytes.len() as u64;
+                        true
+                    }
+                    Chunk::Gap { from, to } => {
+                        assert_eq!(from, expected);
+                        assert!(to > from && to as usize == written.len() - SMALL.retain);
+                        expected = to;
+                        true
+                    }
+                    Chunk::Ended { at } => {
+                        assert_eq!(at as usize, written.len());
+                        assert_eq!(at, expected);
+                        false
+                    }
+                };
+                for (bytes, reads, limit) in steps {
+                    written.extend_from_slice(&bytes);
+                    output.append(&bytes);
+                    for _ in 0..reads {
+                        if reader.position() == output.offset() {
+                            // Leave and come back where it stopped.
+                            reader = output.join(JoinFrom::Offset(reader.position())).unwrap();
+                            break;
+                        }
+                        assert!(check(reader.next(limit).await, &written));
+                    }
+                }
+                output.end();
+                while check(reader.next(7).await, &written) {}
+            });
+        }
+    }
+
+    #[tokio::test]
+    async fn nobody_reading_never_holds_the_source_up() {
+        let output = output(SMALL);
+        for _ in 0..50 {
+            output.append(&[b'x'; 30]);
+            assert!(!waits(&output).await);
+        }
+        assert_eq!(output.held(), (1400, vec![b'x'; 100]));
+    }
+
+    #[tokio::test]
+    async fn a_window_behind_holds_the_source_up_until_it_has_nearly_caught_up() {
+        let output = output(SMALL);
+        let mut reader = output.join(JoinFrom::Oldest).unwrap();
+        output.append(&[b'x'; 39]);
+        assert!(!waits(&output).await);
+        output.append(b"x");
+        assert!(waits(&output).await);
+        reader.next(29).await;
+        assert!(waits(&output).await, "a piece on its way is not delivered yet");
+        reader.next(1).await;
+        assert!(waits(&output).await, "11 behind, over the 10 it goes on at");
+        reader.next(1).await;
+        assert!(!waits(&output).await);
+    }
+
+    #[tokio::test]
+    async fn a_window_that_leaves_lets_the_source_go_on() {
+        let output = output(SMALL);
+        let reader = output.join(JoinFrom::Oldest).unwrap();
+        output.append(&[b'x'; 60]);
+        let waiting = tokio::spawn({
+            let output = Arc::clone(&output);
+            async move { output.room().await }
+        });
+        tokio::task::yield_now().await;
+        assert!(!waiting.is_finished());
+        drop(reader);
+        waiting.await.unwrap();
+        assert_eq!(output.windows(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_window_that_takes_nothing_is_let_go_after_the_stall_and_counts_again_once_it_reads() {
+        let output = output(SMALL);
+        let mut stuck = output.join(JoinFrom::Oldest).unwrap();
+        output.append(&[b'x'; 60]);
+        let started = Instant::now();
+        output.room().await;
+        assert_eq!(started.elapsed().as_secs(), SMALL.stall.as_secs());
+        output.append(&[b'x'; 30]);
+        assert!(!waits(&output).await, "still stuck, so it holds nothing up");
+
+        stuck.next(5).await;
+        stuck.next(5).await;
+        assert!(waits(&output).await, "it reads again, so it counts again");
+    }
+
+    #[tokio::test]
+    async fn refuses_an_offset_that_was_never_written() {
+        let output = output(SMALL);
+        output.append(b"four");
+        assert!(output.join(JoinFrom::Offset(4)).is_ok());
+        let refused = output.join(JoinFrom::Offset(5));
+        assert!(matches!(refused, Err(LinkError::PastEnd { asked: 5, end: 4 })));
+    }
+}
