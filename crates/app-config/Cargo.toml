@@ -47,6 +47,7 @@ sources = [
 ]
 open = [
   { name = "reportHandledError", from = "src/main/analytics/error-reporting.ts" },
+  { name = "ChokepointReporter", from = "src/main/analytics/handled-report.ts" },
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
   { name = "noteAppNapProcessFailure", from = "src/main/analytics/run-state-tags.ts" },
   { name = "uniqueName", from = "src/main/automations/column-message.ts" },
