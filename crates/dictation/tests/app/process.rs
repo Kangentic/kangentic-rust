@@ -1,0 +1,68 @@
+//! The real worker process: this test program, started again as the worker.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use kangentic_dictation::client::{StartedWorker, WorkerEvent, WorkerLauncher, WorkerProgram};
+use kangentic_dictation::engines::{EngineParts, HttpCloud};
+use kangentic_dictation::messages::{WorkerReply, WorkerRequest};
+use kangentic_dictation::speech::SherpaOnnx;
+use kangentic_dictation::worker::run_worker;
+
+const WORKER: &str = "process::the_worker_itself";
+
+async fn next(worker: &mut StartedWorker) -> WorkerEvent {
+    let event = tokio::time::timeout(Duration::from_secs(20), worker.events.recv());
+    event.await.unwrap().unwrap()
+}
+
+fn launch_real_worker() -> StartedWorker {
+    let program = WorkerProgram {
+        program: std::env::current_exe().unwrap(),
+        arguments: ["--exact", WORKER, "--ignored", "--nocapture"]
+            .map(Into::into)
+            .into(),
+    };
+    program.launch().unwrap()
+}
+
+/// What the program below runs as the worker. Among the other tests it does nothing.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the VM"]
+async fn the_worker_itself() {
+    if std::env::args().any(|argument| argument == WORKER) {
+        run_worker(EngineParts {
+            library: Arc::new(SherpaOnnx::new("no such folder")),
+            cloud: Arc::new(HttpCloud),
+        })
+        .await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the VM"]
+async fn a_real_worker_answers_and_ends() {
+    let mut worker = launch_real_worker();
+    assert!(worker.process.id().is_some());
+
+    worker.process.send(WorkerRequest::Finalize {
+        id: 7,
+        dictation_session_id: "nobody's".to_owned(),
+    });
+    let answer = next(&mut worker).await;
+    assert!(
+        matches!(&answer, WorkerEvent::Reply(WorkerReply::Error { id: 7, .. })),
+        "{answer:?}"
+    );
+
+    worker.process.send(WorkerRequest::Shutdown);
+    assert_eq!(next(&mut worker).await, WorkerEvent::Exited(Some(0)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the VM"]
+async fn a_real_worker_can_be_killed() {
+    let mut worker = launch_real_worker();
+    worker.process.kill();
+    assert!(matches!(next(&mut worker).await, WorkerEvent::Exited(Some(_))));
+}

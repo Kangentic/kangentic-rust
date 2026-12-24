@@ -1,0 +1,13 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/shared/child-env.ts","src/main/transcription/audio/pcm.ts","src/main/transcription/dictation-info.ts","src/main/transcription/engines/engine-infos.ts","src/main/transcription/engines/engine-selection.ts","src/main/transcription/engines/remote-openai-engine.ts","src/main/transcription/engines/sherpa-whisper-engine.ts","src/main/transcription/engines/transcription-engine.ts","src/main/transcription/hardware/detect-hardware.ts","src/main/transcription/hardware/select-tier.ts","src/main/transcription/models/model-registry.ts","src/main/utility-process/off-main-exec.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts"],
+  "cases": [
+    {"input":["AMD Ryzen 9 9950X3D 16-Core Processor          "],"output":"AMD Ryzen 9 9950X3D 16-Core Processor"},
+    {"input":["Intel(R) Core(TM) i9-14900K"],"output":"Intel Core i9-14900K"},
+    {"input":["Intel(r)  Core(tm) i7 CPU @ 2.80GHz"],"output":"Intel Core i7 CPU @ 2.80GHz"},
+    {"input":["Apple M3 Pro"],"output":"Apple M3 Pro"},
+    {"input":["(Tm) stays"],"output":"(Tm) stays"},
+    {"input":[""],"output":"Unknown CPU"},
+    {"input":["   "],"output":"Unknown CPU"},
+    {"input":["(R)"],"output":"Unknown CPU"}
+  ]
+}

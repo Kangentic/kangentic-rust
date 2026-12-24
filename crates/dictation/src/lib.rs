@@ -3,6 +3,7 @@
 //! The engines run in a worker process of their own, never in the app: a fault inside the speech
 //! library then ends the worker and nothing else.
 
+pub mod client;
 pub mod engines;
 pub mod hardware;
 pub mod info;

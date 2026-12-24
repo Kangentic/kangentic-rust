@@ -1,0 +1,29 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/shared/child-env.ts","src/main/transcription/audio/pcm.ts","src/main/transcription/dictation-info.ts","src/main/transcription/engines/engine-infos.ts","src/main/transcription/engines/engine-selection.ts","src/main/transcription/engines/remote-openai-engine.ts","src/main/transcription/engines/sherpa-whisper-engine.ts","src/main/transcription/engines/transcription-engine.ts","src/main/transcription/hardware/detect-hardware.ts","src/main/transcription/hardware/select-tier.ts","src/main/transcription/models/model-registry.ts","src/main/utility-process/off-main-exec.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts"],
+  "cases": [
+    {"input":[null,"cuda"],"output":null},
+    {"input":[null,"none"],"output":null},
+    {"input":[null,"unknown"],"output":null},
+    {"input":["","cuda"],"output":null},
+    {"input":["","none"],"output":null},
+    {"input":["","unknown"],"output":null},
+    {"input":["\r\n\r\n","cuda"],"output":null},
+    {"input":["\r\n\r\n","none"],"output":null},
+    {"input":["\r\n\r\n","unknown"],"output":null},
+    {"input":["AMD Radeon(TM) Graphics\r\nNVIDIA GeForce RTX 5090\r\n","cuda"],"output":"NVIDIA GeForce RTX 5090"},
+    {"input":["AMD Radeon(TM) Graphics\r\nNVIDIA GeForce RTX 5090\r\n","none"],"output":"AMD Radeon(TM) Graphics"},
+    {"input":["AMD Radeon(TM) Graphics\r\nNVIDIA GeForce RTX 5090\r\n","unknown"],"output":"AMD Radeon(TM) Graphics"},
+    {"input":["NVIDIA GeForce RTX 5090\nAMD Radeon(TM) Graphics\n","cuda"],"output":"NVIDIA GeForce RTX 5090"},
+    {"input":["NVIDIA GeForce RTX 5090\nAMD Radeon(TM) Graphics\n","none"],"output":"NVIDIA GeForce RTX 5090"},
+    {"input":["NVIDIA GeForce RTX 5090\nAMD Radeon(TM) Graphics\n","unknown"],"output":"NVIDIA GeForce RTX 5090"},
+    {"input":["  Intel(R) UHD Graphics 770  \r\n","cuda"],"output":"Intel(R) UHD Graphics 770"},
+    {"input":["  Intel(R) UHD Graphics 770  \r\n","none"],"output":"Intel(R) UHD Graphics 770"},
+    {"input":["  Intel(R) UHD Graphics 770  \r\n","unknown"],"output":"Intel(R) UHD Graphics 770"},
+    {"input":["Microsoft Basic Display Adapter\r\n","cuda"],"output":null},
+    {"input":["Microsoft Basic Display Adapter\r\n","none"],"output":null},
+    {"input":["Microsoft Basic Display Adapter\r\n","unknown"],"output":null},
+    {"input":["Microsoft Remote Display Adapter\r\nParsec Virtual Display Adapter\r\nnvidia quadro\r\n","cuda"],"output":"nvidia quadro"},
+    {"input":["Microsoft Remote Display Adapter\r\nParsec Virtual Display Adapter\r\nnvidia quadro\r\n","none"],"output":"nvidia quadro"},
+    {"input":["Microsoft Remote Display Adapter\r\nParsec Virtual Display Adapter\r\nnvidia quadro\r\n","unknown"],"output":"nvidia quadro"}
+  ]
+}

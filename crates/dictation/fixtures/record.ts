@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { concatInt16ToFloat32, int16ToFloat32 } from '../../../src/main/transcription/audio/pcm';
 import { buildDictationInfo, primaryModel } from '../../../src/main/transcription/dictation-info';
 import * as infos from '../../../src/main/transcription/engines/engine-infos';
@@ -5,9 +6,12 @@ import { computeEngineKey, finalNeedsSentenceCase, listEngineInfos, selectEngine
 // @ts-expect-error The recorder exposes the names an original keeps to itself.
 import { encodeWav } from '../../../src/main/transcription/engines/remote-openai-engine';
 import { buildOfflineConfig } from '../../../src/main/transcription/engines/sherpa-whisper-engine';
+// @ts-expect-error The recorder exposes the names an original keeps to itself.
+import { cleanGlRenderer, detectCpuModel, windowsGpuName } from '../../../src/main/transcription/hardware/detect-hardware';
 import { selectTier } from '../../../src/main/transcription/hardware/select-tier';
 import { MODELS, finalCapableModels, getModel, liveCapableModels, modelLanguages } from '../../../src/main/transcription/models/model-registry';
 import type { DictationConfig, DictationHardwareProfile, DictationModelEngineKind } from '../../../src/shared/types';
+import { setOffMainExecutor } from '../../../src/main/utility-process/off-main-exec';
 
 const strong: DictationHardwareProfile = { cpuModel: 'Test CPU 8-Core', cpuCores: 8, totalRamGb: 16, hasAvx2: false, gpu: 'none', gpuDescription: 'A card', platform: 'linux', arch: 'x64' };
 const weak: DictationHardwareProfile = { ...strong, cpuCores: 2 };
@@ -59,6 +63,37 @@ const resolved = (kind: DictationModelEngineKind) => {
 };
 const kinds: DictationModelEngineKind[] = ['online-transducer', 'offline-whisper', 'offline-nemo-transducer', 'offline-moonshine', 'offline-cohere-transcribe'];
 
+// What PowerShell prints, or null for a run that failed.
+const cardLists = [
+  null,
+  '',
+  '\r\n\r\n',
+  'AMD Radeon(TM) Graphics\r\nNVIDIA GeForce RTX 5090\r\n',
+  'NVIDIA GeForce RTX 5090\nAMD Radeon(TM) Graphics\n',
+  '  Intel(R) UHD Graphics 770  \r\n',
+  'Microsoft Basic Display Adapter\r\n',
+  'Microsoft Remote Display Adapter\r\nParsec Virtual Display Adapter\r\nnvidia quadro\r\n',
+];
+const renderers = [
+  'ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)',
+  'ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+  'ANGLE (Intel, Mesa Intel(R) UHD Graphics 770 (ADL-S GT1), OpenGL 4.6)',
+  'ANGLE (AMD, AMD Radeon RX 7900 XTX (radeonsi, navi31), OpenGL ES 3.2)',
+  'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+  'ANGLE (, Nobody)',
+  'ANGLE (Nobody,)',
+  'ANGLE (Nobody)',
+  'ANGLE (Nobody,   padded   )',
+  'Mesa Intel(R) UHD Graphics 770 (ADL-S GT1)',
+  'NVIDIA GeForce RTX 5090/PCIe/SSE2',
+  'llvmpipe / LLVM 17',
+  ' OpenGL Engine',
+  '  Apple M3 Pro  ',
+  'Grafikkarte \u00e9\u4e2d OpenGL',
+  '',
+];
+const processorNames = ['AMD Ryzen 9 9950X3D 16-Core Processor          ', 'Intel(R) Core(TM) i9-14900K', 'Intel(r)  Core(tm) i7 CPU @ 2.80GHz', 'Apple M3 Pro', '(Tm) stays', '', '   ', '(R)'];
+
 const samples = [[], [0], [1, -1, 32767, -32768, 12345, -12345]];
 const frames = [[], [[]], [[1, 2, 3], [], [-32768, 32767]]];
 
@@ -72,6 +107,23 @@ export default {
   'live-capable-models': { call: () => liveCapableModels().map((model) => model.id), inputs: [[]] },
   'final-capable-models': { call: () => finalCapableModels().map((model) => model.id), inputs: [[]] },
   'model-languages': { call: (id: string) => { const model = getModel(id); return model ? modelLanguages(model) : null; }, inputs: [...MODELS.map((model) => [model.id]), ['gone-model'], [''], ['none']] },
+  'processor-name': {
+    call: (model: string) => {
+      os.cpus = () => [{ model } as os.CpuInfo];
+      return detectCpuModel();
+    },
+    inputs: processorNames.map((name) => [name]),
+  },
+  'windows-card-name': {
+    call: async (printed: string | null, kind: DictationHardwareProfile['gpu']) => {
+      setOffMainExecutor(async () => printed === null
+        ? { ok: false, error: { message: 'failed', stdout: '', stderr: '' } } as never
+        : { ok: true, stdout: printed, stderr: '' });
+      return (await windowsGpuName(kind)) ?? null;
+    },
+    inputs: cardLists.flatMap((printed) => ['cuda', 'none', 'unknown'].map((kind) => [printed, kind])),
+  },
+  'clean-gl-renderer': { call: cleanGlRenderer, inputs: renderers.map((renderer) => [renderer]) },
   'select-tier': { call: selectTier, inputs: profiles.map((profile) => [profile]) },
   'select-engine': {
     call: (profile: DictationHardwareProfile, config: DictationConfig) => {

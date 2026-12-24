@@ -9,6 +9,7 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/main/transcription/audio/pcm.ts",
+    "src/main/transcription/dictation-client.ts",
     "src/main/transcription/dictation-info.ts",
     "src/main/transcription/dictation-session-owners.ts",
     "src/main/transcription/dictation-worker.ts",
@@ -22,6 +23,7 @@ sources = [
     "src/main/transcription/engines/sherpa-whisper-engine.ts",
     "src/main/transcription/engines/stub-engine.ts",
     "src/main/transcription/engines/transcription-engine.ts",
+    "src/main/transcription/hardware/detect-hardware.ts",
     "src/main/transcription/hardware/select-tier.ts",
     "src/main/transcription/models/download-model.ts",
     "src/main/transcription/models/model-manager.ts",
@@ -29,6 +31,14 @@ sources = [
 ]
 open = [
     { name = "PATHS", from = "src/main/config/paths.ts" },
+    { name = "UtilityRestartPolicy", from = "src/main/utility-process/restart-policy.ts" },
+    { name = "StderrTail", from = "src/main/utility-process/stderr-tail.ts" },
+    { name = "captureWorkerStderr", from = "src/main/utility-process/stderr-tail.ts" },
+    { name = "WORKER_COMMIT_CEILING_BYTES", from = "src/main/utility-process/commit-ceiling.ts" },
+    { name = "HEAVY_IDLE_SHUTDOWN_MS", from = "src/main/utility-process/commit-ceiling.ts" },
+    { name = "readProcessCommitBytes", from = "src/main/utility-process/commit-ceiling.ts" },
+    { name = "startEventLoopWatchdog", from = "src/main/utility-process/event-loop-watchdog.ts" },
+    { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
 ]
 
 [lints]
@@ -42,8 +52,13 @@ libloading = "0.9"
 reqwest = { workspace = true, features = ["multipart"] }
 serde.workspace = true
 serde_json.workspace = true
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 thiserror.workspace = true
 tokio.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Win32_Graphics_Dxgi"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
