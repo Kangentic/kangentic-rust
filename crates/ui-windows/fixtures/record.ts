@@ -7,6 +7,7 @@ import { markupRecordings } from './record/markup';
 import { placeRecordings } from './record/places';
 import { pureRecordings } from './record/pure';
 import { storeRecordings } from './record/store';
+import { taskWindowRecordings } from './record/task-window';
 import { workspaceRecordings } from './record/workspaces';
 
-export default { ...pureRecordings, ...storeRecordings, ...workspaceRecordings, ...gateRecordings, ...placeRecordings, ...bridgeRecordings, ...gestureRecordings, ...markupRecordings };
+export default { ...pureRecordings, ...storeRecordings, ...workspaceRecordings, ...gateRecordings, ...placeRecordings, ...bridgeRecordings, ...gestureRecordings, ...taskWindowRecordings, ...markupRecordings };

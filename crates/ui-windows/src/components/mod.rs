@@ -3,6 +3,7 @@
 mod conversation_window;
 mod footprint_resizer;
 mod snap_preview;
+pub mod task_panels;
 mod tile_splitter;
 mod title_bar_press;
 mod window_content;

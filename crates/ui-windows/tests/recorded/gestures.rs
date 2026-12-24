@@ -8,6 +8,7 @@ use kangentic_port_fixtures::Case;
 use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_windows::components::{FootprintDrag, FootprintEdge, FootprintPlace, SeamDrag, SeamPlace};
 use kangentic_ui_windows::dnd::gesture_page::{GesturePage, LandingPreview, Pane, PaneElement, Pointer};
+use kangentic_ui_windows::dnd::snap_keys::snap_window_by_key;
 use kangentic_ui_windows::dnd::use_window_drag::{WindowDrag, WindowGesture};
 use kangentic_ui_windows::dnd::use_window_resize::WindowResize;
 use kangentic_ui_windows::store::geometry::{ContainerSize, PixelRect};
@@ -35,9 +36,9 @@ const OVERLAY_SIZE: ContainerSize = ContainerSize {
 };
 const SEAM_PX: f64 = 10.0;
 
-type Lines = Rc<RefCell<Vec<Value>>>;
+pub type Lines = Rc<RefCell<Vec<Value>>>;
 
-fn note(lines: &Lines, line: Value) {
+pub fn note(lines: &Lines, line: Value) {
     lines.borrow_mut().push(plain(line));
 }
 
@@ -76,9 +77,11 @@ impl PaneElement for FakePane {
 }
 
 #[derive(Default)]
-struct FakePage {
+pub struct FakePage {
     panes: RefCell<HashMap<String, Pane>>,
-    lines: Lines,
+    /// What is not drawn.
+    missing: RefCell<Vec<String>>,
+    pub lines: Lines,
 }
 
 impl FakePage {
@@ -102,7 +105,8 @@ impl FakePage {
 
 impl GesturePage for FakePage {
     fn by_test_id(&self, test_id: &str) -> Option<Pane> {
-        Some(self.known(test_id, OVERLAY))
+        let is_missing = self.missing.borrow().iter().any(|missing| missing == test_id);
+        (!is_missing).then(|| self.known(test_id, OVERLAY))
     }
 
     fn set_text_selectable(&self, is_selectable: bool) {
@@ -275,6 +279,31 @@ fn a_window_dragged_by_its_title_bar() {
                     drag.interrupted();
                 }
             }
+            "do" => {
+                act(&stage.manager, &store::Step(values.to_vec()));
+            }
+            other => panic!("no step {other}"),
+        });
+        case.assert_returns(&left);
+    }
+}
+
+#[test]
+fn a_window_snapped_by_the_keys() {
+    for case in cases("snap-keys") {
+        let stage = Stage::new(case.argument(0));
+        let window_id: String = case.argument(1);
+        let missing = |name: &str| stage.page.missing.borrow_mut().push(name.to_owned());
+        match case.argument::<Option<PixelRect>>(2) {
+            Some(rect) => drop(frame_of(&stage, &window_id, rect)),
+            None => missing(&format!("window-frame-{window_id}")),
+        }
+        match case.argument::<Option<PixelRect>>(3) {
+            Some(rect) => drop(stage.page.known("window-overlay", rect)),
+            None => missing("window-overlay"),
+        }
+        let left = stage.play(&case.argument::<Vec<Step>>(4), |name, values| match name {
+            "snap" => snap_window_by_key(&*stage.page, &stage.manager, &window_id, read(values, 0)),
             "do" => {
                 act(&stage.manager, &store::Step(values.to_vec()));
             }

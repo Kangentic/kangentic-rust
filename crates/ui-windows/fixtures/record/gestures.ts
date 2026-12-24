@@ -14,8 +14,8 @@ import type { FractionalRect } from '../../../../src/renderer/window-manager/sto
 import { isManagerResizeInProgress } from '../../../../src/renderer/window-manager/terminal/manager-resize-gate';
 import { resolveTileLayout } from '../../../../src/renderer/window-manager/tiling/resolve-layout';
 
-type Note = (...line: unknown[]) => void;
-interface Rect { left: number; top: number; width: number; height: number }
+export type Note = (...line: unknown[]) => void;
+export interface Rect { left: number; top: number; width: number; height: number }
 
 /** An element. A layout change asks it for the scope it is in, and there is none, so the change is made at once. */
 const element = (note: Note, name: string, rect: Rect) => {
@@ -30,12 +30,12 @@ const element = (note: Note, name: string, rect: Rect) => {
   };
 };
 
-const overlayRect: Rect = { left: 64, top: 40, width: 1200, height: 800 };
+export const overlayRect: Rect = { left: 64, top: 40, width: 1200, height: 800 };
 interface Layer { min: { width: number; height: number }; hostArranged?: boolean }
-const small: Layer = { min: { width: 300, height: 200 } };
+export const small: Layer = { min: { width: 300, height: 200 } };
 
 /** What the scenes have in common: a layer after `actions`, its page, and what is written down of both. */
-const begin = (note: Note, actions: Step[], { min, hostArranged }: Layer) => {
+export const begin = (note: Note, actions: Step[], { min, hostArranged }: Layer) => {
   const manager: WindowManager = createWindowManagerStore({ idPrefix: 'w', kind: 'task-detail' });
   const act = ([name, ...values]: Step) => {
     const state = manager.store.getState() as unknown as Record<string, (...given: unknown[]) => unknown>;
@@ -173,15 +173,15 @@ const edge = (actions: Step[], side: FootprintEdge, layer: Layer, steps: Step[])
   };
 });
 
-const open = (...anchors: string[]): Step[] => anchors.map((anchor) => ['openWindow', { anchor, title: anchor, sessionId: null }]);
-const id = (number: number) => `w-window-${number}`;
-const place = (number: number, x: number, y: number, w: number, h: number): Step => ['setGeometry', id(number), { x, y, w, h } satisfies FractionalRect];
-const pair: Step[] = [...open('a', 'b'), ['dockWindow', id(1), 'left'], ['dockWindow', id(2), 'right']];
+export const open = (...anchors: string[]): Step[] => anchors.map((anchor) => ['openWindow', { anchor, title: anchor, sessionId: null }]);
+export const id = (number: number) => `w-window-${number}`;
+export const place = (number: number, x: number, y: number, w: number, h: number): Step => ['setGeometry', id(number), { x, y, w, h } satisfies FractionalRect];
+export const pair: Step[] = [...open('a', 'b'), ['dockWindow', id(1), 'left'], ['dockWindow', id(2), 'right']];
 const row: Step[] = [...pair, ...open('c'), ['dockIntoWindow', id(3), id(2), 'right']];
-const stack: Step[] = [...open('a', 'b'), ['dockIntoWindow', id(1), id(2), 'top']];
-const mixed: Step[] = [...pair, ...open('c'), ['dockIntoWindow', id(3), id(2), 'bottom']];
+export const stack: Step[] = [...open('a', 'b'), ['dockIntoWindow', id(1), id(2), 'top']];
+export const mixed: Step[] = [...pair, ...open('c'), ['dockIntoWindow', id(3), id(2), 'bottom']];
 const part: Step = ['setTileTreeRect', { x: 0.2, y: 0.1, w: 0.6, h: 0.7 }];
-const floating: Rect = { left: 120, top: 80, width: 480, height: 400 };
+export const floating: Rect = { left: 120, top: 80, width: 480, height: 400 };
 const up = { pointerId: 1, buttons: 0, button: -1 };
 
 export const gestureRecordings = {
