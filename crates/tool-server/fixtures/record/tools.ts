@@ -1,5 +1,6 @@
 // Every tool: how it is listed, and what it hands to its command and back.
 import { z } from 'zod/v4';
+import { makeTaskCounter } from '../../../../src/main/agent/mcp-http/handler-helpers';
 import { registerAutomationTools } from '../../../../src/main/agent/mcp-http/automation-tools';
 import { registerBackgroundShellTools } from '../../../../src/main/agent/mcp-http/background-shell-tools';
 import type { McpCaller } from '../../../../src/main/agent/mcp-http/caller-task';
@@ -10,6 +11,7 @@ import { registerProjectTools } from '../../../../src/main/agent/mcp-http/projec
 import { registerPromptTools } from '../../../../src/main/agent/mcp-http/prompt-tools';
 import { registerSessionTools } from '../../../../src/main/agent/mcp-http/session-tools';
 import { registerShellPaneTools, shellOwnerOfCaller, tailShellOutput } from '../../../../src/main/agent/mcp-http/shell-pane-tools';
+import { registerTaskTools } from '../../../../src/main/agent/mcp-http/task-tools';
 import { registerUsageTools } from '../../../../src/main/agent/mcp-http/usage-tools';
 import { registerWorkflowTools } from '../../../../src/main/agent/mcp-http/workflow-tools';
 import { commandHandlers } from '../../../../src/main/agent/commands';
@@ -23,12 +25,16 @@ const SETS: Record<string, Register> = {
   profile: (server, resolver) => registerProfileTools(server, resolver),
   prompt: (server, resolver) => registerPromptTools(server, resolver),
   session: (server, resolver, { taskId }) => registerSessionTools(server, resolver, taskId),
+  task: (server, resolver, { taskId, sessionId }) => registerTaskTools(server, resolver, makeTaskCounter(), undefined, taskId, sessionId),
   usage: (server, resolver) => registerUsageTools(server, resolver),
   workflow: (server, resolver, caller) => registerWorkflowTools(server, resolver, caller),
 };
 const NOBODY: Caller = { taskId: null, sessionId: null };
 const TASK: Caller = { taskId: 'task-1', sessionId: 'session-1' };
 const nothing = <Value>(): Value => ({}) as Value;
+
+/** What these print depends on what the command found. `tasks.ts` records them. */
+const READERS = ['kangentic_list_columns', 'kangentic_list_tasks', 'kangentic_search_tasks', 'kangentic_move_task_to_project'];
 
 /** The sets whose calls are recorded elsewhere. */
 const LISTED: Record<string, Register> = {
@@ -93,7 +99,7 @@ const every = (answer: Answer): World => ({ answers: Object.fromEntries(Object.k
 const USUAL: World = { answers: { list_board_profiles: { data: [{ name: 'Night', columns: {} }] }, get_session_files: { data: { 'events.jsonl': { path: '/e', exists: true } } }, get_session_events: { data: [] }, get_activity_intervals: { data: { intervals: [], total: 1.5 } } } };
 const REMOTE: World = { projects: [{ id: OWN, name: 'Remote', path: 'C:\\shell\\r', remote: { hostId: 'h1', path: '/srv/r' } }] };
 type Input = [string, string, Record<string, unknown>, World, Caller];
-const CALLS: Input[] = Object.keys(SETS).flatMap((set) => toolsOf(set).flatMap((name): Input[] => {
+const CALLS: Input[] = Object.keys(SETS).flatMap((set) => toolsOf(set).filter((name) => !READERS.includes(name)).flatMap((name): Input[] => {
   const least = argumentsOf(set, name, 'least');
   return [
     [set, name, least, USUAL, NOBODY], [set, name, argumentsOf(set, name, 'all'), USUAL, TASK], [set, name, argumentsOf(set, name, 'empty'), USUAL, NOBODY],

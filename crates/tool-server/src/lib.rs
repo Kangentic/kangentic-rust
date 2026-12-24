@@ -29,6 +29,8 @@ pub mod reports;
 pub mod server_instructions;
 pub mod session_tools;
 pub mod shell_pane_tools;
+pub mod spawn_override_validation;
+pub mod task_tools;
 pub mod tool_call_logging;
 pub mod toolbox;
 pub mod usage_tools;

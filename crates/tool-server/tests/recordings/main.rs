@@ -5,5 +5,6 @@ mod basics;
 mod diagnostics;
 mod memory;
 mod registration;
+mod tasks;
 mod tools;
 mod world;

@@ -18,6 +18,11 @@ pub(crate) fn project_selector() -> Schema {
     string().optional().describe(PROJECT_SELECTOR_DESCRIPTION)
 }
 
+/// The answer when a command failed. An error it does not give is JavaScript's `undefined` in the text.
+pub(crate) fn failed(words: &str, error: Option<String>) -> ToolResult {
+    ToolResult::error(format!("{words}: {}", error.as_deref().unwrap_or("undefined")))
+}
+
 /// What a command gets for an argument the agent left out or gave as `null`.
 enum Missing {
     /// The argument as it arrived: nothing at all, or `null`.
@@ -118,10 +123,6 @@ impl Forward {
     async fn answer(&self, call: ToolCall, project: &ResolvedProject) -> ToolResult {
         let params = self.params_of(call.arguments);
         let facts = self.facts.clone();
-        let failed = |words: &str, error: Option<String>| {
-            // An error the command does not give is JavaScript's `undefined` in the text.
-            ToolResult::error(format!("{words}: {}", error.as_deref().unwrap_or("undefined")))
-        };
         match self.reply {
             Reply::Message(fallback) => project.call(self.command, params, facts, fallback).await,
             Reply::Data(words) => {

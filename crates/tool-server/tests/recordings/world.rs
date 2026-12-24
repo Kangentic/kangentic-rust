@@ -5,15 +5,21 @@ use std::ops::Deref;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
 use futures_util::FutureExt;
+use futures_util::future::BoxFuture;
+use indexmap::IndexMap;
 use kangentic_agent_common::platform::Platform;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_database::{SystemStamps, project_in_memory};
+use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
 use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_shared_types::{AppConfig, Project};
+use kangentic_shared_types::{
+    AgentDetectionInfo, AppConfig, Number, OrUnknown, Project, Swimlane, SwimlaneRole, Task,
+};
 use kangentic_tool_server::context::{Answering, Picture};
 use kangentic_tool_server::project_resolver::ToolApp;
+use kangentic_tool_server::spawn_override_validation::AgentInventory;
 use kangentic_tool_server::{
     CallFacts, CommandContext, CommandResponse, RequestResolver, ToolError, ToolReports,
 };
@@ -33,6 +39,24 @@ static COMMANDS: LazyLock<Vec<String>> = LazyLock::new(|| {
     ));
     let recorded: Value = serde_json::from_str(&recorded.unwrap()).unwrap();
     serde_json::from_value(recorded["cases"][0]["output"].clone()).unwrap()
+});
+
+/// What `columnWithAgentState` puts after a column's name, for each state.
+static AGENT_STATES: LazyLock<BTreeMap<String, String>> = LazyLock::new(|| {
+    let cases = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "agent-state-columns");
+    let recorded = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/agent-state-columns.json"
+    ));
+    let recorded: Value = serde_json::from_str(&recorded.unwrap()).unwrap();
+    let words = |index: usize| {
+        let printed = recorded["cases"][index]["output"].as_str().unwrap();
+        printed.strip_prefix("Column").unwrap().to_owned()
+    };
+    let states = cases.iter().enumerate();
+    states
+        .map(|(index, case)| (case.argument(0), words(index)))
+        .collect()
 });
 
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -153,6 +177,20 @@ impl FakeApp {
         lock(&self.projects).clone()
     }
 
+    fn agents(&self) -> Vec<Value> {
+        match self.world["agents"].as_array() {
+            Some(agents) => agents.clone(),
+            None => vec![
+                json!({ "name": "claude", "capabilities": {
+                    "models": ["claude-opus-4-8"], "effortLevels": ["low", "high", "max"],
+                } }),
+                json!({ "name": "codex", "capabilities": {
+                    "models": ["gpt-5.2"], "effortLevels": ["low", "high", "xhigh"],
+                } }),
+            ],
+        }
+    }
+
     fn context_of(&self, project: &Project) -> Arc<dyn CommandContext> {
         Arc::new(FakeContext {
             app: self.clone(),
@@ -208,6 +246,36 @@ impl ToolApp for FakeApp {
     }
 }
 
+impl AgentInventory for FakeApp {
+    fn names(&self) -> Vec<String> {
+        let agents = self.agents();
+        let names = agents
+            .iter()
+            .map(|agent| agent["name"].as_str().unwrap().to_owned());
+        names.collect()
+    }
+
+    fn list(
+        &self,
+        _: &IndexMap<String, Option<String>>,
+    ) -> BoxFuture<'static, Result<Vec<AgentDetectionInfo>, ToolError>> {
+        let detected = |agent: &Value| {
+            let mut entry = json!({
+                "displayName": "", "found": true, "path": null, "version": null, "permissions": [],
+                "defaultPermission": "default",
+            });
+            merge(&mut entry, agent);
+            serde_json::from_value(entry).unwrap()
+        };
+        let agents = self.agents().iter().map(detected).collect();
+        match self.world["listing"].as_str() {
+            Some("hangs") => std::future::pending().boxed(),
+            Some("fails") => async { Err(ToolError::new("no such CLI")) }.boxed(),
+            _ => async { Ok(agents) }.boxed(),
+        }
+    }
+}
+
 struct FakeContext {
     app: FakeApp,
     project: Project,
@@ -256,6 +324,52 @@ impl CommandContext for FakeContext {
 
     fn with_database(&self, work: &mut dyn FnMut(&Connection)) -> Result<(), ToolError> {
         self.app.with_project_database(&self.project.id, work)
+    }
+
+    fn column(&self, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
+        let mut columns = Ok(Vec::new());
+        self.with_database(&mut |connection| {
+            columns = SwimlaneRepository::new(connection, &SystemStamps).list();
+        })?;
+        let wanted = name.map(str::to_lowercase);
+        let is_wanted = |column: &Swimlane| match &wanted {
+            Some(name) => column.name.to_lowercase() == *name,
+            None => column.role == Some(OrUnknown::Known(SwimlaneRole::Todo)),
+        };
+        let mut columns = columns?.into_iter().filter(|column| !column.is_archived);
+        Ok(columns.find(is_wanted))
+    }
+
+    fn task(&self, reference: &str) -> Result<Option<Task>, ToolError> {
+        let mut found = Ok(None);
+        self.with_database(&mut |connection| {
+            let tasks = TaskRepository::new(connection, &SystemStamps);
+            found = match reference.trim_start_matches('#').parse::<f64>() {
+                Ok(number) => tasks.get_by_display_id(Number::new(number)),
+                Err(_) => tasks.get_by_id(reference),
+            };
+        })?;
+        Ok(found?)
+    }
+
+    fn column_with_agent_state(&self, column: &str, agent_state: Option<&str>) -> String {
+        let words = agent_state.map_or("", |state| AGENT_STATES[state].as_str());
+        format!("{column}{words}")
+    }
+
+    fn local_artifacts_move_refusal(&self, _: &str) -> BoxFuture<'static, Result<Option<String>, ToolError>> {
+        let kept = &self.app.world["kept"];
+        let answer = match kept["throws"].as_str() {
+            Some(message) => Err(ToolError::new(message)),
+            None => Ok(kept.as_str().map(str::to_owned)),
+        };
+        async { answer }.boxed()
+    }
+
+    fn move_task_to_project(&self, _: &str, _: Option<&str>, target_project_id: &str) -> Answering {
+        assert_ne!(target_project_id, self.project.id);
+        let answer = response(&self.app.world["moved"]);
+        async { Ok(answer) }.boxed()
     }
 
     fn agent_paths(&self) -> AgentPaths {

@@ -3,6 +3,7 @@
 use futures_util::future::BoxFuture;
 use kangentic_diagnostics::artifacts::design_roles::DesignRole;
 use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_shared_types::{Swimlane, Task};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
@@ -52,6 +53,30 @@ pub trait CommandContext: Send + Sync {
     /// # Errors
     /// When the database does not open.
     fn with_database(&self, work: &mut dyn FnMut(&Connection)) -> Result<(), ToolError>;
+
+    /// `resolveColumn`: the column of this name, or To Do without one. `None` when there is no such column.
+    ///
+    /// # Errors
+    /// When the board cannot be read.
+    fn column(&self, name: Option<&str>) -> Result<Option<Swimlane>, ToolError>;
+
+    /// `resolveTask`: the task with this number or id.
+    ///
+    /// # Errors
+    /// When the board cannot be read.
+    fn task(&self, reference: &str) -> Result<Option<Task>, ToolError>;
+
+    /// `columnWithAgentState`: a column's name, with what the task's agent does when that is known.
+    fn column_with_agent_state(&self, column: &str, agent_state: Option<&str>) -> String;
+
+    /// `localArtifactsMoveRefusal`: why the task's artifacts keep it in this project, if they do.
+    fn local_artifacts_move_refusal(
+        &self,
+        task: &str,
+    ) -> BoxFuture<'static, Result<Option<String>, ToolError>>;
+
+    /// `handleMoveTaskToProject`: moves a task of this project to another one.
+    fn move_task_to_project(&self, task: &str, column: Option<&str>, target_project_id: &str) -> Answering;
 
     /// `agentPathsOf(context)`: where the project's agents find its files.
     fn agent_paths(&self) -> AgentPaths;

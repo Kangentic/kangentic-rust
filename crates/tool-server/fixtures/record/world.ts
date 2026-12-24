@@ -3,7 +3,11 @@ import Database from 'better-sqlite3';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { IpcContext } from '../../../../src/main/ipc/ipc-context';
-import type { Project } from '../../../../src/shared/types';
+import type { AgentCapabilities, Project } from '../../../../src/shared/types';
+import { invalidateAgentListCache } from '../../../../src/main/agent/agent-list';
+import { agentRegistry } from '../../../../src/main/agent/agent-registry';
+import { LocalArtifactRefusal, LocalArtifactStore } from '../../../../src/main/artifacts/local/local-artifact-store';
+import { DevPortRepository } from '../../../../src/main/db/repositories/dev-port-repository';
 import { projectDbs } from '../../../../src/main/db/database';
 import { runProjectMigrations } from '../../../../src/main/db/migrations';
 import { isExpectedFailure } from '../../../../src/main/analytics/handled-report';
@@ -13,6 +17,9 @@ import { RequestResolver } from '../../../../src/main/agent/mcp-http/project-res
 import { mcpCommandReporter, mcpToolReporter, runReportedTool } from '../../../../src/main/agent/mcp-http/tool-reporting';
 
 export type Answer = Partial<CommandResponse> | { throws: string };
+
+/** An agent the app knows, and what its installed CLI can do. */
+export interface AgentFacts { name: string; capabilities?: AgentCapabilities }
 
 export interface World {
   /** Without it: the caller's own project and one other. */
@@ -27,6 +34,14 @@ export interface World {
   answers?: Record<string, Answer>;
   /** Rows of a project's database, as SQL. */
   sql?: Record<string, string[]>;
+  /** Without it: `claude` and `codex`. */
+  agents?: AgentFacts[];
+  listing?: 'answers' | 'fails' | 'hangs';
+  /** How many artifacts every task has, or why nobody can say. */
+  artifacts?: number | { refused: string } | { throws: string };
+  /** What the commands that look at artifacts and move a task to another project answer. Only the port's app reads these, because the original's own code runs here. */
+  kept?: string | { throws: string };
+  moved?: Partial<CommandResponse>;
 }
 
 export const OWN = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -35,6 +50,37 @@ const PROJECTS: Partial<Project>[] = [
   { id: OWN, name: 'Kangentic', path: '/repos/kangentic' },
   { id: OTHER, name: 'Website', path: '/repos/website', default_agent: 'codex' },
 ];
+const AGENTS: AgentFacts[] = [
+  { name: 'claude', capabilities: { models: ['claude-opus-4-8'], effortLevels: ['low', 'high', 'max'] } },
+  { name: 'codex', capabilities: { models: ['gpt-5.2'], effortLevels: ['low', 'high', 'xhigh'] } },
+];
+
+function useAgents({ agents = AGENTS, listing }: World): void {
+  const adapterOf = ({ name, capabilities }: AgentFacts): unknown => ({
+    name, displayName: name, permissions: [], defaultPermission: 'default', runtime: {},
+    detect: () => {
+      if (listing === 'hangs') return new Promise(() => undefined);
+      return listing === 'fails' ? Promise.reject(new Error('no such CLI')) : Promise.resolve({ found: true, path: `/bin/${name}`, version: '1' });
+    },
+    discoverCapabilities: async () => capabilities,
+  });
+  Object.assign(agentRegistry, {
+    list: () => agents.map(({ name }) => name),
+    has: (name: string) => agents.some((agent) => agent.name === name),
+    getOrThrow: (name: string) => adapterOf(agents.find((agent) => agent.name === name)!),
+  });
+  invalidateAgentListCache();
+}
+
+function useArtifacts({ artifacts = 0 }: World): void {
+  Object.assign(LocalArtifactStore.prototype, {
+    list: async () => {
+      if (typeof artifacts === 'number') return Array.from({ length: artifacts }, () => ({}));
+      throw 'refused' in artifacts ? new LocalArtifactRefusal(artifacts.refused) : new Error(artifacts.throws);
+    },
+  });
+}
+
 export type Log = Record<string, unknown>[];
 /** JSON, so `undefined` is a missing key. */
 export const plain = <Value>(value: Value): Value => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
@@ -68,6 +114,9 @@ export function openDatabase(world: World, projectId: string): void {
   projectDbs.set(projectId, database);
 }
 
+/** What the app does for a new or deleted task, in its windows and to its sessions, is not a tool's work. */
+const withoutWindows = (context: CommandContext): CommandContext => Object.assign(context, { onTaskCreated: () => undefined, onTaskDeleted: () => undefined });
+
 export function open(world: World): { resolver: RequestResolver; ipcContext: IpcContext; projects: Project[]; log: Log } {
   const log: Log = [];
   const projects = (world.projects ?? PROJECTS).map(projectRow);
@@ -88,6 +137,9 @@ export function open(world: World): { resolver: RequestResolver; ipcContext: Ipc
     boardConfigManager: { getDefaultBaseBranchForPath: () => world.baseBranch ?? null },
   } as unknown as IpcContext;
   projectDbs.clear();
+  Object.assign(DevPortRepository.prototype, { releaseByTaskId: () => 0 });
+  useAgents(world);
+  useArtifacts(world);
   for (const project of projects) openDatabase(world, project.id);
   for (const command of Object.keys(commandHandlers)) {
     commandHandlers[command] = async (params, context) => {
@@ -105,12 +157,19 @@ export function open(world: World): { resolver: RequestResolver; ipcContext: Ipc
   Object.assign(mcpToolReporter, { report: reported('mcp_tool') });
   const own = projects.find((project) => project.id === OWN) ?? projects[0];
   const defaultProjectId = own?.id ?? OWN;
+  const defaultContext = withoutWindows(buildCommandContextForProject(ipcContext, defaultProjectId) ?? ({ projectId: defaultProjectId } as CommandContext));
   const resolver = new RequestResolver({
     ipcContext,
-    defaultContext: buildCommandContextForProject(ipcContext, defaultProjectId) ?? ({ projectId: defaultProjectId } as CommandContext),
+    defaultContext,
     defaultProjectId,
     defaultProjectName: own?.name ?? 'Kangentic',
   });
+  const resolveProject = resolver.resolveProject.bind(resolver);
+  resolver.resolveProject = (selector) => {
+    const resolved = resolveProject(selector);
+    if ('context' in resolved) withoutWindows(resolved.context);
+    return resolved;
+  };
   return { resolver, ipcContext, projects, log };
 }
 

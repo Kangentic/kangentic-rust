@@ -14,13 +14,14 @@ use kangentic_tool_server::reports::ToolCaller;
 use kangentic_tool_server::shell_pane_tools::{self, ShellPanes, shell_owner_of_caller, tail_shell_output};
 use kangentic_tool_server::{
     ToolError, Toolbox, automation_tools, diagnostics_tools, profile_tools, project_tools, prompt_tools,
-    session_tools, usage_tools, workflow_tools,
+    session_tools, task_tools, usage_tools, workflow_tools,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::diagnostics::diagnostics;
 use crate::registration::registrations;
+use crate::tasks::task_tools_of;
 use crate::world::{Agent, Log, OWN, World};
 
 fn cases(fixture: &str) -> Vec<Case> {
@@ -45,6 +46,7 @@ fn tools_of(set: &str, world: &World, who: &Who) -> Tools {
         "profile" => profile_tools::register(tools_, resolver),
         "prompt" => prompt_tools::register(tools_, resolver),
         "session" => session_tools::register(tools_, resolver, task),
+        "task" => task_tools::register(tools_, resolver, &task_tools_of(world, task, session)),
         "usage" => usage_tools::register(tools_, resolver),
         "workflow" => workflow_tools::register(tools_, resolver, task, session),
         "background" => background_shell_tools::register(tools_, Arc::new(Shells::default()), None),
