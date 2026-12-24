@@ -39,6 +39,15 @@ pub struct TokenStyle {
 }
 
 impl TokenStyle {
+    /// Text of no kind in the theme's own color.
+    pub const PLAIN: Self = Self {
+        token_type: TokenType::Other,
+        italic: false,
+        bold: false,
+        underline: false,
+        foreground: 1,
+    };
+
     /// The classes monaco gives a span of this style.
     #[must_use]
     pub fn class_name(self) -> String {

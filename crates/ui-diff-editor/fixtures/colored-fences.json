@@ -1,0 +1,14 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["const a = \"b\"; // c\r\n\tif (a) {\n\n}","typescript"],"output":"<span><span class=\"mtk8\">const</span><span class=\"mtk1\"> a </span><span class=\"mtk9\">=</span><span class=\"mtk1\"> </span><span class=\"mtk5\">\"b\"</span><span class=\"mtk9\">;</span><span class=\"mtk1\"> </span><span class=\"mtk7\">// c</span></span><br/><span><span class=\"mtk1\">    </span><span class=\"mtk8\">if</span><span class=\"mtk1\"> </span><span class=\"mtk9\">(</span><span class=\"mtk1\">a</span><span class=\"mtk9\">)</span><span class=\"mtk1\"> </span><span class=\"mtk9\">{</span></span><br/><span><span></span></span><br/><span><span class=\"mtk9\">}</span></span><br/>"},
+    {"input":["{ \"a\": [1, true] }","json"],"output":"<span><span class=\"mtk9\">{</span><span class=\"mtk1\"> </span><span class=\"mtk4\">\"a\"</span><span class=\"mtk9\">:</span><span class=\"mtk1\"> </span><span class=\"mtk9\">[</span><span class=\"mtk6\">1</span><span class=\"mtk9\">,</span><span class=\"mtk1\"> </span><span class=\"mtk5\">true</span><span class=\"mtk9\">]</span><span class=\"mtk1\"> </span><span class=\"mtk9\">}</span></span><br/>"},
+    {"input":["text <b>\n\ttext","unknown"],"output":"<span><span class=\"mtk1\">text &lt;b&gt;</span></span><br/><span><span class=\"mtk1\">    text</span></span><br/>"},
+    {"input":["﻿a: b\n- c # d","yaml"],"output":"<span><span class=\"mtk22\">a</span><span class=\"mtk1\">: </span><span class=\"mtk5\">b</span></span><br/><span><span class=\"mtk1\">- </span><span class=\"mtk5\">c</span><span class=\"mtk1\"> </span><span class=\"mtk7\"># d</span></span><br/>"},
+    {"input":["","css"],"output":"<span><span></span></span><br/>"},
+    {"input":["a\rb","plaintext"],"output":"<span><span class=\"mtk1\">a</span></span><br/><span><span class=\"mtk1\">b</span></span><br/>"},
+    {"input":["x = \"日本 😀 שלום\"","python"],"output":"<span><span class=\"mtk1\">x = </span><span style=\"unicode-bidi:isolate\" class=\"mtk5\">\"日本 😀 שלום\"</span></span><br/>"},
+    {"input":["word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word \nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","markdown"],"output":"<span><span class=\"mtk1\">word word word word word word word word word word </span><span class=\"mtk1\">word word word word word word word word word word </span><span class=\"mtk1\">word word word word word word word word word word </span></span><br/><span><span class=\"mtk1\">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span><span class=\"mtk1\">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span><span class=\"mtk1\">xxxxxxxxxxxxxxxxxxxx</span></span><br/>"},
+    {"input":["{ a","clojure"],"output":"<span><span class=\"mtk9\">{</span><span class=\"mtk1\"> a</span></span><br/>"}
+  ]
+}

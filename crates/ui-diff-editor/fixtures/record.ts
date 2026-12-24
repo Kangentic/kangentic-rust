@@ -1,4 +1,5 @@
 // What monaco-editor 0.58 answers, for the port to be tested against. scripts/port-record.mjs runs this.
+import lines from './lines';
 import tokens from './tokens';
 import { counter } from './samples';
 // @ts-expect-error monaco has no types for its own modules
@@ -86,5 +87,6 @@ const outOfTime = [
 
 export default {
   ...tokens,
+  ...lines,
   'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime] },
 };

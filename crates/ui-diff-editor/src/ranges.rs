@@ -87,6 +87,16 @@ impl LineRange {
     }
 
     #[must_use]
+    pub const fn of_length(start: usize, length: usize) -> Self {
+        Self::new(start, start + length)
+    }
+
+    #[must_use]
+    pub const fn intersects(&self, other: &Self) -> bool {
+        self.start < other.end && other.start < self.end
+    }
+
+    #[must_use]
     pub const fn intersects_or_touches(&self, other: &Self) -> bool {
         self.start <= other.end && other.start <= self.end
     }
