@@ -4,7 +4,6 @@ import Database from 'better-sqlite3';
 import type { PermissionMode, SessionUsage, SubmissionContext, Swimlane, Task } from '../../../../src/shared/types';
 import type { AgentAdapter } from '../../../../src/main/agent/agent-adapter';
 import { isSlashCommand } from '../../../../src/main/pty/slash-command';
-import { LINUX_ARGUMENT_BYTE_LIMIT, commandLineLimit, launchRunsOnLinux } from '../../../../src/main/pty/spawn/typed-launch';
 import { runProjectMigrations } from '../../../../src/main/db/migrations';
 import { SessionRepository, type IsolatedRunRecord } from '../../../../src/main/db/repositories/session-repository';
 import { handlerStepReporter } from '../../../../src/main/ipc/helpers/handler-step-report';
@@ -205,24 +204,15 @@ const VARS = { title: 'Fix it', description: 'All of it' };
 const intent = (statements: string[], fields: Partial<SpawnIntentOptions> = {}): [string[] | null, Omit<SpawnIntentOptions, 'sessionRepo'>] =>
   [[TASK_ROW, ...statements], { taskId: TASK, sessionType: 'claude_agent', promptTemplate: '{{title}}: {{description}} {{other}}', templateVars: VARS, resumePrompt: 'Go on', ...fields }];
 
-/** What the terminals of the original know of this start, which the port asks somebody else. */
-const rulesOf = (input: { prompt?: string; agentPath?: string; shell?: string; platform?: NodeJS.Platform; onHost?: boolean }) => {
-  const platform = input.platform ?? (input.onHost ? 'linux' : process.platform);
-  const launch = { program: input.agentPath ?? '', shell: input.shell ?? '', platform };
-  return {
-    limit: commandLineLimit(launch),
-    onLinux: launchRunsOnLinux(launch),
-    argumentBytes: LINUX_ARGUMENT_BYTE_LIMIT,
-    isSlashCommand: isSlashCommand(input.prompt ?? ''),
-  };
-};
+/** What the original's slash-command check says of this message, which the port asks somebody else. */
+const rulesOf = (prompt: string | undefined) => ({ isSlashCommand: isSlashCommand(prompt ?? '') });
 
 /** A long prompt as its pieces, each with how often it comes. */
 type Pieces = Array<[piece: string, count: number]>;
 const textOf = (pieces: Pieces): string => pieces.map(([piece, count]) => piece.repeat(count)).join('');
 /** What a function answers for a prompt that is recorded as its pieces. */
 const spelledOut = <Input extends { prompt: string }>(answer: (input: Input) => boolean) =>
-  (input: Omit<Input, 'prompt'> & { prompt: Pieces }, _rules: unknown): boolean => answer({ ...input, prompt: textOf(input.prompt) } as unknown as Input);
+  (input: Omit<Input, 'prompt'> & { prompt: Pieces }, _rules?: unknown): boolean => answer({ ...input, prompt: textOf(input.prompt) } as unknown as Input);
 
 const LIMIT_PROMPTS: Pieces[] = [
   [['Fix it', 1]],
@@ -255,7 +245,7 @@ const RESUME_PROMPTS = ['Go on', '-p x', '', 'two\nlines', 'two\r\nlines', 'cr\r
 
 const freshInputs = FRESH_LAUNCHES.flatMap((launch) => LIMIT_PROMPTS.map((prompt) => {
   const input = { prompt, ...launch };
-  return [input, rulesOf({ ...launch, prompt: textOf(prompt) })] as const;
+  return [input] as const;
 }));
 
 const RIDES = ([
@@ -265,7 +255,7 @@ const RIDES = ([
     prompt, resuming, mayBeTyped, onHost, launchStrategy: 'unchanged' as const, agentPath: 'claude', shell: '/bin/bash',
     adapter: { resumePromptDelivery: 'command-line', freshPromptDelivery: freshPromptDelivery === 'typed' ? 'typed' : undefined } as Pick<AgentAdapter, 'resumePromptDelivery' | 'freshPromptDelivery'>,
   };
-  return [input, rulesOf({ prompt: textOf(prompt), agentPath: input.agentPath, shell: input.shell, platform: 'linux' })] as const;
+  return [input, rulesOf(textOf(prompt))] as const;
 })))));
 
 const run = (id: string, fields: Partial<IsolatedRunRecord> = {}): IsolatedRunRecord =>
@@ -517,7 +507,7 @@ export const recordings = {
     call: (input: Parameters<typeof promptMayBeTypedInstead>[0], _rules: unknown) => promptMayBeTypedInstead(input),
     inputs: ['Go on', '/review', ' /review it', '/usr/bin is full', '/'].flatMap((prompt) => [true, false].flatMap((resuming) => [true, false].map((mayBeTyped) => {
       const input = { prompt, resuming, mayBeTyped };
-      return [input, rulesOf(input)] as const;
+      return [input, rulesOf(prompt)] as const;
     }))),
   },
   'fresh-prompt-typed': {
@@ -525,7 +515,7 @@ export const recordings = {
     call: spelledOut(freshPromptTypedForLength),
     inputs: ([[['Go on', 1]], [['/review', 1]], [['x', 100_000]], [['x', 200_000]], [['/review ', 1], ['x', 200_000]]] as Pieces[]).flatMap((prompt) => [true, false].flatMap((mayBeTyped) => [true, false, undefined].map((onHost) => {
       const input = { prompt, mayBeTyped, onHost, agentPath: 'claude', shell: 'powershell.exe' };
-      return [input, rulesOf({ ...input, prompt: textOf(prompt), platform: onHost ? 'linux' : 'win32' })] as const;
+      return [input, rulesOf(textOf(prompt))] as const;
     }))),
   },
   'prompt-rides': {
@@ -559,7 +549,7 @@ export const recordings = {
   },
   'return-recap-opening': {
     call: (lead: string | undefined, held: boolean, _rules: unknown) => returnRecapOpeningFor(lead, held),
-    inputs: [undefined, '', ' \ufeff', 'Go on', '/review', ' /review it', '/usr/bin'].flatMap((lead) => [true, false].map((held) => [lead, held, rulesOf({ prompt: lead })] as const)),
+    inputs: [undefined, '', ' \ufeff', 'Go on', '/review', ' /review it', '/usr/bin'].flatMap((lead) => [true, false].map((held) => [lead, held, rulesOf(lead)] as const)),
   },
   'format-return-recap': {
     call: formatReturnRecap,

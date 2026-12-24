@@ -1,13 +1,20 @@
 //! How a session's record goes from one state to the next. Each step changes the record only if it is still in
 //! a state the step starts from, so of two callers one goes on.
 
+use std::sync::Arc;
+
 use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_browser_sessions::lanes::LaneManager;
+use kangentic_browser_sessions::pane_reasons::PaneReasons;
+use kangentic_browser_sessions::throttle::Throttles;
+use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     RepositoryError, SessionRepository, StatusChange, resolve_own_session_record,
 };
 use kangentic_shared_types::{Number, OrUnknown, SessionRecord, SessionRecordStatus, SuspendedBy};
 
+use crate::main_thread::MainThread;
 use crate::short;
 
 /// What a session holds in browser panes, which goes when the session ends.
@@ -23,6 +30,38 @@ pub trait BrowserHolds {
 
     /// Starts to take back the sizes and the slow networks the session gave to panes, and does not wait for it.
     fn release_overrides(&self, session_id: &str);
+}
+
+/// The browser's own record of what each session holds.
+#[derive(Clone)]
+pub struct BrowserPanes {
+    pub main: MainThread,
+    pub lanes: Arc<LaneManager>,
+    pub reasons: Arc<PaneReasons>,
+    pub viewports: Arc<Viewports>,
+    pub throttles: Arc<Throttles>,
+}
+
+impl BrowserHolds for BrowserPanes {
+    fn destroy_lanes(&self, session_id: &str) -> Result<(), Caught> {
+        self.lanes.destroy_for_session(session_id);
+        Ok(())
+    }
+
+    fn clear_pane_reasons(&self, session_id: &str) {
+        self.reasons.clear_for_session(session_id);
+    }
+
+    fn release_overrides(&self, session_id: &str) {
+        let (viewports, throttles) = (Arc::clone(&self.viewports), Arc::clone(&self.throttles));
+        let session_id = session_id.to_owned();
+        self.main.run(async move {
+            tokio::join!(
+                viewports.release_for_session(&session_id),
+                throttles.release_for_session(&session_id)
+            );
+        });
+    }
 }
 
 /// A project's sessions, while its database is held.

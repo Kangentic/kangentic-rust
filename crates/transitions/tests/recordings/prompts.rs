@@ -14,6 +14,7 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportDetails};
 use kangentic_db_repositories::{IsolatedRunRecord, RepositoryError};
 use kangentic_git_core::worktree_head::{CommitSubject, CommitsSince};
+use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
 use kangentic_shared_types::{
     Number, SessionRecord, SessionUsage, SubmissionContext, SubmissionContextType, Swimlane, Task,
 };
@@ -23,10 +24,9 @@ use kangentic_transitions::injection_plan::{
     prepare_injection_plan, resolve_reported_effort, resolve_restart_reason, resolve_source_effort,
     resolve_target_settings, restart_phase_for,
 };
-use kangentic_transitions::keystrokes::InjectionVerifyMode;
 use kangentic_transitions::project_rows::ProjectRows;
 use kangentic_transitions::resume_prompt_delivery::{
-    CommandLineRules, PromptLaunch, fresh_prompt_rides_command_line, fresh_prompt_typed_for_length,
+    PromptLaunch, fresh_prompt_rides_command_line, fresh_prompt_typed_for_length,
     prompt_may_be_typed_instead, prompt_rides_command_line, resume_prompt_rides_command_line,
     text_left_to_type,
 };
@@ -181,7 +181,7 @@ fn plans_what_a_move_asks_of_a_running_agent() {
             }
         }
         case.assert_returns(&json!({
-            "sequence": plan.sequence,
+            "sequence": plan.sequence.iter().map(command_json).collect::<Vec<_>>(),
             "verifies": plan.verifier.is_some(),
             "restartReason": plan.restart_reason,
             "answers": answers,
@@ -300,32 +300,20 @@ fn continues_the_conversation_of_a_task() {
     }
 }
 
-/// The original's own answers for one start.
+/// The original's own answer for the prompt of one start.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Rules {
-    limit: Option<usize>,
-    on_linux: bool,
-    argument_bytes: usize,
     is_slash_command: bool,
 }
 
-impl CommandLineRules for Rules {
-    fn command_line_limit(&self, _: &str, _: &str, _: Platform) -> Option<usize> {
-        self.limit
+/// A command as the recordings have it.
+pub fn command_json(command: &InjectionCommand) -> Value {
+    let mut json = json!({ "text": command.text, "verify": command.verify });
+    if let Some(escalatable) = command.escalatable {
+        json["escalatable"] = escalatable.into();
     }
-
-    fn launch_runs_on_linux(&self, _: &str, _: Platform) -> bool {
-        self.on_linux
-    }
-
-    fn linux_argument_byte_limit(&self) -> usize {
-        self.argument_bytes
-    }
-
-    fn is_slash_command(&self, _: &str) -> bool {
-        self.is_slash_command
-    }
+    json
 }
 
 fn launch_strategy(name: &str) -> ShimLaunchStrategy {
@@ -389,7 +377,7 @@ fn puts_a_message_on_the_command_line_or_types_it() {
         }
     }
     for case in cases("fresh-prompt-rides") {
-        let (input, rules): (Input, Rules) = (case.argument(0), case.argument(1));
+        let input: Input = case.argument(0);
         let platform = match input.platform.as_deref() {
             Some("win32") => Platform::Windows,
             Some("linux") => Platform::Linux,
@@ -397,7 +385,6 @@ fn puts_a_message_on_the_command_line_or_types_it() {
         };
         let prompt = spelled_out(&input.prompt);
         case.assert_returns(&fresh_prompt_rides_command_line(
-            &rules,
             &prompt,
             &input.agent_path,
             &input.shell,
@@ -408,7 +395,7 @@ fn puts_a_message_on_the_command_line_or_types_it() {
         let (input, rules): (Input, Rules) = (case.argument(0), case.argument(1));
         let launch = launch_of(&input, Platform::Windows);
         case.assert_returns(&fresh_prompt_typed_for_length(
-            &rules,
+            &move |_: &str| rules.is_slash_command,
             &spelled_out(&input.prompt),
             &launch,
         ));
@@ -425,7 +412,13 @@ fn puts_a_message_on_the_command_line_or_types_it() {
                 .is_some(),
         );
         let prompt = spelled_out(&input.prompt);
-        let rides = prompt_rides_command_line(&rules, &agent, &prompt, input.resuming, &launch);
+        let rides = prompt_rides_command_line(
+            &move |_: &str| rules.is_slash_command,
+            &agent,
+            &prompt,
+            input.resuming,
+            &launch,
+        );
         case.assert_returns(&rides);
     }
 }
@@ -460,7 +453,12 @@ fn types_what_a_start_could_not_send() {
         let (input, rules): (Value, Rules) = (case.argument(0), case.argument(1));
         let flag = |name: &str| input[name].as_bool().unwrap();
         let prompt = input["prompt"].as_str().unwrap();
-        let answer = prompt_may_be_typed_instead(&rules, prompt, flag("resuming"), flag("mayBeTyped"));
+        let answer = prompt_may_be_typed_instead(
+            &move |_: &str| rules.is_slash_command,
+            prompt,
+            flag("resuming"),
+            flag("mayBeTyped"),
+        );
         case.assert_returns(&answer);
     }
     for case in cases("text-left-to-type") {

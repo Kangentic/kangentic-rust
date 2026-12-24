@@ -8,6 +8,7 @@ use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::agent::cli_target::parse_stored_cli_target;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_db_repositories::{RepositoryError, resolve_own_session_record};
+use kangentic_pty_lifecycle::terminal_submit::{CommandVerifier, InjectionCommand, InjectionVerifyMode};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     DEFAULT_AGENT, Number, PermissionMode, SessionRecord, SessionUsage, StoredCliTarget, SubmissionContext,
@@ -17,7 +18,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::StoredMode;
 use crate::agent::{Agent, ResumePromptDelivery, SubmissionVerifier};
-use crate::keystrokes::{CommandVerifier, InjectionCommand, InjectionVerifyMode};
 use crate::project_rows::{ProjectRows, caught};
 use crate::spawn_preamble::{
     SpawnPreambleProjectDefaults, project_model_defaults_apply, resolve_effective_permission_mode,

@@ -12,14 +12,15 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::TimerId;
 use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_pty_lifecycle::terminal_submit::{
+    CommandDelivery, CommandVerifier, InjectionCommand, InjectionOutcome, InjectionVerifyMode,
+    SubmitKeystrokesOptions,
+};
 use kangentic_shared_types::{ActivityState, AutoCommandMode, SessionStatus};
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
-use crate::keystrokes::{
-    CommandDelivery, CommandVerifier, InjectionCommand, InjectionOutcome, InjectionVerifyMode, Keystrokes,
-    SubmitKeystrokesOptions,
-};
+use crate::keystrokes::Keystrokes;
 use crate::main_thread::{Listening, MainThread};
 use crate::short;
 use crate::turn_completion::{TurnCompletion, TurnCompletionOptions, TurnSessions, wait_for_turn_completion};
@@ -489,8 +490,9 @@ impl TerminalSubmitScheduler {
                 pending_draft,
                 interrupting_turn: activity == Some(ActivityState::Thinking),
                 verifier: burst.options.verifier.clone(),
-                signal: entry.signal.clone(),
-                source: format!("task:{}", short(task_id)),
+                signal: Some(entry.signal.clone()),
+                source: Some(format!("task:{}", short(task_id))),
+                ..SubmitKeystrokesOptions::default()
             };
             self.keystrokes
                 .submit_keystrokes(&burst.session_id, burst.commands.clone(), options)

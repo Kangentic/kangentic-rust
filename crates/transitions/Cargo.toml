@@ -41,16 +41,6 @@ open = [
     { name = "stopBackgroundSessionOnAccount", from = "src/main/accounts/account-background-stop.ts" },
     { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
-    { name = "TerminalSubmit", from = "src/main/pty/terminal-submit.ts" },
-    { name = "CommandVerifier", from = "src/main/pty/terminal-submit.ts" },
-    { name = "InjectionCommand", from = "src/main/pty/terminal-submit.ts" },
-    { name = "InjectionVerifyMode", from = "src/main/pty/terminal-submit.ts" },
-    { name = "InjectionOutcome", from = "src/main/pty/terminal-submit.ts" },
-    { name = "CommandDelivery", from = "src/main/pty/terminal-submit.ts" },
-    { name = "SubmitKeystrokesResult", from = "src/main/pty/terminal-submit.ts" },
-    { name = "commandLineLimit", from = "src/main/pty/spawn/typed-launch.ts" },
-    { name = "launchRunsOnLinux", from = "src/main/pty/spawn/typed-launch.ts" },
-    { name = "LINUX_ARGUMENT_BYTE_LIMIT", from = "src/main/pty/spawn/typed-launch.ts" },
     { name = "isSlashCommand", from = "src/main/pty/slash-command.ts" },
     { name = "handlerStepReporter", from = "src/main/ipc/helpers/handler-step-report.ts" },
     { name = "sendToRenderer", from = "src/main/ipc/send-to-renderer.ts" },
@@ -72,9 +62,11 @@ kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }

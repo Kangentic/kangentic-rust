@@ -4,6 +4,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::paths::quote_arg_keeps_newlines;
 use kangentic_agent_launch::launch::ShimLaunchStrategy;
 use kangentic_agent_launch::prompt::command_line_length;
+use kangentic_pty_lifecycle::spawn::typed_launch::{
+    LINUX_ARGUMENT_BYTE_LIMIT, command_line_limit, launch_runs_on_linux,
+};
 
 use crate::agent::{Agent, ResumePromptDelivery};
 
@@ -13,21 +16,8 @@ pub const RESUME_PROMPT_COMMAND_LINE_CAP: usize = 6_000;
 /// Room on a command line for all but the message.
 pub const COMMAND_LINE_RESERVE: usize = 2_500;
 
-/// What the terminals know of a command line: `src/main/pty/spawn/typed-launch.ts` and
-/// `src/main/pty/slash-command.ts`.
-pub trait CommandLineRules {
-    /// `commandLineLimit`: the longest command line, where the system has such a limit.
-    fn command_line_limit(&self, program: &str, shell: &str, platform: Platform) -> Option<usize>;
-
-    /// `launchRunsOnLinux`
-    fn launch_runs_on_linux(&self, shell: &str, platform: Platform) -> bool;
-
-    /// `LINUX_ARGUMENT_BYTE_LIMIT`
-    fn linux_argument_byte_limit(&self) -> usize;
-
-    /// `isSlashCommand`
-    fn is_slash_command(&self, message: &str) -> bool;
-}
+/// `isSlashCommand`, of `src/main/pty/slash-command.ts`.
+pub type IsSlashCommand = dyn Fn(&str) -> bool;
 
 /// What a start leaves to be typed: the message it opens on, then the one it could not send.
 #[must_use]
@@ -70,16 +60,15 @@ fn quoted_prompt_bytes(prompt: &str) -> usize {
 /// Whether the command line has room for the message a new conversation opens on.
 #[must_use]
 pub fn fresh_prompt_rides_command_line(
-    rules: &dyn CommandLineRules,
     prompt: &str,
     agent_path: &str,
     shell: &str,
     platform: Platform,
 ) -> bool {
-    if rules.launch_runs_on_linux(shell, platform) {
-        return quoted_prompt_bytes(prompt) + COMMAND_LINE_RESERVE <= rules.linux_argument_byte_limit();
+    if launch_runs_on_linux(shell, platform) {
+        return quoted_prompt_bytes(prompt) + COMMAND_LINE_RESERVE <= LINUX_ARGUMENT_BYTE_LIMIT;
     }
-    let Some(limit) = rules.command_line_limit(agent_path, shell, platform) else {
+    let Some(limit) = command_line_limit(agent_path, shell, platform) else {
         return true;
     };
     let quotes = prompt.matches('"').count();
@@ -90,12 +79,12 @@ pub fn fresh_prompt_rides_command_line(
 /// conversation shows an input box to type into. A slash command is not typed into one.
 #[must_use]
 pub fn prompt_may_be_typed_instead(
-    rules: &dyn CommandLineRules,
+    is_slash_command: &IsSlashCommand,
     prompt: &str,
     resuming: bool,
     may_be_typed: bool,
 ) -> bool {
-    resuming || (may_be_typed && !rules.is_slash_command(prompt))
+    resuming || (may_be_typed && !is_slash_command(prompt))
 }
 
 /// An agent's start, as far as it decides how a message gets there.
@@ -115,7 +104,7 @@ pub struct PromptLaunch<'a> {
 /// Whether the message a new conversation opens on is typed because the command line has no room for it.
 #[must_use]
 pub fn fresh_prompt_typed_for_length(
-    rules: &dyn CommandLineRules,
+    is_slash_command: &IsSlashCommand,
     prompt: &str,
     launch: &PromptLaunch<'_>,
 ) -> bool {
@@ -124,14 +113,14 @@ pub fn fresh_prompt_typed_for_length(
     } else {
         launch.platform
     };
-    prompt_may_be_typed_instead(rules, prompt, false, launch.may_be_typed)
-        && !fresh_prompt_rides_command_line(rules, prompt, launch.agent_path, launch.shell, platform)
+    prompt_may_be_typed_instead(is_slash_command, prompt, false, launch.may_be_typed)
+        && !fresh_prompt_rides_command_line(prompt, launch.agent_path, launch.shell, platform)
 }
 
 /// Whether the message goes on the command line of this start.
 #[must_use]
 pub fn prompt_rides_command_line(
-    rules: &dyn CommandLineRules,
+    is_slash_command: &IsSlashCommand,
     agent: &dyn Agent,
     prompt: &str,
     resuming: bool,
@@ -146,5 +135,5 @@ pub fn prompt_rides_command_line(
             Some(launch.shell),
         );
     }
-    !agent.types_fresh_prompt() && !fresh_prompt_typed_for_length(rules, prompt, launch)
+    !agent.types_fresh_prompt() && !fresh_prompt_typed_for_length(is_slash_command, prompt, launch)
 }

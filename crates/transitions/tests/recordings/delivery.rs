@@ -6,11 +6,12 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
 use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_shared_types::{ActivityState, Number, SessionStatus};
-use kangentic_transitions::keystrokes::{
-    CommandVerifier, InjectionCommand, InjectionOutcome, Keystrokes, SubmitKeystrokesOptions,
+use kangentic_pty_lifecycle::terminal_submit::{
+    CommandDelivery, CommandVerifier, InjectionCommand, InjectionOutcome, SubmitKeystrokesOptions,
     SubmitKeystrokesResult,
 };
+use kangentic_shared_types::{ActivityState, Number, SessionStatus};
+use kangentic_transitions::keystrokes::Keystrokes;
 use kangentic_transitions::main_thread::Listening;
 use kangentic_transitions::terminal_submit_scheduler::{
     EscalationHandler, ScheduleKeystrokesOptions, SchedulerSessions, StatusListener, TerminalSubmitScheduler,
@@ -26,6 +27,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::cases;
 use super::harness::{Event, Log, TestThread, now_of};
+use super::prompts::command_json;
 
 const TASK: &str = "task-1234567890";
 
@@ -184,7 +186,57 @@ impl SchedulerSessions for Sessions {
 #[serde(untagged)]
 enum Submission {
     Throws { throws: String },
-    Result(SubmitKeystrokesResult),
+    Result(Submitted),
+}
+
+/// A `SubmitKeystrokesResult` as the recordings have it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Submitted {
+    outcome: String,
+    #[serde(default)]
+    unconfirmed_commands: Vec<String>,
+    #[serde(default)]
+    deliveries: Vec<Delivered>,
+    discarded_draft: Option<String>,
+    #[serde(default)]
+    interrupted_turn: bool,
+    held_by: Option<String>,
+    #[serde(default)]
+    reached_permission_prompt: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Delivered {
+    text: String,
+    first_sent_at: Option<Number>,
+    confirmed: bool,
+}
+
+impl From<Submitted> for SubmitKeystrokesResult {
+    fn from(submitted: Submitted) -> Self {
+        let deliveries = submitted.deliveries.into_iter().map(|delivered| CommandDelivery {
+            text: delivered.text,
+            first_sent_at: delivered.first_sent_at,
+            confirmed: delivered.confirmed,
+        });
+        Self {
+            outcome: match submitted.outcome.as_str() {
+                "confirmed" => InjectionOutcome::Confirmed,
+                "unconfirmed" => InjectionOutcome::Unconfirmed,
+                "failed" => InjectionOutcome::Failed,
+                "aborted" => InjectionOutcome::Aborted,
+                other => panic!("no outcome {other}"),
+            },
+            unconfirmed_commands: submitted.unconfirmed_commands,
+            deliveries: deliveries.collect(),
+            discarded_draft: submitted.discarded_draft,
+            interrupted_turn: submitted.interrupted_turn,
+            held_by: submitted.held_by,
+            reached_permission_prompt: submitted.reached_permission_prompt,
+        }
+    }
 }
 
 struct Typing {
@@ -207,8 +259,13 @@ impl Keystrokes for Typing {
             "verifies": options.verifier.is_some(),
             "source": options.source,
         });
-        self.log
-            .push(json!([now_of(&self.timers), "type", session_id, commands, how]));
+        self.log.push(json!([
+            now_of(&self.timers),
+            "type",
+            session_id,
+            commands.iter().map(command_json).collect::<Vec<_>>(),
+            how
+        ]));
         let result = |outcome| SubmitKeystrokesResult {
             outcome,
             unconfirmed_commands: Vec::new(),
@@ -219,9 +276,13 @@ impl Keystrokes for Typing {
             reached_permission_prompt: false,
         };
         let next = self.submissions.borrow_mut().pop_front();
-        let (delay, submission) =
-            next.unwrap_or_else(|| (0, Submission::Result(result(InjectionOutcome::Confirmed))));
+        let (delay, submission) = match next {
+            Some((delay, Submission::Throws { throws })) => (delay, Err(Caught::named("Error", &throws))),
+            Some((delay, Submission::Result(submitted))) => (delay, Ok(submitted.into())),
+            None => (0, Ok(result(InjectionOutcome::Confirmed))),
+        };
         let (wake, woken) = oneshot::channel();
+        let stopped = options.signal.unwrap();
         if delay > 0 {
             self.timers.after(Duration::from_millis(delay), move || {
                 // Nobody waits for a submission that was stopped.
@@ -232,14 +293,11 @@ impl Keystrokes for Typing {
             if delay > 0 {
                 tokio::select! {
                     biased;
-                    () = options.signal.cancelled() => return Ok(result(InjectionOutcome::Aborted)),
+                    () = stopped.cancelled() => return Ok(result(InjectionOutcome::Aborted)),
                     _ = woken => {}
                 }
             }
-            match submission {
-                Submission::Throws { throws } => Err(Caught::named("Error", &throws)),
-                Submission::Result(result) => Ok(result),
-            }
+            submission
         })
     }
 }
