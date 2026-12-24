@@ -10,6 +10,8 @@ pub mod branch_adds_nothing;
 pub mod branch_summary;
 pub mod commit_graph;
 pub mod diff_service;
+pub mod diff_subscription_registry;
+pub mod diff_watcher;
 pub mod error;
 pub mod fetch_throttle;
 pub mod file_history;
