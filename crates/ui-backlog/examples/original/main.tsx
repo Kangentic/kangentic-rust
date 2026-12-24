@@ -17,6 +17,7 @@ import { KebabMenu } from '../../../../src/renderer/components/KebabMenu';
 import {
   ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote, ConnectOpenLink, ConnectSteps, ConnectStepText, ConnectWaiting,
 } from '../../../../src/renderer/components/backlog/connect/ConnectParts';
+import { ImportDialog } from '../../../../src/renderer/components/backlog/ImportDialog';
 import { ImportPopover } from '../../../../src/renderer/components/backlog/ImportPopover';
 import { ImportSubmenuBack, ImportSubmenuHeader } from '../../../../src/renderer/components/backlog/ImportSubmenu';
 import { PROVIDERS, type ProviderSetupDialogProps } from '../../../../src/renderer/components/backlog/import-providers';
@@ -142,6 +143,10 @@ function holdMain() {
     importSourcesAdd: held('backlog:importSourcesAdd', ['input']),
     importSourcesUpdate: held('backlog:importSourcesUpdate', ['input']),
     importSourcesRemove: held('backlog:importSourcesRemove', ['id']),
+    importGetCached: held('backlog:importGetCached', ['input']),
+    importReconcile: held('backlog:importReconcile', ['input']),
+    importExecute: held('backlog:importExecute', ['input']),
+    list: held('backlog:list', []),
   });
   const server = (area: 'gitlab' | 'bitbucket') => ({
     authStatus: held(`boards:${area}:authStatus`, ['target']),
@@ -184,6 +189,10 @@ function Walked({ walk }: { walk: Walk }) {
   if (walk.draw === 'import-popover') {
     const { inToolbar, labelHidden } = (walk.props ?? {}) as { inToolbar?: boolean; labelHidden?: boolean };
     return <ImportPopover onOpenImportDialog={(source) => told('open')(source.id)} collapse={inToolbar ? TOOLBAR_COLLAPSE.filterControl : undefined} labelHidden={labelHidden} />;
+  }
+  if (walk.draw === 'import-dialog') {
+    const { source } = walk.props as unknown as { source: ImportSource };
+    return <ImportDialog source={source} onClose={() => told('close')()} onSourceReplaced={(replacement) => told('replaced')(replacement.id)} />;
   }
   const props = walk.props as { existingSources?: ImportSource[]; busy?: boolean; error?: string } | undefined;
   return (

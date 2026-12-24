@@ -288,4 +288,111 @@ const menuWalks = [
   ]),
 ];
 
-export const walks: Walk[] = [...menuWalks, ...asanaWalks, ...jiraWalks, ...trelloWalks, ...boardWalks, ...gitlabWalks, ...bitbucketWalks];
+const list = walk('import-dialog');
+const listInBrowser = (name: string, steps: Step[], props?: Record<string, unknown>): Walk => ({ ...list(name, steps, props), inBrowser: true });
+const clickText = (text: string): Step => ({ clickText: text });
+const scroll = (to: number): Step => ({ scroll: to });
+const CACHED = 'backlog:importGetCached';
+const RECONCILE = 'backlog:importReconcile';
+const EXECUTE = 'backlog:importExecute';
+const BACKLOG = 'backlog:list';
+const of = (kind: string, more: object = {}) => ({ source: source('src', kind, 'acme/web', more) });
+const issue = (externalId: string, title: string, more: object = {}) => ({
+  externalId, externalSource: 'github_issues', externalUrl: `https://github.com/acme/web/issues/${externalId}`, title, body: `About ${title}`, labels: [], assignee: null, state: 'open', stateCategory: 'open',
+  createdAt: '2026-01-02T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z', alreadyImported: false, attachmentCount: 0, ...more,
+});
+const issues = [
+  issue('41', 'The oldest', { createdAt: '2025-01-01T00:00:00.000Z', labels: ['bug', 'web', 'a', 'b', 'c', 'd'], assignee: 'dana', state: 'Doing', stateOrder: 2, workItemType: 'Task' }),
+  issue('42', 'The newest', { createdAt: '2026-03-01T00:00:00.000Z', labels: ['Bug'], assignee: 'alex', state: 'To do', stateOrder: 1, workItemType: 'Epic', priority: 'High', dueDate: '2026-05-01', displayId: 'ENG-42' }),
+  issue('43', 'With a file', { attachmentCount: 2, fileAttachments: [{ url: 'https://example.com/a.png', filename: 'a.png', sizeBytes: 12, externalRef: 'ref-1' }], state: 'unknown' }),
+  issue('44', 'Closed & done', { state: 'Done', stateCategory: 'closed', stateOrder: 3 }),
+  issue('45', 'Here already', { alreadyImported: true, assignee: 'dana', state: 'Doing', stateOrder: 4 }),
+  issue('46', 'With no date', { createdAt: '', state: 'Anywhere', labels: ['web'] }),
+];
+const cached = (found: object[]) => answer(CACHED, { issues: found });
+const reconciled = (found: object[]) => answer(RECONCILE, { issues: found, added: found.length, updated: 0, removed: 0 });
+const listOf = (found: object[]) => [cached([]), ready, reconciled(found)];
+const search = (text: string) => type('import-search', text);
+const all = click('import-select-all');
+const importThem = click('import-execute-btn');
+const imported = (count: number, more: object = {}) => answer(EXECUTE, { imported: count, skippedDuplicates: 0, skippedAttachments: 0, items: [], ...more });
+const row = (externalId: string) => click(`import-issue-${externalId}`);
+const option = (key: string, value: string) => click(`filter-option-${key}-${value}`);
+const connectAgain = click('import-connect-provider-btn');
+const chooseFolder = click('import-choose-folder-btn');
+const imports = issues.map((found) => ({ ...found, alreadyImported: true }));
+const github = of('github_issues');
+const listWalks = [
+  list('what was kept shows first', [cached(issues), ready, reconciled([...issues, issue('47', 'One more')]), clickText('Cancel')], github),
+  list('the check answers before what was kept', [ready, cached([]), reconciled([])], github),
+  list('what was kept cannot be read', [refuse(CACHED, 'boom'), ready, reconciled(issues)], github),
+  list('what was kept is nothing', [cached([]), ready, reconciled([issue('1', 'The only one')])], github),
+  list('a search', [
+    ...listOf(issues), search('42'), search('#41'), search(' #41 '), search('41'), search('# '), search('eng-42'), search('newest'), search('BUG'), search('@dana'), search('epic'), search('about'), search('unknown'), search('the oldest#'), search('  '),
+    search('nothing has this'), click('import-clear-filters-btn'),
+  ], github),
+  list('the states', [...listOf(issues), all, clickText('Closed'), all, clickText('All'), clickText('Imported'), clickText('Open'), search('here'), clickText('Closed'), clickText('Imported'), click('import-clear-filters-btn')], github),
+  list('a state with nothing in it', [...listOf([issues[0]]), clickText('Closed'), clickText('Imported')], github),
+  list('the filters', [
+    ...listOf(issues), clickText('Status'), option('status', 'To do'), option('status', 'Doing'), option('status', 'To do'), clickText('Status'), clickText('Type'), option('type', 'Epic'), click('import-clear-filters-btn'), option('type', 'Epic'), clickText('Type'),
+    clickText('Assignee'), option('assignee', 'dana'), clickText('Assignee'), click('import-clear-filters-btn'), clickText('Label'), option('label', 'web'), option('label', 'Bug'), clickText('Clear'), clickText('Label'),
+  ], github),
+  list('import', [
+    ...listOf(issues), all, importThem, imported(4, { skippedDuplicates: 1, skippedAttachments: 1, detailUnavailable: 2 }), answer(BACKLOG, []),
+  ], of('github_issues', { taskLabel: ' web ' })),
+  list('import with nothing to tell besides', [...listOf([issues[0]]), all, importThem, imported(1, { skippedAttachments: 3, detailUnavailable: 1 })], of('github_issues', { taskLabel: '  ' })),
+  list('import what a filter hides by now', [...listOf(issues), all, search('newest'), importThem, imported(4), refuse(BACKLOG, 'boom')], github),
+  list('as many are hidden as show', [...listOf(issues), search('newest'), all, search('oldest'), all, all, search('')], github),
+  list('an import that fails', [
+    ...listOf(issues), all, importThem, refuse(EXECUTE, `Error invoking remote method '${EXECUTE}': RefusalError: The project is gone.`), importThem, refuse(EXECUTE, 'boom'), clickText('Retry'), reconciled(issues), importThem, refuse(EXECUTE, ''),
+  ], github),
+  list('closed while it imports', [...listOf(issues), all, importThem, clickText('Cancel'), remove, imported(4), answer(BACKLOG, [])], github),
+  list('closed while an import fails', [...listOf(issues), all, importThem, remove, refuse(EXECUTE, 'boom')], github),
+  list('closed before the answers', [remove, cached(issues), ready], github),
+  list('closed while it syncs', [cached(issues), ready, remove, refuse(RECONCILE, 'boom')], of('jira')),
+  list('it cannot sync', [cached([]), ready, refuse(RECONCILE, ''), clickText('Retry'), refuse(RECONCILE, `Error invoking remote method '${RECONCILE}': Error: The network is down`), clickText('Retry'), reconciled(issues)], github),
+  list('it cannot sync with something kept', [cached(issues), ready, refuse(RECONCILE, 'boom'), clickText('Retry'), reconciled([])], github),
+  list('it cannot sync because the sign-in ended', [cached(issues), ready, refuse(RECONCILE, 'boom'), answer(CHECK, { available: true, authenticated: false, error: 'Sign in to Jira again.' })], of('jira')),
+  list('it cannot sync with a sign-in that ended for no reason', [cached([]), ready, refuse(RECONCILE, 'boom'), answer(CHECK, { available: true, authenticated: false })], of('jira')),
+  list('it cannot sync with a sign-in that works', [cached([]), ready, refuse(RECONCILE, 'boom'), ready, clickText('Retry'), refuse(RECONCILE, 'boom'), answer(CHECK, { available: false, authenticated: false, error: 'no' })], of('jira')),
+  list('it cannot sync, nor ask for the sign-in', [cached([]), ready, refuse(RECONCILE, 'boom'), refuse(CHECK, 'boom')], of('jira')),
+  list('a retry while the sign-in is asked for', [cached([]), ready, refuse(RECONCILE, 'boom'), remove, answer(CHECK, { available: true, authenticated: false })], of('jira')),
+  list('no tool to ask with', [answer(CHECK, { available: false, authenticated: false, error: 'Install the GitHub CLI.\nThen sign in.' }), cached(issues)], github),
+  list('a tool with no sign-in', [cached(issues), answer(CHECK, { available: true, authenticated: false })], github),
+  list('a check that fails', [cached([]), refuse(CHECK, `Error invoking remote method '${CHECK}': Error: spawn failed`)], github),
+  list('a check that says nothing', [cached([]), refuse(CHECK, ''), clickText('Closed')], github),
+  list('connected again', [
+    cached([]), answer(CHECK, { available: true, authenticated: false, error: 'Jira refused the saved token.' }), connectAgain, connected(STATUS, { prefill: { site: 'https://acme.atlassian.net', method: 'api-token', email: 'you@example.com' } }), signIn(false),
+    answer(DETECT, cloud), click('jira-connect-cancel-btn'), connectAgain, refuse(STATUS, 'boom'), signIn(false), site('https://acme.atlassian.net'), answer(DETECT, cloud), email('you@example.com'), secret('token'), click('jira-connect-connect-btn'),
+    answer(CONNECT, { ok: true, site: cloud.site, account: 'You' }), answer(MISSING, {}), ready, reconciled(issues),
+  ], { ...of('jira'), ...waitingPullRequests }),
+  list('connected again with something in the list', [
+    cached(issues), answer(CHECK, { available: true, authenticated: false }), connectAgain, pat('1/abc'), click('asana-setup-save-btn'), answer(PAT, { ok: true, email: 'you@example.com' }), refuse(CHECK, 'boom'),
+  ], of('asana')),
+  list('all are here already', [...listOf(imports), clickText('Refresh to check for new items'), search('x'), reconciled(imports), search(''), clickText('Imported'), clickText('Closed')], github),
+  list('a project', [...listOf([issue('PVTI_1', 'An issue', { externalSource: 'github_projects', externalUrl: 'https://github.com/acme/web/issues/7' }), issue('PVTI_2', 'A draft', { externalSource: 'github_projects', externalUrl: 'https://github.com/orgs/acme/projects/1' })]), search('7'), search('#7'), search('PVTI')], of('github_projects')),
+  list('a source with no states', [...listOf([issue('a', 'Changes', { externalSource: 'script', createdAt: '' })])], of('script', { url: 'node a.js' })),
+  list('a folder that is gone', [
+    cached([]), answer(CHECK, { available: false, authenticated: false, error: 'The folder is gone.' }), chooseFolder, chooseFolder, answer(FOLDER, null), chooseFolder, answer(FOLDER, ''), chooseFolder, refuse(FOLDER, 'boom'), chooseFolder, answer(FOLDER, '/mock/vault/New'),
+    refuse(ADD, `Error invoking remote method '${ADD}': RefusalError: This folder is in no vault.`), chooseFolder, answer(FOLDER, '/mock/vault/New'), refuse(ADD, ''), chooseFolder, answer(FOLDER, '/mock/vault/New'), answer(ADD, source('new', 'obsidian_notes', 'New')), answer(REMOVE, null),
+  ], of('obsidian_notes', { url: '/mock/vault/Old', taskLabel: 'notes' })),
+  list('a folder that is back', [
+    cached([]), answer(CHECK, { available: false, authenticated: false, error: 'The folder is gone.' }), chooseFolder, answer(FOLDER, '/mock/vault/Old'), answer(ADD, source('src', 'obsidian_notes', 'Old')), ready, reconciled([issue('n', 'A note')]),
+  ], of('obsidian_notes')),
+  list('the old folder stays', [
+    cached([]), answer(CHECK, { available: false, authenticated: false, error: 'The folder is gone.' }), chooseFolder, answer(FOLDER, '/mock/vault/New'), remove, answer(ADD, source('new', 'obsidian_notes', 'New')), refuse(REMOVE, 'boom'),
+  ], of('obsidian_checklist')),
+  listInBrowser('the rows', [
+    cached(issues), row('42'), row('41'), row('42'), ready, reconciled([issue('47', 'One more', { createdAt: '2026-04-01T00:00:00.000Z', labels: ['WEB'], title: '#47' }), ...issues.slice(1)]), clickText('All'), clickText('Imported'), row('45'), row('44'), importThem, press('page'), escape,
+    refuse(EXECUTE, 'boom'), escape,
+  ], of('github_issues', { taskLabel: 'web' })),
+  listInBrowser('a long list', [
+    ...listOf(Array.from({ length: 300 }, (_, index) => issue(String(index), `Number ${index}`, index % 7 ? {} : { labels: ['a long label that takes room', 'another label that takes room', 'x', 'y', 'z'] }))),
+    scroll(3000), scroll(200), all, scroll(9000), search('29'), scroll(0), search(''), scroll(100_000),
+  ], github),
+  listInBrowser('a press beside it, and Escape', [
+    cached([]), answer(CHECK, { available: true, authenticated: false }), connectAgain, answer(STATUS, { connected: false, signInAvailable: false }), signIn(false), press('page'), escape,
+  ], of('jira')),
+];
+
+export const walks: Walk[] = [...listWalks, ...menuWalks, ...asanaWalks, ...jiraWalks, ...trelloWalks, ...boardWalks, ...gitlabWalks, ...bitbucketWalks];

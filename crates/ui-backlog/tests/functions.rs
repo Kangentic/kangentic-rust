@@ -7,7 +7,11 @@
 
 use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::{ImportSource, OrUnknown, TaskIssueLinkChanges};
+use kangentic_shared_types::{ExternalIssue, ImportSource, OrUnknown, TaskIssueLinkChanges};
+use kangentic_ui_backlog::import_dialog::ImportIssueRow;
+use kangentic_ui_backlog::import_dialog::issues::{
+    LoadedIssue, display_id, search_haystack, sort_by_created_desc,
+};
 use kangentic_ui_backlog::import_providers::{
     PROVIDERS, ProviderMark, get_provider_for_source, get_provider_label, get_saved_source_label,
     get_source_form_title, get_source_icon, get_source_label, get_source_type_option,
@@ -53,6 +57,40 @@ fn a_new_source_is_named_after_its_link() {
 fn boards_stand_under_their_workspace() {
     for case in load(HERE, "group-boards-by-workspace") {
         case.assert_returns(&group_boards_by_workspace(&case.argument::<Vec<_>>(0)));
+    }
+}
+
+#[test]
+fn an_issue_is_named_found_and_drawn_as_in_the_original() {
+    for case in load(HERE, "import-issue-ids") {
+        let issue: ExternalIssue = case.argument(0);
+        case.assert_returns(&json!({ "displayId": display_id(&issue), "haystack": search_haystack(&issue) }));
+    }
+    for case in load(HERE, "import-issue-order") {
+        let issues = sort_by_created_desc(case.argument(0));
+        let ids: Vec<_> = issues.into_iter().map(|issue| issue.external_id).collect();
+        case.assert_returns(&ids);
+    }
+    for case in load(HERE, "import-issue-row") {
+        let issue: ExternalIssue = case.argument(0);
+        let (selected, source_task_label) = (case.argument(1), case.argument(2));
+        let mut page = VirtualDom::new_with_props(
+            IssueRow,
+            IssueRowProps {
+                issue: issue.into(),
+                selected,
+                source_task_label,
+            },
+        );
+        page.rebuild_in_place();
+        case.assert_returns(&drawn::drawn(&dioxus_ssr::render(&page)));
+    }
+}
+
+#[component]
+fn IssueRow(issue: LoadedIssue, selected: bool, source_task_label: Option<String>) -> Element {
+    rsx! {
+        ImportIssueRow { issue, selected, ontoggle: |_| {}, source_task_label }
     }
 }
 

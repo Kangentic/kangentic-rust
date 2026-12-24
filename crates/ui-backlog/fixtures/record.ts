@@ -1,6 +1,7 @@
 // What the plain functions of the originals answer. What draws, or reads a text, is in `record/markup.ts`, which
 // comes first because it makes the page the originals find.
 import { screens } from './record/markup';
+import { keyedInputs, keyedRows } from './record/keyed-rows';
 import { draftAddIssueLink, draftRemoveIssueLink, hasIssueLinkChanges, previewIssueLinks } from '../../../src/renderer/components/issue-links/issue-link-draft';
 import { labelFromSourceText } from '../../../src/renderer/components/backlog/import-source-label';
 import { groupBoardsByWorkspace } from '../../../src/renderer/components/trello/group-boards';
@@ -65,4 +66,5 @@ export default {
     inputs: [[[board('A', 'Acme'), board('B', null), board('C', 'Acme'), board('D', 'Marketing'), board('E', null), board('F', 'acme'), board('G', '')]], [[]]],
   },
   'label-from-source-text': { call: labelFromSourceText, inputs: texts.map((value) => [value]) },
+  'keyed-rows': { call: keyedRows, inputs: keyedInputs },
 };

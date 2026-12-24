@@ -42,6 +42,7 @@ mod stage;
 #[serde(rename_all = "camelCase")]
 enum Step {
     Click(String),
+    ClickText(String),
     Type(String, String),
     Key(String, String),
     Blur(String),
@@ -78,10 +79,21 @@ struct Recording {
     cases: Vec<Case>,
 }
 
+/// What a step looks for.
+#[derive(Clone, Copy)]
+enum Wanted<'a> {
+    TestId(&'a str),
+    /// A button with this text.
+    Button(&'a str),
+    /// The first field.
+    Input,
+}
+
 #[derive(Clone, Copy)]
 struct Found {
     element: ElementId,
     is_disabled: bool,
+    is_checkbox: bool,
 }
 
 struct Page {
@@ -116,13 +128,22 @@ impl Page {
     }
 
     /// Sends it to the element of this test id. Nothing happens where there is none, which the next look shows.
-    fn send<Data: 'static>(&self, name: &str, data: Data, bubbles: bool, test_id: &str) {
-        let Some(found) = find(&self.dom, self.dom.base_scope().root_node(), test_id) else {
+    fn send<Data: 'static>(&self, name: &str, data: Data, bubbles: bool, wanted: Wanted<'_>) {
+        let Some(found) = find(&self.dom, self.dom.base_scope().root_node(), wanted) else {
             return;
         };
         // A browser clicks no disabled button.
         if name == "click" && found.is_disabled {
             return;
+        }
+        // And it tells of a click on a checkbox that it changed.
+        if name == "click" && found.is_checkbox {
+            self.send(
+                "change",
+                SerializedFormData::new(String::new(), Vec::new()),
+                true,
+                wanted,
+            );
         }
         let data = Rc::new(PlatformEventData::new(Box::new(data))) as Rc<dyn Any>;
         let event = Event::new(data, bubbles);
@@ -131,10 +152,25 @@ impl Page {
 
     fn act(&mut self, step: Step) {
         match step {
-            Step::Click(test_id) => self.send("click", SerializedMouseData::default(), true, &test_id),
+            Step::Click(test_id) => {
+                self.send(
+                    "click",
+                    SerializedMouseData::default(),
+                    true,
+                    Wanted::TestId(&test_id),
+                );
+            }
+            Step::ClickText(text) => {
+                self.send(
+                    "click",
+                    SerializedMouseData::default(),
+                    true,
+                    Wanted::Button(&text),
+                );
+            }
             Step::Type(test_id, text) => {
                 let data = SerializedFormData::new(text, Vec::new());
-                self.send("input", data, true, &test_id);
+                self.send("input", data, true, Wanted::TestId(&test_id));
             }
             Step::Key(test_id, key) => {
                 let key = key.parse::<Key>().expect("a key");
@@ -146,11 +182,11 @@ impl Page {
                     Modifiers::empty(),
                     false,
                 );
-                self.send("keydown", data, true, &test_id);
+                self.send("keydown", data, true, Wanted::TestId(&test_id));
             }
             Step::Blur(test_id) => {
                 let data = SerializedFocusData::default();
-                self.send("focusout", data, true, &test_id);
+                self.send("focusout", data, true, Wanted::TestId(&test_id));
             }
             Step::Answer(channel, value) => self.core.answer(&channel, Ok(value)),
             Step::Refuse(channel, message) => {
@@ -178,36 +214,74 @@ impl Page {
     }
 }
 
-fn find(dom: &VirtualDom, node: &VNode, test_id: &str) -> Option<Found> {
+fn find(dom: &VirtualDom, node: &VNode, wanted: Wanted<'_>) -> Option<Found> {
     let mut roots = node.template.roots.iter();
-    roots.find_map(|root| find_in_template(dom, node, root, test_id))
+    roots.find_map(|root| find_in_template(dom, node, root, wanted))
 }
 
-fn find_in_template(dom: &VirtualDom, node: &VNode, template: &TemplateNode, test_id: &str) -> Option<Found> {
+/// All the text in it.
+fn text_of(dom: &VirtualDom, node: &VNode, template: &TemplateNode) -> String {
+    let all = |node: &VNode| -> String {
+        let roots = node.template.roots.iter();
+        roots.map(|root| text_of(dom, node, root)).collect()
+    };
+    match template {
+        TemplateNode::Text { text } => (*text).to_owned(),
+        TemplateNode::Dynamic { id } => match &node.dynamic_nodes[*id] {
+            DynamicNode::Component(component) => {
+                let scope = component.mounted_scope(*id, node, dom);
+                scope.map_or_else(String::new, |scope| all(scope.root_node()))
+            }
+            DynamicNode::Fragment(nodes) => nodes.iter().map(all).collect(),
+            DynamicNode::Text(text) => text.value.clone(),
+            DynamicNode::Placeholder(_) => String::new(),
+        },
+        TemplateNode::Element { children, .. } => {
+            let children = children.iter();
+            children.map(|child| text_of(dom, node, child)).collect()
+        }
+    }
+}
+
+fn find_in_template(
+    dom: &VirtualDom,
+    node: &VNode,
+    template: &TemplateNode,
+    wanted: Wanted<'_>,
+) -> Option<Found> {
     match template {
         TemplateNode::Text { .. } => None,
         TemplateNode::Dynamic { id } => match &node.dynamic_nodes[*id] {
             DynamicNode::Component(component) => {
                 let scope = component.mounted_scope(*id, node, dom)?;
-                find(dom, scope.root_node(), test_id)
+                find(dom, scope.root_node(), wanted)
             }
-            DynamicNode::Fragment(nodes) => nodes.iter().find_map(|node| find(dom, node, test_id)),
+            DynamicNode::Fragment(nodes) => nodes.iter().find_map(|node| find(dom, node, wanted)),
             DynamicNode::Text(_) | DynamicNode::Placeholder(_) => None,
         },
-        TemplateNode::Element { attrs, children, .. } => {
-            let mut is_it = false;
+        TemplateNode::Element {
+            tag, attrs, children, ..
+        } => {
+            let mut is_it = match wanted {
+                Wanted::TestId(_) => false,
+                Wanted::Button(text) => *tag == "button" && text_of(dom, node, template) == text,
+                Wanted::Input => *tag == "input",
+            };
+            let is_test_id = |value: &str| matches!(wanted, Wanted::TestId(test_id) if test_id == value);
+            let mut is_checkbox = false;
             let mut is_disabled = false;
             let mut element = None;
             for attribute in *attrs {
                 match attribute {
                     TemplateAttribute::Static { name, value, .. } => {
-                        is_it |= *name == "data-testid" && *value == test_id;
+                        is_it |= *name == "data-testid" && is_test_id(value);
+                        is_checkbox |= *name == "type" && *value == "checkbox";
                     }
                     TemplateAttribute::Dynamic { id } => {
                         element = element.or_else(|| node.mounted_dynamic_attribute(*id, dom));
                         for attribute in node.dynamic_attrs[*id].iter() {
                             match (&attribute.value, attribute.name) {
-                                (AttributeValue::Text(text), "data-testid") => is_it |= text == test_id,
+                                (AttributeValue::Text(text), "data-testid") => is_it |= is_test_id(text),
                                 (AttributeValue::Bool(is_set), "disabled") => is_disabled = *is_set,
                                 _ => {}
                             }
@@ -215,21 +289,55 @@ fn find_in_template(dom: &VirtualDom, node: &VNode, template: &TemplateNode, tes
                     }
                 }
             }
-            if is_it {
-                let element = element.unwrap_or_else(|| panic!("{test_id} listens to nothing"));
-                return Some(Found { element, is_disabled });
+            let mut inside = children.iter();
+            // A click on a label is one on the field in it.
+            if is_it && *tag == "label" {
+                return inside.find_map(|child| find_in_template(dom, node, child, Wanted::Input));
             }
-            let mut children = children.iter();
-            children.find_map(|child| find_in_template(dom, node, child, test_id))
+            if is_it {
+                let element = element.unwrap_or_else(|| panic!("a {tag} listens to nothing"));
+                return Some(Found {
+                    element,
+                    is_disabled,
+                    is_checkbox,
+                });
+            }
+            inside.find_map(|child| find_in_template(dom, node, child, wanted))
         }
     }
 }
 
+/// Without the rows of a long list and how high they are together. None is in view where nothing has a height.
+fn without_rows(pieces: Vec<&str>) -> Vec<&str> {
+    let mut kept = Vec::new();
+    // How many elements are open inside the list.
+    let mut depth = None;
+    for piece in pieces {
+        if let Some(open) = depth.as_mut() {
+            if piece == "</div" {
+                if *open > 0 {
+                    *open -= 1;
+                    continue;
+                }
+                depth = None;
+            } else {
+                *open += usize::from(piece.split(" | ").next() == Some("<div"));
+                continue;
+            }
+        } else if piece.starts_with("<div | style=height: ") && piece.ends_with("position: relative") {
+            depth = Some(0);
+            kept.push("the rows");
+            continue;
+        }
+        kept.push(piece);
+    }
+    kept
+}
+
 /// The first few differences, each with its place.
-fn differences(expected: &[&str], found: &[String]) -> Vec<String> {
+fn differences(expected: &[&str], found: &[&str]) -> Vec<String> {
     let longest = expected.len().max(found.len());
-    let differ =
-        (0..longest).filter(|&index| expected.get(index).copied() != found.get(index).map(String::as_str));
+    let differ = (0..longest).filter(|&index| expected.get(index) != found.get(index));
     let shown = differ.take(4).map(|index| {
         format!(
             "    {index}: original {:?}\n        port     {:?}",
@@ -280,7 +388,9 @@ fn a_dialog_goes_the_way_the_original_goes() {
                 .iter()
                 .map(|&place| output.pieces[place].as_str())
                 .collect();
-            let differ = differences(&markup, &page.markup());
+            let found = page.markup();
+            let found = without_rows(found.iter().map(String::as_str).collect());
+            let differ = differences(&without_rows(markup), &found);
             if !differ.is_empty() {
                 problems.push(format!("{name} {index} {action}\n{}", differ.join("\n")));
             }

@@ -11,11 +11,13 @@ import {
   getSourceTypeOption, PROVIDERS,
 } from '../../../../src/renderer/components/backlog/import-providers';
 import { ImportSubmenuBack, ImportSubmenuHeader } from '../../../../src/renderer/components/backlog/ImportSubmenu';
+// The original keeps these to itself.
+import { displayId, ImportIssueRow, searchHaystack, sortByCreatedDesc } from '../../../../src/renderer/components/backlog/ImportDialog';
 import { GitHubIcon } from '../../../../src/renderer/components/icons/GitHubIcon';
 import { IssueKebabItems } from '../../../../src/renderer/components/issue-links/IssueKebabItems';
 import { IssuesField } from '../../../../src/renderer/components/issue-links/IssuesField';
 import { translateText } from '../../../../src/renderer/i18n/translate';
-import type { ImportSource, Task, TaskIssueLink } from '../../../../src/shared/types';
+import type { ExternalIssue, ImportSource, Task, TaskIssueLink } from '../../../../src/shared/types';
 
 const ENTITIES: Record<string, string> = { '&quot;': '"', '&#x27;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
 const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|amp);/g, (entity) => ENTITIES[entity]);
@@ -75,6 +77,20 @@ const markup: Record<string, () => ReactElement> = {
   'issues changed': () => issues([link(1), linear], { remove: [link(1).url], add: [link(3, { title: '' })] }),
 };
 
+const found = (more: Partial<ExternalIssue> = {}): ExternalIssue => ({
+  externalId: '7', externalSource: 'github_issues', externalUrl: 'https://github.com/acme/web/issues/7', title: 'It breaks', body: 'Often', labels: [], assignee: null, state: 'open', stateCategory: 'open', createdAt: '', updatedAt: '', alreadyImported: false, attachmentCount: 0, ...more,
+});
+const project = (externalUrl: string, more: Partial<ExternalIssue> = {}) => found({ externalId: 'PVTI_1', externalSource: 'github_projects', externalUrl, ...more });
+// One is drawn with a date that says no time, because the time that passed changes every day.
+const issuesFound = [
+  found(), found({ displayId: 'ENG-7' }), found({ displayId: '' }), found({ title: '#7' }), found({ createdAt: 'some day' }), project('https://github.com/acme/web/issues/12'), project('https://github.com/acme/web/issues/12/'), project('https://github.com/acme/web/issues/x12'),
+  project('https://github.com/acme/web/pull/3', { createdAt: 'some day', displayId: 'X' }), project('https://github.com/issues/1/issues/22'), project('/issues/'), found({ alreadyImported: true, attachmentCount: 3, state: 'unknown' }), found({ state: '', assignee: '', workItemType: '' }),
+  found({ labels: ['Bug', 'web'], assignee: 'dana', workItemType: 'Epic', attachmentCount: 1 }), found({ labels: ['a', 'b', 'c', 'd'] }), found({ labels: ['WEB', 'b', 'c', 'd', 'e', 'f'] }), found({ title: 'A "quoted" <title> & more', labels: ['\u0130stanbul'], state: 'In Arbeit' }),
+];
+const rows = issuesFound.flatMap((issue) => [undefined, 'web'].flatMap((sourceTaskLabel) => [false, true].map((selected): [ExternalIssue, boolean, string | null] => [issue, selected, sourceTaskLabel ?? null])));
+const issueRow = (issue: ExternalIssue, selected: boolean, sourceTaskLabel: string | null) => draw(h(ImportIssueRow, { issue, selected, onToggle: nothing, sourceTaskLabel: sourceTaskLabel ?? undefined }));
+const dates = ['2026-01-01T00:00:00.000Z', '', '2026-01-01T00:00:00Z', '2025-12-31T23:59:59-05:00', 'some day', '2026-01-01', '1969-06-01T00:00:00.000Z', '2026-01-01T00:00:00.001Z', '1970-01-01T00:00:00.000Z', '2026-01-02T00:00:00.123456+02:00'];
+
 const sources = [...PROVIDERS.flatMap((provider) => provider.sourceTypes.map((option) => option.value)), 'someday', ''] as ImportSource['source'][];
 const saved = (source: string, more: Partial<ImportSource> = {}) => ({ id: 's', source, label: 'web', repository: 'acme/web', url: 'https://example.com', createdAt: '2026-01-01T00:00:00.000Z', ...more }) as ImportSource;
 const text = (value: Parameters<typeof translateText>[0] | undefined) => (value === undefined ? null : translateText(value));
@@ -118,6 +134,9 @@ const sourceLabels = (source: ImportSource['source']) => ({
 export const screens = {
   markup: { call: (name: string) => draw(markup[name]()), inputs: Object.keys(markup).map((name): [string] => [name]) },
   providers: { call: providers, inputs: [[]] },
+  'import-issue-row': { call: issueRow, inputs: rows },
+  'import-issue-ids': { call: (issue: ExternalIssue) => ({ displayId: displayId(issue), haystack: searchHaystack(issue) }), inputs: issuesFound.map((issue): [ExternalIssue] => [issue]) },
+  'import-issue-order': { call: (issues: ExternalIssue[]) => sortByCreatedDesc(issues).map((issue) => issue.externalId), inputs: [[dates.map((createdAt, index) => found({ externalId: String(index), createdAt }))], [[]]] },
   'source-labels': { call: sourceLabels, inputs: sources.map((source): [ImportSource['source']] => [source]) },
   'saved-source-labels': { call: getSavedSourceLabel, inputs: [
     [saved('github_issues')], [saved('gitlab', { scopeKind: 'group' })], [saved('gitlab', { scopeKind: 'project', host: 'gitlab.example.com' })], [saved('gitlab', { host: 'gitlab.example.com' })],

@@ -16,7 +16,9 @@ use kangentic_ui_hooks::ipc_error::{as_sentence, describe_ipc_error, ipc_failure
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::backlog::{Backlog, BacklogWindow};
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
+use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::pr_sign_in::{PrSignInWindow, PrSignIns};
+use kangentic_ui_stores::toasts::Toasts;
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores::{Board, Shared, Store, Subscription};
 use kangentic_ui_stores_board::board::BoardWindow;
@@ -99,6 +101,12 @@ impl Window for HeldApp {
 
     fn as_sentence(&self, reason: &str) -> String {
         as_sentence(reason)
+    }
+}
+
+impl IdWindow for HeldApp {
+    fn new_id(&self) -> String {
+        "an id".to_owned()
     }
 }
 
@@ -257,23 +265,39 @@ impl BoardWindow for HeldApp {
     }
 }
 
+/// Tells `heard` of each failure that is not an expected one.
+pub fn heard_failures(heard: HeldCore) -> RendererFailures {
+    let failures = RendererFailures::new(String::new);
+    failures.set_sink(Some(Rc::new(move |failure| {
+        heard.hear(json!(["reported", failure.tags.area, failure.tags.op]));
+    })));
+    failures
+}
+
 /// Stores with nothing in them. Call it where the screens run.
 pub fn held_stores(core: Core, heard: HeldCore) -> BacklogStores {
-    let failures = Rc::new(RendererFailures::new(String::new));
-    let sink = heard.clone();
-    failures.set_sink(Some(Rc::new(move |failure| {
-        sink.hear(json!(["reported", failure.tags.area, failure.tags.op]));
-    })));
+    let failures = Rc::new(heard_failures(heard.clone()));
     let app = Rc::new(HeldApp {
         screens: Screens::here(),
         core,
-        heard,
+        heard: heard.clone(),
     });
     let board = Board::new(Store::default(), Store::default(), app.clone());
+    let configs = Configs::new(Store::default(), app.clone());
+    let toasts = Toasts::new(Store::default(), app.clone(), configs.clone());
+    // What the original's `addToast` is told. The stage goes with these stores, so it listens to the end.
+    std::mem::forget(toasts.store().subscribe(move |state, _| {
+        let Some(toast) = state.toasts.last() else {
+            return;
+        };
+        let (title, message, variant) = (&toast.title, &toast.message, toast.variant);
+        heard.hear(json!(["toast", { "title": title, "message": message, "variant": variant }]));
+    }));
     BacklogStores {
         backlog: Backlog::new(Store::default(), app.clone(), board.clone()),
-        configs: Configs::new(Store::default(), app.clone()),
+        configs,
         pr_sign_ins: PrSignIns::new(Store::default(), app),
+        toasts,
         board,
         failures,
     }

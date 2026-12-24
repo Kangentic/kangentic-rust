@@ -4,6 +4,7 @@
 //! original:
 //!
 //! - [`asking`] asks the core for something that goes on when the screen that asked is gone.
+//! - [`keyed_rows`] says which rows of a long list are drawn.
 //! - [`linear`] is what the crate with the Linear screens hands over.
 //! - [`rich`] draws a text with bright words in it.
 //! - [`connect::server_connect`] is what the dialogs for GitLab and for Bitbucket have in common.
@@ -23,6 +24,7 @@ pub mod bitbucket;
 pub mod connect;
 pub mod github_icon;
 pub mod gitlab;
+pub mod import_dialog;
 pub mod import_popover;
 pub mod import_providers;
 pub mod import_source_form;
@@ -30,6 +32,7 @@ pub mod import_source_label;
 pub mod import_submenu;
 pub mod issue_links;
 pub mod jira;
+pub mod keyed_rows;
 pub mod linear;
 pub mod messages;
 pub mod rich;

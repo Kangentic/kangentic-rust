@@ -10,6 +10,10 @@ import { walks } from './walks';
 /** What happens next. A screen is found by its `data-testid`. */
 export type Step =
   | { click: string }
+  /** The first button with this text, where it has no test id. */
+  | { clickText: string }
+  /** The list with rows in view goes to this place. */
+  | { scroll: number }
   | { type: [testId: string, text: string] }
   | { key: [testId: string, key: string] }
   | { blur: string }
@@ -125,7 +129,18 @@ const settle = async () => {
 
 const act = (stage: Stage, step: Step) => {
   if ('click' in step) find(step.click).click();
-  else if ('type' in step) {
+  else if ('clickText' in step) {
+    // A menu that fades out still has its buttons, and nobody clicks those.
+    const button = [...document.querySelectorAll('button')].find((one) => one.textContent === step.clickText && !one.closest(LEAVES));
+    if (!button) throw new Error(`there is no button ${step.clickText}`);
+    button.click();
+  } else if ('scroll' in step) {
+    const list = document.querySelector('[data-index]')?.parentElement?.parentElement;
+    if (!list) throw new Error('there is no list');
+    list.scrollTop = step.scroll;
+    // The page tells of it when it draws next, which can be a second from now.
+    list.dispatchEvent(new Event('scroll'));
+  } else if ('type' in step) {
     const field = find(step.type[0]) as HTMLInputElement;
     const kind = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
     Object.getOwnPropertyDescriptor(kind.prototype, 'value')?.set?.call(field, step.type[1]);
@@ -161,7 +176,8 @@ const look = (stage: Stage, withBoxes: boolean): Seen => {
   const markup = drawn().flatMap((element) => {
     // React keeps the attribute in step with what is typed. The property is what shows in both.
     for (const field of element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) {
-      if (field.type !== 'checkbox' && field.type !== 'radio') field.setAttribute('value', field.value);
+      if (field instanceof HTMLInputElement && field.type === 'checkbox') field.toggleAttribute('checked', field.checked);
+      else if (field.type !== 'radio') field.setAttribute('value', field.value);
     }
     return pieces(alone(element));
   });

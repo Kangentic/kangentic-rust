@@ -1,7 +1,8 @@
 //! The stores these screens read and change. The app hands over one [`BacklogStores`] with
 //! `use_context_provider`, above everything of this crate that is not a dialog for one tracker.
 //!
-//! A toast, the open project and a failure to report go through [`Outside`], as in `ui-common`.
+//! A toast, the open project and a failure to report go through [`Outside`], as in `ui-common`. It has no toast that
+//! tells of a success, so the one there is goes to the store of the toasts.
 
 use std::rc::Rc;
 
@@ -17,6 +18,7 @@ use kangentic_ui_stores::Board;
 use kangentic_ui_stores::backlog::Backlog;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::pr_sign_in::PrSignIns;
+use kangentic_ui_stores::toasts::Toasts;
 
 use crate::asking::{ask, go_on};
 use crate::messages::ResolvePr;
@@ -27,6 +29,7 @@ pub struct BacklogStores {
     pub board: Board,
     pub configs: Configs,
     pub pr_sign_ins: PrSignIns,
+    pub toasts: Toasts,
     pub failures: Rc<RendererFailures>,
 }
 

@@ -13,6 +13,7 @@ open = [
 ]
 sources = [
     "src/renderer/components/asana/AsanaSetupDialog.tsx",
+    "src/renderer/components/backlog/ImportDialog.tsx",
     "src/renderer/components/backlog/ImportPopover.tsx",
     "src/renderer/components/backlog/ImportSourceForm.tsx",
     "src/renderer/components/backlog/ImportSubmenu.tsx",

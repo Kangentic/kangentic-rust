@@ -17,6 +17,7 @@ use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{BoardConnectPrefill, ImportSource, Task};
 use kangentic_ui_backlog::asking::{Host, use_life};
+use kangentic_ui_backlog::import_dialog::ImportDialog;
 use kangentic_ui_backlog::import_popover::ImportPopover;
 use kangentic_ui_backlog::import_providers::{
     PROVIDERS, ProviderSetupDialogProps, SignInKind, SourcePicker, SourcePickerProps,
@@ -27,6 +28,7 @@ use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_helpers_board::open::TimedToastInput;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_stores::rows;
@@ -112,6 +114,7 @@ impl CoreLink for HeldCore {
 struct Reporting {
     outside: Rc<dyn Outside>,
     core: HeldCore,
+    failures: RendererFailures,
 }
 
 impl Outside for Reporting {
@@ -128,8 +131,11 @@ impl Outside for Reporting {
         self.outside.use_keybinding(action_id, options, handle);
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _error: &CaughtError) {
-        self.core.hear(json!(["reported", area, operation]));
+    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+        // Each look at the stage starts anew, so nothing is left out for being told twice.
+        self.failures.reset_renderer_failure_reports();
+        self.failures
+            .report_renderer_failure(area, operation, error, IndexMap::new());
     }
 
     fn place_popover(
@@ -166,6 +172,8 @@ pub struct WalkProps {
     /// In the toolbar, whose buttons can shrink.
     in_toolbar: bool,
     label_hidden: bool,
+    /// What the dialog that imports is opened with.
+    source: Option<ImportSource>,
     /// What is on the board.
     tasks: Vec<Task>,
     /// The pull requests asked about, with the service that has no sign-in.
@@ -210,6 +218,7 @@ pub fn Stage() -> Element {
         Rc::new(Reporting {
             outside: outside.unwrap_or_else(|| Rc::new(Nowhere)),
             core: core.clone(),
+            failures: held_app::heard_failures(core.clone()),
         })
     });
     use_core_provider(|| Core::new(core.clone()));
@@ -220,6 +229,8 @@ pub fn Stage() -> Element {
     let onpick = use_callback(move |url: String| told.call(json!(["told", "pick", url])));
     let onopenexisting =
         use_callback(move |source: ImportSource| told.call(json!(["told", "open", source.id])));
+    let onsourcereplaced =
+        use_callback(move |source: ImportSource| told.call(json!(["told", "replaced", source.id])));
     let onback = use_callback(move |()| told.call(json!(["told", "back"])));
     let onauthfailed = use_callback(move |error: String| told.call(json!(["told", "auth-failed", error])));
 
@@ -239,6 +250,14 @@ pub fn Stage() -> Element {
                         open_import_dialog: move |source| onopenexisting.call(source),
                         collapse: props.in_toolbar.then_some(IN_TOOLBAR),
                         label_hidden: props.label_hidden,
+                    }
+                };
+            }
+            "import-dialog" => {
+                fill(&stores, props.tasks, props.missing_sign_ins);
+                return rsx! {
+                    if let Some(source) = props.source {
+                        ImportDialog { source, onclose, onsourcereplaced }
                     }
                 };
             }
