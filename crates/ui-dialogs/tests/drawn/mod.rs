@@ -1,4 +1,4 @@
-//! Markup as `pieces` in `fixtures/record/markup.ts` takes it apart.
+//! Markup as `pieces` in `fixtures/record/pieces.ts` takes it apart.
 
 #[path = "../../../ui-common/tests/pieces/mod.rs"]
 mod pieces;

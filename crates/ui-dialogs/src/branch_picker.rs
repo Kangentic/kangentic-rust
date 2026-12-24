@@ -21,7 +21,7 @@ use kangentic_ui_kit::icon::{CHEVRON_DOWN, CORNER_DOWN_LEFT, GIT_BRANCH, LOADER_
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 
 use crate::app::use_dialog_pieces;
-use crate::rich_text::text_inside;
+use crate::rich_text::{text_inside, without_tags};
 
 /// What the menu hangs from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -305,13 +305,15 @@ pub fn BranchPicker(
         }
     };
 
-    let pick = use_callback(move |branch: String| {
+    let pick = move |branch: String| {
         // The default is no choice of its own, except in the settings, which name it.
         let is_default = variant != BranchPickerVariant::Input && branch == default_branch;
         onchange.call(if is_default { String::new() } else { branch });
         set_open.call(false);
-    });
+    };
     let take_typed = use_callback({
+        // A base that is checked is picked with the default branch of now, even when that changes meanwhile.
+        let pick = pick.clone();
         let (search, project_id) = (search.clone(), project_id.clone());
         let opening = Rc::clone(&opening);
         move |()| {
@@ -326,7 +328,7 @@ pub fn BranchPicker(
             }));
             // Only here a tag that is on origin alone may be fetched, as the start of the task would.
             let answer = base_refs.resolve(&typed, project_id.as_deref(), true);
-            let opening = Rc::clone(&opening);
+            let (opening, pick) = (Rc::clone(&opening), pick.clone());
             spawn(async move {
                 let answer = answer.await;
                 if opening.check.get() != asked {
@@ -335,7 +337,7 @@ pub fn BranchPicker(
                 let (reason, error) = match answer {
                     Ok(GitResolveRefResult::Ok { .. }) => {
                         check.set(None);
-                        pick.call(typed);
+                        pick(typed);
                         return;
                     }
                     Ok(GitResolveRefResult::Failed { reason, error, .. }) => (reason, error),
@@ -348,6 +350,8 @@ pub fn BranchPicker(
             });
         }
     });
+
+    let pick = use_callback(pick);
 
     let names_base = accepts_typed_ref && !js::trim(&value).is_empty();
     let base_ref = use_base_ref_kind(&value, project_id.as_deref(), names_base);
@@ -522,7 +526,7 @@ pub fn BranchMenu(
                 if search.branches.is_empty() {
                     {t!("No branches found")}
                 } else {
-                    {t!("No branches match \"{query}\"", query = &search.query)}
+                    {without_tags(&t!("No branches match \"{query}\"", query = &search.query))}
                 }
             }
         }

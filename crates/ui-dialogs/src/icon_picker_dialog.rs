@@ -15,6 +15,8 @@ use kangentic_ui_kit::icon::{SEARCH, SMILE};
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 
+use crate::rich_text::without_tags;
+
 const DEFAULT_ACCENT: &str = "#3b82f6";
 
 /// The icons the picker can show.
@@ -180,7 +182,7 @@ pub fn IconPickerDialog(
                 }
                 if matches!(all, AllIcons::Loaded(_)) && has_no_match {
                     div { class: "text-sm text-fg-disabled text-center py-6",
-                        {t!("No icons match \"{query}\"", query = query())}
+                        {without_tags(&t!("No icons match \"{query}\"", query = query()))}
                     }
                 }
             }

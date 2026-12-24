@@ -33,8 +33,7 @@ impl ComboboxOption {
 }
 
 /// The options with the typed text in their label, their value or their detail.
-#[must_use]
-pub fn matching_options(options: &[ComboboxOption], filter_text: &str) -> Vec<ComboboxOption> {
+fn matching_options(options: &[ComboboxOption], filter_text: &str) -> Vec<ComboboxOption> {
     let query = filter_text.to_lowercase();
     let matches = |option: &&ComboboxOption| {
         [&option.label, &option.value]

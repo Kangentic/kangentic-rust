@@ -37,7 +37,9 @@ use kangentic_ui_helpers_text::worktree_placement::HintPart;
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_store};
 use kangentic_ui_hooks::read_as_data_url::read_as_data_url;
-use kangentic_ui_hooks::use_branch_settings::{BranchChoice, BranchSettingsOptions, use_branch_settings};
+use kangentic_ui_hooks::use_branch_settings::{
+    BranchChoice, BranchSettings, BranchSettingsOptions, use_branch_settings,
+};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{FOLDER_OPEN, PENCIL, PLUS, X};
 use kangentic_ui_stores::toasts::{self, NewToast};
@@ -78,8 +80,8 @@ pub struct NewTaskWorkflow {
 pub struct PendingAttachment {
     pub id: String,
     pub filename: String,
-    /// In base64.
-    pub data: String,
+    /// In base64. Shared, because the form is copied and compared each time something in it changes.
+    pub data: Rc<String>,
     pub media_type: String,
     pub preview_url: String,
 }
@@ -145,6 +147,33 @@ impl NewTaskDraft {
             profile_id: run.profile_id.clone(),
             run_mode: run.run_mode.known().unwrap_or(TaskRunMode::ColumnSettings),
             project_id,
+        }
+    }
+}
+
+/// What sending the form does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sending {
+    /// It is on its way already, or something keeps it back.
+    Nothing,
+    /// The title gets the keyboard, because there is none yet.
+    AsksForTitle,
+    Goes,
+}
+
+impl NewTaskDraft {
+    /// `is_held` says that something else keeps it back: a bad branch name, a workflow whose agent works, or a
+    /// description that is too long.
+    #[must_use]
+    pub fn sending(&self, is_held: bool) -> Sending {
+        if self.is_submitting {
+            Sending::Nothing
+        } else if js::trim(&self.title).is_empty() {
+            Sending::AsksForTitle
+        } else if is_held {
+            Sending::Nothing
+        } else {
+            Sending::Goes
         }
     }
 }
@@ -277,7 +306,7 @@ fn new_task(draft: &NewTaskDraft, branch: &BranchChoice, swimlane_id: &str) -> T
         .iter()
         .map(|attachment| TaskCreateInputPendingAttachment {
             filename: attachment.filename.clone(),
-            data: attachment.data.clone(),
+            data: attachment.data.to_string(),
             media_type: attachment.media_type.clone(),
         });
     let attachments: Vec<_> = attachments.collect();
@@ -408,12 +437,13 @@ impl NewTaskForm {
         self.app.window.add_toast(toast);
     }
 
-    /// Attaches a file under its own name, or under `filename`.
-    pub fn add_file(&self, file: LocalFile, filename: Option<String>) -> Running<()> {
+    /// Attaches a file under its own name.
+    pub fn add_file(&self, file: LocalFile) -> Running<()> {
         let form = self.clone();
-        self.app.start(async move { form.add(file, filename).await })
+        self.app.start(async move { form.add(file, None).await })
     }
 
+    /// Attaches a file, under `filename` when there is one.
     async fn add(&self, file: LocalFile, filename: Option<String>) {
         if file.size > MAX_BYTES {
             self.warn(
@@ -444,7 +474,7 @@ impl NewTaskForm {
             id: format!("pending-{number}"),
             filename: filename.filter(|name| !name.is_empty()).unwrap_or(file.name),
             // What stands between the first two commas, as in the original.
-            data: data_url.split(',').nth(1).unwrap_or_default().to_owned(),
+            data: Rc::new(data_url.split(',').nth(1).unwrap_or_default().to_owned()),
             media_type,
             preview_url: (file.preview_url)(),
         };
@@ -539,8 +569,20 @@ impl NewTaskForm {
             return;
         };
         for file in (0..files.length()).filter_map(|index| files.get(index)) {
-            drop(self.add_file(file.into(), None));
+            drop(self.add_file(file.into()));
         }
+    }
+
+    /// Puts a planned task on the board of another project, which has branches and profiles of its own.
+    pub fn change_project(&self, next: String, settings: &BranchSettings) {
+        if next.is_empty() || Some(&next) == self.draft.get().0.project_id.as_ref() {
+            return;
+        }
+        self.change(|draft| {
+            draft.project_id = Some(next);
+            draft.profile_id = None;
+        });
+        settings.set_base_branch("");
     }
 
     /// Whether a dialog may close now. One with something in it asks first.
@@ -941,15 +983,13 @@ pub fn NewTaskDialog(
         move |event: FormEvent| {
             event.prevent_default();
             let draft = form.draft();
-            if draft.is_submitting {
-                return;
-            }
-            if js::trim(&draft.title).is_empty() {
-                focus_title();
-                return;
-            }
-            if is_held {
-                return;
+            match draft.sending(is_held) {
+                Sending::Nothing => return,
+                Sending::AsksForTitle => {
+                    focus_title();
+                    return;
+                }
+                Sending::Goes => {}
             }
             let onclose = onclose.clone();
             let close = move || onclose.call();
@@ -971,10 +1011,15 @@ pub fn NewTaskDialog(
         .and_then(|workflow| workflow.submit_label.clone());
     let submit_label = submit_label.unwrap_or_else(|| t!("Create"));
     let too_long = (overage > 0).then(|| t!("The description is too long to start an agent with."));
-    let project_options: Vec<_> = projects_in_sidebar_order(&projects, &groups)
-        .iter()
-        .map(|project| ComboboxOption::new(&project.id, &project.name))
-        .collect();
+    let project_options: Vec<_> = if shows_rows {
+        let ordered = projects_in_sidebar_order(&projects, &groups);
+        let ordered = ordered.iter();
+        ordered
+            .map(|project| ComboboxOption::new(&project.id, &project.name))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let chips: Vec<_> = draft
         .attachments
         .iter()
@@ -992,16 +1037,7 @@ pub fn NewTaskDialog(
 
     let change_project = {
         let (form, settings) = (form.clone(), branch.settings.clone());
-        move |next: String| {
-            if next.is_empty() || Some(&next) == form.draft().project_id.as_ref() {
-                return;
-            }
-            form.change(|draft| {
-                draft.project_id = Some(next);
-                draft.profile_id = None;
-            });
-            settings.set_base_branch("");
-        }
+        move |next: String| form.change_project(next, &settings)
     };
     let open_attachment = {
         let form = form.clone();
@@ -1019,16 +1055,15 @@ pub fn NewTaskDialog(
     let (dragged, left, dropped, pasted) = (form.clone(), form.clone(), form.clone(), form.clone());
     let (removes, discards, keeps, uncovers) = (form.clone(), form.clone(), form.clone(), form.clone());
     let settings = branch.settings.clone();
-    let set_base_branch = {
+    let set_base_branch = use_callback({
         let settings = settings.clone();
-        EventHandler::new(move |name: String| settings.set_base_branch(&name))
-    };
-    let set_use_worktree = {
+        move |name: String| settings.set_base_branch(&name)
+    });
+    let set_use_worktree = use_callback({
         let settings = settings.clone();
-        EventHandler::new(move |uses: bool| settings.set_use_worktree(Some(uses)))
-    };
-    let set_custom_branch_name =
-        EventHandler::new(move |name: String| settings.set_custom_branch_name(&name));
+        move |uses: bool| settings.set_use_worktree(Some(uses))
+    });
+    let set_custom_branch_name = use_callback(move |name: String| settings.set_custom_branch_name(&name));
     let runs = rsx! {
         AdvancedOverridesSection {
             swimlane_id: swimlane_id.clone(),

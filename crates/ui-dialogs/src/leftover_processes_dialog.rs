@@ -145,11 +145,6 @@ fn LeftoverSection(
     if processes.is_empty() {
         return VNode::empty();
     }
-    let row = |entry: &LeftoverProcess| {
-        rsx! {
-            LeftoverRow { key: "{entry.id}", entry: entry.clone() }
-        }
-    };
     rsx! {
         section {
             class: "flex flex-col gap-1.5",
@@ -169,13 +164,13 @@ fn LeftoverSection(
                     div { key: "{group.task_id}", class: "flex flex-col gap-1.5",
                         div { class: "text-xs font-medium text-fg-secondary mt-1", {group.task_title} }
                         for entry in group.processes {
-                            {row(entry)}
+                            LeftoverRow { key: "{entry.id}", entry: entry.clone() }
                         }
                     }
                 }
             } else {
                 for entry in &processes {
-                    {row(entry)}
+                    LeftoverRow { key: "{entry.id}", entry: entry.clone() }
                 }
             }
         }

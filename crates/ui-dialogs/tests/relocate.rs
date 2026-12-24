@@ -61,6 +61,22 @@ fn a_project_that_was_not_open_opens_from_its_new_folder() {
     );
 }
 
+/// The store opens it again from its new folder, so the dialog does not.
+#[test]
+fn the_open_project_is_opened_once() {
+    let queue = Queue::default();
+    let app = gone(&queue, Some("b"));
+    locate(&queue, &app);
+    let asked = asked_methods(&app);
+    let opened = asked.iter().filter(|method| **method == json!("projects.open"));
+    assert_eq!(opened.count(), 1, "{asked:?}");
+    let body = "\"Second\" now points at /work/moved.";
+    assert_eq!(
+        app.shown_toasts(),
+        [json!(["success", "Project relocated", body])]
+    );
+}
+
 #[test]
 fn a_project_that_does_not_open_gets_no_word_of_success() {
     let queue = Queue::default();
@@ -89,6 +105,23 @@ fn a_folder_that_cannot_be_used_says_why() {
     ]);
     assert_eq!(app.shown_toasts(), [toast]);
     assert_eq!(asked_methods(&app), ["dialog.selectFolder", "projects.relocate"]);
+}
+
+/// Main marks the text of a failure it has reported.
+#[test]
+fn a_failure_that_was_reported_says_so() {
+    for (message, is_reported) in [
+        ("disk I/O error (kangentic:reported)", true),
+        ("disk I/O error", false),
+    ] {
+        let queue = Queue::default();
+        let app = gone(&queue, None);
+        app.window.fail("projects.relocate", message);
+        locate(&queue, &app);
+        let shown = app.toasts.get();
+        assert_eq!(shown.toasts[0].message, "Disk I/O error.");
+        assert_eq!(shown.toasts[0].reported, is_reported);
+    }
 }
 
 #[test]

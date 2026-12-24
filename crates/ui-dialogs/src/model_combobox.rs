@@ -26,6 +26,7 @@ use web_sys::wasm_bindgen::JsCast;
 
 pub use crate::field_menu::PlaceholderVariant;
 use crate::field_menu::{use_field_menu, use_menu_closing};
+use crate::rich_text::without_tags;
 
 /// The id behind a typed name, `None` when the text stays as it was typed: nothing was, it is no name of an
 /// offered model, or it is the id already.
@@ -415,19 +416,19 @@ pub fn ModelComboboxMenu(
     onrowkey: EventHandler<KeyboardEvent>,
     onchipkey: EventHandler<KeyboardEvent>,
 ) -> Element {
-    let (rows, newer) = use_memo_with(
-        (available_models, model_aliases.clone(), value.clone()),
-        |(models, aliases, value)| {
-            let newer = Some(value).filter(|value| !value.is_empty());
-            let newer = newer.and_then(|value| newer_model_for(value, models));
-            (Rc::new(plan_model_picker_rows(models, aliases)), newer)
-        },
-    );
+    // Two, because the value changes with each typed character and the rows do not.
+    let newer = use_memo_with((value.clone(), available_models.clone()), |(value, models)| {
+        let value = Some(value).filter(|value| !value.is_empty());
+        value.and_then(|value| newer_model_for(value, models))
+    });
+    let rows = use_memo_with((available_models, model_aliases.clone()), |(models, aliases)| {
+        Rc::new(plan_model_picker_rows(models, aliases))
+    });
     let shown = ShownRows::of(&rows, &filter_text, &model_display_names);
     if shown.aliases.is_empty() && shown.groups.is_empty() && shown.versions.is_empty() {
         return rsx! {
             div { class: "px-3 py-2 text-xs text-fg-faint text-center",
-                {t!("No models match \"{filterText}\"", filterText = filter_text)}
+                {without_tags(&t!("No models match \"{filterText}\"", filterText = filter_text))}
             }
         };
     }
@@ -522,7 +523,7 @@ fn NewerHint(given: RowsGiven) -> Element {
         span {
             "data-model-newer": "true",
             class: "ml-auto pl-2 text-xs text-fg-faint flex-shrink-0",
-            {t!("{newerModelLabel} available", newerModelLabel = model_row_label(newer, &given.names))}
+            {without_tags(&t!("{newerModelLabel} available", newerModelLabel = model_row_label(newer, &given.names)))}
         }
     }
 }

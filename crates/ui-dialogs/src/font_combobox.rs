@@ -7,13 +7,13 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN};
 
 use crate::field_menu::{use_field_menu, use_menu_closing};
+use crate::rich_text::without_tags;
 
 /// An example of a value, which no language translates.
 const PLACEHOLDER: &str = "Menlo, Consolas, \"Courier New\", monospace";
 
 /// The fonts with the typed text in their name.
-#[must_use]
-pub fn matching_fonts(fonts: &[String], filter_text: &str) -> Vec<String> {
+fn matching_fonts(fonts: &[String], filter_text: &str) -> Vec<String> {
     let query = filter_text.to_lowercase();
     let matches = |font: &&String| font.to_lowercase().contains(&query);
     fonts.iter().filter(matches).cloned().collect()
@@ -175,7 +175,7 @@ pub fn FontComboboxMenu(
     if shown.is_empty() {
         return rsx! {
             div { class: "px-3 py-2 text-xs text-fg-faint text-center",
-                {t!("No fonts match \"{typedFilter}\"", typedFilter = filter_text)}
+                {without_tags(&t!("No fonts match \"{typedFilter}\"", typedFilter = filter_text))}
             }
         };
     }

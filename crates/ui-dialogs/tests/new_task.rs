@@ -17,16 +17,19 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_port_fixtures::Case;
+use kangentic_shared_content::board::task_description_limit::task_description_overage;
+use kangentic_shared_domain::git::is_valid_git_branch_name;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{Project, ProjectGroup, Swimlane};
 use kangentic_ui_dialogs::new_task_dialog::{
     CloseForm, LocalFile, NewTaskDialog, NewTaskDraft, NewTaskForm, NewTaskStart, NewTaskWorkflow,
-    PastedFile, PendingAttachment, branch_from, is_dirty, planned_task, projects_in_sidebar_order,
+    PastedFile, PendingAttachment, Sending, branch_from, is_dirty, planned_task, projects_in_sidebar_order,
     use_close_form,
 };
 use kangentic_ui_dialogs::workflow_task_form::{
     WorkflowTaskInitial, run_settings_from, shows_planned_task_rows,
 };
-use kangentic_ui_hooks::use_branch_settings::BranchChoice;
+use kangentic_ui_hooks::use_branch_settings::{BranchChoice, BranchSettings, BranchSettingsOptions};
 use kangentic_ui_stores::Shared;
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue};
@@ -79,7 +82,7 @@ fn attachment(row: &Value) -> PendingAttachment {
     PendingAttachment {
         id: text(row, "id"),
         filename: text(row, "filename"),
-        data: text(row, "data"),
+        data: Rc::new(text(row, "data")),
         media_type: text(row, "media_type"),
         preview_url: text(row, "previewUrl"),
     }
@@ -103,6 +106,17 @@ fn initial(planned: Option<&Value>) -> Option<WorkflowTaskInitial> {
         existing_task_id: given(row, "existing_task_id", None),
         run_settings,
     })
+}
+
+/// Whether something keeps the form back. That the form itself says so is in the recording `new-task`, where its
+/// button is off.
+fn is_held(case: &Case, filled: &Filled) -> bool {
+    let (before, now) = (&filled.before.draft, &filled.now);
+    let name = js::trim(&now.branch.custom_branch_name);
+    let is_working = given(&case.argument(2), "working", false);
+    let planned = filled.is_workflow.then_some(before.description.as_str());
+    let overage = task_description_overage(js::trim(&now.draft.description), planned);
+    (!name.is_empty() && !is_valid_git_branch_name(name)) || (filled.is_workflow && is_working) || overage > 0
 }
 
 /// A form as it opens, and as somebody left it.
@@ -276,22 +290,26 @@ fn a_form_that_is_sent_does_what_the_original_does() {
             Some(message) => app.window.fail("tasks.create", message),
             None => app.window.answer("tasks.create", created()),
         }
+        let filled = filled(case);
+        let sending = filled.now.draft.sending(is_held(case, &filled));
         let Filled {
             now: NewTaskStart { draft, branch },
             is_workflow,
             shows_rows,
             ..
-        } = filled(case);
+        } = filled;
         let form = form(&app, draft.clone());
         let (closed, onclose) = counter();
         let mut sent = Value::Null;
-        drop(if is_workflow {
-            sent = serde_json::to_value(planned_task(&draft, &branch, shows_rows)).unwrap();
-            form.plan(Box::pin(ready(failure.is_none())), onclose)
-        } else {
-            form.create(&branch, "lane", onclose)
-        });
-        assert!(is_workflow || form.draft().is_submitting);
+        if sending == Sending::Goes {
+            drop(if is_workflow {
+                sent = serde_json::to_value(planned_task(&draft, &branch, shows_rows)).unwrap();
+                form.plan(Box::pin(ready(failure.is_none())), onclose)
+            } else {
+                form.create(&branch, "lane", onclose)
+            });
+            assert!(is_workflow || form.draft().is_submitting);
+        }
         queue.run();
         let mut reports = Vec::new();
         for asked in app.asked() {
@@ -304,10 +322,26 @@ fn a_form_that_is_sent_does_what_the_original_does() {
         case.assert_returns(&json!({
             "sent": sorted(&sent),
             "closed": closed.get(),
+            "focused": u8::from(sending == Sending::AsksForTitle),
             "submitting": form.draft().is_submitting,
             "toasts": toasts(&app),
             "reports": reports,
         }));
+    });
+}
+
+#[test]
+fn a_task_for_another_project_loses_its_branch_and_its_profile() {
+    each_case("new-task-moved", |case| {
+        let app = Queue::default().app();
+        fill(&case.argument(2), &app);
+        let NewTaskStart { draft, branch } = filled(case).now;
+        let form = form(&app, draft);
+        let settings = BranchSettings::new(app.branches.clone(), branch);
+        form.change_project(case.argument(3), &settings);
+        let draft = form.draft();
+        let base_branch = settings.draw(&BranchSettingsOptions::default()).base_branch;
+        case.assert_returns(&json!([draft.project_id, draft.profile_id, base_branch]));
     });
 }
 
@@ -400,6 +434,16 @@ fn local_file(row: &Value) -> LocalFile {
     }
 }
 
+/// The file a pasted one becomes. Making a picture smaller gives a WebP of the same name.
+fn made_smaller(row: &Value) -> Value {
+    let Some(smaller) = row.get("smaller") else {
+        return row.clone();
+    };
+    let name = text(row, "name");
+    let stem = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem);
+    json!({ "name": format!("{stem}.webp"), "type": "image/webp", "text": smaller })
+}
+
 #[test]
 fn files_are_attached_as_the_original_attaches_them() {
     each_case("new-task-attached", |case| {
@@ -414,22 +458,16 @@ fn files_are_attached_as_the_original_attaches_them() {
         );
         let is_paste = case.argument::<String>(1) == "paste";
         let batches: Vec<Vec<Value>> = case.argument(2);
-        // Every file of a paste is kept from the text field, and every drop from the page.
-        let stopped = if is_paste {
-            batches.iter().map(Vec::len).sum()
-        } else {
-            batches.len()
-        };
         for batch in batches {
             if is_paste {
                 form.add_pasted(batch.iter().map(|row| PastedFile {
                     name: text(row, "name"),
                     browser_type: text(row, "type"),
-                    made_smaller: Box::pin(ready(local_file(row))),
+                    made_smaller: Box::pin(ready(local_file(&made_smaller(row)))),
                 }));
             } else {
                 for row in &batch {
-                    drop(form.add_file(local_file(row), None));
+                    drop(form.add_file(local_file(row)));
                 }
             }
         }
@@ -439,12 +477,12 @@ fn files_are_attached_as_the_original_attaches_them() {
             .iter()
             .map(|attachment| {
                 json!({
-                    "id": attachment.id, "filename": attachment.filename, "data": attachment.data,
+                    "id": attachment.id, "filename": attachment.filename, "data": *attachment.data,
                     "media_type": attachment.media_type, "previewUrl": attachment.preview_url,
                 })
             })
             .collect();
-        case.assert_returns(&json!({ "attachments": attached, "toasts": toasts(&app), "stopped": stopped }));
+        case.assert_returns(&json!({ "attachments": attached, "toasts": toasts(&app) }));
     });
 }
 

@@ -115,6 +115,7 @@ export const closing = (typed: Typed, planned: Planned, state: AppState) => {
 export const submitted = async (typed: Typed, planned: Planned, state: AppState, failure: string | null) => {
   let sent: unknown = null;
   let closed = 0;
+  let focused = 0;
   const reports: string[][] = [];
   resetRendererFailureReports();
   setRendererFailureSink((_error, tags) => { reports.push([tags.area, tags.op]); });
@@ -126,11 +127,20 @@ export const submitted = async (typed: Typed, planned: Planned, state: AppState,
     },
   });
   const form = open(typed, planned, state, { onClose: () => { closed++; }, onSubmit: async (input) => { sent = input; return failure === null; } });
+  form.find((props) => props.type === 'text' && 'ref' in props).ref.current = { focus: () => { focused++; } };
   await form.find((props) => 'onSubmit' in props).onSubmit({ preventDefault: nothing });
-  return { sent: sorted(sent), closed, submitting: form.states.submitting, toasts: toasts(), reports };
+  return { sent: sorted(sent), closed, focused, submitting: form.states.submitting, toasts: toasts(), reports };
 };
 
-export interface LocalFile { name: string; type: string; text: string; size?: number; unreadable?: boolean }
+/** The project, the profile and the base branch after another project was chosen. */
+export const moved = (typed: Typed, planned: Planned, state: AppState, next: string) => {
+  const form = open(typed, planned, state);
+  form.find((props) => props.testId === 'workflow-task-project').onChange(next);
+  return [form.states.project, form.states.profile, form.states.baseBranch];
+};
+
+/** `smaller` is what is in the file a pasted picture becomes when it is a big one. */
+export interface LocalFile { name: string; type: string; text: string; size?: number; unreadable?: boolean; smaller?: string }
 class Reader {
   result = '';
   error = new Error('NotReadableError');
@@ -143,23 +153,31 @@ class Reader {
     });
   }
 }
+/** The browser's own way to draw a picture smaller, which gives the text the file was made with. */
+const drawsSmaller = {
+  createImageBitmap: async (file: File & { smaller?: string }) => ({ width: 4000, height: 100, smaller: file.smaller, close: nothing }),
+  OffscreenCanvas: class {
+    smaller = '';
+    getContext() { return { drawImage: (bitmap: { smaller: string }) => { this.smaller = bitmap.smaller; } }; }
+    async convertToBlob({ type }: { type: string }) { return new Blob([this.smaller], { type }); }
+  },
+};
 /** What is attached after files were pasted or dropped. Each entry of `batches` is one paste or one drop. */
 export const attached = async (attachments: Attachment[], how: 'paste' | 'drop', batches: LocalFile[][]) => {
-  Object.assign(globalThis, { FileReader: Reader });
+  Object.assign(globalThis, { FileReader: Reader, ...drawsSmaller });
   URL.createObjectURL = (file) => `blob:${(file as File).name}`;
   const form = open({ attachments }, null, {});
-  let stopped = 0;
-  const event = { preventDefault: () => { stopped++; }, stopPropagation: nothing };
+  const event = { preventDefault: nothing, stopPropagation: nothing };
   for (const batch of batches) {
-    const files = batch.map(({ name, type, text, size, unreadable }) => {
-      const file = Object.assign(new File([text], name, { type }), { unreadable });
+    const files = batch.map(({ name, type, text, size, unreadable, smaller }) => {
+      const file = Object.assign(new File([text], name, { type }), { unreadable, smaller });
       return size === undefined ? file : Object.defineProperty(file, 'size', { value: size });
     });
     if (how === 'drop') form.find((props) => 'onDrop' in props).onDrop({ ...event, dataTransfer: { files } });
     else form.find((props) => 'onPaste' in props).onPaste({ ...event, clipboardData: { items: files.map((file) => ({ kind: 'file', getAsFile: () => file })) } });
   }
   await settled();
-  return { attachments: form.states.attachments, toasts: toasts(), stopped };
+  return { attachments: form.states.attachments, toasts: toasts() };
 };
 
 /** The projects in the order the form offers them. */
@@ -213,6 +231,8 @@ export const newTaskInputs: Parameters<typeof newTask>[] = [
   [{}, edit(full), here],
   [{}, edit({ existing_task_id: 't' }), here],
   [{ description: long }, edit(), { ...here, working: true }],
+  [{}, edit({ description: long }), here],
+  [{ description: `${long}cd` }, edit({ description: long }), here],
   [{ confirmDiscard: true }, edit(), here],
   [{ attachments: [picture], dragOver: true }, edit(), here],
 ];
@@ -250,7 +270,26 @@ export const submittedInputs: Parameters<typeof submitted>[] = [
   [{ useWorktree: false, permission: 'made-up', project: 'q' }, edit(full), here, null],
   [{}, edit(full), here, 'not saved'],
   [{ title: 'x', agent: 'codex' }, edit({ ...full, existing_task_id: 't' }), here, null],
+  // Forms that do not go.
+  [{ title: 'x', submitting: true }, null, here, null],
+  [{ title: ' ', submitting: true }, null, here, null],
+  [{ title: ' \n' }, null, here, null],
+  [{ customBranchName: 'bad name' }, null, here, null],
+  [{ title: 'x', customBranchName: 'bad name' }, null, here, null],
+  [{ title: 'x', description: long }, null, here, null],
+  [{ title: 'x' }, { homeProjectId: 'p' }, { ...here, working: true }, null],
+  [{}, { homeProjectId: 'p' }, { ...here, working: true }, null],
+  [{}, edit({ description: long }), here, null],
+  [{ description: `${long}cd` }, edit({ description: long }), here, null],
+  // An agent that works holds only a workflow.
+  [{ title: 'x' }, null, { ...here, working: true }, null],
 ];
+
+export const movedInputs: Parameters<typeof moved>[] = ['q', 'p', ''].flatMap((next): Parameters<typeof moved>[] => [
+  [{ profile: 'fast', baseBranch: 'dev' }, { homeProjectId: 'p' }, here, next],
+  [{ project: 'q' }, edit(full), here, next],
+  [{ project: null, baseBranch: 'dev' }, { homeProjectId: 'p' }, here, next],
+]);
 
 const file = (name: string, type: string, more: Partial<LocalFile> = {}): LocalFile => ({ name, type, text: `<${name}>`, ...more });
 const tenMegabytes = 10 * 1024 * 1024;
@@ -264,6 +303,7 @@ export const attachedInputs: Parameters<typeof attached>[] = [
   [[attachment('pending-7', 'pasted-image-4.png', 'image/png'), attachment('pending-8', 'pasted-file-x.png', 'image/png')], 'paste', [[file('image.png', 'image/png'), file('', '')]]],
   [[], 'paste', [[file('image.png', 'image/png', { unreadable: true })], [file('image.png', 'image/png')]]],
   [[], 'paste', [[file('notes.txt', 'text/plain', { size: tenMegabytes + 1 })], []]],
+  [[], 'paste', [[file('image.png', 'image/png', { size: 600 * 1024, smaller: 'webp' })], [file('photo.jpeg', 'image/jpeg', { size: tenMegabytes + 1, smaller: 'fits' })]]],
 ];
 
 const group = (id: string, position: number) => ({ id, name: id, position, is_collapsed: false }) as unknown as ProjectGroup;

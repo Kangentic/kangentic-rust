@@ -19,7 +19,7 @@ export const addProjectChoice = (hosts: SshHostStatus[], isOpen: boolean) => {
 
 interface Folders { listing?: SshDirectoryListing; listedFor?: string; error?: string; loading?: boolean; home?: string }
 interface Draft {
-  folder?: string; name?: string; busy?: boolean; error?: string; suggestions?: Folders; wantsSuggestions?: boolean; browser?: Folders; browsing?: boolean;
+  folder?: string; name?: string; busy?: boolean; error?: string; suggestions?: Folders; wantsSuggestions?: boolean; highlight?: number; browser?: Folders; browsing?: boolean;
 }
 const statesOf = (folders: Folders = {}) => [folders.listing ?? null, folders.listedFor ?? null, folders.error ?? null, folders.loading ?? false, folders.home ?? null];
 
@@ -28,7 +28,7 @@ export const remoteProject = (state: SshHostConnectionState | null, draft: Draft
   useSshStore.setState({ hosts: state ? [host('h', 'Build "box"', state)] : [], addProjectDialog: { kind: 'remote', hostId: 'h' } });
   const states = [
     draft.folder ?? '', draft.name ?? null, draft.busy ?? false, draft.error ?? null, ...statesOf(draft.suggestions), draft.wantsSuggestions ?? false,
-    -1, { vertical: 'below', horizontal: 'right' }, ...statesOf(draft.browser), draft.browsing ?? false,
+    draft.highlight ?? -1, { vertical: 'below', horizontal: 'right' }, ...statesOf(draft.browser), draft.browsing ?? false,
   ];
   const form = () => {
     const element = AddProjectDialogs() as ReactElement;
@@ -63,6 +63,7 @@ export const remoteInputs: Parameters<typeof remoteProject>[] = [
   ['unreachable', { folder: '~/code', suggestions: { error: 'ssh: could not connect', listedFor: '~/' } }],
   ['connected', { folder: '~/code/', suggestions: code, wantsSuggestions: true }],
   ['connected', { folder: '~/code/AP', suggestions: code, wantsSuggestions: true }],
+  ['connected', { folder: '~/code/AP', suggestions: code, wantsSuggestions: true, highlight: 1 }],
   ['connected', { folder: '~/code/AP', suggestions: code }],
   ['connected', { folder: '~/code/zzz', suggestions: code, wantsSuggestions: true }],
   ['connected', { folder: '~/other/', suggestions: code, wantsSuggestions: true }],

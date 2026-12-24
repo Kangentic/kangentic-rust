@@ -34,6 +34,7 @@ const languages = [
   { value: 'en', label: 'English' },
   { value: 'zh-cn', label: 'Chinese', detail: '(zh-cn)' },
   { value: 'x', label: 'Plain "quoted" <one>', detail: '' },
+  { value: 'pt-br', label: 'Portuguese', detail: 'Brasil' },
 ];
 export const optionMenu = (value: string, typed: string, testId: string) =>
   menuOf(opened(Combobox, [true, typed], { value, options: languages, onChange: nothing, testId }));
@@ -52,9 +53,9 @@ const modelDisplayNames = {
 };
 const contextWindows = { 'claude-sonnet-5-5': 200000, 'claude-haiku-4-5': 1000000, 'claude-opus-5-5': 200000 };
 const modelAliases = [{ id: 'opus', resolvesTo: 'claude-opus-5-5' }, { id: 'sonnet', resolvesTo: 'claude-sonnet-5-5' }, { id: 'best' }];
-export const modelMenu = (value: string, typed: string, isExpanded: boolean, hasAliases: boolean) =>
+export const modelMenu = (value: string, typed: string, isExpanded: boolean, hasAliases: boolean, more: string[] = []) =>
   menuOf(opened(ModelCombobox, [true, typed, isExpanded], {
-    value, availableModels: models, modelDisplayNames, contextWindows, modelAliases: hasAliases ? modelAliases : [], onChange: nothing,
+    value, availableModels: [...models, ...more], modelDisplayNames, contextWindows, modelAliases: hasAliases ? modelAliases : [], onChange: nothing,
   }));
 
 /** The fields with their menu shut. */

@@ -72,6 +72,7 @@ export const menuInputs: MenuInput[] = [
   ['', 'fix-login', branches, null, true, null],
   ['', ' fix-login ', branches, null, true, null],
   ['', 'v1.0 "x"', branches, null, true, null],
+  ['', '<b>x</b>', branches, null, false, null],
   ['', '', [], null, false, null],
   ['', 'x', [], null, true, null],
   ['', '', [], 'fatal: detected dubious ownership\n  in repository', true, null],
@@ -142,6 +143,9 @@ export const runInputs = [
   [{ ...override, agentOverride: 'claude', modelOverride: 'claude-opus-5-5', effortOverride: 'low', permissionOverride: 'plan' }, { agentList: [claude, codex], project: project({ default_agent: 'codex' }) }],
   [{ ...override, board: board({ project: project({ default_agent: 'codex' }) }) }, { agentList: [claude, codex], project: project() }],
   [{ ...override, board: board({ project: null, lane: null }) }, { agentList: [claude, codex], project: project() }],
+  [{ ...override, board: board({ lane: lane({ agent_override: 'codex', effort_override: 'minimal', permission_mode: 'plan' }), permissionMode: 'default' }) }, { agentList: [claude, codex], project: project() }],
+  [{ ...override, board: board({ project: project({ default_model: 'claude-sonnet-5', default_effort: 'low' }), lane: lane({ model_override: 'claude-opus-5-5' }) }) }, { agentList: [claude, codex], project: project() }],
+  [override, { agentList: [claude, codex], project: project({ default_model: 'claude-opus-5-5', default_effort: 'high' }), swimlanes: [lane({ agent_override: '', model_override: '', effort_override: '' })] }],
   [override, { agentList: [other, codex], project: project({ default_agent: 'other' }) }],
   [override, { agentList: [other], project: project({ default_agent: 'other' }) }],
 ] as unknown as Parameters<typeof howItRuns>[];

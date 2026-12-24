@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     ProjectCreateInput, ProjectRemote, SshDirectoryEntry, SshDirectoryListing, SshHostConnectionState,
@@ -144,13 +145,31 @@ fn GitTag() -> Element {
     }
 }
 
+/// Why there is no list, or no new project. Its text is made when it is drawn, so it is in the language of then.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RemoteFailure {
+    MissingFolder { path: String, host_name: String },
+    Refused(CaughtError),
+}
+
+impl RemoteFailure {
+    fn show(&self) -> String {
+        match self {
+            Self::MissingFolder { path, host_name } => {
+                t!("{0} does not exist on {1}.", 0 = path, 1 = host_name)
+            }
+            Self::Refused(error) => describe_ipc_error(error, None),
+        }
+    }
+}
+
 /// What a host said of its folders, last.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RemoteFolders {
     pub listing: Option<Rc<SshDirectoryListing>>,
     /// What was asked for, as it was typed.
     pub listed_for: Option<String>,
-    pub error: Option<String>,
+    pub error: Option<RemoteFailure>,
     pub is_loading: bool,
     /// The home folder there, once it was listed.
     pub home: Option<String>,
@@ -171,7 +190,6 @@ fn DirectoryBrowser(browser: RemoteFolders, home: Option<String>, onopen: EventH
         _ => Vec::new(),
     };
     let last = crumbs.len().saturating_sub(1);
-    let error = error.filter(|error| !error.is_empty());
     rsx! {
         div { class: "space-y-2", "data-testid": "add-remote-project-browser",
             nav {
@@ -200,7 +218,7 @@ fn DirectoryBrowser(browser: RemoteFolders, home: Option<String>, onopen: EventH
                 }
             }
             if let Some(error) = error {
-                {elsewhere.reported_error(&error, "add-remote-project-browse-error")}
+                {elsewhere.reported_error(&error.show(), "add-remote-project-browse-error")}
             }
             if let Some(listing) = listing {
                 if listing.exists {
@@ -253,7 +271,7 @@ pub struct RemoteProjectDraft {
     /// `None` until the name is typed over. Then it no longer follows the folder.
     pub name: Option<String>,
     pub is_busy: bool,
-    pub error: Option<String>,
+    pub error: Option<RemoteFailure>,
     pub suggestions: RemoteFolders,
     pub wants_suggestions: bool,
     pub browser: RemoteFolders,
@@ -332,7 +350,7 @@ fn use_folders(
                 }
                 Err(error) => {
                     folders.listing = None;
-                    folders.error = Some(describe_ipc_error(&error, None));
+                    folders.error = Some(RemoteFailure::Refused(error));
                 }
             }
             folders.listed_for = Some(directory);
@@ -417,8 +435,10 @@ pub fn AddRemoteProjectForm(host_id: String, #[props(default)] start: RemoteProj
                 let added = async {
                     let probe = app.hosts.probe_remote_folder(&host_id, &given.folder).await?;
                     if !probe.exists {
-                        let missing = t!("{0} does not exist on {1}.", 0 = &probe.path, 1 = &host_name);
-                        return Ok(Err(missing));
+                        return Ok(Err(RemoteFailure::MissingFolder {
+                            path: probe.path,
+                            host_name,
+                        }));
                     }
                     let input = ProjectCreateInput {
                         name: js::trim(given.name()).to_owned(),
@@ -442,7 +462,7 @@ pub fn AddRemoteProjectForm(host_id: String, #[props(default)] start: RemoteProj
                         return;
                     }
                     Ok(Err(missing)) => missing,
-                    Err(error) => describe_ipc_error(&error, None),
+                    Err(error) => RemoteFailure::Refused(error),
                 };
                 let mut draft = draft.write();
                 draft.error = Some(error);
@@ -506,9 +526,7 @@ pub fn AddRemoteProjectForm(host_id: String, #[props(default)] start: RemoteProj
         }
     };
     let name = now.name().to_owned();
-    let error_of = |error: Option<String>| error.filter(|error| !error.is_empty());
-    let suggestions_error = error_of(now.suggestions.error);
-    let error = error_of(now.error);
+    let (suggestions_error, error) = (now.suggestions.error, now.error);
     let home = now.suggestions.home;
     rsx! {
         BaseDialog {
@@ -613,7 +631,7 @@ pub fn AddRemoteProjectForm(host_id: String, #[props(default)] start: RemoteProj
                         }
                         if let Some(error) = suggestions_error {
                             div { class: "mt-1",
-                                {elsewhere.reported_error(&error, "add-remote-project-suggestions-error")}
+                                {elsewhere.reported_error(&error.show(), "add-remote-project-suggestions-error")}
                             }
                         }
                     }
@@ -640,7 +658,7 @@ pub fn AddRemoteProjectForm(host_id: String, #[props(default)] start: RemoteProj
                         }
                     }
                     if let Some(error) = error {
-                        {elsewhere.reported_error(&error, "add-remote-project-error")}
+                        {elsewhere.reported_error(&error.show(), "add-remote-project-error")}
                     }
                 }
             }
@@ -665,5 +683,41 @@ pub fn AddProjectDialogs() -> Element {
                 AddRemoteProjectForm { key: "{host_id}", host_id: host_id.clone() }
             }
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// By the condition of `openBrowser` in the original.
+    #[test]
+    fn browse_starts_at_the_typed_folder_only_when_it_is_there_and_in_home() {
+        let start = |listed_for: &str, exists: bool, inside_home: bool, home: Option<&str>| {
+            let listing = SshDirectoryListing {
+                path: "/srv/www".to_owned(),
+                inside_home,
+                exists,
+                truncated: false,
+                entries: Vec::new(),
+            };
+            let draft = RemoteProjectDraft {
+                folder: "/srv/www/a".to_owned(),
+                suggestions: RemoteFolders {
+                    listing: Some(Rc::new(listing)),
+                    listed_for: Some(listed_for.to_owned()),
+                    home: home.map(str::to_owned),
+                    ..RemoteFolders::default()
+                },
+                ..RemoteProjectDraft::default()
+            };
+            draft.browse_start()
+        };
+        let home = Some("/home/dev");
+        assert_eq!(start("/srv/www/", true, true, home), "/srv/www");
+        assert_eq!(start("/srv/www/", true, false, home), "/home/dev");
+        assert_eq!(start("/srv/www/", false, true, home), "/home/dev");
+        assert_eq!(start("/srv/", true, true, home), "/home/dev");
+        assert_eq!(start("/srv/www/", true, false, None), "~/");
     }
 }

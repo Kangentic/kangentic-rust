@@ -78,6 +78,7 @@ fn languages() -> Vec<ComboboxOption> {
         ComboboxOption::new("en", "English"),
         with_detail("zh-cn", "Chinese", "(zh-cn)"),
         with_detail("x", "Plain \"quoted\" <one>", ""),
+        with_detail("pt-br", "Portuguese", "Brasil"),
     ]
 }
 
@@ -157,11 +158,12 @@ fn models_with_the_typed_text_show() {
     compare("model-menu", |case| {
         let (value, filter_text): (String, String) = (case.argument(0), case.argument(1));
         let model_aliases = if case.argument(3) { aliases() } else { Vec::new() };
+        let more: Option<Vec<String>> = case.argument(4);
         let windows = json!({ "claude-sonnet-5-5": 200_000, "claude-haiku-4-5": 1_000_000, "claude-opus-5-5": 200_000 });
         rsx! {
             ModelComboboxMenu {
                 value,
-                available_models: models(),
+                available_models: [models(), more.unwrap_or_default()].concat(),
                 model_aliases,
                 filter_text,
                 context_windows: serde_json::from_value(windows).unwrap_or_default(),

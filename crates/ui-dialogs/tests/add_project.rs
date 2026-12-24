@@ -12,11 +12,15 @@ use std::rc::Rc;
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
 use kangentic_port_fixtures::{Case, load};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{SshHostConnectionState, SshHostStatus};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::outside::{Outside, use_outside_provider};
+use kangentic_ui_common::outside::{
+    Outside, SuggestionMenuOptions, SuggestionMenuState, use_outside_provider,
+};
+use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_dialogs::add_project_dialogs::{
-    AddProjectDialogs, AddRemoteProjectForm, RemoteFolders, RemoteProjectDraft,
+    AddProjectDialogs, AddRemoteProjectForm, RemoteFailure, RemoteFolders, RemoteProjectDraft,
 };
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::INFO;
@@ -30,9 +34,22 @@ mod drawn;
 mod shared;
 
 /// An app around it that has the icon of a setting's tip, as the original draws it.
-struct Tips;
+struct Tips {
+    /// The suggestion the keyboard is on.
+    highlight: Option<usize>,
+}
 
 impl Outside for Tips {
+    fn use_suggestion_menu(&self, _: SuggestionMenuOptions) -> SuggestionMenuState {
+        SuggestionMenuState {
+            highlight: self.highlight,
+            set_highlight: use_callback(|_| {}),
+            popover: use_element_ref(),
+            placement: Default::default(),
+            handle_menu_key: use_callback(|_| false),
+        }
+    }
+
     fn info_tip(&self, label: &str, text: &str) -> Element {
         let name = format!("About {label}");
         rsx! {
@@ -57,6 +74,7 @@ struct Shown {
     app: FakeApp,
     /// The form on its own, or the dialogs with what their store says.
     draft: Option<RemoteProjectDraft>,
+    highlight: Option<usize>,
 }
 
 impl PartialEq for Shown {
@@ -67,7 +85,11 @@ impl PartialEq for Shown {
 
 #[component]
 fn Shows(shown: Shown) -> Element {
-    use_outside_provider(|| Rc::new(Tips));
+    use_outside_provider(|| {
+        Rc::new(Tips {
+            highlight: shown.highlight,
+        })
+    });
     use_core_provider(|| Core::new(FakeCore::default()));
     shown.app.provide();
     match shown.draft {
@@ -85,7 +107,12 @@ fn compare(recording: &str, given: impl Fn(&Case, &FakeApp) -> Option<RemoteProj
     for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
         let app = Queue::default().app();
         let draft = given(&case, &app);
-        let shown = Shown { app, draft };
+        let highlight = case.argument::<Value>(1)["highlight"].as_u64();
+        let shown = Shown {
+            app,
+            draft,
+            highlight: highlight.map(|index| usize::try_from(index).unwrap()),
+        };
         let mut page = VirtualDom::new_with_props(Shows, ShowsProps { shown });
         page.rebuild_in_place();
         // A panic of a component is caught and drawn as nothing, and some come only with a second drawing.
@@ -119,12 +146,22 @@ fn is_set(given: &Value, name: &str) -> bool {
     given[name] == json!(true)
 }
 
+fn failure(given: &Value) -> Option<RemoteFailure> {
+    text(given, "error").map(|message| {
+        RemoteFailure::Refused(CaughtError {
+            name: Some("Error".to_owned()),
+            message,
+            ..CaughtError::default()
+        })
+    })
+}
+
 fn folders(given: &Value) -> RemoteFolders {
     let listing = given.get("listing").cloned();
     RemoteFolders {
         listing: listing.map(|listing| Rc::new(serde_json::from_value(listing).unwrap())),
         listed_for: text(given, "listedFor"),
-        error: text(given, "error"),
+        error: failure(given),
         is_loading: is_set(given, "loading"),
         home: text(given, "home"),
     }
@@ -150,7 +187,7 @@ fn the_form_of_a_host_draws_what_the_original_draws() {
             folder: text(&given, "folder").unwrap_or_default(),
             name: text(&given, "name"),
             is_busy: is_set(&given, "busy"),
-            error: text(&given, "error"),
+            error: failure(&given),
             suggestions: folders(&given["suggestions"]),
             wants_suggestions: is_set(&given, "wantsSuggestions"),
             browser: folders(&given["browser"]),
