@@ -1,0 +1,695 @@
+//! The tools that steer another agent: a message to it, a resume, and the wait for its turn to end.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use futures_util::FutureExt;
+use futures_util::future::BoxFuture;
+use kangentic_agent_common::clock::Clock;
+use kangentic_db_repositories::HeldMessageCaller;
+use kangentic_diagnostics::artifacts::design_agent::send::DesignSend;
+use kangentic_diagnostics::artifacts::design_roles::DesignRole;
+use kangentic_mcp_server::CancellationToken;
+use kangentic_port_fixtures::{Case, load};
+use kangentic_shared_types::{ActivityState, ActivityStatsSnapshotRecentTransition, Number};
+use kangentic_tool_server::agent_sessions::AgentSessions;
+use kangentic_tool_server::caller_task::CallerSessions;
+use kangentic_tool_server::reports::ToolCaller;
+use kangentic_tool_server::session_send::{
+    DeliverWhen, MessagePaste, SendLimits, SendOutcome, SendRequest, SessionSends,
+};
+use kangentic_tool_server::steering_tools::{
+    self, DesignAgent, DesignPaste, HeldMessages, HoldMessage, HoldOutcome, PasteDesign, ResumeEnd,
+    ResumeOutcome, ResumeRefusal, ResumeRequest, SteeringTools, TaskResumes, held_message_reply,
+    resume_task_reply,
+};
+use kangentic_tool_server::turn_wait::{
+    TurnTarget, TurnWaitOptions, TurnWaitOutcome, TurnWaitResult, clamp_turn_wait_timeout, wait_for_turn_end,
+};
+use kangentic_tool_server::turn_wait_tools::{self, describe_turn_wait};
+use kangentic_tool_server::{ToolError, Toolbox};
+use serde_json::{Map, Value, json};
+use tokio::runtime::Handle;
+use tokio::sync::{broadcast, oneshot};
+use tokio::time::Instant;
+
+use crate::world::{Agent, Log, OWN, World, lock, merge};
+
+/// 2026-08-04T12:00:00.000Z
+const NOW: i64 = 1_785_844_800_000;
+
+fn cases(fixture: &str) -> Vec<Case> {
+    load(env!("CARGO_MANIFEST_DIR"), fixture)
+}
+
+fn text(value: &Value) -> Option<String> {
+    value.as_str().map(str::to_owned)
+}
+
+fn state_of(value: &Value) -> Option<ActivityState> {
+    serde_json::from_value(value.clone()).unwrap()
+}
+
+/// The sessions of a recording, which its steps change.
+struct Sessions {
+    known: Mutex<Value>,
+    live: Value,
+    changes: broadcast::Sender<Arc<str>>,
+}
+
+impl Sessions {
+    fn new(known: &Value, live: &Value) -> Arc<Self> {
+        Arc::new(Self {
+            known: Mutex::new(if known.is_null() { json!({}) } else { known.clone() }),
+            live: live.clone(),
+            changes: broadcast::channel(16).0,
+        })
+    }
+
+    fn fact(&self, session_id: &str, name: &str) -> Value {
+        lock(&self.known)[session_id][name].clone()
+    }
+}
+
+impl CallerSessions for Sessions {
+    fn task_of(&self, session_id: &str) -> Option<String> {
+        text(&self.fact(session_id, "task"))
+    }
+
+    fn command_terminal_slot(&self, session_id: &str) -> Option<String> {
+        text(&self.fact(session_id, "slot"))
+    }
+
+    fn design_agent_for(&self, session_id: &str) -> Option<String> {
+        text(&self.fact(session_id, "designs"))
+    }
+
+    fn command_terminal_name(&self, _: &str, _: &str) -> Option<String> {
+        None
+    }
+}
+
+impl AgentSessions for Sessions {
+    fn is_writable(&self, session_id: &str) -> bool {
+        let known = lock(&self.known);
+        let session = known.get(session_id);
+        session.is_some_and(|session| session["closed"] != true)
+    }
+
+    fn activity(&self, session_id: &str) -> Option<ActivityState> {
+        state_of(&self.fact(session_id, "state"))
+    }
+
+    fn automated_keys_blocker(&self, session_id: &str) -> Option<String> {
+        text(&self.fact(session_id, "blocker"))
+    }
+
+    fn live_session_of_task(&self, task_id: &str) -> Option<String> {
+        text(&self.live[task_id])
+    }
+
+    fn project_of(&self, session_id: &str) -> Option<String> {
+        text(&self.fact(session_id, "project"))
+    }
+
+    fn recent_transitions(&self, session_id: &str) -> Vec<ActivityStatsSnapshotRecentTransition> {
+        let changes = self.fact(session_id, "changes");
+        let transition = |change: &Value| {
+            serde_json::from_value(json!({
+                "ts": NOW + change[0].as_i64().unwrap(), "from": change[1], "to": change[2],
+                "reasonKind": "idle", "trigger": "",
+            }))
+            .unwrap()
+        };
+        changes.as_array().into_iter().flatten().map(transition).collect()
+    }
+
+    fn changes(&self) -> broadcast::Receiver<Arc<str>> {
+        self.changes.subscribe()
+    }
+}
+
+/// Lets everything that can go on do so.
+async fn settle() {
+    for _ in 0..50 {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// A clock that moves when a step says so.
+struct Hands(AtomicI64);
+
+impl Clock for Hands {
+    fn now_ms(&self) -> i64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// Notes each paste with the step it happened in. While `is_open`, a paste lasts until a step ends it.
+struct Pastes {
+    step: Arc<AtomicUsize>,
+    log: Log,
+    is_open: bool,
+    unfinished: Mutex<VecDeque<oneshot::Sender<Option<String>>>>,
+}
+
+impl MessagePaste for Pastes {
+    fn submit(
+        &self,
+        session_id: &str,
+        text: &str,
+        clearance: Option<Duration>,
+        entered: Box<dyn FnOnce() + Send>,
+    ) -> BoxFuture<'static, Result<(), ToolError>> {
+        let step = self.step.load(Ordering::SeqCst);
+        let clearance = clearance.map(|clearance| clearance.as_millis() as u64);
+        self.log
+            .push(json!([step, session_id, text, "mcp", true, clearance]));
+        entered();
+        if !self.is_open {
+            return async { Ok(()) }.boxed();
+        }
+        let (end, ended) = oneshot::channel();
+        lock(&self.unfinished).push_back(end);
+        async move {
+            match ended.await.unwrap() {
+                Some(error) => Err(ToolError::new(&error)),
+                None => Ok(()),
+            }
+        }
+        .boxed()
+    }
+}
+
+fn outcome_json(outcome: &SendOutcome) -> Value {
+    match outcome {
+        Ok(sent) => json!({
+            "status": sent.status, "sessionId": sent.session_id,
+            "targetActivity": sent.target_activity.map_or("unknown", |state| state.as_str()),
+            "hopDepth": sent.hop_depth,
+        }),
+        Err(error) => json!({ "error": error }),
+    }
+}
+
+/// Runs the steps of a script. Each entry of the answer has the number of the step it belongs to.
+async fn sends(script: &Value) -> Value {
+    let step = Arc::new(AtomicUsize::new(0));
+    let (records, answers, mut reads) = (Log::default(), Log::default(), Vec::new());
+    let sessions = Sessions::new(&script["sessions"], &Value::Null);
+    let clock = Arc::new(Hands(AtomicI64::new(NOW)));
+    let pastes = Arc::new(Pastes {
+        step: Arc::clone(&step),
+        log: Log::default(),
+        is_open: script["open"] == true,
+        unfinished: Mutex::default(),
+    });
+    let usual = SendLimits::default();
+    let limit = |name: &str| script["limits"][name].as_u64();
+    let limits = SendLimits {
+        sends_per_window: limit("maxSendsPerWindow").map_or(usual.sends_per_window, |most| most as usize),
+        window_ms: limit("windowMs").map_or(usual.window_ms, |window| window as i64),
+        hop_depth: limit("maxHopDepth").map_or(usual.hop_depth, |most| most as u32),
+    };
+    let coordinator = SessionSends::new(
+        Arc::<Sessions>::clone(&sessions),
+        Arc::<Pastes>::clone(&pastes),
+        Arc::<Hands>::clone(&clock),
+        Handle::current(),
+        limits,
+    );
+    let is_record_broken = script["recordFails"] == true;
+    for (at, given) in script["steps"].as_array().unwrap().iter().enumerate() {
+        step.store(at, Ordering::SeqCst);
+        let name = given[1].as_str().unwrap_or_default();
+        match given[0].as_str().unwrap() {
+            "send" => {
+                let (send, records, now) = (&given[1], records.clone(), Arc::clone(&step));
+                let request = SendRequest {
+                    target_session_id: text(&send["to"]).unwrap(),
+                    message: text(&send["text"]).unwrap_or_else(|| "Hello".to_owned()),
+                    caller_session_id: text(&send["from"]),
+                    deliver_when: match send["when"].as_str() {
+                        Some("idle") => DeliverWhen::Idle,
+                        _ => DeliverWhen::Now,
+                    },
+                    record: Arc::new(move |sent| {
+                        let mut entry = Map::new();
+                        entry.insert("targetSessionId".to_owned(), json!(sent.target_session_id));
+                        if let Some(caller) = sent.caller_session_id {
+                            entry.insert("callerSessionId".to_owned(), json!(caller));
+                        }
+                        entry.insert("message".to_owned(), json!(sent.message));
+                        entry.insert("status".to_owned(), json!(sent.status));
+                        if let Some(error) = sent.error {
+                            entry.insert("error".to_owned(), json!(error));
+                        }
+                        records.push(json!([now.load(Ordering::SeqCst), at, entry]));
+                        if is_record_broken {
+                            return Err(ToolError::new("disk I/O error"));
+                        }
+                        Ok(())
+                    }),
+                };
+                let (coordinator, answers) = (Arc::clone(&coordinator), answers.clone());
+                let now = Arc::clone(&step);
+                tokio::spawn(async move {
+                    let outcome = coordinator.send(request).await;
+                    answers.push(json!([now.load(Ordering::SeqCst), at, outcome_json(&outcome)]));
+                });
+            }
+            "set" => merge(&mut lock(&sessions.known)[name], &given[2]),
+            "activity" => {
+                lock(&sessions.known)[name]["state"] = given[2].clone();
+                coordinator.on_activity(name, state_of(&given[2]));
+            }
+            "exit" => {
+                lock(&sessions.known).as_object_mut().unwrap().remove(name);
+                coordinator.on_exit(name);
+            }
+            "tick" => {
+                clock.0.fetch_add(given[1].as_i64().unwrap(), Ordering::SeqCst);
+            }
+            "hold" => reads.push(json!([at, coordinator.reserve_hold_slot(name)])),
+            "end" => {
+                if let Some(end) = lock(&pastes.unfinished).pop_front() {
+                    end.send(text(&given[1])).unwrap();
+                }
+            }
+            "read" => {
+                let (pending, entered) = (coordinator.pending_for(name), coordinator.last_entered_at(name));
+                reads.push(json!([at, pending, entered]));
+            }
+            "sizes" => reads.push(json!([at, coordinator.state_sizes()])),
+            "dispose" => coordinator.dispose(),
+            other => panic!("{other}"),
+        }
+        settle().await;
+    }
+    json!({ "pastes": pastes.log.take(), "records": records.take(), "answers": answers.take(), "reads": reads })
+}
+
+#[tokio::test]
+async fn sends_messages_one_after_the_other_and_stops_a_loop() {
+    for case in cases("session-sends") {
+        case.assert_returns(&sends(&case.argument(0)).await);
+    }
+}
+
+/// The time tokio's paused clock shows.
+struct Paused(Instant);
+
+impl Clock for Paused {
+    fn now_ms(&self) -> i64 {
+        NOW + self.0.elapsed().as_millis() as i64
+    }
+}
+
+/// The agent of a recording that is waited on.
+struct Target(Mutex<Value>);
+
+impl TurnTarget for Target {
+    fn current_session(&self) -> Option<String> {
+        text(&lock(&self.0)["live"])
+    }
+
+    fn arriving(&self) -> bool {
+        lock(&self.0)["arriving"] == true
+    }
+
+    fn pending_sends(&self, _: &str) -> usize {
+        lock(&self.0)["pending"].as_u64().unwrap_or(0) as usize
+    }
+
+    fn last_entered_at(&self, _: &str) -> Option<i64> {
+        lock(&self.0)["entered"].as_i64().map(|entered| NOW + entered)
+    }
+}
+
+fn result_json(result: &TurnWaitResult, base: i64) -> Value {
+    json!({
+        "outcome": result.outcome,
+        "state": result.state,
+        "sessionId": result.session_id,
+        "turnEndedAt": result.turn_ended_at.map(|ended_at| ended_at as i64 - base),
+        "turnStarted": result.turn_started,
+        "pendingSends": result.pending_sends,
+        "waitedMs": result.waited_ms,
+        "aborted": result.is_aborted,
+    })
+}
+
+/// Waits, while what the case says happens at its times.
+async fn waits(wait: &Value) -> Value {
+    let mut known = json!({ "live": "s" });
+    merge(&mut known, wait);
+    let sessions = Sessions::new(&wait["sessions"], &Value::Null);
+    let target = Target(Mutex::new(known));
+    let cancelled = CancellationToken::new();
+    if wait["abort"] == true {
+        cancelled.cancel();
+    }
+    let start = Instant::now();
+    let options = TurnWaitOptions {
+        since: (NOW + wait["since"].as_i64().unwrap()) as f64,
+        timeout: Duration::from_millis(wait["timeoutMs"].as_u64().unwrap()),
+        cancelled: cancelled.clone(),
+    };
+    let changes = async {
+        for change in wait["changes"].as_array().into_iter().flatten() {
+            let at = Duration::from_millis(change[0].as_u64().unwrap());
+            tokio::time::sleep_until(start + at).await;
+            merge(&mut lock(&target.0), &change[1]);
+            if let Some(changed) = change[1].get("sessions") {
+                merge(&mut lock(&sessions.known), changed);
+            }
+            if change[2].is_string() {
+                sessions
+                    .changes
+                    .send(change[3].as_str().unwrap_or("s").into())
+                    .unwrap();
+            }
+            if change[1]["abort"] == true {
+                cancelled.cancel();
+            }
+        }
+        std::future::pending::<TurnWaitResult>().await
+    };
+    let clock = Paused(start);
+    let result = tokio::select! {
+        result = wait_for_turn_end(&*sessions, &target, &clock, options) => result,
+        result = changes => result,
+    };
+    json!({ "result": result_json(&result, NOW), "listeners": sessions.changes.receiver_count() })
+}
+
+#[tokio::test(start_paused = true)]
+async fn waits_until_a_turn_that_counts_has_ended() {
+    for case in cases("turn-waits") {
+        case.assert_returns(&waits(&case.argument(0)).await);
+    }
+    for case in cases("turn-wait-timeouts") {
+        let clamped = clamp_turn_wait_timeout(Some(case.argument(0)));
+        case.assert_returns(&(clamped.as_millis() as u64));
+    }
+}
+
+fn resume_end(outcome: &Value) -> ResumeEnd {
+    let held = outcome["held"] == true;
+    let refusal = &outcome["refusal"];
+    let error = |of: &Value| text(&of["error"]).unwrap();
+    match outcome["kind"].as_str().unwrap() {
+        "resumed" => ResumeEnd::Resumed { held },
+        "queued" => ResumeEnd::Queued { held },
+        "in_flight" => ResumeEnd::InFlight { held },
+        "superseded" => ResumeEnd::Superseded { held },
+        "failed" => ResumeEnd::Failed {
+            held,
+            error: error(outcome),
+        },
+        "refused" => ResumeEnd::Refused(match refusal["reason"].as_str().unwrap() {
+            "not_owner" => ResumeRefusal::NotOwner,
+            "column" => ResumeRefusal::Column(serde_json::from_value(refusal["column"].clone()).unwrap()),
+            "not_paused" => ResumeRefusal::NotPaused,
+            "workflow_paused" => ResumeRefusal::WorkflowPaused,
+            "workflow_recovery" => ResumeRefusal::WorkflowRecovery,
+            "hold_refused" => ResumeRefusal::Hold(error(refusal)),
+            other => panic!("{other}"),
+        }),
+        other => panic!("{other}"),
+    }
+}
+
+#[test]
+fn says_what_became_of_a_message_a_resume_and_a_wait() {
+    for case in cases("resume-replies") {
+        let end = resume_end(&case.argument(0));
+        case.assert_returns(&resume_task_reply(Number::new(7.0), &end));
+    }
+    for case in cases("held-replies") {
+        case.assert_returns(&held_message_reply(case.argument(0)));
+    }
+    for case in cases("turn-wait-texts") {
+        let given: Value = case.argument(1);
+        let result = TurnWaitResult {
+            outcome: match given["outcome"].as_str().unwrap() {
+                "idle" => TurnWaitOutcome::Idle,
+                "permission" => TurnWaitOutcome::Permission,
+                "exited" => TurnWaitOutcome::Exited,
+                "not_running" => TurnWaitOutcome::NotRunning,
+                _ => TurnWaitOutcome::Timeout,
+            },
+            state: state_of(&given["state"]),
+            session_id: text(&given["sessionId"]),
+            turn_ended_at: given["turnEndedAt"].as_f64(),
+            turn_started: given["turnStarted"] == true,
+            pending_sends: given["pendingSends"].as_u64().unwrap() as usize,
+            waited_ms: given["waitedMs"].as_i64().unwrap(),
+            is_aborted: given["aborted"] == true,
+        };
+        case.assert_returns(&describe_turn_wait(&case.argument::<String>(0), &result));
+    }
+}
+
+/// The parts of the app the steering tools ask, as a recording describes them.
+struct Parts {
+    app: Value,
+    log: Log,
+}
+
+impl MessagePaste for Parts {
+    fn submit(
+        &self,
+        session_id: &str,
+        text: &str,
+        _: Option<Duration>,
+        entered: Box<dyn FnOnce() + Send>,
+    ) -> BoxFuture<'static, Result<(), ToolError>> {
+        self.log.push(json!({ "paste": session_id, "text": text }));
+        let pasted = match self.app["pasteFails"].as_str() {
+            Some(error) => Err(ToolError::new(error)),
+            None => {
+                entered();
+                Ok(())
+            }
+        };
+        async { pasted }.boxed()
+    }
+}
+
+impl HeldMessages for Parts {
+    fn hold(
+        &self,
+        message: HoldMessage,
+        admit: &dyn Fn() -> Option<String>,
+    ) -> Result<HoldOutcome, ToolError> {
+        let HeldMessageCaller {
+            caller_session_id,
+            caller_task_id,
+            caller_project_id,
+        } = message.caller;
+        self.log.push(json!({ "hold": {
+            "projectId": message.project_id, "taskId": message.task_id, "message": message.message,
+            "callerSessionId": caller_session_id, "callerTaskId": caller_task_id,
+            "callerProjectId": caller_project_id,
+        } }));
+        let hold = &self.app["hold"];
+        if let Some(error) = hold["throws"].as_str() {
+            return Err(ToolError::new(error));
+        }
+        Ok(match text(&hold["refused"]).or_else(admit) {
+            Some(error) => HoldOutcome::Refused(error),
+            None => HoldOutcome::Held {
+                display_id: Number::new(7.0),
+            },
+        })
+    }
+}
+
+impl TaskResumes for Parts {
+    fn resume(&self, request: ResumeRequest) -> BoxFuture<'static, Result<ResumeOutcome, ToolError>> {
+        self.log.push(json!({
+            "resume": {
+                "projectId": request.project_id, "taskId": request.task_id,
+                "callerSessionId": request.caller_session_id,
+            },
+            "hasMessage": request.hold_message.is_some(),
+        }));
+        let resume = self.app["resume"].clone();
+        async move {
+            if let Some(error) = resume["throws"].as_str() {
+                return Err(ToolError::new(error));
+            }
+            let display_id = Number::new(7.0);
+            let hold = request.hold_message.filter(|_| resume["holds"] == true);
+            if let Some(HoldOutcome::Refused(error)) = hold.map(|hold| hold()).transpose()? {
+                let end = ResumeEnd::Refused(ResumeRefusal::Hold(error));
+                return Ok(ResumeOutcome::Ended { display_id, end });
+            }
+            Ok(match resume["sessionId"].as_str() {
+                Some(session_id) => ResumeOutcome::Live {
+                    session_id: session_id.to_owned(),
+                },
+                None => ResumeOutcome::Ended {
+                    display_id,
+                    end: resume_end(&resume),
+                },
+            })
+        }
+        .boxed()
+    }
+}
+
+impl DesignAgent for Parts {
+    fn is_set(&self, _: &str) -> Result<bool, ToolError> {
+        Ok(self.app["design"]["unset"] != true)
+    }
+
+    fn refusal(&self, _: &str, _: &str) -> Result<Option<String>, ToolError> {
+        Ok(text(&self.app["design"]["refusal"]))
+    }
+
+    fn is_up(&self, _: &str) -> bool {
+        self.app["design"]["up"] == true
+    }
+
+    fn live_session(&self, _: &str) -> Option<String> {
+        text(&self.app["design"]["live"])
+    }
+
+    fn arriving(&self, _: &str, _: &str) -> bool {
+        self.app["design"]["arriving"] == true
+    }
+
+    fn deliver(
+        &self,
+        send: DesignSend,
+        paste: PasteDesign,
+    ) -> BoxFuture<'static, Result<SendOutcome, ToolError>> {
+        self.log.push(json!({ "design": {
+            "projectId": send.project_id, "taskId": send.task_id, "message": send.message,
+        } }));
+        let (design, log) = (self.app["design"].clone(), self.log.clone());
+        async move {
+            if let Some(refusal) = text(&design["refuses"]) {
+                return Err(ToolError::refused(refusal));
+            }
+            if let Some(error) = design["throws"].as_str() {
+                return Err(ToolError::new(error));
+            }
+            let pasting = paste(DesignPaste {
+                session_id: text(&design["live"]).unwrap_or_else(|| "design-1".to_owned()),
+                text: format!("[job] {}", send.message),
+                landed: Arc::new(move || log.push(json!("landed"))),
+            });
+            Ok(pasting.await)
+        }
+        .boxed()
+    }
+}
+
+/// The tools of a caller in the app a recording describes.
+pub fn steering_tools_of(
+    app: &Value,
+    log: &Log,
+    design_role: DesignRole,
+    caller: Option<String>,
+) -> (SteeringTools, Arc<dyn Clock>) {
+    let parts = Arc::new(Parts {
+        app: app.clone(),
+        log: log.clone(),
+    });
+    let clock = Arc::new(Hands(AtomicI64::new(NOW)));
+    let sessions = Sessions::new(&app["sessions"], &app["live"]);
+    let sends = SessionSends::new(
+        Arc::<Sessions>::clone(&sessions),
+        Arc::<Parts>::clone(&parts),
+        Arc::<Hands>::clone(&clock),
+        Handle::current(),
+        SendLimits::default(),
+    );
+    let is_starting = app.get("resume").is_some_and(Value::is_null);
+    let tools = SteeringTools {
+        sends,
+        sessions,
+        held: Arc::<Parts>::clone(&parts),
+        resumes: (!is_starting).then(|| -> Arc<dyn TaskResumes> { Arc::<Parts>::clone(&parts) }),
+        design_agent: app["design"].is_object().then_some(parts as Arc<dyn DesignAgent>),
+        design_role,
+        caller_session_id: caller,
+    };
+    (tools, clock)
+}
+
+fn give(agent: &Agent, world: &World, tools: SteeringTools, clock: Arc<dyn Clock>) {
+    let (resolver, reports) = (Arc::clone(&world.resolver), Arc::clone(&world.reports));
+    agent.give(move || {
+        let mut toolbox = Toolbox::new("", Arc::clone(&reports), ToolCaller::External);
+        steering_tools::register(&mut toolbox, &resolver, &tools);
+        turn_wait_tools::register(&mut toolbox, &resolver, &tools, &clock);
+        toolbox.finish().unwrap()
+    });
+}
+
+/// The last three sent messages the board has, or `None` when the case took its table away.
+fn sent_messages(world: &World) -> Option<Vec<Value>> {
+    let mut rows = None;
+    let read = |connection: &rusqlite::Connection| -> rusqlite::Result<Vec<Value>> {
+        let mut statement = connection.prepare(
+            "SELECT session_id, task_id, agent, caller_session_id, caller_task_id, caller_project_id, message, status, error FROM session_messages_sent ORDER BY rowid",
+        )?;
+        let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
+        let rows = statement.query_map([], |row| {
+            let cells = names.iter().enumerate().map(|(index, name)| {
+                let cell: Option<String> = row.get(index)?;
+                Ok((name.clone(), json!(cell)))
+            });
+            cells
+                .collect::<rusqlite::Result<Map<String, Value>>>()
+                .map(Value::Object)
+        })?;
+        rows.collect()
+    };
+    let app: &dyn kangentic_tool_server::project_resolver::ToolApp = &world.app;
+    app.with_project_database(OWN, &mut |connection| rows = read(connection).ok())
+        .unwrap();
+    rows.map(|mut rows| rows.split_off(rows.len().saturating_sub(3)))
+}
+
+#[tokio::test]
+async fn steers_other_agents_as_the_original_does() {
+    let agent = Agent::start().await;
+    for case in cases("steering-calls") {
+        let (call, app): (Value, Value) = (case.argument(0), case.argument(1));
+        let world = World::new(case.argument(2));
+        let log = world.log.clone();
+        let (tools, clock) = steering_tools_of(&app, &log, DesignRole::Unset, text(&call["from"]));
+        give(&agent, &world, tools, clock);
+        if let Some(before) = call.get("before") {
+            agent.call("kangentic_send_session_message", before).await;
+        }
+        let mut result = Value::Null;
+        for _ in 0..call["times"].as_u64().unwrap_or(1) {
+            log.take();
+            result = agent.call(call["tool"].as_str().unwrap(), &call["args"]).await;
+            settle().await;
+        }
+        case.assert_returns(&json!({ "result": result, "log": log.take(), "rows": sent_messages(&world) }));
+    }
+}
+
+#[tokio::test]
+async fn lists_the_steering_tools_for_each_caller() {
+    let agent = Agent::start().await;
+    for case in cases("steering-lists") {
+        let world = World::new(json!({}));
+        let role = case
+            .argument::<Option<DesignRole>>(0)
+            .unwrap_or(DesignRole::Unset);
+        let (tools, clock) = steering_tools_of(&json!({}), &world.log, role, None);
+        give(&agent, &world, tools, clock);
+        case.assert_returns(&agent.list().await);
+    }
+}

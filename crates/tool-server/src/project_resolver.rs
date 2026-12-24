@@ -8,6 +8,7 @@ use kangentic_agent_common::platform::Platform;
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
+use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{AppConfig, Project, Task, ValueLocation};
@@ -97,16 +98,6 @@ pub struct ProjectSummary {
     pub host_id: Option<String>,
     pub last_opened: String,
     pub is_active: bool,
-}
-
-/// `WorktreeBaseRefInput`: a worktree whose base is asked for.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct WorktreeBaseRefInput {
-    pub project_id: String,
-    pub project_path: String,
-    pub worktree_path: String,
-    pub branch: Option<String>,
-    pub is_main_checkout: bool,
 }
 
 /// The settings that say whether an agent, a model or an effort is a good choice.

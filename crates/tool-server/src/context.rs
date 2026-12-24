@@ -1,6 +1,7 @@
 //! What a tool can do in one project. The commands behind the tools are another crate's.
 
 use futures_util::future::BoxFuture;
+use kangentic_db_repositories::RepositoryError;
 use kangentic_diagnostics::artifacts::design_roles::DesignRole;
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_types::{Swimlane, Task};
@@ -80,4 +81,17 @@ pub trait CommandContext: Send + Sync {
 
     /// `agentPathsOf(context)`: where the project's agents find its files.
     fn agent_paths(&self) -> AgentPaths;
+}
+
+/// What `work` finds in the project's database.
+pub(crate) fn in_database<Found>(
+    context: &dyn CommandContext,
+    mut work: impl FnMut(&Connection) -> Result<Found, RepositoryError>,
+) -> Result<Found, ToolError> {
+    let mut found = None;
+    context.with_database(&mut |connection| found = Some(work(connection)))?;
+    match found {
+        Some(found) => Ok(found?),
+        None => Err(ToolError::new("The project's database was not read.")),
+    }
 }

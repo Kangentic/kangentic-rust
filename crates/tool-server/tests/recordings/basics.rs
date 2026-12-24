@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use kangentic_browser_sessions::registry::{BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind};
 use kangentic_diagnostics::artifacts::design_roles::DesignRole;
+use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
 use kangentic_mcp_server::schema::{SchemaExt, object, string};
 use kangentic_mcp_server::{Access, Content, Definition, ToolResult};
 use kangentic_port_fixtures::{Case, load};
@@ -28,7 +29,7 @@ use kangentic_tool_server::project_mention::{
     MentionCandidate, MentionSource, MentionStrength, ProjectMention, find_project_mentions,
     is_common_word_name,
 };
-use kangentic_tool_server::project_resolver::{ProjectSummary, WorktreeBaseRefInput};
+use kangentic_tool_server::project_resolver::ProjectSummary;
 use kangentic_tool_server::reports::ToolCaller;
 use kangentic_tool_server::server_instructions::{BrowserInstructions, build_server_instructions};
 use kangentic_tool_server::tool_call_logging::{InspectedTool, ToolArgumentNotices, log_mcp_tool_arguments};

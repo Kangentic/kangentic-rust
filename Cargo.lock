@@ -4848,6 +4848,7 @@ dependencies = [
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-diagnostics",
+ "kangentic-git-worktrees",
  "kangentic-mcp-server",
  "kangentic-mobile-protocol",
  "kangentic-port-fixtures",

@@ -23,12 +23,16 @@ sources = [
     "src/main/agent/mcp-http/prompt-tools.ts",
     "src/main/agent/mcp-http/register-project.ts",
     "src/main/agent/mcp-http/server-instructions.ts",
+    "src/main/agent/mcp-http/session-send.ts",
     "src/main/agent/mcp-http/session-tools.ts",
     "src/main/agent/mcp-http/shell-pane-tools.ts",
     "src/main/agent/mcp-http/spawn-override-validation.ts",
+    "src/main/agent/mcp-http/steering-tools.ts",
     "src/main/agent/mcp-http/task-tools.ts",
     "src/main/agent/mcp-http/tool-call-logging.ts",
     "src/main/agent/mcp-http/tool-reporting.ts",
+    "src/main/agent/mcp-http/turn-wait-tools.ts",
+    "src/main/agent/mcp-http/turn-wait.ts",
     "src/main/agent/mcp-http/usage-tools.ts",
     "src/main/agent/mcp-http/workflow-agent-scope.ts",
     "src/main/agent/mcp-http/workflow-tools.ts",
@@ -49,6 +53,8 @@ open = [
     { name = "ensureLocalIgnores", from = "src/main/ipc/helpers/project-setup.ts" },
     { name = "enumerateWorktrees", from = "src/main/git/worktree-list.ts" },
     { name = "handleMoveTaskToProject", from = "src/main/agent/commands/task-commands.ts" },
+    { name = "HoldOutcome", from = "src/main/held-messages/held-messages.ts" },
+    { name = "HoldTaskMessageInput", from = "src/main/held-messages/held-messages.ts" },
     { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
     { name = "listAgents", from = "src/main/agent/agent-list.ts" },
     { name = "ListedTask", from = "src/main/agent/commands/inventory-commands.ts" },
@@ -59,9 +65,11 @@ open = [
     { name = "resolveColumn", from = "src/main/agent/commands/column-resolver.ts" },
     { name = "resolveProjectDefaultBaseBranch", from = "src/main/ipc/helpers/default-base-branch.ts" },
     { name = "resolveTask", from = "src/main/agent/commands/task-resolver.ts" },
+    { name = "ResumeForAgentRefusal", from = "src/main/ipc/handlers/session-resume-for-agent.ts" },
+    { name = "ResumeTaskForAgentInput", from = "src/main/ipc/handlers/session-resume-for-agent.ts" },
+    { name = "ResumeTaskForAgentOutcome", from = "src/main/ipc/handlers/session-resume-for-agent.ts" },
     { name = "SearchScope", from = "src/main/agent/commands/search-commands.ts" },
     { name = "syncProjectMcpConfig", from = "src/main/ipc/helpers/project-create.ts" },
-    { name = "WorktreeBaseRefInput", from = "src/main/git/worktree-list.ts" },
 ]
 
 [lints]
@@ -80,6 +88,7 @@ kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-mcp-server = { path = "../mcp-server" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-remote-hosts = { path = "../remote-hosts" }

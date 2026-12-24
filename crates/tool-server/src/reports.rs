@@ -44,6 +44,15 @@ impl ToolReports {
         self.commands.report(error, details);
     }
 
+    /// One stage of a tool failed after its answer, or beside it.
+    pub(crate) fn tool_stage_failed(&self, tool: &str, stage: &str, error: &Caught) {
+        let details = ChokepointDetails {
+            tags: tags([("tool", tool), ("stage", stage)]),
+            ..ChokepointDetails::default()
+        };
+        self.tools.report(error, details);
+    }
+
     pub(crate) fn tool_failed(&self, tool: &str, caller: ToolCaller, ran_for: Duration, error: &Caught) {
         let elapsed = i64::try_from(ran_for.as_millis()).unwrap_or(i64::MAX);
         let details = ChokepointDetails {

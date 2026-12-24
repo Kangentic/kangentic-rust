@@ -9,11 +9,11 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::clock::Clock;
 
 use kangentic_agent_common::platform::Platform;
+use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_types::{ProcessMetrics, ProjectWorktrees, ValueLocation};
 use kangentic_tool_server::diagnostics_tools::{self, BaseRefs, Diagnostics, RunningApp};
-use kangentic_tool_server::project_resolver::WorktreeBaseRefInput;
 use kangentic_tool_server::reports::ToolCaller;
 use kangentic_tool_server::{ToolError, Toolbox};
 use serde_json::{Value, json};

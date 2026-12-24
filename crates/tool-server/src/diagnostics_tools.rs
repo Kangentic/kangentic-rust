@@ -26,9 +26,10 @@ use crate::error::ToolError;
 use crate::forward::project_selector;
 use crate::handler_helpers::PROJECT_SELECTOR_DESCRIPTION;
 use crate::js::{Arguments, join, text_of};
-use crate::project_resolver::{RequestResolver, ResolvedProject, Unresolved, WorktreeBaseRefInput};
+use crate::project_resolver::{RequestResolver, ResolvedProject, Unresolved};
 use crate::project_tools::items;
 use crate::toolbox::{Answer, Toolbox};
+use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
 
 const DEFAULT_ENTRIES: usize = 200;
 const DEFAULT_CRASHES: usize = 10;

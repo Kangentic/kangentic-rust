@@ -7,6 +7,7 @@
 //! Which tools a caller gets, and the server they are served from, is not decided here: `agent-core` ports
 //! `mcp-http-server.ts`.
 
+pub mod agent_sessions;
 pub mod answer_searches;
 pub mod automation_tools;
 pub mod background_shell_tools;
@@ -27,12 +28,16 @@ pub mod prompt_tools;
 pub mod register_project;
 pub mod reports;
 pub mod server_instructions;
+pub mod session_send;
 pub mod session_tools;
 pub mod shell_pane_tools;
 pub mod spawn_override_validation;
+pub mod steering_tools;
 pub mod task_tools;
 pub mod tool_call_logging;
 pub mod toolbox;
+pub mod turn_wait;
+pub mod turn_wait_tools;
 pub mod usage_tools;
 pub mod workflow_agent_scope;
 pub mod workflow_tools;
