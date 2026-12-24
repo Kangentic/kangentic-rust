@@ -2,3 +2,4 @@
 
 pub mod annotation_layer_script;
 pub mod annotation_model;
+pub mod use_browser_annotations;

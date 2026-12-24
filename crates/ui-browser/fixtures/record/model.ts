@@ -3,12 +3,12 @@
 import * as model from '../../../../src/renderer/components/browser/annotations/annotation-model';
 import type { BrowserAnnotationStroke, BrowserPickedElement } from '../../../../src/shared/types';
 
-const PAGE = 'http://localhost:5173/settings';
-const OTHER_PAGE = 'http://localhost:5173/other';
+export const PAGE = 'http://localhost:5173/settings';
+export const OTHER_PAGE = 'http://localhost:5173/other';
 
 export const line = (fromX: number, fromY: number, toX: number, toY: number): BrowserAnnotationStroke => [{ x: fromX, y: fromY }, { x: toX, y: toY }];
 
-const element = (selector: string): BrowserPickedElement => ({
+export const element = (selector: string): BrowserPickedElement => ({
   selector, tagName: 'BUTTON', classes: [], role: 'button', accessibleName: selector,
   rect: { x: 0, y: 0, width: 10, height: 10 }, computedStyles: {}, outerHTML: '', ancestors: [],
 });

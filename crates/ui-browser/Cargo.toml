@@ -12,25 +12,50 @@ sources = [
     "src/renderer/components/browser/annotations/annotation-layout.ts",
     "src/renderer/components/browser/annotations/annotation-model.ts",
     "src/renderer/components/browser/annotations/annotationLayerScript.ts",
+    "src/renderer/components/browser/annotations/useBrowserAnnotations.ts",
     "src/renderer/components/browser/browser-badge-kind.ts",
     "src/renderer/components/browser/browser-url-resolution.ts",
+    "src/renderer/components/browser/captureComposite.ts",
+    "src/renderer/components/browser/close-browser.ts",
+    "src/renderer/components/browser/guest-capture.ts",
     "src/renderer/components/browser/inspectScript.ts",
     "src/renderer/components/browser/latest-only-runner.ts",
+    "src/renderer/components/browser/useBrowserUrl.ts",
+    "src/renderer/components/browser/useDrawingOverlay.ts",
+    "src/renderer/components/browser/webview-types.ts",
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+dioxus.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
-indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 url.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = ["CanvasRenderingContext2d", "Document", "DomRect", "Element", "Event", "HtmlCanvasElement", "HtmlImageElement", "PointerEvent", "Window"]
 
 [dev-dependencies]
 futures-channel = "0.3"

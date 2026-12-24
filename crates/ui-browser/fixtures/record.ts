@@ -1,4 +1,6 @@
-// What the originals of the Browser pane answer. tests/logic.rs asks the port the same.
+// What the originals of the Browser pane answer. tests/ asks the port the same.
+// The page has to be there before any original loads.
+import * as plays from './record/plays';
 import { modelInputs, runModel } from './record/model';
 import { browserBadgeKind } from '../../../src/renderer/components/browser/browser-badge-kind';
 import { normalizeUrl } from '../../../src/renderer/components/browser/BrowserEmptyState.utils';
@@ -39,6 +41,12 @@ export default {
     call: resolveBrowserUrl,
     inputs: [task, '', null].flatMap((override) => [project, '', null].map((fallback) => [override, fallback])),
   },
+  'annotation-plays': { call: plays.annotations, inputs: plays.annotationPlays },
+  'url-plays': { call: plays.urls, inputs: plays.urlPlays },
+  'drawing-plays': { call: plays.drawing, inputs: plays.drawingPlays },
+  'picture-plays': { call: plays.picture, inputs: plays.picturePlays },
+  'closing-plays': { call: plays.closing, inputs: plays.closingPlays },
+  'chorded-stroke': { call: plays.chorded, inputs: plays.chordedInputs },
   'layer-source': { call: scripts.layerSource, inputs: [[]] },
   'layer-calls': { call: scripts.layerCall, inputs: Object.keys(scripts.calls).map((name): [string] => [name]) },
   'layer-render': { call: scripts.renderCall, inputs: scripts.states },
