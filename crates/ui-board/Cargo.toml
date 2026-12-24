@@ -24,6 +24,7 @@ workspace = true
 dioxus.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link = { path = "../core-link" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
