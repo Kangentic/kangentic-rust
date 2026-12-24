@@ -8,6 +8,7 @@
 )]
 
 #[path = "../examples/pages/app.rs"]
+#[expect(dead_code, reason = "the walks use the rest of it")]
 mod app;
 #[path = "../../ui-board/tests/pieces/mod.rs"]
 mod pieces;

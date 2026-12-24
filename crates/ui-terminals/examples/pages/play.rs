@@ -24,9 +24,12 @@ use super::board::read;
 
 const REPLAY_MS: i32 = 50;
 
+/// A call and its number.
+type Numbered<Call> = (usize, Rc<Call>);
+
 /// Some calls by number, of which each can leave.
 struct Calls<Call: ?Sized> {
-    all: Rc<RefCell<Vec<(usize, Rc<Call>)>>>,
+    all: Rc<RefCell<Vec<Numbered<Call>>>>,
     last: Cell<usize>,
 }
 

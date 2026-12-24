@@ -8,6 +8,12 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/monitor/monitor-view-model.ts",
+    "src/renderer/components/monitor/monitor-workspace-restore.ts",
+    "src/renderer/components/monitor/resync-board-after-monitor-write.ts",
+    "src/renderer/components/monitor/useMonitorActivityLine.ts",
+    "src/renderer/components/monitor/useMonitorDetailOwnership.ts",
+    "src/renderer/components/monitor/useMonitorPeekSubscription.ts",
     "src/renderer/components/shared/ByToolTable.tsx",
     "src/renderer/components/shell-pane/ShellPane.tsx",
     "src/renderer/components/terminal/ActivityLog.tsx",
@@ -59,8 +65,10 @@ kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-windows = { path = "../ui-windows" }
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 wasm-bindgen.workspace = true
 
 [dependencies.web-sys]

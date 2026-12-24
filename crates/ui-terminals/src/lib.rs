@@ -1,5 +1,5 @@
-//! The bottom panel's terminals, the bar under a terminal and the shell pane: files of `terminal/`, `shell-pane/`
-//! and `shared/` in `src/renderer/components/`, one module for each under its original's name.
+//! The bottom panel's terminals, the bar under a terminal, the shell pane and the monitor: files of `terminal/`,
+//! `shell-pane/`, `monitor/` and `shared/` in `src/renderer/components/`, one module for each under its original's name.
 //!
 //! [`terminals_page::TerminalsPage`] is what they need of the rest of the app: the `BoardPage` of `ui-board` and
 //! the stores it has not. [`open::TerminalsOthers`] is the part that other crates own.
@@ -15,11 +15,14 @@ pub mod elapsed_time;
 mod event_rows;
 pub mod file_drop_overlay;
 pub mod model_effort_picker;
+pub mod monitor_view_model;
+pub mod monitor_workspace_restore;
 pub mod open;
 pub mod pre_spawn_context_bar;
 pub mod profile_picker;
 pub mod queued_context_bar;
 pub mod rate_limit_meter;
+pub mod resync_board_after_monitor_write;
 pub mod shell_pane;
 pub mod terminal_find_bar;
 mod terminal_look;
@@ -29,3 +32,6 @@ pub mod terminals_page;
 mod ticking;
 pub mod tool_breakdown_popover;
 pub mod use_context_bar_fold;
+pub mod use_monitor_activity_line;
+pub mod use_monitor_detail_ownership;
+pub mod use_monitor_peek_subscription;

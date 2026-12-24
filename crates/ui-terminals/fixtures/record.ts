@@ -1,6 +1,7 @@
 // The terminals of the bottom panel and the bar under one: their plain functions, and what its components draw for the scenarios in `record/`.
 import { asPieces, draw } from './record/draw';
 import type { Scenario } from './record/draw';
+import monitor from './record/monitor';
 import { NOW, PRICED, TOOLS, bars, parts, pickers, popovers, tables } from './record/scenarios';
 import { EVENTS, logs, panels, shells, tabs } from './record/terminals';
 import { compareRows, formatToolDuration } from '../../../src/renderer/components/shared/ByToolTable';
@@ -48,6 +49,7 @@ const line = (event: SessionEvent, showLabel: boolean) => (
 );
 
 export default {
+  ...monitor,
   'renderable-event': { call: isRenderableEventType, inputs: [...Object.values(EventType), 'mystery', 'toString', ''].map((type) => [type]) },
   'draw-event-lines': { call: line, inputs: EVENTS.flatMap((event) => [false, true].map((showLabel) => [event, showLabel])), now },
   'draw-panels': drawing(panels),

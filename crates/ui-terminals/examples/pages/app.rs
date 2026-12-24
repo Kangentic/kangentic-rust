@@ -8,6 +8,8 @@ pub mod board;
 pub mod play;
 #[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
 mod quiet_app;
+#[path = "windows.rs"]
+mod windows;
 
 use std::cell::RefCell;
 use std::future::ready;
@@ -20,7 +22,11 @@ use kangentic_shared_types::*;
 use kangentic_ui_board::browser_page::BrowserFrames;
 use kangentic_ui_common::page::{self, ElementRef, Timeout, use_element_ref};
 use kangentic_ui_common::tab_focus::PageTimers;
+use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_helpers_board::page::Clock;
 use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_helpers_text::minute_clock::MinuteClock;
+use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_helpers_text::terminal_init_queue::TerminalInitQueue;
 use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
@@ -28,6 +34,9 @@ use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::CHEVRON_DOWN;
 use kangentic_ui_stores::accounts::{Accounts, AccountsState, AccountsWindow};
+use kangentic_ui_stores::config::ConfigWindow;
+use kangentic_ui_stores::features::FeatureWindow;
+use kangentic_ui_stores::monitor::{Monitor, MonitorState, MonitorWindow};
 use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
@@ -47,11 +56,13 @@ use board::main_process::MainProcess;
 use board::{read, use_app_with};
 use play::{TerminalPlay, use_played_file_drop, use_played_refit, use_played_terminal};
 use quiet_app::quiet_app;
+use windows::use_windows;
 
 /// The window of the board's app, and what only the terminals ask of it.
 struct Asks {
     window: Rc<dyn Window>,
     main: Rc<MainProcess>,
+    timers: PageTimers,
 }
 
 impl Asks {
@@ -139,6 +150,95 @@ impl AccountsWindow for Asks {
 
     fn plan_still_refused_toast(&self, _: &AgentAccountPlanCheckResult) -> Toast {
         Toast::new(ToastVariant::Warning, String::new(), String::new())
+    }
+}
+
+/// The monitor asks it to save the view, and nothing else.
+impl ConfigWindow for Asks {
+    fn config(&self) -> Answer<AppConfig> {
+        self.ask("config.get", json!([]))
+    }
+
+    fn global_config(&self) -> Answer<AppConfig> {
+        self.ask("config.getGlobal", json!([]))
+    }
+
+    fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
+        self.ask("config.set", json!([patch]))
+    }
+
+    fn set_config_now(&self, _: &ConfigPatch) {}
+
+    fn project_overrides(&self, project_path: &str) -> Answer<Option<ConfigPatch>> {
+        self.ask("config.getProjectOverridesByPath", json!([project_path]))
+    }
+
+    fn set_project_overrides(&self, project_path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult> {
+        self.ask(
+            "config.setProjectOverridesByPath",
+            json!([project_path, overrides]),
+        )
+    }
+
+    fn save_design_guide(&self, edit: &DesignGuideEdit) -> Answer<ConfigSetResult> {
+        self.ask("localArtifacts.saveDesignGuide", json!([edit]))
+    }
+
+    fn app_version(&self) -> Answer<String> {
+        self.ask("app.getVersion", json!([]))
+    }
+
+    fn detect_git(&self, _: Option<bool>) -> Answer<GitDetectResult> {
+        self.ask("git.detect", json!([]))
+    }
+
+    fn agents(&self, _: Option<bool>) -> Answer<Vec<AgentDetectionInfo>> {
+        self.ask("agents.list", json!([]))
+    }
+
+    fn leave_settings_field(&self) {}
+
+    fn remember_theme(&self, _: &OrUnknown<ThemeMode>) {}
+
+    fn paint_theme(&self, _: &OrUnknown<ThemeMode>) {}
+
+    fn turn_motion(&self, _: bool) {}
+}
+
+impl FeatureWindow for Asks {
+    fn track_feature_used(&self, _: &'static str) {}
+}
+
+impl MonitorWindow for Asks {
+    fn monitor_snapshot(&self) -> Answer<MonitorSnapshot> {
+        self.ask("monitor.getSnapshot", json!([]))
+    }
+
+    fn subscribe_monitor(&self) -> Answer<MonitorSnapshot> {
+        self.ask("monitor.subscribe", json!([]))
+    }
+
+    fn unsubscribe_monitor(&self) -> Answer<()> {
+        self.ask("monitor.unsubscribe", json!([]))
+    }
+
+    fn set_timer(&self, delay_ms: u32, ring: Box<dyn FnOnce()>) -> u64 {
+        self.timers.set_timeout(delay_ms.into(), ring).into()
+    }
+
+    fn clear_timer(&self, timer: u64) {
+        if let Ok(timer) = timer.try_into() {
+            self.timers.clear_timeout(timer);
+        }
+    }
+}
+
+/// The time of the board's app, which a walk holds.
+struct PageClock(Rc<dyn Window>);
+
+impl Clock for PageClock {
+    fn now(&self) -> i64 {
+        self.0.now()
     }
 }
 
@@ -285,6 +385,20 @@ fn accounts_state(data: &Value) -> AccountsState {
     state
 }
 
+pub fn fill_monitor(state: &mut MonitorState, data: &Value) {
+    for (name, value) in data.as_object().into_iter().flatten() {
+        match name.as_str() {
+            "monitorOpen" => state.monitor_open = read(value),
+            "rows" => state.rows = read(value),
+            "loading" => state.loading = read(value),
+            "loaded" => state.loaded = read(value),
+            "snapshotGeneration" => state.snapshot_generation = read(value),
+            "view" => state.view = read(value),
+            _ => {}
+        }
+    }
+}
+
 /// The host of the drawn task. A recording has it among the props.
 fn host(data: &Value) -> TaskDetailHostFields {
     let host = &data["props"]["host"];
@@ -331,13 +445,30 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
             Box::new(|| false),
         )
     });
+    use_windows(&board_page);
     use_terminals_page_provider(|| {
         let asks = Asks {
             window: board_page.window.clone(),
             main: main.clone(),
+            timers: PageTimers::default(),
         };
+        let asks = Rc::new(asks);
+        let mut monitor = MonitorState::default();
+        fill_monitor(&mut monitor, &data["monitor"]);
+        let reasons = Rc::new(ReasonStarts::default());
+        for row in monitor.rows.iter() {
+            reasons.note_reason_start(
+                &row.session_id,
+                row.activity_reason.as_ref(),
+                board_page.window.now(),
+            );
+        }
+        let clock = Rc::new(PageClock(board_page.window.clone()));
         TerminalsPage::new(TerminalsParts {
-            accounts: Accounts::new(Store::new(accounts_state(data)), Rc::new(asks)),
+            accounts: Accounts::new(Store::new(accounts_state(data)), asks.clone()),
+            monitor: Monitor::new(Store::new(monitor), asks, reasons.clone()),
+            reasons,
+            minutes: MinuteClock::new(clock, Rc::new(PageTimers::default())),
             platform: "win32",
             find_bars: TerminalFindRegistry::default(),
             terminals: Rc::new(Others {
