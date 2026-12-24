@@ -1,0 +1,408 @@
+{
+  "sources": ["src/renderer/addons/fit-addon.ts","src/renderer/components/artifacts/view/artifact-notes-model.ts","src/renderer/i18n/translate.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/session-update-coalescer.ts","src/renderer/pop-out/read-descriptor.ts","src/renderer/pop-out/task-popped-out.ts","src/renderer/stores/agent-drive-store.ts","src/renderer/stores/config-store.ts","src/renderer/stores/hmr-store-pin.ts","src/renderer/stores/pop-out-store.ts","src/renderer/stores/project-cache.ts","src/renderer/stores/project-store.ts","src/renderer/stores/session-lifecycle-hooks.ts","src/renderer/stores/session-store.ts","src/renderer/stores/session-store/session-index.ts","src/renderer/stores/session-store/shell-pane-slice.ts","src/renderer/stores/session-store/task-changes-panel-slice.ts","src/renderer/stores/session-store/transient-recovery.ts","src/renderer/stores/session-store/transient-session-slice.ts","src/renderer/stores/toast-store.ts","src/renderer/stores/updater-store.ts","src/renderer/utils/activity-reason-start.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/dictation-target.ts","src/renderer/utils/focused-sessions.ts","src/renderer/utils/incoming-write-queue.ts","src/renderer/utils/keybindings.ts","src/renderer/utils/link-open.ts","src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts","src/renderer/utils/markdown-editing.ts","src/renderer/utils/markdown-paste-html.ts","src/renderer/utils/markdown-repo-link.ts","src/renderer/utils/mono-font-family.ts","src/renderer/utils/native-terminal-defaults.ts","src/renderer/utils/next-project.ts","src/renderer/utils/parked-terminals.ts","src/renderer/utils/rate-limit-window.ts","src/renderer/utils/renderer-failure.ts","src/renderer/utils/scroll-latency-probe.ts","src/renderer/utils/strip-markdown.ts","src/renderer/utils/terminal-arrival-focus.ts","src/renderer/utils/terminal-capture-registry.ts","src/renderer/utils/terminal-clipboard.ts","src/renderer/utils/terminal-file-place.ts","src/renderer/utils/terminal-find-registry.ts","src/renderer/utils/terminal-find.ts","src/renderer/utils/terminal-font-apply.ts","src/renderer/utils/terminal-font-size.ts","src/renderer/utils/terminal-force-collapse.ts","src/renderer/utils/terminal-grid-registry.ts","src/renderer/utils/terminal-init-queue.ts","src/renderer/utils/terminal-layout-transition.ts","src/renderer/utils/terminal-link-handler.ts","src/renderer/utils/terminal-links/buffer-line-text.ts","src/renderer/utils/terminal-links/link-gesture.ts","src/renderer/utils/terminal-links/link-path-cache.ts","src/renderer/utils/terminal-links/link-providers.ts","src/renderer/utils/terminal-links/link-targets.ts","src/renderer/utils/terminal-links/link-tip.ts","src/renderer/utils/terminal-links/parse-links.ts","src/renderer/utils/terminal-links/register-terminal-links.ts","src/renderer/utils/terminal-mount-registry.ts","src/renderer/utils/terminal-query-replies.ts","src/renderer/utils/terminal-repaint-wait.ts","src/renderer/utils/terminal-typing.ts","src/renderer/utils/terminal-visibility.ts","src/renderer/utils/terminal-webgl.ts","src/renderer/utils/text-measure.ts","src/renderer/utils/text-target.ts","src/renderer/utils/tooltip.ts","src/renderer/utils/write-batcher.ts","src/renderer/window-manager/persistence/workspace.ts","src/renderer/window-manager/store/geometry.ts","src/renderer/window-manager/store/layer-mount-registry.ts","src/renderer/window-manager/store/monitor-anchor.ts","src/renderer/window-manager/store/tree-invariants.ts","src/renderer/window-manager/store/types.ts","src/renderer/window-manager/store/window-store.ts","src/renderer/window-manager/tiling/host-arrangement.ts","src/renderer/window-manager/tiling/resolve-layout.ts","src/renderer/window-manager/tiling/tree-ops.ts","src/shared/activity-engine/activity-state.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/model-id.ts","src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/local-artifacts.ts","src/shared/browser/browser-owner.ts","src/shared/browser/external-url.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts","src/shared/keybindings/keybindings.ts","src/shared/keybindings/keyboard-combo-match.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/sessions/session-liveness.ts","src/shared/sessions/session-owner.ts","src/shared/terminal/terminal-link-limits.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/terminal/terminal-paste.ts","src/shared/terminal/xterm-unicode11.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["abcde🚀",5],"output":"abcde🚀"},
+    {"input":["abcde🚀",10],"output":"abcde🚀"},
+    {"input":["abcdefghij  x\t\n 🚀🚀",5],"output":"abcdefghij  x\t 🚀🚀"},
+    {"input":["abcdefghij  x\t\n 🚀🚀",10],"output":"abcdefghij  x\t 🚀🚀"},
+    {"input":["xabcde  ",5],"output":"xabcde"},
+    {"input":["xabcde  ",10],"output":"xabcde"},
+    {"input":["\t  \n ﻿abcde",5],"output":"abcde"},
+    {"input":["\t  \n ﻿abcde",10],"output":"abcde"},
+    {"input":["\t🚀",5],"output":"🚀"},
+    {"input":["\t🚀",10],"output":"🚀"},
+    {"input":["\t  \t🚀",5],"output":"🚀"},
+    {"input":["\t  \t🚀",10],"output":"🚀"},
+    {"input":["\t x\nabcdefghij\t ",5],"output":"\t x\nabcdefghij"},
+    {"input":["\t x\nabcdefghij\t ",10],"output":"\t x\nabcdefghij"},
+    {"input":["  ﻿abcde🚀\nabcde﻿  ",5],"output":"﻿abcde🚀abcde"},
+    {"input":["  ﻿abcde🚀\nabcde﻿  ",10],"output":"﻿abcde🚀abcde"},
+    {"input":[" 🚀﻿",5],"output":"🚀"},
+    {"input":[" 🚀﻿",10],"output":"🚀"},
+    {"input":["  abcde\nx🚀  \t🚀abcdefghij\t",5],"output":"abcdex🚀  \t🚀abcdefghij"},
+    {"input":["  abcde\nx🚀  \t🚀abcdefghij\t",10],"output":"abcde\nx🚀  \t🚀abcdefghij"},
+    {"input":["x\n﻿🚀﻿\n",5],"output":"x\n﻿🚀"},
+    {"input":["x\n﻿🚀﻿\n",10],"output":"x\n﻿🚀"},
+    {"input":["  ﻿\nabcdefghijabcde  🚀  \n\t",5],"output":"abcdefghijabcde  🚀"},
+    {"input":["  ﻿\nabcdefghijabcde  🚀  \n\t",10],"output":"abcdefghijabcde  🚀"},
+    {"input":["\n",5],"output":""},
+    {"input":["\n",10],"output":""},
+    {"input":["\n",5],"output":""},
+    {"input":["\n",10],"output":""},
+    {"input":["\tabcdefghij\t   ",5],"output":"abcdefghij"},
+    {"input":["\tabcdefghij\t   ",10],"output":"abcdefghij"},
+    {"input":["x",5],"output":"x"},
+    {"input":["x",10],"output":"x"},
+    {"input":["\n🚀abcdefghijabcdefghij\nx🚀🚀",5],"output":"🚀abcdefghijabcdefghijx🚀🚀"},
+    {"input":["\n🚀abcdefghijabcdefghij\nx🚀🚀",10],"output":"🚀abcdefghijabcdefghijx🚀🚀"},
+    {"input":["﻿﻿\t\n",5],"output":""},
+    {"input":["﻿﻿\t\n",10],"output":""},
+    {"input":["🚀xabcde🚀abcdeabcdefghij\t🚀",5],"output":"🚀xabcde🚀abcdeabcdefghij\t🚀"},
+    {"input":["🚀xabcde🚀abcdeabcdefghij\t🚀",10],"output":"🚀xabcde🚀abcdeabcdefghij\t🚀"},
+    {"input":["\nabcde🚀  x\nx  \n  ",5],"output":"abcde🚀  xx"},
+    {"input":["\nabcde🚀  x\nx  \n  ",10],"output":"abcde🚀  xx"},
+    {"input":["🚀  abcde\n🚀abcdefghij\n",5],"output":"🚀  abcde🚀abcdefghij"},
+    {"input":["🚀  abcde\n🚀abcdefghij\n",10],"output":"🚀  abcde\n🚀abcdefghij"},
+    {"input":["abcdefghij\t\n🚀\tabcde🚀",5],"output":"abcdefghij\t🚀\tabcde🚀"},
+    {"input":["abcdefghij\t\n🚀\tabcde🚀",10],"output":"abcdefghij\t🚀\tabcde🚀"},
+    {"input":["x",5],"output":"x"},
+    {"input":["x",10],"output":"x"},
+    {"input":["🚀xx🚀x﻿ ",5],"output":"🚀xx🚀x"},
+    {"input":["🚀xx🚀x﻿ ",10],"output":"🚀xx🚀x"},
+    {"input":["🚀",5],"output":"🚀"},
+    {"input":["🚀",10],"output":"🚀"},
+    {"input":["\tabcde\tabcdefghij xabcde\n  ",5],"output":"abcde\tabcdefghij xabcde"},
+    {"input":["\tabcde\tabcdefghij xabcde\n  ",10],"output":"abcde\tabcdefghij xabcde"},
+    {"input":["  abcdefghijabcdefghij x🚀abcde",5],"output":"abcdefghijabcdefghij x🚀abcde"},
+    {"input":["  abcdefghijabcdefghij x🚀abcde",10],"output":"abcdefghijabcdefghij x🚀abcde"},
+    {"input":[" abcdefghij﻿   abcdefghij\n",5],"output":"abcdefghij﻿   abcdefghij"},
+    {"input":[" abcdefghij﻿   abcdefghij\n",10],"output":"abcdefghij﻿   abcdefghij"},
+    {"input":["\n\n ",5],"output":""},
+    {"input":["\n\n ",10],"output":""},
+    {"input":["  abcde  abcdefghij\n",5],"output":"abcde  abcdefghij"},
+    {"input":["  abcde  abcdefghij\n",10],"output":"abcde  abcdefghij"},
+    {"input":["  abcdefghijx﻿",5],"output":"abcdefghijx"},
+    {"input":["  abcdefghijx﻿",10],"output":"abcdefghijx"},
+    {"input":["\n  abcde\tabcde\n\nx ",5],"output":"abcde\tabcde\nx"},
+    {"input":["\n  abcde\tabcde\n\nx ",10],"output":"abcde\tabcde\nx"},
+    {"input":["",5],"output":""},
+    {"input":["",10],"output":""},
+    {"input":["\n\n🚀    abcdefghij",5],"output":"🚀    abcdefghij"},
+    {"input":["\n\n🚀    abcdefghij",10],"output":"🚀    abcdefghij"},
+    {"input":["\n\t﻿abcdefghij\n\nx🚀x",5],"output":"abcdefghij\nx🚀x"},
+    {"input":["\n\t﻿abcdefghij\n\nx🚀x",10],"output":"abcdefghij\nx🚀x"},
+    {"input":["🚀abcde",5],"output":"🚀abcde"},
+    {"input":["🚀abcde",10],"output":"🚀abcde"},
+    {"input":["\n",5],"output":""},
+    {"input":["\n",10],"output":""},
+    {"input":["\n﻿",5],"output":""},
+    {"input":["\n﻿",10],"output":""},
+    {"input":["\n  ﻿﻿x",5],"output":"x"},
+    {"input":["\n  ﻿﻿x",10],"output":"x"},
+    {"input":["🚀abcdefghij abcdefghij🚀\t  ",5],"output":"🚀abcdefghij abcdefghij🚀"},
+    {"input":["🚀abcdefghij abcdefghij🚀\t  ",10],"output":"🚀abcdefghij abcdefghij🚀"},
+    {"input":["  ",5],"output":""},
+    {"input":["  ",10],"output":""},
+    {"input":["x🚀xxx﻿  ",5],"output":"x🚀xxx"},
+    {"input":["x🚀xxx﻿  ",10],"output":"x🚀xxx"},
+    {"input":["x ",5],"output":"x"},
+    {"input":["x ",10],"output":"x"},
+    {"input":["  abcde",5],"output":"abcde"},
+    {"input":["  abcde",10],"output":"abcde"},
+    {"input":["x\n",5],"output":"x"},
+    {"input":["x\n",10],"output":"x"},
+    {"input":["\nabcde\nx",5],"output":"abcdex"},
+    {"input":["\nabcde\nx",10],"output":"abcde\nx"},
+    {"input":["🚀x  x  \nx  ",5],"output":"🚀x  x  x"},
+    {"input":["🚀x  x  \nx  ",10],"output":"🚀x  x\nx"},
+    {"input":["\nabcde",5],"output":"abcde"},
+    {"input":["\nabcde",10],"output":"abcde"},
+    {"input":["  \n\n\t \t",5],"output":""},
+    {"input":["  \n\n\t \t",10],"output":""},
+    {"input":["\n ",5],"output":""},
+    {"input":["\n ",10],"output":""},
+    {"input":["\n﻿﻿\n\t\n﻿   x",5],"output":"x"},
+    {"input":["\n﻿﻿\n\t\n﻿   x",10],"output":"x"},
+    {"input":["🚀🚀🚀",5],"output":"🚀🚀🚀"},
+    {"input":["🚀🚀🚀",10],"output":"🚀🚀🚀"},
+    {"input":["\n🚀",5],"output":"🚀"},
+    {"input":["\n🚀",10],"output":"🚀"},
+    {"input":["x",5],"output":"x"},
+    {"input":["x",10],"output":"x"},
+    {"input":["\n\n\n\nabcdefghij﻿\n﻿ ",5],"output":"abcdefghij"},
+    {"input":["\n\n\n\nabcdefghij﻿\n﻿ ",10],"output":"abcdefghij"},
+    {"input":["xxx﻿🚀",5],"output":"xxx﻿🚀"},
+    {"input":["xxx﻿🚀",10],"output":"xxx﻿🚀"},
+    {"input":["﻿ x ",5],"output":"x"},
+    {"input":["﻿ x ",10],"output":"x"},
+    {"input":["abcdefghijabcdefghij🚀x  ",5],"output":"abcdefghijabcdefghij🚀x"},
+    {"input":["abcdefghijabcdefghij🚀x  ",10],"output":"abcdefghijabcdefghij🚀x"},
+    {"input":["﻿\tabcde  ",5],"output":"abcde"},
+    {"input":["﻿\tabcde  ",10],"output":"abcde"},
+    {"input":["﻿\t ",5],"output":""},
+    {"input":["﻿\t ",10],"output":""},
+    {"input":["\n  ",5],"output":""},
+    {"input":["\n  ",10],"output":""},
+    {"input":["abcdefghij﻿abcdefghij",5],"output":"abcdefghij﻿abcdefghij"},
+    {"input":["abcdefghij﻿abcdefghij",10],"output":"abcdefghij﻿abcdefghij"},
+    {"input":[" \n\t\n﻿  \n",5],"output":""},
+    {"input":[" \n\t\n﻿  \n",10],"output":""},
+    {"input":["xx",5],"output":"xx"},
+    {"input":["xx",10],"output":"xx"},
+    {"input":["x\n  abcdefghij\n🚀  \n﻿abcde",5],"output":"x\n  abcdefghij🚀\n﻿abcde"},
+    {"input":["x\n  abcdefghij\n🚀  \n﻿abcde",10],"output":"x\n  abcdefghij🚀\n﻿abcde"},
+    {"input":["\nabcdefghij",5],"output":"abcdefghij"},
+    {"input":["\nabcdefghij",10],"output":"abcdefghij"},
+    {"input":["🚀﻿\n",5],"output":"🚀"},
+    {"input":["🚀﻿\n",10],"output":"🚀"},
+    {"input":["abcde﻿ ",5],"output":"abcde"},
+    {"input":["abcde﻿ ",10],"output":"abcde"},
+    {"input":["x\n x﻿",5],"output":"x\n x"},
+    {"input":["x\n x﻿",10],"output":"x\n x"},
+    {"input":["abcdex🚀abcdefghij  abcde",5],"output":"abcdex🚀abcdefghij  abcde"},
+    {"input":["abcdex🚀abcdefghij  abcde",10],"output":"abcdex🚀abcdefghij  abcde"},
+    {"input":["🚀  \n",5],"output":"🚀"},
+    {"input":["🚀  \n",10],"output":"🚀"},
+    {"input":["﻿\n\n﻿\nabcdefghij\n",5],"output":"\n\n\nabcdefghij"},
+    {"input":["﻿\n\n﻿\nabcdefghij\n",10],"output":"\n\n\nabcdefghij"},
+    {"input":["\n",5],"output":""},
+    {"input":["\n",10],"output":""},
+    {"input":["  abcde🚀🚀\nabcdefghij",5],"output":"abcde🚀🚀abcdefghij"},
+    {"input":["  abcde🚀🚀\nabcdefghij",10],"output":"abcde🚀🚀abcdefghij"},
+    {"input":["   abcde",5],"output":"abcde"},
+    {"input":["   abcde",10],"output":"abcde"},
+    {"input":["🚀x🚀 ﻿",5],"output":"🚀x🚀"},
+    {"input":["🚀x🚀 ﻿",10],"output":"🚀x🚀"},
+    {"input":["🚀",5],"output":"🚀"},
+    {"input":["🚀",10],"output":"🚀"},
+    {"input":["abcde\n\n\n",5],"output":"abcde\n\n"},
+    {"input":["abcde\n\n\n",10],"output":"abcde\n\n\n"},
+    {"input":["x\nabcde\n",5],"output":"x\nabcde"},
+    {"input":["x\nabcde\n",10],"output":"x\nabcde"},
+    {"input":["\t﻿\n",5],"output":""},
+    {"input":["\t﻿\n",10],"output":""},
+    {"input":["🚀\t  \t\t  ",5],"output":"🚀\t  \t"},
+    {"input":["🚀\t  \t\t  ",10],"output":"🚀\t  \t"},
+    {"input":["🚀  \n",5],"output":"🚀"},
+    {"input":["🚀  \n",10],"output":"🚀"},
+    {"input":["﻿abcdefghijabcdefghijx\t\t",5],"output":"abcdefghijabcdefghijx"},
+    {"input":["﻿abcdefghijabcdefghijx\t\t",10],"output":"abcdefghijabcdefghijx"},
+    {"input":["abcdefghij abcdefghij",5],"output":"abcdefghij abcdefghij"},
+    {"input":["abcdefghij abcdefghij",10],"output":"abcdefghij abcdefghij"},
+    {"input":["🚀x﻿",5],"output":"🚀x"},
+    {"input":["🚀x﻿",10],"output":"🚀x"},
+    {"input":["\n  \t🚀",5],"output":"🚀"},
+    {"input":["\n  \t🚀",10],"output":"🚀"},
+    {"input":["﻿\n\n🚀abcde🚀🚀🚀",5],"output":"🚀abcde🚀🚀🚀"},
+    {"input":["﻿\n\n🚀abcde🚀🚀🚀",10],"output":"🚀abcde🚀🚀🚀"},
+    {"input":["abcdefghij\t abcde\nabcdefghij",5],"output":"abcdefghij\t abcdeabcdefghij"},
+    {"input":["abcdefghij\t abcde\nabcdefghij",10],"output":"abcdefghij\t abcdeabcdefghij"},
+    {"input":["  abcdefghij   \n﻿🚀",5],"output":"abcdefghij   ﻿🚀"},
+    {"input":["  abcdefghij   \n﻿🚀",10],"output":"abcdefghij   ﻿🚀"},
+    {"input":["\n",5],"output":""},
+    {"input":["\n",10],"output":""},
+    {"input":["x",5],"output":"x"},
+    {"input":["x",10],"output":"x"},
+    {"input":["  ",5],"output":""},
+    {"input":["  ",10],"output":""},
+    {"input":["﻿x\n\nabcde﻿abcde\n\t",5],"output":"x\n\nabcde﻿abcde"},
+    {"input":["﻿x\n\nabcde﻿abcde\n\t",10],"output":"x\n\nabcde﻿abcde"},
+    {"input":["﻿ \tabcdefghij﻿🚀\n\t  abcdefghij",5],"output":"abcdefghij﻿🚀\t  abcdefghij"},
+    {"input":["﻿ \tabcdefghij﻿🚀\n\t  abcdefghij",10],"output":"abcdefghij﻿🚀\t  abcdefghij"},
+    {"input":["﻿\n\t﻿  abcdefghij \nx\n",5],"output":"abcdefghij x"},
+    {"input":["﻿\n\t﻿  abcdefghij \nx\n",10],"output":"abcdefghij x"},
+    {"input":["\t  abcdefghijx\n \nx",5],"output":"abcdefghijx\nx"},
+    {"input":["\t  abcdefghijx\n \nx",10],"output":"abcdefghijx\nx"},
+    {"input":["﻿\t x﻿﻿",5],"output":"x"},
+    {"input":["﻿\t x﻿﻿",10],"output":"x"},
+    {"input":["x\n",5],"output":"x\n"},
+    {"input":["x\n",10],"output":"x\n"},
+    {"input":["\n\n\n🚀﻿abcdefghij  ",5],"output":"🚀﻿abcdefghij"},
+    {"input":["\n\n\n🚀﻿abcdefghij  ",10],"output":"🚀﻿abcdefghij"},
+    {"input":["abcde abcde\txabcdeabcdefghij﻿abcde\t",5],"output":"abcde abcde\txabcdeabcdefghij﻿abcde"},
+    {"input":["abcde abcde\txabcdeabcdefghij﻿abcde\t",10],"output":"abcde abcde\txabcdeabcdefghij﻿abcde"},
+    {"input":["abcde abcdefghij  \n",5],"output":"abcde abcdefghij  "},
+    {"input":["abcde abcdefghij  \n",10],"output":"abcde abcdefghij  "},
+    {"input":["\n\n🚀 abcdefghij  abcdefghijabcde",5],"output":"🚀 abcdefghij  abcdefghijabcde"},
+    {"input":["\n\n🚀 abcdefghij  abcdefghijabcde",10],"output":"🚀 abcdefghij  abcdefghijabcde"},
+    {"input":["abcdefghij \n🚀\t🚀",5],"output":"abcdefghij 🚀\t🚀"},
+    {"input":["abcdefghij \n🚀\t🚀",10],"output":"abcdefghij 🚀\t🚀"},
+    {"input":["  abcde\nabcdefghij    ",5],"output":"abcdeabcdefghij"},
+    {"input":["  abcde\nabcdefghij    ",10],"output":"abcde\nabcdefghij"},
+    {"input":["x\tx  abcdefghij \n",5],"output":"x\tx  abcdefghij"},
+    {"input":["x\tx  abcdefghij \n",10],"output":"x\tx  abcdefghij"},
+    {"input":["\n\n\n",5],"output":""},
+    {"input":["\n\n\n",10],"output":""},
+    {"input":["x",5],"output":"x"},
+    {"input":["x",10],"output":"x"},
+    {"input":["\n\n",5],"output":""},
+    {"input":["\n\n",10],"output":""},
+    {"input":["\txabcdefghij﻿abcdefghij﻿",5],"output":"xabcdefghij﻿abcdefghij"},
+    {"input":["\txabcdefghij﻿abcdefghij﻿",10],"output":"xabcdefghij﻿abcdefghij"},
+    {"input":["\n🚀🚀abcde﻿\n",5],"output":"🚀🚀abcde"},
+    {"input":["\n🚀🚀abcde﻿\n",10],"output":"🚀🚀abcde"},
+    {"input":["\n﻿\n\t\nabcdefghij﻿abcde",5],"output":"\n\nabcdefghij﻿abcde"},
+    {"input":["\n﻿\n\t\nabcdefghij﻿abcde",10],"output":"\n\nabcdefghij﻿abcde"},
+    {"input":["abcdefghij🚀  \n﻿\n",5],"output":"abcdefghij🚀  "},
+    {"input":["abcdefghij🚀  \n﻿\n",10],"output":"abcdefghij🚀  "},
+    {"input":["  ",5],"output":""},
+    {"input":["  ",10],"output":""},
+    {"input":["  \nabcde🚀x    abcde",5],"output":"abcde🚀x    abcde"},
+    {"input":["  \nabcde🚀x    abcde",10],"output":"abcde🚀x    abcde"},
+    {"input":["  \n﻿\t\t  abcde  abcdefghij",5],"output":"abcde  abcdefghij"},
+    {"input":["  \n﻿\t\t  abcde  abcdefghij",10],"output":"abcde  abcdefghij"},
+    {"input":["\n",5],"output":""},
+    {"input":["\n",10],"output":""},
+    {"input":["\t﻿\n\nx🚀🚀\n\n",5],"output":"x🚀🚀"},
+    {"input":["\t﻿\n\nx🚀🚀\n\n",10],"output":"x🚀🚀"},
+    {"input":["\n\n\nabcde    ",5],"output":"abcde"},
+    {"input":["\n\n\nabcde    ",10],"output":"abcde"},
+    {"input":["",5],"output":""},
+    {"input":["",10],"output":""},
+    {"input":["  \t🚀",5],"output":"🚀"},
+    {"input":["  \t🚀",10],"output":"🚀"},
+    {"input":["🚀  ",5],"output":"🚀  "},
+    {"input":["🚀  ",10],"output":"🚀  "},
+    {"input":["  abcde\n",5],"output":"abcde"},
+    {"input":["  abcde\n",10],"output":"abcde"},
+    {"input":["﻿abcde\n﻿",5],"output":"abcde"},
+    {"input":["﻿abcde\n﻿",10],"output":"abcde"},
+    {"input":["🚀abcdefghijabcdeabcdefghij🚀\nabcde🚀",5],"output":"🚀abcdefghijabcdeabcdefghij🚀abcde🚀"},
+    {"input":["🚀abcdefghijabcdeabcdefghij🚀\nabcde🚀",10],"output":"🚀abcdefghijabcdeabcdefghij🚀abcde🚀"},
+    {"input":["🚀\n﻿﻿ 🚀 \t🚀",5],"output":"🚀\n﻿﻿ 🚀 \t🚀"},
+    {"input":["🚀\n﻿﻿ 🚀 \t🚀",10],"output":"🚀\n﻿﻿ 🚀 \t🚀"},
+    {"input":["\tabcde ",5],"output":"abcde"},
+    {"input":["\tabcde ",10],"output":"abcde"},
+    {"input":["\n  abcde   abcdex",5],"output":"\n  abcde   abcdex"},
+    {"input":["\n  abcde   abcdex",10],"output":"\n  abcde   abcdex"},
+    {"input":["abcdefghijabcdefghij",5],"output":"abcdefghijabcdefghij"},
+    {"input":["abcdefghijabcdefghij",10],"output":"abcdefghijabcdefghij"},
+    {"input":[" abcde abcde\nabcdefghij🚀x\t",5],"output":"abcde abcdeabcdefghij🚀x"},
+    {"input":[" abcde abcde\nabcdefghij🚀x\t",10],"output":"abcde abcdeabcdefghij🚀x"},
+    {"input":["  ﻿xxx  abcdefghij﻿\n",5],"output":"xxx  abcdefghij"},
+    {"input":["  ﻿xxx  abcdefghij﻿\n",10],"output":"xxx  abcdefghij"},
+    {"input":["abcdeabcde\t\nx ",5],"output":"abcdeabcde\tx"},
+    {"input":["abcdeabcde\t\nx ",10],"output":"abcdeabcde\tx"},
+    {"input":["\t\t \nabcdefghij  ",5],"output":"abcdefghij"},
+    {"input":["\t\t \nabcdefghij  ",10],"output":"abcdefghij"},
+    {"input":["abcdefghij",5],"output":"abcdefghij"},
+    {"input":["abcdefghij",10],"output":"abcdefghij"},
+    {"input":["🚀x\t  ﻿🚀\n",5],"output":"🚀x\t  ﻿🚀"},
+    {"input":["🚀x\t  ﻿🚀\n",10],"output":"🚀x\t  ﻿🚀"},
+    {"input":["\tabcdefghij﻿﻿\nabcdefghijxxabcdefghijabcdefghij",5],"output":"abcdefghij﻿﻿abcdefghijxxabcdefghijabcdefghij"},
+    {"input":["\tabcdefghij﻿﻿\nabcdefghijxxabcdefghijabcdefghij",10],"output":"abcdefghij﻿﻿abcdefghijxxabcdefghijabcdefghij"},
+    {"input":["x",5],"output":"x"},
+    {"input":["x",10],"output":"x"},
+    {"input":["\n\n",5],"output":""},
+    {"input":["\n\n",10],"output":""},
+    {"input":["abcdefghij🚀\n﻿\n\t﻿",5],"output":"abcdefghij🚀"},
+    {"input":["abcdefghij🚀\n﻿\n\t﻿",10],"output":"abcdefghij🚀"},
+    {"input":["\t",5],"output":""},
+    {"input":["\t",10],"output":""},
+    {"input":["\n\t﻿abcde",5],"output":"abcde"},
+    {"input":["\n\t﻿abcde",10],"output":"abcde"},
+    {"input":["\n\tabcde    \n\n",5],"output":"abcde"},
+    {"input":["\n\tabcde    \n\n",10],"output":"abcde"},
+    {"input":["abcde﻿  \nabcdefghijabcde\t🚀",5],"output":"abcde﻿  abcdefghijabcde\t🚀"},
+    {"input":["abcde﻿  \nabcdefghijabcde\t🚀",10],"output":"abcde\nabcdefghijabcde\t🚀"},
+    {"input":["﻿﻿﻿  \nx",5],"output":"x"},
+    {"input":["﻿﻿﻿  \nx",10],"output":"x"},
+    {"input":["\n\t\tabcdefghijxabcde",5],"output":"abcdefghijxabcde"},
+    {"input":["\n\t\tabcdefghijxabcde",10],"output":"abcdefghijxabcde"},
+    {"input":[" ",5],"output":""},
+    {"input":[" ",10],"output":""},
+    {"input":[" abcde﻿🚀\n\n",5],"output":"abcde﻿🚀"},
+    {"input":[" abcde﻿🚀\n\n",10],"output":"abcde﻿🚀"},
+    {"input":["🚀   \nx\n\t  ",5],"output":"🚀   x"},
+    {"input":["🚀   \nx\n\t  ",10],"output":"🚀\nx"},
+    {"input":["abcdeabcdefghij🚀",5],"output":"abcdeabcdefghij🚀"},
+    {"input":["abcdeabcdefghij🚀",10],"output":"abcdeabcdefghij🚀"},
+    {"input":["abcdefghij﻿﻿\n  ",5],"output":"abcdefghij"},
+    {"input":["abcdefghij﻿﻿\n  ",10],"output":"abcdefghij"},
+    {"input":["🚀  x",5],"output":"🚀  x"},
+    {"input":["🚀  x",10],"output":"🚀  x"},
+    {"input":["\t﻿",5],"output":""},
+    {"input":["\t﻿",10],"output":""},
+    {"input":["\t\t \n﻿﻿x x",5],"output":"x x"},
+    {"input":["\t\t \n﻿﻿x x",10],"output":"x x"},
+    {"input":["abcdeabcde ",5],"output":"abcdeabcde"},
+    {"input":["abcdeabcde ",10],"output":"abcdeabcde"},
+    {"input":["abcdefghij\t",5],"output":"abcdefghij"},
+    {"input":["abcdefghij\t",10],"output":"abcdefghij"},
+    {"input":["x\t﻿x\tabcde",5],"output":"x\t﻿x\tabcde"},
+    {"input":["x\t﻿x\tabcde",10],"output":"x\t﻿x\tabcde"},
+    {"input":["\n﻿",5],"output":""},
+    {"input":["\n﻿",10],"output":""},
+    {"input":["abcdefghij 🚀",5],"output":"abcdefghij 🚀"},
+    {"input":["abcdefghij 🚀",10],"output":"abcdefghij 🚀"},
+    {"input":["abcdefghij\n\nabcdefghij\nabcde",5],"output":"abcdefghij\nabcdefghijabcde"},
+    {"input":["abcdefghij\n\nabcdefghij\nabcde",10],"output":"abcdefghij\nabcdefghijabcde"},
+    {"input":["abcdefghij🚀  abcde \n🚀﻿",5],"output":"abcdefghij🚀  abcde 🚀"},
+    {"input":["abcdefghij🚀  abcde \n🚀﻿",10],"output":"abcdefghij🚀  abcde 🚀"},
+    {"input":["🚀x🚀abcdefghij🚀",5],"output":"🚀x🚀abcdefghij🚀"},
+    {"input":["🚀x🚀abcdefghij🚀",10],"output":"🚀x🚀abcdefghij🚀"},
+    {"input":["🚀",5],"output":"🚀"},
+    {"input":["🚀",10],"output":"🚀"},
+    {"input":["\n﻿   \nxxabcde\n ",5],"output":"xxabcde"},
+    {"input":["\n﻿   \nxxabcde\n ",10],"output":"xxabcde"},
+    {"input":["\t\n\n🚀abcdefghij﻿abcdefghij\t",5],"output":"🚀abcdefghij﻿abcdefghij"},
+    {"input":["\t\n\n🚀abcdefghij﻿abcdefghij\t",10],"output":"🚀abcdefghij﻿abcdefghij"},
+    {"input":["abcde﻿\n abcde",5],"output":"abcde﻿ abcde"},
+    {"input":["abcde﻿\n abcde",10],"output":"abcde\n abcde"},
+    {"input":["\t\tabcdefghij",5],"output":"abcdefghij"},
+    {"input":["\t\tabcdefghij",10],"output":"abcdefghij"},
+    {"input":["\nabcdex🚀🚀abcdefghij",5],"output":"abcdex🚀🚀abcdefghij"},
+    {"input":["\nabcdex🚀🚀abcdefghij",10],"output":"abcdex🚀🚀abcdefghij"},
+    {"input":["abcde\t\nx﻿abcde",5],"output":"abcde\tx﻿abcde"},
+    {"input":["abcde\t\nx﻿abcde",10],"output":"abcde\nx﻿abcde"},
+    {"input":["abcdefghij    \t\t\n  ",5],"output":"abcdefghij"},
+    {"input":["abcdefghij    \t\t\n  ",10],"output":"abcdefghij"},
+    {"input":["x  ",5],"output":"x"},
+    {"input":["x  ",10],"output":"x"},
+    {"input":["abcdefghij",5],"output":"abcdefghij"},
+    {"input":["abcdefghij",10],"output":"abcdefghij"},
+    {"input":["\t",5],"output":""},
+    {"input":["\t",10],"output":""},
+    {"input":["abcde🚀 \t🚀\n\n🚀\n",5],"output":"abcde🚀 \t🚀\n🚀"},
+    {"input":["abcde🚀 \t🚀\n\n🚀\n",10],"output":"abcde🚀 \t🚀\n🚀"},
+    {"input":["🚀x\tabcdefghij   x ",5],"output":"🚀x\tabcdefghij   x"},
+    {"input":["🚀x\tabcdefghij   x ",10],"output":"🚀x\tabcdefghij   x"},
+    {"input":["x",5],"output":"x"},
+    {"input":["x",10],"output":"x"},
+    {"input":["x abcdefghijabcdefghij🚀",5],"output":"x abcdefghijabcdefghij🚀"},
+    {"input":["x abcdefghijabcdefghij🚀",10],"output":"x abcdefghijabcdefghij🚀"},
+    {"input":["abcdefghij  \n",5],"output":"abcdefghij"},
+    {"input":["abcdefghij  \n",10],"output":"abcdefghij"},
+    {"input":[" ",5],"output":""},
+    {"input":[" ",10],"output":""},
+    {"input":["\n\t\nabcdefghijabcde\n\t",5],"output":"abcdefghijabcde"},
+    {"input":["\n\t\nabcdefghijabcde\n\t",10],"output":"abcdefghijabcde"},
+    {"input":["﻿\n abcde\nx x\t ",5],"output":"abcdex x"},
+    {"input":["﻿\n abcde\nx x\t ",10],"output":"abcde\nx x"},
+    {"input":["\nabcde 🚀",5],"output":"abcde 🚀"},
+    {"input":["\nabcde 🚀",10],"output":"abcde 🚀"},
+    {"input":["\n\t﻿",5],"output":""},
+    {"input":["\n\t﻿",10],"output":""},
+    {"input":["\t",5],"output":""},
+    {"input":["\t",10],"output":""},
+    {"input":["x\n\tabcde xabcdeabcdefghijabcde",5],"output":"x\n\tabcde xabcdeabcdefghijabcde"},
+    {"input":["x\n\tabcde xabcdeabcdefghijabcde",10],"output":"x\n\tabcde xabcdeabcdefghijabcde"},
+    {"input":["  abcdefghijabcdefghij\t  ",5],"output":"  abcdefghijabcdefghij"},
+    {"input":["  abcdefghijabcdefghij\t  ",10],"output":"  abcdefghijabcdefghij"},
+    {"input":["\t\n\n\txabcdefghij﻿\n\n﻿",5],"output":"xabcdefghij"},
+    {"input":["\t\n\n\txabcdefghij﻿\n\n﻿",10],"output":"xabcdefghij"},
+    {"input":["\n\nabcde\t",5],"output":"\nabcde"},
+    {"input":["\n\nabcde\t",10],"output":"\nabcde"},
+    {"input":["\tabcdefghijxabcdeabcdefghij",5],"output":"abcdefghijxabcdeabcdefghij"},
+    {"input":["\tabcdefghijxabcdeabcdefghij",10],"output":"abcdefghijxabcdeabcdefghij"},
+    {"input":["     ",5],"output":""},
+    {"input":["     ",10],"output":""},
+    {"input":["\t\t\nabcdefghij ",5],"output":"abcdefghij"},
+    {"input":["\t\t\nabcdefghij ",10],"output":"abcdefghij"},
+    {"input":["  abcde\tx🚀",5],"output":"abcde\tx🚀"},
+    {"input":["  abcde\tx🚀",10],"output":"abcde\tx🚀"},
+    {"input":["x",5],"output":"x"},
+    {"input":["x",10],"output":"x"},
+    {"input":["\n abcdeabcde\t\n🚀  🚀",5],"output":"abcdeabcde\t🚀  🚀"},
+    {"input":["\n abcdeabcde\t\n🚀  🚀",10],"output":"abcdeabcde\t🚀  🚀"},
+    {"input":["abcdefghijx﻿xxabcdefghij\n\nabcde",5],"output":"abcdefghijx﻿xxabcdefghij\nabcde"},
+    {"input":["abcdefghijx﻿xxabcdefghij\n\nabcde",10],"output":"abcdefghijx﻿xxabcdefghij\nabcde"},
+    {"input":["  abcdefghij",5],"output":"abcdefghij"},
+    {"input":["  abcdefghij",10],"output":"abcdefghij"},
+    {"input":["  ",5],"output":""},
+    {"input":["  ",10],"output":""},
+    {"input":["x  abcdefghij abcde\n\n\t",5],"output":"x  abcdefghij abcde"},
+    {"input":["x  abcdefghij abcde\n\n\t",10],"output":"x  abcdefghij abcde"},
+    {"input":["\nx",5],"output":"x"},
+    {"input":["\nx",10],"output":"x"},
+    {"input":["\n\nxabcde🚀x",5],"output":"xabcde🚀x"},
+    {"input":["\n\nxabcde🚀x",10],"output":"xabcde🚀x"},
+    {"input":["\n abcdefghij x\n",5],"output":"abcdefghij x"},
+    {"input":["\n abcdefghij x\n",10],"output":"abcdefghij x"},
+    {"input":["\n  abcdefghij",5],"output":"abcdefghij"},
+    {"input":["\n  abcdefghij",10],"output":"abcdefghij"},
+    {"input":["",10],"output":""},
+    {"input":["",0],"output":""},
+    {"input":["a\nb",0],"output":"ab"}
+  ]
+}

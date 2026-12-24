@@ -5,10 +5,13 @@ use std::rc::{Rc, Weak};
 use std::task::{Context, Waker};
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_ui_helpers_text::open::{TimedToastInput, Toasts};
-use kangentic_ui_helpers_text::page::{Spawn, TimerId, Timers};
+use kangentic_ui_helpers_text::open::{RendererTrace, TimedToastInput, Toasts};
+use kangentic_ui_helpers_text::page::{Frames, Microtasks, Spawn, TimerId, Timers};
+use kangentic_ui_helpers_text::registration::Registration;
 use kangentic_ui_helpers_text::tooltip::CloseTip;
 use serde_json::Value;
+use tracing::field::{Field, Visit};
+use tracing::{Event, Metadata, Subscriber, span};
 
 struct Timer {
     id: TimerId,
@@ -16,11 +19,14 @@ struct Timer {
     run: Box<dyn FnOnce()>,
 }
 
+type FrameCallback = Box<dyn FnOnce(f64)>;
+
 /// The timers of `withClock` in `fixtures/record/page.ts`.
 pub struct FakeTimers {
     now: Cell<f64>,
     last_id: Cell<TimerId>,
     waiting: RefCell<Vec<Timer>>,
+    frames: RefCell<Vec<FrameCallback>>,
 }
 
 impl FakeTimers {
@@ -29,7 +35,15 @@ impl FakeTimers {
             now: Cell::new(1000.0),
             last_id: Cell::new(0),
             waiting: RefCell::default(),
+            frames: RefCell::default(),
         })
+    }
+
+    /// Draws a frame now.
+    pub fn draw_frame(&self) {
+        for run in self.frames.take() {
+            run(self.now.get());
+        }
     }
 
     /// Runs every timer that is due in the next `ms` milliseconds, in order.
@@ -68,6 +82,84 @@ impl Timers for FakeTimers {
     fn clear_timeout(&self, timer: TimerId) {
         self.waiting.borrow_mut().retain(|waiting| waiting.id != timer);
     }
+}
+
+impl Frames for FakeTimers {
+    fn request_frame(&self, run: FrameCallback) {
+        self.frames.borrow_mut().push(run);
+    }
+}
+
+/// Work that runs when a test says so, once the code that asked for it is done.
+#[derive(Default)]
+pub struct FakeMicrotasks(RefCell<Vec<Box<dyn FnOnce()>>>);
+
+impl FakeMicrotasks {
+    pub fn run(&self) {
+        loop {
+            let waiting = self.0.take();
+            if waiting.is_empty() {
+                return;
+            }
+            waiting.into_iter().for_each(|run| run());
+        }
+    }
+}
+
+impl Microtasks for FakeMicrotasks {
+    fn queue_microtask(&self, run: Box<dyn FnOnce()>) {
+        self.0.borrow_mut().push(run);
+    }
+}
+
+/// The trace of a packaged app, which keeps nothing. A test that reads it uses its own.
+pub struct NoTrace;
+
+impl RendererTrace for NoTrace {
+    fn trace_terminal_renderer(&self, _session_id: Option<&str>, _event: &str, _detail: Value) {}
+}
+
+thread_local! {
+    /// Where this thread's log lines go. A subscriber has to be `Sync`, which a `Log` is not.
+    static LINES: RefCell<Log> = RefCell::default();
+}
+
+/// Runs `body` with every line of the app's log written to `log`, in its place among the others.
+pub fn with_logged_lines<Answer>(log: &Log, body: impl FnOnce() -> Answer) -> Answer {
+    struct Lines;
+    struct Message<'a>(&'a mut String);
+    impl Visit for Message<'_> {
+        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+            if field.name() == "message" {
+                *self.0 = format!("{value:?}");
+            }
+        }
+    }
+    impl Subscriber for Lines {
+        fn enabled(&self, _metadata: &Metadata<'_>) -> bool {
+            true
+        }
+        fn new_span(&self, _span: &span::Attributes<'_>) -> span::Id {
+            span::Id::from_u64(1)
+        }
+        fn record(&self, _span: &span::Id, _values: &span::Record<'_>) {}
+        fn record_follows_from(&self, _span: &span::Id, _follows: &span::Id) {}
+        fn event(&self, event: &Event<'_>) {
+            let mut line = String::new();
+            event.record(&mut Message(&mut line));
+            LINES.with_borrow(|log| log.add(line));
+        }
+        fn enter(&self, _span: &span::Id) {}
+        fn exit(&self, _span: &span::Id) {}
+    }
+    LINES.set(log.clone());
+    tracing::subscriber::with_default(Lines, body)
+}
+
+/// Drops the registration at the place a step names, if it is still there.
+pub fn leave(list: &mut [Option<Registration>], step: &Value) {
+    let index = usize::try_from(step[1].as_u64().unwrap()).unwrap();
+    drop(list.get_mut(index).and_then(Option::take));
 }
 
 /// Work that runs when a test says so.

@@ -18,6 +18,19 @@ pub trait Timers {
     fn clear_timeout(&self, timer: TimerId);
 }
 
+/// The window's frames.
+pub trait Frames {
+    /// Runs `run` once, just before the window draws its next frame, with that frame's time. A frame asked for
+    /// inside `run` is the one after it. A window that is out of sight draws none.
+    fn request_frame(&self, run: Box<dyn FnOnce(f64)>);
+}
+
+/// Work for right after the code that runs now.
+pub trait Microtasks {
+    /// Runs `run` before the page does anything else, and never inside this call.
+    fn queue_microtask(&self, run: Box<dyn FnOnce()>);
+}
+
 /// Runs work that nobody waits for.
 pub trait Spawn {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>);

@@ -46,32 +46,53 @@ i18n.loadAndActivate({ locale: 'en', messages: {} });
 export interface FakeClock {
   /** Runs every timer that is due in the next `ms` milliseconds, in order. */
   advance(ms: number): void;
+  /** The same, with everything that waits on a settled promise run after each timer. */
+  advanceSettled(ms: number): Promise<void>;
+  /** Draws a frame now: runs what asked for one, with everything a settled promise holds after each. */
+  drawFrame(): Promise<void>;
   now(): number;
 }
 
 /** Runs `body` on a clock and timers that move only when it says so. */
 export async function withClock<Result>(body: (clock: FakeClock) => Result | Promise<Result>): Promise<Result> {
-  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, requestAnimationFrame: globalThis.requestAnimationFrame };
+  let frames: ((time: number) => void)[] = [];
   const timers = new Map<number, { at: number; run: () => void }>();
   let now = 1000;
   let nextId = 0;
+  const runDue = (end: number): boolean => {
+    const due = [...timers].filter(([, timer]) => timer.at <= end).sort(([leftId, left], [rightId, right]) => left.at - right.at || leftId - rightId)[0];
+    if (!due) return false;
+    timers.delete(due[0]);
+    now = Math.max(now, due[1].at);
+    due[1].run();
+    return true;
+  };
   const clock: FakeClock = {
     now: () => now,
     advance: (ms) => {
       const end = now + ms;
-      for (;;) {
-        const due = [...timers].filter(([, timer]) => timer.at <= end).sort(([leftId, left], [rightId, right]) => left.at - right.at || leftId - rightId)[0];
-        if (!due) break;
-        timers.delete(due[0]);
-        now = Math.max(now, due[1].at);
-        due[1].run();
-      }
+      while (runDue(end));
       now = end;
+    },
+    advanceSettled: async (ms) => {
+      const end = now + ms;
+      while (runDue(end)) await settle();
+      now = end;
+    },
+    drawFrame: async () => {
+      const asked = frames;
+      frames = [];
+      for (const run of asked) {
+        run(now);
+        await settle();
+      }
     },
   };
   Object.assign(globalThis, {
     setTimeout: (run: () => void, ms = 0) => { nextId += 1; timers.set(nextId, { at: now + ms, run }); return nextId; },
     clearTimeout: (id: number) => { timers.delete(id); },
+    requestAnimationFrame: (run: (time: number) => void) => frames.push(run),
   });
   Object.defineProperty(performance, 'now', { configurable: true, value: () => now });
   try {

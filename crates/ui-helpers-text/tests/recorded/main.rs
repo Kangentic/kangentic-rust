@@ -12,6 +12,8 @@ mod markdown_repo_link;
 mod page;
 mod strip_markdown;
 mod terminal_links;
+mod terminal_state;
+mod terminal_text;
 mod tooltip;
 
 /// Every case of a recording in this crate.

@@ -9,12 +9,20 @@ publish.workspace = true
 [package.metadata.port]
 open = [
     { name = "ClickModifiers", from = "src/renderer/utils/keybindings.ts" },
+    { name = "WindowState", from = "src/renderer/window-manager/store/types.ts" },
     { name = "formatComboSegments", from = "src/renderer/utils/keybindings.ts" },
     { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "isBoardDragActive", from = "src/renderer/lib/session-update-coalescer.ts" },
+    { name = "onBoardDragEnd", from = "src/renderer/lib/session-update-coalescer.ts" },
+    { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
+    { name = "sessionIdOfTerminalTarget", from = "src/renderer/utils/terminal-grid-registry.ts" },
+    { name = "traceTerminalRenderer", from = "src/renderer/utils/terminal-grid-registry.ts" },
+    { name = "useAgentDriveStore", from = "src/renderer/stores/agent-drive-store.ts" },
     { name = "useToastStore", from = "src/renderer/stores/toast-store.ts" },
 ]
 sources = [
     "src/renderer/addons/fit-addon.ts",
+    "src/renderer/utils/incoming-write-queue.ts",
     "src/renderer/utils/link-open.ts",
     "src/renderer/utils/markdown-alert-kinds.ts",
     "src/renderer/utils/markdown-document-pipeline.ts",
@@ -22,8 +30,20 @@ sources = [
     "src/renderer/utils/markdown-editing.ts",
     "src/renderer/utils/markdown-paste-html.ts",
     "src/renderer/utils/markdown-repo-link.ts",
+    "src/renderer/utils/mono-font-family.ts",
+    "src/renderer/utils/native-terminal-defaults.ts",
+    "src/renderer/utils/parked-terminals.ts",
+    "src/renderer/utils/scroll-latency-probe.ts",
     "src/renderer/utils/strip-markdown.ts",
+    "src/renderer/utils/terminal-clipboard.ts",
     "src/renderer/utils/terminal-file-place.ts",
+    "src/renderer/utils/terminal-find-registry.ts",
+    "src/renderer/utils/terminal-find.ts",
+    "src/renderer/utils/terminal-font-apply.ts",
+    "src/renderer/utils/terminal-font-size.ts",
+    "src/renderer/utils/terminal-force-collapse.ts",
+    "src/renderer/utils/terminal-init-queue.ts",
+    "src/renderer/utils/terminal-layout-transition.ts",
     "src/renderer/utils/terminal-link-handler.ts",
     "src/renderer/utils/terminal-links/buffer-line-text.ts",
     "src/renderer/utils/terminal-links/link-gesture.ts",
@@ -33,13 +53,23 @@ sources = [
     "src/renderer/utils/terminal-links/link-tip.ts",
     "src/renderer/utils/terminal-links/parse-links.ts",
     "src/renderer/utils/terminal-links/register-terminal-links.ts",
+    "src/renderer/utils/terminal-mount-registry.ts",
+    "src/renderer/utils/terminal-query-replies.ts",
+    "src/renderer/utils/terminal-repaint-wait.ts",
+    "src/renderer/utils/terminal-typing.ts",
+    "src/renderer/utils/terminal-visibility.ts",
+    "src/renderer/utils/terminal-webgl.ts",
+    "src/renderer/utils/text-measure.ts",
     "src/renderer/utils/tooltip.ts",
+    "src/renderer/utils/write-batcher.ts",
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+base64.workspace = true
+futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 html5ever = "0.40"
 indexmap.workspace = true
@@ -49,9 +79,9 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-serde_json.workspace = true

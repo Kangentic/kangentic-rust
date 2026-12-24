@@ -2719,6 +2719,8 @@ dependencies = [
 name = "kangentic-ui-helpers-text"
 version = "0.74.0"
 dependencies = [
+ "base64",
+ "futures-channel",
  "futures-util",
  "html5ever",
  "indexmap",

@@ -3,8 +3,11 @@
 //! The app's stores use this crate, so it never uses them. Each of their answers comes in as a value, a
 //! closure or a trait, here or beside the function that takes it.
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use std::rc::Rc;
+
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// The modifier keys that were down at a click (`ClickModifiers` in `src/renderer/utils/keybindings.ts`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +67,17 @@ impl FailureFields {
         }
     }
 }
+
+/// The log of what terminals did, which only a development build keeps (`traceTerminalRenderer` in
+/// `src/renderer/utils/terminal-grid-registry.ts`).
+pub trait RendererTrace {
+    /// `detail` is null when there is nothing to add.
+    fn trace_terminal_renderer(&self, session_id: Option<&str>, event: &str, detail: Value);
+}
+
+/// Reports a failure the app carried on from, by its area, its operation, the error and fixed facts
+/// (`reportRendererFailure` in `src/renderer/utils/renderer-failure.ts`).
+pub type ReportRendererFailure = Rc<dyn Fn(&'static str, &'static str, &CaughtError, HandledErrorContexts)>;
 
 /// Reads an error for a toast (`ipcFailureToastFields` in `src/renderer/lib/ipc-error.ts`).
 pub type IpcFailureToastFields = fn(&CaughtError) -> FailureFields;
