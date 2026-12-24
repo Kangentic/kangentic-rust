@@ -62,6 +62,7 @@ struct ForkPoint {
     merge_base_hash: String,
 }
 
+/// As in the original, a ref whose merge base is found and whose own commit is not counts as no base.
 async fn find_fork_point(client: &GitClient, base_branch: &str) -> Option<ForkPoint> {
     for base_ref in [format!("origin/{base_branch}"), base_branch.to_owned()] {
         let Ok(merge_base) = client.raw(&["merge-base", &base_ref, "HEAD"]).await else {

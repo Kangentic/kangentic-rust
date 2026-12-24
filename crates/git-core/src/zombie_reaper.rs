@@ -677,7 +677,7 @@ pub fn find_worktree_path_processes(
 }
 
 /// `commandLineReferencesPath(haystack, needleWithSlash)`: whether it names the folder or something below it,
-/// and not one whose name only starts the same.
+/// and not one whose name only starts the same. Kept: every command line names the folder `/`.
 #[must_use]
 pub fn command_line_references_path(haystack: &str, needle_with_slash: &str) -> bool {
     let root = needle_with_slash.strip_suffix('/').unwrap_or(needle_with_slash);

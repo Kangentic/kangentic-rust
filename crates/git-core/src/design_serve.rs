@@ -465,6 +465,7 @@ impl DesignServes {
                 Ok(None) => Ok(()),
                 Err(error) => Err(error),
             };
+            // Kept: the original only reports this, so the agent is not told that nothing was started.
             if let Err(error) = started {
                 serves.report(&error, "start");
             }
@@ -773,6 +774,9 @@ impl DesignServes {
     }
 
     /// `stopDesignServesOfProject(projectId)`
+    ///
+    /// Kept: the original looks at the builds only. A start that still reserves its port or reads its commit
+    /// has none, so it goes on after its project was closed.
     pub async fn stop_design_serves_of_project(&self, project_id: &str) {
         let task_ids: Vec<String> = {
             let state = self.state();
@@ -856,7 +860,8 @@ impl Drop for FinishStop {
     }
 }
 
-/// `fillServeTemplate(text, port)`
+/// `fillServeTemplate(text, port)`. A kept bug of [`interpolate_template`] shows here too: `{{constructor}}`
+/// and the like are filled in, and not left as written.
 #[must_use]
 pub fn fill_serve_template(text: &str, port: u16) -> String {
     let vars = TemplateVars::from_iter([("port".to_owned(), port.to_string())]);

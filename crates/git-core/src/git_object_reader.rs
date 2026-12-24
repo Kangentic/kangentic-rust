@@ -208,6 +208,7 @@ impl Git {
                     Err(error) => break error,
                 },
                 Some(ChildEvent::Stderr(data)) => {
+                    // Kept: the original decodes each chunk alone, so a character cut in two is lost.
                     let room = STDERR_KEPT.saturating_sub(js::length(&stderr));
                     stderr.push_str(js::first_units(&String::from_utf8_lossy(&data), room));
                 }

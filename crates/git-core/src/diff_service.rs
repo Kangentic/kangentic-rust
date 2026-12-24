@@ -677,6 +677,7 @@ fn content_input_of(input: &GitFileImageInput) -> GitFileContentInput {
     }
 }
 
+/// Kept: in the original a host that is out of reach is no error here, and the next base is tried.
 async fn merge_base_of(git: &GitClient, first: &str, second: &str) -> Option<String> {
     let output = git.raw(&["merge-base", first, second]).await.ok()?;
     let oid = js::trim(&output);
