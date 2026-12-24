@@ -1,7 +1,14 @@
 //! Every recorded call of the originals, made again on the port.
+#![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
 
 #[path = "recordings/columns.rs"]
 mod columns;
+#[path = "recordings/delivery.rs"]
+mod delivery;
+#[path = "recordings/harness.rs"]
+mod harness;
+#[path = "recordings/prompts.rs"]
+mod prompts;
 #[path = "recordings/starts.rs"]
 mod starts;
 

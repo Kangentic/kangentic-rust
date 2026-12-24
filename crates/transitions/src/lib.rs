@@ -3,19 +3,30 @@
 //! Each module is one file of `src/main/transition-engine/`. What another crate still has to bring is a trait or
 //! a closure in the module that needs it, and `open` in `Cargo.toml` lists those names.
 
+pub mod agent;
 pub mod agent_cwd;
 pub mod agent_resolver;
 pub mod column_capacity;
 pub mod column_strategy;
 pub mod early_agent;
 pub mod held_pause;
+pub mod injection_plan;
+pub mod keystrokes;
+pub mod main_thread;
 pub mod owed_messages;
 pub mod owed_queued_prompt;
 pub mod paint_give_up;
+pub mod project_rows;
+pub mod resume_prompt_delivery;
+pub mod return_recap;
 pub mod session_isolation;
 pub mod session_paths;
+pub mod spawn_intent;
 pub mod spawn_preamble;
+pub mod spawn_progress;
 mod task_update;
+pub mod terminal_submit_scheduler;
+pub mod turn_completion;
 
 use kangentic_shared_types::{OrUnknown, PermissionMode};
 

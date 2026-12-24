@@ -14,18 +14,40 @@ sources = [
     "src/main/transition-engine/column-strategy.ts",
     "src/main/transition-engine/early-agent.ts",
     "src/main/transition-engine/held-pause.ts",
+    "src/main/transition-engine/injection-plan.ts",
     "src/main/transition-engine/owed-messages.ts",
     "src/main/transition-engine/owed-queued-prompt.ts",
     "src/main/transition-engine/paint-give-up.ts",
+    "src/main/transition-engine/resume-prompt-delivery.ts",
+    "src/main/transition-engine/return-recap.ts",
     "src/main/transition-engine/session-isolation.ts",
     "src/main/transition-engine/session-paths.ts",
+    "src/main/transition-engine/spawn-intent.ts",
     "src/main/transition-engine/spawn-preamble.ts",
+    "src/main/transition-engine/spawn-progress.ts",
+    "src/main/transition-engine/terminal-submit-scheduler.ts",
+    "src/main/transition-engine/turn-completion.ts",
 ]
 open = [
+    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "hasGuard", from = "src/main/automations/row-guards.ts" },
     { name = "hasGuardBesidesTaskLines", from = "src/main/automations/row-guards.ts" },
     { name = "rowMatchesTaskFilter", from = "src/main/automations/row-guards.ts" },
+    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+    { name = "TerminalSubmit", from = "src/main/pty/terminal-submit.ts" },
+    { name = "CommandVerifier", from = "src/main/pty/terminal-submit.ts" },
+    { name = "InjectionCommand", from = "src/main/pty/terminal-submit.ts" },
+    { name = "InjectionVerifyMode", from = "src/main/pty/terminal-submit.ts" },
+    { name = "InjectionOutcome", from = "src/main/pty/terminal-submit.ts" },
+    { name = "CommandDelivery", from = "src/main/pty/terminal-submit.ts" },
+    { name = "SubmitKeystrokesResult", from = "src/main/pty/terminal-submit.ts" },
+    { name = "commandLineLimit", from = "src/main/pty/spawn/typed-launch.ts" },
+    { name = "launchRunsOnLinux", from = "src/main/pty/spawn/typed-launch.ts" },
+    { name = "LINUX_ARGUMENT_BYTE_LIMIT", from = "src/main/pty/spawn/typed-launch.ts" },
+    { name = "isSlashCommand", from = "src/main/pty/slash-command.ts" },
+    { name = "handlerStepReporter", from = "src/main/ipc/helpers/handler-step-report.ts" },
+    { name = "sendToRenderer", from = "src/main/ipc/send-to-renderer.ts" },
     { name = "isColumnExempt", from = "src/main/pty/session-queue.ts" },
     { name = "ColumnHolder", from = "src/main/pty/session-queue.ts" },
     { name = "GatedInput", from = "src/main/pty/session-queue.ts" },
@@ -39,17 +61,26 @@ workspace = true
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-git-core = { path = "../git-core" }
 kangentic-remote-link = { path = "../remote-link" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "sync"] }
+tokio-util = "0.7"
 tracing.workspace = true
 
 [dev-dependencies]
+futures-executor = "0.3"
 kangentic-port-fixtures.workspace = true
-kangentic-shared-content = { path = "../shared-content" }
 tokio = { workspace = true, features = ["test-util"] }
