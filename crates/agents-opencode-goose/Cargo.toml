@@ -1,0 +1,36 @@
+[package]
+name = "kangentic-agents-opencode-goose"
+description = "The OpenCode and Goose adapters, and which window shows a task's detail"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/task-detail/detail-owner-registry.ts",
+    "src/main/task-detail/left-open-task-windows.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+
+indexmap.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

@@ -1,0 +1,27 @@
+{
+  "sources": ["src/main/task-detail/detail-owner-registry.ts","src/main/task-detail/left-open-task-windows.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating","kind":"task-detail"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":true},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating","kind":"task-detail"}],"tileTree":null,"focusedTaskId":null}},null,"p","task-1"],"output":true},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating","kind":"task-detail"}],"tileTree":null,"focusedTaskId":null}},"p","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":true},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating","kind":"conversation"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating","kind":"command-terminal"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating","kind":"conversation"},{"taskId":"task-1","title":"Left open","state":"floating","kind":"retired"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":true},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating","kind":null}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":true},
+    {"input":[{"p":{"version":1,"windows":[null,5,"text",[],{"taskId":"task-1","title":"Left open","state":"floating"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":true},
+    {"input":[{"p":{"version":1,"windows":[null,5,"text",[]],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":null,"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":{},"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":"text","tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":[],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":2,"windows":[{"taskId":"task-1","title":"Left open","state":"floating"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":"1","windows":[{"taskId":"task-1","title":"Left open","state":"floating"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":null,"windows":[{"taskId":"task-1","title":"Left open","state":"floating"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"other","title":"Left open","state":"floating"}],"tileTree":null,"focusedTaskId":null}},"front","p","task-1"],"output":false},
+    {"input":[{"p":{"version":1,"windows":[{"taskId":"task-1","title":"Left open","state":"floating"}],"tileTree":null,"focusedTaskId":null}},"front","other","task-1"],"output":false},
+    {"input":[{"p":null},"front","p","task-1"],"output":false},
+    {"input":[{},"front","p","task-1"],"output":false},
+    {"input":[{"$js":"undefined"},"front","p","task-1"],"output":false}
+  ]
+}
