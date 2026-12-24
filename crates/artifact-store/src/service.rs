@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use kangentic_agent_common::Platform;
 use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
@@ -12,7 +13,9 @@ use kangentic_diagnostics::artifacts::drawing_folder::{
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostAccessLookup, ProjectHosts};
 use kangentic_shared_content::artifacts::local_artifacts::summarize_local_artifact;
-use kangentic_shared_types::{LocalArtifact, LocalArtifactSummary, LocalArtifactsChangedEvent, Task};
+use kangentic_shared_types::{
+    LocalArtifact, LocalArtifactSummary, LocalArtifactsChangedEvent, Project, Task,
+};
 
 use crate::error::{ArtifactError, Result, failed, host_failed};
 use crate::files::ArtifactFs;
@@ -117,6 +120,18 @@ impl LocalArtifacts {
             .paths_of(project_path)
             .map_err(|error| host_failed(&error))?;
         Ok(self.place_with(project_path, agent_paths))
+    }
+
+    /// `artifactPlaceFor(project.path, agentPathsForProject(project))`
+    #[must_use]
+    pub fn place_of(&self, project: &Project) -> ArtifactPlace {
+        let remote = project.remote.as_ref().and_then(Option::as_ref);
+        let agent_paths = AgentPaths::for_project(&project.path, remote, self.hosts.platform);
+        self.place_with(&project.path, agent_paths)
+    }
+
+    pub(crate) const fn platform(&self) -> Platform {
+        self.hosts.platform
     }
 
     /// The place of a project whose paths are known.

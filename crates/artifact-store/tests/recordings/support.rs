@@ -154,6 +154,7 @@ impl ArtifactFs for MemoryFs {
 
     async fn read_file(&self, file_path: &str, max_bytes: u64) -> Result<Option<Vec<u8>>> {
         yield_now().await;
+        self.check("readFile", file_path)?;
         let bytes = self.bytes_of(file_path);
         if bytes.as_ref().is_some_and(|bytes| bytes.len() as u64 > max_bytes) {
             return Err(plain_error("too large"));

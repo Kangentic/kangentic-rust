@@ -10,10 +10,14 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::error::{Result, failed};
 
+pub mod actions;
+pub mod answer_turns;
 pub mod blank_canvas;
+pub mod board_pick;
 pub mod builds;
 pub mod canvas_manifest_file;
 pub mod canvas_sheet;
+pub mod delivery;
 pub mod delivery_order;
 pub mod design_kit;
 pub mod drawn_boards;
@@ -29,6 +33,7 @@ pub mod markup_lines;
 pub mod messages;
 pub mod motion_steps;
 pub mod note_input;
+pub mod notes_relay;
 pub mod originals;
 pub mod outside;
 pub mod page_copy;

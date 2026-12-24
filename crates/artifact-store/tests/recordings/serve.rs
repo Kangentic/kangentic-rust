@@ -353,7 +353,7 @@ fn stacks_boards_as_the_original_does() {
     }
 }
 
-fn no_viewer() -> ViewerFolder {
+pub fn no_viewer() -> ViewerFolder {
     ViewerFolder {
         root: None,
         platform: Platform::Linux,
@@ -362,7 +362,7 @@ fn no_viewer() -> ViewerFolder {
 }
 
 /// Everything the server sends until it ends the connection.
-async fn sent(port: u16, request: &str) -> (String, Vec<u8>) {
+pub async fn sent(port: u16, request: &str) -> (String, Vec<u8>) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     stream.write_all(request.as_bytes()).await.unwrap();
     let mut answer = Vec::new();

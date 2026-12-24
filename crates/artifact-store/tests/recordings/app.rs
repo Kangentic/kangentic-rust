@@ -5,12 +5,12 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
-use kangentic_agent_launch::board_prompts::PasteFailure;
+use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_artifact_store::error::{ArtifactError, Result};
-use kangentic_artifact_store::outside::{AgentPaste, AgentTerminals, ViewWindows};
+use kangentic_artifact_store::outside::{AgentPaste, AgentTerminals, TaskAgents, ViewWindows};
 use kangentic_artifact_store::service::LocalArtifacts;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
@@ -18,9 +18,10 @@ use kangentic_diagnostics::artifacts::ArtifactError as DesignError;
 use kangentic_diagnostics::artifacts::domain_report::MessageReports;
 use kangentic_diagnostics::artifacts::outside::{ProjectDatabases, Sessions};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
-use kangentic_shared_types::Session;
+use kangentic_shared_types::{BoardPromptSendResultOutcome, Session};
 use rusqlite::Connection;
 use serde_json::{Value, json};
+use tokio::sync::oneshot;
 
 use crate::local::local_disk;
 
@@ -119,9 +120,15 @@ pub struct PasteEnd {
     pub failure: Option<PasteFailure<ArtifactError>>,
 }
 
+/// What runs while a paste is on its way.
+type AtPaste = Box<dyn Fn(&Pasted) + Send + Sync>;
+
 /// Terminals that take every paste, except for the ends a test lines up.
 #[derive(Default)]
 pub struct FakeTerminals {
+    pub at_paste: Mutex<Option<AtPaste>>,
+    /// Each paste waits for the next of these, while there is one.
+    pub holds: Mutex<VecDeque<oneshot::Receiver<()>>>,
     pub pastes: Mutex<Vec<Pasted>>,
     pub ends: Mutex<VecDeque<PasteEnd>>,
 }
@@ -129,13 +136,21 @@ pub struct FakeTerminals {
 #[async_trait]
 impl AgentTerminals for FakeTerminals {
     async fn paste(&self, paste: AgentPaste) -> Result<(), PasteFailure<ArtifactError>> {
-        self.pastes.lock().unwrap().push(Pasted {
+        let pasted = Pasted {
             session_id: paste.session_id,
             text: paste.text,
             source: paste.source,
             is_from_person: paste.is_from_person,
-        });
-        tokio::task::yield_now().await;
+        };
+        if let Some(at_paste) = &*self.at_paste.lock().unwrap() {
+            at_paste(&pasted);
+        }
+        self.pastes.lock().unwrap().push(pasted);
+        let hold = self.holds.lock().unwrap().pop_front();
+        match hold {
+            Some(hold) => hold.await.unwrap(),
+            None => tokio::task::yield_now().await,
+        }
         let end = self.ends.lock().unwrap().pop_front();
         let end = end.unwrap_or(PasteEnd {
             is_entered: true,
@@ -145,6 +160,93 @@ impl AgentTerminals for FakeTerminals {
             entered();
         }
         end.failure.map_or(Ok(()), Err)
+    }
+}
+
+/// The agent of a task, as its terminal says it is.
+#[derive(Debug, Clone, Default)]
+pub struct AgentState {
+    /// The live session of every task.
+    pub live: Option<&'static str>,
+    pub is_writable: bool,
+    pub is_starting: bool,
+    pub has_left: bool,
+    /// Its terminal stays open when it is retired.
+    pub stays_writable: bool,
+    pub reports_compaction: bool,
+    pub runs_calls_in_order: bool,
+    pub takes_paste_at_tool_result: bool,
+    pub retired: Vec<String>,
+}
+
+/// The agents, which are all in one state.
+#[derive(Default)]
+pub struct FakeAgents(Mutex<AgentState>);
+
+impl FakeAgents {
+    pub fn set(&self, change: impl FnOnce(&mut AgentState)) {
+        change(&mut self.0.lock().unwrap());
+    }
+
+    pub fn state(&self) -> AgentState {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl TaskAgents for FakeAgents {
+    fn live_session(&self, _task_id: &str) -> Option<String> {
+        self.state().live.map(str::to_owned)
+    }
+
+    fn is_writable(&self, _session_id: &str) -> bool {
+        self.state().is_writable
+    }
+
+    async fn has_agent_left(&self, _session_id: &str) -> bool {
+        self.state().has_left
+    }
+
+    fn retire(&self, session_id: &str) {
+        self.set(|state| {
+            state.retired.push(session_id.to_owned());
+            state.live = None;
+            state.is_writable = state.stays_writable;
+        });
+    }
+
+    fn send_target(&self, task_id: &str) -> TaskSendTarget {
+        let state = self.state();
+        let session_id = self.live_session(task_id);
+        match session_id {
+            Some(session_id) if state.is_writable && !state.is_starting => {
+                TaskSendTarget::Paste { session_id }
+            }
+            session_id => TaskSendTarget::Hold {
+                session_id,
+                outcome: if state.is_writable {
+                    BoardPromptSendResultOutcome::Sent
+                } else {
+                    BoardPromptSendResultOutcome::Held
+                },
+            },
+        }
+    }
+
+    fn command_folder(&self, _session_id: &str) -> Option<String> {
+        None
+    }
+
+    fn takes_paste_at_tool_result(&self, _session_id: &str) -> bool {
+        self.state().takes_paste_at_tool_result
+    }
+
+    fn reports_compaction(&self, _session_id: &str) -> bool {
+        self.state().reports_compaction
+    }
+
+    fn runs_calls_in_order(&self, _session_id: &str) -> bool {
+        self.state().runs_calls_in_order
     }
 }
 

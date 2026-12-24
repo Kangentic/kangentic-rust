@@ -8,10 +8,15 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/artifacts/local/artifact-actions.ts",
+    "src/main/artifacts/local/artifact-answer-turns-wiring.ts",
+    "src/main/artifacts/local/artifact-answer-turns.ts",
     "src/main/artifacts/local/artifact-builds.ts",
+    "src/main/artifacts/local/artifact-delivery.ts",
     "src/main/artifacts/local/artifact-fs.ts",
     "src/main/artifacts/local/artifact-messages.ts",
     "src/main/artifacts/local/artifact-note-input.ts",
+    "src/main/artifacts/local/artifact-notes-relay.ts",
     "src/main/artifacts/local/artifact-originals.ts",
     "src/main/artifacts/local/artifact-picture-report.ts",
     "src/main/artifacts/local/artifact-publish-report.ts",
@@ -22,6 +27,8 @@ sources = [
     "src/main/artifacts/local/artifact-still.ts",
     "src/main/artifacts/local/blank-canvas.ts",
     "src/main/artifacts/local/board-frames.ts",
+    "src/main/artifacts/local/board-pick-script.ts",
+    "src/main/artifacts/local/board-pick.ts",
     "src/main/artifacts/local/canvas-manifest-file.ts",
     "src/main/artifacts/local/canvas-sheet.ts",
     "src/main/artifacts/local/claude-artifact-frame.ts",
@@ -55,6 +62,17 @@ open = [
     { name = "deleteTreeWithoutFollowingLinks", from = "src/main/git/removed-worktrees.ts" },
     { name = "retryTransient", from = "src/main/git/removed-worktrees.ts" },
     { name = "translatePasteSubmitError", from = "src/main/ipc/helpers/paste-error-message.ts" },
+    { name = "handOverHeldMessages", from = "src/main/held-messages/held-messages.ts" },
+    { name = "holdTaskMessage", from = "src/main/held-messages/held-messages.ts" },
+    { name = "isHeldRowClaimed", from = "src/main/held-messages/held-messages.ts" },
+    { name = "onHeldPasteEntered", from = "src/main/held-messages/held-messages.ts" },
+    { name = "taskSendTarget", from = "src/main/held-messages/send-target.ts" },
+    { name = "isPastedImagePath", from = "src/main/ipc/helpers/clipboard-image.ts" },
+    { name = "readPastedImage", from = "src/main/ipc/helpers/clipboard-image.ts" },
+    { name = "deliverSessionFiles", from = "src/main/ipc/helpers/session-file-delivery.ts" },
+    { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
+    { name = "isSyntheticSessionEvent", from = "src/main/pty/session-registry.ts" },
+    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
 ]
 
 [lints]

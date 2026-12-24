@@ -514,7 +514,7 @@ impl LocalArtifactStore {
             let Some(entries) = self.files.list_dir(&folder).await? else {
                 return refused("That version is gone.");
             };
-            let plain = entries.iter().filter(|entry| !entry.is_directory);
+            let (inner, plain): (Vec<_>, Vec<_>) = entries.into_iter().partition(|entry| entry.is_directory);
             let found = map_in_batches(plain, IO_CONCURRENCY, async |entry| {
                 let path = self.files.join(&[&folder, &entry.name]);
                 let handle = self.files.open_read(&path).await?;
@@ -526,18 +526,12 @@ impl LocalArtifactStore {
             .await?;
             files.extend(found.into_iter().flatten());
             // Backwards, so the first one is taken next.
-            folders.extend(
-                entries
-                    .iter()
-                    .rev()
-                    .filter(|entry| entry.is_directory)
-                    .map(|entry| {
-                        (
-                            self.files.join(&[&folder, &entry.name]),
-                            format!("{prefix}{}/", entry.name),
-                        )
-                    }),
-            );
+            folders.extend(inner.iter().rev().map(|entry| {
+                (
+                    self.files.join(&[&folder, &entry.name]),
+                    format!("{prefix}{}/", entry.name),
+                )
+            }));
         }
         Ok(files)
     }

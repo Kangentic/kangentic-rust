@@ -6,10 +6,11 @@ use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use jiff::Timestamp;
 use kangentic_agent_common::clock::Clock;
-use kangentic_agent_launch::board_prompts::PasteFailure;
+use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_diagnostics::artifacts::outside::ProjectDatabases;
+use kangentic_git_core::design_serve::DesignServes;
 use kangentic_mobile_protocol::crypto::random::RandomSource;
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_types::LocalArtifactSummary;
@@ -90,6 +91,123 @@ pub(crate) fn paste_failed(failure: PasteFailure<ArtifactError>) -> ArtifactErro
     match failure {
         PasteFailure::Submit { message, .. } => ArtifactError::Refused(message),
         PasteFailure::Other(error) => error,
+    }
+}
+
+/// The agents that take messages, and the terminals they run in: `SessionManager` and the agents' adapters.
+#[async_trait]
+pub trait TaskAgents: Send + Sync {
+    /// `findLiveSessionByTaskId(taskId)?.id`
+    fn live_session(&self, task_id: &str) -> Option<String>;
+
+    /// `isWritable`
+    fn is_writable(&self, session_id: &str) -> bool;
+
+    /// `hasAgentLeft`: the agent ended, and its shell is still open.
+    async fn has_agent_left(&self, session_id: &str) -> bool;
+
+    /// `retireAgentlessSession`
+    fn retire(&self, session_id: &str);
+
+    /// `taskSendTarget(context, taskId)`
+    fn send_target(&self, task_id: &str) -> TaskSendTarget;
+
+    /// `getSessionCommandCwd`
+    fn command_folder(&self, session_id: &str) -> Option<String>;
+
+    /// `pasteQueuesMidTurn`: the agent takes a paste typed during a turn with its next tool result.
+    fn takes_paste_at_tool_result(&self, session_id: &str) -> bool;
+
+    /// `reportsCompaction` of the agent that runs in the session.
+    fn reports_compaction(&self, session_id: &str) -> bool;
+
+    /// `runsCallsInOrder` of the agent that runs in the session.
+    fn runs_calls_in_order(&self, session_id: &str) -> bool;
+}
+
+/// The task whose next agent a message waits for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldFor {
+    pub project_id: String,
+    pub task_id: String,
+    /// The live session it waits for, when there is one.
+    pub sent_to_session: Option<String>,
+}
+
+/// The messages that wait for an agent: `held-messages.ts`.
+pub trait HeldMessages: Send + Sync {
+    /// `holdTaskMessage`: the id of the row that holds the message.
+    ///
+    /// # Errors
+    /// [`ArtifactError::Refused`] with the reason when it is not held, and any failure of the database.
+    fn hold(&self, held_for: &HeldFor, message: &str) -> Result<String>;
+
+    /// `handOverHeldMessages`: gives what is held to a live agent.
+    fn hand_over(&self, held_for: &HeldFor);
+
+    /// `isHeldRowClaimed`: a delivery that has begun carries the row.
+    fn is_claimed(&self, task_id: &str, row_id: &str) -> bool;
+}
+
+/// The images a person pasted or dropped, which the app saved in a folder of its own.
+#[async_trait]
+pub trait PastedImages: Send + Sync {
+    /// `isPastedImagePath`: whether a path is a file in that folder, and nothing else on the disk.
+    fn is_pasted_image(&self, path: &str) -> bool;
+
+    /// `readPastedImage`: `None` for an image that is gone.
+    async fn read(&self, path: &str) -> Option<Vec<u8>>;
+}
+
+/// The session whose agent is to open files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionFileTarget {
+    pub project_path: String,
+    pub session_id: String,
+    pub agent_folder: String,
+}
+
+/// A file for an agent to open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionFile {
+    pub name: String,
+    pub content: Vec<u8>,
+}
+
+/// A file where an agent can open it.
+pub struct DeliveredFile {
+    /// How the agent names it.
+    pub agent_path: String,
+    /// Takes the file back. Nothing happens until it is polled.
+    pub remove: BoxFuture<'static, ()>,
+}
+
+/// Puts files where the agent of a session opens them.
+#[async_trait]
+pub trait SessionFiles: Send + Sync {
+    /// `deliverSessionFiles(target, files)`: an answer for each file, in their order. `None` is a file that the
+    /// project's host did not take.
+    ///
+    /// # Errors
+    /// When a file cannot be written on this computer. Then none of them stays.
+    async fn deliver(
+        &self,
+        target: SessionFileTarget,
+        files: Vec<SessionFile>,
+    ) -> Result<Vec<Option<DeliveredFile>>>;
+}
+
+/// What a Design agent is told of the build that is served for it.
+#[async_trait]
+pub trait ServeLines: Send + Sync {
+    /// `designServeLineFor(projectPath, taskId)`
+    async fn line(&self, project_path: Option<&str>, task_id: &str) -> Option<String>;
+}
+
+#[async_trait]
+impl ServeLines for DesignServes {
+    async fn line(&self, project_path: Option<&str>, task_id: &str) -> Option<String> {
+        self.design_serve_line_for(project_path, task_id).await
     }
 }
 

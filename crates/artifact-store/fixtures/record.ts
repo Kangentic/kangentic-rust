@@ -19,6 +19,7 @@ import { pictures } from './picture';
 import { artifactMessages } from './messages';
 import { office } from './office';
 import { pages } from './page';
+import { pickCases } from './pick';
 import { publish } from './publish';
 import { serve } from './serve';
 import type { HostCommandRequest, HostCommandResult } from '../../../src/main/remote/protocol/messages';
@@ -299,6 +300,7 @@ const recordings = {
   ...files,
   ...pictures,
   ...pages,
+  ...pickCases,
   ...publish,
   ...artifactMessages,
   ...serve,
