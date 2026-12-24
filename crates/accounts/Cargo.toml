@@ -39,10 +39,6 @@ open = [
     { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "HostSchedulingGap", from = "src/main/pty/host/host-scheduling-gap.ts" },
-    { name = "HostSchedulingGapMark", from = "src/main/pty/host/host-scheduling-gap.ts" },
-    { name = "HostSchedulingGapSource", from = "src/main/pty/host/host-scheduling-gap.ts" },
-    { name = "HOST_STDERR_SETTLE_MS", from = "src/main/pty/host/pty-host-request-errors.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     { name = "McpHttpServerHandle", from = "src/main/agent/mcp-http-server.ts" },
@@ -72,6 +68,7 @@ kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-shared-content = { path = "../shared-content" }

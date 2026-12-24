@@ -13,9 +13,9 @@ use kangentic_accounts::folder::{
 use kangentic_accounts::inherited_home::{DefaultHomeOrigin, InheritedHomes};
 use kangentic_accounts::report::AccountReports;
 use kangentic_accounts::service::{
-    AccountAdapter, AccountService, AccountServiceHost, DoubtCause, HostGapSince, HostSchedulingGap,
-    PlanOutcome, ResolvedAccount, SpawnRequest, SpawnResume, conversation_account_of,
-    note_launch_not_signed_in, resolve_background_run_account, resolve_spawn_account, resume_account_match,
+    AccountAdapter, AccountService, AccountServiceHost, DoubtCause, PlanOutcome, ResolvedAccount,
+    SpawnRequest, SpawnResume, conversation_account_of, note_launch_not_signed_in,
+    resolve_background_run_account, resolve_spawn_account, resume_account_match,
 };
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
@@ -38,6 +38,7 @@ use kangentic_analytics_push::analytics::usage::UsageEvents;
 use kangentic_app_config::outside::Later;
 use kangentic_database::{Stamps, global_in_memory};
 use kangentic_db_repositories::{AccountUsageSource, AgentAccountRepository};
+use kangentic_pty_host::scheduling_gap::{GapMark, GapSource, SchedulingGap};
 use kangentic_shared_domain::agent::ListedAgent;
 use kangentic_shared_types::{AgentAccount, AgentAccountsConfig, Number, RateLimitWindow};
 use rusqlite::Connection;
@@ -516,6 +517,20 @@ impl Host {
     }
 }
 
+impl GapSource for Host {
+    fn mark(&self) -> GapMark {
+        GapMark {
+            host_run: Some(1),
+            seen: 0,
+        }
+    }
+
+    fn since(&self, _mark: &GapMark) -> SchedulingGap {
+        self.outside.tell(json!(["gapSince"]));
+        serde_json::from_value(self.fact("gap")).unwrap()
+    }
+}
+
 impl AccountServiceHost for Host {
     fn with_accounts(&self, work: &mut dyn FnMut(&AgentAccountRepository<'_>)) {
         let database = lock(&self.database);
@@ -608,17 +623,8 @@ impl AccountServiceHost for Host {
         InheritedHomes::default().origin(agent, home_variables, &self.environment(), Platform::Linux)
     }
 
-    fn host_gap_mark(&self) -> HostGapSince {
-        let (outside, facts) = (Arc::clone(&self.outside), Arc::clone(&self.facts));
-        Box::new(move || {
-            outside.tell(json!(["gapSince"]));
-            let gaps = [
-                HostSchedulingGap::Yes,
-                HostSchedulingGap::No,
-                HostSchedulingGap::Unknown,
-            ];
-            is_word(&gaps, &lock(&facts)["gap"], HostSchedulingGap::as_str).unwrap()
-        })
+    fn scheduling_gap(&self) -> &dyn GapSource {
+        self
     }
 
     fn read_before_ranking(&self, accounts: Vec<AgentAccount>) -> Later<Result<(), AnyError>> {

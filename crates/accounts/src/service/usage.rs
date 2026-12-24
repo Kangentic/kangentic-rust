@@ -15,7 +15,7 @@ use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus,
 use serde_json::json;
 
 use super::plan::{DoubtCause, DoubtCheckOutcome};
-use super::{HostGapStreak, HostSchedulingGap, Inner, REPORTED_REPEATS, facts};
+use super::{HostGapStreak, Inner, REPORTED_REPEATS, SchedulingGap, facts};
 use crate::identity::{filled, login_of, same_login};
 use crate::order::keep_full_windows;
 use crate::report::{AccountProblem, AccountProblemCountReason, caught_of};
@@ -77,7 +77,7 @@ impl Inner {
         account: &AgentAccount,
         reason: EmptyUsageReadReason,
         failure: Option<&EmptyUsageReadError>,
-        host_gap: Option<HostSchedulingGap>,
+        host_gap: Option<SchedulingGap>,
     ) -> Result<(), AnyError> {
         let (problem, agent, id) = (AccountProblem::UsageReadEmpty, &account.agent, &account.id);
         let mut streak = {
@@ -88,7 +88,7 @@ impl Inner {
                 .filter(|previous| previous.reason == reason);
             let mut streak = previous.map(|previous| previous.streak).unwrap_or_default();
             streak.reads += 1;
-            streak.host_gap_reads += u32::from(host_gap == Some(HostSchedulingGap::Yes));
+            streak.host_gap_reads += u32::from(host_gap == Some(SchedulingGap::Yes));
             state
                 .empty_usage
                 .insert(id.clone(), EmptyUsageStreak { reason, streak });
@@ -162,7 +162,7 @@ impl Inner {
         account: &AgentAccount,
         reason: EmptyUsageReadReason,
         failure: Option<&EmptyUsageReadError>,
-        host_gap: Option<HostSchedulingGap>,
+        host_gap: Option<SchedulingGap>,
         plan_check: Option<DoubtCheckOutcome>,
     ) -> Result<Tags, AnyError> {
         let mut tags = Tags::new();
@@ -228,7 +228,7 @@ impl Inner {
         if account.kind == AgentAccountKind::Folder && self.uses_remote_target(&account.agent, None).await {
             return Ok(false);
         }
-        let host_gap = self.host.host_gap_mark();
+        let host_gap = self.host.scheduling_gap().mark();
         let reading = match read_idle_usage(&cli_path, account.folder_path.as_deref()).await {
             Ok(reading) => reading,
             Err(UsageReadError::Other(error)) => return Err(error),

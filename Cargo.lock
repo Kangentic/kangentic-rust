@@ -3583,6 +3583,7 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-port-fixtures",
+ "kangentic-pty-host",
  "kangentic-pty-lifecycle",
  "kangentic-remote-hosts",
  "kangentic-remote-link",

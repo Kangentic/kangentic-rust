@@ -16,7 +16,6 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::files::EntryKind;
@@ -30,6 +29,8 @@ use kangentic_analytics_push::analytics::handled_report::ChokepointDetails;
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_app_config::outside::Later;
 use kangentic_db_repositories::{AgentAccountInsert, AgentAccountRepository, RepositoryError};
+use kangentic_pty_host::request_errors::HOST_STDERR_SETTLE;
+use kangentic_pty_host::scheduling_gap::{GapMark, GapSource, SchedulingGap};
 use kangentic_shared_domain::agent::{ListedAgent, is_hidden_account};
 use kangentic_shared_types::{
     AgentAccount, AgentAccountKind, AgentAccountOrderMode, AgentAccountStatus, AgentAccountsConfig,
@@ -52,7 +53,6 @@ use crate::order::{automatic_order, has_room};
 use crate::report::{
     AccountProblem, AccountProblemCountReason, AccountProblemFacts, AccountReports, caught_of,
 };
-use crate::words::words;
 
 pub use login::{AddKeyFileRefusal, SignInEnd};
 pub use plan::{DoubtCause, PlanOutcome};
@@ -61,8 +61,6 @@ pub use spawn::{
     note_launch_not_signed_in, resolve_background_run_account, resolve_spawn_account, resume_account_match,
 };
 
-/// `HOST_STDERR_SETTLE_MS`: how long after a run ended the pty host's last line about it can still come.
-const HOST_STDERR_SETTLE: Duration = Duration::from_secs(1);
 /// Failures in a row of a kind that also happens once, before one is reported.
 const REPORTED_REPEATS: u32 = 2;
 
@@ -101,19 +99,6 @@ impl AccountAdapter {
     }
 }
 
-words! {
-    /// Whether the computer did not run the pty host while something waited on it.
-    pub enum HostSchedulingGap {
-        Yes = "yes",
-        No = "no",
-        /// The host left nothing to read, or started again since.
-        Unknown = "unknown",
-    }
-}
-
-/// `hostSchedulingGap.since(mark)`: says so for the time since this was made.
-pub type HostGapSince = Box<dyn FnOnce() -> HostSchedulingGap + Send>;
-
 /// What the service asks of the rest of the app.
 pub trait AccountServiceHost: Send + Sync + 'static {
     /// Calls `work` once with the accounts in the global database.
@@ -151,7 +136,7 @@ pub trait AccountServiceHost: Send + Sync + 'static {
     /// [`InheritedHomes::origin`](crate::inherited_home::InheritedHomes::origin).
     fn default_home_origin(&self, agent: &str, home_variables: &[String]) -> DefaultHomeOrigin;
     /// Marks the time before a run of a CLI.
-    fn host_gap_mark(&self) -> HostGapSince;
+    fn scheduling_gap(&self) -> &dyn GapSource;
     /// Reads the usage of accounts whose reading is too old to say who comes first.
     fn read_before_ranking(&self, accounts: Vec<AgentAccount>) -> Later<Result<(), AnyError>>;
     /// The sessions in the home of the first account run as the second from now on. Answers how many did not yet.
@@ -512,13 +497,13 @@ impl Inner {
     /// For a run that timed out, whether the computer did not run the pty host meanwhile.
     async fn host_gap_of_timeout(
         &self,
-        since: HostGapSince,
+        since: GapMark,
         run_failure: Option<&ExecRunFailure>,
-    ) -> Option<HostSchedulingGap> {
+    ) -> Option<SchedulingGap> {
         run_failure.filter(|failure| failure.kind == ExecFailureKind::Timeout)?;
         // The host writes its line only once it runs again.
         tokio::time::sleep(HOST_STDERR_SETTLE).await;
-        Some(since())
+        Some(self.host.scheduling_gap().since(&since))
     }
 
     /// Counts a streak once, in place of a report, when no read of it failed for another reason.
@@ -542,7 +527,7 @@ impl Inner {
         &self,
         agent: &str,
         run_failure: Option<&ExecRunFailure>,
-        host_gap: Option<HostSchedulingGap>,
+        host_gap: Option<SchedulingGap>,
     ) -> Tags {
         let mut tags = Tags::new();
         let kind = run_failure.map_or("unknown", |failure| failure.kind.as_str());

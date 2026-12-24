@@ -16,7 +16,7 @@ use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus,
 use serde_json::json;
 
 use super::plan::is_refused;
-use super::{HostGapStreak, HostSchedulingGap, Inner, REPORTED_REPEATS, after_caller, facts, new_row};
+use super::{HostGapStreak, Inner, REPORTED_REPEATS, SchedulingGap, after_caller, facts, new_row};
 use crate::identity::{
     IdentityDecision, LoginIdentity, NO_LOGIN, decide_identity, duplicate_login_rows, filled,
     login_from_read, login_of, same_login,
@@ -141,7 +141,7 @@ impl Inner {
             state.identity_reads_started += 1;
             state.identity_reads_started
         };
-        let host_gap = self.host.host_gap_mark();
+        let host_gap = self.host.scheduling_gap().mark();
         match (support.identify)(&cli_path, account.folder_path.as_deref()).await {
             Ok(identity) => {
                 self.state().identity_failures.remove(&account.id);
@@ -168,7 +168,7 @@ impl Inner {
         account: &AgentAccount,
         error: &IdentityReadError,
         read_number: u64,
-        host_gap: Option<HostSchedulingGap>,
+        host_gap: Option<SchedulingGap>,
     ) {
         let (problem, agent) = (AccountProblem::IdentityReadFailed, &account.agent);
         let known = facts([("kind", json!(account.kind)), ("reason", json!(error.reason))]);
@@ -191,7 +191,7 @@ impl Inner {
             }
             let mut failures = previous.unwrap_or_default();
             failures.streak.reads += 1;
-            failures.streak.host_gap_reads += u32::from(host_gap == Some(HostSchedulingGap::Yes));
+            failures.streak.host_gap_reads += u32::from(host_gap == Some(SchedulingGap::Yes));
             failures.counted_through = state.identity_reads_started;
             failures
         };
