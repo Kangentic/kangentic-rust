@@ -7,7 +7,7 @@ wire_enum! {
     BoardToolReadName {
         SearchTasks = "search_tasks",
         FindTask = "find_task",
-        /// Its answer is a [`TaskReportWire`](super::task_report::TaskReportWire).
+        /// Its answer is a [`TaskReport`](super::task_report::TaskReport).
         GetTaskReport = "get_task_report",
         GetCurrentTask = "get_current_task",
         GetTaskStats = "get_task_stats",

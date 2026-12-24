@@ -10,6 +10,7 @@ publish.workspace = true
 sources = [
     "packages/protocol/src/capabilities/board-tools.ts",
     "packages/protocol/src/capabilities/levels.ts",
+    "packages/protocol/src/capabilities/task-report.ts",
     "packages/protocol/src/capabilities/verbs.ts",
     "packages/protocol/src/crypto/noise/cipher-state.ts",
     "packages/protocol/src/crypto/noise/handshake-state.ts",
@@ -18,15 +19,26 @@ sources = [
     "packages/protocol/src/crypto/noise/symmetric-state.ts",
     "packages/protocol/src/crypto/pairing-handshake.ts",
     "packages/protocol/src/crypto/primitives.ts",
+    "packages/protocol/src/crypto/push-clear.ts",
+    "packages/protocol/src/crypto/push-envelope.ts",
     "packages/protocol/src/crypto/sas.ts",
     "packages/protocol/src/crypto/secretstream.ts",
     "packages/protocol/src/crypto/slot.ts",
+    "packages/protocol/src/events/event.ts",
+    "packages/protocol/src/events/payloads.ts",
+    "packages/protocol/src/index.ts",
     "packages/protocol/src/pairing/confirm.ts",
+    "packages/protocol/src/pairing/qr.ts",
     "packages/protocol/src/pairing/relay-address.ts",
     "packages/protocol/src/roster/fingerprint.ts",
+    "packages/protocol/src/roster/roster.ts",
+    "packages/protocol/src/transport/transport.ts",
     "packages/protocol/src/version.ts",
     "packages/protocol/src/wire/base64url.ts",
+    "packages/protocol/src/wire/framing.ts",
     "packages/protocol/src/wire/json-value.ts",
+    "packages/protocol/src/wire/messages.ts",
+    "packages/protocol/src/wire/payloads.ts",
     "packages/protocol/src/wire/session-frame.ts",
 ]
 
@@ -41,6 +53,8 @@ ed25519-dalek = "3"
 getrandom = { version = "0.4", features = ["wasm_js"] }
 hkdf = "0.13"
 indexmap.workspace = true
+jiff.workspace = true
+miniz_oxide = "0.9"
 serde.workspace = true
 serde_json.workspace = true
 snow = { version = "0.10.3", default-features = false, features = ["std", "use-blake2", "use-chacha20poly1305", "use-curve25519"] }
@@ -48,5 +62,8 @@ thiserror.workspace = true
 x25519-dalek = "3"
 
 [dev-dependencies]
+jiff.workspace = true
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
+serde.workspace = true
+serde_json.workspace = true

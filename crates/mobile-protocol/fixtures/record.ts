@@ -1,4 +1,6 @@
 import cryptoRecordings from './record-crypto';
+import messageRecordings from './record-messages';
+import payloadRecordings from './record-payloads';
 import { BOARD_TOOL_READ_NAMES, BOARD_TOOL_WRITE_NAMES } from '../../../packages/protocol/src/capabilities/board-tools';
 import {
   capabilitiesForLevel,
@@ -23,6 +25,8 @@ const viewVerbs = [...MOBILE_VIEW_VERBS];
 
 export default {
   ...cryptoRecordings,
+  ...messageRecordings,
+  ...payloadRecordings,
   constants: {
     call: () => ({
       protocolVersion: PROTOCOL_VERSION,

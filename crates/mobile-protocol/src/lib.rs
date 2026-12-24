@@ -10,7 +10,9 @@ mod wire_enum;
 
 pub mod capabilities;
 pub mod crypto;
+pub mod events;
 pub mod pairing;
 pub mod roster;
+pub mod transport;
 pub mod version;
 pub mod wire;

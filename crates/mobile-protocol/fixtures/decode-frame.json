@@ -1,0 +1,23 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/task-report.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/crypto/noise/cipher-state.ts","packages/protocol/src/crypto/noise/handshake-state.ts","packages/protocol/src/crypto/noise/patterns.ts","packages/protocol/src/crypto/noise/symmetric-state.ts","packages/protocol/src/crypto/primitives.ts","packages/protocol/src/crypto/push-clear.ts","packages/protocol/src/crypto/push-envelope.ts","packages/protocol/src/crypto/sas.ts","packages/protocol/src/crypto/secretstream.ts","packages/protocol/src/crypto/slot.ts","packages/protocol/src/events/event.ts","packages/protocol/src/events/payloads.ts","packages/protocol/src/pairing/confirm.ts","packages/protocol/src/pairing/qr.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/roster/roster.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/framing.ts","packages/protocol/src/wire/json-value.ts","packages/protocol/src/wire/payloads.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":[[]],"threw":"Bridge message frame is empty"},
+    {"input":[[0]],"threw":"Unknown bridge message frame format: 0x0"},
+    {"input":[[2,1]],"threw":"Unknown bridge message frame format: 0x2"},
+    {"input":[[255]],"threw":"Unknown bridge message frame format: 0xff"},
+    {"input":[[91,93]],"threw":"Unknown bridge message frame format: 0x5b"},
+    {"input":[[32,123,125]],"threw":"Unknown bridge message frame format: 0x20"},
+    {"input":[[1]],"threw":"Compressed bridge message frame is truncated"},
+    {"input":[[1,1,0,0,0]],"threw":"Compressed bridge message frame is truncated"},
+    {"input":[[1,0,0,0,0,0]],"threw":"Compressed bridge message declares an invalid decoded length: 0"},
+    {"input":[[1,1,0,64,0,0]],"threw":"Compressed bridge message declares an invalid decoded length: 4194305"},
+    {"input":[[1,255,255,255,255,0]],"threw":"Compressed bridge message declares an invalid decoded length: 4294967295"},
+    {"input":[[1,20,0,0,0,171,86,42,169,44,72,85,178,82,202,72,77,44,42,73,74,77,44,81,170,5,0]],"output":{"type":"heartbeat"}},
+    {"input":[[1,20,0,0,0,171,86,42,169,44,72,85,178,82,202,72,77,44,42,73,74,77,44,81,170,5,0,1,2,3]],"output":{"type":"heartbeat"}},
+    {"input":[[1,21,0,0,0,171,86,42,169,44,72,85,178,82,202,72,77,44,42,73,74,77,44,81,170,5,0]],"threw":"Compressed bridge message decoded length does not match its declaration"},
+    {"input":[[1,0,0,64,0,171,86,42,169,44,72,85,178,82,202,72,77,44,42,73,74,77,44,81,170,5,0]],"threw":"Compressed bridge message decoded length does not match its declaration"},
+    {"input":[[1,20,0,0,0,171,86,42,169,44,72,85,178,82,202,72,77,44,42,73,74,77,44,81,170,85,80,80,168,174,5,0]],"output":{"type":"heartbeat"}},
+    {"input":[[1,1,0,0,0,51,5,0]],"threw":"Invalid bridge message: missing \"type\""},
+    {"input":[[1,2,0,0,0,139,142,5,0]],"threw":"Invalid bridge message: missing \"type\""}
+  ]
+}
