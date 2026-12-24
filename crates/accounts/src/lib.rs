@@ -10,7 +10,7 @@
 //! - [`login`] runs a sign-in in a terminal, [`login_watch`] watches for one made elsewhere, and [`usage`] reads
 //!   the usage of every account.
 //! - [`service`] holds the list of accounts itself, and says which one a session starts on. [`background_stop`]
-//!   stops a session a CLI keeps in the background of an account.
+//!   stops a session a CLI keeps in the background of an account, and [`accounts`] is what a start asks of both.
 //! - [`listed_agents`] and [`config_changed`] keep the settings page in step.
 //! - [`report`] says what goes to the developers when an account does not work.
 //! - [`startup`] starts the sessions of a project that opens.
@@ -18,6 +18,7 @@
 //! The original keeps some of these once for the whole app, in a variable of the module. Here the app makes
 //! one and hands it to every caller, and `None` stands for a part that is not there yet.
 
+pub mod accounts;
 mod background;
 pub mod background_stop;
 pub mod config_changed;

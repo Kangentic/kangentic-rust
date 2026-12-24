@@ -28,11 +28,15 @@ sources = [
     "src/main/accounts/inherited-home-env.ts",
     "src/main/accounts/key-file.ts",
     "src/main/accounts/listed-agents-file.ts",
+    "src/main/transition-engine/session-startup/auto-spawn.ts",
+    "src/main/transition-engine/session-startup/index.ts",
+    "src/main/transition-engine/session-startup/missing-worktree.ts",
+    "src/main/transition-engine/session-startup/prepare-spawn.ts",
+    "src/main/transition-engine/session-startup/resume-suspended.ts",
     "src/main/transition-engine/session-startup/timing.ts",
 ]
 open = [
     { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
-    { name = "FileWatcher", from = "src/main/pty/readers/file-watcher.ts" },
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "HostSchedulingGap", from = "src/main/pty/host/host-scheduling-gap.ts" },
@@ -40,22 +44,41 @@ open = [
     { name = "HostSchedulingGapSource", from = "src/main/pty/host/host-scheduling-gap.ts" },
     { name = "HOST_STDERR_SETTLE_MS", from = "src/main/pty/host/pty-host-request-errors.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+    { name = "McpHttpServerHandle", from = "src/main/agent/mcp-http-server.ts" },
+    { name = "appendCallerSession", from = "src/main/agent/mcp-http/caller-url.ts" },
+    { name = "carryInterruptedTurn", from = "src/main/automations/turn-end/carried-owner-turn.ts" },
+    { name = "markRecapSession", from = "src/main/automations/turn-end/recap-turns.ts" },
+    { name = "recordKangenticTypedInProject", from = "src/main/automations/turn-end/typed-message-ledger.ts" },
+    { name = "isResumeInFlight", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
+    { name = "isMoveInFlight", from = "src/main/ipc/handlers/task-move-controllers.ts" },
+    { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
+    { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
+    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+    { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
+kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-transitions = { path = "../transitions" }
+kangentic-workflow-core = { path = "../workflow-core" }
 
 # A promise more than one caller waits for. It is a dependency of tokio-util and reqwest already.
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
@@ -68,6 +91,7 @@ serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tokio-util = "0.7"
 tracing.workspace = true
 uuid.workspace = true
 
@@ -76,8 +100,8 @@ uuid.workspace = true
 junction = "1"
 
 [dev-dependencies]
-kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
+kangentic-remote-link = { path = "../remote-link" }
 proptest.workspace = true
 rusqlite.workspace = true
 tempfile.workspace = true

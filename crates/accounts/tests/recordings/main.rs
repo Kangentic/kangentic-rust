@@ -15,6 +15,7 @@ mod report;
 mod script;
 mod service;
 mod session_move;
+mod startup;
 mod startup_worktrees;
 mod task_switch;
 mod usage;

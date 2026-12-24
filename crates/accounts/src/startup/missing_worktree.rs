@@ -2,7 +2,14 @@
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_shared_types::{AgentProjectExecutionMode, AppConfig, DEFAULT_AGENT, Swimlane, Task};
+use kangentic_db_repositories::TaskRepository;
+use kangentic_shared_types::{
+    AgentProjectExecutionMode, AppConfig, DEFAULT_AGENT, Swimlane, Task, TaskUpdateInput, WorktreeSkipReason,
+};
+
+use super::error::StartupError;
+use super::outside::StartupParts;
+use super::task_update::no_change;
 
 /// The worktrees, as far as a start asks for them.
 pub trait StartupWorktrees {
@@ -24,6 +31,48 @@ pub trait StartupWorktrees {
         project_path: &'a str,
         branch_name: &'a str,
     ) -> LocalBoxFuture<'a, Option<String>>;
+}
+
+impl StartupParts {
+    /// `isWorktreeMissing`
+    pub(super) fn is_worktree_missing(&self, task: &Task) -> bool {
+        worktree_of(task).is_some_and(|worktree| !self.exists(worktree))
+    }
+
+    /// `demoteMissingWorktree`: from now on the task works in the project's folder. It keeps the commit its branch was at.
+    pub(super) async fn demote_missing_worktree(
+        &self,
+        task: &Task,
+        project_path: &str,
+    ) -> Result<(), StartupError> {
+        let branch = task.branch_name.as_deref().filter(|branch| !branch.is_empty());
+        let sha = match branch {
+            Some(branch) => self.worktrees.local_branch_sha(project_path, branch).await,
+            None => None,
+        };
+        let update = TaskUpdateInput {
+            worktree_path: Some(None),
+            branch_name: Some(None),
+            resolved_base_branch: Some(None),
+            head_sha: sha.filter(|sha| !sha.is_empty()).map(Some),
+            ..no_change(&task.id)
+        };
+        self.rows.read(|connection, stamps| {
+            let tasks = TaskRepository::new(connection, stamps);
+            tasks.update(update)?;
+            tasks.set_worktree_skip_reason(&task.id, Some(WorktreeSkipReason::WorktreeMissing))
+        })?;
+        Ok(())
+    }
+}
+
+fn worktree_of(task: &Task) -> Option<&str> {
+    task.worktree_path.as_deref().filter(|path| !path.is_empty())
+}
+
+/// `task.worktree_path || projectPath`
+pub(super) fn folder_of<'a>(task: &'a Task, project_path: &'a str) -> &'a str {
+    worktree_of(task).unwrap_or(project_path)
 }
 
 /// Whether Resume can make the task's worktree again. Not for an agent on a server, which works in a folder there.

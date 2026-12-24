@@ -18,7 +18,7 @@ import { setRemoteGitResolver, type RemoteGitRunner } from '../../../../src/main
 import { setRemoteWorktreeResolver, type RemoteWorktreeBackend } from '../../../../src/main/git/remote-worktree';
 import { registerMoveController, releaseMoveController } from '../../../../src/main/ipc/handlers/task-move-controllers';
 import { registerResumeController, releaseResumeController } from '../../../../src/main/ipc/handlers/session-resume-controllers';
-import { setPlanApprovalModeResolver, spawnedSessionFor } from '../../../../src/main/plan-approval/plan-approval-spawns';
+import { forgetPlanApprovalSpawn, setPlanApprovalModeResolver, spawnedSessionFor } from '../../../../src/main/plan-approval/plan-approval-spawns';
 import type { SessionManager } from '../../../../src/main/pty/session-manager';
 import { resetHostFileSyncState } from '../../../../src/main/remote/host-file-sync';
 import { createRemoteLaunchResolver, setRemoteLaunchResolver, type RemoteLaunchResolverDeps } from '../../../../src/main/remote/remote-launch';
@@ -154,6 +154,18 @@ function sorted(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).filter(([, member]) => member !== undefined).sort(([left], [right]) => (left < right ? -1 : 1)).map(([key, member]) => [key, sorted(member)]));
 }
 
+/**
+ * A failed start gives the host its files back in the background and reports the failure, and nothing waits for one
+ * of the two before the other. So the report comes first here, whichever the engine of the day ran first.
+ */
+function lined(told: unknown[]): unknown[] {
+  const list = [...told] as unknown[][];
+  for (let index = 1; index < list.length; index += 1) {
+    if (list[index][0] === 'preflight' && list[index - 1][0] === 'readHostFile' && list[index - 2]?.[0] === 'release') [list[index - 1], list[index]] = [list[index], list[index - 1]];
+  }
+  return list;
+}
+
 function adapterOf(agent: Agent, facts: () => World, outside: Outside): AgentAdapter {
   const { name } = agent;
   const adapter = {
@@ -247,6 +259,7 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
     getBySessionType: (type: string) => adapters.find((adapter) => adapter.sessionType === type),
   });
   Object.defineProperty(PATHS, 'projectDb', { value: () => ':memory:', configurable: true });
+  const commands = new Set<string>();
   const controllers = { moves: new Map<string, AbortController>(), resumes: new Map<string, AbortController>() };
   const holdTasks = (): void => {
     for (const [id, controller] of controllers.moves) releaseMoveController(id, controller);
@@ -345,7 +358,6 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
     let before = rows();
     let recaps = '[]';
     let noted = '{}';
-    const commands = new Set<string>();
     const steady: unknown[] = [];
     for (const step of steps) {
       if ('call' in step) outside.answer(() => calls[step.call](...step.values as never[]));
@@ -367,6 +379,7 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
       const notedNow = JSON.stringify(Object.fromEntries([...commands].flatMap((id) => { const session = spawnedSessionFor(id); return session ? [[id, sorted(session)]] : []; })));
       steady.push({
         ...taken,
+        told: lined(taken.told),
         rows: [...after].flatMap(([key, row]) => {
           const was = before.get(key);
           const changed = Object.fromEntries(Object.entries(row).filter(([column, value]) => (was ? was[column] !== value : value !== null)));
@@ -382,6 +395,7 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
   } finally {
     outside.releaseAll();
     await settle();
+    for (const entry of outside.take().told as unknown[][]) if (entry[0] === 'command') commands.add((entry[2] as { ptySessionId: string }).ptySessionId);
     globalThis.Proxy = real.Proxy;
     Object.assign(agentRegistry, { get: real.get, getBySessionType: real.bySessionType });
     Object.defineProperty(PATHS, 'projectDb', { value: real.projectDb, configurable: true });
@@ -398,6 +412,8 @@ async function runStartup(sql: string, start: Partial<World>, steps: Step[]): Pr
     setRemoteGitResolver(null);
     setPlanApprovalModeResolver(null);
     onKangenticText(null);
+    // The next case counts its ids from the start again.
+    for (const id of commands) forgetPlanApprovalSpawn(id);
     closeProjectDb(PROJECT);
   }
 }
@@ -444,7 +460,7 @@ const files: Record<string, string> = {
   '/home/dev/here.jsonl': '{}\n',
   [`${REPO}/.kangentic/sessions/moved/status.json`]: JSON.stringify({
     sessionId: 'talk-reported', transcriptPath: '/home/dev/gone.jsonl',
-    contextWindow: { usedPercentage: 1, usedTokens: 100, cacheTokens: 0, totalInputTokens: 90, totalOutputTokens: 10, contextWindowSize: 200_000 }, cost: { totalCostUsd: 0.1, totalDurationMs: 1 },
+    contextWindow: { usedPercentage: 1, usedTokens: 100, cacheTokens: 0, totalInputTokens: 90, totalOutputTokens: 10, contextWindowSize: 200_000 }, cost: { totalCostUsd: 0.1, totalDurationMs: 1 }, model: { id: 'big', displayName: 'Big' },
   }),
 };
 

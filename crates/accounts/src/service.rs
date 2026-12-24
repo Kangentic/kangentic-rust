@@ -208,6 +208,7 @@ struct Inner {
 /// `AccountService`. The app has one, and hands it to what starts sessions as `Some` once it is there.
 ///
 /// A method that answers later runs up to its first wait at once, and goes on whether or not anybody waits.
+#[derive(Clone)]
 pub struct AccountService(Arc<Inner>);
 
 impl fmt::Debug for AccountService {
