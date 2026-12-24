@@ -51,6 +51,13 @@ impl PlanApprovalSpawns {
         *slot = Some(Arc::new(resolver));
     }
 
+    pub fn clear_mode_resolver(&self) {
+        *self
+            .continuing_mode
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     pub fn note(&self, pty_session_id: &str, session: SpawnedSession) {
         self.sessions().insert(pty_session_id.to_owned(), session);
     }

@@ -114,7 +114,11 @@ struct Column {
 }
 
 /// `resolveEffectivePermissionMode`, which another crate ports.
-fn effective_mode(task: Option<&StoredMode>, lane: Option<&StoredMode>, global: &StoredMode) -> StoredMode {
+pub fn effective_mode(
+    task: Option<&StoredMode>,
+    lane: Option<&StoredMode>,
+    global: &StoredMode,
+) -> StoredMode {
     let plan = lane.filter(|mode| **mode == PermissionMode::Plan);
     plan.or(task).or(lane).unwrap_or(global).clone()
 }

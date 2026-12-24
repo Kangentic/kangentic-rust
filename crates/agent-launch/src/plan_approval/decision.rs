@@ -14,7 +14,7 @@ pub struct PlanApprovalDecision {
     /// The mode the agent goes on in.
     pub mode: StoredMode,
     /// Where the task is after the approval, for the activity log.
-    pub detail: String,
+    pub detail: Option<String>,
 }
 
 /// What a decision reads of a column.
@@ -53,10 +53,10 @@ pub fn resolve_plan_approval_decision(
     PlanApprovalDecision {
         approve: is_automatic && input.agent_can_approve && !input.automations_disabled,
         mode: continuing_mode(input, resolve_effective_mode),
-        detail: match &input.target {
+        detail: Some(match &input.target {
             Some(target) => format!("Moved to {}", target.name),
             None => format!("Stayed in {}", input.column.name),
-        },
+        }),
     }
 }
 

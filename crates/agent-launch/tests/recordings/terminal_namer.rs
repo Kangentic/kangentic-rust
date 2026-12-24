@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 
 use crate::finish;
 
-fn terminal(changes: &Value) -> Session {
+/// A Command Terminal, changed by `changes`.
+pub fn terminal(changes: &Value) -> Session {
     let mut session = json!({
         "id": "term-1", "taskId": "made-up-uuid", "projectId": "proj-1", "pid": 1, "status": "running", "shell": "pwsh",
         "cwd": "/mock/project-root", "startedAt": "2026-10-11T12:00:00.000Z", "exitCode": null, "resuming": false,

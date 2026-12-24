@@ -1,0 +1,289 @@
+//! Asks the owner before an agent resets tasks that run, and reads the answer out of the conversation.
+
+use std::fmt::Write as _;
+use std::future::Future;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use kangentic_shared_domain::sessions::is_command_terminal_session;
+use kangentic_shared_types::{Number, Session};
+use tokio::time::{Instant, sleep};
+
+use super::{ApprovalTask, OwnerReply, PendingAsk, PendingAsks, ReplyVerdict, judge_owner_replies};
+use crate::launch::{TurnMessageReading, can_read_turn_user_messages};
+
+/// How long a call waits for the owner's answer to reach the conversation.
+pub const APPROVAL_READ_WAIT: Duration = Duration::from_secs(3);
+pub const APPROVAL_READ_INTERVAL: Duration = Duration::from_millis(500);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OwnerApproval {
+    Approved,
+    /// This agent may not ask.
+    Refused,
+    /// Nothing may be reset. The reply tells the agent what to do next.
+    Unapproved {
+        reply: String,
+    },
+}
+
+/// The agent of a session, as far as its conversation goes.
+#[derive(Debug, Clone)]
+pub struct ConversationAgent {
+    /// `sessionType` of its adapter.
+    pub session_type: String,
+    pub reading: TurnMessageReading,
+}
+
+/// Where the conversation of a live session is: `MessageTrailReadFacts`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConversationFacts<CliTarget> {
+    pub session_type: String,
+    pub agent_session_id: String,
+    pub cwd: String,
+    pub cli_target: Option<CliTarget>,
+    pub transcript_path: Option<String>,
+}
+
+/// The live sessions, as `SessionManager` has them.
+pub trait ConversationSessions {
+    /// Which install of its CLI a session runs.
+    type CliTarget: Send + Sync;
+
+    fn session(&self, session_id: &str) -> Option<Session>;
+
+    /// The adapter of the session's agent. `None` when it has none.
+    fn agent(&self, session_id: &str) -> Option<ConversationAgent>;
+
+    fn cli_target(&self, session_id: &str) -> Option<Self::CliTarget>;
+
+    /// `getAgentReportedTranscriptPath`
+    fn transcript_path(&self, session_id: &str) -> Option<String>;
+}
+
+/// What an approval needs from the rest of the app.
+pub trait ApprovalHost: ConversationSessions + Sync {
+    type Failure: Send;
+
+    /// `turnStartedByOwner`
+    fn turn_started_by_owner(&self, session_id: &str) -> impl Future<Output = bool> + Send;
+
+    /// The replies after the marker, or `None` when the conversation does not have it.
+    fn owner_replies(
+        &self,
+        facts: &ConversationFacts<Self::CliTarget>,
+        marker: &str,
+    ) -> impl Future<Output = Result<Option<Vec<OwnerReply>>, Self::Failure>> + Send;
+
+    /// `ownersMessageCheck`: for each text, whether the owner wrote it and not the app. `None` when that
+    /// cannot be told for this session.
+    ///
+    /// # Errors
+    /// When the database of the project cannot be read.
+    fn are_owners(&self, session: &Session, texts: &[&str]) -> Result<Option<Vec<bool>>, Self::Failure>;
+
+    /// Reports to the chokepoint `owner_approval`.
+    fn report(&self, failure: Self::Failure);
+
+    fn project_name(&self, project_id: &str) -> Option<String>;
+
+    /// `Date.now()`
+    fn now_ms(&self) -> i64;
+
+    fn random_bytes(&self) -> [u8; 6];
+}
+
+/// Where the conversation of a live session is. `None` when the app cannot read what the user wrote in it.
+pub fn conversation_facts_of<Sessions: ConversationSessions>(
+    sessions: &Sessions,
+    session_id: &str,
+) -> Option<ConversationFacts<Sessions::CliTarget>> {
+    let session = sessions.session(session_id)?;
+    let agent = sessions.agent(session_id)?;
+    let agent_session_id = session.agent_session_id.filter(|id| !id.is_empty())?;
+    can_read_turn_user_messages(agent.reading).then(|| ConversationFacts {
+        session_type: agent.session_type,
+        agent_session_id,
+        cwd: session.cwd,
+        cli_target: sessions.cli_target(session_id),
+        transcript_path: sessions.transcript_path(session_id),
+    })
+}
+
+/// The facts of a caller that may ask: a Command Terminal, or an agent in a turn its owner started.
+async fn asking_conversation<Host: ApprovalHost>(
+    host: &Host,
+    session_id: &str,
+) -> Option<ConversationFacts<Host::CliTarget>> {
+    let session = host.session(session_id)?;
+    let facts = conversation_facts_of(host, session_id)?;
+    let may_ask = is_command_terminal_session(&session) || host.turn_started_by_owner(session_id).await;
+    may_ask.then_some(facts)
+}
+
+/// What the owner said after the marker. `None` when that cannot be told.
+async fn read_replies<Host: ApprovalHost>(
+    host: &Host,
+    session_id: &str,
+    facts: &ConversationFacts<Host::CliTarget>,
+    marker: &str,
+) -> Result<Option<Vec<OwnerReply>>, Host::Failure> {
+    let Some(replies) = host.owner_replies(facts, marker).await? else {
+        return Ok(None);
+    };
+    let Some(session) = host.session(session_id) else {
+        return Ok(None);
+    };
+    let text_of = |reply: &OwnerReply| match reply {
+        OwnerReply::Message { text, .. } | OwnerReply::Answer { text, .. } => Some(text.clone()),
+        OwnerReply::Interrupt { .. } => None,
+    };
+    let texts: Vec<Option<String>> = replies.iter().map(text_of).collect();
+    let written: Vec<&str> = texts.iter().flatten().map(String::as_str).collect();
+    let Some(are_owners) = host.are_owners(&session, &written)? else {
+        return Ok(None);
+    };
+    let mut are_owners = are_owners.into_iter();
+    let owners = replies
+        .into_iter()
+        .zip(&texts)
+        .filter(|(_, text)| text.is_none() || are_owners.next().unwrap_or(false))
+        .map(|(reply, _)| reply);
+    Ok(Some(owners.collect()))
+}
+
+/// The question for the agent to ask, with the board of a task on another one.
+fn question_text(host: &impl ApprovalHost, ask: &PendingAsk, home_project_id: Option<&str>) -> String {
+    let count = ask.tasks.len();
+    let tasks = if count == 1 { "task" } else { "tasks" };
+    let mut question = format!("This resets {count} running {tasks}. Any progress will be lost.\n");
+    for task in ask.tasks.values() {
+        let is_home = Some(task.project_id.as_str()) == home_project_id;
+        let board = (!is_home).then(|| host.project_name(&task.project_id)).flatten();
+        let board = board
+            .filter(|name| !name.is_empty())
+            .map_or_else(String::new, |name| format!(" ({name})"));
+        question.push_str(&format!("- Task #{}{board}\n", task.display_id));
+    }
+    question + "Do you want to proceed?"
+}
+
+const ASK_FIRST: &str = "Nothing has changed yet. This resets running work, so the user has to say yes. If their request needs other calls that also reset running work, make those first. The last reply lists every task. Then ask once, in these words, with your question tool (options Yes and No), or as plain text if you have none:";
+const ASK_AGAIN: &str = "Nothing has changed. What the user said last is not a yes or a no to this question. Answer them first. Then, if they still want it, ask in these words:";
+const NO_ANSWER: &str = "Nothing has changed. There is no answer to this question yet. If the user just answered it, call again in a few seconds. Otherwise ask it in these words:";
+const SAID_NO: &str =
+    "Nothing has changed, because the user said no. Do not ask again unless they bring it up.";
+
+/// The questions that wait for their owner. The app has one, and a restart only means asking again.
+#[derive(Debug, Default)]
+pub struct OwnerApprovals(Mutex<PendingAsks>);
+
+impl OwnerApprovals {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn asks(&self) -> MutexGuard<'_, PendingAsks> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether the owner said yes to resetting these tasks. The call that finds a yes uses it up.
+    pub async fn resolve(
+        &self,
+        host: &impl ApprovalHost,
+        caller_session_id: &str,
+        tasks: &[ApprovalTask],
+    ) -> OwnerApproval {
+        let Some(facts) = asking_conversation(host, caller_session_id).await else {
+            return OwnerApproval::Refused;
+        };
+        let conversation = facts.agent_session_id.as_str();
+        let home_project_id = host.session(caller_session_id).map(|session| session.project_id);
+        let reply = |ask: &PendingAsk, opening: &str| OwnerApproval::Unapproved {
+            reply: format!(
+                "{opening}\n\n{}\n\nAfter they answer, make the same call again. Kangentic reads their answer from this conversation. ({})",
+                question_text(host, ask, home_project_id.as_deref()),
+                ask.marker,
+            ),
+        };
+        let find = || {
+            let asks = self.asks();
+            asks.find(caller_session_id, conversation, tasks).cloned()
+        };
+        let add_to_ask = || {
+            let new_marker = || new_marker(host.random_bytes());
+            let now_ms = host.now_ms();
+            self.asks()
+                .add(caller_session_id, conversation, tasks, now_ms, new_marker)
+        };
+
+        self.asks()
+            .retain(|session_id| host.session(session_id).is_some());
+        let Some(found) = find() else {
+            return reply(&add_to_ask(), ASK_FIRST);
+        };
+        let verdict = self
+            .read_verdict(host, caller_session_id, &facts, &found, tasks)
+            .await;
+        // A call beside this one may have used the answer, or moved the tasks to another question.
+        let Some(ask) = find().filter(|ask| ask.marker == found.marker) else {
+            return reply(&add_to_ask(), ASK_FIRST);
+        };
+        if verdict == Some(ReplyVerdict::None) {
+            return reply(&ask, NO_ANSWER);
+        }
+        self.asks().use_answer(&ask.marker, tasks);
+        match verdict {
+            Some(ReplyVerdict::Approved) => OwnerApproval::Approved,
+            Some(ReplyVerdict::Declined) => OwnerApproval::Unapproved {
+                reply: SAID_NO.to_owned(),
+            },
+            // A new question, so that nothing said until now answers it.
+            Some(_) => reply(&add_to_ask(), ASK_AGAIN),
+            None => reply(&add_to_ask(), ASK_FIRST),
+        }
+    }
+
+    /// The owner's verdict, after a short wait for one. `None` when the conversation cannot be read.
+    async fn read_verdict<Host: ApprovalHost>(
+        &self,
+        host: &Host,
+        session_id: &str,
+        facts: &ConversationFacts<Host::CliTarget>,
+        ask: &PendingAsk,
+        tasks: &[ApprovalTask],
+    ) -> Option<ReplyVerdict> {
+        let display_ids: Vec<Number> = tasks.iter().map(|task| task.display_id).collect();
+        let mut asked_ids = ask.asked_ids.clone();
+        let deadline = Instant::now() + APPROVAL_READ_WAIT;
+        loop {
+            let replies = read_replies(host, session_id, facts, &ask.marker).await;
+            // Another call may have put its tasks in the question since.
+            if let Some(ask) = self.asks().with_marker(&ask.marker) {
+                asked_ids.clone_from(&ask.asked_ids);
+            }
+            let verdict = match replies {
+                Ok(replies) => replies.map(|replies| judge_owner_replies(&replies, &display_ids, &asked_ids)),
+                Err(failure) => {
+                    host.report(failure);
+                    None
+                }
+            };
+            let is_answered = verdict.is_some_and(|verdict| verdict != ReplyVerdict::None);
+            if is_answered || Instant::now() >= deadline {
+                return verdict;
+            }
+            sleep(APPROVAL_READ_INTERVAL).await;
+        }
+    }
+}
+
+fn new_marker(random: [u8; 6]) -> String {
+    let mut marker = "approval-".to_owned();
+    for byte in random {
+        // Writing to a text cannot fail.
+        let _ = write!(marker, "{byte:02x}");
+    }
+    marker
+}
