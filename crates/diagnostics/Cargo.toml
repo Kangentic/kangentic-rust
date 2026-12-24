@@ -12,8 +12,11 @@ sources = [
     "src/main/artifacts/artifact-domain-report.ts",
     "src/main/artifacts/artifact-linking.ts",
     "src/main/artifacts/artifacts-view-state.ts",
+    "src/main/artifacts/design-agent-conversation.ts",
     "src/main/artifacts/design-agent-prompt.ts",
+    "src/main/artifacts/design-agent-record.ts",
     "src/main/artifacts/design-agent-resume-report.ts",
+    "src/main/artifacts/design-agent-usage.ts",
     "src/main/artifacts/design-guide-block.ts",
     "src/main/artifacts/design-guide-delivery.ts",
     "src/main/artifacts/design-guide-source.ts",
@@ -61,7 +64,6 @@ open = [
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     { name = "MessageTrailTracker", from = "src/main/agent/message-trail-tracker.ts" },
-    { name = "MessageTrailReadFacts", from = "src/main/agent/message-trail-tracker.ts" },
     { name = "onKangenticText", from = "src/main/automations/turn-end/typed-message-ledger.ts" },
     { name = "ownersMessageCheck", from = "src/main/automations/turn-end/typed-message-ledger.ts" },
     { name = "getExistingProjectDb", from = "src/main/db/database.ts" },
@@ -84,6 +86,7 @@ futures-util = { version = "0.3", default-features = false, features = ["alloc"]
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }

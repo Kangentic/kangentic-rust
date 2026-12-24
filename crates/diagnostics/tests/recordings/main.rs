@@ -11,6 +11,7 @@ mod artifact_app;
 mod artifact_links;
 mod artifacts;
 mod crashes;
+mod design_agent_facts;
 mod design_guide;
 mod facts;
 mod health;

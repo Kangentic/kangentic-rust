@@ -5,6 +5,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use kangentic_agent_launch::launch::TurnMessageReading;
+use kangentic_agent_launch::running_work::{
+    APPROVAL_READ_WAIT, ConversationAgent, ConversationFacts, ConversationSessions,
+};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::DesignGuideDeliveryRepository;
@@ -14,7 +18,7 @@ use kangentic_diagnostics::artifacts::design_guide_delivery::{
     DesignGuideDeliveries, GuideConversation, configured_design_guide,
 };
 use kangentic_diagnostics::artifacts::design_guide_source::{
-    DesignGuideSource, DesignGuideSources, READ_WAIT, TerminalConversations,
+    DesignGuideSource, DesignGuideSources, TerminalConversations,
 };
 use kangentic_shared_content::artifacts::design_guide::DEFAULT_DESIGN_GUIDE_RULES;
 use kangentic_shared_content::artifacts::design_guide_changes::{
@@ -24,7 +28,7 @@ use kangentic_shared_types::{ArtifactsConfig, Session, SessionEvent};
 use serde_json::json;
 use tokio::time::Instant;
 
-use crate::artifact_app::{FakeDatabases, FakeSessions, FakeSettings, PROJECT, Reports};
+use crate::artifact_app::{FakeDatabases, FakeSessions, FakeSettings, PROJECT, Reports, session};
 
 const GUIDE: &str = "One decision per board.";
 const EDITED: &str = "Draw every option side by side.";
@@ -309,15 +313,48 @@ struct Conversation {
     reads: Mutex<u32>,
 }
 
-#[async_trait]
-impl TerminalConversations for Conversation {
-    type Facts = ();
+/// A Command Terminal and the session of a task.
+impl ConversationSessions for Conversation {
+    type CliTarget = ();
 
-    fn facts_of(&self, _session_id: &str) -> Option<()> {
-        (!self.is_unnamed).then_some(())
+    fn session(&self, session_id: &str) -> Option<Session> {
+        let mut row = session(session_id, PROJECT);
+        row.transient = match session_id {
+            "terminal" => Some(true),
+            "task" => None,
+            _ => return None,
+        };
+        row.agent_session_id = (!self.is_unnamed).then(|| "conversation-1".to_owned());
+        Some(row)
     }
 
-    async fn latest_turn_messages(&self, _facts: &()) -> Result<Option<Vec<String>>, ArtifactError> {
+    fn agent(&self, _session_id: &str) -> Option<ConversationAgent> {
+        Some(ConversationAgent {
+            session_type: "agent".to_owned(),
+            reading: TurnMessageReading {
+                parses_transcript_window: true,
+                locates_session_history_file: true,
+                reads_queued_user_messages: true,
+            },
+        })
+    }
+
+    fn cli_target(&self, _session_id: &str) -> Option<()> {
+        None
+    }
+
+    fn transcript_path(&self, _session_id: &str) -> Option<String> {
+        None
+    }
+}
+
+#[async_trait]
+impl TerminalConversations for Conversation {
+    async fn latest_turn_messages(
+        &self,
+        facts: &ConversationFacts<()>,
+    ) -> Result<Option<Vec<String>>, ArtifactError> {
+        assert_eq!(facts.agent_session_id, "conversation-1");
         *self.reads.lock().unwrap() += 1;
         if self.is_broken {
             return Err(Caught::named("Error", "worker gone").into());
@@ -338,10 +375,8 @@ impl TerminalConversations for Conversation {
 
 async fn source_of(session: &str, conversation: Conversation) -> (DesignGuideSource, u32, usize, Duration) {
     let conversation = Arc::new(conversation);
-    let (sessions, reports) = (Arc::new(FakeSessions::default()), Arc::new(Reports::default()));
-    sessions.add("terminal", |row| row.transient = Some(true));
-    sessions.add("task", |_| ());
-    let sources = DesignGuideSources::new(sessions, conversation.clone(), reports.clone());
+    let reports = Arc::new(Reports::default());
+    let sources = DesignGuideSources::new(conversation.clone(), reports.clone());
     let start = Instant::now();
     let source = sources.source_of(session).await;
     let reads = *conversation.reads.lock().unwrap();
@@ -373,16 +408,14 @@ async fn the_owner_asked_when_one_message_is_theirs() {
     let (source, reads, reported, waited) = source_of("terminal", relayed).await;
     assert_eq!(
         (source, reads, reported, waited),
-        (DesignGuideSource::NotOwner, 7, 0, READ_WAIT)
+        (DesignGuideSource::NotOwner, 7, 0, APPROVAL_READ_WAIT)
     );
 }
 
 #[tokio::test(start_paused = true)]
 async fn waits_for_a_message_that_is_not_written_yet() {
     let conversation = Arc::new(Conversation::default());
-    let sessions = Arc::new(FakeSessions::default());
-    sessions.add("terminal", |row| row.transient = Some(true));
-    let sources = DesignGuideSources::new(sessions, conversation.clone(), Arc::new(Reports::default()));
+    let sources = DesignGuideSources::new(conversation.clone(), Arc::new(Reports::default()));
     let typing = async {
         tokio::time::sleep(Duration::from_millis(100)).await;
         *conversation.messages.lock().unwrap() = vec!["Add to the design guide".to_owned()];

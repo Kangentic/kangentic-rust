@@ -1,9 +1,12 @@
 //! Says whether the owner asked for a change of the design guide, in a Command Terminal.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use async_trait::async_trait;
+use kangentic_agent_launch::running_work::{
+    APPROVAL_READ_INTERVAL, APPROVAL_READ_WAIT, ConversationFacts, ConversationSessions,
+    conversation_facts_of,
+};
 use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
@@ -12,7 +15,6 @@ use kangentic_shared_types::Session;
 use tokio::time::Instant;
 
 use super::ArtifactError;
-use super::outside::Sessions;
 
 /// Who typed the messages of the newest turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,24 +29,15 @@ pub enum DesignGuideSource {
     Unreadable,
 }
 
-/// `APPROVAL_READ_WAIT_MS`: how long to wait for an agent that has not written the message down yet.
-pub const READ_WAIT: Duration = Duration::from_secs(3);
-/// `APPROVAL_READ_INTERVAL_MS`
-pub const READ_INTERVAL: Duration = Duration::from_millis(500);
-
 /// The conversation of a terminal, read from the agent's own files.
 #[async_trait]
-pub trait TerminalConversations: Send + Sync {
-    /// `MessageTrailReadFacts`: where to read a conversation.
-    type Facts: Send + Sync;
-
-    /// `conversationFactsOf(sessions, sessionId)`: `None` for a session whose agent has named no
-    /// conversation, or whose messages cannot be read.
-    fn facts_of(&self, session_id: &str) -> Option<Self::Facts>;
-
+pub trait TerminalConversations: ConversationSessions + Send + Sync {
     /// `retrievalClient.call('transcript.latestTurnMessages', { facts, remoteTargets }, { timeoutMs })`: what
     /// was typed in the newest turn, or `None` with no turn.
-    async fn latest_turn_messages(&self, facts: &Self::Facts) -> Result<Option<Vec<String>>, ArtifactError>;
+    async fn latest_turn_messages(
+        &self,
+        facts: &ConversationFacts<Self::CliTarget>,
+    ) -> Result<Option<Vec<String>>, ArtifactError>;
 
     /// `ownersMessageCheck(session, database)` for each message, with the project's database if it is open.
     /// `None` when what the app typed is not all known.
@@ -52,20 +45,14 @@ pub trait TerminalConversations: Send + Sync {
 }
 
 pub struct DesignGuideSources<Conversations> {
-    sessions: Arc<dyn Sessions>,
     conversations: Arc<Conversations>,
     reporter: ChokepointReporter,
 }
 
 impl<Conversations: TerminalConversations> DesignGuideSources<Conversations> {
     #[must_use]
-    pub fn new(
-        sessions: Arc<dyn Sessions>,
-        conversations: Arc<Conversations>,
-        reports: Arc<dyn ErrorReports>,
-    ) -> Self {
+    pub fn new(conversations: Arc<Conversations>, reports: Arc<dyn ErrorReports>) -> Self {
         Self {
-            sessions,
             conversations,
             reporter: ChokepointReporter::new("design_guide_source", reports),
         }
@@ -73,14 +60,14 @@ impl<Conversations: TerminalConversations> DesignGuideSources<Conversations> {
 
     /// `designGuideSourceOf(sessions, sessionId)`
     pub async fn source_of(&self, session_id: &str) -> DesignGuideSource {
-        let session = self.sessions.get(session_id);
+        let session = self.conversations.session(session_id);
         if !session.is_some_and(|session| is_command_terminal_session(&session)) {
             return DesignGuideSource::NotTerminal;
         }
-        let Some(facts) = self.conversations.facts_of(session_id) else {
+        let Some(facts) = conversation_facts_of(&*self.conversations, session_id) else {
             return DesignGuideSource::Unreadable;
         };
-        let deadline = Instant::now() + READ_WAIT;
+        let deadline = Instant::now() + APPROVAL_READ_WAIT;
         loop {
             let read = self.read(session_id, &facts).await;
             let source = read.unwrap_or_else(|error| {
@@ -91,17 +78,17 @@ impl<Conversations: TerminalConversations> DesignGuideSources<Conversations> {
             if source == DesignGuideSource::Owner || Instant::now() >= deadline {
                 return source;
             }
-            tokio::time::sleep(READ_INTERVAL).await;
+            tokio::time::sleep(APPROVAL_READ_INTERVAL).await;
         }
     }
 
     async fn read(
         &self,
         session_id: &str,
-        facts: &Conversations::Facts,
+        facts: &ConversationFacts<Conversations::CliTarget>,
     ) -> Result<DesignGuideSource, ArtifactError> {
         let messages = self.conversations.latest_turn_messages(facts).await?;
-        let (Some(messages), Some(session)) = (messages, self.sessions.get(session_id)) else {
+        let (Some(messages), Some(session)) = (messages, self.conversations.session(session_id)) else {
             return Ok(DesignGuideSource::Unreadable);
         };
         let owners = self.conversations.are_owners(&session, &messages)?;

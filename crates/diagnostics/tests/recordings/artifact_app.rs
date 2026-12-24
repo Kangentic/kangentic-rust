@@ -14,9 +14,11 @@ use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::artifacts::ArtifactError;
 use kangentic_diagnostics::artifacts::domain_report::MessageReports;
 use kangentic_diagnostics::artifacts::outside::{
-    Agents, Announcements, ArtifactAgent, ProjectDatabases, Projects, Sessions, Settings,
+    Agents, Announcements, ArtifactAgent, DesignerSessions, ProjectDatabases, Projects, Sessions, Settings,
 };
-use kangentic_shared_types::{AppConfig, ArtifactsConfig, Project, Session, SessionStatus};
+use kangentic_shared_types::{
+    AppConfig, ArtifactsConfig, Number, Project, Session, SessionStatus, SessionUsage,
+};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
@@ -108,6 +110,8 @@ pub struct FakeSessions {
     pub scrollback: Mutex<Option<String>>,
     pub scrollback_reads: Mutex<Vec<Option<usize>>>,
     pub project_questions: Mutex<u32>,
+    pub usage: Mutex<HashMap<String, SessionUsage>>,
+    pub tool_calls: Mutex<u32>,
 }
 
 impl FakeSessions {
@@ -156,6 +160,20 @@ impl Sessions for FakeSessions {
         self.scrollback_reads.lock().unwrap().push(tail_characters);
         let text = self.scrollback.lock().unwrap().clone();
         text.ok_or_else(|| Caught::named("Error", "output gone").into())
+    }
+}
+
+impl DesignerSessions for FakeSessions {
+    fn usage(&self, session_id: &str) -> Option<SessionUsage> {
+        self.usage.lock().unwrap().get(session_id).cloned()
+    }
+
+    fn tool_call_count(&self, _session_id: &str) -> Number {
+        (*self.tool_calls.lock().unwrap()).into()
+    }
+
+    fn compaction_count(&self, _session_id: &str) -> Number {
+        1.into()
     }
 }
 
@@ -253,6 +271,7 @@ impl Settings for FakeSettings {
 pub type Detect = Box<dyn Fn() -> Result<bool, ArtifactError> + Send + Sync>;
 
 pub struct FakeAgent {
+    pub session_type: &'static str,
     pub reads_transcripts: bool,
     pub publishes: bool,
     pub remote_cli_name: Option<&'static str>,
@@ -263,6 +282,7 @@ pub struct FakeAgent {
 impl Default for FakeAgent {
     fn default() -> Self {
         Self {
+            session_type: "agent",
             reads_transcripts: false,
             publishes: false,
             remote_cli_name: None,
@@ -274,6 +294,10 @@ impl Default for FakeAgent {
 
 #[async_trait]
 impl ArtifactAgent for FakeAgent {
+    fn session_type(&self) -> String {
+        self.session_type.to_owned()
+    }
+
     fn reads_transcripts(&self) -> bool {
         self.reads_transcripts
     }

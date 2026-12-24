@@ -3,8 +3,10 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_launch::launch::ConversationResume;
 use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
-use kangentic_shared_types::{AppConfig, ArtifactsConfig, Project, Session};
+use kangentic_shared_types::{AppConfig, ArtifactsConfig, Number, Project, Session, SessionUsage};
 use rusqlite::Connection;
 use serde_json::Value;
 
@@ -28,6 +30,23 @@ pub trait ProjectDatabases: Send + Sync {
     ///
     /// When the database does not open.
     fn with_project(&self, project_id: &str, work: &mut dyn FnMut(&Connection)) -> Result<(), ArtifactError>;
+}
+
+impl dyn ProjectDatabases {
+    /// What `work` answers with the project's database, or `None` for a project that has none.
+    ///
+    /// # Errors
+    ///
+    /// When the database does not open, or `work` fails.
+    pub fn in_existing<T, Failure: Into<ArtifactError>>(
+        &self,
+        project_id: &str,
+        work: impl Fn(&Connection) -> Result<T, Failure>,
+    ) -> Result<Option<T>, ArtifactError> {
+        let mut done = None;
+        self.with_existing(project_id, &mut |connection| done = Some(work(connection)))?;
+        done.transpose().map_err(Into::into)
+    }
 }
 
 /// The projects the app knows.
@@ -101,6 +120,18 @@ pub trait Sessions: Send + Sync {
     ) -> Result<String, ArtifactError>;
 }
 
+/// What only the sessions of a Design agent are asked.
+pub trait DesignerSessions: Sessions {
+    /// `getUsageCache()[sessionId]`
+    fn usage(&self, session_id: &str) -> Option<SessionUsage>;
+
+    /// `getToolCallCount`
+    fn tool_call_count(&self, session_id: &str) -> Number;
+
+    /// `getCompactionCount`
+    fn compaction_count(&self, session_id: &str) -> Number;
+}
+
 /// The adapters of the agents, `agentRegistry`.
 pub trait Agents: Send + Sync {
     /// `get`
@@ -113,6 +144,9 @@ pub trait Agents: Send + Sync {
 /// One agent, as far as its `AgentAdapter` is asked here.
 #[async_trait]
 pub trait ArtifactAgent: Send + Sync {
+    /// `sessionType`: the word its sessions are filed under.
+    fn session_type(&self) -> String;
+
     /// Whether it has `parseTranscript` or `parseTranscriptWindow`, so its messages are read from its files.
     fn reads_transcripts(&self) -> bool;
 
@@ -124,4 +158,26 @@ pub trait ArtifactAgent: Send + Sync {
 
     /// `detect(override)`: whether its program is on this computer.
     async fn is_installed(&self, override_path: Option<&str>) -> Result<bool, ArtifactError>;
+}
+
+/// One agent as the Design agent, as far as its `AgentAdapter` is asked here.
+#[async_trait]
+pub trait DesignAdapter: ArtifactAgent {
+    /// `name`
+    fn name(&self) -> &str;
+
+    /// How a conversation of the agent is found again.
+    fn conversation_resume(&self) -> ConversationResume;
+
+    /// `locateSessionHistoryFile(agentSessionId, cwd, place)`
+    ///
+    /// # Errors
+    ///
+    /// When the agent's folders cannot be read.
+    async fn locate_session_history_file(
+        &self,
+        agent_session_id: &str,
+        cwd: &str,
+        place: Option<&CliPlace>,
+    ) -> Result<Option<String>, ArtifactError>;
 }

@@ -2760,6 +2760,7 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-agent-common",
+ "kangentic-agent-launch",
  "kangentic-analytics-push",
  "kangentic-database",
  "kangentic-db-repositories",

@@ -120,14 +120,9 @@ impl DesignGuideDeliveries {
         stage: &str,
         work: impl Fn(&DesignGuideDeliveryRepository<'_>) -> Result<T, RepositoryError>,
     ) -> Option<T> {
-        let mut done = None;
-        let opened = self.databases.with_existing(project_id, &mut |connection| {
-            done = Some(work(&DesignGuideDeliveryRepository::new(
-                connection,
-                &SystemStamps,
-            )));
+        let answer = self.databases.in_existing(project_id, |connection| {
+            work(&DesignGuideDeliveryRepository::new(connection, &SystemStamps))
         });
-        let answer = opened.and_then(|()| Ok(done.transpose()?));
         answer.unwrap_or_else(|error| {
             self.report(&error, stage);
             None
