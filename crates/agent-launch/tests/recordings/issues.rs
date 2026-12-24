@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use kangentic_agent_launch::issue_links::*;
+use kangentic_boards_github_linear::shared::adapter::IssueLookupResult;
 use kangentic_shared_domain::issue_links::{IssueLinkServers, ParsedIssueLink};
 use kangentic_shared_types::{ExternalSource, IssueLinkRefusal, IssueTracker};
 use serde::Deserialize;
@@ -108,7 +109,7 @@ impl IssueLinkHost for Host {
         &self,
         source: ExternalSource,
         link: &ParsedIssueLink,
-    ) -> Option<Result<IssueLookup, String>> {
+    ) -> Option<Result<IssueLookupResult, String>> {
         self.sources.lock().unwrap().push(source);
         self.asked.lock().unwrap().push(json!(["issue", link]));
         if let Some(gate) = &self.gate {
@@ -116,9 +117,9 @@ impl IssueLinkHost for Host {
         }
         let lookup = self.lookup.clone()?;
         Some(lookup.map(|lookup| match lookup {
-            Lookup::Found { title } => IssueLookup::Found { title },
-            Lookup::NotFound => IssueLookup::NotFound,
-            Lookup::Unavailable => IssueLookup::Unavailable,
+            Lookup::Found { title } => IssueLookupResult::Found { title },
+            Lookup::NotFound => IssueLookupResult::NotFound,
+            Lookup::Unavailable => IssueLookupResult::Unavailable,
         }))
     }
 
@@ -207,11 +208,7 @@ fn asks_the_board_of_each_tracker() {
         if case.argument::<String>(1) != "answers" {
             host.lookup = None;
         }
-        let lookup = match finish(look_up_issue(&host, &link(case.argument(0)))) {
-            IssueLookup::Found { title } => json!({ "status": "found", "title": title }),
-            IssueLookup::NotFound => json!({ "status": "not-found" }),
-            IssueLookup::Unavailable => json!({ "status": "unavailable" }),
-        };
+        let lookup = finish(look_up_issue(&host, &link(case.argument(0))));
         let asked = host.sources.lock().unwrap().clone();
         case.assert_returns(&json!({ "asked": asked, "lookup": lookup }));
     });

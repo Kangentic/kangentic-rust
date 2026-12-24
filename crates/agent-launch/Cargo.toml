@@ -153,6 +153,7 @@ workspace = true
 
 [dependencies]
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }

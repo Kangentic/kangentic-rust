@@ -2,10 +2,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use indexmap::IndexSet;
+use kangentic_boards_github_linear::shared::adapter::IssueLookupResult;
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
 use kangentic_shared_domain::issue_links::parse_issue_or_pull_request_link;
 
-use super::{IssueLinkHost, IssueLookup, look_up_issue, ready_issue_link_servers};
+use super::{IssueLinkHost, look_up_issue, ready_issue_link_servers};
 
 /// How many titles one refresh asks for.
 pub const ISSUE_TITLE_REFRESH_LIMIT: usize = 20;
@@ -84,9 +85,9 @@ impl IssueTitleRefresher {
         for url in titles.list_untitled(ISSUE_TITLE_REFRESH_LIMIT, &unanswered)? {
             let lookup = match parse_issue_or_pull_request_link(&url, &servers, parse_artifact_url) {
                 Some(parsed) => look_up_issue(host, &parsed).await,
-                None => IssueLookup::Unavailable,
+                None => IssueLookupResult::Unavailable,
             };
-            let IssueLookup::Found { title } = lookup else {
+            let IssueLookupResult::Found { title } = lookup else {
                 locked(&self.unanswered)
                     .entry(project_id.to_owned())
                     .or_default()

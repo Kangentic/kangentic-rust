@@ -2331,6 +2331,7 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-agent-common",
+ "kangentic-boards-github-linear",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",

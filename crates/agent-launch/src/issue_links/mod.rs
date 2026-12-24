@@ -6,6 +6,7 @@ mod resolve;
 use std::fmt::Display;
 use std::future::Future;
 
+use kangentic_boards_github_linear::shared::adapter::IssueLookupResult;
 use kangentic_shared_domain::issue_links::{IssueLinkServers, ParsedIssueLink};
 use kangentic_shared_types::{ExternalSource, IssueTracker};
 
@@ -14,17 +15,6 @@ pub use resolve::{
     ISSUE_LINK_TITLE_MAX_LENGTH, canonical_issue_links, issue_link_refusal_message, issue_link_removals,
     look_up_issue, resolve_issue_link,
 };
-
-/// What a tracker says about an issue.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum IssueLookup {
-    Found {
-        title: String,
-    },
-    NotFound,
-    /// The tracker cannot be asked.
-    Unavailable,
-}
 
 /// Where a repository is, as its remote names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,7 +57,7 @@ pub trait IssueLinkHost: Sync {
         &self,
         source: ExternalSource,
         link: &ParsedIssueLink,
-    ) -> impl Future<Output = Option<Result<IssueLookup, Self::Failure>>> + Send;
+    ) -> impl Future<Output = Option<Result<IssueLookupResult, Self::Failure>>> + Send;
 
     /// Reports a failure as `issue_link`.
     fn report(&self, stage: IssueLinkStage, failure: Self::Failure);

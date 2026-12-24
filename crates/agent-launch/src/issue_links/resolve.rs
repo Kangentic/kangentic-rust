@@ -1,3 +1,4 @@
+use kangentic_boards_github_linear::shared::adapter::IssueLookupResult;
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
 use kangentic_shared_domain::issue_links::{
     GithubRemote, IssueLinkServers, IssueReference, IssueReferenceRefusal, ParsedIssueLink,
@@ -9,7 +10,7 @@ use kangentic_shared_types::{
 };
 use serde_json::Value;
 
-use super::{IssueLinkHost, IssueLinkStage, IssueLookup, IssueRemote, ready_issue_link_servers};
+use super::{IssueLinkHost, IssueLinkStage, IssueRemote, ready_issue_link_servers};
 use crate::js;
 
 /// The board that reads each tracker's issues.
@@ -100,13 +101,13 @@ async fn short_reference_link(
 }
 
 /// Asks the tracker about an issue. A tracker that fails counts as one that cannot be asked.
-pub async fn look_up_issue(host: &impl IssueLinkHost, link: &ParsedIssueLink) -> IssueLookup {
+pub async fn look_up_issue(host: &impl IssueLinkHost, link: &ParsedIssueLink) -> IssueLookupResult {
     match host.get_issue(board_of(link.tracker), link).await {
-        None => IssueLookup::Unavailable,
+        None => IssueLookupResult::Unavailable,
         Some(Ok(lookup)) => lookup,
         Some(Err(failure)) => {
             host.report(IssueLinkStage::Lookup(link.tracker), failure);
-            IssueLookup::Unavailable
+            IssueLookupResult::Unavailable
         }
     }
 }
@@ -140,9 +141,9 @@ pub async fn resolve_issue_link(
         },
     };
     let title = match look_up_issue(host, &parsed).await {
-        IssueLookup::NotFound => return refused(IssueLinkRefusal::NotFound),
-        IssueLookup::Found { title } => Some(title),
-        IssueLookup::Unavailable => None,
+        IssueLookupResult::NotFound => return refused(IssueLinkRefusal::NotFound),
+        IssueLookupResult::Found { title } => Some(title),
+        IssueLookupResult::Unavailable => None,
     };
     ResolveIssueLinkResult::Ok {
         ok: Is,
