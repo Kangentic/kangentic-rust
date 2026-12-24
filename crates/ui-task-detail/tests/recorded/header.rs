@@ -31,6 +31,7 @@ pub fn use_changed_host(change: &Value) -> kangentic_ui_task_detail::TaskDetailH
             "config" => {
                 let mut config = (*host.config).clone();
                 config.default_base_branch = read(&value["defaultBaseBranch"]);
+                config.worktrees_enabled = value["worktreesEnabled"] != false;
                 host.config = Rc::new(config);
             }
             other => unreachable!("{other}"),

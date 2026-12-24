@@ -153,6 +153,11 @@ impl Stand {
                     scene.note(line);
                 }
             }
+            "drag" => drawn::drag(
+                &self.dom,
+                values[0].as_str().unwrap(),
+                values[1].as_str().unwrap(),
+            ),
             "ended" => drawn::end_animation(&self.dom, values[0].as_str().unwrap()),
             other => match self.subject {
                 Subject::Hook(played) => (played.step)(&self.stage, other, values),

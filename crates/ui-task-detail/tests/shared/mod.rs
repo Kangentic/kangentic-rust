@@ -799,6 +799,8 @@ fn methods() -> Vec<(&'static str, &'static str)> {
         of::<messages::window::Maximize>(),
         of::<messages::backlog_linear::SetApiKey>(),
         of::<messages::backlog_linear::ListTeams>(),
+        of::<messages::agent::Summarize>(),
+        of::<messages::tasks::ResolveIssueLink>(),
     ]
 }
 

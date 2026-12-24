@@ -7,6 +7,7 @@
  * test id or label. `options` can hold `at`, for one of several, and the keys that are held. `['type', name, text]`
  * leaves a field with this text, `['ended', name]` ends an element's own animation, `['press', name]` presses the button
  * of the mouse on an element, `['enter', name, at]` moves the mouse over one, and `['key', name, key]` presses a key in one.
+ * `['drag', name, 'over']` drags a file over one. It can also `leave` and `drop`.
  *
  * What a portal draws stays in its place: `scripts/port-record.mjs` sees to that.
  */
@@ -157,6 +158,9 @@ export function playDrawn<Props>({ view, steps }: Drawn<Props>): (played: Step[]
         },
         enter: (name: string, at = 0) => {
           tell('onMouseEnter', name, {}, at);
+        },
+        drag: (name: string, does: 'over' | 'leave' | 'drop') => {
+          tell({ over: 'onDragOver', leave: 'onDragLeave', drop: 'onDrop' }[does], name, {});
         },
         key: (name: string, key: string) => {
           tell('onKeyDown', name, { key, preventDefault: () => note('prevented'), stopPropagation: () => note('stopped') });

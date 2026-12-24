@@ -6,8 +6,8 @@ use std::rc::Rc;
 use dioxus::core::{AttributeValue, DynamicNode, ElementId, TemplateAttribute, TemplateNode, VNode};
 use dioxus::prelude::*;
 use dioxus_html::{
-    PlatformEventData, SerializedAnimationData, SerializedFormData, SerializedHtmlEventConverter,
-    SerializedKeyboardData, SerializedMouseData, set_event_converter,
+    PlatformEventData, SerializedAnimationData, SerializedDragData, SerializedFormData,
+    SerializedHtmlEventConverter, SerializedKeyboardData, SerializedMouseData, set_event_converter,
 };
 use serde_json::{Value, json};
 
@@ -34,6 +34,8 @@ pub struct Page {
 /// An attribute's value as the page has it, or `None` for one that is not there.
 fn value_of(name: &str, value: &AttributeValue) -> Option<String> {
     match value {
+        // On whatever its value is. React leaves it empty.
+        AttributeValue::Text(_) if name == "inert" => Some(String::new()),
         AttributeValue::Text(text) => Some(text.clone()),
         AttributeValue::Float(number) => Some(number.to_string()),
         AttributeValue::Int(number) => Some(number.to_string()),
@@ -226,6 +228,22 @@ pub fn press(dom: &VirtualDom, name: &str) {
 /// Moves the mouse over an element.
 pub fn enter(dom: &VirtualDom, name: &str, at: u64) {
     tell(dom, "mouseenter", (name, at), SerializedMouseData::default());
+}
+
+/// Drags a file `over` an element, lets it `leave` or `drop`. No file comes with it: only a browser has one.
+pub fn drag(dom: &VirtualDom, name: &str, does: &str) {
+    let event = match does {
+        "over" => "dragover",
+        "leave" => "dragleave",
+        "drop" => "drop",
+        other => unreachable!("{other}"),
+    };
+    let data = json!({
+        "mouse": SerializedMouseData::default(),
+        "data_transfer": { "items": [], "files": [], "effect_allowed": "all", "drop_effect": "copy" },
+    });
+    let data: SerializedDragData = serde_json::from_value(data).unwrap();
+    tell(dom, event, (name, 0), data);
 }
 
 /// Presses a key in an element. What comes back says what the page did to the event.

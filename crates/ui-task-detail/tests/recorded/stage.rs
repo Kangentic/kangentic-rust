@@ -5,6 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use std::task::{Poll, Waker};
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
@@ -12,13 +13,14 @@ use indexmap::IndexMap;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
-    Project, Swimlane, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
+    AgentDetectionInfo, AppConfigAutomation, Project, Swimlane, Task, TaskDetailBundleConfig, TaskMoveInput,
+    TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
 use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_helpers_board::git_branches::GitBranches;
 use kangentic_ui_helpers_board::keybindings::ClickModifiers;
-use kangentic_ui_helpers_board::open::{self, TimedToastInput};
+use kangentic_ui_helpers_board::open::{self, FailureFields, TimedToastInput};
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
@@ -46,7 +48,12 @@ use crate::shared::{FakeApp, Host, call_line, sorted};
 #[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
 mod quiet_app;
 
-type Outcome = Rc<RefCell<Option<Result<Value, Failure>>>>;
+/// How a call ended, once a step has said so, and who waits for it.
+#[derive(Default)]
+struct Outcome {
+    answer: RefCell<Option<Result<Value, Failure>>>,
+    waits: RefCell<Option<Waker>>,
+}
 
 pub struct Timer {
     id: TimerId,
@@ -63,13 +70,15 @@ pub struct Scene {
     next_id: Cell<TimerId>,
     timers: RefCell<Vec<Timer>>,
     work: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
-    calls: RefCell<Vec<(Value, Outcome)>>,
+    calls: RefCell<Vec<(Value, Rc<Outcome>)>>,
     /// Whether the board asks something before a move.
     asks_before_move: Cell<bool>,
     /// Sends the reports of the scenes that write them down.
     reports: RefCell<Option<RendererFailures>>,
     /// The find bar of a terminal, while the scene has one.
     pub find: RefCell<Option<Registration>>,
+    /// The agents on this computer, and which of them names a task.
+    pub agents: RefCell<(Vec<AgentDetectionInfo>, Option<AppConfigAutomation>)>,
 }
 
 type CallAnswer = LocalBoxFuture<'static, Result<Value, Failure>>;
@@ -87,19 +96,22 @@ impl Scene {
         let mut calls = self.calls.borrow_mut();
         let waits = calls.iter().position(|(waits, _)| waits == name);
         let (_, call) = calls.remove(waits.unwrap());
-        call.replace(Some(outcome));
+        call.answer.replace(Some(outcome));
+        // Work that the page itself runs goes on only when it is woken.
+        if let Some(waits) = call.waits.take() {
+            waits.wake();
+        }
     }
 
     /// Writes a call down. A step answers it.
     pub fn call(&self, line: Vec<Value>) -> CallAnswer {
-        let outcome = Outcome::default();
+        let outcome = Rc::<Outcome>::default();
         let call = (line[1].clone(), Rc::clone(&outcome));
         self.calls.borrow_mut().push(call);
         self.note(line.into());
-        Box::pin(std::future::poll_fn(move |_| {
-            outcome
-                .take()
-                .map_or(std::task::Poll::Pending, std::task::Poll::Ready)
+        Box::pin(std::future::poll_fn(move |context| {
+            outcome.waits.replace(Some(context.waker().clone()));
+            outcome.answer.take().map_or(Poll::Pending, Poll::Ready)
         }))
     }
 
@@ -116,7 +128,7 @@ impl Scene {
     }
 
     pub fn work(&self) {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        let mut context = std::task::Context::from_waker(Waker::noop());
         let mut work = self.work.take();
         work.retain_mut(|work| work.as_mut().poll(&mut context).is_pending());
         self.work.borrow_mut().splice(0..0, work);
@@ -228,11 +240,32 @@ impl Outside for SceneOutside {
         self.0.add_toast(NewToast::timed(
             match toast.variant {
                 open::ToastVariant::Warning => ToastVariant::Warning,
+                open::ToastVariant::Error => ToastVariant::Error,
                 _ => ToastVariant::Info,
             },
             toast.title,
             message,
         ));
+    }
+
+    fn agent_list(&self) -> Vec<AgentDetectionInfo> {
+        self.1.agents.borrow().0.clone()
+    }
+
+    fn automation_config(&self) -> Option<AppConfigAutomation> {
+        self.1.agents.borrow().1.clone()
+    }
+
+    fn current_project_id(&self) -> Option<String> {
+        Some("p1".to_owned())
+    }
+
+    fn failure_toast_fields(&self, error: &CaughtError, reason_fallback: &str) -> FailureFields {
+        let fields = ipc_error::ipc_failure_toast_fields_or(error, Some(reason_fallback), None);
+        FailureFields {
+            message: fields.message,
+            reported: fields.reported,
+        }
     }
 
     fn as_sentence(&self, reason: &str) -> String {

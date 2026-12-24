@@ -32,6 +32,7 @@ Object.assign(PageElement.prototype, {
   querySelector: () => null,
   querySelectorAll: () => [],
   focus: () => undefined,
+  scrollIntoView: () => undefined,
   offsetHeight: 0,
   scrollHeight: 0,
   // With no button measured, the header keeps them all.

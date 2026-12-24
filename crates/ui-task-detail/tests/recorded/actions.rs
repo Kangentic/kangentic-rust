@@ -93,7 +93,7 @@ fn type_in(form: &mut TaskForm, change: &Value) {
     }
 }
 
-fn form_line(form: &TaskForm) -> Value {
+pub fn form_line(form: &TaskForm) -> Value {
     json!(["form", {
         "agentOverride": form.agent_override.clone().unwrap_or_default(),
         "artifactChanges": form.artifact_changes,
