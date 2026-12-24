@@ -5,7 +5,8 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::{DateForm, Locale, format_date};
 
 use super::html_to_markdown::convert_html_to_markdown;
-use crate::js::{parse_date, trim};
+use crate::js::trim;
+use crate::js_date::parse_date;
 
 /// One comment, as a service sends it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]

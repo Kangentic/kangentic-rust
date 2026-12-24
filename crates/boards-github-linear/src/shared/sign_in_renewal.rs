@@ -2,7 +2,7 @@
 
 use jiff::tz::TimeZone;
 
-use crate::js::parse_date;
+use crate::js_date::parse_date;
 
 /// A week, in milliseconds.
 pub const SIGN_IN_RENEWAL_AFTER_MS: i64 = 7 * 24 * 60 * 60_000;

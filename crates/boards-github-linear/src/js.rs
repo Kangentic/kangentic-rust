@@ -7,12 +7,13 @@ use base64::alphabet;
 use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
 use base64::engine::{DecodePaddingMode, general_purpose::URL_SAFE_NO_PAD};
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use kangentic_shared_domain::js;
 pub(crate) use kangentic_shared_domain::js::{
     SPACE, decode_uri_component, encode_uri_component, is_space, length, parse_int, trim,
 };
 use regex::Regex;
+
+use crate::js_date::{CYCLE_MS, LAST_MS};
 
 /// JavaScript's `\S`.
 pub(crate) const NOT_SPACE: &str =
@@ -44,30 +45,21 @@ pub(crate) fn to_number(text: &str) -> Option<f64> {
     }
 }
 
-/// `Date.parse(text)`, as milliseconds since 1970. `None` for `NaN`.
-///
-/// Beside the forms `shared-domain` reads, services send a space for the `T`, an offset without its colon,
-/// and the date of an HTTP header.
-pub(crate) fn parse_date(text: &str, zone: &TimeZone) -> Option<i64> {
-    static LOOSE: LazyLock<Regex> =
-        LazyLock::new(|| pattern(r"^([0-9-]+)[T ]([0-9:.]+)(?:(Z)|([+-][0-9]{2}):?([0-9]{2}))?$"));
-    let Some(parts) = LOOSE.captures(text) else {
-        return js::parse_date(text, zone).or_else(|| {
-            let moment = jiff::fmt::rfc2822::parse(text).ok()?;
-            Some(moment.timestamp().as_millisecond())
-        });
-    };
-    let part = |group: usize| parts.get(group).map_or("", |part| part.as_str());
-    let colon = if parts.get(4).is_some() { ":" } else { "" };
-    let strict = [part(1), "T", part(2), part(3), part(4), colon, part(5)].concat();
-    js::parse_date(&strict, zone)
-}
-
-/// `new Date(milliseconds).toISOString()`. `None` past the year 9999, which no service sends.
+/// `new Date(milliseconds).toISOString()`. `None` past the last date there is.
 pub(crate) fn to_iso_string(milliseconds: i64) -> Option<String> {
-    Timestamp::from_millisecond(milliseconds)
-        .ok()
-        .map(js::to_iso_string)
+    const YEAR_2000_MS: i64 = 946_684_800_000;
+    if milliseconds.abs() > LAST_MS {
+        return None;
+    }
+    // Read in the years 2000 to 2399, because `Timestamp` ends before JavaScript does.
+    let cycles = (milliseconds - YEAR_2000_MS).div_euclid(CYCLE_MS);
+    let written = js::to_iso_string(Timestamp::from_millisecond(milliseconds - cycles * CYCLE_MS).ok()?);
+    let (year, rest) = written.split_at(4);
+    let year = year.parse::<i64>().ok()? + cycles * 400;
+    Some(match year {
+        0..=9999 => format!("{year:04}{rest}"),
+        _ => format!("{year:+07}{rest}"),
+    })
 }
 
 /// `Buffer.from(text, 'base64')`: either alphabet, up to the first `=`, passing over anything else.

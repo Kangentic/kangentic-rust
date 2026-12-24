@@ -1,15 +1,11 @@
 //! `ObsidianNotesAdapter` and `ObsidianChecklistAdapter`, and the folders they are added by.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use futures_util::FutureExt as _;
-use futures_util::future::{BoxFuture, Shared};
 use kangentic_browser_driver::file_url;
 use kangentic_shared_types::{
     ExternalIssue, ExternalIssueStateCategory, ExternalSource, FileAttachmentRef, ImportCheckCliResult,
@@ -25,12 +21,10 @@ use crate::shared::adapter::{
     BoardAdapter, DownloadedAttachment, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
 };
 use crate::shared::download_file::{MAX_ATTACHMENT_SIZE, download_all, media_type_from_filename};
-use crate::shared::in_order::{blocking, lock};
+use crate::shared::in_order::blocking;
 use crate::shared::mapping::extract_inline_image_urls;
+use crate::shared::recent::Recent;
 use crate::shared::source_store::SourceUrlParser;
-
-/// How long one read of a vault answers for. A look for new items asks twice in a row.
-const READ_REUSE: Duration = Duration::from_secs(5);
 
 /// Reads the folder a source is added by.
 pub const URL_PARSER: SourceUrlParser = SourceUrlParser {
@@ -66,8 +60,6 @@ pub(super) fn label_of(files: &dyn VaultFiles, folder: &str) -> String {
     }
 }
 
-type Reading = Shared<BoxFuture<'static, Result<Arc<VaultRead>, BoardError>>>;
-
 /// `ObsidianAdapter`
 pub struct ObsidianAdapter {
     id: ExternalSource,
@@ -75,17 +67,7 @@ pub struct ObsidianAdapter {
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
     files: Arc<dyn VaultFiles>,
-    recent: Arc<Mutex<HashMap<String, Reading>>>,
-}
-
-fn forget(recent: &Mutex<HashMap<String, Reading>>, repository: &str, reading: &Reading) {
-    let mut recent = lock(recent);
-    if recent
-        .get(repository)
-        .is_some_and(|current| current.ptr_eq(reading))
-    {
-        recent.remove(repository);
-    }
+    recent: Recent<VaultRead>,
 }
 
 impl ObsidianAdapter {
@@ -98,7 +80,7 @@ impl ObsidianAdapter {
             http,
             clock,
             files,
-            recent: Arc::default(),
+            recent: Recent::default(),
         }
     }
 
@@ -112,36 +94,11 @@ impl ObsidianAdapter {
         }
     }
 
-    /// Everything in the folder, from a read of the last seconds when there is one. A read that failed is
-    /// not kept.
+    /// Everything in the folder, from a read of the last seconds when there is one.
     async fn read(&self, repository: &str) -> Result<Arc<VaultRead>, BoardError> {
-        let reading = self.reading(repository);
-        let read = reading.clone().await;
-        if read.is_err() {
-            forget(&self.recent, repository, &reading);
-        }
-        read
-    }
-
-    fn reading(&self, repository: &str) -> Reading {
-        let mut recent = lock(&self.recent);
-        if let Some(reading) = recent.get(repository) {
-            return reading.clone();
-        }
         let (files, folder, kind) = (self.files.clone(), repository.to_owned(), self.kind);
-        let read = async move {
-            let read = blocking(move || read_vault_items(&*files, &folder, kind));
-            read.await?.map(Arc::new)
-        };
-        let reading = read.boxed().shared();
-        recent.insert(repository.to_owned(), reading.clone());
-        drop(recent);
-        let (recent, repository, ending) = (self.recent.clone(), repository.to_owned(), reading.clone());
-        tokio::spawn(async move {
-            tokio::time::sleep(READ_REUSE).await;
-            forget(&recent, &repository, &ending);
-        });
-        reading
+        let read = async move { blocking(move || read_vault_items(&*files, &folder, kind)).await? };
+        self.recent.get_or_read(repository, read).await
     }
 
     fn to_issue(

@@ -16,6 +16,10 @@ sources = [
     "src/main/boards/adapters/github-projects/adapter.ts",
     "src/main/boards/adapters/github-projects/index.ts",
     "src/main/boards/adapters/github-projects/url-parser.ts",
+    "src/main/boards/adapters/import-script/adapter.ts",
+    "src/main/boards/adapters/import-script/index.ts",
+    "src/main/boards/adapters/import-script/parse-output.ts",
+    "src/main/boards/adapters/import-script/runner.ts",
     "src/main/boards/adapters/linear/adapter.ts",
     "src/main/boards/adapters/linear/client.ts",
     "src/main/boards/adapters/linear/constants.ts",
@@ -78,6 +82,12 @@ open = [
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "classifyCliOutputShape", from = "src/main/shared/cli-output-shape.ts" },
     { name = "cliOutputLengthBucket", from = "src/main/shared/cli-output-shape.ts" },
+    { name = "resolveScriptInvocation", from = "src/main/pty/spawn/script-invocation.ts" },
+    { name = "resolveShellLaunch", from = "src/main/pty/spawn/shell-launch.ts" },
+    { name = "ShellResolver", from = "src/main/pty/spawn/shell-resolver.ts" },
+    { name = "spawnOffMain", from = "src/main/utility-process/off-main-spawn.ts" },
+    { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
+    { name = "hostAccessFor", from = "src/main/remote/host-transfer.ts" },
 ]
 
 [lints]

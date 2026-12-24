@@ -5,7 +5,8 @@ use std::time::Duration;
 use jiff::tz::TimeZone;
 
 use crate::error::BoardError;
-use crate::js::{parse_date, to_number};
+use crate::js::to_number;
+use crate::js_date::parse_date;
 
 /// How often to try, and how long to wait in between.
 pub struct BackoffOptions<'call> {
