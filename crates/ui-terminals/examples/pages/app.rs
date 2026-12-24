@@ -33,8 +33,6 @@ use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_helpers_text::terminal_init_queue::TerminalInitQueue;
 use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
 use kangentic_ui_hooks::datetime::LocalTime;
-use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::CHEVRON_DOWN;
 use kangentic_ui_stores::accounts::{Accounts, AccountsState, AccountsWindow};
 use kangentic_ui_stores::config::ConfigWindow;
 use kangentic_ui_stores::features::FeatureWindow;
@@ -44,8 +42,8 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
 use kangentic_ui_stores_board::{SessionState, Store};
 use kangentic_ui_terminals::open::{
-    AwayTaskDetailHost, FileDrop, SelectField, TaskDetailHostFields, TerminalHandle, TerminalOptions,
-    TerminalRefit, TerminalsOthers, UsedTerminal,
+    AwayTaskDetailHost, FileDrop, TaskDetailHostFields, TerminalHandle, TerminalOptions, TerminalRefit,
+    TerminalsOthers, UsedTerminal,
 };
 use kangentic_ui_terminals::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
 use serde::de::DeserializeOwned;
@@ -349,27 +347,6 @@ impl TerminalsOthers for Others {
     ) -> FileDrop {
         let template = paste_image_capability.and_then(|images| images.pasted_image_reference_template);
         use_played_file_drop(&self.play, session_id, shell_name, template)
-    }
-
-    fn select(&self, field: SelectField) -> Element {
-        rsx! {
-            div { class: field.wrapper_class,
-                select {
-                    "data-testid": field.test_id,
-                    value: "{field.value}",
-                    onchange: move |event| field.onchange.call(event.value()),
-                    class: field.class,
-                    for (value , text) in field.options {
-                        option { key: "{value}", value: "{value}", selected: value == field.value, "{text}" }
-                    }
-                }
-                Icon {
-                    icon: CHEVRON_DOWN,
-                    size: field.chevron_size,
-                    class: "absolute {field.chevron_class} top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none",
-                }
-            }
-        }
     }
 
     fn may_take_arrival_focus(

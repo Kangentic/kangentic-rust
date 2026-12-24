@@ -11,12 +11,12 @@ use kangentic_shared_types::{EventType, IdleReason, OrUnknown, SessionEvent};
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, SizeWatch, Timeout, use_element_ref};
 use kangentic_ui_hooks::reactive::use_memo_with;
+use kangentic_ui_stats_accounts::settings::shared::{Select, SelectOption};
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::{Rows, Shared};
 use web_sys::{Element as WebElement, ScrollBehavior, ScrollToOptions};
 
 use crate::event_rows::{Align, EventRows, Scroller, Shown};
-use crate::open::SelectField;
 use crate::terminals_page::use_terminals_page;
 
 /// How long the log waits after the pointer left it, before it goes back to the newest line.
@@ -516,26 +516,23 @@ fn FilterPill(
     filter_session_id: Option<String>,
     onfilter: Callback<Option<String>>,
 ) -> Element {
-    let others = Rc::clone(use_terminals_page().terminals());
     let onchange = use_callback(move |id: String| onfilter.call(Some(id).filter(|id| !id.is_empty())));
-    let mut options = vec![(String::new(), t!("All"))];
+    let mut options = vec![SelectOption::new("", t!("All"))];
     options.extend(session_ids.into_iter().map(|id| {
         let label = label_of(&task_labels, &id);
-        (id, label)
+        SelectOption::new(id, label)
     }));
     rsx! {
         div { class: "bg-surface pt-2 pb-1.5 mb-1 border-b border-edge",
-            {
-                others.select(SelectField {
-                    test_id: "activity-filter",
-                    value: filter_session_id.unwrap_or_default(),
-                    onchange,
-                    class: "appearance-none bg-surface-raised text-fg-muted pl-2.5 pr-7 py-0.5 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-accent",
-                    wrapper_class: "relative inline-block",
-                    chevron_size: 12.0,
-                    chevron_class: "right-2",
-                    options,
-                })
+            Select {
+                "data-testid": "activity-filter",
+                value: filter_session_id.unwrap_or_default(),
+                onchange,
+                class: "appearance-none bg-surface-raised text-fg-muted pl-2.5 pr-7 py-0.5 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-accent",
+                wrapper_class: "relative inline-block",
+                chevron_size: 12.0,
+                chevron_class: "right-2",
+                options,
             }
         }
     }

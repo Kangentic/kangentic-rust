@@ -165,20 +165,6 @@ pub struct TerminalRefit {
     pub on_deferred_resize_settled: Option<Callback<()>>,
 }
 
-/// The `Select` of the settings, with what the terminals give it.
-#[derive(Clone, PartialEq)]
-pub struct SelectField {
-    pub test_id: &'static str,
-    pub value: String,
-    pub onchange: Callback<String>,
-    pub class: &'static str,
-    pub wrapper_class: &'static str,
-    pub chevron_size: f64,
-    pub chevron_class: &'static str,
-    /// The value and the text of each.
-    pub options: Vec<(String, String)>,
-}
-
 /// The components and hooks of other crates. One that reads a store reads its signal, so the component that calls
 /// it is drawn again when the store changes. One named `use_` is a hook.
 pub trait TerminalsOthers {
@@ -220,8 +206,6 @@ pub trait TerminalsOthers {
         shell_name: Option<String>,
         paste_image_capability: Option<PastedImageCapability>,
     ) -> FileDrop;
-
-    fn select(&self, field: SelectField) -> Element;
 
     /// `mayTakeArrivalFocus`. The rules are `ArrivalFocus` of `ui-helpers-board`. A window has one for all its
     /// terminals, and only the app knows which windows are open and in front.

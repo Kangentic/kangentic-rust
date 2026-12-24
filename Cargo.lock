@@ -5656,6 +5656,7 @@ dependencies = [
  "kangentic-ui-helpers-text",
  "kangentic-ui-hooks",
  "kangentic-ui-kit",
+ "kangentic-ui-stats-accounts",
  "kangentic-ui-stores",
  "kangentic-ui-stores-board",
  "kangentic-ui-windows",

@@ -50,7 +50,6 @@ open = [
     { name = "useTerminalFileDrop", from = "src/renderer/hooks/useTerminalFileDrop.ts" },
     { name = "useTerminal", from = "src/renderer/hooks/useTerminal.ts" },
     { name = "useTerminalRefit", from = "src/renderer/hooks/useTerminalRefit.ts" },
-    { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
     { name = "useTaskDetailHost", from = "src/renderer/components/dialogs/task-detail/task-detail-host.tsx" },
     { name = "TaskDetailHostProvider", from = "src/renderer/components/dialogs/task-detail/index.ts" },
     { name = "TaskDetailHostValue", from = "src/renderer/components/dialogs/task-detail/index.ts" },
@@ -80,6 +79,7 @@ kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 kangentic-ui-windows = { path = "../ui-windows" }
