@@ -113,6 +113,9 @@ export const markupRecordings = {
       [{ actions: tiled }, ['frame', 'w-window-1', place]],
       [{ actions: tiled }, ['frame', 'w-window-1']],
       [{ actions: [...one, ['parkWindow', 'w-window-1']] }, ['frame', 'w-window-1']],
+      // A window that is brought back does not play its way in.
+      [{ actions: [open('a', { skipEnterAnimation: true })] }, ['frame', 'w-window-1']],
+      [{ actions: [talk({ skipEnterAnimation: true })] }, ['frame', 'w-window-1']],
       [{ actions: one, hostArranged: true }, ['frame', 'w-window-1']],
       [{ actions: tiled, hostArranged: true }, ['frame', 'w-window-1', place]],
       [{ actions: [...tiled, ['setExpandedWindow', 'w-window-1']], hostArranged: true }, ['frame', 'w-window-1', place]],
