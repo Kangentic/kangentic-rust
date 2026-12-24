@@ -8,5 +8,7 @@ import agent from './record/agent';
 import step from './record/step';
 import recovery from './record/recovery';
 import hang from './record/hang';
+import service from './record/service';
+import screens from './record/screens';
 
-export default { ...rules, ...format, ...small, ...agent, ...step, ...recovery, ...hang };
+export default { ...rules, ...format, ...small, ...agent, ...step, ...recovery, ...hang, ...service, ...screens };

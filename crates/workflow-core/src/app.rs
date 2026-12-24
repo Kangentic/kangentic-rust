@@ -13,8 +13,8 @@ use kangentic_db_repositories::{AutomationRunRepository, FailureLog};
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, BoardProfile, ColumnAutomation, HostMemorySample, Number, Project,
-    Session, SpawnSessionInput, StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowStalledEvent,
-    WorkflowStepPlan,
+    Session, SpawnSessionInput, StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowReopenNoticeEvent,
+    WorkflowStalledEvent, WorkflowStepPlan,
 };
 use rusqlite::Connection;
 
@@ -22,6 +22,7 @@ use crate::agent_app::{
     Accounts, AgentAdapters, Background, Folders, Hosts, LaunchRules, McpServer, Messages, Settings, Spending,
 };
 use crate::error::Result;
+use crate::service_app::{EngineCore, PlannedAgents, Selectors, TaskAgents, TaskRemovals};
 use crate::turn_app::{Branches, Judge, Nudges, PhoneTaskNotice, Replies, TaskMoves, TaskNotice};
 
 /// Every part of the app that workflows use.
@@ -57,6 +58,11 @@ pub struct App {
     pub branches: Rc<dyn Branches>,
     pub replies: Rc<dyn Replies>,
     pub nudges: Rc<dyn Nudges>,
+    pub engine_core: Rc<dyn EngineCore>,
+    pub selectors: Rc<dyn Selectors>,
+    pub planned_agents: Rc<dyn PlannedAgents>,
+    pub task_agents: Rc<dyn TaskAgents>,
+    pub task_removals: Rc<dyn TaskRemovals>,
 }
 
 impl fmt::Debug for App {
@@ -98,6 +104,19 @@ pub trait Projects {
     /// # Errors
     /// See [`Projects::list`].
     fn is_hidden(&self, project_id: &str) -> Result<bool>;
+
+    /// `listIncludingHidden`
+    ///
+    /// # Errors
+    /// See [`Projects::list`].
+    fn list_including_hidden(&self) -> Result<Vec<Project>>;
+
+    /// `resolveProjectContext(context, projectId).projectPath`: the folder the app has open when it is this
+    /// project, and the project's own otherwise.
+    ///
+    /// # Errors
+    /// See [`Projects::list`].
+    fn context_path(&self, project_id: &str) -> Result<Option<String>>;
 }
 
 /// The databases of the projects: `src/main/db/database.ts`.
@@ -244,6 +263,9 @@ pub trait Deliveries {
 
     /// `taskId in getInFlightSpawnProgress()`: an agent starts for the task.
     fn is_starting(&self, task_id: &str) -> bool;
+
+    /// `supersedeTurnEndWork`: stops what a finished turn of the task still has under way.
+    fn supersede_turn_end_work(&self, task_id: &str);
 }
 
 /// Who hears what a workflow did.
@@ -278,6 +300,12 @@ pub trait Notices {
     /// # Errors
     /// When it cannot be sent.
     fn task_on_phones(&self, notice: &PhoneTaskNotice) -> Result<()>;
+
+    /// `announceTaskBoardChange` with the change `task-deleted`. It reports a listener that fails itself.
+    fn tasks_deleted(&self, project_id: &str, task_ids: &[String]);
+
+    /// Sends `workflow:reopenNotice` to the main window.
+    fn workflow_reopened(&self, event: &WorkflowReopenNoticeEvent);
 }
 
 /// The rules of a column's automations: `src/main/automations/`.

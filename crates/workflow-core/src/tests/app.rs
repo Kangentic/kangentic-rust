@@ -2,6 +2,7 @@
 //! the calls asked of everything else. `fixtures/record/app.ts` has the same for the original.
 
 mod launch;
+mod service;
 mod turns;
 
 use std::cell::{Cell, OnceCell, RefCell};
@@ -23,7 +24,8 @@ use kangentic_shared_domain::workflows::{Route, is_forward_of, is_on_route, next
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AutomationTrigger, BoardProfile, ColumnAutomation, Project, Session,
     SessionStatus, SessionTarget, SpawnSessionInput, StoredCliTarget, Swimlane, SwimlaneRole, Task,
-    WorkflowChangedEvent, WorkflowCompletedEvent, WorkflowStalledEvent, WorkflowStepPlan,
+    WorkflowChangedEvent, WorkflowCompletedEvent, WorkflowReopenNoticeEvent, WorkflowStalledEvent,
+    WorkflowStepPlan,
 };
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
@@ -266,6 +268,16 @@ impl Projects for FakeApp {
     fn is_hidden(&self, project_id: &str) -> Result<bool> {
         Ok(self.list_hidden()?.iter().any(|project| project.id == project_id))
     }
+
+    fn list_including_hidden(&self) -> Result<Vec<Project>> {
+        let mut projects = Projects::list(self)?;
+        projects.extend(self.list_hidden()?);
+        Ok(projects)
+    }
+
+    fn context_path(&self, project_id: &str) -> Result<Option<String>> {
+        Ok(Projects::get(self, project_id)?.map(|project| project.path))
+    }
 }
 
 impl Databases for FakeApp {
@@ -506,6 +518,10 @@ impl Deliveries for FakeApp {
     fn is_starting(&self, task_id: &str) -> bool {
         self.world.pending.spawn.iter().any(|id| id == task_id)
     }
+
+    fn supersede_turn_end_work(&self, task_id: &str) {
+        self.log.push(json!(["supersede", task_id]));
+    }
 }
 
 impl Notices for FakeApp {
@@ -544,6 +560,15 @@ impl Notices for FakeApp {
     fn task_on_phones(&self, notice: &PhoneTaskNotice) -> Result<()> {
         self.log.push(json!(["phone", notice]));
         self.fail_if_told("phone")
+    }
+
+    fn tasks_deleted(&self, project_id: &str, task_ids: &[String]) {
+        let event = json!({ "change": "task-deleted", "ids": task_ids, "projectId": project_id });
+        self.log.push(json!(["board", event]));
+    }
+
+    fn workflow_reopened(&self, event: &WorkflowReopenNoticeEvent) {
+        self.log.push(json!(["window", "workflow:reopenNotice", event]));
     }
 }
 
@@ -798,6 +823,11 @@ impl TestApp {
             branches: fake.clone(),
             replies: fake.clone(),
             nudges: fake.clone(),
+            engine_core: fake.clone(),
+            selectors: fake.clone(),
+            planned_agents: fake.clone(),
+            task_agents: fake.clone(),
+            task_removals: fake.clone(),
         });
         assert!(fake.workflows.set(Rc::downgrade(&workflows)).is_ok());
         workflows.set_ready(is_ready);
@@ -1048,6 +1078,10 @@ fn rows(connection: &Connection, table: &str) -> Rows {
                 ValueRef::Null => Value::Null,
                 ValueRef::Integer(number) => json!(number),
                 ValueRef::Real(number) => json!(number),
+                // A plan is compared as data: its keys are stored in another order.
+                ValueRef::Text(text) if columns[index] == "draft_json" => {
+                    serde_json::from_slice(text).unwrap_or_else(|_| json!(std::str::from_utf8(text).unwrap()))
+                }
                 ValueRef::Text(text) => json!(std::str::from_utf8(text).unwrap()),
                 ValueRef::Blob(bytes) => json!(bytes),
             };

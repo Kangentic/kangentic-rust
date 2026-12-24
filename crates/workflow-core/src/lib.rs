@@ -4,8 +4,8 @@
 //! there is an `await` between them. So nothing here is `Send`. One thread owns it all, with one
 //! [`Timers`](kangentic_activity_tracking::Timers), and a caller on another thread sends it a message.
 //!
-//! **What another part of the app does** is a trait in [`app`], [`agent_app`] or [`turn_app`], one for each part, so that they can be
-//! connected one at a time. A database is handed out as an `Rc<Connection>`, and the repositories of
+//! **What another part of the app does** is a trait in [`app`], [`agent_app`], [`turn_app`] or
+//! [`service_app`], one for each part, so that they can be connected one at a time. A database is handed out as an `Rc<Connection>`, and the repositories of
 //! `kangentic-db-repositories` run on it.
 //!
 //! **No borrow of a `RefCell` lives across an `.await`, a call to a trait of [`app`] or a call to a
@@ -39,11 +39,14 @@ mod no_changes;
 mod nudge;
 mod paused_tasks;
 mod project_probe;
+mod project_removal;
 mod prompt_facts;
 mod recovery;
 mod recovery_state;
+mod reopen;
 mod requests;
 mod service;
+pub mod service_app;
 mod session_refresh;
 mod step;
 mod step_condition;
@@ -83,6 +86,14 @@ pub use recovery_state::{
     ForgetListener, HeldMove, HeldMoveKind, PendingNudge, RecoveryEntry, RecoveryStates, RecoveryVerdict,
     SharedRecovery, WORKING_WAIT_MS, WorkflowStepVerdict,
 };
+pub use reopen::ReopenRecord;
+pub use service::{
+    AddedTaskInput, DeletedWorkflow, FailedDeletion, LinkEndSelector, LinkedTasks, LinkedTasksInput,
+    MAX_WORKFLOW_TASKS, NeverStartedDeletion, PauseOptions, PausedWorkflow, PlanInput, PlanLinkInput,
+    PlannedTaskInput, ReleasedWorkflowTask, RemovalDependent, ResumedWorkflow, RunSettingsChange,
+    SentBackTask, StartResult, TaskRoute, TaskRouteInput, ViewTaskInput, WorkflowRemoval, merge_run_settings,
+    run_settings_create_input, workflow_title_key,
+};
 pub use session_refresh::SessionRefresh;
 pub use step::{
     HELD_MOVE_RELEASED_REASON, ReleasedMove, RowConditionAnswer, StepInput, StepOutcome,
@@ -98,6 +109,3 @@ pub use tasks::{HiddenWorkflowTask, WorkflowTask, WorkflowTasksRead, hidden_boar
 pub use view::{DefaultRouteGate, WorkflowTaskView, WorkflowView};
 pub use wait::PERSON_GATE_LINE;
 pub use workflows::{Wake, Workflows};
-
-/// The most tasks one workflow may hold.
-pub const MAX_WORKFLOW_TASKS: usize = 100;

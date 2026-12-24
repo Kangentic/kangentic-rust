@@ -17,6 +17,7 @@ import { workflowMemoryGate } from '../../../../src/main/workflows/workflow-memo
 import { noteRecoveryAttemptDropped, runRecoveryAttempt, setRecoveryAttemptRunner, workflowTaskGateKey } from '../../../../src/main/workflows/workflow-recovery';
 import { resetWorkflowRecoveryForTests, setRecoveryForgetListener } from '../../../../src/main/workflows/workflow-recovery-state';
 import type { App } from './app';
+import { prepareService, serviceNames, serviceStubs, type ServiceTurns } from './service-app';
 
 type BySession<Value> = Record<string, Value>;
 export interface Shell { id: string; command: string | null; since: number; expiresAt?: number }
@@ -30,7 +31,7 @@ export type JudgeAnswer =
   | { cause: 'unavailable' | 'failed' | 'stopped'; reason: string; callId?: string };
 
 /** What a call of `set` changes, a member at a time. */
-export interface Turns {
+export interface Turns extends ServiceTurns {
   /** The state of a session and of its agent, which other parts of the world have too. */
   activity?: BySession<string>;
   status?: BySession<string>;
@@ -142,8 +143,8 @@ const stubs: Record<string, unknown> = {
     }
     return 'cause' in answer ? { ok: false, ...answer } : { ok: true, callId: answer.callId, answers: new Map(Object.entries(answer.answers)) };
   },
-  handleTaskMove: async (_context: unknown, { taskId, targetSwimlaneId }: Move[1], origin: Move[2], projectId: string, projectPath: string | null, options: { moveReason: string; fromTurnEndGroup?: boolean }) => {
-    note('move', { projectId, projectPath, taskId, to: targetSwimlaneId, origin, reason: options.moveReason, fromTurnEndGroup: options.fromTurnEndGroup === true });
+  handleTaskMove: async (_context: unknown, { taskId, targetSwimlaneId }: Move[1], origin: Move[2], projectId: string, projectPath: string | null, options: { moveReason: string; fromTurnEndGroup?: boolean; workflowSendBack?: { workflowId: string } }) => {
+    note('move', { projectId, projectPath, taskId, to: targetSwimlaneId, origin, reason: options.moveReason, fromTurnEndGroup: options.fromTurnEndGroup === true, sentBackIn: options.workflowSendBack?.workflowId });
     current.at('move');
     const { moveFails, moveStays } = current.turns;
     if (moveFails) throw new Error(moveFails);
@@ -192,12 +193,12 @@ const stubs: Record<string, unknown> = {
 
 const named = (): Record<string, unknown> => ({
   conditionCheckDeps, checkAutomationConditions, handleTaskMove, readWorktreeWork, tryReadSessionFinalReply, resolveInjectionVerifier,
-  deliverMessageToSession, takeMoveFollowUpMessage, holdMoveMessage, refreshStoppedMark, isSessionInOwnCall,
+  deliverMessageToSession, takeMoveFollowUpMessage, holdMoveMessage, refreshStoppedMark, isSessionInOwnCall, ...serviceNames(),
 });
 
 /** The recorder's bundle has every function in one place, so a name that is given a new value has it for every caller. */
 function replaceNeighbors(): void {
-  for (const [name, stub] of Object.entries(stubs)) {
+  for (const [name, stub] of Object.entries({ ...stubs, ...serviceStubs })) {
     if (named()[name] === stub) continue;
     (globalThis as Record<string, unknown>).portStub = stub;
     eval(`${name} = globalThis.portStub`);
@@ -209,6 +210,7 @@ let realStat: typeof fs.promises.stat | undefined;
 
 export function prepareTurns(app: TurnApp): void {
   current = app;
+  prepareService(app as unknown as App);
   replaceNeighbors();
   const stat = realStat ??= fs.promises.stat;
   fs.promises.stat = (async (path: string) => {

@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::launch::soon;
+use super::service::with_send_back;
 use super::{FakeApp, Log, TestApp};
 use crate::WorkflowError;
 use crate::app::{HostMemory, MemoryHeadroom};
@@ -124,11 +125,13 @@ impl Judge for FakeApp {
 
 impl TaskMoves for FakeApp {
     fn move_task<'a>(&'a self, task_move: TaskMove<'a>) -> LocalBoxFuture<'a, Result<()>> {
-        self.log.push(json!(["move", {
+        let event = json!({
             "projectId": task_move.project_id, "projectPath": task_move.project_path, "taskId": task_move.task_id,
             "to": task_move.to_swimlane_id, "origin": task_move.origin, "reason": task_move.reason,
             "fromTurnEndGroup": task_move.from_turn_end_group,
-        }]));
+        });
+        self.log
+            .push(json!(["move", with_send_back(event, task_move.sent_back_in)]));
         self.meanwhile("move");
         if let Some(reason) = self.turns.get::<String>("moveFails") {
             return soon(Err(WorkflowError::App(reason.into())));

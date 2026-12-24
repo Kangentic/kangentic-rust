@@ -768,6 +768,7 @@ impl StepCheck<'_> {
             origin: WorkflowMoveOrigin::Workflow,
             reason: "Step done",
             from_turn_end_group: true,
+            sent_back_in: None,
         });
         if let Err(error) = moved.await {
             if !self.workflows.step_applies(task, project_id) {

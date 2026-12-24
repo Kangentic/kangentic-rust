@@ -4,6 +4,8 @@ mod agent;
 mod app;
 mod format;
 mod rules;
+mod screens;
+mod service;
 mod small;
 mod turns;
 

@@ -224,8 +224,18 @@ function tables(db: Database.Database): Tables {
   const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memory_chunks_fts%' ORDER BY name").all() as Array<{ name: string }>;
   return new Map(names.map(({ name }) => {
     const rows = db.prepare(`SELECT rowid AS row_number, * FROM "${name}"`).all() as Array<Values & { row_number: number }>;
-    return [name, new Map(rows.map(({ row_number, ...columns }) => [row_number, columns]))];
+    return [name, new Map(rows.map(({ row_number, ...columns }) => [row_number, asData(columns)]))];
   }));
+}
+
+/** A plan is compared as data: the port stores its keys in another order. One that is not JSON stays a text. */
+function asData(columns: Values): Values {
+  if (typeof columns.draft_json !== 'string') return columns;
+  try {
+    return { ...columns, draft_json: sorted(JSON.parse(columns.draft_json)) };
+  } catch {
+    return columns;
+  }
 }
 
 /** Per table, each row's number with its changed columns. A new row has every column that is not null. */
@@ -282,7 +292,14 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     const calls = during[point] ?? [];
     delete during[point];
     for (const [method, ...values] of calls) {
-      if (method === 'sql') for (const statement of values.slice(1)) app.db(String(values[0])).exec(String(statement));
+      if (method === 'sql') {
+        try {
+          for (const statement of values.slice(1)) app.db(String(values[0])).exec(String(statement));
+        } catch (error) {
+          // The original may swallow it, so the end of the list tells.
+          app.missing = `A statement failed: ${textOf(error)}`;
+        }
+      }
       else if (method === 'set') app.set(values[0] as Turns);
       else if (method === 'abort') app.controller.abort();
       else void Promise.resolve(methods[method](app, ...(values as never[]))).catch(() => undefined);
@@ -307,6 +324,7 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     projectRepo: {
       list: () => listed,
       listHidden: () => hidden,
+      listIncludingHidden: () => [...listed, ...hidden],
       getById: (projectId: string) => listed.find((entry) => entry.id === projectId),
       isHidden: (projectId: string) => hidden.some((entry) => entry.id === projectId),
     },
@@ -385,6 +403,7 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
   };
   agentRegistry.get = (name) => adapterOf(name, world, log, at, turns) as never;
   agentRegistry.getOrThrow = (name) => agentRegistry.get(name) as never;
+  agentRegistry.has = (name) => agentRegistry.list().includes(name);
   agentRegistry.list = () => Object.keys(AGENTS).filter((name) => !world.agents?.[name]?.gone);
   retrievalClient.call = (async (method: string, request: unknown) => {
     log.push(['retrieval', method, request]);

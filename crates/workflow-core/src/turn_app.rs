@@ -106,6 +106,8 @@ pub struct TaskMove<'a> {
     pub reason: &'a str,
     /// The turn-end work of the column makes this move, so the move does not stop that work.
     pub from_turn_end_group: bool,
+    /// `workflowSendBack`: the paused workflow that the task waits in again.
+    pub sent_back_in: Option<&'a str>,
 }
 
 /// `handleTaskMove`

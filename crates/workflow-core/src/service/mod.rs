@@ -1,6 +1,25 @@
-//! What the app and the agents ask of a workflow: `workflow-service.ts`.
+//! What an agent's tools and the screens do with a workflow: `workflow-service.ts`.
 
+mod board;
+mod members;
+mod pause;
+mod plan;
 mod read;
+mod removal;
+mod run_settings;
+mod screen_edit;
+mod screen_read;
+mod start;
 
-#[expect(unused_imports, reason = "the view service comes next")]
-pub(crate) use read::StallReader;
+pub use board::TaskRoute;
+pub use members::{AddedTaskInput, LinkEndSelector, LinkedTasks, LinkedTasksInput, TaskRouteInput};
+pub use pause::{PauseOptions, PausedWorkflow, ResumedWorkflow};
+pub use plan::{MAX_WORKFLOW_TASKS, PlanInput, PlanLinkInput, PlannedTaskInput};
+pub use removal::{
+    DeletedWorkflow, FailedDeletion, NeverStartedDeletion, ReleasedWorkflowTask, RemovalDependent,
+    SentBackTask, WorkflowRemoval, workflow_title_key,
+};
+pub use run_settings::{RunSettingsChange, merge_run_settings, run_settings_create_input};
+pub use screen_edit::ViewTaskInput;
+pub use start::StartResult;
+pub(crate) use start::first_eight;

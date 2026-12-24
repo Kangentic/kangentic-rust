@@ -150,6 +150,11 @@ impl FakeApp {
         WorkflowError::App(message.into())
     }
 
+    pub(super) fn registered_agents(&self) -> Vec<String> {
+        let known = AGENTS.iter().filter(|(name, ..)| self.changes_of(name).is_some());
+        known.map(|(name, ..)| (*name).to_owned()).collect()
+    }
+
     pub(super) fn fail_if_told(&self, what: &str) -> Result<()> {
         if self.world.fails.iter().any(|fails| fails == what) {
             return Err(Self::failure(&format!("No {what}.")));
