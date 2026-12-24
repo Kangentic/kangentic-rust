@@ -2,6 +2,6 @@
 
 pub mod color_picker_popover;
 pub mod labels_popover;
-mod parts;
+pub(crate) mod parts;
 mod popover_shell;
 pub mod priorities_popover;

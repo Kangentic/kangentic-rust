@@ -3,7 +3,7 @@
 use std::future::Future;
 use std::rc::Rc;
 
-use dioxus::core::spawn_forever;
+use dioxus::core::{Runtime, spawn_forever};
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -66,6 +66,14 @@ impl<T: 'static> Show<T> for Signal<T> {
             *shown = value;
         }
     }
+}
+
+/// A handler that work can still call when the component is gone, as a closure of the original can. It keeps what
+/// the first drawing gave it, for as long as the page stands, so give it stores and nothing of the component.
+pub fn use_lasting_callback<Args: 'static, Answer: 'static>(
+    handler: impl FnMut(Args) -> Answer + 'static,
+) -> Callback<Args, Answer> {
+    use_hook(|| Runtime::current().in_scope(ScopeId::ROOT, || Callback::new(handler)))
 }
 
 /// The screen a dialog was opened from, for a dialog that tells it something after it has closed itself. The

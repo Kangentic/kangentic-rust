@@ -15,11 +15,13 @@ sources = [
     "src/renderer/components/asana/AsanaSetupDialog.tsx",
     "src/renderer/components/backlog/BacklogBulkToolbar.tsx",
     "src/renderer/components/backlog/BacklogContextMenu.tsx",
+    "src/renderer/components/backlog/BacklogDialogs.tsx",
     "src/renderer/components/backlog/BacklogView.tsx",
     "src/renderer/components/backlog/ImportDialog.tsx",
     "src/renderer/components/backlog/ImportPopover.tsx",
     "src/renderer/components/backlog/ImportSourceForm.tsx",
     "src/renderer/components/backlog/ImportSubmenu.tsx",
+    "src/renderer/components/backlog/NewBacklogTaskDialog.tsx",
     "src/renderer/components/backlog/PromotePopover.tsx",
     "src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx",
     "src/renderer/components/backlog/connect/ConnectParts.tsx",
@@ -53,6 +55,7 @@ workspace = true
 dioxus.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+js-sys.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link.workspace = true
 kangentic-i18n = { path = "../i18n" }
@@ -70,20 +73,28 @@ serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
 features = [
+    "Blob",
     "CanvasRenderingContext2d",
     "ClipboardEvent",
     "CssStyleDeclaration",
     "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
     "Document",
     "DomRect",
+    "DragEvent",
     "Element",
     "Event",
+    "File",
+    "FileList",
     "HtmlCanvasElement",
     "HtmlElement",
+    "HtmlFormElement",
     "MouseEvent",
     "ScrollBehavior",
     "ScrollIntoViewOptions",
@@ -92,6 +103,7 @@ features = [
     "Touch",
     "TouchEvent",
     "TouchList",
+    "Url",
     "Window",
 ]
 
@@ -101,5 +113,4 @@ dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] 
 # In the workspace through `dioxus`. Its `serialize` has events that no browser made.
 dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
 dioxus-ssr.workspace = true
-js-sys.workspace = true
 kangentic-port-fixtures.workspace = true

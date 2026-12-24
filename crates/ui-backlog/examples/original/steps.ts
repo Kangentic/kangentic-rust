@@ -1,5 +1,5 @@
 // The steps of a walk, by short names.
-import type { Step, Walk } from './walk';
+import type { GivenFile, Step, Walk } from './walk';
 
 export const click = (name: string): Step => ({ click: name });
 export const doubleClick = (name: string): Step => ({ doubleClick: name });
@@ -19,6 +19,12 @@ export const down = (name: string): Step => ({ down: name });
 export const moveTo = (x: number, y: number): Step => ({ moveTo: [x, y] });
 export const up: Step = { up: true };
 export const remove: Step = { remove: true };
+export const submit: Step = { submit: true };
+export const ctrl = (pressed: string): Step => ({ ctrl: pressed });
+export const dragOver = (name: string): Step => ({ dragOver: name });
+export const dragLeave = (name: string): Step => ({ dragLeave: name });
+export const drop = (name: string, ...files: GivenFile[]): Step => ({ drop: [name, files] });
+export const paste = (name: string, ...files: GivenFile[]): Step => ({ paste: [name, files] });
 
 export const walk = (draw: string) => (name: string, steps: Step[], props?: Record<string, unknown>): Walk => ({ name: `${draw}: ${name}`, draw, ...(props && { props }), steps });
 export const inBrowser = (one: Walk): Walk => ({ ...one, inBrowser: true });

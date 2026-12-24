@@ -11,7 +11,6 @@
 
 #![expect(
     clippy::expect_used,
-    clippy::panic,
     reason = "a case that does not read as expected fails its test"
 )]
 
@@ -53,6 +52,7 @@ enum Step {
     Answer(String, Value),
     Refuse(String, String),
     Remove(bool),
+    Submit(bool),
 }
 
 #[derive(Deserialize)]
@@ -93,17 +93,19 @@ enum Wanted<'a> {
         /// How many of the same name still come before it.
         before: &'a Cell<usize>,
     },
-    /// A button with this text.
-    Button(&'a str),
+    /// A button with this text, after that many of them.
+    Button(&'a str, &'a Cell<usize>),
     /// The first field.
     Input,
 }
 
 #[derive(Clone, Copy)]
 struct Found {
-    element: ElementId,
+    /// Itself, or the nearest one around it that can listen.
+    element: Option<ElementId>,
     is_disabled: bool,
     is_checkbox: bool,
+    is_submit: bool,
 }
 
 /// `find` of `examples/original/walk.ts`: a test id, or `attribute=value@place`.
@@ -164,12 +166,22 @@ impl Page {
             self.tell("change", changed, true, found);
         }
         self.tell(name, data, bubbles, found);
+        // Its button sends a form.
+        if name == "click" && found.is_submit {
+            self.submit();
+        }
+    }
+
+    fn submit(&self) {
+        let form = SerializedFormData::new(String::new(), Vec::new());
+        named("tag=form", |wanted| self.send("submit", form, true, wanted));
     }
 
     fn tell<Data: 'static>(&self, name: &str, data: Data, bubbles: bool, found: Found) {
         let data = Rc::new(PlatformEventData::new(Box::new(data))) as Rc<dyn Any>;
         let event = Event::new(data, bubbles);
-        self.dom.runtime().handle_event(name, event, found.element);
+        let element = found.element.expect("something that listens");
+        self.dom.runtime().handle_event(name, event, element);
     }
 
     fn act(&mut self, step: Step) {
@@ -184,12 +196,10 @@ impl Page {
                 self.send("contextmenu", SerializedMouseData::default(), true, wanted);
             }),
             Step::ClickText(text) => {
-                self.send(
-                    "click",
-                    SerializedMouseData::default(),
-                    true,
-                    Wanted::Button(&text),
-                );
+                let (text, place) = text.split_once('@').unwrap_or((&text, "0"));
+                let before = Cell::new(place.parse().expect("a place"));
+                let wanted = Wanted::Button(text, &before);
+                self.send("click", SerializedMouseData::default(), true, wanted);
             }
             Step::Type(name, text) => {
                 let data = SerializedFormData::new(text, Vec::new());
@@ -214,6 +224,10 @@ impl Page {
             Step::Answer(channel, value) => self.core.answer(&channel, Ok(value)),
             Step::Refuse(channel, message) => {
                 self.core.answer(&channel, Err(Failure::new("Error", message)));
+            }
+            Step::Submit(is_sent) => {
+                assert!(is_sent, "there is no other way");
+                self.submit();
             }
             Step::Remove(is_gone) => {
                 assert!(is_gone, "there is no other way");
@@ -287,12 +301,13 @@ fn find_in_template(
         } => {
             let mut is_it = match wanted {
                 Wanted::Named { attribute, value, .. } => attribute == "tag" && *tag == value,
-                Wanted::Button(text) => *tag == "button" && text_of(dom, node, template) == text,
+                Wanted::Button(text, _) => *tag == "button" && text_of(dom, node, template) == text,
                 Wanted::Input => *tag == "input",
             };
             let is_named = |name: &str, given: &str| matches!(wanted, Wanted::Named { attribute, value, .. } if (attribute, value) == (name, given));
             let mut is_checkbox = false;
             let mut is_disabled = false;
+            let mut is_submit = false;
             // `LEAVES` of `examples/original/walk.ts`: nobody presses what fades out.
             let mut leaves = false;
             let mut element = None;
@@ -301,6 +316,7 @@ fn find_in_template(
                     TemplateAttribute::Static { name, value, .. } => {
                         is_it |= is_named(name, value);
                         is_checkbox |= *name == "type" && *value == "checkbox";
+                        is_submit |= *name == "type" && *value == "submit";
                         leaves |= *name == "class" && value.contains("overlay-popover-out");
                     }
                     TemplateAttribute::Dynamic { id } => {
@@ -310,6 +326,7 @@ fn find_in_template(
                                 (AttributeValue::Bool(is_set), "disabled") => is_disabled = *is_set,
                                 (AttributeValue::Text(text), name) => {
                                     is_it |= is_named(name, text);
+                                    is_submit |= name == "type" && text == "submit";
                                     leaves |= name == "class" && text.contains("overlay-popover-out");
                                 }
                                 _ => {}
@@ -321,7 +338,7 @@ fn find_in_template(
             if leaves {
                 return None;
             }
-            if let Wanted::Named { before, .. } = wanted
+            if let Wanted::Named { before, .. } | Wanted::Button(_, before) = wanted
                 && is_it
                 && before.get() > 0
             {
@@ -334,14 +351,16 @@ fn find_in_template(
                 return inside.find_map(|child| find_in_template(dom, node, child, Wanted::Input));
             }
             if is_it {
-                let element = element.unwrap_or_else(|| panic!("a {tag} listens to nothing"));
                 return Some(Found {
                     element,
                     is_disabled,
                     is_checkbox,
+                    is_submit,
                 });
             }
-            inside.find_map(|child| find_in_template(dom, node, child, wanted))
+            let mut found = inside.find_map(|child| find_in_template(dom, node, child, wanted))?;
+            found.element = found.element.or(element);
+            Some(found)
         }
     }
 }

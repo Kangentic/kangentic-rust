@@ -18,6 +18,7 @@ import {
   ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote, ConnectOpenLink, ConnectSteps, ConnectStepText, ConnectWaiting,
 } from '../../../../src/renderer/components/backlog/connect/ConnectParts';
 import { BacklogContextMenu } from '../../../../src/renderer/components/backlog/BacklogContextMenu';
+import { BacklogDialogs } from '../../../../src/renderer/components/backlog/BacklogDialogs';
 import { BacklogView } from '../../../../src/renderer/components/backlog/BacklogView';
 import { backlogMinTableWidth, useBacklogColumns } from '../../../../src/renderer/components/backlog/view/useBacklogColumns';
 import { columnCellProps } from '../../../../src/renderer/components/DataTable';
@@ -41,6 +42,7 @@ import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import { usePrSignInStore } from '../../../../src/renderer/stores/pr-sign-in-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
+import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import type { Stage, Walk } from './walk';
 
@@ -144,7 +146,7 @@ const told = (what: string) => (value?: unknown) => { heard.push(value === undef
 let config: AppConfig;
 
 function holdMain() {
-  const { backlog, dialog, git, shell, tasks } = window.electronAPI;
+  const { agent, backlog, backlogAttachments, dialog, git, shell, tasks } = window.electronAPI;
   Object.assign(window.electronAPI.config, {
     get: async () => config,
     getGlobal: async () => config,
@@ -153,6 +155,13 @@ function holdMain() {
       config = { ...config, ...patch };
       return { persisted: true };
     },
+  });
+  Object.assign(agent, { summarize: held('agent:summarize', ['input']) });
+  Object.assign(backlogAttachments, {
+    list: held('backlogAttachment:list', ['backlogTaskId']),
+    remove: held('backlogAttachment:remove', ['id']),
+    getDataUrl: held('backlogAttachment:getDataUrl', ['id']),
+    open: held('backlogAttachment:open', ['id']),
   });
   Object.assign(git, { prSignInsMissing: held('git:prSignInsMissing', ['prUrls']) });
   Object.assign(tasks, { resolvePr: held('task:resolvePr', ['taskId', 'projectId']) });
@@ -167,6 +176,8 @@ function holdMain() {
     importReconcile: held('backlog:importReconcile', ['input']),
     importExecute: held('backlog:importExecute', ['input']),
     list: held('backlog:list', []),
+    create: held('backlog:create', ['input']),
+    update: held('backlog:update', ['input']),
     delete: held('backlog:delete', ['id']),
     bulkDelete: held('backlog:bulk-delete', ['ids']),
     promote: held('backlog:promote', ['input']),
@@ -218,6 +229,19 @@ function Kept() {
   return <output>{parts.map((part) => part || '-').join(' | ')}</output>;
 }
 
+/** The dialogs, with buttons that open them. */
+function Dialogs() {
+  const items = useBacklogStore((state) => state.items);
+  return (
+    <>
+      <button onClick={() => useBacklogStore.setState({ showNewDialog: true })}>A new one</button>
+      {items.map((item) => <button key={item.id} onClick={() => useBacklogStore.setState({ editingItem: item })}>Edit {item.id}</button>)}
+      <BacklogDialogs />
+      <Kept />
+    </>
+  );
+}
+
 /** The cells of the list, with no table around them that waits for a height. */
 function Cells({ menuItemId }: { menuItemId: string | null }) {
   const { items, selectedIds, toggleSelected, selectAll } = useBacklogStore();
@@ -235,6 +259,7 @@ const openRowMenu = (itemId: string) => told('menu')(itemId);
 
 function Walked({ walk }: { walk: Walk }) {
   if (walk.draw === 'backlog') return <><div style={{ height: 500 }}><BacklogView /></div><Kept /></>;
+  if (walk.draw === 'dialogs') return <Dialogs />;
   if (walk.draw === 'backlog-cells') return <Cells menuItemId={(walk.props?.menuItemId as string | undefined) ?? null} />;
   if (walk.draw === 'row-menu') {
     const { x, y, count, swimlanes } = walk.props as unknown as { x: number; y: number; count: number; swimlanes: Swimlane[] };
@@ -272,20 +297,28 @@ const defaults = useConfigStore.getState().config;
 interface Filled {
   tasks?: Task[]; missingSignIns?: Record<string, string | null>;
   swimlanes?: Swimlane[]; selected?: string[]; notHydrated?: boolean; measured?: boolean; query?: string; priorityFilters?: number[]; labelFilters?: string[]; scrollTo?: string;
+  adds?: boolean; edits?: BacklogTask; deletes?: string; deletesSelected?: boolean; imports?: ImportSource; named?: boolean;
   backlog?: BacklogTask[]; labelColors?: Record<string, string>; priorities?: AppConfig['backlog']['priorities']; skipDeleteConfirm?: boolean;
 }
+/** `agent_list` of `../pages/stage.rs`. */
+const NAMING_AGENT = {
+  name: 'claude', displayName: 'Claude Code', found: true, path: '/usr/bin/claude', version: '1.0.0', permissions: [], defaultPermission: 'default', supportsSummarize: true, supportsAnswerFromContext: true,
+  answerCapabilities: { streaming: true, search: true, model: true, effort: true, defaultEffort: 'low' },
+} as unknown as ReturnType<typeof useConfigStore.getState>['agentList'][number];
 /** Whether the letters are as wide as the page's font makes them. */
 let isMeasured = false;
 function fill({
   tasks = [], missingSignIns = {}, backlog = [], labelColors = {}, priorities = defaults.backlog.priorities, skipDeleteConfirm = false, swimlanes = [], selected = [], notHydrated = false, measured = false, query = '', priorityFilters = [], labelFilters = [], scrollTo,
+  adds = false, edits, deletes, deletesSelected = false, imports, named = false,
 }: Filled = {}) {
   resetRendererFailureReports();
   isMeasured = measured;
-  config = { ...defaults, backlog: { priorities, labelColors }, skipDeleteConfirm };
-  useConfigStore.setState({ config });
+  config = { ...defaults, backlog: { priorities, labelColors }, skipDeleteConfirm, ...(named && { automation: { agent: 'claude', model: 'sonnet' } }) };
+  useConfigStore.setState({ config, globalConfig: config, agentList: [NAMING_AGENT] });
+  useSessionStore.setState({ maximizedTasks: new Set() });
   useBacklogStore.setState({
     items: backlog, hydrated: !notHydrated, selectedIds: new Set(selected), backlogSearchQuery: query, backlogPriorityFilters: new Set(priorityFilters), backlogLabelFilters: new Set(labelFilters), scrollToBacklogId: scrollTo ?? null,
-    showNewDialog: false, editingItem: null, pendingDeleteId: null, pendingBulkDelete: false, importSource: null,
+    showNewDialog: adds, editingItem: edits ?? null, pendingDeleteId: deletes ?? null, pendingBulkDelete: deletesSelected, importSource: imports ?? null,
   });
   useBoardStore.setState({ tasks, swimlanes, loadBoard: async () => { heard.push(['told', 'load-board']); } });
   usePrSignInStore.setState({ missingByUrl: missingSignIns, askInFlight: {} });

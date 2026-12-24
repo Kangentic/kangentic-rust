@@ -1,6 +1,7 @@
 // The ways through the dialogs that connect a tracker, among them those of `tests/ui/{asana-auth,bitbucket-connect,
 // gitlab-import,jira-import,trello-import}.spec.ts` that happen in the dialog.
 import { backlogList } from './backlog-walks';
+import { dialogWalks } from './dialog-walks';
 import { labelsAndPriorities } from './label-walks';
 import { answer, blur, click, clickText, enter, escape, press, refuse, remove, scroll, type, walk } from './steps';
 import type { Step, Walk } from './walk';
@@ -385,4 +386,4 @@ const listWalks = [
   ], of('jira')),
 ];
 
-export const walks: Walk[] = [...backlogList, ...labelsAndPriorities, ...listWalks, ...menuWalks, ...asanaWalks, ...jiraWalks, ...trelloWalks, ...boardWalks, ...gitlabWalks, ...bitbucketWalks];
+export const walks: Walk[] = [...dialogWalks, ...backlogList, ...labelsAndPriorities, ...listWalks, ...menuWalks, ...asanaWalks, ...jiraWalks, ...trelloWalks, ...boardWalks, ...gitlabWalks, ...bitbucketWalks];

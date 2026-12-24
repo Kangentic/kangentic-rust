@@ -14,11 +14,13 @@ use kangentic_ui_common::outside::Outside;
 use kangentic_ui_helpers_board::after_sign_in_saved::{SignInHost, after_sign_in_saved};
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_kit::link::Core;
-use kangentic_ui_stores::Board;
 use kangentic_ui_stores::backlog::Backlog;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::pr_sign_in::PrSignIns;
+use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::toasts::Toasts;
+use kangentic_ui_stores::{Board, Store};
+use kangentic_ui_stores_board::SessionState;
 
 use crate::asking::{ask, go_on};
 use crate::messages::ResolvePr;
@@ -29,6 +31,10 @@ pub struct BacklogStores {
     pub board: Board,
     pub configs: Configs,
     pub pr_sign_ins: PrSignIns,
+    /// For the folder of the open project.
+    pub projects: Store<ProjectsState>,
+    /// For the dialogs that fill the window.
+    pub sessions: Store<SessionState>,
     pub toasts: Toasts,
     pub failures: Rc<RendererFailures>,
 }

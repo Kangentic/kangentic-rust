@@ -19,6 +19,7 @@ use kangentic_ui_stores::backlog::{Backlog, BacklogWindow};
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::pr_sign_in::{PrSignInWindow, PrSignIns};
+use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::toasts::Toasts;
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores::{Board, Shared, Store, Subscription};
@@ -30,6 +31,7 @@ use super::HeldCore;
 
 /// The project that is open.
 pub const PROJECT: &str = "p";
+const PROJECT_PATH: &str = "/mock/project";
 
 struct HeldApp {
     screens: Screens,
@@ -81,7 +83,7 @@ impl Window for HeldApp {
     fn current_project(&self) -> Option<OpenProject> {
         Some(OpenProject {
             id: PROJECT.to_owned(),
-            path: "/mock/project".to_owned(),
+            path: PROJECT_PATH.to_owned(),
         })
     }
 
@@ -339,10 +341,20 @@ pub fn held_stores(core: Core, heard: HeldCore) -> BacklogStores {
         let (title, message, variant) = (&toast.title, &toast.message, toast.variant);
         heard.hear(json!(["toast", { "title": title, "message": message, "variant": variant }]));
     }));
+    let projects = Store::<ProjectsState>::default();
+    projects.set(|state| {
+        let project = json!({
+            "id": PROJECT, "name": "", "path": PROJECT_PATH, "github_url": null, "default_agent": "", "default_model": null,
+            "default_effort": null, "group_id": null, "position": 0, "last_opened": "", "created_at": "",
+        });
+        state.current_project = serde_json::from_value(project).ok();
+    });
     BacklogStores {
         backlog: Backlog::new(Store::default(), app.clone(), board.clone()),
         configs,
         pr_sign_ins: PrSignIns::new(Store::default(), app),
+        projects,
+        sessions: Store::default(),
         toasts,
         board,
         failures,

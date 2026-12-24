@@ -16,10 +16,12 @@ use indexmap::IndexMap;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    AppConfig, AppConfigBacklogPriority, BacklogTask, BoardConnectPrefill, ImportSource, Swimlane, Task,
+    AgentDetectionInfo, AppConfig, AppConfigAutomation, AppConfigBacklogPriority, BacklogTask,
+    BoardConnectPrefill, ImportSource, Swimlane, Task,
 };
 use kangentic_ui_backlog::asking::{Host, use_life};
 use kangentic_ui_backlog::backlog_context_menu::BacklogContextMenu;
+use kangentic_ui_backlog::backlog_dialogs::BacklogDialogs;
 use kangentic_ui_backlog::backlog_view::BacklogView;
 use kangentic_ui_backlog::import_dialog::ImportDialog;
 use kangentic_ui_backlog::import_popover::ImportPopover;
@@ -34,7 +36,9 @@ use kangentic_ui_backlog::view::use_backlog_columns::{
     ColumnsInput, backlog_min_table_width, use_backlog_columns,
 };
 use kangentic_ui_common::data_table::{SortDirection, SortValue, column_cell_props};
-use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside_provider};
+use kangentic_ui_common::outside::{
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, Outside, use_outside_provider,
+};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::tab_focus::tab_focus;
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
@@ -42,12 +46,13 @@ use kangentic_ui_helpers_board::dnd_accessibility::{
     DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
     sortable_role_description,
 };
-use kangentic_ui_helpers_board::open::TimedToastInput;
+use kangentic_ui_helpers_board::open::{FailureFields, TimedToastInput};
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_helpers_text::text_measure::TextMeasurer;
-use kangentic_ui_hooks::ipc_error::describe_ipc_error;
+use kangentic_ui_hooks::ipc_error::{as_sentence, describe_ipc_error, ipc_failure_toast_fields_or};
 use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_hooks::use_all_existing_labels::use_all_existing_labels;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over, provide_drag_help};
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_stores::backlog::BacklogState;
@@ -178,6 +183,46 @@ impl Outside for Reporting {
         describe_ipc_error(error, None)
     }
 
+    fn as_sentence(&self, reason: &str) -> String {
+        as_sentence(reason)
+    }
+
+    fn failure_toast_fields(&self, error: &CaughtError, reason_fallback: &str) -> FailureFields {
+        let reason = (!reason_fallback.is_empty()).then_some(reason_fallback);
+        ipc_failure_toast_fields_or(error, reason, None)
+    }
+
+    /// `NAMING_AGENT` of `../original/main.tsx`.
+    fn agent_list(&self) -> Vec<AgentDetectionInfo> {
+        let agent = serde_json::json!({
+            "name": "claude", "displayName": "Claude Code", "found": true, "path": "/usr/bin/claude", "version": "1.0.0",
+            "permissions": [], "defaultPermission": "default", "supportsSummarize": true, "supportsAnswerFromContext": true,
+            "answerCapabilities": { "streaming": true, "search": true, "model": true, "effort": true, "defaultEffort": "low" },
+        });
+        serde_json::from_value(agent).into_iter().collect()
+    }
+
+    fn automation_config(&self) -> Option<AppConfigAutomation> {
+        self.core.config.get().automation
+    }
+
+    fn label_colors(&self) -> IndexMap<String, String> {
+        self.core.config.get().backlog.label_colors
+    }
+
+    fn all_existing_labels(&self) -> Vec<String> {
+        let stores = use_backlog_stores();
+        use_all_existing_labels(
+            stores.backlog.store(),
+            stores.board.store(),
+            stores.configs.store(),
+        )
+    }
+
+    fn use_description_mentions(&self, options: DescriptionMentionsOptions) -> DescriptionMentions {
+        self.outside.use_description_mentions(options)
+    }
+
     fn current_project_id(&self) -> Option<String> {
         Some(held_app::PROJECT.to_owned())
     }
@@ -226,6 +271,14 @@ pub struct WalkProps {
     x: f64,
     y: f64,
     count: usize,
+    /// Which dialogs of the backlog are open.
+    adds: bool,
+    edits: Option<BacklogTask>,
+    deletes: Option<String>,
+    deletes_selected: bool,
+    imports: Option<ImportSource>,
+    /// With an agent that names a task.
+    named: bool,
 }
 
 /// `filterControl` of `TOOLBAR_COLLAPSE` in `board/toolbar-collapse.ts`, which another crate has.
@@ -338,6 +391,38 @@ fn Kept() -> Element {
     });
     rsx! {
         output { {kept} }
+    }
+}
+
+/// The dialogs, with buttons that open them.
+#[component]
+fn Dialogs() -> Element {
+    let stores = use_backlog_stores();
+    let items = use_store(stores.backlog.store(), |state| state.items.clone());
+    let adds = stores.backlog.clone();
+    let edits = items.iter().map(|item| {
+        let (edited, backlog) = (item.clone(), stores.backlog.clone());
+        rsx! {
+            button {
+                onclick: move |_| {
+                    let edited = edited.clone();
+                    backlog.set(|state| state.editing_item = Some(edited));
+                },
+                "Edit "
+                "{item.id}"
+            }
+        }
+    });
+    rsx! {
+        button {
+            onclick: move |_| {
+                adds.set(|state| state.show_new_dialog = true);
+            },
+            "A new one"
+        }
+        {edits}
+        BacklogDialogs {}
+        Kept {}
     }
 }
 
@@ -460,6 +545,12 @@ pub fn Stage() -> Element {
                     Kept {}
                 };
             }
+            "dialogs" => {
+                fill(&stores, &config, props);
+                return rsx! {
+                    Dialogs {}
+                };
+            }
             "backlog-cells" => {
                 let menu_item_id = props.menu_item_id.clone();
                 fill(&stores, &config, props);
@@ -562,6 +653,11 @@ fn fill(stores: &BacklogStores, kept: &KeptConfig, props: WalkProps) {
             priority_filters: Shared::new(props.priority_filters.into_iter().collect()),
             label_filters: Shared::new(props.label_filters.into_iter().collect()),
             scroll_to_backlog_id: props.scroll_to,
+            show_new_dialog: props.adds,
+            editing_item: props.edits.map(Shared::new),
+            pending_delete_id: props.deletes,
+            pending_bulk_delete: props.deletes_selected,
+            import_source: props.imports.map(Shared::new),
             ..BacklogState::default()
         };
     });
@@ -574,6 +670,14 @@ fn fill(stores: &BacklogStores, kept: &KeptConfig, props: WalkProps) {
         config.backlog.priorities = priorities;
     }
     config.skip_delete_confirm = props.skip_delete_confirm;
+    config.automation = props.named.then(|| AppConfigAutomation {
+        agent: Some(Some("claude".to_owned())),
+        model: Some(Some("sonnet".to_owned())),
+        ..AppConfigAutomation::default()
+    });
+    stores
+        .sessions
+        .set(|state| state.maximized_tasks = Shared::default());
     kept.set(config.clone());
     stores.configs.set(|state| state.config = config.into());
     stores.failures.reset_renderer_failure_reports();

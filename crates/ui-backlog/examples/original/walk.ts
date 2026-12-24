@@ -16,7 +16,7 @@ export type Step =
   | { doubleClick: string }
   /** The right button, on its middle. */
   | { contextMenu: string }
-  /** The first button with this text, where it has no test id. */
+  /** The first button with this text, where it has no test id, and with `@1` the second one. */
   | { clickText: string }
   /** The list with rows in view goes to this place. */
   | { scroll: number }
@@ -36,8 +36,31 @@ export type Step =
   | { down: string }
   | { moveTo: [x: number, y: number] }
   | { up: true }
+  /** Enter in a field of the form: it sends the form, whatever its button says. */
+  | { submit: true }
+  /** Ctrl and this key, for what has the keyboard, and Shift too with a capital letter. */
+  | { ctrl: string }
+  | { dragOver: string }
+  | { dragLeave: string }
+  | { drop: [testId: string, files: GivenFile[]] }
+  | { paste: [testId: string, files: GivenFile[]] }
   /** The screen that opened it takes it away. */
   | { remove: true };
+
+/** A file from outside the page, with a text in it, or with what a `data:` address holds. */
+export interface GivenFile { name: string; type: string; text?: string; data?: string; size?: number }
+
+/** No page can read this one, as when another program holds it. */
+const LOCKED = 'locked.txt';
+const { arrayBuffer } = Blob.prototype;
+Blob.prototype.arrayBuffer = function readUnlessLocked() {
+  return (this as File).name === LOCKED ? Promise.reject(new Error('locked')) : arrayBuffer.call(this);
+};
+const { readAsDataURL } = FileReader.prototype;
+FileReader.prototype.readAsDataURL = function readUnlessLocked(blob) {
+  if ((blob as File).name === LOCKED) queueMicrotask(() => this.dispatchEvent(new ProgressEvent('error')));
+  else readAsDataURL.call(this, blob);
+};
 
 export interface Walk {
   name: string;
@@ -73,6 +96,8 @@ const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|nbsp|amp);/g, (e
 const FADES = new Set(['overlay-backdrop-in', 'overlay-content-in', 'overlay-popover-in']);
 
 const cleaned = (key: string, value: string) => {
+  // The browser makes up the rest of the address.
+  if (value.startsWith('blob:')) return 'blob:';
   // Counted from the first drag area of the page.
   if (/^Dnd\w+-\d+$/.test(value)) return value.replace(/\d+$/, 'N');
   if (key === 'class') return value.split(/\s+/).filter((name) => name && !FADES.has(name)).join(' ');
@@ -103,8 +128,8 @@ const LEAVES = '.overlay-popover-out';
  * end of it, or, with no browser and for a dialog of the port, where it was written.
  */
 const drawn = (): Element[] => [
-  ...(root()?.children ?? []), ...document.querySelectorAll(`${POPOVER}, ${DIALOG}`),
-].filter((element, index, all) => all.indexOf(element) === index && !element.closest(LEAVES))
+  ...[...(root()?.children ?? [])].filter((element) => rank(element) === 0), ...document.querySelectorAll(`${POPOVER}, ${DIALOG}`),
+].filter((element) => !element.closest(LEAVES))
   .sort((one, other) => rank(one) - rank(other));
 const rank = (element: Element) => (element.matches(DIALOG) ? 2 : element.matches(POPOVER) ? 1 : 0);
 const LAYERS = `${POPOVER}, ${DIALOG}, ${LEAVES}`;
@@ -140,6 +165,16 @@ const keyDown = (key: string) => new KeyboardEvent('keydown', {
   key, code: key === ' ' ? 'Space' : key, keyCode: KEY_CODES[key] ?? 0, bubbles: true, cancelable: true,
 });
 
+const given = (files: GivenFile[]) => {
+  const transfer = new DataTransfer();
+  for (const { name, type, text = '', data, size } of files) {
+    const content = data ? Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0)) : size ? new Uint8Array(size) : text;
+    transfer.items.add(new File([content], name, { type }));
+  }
+  return transfer;
+};
+const drag = (name: string, what: string, files: GivenFile[]) => find(name).dispatchEvent(new DragEvent(what, { dataTransfer: given(files), bubbles: true, cancelable: true }));
+
 /** Where the mouse went down. */
 let pressedAt = { x: 0, y: 0 };
 const mouse = (target: EventTarget, what: 'down' | 'move' | 'up', x = 0, y = 0) => {
@@ -169,7 +204,8 @@ const act = (stage: Stage, step: Step) => {
   }
   else if ('clickText' in step) {
     // A menu that fades out still has its buttons, and nobody clicks those.
-    const button = [...document.querySelectorAll('button')].find((one) => one.textContent === step.clickText && !one.closest(LEAVES));
+    const [text, place = '0'] = step.clickText.split('@');
+    const button = [...document.querySelectorAll('button')].filter((one) => one.textContent === text && !one.closest(LEAVES))[Number(place)];
     if (!button) throw new Error(`there is no button ${step.clickText}`);
     button.click();
   } else if ('scroll' in step) {
@@ -199,7 +235,17 @@ const act = (stage: Stage, step: Step) => {
     const { x, y, width, height } = find(step.down).getBoundingClientRect();
     pressedAt = { x: x + width / 2, y: y + height / 2 };
     mouse(find(step.down), 'down');
-  } else if ('moveTo' in step) mouse(document.body, 'move', ...step.moveTo);
+  } else if ('submit' in step) document.querySelector('form')?.requestSubmit();
+  else if ('ctrl' in step) {
+    const letter = step.ctrl.toUpperCase();
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {
+      key: step.ctrl, code: `Key${letter}`, ctrlKey: true, shiftKey: step.ctrl === letter, bubbles: true, cancelable: true,
+    }));
+  } else if ('dragOver' in step) drag(step.dragOver, 'dragover', []);
+  else if ('dragLeave' in step) drag(step.dragLeave, 'dragleave', []);
+  else if ('drop' in step) drag(step.drop[0], 'drop', step.drop[1]);
+  else if ('paste' in step) find(step.paste[0]).dispatchEvent(new ClipboardEvent('paste', { clipboardData: given(step.paste[1]), bubbles: true, cancelable: true }));
+  else if ('moveTo' in step) mouse(document.body, 'move', ...step.moveTo);
   else if ('up' in step) mouse(document.body, 'up');
   else stage.show('null');
 };
