@@ -6,6 +6,7 @@
     reason = "a recording that does not read as expected fails its test"
 )]
 
+mod errors;
 mod fakes;
 mod hooks;
 mod onboarding;

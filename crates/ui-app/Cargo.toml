@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/error-reporting.ts",
     "src/renderer/hooks/useNow.ts",
     "src/renderer/hooks/useOnboardingProgress.ts",
     "src/renderer/hooks/usePopoverPosition.ts",
@@ -29,6 +30,9 @@ sources = [
     "src/renderer/hooks/useViewToggle.ts",
     "src/renderer/hooks/useWindowResizing.ts",
     "src/renderer/hooks/useWorkflowAgentWorking.ts",
+    "src/renderer/monaco-diff-view-model.ts",
+    "src/renderer/monaco-error-funnel.ts",
+    "src/renderer/monacoConfig.ts",
 ]
 open = []
 
