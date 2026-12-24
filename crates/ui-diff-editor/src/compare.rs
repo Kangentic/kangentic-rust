@@ -9,7 +9,8 @@ mod heuristics;
 mod lcs;
 mod legacy;
 
-use crate::ranges::LinesDiff;
+use crate::ranges::{Change, InnerChange, LineRange, LinesDiff, Position, Range};
+use crate::view::text::Text;
 use std::cell::Cell;
 use std::future::Future;
 
@@ -46,6 +47,61 @@ pub async fn compare_lines<P: Pace>(
         Algorithm::Advanced => advanced::compare(original, modified, options, pace).await,
         Algorithm::Legacy => legacy::compare(original, modified, options, pace).await,
     }
+}
+
+/// Compares two texts as the diff viewer does, which looks at no line when one of them is empty.
+pub async fn compare_texts<P: Pace>(
+    original: &Text,
+    modified: &Text,
+    options: CompareOptions,
+    pace: &P,
+) -> LinesDiff {
+    let is_empty = |text: &Text| text.count() == 1 && text.line(1).is_empty();
+    let whole = |text: &Text| Range::new(Position::new(1, 1), text.end());
+    let diff = if !is_empty(original) {
+        compare_lines(original.lines(), modified.lines(), options, pace).await
+    } else if is_empty(modified) {
+        LinesDiff::default()
+    } else {
+        let change = Change {
+            original: LineRange::new(1, 2),
+            modified: LineRange::new(1, modified.count() + 1),
+            inner: Some(vec![InnerChange {
+                original: whole(original),
+                modified: whole(modified),
+            }]),
+        };
+        LinesDiff {
+            changes: vec![change],
+            hit_timeout: false,
+        }
+    };
+    LinesDiff {
+        changes: normalized(diff.changes, original, modified),
+        ..diff
+    }
+}
+
+/// Lets changed text that fills whole lines on both sides end where the next line starts: `normalizeDocumentDiff`.
+#[must_use]
+pub fn normalized(mut changes: Vec<Change>, original: &Text, modified: &Text) -> Vec<Change> {
+    let fills_lines = |text: &Text, range: &Range| {
+        let Range { start, end } = range;
+        start.column == 1 && end.column == text.last_column(end.line) && end.line < text.count()
+    };
+    for inner in changes
+        .iter_mut()
+        .filter_map(|change| change.inner.as_mut())
+        .flatten()
+    {
+        let ends_at_start = inner.original.end.column == 1 && inner.modified.end.column == 1;
+        if !ends_at_start && fills_lines(original, &inner.original) && fills_lines(modified, &inner.modified)
+        {
+            inner.original.end = Position::new(inner.original.end.line + 1, 1);
+            inner.modified.end = Position::new(inner.modified.end.line + 1, 1);
+        }
+    }
+    changes
 }
 
 /// How long a comparison may go on.

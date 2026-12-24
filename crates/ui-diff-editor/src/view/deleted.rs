@@ -1,0 +1,153 @@
+//! The deleted lines of an inline view, which stand between the lines of the changed text. A port of `renderLines.js`.
+
+use super::line::{DecorationKind, LineDecoration, LineInput, Places, SpaceSigns, draw_line};
+use super::text::Text;
+use super::wrap::{Breaks, ShownPlace};
+use crate::ranges::{LineRange, Position, Range};
+use crate::tokens::TokenStyle;
+
+/// What the lines are drawn from.
+pub struct DeletedLines<'input> {
+    pub original: &'input Text,
+    pub lines: LineRange,
+    /// Where each token of a line ends, and how it looks.
+    pub tokens: &'input dyn Fn(usize) -> Vec<(usize, TokenStyle)>,
+    /// How a line is broken where the changed text is shown.
+    pub breaks: &'input dyn Fn(usize) -> Option<Breaks>,
+    /// The deleted text in the lines.
+    pub deleted: &'input [Range],
+    /// The one of the changed text.
+    pub tab_size: usize,
+    pub row_height: usize,
+    pub longest: Option<usize>,
+    pub shows_control_characters: bool,
+    pub space_signs: Option<SpaceSigns>,
+}
+
+/// One drawn row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeletedRow {
+    pub line: usize,
+    /// The units of the line before it.
+    pub first_offset: usize,
+    pub places: Places,
+}
+
+impl DeletedRow {
+    /// The place in the original of an offset in this row.
+    #[must_use]
+    pub fn position(&self, offset: usize) -> Position {
+        Position::new(self.line, self.first_offset + offset + 1)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DrawnDeletedLines {
+    pub html: String,
+    pub rows: Vec<DeletedRow>,
+    /// How many columns the widest row has.
+    pub columns: usize,
+}
+
+/// The decorations of a line, with their ends counted in units: `LineDecoration.filter`.
+fn on_line(deleted: &[Range], line: usize) -> Vec<(usize, usize)> {
+    deleted
+        .iter()
+        .filter(|range| range.start.line <= line && line <= range.end.line && !range.is_empty())
+        .map(|Range { start, end }| {
+            (
+                if start.line == line { start.column - 1 } else { 0 },
+                if end.line == line {
+                    end.column - 1
+                } else {
+                    usize::MAX
+                },
+            )
+        })
+        .collect()
+}
+
+fn decoration(start: usize, end: usize) -> LineDecoration {
+    LineDecoration {
+        start,
+        end,
+        kind: DecorationKind::Regular,
+        class: "char-delete".into(),
+    }
+}
+
+/// The part of the tokens between two offsets.
+fn tokens_between(tokens: &[(usize, TokenStyle)], from: usize, to: usize) -> Vec<(usize, TokenStyle)> {
+    let mut found = Vec::new();
+    for (end, style) in tokens {
+        if *end > from {
+            found.push(((*end).min(to) - from, *style));
+        }
+        if *end >= to {
+            break;
+        }
+    }
+    found
+}
+
+#[must_use]
+pub fn draw_deleted_lines(input: &DeletedLines<'_>) -> DrawnDeletedLines {
+    let class = if input.deleted.is_empty() {
+        "view-line char-delete"
+    } else {
+        "view-line"
+    };
+    let mut drawn = DrawnDeletedLines::default();
+    for line in input.lines.start..input.lines.end {
+        let units = input.original.line(line);
+        let tokens = (input.tokens)(line);
+        let decorations = on_line(input.deleted, line);
+        let breaks = (input.breaks)(line);
+        let count = breaks.as_ref().map_or(1, Breaks::count);
+        let start_of = |index: usize| match &breaks {
+            Some(breaks) if index < count => breaks.to_line(ShownPlace {
+                index,
+                offset: breaks.first_offset(index),
+            }),
+            _ if index == 0 => 0,
+            _ => units.len(),
+        };
+        for index in 0..count {
+            let (from, to) = (start_of(index), start_of(index + 1));
+            let (tokens, decorations) = if breaks.is_some() {
+                let decorations = decorations
+                    .iter()
+                    .filter(|(start, end)| *end > from && *start < to)
+                    .map(|(start, end)| decoration(start.saturating_sub(from), (*end).min(to) - from));
+                (tokens_between(&tokens, from, to), decorations.collect())
+            } else {
+                let decorations = decorations.iter().map(|(start, end)| decoration(*start, *end));
+                (tokens.clone(), decorations.collect())
+            };
+            let row = draw_line(LineInput {
+                text: &units[from..to],
+                tokens: &tokens,
+                decorations,
+                indent: 0,
+                tab_size: input.tab_size,
+                start_visible_column: 0.0,
+                longest: input.longest,
+                shows_control_characters: input.shows_control_characters,
+                space_signs: input.space_signs,
+            });
+            let top = drawn.rows.len() * input.row_height;
+            drawn.html.push_str(&format!(
+                "<div class=\"{class}\" style=\"top:{top}px;width:1000000px;\">{}</div>",
+                row.html
+            ));
+            let columns = row.places.all().1.last().copied().unwrap_or(0);
+            drawn.columns = drawn.columns.max(columns);
+            drawn.rows.push(DeletedRow {
+                line,
+                first_offset: from,
+                places: row.places,
+            });
+        }
+    }
+    drawn
+}

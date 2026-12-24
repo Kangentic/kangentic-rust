@@ -1,4 +1,5 @@
 // What monaco-editor 0.58 answers, for the port to be tested against. scripts/port-record.mjs runs this.
+import layout from './layout';
 import lines from './lines';
 import tokens from './tokens';
 import { counter } from './samples';
@@ -88,5 +89,6 @@ const outOfTime = [
 export default {
   ...tokens,
   ...lines,
+  ...layout,
   'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime] },
 };
