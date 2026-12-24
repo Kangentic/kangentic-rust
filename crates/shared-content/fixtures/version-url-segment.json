@@ -1,0 +1,16 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[1,"2026-01-02T03:04:05.000Z"],"output":["mjwaid1k","v1.rmjwaid1k"]},
+    {"input":[2,"2026-12-21T10:00:00.123Z"],"output":["mxx3sxvf","v2.rmxx3sxvf"]},
+    {"input":[3,"2026-12-21T10:00:00.1239Z"],"output":["mxx3sxvf","v3.rmxx3sxvf"]},
+    {"input":[4,"2026-12-21T10:00:00Z"],"output":["mxx3sxs0","v4.rmxx3sxs0"]},
+    {"input":[5,"2026-12-21T10:00:00+02:00"],"output":["mxwzim80","v5.rmxwzim80"]},
+    {"input":[6,"2026-12-21"],"output":["mxwidc00","v6.rmxwidc00"]},
+    {"input":[7,"1970-01-01T00:00:00.000Z"],"output":["0","v7.r0"]},
+    {"input":[8,"1969-12-31T23:59:59.999Z"],"output":[null,"v8"]},
+    {"input":[9,""],"output":[null,"v9"]},
+    {"input":[10,"x"],"output":[null,"v10"]},
+    {"input":[11,"2026-13-01"],"output":[null,"v11"]}
+  ]
+}

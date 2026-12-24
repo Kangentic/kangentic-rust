@@ -1,0 +1,7 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"combos":{},"isMac":false}],"output":{"combos":{},"isMac":false}},
+    {"input":[{"combos":{"select":"V","draw":"D"},"zoom":{"view":"Shift+1","reset":"Mod+0"},"toggleView":"Mod+Shift+A","isMac":true}],"output":{"combos":{"select":"V","draw":"D"},"zoom":{"view":"Shift+1","reset":"Mod+0"},"toggleView":"Mod+Shift+A","isMac":true}}
+  ]
+}

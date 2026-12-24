@@ -1,0 +1,30 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"type":"loaded","version":3,"kind":"canvas","boards":2}],"output":{"type":"loaded","version":3,"kind":"canvas","boards":2}},
+    {"input":[{"type":"loaded","version":"original","kind":"page","boards":1}],"output":{"type":"loaded","version":"original","kind":"page","boards":1}},
+    {"input":[{"type":"back"}],"output":{"type":"back"}},
+    {"input":[{"type":"send"}],"output":{"type":"send"}},
+    {"input":[{"type":"failed","version":null,"reason":"no_token","detail":null}],"output":{"type":"failed","version":null,"reason":"no_token","detail":null}},
+    {"input":[{"type":"failed","version":2,"reason":"bad_manifest","detail":"canvas.json is not valid JSON."}],"output":{"type":"failed","version":2,"reason":"bad_manifest","detail":"canvas.json is not valid JSON."}},
+    {"input":[{"type":"view","x":-10.5,"y":0,"zoom":0.25}],"output":{"type":"view","x":-10.5,"y":0,"zoom":0.25}},
+    {"input":[{"type":"view","x":1,"y":2,"zoom":1,"fit":"width"}],"output":{"type":"view","x":1,"y":2,"zoom":1,"fit":"width"}},
+    {"input":[{"type":"moving"}],"output":{"type":"moving"}},
+    {"input":[{"type":"mark","number":4}],"output":{"type":"mark","number":4}},
+    {"input":[{"type":"live","board":null}],"output":{"type":"live","board":null}},
+    {"input":[{"type":"live","board":0}],"output":{"type":"live","board":0}},
+    {"input":[{"type":"stroke","board":1,"boardTitle":"A","points":[{"x":1,"y":2.5}],"boardWidth":1440,"boardHeight":900}],"output":{"type":"stroke","board":1,"boardTitle":"A","points":[{"x":1,"y":2.5}],"boardWidth":1440,"boardHeight":900}},
+    {"input":[{"type":"pick","pickId":7,"board":1,"boardTitle":"A","x":1,"y":2,"frameUrl":"http://127.0.0.1:4000/a/token/v1/a.html"}],"output":{"type":"pick","pickId":7,"board":1,"boardTitle":"A","x":1,"y":2,"frameUrl":"http://127.0.0.1:4000/a/token/v1/a.html"}},
+    {"input":[{"type":"pickWithdrawn","pickId":7}],"output":{"type":"pickWithdrawn","pickId":7}},
+    {"input":[{"type":"box","board":1,"boardTitle":"A","rect":{"x":1,"y":2,"width":3,"height":4},"frameUrl":"http://127.0.0.1:4000/a.html"}],"output":{"type":"box","board":1,"boardTitle":"A","rect":{"x":1,"y":2,"width":3,"height":4},"frameUrl":"http://127.0.0.1:4000/a.html"}},
+    {"input":[{"type":"tool","tool":"draw"}],"output":{"type":"tool","tool":"draw"}},
+    {"input":[{"type":"zoomKey","zoom":"reset"}],"output":{"type":"zoomKey","zoom":"reset"}},
+    {"input":[{"type":"toggleView"}],"output":{"type":"toggleView"}},
+    {"input":[{"type":"copyBoard","board":2}],"output":{"type":"copyBoard","board":2}},
+    {"input":[{"type":"pickMissed"}],"output":{"type":"pickMissed"}},
+    {"input":[{"type":"viewClick"}],"output":{"type":"viewClick"}},
+    {"input":[{"type":"viewKey","key":"escape"}],"output":{"type":"viewKey","key":"escape"}},
+    {"input":[{"type":"boardMenu","board":1,"mark":2,"x":3,"y":4}],"output":{"type":"boardMenu","board":1,"mark":2,"x":3,"y":4}},
+    {"input":[{"type":"boardMenuDismiss"}],"output":{"type":"boardMenuDismiss"}}
+  ]
+}

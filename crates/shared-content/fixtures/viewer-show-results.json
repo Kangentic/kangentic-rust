@@ -1,0 +1,11 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"ok":true,"kind":"canvas","boards":3}],"output":{"ok":true,"kind":"canvas","boards":3}},
+    {"input":[{"ok":false,"reason":"no_token","detail":null}],"output":{"ok":false,"reason":"no_token","detail":null}},
+    {"input":[{"ok":false,"reason":"not_found","detail":null}],"output":{"ok":false,"reason":"not_found","detail":null}},
+    {"input":[{"ok":false,"reason":"bad_manifest","detail":null}],"output":{"ok":false,"reason":"bad_manifest","detail":null}},
+    {"input":[{"ok":false,"reason":"load_failed","detail":null}],"output":{"ok":false,"reason":"load_failed","detail":null}},
+    {"input":[{"ok":false,"reason":"load_failed","detail":"x"}],"output":{"ok":false,"reason":"load_failed","detail":"x"}}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[null,[{"mode":"default","label":"default"},{"mode":"bypassPermissions","label":"bypassPermissions"}],"default"],"output":"bypassPermissions"},
+    {"input":["plan",[{"mode":"plan","label":"plan"},{"mode":"bypassPermissions","label":"bypassPermissions"}],"default"],"output":"plan"},
+    {"input":["plan",[{"mode":"default","label":"default"},{"mode":"bypassPermissions","label":"bypassPermissions"}],"default"],"output":"bypassPermissions"},
+    {"input":["plan",[{"mode":"default","label":"default"}],"acceptEdits"],"output":"acceptEdits"},
+    {"input":[null,[],"default"],"output":"default"},
+    {"input":["",[{"mode":"","label":""},{"mode":"default","label":"default"}],"default"],"output":"default"},
+    {"input":["from-a-newer-version",[{"mode":"from-a-newer-version","label":"from-a-newer-version"}],"default"],"output":"from-a-newer-version"}
+  ]
+}

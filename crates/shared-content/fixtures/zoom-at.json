@@ -1,0 +1,19 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"x":0,"y":0,"zoom":1},1.2,100,50,null],"output":{"x":-20,"y":-10,"zoom":1.2}},
+    {"input":[{"x":0,"y":0,"zoom":1},9,0,0,null],"output":{"x":0,"y":0,"zoom":4}},
+    {"input":[{"x":0,"y":0,"zoom":1},0.05,333.3,1,null],"output":{"x":299.97,"y":0.9,"zoom":0.1}},
+    {"input":[{"x":0,"y":0,"zoom":1},0.05,333.3,1,0.01],"output":{"x":316.635,"y":0.95,"zoom":0.05}},
+    {"input":[{"x":0,"y":0,"zoom":1},0.001,5,5,0.01],"output":{"x":4.95,"y":4.95,"zoom":0.01}},
+    {"input":[{"x":0,"y":0,"zoom":1},null,5,5,null],"output":{"x":0,"y":0,"zoom":1}},
+    {"input":[{"x":0,"y":0,"zoom":1},-1,7,7,null],"output":{"x":6.3,"y":6.3,"zoom":0.1}},
+    {"input":[{"x":-120.5,"y":40,"zoom":0.37,"fit":"width"},1.2,100,50,null],"output":{"x":-615.1351351351351,"y":17.567567567567572,"zoom":1.2}},
+    {"input":[{"x":-120.5,"y":40,"zoom":0.37,"fit":"width"},9,0,0,null],"output":{"x":-1302.7027027027027,"y":432.4324324324324,"zoom":4}},
+    {"input":[{"x":-120.5,"y":40,"zoom":0.37,"fit":"width"},0.05,333.3,1,null],"output":{"x":210.65135135135137,"y":11.54054054054054,"zoom":0.1}},
+    {"input":[{"x":-120.5,"y":40,"zoom":0.37,"fit":"width"},0.05,333.3,1,0.01],"output":{"x":271.9756756756757,"y":6.27027027027027,"zoom":0.05}},
+    {"input":[{"x":-120.5,"y":40,"zoom":0.37,"fit":"width"},0.001,5,5,0.01],"output":{"x":1.608108108108108,"y":5.945945945945946,"zoom":0.01}},
+    {"input":[{"x":-120.5,"y":40,"zoom":0.37,"fit":"width"},null,5,5,null],"output":{"x":-334.18918918918916,"y":99.5945945945946,"zoom":1}},
+    {"input":[{"x":-120.5,"y":40,"zoom":0.37,"fit":"width"},-1,7,7,null],"output":{"x":-27.45945945945946,"y":15.91891891891892,"zoom":0.1}}
+  ]
+}

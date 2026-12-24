@@ -1,0 +1,6 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[],"output":{"failures":["no_token","not_found","bad_manifest","load_failed"],"maxStrokes":40,"maxStrokePoints":600,"back":3,"forward":4,"tools":["draw","select","none"],"pressedTools":["draw","select"],"zoomKeys":["reset","width","view"],"partition":"kng-artifacts","global":"__kngViewer"}}
+  ]
+}

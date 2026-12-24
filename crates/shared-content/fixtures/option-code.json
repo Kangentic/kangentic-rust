@@ -1,0 +1,16 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[0,0],"output":["A","A1"]},
+    {"input":[1,4],"output":["B","B5"]},
+    {"input":[25,0],"output":["Z","Z1"]},
+    {"input":[26,0],"output":["AA","AA1"]},
+    {"input":[27,1],"output":["AB","AB2"]},
+    {"input":[51,9],"output":["AZ","AZ10"]},
+    {"input":[52,10],"output":["BA","BA11"]},
+    {"input":[701,0],"output":["ZZ","ZZ1"]},
+    {"input":[702,0],"output":["AAA","AAA1"]},
+    {"input":[18277,0],"output":["ZZZ","ZZZ1"]},
+    {"input":[18278,11],"output":["AAAA","AAAA12"]}
+  ]
+}

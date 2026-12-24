@@ -1,0 +1,32 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[null],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[5],"output":{"digest":null,"published":null,"isVersion":true}},
+    {"input":["text"],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[[]],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[0],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[1],"output":{"digest":null,"published":null,"isVersion":true}},
+    {"input":[-1],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[1.5],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[9999999],"output":{"digest":null,"published":null,"isVersion":true}},
+    {"input":[10000000],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[1e+21],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":["1"],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[true],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"files":{}}],"output":{"digest":{"files":{}},"published":null,"isVersion":false}},
+    {"input":[{"files":{"a.html":"abc","b.html":null}}],"output":{"digest":{"files":{"a.html":"abc","b.html":null}},"published":null,"isVersion":false}},
+    {"input":[{"files":{"a.html":5}}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"files":[]}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"files":null}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"url":"https://claude.ai/artifact/a","version":2,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":{"url":"https://claude.ai/artifact/a","version":2,"form":"canvas","files":["a.html"],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"},"isVersion":false}},
+    {"input":[{"url":"HTTP://example.org","version":1}],"output":{"digest":null,"published":{"url":"HTTP://example.org","version":1,"publishedAt":""},"isVersion":false}},
+    {"input":[{"url":"https://claude.ai/artifact/a","version":2,"form":"other","files":"x","accountId":"","publishedAt":5}],"output":{"digest":null,"published":{"url":"https://claude.ai/artifact/a","version":2,"publishedAt":""},"isVersion":false}},
+    {"input":[{"url":"ftp://example.org","version":2,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"url":5,"version":2,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"url":"https://claude.ai/artifact/a","version":0,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"url":"https://claude.ai/artifact/a","version":{"$js":"undefined"},"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"url":"https:/","version":2,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}}
+  ]
+}

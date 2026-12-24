@@ -1,0 +1,12 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[{"$js":"undefined"}],"output":{"agent":null,"model":null,"effort":null,"permissionMode":null}},
+    {"input":[{}],"output":{"agent":null,"model":null,"effort":null,"permissionMode":null}},
+    {"input":[{"designAgent":{}}],"output":{"agent":null,"model":null,"effort":null,"permissionMode":null}},
+    {"input":[{"designAgent":null}],"output":{"agent":null,"model":null,"effort":null,"permissionMode":null}},
+    {"input":[{"designAgent":{"agent":"claude","model":"opus","effort":"high","permissionMode":"plan"}}],"output":{"agent":"claude","model":"opus","effort":"high","permissionMode":"plan"}},
+    {"input":[{"designAgent":{"agent":null,"model":null,"effort":null,"permissionMode":null}}],"output":{"agent":null,"model":null,"effort":null,"permissionMode":null}},
+    {"input":[{"designAgent":{"agent":"","permissionMode":"from-a-newer-version"}}],"output":{"agent":"","model":null,"effort":null,"permissionMode":"from-a-newer-version"}}
+  ]
+}

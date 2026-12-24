@@ -1,0 +1,16 @@
+{
+  "sources": ["src/shared/artifacts/artifact-marks.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/design-agent-choice.ts","src/shared/artifacts/design-guide-changes.ts","src/shared/artifacts/design-guide.ts","src/shared/artifacts/harness-marker.ts","src/shared/artifacts/local-artifacts.ts","src/shared/artifacts/task-artifacts.ts","src/shared/artifacts/view-zoom.ts"],
+  "cases": [
+    {"input":[""],"output":[]},
+    {"input":[" \n "],"output":[]},
+    {"input":["one"],"output":["one"]},
+    {"input":["one\n\ntwo"],"output":["one","two"]},
+    {"input":["one\r\n\r\ntwo\rthree"],"output":["one","two\nthree"]},
+    {"input":["one\n \t \ntwo\n\n\nthree\n\n\n\nfour"],"output":["one","two","three","four"]},
+    {"input":["\n\none\n\n"],"output":["one"]},
+    {"input":["a\nb\n\n  c  \n \nd"],"output":["a\nb","c  \n \nd"]},
+    {"input":["\n \n \n \n"],"output":[]},
+    {"input":["a\n\n \n\nb"],"output":["a","b"]},
+    {"input":["﻿one\n\ntwo \n\n"],"output":["one","two"]}
+  ]
+}
