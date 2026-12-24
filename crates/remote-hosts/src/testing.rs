@@ -52,6 +52,28 @@ pub async fn settle() {
     }
 }
 
+/// Runs a test whose looks at the disk end in the order they began: one thread does them all.
+pub fn run_in_order(test: impl Future<Output = ()>) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    runtime.block_on(test);
+}
+
+/// Everything that can go on now has gone on, looks at the disk included. Only within [`run_in_order`],
+/// where the look this asks for comes after all the others.
+pub async fn settle_in_order() {
+    for _ in 0..25 {
+        for _ in 0..4 {
+            tokio::task::yield_now().await;
+        }
+        tokio::task::spawn_blocking(|| ()).await.unwrap();
+    }
+}
+
 /// A millisecond at a time, so each timer goes off at its own.
 pub async fn advance(ms: u64) {
     for _ in 0..ms {

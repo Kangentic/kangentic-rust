@@ -12,6 +12,7 @@ sources = [
   "src/main/remote/host-agent-probe.ts",
   "src/main/remote/host-assets.ts",
   "src/main/remote/host-attachments.ts",
+  "src/main/remote/host-file-sync.ts",
   "src/main/remote/host-git.ts",
   "src/main/remote/host-paths.ts",
   "src/main/remote/host-router.ts",
@@ -26,6 +27,7 @@ sources = [
   "src/main/remote/record-host.ts",
   "src/main/remote/remote-board-config.ts",
   "src/main/remote/remote-host-service.ts",
+  "src/main/remote/remote-launch.ts",
   "src/main/remote/remote-report.ts",
   "src/main/remote/remote-worktrees.ts",
   "src/main/remote/ssh-client.ts",
@@ -33,6 +35,9 @@ sources = [
   "src/main/workflows/engine/workflow-engine-core.ts",
 ]
 open = [
+  { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+  { name = "isPlainRelativePath", from = "src/main/agent/shared/remote-files.ts" },
+  { name = "RemoteFileDeclaration", from = "src/main/agent/shared/remote-files.ts" },
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
   { name = "TEAM_FILE", from = "src/main/config/board-config/config-helpers.ts" },
   { name = "isSafeBranchName", from = "src/main/git/push-command.ts" },
