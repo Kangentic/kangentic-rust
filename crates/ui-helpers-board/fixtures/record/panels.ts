@@ -57,7 +57,9 @@ export default {
   },
   'resolve-panel-place': {
     call: panel.resolvePanelPlace,
-    inputs: pairs(shapes, saved).flatMap(([shape, places]) => legacies.map((legacy): Parameters<typeof panel.resolvePanelPlace> => [{ places, legacy, shape, area: AREA, minSize: shape === 'one' ? ONE_MIN : TWO_MIN, defaultGeometry: DEFAULT_PLACE }])),
+    inputs: pairs(shapes, saved).flatMap(([shape, places]) => legacies.map((legacy): Parameters<typeof panel.resolvePanelPlace> => [{ places, legacy, shape, area: AREA, minSize: shape === 'one' ? ONE_MIN : TWO_MIN, defaultGeometry: DEFAULT_PLACE }]))
+      // A single place that lacks a number.
+      .concat([{ x: 'left', y: 0, w: 1, h: 1 }, { x: 0.1, y: 0.1, w: 0.5 }, place(NaN, 0, 1, 1), place(0, 0, Infinity, 1)].map((legacy) => [{ places: {}, legacy: legacy as never, shape: 'two', area: AREA, minSize: TWO_MIN, defaultGeometry: DEFAULT_PLACE }])),
   },
 
   'make-diff-scroll-key': { call: scroll.makeDiffScrollKey, inputs: [['task-1', 'src/app.ts'], ['', ''], ['a:b', 'C:\\x\\é.ts']] },

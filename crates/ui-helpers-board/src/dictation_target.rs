@@ -30,7 +30,7 @@ impl LastFocusedTerminal {
 
 #[must_use]
 pub fn is_running_session(sessions: &[Session], session_id: Option<&str>) -> bool {
-    session_id.is_some_and(|id| {
+    session_id.filter(|id| !id.is_empty()).is_some_and(|id| {
         let is_running = |session: &Session| session.id == id && session.status == SessionStatus::Running;
         sessions.iter().any(is_running)
     })
@@ -129,7 +129,8 @@ pub fn resolve_focused_window_terminal(view: &TerminalView<'_>) -> Option<Focuse
         layers.board,
     ];
     top_down.into_iter().find_map(|layer| {
-        let window = layer.focused_window.filter(|_| layer.is_mounted)?;
+        let has_focus = layer.focused_window_id.is_some_and(|id| !id.is_empty());
+        let window = layer.focused_window.filter(|_| layer.is_mounted && has_focus)?;
         if window.is_dormant {
             return None;
         }
@@ -149,7 +150,7 @@ pub fn resolve_focused_window_terminal(view: &TerminalView<'_>) -> Option<Focuse
 #[must_use]
 pub fn resolve_focused_command_session_id(view: &TerminalView<'_>, slot: Option<&str>) -> Option<String> {
     let project_id = view.current_project_id.filter(|_| view.command_bar_visible)?;
-    let slot = slot?;
+    let slot = slot.filter(|slot| !slot.is_empty() && !project_id.is_empty())?;
     let mut entries = view.transient_sessions.values();
     let entry = entries.find(|entry| entry.project_id == project_id && entry.slot == slot)?;
     Some(entry.session_id.clone())
@@ -220,6 +221,6 @@ pub fn resolve_dictation_target<CurrentPage: Page>(
     };
     running(resolve_focused_window_terminal(view).and_then(|terminal| terminal.session_id))
         .or_else(|| running(last_focused.session_id()))
-        .or_else(panel)
+        .or_else(|| running(panel()))
         .map(|session_id| DictationTarget::Terminal { session_id })
 }

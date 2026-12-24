@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, ready};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::GitBranchChoice;
 
 use crate::page::{Clock, Spawn};
@@ -12,8 +13,8 @@ use crate::page::{Clock, Spawn};
 /// How long an answer is used again.
 const BRANCHES_CACHE_TTL_MS: i64 = 15_000;
 
-/// The branches, or the message of the error the main process answered with.
-pub type BranchesAnswer = Result<Vec<GitBranchChoice>, String>;
+/// The branches, or the error the main process answered with.
+pub type BranchesAnswer = Result<Vec<GitBranchChoice>, CaughtError>;
 
 /// Where the branches come from.
 pub trait BranchSource {

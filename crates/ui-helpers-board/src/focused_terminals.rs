@@ -63,6 +63,8 @@ impl FocusedTerminals {
     /// Calls `listener` each time this session's terminal comes back into view.
     pub fn on_terminal_refocus(&self, session_id: &str, listener: Listener) -> Registration {
         let mut listeners = self.listeners.borrow_mut();
+        // Lets go of the sessions whose last listener left.
+        listeners.retain(|_, of_session| !of_session.is_empty());
         listeners
             .entry(session_id.to_owned())
             .or_default()

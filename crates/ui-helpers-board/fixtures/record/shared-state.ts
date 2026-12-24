@@ -44,6 +44,29 @@ function overlayGate(steps: Step[]) {
 }
 const names = ['a', 'b', 'c', 'd'];
 
+/** Listeners that come and go while the gate tells them. `does` is what one does to another, once. */
+function overlayListeners(steps: Step[]) {
+  const { subscribe } = overlays as unknown as { subscribe: (listener: () => void) => () => void };
+  const slots = new Map<unknown, () => void>();
+  const entry = overlays.createOverlayEntry();
+  let called: unknown[] = [];
+  const listen = (name: unknown, does?: unknown, other?: unknown) => slots.set(name, subscribe(() => {
+    called.push(name);
+    if (does === 'leave') { slots.get(other)?.(); slots.delete(other); }
+    if (does === 'join' && !slots.has(other)) listen(other);
+  }));
+  const seen = steps.map(([action, name, does, other]) => {
+    called = [];
+    if (action === 'listen') listen(name, does, other);
+    if (action === 'open') entry.open();
+    if (action === 'close') entry.close();
+    return called;
+  });
+  for (const leave of slots.values()) leave();
+  entry.close();
+  return seen;
+}
+
 // ---- Browser panes ----
 
 function browserNavigation(steps: Step[]) {
@@ -135,12 +158,17 @@ function terminalsInView(steps: Step[]) {
   const slots = new Map<unknown, () => void>();
   const leave = (slot: unknown) => { slots.get(slot)?.(); slots.delete(slot); };
   let called: unknown[] = [];
-  const seen = steps.map(([action, first, session, leaves]) => {
+  const listen = (slot: unknown, session: string, leaves: unknown, joins: unknown) => slots.set(slot, focused.onTerminalRefocus(session, () => {
+    called.push(slot);
+    if (leaves !== null) leave(leaves);
+    if (joins !== undefined && !slots.has(joins)) listen(joins, session, null, undefined);
+  }));
+  const seen = steps.map(([action, first, session, leaves, joins]) => {
     called = [];
     if (action === 'listen') {
       leave(first);
-      // A listener may take another one off while it runs.
-      slots.set(first, focused.onTerminalRefocus(session as string, () => { called.push(first); if (leaves !== null) leave(leaves); }));
+      // A listener may take another one off while it runs, or bring one.
+      listen(first, session as string, leaves, joins);
     }
     if (action === 'leave') leave(first);
     if (action === 'sync') focused.syncFocusedTerminals(new Set(first as string[]));
@@ -166,9 +194,9 @@ function terminalCaptures(steps: Step[]) {
   const seen = steps.map(([action, session, reader]) => {
     if (action === 'add') captures.registerTerminalCapture(session as string, readers.get(reader)!);
     else captures.unregisterTerminalCapture(session as string, readers.get(reader));
-    return ['a', 'b', null].map((id) => captures.captureTerminalScrollback(id)?.visibleLines[0] ?? null);
+    return ['a', 'b', '', null].map((id) => captures.captureTerminalScrollback(id)?.visibleLines[0] ?? null);
   });
-  for (const session of ['a', 'b']) captures.unregisterTerminalCapture(session);
+  for (const session of ['a', 'b', '']) captures.unregisterTerminalCapture(session);
   return seen;
 }
 
@@ -242,6 +270,13 @@ function branchStep(): Step {
 
 export default {
   'overlay-gate': { call: overlayGate, inputs: each(scripts(40, 14, () => [pick(['new', 'open', 'open', 'close', 'deactivate']), pick(names)])) },
+  'overlay-listeners': {
+    call: overlayListeners,
+    inputs: each<Step[]>([
+      [['listen', 'a', 'leave', 'b'], ['listen', 'b'], ['listen', 'c'], ['open'], ['close']], [['listen', 'a'], ['listen', 'b', 'leave', 'a'], ['open'], ['close']],
+      [['listen', 'a', 'leave', 'a'], ['listen', 'b'], ['open'], ['close']], [['listen', 'a', 'join', 'c'], ['listen', 'b'], ['open'], ['open'], ['close'], ['close']],
+    ]),
+  },
   'browser-navigation': {
     call: browserNavigation,
     inputs: each(scripts(40, 14, () => {
@@ -269,14 +304,14 @@ export default {
       const action = pick(['listen', 'listen', 'leave', 'sync', 'sync', 'sync']);
       if (action === 'sync') return [action, ['a', 'b', 'c'].filter(() => next(2) === 0).sort(() => next(3) - 1)];
       return [action, next(4), pick(['a', 'b']), pick([null, null, 0, 1, 2, 3])];
-    })),
+    }).concat([[['listen', 0, 'a', null, 1], ['listen', 2, 'a', null], ['sync', ['a']], ['sync', []], ['sync', ['a']], ['leave', 0], ['leave', 1], ['leave', 2], ['sync', []], ['listen', 3, 'a', null], ['sync', ['a']]]])),
   },
   'compute-refocused': { call: (previous: string[], after: string[]) => focused.computeRefocused(new Set(previous), new Set(after)), inputs: [[[], ['b', 'a']], [['a'], ['c', 'a', 'b']], [['a'], []]] },
   'read-viewport-lines': {
     call: readViewport,
     inputs: each<FakeTerminal>([{ cols: 5, rows: 3, viewportY: 1, lines: ['zero', 'one is long', 'two  ', null] }, { cols: 2, rows: 0, viewportY: 0, lines: [] }, { cols: 9, rows: 2, viewportY: 7, lines: ['far'] }]),
   },
-  'terminal-captures': { call: terminalCaptures, inputs: each(scripts(30, 10, () => [pick(['add', 'add', 'remove']), pick(['a', 'b']), next(3) + 1]).map((steps) => steps.map(([action, session, reader]): Step => [action, session, action === 'remove' && next(3) === 0 ? null : reader]))) },
+  'terminal-captures': { call: terminalCaptures, inputs: each(scripts(30, 10, () => [pick(['add', 'add', 'remove']), pick(['a', 'b']), next(3) + 1]).map((steps) => steps.map(([action, session, reader]): Step => [action, session, action === 'remove' && next(3) === 0 ? null : reader])).concat([[['add', '', 1], ['add', 'a', 2]]])) },
   'chunk-loads': {
     call: chunkLoads,
     inputs: each<Step[]>([

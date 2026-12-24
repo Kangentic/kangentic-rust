@@ -93,7 +93,13 @@ fn guest_fields() {
     for case in cases("probe-guest-field") {
         let page = page(&case);
         let guest = page.find(Some("guest")).unwrap();
-        let probe = probe_guest_field(&guest).now_or_never().unwrap();
+        let probe = probe_guest_field(&guest);
+        assert_eq!(
+            page.log().len(),
+            1,
+            "the script starts before anyone waits for it"
+        );
+        let probe = probe.now_or_never().unwrap();
         let probe = probe.map(|probe| match probe {
             GuestFieldProbe::Accepted {
                 value,
@@ -223,7 +229,10 @@ fn crash_notices() {
         check(fixture, |case| {
             let notice: CrashNotice = case.argument(0);
             let now: Timestamp = case.argument::<String>(1).parse().unwrap();
-            crash_notice_toast(&notice, now, &time_zone, |_| "CLOCK".to_owned())
+            crash_notice_toast(&notice, now, &time_zone, |crashed_at| {
+                assert_eq!(Some(crashed_at), notice.crashed_at.as_deref());
+                "CLOCK".to_owned()
+            })
         });
     }
     check("show-waiting-crash-notice", |case| {

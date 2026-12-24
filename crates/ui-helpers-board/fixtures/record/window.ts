@@ -55,12 +55,14 @@ const thrownErrors: Thrown[] = [
 
 /** Each step reports an error for an operation, turns the sink on or off, or forgets. */
 async function reportSteps(steps: Step[]) {
-  const { result, reports } = await reporting(() => steps.map(([action, op, error]) => {
+  let sentAgain = 0;
+  const { result, reports } = await reporting(() => steps.map(([action, op, error, area]) => {
     if (action === 'off') failures.setRendererFailureSink(null);
+    if (action === 'on') failures.setRendererFailureSink(() => { sentAgain += 1; });
     if (action === 'forget') failures.resetRendererFailureReports();
-    return action === 'report' ? failures.reportRendererFailure('board' as string as 'board', op as 'load', thrown(error as Thrown)) : null;
+    return action === 'report' ? failures.reportRendererFailure((area ?? 'board') as 'board', op as 'load', thrown(error as Thrown)) : null;
   }));
-  return [result, reports.length];
+  return [result, reports.length + sentAgain];
 }
 const plain: Thrown = { name: 'Error', message: 'x', stack: STACK };
 
@@ -107,14 +109,14 @@ interface PromptStart {
   isPoppedOut: boolean; isPanelVisible: boolean; opensPanel: boolean;
 }
 /** Runs `body` with every store the module reads standing in, and gives the log of what it did. */
-async function promptHost(body: (log: unknown[]) => unknown, scene: Scene, calls: Parameters<typeof withMain>[0] = {}): Promise<unknown[]> {
+async function promptHost(body: (log: unknown[]) => unknown, scene: Scene, calls: (log: unknown[]) => Parameters<typeof withMain>[0] = () => ({})): Promise<unknown[]> {
   const log: unknown[] = [];
   const toasts = useToastStore.getState();
   const { requestCommandTerminalReveal } = useSessionStore.getState();
   useToastStore.setState({ addToast: (toast) => { log.push(['toast', toast.title, toast.message, toast.variant, toast.reported ?? null]); return 'toast'; } });
   useSessionStore.setState({ requestCommandTerminalReveal: (shown) => void log.push(['reveal', shown.id]) });
   show(scene);
-  const { reports } = await reporting(() => withMain(calls, () => body(log)));
+  const { reports } = await reporting(() => withMain(calls(log), () => body(log)));
   log.push(...reports.map(([, tags]) => ['report', tags]));
   useToastStore.setState(toasts, true);
   useSessionStore.setState({ requestCommandTerminalReveal, commandBarVisible: false });
@@ -127,17 +129,15 @@ function show({ project, page }: Scene) {
   useUsageDashboardStore.setState({ statsOpen: page });
 }
 const promptStart = ({ atStart, atFocus, start, focus, isPoppedOut, isPanelVisible, opensPanel }: PromptStart, started: unknown) => {
-  const log: unknown[] = [];
   const answer = (value: unknown) => { if (typeof value === 'string') throw thrown({ ...plain, message: value }); return value; };
-  return promptHost(async (hostLog) => {
+  return promptHost(async (log) => {
     useSessionStore.setState({ commandBarVisible: isPanelVisible });
     usePopOutStore.getState().setOpen(isPoppedOut ? ['command-terminal:p1'] : ['command-terminal:p2']);
-    await prompts.startBoardPromptInBackground('p1', 'prompt', opensPanel ? (id) => void hostLog.push(['open', id]) : undefined);
-    hostLog.unshift(...log);
-  }, { project: null, page: false }, {
+    await prompts.startBoardPromptInBackground('p1', 'prompt', opensPanel ? (id) => void log.push(['open', id]) : undefined);
+  }, { project: null, page: false }, (log) => ({
     sessions: { spawnTransient: async (...values: never[]) => { log.push(['spawn', ...values]); show(atStart); return answer(typeof start === 'string' ? start : { ...(started as object), ...start }); } },
     popOut: { focus: async (...values: never[]) => { log.push(['focus', ...values]); show(atFocus); return answer(focus); } },
-  });
+  }));
 };
 const here = { id: 'p1', name: 'One' };
 const scenes: Scene[] = [{ project: here, page: false }, { project: here, page: false }, { project: here, page: false }, { project: here, page: true }, { project: { id: 'p2', name: 'Two' }, page: false }, { project: null, page: false }];
@@ -326,6 +326,9 @@ export default {
       [['report', 'load', plain], ['report', 'load', plain], ['report', 'save', plain], ['report', 'load', { ...plain, name: 'RangeError' }], ['forget'], ['report', 'load', plain], ['off'], ['report', 'other', plain]],
       [...Array.from({ length: 27 }, (_, index): Step => ['report', 'load', { ...plain, name: `Kind${index}Error` }]), ['report', 'load', { ...plain, name: 'Kind0Error' }], ['forget'], ['report', 'load', { ...plain, name: 'Kind26Error' }]],
       [['off'], ['report', 'load', plain]],
+      // Another area, a sink that comes back, and an expected failure that leaves its key free.
+      [['report', 'load', plain], ['report', 'load', plain, 'pr-sign-in'], ['report', 'load', plain, 'pr-sign-in'], ['off'], ['report', 'save', plain], ['on'], ['report', 'save', plain], ['report', 'load', plain]],
+      [['report', 'load', { ...plain, name: 'TypeError', message: 'Failed to fetch' }], ['report', 'load', { ...plain, name: 'TypeError' }], ['report', 'load', { ...plain, name: 'TypeError' }]],
     ]),
   },
 

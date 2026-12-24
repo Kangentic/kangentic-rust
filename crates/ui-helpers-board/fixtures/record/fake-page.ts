@@ -114,6 +114,9 @@ class FakeBase {
     const [left, top, width, height] = this.node.rect ?? [0, 0, 0, 0];
     return { left, top, width, height, right: left + width, bottom: top + height };
   }
+  // The room inside is 10 pixels narrower, for a scroll bar.
+  get clientWidth() { return this.offsetWidth - 10; }
+  get offsetWidth() { return this.node.rect?.[2] ?? 0; }
   matches(selector: string) { return selector === '*' || (this.node.matches ?? []).includes(selector) || hasAttributes(this.node.attributes ?? {}, selector); }
   closest(selector: string): FakeBase | null {
     return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null;

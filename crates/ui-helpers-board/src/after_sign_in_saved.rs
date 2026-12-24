@@ -3,7 +3,6 @@
 use futures_util::future::{LocalBoxFuture, join_all};
 use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
-use kangentic_shared_types::Task;
 
 use crate::renderer_failure::RendererFailures;
 
@@ -15,8 +14,8 @@ pub trait SignInHost {
     /// Asks again for every link.
     fn load_sign_ins(&self) -> LocalBoxFuture<'static, ()>;
     fn current_project_id(&self) -> Option<String>;
-    /// The tasks on the board.
-    fn tasks(&self) -> Vec<Task>;
+    /// The id and the pull request link of each task on the board that has one.
+    fn pull_request_links(&self) -> Vec<(String, String)>;
     /// Reads a task's pull request again.
     fn resolve_pr(
         &self,
@@ -39,10 +38,10 @@ pub async fn after_sign_in_saved(host: &impl SignInHost, failures: &RendererFail
         return;
     }
     let project_id = host.current_project_id();
-    let mut tasks = host.tasks();
-    tasks.retain(|task| task.pr_url.as_deref().is_some_and(is_connected));
-    let reads = tasks.iter().map(|task| async {
-        if let Err(error) = host.resolve_pr(&task.id, project_id.as_deref()).await {
+    let mut tasks = host.pull_request_links();
+    tasks.retain(|(_, url)| is_connected(url));
+    let reads = tasks.iter().map(|(task_id, _)| async {
+        if let Err(error) = host.resolve_pr(task_id, project_id.as_deref()).await {
             failures.report_renderer_failure(
                 "pr-sign-in",
                 "resolve",

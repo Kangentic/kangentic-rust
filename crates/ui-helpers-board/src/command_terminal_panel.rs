@@ -32,7 +32,9 @@ fn usable_geometry(value: &Value) -> Option<CommandTerminalPanelGeometry> {
         y: number("y")?.into(),
         w: number("w")?.into(),
         h: number("h")?.into(),
-        // The original keeps a place that was saved without this as it is, and reads it as `false`.
+        // The original keeps the place as it was saved. One saved without this is not maximized there either.
+        // For a value that is no boolean the original answers two ways, `true` where it stands and `false`
+        // once it is grown, and here it is always `false`. The app writes only booleans.
         maximized: value.get("maximized") == Some(&Value::Bool(true)),
     })
 }

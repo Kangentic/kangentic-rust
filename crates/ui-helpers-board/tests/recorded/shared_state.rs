@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 
 use crate::check;
 use crate::fake_page::FakePage;
-use crate::fakes::{Background, FakeClock, Requests};
+use crate::fakes::{Background, FakeClock, Requests, failure};
 
 type Step = Vec<Value>;
 
@@ -61,6 +61,56 @@ fn overlay_gate() {
                 .map(|(name, _)| name)
                 .collect();
             json!([gate.is_any_overlay_open(), on_top, calls.get()])
+        });
+        seen.collect::<Vec<_>>()
+    });
+}
+
+/// Listeners by name, and which of them were called. What a listener does, it does to another one.
+#[derive(Default)]
+struct GateListeners {
+    gate: OverlayGate,
+    slots: RefCell<HashMap<String, Registration>>,
+    called: RefCell<Vec<String>>,
+}
+
+impl GateListeners {
+    fn listen(this: &Rc<Self>, name: &str, does: Option<&str>, other: Option<&str>) {
+        let (all, own) = (Rc::downgrade(this), name.to_owned());
+        let (does, other) = (does.map(str::to_owned), other.map(str::to_owned));
+        let listener = Rc::new(move || {
+            let all = all.upgrade().unwrap();
+            all.called.borrow_mut().push(own.clone());
+            let Some(other) = &other else { return };
+            let has_other = all.slots.borrow().contains_key(other);
+            if does.as_deref() == Some("leave") {
+                let left = all.slots.borrow_mut().remove(other);
+                drop(left);
+            } else if !has_other {
+                Self::listen(&all, other, None, None);
+            }
+        });
+        let registration = this.gate.subscribe(listener);
+        this.slots.borrow_mut().insert(name.to_owned(), registration);
+    }
+}
+
+#[test]
+fn overlay_listeners_that_come_and_go() {
+    check("overlay-listeners", |case| {
+        let listeners = Rc::new(GateListeners::default());
+        let entry = listeners.gate.create_overlay_entry();
+        let steps: Vec<Step> = case.argument(0);
+        let seen = steps.iter().map(|step| {
+            match text(step, 0).unwrap() {
+                "open" => entry.open(),
+                "close" => entry.close(),
+                _ => {
+                    let name = text(step, 1).unwrap();
+                    GateListeners::listen(&listeners, name, text(step, 2), text(step, 3));
+                }
+            }
+            listeners.called.take()
         });
         seen.collect::<Vec<_>>()
     });
@@ -196,35 +246,54 @@ fn no_trace() -> Rc<TerminalTrace> {
     Rc::new(TerminalTrace::new(false, Rc::new(FakeClock::default())))
 }
 
+/// Listeners by number, and which of them were called.
+struct ViewListeners {
+    terminals: FocusedTerminals,
+    slots: RefCell<HashMap<i64, Registration>>,
+    called: RefCell<Vec<i64>>,
+}
+
+impl ViewListeners {
+    /// The listener takes `leaves` off while it runs, and brings `joins` when that is not there.
+    fn listen(this: &Rc<Self>, slot: i64, session: &str, leaves: Option<i64>, joins: Option<i64>) {
+        let (all, own_session) = (Rc::downgrade(this), session.to_owned());
+        let listener = Rc::new(move || {
+            let all = all.upgrade().unwrap();
+            all.called.borrow_mut().push(slot);
+            drop(leaves.and_then(|leaves| all.slots.borrow_mut().remove(&leaves)));
+            let joins = joins.filter(|joins| !all.slots.borrow().contains_key(joins));
+            if let Some(joins) = joins {
+                Self::listen(&all, joins, &own_session, None, None);
+            }
+        });
+        let registration = this.terminals.on_terminal_refocus(session, listener);
+        this.slots.borrow_mut().insert(slot, registration);
+    }
+}
+
 #[test]
 fn terminals_in_view() {
     check("terminals-in-view", |case| {
-        let terminals = FocusedTerminals::new(no_trace());
-        let slots: Rc<RefCell<HashMap<i64, Registration>>> = Rc::default();
-        let called: Rc<RefCell<Vec<i64>>> = Rc::default();
+        let listeners = Rc::new(ViewListeners {
+            terminals: FocusedTerminals::new(no_trace()),
+            slots: RefCell::default(),
+            called: RefCell::default(),
+        });
         let steps: Vec<Step> = case.argument(0);
         let seen = steps.iter().map(|step| {
-            called.borrow_mut().clear();
             if text(step, 0) == Some("sync") {
                 let focused: IndexSet<String> = serde_json::from_value(step[1].clone()).unwrap();
-                terminals.sync(&focused);
+                listeners.terminals.sync(&focused);
             } else {
                 let slot = number(step, 1).unwrap();
-                drop(slots.borrow_mut().remove(&slot));
+                drop(listeners.slots.borrow_mut().remove(&slot));
                 if text(step, 0) == Some("listen") {
-                    let leaves = number(step, 3);
-                    let (all_slots, all_called) = (Rc::downgrade(&slots), Rc::clone(&called));
-                    let listener = Rc::new(move || {
-                        all_called.borrow_mut().push(slot);
-                        let all_slots = all_slots.upgrade().unwrap();
-                        drop(leaves.and_then(|leaves| all_slots.borrow_mut().remove(&leaves)));
-                    });
-                    let registration = terminals.on_terminal_refocus(text(step, 2).unwrap(), listener);
-                    slots.borrow_mut().insert(slot, registration);
+                    let session = text(step, 2).unwrap();
+                    ViewListeners::listen(&listeners, slot, session, number(step, 3), number(step, 4));
                 }
             }
-            let in_view = ["a", "b", "c"].map(|session| terminals.is_terminal_focused(session));
-            json!([*called.borrow(), in_view])
+            let in_view = ["a", "b", "c"].map(|session| listeners.terminals.is_terminal_focused(session));
+            json!([listeners.called.take(), in_view])
         });
         seen.collect::<Vec<_>>()
     });
@@ -297,7 +366,7 @@ fn terminal_text() {
             } else {
                 captures.unregister(session, reader);
             }
-            [Some("a"), Some("b"), None]
+            [Some("a"), Some("b"), Some(""), None]
                 .map(|session| Some(captures.capture(session)?.visible_lines.remove(0)))
         });
         seen.collect::<Vec<_>>()
@@ -305,14 +374,15 @@ fn terminal_text() {
 }
 
 /// What a load has come to: nothing yet, a value or an error.
-fn state<Loaded: Clone, Error: Clone + serde::Serialize>(
+fn state<Loaded: Clone, Error: Clone>(
     load: &Shared<LocalBoxFuture<'static, Result<Loaded, Error>>>,
     show: impl Fn(Loaded) -> Value,
+    message: impl Fn(Error) -> String,
 ) -> Value {
     match load.clone().now_or_never() {
         None => Value::Null,
         Some(Ok(value)) => json!({ "ok": show(value) }),
-        Some(Err(error)) => json!({ "error": error }),
+        Some(Err(error)) => json!({ "error": message(error) }),
     }
 }
 
@@ -344,7 +414,10 @@ fn chunk_loads() {
                 }
             }
             background.run();
-            let states: Vec<Value> = loads.iter().map(|load| state(load, Value::from)).collect();
+            let states: Vec<Value> = loads
+                .iter()
+                .map(|load| state(load, Value::from, |message| message))
+                .collect();
             seen.push(json!([requests.count(), loader.peek(), states]));
         }
         seen
@@ -398,12 +471,12 @@ fn git_branches() {
                     };
                     source.requests.answer(request(), Ok(vec![branch]));
                 }
-                _ => source.requests.answer(request(), Err(name())),
+                _ => source.requests.answer(request(), Err(failure(&name()))),
             }
             background.run();
             let states: Vec<Value> = loads
                 .iter()
-                .map(|load| state(load, |value| json!(value)))
+                .map(|load| state(load, |value| json!(value), |error| error.message))
                 .collect();
             seen.push(json!([*source.asked.borrow(), states]));
         }

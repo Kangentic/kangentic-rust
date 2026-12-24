@@ -2,6 +2,7 @@ use indexmap::IndexMap;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{Number, SwimlaneRole, Task, WorkflowSummary};
 use kangentic_ui_helpers_board::board_task_filter::*;
+use kangentic_ui_helpers_board::board_task_index::BoardTaskIndex;
 use kangentic_ui_helpers_board::board_workflow::*;
 use serde_json::{Value, json};
 
@@ -30,6 +31,23 @@ fn search_and_filter() {
             "open": is_open_filter(&filter),
             "matches": matches_board_task_filter(&task, &filter),
         })
+    });
+}
+
+#[test]
+fn a_task_by_its_id() {
+    let card: Task = cases("board-workflow-of")[0].argument(0);
+    check("find-board-task", |case| {
+        let ids: Vec<String> = case.argument(0);
+        let tasks = ids.into_iter().enumerate().map(|(index, id)| Task {
+            id,
+            title: format!("task {index}"),
+            ..card.clone()
+        });
+        let tasks: Vec<Task> = tasks.collect();
+        let index = BoardTaskIndex::new(&tasks);
+        let found = index.find(&tasks, &case.argument::<String>(1));
+        found.map(|task| task.title.clone())
     });
 }
 

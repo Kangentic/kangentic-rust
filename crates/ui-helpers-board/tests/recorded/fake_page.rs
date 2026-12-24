@@ -6,9 +6,12 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_helpers_board::page::{Element, GuestView, Page, Rect, StyledElement, ViewportSize};
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+use crate::fakes::failure;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -372,9 +375,9 @@ impl StyledElement for FakeElement {
 }
 
 impl GuestView for FakeElement {
-    fn run_script(&self, script: &str) -> LocalBoxFuture<'static, Result<Value, String>> {
+    fn run_script(&self, script: &str) -> LocalBoxFuture<'static, Result<Value, CaughtError>> {
         self.page.note(json!(["script", self.id(), script]));
-        ready(self.node().answer.ok_or_else(|| "the guest is gone".to_owned())).boxed_local()
+        ready(self.node().answer.ok_or_else(|| failure("the guest is gone"))).boxed_local()
     }
     fn zoom_factor(&self) -> Option<f64> {
         self.node().zoom.unwrap_or(Some(1.0))

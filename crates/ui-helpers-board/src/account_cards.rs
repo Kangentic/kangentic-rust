@@ -33,7 +33,7 @@ pub fn partition_account_cards(
     cards.iter().partition(|card| has_own_accounts_card(card))
 }
 
-/// The agents that can switch accounts: they report usage and have two.
+/// The agents that can switch accounts. They report usage and have two or more.
 #[must_use]
 pub fn account_switching_cards(cards: &[AgentAccountsCard]) -> Vec<&AgentAccountsCard> {
     cards

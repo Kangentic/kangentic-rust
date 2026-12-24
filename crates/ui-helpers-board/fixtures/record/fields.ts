@@ -127,12 +127,14 @@ export default {
   'apply-bytes': {
     call: (page: FakePage, typed: string) => onPage(page, (open) => [text.applyBytesToTextTarget(open.maybe('field'), typed), open.log]),
     // Not the case that cuts an emoji in half, which JSON cannot hold.
-    inputs: pairs(fields, ['a', '\x7f', '\b', '\r', 'ab']).filter(([page, typed]) => !(page === fields[5] && (typed === '\x7f' || typed === '\b'))),
+    inputs: pairs(fields, ['a', '\x7f', '\b', '\r', 'ab']).filter(([page, typed]) => !(page === fields[5] && (typed === '\x7f' || typed === '\b')))
+      // Two halves that meet are one emoji again.
+      .concat([[field('🚀🚀', [1, 3]), '\x7f']]),
   },
   'write-text-target': { call: (page: FakePage, value: string, caret: number) => onPage(page, (open) => [text.writeTextTarget(open.maybe('field'), value, caret), text.submitTextTarget(open.maybe('field')), open.log]), inputs: fields.flatMap((page): [FakePage, string, number][] => [[page, '🚀b', 2], [page, 'b', 9]]) },
   'compose-text-target-value': {
     call: text.composeTextTargetValue,
-    inputs: each([['hello world', 6, 11, 'there'], ['', 0, 0, 'x'], ['abc', 9, 12, 'x'], ['abc', 2, 1, 'x'], ['🚀🚀', 2, 2, '🚀'], ['abc', 0, 3, '']].map(([baseValue, anchorStart, anchorEnd, typed]) => ({ baseValue, anchorStart, anchorEnd, text: typed }) as text.ComposeTextTargetInput)),
+    inputs: each([['hello world', 6, 11, 'there'], ['', 0, 0, 'x'], ['abc', 9, 12, 'x'], ['abc', 2, 1, 'x'], ['🚀🚀', 2, 2, '🚀'], ['abc', 0, 3, ''], ['🚀', 1, 1, ''], ['🚀🚀', 1, 3, '']].map(([baseValue, anchorStart, anchorEnd, typed]) => ({ baseValue, anchorStart, anchorEnd, text: typed }) as text.ComposeTextTargetInput)),
   },
   'write-content-editable': {
     call: (page: FakePage, id: string, typed: string, previousLength: number) => onPage(page, (open) => [text.writeContentEditable(open.maybe(id), typed, previousLength), open.log]),

@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::notifications::{
     BUILT_IN_SOUNDS, EVENT_SOUND_MAX_MS, effective_notification_config, resolve_event_sound,
 };
@@ -19,7 +20,7 @@ use crate::page::{Clock, Spawn};
 use crate::registration::Registration;
 
 /// How long the same event stays silent after its sound, in milliseconds.
-pub const REPEAT_WINDOW_MS: i64 = 1500;
+const REPEAT_WINDOW_MS: i64 = 1500;
 
 /// Whether an event's sound may start now.
 #[derive(Debug)]
@@ -67,7 +68,7 @@ pub enum SoundSource {
 /// A sound the page has open. Dropping it lets go of its bytes.
 pub trait OpenSound {
     /// Starts it. It fails for a file the page cannot play, and when it is stopped first.
-    fn play(&self) -> LocalBoxFuture<'static, Result<(), String>>;
+    fn play(&self) -> LocalBoxFuture<'static, Result<(), CaughtError>>;
     /// Stops it for good. Its end is not told after this.
     fn stop(&self);
 }
@@ -80,14 +81,14 @@ pub trait SoundHost: Clock + Spawn {
     fn read_sound(
         &self,
         event: NotificationEventKey,
-    ) -> LocalBoxFuture<'static, Result<Option<Vec<u8>>, String>>;
+    ) -> LocalBoxFuture<'static, Result<Option<Vec<u8>>, CaughtError>>;
     /// Opens a sound. `on_over` tells its end, or that it broke.
     fn open(&self, source: SoundSource, on_over: Rc<dyn Fn()>) -> Rc<dyn OpenSound>;
     /// Runs `work` once after this many milliseconds. Dropping the registration cancels it.
     fn after(&self, milliseconds: u64, work: Box<dyn FnOnce()>) -> Registration;
 }
 
-/// The window's sounds. A clone is the same player.
+/// The window's sounds.
 pub struct EventSoundPlayer<Host>(Rc<Inner<Host>>);
 
 struct Inner<Host> {
@@ -102,12 +103,6 @@ struct Playing {
     play: u64,
     sound: Rc<dyn OpenSound>,
     _cut_off: Registration,
-}
-
-impl<Host> Clone for EventSoundPlayer<Host> {
-    fn clone(&self) -> Self {
-        Self(Rc::clone(&self.0))
-    }
 }
 
 impl<Host> fmt::Debug for EventSoundPlayer<Host> {
@@ -175,7 +170,7 @@ impl<Host: SoundHost + 'static> EventSoundPlayer<Host> {
         let inner = Rc::clone(&self.0);
         let work = async move {
             if let Err(error) = inner.play(play, event, sound).await {
-                tracing::warn!("[NOTIFICATION] could not play a sound: {error}");
+                tracing::warn!("[NOTIFICATION] could not play a sound: {}", error.message);
             }
         };
         self.0.host.spawn(work.boxed_local());
@@ -188,7 +183,7 @@ impl<Host: SoundHost + 'static> Inner<Host> {
         play: u64,
         event: NotificationEventKey,
         sound: Option<OrUnknown<NotificationSound>>,
-    ) -> Result<(), String> {
+    ) -> Result<(), CaughtError> {
         let source = match sound {
             Some(OrUnknown::Known(sound)) if BUILT_IN_SOUNDS.contains(&sound) => {
                 Some(SoundSource::BuiltIn(sound))

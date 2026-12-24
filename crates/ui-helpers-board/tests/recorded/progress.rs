@@ -1,9 +1,7 @@
-use std::cmp::Ordering;
-
 use indexmap::{IndexMap, IndexSet};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{
-    ActivityState, Number, Project, ProjectGroup, Session, SessionUsage, Swimlane, SwimlaneRole, Task,
+    ActivityState, Project, ProjectGroup, Session, SessionUsage, Swimlane, SwimlaneRole, Task,
 };
 use kangentic_ui_helpers_board::auto_focus::*;
 use kangentic_ui_helpers_board::column_run_groups::*;
@@ -98,33 +96,6 @@ fn sessions_on_the_screen() {
     });
 }
 
-fn by_position(left: Number, right: Number) -> Ordering {
-    left.get().total_cmp(&right.get())
-}
-
-/// `sidebarVisualOrder(groupSidebarProjects(...))`, which another task ports.
-fn sidebar_order(projects: &[Project], groups: &[ProjectGroup]) -> Vec<Project> {
-    if groups.is_empty() {
-        return projects.to_vec();
-    }
-    let mut sorted = groups.to_vec();
-    sorted.sort_by(|left, right| by_position(left.position, right.position));
-    let inside = |group: Option<&str>| {
-        let projects = projects
-            .iter()
-            .filter(move |project| project.group_id.as_deref() == group);
-        projects.cloned().collect::<Vec<Project>>()
-    };
-    let mut order = Vec::new();
-    for group in &sorted {
-        let mut members = inside(Some(&group.id));
-        members.sort_by(|left, right| by_position(left.position, right.position));
-        order.extend(members);
-    }
-    order.extend(inside(None));
-    order
-}
-
 fn direction(value: &Value) -> CycleDirection {
     if value.as_i64() == Some(1) {
         CycleDirection::Forward
@@ -157,11 +128,13 @@ fn stepping_through_terminals() {
         ))
     });
     check("project-cycle-order", |case| {
-        project_cycle_order(
-            &case.argument::<Vec<Project>>(0),
-            &case.argument::<Vec<ProjectGroup>>(1),
-            sidebar_order,
-        )
+        let projects: Vec<Project> = case.argument(0);
+        let groups: Vec<ProjectGroup> = case.argument(1);
+        // Another task ports the sidebar's order, so the recording brings the original's.
+        project_cycle_order(&projects, &groups, |asked_projects, asked_groups| {
+            assert_eq!((asked_projects, asked_groups), (&projects[..], &groups[..]));
+            case.argument(2)
+        })
     });
     check("terminal-cycle-list", |case| {
         let input: Value = case.argument(0);

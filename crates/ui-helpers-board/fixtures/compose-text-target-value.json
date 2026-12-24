@@ -6,6 +6,8 @@
     {"input":[{"baseValue":"abc","anchorStart":9,"anchorEnd":12,"text":"x"}],"output":{"value":"abcx","caret":4}},
     {"input":[{"baseValue":"abc","anchorStart":2,"anchorEnd":1,"text":"x"}],"output":{"value":"abxc","caret":3}},
     {"input":[{"baseValue":"🚀🚀","anchorStart":2,"anchorEnd":2,"text":"🚀"}],"output":{"value":"🚀🚀🚀","caret":4}},
-    {"input":[{"baseValue":"abc","anchorStart":0,"anchorEnd":3,"text":""}],"output":{"value":"","caret":0}}
+    {"input":[{"baseValue":"abc","anchorStart":0,"anchorEnd":3,"text":""}],"output":{"value":"","caret":0}},
+    {"input":[{"baseValue":"🚀","anchorStart":1,"anchorEnd":1,"text":""}],"output":{"value":"🚀","caret":1}},
+    {"input":[{"baseValue":"🚀🚀","anchorStart":1,"anchorEnd":3,"text":""}],"output":{"value":"🚀","caret":1}}
   ]
 }

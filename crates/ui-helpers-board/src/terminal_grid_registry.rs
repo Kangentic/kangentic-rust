@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+use kangentic_shared_types::Number;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -131,10 +132,10 @@ pub struct ScrollRegion {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct TerminalRect {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
+    pub x: Number,
+    pub y: Number,
+    pub width: Number,
+    pub height: Number,
 }
 
 /// One terminal's size in cells beside its size in pixels.
@@ -146,14 +147,14 @@ pub struct TerminalGridReport {
     pub surface: TerminalSurface,
     pub cols: usize,
     pub rows: usize,
-    pub host_width: Option<f64>,
-    pub host_height: Option<f64>,
-    pub viewport_client_width: Option<f64>,
-    pub viewport_offset_width: Option<f64>,
-    pub screen_width: Option<f64>,
-    pub screen_height: Option<f64>,
+    pub host_width: Option<Number>,
+    pub host_height: Option<Number>,
+    pub viewport_client_width: Option<Number>,
+    pub viewport_offset_width: Option<Number>,
+    pub screen_width: Option<Number>,
+    pub screen_height: Option<Number>,
     /// How far the cells reach past the room for them. Above 0, columns are cut off.
-    pub grid_overflow_px: Option<f64>,
+    pub grid_overflow_px: Option<Number>,
     pub wrapped_lines: usize,
     pub non_empty_lines: usize,
     pub alt_screen: Option<bool>,
@@ -244,17 +245,14 @@ impl<Terminal: MountedTerminal + 'static> TerminalGrids<Terminal> {
     #[must_use]
     pub fn read_session_scroll_region(&self, session_id: &str) -> ScrollRegion {
         let read = |(_, entry): (u64, Registered<Terminal>)| {
-            let buffer = entry.terminal.buffer()?;
-            Some(ScrollRegion {
-                top: buffer.scroll_top,
-                bottom: buffer.scroll_bottom,
+            let buffer = entry.terminal.buffer();
+            ScrollRegion {
+                top: buffer.and_then(|buffer| buffer.scroll_top),
+                bottom: buffer.and_then(|buffer| buffer.scroll_bottom),
                 rows: Some(entry.terminal.rows()),
-            })
+            }
         };
-        self.of_session(session_id)
-            .next()
-            .and_then(read)
-            .unwrap_or_default()
+        self.of_session(session_id).next().map(read).unwrap_or_default()
     }
 
     /// The session whose terminal holds this element.
@@ -273,10 +271,10 @@ impl<Terminal: MountedTerminal + 'static> TerminalGrids<Terminal> {
         self.of_session(session_id).find_map(|(_, entry)| {
             let rect = entry.terminal.element()?.query(".xterm-screen")?.rect();
             rect.has_area().then_some(TerminalRect {
-                x: rect.left,
-                y: rect.top,
-                width: rect.width,
-                height: rect.height,
+                x: rect.left.into(),
+                y: rect.top.into(),
+                width: rect.width.into(),
+                height: rect.height.into(),
             })
         })
     }
@@ -339,6 +337,7 @@ fn grid_report<Terminal: MountedTerminal>(key: u64, entry: Registered<Terminal>)
     let buffer = terminal.buffer();
     let columns = terminal.columns();
     let lines = (0..buffer.map_or(0, |buffer| buffer.length)).filter_map(|row| terminal.line(row, columns));
+    let pixels = |size: f64| Number::new(js::round(size));
     let (mut wrapped_lines, mut non_empty_lines) = (0, 0);
     for line in lines {
         wrapped_lines += usize::from(line.is_wrapped);
@@ -350,15 +349,15 @@ fn grid_report<Terminal: MountedTerminal>(key: u64, entry: Registered<Terminal>)
         surface: resolve_surface(element.as_ref()),
         cols: columns,
         rows: terminal.rows(),
-        host_width: host.map(|host| js::round(host.width)),
-        host_height: host.map(|host| js::round(host.height)),
-        viewport_client_width,
-        viewport_offset_width: viewport.as_ref().map(Element::offset_width),
-        screen_width: screen.map(|screen| js::round(screen.width)),
-        screen_height: screen.map(|screen| js::round(screen.height)),
+        host_width: host.map(|host| pixels(host.width)),
+        host_height: host.map(|host| pixels(host.height)),
+        viewport_client_width: viewport_client_width.map(Number::new),
+        viewport_offset_width: viewport.as_ref().map(Element::offset_width).map(Number::new),
+        screen_width: screen.map(|screen| pixels(screen.width)),
+        screen_height: screen.map(|screen| pixels(screen.height)),
         grid_overflow_px: screen
             .zip(viewport_client_width)
-            .map(|(screen, viewport)| js::round(screen.width - viewport)),
+            .map(|(screen, viewport)| pixels(screen.width - viewport)),
         wrapped_lines,
         non_empty_lines,
         alt_screen: buffer.map(|buffer| buffer.is_alternate),

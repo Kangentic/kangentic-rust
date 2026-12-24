@@ -70,21 +70,26 @@ pub struct TerminalCaptures {
 
 impl TerminalCaptures {
     pub fn register(&self, session_id: &str, reader: TerminalCaptureReader) {
-        self.readers.borrow_mut().insert(session_id.to_owned(), reader);
+        // What a reader holds can come back here when it goes, so it goes after the borrow.
+        let replaced = self.readers.borrow_mut().insert(session_id.to_owned(), reader);
+        drop(replaced);
     }
 
     /// Takes the session's reader away. With `reader`, only when it is still that one.
     pub fn unregister(&self, session_id: &str, reader: Option<&TerminalCaptureReader>) {
         let mut readers = self.readers.borrow_mut();
         let current = readers.get(session_id);
-        if reader.is_none_or(|reader| current.is_some_and(|current| Rc::ptr_eq(current, reader))) {
-            readers.remove(session_id);
-        }
+        let is_theirs =
+            reader.is_none_or(|reader| current.is_some_and(|current| Rc::ptr_eq(current, reader)));
+        let removed = is_theirs.then(|| readers.remove(session_id));
+        drop(readers);
+        drop(removed);
     }
 
     #[must_use]
     pub fn capture(&self, session_id: Option<&str>) -> Option<TerminalScrollbackCapture> {
-        let reader = self.readers.borrow().get(session_id?).cloned()?;
+        let session_id = session_id.filter(|id| !id.is_empty())?;
+        let reader = self.readers.borrow().get(session_id).cloned()?;
         reader()
     }
 }

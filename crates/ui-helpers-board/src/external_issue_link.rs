@@ -2,42 +2,59 @@
 
 use url::Url;
 
-/// `decodeURIComponent(text)`, or `None` where it throws: a `%` that is not an escape, or bytes that are no text.
-fn decode_uri_component(text: &str) -> Option<String> {
-    let mut bytes = Vec::with_capacity(text.len());
-    let mut left = text.bytes();
-    while let Some(byte) = left.next() {
-        bytes.push(if byte == b'%' {
-            let mut digit = || char::from(left.next()?).to_digit(16);
-            u8::try_from(digit()? * 16 + digit()?).ok()?
-        } else {
-            byte
-        });
+use crate::js::decode_uri_component;
+
+/// Whether a part of a path is a drive, `D:` or `D|`.
+fn is_drive(part: &str) -> bool {
+    matches!(part.as_bytes(), [letter, b':' | b'|'] if letter.is_ascii_alphabetic())
+}
+
+/// The path of a `file:` link with its `.` and `..` parts worked out, as a browser does it. The library reads
+/// two things otherwise: it drops the empty parts at the front, and it never steps back over a drive.
+fn resolved_path(path: &str) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let last = path.matches('/').count();
+    for (place, part) in path.split('/').enumerate() {
+        let dots = part.replace("%2e", ".").replace("%2E", ".");
+        if dots == ".." {
+            // The drive a path starts with stays.
+            if !matches!(&parts[..], [first] if is_drive(first)) {
+                parts.pop();
+            }
+        } else if parts.is_empty() && is_drive(part) {
+            parts.push(part.replace('|', ":"));
+        } else if dots != "." {
+            parts.push(part.to_owned());
+        }
+        if place == last && matches!(dots.as_str(), "." | "..") {
+            parts.push(String::new());
+        }
     }
-    String::from_utf8(bytes).ok()
+    format!("/{}", parts.join("/"))
 }
 
 /// The path a `file:` link names, with forward slashes, or `None` for any other text.
 #[must_use]
 pub fn local_file_path_of(url: &str) -> Option<String> {
-    if !url.starts_with("file:") {
-        return None;
-    }
-    let parsed = Url::parse(url).ok()?;
-    let mut path = parsed.path().to_owned();
-    // A browser reads `D|` as `D:`, and the library leaves it.
-    if let [b'/', drive, b'|'] | [b'/', drive, b'|', b'/', ..] = path.as_bytes()
-        && drive.is_ascii_alphabetic()
-    {
-        path.replace_range(2..3, ":");
-    }
-    let path = decode_uri_component(&path)?;
+    let link = url.strip_prefix("file:")?;
+    let link = link.trim_end_matches(|character| character <= ' ');
+    let link = link.replace(['\t', '\n', '\r'], "").replace('\\', "/");
+    let link = link.split(['?', '#']).next()?;
+    let (host, path) = match link.strip_prefix("//") {
+        None => ("", link.strip_prefix('/').unwrap_or(link)),
+        Some(rest) => match rest.split_once('/').unwrap_or((rest, "")) {
+            (drive, _) if is_drive(drive) => ("", rest),
+            parts => parts,
+        },
+    };
+    let host = Url::parse(&format!("file://{host}/")).ok()?;
+    let path = decode_uri_component(&resolved_path(path))?;
     // `/D:/Notes/a.md` is a Windows path with a slash in front.
     let local = match path.as_bytes() {
         [b'/', drive, b':', ..] if drive.is_ascii_alphabetic() => &path[1..],
         _ => &path,
     };
-    Some(match parsed.host_str() {
+    Some(match host.host_str() {
         Some(host) if !host.is_empty() => format!("//{host}{local}"),
         _ => local.to_owned(),
     })

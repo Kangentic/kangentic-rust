@@ -1,7 +1,8 @@
 //! What the screens share for the board, focus, sounds, dictation and number formats: 52 files of
 //! `src/renderer/utils/` in the original, one module each under the same name. The exceptions are
-//! `dnd-sensor-options`, which is in [`dnd_accessibility`], and `hmr-flag` and `hmr-generation`, which only
-//! serve Vite's hot reload and are not ported.
+//! `dnd-sensor-options`, `hmr-flag` and `hmr-generation`. Of the first, the distance a drag starts at is in
+//! [`dnd_accessibility`], and the keyboard's option, which is a function of the drag library, waits for the
+//! screens' drag code. The other two only serve Vite's hot reload and are not ported.
 //!
 //! - **State a whole window shares** was a variable of its module, and is a type here, such as
 //!   `diff_scroll_memory::DiffScrollMemory`. The window makes one of each when it starts and hands it to the

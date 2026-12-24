@@ -10,6 +10,7 @@ import keys from './record/keys';
 import panels from './record/panels';
 import progress from './record/progress';
 import sharedState from './record/shared-state';
+import terminalGrids from './record/terminal-grids';
 import text from './record/text';
 import window from './record/window';
 
@@ -24,6 +25,7 @@ export default {
   ...panels,
   ...progress,
   ...sharedState,
+  ...terminalGrids,
   ...text,
   ...window,
 };

@@ -4,6 +4,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 
 use crate::dictation_target::DictationTarget;
 use crate::guest_text_target::write_guest_field;
@@ -27,7 +28,7 @@ pub trait DictationTerminal {
         session_id: &str,
         text: &str,
         erase_count: usize,
-    ) -> LocalBoxFuture<'static, Result<(), String>>;
+    ) -> LocalBoxFuture<'static, Result<(), CaughtError>>;
 }
 
 /// The guest page's field as it was when dictation began.
@@ -180,7 +181,7 @@ where
         let on_settled = Rc::clone(&self.parts.on_submit_settled);
         self.parts.spawner.spawn(Box::pin(async move {
             if let Err(error) = sending.await {
-                tracing::warn!("dictated text did not reach its terminal: {error}");
+                tracing::warn!("dictated text did not reach its terminal: {}", error.message);
             }
             on_settled();
         }));

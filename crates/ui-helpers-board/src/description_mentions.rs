@@ -66,7 +66,7 @@ pub fn replace_description_range(
     let start = range_start.min(length);
     let end = range_end.min(length).max(start);
     EditedDescription {
-        text: js::slice(text, 0, start) + replacement + &js::slice(text, end, length),
+        text: js::splice(text, start, end, replacement),
         cursor: start + js::length(replacement),
     }
 }

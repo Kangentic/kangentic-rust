@@ -43,6 +43,7 @@
     {"input":[{"nodes":[{"id":"field","tag":"TEXTAREA","value":"area","selection":[4,4]}]},""],"output":[true,[["value","field","are"],["cursor","field",3,3],["input","field"]]]},
     {"input":[{"nodes":[{"id":"field","tag":"TEXTAREA","value":"area","selection":[4,4]}]},"\b"],"output":[true,[["value","field","are"],["cursor","field",3,3],["input","field"]]]},
     {"input":[{"nodes":[{"id":"field","tag":"TEXTAREA","value":"area","selection":[4,4]}]},"\r"],"output":[false,[]]},
-    {"input":[{"nodes":[{"id":"field","tag":"TEXTAREA","value":"area","selection":[4,4]}]},"ab"],"output":[false,[]]}
+    {"input":[{"nodes":[{"id":"field","tag":"TEXTAREA","value":"area","selection":[4,4]}]},"ab"],"output":[false,[]]},
+    {"input":[{"nodes":[{"id":"field","tag":"INPUT","value":"🚀🚀","selection":[1,3]}]},""],"output":[true,[["value","field","🚀"],["cursor","field",1,1],["input","field"]]]}
   ]
 }

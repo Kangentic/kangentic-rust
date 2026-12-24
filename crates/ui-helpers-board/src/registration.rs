@@ -71,6 +71,10 @@ impl<Entry: Clone + 'static> Registry<Entry> {
         self.0.borrow_mut().by_key.remove(&key)
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.borrow().by_key.is_empty()
+    }
+
     pub(crate) fn register(&self, entry: Entry) -> Registration {
         let key = self.add(entry);
         let list = self.clone();

@@ -10,7 +10,7 @@ use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
     ActivityState, AppConfig, NotificationConfig, NotificationEventKey, NotificationSound, PopOutDescriptor,
-    Session, SpawnTransientSessionResult, Task,
+    Session, SpawnTransientSessionResult,
 };
 use kangentic_ui_helpers_board::Registration;
 use kangentic_ui_helpers_board::after_sign_in_saved::{SignInHost, after_sign_in_saved};
@@ -23,19 +23,11 @@ use kangentic_ui_helpers_board::renderer_failure::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::fakes::{Background, FakeClock, Requests};
-use crate::{cases, check};
+use crate::check;
+use crate::fakes::{Background, FakeClock, Requests, failure};
 
 type Step = Vec<Value>;
 type Log = Rc<RefCell<Vec<Value>>>;
-
-fn failure(message: &str) -> CaughtError {
-    CaughtError {
-        name: Some("Error".into()),
-        message: message.into(),
-        ..CaughtError::default()
-    }
-}
 
 /// Stands in for the app's own reading of an error, for a message that is a sentence already.
 fn failure_fields(error: &CaughtError) -> FailureFields {
@@ -94,13 +86,21 @@ fn renderer_failures() {
         let seen = steps.iter().map(|step| {
             match step[0].as_str().unwrap() {
                 "off" => failures.set_sink(None),
+                "on" => {
+                    let sent = Rc::clone(&reports);
+                    failures.set_sink(Some(Rc::new(move |report| sent.borrow_mut().push(report))));
+                }
                 "forget" => failures.reset_renderer_failure_reports(),
                 _ => {
                     let operations = ["load", "save", "other"];
                     let operation = operations.into_iter().find(|name| step[1] == *name).unwrap();
+                    let area = step.get(3).map_or("board", |area| {
+                        assert_eq!(area, "pr-sign-in");
+                        "pr-sign-in"
+                    });
                     let error: CaughtError = serde_json::from_value(step[2].clone()).unwrap();
                     let contexts = HandledErrorContexts::default();
-                    return Some(failures.report_renderer_failure("board", operation, &error, contexts));
+                    return Some(failures.report_renderer_failure(area, operation, &error, contexts));
                 }
             }
             None
@@ -127,7 +127,6 @@ struct Links {
     is_loaded: Rc<Cell<bool>>,
     asked: RefCell<Vec<(String, Option<String>)>>,
     requests: Requests<Result<(), CaughtError>>,
-    template: Task,
 }
 
 impl SignInHost for Links {
@@ -143,14 +142,12 @@ impl SignInHost for Links {
         assert!(self.is_loaded.get());
         self.case.project_id.clone()
     }
-    fn tasks(&self) -> Vec<Task> {
+    fn pull_request_links(&self) -> Vec<(String, String)> {
         assert!(self.is_loaded.get());
-        let tasks = self.case.tasks.iter().map(|(id, url)| Task {
-            id: id.clone(),
-            pr_url: url.clone(),
-            ..self.template.clone()
-        });
-        tasks.collect()
+        let tasks = self.case.tasks.iter();
+        tasks
+            .filter_map(|(id, url)| Some((id.clone(), url.clone()?)))
+            .collect()
     }
     fn resolve_pr(
         &self,
@@ -171,7 +168,6 @@ fn a_sign_in() {
             is_loaded: Rc::default(),
             asked: RefCell::default(),
             requests: Requests::default(),
-            template: cases("board-workflow-of")[0].argument(0),
         });
         let (failures, reports) = reporting();
         let is_over = Rc::new(Cell::new(false));
@@ -222,7 +218,6 @@ struct Window {
     scene: Rc<RefCell<Scene>>,
     /// The case, and the answer a start that works gives.
     case: Option<(PromptStart, Value)>,
-    calls: Log,
     log: Log,
 }
 
@@ -279,7 +274,7 @@ impl PromptHost for Window {
         prompt_id: &str,
     ) -> LocalBoxFuture<'static, Result<SpawnTransientSessionResult, CaughtError>> {
         let input = json!({ "projectId": project_id, "boardPromptId": prompt_id });
-        self.calls.borrow_mut().push(json!(["spawn", input]));
+        self.log.borrow_mut().push(json!(["spawn", input]));
         let (case, started) = self.case.as_ref().unwrap();
         let mut answer = started.clone();
         match case.start.as_object() {
@@ -294,7 +289,7 @@ impl PromptHost for Window {
             unreachable!("the terminals have one kind of window")
         };
         let call = json!(["focus", "command-terminal", params]);
-        self.calls.borrow_mut().push(call);
+        self.log.borrow_mut().push(call);
         let answer = self.answer(&self.case().at_focus, &self.case().focus);
         async move { Ok(answer.await?.as_bool().unwrap()) }.boxed_local()
     }
@@ -318,7 +313,6 @@ fn board_prompts() {
         let host = Window {
             scene: Rc::new(RefCell::new(nothing)),
             case: Some((start, case.argument(1))),
-            calls: Rc::default(),
             log: Rc::default(),
         };
         let (failures, reports) = reporting();
@@ -328,8 +322,7 @@ fn board_prompts() {
         start_board_prompt_in_background(&host, &failures, failure_fields, "p1", "prompt", open_panel)
             .now_or_never()
             .unwrap();
-        let mut seen = host.calls.take();
-        seen.extend(host.log.take());
+        let mut seen = host.log.take();
         seen.extend(
             reports
                 .borrow()
@@ -346,7 +339,6 @@ fn board_prompts() {
         let host = Window {
             scene: Rc::new(RefCell::new(scene)),
             case: None,
-            calls: Rc::default(),
             log: Rc::default(),
         };
         toast_board_prompt_failed(&host, "p1", &failure("The disk is full."), failure_fields);
@@ -491,7 +483,7 @@ struct Speaker {
     settings: NotificationConfig,
     clock: FakeClock,
     background: Background,
-    reads: Requests<Result<Option<Vec<u8>>, String>>,
+    reads: Requests<Result<Option<Vec<u8>>, CaughtError>>,
     timers: Rc<RefCell<Vec<Timer>>>,
     last_timer: Cell<usize>,
     players: RefCell<Vec<Rc<Player>>>,
@@ -503,18 +495,18 @@ struct Player {
     log: Log,
     on_over: Listener,
     is_stopped: Cell<bool>,
-    starts: Requests<Result<(), String>>,
+    starts: Requests<Result<(), CaughtError>>,
 }
 
 impl OpenSound for Player {
-    fn play(&self) -> LocalBoxFuture<'static, Result<(), String>> {
+    fn play(&self) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
         self.log.borrow_mut().push(json!(["play"]));
         self.starts.ask()
     }
     fn stop(&self) {
         assert!(!self.is_stopped.replace(true));
         self.log.borrow_mut().push(json!(["stop", self.number]));
-        self.starts.answer(0, Err("stopped".into()));
+        self.starts.answer(0, Err(failure("stopped")));
     }
 }
 
@@ -537,7 +529,7 @@ impl SoundHost for Speaker {
     fn read_sound(
         &self,
         event: NotificationEventKey,
-    ) -> LocalBoxFuture<'static, Result<Option<Vec<u8>>, String>> {
+    ) -> LocalBoxFuture<'static, Result<Option<Vec<u8>>, CaughtError>> {
         self.log.borrow_mut().push(json!(["read", event]));
         self.reads.ask()
     }
@@ -624,7 +616,7 @@ fn event_sounds() {
                 }
                 "read" if speaker.reads.count() > 0 => {
                     let answer = match step[1].as_str() {
-                        Some(error) => Err(error.to_owned()),
+                        Some(error) => Err(failure(error)),
                         None => Ok(serde_json::from_value(step[1].clone()).unwrap()),
                     };
                     speaker.reads.answer(0, answer);
@@ -632,7 +624,7 @@ fn event_sounds() {
                 }
                 "started" => {
                     if let Some(last) = speaker.players.borrow().last() {
-                        let answer = step[1].as_str().map_or(Ok(()), |error| Err(error.to_owned()));
+                        let answer = step[1].as_str().map_or(Ok(()), |error| Err(failure(error)));
                         last.starts.answer(0, answer);
                     }
                 }

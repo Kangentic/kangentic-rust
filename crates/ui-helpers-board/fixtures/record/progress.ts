@@ -7,6 +7,7 @@ import * as focused from '../../../../src/renderer/utils/focused-sessions';
 import * as progress from '../../../../src/renderer/utils/task-progress';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
+import { groupSidebarProjects, sidebarVisualOrder } from '../../../../src/renderer/components/sidebar/project-sidebar/sidebar-project-order';
 import { shownActivitySessionId } from '../../../../src/renderer/stores/session-store/design-agent-session';
 import { each, pairs, seeded } from './helpers';
 import { mountHook } from './hooks';
@@ -154,6 +155,10 @@ const cardInputs = many(150, (): [Card, string, string | undefined, string | und
   return [state, 't1', sessionId, shownActivitySessionId(state as never, 't1', sessionId as never) as string | undefined];
 });
 
+// A session with an empty id is found by nothing.
+const unnamed: Card = { ...cardInputs[0][0], sessions: [session('')], _sessionByTaskId: new Map([['t1', session('')]]), sessionUsage: { '': usage(1) }, sessionActivity: { '': 'thinking' }, spawnProgress: {} };
+cardInputs.push([unnamed, 't1', '', ''], [{ ...unnamed, sessions: [session('a')], _sessionByTaskId: new Map() }, 't1', 'a', shownActivitySessionId({ ...unnamed, sessions: [session('a')], _sessionByTaskId: new Map() } as never, 't1', 'a' as never) as string | undefined]);
+
 const lanes = [lane('l1', { auto_command: '/test' }), lane('l2'), lane('l3', { auto_command: '' })];
 const overlayTasks = () => ['a', 'b'].map((id) => task(`task-${id}`, { session_id: id, swimlane_id: pick(['l1', 'l1', 'l2', 'l3', 'gone']) }));
 const overlayInputs = many(60, (): [Card, Task[], Swimlane[], string, string] => [card(), overlayTasks(), lanes, pick(['t1', 't2']), pick(['a', 'b', 'c', 'gone'])]);
@@ -170,7 +175,11 @@ const runColumns = () => some(['c1', 'c1', 'c2']).filter((id, index, all) => all
   .map((id) => ({ id, maxAgents: next(4), cards: some(ids).map(runCard) }));
 
 export default {
-  'focused-session-ids': { call: focused.deriveFocusedSessionIds, inputs: each(focusedInputs) },
+  'focused-session-ids': {
+    call: focused.deriveFocusedSessionIds,
+    // An empty id is no session for the panel and the workflow, and stays in the lists.
+    inputs: each([...focusedInputs, { ...focusedInputs[0], activeView: 'board', terminalPanelVisible: true, panelSessionId: '', workflowAgentSessionId: '', dialogSessionIds: ['a'] }, { ...focusedInputs[0], panelSessionId: null, workflowAgentSessionId: null, dialogSessionIds: [''], parkedSessionIds: undefined }]),
+  },
   'panel-session-id': { call: focused.derivePanelSessionId, inputs: each(panelInputs) },
   'auto-focus-target': { call: autoFocus.resolveAutoFocusTarget, inputs: each(autoFocusInputs) },
 
@@ -178,7 +187,11 @@ export default {
     call: cycle.cycleIndex,
     inputs: [0, 1, 2, 4].flatMap((length) => pairs([-1, 0, 1, 3, 4], [1, -1] as const).map(([current, direction]): [number, number, 1 | -1] => [length, current, direction])),
   },
-  'project-cycle-order': { call: cycle.projectCycleOrder, inputs: orderInputs },
+  'project-cycle-order': {
+    // The last argument is the sidebar's own order, which is another task's. The port takes it as a function.
+    call: (projects: Project[], projectGroups: ProjectGroup[], _sidebarOrder: Project[]) => cycle.projectCycleOrder(projects, projectGroups),
+    inputs: orderInputs.map(([projects, projectGroups]): [Project[], ProjectGroup[], Project[]] => [projects, projectGroups, sidebarVisualOrder(groupSidebarProjects(projects, projectGroups))]),
+  },
   'terminal-cycle-list': { call: cycle.buildTerminalCycleList, inputs: each(cycleInputs) },
   'cycle-step': { call: cycle.cycleStep, inputs: each(stepInputs) },
 

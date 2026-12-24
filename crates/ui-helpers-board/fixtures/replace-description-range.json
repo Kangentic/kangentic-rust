@@ -6,6 +6,8 @@
     {"input":["abc",2,1,"X"],"output":{"text":"abXc","cursor":3}},
     {"input":["abc",9,12,"X"],"output":{"text":"abcX","cursor":4}},
     {"input":["🚀 @né",3,6,"🚀🚀"],"output":{"text":"🚀 🚀🚀","cursor":7}},
-    {"input":["abc",0,3,""],"output":{"text":"","cursor":0}}
+    {"input":["abc",0,3,""],"output":{"text":"","cursor":0}},
+    {"input":["🚀",1,1,""],"output":{"text":"🚀","cursor":1}},
+    {"input":["🚀🚀",1,3,""],"output":{"text":"🚀","cursor":1}}
   ]
 }

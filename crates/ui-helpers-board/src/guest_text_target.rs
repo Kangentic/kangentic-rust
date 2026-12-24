@@ -47,10 +47,12 @@ pub enum GuestFieldProbe {
     },
 }
 
-/// Asks the guest page which field has the focus. `None` when it does not answer.
-pub async fn probe_guest_field(webview: &impl GuestView) -> Option<GuestFieldProbe> {
-    let answer = webview.run_script(PROBE_SCRIPT).await.ok()?;
-    serde_json::from_value(answer).ok()
+/// Asks the guest page which field has the focus. The script starts at once. `None` when it does not answer.
+pub fn probe_guest_field(
+    webview: &impl GuestView,
+) -> impl Future<Output = Option<GuestFieldProbe>> + 'static {
+    let answer = webview.run_script(PROBE_SCRIPT);
+    async move { serde_json::from_value(answer.await.ok()?).ok() }
 }
 
 /// Sets the focused field's text, or types it over the last `previous_length` characters of an editor. The

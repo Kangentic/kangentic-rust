@@ -7,7 +7,7 @@ use kangentic_i18n::t;
 pub use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use kangentic_shared_content::keybindings::{
     combo_match::key_state_matches_combo,
-    registry::{CLICK_TOKEN, is_mouse_combo, normalize_combo},
+    registry::{CLICK_TOKEN, is_mouse_combo, mouse_combo_to_button, normalize_combo},
 };
 use serde::{Deserialize, Serialize};
 
@@ -25,8 +25,6 @@ pub const MODIFIER_KEY_NAMES: [&str; 4] = ["Control", "Shift", "Alt", "Meta"];
 /// A mouse button a shortcut can use. The left and the right one are not among them.
 struct MouseButton {
     token: &'static str,
-    /// `MouseEvent.button`: the button that changed.
-    button: i32,
     /// Its bit in `MouseEvent.buttons`: the buttons that are down.
     flag: u32,
 }
@@ -34,17 +32,14 @@ struct MouseButton {
 const BINDABLE_MOUSE_BUTTONS: [MouseButton; 3] = [
     MouseButton {
         token: "Mouse:Middle",
-        button: 1,
         flag: 4,
     },
     MouseButton {
         token: "Mouse:Back",
-        button: 3,
         flag: 8,
     },
     MouseButton {
         token: "Mouse:Forward",
-        button: 4,
         flag: 16,
     },
 ];
@@ -89,12 +84,13 @@ pub fn held_mouse_tokens(buttons: u32) -> impl Iterator<Item = &'static str> + C
         .map(|entry| entry.token)
 }
 
+/// The token of a `MouseEvent.button`, which is the button that changed.
 fn mouse_token_for_button(button: i32) -> Option<&'static str> {
-    let entry = BINDABLE_MOUSE_BUTTONS.iter().find(|entry| entry.button == button);
-    entry.map(|entry| entry.token)
+    let mut tokens = BINDABLE_MOUSE_BUTTONS.iter().map(|entry| entry.token);
+    tokens.find(|token| mouse_combo_to_button(token).map(i32::from) == Some(button))
 }
 
-/// Whether the event shows that a held mouse shortcut was let go: one of its buttons is no longer down.
+/// Whether the event shows that a held mouse shortcut was let go, which it is once one of its buttons is up.
 ///
 /// It reads the buttons that are down and not the one that changed. `pointerup` comes only when the last
 /// button goes up, so letting Back go while Left is down is a `pointermove`.

@@ -2,7 +2,9 @@
 
 use kangentic_shared_types::Number;
 
-pub(crate) use kangentic_shared_domain::js::{capitalize, is_space, length, round, trim};
+pub(crate) use kangentic_shared_domain::js::{
+    capitalize, decode_uri_component, is_space, length, round, trim,
+};
 
 /// `value.toFixed(1)`. From 10^21 up it is the number as JavaScript writes it, `Infinity` included.
 pub(crate) fn to_fixed_1(value: f64) -> String {
@@ -20,6 +22,15 @@ pub(crate) fn slice(text: &str, start: usize, end: usize) -> String {
         .skip(start)
         .take(end.saturating_sub(start))
         .collect();
+    String::from_utf16_lossy(&units)
+}
+
+/// `text.slice(0, start) + insert + text.slice(end)` for places from 0 up. Two halves of an emoji that meet
+/// make one again, and one that stays alone becomes U+FFFD.
+pub(crate) fn splice(text: &str, start: usize, end: usize, insert: &str) -> String {
+    let before = text.encode_utf16().take(start);
+    let after = text.encode_utf16().skip(end);
+    let units: Vec<u16> = before.chain(insert.encode_utf16()).chain(after).collect();
     String::from_utf16_lossy(&units)
 }
 

@@ -4,7 +4,9 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
 use indexmap::IndexMap;
-use kangentic_shared_types::{ActivityState, Session, SessionStatus};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_domain::sessions::prefer_session_for_task;
+use kangentic_shared_types::{ActivityState, Session};
 use kangentic_ui_helpers_board::agent_input_focus_guard::*;
 use kangentic_ui_helpers_board::dictation_sink::*;
 use kangentic_ui_helpers_board::dictation_target::*;
@@ -17,7 +19,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::fake_page::{FakeElement, FakePage};
-use crate::fakes::{Background, FakeClock, Requests};
+use crate::fakes::{Background, FakeClock, Requests, failure};
 use crate::{cases, check};
 
 #[derive(Deserialize)]
@@ -61,15 +63,8 @@ struct Scene {
 
 /// `findSessionForTask`, which another task ports.
 fn find_session_for_task<'a>(sessions: &'a [Session], task_id: &str) -> Option<&'a Session> {
-    let is_live =
-        |session: &Session| matches!(session.status, SessionStatus::Running | SessionStatus::Queued);
     let of_task = sessions.iter().filter(|session| session.task_id == task_id);
-    of_task.reduce(|first, second| match (is_live(first), is_live(second)) {
-        (true, false) => first,
-        (false, true) => second,
-        _ if second.started_at > first.started_at => second,
-        _ => first,
-    })
+    of_task.reduce(prefer_session_for_task)
 }
 
 impl Scene {
@@ -159,7 +154,7 @@ fn where_dictation_goes() {
 
 struct Main {
     page: FakePage,
-    answers: Requests<Result<(), String>>,
+    answers: Requests<Result<(), CaughtError>>,
 }
 
 impl DictationTerminal for Main {
@@ -171,7 +166,7 @@ impl DictationTerminal for Main {
         session_id: &str,
         text: &str,
         erase_count: usize,
-    ) -> LocalBoxFuture<'static, Result<(), String>> {
+    ) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
         self.page.note(json!(["submit", session_id, text, erase_count]));
         self.answers.ask()
     }
@@ -244,8 +239,8 @@ struct Broken;
 
 impl DictationTerminal for Broken {
     fn live_write(&self, _: &str, _: &str) {}
-    fn submit(&self, _: &str, _: &str, _: usize) -> LocalBoxFuture<'static, Result<(), String>> {
-        ready(Err("the terminal is gone".to_owned())).boxed_local()
+    fn submit(&self, _: &str, _: &str, _: usize) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        ready(Err(failure("the terminal is gone"))).boxed_local()
     }
 }
 

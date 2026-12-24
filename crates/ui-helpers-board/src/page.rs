@@ -5,6 +5,7 @@
 //! and lengths count UTF-16 units, as the page does.
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -138,7 +139,7 @@ pub struct ViewportSize {
 pub trait GuestView: Element {
     /// Starts a script in the guest's page and gives what it answers. It is started by the call, not by the
     /// first poll.
-    fn run_script(&self, script: &str) -> LocalBoxFuture<'static, Result<Value, String>>;
+    fn run_script(&self, script: &str) -> LocalBoxFuture<'static, Result<Value, CaughtError>>;
     /// `None` before the guest is ready.
     fn zoom_factor(&self) -> Option<f64>;
 }

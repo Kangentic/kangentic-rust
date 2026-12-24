@@ -111,7 +111,7 @@ pub fn compose_text_target_value(input: ComposeTextTargetInput<'_>) -> ComposedT
     let start = input.anchor_start.min(length);
     let end = input.anchor_end.min(length).max(start);
     ComposedTextTarget {
-        value: js::slice(input.base_value, 0, start) + input.text + &js::slice(input.base_value, end, length),
+        value: js::splice(input.base_value, start, end, input.text),
         caret: start + js::length(input.text),
     }
 }
@@ -127,7 +127,7 @@ pub fn write_text_target(element: &impl Element, value: &str, caret: usize) -> b
     true
 }
 
-/// Whether Enter may be pressed after dictation: not in a form with a second field to fill in.
+/// Whether Enter may be pressed after dictation. In a form with a second field to fill in it may not.
 #[must_use]
 pub fn may_auto_submit(element: Option<&impl Element>) -> bool {
     let form = element.and_then(|element| element.closest("form"));
@@ -173,6 +173,11 @@ pub fn apply_bytes_to_text_target(element: &impl Element, bytes: &str) -> bool {
     let Some(edit) = decode_bytes_for_text_target(bytes) else {
         return false;
     };
+    // Kept from the original: an editor made of ordinary elements counts as a text target and has no `value`,
+    // so the original throws here and the key is lost.
+    if !has_tag(element, "INPUT") && !has_tag(element, "TEXTAREA") {
+        return false;
+    }
     let value = element.value();
     let length = js::length(&value);
     let (start, end) = element.selection().unwrap_or((length, length));
@@ -182,6 +187,6 @@ pub fn apply_bytes_to_text_target(element: &impl Element, bytes: &str) -> bool {
         TextTargetEdit::DeleteBackward if start == 0 => return false,
         TextTargetEdit::DeleteBackward => (start - 1, String::new()),
     };
-    let edited = js::slice(&value, 0, start) + &text + &js::slice(&value, end, length);
+    let edited = js::splice(&value, start, end, &text);
     write_text_target(element, &edited, start + js::length(&text))
 }

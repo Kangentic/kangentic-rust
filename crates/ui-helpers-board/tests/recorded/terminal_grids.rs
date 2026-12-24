@@ -1,43 +1,64 @@
-//! The dev tools' view of the terminals. The recorder builds the originals with development off, where every
-//! one of these answers is empty, and the original has no test. So the values here come from reading
-//! `src/renderer/utils/terminal-grid-registry.ts`.
+//! The dev tools' view of the terminals.
+//!
+//! The recorder builds the originals with development off, where nothing is logged and no terminal registers.
+//! It puts the terminals in the original's list itself, so what the list answers is recorded. The log has no
+//! such way in, so the values of the tests about it come from reading
+//! `src/renderer/utils/terminal-grid-registry.ts` and `focused-terminals.ts`.
 
 use std::rc::Rc;
 
+use indexmap::IndexSet;
+use kangentic_ui_helpers_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_helpers_board::page::Element;
 use kangentic_ui_helpers_board::terminal_capture_registry::{ReadableTerminal, TerminalBuffer, TerminalLine};
 use kangentic_ui_helpers_board::terminal_grid_registry::*;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::check;
 use crate::fake_page::{FakeElement, FakePage};
 use crate::fakes::FakeClock;
 
-struct Terminal {
-    element: Option<FakeElement>,
-    lines: Vec<(&'static str, bool)>,
+/// A terminal as the recording has it.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Given {
+    session_id: Option<String>,
+    element: Option<String>,
+    cols: usize,
+    rows: usize,
+    lines: Vec<Option<(String, bool)>>,
+    viewport_row: usize,
+    is_alternate: bool,
+    scroll: Option<(usize, usize)>,
     is_gone: bool,
+}
+
+struct Terminal {
+    given: Given,
+    element: Option<FakeElement>,
 }
 
 impl ReadableTerminal for Terminal {
     fn columns(&self) -> usize {
-        5
+        self.given.cols
     }
     fn rows(&self) -> usize {
-        3
+        self.given.rows
     }
     fn buffer(&self) -> Option<TerminalBuffer> {
-        (!self.is_gone).then_some(TerminalBuffer {
-            length: self.lines.len(),
-            viewport_row: 1,
-            is_alternate: true,
+        (!self.given.is_gone).then_some(TerminalBuffer {
+            length: self.given.lines.len(),
+            viewport_row: self.given.viewport_row,
+            is_alternate: self.given.is_alternate,
             cursor_row: 2,
             cursor_column: 4,
-            scroll_top: Some(0),
-            scroll_bottom: None,
+            scroll_top: self.given.scroll.map(|(top, _)| top),
+            scroll_bottom: self.given.scroll.map(|(_, bottom)| bottom),
         })
     }
     fn line(&self, row: usize, columns: usize) -> Option<TerminalLine> {
-        let (text, is_wrapped) = self.lines.get(row)?;
+        let (text, is_wrapped) = self.given.lines.get(row)?.as_ref()?;
         Some(TerminalLine {
             text: text.chars().take(columns).collect(),
             is_wrapped: *is_wrapped,
@@ -55,29 +76,9 @@ impl MountedTerminal for Terminal {
     }
 }
 
-fn page() -> FakePage {
-    FakePage::new(json!({ "nodes": [
-        { "id": "layer", "tag": "DIV", "matches": ["#window-layer-root"], "rect": [0, 0, 100.5, 60.4] },
-        { "id": "first", "tag": "DIV", "parent": "layer", "matches": [".xterm"] },
-        { "id": "first-viewport", "tag": "DIV", "parent": "first", "matches": [".xterm-viewport"], "rect": [0, 0, 100, 50] },
-        { "id": "first-screen", "tag": "DIV", "parent": "first", "matches": [".xterm-screen"], "rect": [3, 4, 95.6, 48.2] },
-        { "id": "panel", "tag": "DIV", "matches": ["[data-testid=\"terminal-session-pane\"]"] },
-        { "id": "second", "tag": "DIV", "parent": "panel" },
-        { "id": "second-screen", "tag": "DIV", "parent": "second", "matches": [".xterm-screen"] },
-    ] }))
-}
-
-fn terminal(page: &FakePage, id: Option<&str>) -> Rc<Terminal> {
-    Rc::new(Terminal {
-        element: page.find(id),
-        lines: vec![
-            ("zero", false),
-            ("one   more", true),
-            ("   ", false),
-            ("two \u{a0}", false),
-        ],
-        is_gone: false,
-    })
+fn mounted(page: &FakePage, given: Given) -> Rc<Terminal> {
+    let element = page.find(given.element.as_deref());
+    Rc::new(Terminal { given, element })
 }
 
 fn trace(is_dev: bool) -> (Rc<TerminalTrace>, Rc<FakeClock>) {
@@ -89,90 +90,70 @@ fn trace(is_dev: bool) -> (Rc<TerminalTrace>, Rc<FakeClock>) {
     )
 }
 
+#[test]
+fn reads_the_terminals() {
+    check("terminal-grids", |case| {
+        let page = FakePage::new(case.argument(0));
+        let grids = TerminalGrids::new(trace(true).0);
+        let register = |given: Given| {
+            let session_id = given.session_id.clone();
+            grids.register(mounted(&page, given), session_id.as_deref())
+        };
+        let _registrations: Vec<_> = case.argument::<Vec<Given>>(1).into_iter().map(register).collect();
+        let sessions: Vec<String> = case.argument(2);
+        let targets: Vec<Option<String>> = case.argument(3);
+        let rows = sessions.iter().map(|id| grids.read_terminal_grid_rows(id));
+        let regions = sessions.iter().map(|id| grids.read_session_scroll_region(id));
+        let rects = sessions.iter().map(|id| grids.read_session_terminal_rect(id));
+        let holders = targets
+            .iter()
+            .map(|id| grids.session_id_of_terminal_target(page.find(id.as_deref()).as_ref()));
+        json!([
+            grids.read_terminal_grids(),
+            rows.collect::<Vec<_>>(),
+            regions.collect::<Vec<_>>(),
+            rects.collect::<Vec<_>>(),
+            holders.collect::<Vec<_>>(),
+        ])
+    });
+}
+
+fn page() -> FakePage {
+    FakePage::new(json!({ "nodes": [
+        { "id": "layer", "tag": "DIV", "matches": ["#window-layer-root"] },
+        { "id": "first", "tag": "DIV", "parent": "layer" },
+        { "id": "second", "tag": "DIV" },
+    ] }))
+}
+
+fn terminal(page: &FakePage, element: &str) -> Rc<Terminal> {
+    let given = Given {
+        element: Some(element.to_owned()),
+        cols: 5,
+        rows: 3,
+        ..Given::default()
+    };
+    mounted(page, given)
+}
+
 fn as_json(value: impl serde::Serialize) -> Value {
     serde_json::to_value(value).unwrap()
 }
 
 #[test]
-fn reports_each_terminal() {
+fn focuses_the_first_terminal_of_a_session() {
     let page = page();
     let grids = TerminalGrids::new(trace(true).0);
-    let _first = grids.register(terminal(&page, Some("first")), Some("one"));
-    let _unmounted = grids.register(terminal(&page, None), None);
-    let gone = Terminal {
-        element: page.find(Some("second")),
-        lines: vec![("text", true)],
-        is_gone: true,
-    };
-    let _gone = grids.register(Rc::new(gone), Some("two"));
-
-    assert_eq!(
-        as_json(grids.read_terminal_grids()),
-        json!([
-            {
-                "handle": "term-1", "sessionId": "one", "surface": "board-window", "cols": 5, "rows": 3,
-                "hostWidth": 101.0, "hostHeight": 60.0, "viewportClientWidth": 90.0, "viewportOffsetWidth": 100.0,
-                "screenWidth": 96.0, "screenHeight": 48.0, "gridOverflowPx": 6.0, "wrappedLines": 1, "nonEmptyLines": 3,
-                "altScreen": true, "scrollRegionTop": 0, "scrollRegionBottom": null,
-            },
-            {
-                "handle": "term-2", "sessionId": null, "surface": "unknown", "cols": 5, "rows": 3,
-                "hostWidth": null, "hostHeight": null, "viewportClientWidth": null, "viewportOffsetWidth": null,
-                "screenWidth": null, "screenHeight": null, "gridOverflowPx": null, "wrappedLines": 1, "nonEmptyLines": 3,
-                "altScreen": true, "scrollRegionTop": 0, "scrollRegionBottom": null,
-            },
-            {
-                "handle": "term-3", "sessionId": "two", "surface": "bottom-panel", "cols": 5, "rows": 3,
-                "hostWidth": 0.0, "hostHeight": 0.0, "viewportClientWidth": null, "viewportOffsetWidth": null,
-                "screenWidth": 0.0, "screenHeight": 0.0, "gridOverflowPx": null, "wrappedLines": 0, "nonEmptyLines": 0,
-                "altScreen": null, "scrollRegionTop": null, "scrollRegionBottom": null,
-            },
-        ])
-    );
-    assert_eq!(
-        as_json(grids.read_terminal_grid_rows("one")),
-        json!([{
-            "handle": "term-1", "sessionId": "one", "surface": "board-window", "cols": 5, "rows": 3, "altScreen": true,
-            "scrollRegionTop": 0, "scrollRegionBottom": null, "cursorRow": 2, "cursorColumn": 4,
-            "viewportRows": ["one", "", "two"],
-        }])
-    );
-    assert_eq!(
-        as_json(grids.read_terminal_grid_rows("two"))[0]["viewportRows"],
-        json!([])
-    );
-}
-
-#[test]
-fn finds_a_session_by_its_terminal() {
-    let page = page();
-    let grids = TerminalGrids::new(trace(true).0);
-    // The second terminal of a session counts when the first has nothing to show.
-    let _hidden = grids.register(terminal(&page, Some("second")), Some("one"));
-    let first = grids.register(terminal(&page, Some("first")), Some("one"));
-
-    let rect = as_json(grids.read_session_terminal_rect("one"));
-    assert_eq!(rect, json!({ "x": 3.0, "y": 4.0, "width": 95.6, "height": 48.2 }));
-    assert_eq!(grids.read_session_terminal_rect("two"), None);
-
-    let holder = |id| grids.session_id_of_terminal_target(page.find(Some(id)).as_ref());
-    assert_eq!(holder("first-screen").as_deref(), Some("one"));
-    assert_eq!(holder("layer"), None);
-    assert_eq!(grids.session_id_of_terminal_target(None), None);
-
-    let region = |top, bottom, rows| ScrollRegion { top, bottom, rows };
-    assert_eq!(
-        grids.read_session_scroll_region("one"),
-        region(Some(0), None, Some(3))
-    );
-    assert_eq!(grids.read_session_scroll_region("two"), region(None, None, None));
-
+    let second = grids.register(terminal(&page, "second"), Some("one"));
+    let _first = grids.register(terminal(&page, "first"), Some("one"));
     assert!(grids.focus_session_terminal_for_devtools("one"));
     assert!(!grids.focus_session_terminal_for_devtools("two"));
-    assert_eq!(page.log(), [json!(["focus", "second"])]);
-
-    drop(first);
-    assert_eq!(holder("first-screen"), None);
+    drop(second);
+    assert!(grids.focus_session_terminal_for_devtools("one"));
+    assert_eq!(
+        page.log(),
+        [json!(["focus", "second"]), json!(["focus", "first"])]
+    );
 }
 
 #[test]
@@ -180,7 +161,7 @@ fn logs_a_terminal_that_comes_and_goes() {
     let page = page();
     let (trace, clock) = trace(true);
     let grids = TerminalGrids::new(Rc::clone(&trace));
-    let registration = grids.register(terminal(&page, Some("first")), Some("one"));
+    let registration = grids.register(terminal(&page, "first"), Some("one"));
     clock.0.set(2000);
     drop(registration);
     trace.trace_terminal_renderer(None, "plain");
@@ -202,11 +183,32 @@ fn logs_a_terminal_that_comes_and_goes() {
 }
 
 #[test]
+fn logs_which_terminals_leave_and_come_into_view() {
+    let (trace, _) = trace(true);
+    let terminals = FocusedTerminals::new(Rc::clone(&trace));
+    let sync = |ids: &[&str]| terminals.sync(&ids.iter().map(|id| (*id).to_owned()).collect::<IndexSet<_>>());
+    sync(&["a", "b"]);
+    sync(&["c", "b"]);
+    let events = trace.read();
+    let events: Vec<_> = events
+        .iter()
+        .map(|event| (event.event.as_str(), event.session_id.as_deref().unwrap()))
+        .collect();
+    let expected = [
+        ("terminal-refocus", "a"),
+        ("terminal-refocus", "b"),
+        ("terminal-unfocus", "a"),
+        ("terminal-refocus", "c"),
+    ];
+    assert_eq!(events, expected);
+}
+
+#[test]
 fn keeps_nothing_outside_development() {
     let page = page();
     let (trace, _) = trace(false);
     let grids = TerminalGrids::new(Rc::clone(&trace));
-    let _registration = grids.register(terminal(&page, Some("first")), Some("one"));
+    let _registration = grids.register(terminal(&page, "first"), Some("one"));
     trace.trace_with(None, "never", || panic!("nobody reads these details"));
     assert!(trace.read().is_empty());
     assert!(grids.read_terminal_grids().is_empty());

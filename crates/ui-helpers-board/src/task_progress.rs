@@ -174,12 +174,13 @@ pub fn task_progress(
     session_id: Option<&str>,
     shown_activity_session_id: impl FnOnce(&str, Option<&str>) -> Option<String>,
 ) -> SessionDisplayState {
+    let shown = shown_activity_session_id(task_id, session_id).filter(|shown| !shown.is_empty());
+    let session_id = session_id.filter(|session_id| !session_id.is_empty());
     let session = session_id.and_then(|session_id| {
         let indexed = state.session_by_task_id.get(task_id);
         let indexed = indexed.filter(|session| session.id == session_id);
         indexed.or_else(|| state.sessions.iter().find(|session| session.id == session_id))
     });
-    let shown = shown_activity_session_id(task_id, session_id);
     get_task_progress(TaskProgressInputs {
         session,
         usage: session_id.and_then(|session_id| state.session_usage.get(session_id)),

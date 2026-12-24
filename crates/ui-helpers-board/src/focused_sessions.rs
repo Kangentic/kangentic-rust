@@ -37,12 +37,13 @@ pub fn derive_focused_session_ids(input: &FocusedSessionsInput<'_>) -> IndexSet<
     let panel_shows = input.is_board_view && input.terminal_panel_visible != Some(false);
     let panel_session_id = input
         .panel_session_id
-        .filter(|id| panel_shows && !has(input.remotely_owned_session_ids, id));
+        .filter(|id| panel_shows && !id.is_empty() && !has(input.remotely_owned_session_ids, id));
     focused.extend(panel_session_id.map(str::to_owned));
     if input.command_bar_visible {
         focused.extend(in_view(input.transient_session_ids));
     }
-    focused.extend(input.workflow_agent_session_id.map(str::to_owned));
+    let workflow_agent = input.workflow_agent_session_id.filter(|id| !id.is_empty());
+    focused.extend(workflow_agent.map(str::to_owned));
     focused.extend(in_view(input.shell_pane_session_ids));
     focused
 }

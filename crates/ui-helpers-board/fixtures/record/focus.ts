@@ -10,6 +10,7 @@ import * as dictation from '../../../../src/renderer/utils/dictation-target';
 import { focusTopBoardTerminal } from '../../../../src/renderer/utils/focus-top-board-terminal';
 import { createOverlayEntry } from '../../../../src/renderer/utils/overlay-gate';
 import * as arrival from '../../../../src/renderer/utils/terminal-arrival-focus';
+import * as textTarget from '../../../../src/renderer/utils/text-target';
 import { isLayerMounted, markLayerMounted } from '../../../../src/renderer/window-manager/store/layer-mount-registry';
 import * as managers from '../../../../src/renderer/window-manager/store/window-store';
 import { onPage, type FakeNode, type FakePage, type OpenPage } from './fake-page';
@@ -94,6 +95,14 @@ const someScene = (): Scene => ({
 /** A scene where only the bottom panel has a terminal. */
 const calmScene = (): Scene => ({ layers: {}, sessions: [], sessionActivity: {}, activeSessionId: null, commandBarVisible: false, transientSessions: {}, projectId: 'p1' });
 
+/** Scenes where a slot, a window or a session has an empty id, which the original takes for none. */
+const layer = (id: string, kind: string, anchor: string): Layer => ({ mounted: true, focusedWindowId: id, windows: { [id]: { id, kind, anchor, zIndex: 0 } } });
+const unnamedScenes: Scene[] = [
+  { ...calmScene(), sessions: [session('a')], commandBarVisible: true, layers: { command: layer('w1', 'command-terminal', '') }, transientSessions: Object.fromEntries([entry('p1', '', 'a')]) },
+  { ...calmScene(), sessions: [session('a', { taskId: 't1' })], layers: { board: layer('', 'task-detail', 't1') } },
+  { ...calmScene(), sessions: [session('', { taskId: 't1' })], layers: { board: layer('w1', 'task-detail', 't1') } },
+];
+
 // ---- The page ----
 
 const typing = 'input, textarea, select, [contenteditable="true"]';
@@ -122,6 +131,7 @@ const coveredBy = (cover: FakeNode | null, terminal: Partial<FakeNode> = {}, pan
   active: 'body',
 });
 const over = (rect: FakeNode['rect'], parent = 'body'): FakeNode => ({ id: 'cover', tag: 'DIV', parent, rect });
+const probes = [[300, 300], [205, 205], [395, 205], [205, 395], [395, 395]];
 const visiblePages: FakePage[] = [
   coveredBy(null),
   coveredBy(over([0, 0, 1000, 800])),
@@ -135,13 +145,15 @@ const visiblePages: FakePage[] = [
   coveredBy(null, { rect: [110, 110, 380, 0] }),
   coveredBy(null, { rect: [5000, 110, 380, 380] }),
   coveredBy(over([0, 0, 1000, 800], 'pane'), {}, { matches: [] }),
+  // Each of the five places that are looked at, with the other four covered.
+  ...probes.map((open) => ({ ...coveredBy(null), nodes: [...coveredBy(null).nodes, ...probes.filter((probe) => probe !== open).map(([x, y]): FakeNode => ({ ...over([x - 5, y - 5, 10, 10]), id: `cover-${x}-${y}` }))] })),
 ];
 
 const sites = ['tab-init', 'deferred-init', 'mount-replay', 'reload', 'replay-watchdog', 'replay-error'] as const;
 type ArrivalStep = ['scene', Scene] | ['focus', string | null] | ['tick', number] | ['claim', string | null] | ['claimed', string] | ['arrive', string | null, typeof sites[number], string | null];
 const arrivalPage: FakePage = {
-  ...coveredBy(over([600, 0, 400, 800])),
-  nodes: [...coveredBy(over([600, 0, 400, 800])).nodes, { id: 'hidden', tag: 'DIV', parent: 'body', rect: [650, 100, 200, 200] }, { id: 'input', tag: 'INPUT', type: 'text', matches: [typing] }],
+  ...coveredBy(null),
+  nodes: [...coveredBy(null).nodes, { id: 'hidden', tag: 'DIV', parent: 'body', rect: [650, 100, 200, 200] }, over([600, 0, 400, 800]), { id: 'input', tag: 'INPUT', type: 'text', matches: [typing] }],
 };
 const arrivalStep = (): ArrivalStep => pick<() => ArrivalStep>([
   () => ['scene', next(2) === 0 ? calmScene() : someScene()],
@@ -189,6 +201,9 @@ const decisionInputs = many(300, (): arrival.ArrivalFocusInput => ({
   focusIsInTypingSurface: next(3) === 0,
   lastGrant: pick([null, { sessionId: 'a', at: 31_000 }, { sessionId: 'b', at: 31_000 }, { sessionId: 'b', at: 30_500 }, { sessionId: 'b', at: 500 }]),
 }));
+
+// A terminal with no session yet, which has an empty id here.
+const unnamedArrivals: ArrivalStep[] = [['claim', 'a'], ['claimed', 'a'], ['claim', ''], ['claimed', 'a'], ['arrive', '', 'reload', null], ['claim', 'b'], ['arrive', '', 'reload', 'hidden'], ['arrive', 'a', 'reload', null], ['claimed', 'b']];
 
 // ---- The board's top terminal ----
 
@@ -253,6 +268,7 @@ const drivenPage = (active: string): FakePage => ({
     { id: 'pane-button', tag: 'BUTTON', parent: 'pane' },
     { id: 'guest', tag: 'WEBVIEW', parent: 'pane' },
     { id: 'other-guest', tag: 'WEBVIEW', parent: 'body' },
+    { id: 'editor', tag: 'DIV', editable: true, parent: 'body' },
   ],
   active,
 });
@@ -279,6 +295,9 @@ const drive = (): GuardStep[] => [
   ...oftenNot(['focus', 'guest'], ['wait', 150]),
   ...oftenNot(['key', 'w']),
 ];
+
+/** The user types in an editor made of ordinary elements when the agent takes the keyboard. */
+const editorDrive: GuardStep[] = [['agent', true], ['focus', 'guest'], ['key', 'x'], ['key', '\x7f'], ['agent', false], ['wait', 0], ['key', 'y'], ['wait', 150]];
 
 const guestId = 7;
 async function guardInPane(data: FakePage, hasPane: boolean, steps: GuardStep[]) {
@@ -307,7 +326,12 @@ async function guardInPane(data: FakePage, hasPane: boolean, steps: GuardStep[])
       return steps.map((step) => {
         const before = page.log.length;
         if (step[0] === 'agent') { agentInput(guestId + 1, !step[1]); agentInput(guestId, step[1]); }
-        if (step[0] === 'key') { userKey(guestId + 1, step[1]); userKey(guestId, step[1]); }
+        if (step[0] === 'key') {
+          userKey(guestId + 1, step[1]);
+          // An editor has no `value`, so the original throws at a key for one. In the app nothing catches that,
+          // and nothing comes of it.
+          try { userKey(guestId, step[1]); } catch (error) { if (!(error instanceof TypeError) || data.active !== 'editor') throw error; }
+        }
         if (step[0] === 'gesture') page.listeners.get('keydown')?.({ isTrusted: step[1], target: page.maybe(step[2]) });
         if (step[0] === 'focus') page.active = page.maybe(step[1]);
         if (step[0] === 'leave') page.find(step[1]).node.connected = false;
@@ -358,6 +382,13 @@ const sinkShapes: [number, Omit<SinkCase, 'steps'>][] = [
   [1, { page: guestPage, kind: 'refused' }],
 ];
 const sinkCases = sinkShapes.flatMap(([count, shape]) => many(count, (): SinkCase => ({ ...shape, steps: many(shape.kind === 'guest' ? 5 : 8, sinkStep) })));
+
+// Enter is pressed only in a form with no second field to fill in.
+const { FORM_FIELD_SELECTOR } = textTarget as unknown as { FORM_FIELD_SELECTOR: string };
+const ownField = prose({ matches: [FORM_FIELD_SELECTOR] });
+for (const others of [[], [{ id: 'other', tag: 'INPUT', type: 'text', parent: 'form', matches: [FORM_FIELD_SELECTOR] }], [{ id: 'other', tag: 'INPUT', type: 'checkbox', parent: 'form' }]]) {
+  sinkCases.push({ page: form(ownField, ...others), kind: 'input', steps: [['write', 'one'], ['submit', 'one two', true], ['submit', 'one', false]] });
+}
 
 async function sink({ page: data, kind, guestAnchor, steps }: SinkCase) {
   const answers: (() => void)[] = [];
@@ -411,13 +442,14 @@ export default {
     inputs: [
       ...[...nodes.map((node) => node.id), null].map((active): [Scene, string | null, string, boolean] => [someScene(), active, 'a', false]),
       ...many(240, (): [Scene, string | null, string, boolean] => [someScene(), pick([null, 'body', 'xterm', 'button']), pick(['gone', 'a', 'b', 'c']), next(4) === 0]),
+      ...unnamedScenes.map((scene): [Scene, string | null, string, boolean] => [scene, null, 'gone', false]),
     ],
   },
   'dictation-sink': { call: sink, inputs: each(sinkCases) },
 
   'resolve-arrival-focus': { call: arrival.resolveArrivalFocus, inputs: each(decisionInputs) },
   'arriving-terminal-visible': { call: (page: FakePage) => onPage(page, (open) => arrival.isArrivingTerminalVisible(open.maybe('terminal'))), inputs: each(visiblePages) },
-  'arrival-focus-steps': { call: arrivals, inputs: many(120, (): [FakePage, ArrivalStep[]] => [arrivalPage, many(12, arrivalStep)]) },
+  'arrival-focus-steps': { call: arrivals, inputs: many(120, (): [FakePage, ArrivalStep[]] => [arrivalPage, many(12, arrivalStep)]).concat([[arrivalPage, unnamedArrivals]]) },
   'arrival-focus-times': constant([arrival.ARRIVAL_CLAIM_TTL_MS, arrival.ARRIVAL_BURST_MS]),
   'top-board-terminal': { call: topTerminal, inputs: each(topCases) },
 
@@ -431,7 +463,7 @@ export default {
   },
   'agent-input-focus-guard': {
     call: guardInPane,
-    inputs: many(250, (): [FakePage, boolean, GuardStep[]] => [drivenPage(pick(places)), next(8) > 0, [...drive(), ...drive()]]),
+    inputs: many(250, (): [FakePage, boolean, GuardStep[]] => [drivenPage(pick(places)), next(8) > 0, [...drive(), ...drive()]]).concat([[drivenPage('editor'), true, editorDrive]]),
   },
   'agent-input-guard-tail': constant(guard.AGENT_INPUT_GUARD_TAIL_MS),
 };

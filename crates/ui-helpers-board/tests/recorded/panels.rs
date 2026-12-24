@@ -19,19 +19,28 @@ fn size(value: &Value) -> PanelAreaSize {
     }
 }
 
+/// A number of a recording, which JSON cannot hold when it is not finite. Anything else is no number.
+fn any_number(raw: &Value) -> f64 {
+    let written = || raw["value"].as_str()?.parse().ok();
+    raw.as_f64().or_else(written).unwrap_or(f64::NAN)
+}
+
 #[test]
 fn command_terminal_panel() {
     check("command-terminal-panel-shape", |case| {
         command_terminal_panel_shape(case.argument(0))
     });
     check("read-panel-places", |case| read_panel_places(&case.argument(0)));
-    // The original gives these back as they were saved. Read as the type they claim, they are the same.
+    // The original keeps what `maximized` was saved as, or that it was not, and the port reads both as
+    // `false`. So that one value is this test's own. The rest of the place is the original's.
     for case in cases("read-panel-places-without-maximized") {
-        let saved: Value = case.argument(0);
-        case.assert_returns(&saved);
-        let places = read_panel_places(&saved);
-        assert_eq!(places.len(), 1);
-        assert!(!places[0].maximized);
+        let mut kept: Value = case.argument(0);
+        case.assert_returns(&kept);
+        let places = read_panel_places(&kept);
+        for place in kept.as_object_mut().unwrap().values_mut() {
+            place["maximized"] = json!(false);
+        }
+        assert_eq!(json!(places), kept);
     }
     check("grow-place-around-center", |case| {
         grow_place_around_center(
@@ -45,16 +54,24 @@ fn command_terminal_panel() {
         #[serde(rename_all = "camelCase")]
         struct Input {
             places: CommandTerminalPanelPlaces,
-            legacy: Option<CommandTerminalPanelGeometry>,
+            legacy: Option<Value>,
             shape: CommandTerminalPanelShape,
             area: Value,
             min_size: Value,
             default_geometry: CommandTerminalPanelGeometry,
         }
         let input: Input = case.argument(0);
+        let raw = &case.raw_argument(0).unwrap()["legacy"];
+        let legacy = input.legacy.map(|legacy| CommandTerminalPanelGeometry {
+            x: any_number(&raw["x"]).into(),
+            y: any_number(&raw["y"]).into(),
+            w: any_number(&raw["w"]).into(),
+            h: any_number(&raw["h"]).into(),
+            maximized: legacy["maximized"] == json!(true),
+        });
         resolve_panel_place(&PanelPlaceInput {
             places: &input.places,
-            legacy: input.legacy.as_ref(),
+            legacy: legacy.as_ref(),
             shape: input.shape,
             area: size(&input.area),
             min_size: size(&input.min_size),
@@ -64,11 +81,7 @@ fn command_terminal_panel() {
 }
 
 fn numbers<const COUNT: usize>(case: &Case) -> [f64; COUNT] {
-    std::array::from_fn(|index| {
-        let raw = case.raw_argument(index).unwrap();
-        raw.as_f64()
-            .unwrap_or_else(|| raw["value"].as_str().unwrap().parse().unwrap())
-    })
+    std::array::from_fn(|index| any_number(case.raw_argument(index).unwrap()))
 }
 
 #[test]
