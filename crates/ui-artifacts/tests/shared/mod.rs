@@ -9,13 +9,19 @@ use std::task::Poll;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use jiff::tz::TimeZone;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_types::*;
-use kangentic_ui_artifacts::app::{ArtifactsApp, ArtifactsParts, Elsewhere, Storage};
+use kangentic_ui_artifacts::app::{
+    ArtifactsApp, ArtifactsParts, Elsewhere, MenuPlacement, Storage, use_artifacts_app_provider,
+};
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::{TypingField, TypingPage};
 use kangentic_ui_artifacts::artifacts::view::artifact_notes_model::read_notes_draft;
+use kangentic_ui_common::marks::ActivityMarkName;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_kit::Core;
 use kangentic_ui_kit::link::{Answer as CoreAnswer, CoreLink, Following, RawUpdate};
@@ -52,6 +58,8 @@ pub struct FakeWindow {
     toasts: RefCell<Option<Toasts>>,
     next_id: Cell<u32>,
     pub now: Cell<i64>,
+    /// Where the reader is. The recordings are in UTC.
+    pub zone: RefCell<TimeZone>,
     /// By the name of the method in `window.electronAPI`.
     pub answers: RefCell<HashMap<String, Result<Value, String>>>,
     /// Waits before an answer, for one that comes late.
@@ -518,12 +526,23 @@ impl TypingPage for FakeTyping {
     }
 }
 
+/// `MAX_TEXT_HEIGHT_PX` of `LineCommentField.tsx`.
+const MOST_TEXT_HEIGHT: i32 = 110;
+
 /// What other crates give the screens.
 pub struct FakeElsewhere {
     typing: Rc<FakeTyping>,
+    window: Rc<FakeWindow>,
 }
 
 impl Elsewhere for FakeElsewhere {
+    fn local_time(&self) -> LocalTime {
+        LocalTime {
+            zone: self.window.zone.borrow().clone(),
+            ..LocalTime::at(self.window.now.get() as f64)
+        }
+    }
+
     /// As `agentWaitKind`: only a permission wait is one. An agent that is idle has finished its turn.
     fn agent_waits(&self, activity: Option<ActivityState>, _: Option<&ActivityReason>) -> bool {
         activity == Some(ActivityState::Permission)
@@ -531,6 +550,56 @@ impl Elsewhere for FakeElsewhere {
 
     fn focus_is_in_typing_surface(&self) -> bool {
         self.typing.typing_in.borrow().is_some()
+    }
+
+    fn agent_mark(
+        &self,
+        activity: Option<ActivityState>,
+        reason: Option<&ActivityReason>,
+    ) -> ActivityMarkName {
+        if is_active(activity) {
+            return ActivityMarkName::AgentWorking;
+        }
+        if self.agent_waits(activity, reason) {
+            return match reason {
+                Some(ActivityReason::Permission {
+                    wait_kind: Some(kind),
+                    ..
+                }) if kind.known() == Some(PermissionWaitKind::Approval) => ActivityMarkName::AgentApproval,
+                _ => ActivityMarkName::AgentQuestion,
+            };
+        }
+        match reason {
+            Some(ActivityReason::Idle {
+                stopped: Some(true), ..
+            }) => ActivityMarkName::AgentStopped,
+            _ => ActivityMarkName::AgentIdle,
+        }
+    }
+
+    fn place_context_menu(&self, pointer: (f64, f64), menu: (f64, f64), window: (f64, f64)) -> MenuPlacement {
+        let height = menu.1.min(window.1 - 16.0);
+        MenuPlacement {
+            left: pointer.0.min(window.0 - menu.0 - 8.0).max(8.0),
+            top: pointer.1.min(window.1 - height - 8.0).max(8.0),
+        }
+    }
+
+    fn fit_textarea(&self, area: &web_sys::HtmlTextAreaElement) {
+        let style = area.style();
+        let set = |name: &str, value: &str| style.set_property(name, value).unwrap();
+        set("overflow-y", "hidden");
+        set("height", "auto");
+        let height = area.scroll_height();
+        set("height", &format!("{}px", height.min(MOST_TEXT_HEIGHT)));
+        set(
+            "overflow-y",
+            if height > MOST_TEXT_HEIGHT {
+                "auto"
+            } else {
+                "hidden"
+            },
+        );
     }
 }
 
@@ -554,6 +623,7 @@ impl FakeApp {
             toasts: RefCell::default(),
             next_id: Cell::default(),
             now: Cell::default(),
+            zone: RefCell::new(TimeZone::UTC),
             answers: RefCell::default(),
             waits: RefCell::default(),
             asked: RefCell::default(),
@@ -588,6 +658,7 @@ impl FakeApp {
             last_terminal: Rc::default(),
             elsewhere: Rc::new(FakeElsewhere {
                 typing: typing.clone(),
+                window: window.clone(),
             }),
         });
         Self {
@@ -597,6 +668,11 @@ impl FakeApp {
             typing,
             app,
         }
+    }
+
+    /// Gives the app to what is drawn in the component that calls it.
+    pub fn provide(&self) {
+        use_artifacts_app_provider(|| self.app.clone());
     }
 
     /// The titles, tags and bodies of the toasts, by variant.
@@ -658,4 +734,62 @@ pub fn artifact(id: &str, more: &Value) -> LocalArtifact {
     let fields = row.as_object_mut().unwrap();
     fields.extend(more.as_object().unwrap().clone());
     serde_json::from_value(row).unwrap()
+}
+
+/// A task with nothing in it but `more`.
+pub fn task(more: &Value) -> Shared<Task> {
+    let mut row = json!({
+        "id": "t", "display_id": 7, "title": "", "description": "", "issue_links": [], "artifacts": [],
+        "swimlane_id": "lane", "position": 0, "labels": [], "priority": 0, "run_mode": "column_settings",
+        "automations_disabled": false, "skipped_swimlane_ids": [], "wait_swimlane_ids": [],
+        "attachment_count": 0, "created_at": "", "updated_at": "",
+    });
+    let empty = [
+        "agent",
+        "session_id",
+        "worktree_path",
+        "worktree_folder",
+        "worktree_skip_reason",
+        "branch_name",
+        "pr_number",
+        "pr_url",
+        "pr_state",
+        "pr_merge_readiness",
+        "pr_head_sha",
+        "pr_head_branch",
+        "pr_head_repository",
+        "pr_maintainer_can_push",
+        "pr_head_local_sha",
+        "head_sha",
+        "pushed_branch",
+        "external_id",
+        "external_source",
+        "external_url",
+        "base_branch",
+        "resolved_base_branch",
+        "use_worktree",
+        "model_override",
+        "effort_override",
+        "agent_override",
+        "permission_mode",
+        "auto_command",
+        "auto_command_state",
+        "auto_command_text",
+        "auto_command_error",
+        "auto_command_at",
+        "detail_view_state",
+        "profile_id",
+        "workflow_id",
+        "workflow_project_id",
+        "route_start_swimlane_id",
+        "route_last_swimlane_id",
+        "canvas_x",
+        "canvas_y",
+        "plan_approval",
+        "archived_at",
+    ];
+    let fields = row.as_object_mut().unwrap();
+    fields.extend(empty.map(|name| (name.to_owned(), Value::Null)));
+    fields.extend(more.as_object().unwrap().clone());
+    Shared::new(serde_json::from_value(row).unwrap())
 }

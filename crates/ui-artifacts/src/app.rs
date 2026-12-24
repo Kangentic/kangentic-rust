@@ -7,8 +7,10 @@ use dioxus::prelude::*;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{ActivityReason, ActivityState};
+use kangentic_ui_common::marks::ActivityMarkName;
 use kangentic_ui_helpers_board::dictation_target::LastFocusedTerminal;
 use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
+use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_kit::Core;
 use kangentic_ui_stores::accounts::AccountsState;
@@ -36,11 +38,36 @@ pub trait Storage {
 
 /// What other crates own. `open` in `Cargo.toml` names the original behind each.
 pub trait Elsewhere {
+    /// The reader's own clock.
+    fn local_time(&self) -> LocalTime {
+        LocalTime::now()
+    }
+
     /// Whether the agent waits for a person: `agentWaitKind(activity, reason) !== null`.
     fn agent_waits(&self, activity: Option<ActivityState>, reason: Option<&ActivityReason>) -> bool;
 
     /// `focus_is_in_typing_surface` of `ui-helpers-board`, on the window's one page.
     fn focus_is_in_typing_surface(&self) -> bool;
+
+    /// The mark of what an agent does: `agentActivityMark`.
+    fn agent_mark(
+        &self,
+        activity: Option<ActivityState>,
+        reason: Option<&ActivityReason>,
+    ) -> ActivityMarkName;
+
+    /// Where a menu of this size goes for a press at `pointer`: `placeContextMenu`.
+    fn place_context_menu(&self, pointer: (f64, f64), menu: (f64, f64), window: (f64, f64)) -> MenuPlacement;
+
+    /// Makes a text area as high as its text: `fitTextarea`.
+    fn fit_textarea(&self, area: &web_sys::HtmlTextAreaElement);
+}
+
+/// The top left corner of a menu, in pixels of the window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MenuPlacement {
+    pub left: f64,
+    pub top: f64,
 }
 
 /// The parts of an [`ArtifactsApp`].

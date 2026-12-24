@@ -1,12 +1,21 @@
 //! The Artifacts view of a task's window.
 
+pub mod agent_back_button;
 pub mod artifact_agent;
+pub mod artifact_card;
+pub mod artifact_no_agent_row;
 pub mod artifact_notes_model;
+pub mod artifact_picture_menu;
+pub mod artifact_publish_button;
 pub mod artifact_tool_choice;
+pub mod artifact_toolbar;
+pub mod artifacts_intro_card;
 pub mod artifacts_view_model;
 pub mod canvas_dots;
 pub mod file_to_base64;
+pub mod floating_pill;
 pub mod floating_pill_classes;
+pub mod mark_note_field;
 pub mod mark_note_place;
 pub mod message_image;
 pub mod open_artifact_link;
@@ -18,3 +27,4 @@ pub mod timeline_model;
 pub mod use_artifact_picture_menu;
 pub mod use_artifact_stills;
 pub mod use_artifact_timeline;
+pub mod zoom_control;
