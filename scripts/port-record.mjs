@@ -94,6 +94,9 @@ const encode = (value) => {
   if (Array.isArray(value)) return Array.from(value, encode);
   return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, encode(member)]));
 };
+// Node ends without an error when all that is left is a promise nobody settles.
+let waitsFor = '';
+process.on('beforeExit', () => { if (waitsFor) { console.error(waitsFor + ' never ended: its promise stays open'); process.exitCode = 1; } });
 (async () => {
   const recordings = require('port-record-entry').default;
   const recorded = {};
@@ -111,12 +114,14 @@ const encode = (value) => {
       }
       if (now) { mock.timers.enable({ apis: ['Date'], now: Date.parse(now) }); held = true; nextId = 0; }
       let output;
+      waitsFor = name + ' case ' + index;
       try {
         output = await call(...input);
       } catch (error) {
         entry.threw = error instanceof Error ? error.message : String(error);
         if (error?.code === 'ERR_ACCESS_DENIED') globalThis.portRecordRefused ??= error.message;
       } finally {
+        waitsFor = '';
         if (now) { mock.timers.reset(); held = false; }
       }
       if (globalThis.portRecordRefused) throw new Error(name + ' case ' + index + ' used ' + globalThis.portRecordRefused);
