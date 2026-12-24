@@ -536,13 +536,26 @@ async fn read_answer(request: Promise) -> Option<Fetched> {
     })
 }
 
+/// Where an event is on the page. On a scaled display a pointer is between two whole pixels, and `web-sys`
+/// reads `clientX` as a whole number, so its getter would make a drag jump.
+fn position(event: &MouseEvent) -> (f64, f64) {
+    let read = |name: &str| {
+        Reflect::get(event, &name.into())
+            .ok()
+            .and_then(|value| value.as_f64())
+            .unwrap_or_default()
+    };
+    (read("clientX"), read("clientY"))
+}
+
 fn pointer_event(event: &web_sys::PointerEvent) -> Option<PointerEvent<Element>> {
+    let (x, y) = position(event);
     Some(PointerEvent {
         target: target_of(event)?,
         pointer: event.pointer_id(),
         button: event.button(),
-        x: f64::from(event.client_x()),
-        y: f64::from(event.client_y()),
+        x,
+        y,
     })
 }
 
@@ -610,7 +623,7 @@ fn listen_to_canvas(running: &Rc<Running>, canvas: &Element) {
         "contextmenu",
         false,
         |viewer, event: &MouseEvent| {
-            let (x, y) = (f64::from(event.client_x()), f64::from(event.client_y()));
+            let (x, y) = position(event);
             viewer.on_context_menu(target_of(event).as_ref(), x, y)
         },
     );
@@ -620,6 +633,7 @@ fn listen_to_canvas(running: &Rc<Running>, canvas: &Element) {
         "wheel",
         false,
         |viewer, event: &web_sys::WheelEvent| {
+            let (x, y) = position(event);
             viewer.on_wheel(&WheelEvent {
                 turn: WheelTurn {
                     delta_mode: event.delta_mode(),
@@ -628,8 +642,8 @@ fn listen_to_canvas(running: &Rc<Running>, canvas: &Element) {
                     shift_key: event.shift_key(),
                 },
                 zooms: event.ctrl_key() || event.meta_key(),
-                x: f64::from(event.client_x()),
-                y: f64::from(event.client_y()),
+                x,
+                y,
             })
         },
     );
@@ -655,7 +669,8 @@ fn listen_to_canvas(running: &Rc<Running>, canvas: &Element) {
         false,
         |viewer, event: &MouseEvent| {
             if let Some(target) = target_of(event) {
-                viewer.on_double_click(&target, f64::from(event.client_x()), f64::from(event.client_y()));
+                let (x, y) = position(event);
+                viewer.on_double_click(&target, x, y);
             }
             Verdict::PASS
         },
