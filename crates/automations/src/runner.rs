@@ -25,7 +25,7 @@ use kangentic_shared_types::{
     AutomationRunStatus, AutomationTrigger, AutomationType, ColumnAutomation, Number, OrUnknown,
     TextMatchSource,
 };
-use rusqlite::Connection;
+use kangentic_workflow_core::app::Databases;
 use serde::Serialize;
 use tokio::sync::oneshot;
 
@@ -131,8 +131,6 @@ impl fmt::Debug for JoinedCondition {
 pub struct RunAutomations {
     pub automations: Vec<ColumnAutomation>,
     pub context: Rc<AutomationContext>,
-    /// The project's database, for the runs.
-    pub database: Rc<Connection>,
     /// Aborted when the move is superseded.
     pub signal: AbortSignal,
     pub start_agent: Option<StartAgent>,
@@ -167,13 +165,11 @@ impl RunAutomations {
     pub fn new(
         automations: Vec<ColumnAutomation>,
         context: Rc<AutomationContext>,
-        database: Rc<Connection>,
         signal: AbortSignal,
     ) -> Self {
         Self {
             automations,
             context,
-            database,
             signal,
             start_agent: None,
             group_budget_ms: None,
@@ -226,6 +222,7 @@ pub fn text_match_not_met_reason(found: &FinalLineMatch) -> String {
 #[derive(Clone)]
 pub struct AutomationRunner {
     pub registry: Rc<AutomationRegistry>,
+    pub databases: Rc<dyn Databases>,
     pub timers: Rc<Timers>,
     pub stamps: Rc<dyn Stamps>,
     pub sent_runs: Rc<SentMessageRuns>,
@@ -293,7 +290,6 @@ struct Conditions {
 struct Group<'a> {
     runner: &'a AutomationRunner,
     options: &'a RunAutomations,
-    runs: AutomationRunRepository<'a>,
     /// How long the whole group may take, in milliseconds.
     budget_ms: Option<f64>,
     started_at: f64,
@@ -324,7 +320,6 @@ impl AutomationRunner {
         let is_exit = options.context.trigger == AutomationTrigger::Exit;
         let group = Group {
             runner: self,
-            runs: AutomationRunRepository::new(&options.database, &*self.stamps),
             budget_ms: options.group_budget_ms.or(is_exit.then_some(exit_budget)),
             started_at: self.timers.now_ms(),
             agent: AgentState::Untouched,
@@ -402,7 +397,7 @@ impl Group<'_> {
                 && !conditions.answers.contains_key(&row.id)
                 && !(has_no_agent && adapter.manifest().needs_agent)
                 && self.can_run(row, adapter.id()).is_ok()
-                && frequency_limit_reason(row, &self.runs, &options.context.task.id)?.is_none()
+                && self.spent_frequency(row)?.is_none()
             {
                 asked.push((*row).clone());
             }
@@ -437,6 +432,30 @@ impl Group<'_> {
         Ok(conditions)
     }
 
+    /// The database is let go of again at once, because other threads wait for it.
+    fn with_runs<T>(
+        &self,
+        work: impl FnOnce(&AutomationRunRepository<'_>) -> Result<T, RepositoryError>,
+    ) -> Result<T, Failure> {
+        let database = self.runner.databases.get(&self.options.context.project_id)?;
+        Ok(work(&AutomationRunRepository::new(
+            &database,
+            &*self.runner.stamps,
+        ))?)
+    }
+
+    fn spent_frequency(&self, row: &ColumnAutomation) -> Result<Option<String>, Failure> {
+        self.with_runs(|runs| frequency_limit_reason(row, runs, &self.options.context.task.id))
+    }
+
+    /// What was heard of the run's message before the run was written down.
+    fn apply_parked(&self, run: &Run<'_>) -> Result<(), Failure> {
+        self.with_runs(|runs| {
+            self.runner.sent_runs.apply_parked(runs, &run.id);
+            Ok(())
+        })
+    }
+
     async fn run_row(&mut self, row: &ColumnAutomation, conditions: &Conditions) -> Result<Next, Failure> {
         let options = self.options;
         let delivered = options.already_delivered.get(&row.id);
@@ -449,16 +468,16 @@ impl Group<'_> {
         };
         if delivered.is_some() {
             let input = run.as_input(&options.context.task.id);
-            self.runs.record_delivered_by_caller(&input, SENT_WITH_THE_MOVE)?;
+            self.with_runs(|runs| runs.record_delivered_by_caller(&input, SENT_WITH_THE_MOVE))?;
             self.record(&run, AutomationRunStatus::Succeeded, SENT_WITH_THE_MOVE);
-            self.runner.sent_runs.apply_parked(&self.runs, &run.id);
+            self.apply_parked(&run)?;
             return Ok(Next::GoOn);
         }
         let Some(adapter) = self.adapter_of(row) else {
             let kind = row.r#type.as_str();
             let input = run.as_input(&options.context.task.id);
             let reason = format!("Kangentic does not know the automation type \"{kind}\".");
-            self.runs.record_skipped(&input, &reason)?;
+            self.with_runs(|runs| runs.record_skipped(&input, &reason))?;
             let shown = format!("Unknown automation type \"{kind}\".");
             self.record(&run, AutomationRunStatus::Skipped, &shown);
             return Ok(Next::GoOn);
@@ -493,7 +512,7 @@ impl Group<'_> {
         run: &mut Run<'_>,
         adapter: &dyn AutomationAdapter,
         conditions: &Conditions,
-    ) -> Result<Option<String>, RepositoryError> {
+    ) -> Result<Option<String>, Failure> {
         let (options, row) = (self.options, run.row);
         if let Err(reason) = self.can_run(row, adapter.id()) {
             return Ok(Some(reason.in_language(Locale::En)));
@@ -507,7 +526,7 @@ impl Group<'_> {
                 return Ok(Some(reason.to_owned()));
             }
         }
-        let spent = frequency_limit_reason(row, &self.runs, &options.context.task.id)?;
+        let spent = self.spent_frequency(row)?;
         if spent.is_some() || options.release_held_moves.contains(&row.id) {
             return Ok(spent);
         }
@@ -582,7 +601,7 @@ impl Group<'_> {
     /// Runs the row, again when it failed in a way that may pass.
     async fn execute(&mut self, run: &Run<'_>, adapter: &dyn AutomationAdapter) -> Result<Next, Failure> {
         let options = self.options;
-        self.runs.start(&run.as_input(&options.context.task.id))?;
+        self.with_runs(|runs| runs.start(&run.as_input(&options.context.task.id)))?;
         if let Some(on_progress) = &options.context.on_progress {
             on_progress(&format!("Running \"{}\"...", run.row.name));
         }
@@ -676,8 +695,7 @@ impl Group<'_> {
         let outcome = adapter.execute(config, context).await?;
         self.finish(run, AutomationRunStatus::Succeeded, &outcome.detail, attempt)?;
         self.record(run, AutomationRunStatus::Succeeded, &outcome.detail);
-        self.runner.sent_runs.apply_parked(&self.runs, &run.id);
-        Ok(())
+        self.apply_parked(run)
     }
 
     /// Waits for the next try. The error is what the group was called off with.
@@ -703,7 +721,7 @@ impl Group<'_> {
         let status = AutomationRunStatus::Interrupted;
         match self.finish(run, status, SUPERSEDED, attempt) {
             Ok(()) => error,
-            Err(error) => error.into(),
+            Err(error) => error,
         }
     }
 
@@ -713,14 +731,14 @@ impl Group<'_> {
         status: AutomationRunStatus,
         detail: &str,
         attempts: u32,
-    ) -> Result<(), RepositoryError> {
+    ) -> Result<(), Failure> {
         let attempts = Number::new(f64::from(attempts));
-        self.runs.finish(&run.id, status, Some(detail), attempts)
+        self.with_runs(|runs| runs.finish(&run.id, status, Some(detail), attempts))
     }
 
     fn skip(&mut self, run: &Run<'_>, reason: &str) -> Result<Next, Failure> {
         let input = run.as_input(&self.options.context.task.id);
-        self.runs.record_skipped(&input, reason)?;
+        self.with_runs(|runs| runs.record_skipped(&input, reason))?;
         self.record(run, AutomationRunStatus::Skipped, reason);
         Ok(Next::GoOn)
     }

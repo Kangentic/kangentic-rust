@@ -528,6 +528,7 @@ impl App {
         Self {
             runner: AutomationRunner {
                 registry: Rc::new(registry),
+                databases: Rc::new(OneDatabase(database.clone())),
                 timers: bench.timers.clone(),
                 stamps: bench.clone(),
                 sent_runs: Rc::new(SentMessageRuns::new(fake.clone())),
@@ -662,12 +663,7 @@ impl App {
             reports_user_messages: group.reports_user_messages,
             hold_moves: group.hold,
             release_held_moves: group.release,
-            ..RunAutomations::new(
-                group.automations,
-                context,
-                self.database.clone(),
-                controller.signal().clone(),
-            )
+            ..RunAutomations::new(group.automations, context, controller.signal().clone())
         };
         self.groups.borrow_mut().push(controller);
         let runner = self.runner.clone();
