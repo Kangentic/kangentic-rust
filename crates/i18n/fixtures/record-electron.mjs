@@ -191,6 +191,34 @@ write('plurals', ['Intl.PluralRules'], PLURAL_VALUES.map((value) => ({
   output: APP_LOCALES.map((locale) => new Intl.PluralRules(locale).select(value)),
 })));
 
+// ---- Order and capitals ----
+
+// Every pair of these is compared: single characters, names and paths as the app sorts them, letters
+// built two ways, and mixes of all of it. The mixes come from a fixed seed, so a second run is the same.
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => String.fromCodePoint(from + index));
+const ORDERED = [
+  '', ...range(0x01, 0x7f), 'a b', 'ab', 'a-b', 'a_b', 'a.b', 'aB', 'Ab', 'AB', 'abc', 'src/main/index.ts', 'src/main-index.ts', 'src/Main/index.ts', 'src/main.ts',
+  'README.md', 'readme.md', 'Readme.md', 'file2', 'file10', 'file 2', 'claude-opus-4-1', 'claude-opus-4-1-20250805', 'claude-opus-4', 'gpt-5.1', 'gpt-5', 'Bash', 'mcp__server__tool',
+  '2026-01-02T03:04:05.000Z', '2026-01-02T03:04:05.001Z', '2026-01-02T03:04:05Z', '2025-12-31T23:59:59.999Z',
+  '\u00e9', 'e\u0301', 'e', 'E', '\u00c9', '\u00e8', 'cote', 'cot\u00e9', 'c\u00f4te', 'c\u00f4t\u00e9', 'stra\u00dfe', 'strasse', '\u00e6', 'ae', '\u00f8', 'o', 'z', '\u00e5', '\u0142', 'l', 'i', '\u0131', '\u0130', 'I', '\u00f1', 'n', 'nz',
+  '\u0430', '\u0451', '\u0435', '\u0436', '\u042f', '\u03b1', '\u03c9', '\u4e00', '\u4e8c', '\u6587', '\u3042', '\u30a2', '\uac00', '\ub098', '\u05d0', '\u0627', '\ud83d\ude80', '\ud83d\ude00', '\u20ac', '\u00a0', '\u200b', '\u2026', '\uff21', '\u00bd', '\u0e40\u0e01', '\u0e01',
+];
+let seed = 7;
+const next = (count) => { seed = (seed * 48271) % 2147483647; return seed % count; };
+const ALPHABET = [...'aAbBeEzZ019 -_./(\'', '\u00e9', '\u0301', '\u00df', '\u0436', '\u4e00', '\ud83d\ude80'];
+while (ORDERED.length < 330) ORDERED.push(Array.from({ length: 2 + next(7) }, () => ALPHABET[next(ALPHABET.length)]).join(''));
+// The app gives no language, and the packaged app has only en-US.
+write('order', ['String.prototype.localeCompare'], ORDERED.map((left) => ({
+  input: [left],
+  output: ORDERED.map((right) => '<=>'[Math.sign(left.localeCompare(right, 'en-US')) + 1]).join(''),
+})));
+
+const CAPITALS = ['', 'i', '\u0131', 'i\u0307', '\u0130', '\u00df', '\ufb01', 'istanbul', 'saved 2 columns', '\ud83d\ude80 i', '\u4fdd\u5b58', range(0x20, 0x24f).join(''), range(0x370, 0x377).join(''), range(0x384, 0x52f).join(''), range(0x1e00, 0x1eff).join('')];
+write('capitals', ['String.prototype.toLocaleUpperCase'], CAPITALS.map((text) => ({
+  input: [text],
+  output: APP_LOCALES.map((locale) => text.toLocaleUpperCase(locale)),
+})));
+
 // ---- Dates ----
 
 const month = 'short';

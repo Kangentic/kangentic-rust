@@ -1,4 +1,5 @@
-//! The app's text in 15 languages, and numbers, lists and dates as each language writes them.
+//! The app's text in 15 languages, numbers, lists and dates as each language writes them, and the order
+//! of names.
 //!
 //! The texts are the PO files in `src/locales/`, read when this crate is built. English stays in the
 //! code, as in the original, and a text that is not in the English files stops the build.
@@ -66,13 +67,16 @@
 //! kangentic_i18n::t!("Switch to {language}?", context: "Display language prompt", name = "Deutsch");
 //! ```
 //!
-//! # Numbers, lists and dates
+//! # Numbers, lists, dates and order
 //!
 //! [`format_number`], [`format_decimals`], [`format_percent`], [`join_list`], [`format_date`] and [`format_relative_time`]
 //! take the language as their first argument: [`language()`] where the original passes `i18n.locale`,
 //! [`Locale::En`] where it passes `'en-US'`. A screen's `toLocaleString()` with no language is English
 //! too, because the packaged app ships only Chromium's `en-US`. A date is the reader's own date and
 //! time, so change it to their time zone first.
+//!
+//! [`compare_text`] is `localeCompare`, and [`uppercase`] is `toLocaleUpperCase` with a language. Without
+//! one, `toLocaleUpperCase()` and `toLocaleLowerCase()` are Rust's `to_uppercase` and `to_lowercase`.
 //!
 //! They answer as Electron 45 does, which is not as Node does. `scripts/port-record.mjs` runs in Node,
 //! so a recording of code that formats a Korean or a Traditional Chinese time is wrong. Compare such
@@ -84,6 +88,7 @@ mod dates;
 mod icu_message;
 mod locale;
 mod numbers;
+mod order;
 mod relative;
 mod rich_text;
 mod text;
@@ -94,6 +99,7 @@ pub use catalog::Message;
 pub use dates::{DateForm, format_date};
 pub use locale::Locale;
 pub use numbers::{ListForm, format_decimals, format_number, format_percent, join_list};
+pub use order::{compare_text, uppercase};
 pub use relative::{RelativeStyle, RelativeUnit, format_relative_time};
 pub use rich_text::{Piece, pieces};
 pub use text::{Text, Value};

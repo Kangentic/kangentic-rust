@@ -1,5 +1,6 @@
 //! Compares with what Electron and the app's own Lingui answered (`fixtures/record-electron.mjs`).
 
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use kangentic_port_fixtures::{Case, load};
@@ -9,9 +10,9 @@ use serde_json::{Map, Value as Json};
 use crate::numbers::plural_form;
 use crate::text::fill;
 use crate::{
-    DateForm, ListForm, Locale, Message, Piece, RelativeStyle, RelativeUnit, Value, format_date,
-    format_decimals, format_number, format_percent, format_relative_time, join_list, language,
-    language_changes, pieces, set_language,
+    DateForm, ListForm, Locale, Message, Piece, RelativeStyle, RelativeUnit, Value, compare_text,
+    format_date, format_decimals, format_number, format_percent, format_relative_time, join_list, language,
+    language_changes, pieces, set_language, uppercase,
 };
 
 fn recorded(name: &str) -> Vec<Case> {
@@ -159,6 +160,31 @@ fn joins_lists_as_the_browser_does() {
         };
         let items: Vec<String> = case.argument(1);
         case.assert_returns(&in_every_language(|locale| join_list(locale, form, &items)));
+    }
+}
+
+#[test]
+fn orders_names_as_the_browser_does() {
+    let cases = recorded("order");
+    let names: Vec<String> = cases.iter().map(|case| case.argument(0)).collect();
+    for (case, left) in cases.iter().zip(&names) {
+        let signs: String = names
+            .iter()
+            .map(|right| match compare_text(left, right) {
+                Ordering::Less => '<',
+                Ordering::Equal => '=',
+                Ordering::Greater => '>',
+            })
+            .collect();
+        case.assert_returns(&signs);
+    }
+}
+
+#[test]
+fn writes_capitals_as_the_browser_does() {
+    for case in recorded("capitals") {
+        let text: String = case.argument(0);
+        case.assert_returns(&in_every_language(|locale| uppercase(locale, &text)));
     }
 }
 
