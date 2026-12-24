@@ -15,6 +15,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use futures_util::future::{BoxFuture, FutureExt};
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions, DetectionServices};
 use kangentic_agent_common::agent::agent_probe_store::{AgentProbeStore, InventoryKey, RememberedInventory};
@@ -26,6 +27,8 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_types::{AgentCapabilities, AgentDetectionInfo};
+use kangentic_tool_server::ToolError;
+use kangentic_tool_server::spawn_override_validation::AgentInventory;
 
 use crate::adapter::AgentAdapter;
 use crate::registry::AgentRegistry;
@@ -252,6 +255,21 @@ impl AgentList {
     /// ([`DetectionServices::set_first_live_detection_listener`]).
     pub fn agent_now_in_use(&self) {
         self.inner.schedule_in_use_read(IN_USE_READ_DELAY);
+    }
+}
+
+impl AgentInventory for AgentList {
+    fn names(&self) -> Vec<String> {
+        let names = self.inner.parts.registry.list();
+        names.into_iter().map(str::to_owned).collect()
+    }
+
+    fn list(
+        &self,
+        cli_path_overrides: &CliPathOverrides,
+    ) -> BoxFuture<'static, Result<Vec<AgentDetectionInfo>, ToolError>> {
+        let (list, overrides) = (self.clone(), cli_path_overrides.clone());
+        async move { Ok(Self::list(&list, &overrides, false).await?.to_vec()) }.boxed()
     }
 }
 
