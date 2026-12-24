@@ -7,7 +7,10 @@
 mod app;
 mod app_thread;
 mod board;
+mod commands;
+mod failures;
 mod landed;
+mod pull_requests;
 mod reads;
 mod settings;
 mod tasks;
@@ -15,28 +18,25 @@ mod tool_context;
 
 use std::error::Error;
 use std::fmt;
-use std::sync::Arc;
 
 use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_app_config::config::BoardFileError;
 use kangentic_artifact_store::error::ArtifactError;
 use kangentic_mobile_protocol::events::event::BoardChange;
 use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_remote_hosts::host_transfer::HostAccess;
 use kangentic_search_index::calls::CallError;
 use kangentic_shared_types::Project;
 use serde_json::Value;
 
 pub use self::app::{
-    AgentLinks, AgentMessages, AgentMove, AgentSlotSessions, Approvals, BoardRows, ContextApp, Designs,
-    GuideEdit, MovedSettings, RunningAgents, SavedFiles, TaskWork,
+    AgentLinks, AgentMessages, AgentMove, AgentSlotSessions, Approvals, BoardRows, ContextApp,
+    PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles, TaskWork,
 };
 pub use self::app_thread::{AppThread, AppThreadWork, app_thread};
-pub use self::landed::{AppApprovals, AppDesigns, AppFiles, AppMessages, AppRows, PromptWindows};
-pub use self::reads::{ReadSessionSummaries, ReadTaskKnowledge, TaskKnowledgeRead};
-pub use self::settings::AgentSlotsReading;
-pub use self::tasks::MoveOptions;
-pub use self::tool_context::{ToolCommands, ToolContexts};
+pub use self::commands::{AppCommandReports, AppCommands, AppOfProject, ToolCommands};
+pub use self::landed::{AppApprovals, AppFiles, AppMessages, AppPullRequests, AppRows, PromptWindows};
+pub use self::reads::ReadTaskKnowledge;
+pub use self::tool_context::ToolContexts;
 
 /// Why something a tool asked for did not happen. The text is the one the agent reads.
 #[derive(Debug, thiserror::Error)]
@@ -102,12 +102,6 @@ impl ProjectContext {
     #[must_use]
     pub const fn agent_paths(&self) -> &AgentPaths {
         &self.paths
-    }
-
-    /// `hostAccess`: the project's host. `None` for a project on this computer.
-    #[must_use]
-    pub fn host_access(&self) -> Option<Arc<dyn HostAccess>> {
-        (self.app.hosts)(self.paths.host_id.as_deref()?)
     }
 
     fn is_open(&self) -> bool {

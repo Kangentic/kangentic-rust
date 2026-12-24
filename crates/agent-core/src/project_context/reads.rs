@@ -1,10 +1,12 @@
 //! What the index knows of a project's tasks, and what git knows of one.
 
+use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_search_index::calls::{CallTimeout, RetrievalRequest, call};
 use kangentic_search_index::task_knowledge::TaskKnowledge;
 use kangentic_shared_content::retrieval::answer_agent::task_summaries_on;
-use kangentic_shared_types::{GitTaskChangesResult, SessionSummary};
+use kangentic_shared_types::GitTaskChangesResult;
+use kangentic_tool_commands::app::{Knowledge, TaskKnowledgeRead};
 use serde::{Deserialize, Serialize};
 
 use super::{ContextError, ProjectContext};
@@ -22,32 +24,14 @@ impl RetrievalRequest for ReadTaskKnowledge {
     type Answer = IndexMap<String, TaskKnowledge>;
 }
 
-/// `sessions.summaries`: what every task's sessions came to, by the tasks' ids.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReadSessionSummaries {
-    pub project_id: String,
-}
-
-impl RetrievalRequest for ReadSessionSummaries {
-    const METHOD: &'static str = "sessions.summaries";
-    type Answer = IndexMap<String, SessionSummary>;
-}
-
-/// `TaskKnowledgeRead`
-#[derive(Debug, Clone)]
-pub enum TaskKnowledgeRead {
-    IndexOff,
-    IndexOn {
-        /// Whether new summaries are written. The ones there are show either way.
-        summaries_on: bool,
-        by_task: IndexMap<String, TaskKnowledge>,
-    },
+impl Knowledge for ProjectContext {
+    fn of_tasks<'a>(&'a self, task_ids: &'a [String]) -> LocalBoxFuture<'a, TaskKnowledgeRead> {
+        Box::pin(self.task_knowledge(task_ids))
+    }
 }
 
 impl ProjectContext {
-    /// `readTaskKnowledge`. A read that fails answers that nothing is known.
-    pub async fn task_knowledge(&self, task_ids: &[String]) -> TaskKnowledgeRead {
+    async fn task_knowledge(&self, task_ids: &[String]) -> TaskKnowledgeRead {
         let settings = self.app.settings.load().knowledge_graph;
         let indexing = settings.as_ref().and_then(|settings| settings.indexing_enabled);
         if indexing == Some(false) {
@@ -59,23 +43,13 @@ impl ProjectContext {
         };
         let known = call(&*self.app.retrieval, &request, CallTimeout::Interactive).await;
         TaskKnowledgeRead::IndexOn {
+            // Whether new summaries are written. The ones there are show either way.
             summaries_on: task_summaries_on(settings.as_ref()),
             by_task: known.unwrap_or_else(|error| {
                 tracing::warn!("[MCP] could not read task knowledge: {error}");
                 IndexMap::new()
             }),
         }
-    }
-
-    /// `listSessionSummaries`
-    ///
-    /// # Errors
-    /// When the search worker is not there, or could not read them.
-    pub async fn session_summaries(&self) -> Result<IndexMap<String, SessionSummary>, ContextError> {
-        let request = ReadSessionSummaries {
-            project_id: self.project_id.clone(),
-        };
-        Ok(call(&*self.app.retrieval, &request, CallTimeout::Interactive).await?)
     }
 
     /// `readTaskChanges`, without links to the commits.

@@ -3751,6 +3751,7 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "kangentic-tool-commands",
  "kangentic-tool-server",
  "kangentic-workflow-core",
  "proptest",

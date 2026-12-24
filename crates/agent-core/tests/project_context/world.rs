@@ -9,44 +9,36 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_core::project_context::{
     AgentLinks, AgentMessages, AgentMove, AgentSlotSessions, Approvals, BoardRows, ContextApp, ContextError,
-    Designs, GuideEdit, MovedSettings, RunningAgents, SavedFiles, TaskWork,
+    ProjectContext, PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles, TaskWork, ToolCommands,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
-use kangentic_app_config::config::{BoardFileError, Values};
+use kangentic_app_config::config::{BoardFileError, PrunedReferences, Values};
 use kangentic_app_config::outside::Later;
 use kangentic_artifact_store::error::ArtifactError;
-use kangentic_artifact_store::notes_relay::{RelayOutcome, RelayedNotes};
 use kangentic_artifact_store::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
-use kangentic_diagnostics::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_diagnostics::artifacts::outside::{Announcements, Projects, Settings};
+use kangentic_pull_requests::linking::{PrLinkRequest, PrLinkResult};
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
 };
 use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     AppConfig, ArtifactsConfig, BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles,
-    DesignGuideChange, GitTaskChangesResult, Project, Swimlane, SwimlaneRole, Task,
-    TaskSetRuntimeOverrideResult,
+    GitTaskChangesResult, Project, Swimlane, SwimlaneRole, Task, TaskSetRuntimeOverrideResult,
 };
+use kangentic_tool_commands::app::MovedSettings;
+use kangentic_tool_server::context::{CallFacts, CommandResponse};
+use kangentic_tool_server::error::ToolError;
 use kangentic_workflow_core::agent_app::Background;
 use serde_json::{Map, Value, json};
 
 use super::bench::Log;
 use super::rows::project;
-
-/// A rule of the design guide.
-pub fn rule(id: &str) -> DesignGuideChange {
-    DesignGuideChange {
-        id: id.to_owned(),
-        at: None,
-        text: Some(format!("The rule {id}.")),
-        after: None,
-    }
-}
 
 #[derive(Clone)]
 pub struct World {
@@ -98,14 +90,18 @@ impl World {
             sessions: own.clone(),
             rows: own.clone(),
             messages: own.clone(),
-            designs: own.clone(),
             approvals: own.clone(),
             running_agents: own.clone(),
             task_work: own.clone(),
             task_locks: shared.clone(),
+            pull_requests: own.clone(),
             retrieval: shared,
             hosts: Arc::new(|host_id| Some(Arc::new(OneHost(host_id.to_owned())) as Arc<dyn HostAccess>)),
             background: own,
+            commands: Rc::new(NoCommands),
+            priority_levels: None,
+            issue_link_servers: Rc::new(IssueLinkServers::default),
+            port_forwards: Rc::new(|| None),
         }
     }
 
@@ -229,6 +225,41 @@ impl SavedFiles for World {
             .map_err(|text| BoardFileError::Unreadable(RefusalError::new(text)))
     }
 
+    /// The real one is `app-config`'s, and proven there. This one takes out what the scene's only deleted column
+    /// has in its only profile: an entry, and the target of another.
+    fn prune_deleted_column(
+        &self,
+        column_id: &str,
+        _column_name: &str,
+        project_path: &str,
+    ) -> PrunedProfiles {
+        let before = self.board_profiles(project_path);
+        let mut after = before.clone();
+        let columns = after[0]["columns"].as_object_mut().unwrap();
+        if columns.shift_remove(column_id).is_none() {
+            return PrunedProfiles::default();
+        }
+        let other = columns["c2"].as_object_mut().unwrap();
+        other.shift_remove("planExitTarget");
+        // The original's context reads the profiles again before it saves.
+        self.board_profiles(project_path);
+        if let Err(error) = self.set_board_profiles(after.clone(), project_path) {
+            // `app-config` writes this line.
+            let line = format!("[BOARD_CONFIG] Deleted column left in Board Profiles: {error}");
+            self.log.add(json!(["warn", line]));
+            return PrunedProfiles::default();
+        }
+        let taken_out = PrunedReferences {
+            removed_entries: 1,
+            cleared_plan_exit_targets: 1,
+        };
+        PrunedProfiles {
+            taken_out,
+            before,
+            after,
+        }
+    }
+
     fn prompts(&self, project_path: &str) -> BoardPromptFiles {
         serde_json::from_value(self.ask(json!(["prompts", project_path])).unwrap()).unwrap()
     }
@@ -322,42 +353,60 @@ impl AgentMessages for World {
     }
 }
 
-impl Designs for World {
-    fn relay_notes<'a>(
+impl PullRequestLinks for World {
+    fn link<'a>(
         &'a self,
-        project_id: &'a str,
-        task: &'a Task,
-        notes: RelayedNotes,
-    ) -> LocalBoxFuture<'a, Result<RelayOutcome, ContextError>> {
-        let RelayedNotes {
-            artifact_id,
-            version,
-            notes,
-        } = notes;
-        let relay = json!({ "artifactId": artifact_id, "version": version, "notes": notes });
-        let relayed = self.later(json!(["relay notes", project_id, task.id, relay]));
-        Box::pin(async move {
-            let outcome = relayed.await.map_err(ArtifactError::Refused)?;
-            assert_eq!(outcome, json!("sent"));
-            Ok(RelayOutcome::Sent)
-        })
+        _task_id: &'a str,
+        _request: &'a PrLinkRequest,
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, ArtifactError>> {
+        panic!("no recording links one")
     }
 
-    fn guide_changes(&self) -> Vec<DesignGuideChange> {
-        serde_json::from_value(self.ask(json!(["guide changes"])).unwrap()).unwrap()
+    fn link_promoted<'a>(
+        &'a self,
+        _project_id: &'a str,
+        _task_id: &'a str,
+        _external_url: &'a str,
+        _project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<Task>, ArtifactError>> {
+        panic!("no recording links one")
     }
 
-    fn save_guide(&self, summary: &str, edit: GuideEdit) -> bool {
-        let saved = self.ask(json!(["save guide", summary, edit(vec![rule("kept")])]));
-        saved.unwrap() == json!(true)
+    fn is_pull_request_url(&self, _url: &str) -> bool {
+        panic!("no recording links one")
+    }
+}
+
+/// No recording gets to the commands.
+struct NoCommands;
+
+impl ToolCommands for NoCommands {
+    fn run(
+        &self,
+        _project: ProjectContext,
+        command: String,
+        _params: Map<String, Value>,
+        _facts: CallFacts,
+    ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
+        panic!("{command} is not run here")
     }
 
-    fn guide_source<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, DesignGuideSource> {
-        let source = self.later(json!(["guide source", session_id]));
-        Box::pin(async move {
-            assert_eq!(source.await.unwrap(), json!("owner"));
-            DesignGuideSource::Owner
-        })
+    fn local_artifacts_move_refusal(
+        &self,
+        _project: ProjectContext,
+        _task: String,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, ToolError>> {
+        panic!("no task moves here")
+    }
+
+    fn move_task_to_project(
+        &self,
+        _source: ProjectContext,
+        _target: ProjectContext,
+        _task: String,
+        _column: Option<String>,
+    ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
+        panic!("no task moves here")
     }
 }
 

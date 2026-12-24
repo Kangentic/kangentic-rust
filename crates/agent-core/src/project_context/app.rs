@@ -9,21 +9,25 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
-use kangentic_app_config::config::{BoardFileError, Values};
-use kangentic_artifact_store::notes_relay::{RelayOutcome, RelayedNotes};
+use kangentic_app_config::config::{BoardFileError, PriorityLevelLookup, PrunedReferences, Values};
+use kangentic_artifact_store::error::ArtifactError;
 use kangentic_artifact_store::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
-use kangentic_diagnostics::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_diagnostics::artifacts::outside::{Announcements, Projects, Settings};
+use kangentic_pull_requests::linking::{PrLinkRequest, PrLinkResult};
 use kangentic_remote_hosts::host_transfer::HostAccessLookup;
+use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
 use kangentic_search_index::calls::RetrievalCalls;
+use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
-    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, DesignGuideChange, GitTaskChangesResult,
-    Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskSetRuntimeOverrideResult,
+    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, GitTaskChangesResult, Swimlane,
+    SwimlaneRole, Task, TaskMoveInput, TaskSetRuntimeOverrideResult,
 };
+use kangentic_tool_commands::app::MovedSettings;
 use kangentic_workflow_core::agent_app::Background;
 
 use super::ContextError;
+use super::commands::ToolCommands;
 
 /// The app around the projects' tools.
 #[derive(Clone)]
@@ -38,15 +42,30 @@ pub struct ContextApp {
     pub sessions: Rc<dyn AgentSlotSessions>,
     pub rows: Rc<dyn BoardRows>,
     pub messages: Rc<dyn AgentMessages>,
-    pub designs: Rc<dyn Designs>,
     pub approvals: Rc<dyn Approvals>,
     pub running_agents: Rc<dyn RunningAgents>,
     pub task_work: Rc<dyn TaskWork>,
     pub task_locks: Arc<dyn TaskLocks>,
+    pub pull_requests: Rc<dyn PullRequestLinks>,
     /// The search worker.
     pub retrieval: Arc<dyn RetrievalCalls>,
     pub hosts: HostAccessLookup,
     pub background: Rc<dyn Background>,
+    pub commands: Rc<dyn ToolCommands>,
+    /// `setPriorityLevelLookup`: the names of a project's own priorities.
+    pub priority_levels: Option<PriorityLevelLookup>,
+    /// `issueLinkServers`
+    pub issue_link_servers: Rc<dyn Fn() -> IssueLinkServers>,
+    /// `getPortForwardPlan`
+    pub port_forwards: Rc<dyn Fn() -> Option<PortForwardPlan>>,
+}
+
+/// What was taken out of the Board Profiles with a column, and the profiles before and after.
+#[derive(Debug, Clone, Default)]
+pub struct PrunedProfiles {
+    pub taken_out: PrunedReferences,
+    pub before: Vec<Values>,
+    pub after: Vec<Values>,
 }
 
 /// The files the app's settings and the projects' boards are saved in.
@@ -62,6 +81,9 @@ pub trait SavedFiles {
     /// # Errors
     /// When the board's file cannot be read or written.
     fn set_board_profiles(&self, profiles: Vec<Values>, project_path: &str) -> Result<(), BoardFileError>;
+
+    /// `pruneDeletedColumnFromProfiles`. A write that fails is reported there, and nothing was taken out then.
+    fn prune_deleted_column(&self, column_id: &str, column_name: &str, project_path: &str) -> PrunedProfiles;
 
     /// `readProjectPromptFiles`
     fn prompts(&self, project_path: &str) -> BoardPromptFiles;
@@ -146,32 +168,6 @@ pub trait AgentMessages {
     fn is_owners_call(&self, session_id: Option<String>) -> LocalBoxFuture<'static, bool>;
 }
 
-/// Changes the owner's rules of the design guide.
-pub type GuideEdit = Box<dyn FnOnce(Vec<DesignGuideChange>) -> Vec<DesignGuideChange>>;
-
-/// The Design agents, and the guide they draw by.
-pub trait Designs {
-    /// `relayArtifactNotes`
-    ///
-    /// # Errors
-    /// When the Design agent cannot take the notes.
-    fn relay_notes<'a>(
-        &'a self,
-        project_id: &'a str,
-        task: &'a Task,
-        notes: RelayedNotes,
-    ) -> LocalBoxFuture<'a, Result<RelayOutcome, ContextError>>;
-
-    /// `storedDesignGuideChanges`
-    fn guide_changes(&self) -> Vec<DesignGuideChange>;
-
-    /// `saveAgentGuideChange`: whether it reached the disk.
-    fn save_guide(&self, summary: &str, edit: GuideEdit) -> bool;
-
-    /// `designGuideSourceOf`
-    fn guide_source<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, DesignGuideSource>;
-}
-
 /// The owner's yes, read from the conversation of the agent that asks.
 pub trait Approvals {
     /// `resolveOwnerApproval`
@@ -182,11 +178,32 @@ pub trait Approvals {
     ) -> LocalBoxFuture<'a, OwnerApproval>;
 }
 
-/// Which of a task's settings a change moved.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MovedSettings {
-    pub model: bool,
-    pub effort: bool,
+/// The links between tasks and pull requests, of every project.
+pub trait PullRequestLinks {
+    /// `linkPRForTask`
+    ///
+    /// # Errors
+    /// When the task cannot be read or written, here and below.
+    fn link<'a>(
+        &'a self,
+        task_id: &'a str,
+        request: &'a PrLinkRequest,
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, ArtifactError>>;
+
+    /// `linkPromotedPullRequest`
+    ///
+    /// # Errors
+    /// See [`PullRequestLinks::link`].
+    fn link_promoted<'a>(
+        &'a self,
+        project_id: &'a str,
+        task_id: &'a str,
+        external_url: &'a str,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<Task>, ArtifactError>>;
+
+    /// `isConnectorPullRequestUrl`
+    fn is_pull_request_url(&self, url: &str) -> bool;
 }
 
 /// Agents that run already, when the settings they run with change.

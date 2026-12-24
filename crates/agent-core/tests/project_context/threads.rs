@@ -1,5 +1,6 @@
 //! The server asks from its own threads, and the app answers on one.
 
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::{JoinHandle, ThreadId};
@@ -8,16 +9,15 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_core::project_context::{
-    AppThreadWork, ProjectContext, ToolCommands, ToolContexts, app_thread,
+    AppThreadWork, ContextApp, ProjectContext, ToolCommands, ToolContexts, app_thread,
 };
 use kangentic_app_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_app_config::databases::{Databases, ProjectAccess};
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
-use kangentic_shared_types::{Swimlane, Task};
+use kangentic_db_repositories::SwimlaneRepository;
 use kangentic_tool_server::context::{Answering, CallFacts, CommandContext, CommandResponse};
 use kangentic_tool_server::error::ToolError;
-use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 use tokio::task::LocalSet;
@@ -25,11 +25,14 @@ use tokio::task::LocalSet;
 use super::bench::Log;
 use super::world::World;
 
-/// Commands that say what they were given, and on which thread.
-#[derive(Default)]
+/// Commands that say what they were given, and on which thread. How many started is read from another.
+#[derive(Clone, Default)]
 struct Echo {
-    started: AtomicUsize,
+    started: Arc<AtomicUsize>,
 }
+
+/// The command that never answers here.
+const HANGS: &str = "list_tasks";
 
 fn told(data: Value) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
     let thread = format!("{:?}", std::thread::current().id());
@@ -45,10 +48,6 @@ fn told(data: Value) -> LocalBoxFuture<'static, Result<CommandResponse, ToolErro
 }
 
 impl ToolCommands for Echo {
-    fn has(&self, command: &str) -> bool {
-        command != "unknown"
-    }
-
     fn run(
         &self,
         project: ProjectContext,
@@ -57,24 +56,10 @@ impl ToolCommands for Echo {
         facts: CallFacts,
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
         self.started.fetch_add(1, Ordering::SeqCst);
-        if command == "hangs" {
+        if command == HANGS {
             return Box::pin(std::future::pending());
         }
         told(json!([project.project_path(), command, params, facts.task_id]))
-    }
-
-    fn column(&self, database: &Connection, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
-        assert_eq!(name, Some("Review"));
-        assert!(database.is_autocommit());
-        Ok(None)
-    }
-
-    fn task(&self, _database: &Connection, reference: &str) -> Result<Option<Task>, ToolError> {
-        Err(ToolError::new(reference))
-    }
-
-    fn column_with_agent_state(&self, column: &str, agent_state: Option<&str>) -> String {
-        format!("{column} {agent_state:?}")
     }
 
     fn local_artifacts_move_refusal(
@@ -102,12 +87,16 @@ impl ToolCommands for Echo {
 }
 
 /// The app's thread. It ends when it is told to, or when nobody can hand it work any more.
-fn serve_on_a_thread(work: AppThreadWork) -> (oneshot::Sender<()>, JoinHandle<ThreadId>) {
+fn serve_on_a_thread(work: AppThreadWork, commands: &Echo) -> (oneshot::Sender<()>, JoinHandle<ThreadId>) {
     let (stop, stopped) = oneshot::channel::<()>();
+    let commands = commands.clone();
     let thread = std::thread::spawn(move || {
         let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         LocalSet::new().block_on(&runtime, async {
-            let app = World::new(&json!({}), Log::default()).app();
+            let app = ContextApp {
+                commands: Rc::new(commands),
+                ..World::new(&json!({}), Log::default()).app()
+            };
             tokio::select! {
                 () = work.serve(app) => {}
                 _ = stopped => {}
@@ -120,7 +109,7 @@ fn serve_on_a_thread(work: AppThreadWork) -> (oneshot::Sender<()>, JoinHandle<Th
 
 struct Setup {
     context: Arc<dyn CommandContext>,
-    commands: Arc<Echo>,
+    commands: Echo,
     work: AppThreadWork,
     _root: tempfile::TempDir,
 }
@@ -142,18 +131,16 @@ fn setup() -> Setup {
         ProjectAccess::Owner,
     );
     let (thread, work) = app_thread();
-    let commands = Arc::new(Echo::default());
     let contexts = ToolContexts {
         platform: Platform::Windows,
         projects: Arc::new(World::new(&json!({}), Log::default())),
         databases: Arc::new(databases),
-        commands: commands.clone(),
         thread,
     };
     assert!(contexts.of("gone").unwrap().is_none());
     Setup {
         context: contexts.of("p1").unwrap().unwrap(),
-        commands,
+        commands: Echo::default(),
         work,
         _root: root,
     }
@@ -176,8 +163,13 @@ async fn in_time<T>(answer: impl Future<Output = T>) -> T {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_command_runs_on_the_thread_of_the_app() {
-    let Setup { context, work, .. } = setup();
-    let (stop, app) = serve_on_a_thread(work);
+    let Setup {
+        context,
+        commands,
+        work,
+        ..
+    } = setup();
+    let (stop, app) = serve_on_a_thread(work, &commands);
     assert!(context.run("unknown", Map::new(), CallFacts::default()).is_none());
 
     let ran = in_time(call_tool(&*context, "create_task")).await.unwrap();
@@ -208,7 +200,7 @@ async fn a_command_goes_on_when_nobody_waits_for_it() {
         ..
     } = setup();
     drop(call_tool(&*context, "create_task"));
-    let (stop, app) = serve_on_a_thread(work);
+    let (stop, app) = serve_on_a_thread(work, &commands);
     in_time(call_tool(&*context, "move_task")).await.unwrap();
     assert_eq!(commands.started.load(Ordering::SeqCst), 2);
     stop.send(()).unwrap();
@@ -223,8 +215,8 @@ async fn an_app_that_ends_answers_every_call_with_an_error() {
         work,
         ..
     } = setup();
-    let (stop, app) = serve_on_a_thread(work);
-    let waits = call_tool(&*context, "hangs");
+    let (stop, app) = serve_on_a_thread(work, &commands);
+    let waits = call_tool(&*context, HANGS);
     in_time(async {
         while commands.started.load(Ordering::SeqCst) == 0 {
             tokio::time::sleep(Duration::from_millis(1)).await;
@@ -246,19 +238,33 @@ fn what_answers_at_once_never_waits_for_the_app() {
     let Setup {
         context, work: _work, ..
     } = setup();
-    let mut tables = 0;
+    let mut names = Vec::new();
     context
         .with_database(&mut |database| {
-            let count = "SELECT count(*) FROM sqlite_master WHERE name IN ('tasks', 'swimlanes')";
-            tables = database.query_row(count, [], |row| row.get(0)).unwrap();
+            let columns = SwimlaneRepository::new(database, &SystemStamps);
+            names = columns
+                .list()
+                .unwrap()
+                .into_iter()
+                .map(|column| column.name)
+                .collect();
         })
         .unwrap();
-    assert_eq!(tables, 2);
-    assert!(context.column(Some("Review")).unwrap().is_none());
-    assert_eq!(context.task("#4").unwrap_err().to_string(), "#4");
-    assert_eq!(
-        context.column_with_agent_state("Review", Some("running")),
-        "Review Some(\"running\")"
-    );
+    let to_do = context.column(None).unwrap().unwrap();
+    assert_eq!(Some(&to_do.name), names.first());
+    assert_eq!(context.column(Some("to do")).unwrap().unwrap().id, to_do.id);
+    assert!(context.column(Some("Nowhere")).unwrap().is_none());
+    assert!(context.task("#4").unwrap().is_none());
+    // As `column_with_agent_state` of the commands puts each.
+    for (state, shown) in [
+        (Some("running"), "Review, agent running"),
+        (Some("starting"), "Review, agent starting"),
+        (Some("queued"), "Review, agent queued"),
+        (Some("suspended"), "Review, agent paused"),
+        (Some("none"), "Review, no agent"),
+        (None, "Review"),
+    ] {
+        assert_eq!(context.column_with_agent_state("Review", state), shown);
+    }
     assert_eq!(context.agent_paths().to_agent("/work/p1/src"), "/work/p1/src");
 }

@@ -411,7 +411,6 @@ fn parts_of(
             },
             temp_folder: "/tmp".to_owned(),
         },
-        move_message_max_length: 20_000,
         devtools,
     }
 }

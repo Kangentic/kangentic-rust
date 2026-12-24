@@ -12,27 +12,27 @@ use kangentic_agent_launch::board_prompts::{
 };
 use kangentic_agent_launch::running_work::{ApprovalHost, ApprovalTask, OwnerApproval, OwnerApprovals};
 use kangentic_app_config::config::{BoardConfigManager, BoardFile, BoardFileError, ConfigManager, Values};
-use kangentic_artifact_store::notes_relay::{NotesRelay, RelayOutcome, RelayedNotes};
+use kangentic_artifact_store::error::ArtifactError;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_automations::turn_end::{MovesFromRows, OwnerTurns};
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_diagnostics::artifacts::design_guide_source::{
-    DesignGuideSource, DesignGuideSources, TerminalConversations,
-};
-use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_i18n::Locale;
+use kangentic_pull_requests::linking::{PrLinkRequest, PrLinkResult, PrLinks};
+use kangentic_pull_requests::registry::PullRequestRegistry;
 use kangentic_shared_types::{
     BoardPromptChange, BoardPromptChangeResult, BoardPromptEntry, BoardPromptFiles, BoardPromptScope,
-    DesignGuideChange, SwimlaneRole, Task, TaskArtifactSource,
+    SwimlaneRole, Task, TaskArtifactSource,
 };
 use kangentic_workflow_core::app::Databases;
 use serde_json::{Value, json};
 
 use super::ContextError;
-use super::app::{AgentLinks, AgentMessages, Approvals, BoardRows, Designs, GuideEdit, SavedFiles};
+use super::app::{
+    AgentLinks, AgentMessages, Approvals, BoardRows, PrunedProfiles, PullRequestLinks, SavedFiles,
+};
 
 fn app_failed(error: impl Into<Box<dyn Error>>) -> ContextError {
     ContextError::App(error.into())
@@ -97,6 +97,16 @@ impl SavedFiles for AppFiles {
     fn set_board_profiles(&self, profiles: Vec<Values>, project_path: &str) -> Result<(), BoardFileError> {
         self.boards
             .set_board_profiles(profiles, Some(Path::new(project_path)))
+    }
+
+    fn prune_deleted_column(&self, column_id: &str, column_name: &str, project_path: &str) -> PrunedProfiles {
+        let project = Some(Path::new(project_path));
+        let before = self.boards.board_profiles(project);
+        PrunedProfiles {
+            taken_out: self.boards.prune_deleted_column(column_id, column_name, project),
+            before,
+            after: self.boards.board_profiles(project),
+        }
     }
 
     fn prompts(&self, project_path: &str) -> BoardPromptFiles {
@@ -192,32 +202,40 @@ impl AgentMessages for AppMessages {
     }
 }
 
-pub struct AppDesigns<Conversations> {
-    pub relay: Arc<NotesRelay>,
-    pub guide: Arc<DesignGuideStore>,
-    pub sources: Arc<DesignGuideSources<Conversations>>,
+/// The links, and the platforms they are looked up on.
+#[derive(Clone)]
+pub struct AppPullRequests {
+    pub links: PrLinks,
+    pub registry: Arc<PullRequestRegistry>,
 }
 
-impl<Conversations: TerminalConversations> Designs for AppDesigns<Conversations> {
-    fn relay_notes<'a>(
+impl PullRequestLinks for AppPullRequests {
+    fn link<'a>(
+        &'a self,
+        task_id: &'a str,
+        request: &'a PrLinkRequest,
+    ) -> LocalBoxFuture<'a, Result<PrLinkResult, ArtifactError>> {
+        Box::pin(self.links.link_pr_for_task(task_id, request))
+    }
+
+    fn link_promoted<'a>(
         &'a self,
         project_id: &'a str,
-        task: &'a Task,
-        notes: RelayedNotes,
-    ) -> LocalBoxFuture<'a, Result<RelayOutcome, ContextError>> {
-        Box::pin(async move { Ok(self.relay.relay(project_id, task, notes).await?) })
+        task_id: &'a str,
+        external_url: &'a str,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<Task>, ArtifactError>> {
+        let links = &self.links;
+        Box::pin(links.link_promoted_pull_request(
+            project_id,
+            task_id,
+            Some(external_url),
+            Some(project_path),
+        ))
     }
 
-    fn guide_changes(&self) -> Vec<DesignGuideChange> {
-        self.guide.stored()
-    }
-
-    fn save_guide(&self, summary: &str, edit: GuideEdit) -> bool {
-        self.guide.save_agent_change(summary, edit)
-    }
-
-    fn guide_source<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, DesignGuideSource> {
-        Box::pin(self.sources.source_of(session_id))
+    fn is_pull_request_url(&self, url: &str) -> bool {
+        self.registry.is_connector_pull_request_url(url)
     }
 }
 

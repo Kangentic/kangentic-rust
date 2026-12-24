@@ -29,15 +29,8 @@ sources = [
 ]
 open = [
     { name = "registerDevtoolsMcpTools", from = "src/devtools/mcp/register.ts" },
-    { name = "MOVE_MESSAGE_MAX_CHARS", from = "src/main/agent/commands/move-message-limit.ts" },
     { name = "isBootSettled", from = "src/main/boot-settle.ts" },
     { name = "whenBootSettled", from = "src/main/boot-settle.ts" },
-    { name = "commandHandlers", from = "src/main/agent/commands/index.ts" },
-    { name = "resolveColumn", from = "src/main/agent/commands/column-resolver.ts" },
-    { name = "resolveTask", from = "src/main/agent/commands/task-resolver.ts" },
-    { name = "columnWithAgentState", from = "src/main/agent/commands/task-edit-note.ts" },
-    { name = "localArtifactsMoveRefusal", from = "src/main/agent/commands/artifact-commands.ts" },
-    { name = "handleMoveTaskToProject", from = "src/main/agent/commands/task-commands.ts" },
     { name = "applyTaskSettingsToLiveSession", from = "src/main/ipc/handlers/task-runtime-override.ts" },
     { name = "handleTaskMove", from = "src/main/ipc/handlers/task-move.ts" },
     { name = "propagateBoardProfileChange", from = "src/main/ipc/handlers/strategy-propagation.ts" },
@@ -76,6 +69,7 @@ kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mcp-server = { path = "../mcp-server" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
@@ -89,6 +83,7 @@ kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-commands = { path = "../tool-commands" }
 kangentic-tool-server = { path = "../tool-server" }
 kangentic-workflow-core = { path = "../workflow-core" }
 
@@ -113,7 +108,6 @@ url.workspace = true
 [dev-dependencies]
 # What the tools of the server's tests are given.
 kangentic-activity-tracking = { path = "../activity-tracking" }
-kangentic-git-worktrees = { path = "../git-worktrees" }
 # The adapters' own disks and network, for a computer in a test.
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-port-fixtures.workspace = true

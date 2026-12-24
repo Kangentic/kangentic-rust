@@ -2,32 +2,30 @@
 
 use futures_util::future::{Either, LocalBoxFuture, select};
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
-use kangentic_artifact_store::notes_relay::{RelayOutcome, RelayedNotes};
+use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_automations::turn_app::TaskAgentState;
-use kangentic_diagnostics::artifacts::design_guide_source::DesignGuideSource;
+use kangentic_diagnostics::artifacts::outside::Announcements;
 use kangentic_mobile_protocol::events::event::BoardChange;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::ipc::{TASK_PR_LINK_CHANGED, TASK_SESSION_RESYNC, TASK_UPDATED_BY_AGENT};
 use kangentic_shared_types::{
-    DesignGuideChange, OrUnknown, SwimlaneRole, Task, TaskArtifactSource, TaskMoveInput,
-    TaskSetRuntimeOverrideResult, TaskSetRuntimeOverrideResultOkMode,
+    OrUnknown, SwimlaneRole, Task, TaskArtifactSource, TaskMoveInput, TaskSetRuntimeOverrideResult,
+    TaskSetRuntimeOverrideResultOkMode,
 };
+use kangentic_tool_commands::app::{MovedSettings, TaskMoveOptions};
 use tokio::sync::oneshot;
 
-use super::app::{AgentMove, GuideEdit, MovedSettings};
+use super::app::AgentMove;
 use super::{ContextError, ProjectContext};
 
-/// What goes with a move that an agent asked for.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct MoveOptions {
-    /// For the agent of the column it goes to.
-    pub message: Option<String>,
-    /// The task's own agent asked for the move.
-    pub mover_is_task_agent: bool,
-    /// The session that asked, when it is the task's current one.
-    pub mover_session_id: Option<String>,
-    /// The session that asked, whichever it is.
-    pub caller_session_id: Option<String>,
+/// `onTaskPrLinkChanged`: what a change to a task tells the app, without a notice, for what no agent just asked for.
+pub(super) fn tell_link_changed(announcements: &dyn Announcements, project_id: &str, task: &Task) {
+    announcements.send_to_renderer(TASK_PR_LINK_CHANGED, &[project_id.into()]);
+    announcements.board_changed(BoardChanged {
+        project_id: project_id.to_owned(),
+        change: BoardChange::TaskUpdated,
+        ids: vec![task.id.clone()],
+    });
 }
 
 impl ProjectContext {
@@ -48,10 +46,9 @@ impl ProjectContext {
         self.report_agent_links(task);
     }
 
-    /// `onTaskPrLinkChanged`: the same without a notice, for what no agent just asked for.
+    /// `onTaskPrLinkChanged`
     pub fn task_pr_link_changed(&self, task: &Task) {
-        self.push(TASK_PR_LINK_CHANGED, &[]);
-        self.board_changed(BoardChange::TaskUpdated, vec![task.id.clone()]);
+        tell_link_changed(&*self.app.announcements, &self.project_id, task);
     }
 
     /// `onTaskSettingsChanged`: gives the task's running agent its new model or effort, in any project.
@@ -115,35 +112,6 @@ impl ProjectContext {
         self.app.messages.note_edit(&self.project_id, task, note)
     }
 
-    /// `relayArtifactNotes`
-    ///
-    /// # Errors
-    /// When the Design agent cannot take the notes.
-    pub async fn relay_artifact_notes(
-        &self,
-        task: &Task,
-        notes: RelayedNotes,
-    ) -> Result<RelayOutcome, ContextError> {
-        self.app.designs.relay_notes(&self.project_id, task, notes).await
-    }
-
-    /// `designGuide.changes`. The guide is the app's, and no project's.
-    #[must_use]
-    pub fn design_guide_changes(&self) -> Vec<DesignGuideChange> {
-        self.app.designs.guide_changes()
-    }
-
-    /// `designGuide.save`: whether it reached the disk.
-    #[must_use]
-    pub fn save_design_guide(&self, summary: &str, edit: GuideEdit) -> bool {
-        self.app.designs.save_guide(summary, edit)
-    }
-
-    /// `designGuide.sourceOf`
-    pub async fn design_guide_source(&self, session_id: &str) -> DesignGuideSource {
-        self.app.designs.guide_source(session_id).await
-    }
-
     /// `resolveOwnerApproval`
     pub async fn owner_approval(&self, caller_session_id: &str, tasks: &[ApprovalTask]) -> OwnerApproval {
         self.app.approvals.resolve(caller_session_id, tasks).await
@@ -156,13 +124,13 @@ impl ProjectContext {
     pub fn move_task(
         &self,
         input: TaskMoveInput,
-        options: MoveOptions,
+        options: TaskMoveOptions,
     ) -> LocalBoxFuture<'static, Result<(), ContextError>> {
         let context = self.clone();
         Box::pin(async move { context.make_move(input, options).await })
     }
 
-    async fn make_move(&self, input: TaskMoveInput, options: MoveOptions) -> Result<(), ContextError> {
+    async fn make_move(&self, input: TaskMoveInput, options: TaskMoveOptions) -> Result<(), ContextError> {
         let message = options.message.as_deref().map(js::trim);
         let message = message.filter(|message| !message.is_empty());
         let (task_id, target) = (input.task_id.clone(), input.target_swimlane_id.clone());

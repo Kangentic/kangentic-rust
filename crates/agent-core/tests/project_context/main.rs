@@ -5,6 +5,7 @@
 
 mod bench;
 mod calls;
+mod links;
 mod rows;
 mod threads;
 mod world;

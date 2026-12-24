@@ -25,6 +25,7 @@ use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_diagnostics::artifacts::design_roles::{DesignCaller, DesignRole, design_role_of};
 use kangentic_mcp_server::{Caller, ToolHost, Tools};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_tool_server::artifact_tools::{self, ArtifactTools};
 use kangentic_tool_server::browser_capture_file::{CaptureCaller, CaptureParts, Captures};
 use kangentic_tool_server::browser_tools::{self, BrowserToolParts, BrowserTools, PageHistory};
@@ -120,8 +121,6 @@ pub struct AgentServerParts {
     pub diagnostics: Arc<Diagnostics>,
     pub browser: BrowserParts,
     pub captures: CapturePlaces,
-    /// `MOVE_MESSAGE_MAX_CHARS`
-    pub move_message_max_length: usize,
     pub devtools: Option<DevtoolsRegister>,
 }
 
@@ -211,7 +210,7 @@ impl ToolsOfCaller {
             notices: Some(Arc::clone(notices)),
             task_id,
             session_id,
-            move_message_max_length: self.parts.move_message_max_length,
+            move_message_max_length: MOVE_MESSAGE_MAX_CHARS,
         }
     }
 

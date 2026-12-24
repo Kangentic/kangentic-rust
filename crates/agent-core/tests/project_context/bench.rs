@@ -3,13 +3,14 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::error::Error;
 use std::fmt::{self, Write};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_core::project_context::{ContextError, ProjectContext};
+use kangentic_agent_core::project_context::ProjectContext;
 use kangentic_port_fixtures::load;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -23,17 +24,20 @@ use super::world::World;
 /// More turns than any of the calls takes.
 const TURNS: usize = 60;
 
+/// What a call fails with: an error of this crate, or of the commands that ask.
+pub type Failure = Box<dyn Error>;
+
 /// What a call answers.
 pub enum Answer {
     /// `undefined`, at once.
     Nothing,
     /// At once.
-    Now(Result<Value, ContextError>),
-    Later(LocalBoxFuture<'static, Result<Value, ContextError>>),
+    Now(Result<Value, Failure>),
+    Later(LocalBoxFuture<'static, Result<Value, Failure>>),
 }
 
 impl Answer {
-    pub fn later(work: impl Future<Output = Result<Value, ContextError>> + 'static) -> Self {
+    pub fn later(work: impl Future<Output = Result<Value, Failure>> + 'static) -> Self {
         Self::Later(Box::pin(work))
     }
 }
@@ -77,7 +81,7 @@ impl Log {
         self.0.lock().unwrap().push(sorted(event));
     }
 
-    fn take(&self) -> Vec<Value> {
+    pub fn take(&self) -> Vec<Value> {
         std::mem::take(&mut self.0.lock().unwrap())
     }
 }
@@ -135,7 +139,7 @@ async fn play(log: Log, scene: Value, steps: Vec<Vec<Value>>) -> Vec<Value> {
     let answers: Rc<RefCell<BTreeMap<usize, Value>>> = Rc::default();
     let mut recorded = Vec::new();
     for (index, step) in steps.iter().enumerate() {
-        let ended = move |result: Result<Value, ContextError>| match result {
+        let ended = move |result: Result<Value, Failure>| match result {
             Ok(Value::Null) => json!(["done", index]),
             Ok(value) => json!(["answer", index, value]),
             Err(error) => json!(["threw", index, error.to_string()]),

@@ -9,12 +9,10 @@ import { buildCommandContextForProject, createRequestResolver } from '../../../.
 import { RequestResolver } from '../../../../src/main/agent/mcp-http/project-resolver';
 import { reportUnrecognisedArtifactDomains } from '../../../../src/main/artifacts/artifact-domain-report';
 import { endDesignAgentFor } from '../../../../src/main/artifacts/design-agent';
-import { designGuideSourceOf } from '../../../../src/main/artifacts/design-guide-source';
-import { saveAgentGuideChange, storedDesignGuideChanges } from '../../../../src/main/artifacts/design-guide-store';
-import { relayArtifactNotes } from '../../../../src/main/artifacts/local/artifact-notes-relay';
 import { deliverMessageAfterMove } from '../../../../src/main/automations/turn-end/deliver-message';
 import { isOwnersCall } from '../../../../src/main/automations/turn-end/owners-call';
 import { applyProjectBoardPromptChange, readProjectPromptFiles } from '../../../../src/main/board-prompts/prompt-store';
+import { pruneDeletedColumnFromProfiles } from '../../../../src/main/config/board-config/prune-profile-references';
 import { prepareWorktreeForRemoval, WorktreeManager } from '../../../../src/main/git/worktree-manager';
 import { deliverTaskEditNote, taskAgentState } from '../../../../src/main/held-messages/task-edit-note-delivery';
 import { readTaskChanges } from '../../../../src/main/ipc/handlers/git-diff';
@@ -58,8 +56,8 @@ interface World {
 }
 
 const names = (): Stubs => ({
-  RequestResolver, reportUnrecognisedArtifactDomains, endDesignAgentFor, designGuideSourceOf, saveAgentGuideChange, storedDesignGuideChanges,
-  relayArtifactNotes, deliverMessageAfterMove, isOwnersCall, applyProjectBoardPromptChange, readProjectPromptFiles, prepareWorktreeForRemoval,
+  RequestResolver, reportUnrecognisedArtifactDomains, endDesignAgentFor,
+  deliverMessageAfterMove, isOwnersCall, applyProjectBoardPromptChange, readProjectPromptFiles, prepareWorktreeForRemoval,
   WorktreeManager, deliverTaskEditNote, taskAgentState, readTaskChanges, waitForChurnRead, buildColumnStrategyChanges,
   propagateBoardProfileChange, propagateStrategyToLiveSessions, handleTaskMove, applyTaskSettingsToLiveSession, autoSpawnForTask,
   reapTaskLeftovers, runAutomationAgain, readRunGroups, getProjectRepos, removeSessionFolders, resolveEffectiveBaseBranch, readTaskReport,
@@ -160,10 +158,6 @@ function app(world: World, log: Log): Methods {
     WorktreeManager: Worktrees,
     reportUnrecognisedArtifactDomains: (urls: string[], source: string) => ask('report domains', urls, source),
     endDesignAgentFor: (_context: unknown, project: string, task: string) => later('end design agent', project, task),
-    designGuideSourceOf: (_sessions: unknown, session: string) => later('guide source', session),
-    saveAgentGuideChange: (_context: unknown, summary: string, change: (current: unknown[]) => unknown[]) => ask('save guide', summary, change([rule('kept')])),
-    storedDesignGuideChanges: () => ask('guide changes'),
-    relayArtifactNotes: (_context: unknown, project: string, task: { id: string }, relay: unknown) => later('relay notes', project, task.id, relay),
     deliverMessageAfterMove: (_context: unknown, ...values: unknown[]) => later('deliver message', ...values),
     isOwnersCall: async (_sessions: unknown, session?: string) => (await later('owner asked', session ?? null)) ?? false,
     applyProjectBoardPromptChange: (_context: unknown, path: string, change: unknown) => ask('change prompts', path, change),
@@ -228,24 +222,17 @@ function app(world: World, log: Log): Methods {
   if (world.projects) return calls;
   const commands = buildCommandContextForProject(context, 'p1')!;
   const members = commands as unknown as Methods;
-  const guide = commands.designGuide!;
   return {
     ...calls,
     ...Object.fromEntries(Object.entries(members).filter(([, member]) => typeof member === 'function')),
     agentFolder: () => commands.agentPaths!().toAgent('/work/p1/src'),
-    guideChanges: guide.changes,
-    saveGuide: (summary: string) => guide.save(summary, (current) => [...current, rule('added')] as never),
-    guideSource: guide.sourceOf,
+    /** As `handleDeleteColumn` calls it. */
+    pruneDeletedColumn: (columnId: string, columnName: string) => pruneDeletedColumnFromProfiles({ getBoardProfiles: commands.getBoardProfiles, setBoardProfiles: commands.setBoardProfiles } as never, { columnId, columnName }),
     // Nothing is waited for here, so what the call did by then is recorded before the rest.
     onTaskDeleted: (task: never, sessions: string[]) => { commands.onTaskDeleted(task, sessions); log(['returns']); },
     onTaskCreated: (...values: Parameters<CommandContext['onTaskCreated']>) => { commands.onTaskCreated(...values); log(['returns']); },
     onTaskSettingsChanged: (...values: Parameters<NonNullable<CommandContext['onTaskSettingsChanged']>>) => { commands.onTaskSettingsChanged!(...values); log(['returns']); },
   };
-}
-
-/** A rule of the design guide. */
-function rule(id: string) {
-  return { id, at: null, text: `The rule ${id}.`, after: null };
 }
 
 type Scene = [World, Call[]];
@@ -278,7 +265,11 @@ const settingsScenes: Scene[] = [
   scene({ project: { remote: { hostId: 'host-1', path: '/home/dev/shop' } } }, ['getProjectPath'], ['hostAccess'], ['agentFolder']),
 ];
 
+const PROFILES = [{ id: 'fast', name: 'Fast', columns: { c1: { model: 'small' }, c2: { planExitTarget: 'Doing' } } }];
 const boardScenes: Scene[] = [
+  scene({ answers: { profiles: PROFILES } }, ['pruneDeletedColumn', 'c9', 'Other'], ['pruneDeletedColumn', 'c1', 'Doing']),
+  scene({ open: 'p1', answers: { profiles: PROFILES } }, ['pruneDeletedColumn', 'c1', 'Doing']),
+  scene({ open: 'p1', answers: { profiles: PROFILES, 'save profiles': fails('disk full') } }, ['pruneDeletedColumn', 'c1', 'Doing']),
   scene({ answers: { profiles: [{ id: 'old' }] } }, ['getBoardProfiles'], ['setBoardProfiles', [{ id: 'new' }]]),
   scene({ open: 'p1', answers: { profiles: [{ id: 'old' }] } }, ['setBoardProfiles', [{ id: 'new' }]]),
   scene({ open: 'p1', answers: { 'save profiles': fails('disk full') } }, ['setBoardProfiles', []]),
@@ -297,8 +288,6 @@ const taskScenes: Scene[] = [
   ...[{ ok: true, mode: 'persisted' }, { ok: true, mode: 'restart' }, { ok: false, reason: 'It is paused.' }, fails('no session')]
     .map((result) => scene({ answers: { 'apply settings': result } }, ['onTaskSettingsChanged', { ...TASK, session_id: 's1' }, { model: true, effort: false }])),
   scene({ answers: { 'agent state': 'running', 'edit note': 'queued' } }, ['readTaskAgentState', TASK, 'todo'], ['readTaskAgentState', TASK, null], ['notifyTaskAgentOfEdit', TASK, 'It changed.']),
-  scene({ answers: { 'relay notes': 'sent', 'guide source': 'owner', 'guide changes': [rule('one')], 'save guide': true } }, ['relayArtifactNotes', TASK, { artifactId: 'a1', version: 2, notes: 'Bigger.' }], ['guideChanges'], ['saveGuide', 'Rounder corners'], ['guideSource', 's1']),
-  scene({ answers: { 'relay notes': fails('It is queued.') } }, ['relayArtifactNotes', TASK, { artifactId: 'a1', version: 2, notes: 'Bigger.' }]),
 ];
 
 const WITH_WORKTREE = { ...TASK, session_id: 's1', worktree_path: '/work/p1/.kangentic/worktrees/1', branch_name: 'a-task' };
@@ -334,11 +323,6 @@ const moveScenes: Scene[] = [
 ];
 
 const KNOWN = { summary: { text: 'It works.', writtenAt: '2026-01-01T00:00:00.000Z' }, commits: [], commitCount: 0, changedFiles: ['src/a.ts'], changedFileCount: 1 };
-const SUMMARY = {
-  sessionId: 's1', totalCostUsd: 1.5, designAgentCostUsd: 0, totalInputTokens: 10, totalOutputTokens: 20, modelDisplayName: 'A model', durationMs: 1000,
-  toolCallCount: 3, compactionCount: 0, linesAdded: 1, linesRemoved: 2, filesChanged: 1, taskCreatedAt: '2026-01-01T00:00:00.000Z',
-  startedAt: '2026-01-01T00:00:00.000Z', exitedAt: null, exitCode: null, toolBreakdown: [],
-};
 const CHANGES = { range: null, commits: [], truncated: false, files: [], totals: null, emptyReason: 'no-commits', branchName: null, baseBranch: 'main', projectPath: '/work/p1', webProviderName: null };
 const knowledge = (settings: object, answers: World['answers'] = {}) => scene({ settings, answers }, ['readTaskKnowledge', ['t1', 't2']]);
 const readScenes: Scene[] = [
@@ -346,8 +330,6 @@ const readScenes: Scene[] = [
   knowledge({}, { 'ask index': { t1: KNOWN } }),
   knowledge({ knowledgeGraph: { indexingEnabled: true, taskSummaries: false } }, { 'ask index': {} }),
   knowledge({}, { 'ask index': fails('The index restarts.') }),
-  scene({ answers: { 'ask index': { t1: SUMMARY } } }, ['listSessionSummaries']),
-  scene({ answers: { 'ask index': fails('The index restarts.') } }, ['listSessionSummaries']),
   scene({ answers: { approval: { kind: 'unapproved', reply: 'Ask again.' } } }, ['resolveOwnerApproval', 's1', [{ taskId: 't1', displayId: 1, projectId: 'p1' }]]),
   scene({ answers: { 'task changes': CHANGES } }, ['readTaskChanges', 't1']),
   scene({ answers: { 'task changes': fails('git ended with 128') } }, ['readTaskChanges', 't1']),

@@ -5,66 +5,26 @@
 
 use std::sync::Arc;
 
-use futures_util::future::{BoxFuture, LocalBoxFuture};
+use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_app_config::databases::Databases;
-use kangentic_db_repositories::RepositoryError;
+use kangentic_automations::turn_app::TaskAgentState;
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::artifacts::outside::Projects;
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_types::{Project, Swimlane, Task};
-use kangentic_tool_server::context::{Answering, CallFacts, CommandContext, CommandResponse};
+use kangentic_tool_commands::{
+    COMMANDS, ColumnChoice, CommandError, column_with_agent_state, resolve_column, resolve_task,
+};
+use kangentic_tool_server::context::{Answering, CallFacts, CommandContext};
 use kangentic_tool_server::error::ToolError;
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
 use super::ProjectContext;
 use super::app_thread::AppThread;
-
-/// The commands behind the tools (`commandHandlers`). What answers later runs on the app's thread.
-pub trait ToolCommands: Send + Sync {
-    /// Whether a command has this name.
-    fn has(&self, command: &str) -> bool;
-
-    /// `commandHandlers[command]`
-    fn run(
-        &self,
-        project: ProjectContext,
-        command: String,
-        params: Map<String, Value>,
-        facts: CallFacts,
-    ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>>;
-
-    /// `resolveColumn`
-    ///
-    /// # Errors
-    /// When the board cannot be read, here and below.
-    fn column(&self, database: &Connection, name: Option<&str>) -> Result<Option<Swimlane>, ToolError>;
-
-    /// `resolveTask`
-    ///
-    /// # Errors
-    /// See [`ToolCommands::column`].
-    fn task(&self, database: &Connection, reference: &str) -> Result<Option<Task>, ToolError>;
-
-    /// `columnWithAgentState`
-    fn column_with_agent_state(&self, column: &str, agent_state: Option<&str>) -> String;
-
-    /// `localArtifactsMoveRefusal`
-    fn local_artifacts_move_refusal(
-        &self,
-        project: ProjectContext,
-        task: String,
-    ) -> LocalBoxFuture<'static, Result<Option<String>, ToolError>>;
-
-    /// `handleMoveTaskToProject`
-    fn move_task_to_project(
-        &self,
-        source: ProjectContext,
-        target: ProjectContext,
-        task: String,
-        column: Option<String>,
-    ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>>;
-}
+use super::failures::tool_error;
 
 /// Makes the contexts of the projects.
 #[derive(Clone)]
@@ -72,7 +32,6 @@ pub struct ToolContexts {
     pub platform: Platform,
     pub projects: Arc<dyn Projects>,
     pub databases: Arc<Databases>,
-    pub commands: Arc<dyn ToolCommands>,
     pub thread: AppThread,
 }
 
@@ -112,16 +71,27 @@ impl ToolContext {
     }
 }
 
+/// The state an answer of the commands has a word for.
+fn agent_state_of(name: &str) -> Option<TaskAgentState> {
+    Some(match name {
+        "running" => TaskAgentState::Running,
+        "starting" => TaskAgentState::Starting,
+        "queued" => TaskAgentState::Queued,
+        "suspended" => TaskAgentState::Suspended,
+        "none" => TaskAgentState::None,
+        _ => return None,
+    })
+}
+
 impl CommandContext for ToolContext {
     fn run(&self, command: &str, params: Map<String, Value>, facts: CallFacts) -> Option<Answering> {
-        if !self.contexts.commands.has(command) {
+        if !COMMANDS.contains(&command) {
             return None;
         }
-        let (commands, project) = (Arc::clone(&self.contexts.commands), self.project.clone());
-        let command = command.to_owned();
+        let (project, command) = (self.project.clone(), command.to_owned());
         Some(self.contexts.thread.ask(move |app| {
             let project = ProjectContext::of_project(app.clone(), project);
-            commands.run(project, command, params, facts)
+            app.commands.run(project, command, params, facts)
         }))
     }
 
@@ -133,28 +103,37 @@ impl CommandContext for ToolContext {
     }
 
     fn column(&self, name: Option<&str>) -> Result<Option<Swimlane>, ToolError> {
-        self.read(|database| self.contexts.commands.column(database, name))
+        self.read(|database| {
+            let columns = SwimlaneRepository::new(database, &SystemStamps);
+            match resolve_column(&columns, name, ColumnChoice::default()) {
+                Ok(found) => Ok(Some(found.swimlane)),
+                Err(CommandError::Declined(_)) => Ok(None),
+                Err(error) => Err(tool_error(&error)),
+            }
+        })
     }
 
     fn task(&self, reference: &str) -> Result<Option<Task>, ToolError> {
-        self.read(|database| self.contexts.commands.task(database, reference))
+        self.read(|database| {
+            Ok(resolve_task(
+                &TaskRepository::new(database, &SystemStamps),
+                reference,
+            )?)
+        })
     }
 
     fn column_with_agent_state(&self, column: &str, agent_state: Option<&str>) -> String {
-        self.contexts
-            .commands
-            .column_with_agent_state(column, agent_state)
+        column_with_agent_state(column, agent_state.and_then(agent_state_of))
     }
 
     fn local_artifacts_move_refusal(
         &self,
         task: &str,
     ) -> BoxFuture<'static, Result<Option<String>, ToolError>> {
-        let (commands, project) = (Arc::clone(&self.contexts.commands), self.project.clone());
-        let task = task.to_owned();
+        let (project, task) = (self.project.clone(), task.to_owned());
         self.contexts.thread.ask(move |app| {
             let project = ProjectContext::of_project(app.clone(), project);
-            commands.local_artifacts_move_refusal(project, task)
+            app.commands.local_artifacts_move_refusal(project, task)
         })
     }
 
@@ -167,12 +146,12 @@ impl CommandContext for ToolContext {
             }
             Err(error) => return Box::pin(async { Err(error.into()) }),
         };
-        let (commands, source) = (Arc::clone(&self.contexts.commands), self.project.clone());
+        let source = self.project.clone();
         let (task, column) = (task.to_owned(), column.map(str::to_owned));
         self.contexts.thread.ask(move |app| {
             let source = ProjectContext::of_project(app.clone(), source);
             let target = ProjectContext::of_project(app.clone(), target);
-            commands.move_task_to_project(source, target, task, column)
+            app.commands.move_task_to_project(source, target, task, column)
         })
     }
 
