@@ -1,0 +1,29 @@
+{
+  "sources": ["src/main/db/migrations.ts","src/main/db/migrations/automations-migration.ts","src/main/db/migrations/default-data.ts","src/main/db/migrations/global-schema.ts","src/main/db/migrations/project-schema.ts","src/main/db/migrations/spawn-agent-config-migration.ts","src/main/db/repositories/usage-history-repository.ts","src/main/db/string-list.ts","src/main/db/table-exists.ts","src/main/db/transaction.ts","src/main/diagnostics/event-loop-lag.ts","src/main/git/worktree-folder.ts","src/shared/agent/agent-accounts.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/task-artifacts.ts","src/shared/automations/automation-manifest.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/issue-links/issue-reference.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["{}"],"output":null},
+    {"input":["{\"promptTemplate\":\"\"}"],"output":null},
+    {"input":["{\"promptTemplate\":\"Do it\"}"],"output":"{\"promptTemplate\":\"Do it{{attachments}}\"}"},
+    {"input":["{\"promptTemplate\":\"Do it{{attachments}}\"}"],"output":null},
+    {"input":["{\"permissionMode\":\"plan\"}"],"output":"{}"},
+    {"input":["{\"permissionMode\":null,\"agent\":\"codex\"}"],"output":"{\"agent\":\"codex\"}"},
+    {"input":["{\"promptTemplate\":\"Task: {{title}} now\"}"],"output":"{\"promptTemplate\":\"{{task_xml}}{{attachments}}\"}"},
+    {"input":["{\"promptTemplate\":\"{{title}}{{description}}{{attachments}}\"}"],"output":"{\"promptTemplate\":\"{{task_xml}}{{attachments}}\"}"},
+    {"input":["{\"promptTemplate\":\"{{title}}{{description}}\"}"],"output":"{\"promptTemplate\":\"{{task_xml}}{{attachments}}\"}"},
+    {"input":["{\"promptTemplate\":\"{{task_xml}}{{attachments}}\"}"],"output":null},
+    {"input":["{\"promptTemplate\":null,\"permissionMode\":\"x\"}"],"output":"{\"promptTemplate\":null}"},
+    {"input":["{\"promptTemplate\":0,\"permissionMode\":\"x\"}"],"output":"{\"promptTemplate\":0}"},
+    {"input":["{\"promptTemplate\":7,\"permissionMode\":\"x\"}"],"output":null},
+    {"input":["{\"promptTemplate\":{},\"permissionMode\":\"x\"}"],"output":null},
+    {"input":["{\"promptTemplate\":true,\"permissionMode\":\"x\"}"],"output":null},
+    {"input":["{\"promptTemplate\":false,\"permissionMode\":\"x\"}"],"output":"{\"promptTemplate\":false}"},
+    {"input":["{\"z\":1.0,\"a\":{\"b\":[2.50,-0,1e3,9007199254740993]},\"permissionMode\":\"x\",\"m\":\"caf\\u00e9 \\ud83d\\ude80 \\u0007\\n\"}"],"output":"{\"z\":1,\"a\":{\"b\":[2.5,0,1000,9007199254740992]},\"m\":\"café 🚀 \\u0007\\n\"}"},
+    {"input":["{\"b\":1,\"b\":2,\"permissionMode\":\"x\"}"],"output":"{\"b\":2}"},
+    {"input":[""],"output":null},
+    {"input":["null"],"output":null},
+    {"input":["[]"],"output":null},
+    {"input":["\"text\""],"output":null},
+    {"input":["7"],"output":null},
+    {"input":["{\"promptTemplate\":\"cut"],"output":null}
+  ]
+}

@@ -1,0 +1,192 @@
+//! The port and the app on one file. The app's side is its own code on its own driver, in a Node
+//! process that ends by itself (`original.mjs`). Every file is in a temp folder.
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a helper of a test fails it by panicking"
+)]
+
+mod common;
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
+use std::process::{Child, ChildStdout, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use common::{DataFolder, FixedStamps, objects, plain, rows};
+use kangentic_database::{DatabaseKind, write_transaction};
+use rusqlite::Connection;
+use rusqlite::types::Value as SqlValue;
+use serde_json::{Map, Value, json};
+
+const KINDS: [DatabaseKind; 2] = [DatabaseKind::Global, DatabaseKind::Project];
+
+fn start_app(data: &DataFolder, kind: DatabaseKind, action: &str) -> (Child, BufReader<ChildStdout>) {
+    let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut child = Command::new("node")
+        .arg(crate_folder.join("tests").join("original.mjs"))
+        .arg(data.path())
+        .arg(if kind == DatabaseKind::Global {
+            "global"
+        } else {
+            "project"
+        })
+        .arg(data.file(kind))
+        .arg(action)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let output = BufReader::new(child.stdout.take().unwrap());
+    (child, output)
+}
+
+/// Open the file as the app does, and return what it reports of its connection.
+fn open_in_app(data: &DataFolder, kind: DatabaseKind) -> Value {
+    let (mut child, mut output) = start_app(data, kind, "open");
+    let mut line = String::new();
+    output.read_line(&mut line).unwrap();
+    assert!(child.wait().unwrap().success());
+    serde_json::from_str(&line).unwrap()
+}
+
+fn pragma(connection: &Connection, name: &str) -> Value {
+    let value: SqlValue = connection
+        .query_row(&format!("PRAGMA {name}"), [], |row| row.get(0))
+        .unwrap();
+    match value {
+        SqlValue::Integer(number) => json!(number),
+        SqlValue::Text(text) => json!(text),
+        other => panic!("{name}: {other:?}"),
+    }
+}
+
+#[test]
+fn a_connection_has_the_settings_of_the_app() {
+    for kind in KINDS {
+        let data = DataFolder::new();
+        let in_app = open_in_app(&data, kind);
+        let connection = data.open(kind, &FixedStamps::default()).unwrap();
+        let settings: Map<String, Value> = in_app["pragmas"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(|name| (name.clone(), pragma(&connection, name)))
+            .collect();
+        assert_eq!(Value::Object(settings), in_app["pragmas"]);
+        assert_eq!(in_app["pragmas"]["synchronous"], 1);
+        let double_quoted_text = connection.prepare("SELECT \"no such column\"").is_ok();
+        assert_eq!(json!(double_quoted_text), in_app["doubleQuotedText"]);
+    }
+}
+
+#[test]
+fn a_file_the_app_made_opens_here_and_stays_as_it_is() {
+    for kind in KINDS {
+        let data = DataFolder::new();
+        open_in_app(&data, kind);
+        let file = data.file(kind);
+        let left_by_app = (objects(&plain(&file)), rows(&plain(&file)));
+        let connection = data.open(kind, &FixedStamps::default()).unwrap();
+        assert_eq!((objects(&connection), rows(&connection)), left_by_app);
+
+        let made_here = DataFolder::new();
+        let connection = made_here.open(kind, &FixedStamps::default()).unwrap();
+        assert_eq!(objects(&connection), left_by_app.0);
+    }
+}
+
+#[test]
+fn a_file_made_here_opens_in_the_app_and_stays_as_it_is() {
+    for kind in KINDS {
+        let data = DataFolder::new();
+        let connection = data.open(kind, &FixedStamps::default()).unwrap();
+        let made = (objects(&connection), rows(&connection));
+        open_in_app(&data, kind);
+        assert_eq!((objects(&connection), rows(&connection)), made);
+        drop(connection);
+        assert_eq!(
+            (objects(&plain(&data.file(kind))), rows(&plain(&data.file(kind)))),
+            made
+        );
+    }
+}
+
+/// Each side reads a counter, adds one and adds a row, in one transaction. A write that was lost, or
+/// that read a value the other side replaced, shows in the counter.
+#[test]
+fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
+    let data = DataFolder::new();
+    let connection = data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap();
+    let (mut child, mut output) = start_app(&data, DatabaseKind::Project, "write");
+    let mut line = String::new();
+    output.read_line(&mut line).unwrap();
+    assert_eq!(line.trim(), "ready");
+    child.stdin.take().unwrap().write_all(b"go\n").unwrap();
+
+    let from_app = |connection: &Connection| -> i64 {
+        connection
+            .query_row(
+                "SELECT COUNT(*) FROM backlog_tasks WHERE title = 'app'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let started = Instant::now();
+    let mut written = 0_i64;
+    while written < 300 || from_app(&connection) < 50 {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "the app wrote nothing"
+        );
+        write_transaction(&connection, |connection| -> rusqlite::Result<()> {
+            let value: String = connection.query_row(
+                "SELECT value FROM project_meta WHERE key = 'display_id_high_water'",
+                [],
+                |row| row.get(0),
+            )?;
+            let position: i64 = value.parse().unwrap();
+            connection.execute(
+                "UPDATE project_meta SET value = ?1 WHERE key = 'display_id_high_water'",
+                [(position + 1).to_string()],
+            )?;
+            connection.execute(
+                "INSERT INTO backlog_tasks (id, title, position, created_at, updated_at) VALUES (?1, 'port', ?2, 't', 't')",
+                rusqlite::params![format!("port-{written}"), position],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        written += 1;
+    }
+    line.clear();
+    output.read_line(&mut line).unwrap();
+    assert!(child.wait().unwrap().success());
+    let written_by_app: i64 = line.trim().parse().unwrap();
+
+    let total = written + written_by_app;
+    let (count, positions, counter): (i64, i64, String) = connection
+        .query_row(
+            "SELECT COUNT(*), COUNT(DISTINCT position),
+                    (SELECT value FROM project_meta WHERE key = 'display_id_high_water')
+               FROM backlog_tasks",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!((count, positions, counter), (total, total, total.to_string()));
+    assert_eq!(from_app(&connection), written_by_app);
+    assert_eq!(pragma(&connection, "integrity_check"), "ok");
+
+    // They took turns: each side has rows before and after some of the other's.
+    let turns: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM backlog_tasks AS one JOIN backlog_tasks AS next
+                ON next.position = one.position + 1 AND next.title <> one.title",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(turns >= 2, "{turns} turns in {total} writes");
+}
