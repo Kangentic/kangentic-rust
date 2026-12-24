@@ -1,0 +1,11 @@
+{
+  "sources": ["src/renderer/components/sidebar/project-sidebar/sidebar-drop.ts","src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts","src/renderer/components/sidebar/project-sidebar/useSidebarDragDrop.ts","src/renderer/utils/dnd-sensor-options.ts"],
+  "cases": [
+    {"input":[{"projects":[["a1","A",0],["a2","A",1],["b1","B",2],["b2","B",3],["u1",null,4],["u2",null,5]],"groups":[["A",0],["B",1],["E",2]]}],"output":{"sortedGroups":["A","B","E"],"ungrouped":["u1","u2"],"grouped":[["A",["a1","a2"]],["B",["b1","b2"]],["E",[]]],"order":["a1","a2","b1","b2","u1","u2"],"containers":[["A",["a1","a2"]],["B",["b1","b2"]],["E",[]],["ungrouped",["u1","u2"]]],"containerOf":[["a1","A"],["a2","A"],["b1","B"],["b2","B"],["u1","ungrouped"],["u2","ungrouped"]]}},
+    {"input":[{"projects":[],"groups":[]}],"output":{"sortedGroups":[],"ungrouped":[],"grouped":[],"order":[],"containers":[["ungrouped",[]]],"containerOf":[]}},
+    {"input":[{"projects":[],"groups":[["A",0]]}],"output":{"sortedGroups":["A"],"ungrouped":[],"grouped":[["A",[]]],"order":[],"containers":[["A",[]],["ungrouped",[]]],"containerOf":[]}},
+    {"input":[{"projects":[["a1","gone",0],["u1",null,1]],"groups":[]}],"output":{"sortedGroups":[],"ungrouped":["a1","u1"],"grouped":[],"order":["a1","u1"],"containers":[["ungrouped",["a1","u1"]]],"containerOf":[["a1","ungrouped"],["u1","ungrouped"]]}},
+    {"input":[{"projects":[["a1","gone",0],["u1",null,1],["b1","B",2]],"groups":[["B",0]]}],"output":{"sortedGroups":["B"],"ungrouped":["u1"],"grouped":[["B",["b1"]]],"order":["b1","u1"],"containers":[["B",["b1"]],["ungrouped",["u1"]]],"containerOf":[["b1","B"],["u1","ungrouped"]]}},
+    {"input":[{"projects":[["b2","B",9],["u2","",7],["a2","A",3],["a1","A",3],["u1",null,1],["b1","B",-1]],"groups":[["B",5],["A",5],["C",1.5]]}],"output":{"sortedGroups":["C","B","A"],"ungrouped":["u2","u1"],"grouped":[["C",[]],["B",["b1","b2"]],["A",["a2","a1"]]],"order":["b1","b2","a2","a1","u2","u1"],"containers":[["C",[]],["B",["b1","b2"]],["A",["a2","a1"]],["ungrouped",["u2","u1"]]],"containerOf":[["a1","A"],["a2","A"],["b1","B"],["b2","B"],["u1","ungrouped"],["u2","ungrouped"]]}}
+  ]
+}

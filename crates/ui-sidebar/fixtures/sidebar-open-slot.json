@@ -1,0 +1,11 @@
+{
+  "sources": ["src/renderer/components/sidebar/project-sidebar/sidebar-drop.ts","src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts","src/renderer/components/sidebar/project-sidebar/useSidebarDragDrop.ts","src/renderer/utils/dnd-sensor-options.ts"],
+  "cases": [
+    {"input":["before",null,[0,49.9,50,50.5,70.75,79,80,90,109.9,110,119,120,149,150,400]],"output":{"slot":{"top":80,"height":30},"opened":{"top":80,"height":30},"points":[0,49.9,50,50.5,70.75,79,"in-slot","in-slot","in-slot",80,89,90,119,120,370],"closed":0}},
+    {"input":["before",{"top":50,"height":40},[0,49.9,50,50.5,70.75,79,80,90,109.9,110,119,120,149,150,400]],"output":{"slot":{"top":50,"height":30},"opened":{"top":80,"height":30},"points":[0,49.9,"in-slot","in-slot","in-slot","in-slot",50,60,79.9,80,89,90,119,120,370],"closed":0}},
+    {"input":["before",{"top":50.5,"height":20.25},[0,49.9,50,50.5,70.75,79,80,90,109.9,110,119,120,149,150,400]],"output":{"slot":{"top":50.5,"height":30},"opened":{"top":80,"height":30},"points":[0,49.9,50,"in-slot","in-slot","in-slot","in-slot",60,79.9,80,89,90,119,120,370],"closed":0}},
+    {"input":["after",null,[0,49.9,50,50.5,70.75,79,80,90,109.9,110,119,120,149,150,400]],"output":{"slot":{"top":120,"height":30},"opened":{"top":120,"height":30},"points":[0,49.9,50,50.5,70.75,79,80,90,109.9,110,119,"in-slot","in-slot",120,370],"closed":0}},
+    {"input":["after",{"top":50,"height":40},[0,49.9,50,50.5,70.75,79,80,90,109.9,110,119,120,149,150,400]],"output":{"slot":{"top":90,"height":30},"opened":{"top":120,"height":30},"points":[0,49.9,50,50.5,70.75,79,80,"in-slot","in-slot","in-slot","in-slot",90,119,120,370],"closed":0}},
+    {"input":["after",{"top":50.5,"height":20.25},[0,49.9,50,50.5,70.75,79,80,90,109.9,110,119,120,149,150,400]],"output":{"slot":{"top":70.75,"height":30},"opened":{"top":120,"height":30},"points":[0,49.9,50,50.5,"in-slot","in-slot","in-slot","in-slot",79.9,80,89,90,119,120,370],"closed":0}}
+  ]
+}

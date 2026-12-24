@@ -1,0 +1,6 @@
+{
+  "sources": ["src/renderer/components/sidebar/project-sidebar/sidebar-drop.ts","src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts","src/renderer/components/sidebar/project-sidebar/useSidebarDragDrop.ts","src/renderer/utils/dnd-sensor-options.ts"],
+  "cases": [
+    {"input":[[119,120,159,160,199,199.9,200,300]],"output":[false,true,true,true,true,true,false,false]}
+  ]
+}
