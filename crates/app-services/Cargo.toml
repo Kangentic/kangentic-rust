@@ -14,10 +14,13 @@ sources = [
   "src/main/ipc/helpers/background-call-sink.ts",
   "src/main/ipc/helpers/clipboard-image.ts",
   "src/main/ipc/helpers/default-base-branch.ts",
+  "src/main/ipc/helpers/exit-message-carry.ts",
+  "src/main/ipc/helpers/exit-message-delivery.ts",
   "src/main/ipc/helpers/handler-step-report.ts",
   "src/main/ipc/helpers/hide-project.ts",
   "src/main/ipc/helpers/idle-pause-lift.ts",
   "src/main/ipc/helpers/idle-restart-keeps-recap.ts",
+  "src/main/ipc/helpers/leftover-process-reports.ts",
   "src/main/ipc/helpers/mcp-connection-watch.ts",
   "src/main/ipc/helpers/open-path.ts",
   "src/main/ipc/helpers/paste-error-message.ts",
@@ -29,10 +32,13 @@ sources = [
   "src/main/ipc/helpers/reap-verdict.ts",
   "src/main/ipc/helpers/recovery-report.ts",
   "src/main/ipc/helpers/session-captures.ts",
+  "src/main/ipc/helpers/session-file-delivery.ts",
   "src/main/ipc/helpers/session-folders.ts",
+  "src/main/ipc/helpers/spare-worktrees.ts",
   "src/main/ipc/helpers/task-running-work.ts",
   "src/main/ipc/helpers/task-windows.ts",
   "src/main/ipc/helpers/task-write-announce.ts",
+  "src/main/ipc/helpers/tool-breakdown-repair.ts",
   "src/main/ipc/helpers/worktree-setup-error.ts",
 ]
 open = [
@@ -41,6 +47,8 @@ open = [
   { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
   { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
   { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
+  { name = "KeysReachedPermissionPromptError", from = "src/main/pty/automated-keys-guard.ts" },
+  { name = "MOVE_MESSAGE_MAX_CHARS", from = "src/main/agent/commands/move-message-limit.ts" },
   { name = "isCrossDrivePath", from = "src/main/ipc/handlers/browser-payload.ts" },
   { name = "isValidSessionId", from = "src/main/ipc/handlers/browser-payload.ts" },
   { name = "popOutWindowManager", from = "src/main/pop-out/pop-out-window-manager.ts" },
@@ -73,17 +81,22 @@ kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
+regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-remote-link = { path = "../remote-link" }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }

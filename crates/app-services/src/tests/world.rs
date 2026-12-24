@@ -11,7 +11,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_database::project_in_memory;
 use kangentic_db_repositories::{AttachmentFiles, FailureLog, SoftAccess};
-use kangentic_shared_types::{Project, Session, StoredCliTarget};
+use kangentic_shared_types::{LeftoverProcessReport, Project, Session, StoredCliTarget};
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::{Database, Databases, Projects};
 use rusqlite::Connection;
@@ -21,7 +21,9 @@ use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 
 use super::bench::{Bench, hold};
-use crate::app::{AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, Sessions};
+use crate::app::{
+    AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, SessionPathContext, Sessions,
+};
 use crate::project_repos::ProjectRepos;
 
 #[derive(Deserialize, Default, Clone)]
@@ -267,6 +269,13 @@ impl MainWindow for FakeApp {
         self.ask("send", json!(["task:changedInOtherWindow", project_id]))?;
         Ok(())
     }
+
+    fn leftover_processes(&self, report: &LeftoverProcessReport) -> Result<(), Failure> {
+        if !self.window_gone {
+            self.ask("send", json!(["leftoverProcesses:report", report]))?;
+        }
+        Ok(())
+    }
 }
 
 impl Sessions for FakeApp {
@@ -285,6 +294,17 @@ impl Sessions for FakeApp {
 
     fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget> {
         self.quiet("cli-target", session_id)
+    }
+
+    fn path_context(&self, session_id: &str) -> Option<SessionPathContext> {
+        let context: Value = self.quiet("path-context", session_id)?;
+        let text = |name: &str| context[name].as_str().unwrap().to_owned();
+        Some(SessionPathContext {
+            project_id: text("projectId"),
+            command_folder: text("commandCwd"),
+            shell: text("shell"),
+            cli_target: None,
+        })
     }
 
     fn end_command_terminal(&self, session_id: &str) {

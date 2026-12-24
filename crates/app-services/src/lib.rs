@@ -12,9 +12,12 @@ pub mod automation_failures;
 pub mod background_call_sink;
 pub mod clipboard_image;
 pub mod default_base_branch;
+pub mod exit_message_carry;
+pub mod exit_message_delivery;
 pub mod hide_project;
 pub mod idle_pause_lift;
 pub mod idle_restart;
+pub mod leftover_process_reports;
 pub mod mcp_connection_watch;
 pub mod open_path;
 pub mod paste_error_message;
@@ -26,11 +29,29 @@ pub mod project_setup;
 pub mod reap_verdict;
 pub mod recovery_report;
 pub mod session_captures;
+pub mod session_file_delivery;
 pub mod session_folders;
+pub mod spare_worktrees;
 pub mod task_running_work;
 pub mod task_windows;
 pub mod task_write_announce;
+pub mod tool_breakdown_repair;
 pub mod worktree_setup_error;
 
 #[cfg(test)]
 mod tests;
+
+/// Runs work that blocks, such as a look at the disk, on the threads tokio has for it. It starts at once.
+pub(crate) fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> impl Future<Output = T> + Send + 'static {
+    let running = tokio::task::spawn_blocking(work);
+    async move {
+        match running.await {
+            Ok(value) => value,
+            // Only a runtime that is shutting down cancels it, and then nothing waits here for long.
+            Err(error) if error.is_cancelled() => std::future::pending().await,
+            Err(error) => std::panic::resume_unwind(error.into_panic()),
+        }
+    }
+}

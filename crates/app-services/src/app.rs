@@ -3,7 +3,7 @@
 //! What `kangentic-automations` and `kangentic-workflow-core` already ask of the same parts is taken from there.
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_types::{Session, StoredCliTarget};
+use kangentic_shared_types::{LeftoverProcessReport, Session, StoredCliTarget};
 
 pub use kangentic_automations::app::{AppState, Failure, FixedTags, Reports};
 
@@ -35,6 +35,22 @@ pub trait MainWindow {
     /// # Errors
     /// When the page is gone.
     fn task_changed_in_other_window(&self, project_id: &str) -> Result<(), Failure>;
+
+    /// Sends `IPC.LEFTOVER_PROCESSES_REPORT`, which `sendToRenderer` drops once the window is closed.
+    ///
+    /// # Errors
+    /// When the page is gone.
+    fn leftover_processes(&self, report: &LeftoverProcessReport) -> Result<(), Failure>;
+}
+
+/// `getSessionPathContext`: where the paths that a session prints are.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SessionPathContext {
+    pub project_id: String,
+    /// `commandCwd`
+    pub command_folder: String,
+    pub shell: String,
+    pub cli_target: Option<StoredCliTarget>,
 }
 
 /// `sessionManager`, as far as this crate asks it.
@@ -50,6 +66,9 @@ pub trait Sessions {
 
     /// `getSessionCliTarget`
     fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget>;
+
+    /// `getSessionPathContext`
+    fn path_context(&self, session_id: &str) -> Option<SessionPathContext>;
 
     /// `endCommandTerminal`
     fn end_command_terminal(&self, session_id: &str);

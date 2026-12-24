@@ -1,7 +1,8 @@
 // Records what the original's helpers of the message handlers do.
 import '../../mcp-server/fixtures/no-builtin-modules';
 import '../../agent-launch/fixtures/record/loading-starts';
+import delivery from './record/delivery';
 import small from './record/small';
 import '../../agent-launch/fixtures/record/loading-ends';
 
-export default { ...small };
+export default { ...small, ...delivery };

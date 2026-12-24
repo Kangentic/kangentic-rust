@@ -515,7 +515,7 @@ fn replays_the_small_helpers() {
 }
 
 /// The two checks of `browser-payload.ts`, which is another task's.
-struct RecordedRules;
+pub(super) struct RecordedRules;
 
 impl PayloadRules for RecordedRules {
     fn is_valid_session_id(&self, session_id: &str) -> bool {
