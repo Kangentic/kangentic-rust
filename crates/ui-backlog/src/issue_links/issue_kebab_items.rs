@@ -22,6 +22,8 @@ pub fn IssueKebabItems(
     onlinkissue: Option<EventHandler<()>>,
 ) -> Element {
     let opener = use_outside().use_link_opener(Some(&task_id));
+    // It stays while there is only one issue and no flyout.
+    let open = use_signal(|| false);
     let link_item = onlinkissue.map(|onlinkissue| {
         rsx! {
             KebabMenuItem {
@@ -56,7 +58,7 @@ pub fn IssueKebabItems(
             })
         }
         _ => Some(rsx! {
-            IssuesFlyout { issue_links, opener, close }
+            IssuesFlyout { issue_links, opener, close, open }
         }),
     };
     rsx! {
@@ -66,8 +68,12 @@ pub fn IssueKebabItems(
 }
 
 #[component]
-fn IssuesFlyout(issue_links: Vec<TaskIssueLink>, opener: LinkOpener, close: Callback<()>) -> Element {
-    let mut open = use_signal(|| false);
+fn IssuesFlyout(
+    issue_links: Vec<TaskIssueLink>,
+    opener: LinkOpener,
+    close: Callback<()>,
+    mut open: Signal<bool>,
+) -> Element {
     let trigger = use_element_ref();
     let flyout = use_element_ref();
     let options = PopoverOptions {

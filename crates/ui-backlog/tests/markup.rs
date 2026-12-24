@@ -10,7 +10,9 @@
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
+use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
+use indexmap::IndexMap;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{IssueTracker, TaskIssueLink, TaskIssueLinkChanges};
 use kangentic_ui_backlog::connect::connect_parts::{
@@ -22,8 +24,11 @@ use kangentic_ui_backlog::hex_color_picker::HexColorPicker;
 use kangentic_ui_backlog::import_submenu::{ImportSubmenuBack, ImportSubmenuHeader};
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
 use kangentic_ui_backlog::issue_links::issues_field::IssuesField;
+use kangentic_ui_backlog::page_text::PageText;
+use kangentic_ui_backlog::view::backlog_labels::BacklogLabels;
 use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
 use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_helpers_text::text_measure::TextMeasurer;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{GLOBE, KEY_ROUND};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
@@ -250,6 +255,55 @@ fn Picker(color: String) -> Element {
     rsx! {
         HexColorPicker { color, onchange: |_| {}, class: "w-full" }
     }
+}
+
+/// Every letter is as wide.
+struct Even;
+
+impl TextMeasurer for Even {
+    fn body_font_family(&self) -> Option<String> {
+        None
+    }
+
+    fn text_width(&self, text: &str, _font: &str) -> Option<f64> {
+        Some(f64::from(u32::try_from(text.len()).ok()? * 6))
+    }
+}
+
+/// The labels of a row, with the color of one from the root.
+#[component]
+fn Labels(labels: Vec<String>) -> Element {
+    let color = use_context::<Signal<&'static str>>();
+    let label_colors = IndexMap::from([("bug".to_owned(), color().to_owned())]);
+    rsx! {
+        BacklogLabels {
+            labels,
+            label_colors: Rc::new(label_colors),
+            font_family: "sans-serif",
+            text: PageText(Rc::new(Even)),
+        }
+    }
+}
+
+/// React only warns of two pills with one key and draws both.
+#[test]
+fn a_label_a_task_has_twice_is_drawn_again() {
+    let page = |color: &'static str| {
+        let labels = ["bug", "web", "bug"].map(str::to_owned).to_vec();
+        let mut page = VirtualDom::new_with_props(Labels, LabelsProps { labels });
+        let shown = page.in_scope(ScopeId::ROOT, || Signal::new(color));
+        page.provide_root_context(shown);
+        page.rebuild_in_place();
+        (page, shown)
+    };
+    let (mut changed, mut color) = page("#111111");
+    let before = dioxus_ssr::render(&changed);
+    changed.in_scope(ScopeId::ROOT, || color.set("#222222"));
+    changed.render_immediate(&mut NoOpMutations);
+    let after = dioxus_ssr::render(&changed);
+    assert_ne!(before, after, "the color changed");
+    assert_eq!(after, dioxus_ssr::render(&page("#222222").0));
+    assert_eq!(after.matches(">bug<").count(), 2, "{after}");
 }
 
 #[test]

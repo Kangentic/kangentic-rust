@@ -64,7 +64,7 @@ fn boards_stand_under_their_workspace() {
     }
 }
 
-/// Every letter is 10 pixels wide, and 15 in the medium weight, as in the original's tests.
+/// Every letter is 10 pixels wide, and 15 in the medium weight, as in the original's tests. A dot is 2.25.
 struct TenPixels;
 
 impl TextMeasurer for TenPixels {
@@ -73,8 +73,11 @@ impl TextMeasurer for TenPixels {
     }
 
     fn text_width(&self, text: &str, font: &str) -> Option<f64> {
-        let letters = u32::try_from(text.encode_utf16().count()).ok()?;
-        Some(f64::from(letters) * if font.starts_with("500 ") { 15.0 } else { 10.0 })
+        let is_dot = |unit: &u16| *unit == u16::from(b'.');
+        let dots = u32::try_from(text.encode_utf16().filter(is_dot).count()).ok()?;
+        let letters = u32::try_from(text.encode_utf16().count()).ok()? - dots;
+        let letter = if font.starts_with("500 ") { 15.0 } else { 10.0 };
+        Some(f64::from(letters) * letter + f64::from(dots) * 2.25)
     }
 }
 

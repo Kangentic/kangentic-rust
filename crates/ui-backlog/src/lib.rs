@@ -6,10 +6,13 @@
 //! - [`asking`] asks the core for something that goes on when the screen that asked is gone.
 //! - [`core_shell`] opens a link or a file through the core.
 //! - [`hex_color_picker`] stands in for `react-colorful`.
-//! - [`keyed_rows`] says which rows of a long list are drawn.
+//! - [`import_dialog::rows_in_view`] and [`keyed_rows`] say which rows of a long list are drawn.
 //! - [`linear`] is what the crate with the Linear screens hands over.
+//! - `manage_labels::parts` is what the menus for labels and for priorities have in common.
+//! - [`messages`] names what these screens ask the core.
 //! - [`page_text`] measures a text as the page draws it.
 //! - [`rich`] draws a text with bright words in it.
+//! - [`stores`] holds the stores these screens use.
 //! - [`connect::server_connect`] is what the dialogs for GitLab and for Bitbucket have in common.
 //!
 //! The settings take [`manage_labels::color_picker_popover`], and the dialog for boards

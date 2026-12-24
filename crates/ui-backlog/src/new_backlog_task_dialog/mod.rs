@@ -459,6 +459,26 @@ fn DialogTitle(edit_task: Option<Shared<BacklogTask>>) -> Element {
     }
 }
 
+/// The files. By itself, because each drawing copies the pictures, and the dialog draws again for each letter.
+#[component]
+fn Chips(
+    shown: Signal<Vec<DisplayAttachment>>,
+    onopen: EventHandler<String>,
+    onremove: EventHandler<String>,
+) -> Element {
+    let shown = shown.read();
+    let chips = shown.iter().map(|attachment| AttachmentChipItem {
+        id: attachment.id.clone(),
+        filename: attachment.filename.clone(),
+        media_type: attachment.media_type.clone(),
+        preview_url: Some(attachment.preview_url().to_owned()),
+    });
+    let chips: Vec<_> = chips.collect();
+    rsx! {
+        AttachmentChipStrip { attachments: chips, onopen, onremove }
+    }
+}
+
 fn draw_body(dialog: &Dialog, title_input: ElementRef) -> Element {
     let mut is_drag_over = use_signal(|| false);
     let projects = &dialog.stores.projects;
@@ -471,14 +491,6 @@ fn draw_body(dialog: &Dialog, title_input: ElementRef) -> Element {
         mut priority,
         mut labels,
     } = dialog.fields;
-    let shown = dialog.attachments.shown.read();
-    let chips = shown.iter().map(|attachment| AttachmentChipItem {
-        id: attachment.id.clone(),
-        filename: attachment.filename.clone(),
-        media_type: attachment.media_type.clone(),
-        preview_url: Some(attachment.preview_url().to_owned()),
-    });
-    let chips: Vec<_> = chips.collect();
     let [pasted, opened, removed, dropped] = std::array::from_fn(|_| dialog.attachments.clone());
     let meta = dialog.edit_task.as_ref().map(|task| {
         let clock = LocalTime::now();
@@ -542,8 +554,8 @@ fn draw_body(dialog: &Dialog, title_input: ElementRef) -> Element {
                 mention_search_cwd,
                 class: "flex-1",
             }
-            AttachmentChipStrip {
-                attachments: chips,
+            Chips {
+                shown: dialog.attachments.shown,
                 onopen: move |id: String| opened.open(&id),
                 onremove: move |id| removed.remove(id),
             }

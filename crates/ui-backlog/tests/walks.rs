@@ -1,4 +1,4 @@
-//! Goes through each dialog that connects a tracker as `examples/original/walk.ts` went through the original's, and
+//! Goes through these screens as `examples/original/walk.ts` went through the original's, and
 //! compares what it draws, asks, tells and reports after every step. The focus is compared in a browser.
 //!
 //! `fixtures/walks.json` is what the original did. To make it again, serve the original as
@@ -475,6 +475,9 @@ fn differences(expected: &[String], found: &[String]) -> Vec<String> {
     shown.collect()
 }
 
+/// How many the recording has. A shorter one would prove less and still pass.
+const WALKS: usize = 191;
+
 #[test]
 fn a_dialog_goes_the_way_the_original_goes() {
     let recording: Recording =
@@ -527,6 +530,7 @@ fn a_dialog_goes_the_way_the_original_goes() {
         }
         assert!(names.insert(name), "two walks have one name");
     }
+    assert_eq!(names.len(), WALKS, "as many walks as were recorded");
     assert!(
         problems.is_empty(),
         "{} steps differ:\n{}",

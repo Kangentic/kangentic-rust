@@ -28,13 +28,16 @@ pub fn BacklogLabels(
     let (shown, hidden) = labels.split_at(layout.shown_count.min(labels.len()));
     let hidden_count = hidden.len();
     let hidden = hidden.join(", ");
-    let shown = shown.iter().enumerate().map(|(index, label)| {
+    let names = shown;
+    let shown = names.iter().enumerate().map(|(index, label)| {
+        // A task can have a label twice, and drawing two pills of one key again ends the page in a panic.
+        let before = names.iter().take(index).filter(|name| *name == label).count();
         let look = label_pill_look(label_colors.get(label).map(String::as_str));
         let label = label.clone();
         if index > 0 || !layout.first_truncates {
             return rsx! {
                 Pill {
-                    key: "{label}",
+                    key: "{before}:{label}",
                     element: PillElement::Span,
                     size: PillSize::Sm,
                     class: "shrink-0 {look.class}",
@@ -45,7 +48,7 @@ pub fn BacklogLabels(
         }
         rsx! {
             Tooltip {
-                key: "{label}",
+                key: "{before}:{label}",
                 label: label.clone(),
                 draw: move |tip: Vec<Attribute>| rsx! {
                     Pill {

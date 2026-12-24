@@ -134,7 +134,7 @@ const sourceLabels = (source: ImportSource['source']) => ({
 
 const colors = [
   '#3b82f6', '#ABCDEF', '#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff', '#808080', '#010101', '#fefefe', '#7f0001', '#123', 'abc', '#1234', '#12345678', '#12345', '#ff000080',
-  '', '#', 'red', '#12G', '#1234G6', '#zzzzzz', '#1', '#12', '#1234567', '#6b7280', '#eab308', '#f97316',
+  '', '#', 'red', '#12G', '#1234G6', '#zzzzzz', '#1', '#12', '#1234567', '#0x0X00', '# 1-1+1', '#-g+g--', '#6b7280', '#eab308', '#f97316',
 ];
 const picker = (color: string) => draw(h(HexColorPicker, { color, onChange: nothing, className: 'w-full' }));
 

@@ -1,5 +1,6 @@
-// The ways through the dialogs that connect a tracker, among them those of `tests/ui/{asana-auth,bitbucket-connect,
-// gitlab-import,jira-import,trello-import}.spec.ts` that happen in the dialog.
+// Every walk of these screens. Here are the ways through the dialogs that connect a tracker, among them those of
+// `tests/ui/{asana-auth,bitbucket-connect,gitlab-import,jira-import,trello-import}.spec.ts` that happen in the
+// dialog, and through the menu and the dialog for an import. The files beside it have the others.
 import { backlogList } from './backlog-walks';
 import { dialogWalks } from './dialog-walks';
 import { issueWalks } from './issue-walks';
@@ -91,6 +92,7 @@ const trelloWalks = [
     click('trello-setup-own-key-btn'), click('trello-setup-back-btn'), click('trello-setup-sign-in-btn'), answer(TRELLO_SIGN_IN, { ok: true }),
   ], { initialError: 'invalid token' }),
   trello('cancelled while the browser waits', [offered, click('trello-setup-sign-in-btn'), click('trello-setup-cancel-btn'), remove, answer(TRELLO_SIGN_IN, { ok: true })]),
+  trello('a sign-in main fails on', [offered, click('trello-setup-sign-in-btn'), refuse(TRELLO_SIGN_IN, 'boom')]),
   trello('a status that fails', [refuse(TRELLO_STATUS, 'boom'), click('trello-setup-cancel-btn')], { initialError: 'invalid token' }),
   trello('closed before the status', [remove, offered]),
   trello('closed while it connects', [notOffered, key('key'), token('token'), click('trello-setup-save-btn'), remove, answer(TRELLO_CONNECT, { ok: true })]),
@@ -138,6 +140,8 @@ const gitlabWalks = [
   gitlab('a check that fails', [refuse(lab.detect, 'boom'), blur('gitlab-connect-server-input'), ownLab], at('git.example.com')),
   gitlab('an answer for a server since edited', [ownLab, labServer('one.example.com'), blur('gitlab-connect-server-input'), labServer('two.example.com'), blur('gitlab-connect-server-input'), refuse(lab.detect, 'late'), ownLab], at('git.example.com')),
   gitlab('cancelled while the browser waits', [isLab(true), click('gitlab-connect-choice-sign-in'), click('gitlab-connect-cancel-btn'), refuse(lab.cancel, 'boom'), remove, answer(lab.signIn, { ok: true, site: 'https://gitlab.com', account: 'you' })]),
+  gitlab('a sign-in that ends after the way back', [isLab(true), click('gitlab-connect-choice-sign-in'), click('gitlab-connect-back-btn'), answer(lab.signIn, { ok: true, site: 'https://gitlab.com', account: 'you' })]),
+  gitlab('a sign-in that fails after the way back', [isLab(true), click('gitlab-connect-choice-sign-in'), click('gitlab-connect-back-btn'), click('gitlab-connect-choice-token'), labToken('token'), answer(lab.signIn, { ok: false, code: 'sign-in-failed' })]),
   gitlab('taken away while the browser waits', [isLab(true), click('gitlab-connect-choice-sign-in'), remove]),
 ];
 
@@ -161,6 +165,8 @@ const bitbucketWalks = [
   bitbucket('the email is known', [isCloud(false), bucketToken('token'), enter('bitbucket-connect-token-input'), answer(bucket.connect, { ok: false, code: 'invalid' }), refuse(bucket.connect, 'nobody asked')], { prefill: { site: 'bitbucket.org', email: 'you@example.com' }, notice: 'This sign-in can only read.' }),
   bitbucket('no email and a bad address', [answer(bucket.detect, { ok: false, code: 'invalid' }), type('bitbucket-connect-email-input', ' '), bucketServer('a b')]),
   bitbucket('not a Bitbucket server', [answer(bucket.detect, { ok: false, code: 'not-bitbucket' }), bucketServer('down.example.com'), blur('bitbucket-connect-server-input'), answer(bucket.detect, { ok: false, code: 'unreachable', site: 'down.example.com', detail: '' })], at('git.example.com')),
+  bitbucket('a sign-in that ends after the way back', [isCloud(true), click('bitbucket-connect-choice-sign-in'), click('bitbucket-connect-back-btn'), answer(bucket.signIn, { ok: true, site: 'https://bitbucket.org', account: 'you' })]),
+  bitbucket('a sign-in that fails after the way back', [isCloud(true), click('bitbucket-connect-choice-sign-in'), click('bitbucket-connect-back-btn'), click('bitbucket-connect-choice-token'), bucketToken('token'), answer(bucket.signIn, { ok: false, code: 'sign-in-failed' })]),
   bitbucket('closed while it connects', [ownBucket, bucketToken('token'), click('bitbucket-connect-connect-btn'), remove, refuse(bucket.connect, 'boom')], at('bitbucket.example.com')),
 ];
 
@@ -229,6 +235,11 @@ const menuWalks = [
   menu('a provider with no sign-in', [
     ...addTo('trello'), missing(TRELLO_STATUS), notOffered, click('trello-setup-cancel-btn'), click('import-provider-asana'), refuse('boards:asana:authStatus', 'boom'), pat('1/abc'), click('asana-setup-save-btn'), answer(PAT, { ok: true, email: 'you@example.com' }),
   ]),
+  // Asana's dialog still saves when it is gone, and the menu goes on with what it was drawn with.
+  menu('a sign-in that is saved after it was cancelled', [
+    ...addTo('asana'), missing('boards:asana:authStatus'), pat('1/abc'), click('asana-setup-save-btn'), clickText('Cancel'), answer(PAT, { ok: true, email: 'you@example.com' }), openMenu, openMenu, answer(SOURCES, []), click('add-import-source-btn'), click('import-provider-asana'), missing('boards:asana:authStatus'),
+    pat('1/abc'), click('asana-setup-save-btn'), clickText('Cancel'), click('import-provider-github'), answer(PAT, { ok: true, email: 'you@example.com' }), url('https://app.asana.com/0/1/list'), back,
+  ]),
   menu('an answer for a provider somebody left', [...addTo('gitlab'), back, missing(LAB_STATUS), click('add-import-source-btn'), click('import-provider-gitlab'), click('import-provider-github'), connected(LAB_STATUS)]),
   menu('a link with no sign-in for its site', [
     ...addTo('jira'), connected(STATUS), url(' assignee = me '), connect, missing(STATUS, { reason: 'ambiguous-site' }), url('https://jira.example.com/browse/ENG-1'), connect,
@@ -274,7 +285,7 @@ const menuWalks = [
     ...addTo('trello'), connected(TRELLO_STATUS), answer(LIST, { boards: [], error: 'invalid token' }), notOffered, key('key'), token('token'), click('trello-setup-save-btn'), answer(TRELLO_CONNECT, { ok: true }), answer(LIST, { boards: [], error: 'invalid key' }),
     click('trello-setup-cancel-btn'),
   ]),
-  menuInBrowser('a press outside', [...opened, press('import-popover'), press('import-sources-btn'), sourceMenu('hub'), press('edit-source-hub'), press('page'), click('add-import-source-btn'), press('page'), openMenu]),
+  menuInBrowser('a press outside', [...opened, press('import-popover'), press('import-sources-btn'), sourceMenu('hub'), press('edit-source-hub'), press('page'), openMenu, click('add-import-source-btn'), press('page'), openMenu]),
   menuInBrowser('a press beside a dialog', [...addTo('asana'), missing('boards:asana:authStatus'), press('page'), escape]),
   menuInBrowser('Escape goes back', [
     ...addTo('github'), click('import-source-type-github_issues'), escape, escape, escape, escape,
@@ -328,6 +339,9 @@ const listWalks = [
   list('the filters', [
     ...listOf(issues), clickText('Status'), option('status', 'To do'), option('status', 'Doing'), option('status', 'To do'), clickText('Status'), clickText('Type'), option('type', 'Epic'), click('import-clear-filters-btn'), option('type', 'Epic'), clickText('Type'),
     clickText('Assignee'), option('assignee', 'dana'), clickText('Assignee'), click('import-clear-filters-btn'), clickText('Label'), option('label', 'web'), option('label', 'Bug'), clickText('Clear'), clickText('Label'),
+  ], github),
+  list('states with no place in an order', [
+    ...listOf([issue('1', 'One', { state: 'open' }), issue('2', 'Two', { state: 'Blocked' }), issue('3', 'Three', { state: '\u00c4ndern' }), issue('4', 'Four', { state: 'closed', stateOrder: 1 }), issue('5', 'Five', { state: 'backlog', stateOrder: 1 })]), clickText('Status'), option('status', 'Blocked'),
   ], github),
   list('import', [
     ...listOf(issues), all, importThem, imported(4, { skippedDuplicates: 1, skippedAttachments: 1, detailUnavailable: 2 }), answer(BACKLOG, []),

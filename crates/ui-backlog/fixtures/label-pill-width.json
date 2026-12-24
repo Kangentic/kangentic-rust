@@ -8,6 +8,10 @@
     {"input":["",false],"output":32},
     {"input":["",true],"output":32},
     {"input":["🎯",false],"output":40},
-    {"input":["🎯",true],"output":52}
+    {"input":["🎯",true],"output":52},
+    {"input":["v1.2",false],"output":53},
+    {"input":["v1.2",true],"output":70},
+    {"input":["1.2.3",false],"output":55},
+    {"input":["1.2.3",true],"output":72}
   ]
 }

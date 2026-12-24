@@ -17,12 +17,20 @@ pub struct Hsva {
 struct Rgba([f64; 4]);
 
 /// `parseInt(text, 16)`
-fn parse_hex(digits: impl Iterator<Item = char>) -> f64 {
+fn parse_hex(text: impl Iterator<Item = char>) -> f64 {
+    let text: String = text.collect();
+    let text = js::trim_start(&text);
+    let (sign, text) = match text.strip_prefix('-') {
+        Some(rest) => (-1.0, rest),
+        None => (1.0, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let after_prefix = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"));
+    let digits = after_prefix.unwrap_or(text).chars();
     let digits = digits.map_while(|digit| digit.to_digit(16));
     let value = digits.fold(None, |value: Option<f64>, digit| {
         Some(value.unwrap_or_default() * 16.0 + f64::from(digit))
     });
-    value.unwrap_or(f64::NAN)
+    value.map_or(f64::NAN, |value| sign * value)
 }
 
 fn hex_to_rgba(hex: &str) -> Rgba {

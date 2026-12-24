@@ -312,7 +312,7 @@ pub struct WalkProps {
     read_only: bool,
 }
 
-/// `filterControl` of `TOOLBAR_COLLAPSE` in `board/toolbar-collapse.ts`, which another crate has.
+/// `filterControl` of `TOOLBAR_COLLAPSE` in `board/toolbar-collapse.ts`, which is `ui-board`'s to port.
 const IN_TOOLBAR: ToolbarControlCollapse = ToolbarControlCollapse {
     button: "shrink-0 justify-center px-3 group-data-[collapse-filters]/toolbar:w-9 group-data-[collapse-filters]/toolbar:h-[34px] group-data-[collapse-filters]/toolbar:px-0",
     label: "group-data-[collapse-filters]/toolbar:hidden",

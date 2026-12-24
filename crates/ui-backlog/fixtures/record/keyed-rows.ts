@@ -170,4 +170,16 @@ function steps(seed: number): Step[] {
   return list;
 }
 
-export const keyedInputs = Array.from({ length: 40 }, (_, seed): [number, Step[]] => [100 + seed * 17, steps(seed + 1)]);
+/** How far the page is from where the list asked it to go. */
+const beside = [0, 0.4, 1.49, 1.5, 2, -1.49, -1.5];
+/** The page tells of the list's own scrolling. A row above that is 36 higher than thought makes it go to 1036. */
+const echoed = beside.map((by): [number, Step[]] => [300, [
+  ['draw', 100, 40, 0, true, 2260], ['draw', 100, 40, 0, true, 2260], ['scroll', 1000, 2260], ['rest', 1000, 2260], ['mount', 102, 100, 2260], ['scroll', 1036 + by, 2296], ['rest', 1036 + by, 2296], ['mount', 103, 100, 2296],
+]]);
+/** The page is not high enough for that yet, and is a moment later. */
+const cutShort = beside.map((by): [number, Step[]] => [300, [
+  ['draw', 100, 40, 0, true, 1000], ['draw', 100, 40, 0, true, 1000], ['scroll', 1000, 1000], ['rest', 1000, 1000], ['mount', 102, 100, 1000], ['scroll', 1000 + by, 1000], ['rest', 1000 + by, 1000], ['draw', 100, 40, 0, true, 1000],
+  ['measure', [[102, 110]], 1200], ['draw', 100, 40, 0, true, 1200],
+]]);
+
+export const keyedInputs = [...Array.from({ length: 40 }, (_, seed): [number, Step[]] => [100 + seed * 17, steps(seed + 1)]), ...echoed, ...cutShort];

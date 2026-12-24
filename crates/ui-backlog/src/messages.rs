@@ -9,8 +9,8 @@ pub use kangentic_artifact_viewer::bridge::messages::backlog_asana::{
     AuthStatus as AskAsanaAuthStatus, SetPat as SetAsanaPat,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_attachments::{
-    Add as AddBacklogAttachment, GetDataUrl as GetBacklogAttachmentDataUrl, List as ListBacklogAttachments,
-    Open as OpenBacklogAttachment, Remove as RemoveBacklogAttachment,
+    GetDataUrl as GetBacklogAttachmentDataUrl, List as ListBacklogAttachments, Open as OpenBacklogAttachment,
+    Remove as RemoveBacklogAttachment,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_bitbucket::{
     AuthStatus as AskBitbucketAuthStatus, CancelSignIn as CancelBitbucketSignIn,

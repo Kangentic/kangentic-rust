@@ -52,19 +52,12 @@ pub struct SourcePickerProps {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AuthGap {
-    /// No sign-in is saved.
-    None,
-    /// The text names no site, and more than one is connected.
-    AmbiguousSite,
-}
-
 /// Whether a provider is connected.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ProviderAuthStatus {
     pub connected: bool,
-    pub reason: Option<AuthGap>,
+    /// The text names no site, and more than one is connected.
+    pub is_ambiguous_site: bool,
     pub prefill: Option<BoardConnectPrefill>,
     pub read_only: bool,
 }
@@ -144,10 +137,7 @@ impl ProviderAuth {
             SignInKind::Jira => {
                 let status = ask(core, AskJiraAuthStatus { target }).await?;
                 ProviderAuthStatus {
-                    reason: status.reason.map(|reason| match reason {
-                        JiraAuthStatusReason::None => AuthGap::None,
-                        JiraAuthStatusReason::AmbiguousSite => AuthGap::AmbiguousSite,
-                    }),
+                    is_ambiguous_site: status.reason == Some(JiraAuthStatusReason::AmbiguousSite),
                     prefill: status.prefill,
                     ..connected(status.connected)
                 }
@@ -155,7 +145,6 @@ impl ProviderAuth {
             SignInKind::GitLab => {
                 let status = ask(core, AskGitLabAuthStatus { target }).await?;
                 ProviderAuthStatus {
-                    reason: status.reason.map(|_| AuthGap::None),
                     prefill: status.prefill,
                     read_only: status.read_only.unwrap_or_default(),
                     ..connected(status.connected)
@@ -164,7 +153,6 @@ impl ProviderAuth {
             SignInKind::Bitbucket => {
                 let status = ask(core, AskBitbucketAuthStatus { target }).await?;
                 ProviderAuthStatus {
-                    reason: status.reason.map(|_| AuthGap::None),
                     prefill: status.prefill,
                     ..connected(status.connected)
                 }

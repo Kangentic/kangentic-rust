@@ -46,6 +46,9 @@ const labelWalks = [
     key('aria-label=Color', 'ArrowUp'), key('aria-label=Color', 'ArrowUp'), key('aria-label=Color', 'ArrowUp'), key('aria-label=Color', 'Enter'), type(field, '#808080'), key('aria-label=Hue', 'ArrowRight'), key('aria-label=Hue', 'ArrowLeft'), key('aria-label=Hue', 'ArrowLeft'),
     key('aria-label=Color', 'ArrowRight'), type(field, '#000000'), key('aria-label=Color', 'ArrowRight'), key('aria-label=Color', 'ArrowUp'),
   ], labelled),
+  labels('every sixth of the hues by the keys', [
+    openLabels, change(6), custom, ...['#90c040', '#40c090', '#4090c0', '#9040c0', '#c04090', '#c09040'].flatMap((hex) => [type(field, hex), key('aria-label=Color', 'ArrowLeft'), key('aria-label=Hue', 'ArrowRight'), key('aria-label=Hue', 'ArrowRight')]),
+  ], labelled),
   labels('in the toolbar', [openLabels, openLabels], { ...labelled, inToolbar: true, labelHidden: true }),
   inBrowser(labels('a press beside it, and Escape', [
     openLabels, press('labels-popover-footer'), press('page'), openLabels, escape, openLabels, clickText('Add Label'), type(field, 'new'), escape, openLabels, enter(field), rename(0), type(field, 'x'), key(field, 'Escape'), openLabels, change(0), escape, openLabels, change(0), press('aria-label=Change color'), press('labels-popover-footer'),

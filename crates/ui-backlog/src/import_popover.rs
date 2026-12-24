@@ -21,6 +21,7 @@ use kangentic_ui_common::popover_position::{PopoverOptions, use_popover_position
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_hooks::ipc_error::{describe_ipc_error, ipc_error_class_name};
+use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_RIGHT, DOWNLOAD, ELLIPSIS, KEY_ROUND, PENCIL, PLUS, TRASH_2};
 use kangentic_ui_kit::link::{Core, use_core};
@@ -29,7 +30,7 @@ use wasm_bindgen::JsCast;
 
 use crate::asking::{Host, Show, ask, go_on, use_life};
 use crate::import_providers::{
-    AuthGap, PROVIDERS, Provider, ProviderSetupDialogProps, SourcePickerProps, SourceTypeOption,
+    PROVIDERS, Provider, ProviderSetupDialogProps, SourcePickerProps, SourceTypeOption,
     get_provider_for_source, get_saved_source_label, get_source_icon, get_source_type_option,
 };
 use crate::import_source_form::{ImportSourceForm, SourceFormMode};
@@ -256,7 +257,9 @@ impl ImportMenu {
         }));
     }
 
-    fn setup_dialog_saved(&self) {
+    /// `phase` and `provider` are those the dialog was drawn with. As in the original, Asana's dialog also saves
+    /// after it was cancelled, and the menu then goes on with Asana although nothing is picked.
+    fn setup_dialog_saved(&self, phase: Option<AddPhase>, provider: Option<&'static Provider>) {
         self.stores.after_sign_in_saved(&self.core, &self.outside);
         self.setup_provider_id.show(None);
         self.setup_error.show(None);
@@ -270,12 +273,11 @@ impl ImportMenu {
             self.connect(pending_url, false);
             return;
         }
-        if *self.add_phase.peek() == Some(AddPhase::Url) {
+        if phase == Some(AddPhase::Url) {
             let generation = *self.picker_generation.peek();
             self.picker_generation.show(generation + 1);
             return;
         }
-        let provider = *self.selected_provider.peek();
         if let Some(provider) = provider {
             self.advance_after_provider(provider);
         }
@@ -393,7 +395,7 @@ impl ImportMenu {
         let added = async {
             if let Some((provider, auth)) = checked {
                 let status = auth.status(&self.core, Some(adding.source_url.clone())).await?;
-                if status.reason == Some(AuthGap::AmbiguousSite) {
+                if status.is_ambiguous_site {
                     let message = t!("Paste a search link so the site is known.");
                     self.error.show(Some(message));
                     return Ok(None);
@@ -665,7 +667,11 @@ pub fn ImportPopover(
     use_ways_out(&menu, &button, &popover);
     let setup_dialog_is_showing = menu.setup_dialog_is_showing();
     let (saved, closed) = (menu.clone(), menu.clone());
-    let onsaved = use_callback(move |()| saved.setup_dialog_saved());
+    // One for each dialog, because a dialog that is gone still calls its own.
+    let drawn_with = (phase, *menu.selected_provider.read());
+    let onsaved = use_memo_with(drawn_with, move |&(phase, provider)| {
+        Callback::new(move |()| saved.setup_dialog_saved(phase, provider))
+    });
     let onclose = use_callback(move |()| closed.setup_dialog_closed());
     let setup_dialog = (*menu.selected_provider.read())
         .and_then(|provider| provider.auth)

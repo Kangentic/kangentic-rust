@@ -9,10 +9,11 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use js_sys::Reflect;
 use kangentic_shared_domain::js;
 use kangentic_ui_common::page::{self, ElementRef, Listener, WebEvent, use_element_ref};
 use kangentic_ui_stores_board::screen::use_effect_on;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 
 use self::color::{Hsva, hex_to_hsva, hsva_to_hex, hsva_to_hsl_text, is_same_hex};
 
@@ -218,22 +219,24 @@ struct Press {
 impl Press {
     /// Where the pointer is in the control, and at its edge when it is outside.
     fn place(&self, element: &web_sys::Element, event: &web_sys::Event) -> Option<Place> {
+        // `web-sys` reads whole numbers, and a finger can be between two.
+        let read = |from: &JsValue, name: &str| Reflect::get(from, &name.into()).ok()?.as_f64();
+        let at = |from: &JsValue| Some((read(from, "pageX")?, read(from, "pageY")?));
         let (x, y) = if let Some(touch) = event.dyn_ref::<web_sys::TouchEvent>() {
             let fingers = touch.touches();
             let mut all = (0..fingers.length()).filter_map(|index| fingers.get(index));
             let finger = all.find(|finger| Some(finger.identifier()) == self.finger.get());
             let finger = finger.or_else(|| fingers.get(0))?;
-            (finger.page_x(), finger.page_y())
+            at(&finger)?
         } else {
-            let mouse = event.dyn_ref::<web_sys::MouseEvent>()?;
-            (mouse.page_x(), mouse.page_y())
+            at(event)?
         };
         let window = page::window()?;
         let (scrolled_x, scrolled_y) = (window.page_x_offset().ok()?, window.page_y_offset().ok()?);
         let bounds = element.get_bounding_client_rect();
         Some(Place {
-            left: ((f64::from(x) - (bounds.left() + scrolled_x)) / bounds.width()).clamp(0.0, 1.0),
-            top: ((f64::from(y) - (bounds.top() + scrolled_y)) / bounds.height()).clamp(0.0, 1.0),
+            left: ((x - (bounds.left() + scrolled_x)) / bounds.width()).clamp(0.0, 1.0),
+            top: ((y - (bounds.top() + scrolled_y)) / bounds.height()).clamp(0.0, 1.0),
         })
     }
 

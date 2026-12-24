@@ -6,7 +6,11 @@ import type { TextMeasurer } from '../../../../src/renderer/components/backlog/v
 // The heads ask the page for its font, and the letters here do not depend on it.
 Object.assign(globalThis, { getComputedStyle: () => ({ fontFamily: 'sans-serif' }) });
 
-const measure: TextMeasurer = (text, font, letterSpacingPx = 0) => text.length * (font.startsWith('500 ') ? 15 : 10) + letterSpacingPx * text.length;
+// A dot is narrower, so that a width is not always a whole number.
+const measure: TextMeasurer = (text, font, letterSpacingPx = 0) => {
+  const dots = text.split('.').length - 1;
+  return (text.length - dots) * (font.startsWith('500 ') ? 15 : 10) + dots * 2.25 + letterSpacingPx * text.length;
+};
 const chipWidth = (hiddenCount: number) => labelPillWidthPx(`+${hiddenCount}`, false, measure, 'sans-serif');
 
 const heads = ['A', '', 'Priority', 'PRIORITATSSTUFE-ZUGEORDNET', 'Größe', 'Priorität 🎯'];
@@ -27,7 +31,7 @@ export const columnWidths = {
   },
   'label-pill-width': {
     call: (text: string, colored: boolean) => labelPillWidthPx(text, colored, measure, 'sans-serif'),
-    inputs: ['feature', 'a', '', '🎯'].flatMap((text) => [[text, false], [text, true]]),
+    inputs: ['feature', 'a', '', '🎯', 'v1.2', '1.2.3'].flatMap((text) => [[text, false], [text, true]]),
   },
   'fit-labels': {
     call: (widths: number[], availablePx: number) => fitLabels(widths, availablePx, chipWidth),
