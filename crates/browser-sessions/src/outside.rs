@@ -1,10 +1,38 @@
 //! What this crate tells the usage and error reports, and what it asks about the terminal host.
 //!
-//! Other crates own both. The app hands them in.
+//! Other crates own both. [`AppReports`](crate::app_reports::AppReports) is the first.
 
 use kangentic_browser_driver::HostGapMark;
 
 use crate::guest_stores::GuestId;
+
+/// Which part of the app reports a failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FailureSource {
+    Driver,
+    DesignBrowser,
+    IdleSweep,
+    PasskeyGuard,
+}
+
+impl FailureSource {
+    pub const ALL: [Self; 4] = [
+        Self::Driver,
+        Self::DesignBrowser,
+        Self::IdleSweep,
+        Self::PasskeyGuard,
+    ];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Driver => "browser_driver",
+            Self::DesignBrowser => "design_browser",
+            Self::IdleSweep => "idle_browser_sweep",
+            Self::PasskeyGuard => "browser_passkey_guard",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FailureLevel {
@@ -17,8 +45,7 @@ pub enum FailureLevel {
 /// which can carry what the user wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HandledFailure {
-    /// Which part of the app reports it, such as `browser_driver`.
-    pub source: &'static str,
+    pub source: FailureSource,
     /// The name of the error, such as `CdpAttachFailedError`.
     pub name: String,
     /// They tell one failure from another: the same ones are sent once a run.
@@ -28,13 +55,13 @@ pub struct HandledFailure {
     pub level: FailureLevel,
 }
 
-/// `createChokepointReporter`, `trackEvent`, `trackFeatureUsed` and the two marks of
-/// `renderer-classification.ts`. The port sends nothing, whatever is behind this.
+/// The usage and error reports. The port sends nothing, whatever is behind this.
 pub trait Reports: Send + Sync {
     /// The receiver leaves out what is no defect, and sends the same one once a run.
     fn failure(&self, failure: HandledFailure);
     fn event(&self, name: &'static str, props: &[(&'static str, &'static str)]);
-    fn feature_used(&self, feature: &'static str);
+    /// Somebody opened a page.
+    fn browser_pane_used(&self);
     /// A crash of this page is a browser page's, not the app's.
     fn mark_browser_guest(&self, guest: GuestId);
     fn mark_artifact_viewer(&self, guest: GuestId);

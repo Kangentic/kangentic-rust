@@ -10,7 +10,7 @@ use kangentic_shared_domain::browser::{browser_partition_for_owner, is_design_ag
 
 use crate::agent_input::AgentInputSignal;
 use crate::guests::Guest;
-use crate::outside::{FailureLevel, HandledFailure, Reports};
+use crate::outside::{FailureLevel, FailureSource, HandledFailure, Reports};
 use crate::sync::lock;
 
 /// Where an authenticator was asked for.
@@ -97,7 +97,7 @@ impl PasskeyGuard {
         let is_installed = guest.driver.ensure_virtual_authenticator().await;
         if !is_installed && !guest.is_destroyed() {
             self.reports.failure(HandledFailure {
-                source: "browser_passkey_guard",
+                source: FailureSource::PasskeyGuard,
                 name: "VirtualAuthenticatorInstallFailed".to_owned(),
                 tags: vec![("surface", surface.as_str().to_owned())],
                 detail_tags: Vec::new(),

@@ -20,7 +20,7 @@ use crate::display_server::DisplayServer;
 use crate::drive_log::capability_name;
 use crate::guests::Guests;
 use crate::machine_state::WakeClock;
-use crate::outside::{FailureLevel, HandledFailure, HostGap, HostSchedule, Reports};
+use crate::outside::{FailureLevel, FailureSource, HandledFailure, HostGap, HostSchedule, Reports};
 use crate::pane_driver::BodyError;
 use crate::pop_out::{PopOutOwner, PopOutWindows};
 use crate::registry::{BrowserPaneEntry, BrowserSurfaceKind};
@@ -70,7 +70,7 @@ impl DriveFailures {
 
     pub fn attach_failed(&self, capability: DriveTier) {
         self.sources.reports.failure(HandledFailure {
-            source: "browser_driver",
+            source: FailureSource::Driver,
             name: "CdpAttachFailedError".to_owned(),
             tags: vec![
                 ("capability", capability_name(capability).to_owned()),
@@ -124,7 +124,7 @@ impl DriveFailures {
         ];
         tags.extend(failure_tags);
         self.sources.reports.failure(HandledFailure {
-            source: "browser_driver",
+            source: FailureSource::Driver,
             name: name.to_owned(),
             tags,
             detail_tags,

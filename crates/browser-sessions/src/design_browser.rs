@@ -10,7 +10,7 @@ use url::Url;
 
 use crate::lanes::LaneManager;
 use crate::loopback::is_loopback_host;
-use crate::outside::{FailureLevel, HandledFailure, Reports};
+use crate::outside::{FailureLevel, FailureSource, HandledFailure, Reports};
 use crate::pane_reasons::PaneReasons;
 use crate::registry::{PaneRegistry, PaneUnregisterReason, short};
 use crate::sync::{caught, lock};
@@ -78,7 +78,7 @@ impl DesignBrowser {
     fn count(&self, stage: &'static str, work: impl FnOnce() -> usize) -> usize {
         caught(work).unwrap_or_else(|| {
             self.reports.failure(HandledFailure {
-                source: "design_browser",
+                source: FailureSource::DesignBrowser,
                 name: "Panic".to_owned(),
                 tags: vec![("stage", stage.to_owned())],
                 detail_tags: Vec::new(),

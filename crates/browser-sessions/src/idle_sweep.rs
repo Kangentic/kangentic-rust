@@ -11,7 +11,7 @@ use tokio::time::{Instant, MissedTickBehavior, interval_at};
 use crate::agent_input::AgentInputSignal;
 use crate::drive_queue::GuestDriveQueues;
 use crate::guests::Guests;
-use crate::outside::{FailureLevel, HandledFailure, Reports};
+use crate::outside::{FailureLevel, FailureSource, HandledFailure, Reports};
 use crate::registry::{BrowserPaneEntry, PaneRegistry};
 use crate::sync::{caught, lock};
 
@@ -48,7 +48,7 @@ impl IdleBrowserSweep {
 
     fn report(&self, tags: Vec<(&'static str, String)>) {
         self.parts.reports.failure(HandledFailure {
-            source: "idle_browser_sweep",
+            source: FailureSource::IdleSweep,
             name: "Panic".to_owned(),
             tags,
             detail_tags: Vec::new(),

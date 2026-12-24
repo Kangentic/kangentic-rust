@@ -32,6 +32,7 @@ sources = [
     "src/main/browser/embedded-signin-refusal.ts",
     "src/main/browser/guest-crash-state.ts",
     "src/main/browser/guest-drive-queue.ts",
+    "src/main/browser/guest-session-policy.ts",
     "src/main/browser/idle-browser-sweep.ts",
     "src/main/browser/jar-seeder.ts",
     "src/main/browser/loopback-host.ts",
@@ -46,27 +47,27 @@ sources = [
     "src/main/browser/viewport-override-store.ts",
     "src/main/browser/viewport-override.ts",
     "src/main/browser/wake-clock.ts",
+    "src/main/browser/webview-download-policy.ts",
 ]
 open = [
     { name = "appMayBeDescheduled", from = "src/main/pty/host/pty-host-report.ts" },
     { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
-    { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
     { name = "hostSchedulingGap", from = "src/main/pty/host/host-scheduling-gap.ts" },
+    { name = "isEmbeddedBrowserPermissionAllowed", from = "src/main/permission-policy.ts" },
     { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
-    { name = "markArtifactViewerWebContents", from = "src/main/analytics/renderer-classification.ts" },
-    { name = "markBrowserGuestWebContents", from = "src/main/analytics/renderer-classification.ts" },
     { name = "PATHS", from = "src/main/config/paths.ts" },
     { name = "popOutWindowManager", from = "src/main/pop-out/pop-out-window-manager.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
-    { name = "trackEvent", from = "src/main/analytics/analytics.ts" },
-    { name = "trackFeatureUsed", from = "src/main/analytics/usage.ts" },
+    { name = "suppressConditionalMediation", from = "src/preload/passkey-conditional-shim.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-browser-pane = { path = "../browser-pane" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

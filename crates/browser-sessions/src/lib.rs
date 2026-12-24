@@ -5,16 +5,19 @@
 
 pub mod agent_input;
 pub mod annotation_drafts;
+pub mod app_reports;
 pub mod app_windows;
 pub mod automation_config;
 pub mod cookies;
 pub mod design_browser;
 pub mod dev_server_error;
 pub mod display_server;
+pub mod downloads;
 pub mod drive_failures;
 pub mod drive_log;
 pub mod drive_queue;
 pub mod engine;
+pub mod guest_policy;
 pub mod guest_stores;
 pub mod guests;
 pub mod hidden_pages;

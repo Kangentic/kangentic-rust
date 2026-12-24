@@ -338,7 +338,7 @@ impl PaneRegistry {
             kind.as_str()
         );
         if kind == BrowserSurfaceKind::Pane {
-            self.reports.feature_used("browser_pane");
+            self.reports.browser_pane_used();
         }
         self.announce_registered(&entry);
         entry

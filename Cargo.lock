@@ -2515,7 +2515,9 @@ name = "kangentic-browser-sessions"
 version = "0.74.0"
 dependencies = [
  "jiff",
+ "kangentic-analytics-push",
  "kangentic-browser-driver",
+ "kangentic-browser-pane",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
