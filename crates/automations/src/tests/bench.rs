@@ -152,6 +152,11 @@ impl Bench {
         self.log.borrow_mut().push(sorted(event));
     }
 
+    /// The list of what was asked since the last look.
+    pub(super) fn events(&self) -> Vec<Value> {
+        self.log.take()
+    }
+
     fn answered(&self, call: usize, event: Value) {
         self.answers.borrow_mut().insert(call, sorted(event));
     }

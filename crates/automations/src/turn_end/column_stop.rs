@@ -48,7 +48,10 @@ pub trait StoppedTurn {
     ) -> LocalBoxFuture<'_, Result<ConditionCheckOutcome, Failure>>;
 
     /// The task is still in the column, and its agent has not worked since.
-    fn is_still_current(&self) -> bool;
+    ///
+    /// # Errors
+    /// When the board cannot be read.
+    fn is_still_current(&self) -> Result<bool, Failure>;
 }
 
 /// `JudgeColumnStopInput`
@@ -129,11 +132,11 @@ impl ColumnStopJudgment<'_> {
             .as_ref()
             .is_some_and(|stop| stop.cause == ColumnStopCause::SpentRow);
         let is_stopped = current.is_some();
-        if is_spent || !turn.is_still_current() {
+        if is_spent || !turn.is_still_current()? {
             return Ok(());
         }
         let reply = turn.reply().await?;
-        if !turn.is_still_current() {
+        if !turn.is_still_current()? {
             return Ok(());
         }
 
@@ -143,7 +146,7 @@ impl ColumnStopJudgment<'_> {
         } else {
             UserMessageRead::Unreadable
         };
-        if !turn.is_still_current() {
+        if !turn.is_still_current()? {
             return Ok(());
         }
         let is_text_met = |row: &ColumnAutomation| {
@@ -181,7 +184,7 @@ impl ColumnStopJudgment<'_> {
         }
         let condition_rows = judged.iter().map(|spent| spent.row.clone()).collect();
         let outcome = turn.check(condition_rows, ask_needs_a_person).await?;
-        if !turn.is_still_current() {
+        if !turn.is_still_current()? {
             return Ok(());
         }
         let checked = match outcome {

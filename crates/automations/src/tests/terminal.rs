@@ -10,7 +10,7 @@ use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_types::{Session, SessionStatus};
+use kangentic_shared_types::{ActivityState, Session, SessionEvent, SessionStatus, StringEnum};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
@@ -24,10 +24,11 @@ use crate::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, OnReport, PasteOptions, TerminalPaste,
     TurnCompletion, TurnQuery, TurnTranscriptError, TurnTranscripts, TurnWait, TurnWaits,
 };
+use crate::turn_end::TurnSessions;
 
 /// What it knows of a session.
 #[derive(Default, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 struct GivenSession {
     task: Option<String>,
     status: Option<String>,
@@ -42,6 +43,9 @@ struct GivenSession {
     folder: Option<String>,
     activity: Option<String>,
     background: bool,
+    /// Counts its turns.
+    serial: Option<f64>,
+    left_plan_at: Option<f64>,
 }
 
 impl GivenSession {
@@ -115,6 +119,8 @@ pub(super) struct Terminal {
     pending_keys: RefCell<HashSet<String>>,
     outcomes: RefCell<Vec<Option<OnReport>>>,
     waiters: RefCell<Vec<Rc<Waiter>>>,
+    /// The session moves its own task.
+    pub(super) is_in_own_call: Cell<bool>,
     itself: std::rc::Weak<Self>,
 }
 
@@ -131,6 +137,7 @@ impl Terminal {
             pending_keys: RefCell::default(),
             outcomes: RefCell::default(),
             waiters: RefCell::default(),
+            is_in_own_call: Cell::new(false),
             itself: itself.clone(),
         })
     }
@@ -333,6 +340,44 @@ impl AgentSessions for Terminal {
 
     fn current_turn_anchor(&self, session_id: &str) -> Option<TranscriptAnchor> {
         anchor_of(&self.given(session_id)?.anchor?)
+    }
+}
+
+impl TurnSessions for Terminal {
+    fn current_work_serial(&self, session_id: &str) -> Option<f64> {
+        self.get(session_id)?;
+        Some(self.given(session_id)?.serial.unwrap_or(1.0))
+    }
+
+    #[expect(clippy::float_cmp, reason = "a count")]
+    fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool {
+        let serial = self.given(session_id).and_then(|session| session.serial);
+        serial.unwrap_or(1.0) == work_serial
+    }
+
+    fn activity(&self, session_id: &str) -> Option<ActivityState> {
+        let activity = self.given(session_id)?.activity;
+        activity.map_or(Some(ActivityState::Idle), |activity| {
+            ActivityState::from_text(&activity)
+        })
+    }
+
+    fn is_turn_settled(&self, session_id: &str, accept_held: bool) -> bool {
+        let session = self.given(session_id);
+        session.is_some_and(|session| session.is_idle() || (accept_held && session.background))
+    }
+
+    fn is_internal_event(&self, _: &str, event: &SessionEvent) -> bool {
+        event.detail.as_deref() == Some("internal")
+    }
+
+    fn had_left_plan_mode_by(&self, session_id: &str, at_ms: f64) -> bool {
+        let left = self.given(session_id).and_then(|session| session.left_plan_at);
+        left.is_some_and(|left| left <= at_ms)
+    }
+
+    fn is_in_own_call(&self, _: &str) -> bool {
+        self.is_in_own_call.get()
     }
 }
 

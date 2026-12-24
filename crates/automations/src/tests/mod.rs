@@ -4,10 +4,13 @@ mod agent;
 mod bench;
 mod messages;
 mod rules;
+mod runner;
 mod runs;
 mod stop_script;
 mod terminal;
 mod turn_ends;
+mod workflow;
+mod workflow_turns;
 
 use std::cell::Cell;
 use std::error::Error;

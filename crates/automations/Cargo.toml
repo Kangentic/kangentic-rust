@@ -43,6 +43,7 @@ sources = [
   "src/main/automations/turn-end/owners-call.ts",
   "src/main/automations/turn-end/recap-turns.ts",
   "src/main/automations/turn-end/turn-end-passes.ts",
+  "src/main/automations/turn-end/turn-end-runner.ts",
   "src/main/automations/turn-end/typed-message-ledger.ts",
   "src/main/background-calls/record-background-call.ts",
   "src/main/changes-comments/comment-payload.ts",
@@ -105,6 +106,13 @@ open = [
   { name = "collectRemoteTargets", from = "src/main/retrieval/remote-targets.ts" },
   { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
   { name = "RetrievalUnavailableError", from = "src/main/retrieval/retrieval-client.ts" },
+  { name = "isSessionInOwnCall", from = "src/main/ipc/handlers/own-call-turn-wait.ts" },
+  { name = "createTransitionEngine", from = "src/main/ipc/helpers/agent-spawn.ts" },
+  { name = "reportAutomationFailures", from = "src/main/ipc/helpers/automation-failures.ts" },
+  { name = "planExitTargetFor", from = "src/main/ipc/helpers/plan-exit-target.ts" },
+  { name = "isTurnSettled", from = "src/main/pty/turn-settled.ts" },
+  { name = "createProgressCallback", from = "src/main/transition-engine/spawn-progress.ts" },
+  { name = "clearSpawnProgress", from = "src/main/transition-engine/spawn-progress.ts" },
 ]
 
 [lints]

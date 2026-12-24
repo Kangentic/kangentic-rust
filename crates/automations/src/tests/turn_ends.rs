@@ -1,7 +1,6 @@
 //! What is read of a turn, who asked for it, whether the task stopped, and the message that follows a move.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
@@ -20,6 +19,7 @@ use super::cases;
 use super::messages::{self, TestDatabases, World};
 use super::runs::{Parts, query};
 use super::terminal::{Terminal, anchor_of};
+use super::workflow::TestWorkflow;
 use crate::MoveRequest;
 use crate::app::{AppState, Failure};
 use crate::condition_check::{
@@ -29,8 +29,7 @@ use crate::move_message_outcome::MoveMessageOutcome;
 use crate::turn_app::{AgentMessage, AgentSessions, InjectionVerifiers, RowMove, RowMoves, Verifier};
 use crate::turn_end::{
     CarriedTurns, ColumnStopJudgment, MessageToSession, MoveFromRow, MoveParts, MovesFromRows, OwnerTurns,
-    StoppedTurn, TextObserver, TurnAnchored, TurnEndWorkflow, TurnOfSession, TurnReader, TypedMessages,
-    reads_carried_turn,
+    StoppedTurn, TextObserver, TurnAnchored, TurnOfSession, TurnReader, TypedMessages, reads_carried_turn,
 };
 
 const FIRST_COLUMN: &str = "00000000-0000-4000-8000-000000000001";
@@ -67,9 +66,9 @@ impl TextObserver for Bench {
 
 /// `handleTaskMove`: puts the task in its column, or where `lands_in` says.
 #[derive(Default)]
-struct TestMoves {
+pub(super) struct TestMoves {
     database: RefCell<Option<Rc<Connection>>>,
-    asked: RefCell<Vec<RowMove>>,
+    pub(super) asked: RefCell<Vec<RowMove>>,
     lands_in: RefCell<Option<String>>,
     fails: RefCell<Option<String>>,
 }
@@ -97,25 +96,15 @@ impl InjectionVerifiers for NoVerifiers {
     }
 }
 
-/// The tasks whose workflow runs.
-#[derive(Default)]
-struct TestWorkflow(RefCell<HashSet<String>>);
-
-impl TurnEndWorkflow for TestWorkflow {
-    fn step_applies(&self, task: &Task, _: &str) -> bool {
-        self.0.borrow().contains(&task.id)
-    }
-}
-
-struct App {
-    inner: messages::App,
-    typed: Rc<TypedMessages>,
+pub(super) struct App {
+    pub(super) inner: messages::App,
+    pub(super) typed: Rc<TypedMessages>,
     reader: Rc<TurnReader>,
     owners: Rc<OwnerTurns>,
-    carried: Rc<CarriedTurns>,
-    moves: Rc<MovesFromRows>,
-    row_moves: Rc<TestMoves>,
-    workflow: Rc<TestWorkflow>,
+    pub(super) carried: Rc<CarriedTurns>,
+    pub(super) moves: Rc<MovesFromRows>,
+    pub(super) row_moves: Rc<TestMoves>,
+    pub(super) workflow: Rc<TestWorkflow>,
     state: Rc<TestState>,
 }
 
@@ -197,10 +186,10 @@ impl StoppedTurn for TestTurn {
         Box::pin(async move { Ok(outcome_of(&answer.await?)) })
     }
 
-    fn is_still_current(&self) -> bool {
+    fn is_still_current(&self) -> Result<bool, Failure> {
         let left = self.current_for.get();
         self.current_for.set(left.saturating_sub(1));
-        left > 0
+        Ok(left > 0)
     }
 }
 
@@ -233,7 +222,7 @@ fn now(value: Value) -> Answer {
 }
 
 impl App {
-    fn new(bench: &Rc<Bench>, world: World) -> Self {
+    pub(super) fn new(bench: &Rc<Bench>, world: World) -> Self {
         let inner = messages::App::new(bench, world);
         let (terminal, database) = (inner.terminal.clone(), inner.database.clone());
         let state = Rc::new(TestState {
@@ -708,7 +697,7 @@ fn a_message_of_a_workflows_task_does_not_wait_for_background_work() {
         });
         let app = App::new(&bench, serde_json::from_value(world).unwrap());
         if is_step {
-            app.workflow.0.borrow_mut().insert("task".to_owned());
+            app.workflow.run_for("task");
         }
         app.moves
             .deliver_after_move("project", "task", "Testing", "a\nb", Some("run"));

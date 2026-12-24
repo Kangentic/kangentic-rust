@@ -162,9 +162,9 @@ pub(super) struct App {
     pub(super) database: Rc<Connection>,
     pub(super) held: Rc<HeldMessages>,
     messages: Rc<AgentMessages>,
-    recaps: Rc<RecapTurns>,
+    pub(super) recaps: Rc<RecapTurns>,
     pub(super) passes: Rc<TurnEndPasses>,
-    abandoned: Rc<AbandonedTurns>,
+    pub(super) abandoned: Rc<AbandonedTurns>,
     comments: ChangesComments,
     files: Rc<RefCell<BTreeMap<String, String>>>,
     has_project: RefCell<bool>,
@@ -184,7 +184,7 @@ fn state_name(state: TaskAgentState) -> &'static str {
     }
 }
 
-fn recap_kind(name: &str) -> RecapKind {
+pub(super) fn recap_kind(name: &str) -> RecapKind {
     match name {
         "expired" => RecapKind::Expired,
         "return" => RecapKind::Return,
