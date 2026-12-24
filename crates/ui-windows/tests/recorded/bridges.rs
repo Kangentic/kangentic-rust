@@ -22,7 +22,7 @@ use kangentic_ui_windows::bridge::pane_open_action::{PaneOpenFacts, resolve_pane
 use kangentic_ui_windows::bridge::use_browser_download_toast::use_browser_download_toast;
 use kangentic_ui_windows::bridge::use_browser_pane_request_bridge::use_browser_pane_request_bridge;
 use kangentic_ui_windows::bridge::use_click_outside_to_close::{
-    DeadSpaceClicks, DismissScope, Pointer, PressTarget, use_click_outside_to_close,
+    DeadSpaceClicks, DismissScope, PressTarget, use_click_outside_to_close,
 };
 use kangentic_ui_windows::bridge::use_conversation_window_bridge::use_conversation_window_bridge;
 use kangentic_ui_windows::bridge::use_detail_ownership_sync::{
@@ -38,6 +38,7 @@ use kangentic_ui_windows::bridge::use_workspace_persistence::use_workspace_persi
 use kangentic_ui_windows::bridge::window_parking::{
     should_park_task_detail_window_on_close, use_parked_window_reaper,
 };
+use kangentic_ui_windows::dnd::gesture_page::Pointer;
 use kangentic_ui_windows::light_dismiss::resolve_light_dismiss_targets;
 use kangentic_ui_windows::persistence::restore_workspace::{
     restore_workspace_for_project, resume_restored_tasks,
@@ -51,6 +52,7 @@ use kangentic_ui_windows::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::gate::{FakeWindow, resizes_of};
 use crate::scene::{Scene, SceneLink, Step, read};
 use crate::{cases, samples, store};
 
@@ -155,7 +157,10 @@ impl Stores {
 
     fn app(&self) -> WindowsApp {
         let scene = &self.scene;
+        let (resizes, layouts) = resizes_of(&Rc::new(FakeWindow::default()));
         WindowsApp::new(WindowsParts {
+            resizes,
+            layouts,
             layers: self.layers.clone(),
             host: Rc::new(self.clone()),
             core: Core::new(SceneLink(Rc::clone(scene))),

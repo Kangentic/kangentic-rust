@@ -75,7 +75,7 @@ const PUSHES: [(&str, &str, &[&str]); 5] = [
 ];
 
 /// The value with sorted keys.
-fn plain(value: Value) -> Value {
+pub fn plain(value: Value) -> Value {
     match value {
         Value::Array(items) => items.into_iter().map(plain).collect(),
         Value::Object(members) => {

@@ -3,6 +3,7 @@
 
 mod bridges;
 mod gate;
+mod gestures;
 mod places;
 mod pure;
 mod samples;

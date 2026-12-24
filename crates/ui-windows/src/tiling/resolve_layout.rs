@@ -22,6 +22,14 @@ pub struct TileSeam {
     pub bounds: PixelRect,
 }
 
+impl TileSeam {
+    /// Names it among the seams of its layout.
+    #[must_use]
+    pub fn key(&self) -> String {
+        format!("{}:{}", self.split_id, self.index)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct TileLayout {
     /// By the id of the window.
@@ -116,7 +124,7 @@ impl Extents {
 }
 
 /// How a tree is laid out.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct LayoutOptions {
     /// Between two panes.
     pub gap_px: f64,

@@ -9,10 +9,11 @@ use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_hooks::reactive::{use_effect_with, use_store};
 use kangentic_ui_stores_board::Subscription;
 use wasm_bindgen::JsCast;
-use web_sys::{Element, Event, PointerEvent};
+use web_sys::{Element, Event};
 
 use crate::app::use_windows_app;
 use crate::context::use_window_manager;
+use crate::dnd::gesture_page::Pointer;
 use crate::light_dismiss::resolve_light_dismiss_targets;
 
 /// The layer that a `[data-dismiss-layer]` part of the page belongs to. The Agent Monitor covers the board, so a
@@ -86,31 +87,14 @@ fn is_dismissible_dead_area(target: Option<&impl PressTarget>, scope: DismissSco
     })
 }
 
-/// What a press, a move or a release says of the pointer.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Pointer {
-    pub id: i32,
-    pub button: i16,
-    pub x: f64,
-    pub y: f64,
+/// The pointer of an event, and the element it is over.
+fn pointer_of(event: &Event) -> Option<(Pointer, Option<Element>)> {
+    let target = event.target().and_then(|target| target.dyn_into().ok());
+    Some((Pointer::of(event)?, target))
 }
 
-impl Pointer {
-    fn of(event: &Event) -> Option<(Self, Option<Element>)> {
-        let target = event.target().and_then(|target| target.dyn_into().ok());
-        let event = event.dyn_ref::<PointerEvent>()?;
-        let pointer = Self {
-            id: event.pointer_id(),
-            button: event.button(),
-            x: f64::from(event.client_x()),
-            y: f64::from(event.client_y()),
-        };
-        Some((pointer, target))
-    }
-
-    fn is_past_click(self, start: Self) -> bool {
-        (self.x - start.x).hypot(self.y - start.y) > CLICK_DRAG_THRESHOLD_PX
-    }
+fn is_past_click(pointer: Pointer, start: Pointer) -> bool {
+    (pointer.x - start.x).hypot(pointer.y - start.y) > CLICK_DRAG_THRESHOLD_PX
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -142,7 +126,7 @@ impl DeadSpaceClicks {
 
     pub fn moved(&self, pointer: Pointer) {
         let pending = self.0.get();
-        if pending.is_some_and(|press| press.start.id == pointer.id && pointer.is_past_click(press.start)) {
+        if pending.is_some_and(|press| press.start.id == pointer.id && is_past_click(pointer, press.start)) {
             self.0.set(None);
         }
     }
@@ -152,7 +136,7 @@ impl DeadSpaceClicks {
         let press = self.0.take().filter(|press| {
             press.start.id == pointer.id
                 && !press.dismissable_layer_was_open
-                && !pointer.is_past_click(press.start)
+                && !is_past_click(pointer, press.start)
         });
         press.is_some() && is_dismissible_dead_area(target, scope)
     }
@@ -179,7 +163,7 @@ pub fn use_click_outside_to_close(scope: DismissScope) {
         let down = {
             let (clicks, app, page) = (Rc::clone(&clicks), app.clone(), document.clone());
             Listener::bubble(&document, "pointerdown", move |event| {
-                if let Some((pointer, target)) = Pointer::of(&event) {
+                if let Some((pointer, target)) = pointer_of(&event) {
                     clicks.down(pointer, target.as_ref(), scope, || {
                         let menu = page.query_selector("[data-dismissable-layer]");
                         menu.is_ok_and(|menu| menu.is_some()) || app.overlays.is_any_overlay_open()
@@ -190,7 +174,7 @@ pub fn use_click_outside_to_close(scope: DismissScope) {
         let moved = {
             let clicks = Rc::clone(&clicks);
             Listener::bubble(&document, "pointermove", move |event| {
-                if let Some((pointer, _)) = Pointer::of(&event) {
+                if let Some((pointer, _)) = pointer_of(&event) {
                     clicks.moved(pointer);
                 }
             })
@@ -198,7 +182,7 @@ pub fn use_click_outside_to_close(scope: DismissScope) {
         let up = {
             let clicks = Rc::clone(&clicks);
             Listener::bubble(&document, "pointerup", move |event| {
-                let released = Pointer::of(&event);
+                let released = pointer_of(&event);
                 if released.is_some_and(|(pointer, target)| clicks.up(pointer, target.as_ref(), scope)) {
                     let state = layer.get();
                     let focused = state.focused_window_id.as_deref();

@@ -8,6 +8,7 @@
 
 pub mod app;
 pub mod bridge;
+pub mod components;
 pub mod context;
 pub mod dnd;
 pub mod hmr;

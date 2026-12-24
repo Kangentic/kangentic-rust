@@ -5,7 +5,9 @@ use std::rc::Rc;
 use kangentic_ui_helpers_board::page::Clock;
 use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_helpers_text::page::{Microtasks, TimerId, Timers};
+use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_windows::terminal::browser::{BrowserWindow, PageElement};
 use kangentic_ui_windows::terminal::manager_resize_gate::{
     GateEvent, GatePage, GatePointer, ManagerResizeGate, ManagerResizeGesture,
 };
@@ -20,7 +22,7 @@ type Timer = (TimerId, f64, Box<dyn FnOnce()>);
 
 /// A window whose clock moves only when a test says so.
 #[derive(Default)]
-struct FakeWindow {
+pub struct FakeWindow {
     now: Cell<f64>,
     last_id: Cell<u32>,
     timers: RefCell<Vec<Timer>>,
@@ -35,7 +37,7 @@ impl FakeWindow {
         self.last_id.get()
     }
 
-    fn send(&self, name: &str, pointer: Option<GatePointer>) {
+    pub fn send(&self, name: &str, pointer: Option<GatePointer>) {
         let listeners = self.listeners.borrow().clone();
         for (_, event, run) in listeners {
             if event.name() == name {
@@ -44,7 +46,7 @@ impl FakeWindow {
         }
     }
 
-    fn wait(&self, milliseconds: f64) {
+    pub fn wait(&self, milliseconds: f64) {
         let end = self.now.get() + milliseconds;
         loop {
             let due = {
@@ -62,7 +64,7 @@ impl FakeWindow {
         self.now.set(end);
     }
 
-    fn run_microtasks(&self) {
+    pub fn run_microtasks(&self) {
         while !self.microtasks.borrow().is_empty() {
             for run in self.microtasks.take() {
                 run();
@@ -128,7 +130,7 @@ impl Clock for FakeWindow {
     }
 }
 
-fn gate_of(window: &Rc<FakeWindow>, trace: &Rc<TerminalTrace>) -> ManagerResizeGate {
+pub fn gate_of(window: &Rc<FakeWindow>, trace: &Rc<TerminalTrace>) -> ManagerResizeGate {
     ManagerResizeGate::new(
         Rc::clone(window) as _,
         Rc::clone(window) as _,
@@ -137,7 +139,20 @@ fn gate_of(window: &Rc<FakeWindow>, trace: &Rc<TerminalTrace>) -> ManagerResizeG
     )
 }
 
-fn pointer(fields: &Value) -> Option<GatePointer> {
+/// What the app has for the terminals, on a page with no element.
+pub fn resizes_of(window: &Rc<FakeWindow>) -> (WindowTerminalResizes, Rc<TerminalLayouts<PageElement>>) {
+    let trace = Rc::new(TerminalTrace::new(false, Rc::clone(window) as _));
+    let resizes = WindowTerminalResizes::new(
+        gate_of(window, &trace),
+        Rc::clone(window) as _,
+        Rc::clone(window) as _,
+    );
+    let frames = Rc::new(BrowserWindow);
+    let layouts = TerminalLayouts::new(Rc::clone(window) as _, frames, trace, Box::new(|| false));
+    (resizes, layouts)
+}
+
+pub fn pointer(fields: &Value) -> Option<GatePointer> {
     fields.is_object().then(|| {
         let field = |name: &str| fields[name].as_i64().expect("a number");
         GatePointer {
@@ -267,12 +282,7 @@ fn an_owner_that_keeps_its_drag_keeps_nothing_alive() {
 fn asking_the_terminals_to_resize() {
     for case in cases("resize-coalescer") {
         let window = Rc::new(FakeWindow::default());
-        let trace = Rc::new(TerminalTrace::new(false, Rc::clone(&window) as _));
-        let resizes = WindowTerminalResizes::new(
-            gate_of(&window, &trace),
-            Rc::clone(&window) as _,
-            Rc::clone(&window) as _,
-        );
+        let (resizes, _) = resizes_of(&window);
         let mut open = Vec::new();
         let left: Vec<usize> = case
             .argument::<Vec<String>>(0)

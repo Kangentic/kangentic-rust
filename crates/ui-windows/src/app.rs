@@ -16,6 +16,7 @@ use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_types::{SerializedWorkspace, Task};
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::page::Timers;
+use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_helpers_text::window_closing::WindowClosing;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::config::{ConfigState, Configs};
@@ -32,7 +33,10 @@ use kangentic_ui_stores_board::{
 };
 use serde_json::Value;
 
+use crate::dnd::gesture_page::BrowserGestures;
 use crate::store::window_store::WindowManagers;
+use crate::terminal::browser::PageElement;
+use crate::terminal::resize_coalescer::WindowTerminalResizes;
 
 /// What the windows do to the rest of the app. A function has the name of its action in the original.
 pub trait WindowsHost {
@@ -132,6 +136,10 @@ pub struct WindowsParts {
     pub pushes: Rc<dyn Pushes>,
     pub timers: Rc<dyn Timers>,
     pub closing: Rc<WindowClosing>,
+    /// Tells the terminals of a new size, with the gate that holds them during a drag.
+    pub resizes: WindowTerminalResizes,
+    /// Has the terminals keep their picture over a change of the layout. A page has one, for all that resizes them.
+    pub layouts: Rc<TerminalLayouts<PageElement>>,
     /// Which dialogs and menus are open.
     pub overlays: OverlayGate,
     pub board: Store<BoardState>,
@@ -194,6 +202,13 @@ impl WindowsApp {
         let timer = self.timers.set_timeout(delay_ms, Box::new(run));
         let timers = Rc::clone(&self.timers);
         Subscription::new(move || timers.clear_timeout(timer))
+    }
+
+    /// The page, for a drag.
+    pub(crate) fn gestures(&self) -> BrowserGestures {
+        BrowserGestures {
+            layouts: Rc::clone(&self.layouts),
+        }
     }
 
     #[must_use]

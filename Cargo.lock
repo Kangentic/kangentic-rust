@@ -5091,6 +5091,7 @@ dependencies = [
  "dioxus",
  "futures-util",
  "indexmap",
+ "js-sys",
  "kangentic-artifact-viewer",
  "kangentic-core-link",
  "kangentic-i18n",
