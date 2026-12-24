@@ -137,6 +137,7 @@ export const HABITS: Record<string, GridCase> = {
   'status strings': [[8, 3], 10, [`${ESC}P$qm${ESC}\\${ESC}P$qr${ESC}\\${ESC}P$q q${ESC}\\${ESC}P$q"p${ESC}\\${ESC}P$q"q${ESC}\\${ESC}P$qx${ESC}\\`]],
   'silenced queries': [[8, 3], 10, [`${CSI}>q${CSI}>0q${CSI}?996n${CSI}?u${CSI}18t`]],
   'titles and bells': [[8, 3], 10, [`${OSC}0;one\x07${OSC}2;two ; more${ESC}\\\x07`]],
+  'copies': [[8, 3], 10, [`${OSC}52;c;aGk=\x07${OSC}52;;?${ESC}\\${OSC}52;\x07${OSC}52\x07a${OSC}52;c;a;b`, `;c\x07`]],
   'links': [[12, 3], 10, [`${OSC}8;;http://a.test\x07ab${OSC}8;;\x07c${OSC}8;id=1;http://a.test\x07d\r\n${OSC}8;id=1;http://a.test\x07e`]],
   'narrower over a full ring': [[15, 10], 3, ['rd word e│longer text e\x0b日本💻語', { size: [2, 3] }]],
   'narrower over a full ring that started over': [[2, 8], 3, ['語語語', { size: [20, 8] }, '👩💻👩👩💻👩💻\x0b글日本日本日本日本日本日本', { size: [2, 8] }]],

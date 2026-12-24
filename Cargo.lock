@@ -2599,10 +2599,14 @@ dependencies = [
 name = "kangentic-terminal-view"
 version = "0.74.0"
 dependencies = [
+ "js-sys",
  "kangentic-port-fixtures",
  "memchr",
  "serde_json",
+ "thiserror 2.0.24",
  "vte",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

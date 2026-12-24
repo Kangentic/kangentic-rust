@@ -200,6 +200,13 @@ impl View {
         Outcome::LEFT
     }
 
+    /// The mouse moved beside the text but still on the terminal, with no button held.
+    pub fn mouse_move_beside(&mut self, event: &MouseEvent) {
+        if event.buttons == 0 && self.content().mouse().0.wants_move() {
+            self.report_mouse(event, MouseAction::Move);
+        }
+    }
+
     fn drag_selection(&mut self, event: &MouseEvent) {
         if !self.selection.is_started() {
             return;
@@ -303,9 +310,15 @@ impl View {
         self.reveal_bar();
     }
 
-    pub fn mouse_leave(&mut self) {
+    /// The mouse left the text, maybe for the scrollbar over it.
+    pub fn leave_text(&mut self) {
         self.hover.is_inside = false;
         self.leave_link(None);
+    }
+
+    /// The mouse left the terminal, the scrollbar included.
+    pub fn mouse_leave(&mut self) {
+        self.leave_text();
         self.bar.is_mouse_over = false;
         self.hide_bar();
     }

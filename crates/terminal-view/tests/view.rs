@@ -230,6 +230,7 @@ impl Page {
                 Effect::Draw => self.queue(FRAME - self.now % FRAME, Job::Frame),
                 Effect::Bell
                 | Effect::Title(_)
+                | Effect::Clipboard(_)
                 | Effect::Colors(_)
                 | Effect::ScreenChanged
                 | Effect::Scrolled

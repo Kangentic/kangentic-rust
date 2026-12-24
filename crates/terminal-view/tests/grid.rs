@@ -76,11 +76,13 @@ fn buffer_text(buffer: &Buffer, content: &Content) -> Value {
 
 fn state(terminal: &mut Terminal) -> Value {
     let (mut replies, mut titles, mut bells) = (String::new(), Vec::new(), 0);
+    let mut clipboard = Vec::new();
     for event in terminal.take_events() {
         match event {
             Event::Reply(text) => replies.push_str(&text),
             Event::Title(title) => titles.push(title),
             Event::Bell => bells += 1,
+            Event::Clipboard(data) => clipboard.push(data),
             _ => {}
         }
     }
@@ -121,7 +123,7 @@ fn state(terminal: &mut Terminal) -> Value {
         MouseEncoding::Sgr => "SGR",
         MouseEncoding::SgrPixels => "SGR_PIXELS",
     };
-    json!({
+    let mut state = json!({
         "size": [content.columns(), content.rows()],
         "modes": on.join(" "),
         "cursorStyle": format!("{style} {}", modes.cursor_blink.map_or(String::new(), |blink| blink.to_string())),
@@ -131,7 +133,11 @@ fn state(terminal: &mut Terminal) -> Value {
         "bells": bells,
         "normal": buffer_text(content.normal_buffer(), content),
         "alternate": if content.is_alternate() { buffer_text(content.buffer(), content) } else { Value::Null },
-    })
+    });
+    if !clipboard.is_empty() {
+        state["clipboard"] = json!(clipboard);
+    }
+    state
 }
 
 fn open([columns, rows]: [usize; 2], scrollback: usize) -> Terminal {

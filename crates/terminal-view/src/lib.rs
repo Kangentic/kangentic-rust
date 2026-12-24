@@ -5,6 +5,7 @@
 //!
 //! `alacritty_terminal` is not used because its published 0.26.0 does not build for a web page.
 
+pub mod draw;
 pub mod find;
 pub mod input;
 pub mod links;
@@ -12,3 +13,5 @@ pub mod model;
 pub mod scroll;
 pub mod select;
 pub mod view;
+#[cfg(feature = "page")]
+pub mod web;

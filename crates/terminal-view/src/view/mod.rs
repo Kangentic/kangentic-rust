@@ -60,6 +60,9 @@ pub enum Effect {
     SendBytes(Vec<u8>),
     Bell,
     Title(String),
+    /// What followed `OSC 52 ;`: the program puts something on the clipboard, or asks what is there. The
+    /// page must not answer a question, or any program could read the clipboard.
+    Clipboard(String),
     Colors(Vec<ColorRequest>),
     ScreenChanged,
     /// The view moved over the content, or new lines moved the content under it.
@@ -265,6 +268,11 @@ impl View {
         self.refresh_all();
     }
 
+    /// Draws everything with the next frame, because the colors or the font changed.
+    pub fn redraw(&mut self) {
+        self.refresh_all();
+    }
+
     pub fn set_cursor(&mut self, style: CursorStyle, blink: bool) {
         self.terminal.set_cursor(style, blink);
         self.refresh_all();
@@ -414,6 +422,7 @@ impl View {
             match event {
                 Event::Bell => self.effects.push(Effect::Bell),
                 Event::Title(title) => self.effects.push(Effect::Title(title)),
+                Event::Clipboard(data) => self.effects.push(Effect::Clipboard(data)),
                 Event::Reply(text) => self.effects.push(Effect::Send(text)),
                 Event::Colors(requests) => self.effects.push(Effect::Colors(requests)),
                 Event::FocusWanted => self.report_focus(),

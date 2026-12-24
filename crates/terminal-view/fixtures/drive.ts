@@ -90,9 +90,12 @@ export function drive(size: [number, number], scrollback: number, steps: Step[])
   let replies = '';
   const titles: string[] = [];
   let bells = 0;
+  const clipboard: string[] = [];
   terminal.onData((data) => { replies += data; });
   terminal.onTitleChange((title) => { titles.push(title); });
   terminal.onBell(() => { bells += 1; });
+  // As the app reads a program's copies.
+  terminal.parser.registerOscHandler(52, (data) => { clipboard.push(data); return true; });
   const core = (terminal as unknown as { _core: OriginalCore })._core;
   // The original forgets a link once the rows it was printed on are gone, even while the program goes on
   // printing it. The port keeps it, so the recording says which link a cell was given.
@@ -134,5 +137,6 @@ export function drive(size: [number, number], scrollback: number, steps: Step[])
     bells,
     normal: bufferText(buffers.normal, terminal.cols, links),
     alternate: onAlternate ? bufferText(buffers.alt, terminal.cols, links) : null,
+    ...(clipboard.length > 0 ? { clipboard } : {}),
   };
 }

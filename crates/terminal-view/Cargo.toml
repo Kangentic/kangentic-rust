@@ -12,10 +12,81 @@ workspace = true
 [package.metadata.port]
 open = [{ name = "wcwidthV11", from = "src/shared/terminal/xterm-unicode11.ts" }]
 
+[features]
+default = ["page"]
+# The drawing in a page. Without it the crate is a terminal's content only.
+page = ["dep:js-sys", "dep:thiserror", "dep:wasm-bindgen", "dep:web-sys"]
+
 [dependencies]
+js-sys = { version = "0.3", optional = true }
 memchr = "2"
+thiserror = { workspace = true, optional = true }
 vte = "0.15"
+wasm-bindgen = { version = "=0.2.130", optional = true }
+
+[dependencies.web-sys]
+version = "0.3"
+optional = true
+features = [
+  "AddEventListenerOptions",
+  "CanvasPattern",
+  "CanvasRenderingContext2d",
+  "ClipboardEvent",
+  "CompositionEvent",
+  "CssStyleDeclaration",
+  "DataTransfer",
+  "Document",
+  "DomMatrix",
+  "DomRect",
+  "DomTokenList",
+  "Element",
+  "Event",
+  "EventListenerOptions",
+  "EventTarget",
+  "FocusOptions",
+  "HtmlCanvasElement",
+  "HtmlElement",
+  "HtmlTextAreaElement",
+  "ImageData",
+  "InputEvent",
+  "IntersectionObserver",
+  "IntersectionObserverEntry",
+  "KeyboardEvent",
+  "MediaQueryList",
+  "MessageChannel",
+  "MessagePort",
+  "MouseEvent",
+  "Node",
+  "Path2d",
+  "Performance",
+  "PointerEvent",
+  "ResizeObserver",
+  "ResizeObserverBoxOptions",
+  "ResizeObserverEntry",
+  "ResizeObserverOptions",
+  "ResizeObserverSize",
+  "TextMetrics",
+  "Touch",
+  "TouchEvent",
+  "TouchList",
+  "Url",
+  "WebGl2RenderingContext",
+  "WebGlBuffer",
+  "WebGlContextAttributes",
+  "WebGlProgram",
+  "WebGlShader",
+  "WebGlTexture",
+  "WebGlUniformLocation",
+  "WebGlVertexArrayObject",
+  "WebglLoseContext",
+  "WheelEvent",
+  "Window",
+]
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true
+
+[[example]]
+name = "page"
+required-features = ["page"]

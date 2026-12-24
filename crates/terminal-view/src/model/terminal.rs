@@ -160,6 +160,8 @@ impl Default for Options {
 pub enum Event {
     Bell,
     Title(String),
+    /// What followed `OSC 52 ;`: the program puts something on the clipboard, or asks what is there.
+    Clipboard(String),
     /// Bytes for the program that runs in the terminal.
     Reply(String),
     Colors(Vec<ColorRequest>),
@@ -1453,6 +1455,7 @@ impl Content {
                     self.request_colors(request.into_iter().collect());
                 }
             }
+            52 => self.events.push(Event::Clipboard(data.to_owned())),
             104 if data.is_empty() => self.request_colors(vec![ColorRequest::Restore(None)]),
             104 => self.request_colors(
                 data.split(';')
