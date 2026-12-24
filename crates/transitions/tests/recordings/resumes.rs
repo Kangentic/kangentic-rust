@@ -47,7 +47,7 @@ use tokio::time::{Instant, sleep};
 
 use super::cases;
 use super::disk::RecordedFiles;
-use super::harness::{Log, TestRows};
+use super::harness::{Log, TestRows, wait_for};
 
 /// The browser panes of a session, whose lanes never close.
 struct StuckBrowser(Log);
@@ -282,15 +282,6 @@ fn disk_of(case: &Case, platform: Platform) -> SessionDisk {
         files: Arc::new(RecordedFiles::of(case.files())),
         platform,
     }
-}
-
-fn wait_for<Answer>(work: impl Future<Output = Answer>) -> Answer {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .start_paused(true)
-        .build()
-        .unwrap();
-    runtime.block_on(work)
 }
 
 #[derive(Deserialize)]

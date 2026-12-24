@@ -74,6 +74,16 @@ pub fn now_of(timers: &Timers) -> Number {
     Number::new(timers.now_ms().round())
 }
 
+/// Runs the work to its end, also what waits for the disk.
+pub fn wait_for<Answer>(work: impl Future<Output = Answer>) -> Answer {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    runtime.block_on(work)
+}
+
 /// What happened, in order.
 #[derive(Clone, Default)]
 pub struct Log(Rc<RefCell<Vec<Value>>>);
