@@ -15,6 +15,7 @@ use kangentic_shared_types::{
     TaskIssueLinkChanges, TaskMoveInput, TaskRunMode, TaskSwitchBranchInput, TaskUnarchiveInput,
     TaskUpdateInput,
 };
+use kangentic_ui_backlog::asking::{Show, use_life};
 use kangentic_ui_backlog::issue_links::issue_link_draft::{draft_add_issue_link, has_issue_link_changes};
 use kangentic_ui_backlog::issue_links::pending_issue_lookups::pending_issue_lookup;
 use kangentic_ui_common::outside::{Outside, use_outside};
@@ -37,7 +38,6 @@ use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use serde_json::{Map, json};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};
-use crate::life::use_life;
 use crate::task_detail_body::PendingAction;
 use crate::task_detail_host::{TaskDetailHost, use_task_detail_host};
 use crate::use_branch_config::BranchConfigState;
@@ -118,14 +118,14 @@ pub struct TaskActionsInput {
 }
 
 /// What a save does with the window once it went well.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Clone, Default)]
 pub enum AfterSave {
     /// Shows the task again. A task with no session has nothing to show, and closes.
     #[default]
     Stay,
     Close,
-    /// Runs this instead.
-    Run(Callback<()>),
+    /// Runs this instead, also when the window is gone by then. So it is no `Callback`, which goes with its component.
+    Run(Rc<dyn Fn()>),
 }
 
 /// An action whose failure nobody else tells of.
@@ -570,9 +570,9 @@ impl TaskActions {
             self.close();
             return;
         }
-        show(self.given.form, TaskForm::of(self.task()));
+        self.given.form.show(TaskForm::of(self.task()));
         branch.reset_to_task();
-        show(self.given.is_editing, false);
+        self.given.is_editing.show(false);
     }
 
     /// Saves the form, or asks first when that moves a running session to a worktree.
@@ -584,7 +584,11 @@ impl TaskActions {
         let enables_worktree =
             !has_worktree(task) && wants_worktree == Some(true) && had_worktree != Some(true);
         let save = Save {
-            by: self.clone(),
+            // Without the place it may wait in, which would keep itself.
+            by: Self {
+                waiting_save: Rc::default(),
+                ..self.clone()
+            },
             form: self.given.form.peek().clone(),
             branch_changed: base_branch != task.base_branch.as_deref().unwrap_or_default(),
             base_branch,
@@ -710,14 +714,7 @@ impl TaskActions {
     }
 }
 
-/// `setState` of the original: it does nothing once the window is gone, where `Signal::set` panics.
-fn show<T: 'static>(mut shown: Signal<T>, value: T) {
-    if let Ok(mut shown) = shown.try_write() {
-        *shown = value;
-    }
-}
-
-fn has_worktree(task: &Task) -> bool {
+pub(crate) fn has_worktree(task: &Task) -> bool {
     task.worktree_path.as_ref().is_some_and(|path| !path.is_empty())
 }
 
@@ -736,9 +733,8 @@ impl Save {
                 form.issue_link_changes = TaskIssueLinkChanges::default();
             }
             match self.then {
-                AfterSave::Run(run) if !by.life.is_over() => run.call(()),
-                AfterSave::Run(_) => {}
-                AfterSave::Stay if by.given.session.session.is_some() => show(by.given.is_editing, false),
+                AfterSave::Run(run) => run(),
+                AfterSave::Stay if by.given.session.session.is_some() => by.given.is_editing.show(false),
                 AfterSave::Stay | AfterSave::Close => by.close(),
             }
         }

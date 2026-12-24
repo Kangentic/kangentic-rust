@@ -5,6 +5,7 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::{Message, msg, t};
 use kangentic_shared_domain::js::{first_units, parse_date};
 use kangentic_shared_types::{Number, OrUnknown, PerToolStat, SwimlaneRole, TaskReport, TaskReportColumn};
+use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::isolated_badge::IsolatedIcon;
 use kangentic_ui_common::page::use_element_ref;
@@ -16,7 +17,6 @@ use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, WRENCH};
 
 use crate::app::use_task_detail_app;
 use crate::elsewhere::ToolBreakdown;
-use crate::life::use_life;
 
 /// How long a pill shows that it copied.
 const COPIED_MS: u32 = 1500;

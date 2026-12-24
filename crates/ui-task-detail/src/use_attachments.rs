@@ -19,7 +19,7 @@ use kangentic_ui_common::dialogs::image_compress::compress_clipboard_image;
 use kangentic_ui_common::outside::{Outside, use_outside};
 use kangentic_ui_common::page::{self, WebEvent, use_document_capture};
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
-use kangentic_ui_hooks::reactive::{Live, use_live};
+use kangentic_ui_hooks::reactive::{Live, use_live, use_store};
 use kangentic_ui_hooks::read_as_data_url::read_as_data_url;
 use kangentic_ui_stores::Running;
 use kangentic_ui_stores::toasts::NewToast;
@@ -145,6 +145,11 @@ impl AttachmentsState {
     #[must_use]
     pub fn saved(&self) -> Rc<Vec<AttachmentWithPreview>> {
         self.shown.get().0.saved.clone()
+    }
+
+    /// The files for a component of their own, which is drawn again when they change.
+    pub(crate) fn use_saved(&self) -> Rc<Vec<AttachmentWithPreview>> {
+        use_store(&self.shown, |shown| Rc::clone(&shown.0.saved))
     }
 
     #[must_use]

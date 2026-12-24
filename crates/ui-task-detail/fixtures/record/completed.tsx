@@ -3,9 +3,11 @@ import { playDrawn } from './draw';
 import type { Step } from '../../../ui-hooks/fixtures/record/page';
 import { task } from './small';
 import { CompletedTaskView } from '../../../../src/renderer/components/dialogs/task-detail/completed/CompletedTaskView';
+import { RouteTimeline } from '../../../../src/renderer/components/dialogs/task-detail/completed/RouteTimeline';
+import { layoutRouteTimeline } from '../../../../src/renderer/components/dialogs/task-detail/completed/route-timeline-layout';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
-import type { GitTaskChangesResult, Task } from '../../../../src/shared/types';
+import type { GitTaskChangesResult, Task, TaskReport } from '../../../../src/shared/types';
 
 const MINUTE = 60_000;
 const at = (time: string) => `2026-10-13T${time}:00.000Z`;
@@ -142,6 +144,12 @@ const scenes: Step[][] = [
   ...[pr({ pr_state: 'open' }), pr({ pr_state: null }), pr({ pr_state: null, pr_url: null }), task({ issue_links: [issue('1'), issue('2')] } as Partial<Task>)].map((of) => opened(report({ summary: { ...summary, exitCode: 3, filesChanged: 0, linesAdded: 1 } }), changes({ range: null }), of)),
   opened(report({ summary: { ...summary, totalCostUsd: 0, durationMs: 0, linesAdded: 0, linesRemoved: 0, filesChanged: 1, exitCode: null }, endedAt: at('03:00') })),
   opened(report({ agents: [full.agents[0], { ...full.agents[1], costUsd: 0 }], startedAt: '', knowledge: { ...full.knowledge, commitCount: 20 } })),
+  // What changed, with one of the numbers and with none.
+  opened(report({ summary: { ...summary, filesChanged: 0, linesAdded: 0, linesRemoved: 0 } }), changes({ range: null, totals: null })), opened(full, changes({ range: null })), opened(full, changes({ range, totals: null })),
+  // An agent worked in it, and nobody knows since when. And longer than the task took.
+  opened(report({ ...active, startedAt: null })), [...opened(report({ ...active, activity: { ...active.activity as unknown as object, ...split(200, 60) } })), tab('usage')],
+  // A last message that is cut in a browser. Nothing has a size here.
+  [...opened(report({ summaryState: { kind: 'pending' } })), ['answer', MESSAGE, { text: Array.from({ length: 30 }, (_, index) => `Line ${index + 1} of what the agent said.`).join('\n\n'), writtenAt: null }]],
   // Where the clicks of the Summary tab lead.
   [...opened(active), ['click', 'route-column-pill', { at: 1 }], ['answer', LIST, [session('older', at('03:04')), session('newest', at('04:14')), session('twin', at('04:14'))]], tab('summary'), ['click', 'route-visit', { at: 1 }], ['answer', LIST, [session('one', at('03:04'))]]],
   [...opened(full), ['click', 'completed-commit-row', { at: 1 }], ['picked'], tab('summary'), ['click', 'completed-changed-file', { at: 1 }], ['picked'], tab('summary'), ['click', 'completed-changed-file', { at: 4 }], ['picked']],
@@ -153,6 +161,12 @@ const scenes: Step[][] = [
   [['show', { task: task() }], tab('conversation'), ['fail', LIST, 'gone'], tab('usage')],
   // Asked for from outside, before and after it is drawn.
   [['request', { taskId: 'task-1', tab: 'conversation', conversationTab: { swimlaneId: 'lane-review' } }], ['show', { task: task() }], ['picked'], ['answer', LIST, [session('one', at('03:04'))]], ['request', { taskId: 'task-1', tab: 'conversation', conversationTab: { swimlaneId: null } }], ['request', { taskId: 'task-2', tab: 'usage' }], ['picked'], ['request', { taskId: 'task-1', tab: 'usage' }], ['picked']],
+  // The same tab twice.
+  [['show', { task: task() }], ...['lane-review', 'lane-review'].map((swimlaneId): Step => ['request', { taskId: 'task-1', tab: 'conversation', conversationTab: { swimlaneId } }]), ['answer', LIST, [session('one', at('03:04'))]], ['picked']],
+  // Its changes in a window of their own, when there is nothing to show.
+  [...opened(full, changes({ emptyReason: 'no-commits', files: [] })), tab('changes'), ['popOuts', ['changes:p1:task-1']], ['popOuts', []]],
+  // Copied again before the first is over: the first one's time ends both.
+  [['config', { agentList: [agent('claude')] }], ...opened(full), tab('usage'), ['click', 'completed-copy-conversation-id'], ['wait', 1000], ['click', 'completed-copy-conversation-id'], ['wait', 500], ['wait', 1000]],
   // The tables.
   [['config', { agentList: [agent('claude')] }], ...opened(full), tab('usage'), ['click', 'completed-copy-conversation-id'], ['wait', 1499], ['wait', 1], ['click', 'completed-run-tool-calls'], ['click', 'ToolBreakdownPopover'], ['click', 'completed-total-tool-calls']],
   [...opened(active), tab('usage'), ...sorts('runs', 'column', 'session', 'started', 'model', 'effort', 'permissions', 'compactions', 'active', 'waiting', 'cost', 'toolCalls'), ['click', 'completed-runs-sort-toolCalls'], ['click', 'completed-runs-sort-model'], ['click', 'completed-runs-sort-cost', { shiftKey: true }], ['click', 'completed-runs-sort-cost', { shiftKey: true }], ['click', 'completed-runs-sort-cost', { shiftKey: true }]],
@@ -170,4 +184,35 @@ const completedTaskView = async (steps: Step[]): Promise<unknown[]> => {
   await view([['show', { task: task() }], ['answer', CHANGES, changes()], tab('changes'), ['wait', 1000], ['gone']]);
   return view(steps);
 };
-export default { 'completed-task-view': { call: completedTaskView, inputs: scenes.map((steps): [Step[]] => [steps]) } };
+
+/** What the lane says of each of its segments, when the pointer is in the middle of it. */
+const lane = playDrawn({
+  view: ({ activity, route, startedAt, endedAt }: TaskReport) => (activity ? <RouteTimeline activity={activity} route={route} startedAt={startedAt} endedAt={endedAt} ariaLabel="Route" /> : null),
+});
+const tips = async (shown: TaskReport): Promise<string[]> => {
+  const { segments } = layoutRouteTimeline(shown.activity?.bands ?? [], shown.route, shown.startedAt, shown.endedAt) ?? { segments: [] };
+  const answers = await lane([['show', shown], ...segments.map(({ leftPercent, widthPercent }): Step => ['point', 'route-timeline-lane', leftPercent + widthPercent / 2]), ['gone']]);
+  return answers.slice(1, -1).map((answer) => {
+    const drawn = (answer as [string, number, number, string[]][]).flatMap(([, , , lines]) => lines);
+    const [, tip] = / \| aria-description=(.*?) \| /.exec(drawn.find((line) => line.includes('data-testid=route-timeline-hover')) ?? '') ?? [];
+    if (tip === undefined) throw new Error('the lane says nothing of a segment');
+    return tip;
+  });
+};
+const KINDS = ['active', 'waiting', 'approval'];
+const told = (bands: object[], change: object = {}) => report({ activity: { ...split(80, 320), approvalMs: 0, bands }, ...change }) as unknown as TaskReport;
+const tipReports: TaskReport[] = [
+  // Every kind in a column, in none, and in one without a name.
+  ...['lane-planning', null, 'gone'].map((swimlaneId) => told(KINDS.map((kind, index) => band(kind, `03:${10 + index * 10}`, 10, swimlaneId)))),
+  told(KINDS.map((kind, index) => band(kind, `03:${10 + index * 10}`, 10, 'lane-planning')), { route: [{ ...full.route[0], name: '' }] }),
+  // Of two columns with one id, the last.
+  told([band('active', '03:10', 10, 'lane-planning')], { route: [full.route[0], { ...full.route[0], name: 'Again' }] }),
+  // Folded, and short gaps that a band took.
+  long as unknown as TaskReport, active as unknown as TaskReport,
+  told([band('active', '03:04', 10, 'lane-planning'), band('active', '03:15', 5, 'lane-planning'), band('waiting', '03:20', 0.5, 'lane-planning')]),
+];
+
+export default {
+  'completed-task-view': { call: completedTaskView, inputs: scenes.map((steps): [Step[]] => [steps]) },
+  'timeline-tips': { call: tips, inputs: tipReports.map((shown): [TaskReport] => [shown]) },
+};

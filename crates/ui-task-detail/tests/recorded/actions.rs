@@ -163,7 +163,7 @@ impl Window {
             "reset" => drop(actions.reset_session()),
             "command" => {
                 let command = json!({
-                    "name": text(), "displayName": text(), "description": "", "argumentHint": "", "source": "command",
+                    "name": "its-file-name", "displayName": text(), "description": "", "argumentHint": "", "source": "command",
                 });
                 drop(actions.select_command(&read::<AgentCommand>(&command)));
             }
@@ -173,7 +173,7 @@ impl Window {
                 let ran = Rc::clone(scene);
                 let then = match values.first().and_then(Value::as_str) {
                     Some("close") => AfterSave::Close,
-                    Some("run") => AfterSave::Run(Callback::new(move |()| ran.note(json!(["ran"])))),
+                    Some("run") => AfterSave::Run(Rc::new(move || ran.note(json!(["ran"])))),
                     _ => AfterSave::Stay,
                 };
                 drop(actions.save(then));

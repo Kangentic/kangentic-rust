@@ -37,6 +37,26 @@ enum View {
     Key,
 }
 
+/// Why there is no connection yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SetupError {
+    SignInUnfinished,
+    KeyNotSaved,
+    /// What the core says, as it is.
+    Given(String),
+}
+
+impl SetupError {
+    /// In the language of now.
+    fn text(self) -> String {
+        match self {
+            Self::SignInUnfinished => t!("Linear sign-in did not finish."),
+            Self::KeyNotSaved => t!("Couldn't save the key."),
+            Self::Given(text) => text,
+        }
+    }
+}
+
 #[component]
 fn BackButton(onback: EventHandler<()>) -> Element {
     rsx! {
@@ -121,7 +141,7 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
     let mut api_key = use_signal(String::new);
     let mut shows_key = use_signal(|| false);
     let submitting = use_signal(|| false);
-    let mut error = use_signal(|| initial_error);
+    let mut error = use_signal(|| initial_error.map(SetupError::Given));
     let key_input = use_element_ref();
     let browser = use_browser_sign_in(BrowserSignInProvider::Linear);
 
@@ -185,7 +205,7 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
                     BrowserSignInOutcome::Failed(reason) => {
                         view.show(View::Choice);
                         error.show(Some(
-                            reason.unwrap_or_else(|| t!("Linear sign-in did not finish.")),
+                            reason.map_or(SetupError::SignInUnfinished, SetupError::Given),
                         ));
                     }
                 }
@@ -207,14 +227,16 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
                 match ask(&core, SetApiKey { input }).await {
                     Ok(result) if result.ok => saved(),
                     Ok(result) => {
-                        error.show(Some(result.error.unwrap_or_else(|| t!("Couldn't save the key."))));
+                        error.show(Some(
+                            result.error.map_or(SetupError::KeyNotSaved, SetupError::Given),
+                        ));
                     }
                     Err(thrown) => {
                         outside.report_renderer_failure("linear", "set-api-key", &thrown);
                         error.show(Some(if thrown.name.is_some() {
-                            rejection_message(&thrown).to_owned()
+                            SetupError::Given(rejection_message(&thrown).to_owned())
                         } else {
-                            t!("Couldn't save the key.")
+                            SetupError::KeyNotSaved
                         }));
                     }
                 }
@@ -306,7 +328,7 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
                 },
                 View::Choice => rsx! {
                     div { class: "flex flex-col gap-2.5",
-                        ErrorLine { message: error() }
+                        ErrorLine { message: error().map(SetupError::text) }
                         Way {
                             mark: rsx! {
                                 ArtifactPlatformLogo { platform_id: "linear".to_owned(), size: 16.0 }
@@ -395,7 +417,7 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
                                 p { class: "text-[11px] text-fg-faint",
                                     {t!("Stored encrypted in your OS keychain.")}
                                 }
-                                ErrorLine { message: error() }
+                                ErrorLine { message: error().map(SetupError::text) }
                             }
                         }
                     }

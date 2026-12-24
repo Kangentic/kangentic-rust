@@ -62,7 +62,9 @@ pub fn TimelineSwatch(kind: TimelineKind) -> Element {
     }
 }
 
-fn tip_for(segment: &TimelineSegment, report: &TaskReport, time: &LocalTime) -> String {
+/// What the lane says of the segment under the pointer.
+#[must_use]
+pub fn tip_for(segment: &TimelineSegment, report: &TaskReport, time: &LocalTime) -> String {
     let length = format_span(segment.measured_ms);
     if segment.folded {
         let from = time.format_date_time(segment.start_ms);

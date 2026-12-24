@@ -33,6 +33,33 @@ fn chip(attachment: &AttachmentWithPreview) -> AttachmentChipItem {
     }
 }
 
+/// The files of the task. They are a component of their own, because a picture is a text of up to 13 MB, which would
+/// be copied and compared with each letter typed in the form.
+#[component]
+fn SavedFiles(attachments: AttachmentsState) -> Element {
+    let saved = attachments.use_saved();
+    let onopen = {
+        let (attachments, saved) = (attachments.clone(), Rc::clone(&saved));
+        move |id: String| {
+            let Some(attachment) = saved.iter().find(|attachment| attachment.file.id == id) else {
+                return;
+            };
+            if is_image_media_type(&attachment.file.media_type) {
+                attachments.open_preview(attachment);
+            } else {
+                drop(attachments.open_external(attachment));
+            }
+        }
+    };
+    rsx! {
+        AttachmentChipStrip {
+            attachments: saved.iter().map(chip).collect::<Vec<_>>(),
+            onopen,
+            onremove: move |id: String| drop(attachments.remove(&id)),
+        }
+    }
+}
+
 fn overrides_of(form: &TaskForm) -> TaskOverrides {
     TaskOverrides {
         run_mode: form.run_mode.clone(),
@@ -83,24 +110,6 @@ pub fn TaskDetailEditForm(
         let settings = branch_config.settings.clone();
         move |uses: bool| settings.set_use_worktree(Some(uses))
     });
-    let onopen = {
-        let attachments = attachments.clone();
-        move |id: String| {
-            let saved = attachments.saved();
-            let Some(attachment) = saved.iter().find(|attachment| attachment.file.id == id) else {
-                return;
-            };
-            if is_image_media_type(&attachment.file.media_type) {
-                attachments.open_preview(attachment);
-            } else {
-                drop(attachments.open_external(attachment));
-            }
-        }
-    };
-    let onremove = {
-        let attachments = attachments.clone();
-        move |id: String| drop(attachments.remove(&id))
-    };
 
     // What starts the agent can be changed only while none runs.
     let can_change_start = !is_session_active && !is_archived;
@@ -161,11 +170,7 @@ pub fn TaskDetailEditForm(
                 let overage = task_description_overage(&shown.description, Some(&task.description));
                 app.elsewhere.description_limit_note(overage)
             }
-            AttachmentChipStrip {
-                attachments: attachments.saved().iter().map(chip).collect::<Vec<_>>(),
-                onopen,
-                onremove,
-            }
+            SavedFiles { attachments: attachments.clone() }
             PriorityLabelsRow {
                 priority: shown.priority.as_i64().unwrap_or_default(),
                 onprioritychange: move |priority: i64| form.write().priority = Number::from(priority),

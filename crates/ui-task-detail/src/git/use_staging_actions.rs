@@ -8,6 +8,7 @@ use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{GitDiscardFileInput, GitStageFilesInput, GitStageFilesInputPaths};
+use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::reactive::{Live, use_live};
@@ -20,7 +21,6 @@ use kangentic_ui_stores_board::screen::Life;
 use super::AtPageEnd;
 use super::use_git_actions::GitCheckout;
 use crate::app::{TaskDetailApp, use_task_detail_app};
-use crate::life::use_life;
 
 /// What a discarded file becomes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

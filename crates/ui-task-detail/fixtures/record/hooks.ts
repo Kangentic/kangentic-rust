@@ -73,6 +73,7 @@ const reports: Step[][] = [
   [['draw', first], ['read'], ['fail', REPORT, 'database is locked'], ['read']],
   // The answer for the task before never shows.
   [['draw', first], ['draw', second], ['read'], ['fail', REPORT, 'late'], ['read'], ['fail', REPORT, 'gone'], ['read'], ['draw', first], ['read']],
+  [['draw', first], ['draw', second], ['answer', REPORT, { ...report, startedAt: '2026-10-19T09:00:00.000Z' }], ['read'], ['answer', REPORT, report], ['read']],
   [['draw', first], ['draw', first], ['gone'], ['fail', REPORT, 'late']],
   [['draw', first], ['draw', { ...first, projectId: 'p2' }], ['read']],
 ];
@@ -108,8 +109,8 @@ export const session = (id: string, status: Session['status'], change: Partial<S
   id, taskId: 'task-1', projectId: 'p1', pid: null, status, shell: 'bash', cwd: '/mock/project', startedAt: '2026-10-20T17:00:00.000Z', exitCode: null, resuming: false, agentSessionId: null, ...change,
 } as Session);
 const RECONCILE = 'sessions.reconcile';
-export const putSessions = (sessions: Session[], known: { activity?: object; progress?: object } = {}) => useSessionStore.setState({
-  sessions, _sessionByTaskId: buildSessionByTaskId(sessions), sessionActivity: known.activity ?? {}, spawnProgress: known.progress ?? {},
+export const putSessions = (sessions: Session[], known: { activity?: object; progress?: object; usage?: object } = {}) => useSessionStore.setState({
+  sessions, _sessionByTaskId: buildSessionByTaskId(sessions), sessionActivity: known.activity ?? {}, spawnProgress: known.progress ?? {}, sessionUsage: known.usage ?? {},
 } as never);
 const showSession = playHook({
   hook: (shows: Shows) => useTaskSessionState(shows as Parameters<typeof useTaskSessionState>[0]),
@@ -124,7 +125,17 @@ const everywhere: Step[] = [
 const running = session('live', 'running');
 const paused = session('paused', 'suspended');
 const working = { activity: { live: 'thinking' } };
+const designer = session('designer', 'running', { taskId: 'design-1', transient: true, designAgentFor: 'task-1' } as Partial<Session>);
+const usage = {
+  live: {
+    contextWindow: { usedPercentage: 42, usedTokens: 84_000, cacheTokens: 80_000, totalInputTokens: 90_000, totalOutputTokens: 1200, contextWindowSize: 200_000 }, cost: { totalCostUsd: 1.25, totalDurationMs: 60_000 }, model: { id: 'large', displayName: 'Large' },
+  },
+};
 const sessionScenes: Step[][] = [
+  // What it used, and its Design agent, which works while it waits.
+  [['sessions', [running], { ...working, usage }], ...everywhere], [['sessions', [session('live', 'queued')], { usage }], ['draw', shows()], ['read']],
+  ...[['idle', 'thinking'], ['permission', 'thinking'], ['thinking', 'idle'], ['idle', 'permission'], ['idle', 'idle']].map(([live, its]): Step[] => [['sessions', [running, designer], { activity: { live, designer: its } }], ['draw', shows()], ['read']]),
+  [['sessions', [running, designer], { activity: { designer: 'thinking' } }], ['draw', shows()], ['read']], [['sessions', [designer], { activity: { designer: 'thinking' } }], ['draw', shows()], ['read']],
   everywhere,
   [['sessions', [running]], ...everywhere],
   ...['thinking', 'idle', 'permission'].map((activity): Step[] => [['sessions', [running], { activity: { live: activity } }], ['draw', shows()], ['read']]),

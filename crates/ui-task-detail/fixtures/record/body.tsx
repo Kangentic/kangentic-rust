@@ -167,6 +167,7 @@ const bodyScenes: Step[][] = [
   // One that was large already does not move.
   [['store', { changesViewMode: { 'task-1': 'expanded' } }], show({ changesOpen: true }), show({ changesOpen: true, dormant: true }), show({ changesOpen: true, isFocused: true, host: { projectId: '', config: { ...HOST.config, defaultBaseBranch: '' } } }), show({ changesOpen: true, browserOpen: true }), ['gone']],
   [show({ changesOpen: true }), ['click', CHANGES], ['gone'], ['modes']],
+  [show({ changesOpen: true, host: { config: { ...HOST.config, defaultBaseBranch: 'trunk' } } }), ['gone']],
   // The Browser pane is one and the same as long as the window keeps it.
   [
     show({ browserOpen: true, linksInBrowser: true }, written), ['store', { browserHeldTasks: ['task-1'] }], show({ browserOpen: false }, written), show({ changesOpen: true }, written), ['click', CHANGES], ['wait', 16], ['wait', 260], show({ changesOpen: true, dormant: true, parked: true }, written),

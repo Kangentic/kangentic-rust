@@ -18,7 +18,6 @@ pub mod elsewhere;
 pub mod git;
 pub mod handoff_timeline;
 pub mod image_preview_overlay;
-mod life;
 pub mod linear;
 pub mod open_completed_task;
 pub mod open_task_conversation;

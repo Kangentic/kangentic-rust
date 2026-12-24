@@ -129,6 +129,8 @@ const barScenes: Step[][] = [
     show({ canShowShell: true }), click('task-prompts-button'), click('PromptsPopover'), click('task-prompts-button'), click('PromptsPopoverClose'), click('task-prompts-button'), click('task-prompts-button'), show({ canShowShell: true, projectPath: null }),
     show({ canShowShell: true, host: { projectId: '' } }), click('task-prompts-button'), click('PromptsPopover'), ['gone'],
   ],
+  // The button of the prompts goes while its list is open, and comes back with it.
+  [show({ canShowShell: true }), click('task-prompts-button'), show(), show({ canShowShell: true }), ['gone']],
   // Its issues.
   [show({}, task({ issue_links: [issue('7')] as Task['issue_links'] })), click('issues-button'), click('issues-button', { ctrlKey: true }), ['gone']],
   [show({}, task({ issue_links: [issue('7'), issue('8', null)] as Task['issue_links'] })), click('issues-button'), click('"Edit issues'), ['focus'], ['gone']],
@@ -176,7 +178,7 @@ const menuScenes: Step[][] = [
     updated('fixed-base', { baseKind: 'tag' }), updated('fixed-base', { baseBranch: '0123456789abcdef', baseKind: 'commit' }), updated('updated', { commitCount: 1 }), updated('updated', { commitCount: 12 }), updated('already-up-to-date'),
     updated('cannot-ff', { ahead: 1, behind: 2 }), updated('dirty-tree'),
   ], inWorktree('base-a')),
-  asks('update-from-base-btn', UPDATE, [updated('fetch-failed', { reason: 'fatal: no access\nmore of it' }), updated('fetch-failed', { reason: '\nmore of it' }), updated('no-remote'), ['fail', UPDATE, "Error invoking remote method 'task:updateFromBase': Error: the folder is busy"], ['fail', UPDATE, '']], inWorktree('base-b')),
+  asks('update-from-base-btn', UPDATE, [updated('fetch-failed', { reason: 'fatal: no access\nmore of it' }), updated('fetch-failed', { reason: '\nmore of it' }), updated('no-remote'), ['fail', UPDATE, "Error invoking remote method 'task:updateFromBase': Error: the folder is busy"], ['fail', UPDATE, "Error invoking remote method 'task:updateFromBase': Error: the disk is full (kangentic:reported)"], ['fail', UPDATE, '']], inWorktree('base-b')),
   // The menu is gone before the answer. A second click waits for the first.
   [show({ host: { projectId: '' } }, inWorktree('base-c')), OPEN, click('update-from-base-btn'), click('update-from-base-btn'), CLOSED, ['answer', UPDATE, { status: 'no-remote', baseBranch: 'base-c' }], ['toasts'], OPEN, ['gone']],
   // What the base is.
@@ -189,7 +191,7 @@ const menuScenes: Step[][] = [
   asks('"Refresh pull request', RESOLVE, [
     resolved('resolver-unavailable'), resolved('resolver-unavailable', { message: 'gh is not signed in' }), resolved('transient-error'), resolved('transient-error', { message: 'the host said 502' }), linked({ pr_merge_readiness: 'blocked' }), linked({ pr_state: 'merged' }), linked({ pr_state: null }),
   ], withPr()),
-  asks('"Refresh pull request', RESOLVE, [resolved('not-found'), resolved('no-anchor'), resolved('linked', { linked: true, task: task() }), ['fail', RESOLVE, "Error invoking remote method 'task:resolvePr': Error: no project"], ['fail', RESOLVE, '']], withPr({ branch_name: null, pushed_branch: 'pushed-name' })),
+  asks('"Refresh pull request', RESOLVE, [resolved('not-found'), resolved('no-anchor'), resolved('linked', { linked: true, task: task() }), resolved('not-found', { task: withPr() }), ['fail', RESOLVE, "Error invoking remote method 'task:resolvePr': Error: no project"], ['fail', RESOLVE, "Error invoking remote method 'task:resolvePr': Error: the disk is full (kangentic:reported)"], ['fail', RESOLVE, '']], withPr({ branch_name: null, pushed_branch: 'pushed-name' })),
   [show({}, withPr({ branch_name: 'fix-strip', pushed_branch: 'other' })), OPEN, click('"Refresh pull request'), CLOSED, OPEN, resolved('not-found'), ['toasts'], show({ host: { projectId: '' } }, withPr()), click('"Refresh pull request'), resolved('not-found'), ['toasts'], ['gone']],
   // What git can do.
   [

@@ -13,8 +13,8 @@ use indexmap::IndexMap;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfigAutomation, Project, Session, Swimlane, Task, TaskDetailBundleConfig,
-    TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
+    AgentDetectionInfo, AppConfigAutomation, Project, Session, SessionUsage, Swimlane, Task,
+    TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_common::outside::{LinkOpener, Outside, use_outside_provider};
 use kangentic_ui_common::tooltip::TooltipRow;
@@ -371,11 +371,14 @@ pub fn put_sessions(stage: &Stage, values: &[Value]) {
     let known = |name: &str| values.get(1).and_then(|known| known.get(name)).cloned();
     let activity = known("activity").unwrap_or_else(|| json!({}));
     let progress = known("progress").unwrap_or_else(|| json!({}));
+    let usage: IndexMap<String, SessionUsage> = known("usage").map(|usage| read(&usage)).unwrap_or_default();
+    let usage = usage.into_iter().map(|(id, usage)| (id, Shared::new(usage)));
     stage.fake.app.replica.set(|state| {
         state.session_by_task_id = build_session_by_task_id(&sessions);
         state.sessions = Shared::new(sessions);
         state.session_activity = Shared::new(read(&activity));
         state.spawn_progress = Shared::new(read(&progress));
+        state.session_usage = Shared::new(usage.collect());
     });
 }
 
@@ -460,11 +463,11 @@ impl Stage {
         let toasts = self.fake.toasts.get();
         let toasts = toasts.toasts.iter();
         let toasts = toasts
-            .map(|toast| json!({ "message": toast.message, "title": toast.title, "variant": toast.variant }));
+            .map(|toast| json!({ "message": toast.message, "reported": toast.reported, "title": toast.title, "variant": toast.variant }));
         toasts.collect()
     }
 
-    /// The same, with what a click on one does and whether its failure was reported.
+    /// The same, with what a click on one does.
     pub fn toasts_in_full(&self) -> Value {
         let shown = self.fake.toasts.get();
         let toasts = shown.toasts.iter().map(|toast| {

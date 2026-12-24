@@ -8,6 +8,7 @@ use kangentic_ui_hooks::use_branch_settings::{
 };
 
 use crate::task_detail_host::{TaskDetailHost, use_task_detail_host};
+use crate::use_task_actions::has_worktree;
 
 /// The row as it is drawn, with what the task itself says.
 pub struct BranchConfigState {
@@ -68,8 +69,7 @@ pub fn branch_config(
     is_editing: bool,
     host: &TaskDetailHost,
 ) -> BranchConfig {
-    let has_worktree = task.worktree_path.as_ref().is_some_and(|path| !path.is_empty());
-    let offers_worktree_past_todo = host.config.worktrees_enabled && !has_worktree;
+    let offers_worktree_past_todo = host.config.worktrees_enabled && !has_worktree(task);
     BranchConfig {
         of_task: BranchChoice {
             base_branch: task.base_branch.clone().unwrap_or_default(),

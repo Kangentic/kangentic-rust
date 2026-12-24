@@ -96,7 +96,7 @@ const playActions = playHook({
       openToast: (index: number) => getState().toasts[index].onOpen?.(),
       toggle: () => result().actions.handleToggle(),
       reset: () => result().actions.handleResetSession(),
-      command: (displayName: string) => result().actions.handleCommandSelect({ name: displayName, displayName, description: '' } as AgentCommand),
+      command: (displayName: string) => result().actions.handleCommandSelect({ name: 'its-file-name', displayName, description: '' } as AgentCommand),
       moveTo: (id: string, keepOpen?: boolean) => result().actions.handleMoveTo(id, { keepOpen }),
       cancel: () => result().actions.handleCancel(),
       save: (then?: 'close' | 'run') => result().actions.handleSave(then === 'close' ? { closeAfterSave: true } : then === 'run' ? { afterSave: () => note('ran') } : {}),
@@ -187,6 +187,9 @@ const toggles: Step[][] = [
   [...active, ['draw', shows()], ['do', 'command', '/compact'], ['answer', SUSPEND], ['fail', RESUME, 'spawn failed'], ['read'], ['answer', REFRESH], ['read']],
   [...active, ['draw', shows()], ['do', 'command', '/compact'], ['fail', SUSPEND, remote('session:suspend', 'This task is archived. Restore it to the board to continue working on it.')], ['answer', 'sessions.reconcile', null], ['answer', 'sessions.reconcile', null], ['answer', REFRESH], ['read']],
   [['draw', shows({ task: { ...fixing, id: '' } })], ['do', 'command', '/compact'], ['read']],
+  // One that was sent to Sentry.
+  [...active, ['draw', shows()], ['do', 'command', '/compact'], ['answer', SUSPEND], ['fail', RESUME, remote('session:resume', 'spawn failed (kangentic:reported)')], ['read'], ['answer', REFRESH], ['read']],
+  [['sessions', [paused]], ['draw', shows()], ['do', 'toggle'], ['fail', RESUME, remote('session:resume', 'spawn failed (kangentic:reported)')], ['read']],
 ];
 
 const moves: Step[][] = [
@@ -197,6 +200,7 @@ const moves: Step[][] = [
   [['host', { asksBeforeMove: true }], ['draw', shows()], ['do', 'moveTo', 'review'], ['answer', MOVE, { ok: true }], ['read']],
   [['draw', shows()], ['do', 'moveTo', 'review'], ['fail', MOVE, 'no such column'], ['read'], ['do', 'openToast', 0]], [['draw', shows()], ['do', 'moveTo', 'review'], ['gone'], ['answer', MOVE, { ok: true }], ['toasts'], ['do', 'openToast', 0]],
   [['draw', shows()], ['do', 'moveTo', 'review'], ['fail', MOVE, remote('task:move', '#12 is locked while Release runs.')], ['read']], [['draw', shows()], ['do', 'moveTo', 'review'], ['fail', MOVE, 'Pause the workflow to move tasks.'], ['read']],
+  [['draw', shows()], ['do', 'moveTo', 'review'], ['fail', MOVE, remote('task:move', 'database is locked (kangentic:reported)')], ['read']],
   // Another project's, and no project at all.
   [['host', { projectId: 'p2' }], ['draw', shows()], ['do', 'moveTo', 'review'], ['answer', MOVE, { ok: true }], ['read'], ['do', 'openToast', 0]], [['host', { projectId: '' }], ['draw', shows()], ['do', 'moveTo', 'review'], ['answer', MOVE, { ok: true }], ['read']],
   // Out of Done.
@@ -241,11 +245,16 @@ const saves: Step[][] = [
   [...active, ['draw', shows()], ['do', 'branch', { baseBranch: 'develop' }], ['do', 'save']], [['sessions', [paused]], ['draw', shows()], ['do', 'edit'], all, ['do', 'save'], ['answer', UPDATE, fixing], ['read']],
   [['draw', shows({ isArchived: true, role: 'done' })], all, ['do', 'branch', { baseBranch: 'develop' }], ['do', 'save'], ['answer', UPDATE, fixing], ['read']],
   [['draw', shows()], ['do', 'save'], ['gone'], ['answer', UPDATE, fixing]], [['draw', shows()], ['do', 'save'], ['gone'], ['fail', UPDATE, 'database is locked'], ['toasts']],
+  // What comes after a save does so also when the window is gone.
+  [['draw', shows()], ['do', 'save', 'run'], ['gone'], ['answer', UPDATE, fixing]], [['draw', shows()], ['do', 'save', 'run'], ['gone'], ['fail', UPDATE, 'database is locked'], ['toasts']],
+  [['draw', shows()], ['do', 'save'], ['fail', UPDATE, remote('task:update', 'database is locked (kangentic:reported)')], ['read']],
   // The branch of a task with no worktree.
   [['draw', shows()], ['do', 'branch', { baseBranch: ' develop ' }], ['do', 'save']], [['draw', shows({ task: { ...fixing, base_branch: 'develop' } })], ['do', 'branch', { baseBranch: ' ' }], ['do', 'save']],
   [['draw', shows({ role: 'todo' })], ['do', 'branch', { customBranchName: ' fix-login ' }], ['do', 'save']], [['draw', shows({ role: 'todo' })], ['do', 'branch', { customBranchName: ' ', useWorktree: false }], ['do', 'save']],
   [['draw', shows({ task: { ...fixing, use_worktree: 1 } as Task })], ['do', 'branch', { useWorktree: null }], ['do', 'save']], [['draw', shows({ task: { ...fixing, use_worktree: 0 } as Task })], ['do', 'save']],
+  [['draw', shows({ task: { ...fixing, use_worktree: 1 } as Task })], ['do', 'save']],
   // The branch of one that has it, then what else changed.
+  [['draw', shows({ task: inWorktree })], ['do', 'type', { title: 'Other' }], ['do', 'save'], ['answer', UPDATE, inWorktree], ['read']],
   [['draw', shows({ task: inWorktree })], ['do', 'branch', { baseBranch: 'main' }], ['do', 'save'], ['answer', SWITCH, inWorktree], ['read'], ['answer', REFRESH], ['read']],
   [['draw', shows({ task: inWorktree })], all, ['do', 'branch', { baseBranch: 'main' }], ['do', 'save'], ['answer', SWITCH, inWorktree], ['answer', UPDATE, inWorktree], ['answer', REFRESH], ['read'], ['do', 'form']],
   ...Object.entries(typed).map(([name, value]): Step[] => [['draw', shows({ task: inWorktree })], ['do', 'type', { [name]: value }], ['do', 'branch', { baseBranch: 'main' }], ['do', 'save'], ['answer', SWITCH, inWorktree]]),
@@ -260,9 +269,12 @@ const saves: Step[][] = [
   [...active, ['draw', shows()], ['do', 'edit'], ['do', 'branch', { useWorktree: true }], ['do', 'save'], ['do', 'keepWithoutWorktree'], ['read'], ['do', 'enableWorktree'], ['read']],
   // The link whose field was just left.
   [['draw', shows()], ['do', 'lookUp'], ['do', 'save'], ['read'], ['answer', LOOK_UP, issue], ['read'], ['answer', UPDATE, fixing], ['read']], [['draw', shows()], ['do', 'lookUp'], ['do', 'save'], ['answer', LOOK_UP, null], ['read']],
+  [['draw', shows({ task: { ...fixing, issue_links: [{ ...issue, url: 'https://github.com/acme/app/issues/8', issue_id: '8', display_id: '#8' }] } as Task })], ['do', 'lookUp'], ['do', 'save'], ['answer', LOOK_UP, issue], ['answer', UPDATE, fixing], ['read'], ['do', 'form']],
   // Left without a save.
   [['draw', shows({ task: overridden })], ['do', 'edit'], all, ['do', 'branch', { baseBranch: 'main', customBranchName: 'x', useWorktree: true }], ['do', 'cancel'], ['read'], ['do', 'form']],
   [['draw', shows({ openedOnForm: true })], ['do', 'edit'], all, ['do', 'cancel'], ['read']], [...active, ['draw', shows({ openedOnForm: true })], ['do', 'edit'], all, ['do', 'cancel'], ['read'], ['do', 'form']],
+  [['sessions', [paused]], ['draw', shows({ openedOnForm: true })], ['do', 'edit'], all, ['do', 'cancel'], ['read'], ['do', 'form']],
+  [['draw', shows({ task: inWorktree })], ['do', 'edit'], ['do', 'branch', { baseBranch: 'main', customBranchName: 'x' }], ['do', 'cancel'], ['read']],
 ];
 
 const scenes = (inputs: Step[][]) => ({ call: playActions, inputs: inputs.map((steps): [Step[]] => [steps]) });

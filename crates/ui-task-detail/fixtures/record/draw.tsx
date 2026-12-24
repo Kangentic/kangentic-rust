@@ -7,7 +7,8 @@
  * test id or label. `options` can hold `at`, for one of several, and the keys that are held. `['type', name, text]`
  * leaves a field with this text, `['ended', name]` ends an element's own animation, `['press', name]` presses the button
  * of the mouse on an element, `['enter', name, at]` moves the mouse over one, and `['key', name, key]` presses a key in one.
- * `['drag', name, 'over']` drags a file over one. It can also `leave` and `drop`.
+ * `['drag', name, 'over']` drags a file over one. It can also `leave` and `drop`. `['point', name, percent]` moves the
+ * pointer to this part of an element's width.
  *
  * What a portal draws stays in its place: `scripts/port-record.mjs` sees to that.
  */
@@ -161,6 +162,9 @@ export function playDrawn<Props>({ view, steps }: Drawn<Props>): (played: Step[]
         },
         drag: (name: string, does: 'over' | 'leave' | 'drop') => {
           tell({ over: 'onDragOver', leave: 'onDragLeave', drop: 'onDrop' }[does], name, {});
+        },
+        point: (name: string, percent: number) => {
+          tell('onPointerMove', name, { clientX: percent, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 100 }) } });
         },
         key: (name: string, key: string) => {
           tell('onKeyDown', name, { key, preventDefault: () => note('prevented'), stopPropagation: () => note('stopped') });

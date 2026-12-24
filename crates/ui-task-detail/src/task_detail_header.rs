@@ -61,6 +61,7 @@ use crate::open_task_conversation::open_task_conversation;
 use crate::task_detail_host::use_task_detail_host;
 use crate::use_copy_display_id::use_copy_display_id;
 use crate::use_header_pill_overflow::{HeaderPillSpec, HeaderRefs, use_header_pill_overflow};
+use crate::use_task_actions::has_worktree;
 
 /// The icon of the button that pauses and resumes. The pause stays the same while the ring around it says what the
 /// agent does.
@@ -197,10 +198,6 @@ impl TaskDetailHeaderProps {
     fn workflow(&self) -> Option<EventHandler<()>> {
         self.ontoggleworkflow.filter(|_| self.can_show_workflow)
     }
-}
-
-fn has_worktree(task: &Task) -> bool {
-    task.worktree_path.as_ref().is_some_and(|path| !path.is_empty())
 }
 
 fn has_pr_url(task: &Task) -> bool {
@@ -448,11 +445,12 @@ fn WindowControls(
     }
 }
 
-/// The button of the saved prompts, with its menu.
+/// The button of the saved prompts, with its menu. The header holds `open`, so a menu that was open is open again
+/// when the button comes back.
 #[component]
-fn PromptsPill(project_path: Option<String>, onpick: EventHandler<String>) -> Element {
+fn PromptsPill(project_path: Option<String>, open: Signal<bool>, onpick: EventHandler<String>) -> Element {
     let app = use_task_detail_app();
-    let mut open = use_signal(|| false);
+    let mut open = open;
     let anchor = use_element_ref();
     let kept = anchor.clone();
     let menu_id = use_hook(|| format!("task-prompts-{}", current_scope_id().0));
@@ -582,6 +580,7 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
                 .send_prompt_to_task(&task_id, &prompt_id, project_id.as_deref());
         }
     });
+    let prompts_open = use_signal(|| false);
     let edit_issues = use_callback({
         let (task_id, onedit) = (task.id.clone(), props.onedit);
         move |()| {
@@ -615,7 +614,8 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
     for shortcut in &props.shortcuts {
         offer(true, &shortcut_pill_id(shortcut), 10);
     }
-    let hidden = use_header_pill_overflow(&refs, &pills, false);
+    let labels = props.shortcuts.iter().map(|shortcut| shortcut.label.clone());
+    let hidden = use_header_pill_overflow(&refs, &pills, labels.collect(), false);
     let shows = |id: &str| !hidden.contains(id) && pills.iter().any(|pill| pill.id == id);
 
     let in_worktree = has_worktree(&task);
@@ -816,7 +816,7 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
                         }
                     }
                     if shows("prompts") {
-                        PromptsPill { project_path: props.project_path.clone(), onpick: send_prompt }
+                        PromptsPill { project_path: props.project_path.clone(), open: prompts_open, onpick: send_prompt }
                     }
                     if let Some(ontoggleworkflow) = props.workflow().filter(|_| shows("workflow")) {
                         div { "data-pill-id": "workflow", class: "flex-shrink-0",

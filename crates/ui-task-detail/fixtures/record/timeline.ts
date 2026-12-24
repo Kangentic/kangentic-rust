@@ -45,6 +45,12 @@ const lanes: Lane[] = [
   [[band('waiting', 0, 2 * HOUR), band('active', 2 * HOUR, HOUR)], [], at(0), at(3 * HOUR)],
   [[band('waiting', 0, 2 * HOUR + 1), band('active', 2 * HOUR + 1, HOUR)], [], at(0), at(3 * HOUR + 1)],
   [[band('active', 0, HOUR), band('active', 5 * HOUR, HOUR)], [column('review', '#a855f7', [[3 * HOUR, HOUR], [-HOUR, 2 * HOUR]]), column('executing', '#3b82f6', [[2 * HOUR, 30 * MINUTE], [2 * HOUR, 0]])], at(0), at(6 * HOUR)],
+  // A long approval does not fold.
+  [[band('approval', 0, 3 * HOUR), band('active', 3 * HOUR, HOUR)], [], at(0), at(4 * HOUR)],
+  // Two that start at once.
+  [[band('active', 0, 10 * MINUTE), band('waiting', 0, 5 * MINUTE)], [], at(0), at(10 * MINUTE)],
+  [[band('active', 0, 10 * MINUTE), band('active', 0, 5 * MINUTE)], [], at(0), at(10 * MINUTE)],
+  [[band('active', 0, 5 * MINUTE), band('active', 0, 10 * MINUTE, 'review')], [], at(0), at(10 * MINUTE)],
 ];
 
 type Point = [TimelineSegment[], number];

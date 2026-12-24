@@ -8,8 +8,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{Project, Task};
-use kangentic_ui_stores::{Shared, Subscription};
+use kangentic_shared_types::{Project, Swimlane, Task, TaskMoveInput};
+use kangentic_ui_stores::{Shared, Subscription, rows};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, show_store};
 use kangentic_ui_task_detail::app::{TaskDetailApp, use_task_detail_app_provider};
 use kangentic_ui_task_detail::{BoardTaskDetailHost, TaskDetailHost, use_task_detail_host};
@@ -172,6 +172,64 @@ fn what_it_does_goes_to_the_project_it_was_drawn_for() {
     drop(page.host().0.actions.send_to_backlog("task-1"));
     page.queue.run();
     assert_eq!(asked(&page.stage.core).last().unwrap().get(3), None::<&Value>);
+}
+
+/// A task that leaves work behind when it goes back to To Do, and the columns it goes between.
+fn put_work_on_board(app: &TaskDetailApp) {
+    let cases = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "adjacent-swimlane");
+    let lanes: Vec<Swimlane> = cases[0].argument(0);
+    let mut work = task("Fix the login");
+    work.swimlane_id = "executing".to_owned();
+    work.worktree_path = Some("/work/tree".to_owned());
+    app.board.set(|board| {
+        board.swimlanes = rows(lanes).into();
+        board.tasks = Shared::new(vec![Shared::new(work)]);
+    });
+}
+
+#[test]
+fn a_move_says_its_project_and_whether_the_board_may_ask_first() {
+    let input = |lane: &str| TaskMoveInput {
+        task_id: "task-1".to_owned(),
+        target_swimlane_id: lane.to_owned(),
+        target_position: None,
+    };
+    let first_of = |lane: &str, skips: bool| {
+        let mut page = Page::open(Some("p1"));
+        put_work_on_board(&page.stage.app);
+        let (host, _) = page.host();
+        let other = Some(Shared::new(project("p2")));
+        page.stage
+            .app
+            .projects
+            .set(|projects| projects.current_project = other);
+        drop(host.actions.move_task(input(lane), skips));
+        page.queue.run();
+        asked(&page.stage.core).first().cloned().unwrap()
+    };
+    let moved =
+        |lane: &str| json!(["call", "tasks.move", { "targetSwimlaneId": lane, "taskId": "task-1" }, "p1"]);
+    assert_eq!(first_of("planning", false), moved("planning"));
+    assert_eq!(first_of("todo", true), moved("todo"));
+    assert_ne!(first_of("todo", false)[1], json!("tasks.move"), "it asks first");
+}
+
+#[test]
+fn the_window_gets_the_settings_of_the_board() {
+    let mut page = Page::open(Some("p1"));
+    page.host();
+    page.stage.app.configs.store().set(|state| {
+        let mut config = serde_json::to_value(&*state.config).unwrap();
+        config["backlog"]["labelColors"] = json!({ "bug": "#ff0000" });
+        config["git"]["defaultBaseBranch"] = json!("trunk");
+        config["git"]["worktreesEnabled"] = json!(false);
+        config["browser"] = json!({ "enabled": false });
+        state.config = Shared::new(serde_json::from_value(config).unwrap());
+    });
+    let config = page.host().0.config;
+    assert_eq!(config.label_colors["bug"], "#ff0000");
+    assert_eq!(config.default_base_branch, "trunk");
+    assert!(!config.worktrees_enabled && !config.browser_enabled);
 }
 
 #[test]

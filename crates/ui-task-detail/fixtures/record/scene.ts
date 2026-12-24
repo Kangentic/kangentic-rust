@@ -38,7 +38,7 @@ function provide(value: object): void {
   type._currentValue = value;
 }
 
-export const toasts = () => useToastStore.getState().toasts.map(({ title, message, variant }) => ({ title, message, variant }));
+export const toasts = () => useToastStore.getState().toasts.map(({ title, message, variant, reported }) => ({ title, message, variant, reported: reported === true }));
 
 export function playHook<Props, Result>({ hook, view, acts, steps, host: gives, change: reads = (change) => change }: Played<Props, Result>): (played: Step[]) => Promise<unknown[]> {
   return (played) => play(played, (scene) => {

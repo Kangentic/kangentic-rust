@@ -94,16 +94,18 @@ pub struct HeaderRefs {
     pub title_suffix: Option<ElementRef>,
 }
 
-/// The ids of the buttons to put in the menu now. It measures nothing while `frozen`.
+/// The ids of the buttons to put in the menu now. It measures again when a button has another of the `labels`, and
+/// nothing while `frozen`.
 pub fn use_header_pill_overflow(
     refs: &HeaderRefs,
     pills: &[HeaderPillSpec],
+    labels: Vec<String>,
     frozen: bool,
 ) -> IndexSet<String> {
     let mut hidden = use_signal(IndexSet::new);
     let widths = use_hook(|| Rc::new(RefCell::new(HashMap::<String, f64>::new())));
     let refs = refs.clone();
-    use_effect_on((pills.to_vec(), frozen), move |(pills, frozen)| {
+    use_effect_on((pills.to_vec(), labels, frozen), move |(pills, _, frozen)| {
         let parts = (!frozen).then(|| HeaderParts::of(&refs)).flatten()?;
         let pills = pills.clone();
         let watched = parts.clone();
