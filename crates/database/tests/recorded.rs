@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{DataFolder, FixedStamps, filled_rows, object_names, objects, plain, rows};
+use common::{DataFolder, FixedStamps, filled_rows, object_names, objects, plain, rows, strings};
 use kangentic_database::{DEFAULT_SWIMLANES, DatabaseKind, global_in_memory, project_in_memory};
 use kangentic_port_fixtures::load;
 use rusqlite::Connection;
@@ -131,12 +131,6 @@ fn rebuild(connection: &Connection, left: &Left) {
 #[test]
 fn the_seven_columns_are_the_ones_a_new_board_gets() {
     let connection = project_in_memory(&FixedStamps::default()).unwrap();
-    let names: Vec<String> = connection
-        .prepare("SELECT name FROM swimlanes ORDER BY position")
-        .unwrap()
-        .query_map([], |row| row.get(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
+    let names = strings(&connection, "SELECT name FROM swimlanes ORDER BY position");
     assert_eq!(names, DEFAULT_SWIMLANES.map(|lane| lane.name));
 }

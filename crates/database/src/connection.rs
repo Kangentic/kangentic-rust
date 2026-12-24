@@ -1,6 +1,9 @@
 //! Opening the two databases (`src/main/db/database.ts`).
 //!
 //! The data folder comes from a [`RunGuard`], so the daily app's databases cannot be opened here.
+//!
+//! No trait stands in front of the disk or `SQLite`. What this module does is what `SQLite` leaves in a
+//! file, so its tests use real files in temp folders.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -46,13 +49,14 @@ pub struct OpenFailure {
     pub error: DatabaseError,
 }
 
-/// Where the global database is.
+/// Where the global database is. On Windows the path has the form `\\?\C:\...`, which many other
+/// programs do not take.
 #[must_use]
 pub fn global_database_path(guard: &RunGuard) -> PathBuf {
     guard.data_dir().join("index.db")
 }
 
-/// Where a project's database is.
+/// Where a project's database is, in the form [`global_database_path`] has.
 ///
 /// # Errors
 /// When the id is not a plain name, and so could lead out of the projects folder.
@@ -72,13 +76,14 @@ fn projects_folder(guard: &RunGuard) -> PathBuf {
 ///
 /// # Errors
 /// When the file cannot be opened or written, or holds other tables than those of 0.74.0. It is not
-/// changed then.
+/// changed then, with one exception: `SQLite` first undoes a change that a crash left half made in a
+/// file without a write-ahead log, because the file cannot be read before that.
 pub fn open_global(guard: &RunGuard, stamps: &dyn Stamps) -> Result<Connection, OpenFailure> {
     let opening = Opening {
         kind: DatabaseKind::Global,
         wal_auto_checkpoint: None,
     };
-    opening.open_or_create(guard, Ok(global_database_path(guard)), stamps)
+    opening.open_or_create(guard, &global_database_path(guard), stamps)
 }
 
 /// Open a project's database, and make it with its seven columns first when there is none.
@@ -98,7 +103,9 @@ pub fn open_project(
         kind: DatabaseKind::Project,
         wal_auto_checkpoint,
     };
-    opening.open_or_create(guard, project_database_path(guard, project_id), stamps)
+    let file =
+        project_database_path(guard, project_id).map_err(|error| opening.failure(OpenStage::Open, error))?;
+    opening.open_or_create(guard, &file, stamps)
 }
 
 /// Open a project's database a second time, for a process that shares it with the one that called
@@ -132,7 +139,7 @@ pub fn attach_project(
 /// Set the write-ahead log's checkpoint on an open connection. None is the usual 1000 pages.
 pub fn set_wal_auto_checkpoint(connection: &Connection, pages: Option<u32>) {
     let pages = pages.unwrap_or(DEFAULT_WAL_AUTO_CHECKPOINT_PAGES);
-    // As the original: a connection that does not take it keeps the setting it had, and loses no write.
+    // The original ignores a failure too. The connection keeps the setting it had, and loses no write.
     let _ = connection.pragma_update_and_check(None, "wal_autocheckpoint", pages, |_| Ok(()));
 }
 
@@ -186,17 +193,14 @@ impl Opening {
     fn open_or_create(
         &self,
         guard: &RunGuard,
-        file: Result<PathBuf, DatabaseError>,
+        file: &Path,
         stamps: &dyn Stamps,
     ) -> Result<Connection, OpenFailure> {
-        let (file, connection, log_waiting) = file
-            .and_then(|file| {
-                make_folder(guard.data_dir())?;
-                make_folder(&projects_folder(guard))?;
-                let log_waiting = has_waiting_log(&file);
-                let connection = open_file(&file, OpenFlags::SQLITE_OPEN_CREATE)?;
-                Ok((file, connection, log_waiting))
-            })
+        make_folder(guard.data_dir())
+            .and_then(|()| make_folder(&projects_folder(guard)))
+            .map_err(|error| self.failure(OpenStage::Open, error))?;
+        let log_waiting = has_waiting_log(file);
+        let connection = open_file(file, OpenFlags::SQLITE_OPEN_CREATE)
             .map_err(|error| self.failure(OpenStage::Open, error))?;
 
         // The tables are compared before the switch to a write-ahead log, which writes to the file.
@@ -205,7 +209,7 @@ impl Opening {
             .map_err(DatabaseError::from)
             .and_then(|()| {
                 let reading = connection.unchecked_transaction()?;
-                let compared = self.compare(&connection, &file);
+                let compared = self.compare(&connection, file);
                 reading.finish()?;
                 compared
             });
@@ -223,7 +227,7 @@ impl Opening {
 
         self.configure(&connection)
             .map_err(|error| self.failure(OpenStage::Pragma, error.into()))?;
-        self.bring_up(&connection, &file, compared, stamps)
+        self.bring_up(&connection, file, compared, stamps)
             .map_err(|error| self.failure(OpenStage::Migrate, error))?;
         Ok(connection)
     }
@@ -279,6 +283,13 @@ impl Opening {
         stamps: &dyn Stamps,
     ) -> Result<(), DatabaseError> {
         let schema = self.kind.schema();
+        // The original takes no write lock for a global database that lacks nothing, so another
+        // program's long write does not hold up the start. A project's repairs take it each time.
+        if self.kind == DatabaseKind::Global
+            && compared.as_ref().is_some_and(|found| found.missing.is_empty())
+        {
+            return Ok(());
+        }
         write_transaction(connection, |connection| {
             let version = schema_version(connection)?;
             let compared = match compared {

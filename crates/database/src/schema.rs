@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 
 /// Which of the two databases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,12 +24,15 @@ pub(crate) struct Schema {
     /// Indexes the original makes together with their table and never again. A file without one was
     /// not made by 0.74.0.
     made_once: &'static [&'static str],
-    /// Dropped on each open, because an older version that opened the file since brings them back.
+    /// Dropped on each open, because an older version of the app makes them again when it opens the file.
     obsolete: &'static str,
     /// The keys in `schema_meta` that say a change to the rows was made. Without one, the tables
     /// look right and hold rows 0.74.0 would read wrongly.
     pub(crate) changes_made: &'static [&'static str],
     parsed: OnceLock<Vec<Statement>>,
+    /// What each table of the script holds. It is read once, and only when a file has a table whose
+    /// statement is written another way, as every updated board has.
+    expected: OnceLock<BTreeMap<&'static str, Table>>,
 }
 
 static GLOBAL: Schema = Schema {
@@ -38,6 +41,7 @@ static GLOBAL: Schema = Schema {
     obsolete: "",
     changes_made: &[],
     parsed: OnceLock::new(),
+    expected: OnceLock::new(),
 };
 
 static PROJECT: Schema = Schema {
@@ -67,6 +71,7 @@ static PROJECT: Schema = Schema {
         "task_filters_two_lists_at",
     ],
     parsed: OnceLock::new(),
+    expected: OnceLock::new(),
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,11 +169,11 @@ impl Schema {
             }
         }
         if !updated_tables.is_empty() {
-            let fresh = Connection::open_in_memory()?;
-            self.create(&fresh)?;
+            let tables = self.expected_tables()?;
             for table in updated_tables {
-                let expected = Table::read(&fresh, table)?;
-                expected.compare(&Table::read(connection, table)?, table, &mut differences);
+                if let Some(expected) = tables.get(table) {
+                    expected.compare(&Table::read(connection, table)?, table, &mut differences);
+                }
             }
         }
         if differences.is_empty() {
@@ -179,6 +184,21 @@ impl Schema {
         } else {
             Contents::Other(differences)
         })
+    }
+
+    fn expected_tables(&'static self) -> rusqlite::Result<&'static BTreeMap<&'static str, Table>> {
+        if let Some(tables) = self.expected.get() {
+            return Ok(tables);
+        }
+        let fresh = Connection::open_in_memory()?;
+        self.create(&fresh)?;
+        let tables = self
+            .statements()
+            .iter()
+            .filter(|statement| statement.is_plain_table())
+            .map(|statement| Ok((statement.name, Table::read(&fresh, statement.name)?)))
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(self.expected.get_or_init(|| tables))
     }
 
     fn changes_not_made(&self, connection: &Connection) -> rusqlite::Result<Vec<String>> {
@@ -262,10 +282,18 @@ fn index_target(sql: &str) -> (bool, Option<String>) {
     (sql.starts_with("CREATE UNIQUE"), target)
 }
 
+struct Column {
+    /// The type, then every rule a pragma reports.
+    description: String,
+    /// Whether a row can be added without a value for it.
+    may_be_left_out: bool,
+}
+
 /// What a table holds, whatever the order of its columns.
 struct Table {
-    columns: BTreeMap<String, String>,
-    foreign_keys: Vec<String>,
+    columns: BTreeMap<String, Column>,
+    /// The column each foreign key is on, and what it refers to.
+    foreign_keys: Vec<(String, String)>,
     unique: Vec<String>,
     /// How often the statement has each word that no pragma reports.
     words: Vec<usize>,
@@ -278,11 +306,14 @@ impl Table {
         let columns = columns
             .query_map([table], |row| {
                 let mut description: String = row.get(1)?;
-                if row.get(2)? {
+                let required: bool = row.get(2)?;
+                let default: Option<String> = row.get(3)?;
+                let may_be_left_out = !required || default.is_some();
+                if required {
                     description.push_str(" NOT NULL");
                 }
                 // `DEFAULT NULL` and no default are the same.
-                match row.get::<_, Option<String>>(3)? {
+                match default {
                     Some(default) if default != "NULL" => {
                         description.push_str(" DEFAULT ");
                         description.push_str(&default);
@@ -296,7 +327,11 @@ impl Table {
                 if row.get::<_, i64>(5)? != 0 {
                     description.push_str(" HIDDEN");
                 }
-                Ok((row.get(0)?, description))
+                let column = Column {
+                    description,
+                    may_be_left_out,
+                };
+                Ok((row.get(0)?, column))
             })?
             .collect::<rusqlite::Result<_>>()?;
         let sql: String = connection.query_row(
@@ -307,18 +342,20 @@ impl Table {
         let squashed = squash(&sql).to_uppercase();
         Ok(Self {
             columns,
-            foreign_keys: texts(
-                connection,
-                "SELECT \"from\" || ' to ' || \"table\" || '(' || coalesce(\"to\", '') || ') ' || on_update || ' ' || on_delete
-                 FROM pragma_foreign_key_list(?1) ORDER BY 1",
-                table,
-            )?,
-            unique: texts(
-                connection,
-                "SELECT list.origin || ' ' || (SELECT group_concat(name) FROM pragma_index_info(list.name))
-                 FROM pragma_index_list(?1) AS list WHERE list.origin <> 'c' ORDER BY 1",
-                table,
-            )?,
+            foreign_keys: connection
+                .prepare(
+                    "SELECT \"from\", \"table\" || '(' || coalesce(\"to\", '') || ') ' || on_update || ' ' || on_delete
+                     FROM pragma_foreign_key_list(?1) ORDER BY 1, 2",
+                )?
+                .query_map([table], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?,
+            unique: connection
+                .prepare(
+                    "SELECT list.origin || ' ' || (SELECT group_concat(name) FROM pragma_index_info(list.name))
+                     FROM pragma_index_list(?1) AS list WHERE list.origin <> 'c' ORDER BY 1",
+                )?
+                .query_map([table], |row| row.get(0))?
+                .collect::<rusqlite::Result<_>>()?,
             words: ["AUTOINCREMENT", "CHECK(", "COLLATE", ")WITHOUTROWID", ")STRICT"]
                 .iter()
                 .map(|word| squashed.matches(word).count())
@@ -326,32 +363,44 @@ impl Table {
         })
     }
 
-    /// Add what `found` lacks or has otherwise. A column 0.74.0 does not know is no difference: it
-    /// reads such a file too, and a later version adds columns this way.
+    /// Add what `found` lacks or has otherwise. A column 0.74.0 does not know is no difference, and
+    /// neither are its rules. 0.74.0 reads such a file too, and a later version adds columns this way.
+    /// One that every new row must fill is a difference, because 0.74.0 could add no row.
     fn compare(&self, found: &Self, table: &str, differences: &mut Vec<String>) {
         for (name, expected) in &self.columns {
             match found.columns.get(name) {
-                Some(column) if column == expected => {}
-                Some(column) => {
-                    differences.push(format!("the column {table}.{name} is {column}, not {expected}"));
-                }
+                Some(column) if column.description == expected.description => {}
+                Some(column) => differences.push(format!(
+                    "the column {table}.{name} is {}, not {}",
+                    column.description, expected.description
+                )),
                 None => differences.push(format!("there is no column {table}.{name}")),
             }
         }
-        if self.foreign_keys != found.foreign_keys {
+        let unknown = |name: &String| !self.columns.contains_key(name);
+        let mut later_columns = false;
+        for (name, column) in found.columns.iter().filter(|(name, _)| unknown(name)) {
+            later_columns = true;
+            if !column.may_be_left_out {
+                differences.push(format!("the column {table}.{name} is unknown and needs a value"));
+            }
+        }
+        let foreign_keys = found.foreign_keys.iter().filter(|(column, _)| !unknown(column));
+        if !self.foreign_keys.iter().eq(foreign_keys) {
             differences.push(format!("the table {table} refers to other rows"));
         }
-        if self.unique != found.unique || self.words != found.words {
+        // The words of a later column cannot be told from the others, so there may be more of them.
+        let same_words = self.words == found.words
+            || (later_columns
+                && self
+                    .words
+                    .iter()
+                    .zip(&found.words)
+                    .all(|(least, count)| count >= least));
+        if self.unique != found.unique || !same_words {
             differences.push(format!("the table {table} has other rules"));
         }
     }
-}
-
-fn texts(connection: &Connection, sql: &str, table: &str) -> rusqlite::Result<Vec<String>> {
-    connection
-        .prepare(sql)?
-        .query_map(params![table], |row| row.get(0))?
-        .collect()
 }
 
 #[cfg(test)]

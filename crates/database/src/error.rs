@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::fmt;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use rusqlite::ffi;
 
@@ -17,13 +17,13 @@ pub enum DatabaseError {
     #[error("{}", sqlite_message(.0))]
     Sqlite(#[from] rusqlite::Error),
     /// The file holds tables, but not those of 0.74.0. Nothing in it was changed.
-    #[error("{path} does not hold the tables of Kangentic 0.74.0, and older data is not updated: {differences}", path = .path.display())]
+    #[error("{path} does not hold the tables of Kangentic 0.74.0, and older data is not updated: {differences}", path = shown(.path))]
     OtherTables { path: PathBuf, differences: Differences },
     /// The folder of the databases could not be made.
-    #[error("cannot make the folder {}: {source}", .path.display())]
+    #[error("cannot make the folder {}: {source}", shown(.path))]
     Folder { path: PathBuf, source: io::Error },
     /// The file or its folder is a link, which could lead to the daily app's data.
-    #[error("{} is a link, and a database is never opened through one", .path.display())]
+    #[error("{} is a link, and a database is never opened through one", shown(.path))]
     Link { path: PathBuf },
     /// The project id does not name one file in the projects folder.
     #[error("{0:?} is not a project id")]
@@ -39,6 +39,18 @@ impl DatabaseError {
             Self::Sqlite(error) => sqlite_code(error),
             _ => None,
         }
+    }
+}
+
+/// The path as a person writes it. The run guard's paths have the long form `\\?\C:\...` on Windows.
+fn shown(path: &Path) -> String {
+    let text = path.display().to_string();
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{share}");
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(plain) => plain.to_owned(),
+        None => text,
     }
 }
 
@@ -177,6 +189,21 @@ mod tests {
         assert_eq!(sqlite_message(&error), "no such column: absent");
         assert_eq!(sqlite_code(&error).as_deref(), Some("SQLITE_ERROR"));
         assert_eq!(DatabaseError::from(error).to_string(), "no such column: absent");
+    }
+
+    #[test]
+    fn a_path_is_shown_without_its_long_form() {
+        for (path, text) in [
+            (r"\\?\C:\data\index.db", r"C:\data\index.db"),
+            (r"\\?\UNC\server\share\index.db", r"\\server\share\index.db"),
+            ("/data/index.db", "/data/index.db"),
+        ] {
+            let path = PathBuf::from(path);
+            assert_eq!(
+                DatabaseError::Link { path }.to_string(),
+                format!("{text} is a link, and a database is never opened through one")
+            );
+        }
     }
 
     #[test]

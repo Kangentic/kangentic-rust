@@ -1,5 +1,5 @@
 //! Shared by the tests: fixed time and ids, a data folder, and everything a database holds.
-#![allow(dead_code, reason = "each test file uses a part of this")]
+#![expect(dead_code, reason = "each test file uses a part of this")]
 
 use std::cell::Cell;
 use std::fs;
@@ -11,6 +11,8 @@ use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
+
+pub const KINDS: [DatabaseKind; 2] = [DatabaseKind::Global, DatabaseKind::Project];
 
 /// The time the recordings hold, and ids that count from 1 as theirs do.
 #[derive(Default)]
@@ -86,7 +88,7 @@ impl DataFolder {
     }
 }
 
-/// Read a file without the crate under test, and without changing it.
+/// Open a file that is there, without the crate under test.
 pub fn plain(file: &Path) -> Connection {
     Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap()
 }
@@ -100,8 +102,16 @@ pub fn objects(connection: &Connection) -> Value {
 }
 
 pub fn object_names(connection: &Connection) -> Vec<String> {
+    strings(
+        connection,
+        "SELECT type || ' ' || name FROM sqlite_schema ORDER BY rowid",
+    )
+}
+
+/// The first column of each row.
+pub fn strings(connection: &Connection, sql: &str) -> Vec<String> {
     connection
-        .prepare("SELECT type || ' ' || name FROM sqlite_schema ORDER BY rowid")
+        .prepare(sql)
         .unwrap()
         .query_map([], |row| row.get(0))
         .unwrap()
@@ -111,20 +121,16 @@ pub fn object_names(connection: &Connection) -> Vec<String> {
 
 /// Every row of every table, the search index's own tables included.
 pub fn rows(connection: &Connection) -> Map<String, Value> {
-    let tables: Vec<String> = connection
-        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY rowid")
-        .unwrap()
-        .query_map([], |row| row.get(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
-    tables
-        .into_iter()
-        .map(|table| {
-            let rows = query(connection, &format!("SELECT * FROM \"{table}\""));
-            (table, rows)
-        })
-        .collect()
+    strings(
+        connection,
+        "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY rowid",
+    )
+    .into_iter()
+    .map(|table| {
+        let rows = query(connection, &format!("SELECT * FROM \"{table}\""));
+        (table, rows)
+    })
+    .collect()
 }
 
 pub fn filled_rows(connection: &Connection) -> Map<String, Value> {

@@ -13,17 +13,38 @@ use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use common::{DataFolder, FixedStamps, objects, plain, rows};
+use common::{DataFolder, FixedStamps, KINDS, objects, plain, rows};
 use kangentic_database::{DatabaseKind, write_transaction};
 use rusqlite::Connection;
 use rusqlite::types::Value as SqlValue;
 use serde_json::{Map, Value, json};
 
-const KINDS: [DatabaseKind; 2] = [DatabaseKind::Global, DatabaseKind::Project];
+/// The app's process. It is waited for even when a test fails, so that it does not hold a file of the
+/// temp folder when that is deleted.
+struct App {
+    process: Child,
+    output: BufReader<ChildStdout>,
+}
 
-fn start_app(data: &DataFolder, kind: DatabaseKind, action: &str) -> (Child, BufReader<ChildStdout>) {
+impl App {
+    fn line(&mut self) -> String {
+        let mut line = String::new();
+        self.output.read_line(&mut line).unwrap();
+        line
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        // With its input closed it stops waiting for a line, and ends by itself.
+        drop(self.process.stdin.take());
+        let _ = self.process.wait();
+    }
+}
+
+fn start_app(data: &DataFolder, kind: DatabaseKind, action: &str) -> App {
     let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut child = Command::new("node")
+    let mut process = Command::new("node")
         .arg(crate_folder.join("tests").join("original.mjs"))
         .arg(data.path())
         .arg(if kind == DatabaseKind::Global {
@@ -37,16 +58,15 @@ fn start_app(data: &DataFolder, kind: DatabaseKind, action: &str) -> (Child, Buf
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    let output = BufReader::new(child.stdout.take().unwrap());
-    (child, output)
+    let output = BufReader::new(process.stdout.take().unwrap());
+    App { process, output }
 }
 
 /// Open the file as the app does, and return what it reports of its connection.
 fn open_in_app(data: &DataFolder, kind: DatabaseKind) -> Value {
-    let (mut child, mut output) = start_app(data, kind, "open");
-    let mut line = String::new();
-    output.read_line(&mut line).unwrap();
-    assert!(child.wait().unwrap().success());
+    let mut app = start_app(data, kind, "open");
+    let line = app.line();
+    assert!(app.process.wait().unwrap().success());
     serde_json::from_str(&line).unwrap()
 }
 
@@ -126,11 +146,9 @@ fn a_file_made_here_opens_in_the_app_and_stays_as_it_is() {
 fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
     let data = DataFolder::new();
     let connection = data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap();
-    let (mut child, mut output) = start_app(&data, DatabaseKind::Project, "write");
-    let mut line = String::new();
-    output.read_line(&mut line).unwrap();
-    assert_eq!(line.trim(), "ready");
-    child.stdin.take().unwrap().write_all(b"go\n").unwrap();
+    let mut app = start_app(&data, DatabaseKind::Project, "write");
+    assert_eq!(app.line().trim(), "ready");
+    app.process.stdin.take().unwrap().write_all(b"go\n").unwrap();
 
     let from_app = |connection: &Connection| -> i64 {
         connection
@@ -168,9 +186,8 @@ fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
         .unwrap();
         written += 1;
     }
-    line.clear();
-    output.read_line(&mut line).unwrap();
-    assert!(child.wait().unwrap().success());
+    let line = app.line();
+    assert!(app.process.wait().unwrap().success());
     let written_by_app: i64 = line.trim().parse().unwrap();
 
     let total = written + written_by_app;

@@ -1,12 +1,16 @@
 //! The rows 0.74.0 puts in a new project database, and the repairs it makes each time it opens one.
 //!
-//! Most of `src/main/db/migrations/project-schema.ts` brings older data up to 0.74.0, and is not here:
-//! this crate refuses older data. These passes have no such guard in the original. They run on a
+//! Most of `src/main/db/migrations/project-schema.ts` brings older data up to 0.74.0. It is not here,
+//! because this crate refuses older data. The repairs here are the part that 0.74.0 also runs on a
 //! current database on every open, because a shared board file or an older version of the app can
 //! write the old values again.
 
+use std::io;
+
 use rusqlite::{Connection, params};
-use serde_json::{Map, Number, Value};
+use serde::Serialize;
+use serde_json::ser::{Formatter, Serializer};
+use serde_json::{Map, Value};
 
 use crate::schema::Schema;
 use crate::stamps::Stamps;
@@ -179,10 +183,15 @@ fn rewrite_spawn_agent_actions(
         .collect::<rusqlite::Result<Vec<(String, String)>>>()?;
     for (id, config_json) in actions {
         if let Some(rewritten) = rewrite(&config_json) {
-            connection.execute(
+            let written = connection.execute(
                 "UPDATE actions SET config_json = ?1 WHERE id = ?2",
                 params![rewritten, id],
-            )?;
+            );
+            // The original skips a row that does not take the new config. An error that also ended the
+            // transaction, such as a full disk, is not skipped here: the later repairs need it.
+            if connection.is_autocommit() {
+                written?;
+            }
         }
     }
     Ok(())
@@ -216,7 +225,7 @@ fn migrated_spawn_agent_config(config_json: &str) -> Option<String> {
             config.insert(TEMPLATE.to_owned(), Value::String(template));
         }
     }
-    changed.then(|| Value::Object(config).to_string())
+    if changed { stringified(&config) } else { None }
 }
 
 /// An action that names Claude would override the project's agent, so the name goes.
@@ -226,40 +235,52 @@ fn without_claude(config_json: &str) -> Option<String> {
         return None;
     }
     config.shift_remove("agent");
-    Some(Value::Object(config).to_string())
+    stringified(&config)
 }
 
-/// The config as `JSON.parse` reads it and `JSON.stringify` writes it back.
+/// The config as `JSON.parse` reads it. A number too large for JavaScript, such as `1e999`, is the
+/// one difference: it reads that as infinity, and here the row is left alone.
 fn parsed_object(config_json: &str) -> Option<Map<String, Value>> {
-    let mut value: Value = serde_json::from_str(config_json).ok()?;
-    write_whole_numbers_plain(&mut value);
-    match value {
+    match serde_json::from_str(config_json).ok()? {
         Value::Object(config) => Some(config),
         _ => None,
     }
 }
 
-/// JavaScript has one kind of number: `1.0` is written back as `1`, and a whole number past 2^53
-/// keeps only the digits that tell it from the next one. This holds for whole numbers that fit 64
-/// bits. Past those, and below 0.000001, the two can differ in the form of the exponent.
-fn write_whole_numbers_plain(value: &mut Value) {
-    match value {
-        Value::Number(number) => {
-            if let Some(float) = number.as_f64()
-                && float.fract() == 0.0
-            {
-                // Rust writes the same digits as JavaScript here, and never an exponent.
-                let digits = float.to_string();
-                if let Ok(whole) = digits.parse::<i64>() {
-                    *number = Number::from(whole);
-                } else if let Ok(whole) = digits.parse::<u64>() {
-                    *number = Number::from(whole);
-                }
-            }
+/// The config as `JSON.stringify` writes it.
+fn stringified(config: &Map<String, Value>) -> Option<String> {
+    let mut text = Vec::new();
+    let mut serializer = Serializer::with_formatter(&mut text, JavaScriptNumbers);
+    config.serialize(&mut serializer).ok()?;
+    String::from_utf8(text).ok()
+}
+
+/// JavaScript has one kind of number, a 64-bit float. So `1.0` is written as `1`, and a whole number
+/// past 2^53 keeps only the digits that tell it from the next one.
+struct JavaScriptNumbers;
+
+impl Formatter for JavaScriptNumbers {
+    #[expect(clippy::cast_precision_loss, reason = "JavaScript loses the same digits")]
+    fn write_i64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: i64) -> io::Result<()> {
+        self.write_f64(writer, value as f64)
+    }
+
+    #[expect(clippy::cast_precision_loss, reason = "JavaScript loses the same digits")]
+    fn write_u64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: u64) -> io::Result<()> {
+        self.write_f64(writer, value as f64)
+    }
+
+    fn write_f64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: f64) -> io::Result<()> {
+        let size = value.abs();
+        if size == 0.0 {
+            writer.write_all(b"0")
+        } else if size >= 1e21 {
+            writer.write_all(format!("{value:e}").replace('e', "e+").as_bytes())
+        } else if size < 1e-6 {
+            write!(writer, "{value:e}")
+        } else {
+            write!(writer, "{value}")
         }
-        Value::Array(values) => values.iter_mut().for_each(write_whole_numbers_plain),
-        Value::Object(members) => members.values_mut().for_each(write_whole_numbers_plain),
-        _ => {}
     }
 }
 

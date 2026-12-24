@@ -1,7 +1,7 @@
 //! Every transaction takes the write lock when it begins (`src/main/db/transaction.ts`).
 //!
 //! `SQLite` lets one connection write at a time. A plain `BEGIN` takes the lock at the first write,
-//! and one that has read by then cannot wait for it: `SQLite` fails it at once with `SQLITE_BUSY`.
+//! and one that has read by then cannot wait for it. `SQLite` fails it at once with `SQLITE_BUSY`.
 //! `BEGIN IMMEDIATE` takes the lock first, where the busy timeout applies, so the transaction waits.
 
 use rusqlite::Connection;

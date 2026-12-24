@@ -1,5 +1,5 @@
-// The app's own database code, on its own driver, for tests/original.rs. It has to be JavaScript: it is
-// the original.
+// The app's own database code, on its own driver, for tests/original.rs. It is JavaScript because it runs
+// the original in Node.
 //
 //   node original.mjs <work folder> <global|project> <database file> open     open it as the app does
 //   node original.mjs <work folder> <global|project> <database file> write    then write beside the port

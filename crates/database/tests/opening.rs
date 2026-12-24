@@ -3,17 +3,20 @@
 
 mod common;
 
+use std::cell::Cell;
 use std::fs;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
+use std::thread;
+use std::time::Duration;
 
-use common::{DataFolder, FixedStamps, object_names, objects, plain, rows};
+use common::{DataFolder, FixedStamps, KINDS, object_names, objects, plain, rows};
 use kangentic_database::{
-    DatabaseError, DatabaseKind, OpenStage, attach_project, open_project, project_database_path,
-    set_wal_auto_checkpoint,
+    DatabaseError, DatabaseKind, OpenStage, Stamps, SystemStamps, attach_project, open_global, open_project,
+    project_database_path, project_in_memory, set_wal_auto_checkpoint,
 };
+use kangentic_run_guard::RunGuard;
 use rusqlite::Connection;
-
-const KINDS: [DatabaseKind; 2] = [DatabaseKind::Global, DatabaseKind::Project];
 
 /// A database of the crate's own making, changed by `sql` without the crate, and closed.
 fn changed(kind: DatabaseKind, sql: &str) -> DataFolder {
@@ -21,6 +24,17 @@ fn changed(kind: DatabaseKind, sql: &str) -> DataFolder {
     drop(data.open(kind, &FixedStamps::default()).unwrap());
     plain(&data.file(kind)).execute_batch(sql).unwrap();
     data
+}
+
+/// The SQL that writes `from` as `to` in the stored statement of the table `name`.
+fn restated(name: &str, from: &str, to: &str) -> String {
+    let quoted = |text: &str| text.replace('\'', "''");
+    format!(
+        "PRAGMA writable_schema = ON;
+         UPDATE sqlite_schema SET sql = replace(sql, '{}', '{}') WHERE name = '{name}'",
+        quoted(from),
+        quoted(to)
+    )
 }
 
 /// Open it, expect a refusal that names `reason`, and expect every file as it was.
@@ -109,6 +123,103 @@ fn other_tables_are_refused_and_left_as_they_are() {
     ] {
         assert_refused(&changed(kind, change), kind, reason);
     }
+}
+
+/// What no missing column shows: a rule of a column, of a foreign key or of the whole table.
+#[test]
+fn a_table_with_another_rule_is_refused() {
+    let queued_at = |column: &str| {
+        format!(
+            "ALTER TABLE sessions DROP COLUMN queued_at; ALTER TABLE sessions ADD COLUMN queued_at {column}"
+        )
+    };
+    for (kind, change, reason) in [
+        (
+            DatabaseKind::Project,
+            queued_at("TEXT NOT NULL DEFAULT ''"),
+            "the column sessions.queued_at is TEXT NOT NULL DEFAULT '', not TEXT",
+        ),
+        (
+            DatabaseKind::Project,
+            queued_at("TEXT DEFAULT 'x'"),
+            "the column sessions.queued_at is TEXT DEFAULT 'x', not TEXT",
+        ),
+        (
+            DatabaseKind::Project,
+            queued_at("TEXT GENERATED ALWAYS AS (NULL) VIRTUAL"),
+            "the column sessions.queued_at is TEXT HIDDEN, not TEXT",
+        ),
+        (
+            DatabaseKind::Project,
+            restated(
+                "memory_doc_sums",
+                "PRIMARY KEY (corpus, doc_id)",
+                "PRIMARY KEY (doc_id, corpus)",
+            ),
+            "the column memory_doc_sums.corpus is TEXT NOT NULL KEY 2, not TEXT NOT NULL KEY 1",
+        ),
+        (
+            DatabaseKind::Project,
+            restated("handoffs", "ON DELETE CASCADE", ""),
+            "the table handoffs refers to other rows",
+        ),
+        (
+            DatabaseKind::Project,
+            restated("session_activity_intervals", "AUTOINCREMENT", ""),
+            "the table session_activity_intervals has other rules",
+        ),
+        (
+            DatabaseKind::Global,
+            restated(
+                "agent_accounts",
+                "CHECK (kind IN ('default', 'folder', 'key-file'))",
+                "",
+            ),
+            "the table agent_accounts has other rules",
+        ),
+        (
+            DatabaseKind::Project,
+            restated("memory_chunks_fts", "unicode61 remove_diacritics 2", "porter"),
+            "the table memory_chunks_fts is another one",
+        ),
+        // 0.74.0 drops this one, which only an older version leaves. No handoff could be added with it.
+        (
+            DatabaseKind::Project,
+            restated(
+                "handoffs",
+                "created_at TEXT NOT NULL",
+                "created_at TEXT NOT NULL, packet_json TEXT NOT NULL",
+            ),
+            "the column handoffs.packet_json is unknown and needs a value",
+        ),
+    ] {
+        assert_refused(&changed(kind, &change), kind, reason);
+    }
+}
+
+/// 0.74.0 makes these together with their table and never again.
+#[test]
+fn a_file_without_an_index_made_only_once_is_refused() {
+    for name in [
+        "idx_task_attachments_task_id",
+        "idx_backlog_position",
+        "idx_backlog_external",
+        "idx_backlog_attachments_task_id",
+    ] {
+        assert_refused(
+            &changed(DatabaseKind::Project, &format!("DROP INDEX {name}")),
+            DatabaseKind::Project,
+            &format!("there is no index {name}"),
+        );
+    }
+    assert_refused(
+        &changed(
+            DatabaseKind::Project,
+            "DROP INDEX idx_tasks_display_id; CREATE INDEX other ON tasks(display_id)",
+        ),
+        DatabaseKind::Project,
+        "there is no index idx_tasks_display_id",
+    );
 }
 
 #[test]
@@ -209,26 +320,24 @@ fn opening_a_current_database_twice_changes_no_row_and_no_table() {
 #[test]
 fn two_that_open_a_new_file_at_once_make_it_once() {
     let data = DataFolder::new();
-    let lanes: Vec<i64> = std::thread::scope(|scope| {
+    let lanes: Vec<i64> = thread::scope(|scope| {
         let openers: Vec<_> = (0..4)
             .map(|_| {
                 scope.spawn(|| {
                     // The switch to a write-ahead log does not always wait for a lock, in the app too.
                     let connection = (0..200)
-                        .find_map(|_| {
-                            match data.open(DatabaseKind::Project, &kangentic_database::SystemStamps) {
-                                Ok(connection) => Some(connection),
-                                Err(failed)
-                                    if failed
-                                        .error
-                                        .code()
-                                        .is_some_and(|code| code.starts_with("SQLITE_BUSY")) =>
-                                {
-                                    std::thread::sleep(std::time::Duration::from_millis(5));
-                                    None
-                                }
-                                Err(failed) => panic!("{failed:?}"),
+                        .find_map(|_| match data.open(DatabaseKind::Project, &SystemStamps) {
+                            Ok(connection) => Some(connection),
+                            Err(failed)
+                                if failed
+                                    .error
+                                    .code()
+                                    .is_some_and(|code| code.starts_with("SQLITE_BUSY")) =>
+                            {
+                                thread::sleep(Duration::from_millis(5));
+                                None
                             }
+                            Err(failed) => panic!("{failed:?}"),
                         })
                         .unwrap();
                     connection
@@ -240,6 +349,119 @@ fn two_that_open_a_new_file_at_once_make_it_once() {
         openers.into_iter().map(|opener| opener.join().unwrap()).collect()
     });
     assert_eq!(lanes, [7, 7, 7, 7]);
+}
+
+/// Time and ids that stop the program at the third id, as a crash would.
+#[derive(Default)]
+struct StopsAtTheThirdId {
+    ids: Cell<u32>,
+}
+
+impl Stamps for StopsAtTheThirdId {
+    fn now(&self) -> String {
+        "2026-12-23T09:08:07.654Z".to_owned()
+    }
+
+    fn new_id(&self) -> String {
+        self.ids.set(self.ids.get() + 1);
+        assert!(self.ids.get() < 3, "stopped on purpose");
+        self.ids.get().to_string()
+    }
+}
+
+#[test]
+fn a_database_that_was_not_finished_is_left_empty() {
+    let data = DataFolder::new();
+    let stopped = catch_unwind(AssertUnwindSafe(|| {
+        data.open(DatabaseKind::Project, &StopsAtTheThirdId::default())
+    }));
+    assert!(stopped.is_err());
+    assert_eq!(
+        object_names(&plain(&data.file(DatabaseKind::Project))),
+        Vec::<String>::new()
+    );
+    let connection = data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap();
+    assert_eq!(rows(&connection)["swimlanes"].as_array().unwrap().len(), 7);
+}
+
+#[test]
+fn a_repair_that_fails_undoes_the_ones_before_it() {
+    let data = changed(
+        DatabaseKind::Project,
+        "UPDATE swimlanes SET permission_mode = 'manual' WHERE name = 'Planning';
+         INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at)
+           SELECT 'task-1', 'Sample', id, 0, 't', 't' FROM swimlanes WHERE name = 'Planning';
+         INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, total_cost_usd)
+           VALUES ('s-1', 'task-1', 'claude_agent', 'c', '/repo', 't', 1.5);
+         CREATE TRIGGER no_usage BEFORE INSERT ON usage_history BEGIN SELECT RAISE(ABORT, 'no'); END",
+    );
+    let before = rows(&plain(&data.file(DatabaseKind::Project)));
+    let failed = data
+        .open(DatabaseKind::Project, &FixedStamps::default())
+        .unwrap_err();
+    assert_eq!(failed.stage, OpenStage::Migrate);
+    assert_eq!(failed.error.code().as_deref(), Some("SQLITE_CONSTRAINT_TRIGGER"));
+    assert_eq!(rows(&plain(&data.file(DatabaseKind::Project))), before);
+}
+
+/// Another program can change the tables after they were compared. The open waits for its lock, and
+/// then has to compare them again.
+#[test]
+fn tables_that_change_while_the_file_is_opened_are_compared_again() {
+    for (change, opens) in [
+        ("CREATE INDEX idx_sessions_status ON sessions(status)", true),
+        ("DROP TABLE task_issue_links", false),
+    ] {
+        let data = changed(DatabaseKind::Project, "DROP INDEX idx_sessions_status");
+        let other = plain(&data.file(DatabaseKind::Project));
+        other
+            .execute_batch(&format!("BEGIN IMMEDIATE; {change}"))
+            .unwrap();
+        let opened = thread::scope(|scope| {
+            let opener = scope.spawn(|| data.open(DatabaseKind::Project, &FixedStamps::default()));
+            thread::sleep(Duration::from_millis(200));
+            other.execute_batch("COMMIT").unwrap();
+            opener.join().unwrap()
+        });
+        match opened {
+            Ok(_) => assert!(opens, "{change}"),
+            Err(failed) => {
+                assert!(!opens, "{change}: {failed}");
+                assert!(matches!(failed.error, DatabaseError::OtherTables { .. }));
+                assert_eq!(failed.stage, OpenStage::Migrate);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_global_database_that_lacks_nothing_opens_beside_a_long_write() {
+    let data = changed(DatabaseKind::Global, "");
+    let writer = plain(&data.file(DatabaseKind::Global));
+    writer
+        .execute_batch("BEGIN IMMEDIATE; INSERT INTO global_config VALUES ('key', 'value')")
+        .unwrap();
+    let connection = data.open(DatabaseKind::Global, &FixedStamps::default()).unwrap();
+    assert_eq!(rows(&connection)["global_config"], serde_json::json!([]));
+}
+
+#[test]
+fn a_connection_keeps_the_safe_settings() {
+    // A database in memory has no write-ahead log, and so keeps FULL.
+    let in_memory = project_in_memory(&FixedStamps::default()).unwrap();
+    let synchronous: i64 = in_memory
+        .query_row("PRAGMA synchronous", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(synchronous, 2);
+
+    let data = DataFolder::new();
+    let connection = data.open(DatabaseKind::Global, &FixedStamps::default()).unwrap();
+    let by_hand = connection.execute_batch(
+        "PRAGMA writable_schema = ON; UPDATE sqlite_schema SET sql = sql WHERE name = 'projects'",
+    );
+    assert!(by_hand.is_err());
+    let quoted = connection.execute_batch("CREATE INDEX odd ON projects(\"no such column\")");
+    assert!(quoted.is_err());
 }
 
 #[test]
@@ -288,6 +510,34 @@ fn a_second_process_opens_only_a_file_that_is_there() {
     set_wal_auto_checkpoint(&second, None);
     assert_eq!((pages(&first), pages(&second)), (0, 1000));
     assert_eq!(rows(&first), rows(&second));
+    drop((first, second));
+
+    let paced = open_project(&data.guard, "board", Some(0), &FixedStamps::default()).unwrap();
+    assert_eq!(pages(&paced), 0);
+}
+
+#[test]
+fn a_second_process_repairs_nothing() {
+    let data = changed(DatabaseKind::Project, "DROP INDEX idx_sessions_status");
+    let has_index =
+        |connection: &Connection| object_names(connection).contains(&"index idx_sessions_status".to_owned());
+    assert!(!has_index(&attach_project(&data.guard, "board", None).unwrap()));
+    assert!(has_index(
+        &data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap()
+    ));
+}
+
+#[test]
+fn a_file_in_place_of_the_projects_folder_is_an_error() {
+    let data = DataFolder::new();
+    let projects = data.path().join("projects");
+    fs::remove_dir(&projects).unwrap();
+    fs::write(&projects, "").unwrap();
+    for kind in KINDS {
+        let failed = data.open(kind, &FixedStamps::default()).unwrap_err();
+        assert!(matches!(failed.error, DatabaseError::Folder { .. }), "{failed}");
+        assert_eq!(failed.stage, OpenStage::Open);
+    }
 }
 
 #[cfg(windows)]
@@ -328,7 +578,43 @@ fn a_link_in_place_of_the_projects_folder_is_not_followed() {
     assert!(before == elsewhere.files());
 }
 
-/// Windows lets only an administrator link a file, so this runs elsewhere.
+/// The data folder can become a link after the guard looked at it.
+#[test]
+fn a_link_in_place_of_the_data_folder_is_not_followed() {
+    let elsewhere = DataFolder::new();
+    let before = elsewhere.files();
+    let folder = tempfile::tempdir().unwrap();
+    let data_dir = folder.path().join("data");
+    fs::create_dir(&data_dir).unwrap();
+    let guard = RunGuard::new(&data_dir).unwrap();
+    fs::remove_dir(&data_dir).unwrap();
+    link_folder(elsewhere.path(), &data_dir);
+    for refused in [
+        open_global(&guard, &FixedStamps::default()).unwrap_err(),
+        open_project(&guard, "board", None, &FixedStamps::default()).unwrap_err(),
+        attach_project(&guard, "board", None).unwrap_err(),
+    ] {
+        assert!(matches!(refused.error, DatabaseError::Link { .. }), "{refused}");
+    }
+    assert!(before == elsewhere.files());
+}
+
+/// Windows lets only an administrator link a file, but anyone can put a link to a folder there.
+#[cfg(windows)]
+#[test]
+fn a_link_in_place_of_a_database_is_refused() {
+    let elsewhere = tempfile::tempdir().unwrap();
+    let data = DataFolder::new();
+    for kind in KINDS {
+        link_folder(elsewhere.path(), &data.file(kind));
+        let refused = data.open(kind, &FixedStamps::default()).unwrap_err();
+        assert!(matches!(refused.error, DatabaseError::Link { .. }), "{refused}");
+        assert_eq!(refused.stage, OpenStage::Open);
+    }
+    let refused = attach_project(&data.guard, "board", None).unwrap_err();
+    assert!(matches!(refused.error, DatabaseError::Link { .. }), "{refused}");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_link_in_place_of_a_database_is_not_followed() {
