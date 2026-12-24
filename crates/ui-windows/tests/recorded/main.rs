@@ -1,10 +1,12 @@
 //! The port against what the original did with the same input.
 #![expect(clippy::expect_used, clippy::panic, reason = "a test fails by panicking")]
 
+mod bridges;
 mod gate;
 mod places;
 mod pure;
 mod samples;
+mod scene;
 mod store;
 mod workspaces;
 

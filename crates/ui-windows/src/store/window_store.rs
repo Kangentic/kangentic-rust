@@ -21,6 +21,7 @@ use super::types::{
 };
 use super::window_close_registry::WindowClosers;
 use crate::bridge::retained_task_snapshots::RetainedTasks;
+use crate::persistence::restore_workspace::WorkspaceRestores;
 use crate::persistence::workspace::{RestoreContext, deserialize_workspace, serialize_workspace};
 use crate::tiling::host_arrangement::{TileIdKind, host_arrangement_tree};
 use crate::tiling::resolve_layout::{LayoutOptions, TileLayout, resolve_tile_layout};
@@ -1160,6 +1161,8 @@ pub struct WindowManagers {
     pub closers: WindowClosers,
     /// The tasks of windows kept for another project.
     pub retained_tasks: RetainedTasks,
+    /// Who waits for the windows of a project to be back.
+    pub restores: WorkspaceRestores,
 }
 
 impl PartialEq for WindowManagers {
@@ -1188,6 +1191,7 @@ impl Default for WindowManagers {
             mounts: LayerMounts::default(),
             closers: WindowClosers::default(),
             retained_tasks: RetainedTasks::default(),
+            restores: WorkspaceRestores::default(),
         }
     }
 }

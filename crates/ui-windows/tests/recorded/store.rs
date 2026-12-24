@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::cases;
 
 /// One action of a recording: its name, and what it was called with.
-struct Step(Vec<Value>);
+pub struct Step(pub Vec<Value>);
 
 impl Step {
     fn name(&self) -> &str {
@@ -40,7 +40,7 @@ fn layer(kind: WindowContentKind) -> WindowManager {
     })
 }
 
-fn act(manager: &WindowManager, step: &Step) -> Value {
+pub fn act(manager: &WindowManager, step: &Step) -> Value {
     match step.name() {
         "openWindow" => return json!(manager.open_window(step.value(0))),
         "serializeWorkspace" => return json!(manager.serialize_workspace()),

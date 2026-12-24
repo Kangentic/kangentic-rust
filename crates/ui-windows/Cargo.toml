@@ -8,13 +8,28 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/window-manager/bridge/pane-open-action.ts",
     "src/renderer/window-manager/bridge/retained-task-snapshots.ts",
+    "src/renderer/window-manager/bridge/useBrowserDownloadToast.ts",
+    "src/renderer/window-manager/bridge/useBrowserPaneRequestBridge.ts",
+    "src/renderer/window-manager/bridge/useClickOutsideToClose.ts",
+    "src/renderer/window-manager/bridge/useConversationWindowBridge.ts",
+    "src/renderer/window-manager/bridge/useDetailOwnershipSync.ts",
+    "src/renderer/window-manager/bridge/useTaskDetailWindowBridge.ts",
+    "src/renderer/window-manager/bridge/useWindowAutoCloseOnDone.ts",
+    "src/renderer/window-manager/bridge/useWindowFocusReconcile.ts",
+    "src/renderer/window-manager/bridge/useWindowSessionClaims.ts",
+    "src/renderer/window-manager/bridge/useWorkspacePersistence.ts",
+    "src/renderer/window-manager/bridge/window-parking.ts",
+    "src/renderer/window-manager/context.tsx",
     "src/renderer/window-manager/dnd/drop-zone.ts",
     "src/renderer/window-manager/dnd/snap-preview-controller.ts",
     "src/renderer/window-manager/dnd/snap-zones.ts",
     "src/renderer/window-manager/dnd/snap.ts",
     "src/renderer/window-manager/hmr.ts",
     "src/renderer/window-manager/light-dismiss/resolve-targets.ts",
+    "src/renderer/window-manager/persistence/restore-workspace.ts",
+    "src/renderer/window-manager/persistence/workspace-saver.ts",
     "src/renderer/window-manager/persistence/workspace.ts",
     "src/renderer/window-manager/store/geometry.ts",
     "src/renderer/window-manager/store/layer-mount-registry.ts",
@@ -35,11 +50,20 @@ workspace = true
 
 [dependencies]
 dioxus.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 indexmap.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
@@ -48,7 +72,7 @@ wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["CssStyleDeclaration", "Document", "Event", "EventTarget", "HtmlElement", "NodeList", "PointerEvent", "Window"]
+features = ["CssStyleDeclaration", "Document", "Element", "Event", "EventTarget", "HtmlElement", "NodeList", "PointerEvent", "Window"]
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

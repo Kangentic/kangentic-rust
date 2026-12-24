@@ -59,6 +59,7 @@ const play = async (steps: Step[]) => {
 const coalesce = async (steps: ('schedule' | 'begin' | 'end' | 'wait')[]) => {
   let told = 0;
   const page = globalThis as { window?: unknown };
+  const before = page.window;
   page.window = { dispatchEvent: (event: Event) => { if (event.type === 'terminal-panel-resize') told += 1; } };
   const open: ManagerResizeGesture[] = [];
   const left: number[] = [];
@@ -74,7 +75,7 @@ const coalesce = async (steps: ('schedule' | 'begin' | 'end' | 'wait')[]) => {
   } finally {
     for (const gesture of open) gesture.end();
     await Promise.resolve();
-    delete page.window;
+    page.window = before;
   }
   return left;
 };

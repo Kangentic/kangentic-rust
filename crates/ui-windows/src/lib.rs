@@ -6,7 +6,9 @@
 //!   `window_managers().board.open_window(OpenWindow { anchor, title, ..OpenWindow::default() })`.
 //! - **A component reads a layer's store** with `kangentic_ui_hooks::reactive::use_store(manager.store(), ...)`.
 
+pub mod app;
 pub mod bridge;
+pub mod context;
 pub mod dnd;
 pub mod hmr;
 pub mod light_dismiss;
@@ -15,6 +17,11 @@ pub mod store;
 pub mod terminal;
 pub mod tiling;
 
+pub use app::{AppHost, WindowsApp, WindowsHost, WindowsParts, use_windows_app, use_windows_app_provider};
+pub use context::{
+    RevealTask, TaskDetailRenderInput, WindowManagerContext, WindowManagerLayerOptions, use_window_manager,
+    use_window_manager_provider,
+};
 pub use store::types::{
     FractionalRect, ManagedWindow, SnapEdge, TileNode, TileTree, WindowContentKind, WindowState,
 };
