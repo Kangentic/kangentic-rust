@@ -5,13 +5,13 @@
 //! set.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use kangentic_artifact_viewer::bridge::guest::guest_page_script;
 use kangentic_browser_driver::{CommandError, Subscription, WindowState};
 use kangentic_browser_pane::{
-    CdpEvents, Pane, PaneError, PaneSetup, PaneSystem, Place, PopupRequest, ProfileName, Rect, Reply,
-    WindowHandle,
+    CdpEvents, Pane, PaneError, PaneEvent, PaneSetup, PaneSystem, Place, PopupRequest, ProfileName, Rect,
+    Reply, WindowHandle,
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -135,9 +135,27 @@ pub trait HiddenPageHost: Send + Sync {
 struct HiddenApp {
     host: Arc<dyn HiddenPageHost>,
     is_picture_only: bool,
+    runtime: Handle,
+    /// Not there yet while the page is made. It is blank then.
+    page: OnceLock<Weak<PanePage>>,
 }
 
 impl PaneApp for HiddenApp {
+    /// `window.close()` closes the page's own window in the original, and a pane only says so.
+    fn event(&self, event: &PaneEvent) {
+        if *event != PaneEvent::CloseRequested {
+            return;
+        }
+        if let Some(page) = self.page.get().cloned() {
+            // Not inside the browser's own call.
+            self.runtime.spawn(async move {
+                if let Some(page) = page.upgrade() {
+                    page.close();
+                }
+            });
+        }
+    }
+
     fn popup(&self, request: PopupRequest) {
         if !self.is_picture_only {
             self.host.popup(request);
@@ -154,6 +172,14 @@ impl PaneApp for HiddenApp {
     /// The original tells the page's own window, which shows nothing.
     fn download_window(&self) -> Option<Arc<dyn DownloadWindow>> {
         None
+    }
+}
+
+const fn scale_of(purpose: HiddenPageUse, place: &HiddenPlace) -> f64 {
+    if purpose.is_at_display_scale() {
+        place.scale_factor
+    } else {
+        1.0
     }
 }
 
@@ -186,11 +212,13 @@ impl HiddenPages for PaneHiddenPages {
             let place = host.place();
             let place = place.ok_or_else(|| CommandError::new("the app has no window for the page"))?;
             let is_picture_only = request.purpose.is_picture_only();
-            let scale = if request.purpose.is_at_display_scale() {
-                place.scale_factor
-            } else {
-                1.0
-            };
+            let scale = scale_of(request.purpose, &place);
+            let app = Arc::new(HiddenApp {
+                host: Arc::clone(&host),
+                is_picture_only,
+                runtime: pages.runtime().clone(),
+                page: OnceLock::new(),
+            });
             let page = pages
                 .open_as(
                     GuestKind::HiddenWindow,
@@ -201,20 +229,20 @@ impl HiddenPages for PaneHiddenPages {
                             bounds: pixels(request.size, scale),
                             is_shown: false,
                         },
-                        app: Arc::new(HiddenApp {
-                            host,
-                            is_picture_only,
-                        }),
+                        app: Arc::clone(&app) as Arc<dyn PaneApp>,
                     },
                 )
                 .await?;
+            // Set once, here.
+            let _ = app.page.set(Arc::downgrade(&page));
             if is_picture_only {
                 drop(page.pane().set_muted(true));
             }
             let hidden = HiddenPane {
                 page,
                 purpose: request.purpose,
-                scale,
+                host,
+                scale: Mutex::new(scale),
                 size: Mutex::new(request.size),
                 runtime: pages.runtime().clone(),
             };
@@ -227,7 +255,9 @@ impl HiddenPages for PaneHiddenPages {
 struct HiddenPane {
     page: Arc<PanePage>,
     purpose: HiddenPageUse,
-    scale: f64,
+    host: Arc<dyn HiddenPageHost>,
+    /// The last one known. The app's window can go to another display.
+    scale: Mutex<f64>,
     size: Mutex<ViewportSize>,
     runtime: Handle,
 }
@@ -259,7 +289,15 @@ impl HiddenPage for HiddenPane {
 
     fn resize(&self, size: ViewportSize) {
         *lock(&self.size) = size;
-        drop(self.page.pane().place(pixels(size, self.scale)));
+        let place = self.host.place();
+        let scale = {
+            let mut scale = lock(&self.scale);
+            if let Some(place) = place {
+                *scale = scale_of(self.purpose, &place);
+            }
+            *scale
+        };
+        drop(self.page.pane().place(pixels(size, scale)));
         self.lay_out(size);
     }
 

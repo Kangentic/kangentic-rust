@@ -79,6 +79,8 @@ pub struct Guest {
     pub jar: String,
     pub page: Arc<dyn GuestPage>,
     pub driver: PageDriver,
+    /// Held while a call waits for the driver, so that calls go on in the order they came.
+    pub(crate) entering: tokio::sync::Mutex<()>,
     machine: Arc<dyn Machine>,
     /// What listens to the page for as long as it is there.
     kept: Mutex<Vec<Subscription>>,
@@ -150,6 +152,7 @@ impl Guests {
                 self.runtime.clone(),
             ),
             page,
+            entering: tokio::sync::Mutex::default(),
             machine: Arc::clone(&self.machine),
             kept: Mutex::default(),
         });

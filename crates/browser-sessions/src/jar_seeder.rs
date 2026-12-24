@@ -3,11 +3,13 @@
 //! What a page signs in to is copied to the project's identity jar, and from there into each jar before its
 //! page loads. Cookies of this computer's servers go in neither direction. Signing out is not shared.
 //!
-//! The original copies a cookie out as it changes. This browser does not tell when one does. So an open jar
-//! is compared with what it held before, after each load and before any jar of the project takes from the
-//! identity jar. Only that taking reads the identity jar, so a page gets the same cookies either way.
+//! The original copies a cookie out as it changes. This browser does not tell when one does. So a jar is
+//! compared with what it held before, after each load ([`JarSeeder::follow`]) and before any jar of the project
+//! takes from the identity jar. The second look also reads a jar whose page has closed since the last one. Only
+//! that taking reads the identity jar, so a page gets the same cookies either way.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -21,6 +23,7 @@ use crate::cookies::{
     Cookie, CookieCopyFilter, CookieJar, CookieJarError, cookie_to_set_details, copy_cookies,
     is_local_cookie_domain,
 };
+use crate::guests::Guest;
 use crate::sync::lock;
 
 /// How long after the last copy the identity jar is written to disk.
@@ -38,6 +41,8 @@ struct KnownJar {
     /// What it held at the last look. `None` until it could be read once. The lock keeps looks and copies of
     /// one jar apart.
     seen: tokio::sync::Mutex<Option<Vec<Cookie>>>,
+    /// A page used it since the last look, so it can hold a sign-in nobody has seen.
+    was_used: AtomicBool,
     running: Mutex<Option<watch::Receiver<bool>>>,
     flush: Mutex<Option<AbortHandle>>,
 }
@@ -113,13 +118,21 @@ impl JarSeeder {
         Some(done)
     }
 
-    /// Copies what a page signed in to since the last look to the identity jar. Call it when a page has
-    /// loaded and before its pane closes. Does nothing for a jar that was never filled in this run.
+    /// Copies what a page signed in to since the last look to the identity jar. Does nothing for a jar that was
+    /// never filled in this run.
     pub async fn write_back(&self, partition: &str) {
-        let known = lock(&self.0.known).get(partition).cloned();
-        if let Some(known) = known {
-            self.0.write_back(partition, &known).await;
-        }
+        self.0.write_back_known(partition).await;
+    }
+
+    /// Does [`JarSeeder::write_back`] after each document of this page, for as long as the page is there. Call it
+    /// before the page's first load.
+    pub fn follow(&self, guest: &Guest) {
+        let (seeder, partition) = (Arc::clone(&self.0), guest.jar.clone());
+        guest.keep(guest.page.on_dom_ready(Box::new(move || {
+            let (seeder, partition) = (Arc::clone(&seeder), partition.clone());
+            let runtime = seeder.runtime.clone();
+            runtime.spawn(async move { seeder.write_back_known(&partition).await });
+        })));
     }
 }
 
@@ -134,9 +147,10 @@ impl Seeder {
             .filter(|(_, other)| other.identity == known.identity)
             .map(|(partition, other)| (partition.clone(), Arc::clone(other)))
             .collect();
-        // This jar too: its page can have closed right after a sign-in, before anybody looked.
+        // A page can have closed right after a sign-in, before anybody looked.
         for (other_partition, other) in others {
-            if other_partition == partition || self.jars.jar(&other_partition).is_open() {
+            let is_news = other.was_used.load(Ordering::SeqCst) || self.jars.jar(&other_partition).is_open();
+            if other_partition == partition || is_news {
                 self.write_back(&other_partition, &other).await;
             }
         }
@@ -144,6 +158,8 @@ impl Seeder {
         let identity = self.jars.jar(&known.identity);
         let jar = self.jars.jar(partition);
         let mut seen = known.seen.lock().await;
+        // By the page this copy is for, also when the copy fails.
+        known.was_used.store(true, Ordering::SeqCst);
         // Looked at before the copy, so that a copy that fails loses no later sign-in.
         if seen.is_none() {
             *seen = jar.cookies().await.ok();
@@ -162,11 +178,22 @@ impl Seeder {
         Ok(())
     }
 
+    async fn write_back_known(&self, partition: &str) {
+        let known = lock(&self.known).get(partition).cloned();
+        if let Some(known) = known {
+            self.write_back(partition, &known).await;
+        }
+    }
+
     async fn write_back(&self, partition: &str, known: &Arc<KnownJar>) {
         let mut seen = known.seen.lock().await;
-        let Ok(cookies) = self.jars.jar(partition).cookies().await else {
+        let jar = self.jars.jar(partition);
+        // Asked before the look: a page that closes during it leaves the jar to be looked at once more.
+        let is_open = jar.is_open();
+        let Ok(cookies) = jar.cookies().await else {
             return;
         };
+        known.was_used.store(is_open, Ordering::SeqCst);
         let Some(before) = seen.replace(cookies.clone()) else {
             return;
         };

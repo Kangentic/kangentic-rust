@@ -9,6 +9,8 @@ use std::sync::Mutex;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::BrowserPaneOpenPurpose;
 
+use crate::guest_stores::GuestId;
+use crate::registry::PaneRegistry;
 use crate::sync::lock;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +48,19 @@ impl PaneReasons {
 
     pub fn clear(&self, owner: &str) {
         lock(&self.by_owner).remove(owner);
+    }
+
+    /// What a pane's "Agent is driving" mark says instead when a burst on this page begins. Nothing when one ends,
+    /// because the mark keeps its words while it fades.
+    #[must_use]
+    pub fn agent_input_reason(
+        &self,
+        registry: &PaneRegistry,
+        guest: GuestId,
+        is_active: bool,
+    ) -> Option<String> {
+        let owner = is_active.then(|| registry.owner_key_of(guest))??;
+        Some(self.get(&owner)?.reason)
     }
 
     /// The session ended.

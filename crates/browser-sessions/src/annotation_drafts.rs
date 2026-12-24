@@ -222,10 +222,40 @@ pub fn normalize_annotation_draft(value: &Value) -> Option<Value> {
     Some(json!({"version": 1, "annotations": annotations, "activeId": active}))
 }
 
+/// Writes U+FFFD for each half of a UTF-16 pair that stands alone in an escape. The original cuts a page's HTML
+/// after 800 units, which can split an emoji, and `JSON.parse` takes the half that is left.
+fn without_lone_halves(json: &str) -> String {
+    let unit = |at: usize| {
+        let digits = json.get(at..)?.strip_prefix("\\u")?.get(..4)?;
+        u16::from_str_radix(digits, 16).ok()
+    };
+    let mut fixed = String::with_capacity(json.len());
+    let mut rest = json;
+    while let Some(slash) = rest.find('\\') {
+        let at = json.len() - rest.len() + slash;
+        fixed.push_str(&rest[..slash]);
+        let taken = match (unit(at), unit(at + 6)) {
+            (Some(0xD800..=0xDBFF), Some(0xDC00..=0xDFFF)) => 12,
+            (Some(0xD800..=0xDFFF), _) => {
+                fixed.push('\u{FFFD}');
+                rest = &json[at + 6..];
+                continue;
+            }
+            // The backslash and what it escapes, so that the second of two begins no escape.
+            _ => 1 + json[at + 1..].chars().next().map_or(0, char::len_utf8),
+        };
+        fixed.push_str(&json[at..at + taken]);
+        rest = &json[at + taken..];
+    }
+    fixed.push_str(rest);
+    fixed
+}
+
 /// `None` for text that is no draft.
 #[must_use]
 pub fn parse_annotation_draft(text: &str) -> Option<Value> {
-    normalize_annotation_draft(&serde_json::from_str(text).ok()?)
+    let value = serde_json::from_str(text).or_else(|_| serde_json::from_str(&without_lone_halves(text)));
+    normalize_annotation_draft(&value.ok()?)
 }
 
 /// Node's `Buffer.from(text, 'base64')`: it takes both alphabets, skips what is in neither, and stops at `=`.

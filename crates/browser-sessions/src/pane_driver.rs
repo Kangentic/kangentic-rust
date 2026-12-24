@@ -356,7 +356,11 @@ impl PaneDriver {
                 "Could not attach the Chrome DevTools Protocol debugger to the Browser pane.",
             ));
         }
-        guest.driver.wait_for_dialog_interception().await;
+        {
+            // Without it the calls that wait here go on in any order.
+            let _turn = guest.entering.lock().await;
+            guest.driver.wait_for_dialog_interception().await;
+        }
         guest.driver.ensure_focus_emulation();
         let takes_pane = capability_takes_pane(capability);
         if takes_pane {
@@ -386,7 +390,8 @@ impl PaneDriver {
                         pane_saw_it.wait().await;
                     }
                 }
-                let handed = entry.clone();
+                // As it is now: the pane can have said another size while the call waited.
+                let handed = registry.latest(&entry);
                 let outcome = run_with_drive_tier(capability, async move { body(guest, handed).await }).await;
                 outcome.map_or_else(
                     |error| {

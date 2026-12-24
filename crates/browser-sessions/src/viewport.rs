@@ -378,6 +378,19 @@ async fn resize_window_to_viewport(
     measured
 }
 
+/// Electron's words for a page or a window that is gone.
+fn destroyed() -> BodyError {
+    BodyError::Other("Object has been destroyed".to_owned())
+}
+
+/// Wherever the original reads or sets the zoom, which fails once the page is gone.
+fn still_there(guest: &Guest) -> Result<(), BodyError> {
+    if guest.is_destroyed() {
+        return Err(destroyed());
+    }
+    Ok(())
+}
+
 /// What the agent should know about screenshots of this layout.
 fn capture_note_for(
     capture: ViewportCaptureDescription,
@@ -569,12 +582,17 @@ impl Viewports {
             ));
         };
         if request.zoom.is_none() {
+            still_there(guest)?;
             guest.page.set_zoom_factor(1.0);
         }
         // The size an agent gave it is not the one the user left it at.
         let _held = self.pop_outs.suppress_bounds_save(&owner);
         let resized = Resized::PopOut(Arc::clone(&window));
         let measured = resize_window_to_viewport(&resized, guest, target).await;
+        if window.is_destroyed() {
+            // The original asks it for its size, too.
+            return Err(destroyed());
+        }
         if let Some(anchor) = request.position {
             position_window_at(window.as_ref(), anchor);
         }
@@ -592,12 +610,15 @@ impl Viewports {
         explicit_zoom: Option<f64>,
         pixel_ratio: Option<f64>,
     ) -> Result<Laid, BodyError> {
-        let zoom = explicit_zoom.unwrap_or_else(|| {
+        let zoom = if let Some(zoom) = explicit_zoom {
+            zoom
+        } else {
             let widget = self.pane_widget_size(guest, entry).unwrap_or(target);
             let zoom = fit_zoom_for(target, widget);
+            still_there(guest)?;
             guest.page.set_zoom_factor(zoom);
             zoom
-        });
+        };
         // A page lays itself out at this size divided by its zoom.
         let metrics = DeviceMetrics {
             width: js::round(target.width * zoom).max(1.0),
@@ -624,7 +645,7 @@ impl Viewports {
     /// width gets the height that fills it.
     ///
     /// # Errors
-    /// When the page's window is gone, or the browser refuses.
+    /// When the page or its window is gone, or the browser refuses.
     pub async fn apply(
         &self,
         guest: &Guest,
@@ -633,6 +654,7 @@ impl Viewports {
         owner_session_id: Option<&str>,
     ) -> Result<ApplyViewportOutcome, BodyError> {
         let existing = self.overrides.get(guest.id);
+        still_there(guest)?;
         let zoom_before_this_call = guest.zoom();
         if let Some(zoom) = request.zoom {
             guest.page.set_zoom_factor(zoom.clamp(MIN_ZOOM, MAX_ZOOM));
@@ -642,7 +664,12 @@ impl Viewports {
         let fallback = existing.as_ref().map(|existing| existing.requested).or(current);
         let width = request.width.or_else(|| fallback.map(|size| size.width));
         let width = clamp_dimension(width.unwrap_or(DEFAULT_LANE_WIDTH));
-        let explicit_zoom = request.zoom.map(|_| guest.zoom());
+        let explicit_zoom = if request.zoom.is_some() {
+            still_there(guest)?;
+            Some(guest.zoom())
+        } else {
+            None
+        };
         let fill = entry.widget_size.filter(|_| {
             mechanism == ViewportMechanism::DeviceEmulation
                 && request.width.is_some()
@@ -682,6 +709,7 @@ impl Viewports {
 
         let viewport = laid.measured.unwrap_or(target);
         let exact = is_within(viewport, target);
+        still_there(guest)?;
         let zoom = guest.zoom();
         let display = self.display_of(guest).map(|display| display.work_area.size());
         let max_window_viewport = display.and(laid.window_max);
@@ -746,7 +774,14 @@ impl Viewports {
     }
 
     /// Gives a page its own size back. A window the user can see stays as it is.
-    pub async fn clear(&self, guest: &Guest, entry: &BrowserPaneEntry) -> ApplyViewportOutcome {
+    ///
+    /// # Errors
+    /// When the page is gone by then.
+    pub async fn clear(
+        &self,
+        guest: &Guest,
+        entry: &BrowserPaneEntry,
+    ) -> Result<ApplyViewportOutcome, BodyError> {
         let existing = self.overrides.get(guest.id);
         let mechanism = self.mechanism(entry);
         let mut settled = None;
@@ -765,6 +800,7 @@ impl Viewports {
             ViewportMechanism::DeviceEmulation => {
                 guest.driver.clear_device_metrics().await;
                 if let Some(existing) = existing {
+                    still_there(guest)?;
                     guest.page.set_zoom_factor(existing.zoom_before);
                 }
                 settled = settled_state(guest, self.guest_capture_surface(guest, entry)).await;
@@ -794,7 +830,8 @@ impl Viewports {
             Some(state) => Some(state),
             None => guest.driver.page_capture_state().await,
         };
-        ApplyViewportOutcome {
+        still_there(guest)?;
+        Ok(ApplyViewportOutcome {
             mechanism,
             requested: viewport,
             viewport,
@@ -806,7 +843,7 @@ impl Viewports {
             visible_fraction: 1.0,
             pane_height_fill: 1.0,
             note,
-        }
+        })
     }
 
     /// Takes an agent's size off a page, for the user's own button or because the agent's session ended.

@@ -398,12 +398,18 @@ impl LaneManager {
             return Err(swept());
         }
         guest.keep(self.watch_for_the_end(&guest, &lane_id, &input.task_id));
+        self.parts.seeder.follow(&guest);
 
         self.parts
             .passkeys
             .mark_agent_control(Some(&input.project_id), Some(&input.task_id));
         self.parts.passkeys.arm(&guest, PasskeyGuardSurface::Lane).await;
         if let Err(error) = load_lane_url(&guest, &input.url).await {
+            if guest.is_destroyed() {
+                // The load can end before anybody was told that the page did.
+                self.page_ended(guest.id, &lane_id, &input.task_id);
+                return Err(swept());
+            }
             return Err(if self.destroy(&lane_id, PaneUnregisterReason::LaneDestroyed) {
                 did_not_load(&error)
             } else {
@@ -466,23 +472,26 @@ impl LaneManager {
         let (lanes, id) = (Arc::downgrade(self), guest.id);
         let (lane_id, owner) = (lane_id.to_owned(), owner.to_owned());
         guest.page.on_gone(Box::new(move || {
-            let Some(lanes) = lanes.upgrade() else {
-                return;
-            };
-            // Whoever closes a lane takes it off the list first.
-            let closed_itself = lock(&lanes.state).take_lane(&lane_id).is_some();
-            let mut reason = PaneUnregisterReason::GuestDestroyed;
-            if closed_itself {
-                reason = PaneUnregisterReason::PageClosed;
-                let listener = lock(&lanes.closed_itself).clone();
-                if let Some(listener) = listener {
-                    guarded("[browser-lane] closed-itself listener", || listener(&owner));
-                }
+            if let Some(lanes) = lanes.upgrade() {
+                lanes.page_ended(id, &lane_id, &owner);
             }
-            lanes.parts.registry.unregister_guest(id, reason);
-            lanes.parts.guests.remove(id);
-            lanes.announce();
         }))
+    }
+
+    fn page_ended(&self, guest: GuestId, lane_id: &str, owner: &str) {
+        // Whoever closes a lane takes it off the list first.
+        let closed_itself = lock(&self.state).take_lane(lane_id).is_some();
+        let mut reason = PaneUnregisterReason::GuestDestroyed;
+        if closed_itself {
+            reason = PaneUnregisterReason::PageClosed;
+            let listener = lock(&self.closed_itself).clone();
+            if let Some(listener) = listener {
+                guarded("[browser-lane] closed-itself listener", || listener(owner));
+            }
+        }
+        self.parts.registry.unregister_guest(guest, reason);
+        self.parts.guests.remove(guest);
+        self.announce();
     }
 
     /// Whether there was such a lane.
@@ -549,9 +558,11 @@ impl LaneManager {
     async fn one_shot(&self, request: HiddenPageRequest, sweeps: u64) -> Result<OneShot<'_>, OneShotError> {
         let jar = request.jar.clone();
         let window = self.parts.windows.open(request).await?;
+        // On its own, so that the lock is not held while the page is added.
+        let number = lock(&self.state).number();
         let shot = OneShot {
             lanes: self,
-            number: lock(&self.state).number(),
+            number,
             guest: self
                 .parts
                 .guests
@@ -608,6 +619,7 @@ impl LaneManager {
         };
         let shot = self.one_shot(request, sweeps).await?;
         self.parts.reports.mark_browser_guest(shot.guest.id);
+        self.parts.seeder.follow(&shot.guest);
         self.parts
             .passkeys
             .arm(&shot.guest, PasskeyGuardSurface::Lane)

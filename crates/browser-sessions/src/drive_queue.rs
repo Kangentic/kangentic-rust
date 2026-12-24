@@ -4,7 +4,7 @@
 //! could tell. Pages do not wait for each other.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -55,6 +55,17 @@ struct Queue {
     last: oneshot::Receiver<()>,
     /// Calls waiting and running.
     depth: usize,
+}
+
+/// Where a call is. It leaves `QUEUED` once, so its caller and its work never disagree on whether it began.
+const QUEUED: u8 = 0;
+const STARTED: u8 = 1;
+const GIVEN_UP: u8 = 2;
+
+fn leave_queue(stage: &AtomicU8, to: u8) -> bool {
+    stage
+        .compare_exchange(QUEUED, to, Ordering::SeqCst, Ordering::SeqCst)
+        .is_ok()
 }
 
 type Queues = Arc<Mutex<HashMap<GuestId, Queue>>>;
@@ -110,7 +121,7 @@ impl GuestDriveQueues {
     }
 
     /// Runs `body` when every call before it on this page is done. A call that runs out of time in the queue
-    /// is dropped when its turn comes. One that has started always runs to its end, whatever its caller was
+    /// is dropped when its turn comes, also when its caller went away. One that has started always runs to its end, whatever its caller was
     /// told and even when its caller went away: half a click would leave the page torn.
     ///
     /// # Errors
@@ -126,28 +137,28 @@ impl GuestDriveQueues {
         Body::Output: Send + 'static,
     {
         let started_waiting = Instant::now();
-        let timed_out = Arc::new(AtomicBool::new(false));
-        let body_started = Arc::new(AtomicBool::new(false));
+        let stage = Arc::new(AtomicU8::new(QUEUED));
         let (place, before) = self.join(guest);
         let mut call = self.runtime.spawn({
-            let timed_out = Arc::clone(&timed_out);
-            let body_started = Arc::clone(&body_started);
+            let stage = Arc::clone(&stage);
             async move {
                 let _place = place;
                 if let Some(before) = before {
                     // It ends with an error, because nothing is ever sent.
                     let _ = before.await;
+                    if started_waiting.elapsed() >= timeout {
+                        return None;
+                    }
                 }
-                if timed_out.load(Ordering::SeqCst) {
+                if !leave_queue(&stage, STARTED) {
                     return None;
                 }
-                body_started.store(true, Ordering::SeqCst);
                 Some(body.await)
             }
         });
         let busy = || GuestBusyError {
             waited_ms: u64::try_from(started_waiting.elapsed().as_millis()).unwrap_or(u64::MAX),
-            body_started: body_started.load(Ordering::SeqCst),
+            body_started: stage.load(Ordering::SeqCst) == STARTED,
         };
         match tokio::time::timeout(timeout, &mut call).await {
             Ok(Ok(Some(output))) => Ok(output),
@@ -155,7 +166,7 @@ impl GuestDriveQueues {
             // The runtime is ending.
             Ok(_) => Err(busy()),
             Err(_) => {
-                timed_out.store(true, Ordering::SeqCst);
+                leave_queue(&stage, GIVEN_UP);
                 Err(busy())
             }
         }

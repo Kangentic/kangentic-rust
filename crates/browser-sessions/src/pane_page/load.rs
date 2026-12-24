@@ -7,7 +7,7 @@ use kangentic_browser_driver::CommandError;
 use kangentic_browser_pane::{NavigationError, PaneError};
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 /// How long the browser's own name for a failure waits for the event that belongs to it. A server that wants
 /// a password ends the first page too, and only the event tells the two apart.
@@ -176,7 +176,11 @@ pub(super) async fn follow_load(
                         waited.set(sleep(FAILURE_EVENT_WAIT));
                         named = Some(name);
                     }
-                    Err(PaneError::Closed | PaneError::BrowserCrashed) => return Err(page_gone(&url)),
+                    Err(PaneError::Closed | PaneError::BrowserCrashed) => {
+                        // The page says so itself a moment later. Whoever loads it then finds it gone.
+                        let _ = timeout(FAILURE_EVENT_WAIT, async { while steps.recv().await.is_some() {} }).await;
+                        return Err(page_gone(&url));
+                    }
                     // The browser reads no address in it.
                     Err(PaneError::Command { message, .. }) if message.contains("invalid URL") => {
                         return Err(failure("ERR_INVALID_URL", &url));

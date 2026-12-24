@@ -9,11 +9,6 @@ use kangentic_browser_driver::{CommandError, Subscription};
 use crate::guest_stores::ViewportSize;
 use crate::guests::GuestPage;
 
-/// Nobody watches the page, and each frame costs a copy of the whole picture.
-pub const LANE_FRAME_RATE: u32 = 10;
-
-const STILL_FRAME_RATE: u32 = 60;
-
 /// What a hidden window is for. The rest of its setup follows from that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HiddenPageUse {
@@ -29,22 +24,6 @@ impl HiddenPageUse {
     /// The display's scale, so that a page sees no change when it moves out of its pane. A still is drawn at 1.
     #[must_use]
     pub const fn is_at_display_scale(self) -> bool {
-        !matches!(self, Self::Still)
-    }
-
-    /// `None` keeps the browser's own.
-    #[must_use]
-    pub const fn frame_rate(self) -> Option<u32> {
-        match self {
-            Self::Lane => Some(LANE_FRAME_RATE),
-            Self::Snapshot => None,
-            Self::Still => Some(STILL_FRAME_RATE),
-        }
-    }
-
-    /// Whether it goes to web pages, which must not read Electron's name in the user agent.
-    #[must_use]
-    pub const fn is_on_the_web(self) -> bool {
         !matches!(self, Self::Still)
     }
 
