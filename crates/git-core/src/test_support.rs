@@ -1,7 +1,6 @@
 //! What the tests here share: programs that only exist in a test, and repositories that a test throws away.
 
 use std::collections::VecDeque;
-use std::error::Error;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -11,22 +10,26 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
-use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
 use kangentic_agent_common::process::{
     Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError, SignalTarget,
     SpawnOptions, SystemProcesses,
 };
 use kangentic_agent_common::shared::child_env::{Environment, process_environment};
+use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
     ExecCommand, ExecError, ExecOutput, HostExecRequest,
 };
+use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails, ReportLevel};
 use tokio::sync::mpsc::{self, UnboundedSender};
 
 use crate::error::{GitError, PlainError};
 use crate::git::{Git, GitParts};
 use crate::git_object_reader::{GitObjectRead, GitObjectReadOptions};
-use crate::git_worktree_report::{ChokepointReporter, ReportLevel};
+use crate::line_count::line_count_client::{StartLineCountWorker, line_count_policy_options};
 use crate::remote_git::{RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile};
 use crate::spawn_with_abort::ShellLaunch;
 
@@ -181,6 +184,10 @@ impl FakeClock {
     pub fn advance(&self, milliseconds: i64) {
         *self.0.lock().unwrap() += milliseconds;
     }
+
+    pub fn set(&self, now_ms: i64) {
+        *self.0.lock().unwrap() = now_ms;
+    }
 }
 
 impl Clock for FakeClock {
@@ -189,7 +196,7 @@ impl Clock for FakeClock {
     }
 }
 
-/// Notes each report as `source: message [tag=value] level`.
+/// Notes each report as its tags and its level: `stage=refs_read source=git_worktree warning`.
 #[derive(Default)]
 pub(crate) struct Reports(Mutex<Vec<String>>);
 
@@ -199,22 +206,179 @@ impl Reports {
     }
 }
 
-struct FakeReporter {
-    source: &'static str,
-    reports: Arc<Reports>,
+impl ErrorReports for Reports {
+    fn report_handled_error(&self, _error: &Caught, details: ReportDetails) -> bool {
+        let tags = details.tags.iter().map(|(tag, value)| format!("{tag}={value}"));
+        let level = match details.level {
+            ReportLevel::Error => "error",
+            ReportLevel::Warning => "warning",
+        };
+        let report: Vec<String> = tags.chain([level.to_owned()]).collect();
+        self.0.lock().unwrap().push(report.join(" "));
+        true
+    }
+
+    fn is_shutting_down(&self) -> bool {
+        false
+    }
 }
 
-impl ChokepointReporter for FakeReporter {
-    fn report(
-        &self,
-        error: &(dyn Error + 'static),
-        tags: &[(&'static str, &'static str)],
-        level: ReportLevel,
-    ) -> bool {
-        let tags: Vec<String> = tags.iter().map(|(tag, value)| format!("{tag}={value}")).collect();
-        let report = format!("{}: {error} [{}] {level:?}", self.source, tags.join(" "));
-        self.reports.0.lock().unwrap().push(report);
-        true
+/// Usage analytics nobody reads.
+pub(crate) struct NoTelemetry;
+
+impl Telemetry for NoTelemetry {
+    fn track_event(&self, _name: &str, _properties: serde_json::Map<String, serde_json::Value>) {}
+
+    fn report_handled_error(&self, _report: HandledError) {}
+
+    fn redact_event_text(&self, text: &str) -> String {
+        text.to_owned()
+    }
+}
+
+/// A clock that goes with tokio's, which a test holds.
+pub(crate) struct TokioClock(tokio::time::Instant);
+
+impl TokioClock {
+    pub fn new() -> Self {
+        Self(tokio::time::Instant::now())
+    }
+}
+
+impl Clock for TokioClock {
+    fn now_ms(&self) -> i64 {
+        i64::try_from(self.0.elapsed().as_millis()).unwrap()
+    }
+}
+
+fn line_count_policy() -> UtilityRestartPolicy {
+    UtilityRestartPolicy::new(line_count_policy_options(), Arc::new(NoTelemetry), Arc::default())
+}
+
+/// A disk where every file has the same contents, except the ones that fail.
+pub(crate) struct ScriptedFiles {
+    size: u64,
+    contents: Vec<u8>,
+    failing: Vec<(&'static str, i32)>,
+    is_slow: bool,
+    /// How many are open, and the most that were.
+    open: Mutex<(usize, usize)>,
+    looks: AtomicUsize,
+}
+
+impl ScriptedFiles {
+    /// Files of this size, with these bytes in them.
+    pub fn holding(size: u64, contents: &[u8]) -> Self {
+        Self {
+            size,
+            contents: contents.to_vec(),
+            failing: Vec::new(),
+            is_slow: false,
+            open: Mutex::default(),
+            looks: AtomicUsize::new(0),
+        }
+    }
+
+    /// A file whose name ends with this cannot be read, for the system's reason.
+    pub fn failing(mut self, name: &'static str, os_error: i32) -> Self {
+        self.failing.push((name, os_error));
+        self
+    }
+
+    /// Each read takes a while.
+    pub fn slow(mut self) -> Self {
+        self.is_slow = true;
+        self
+    }
+
+    /// `EBUSY`
+    pub const fn busy() -> i32 {
+        if cfg!(windows) { 32 } else { 16 }
+    }
+
+    /// `EPERM`
+    pub const fn denied() -> i32 {
+        if cfg!(windows) { 5 } else { 1 }
+    }
+
+    /// `ENOENT`
+    pub const fn gone() -> i32 {
+        2
+    }
+
+    pub fn most_open_at_once(&self) -> usize {
+        self.open.lock().unwrap().1
+    }
+
+    /// How often a file was looked at.
+    pub fn looks(&self) -> usize {
+        self.looks.load(Ordering::SeqCst)
+    }
+}
+
+macro_rules! on_the_real_disk {
+    ($(fn $name:ident($($argument:ident: $type:ty),*) -> $answer:ty;)+) => {
+        $(fn $name(&self, $($argument: $type),*) -> $answer {
+            SystemFiles.$name($($argument),*)
+        })+
+    };
+}
+
+impl Files for ScriptedFiles {
+    /// Every path is a file, but one that ends with a separator or has no dot is a folder.
+    fn stat(&self, path: &str) -> std::io::Result<FileStat> {
+        self.looks.fetch_add(1, Ordering::SeqCst);
+        let is_file = path.contains('.');
+        Ok(FileStat {
+            kind: if is_file {
+                EntryKind::File
+            } else {
+                EntryKind::Directory
+            },
+            size: self.size,
+            modified_ns: 0,
+            inode: 0,
+            owner: None,
+            mode: None,
+        })
+    }
+
+    fn read(&self, path: &str) -> std::io::Result<Vec<u8>> {
+        self.read_start(path, self.contents.len())
+    }
+
+    fn read_start(&self, path: &str, length: usize) -> std::io::Result<Vec<u8>> {
+        if let Some((_, error)) = self.failing.iter().find(|(name, _)| path.ends_with(name)) {
+            return Err(std::io::Error::from_raw_os_error(*error));
+        }
+        {
+            let mut open = self.open.lock().unwrap();
+            open.0 += 1;
+            open.1 = open.1.max(open.0);
+        }
+        if self.is_slow {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        self.open.lock().unwrap().0 -= 1;
+        Ok(self.contents[..length.min(self.contents.len())].to_vec())
+    }
+
+    on_the_real_disk! {
+        fn link_stat(path: &str) -> std::io::Result<FileStat>;
+        fn real_path(path: &str) -> std::io::Result<String>;
+        fn identity(path: &str) -> std::io::Result<FileIdentity>;
+        fn is_executable(path: &str) -> bool;
+        fn names_in(directory: &str) -> std::io::Result<Vec<String>>;
+        fn write(path: &str, contents: &[u8]) -> std::io::Result<()>;
+        fn copy(from: &str, to: &str) -> std::io::Result<()>;
+        fn rename(from: &str, to: &str) -> std::io::Result<()>;
+        fn remove_file(path: &str) -> std::io::Result<()>;
+        fn remove_directory(path: &str) -> std::io::Result<()>;
+        fn remove_tree(path: &str) -> std::io::Result<()>;
+        fn create_directories(path: &str) -> std::io::Result<()>;
+        fn create_private_directory(path: &str) -> std::io::Result<()>;
+        fn make_private(directory: &str) -> std::io::Result<()>;
+        fn create_temp_directory(prefix: &str) -> std::io::Result<String>;
     }
 }
 
@@ -296,6 +460,16 @@ pub(crate) fn fake_git() -> FakeGit {
 }
 
 pub(crate) fn fake_git_on(platform: Platform) -> FakeGit {
+    let start = Arc::new(|| Err(PlainError::new("the test has no worker")));
+    fake_git_over(platform, Arc::new(SystemFiles), start)
+}
+
+/// A [`fake_git`] with this disk, and this worker to count lines.
+pub(crate) fn fake_git_over(
+    platform: Platform,
+    files: Arc<dyn Files>,
+    start_line_count_worker: StartLineCountWorker,
+) -> FakeGit {
     let processes = Arc::new(FakeProcesses {
         started: Mutex::default(),
         signals: Mutex::default(),
@@ -321,7 +495,7 @@ pub(crate) fn fake_git_on(platform: Platform) -> FakeGit {
     let look_ups = Arc::new(AtomicUsize::new(0));
     let git = Git::new(GitParts {
         off_main: Arc::new(off_main),
-        files: Arc::new(SystemFiles),
+        files,
         platform,
         environment: {
             let environment = Arc::clone(&environment);
@@ -336,15 +510,9 @@ pub(crate) fn fake_git_on(platform: Platform) -> FakeGit {
             })
         },
         clock: Arc::clone(&clock) as _,
-        create_reporter: {
-            let reports = Arc::clone(&reports);
-            Arc::new(move |source| {
-                Arc::new(FakeReporter {
-                    source,
-                    reports: Arc::clone(&reports),
-                })
-            })
-        },
+        reports: Arc::clone(&reports) as _,
+        start_line_count_worker,
+        line_count_policy: line_count_policy(),
         resolve_shell_launch: Arc::new(shell_line),
     });
     FakeGit {
@@ -375,23 +543,28 @@ pub(crate) fn real_git() -> Git {
 
 /// [`real_git`], and what it reports.
 pub(crate) fn real_git_with() -> (Git, Arc<Reports>) {
+    real_git_over(Arc::default())
+}
+
+/// [`real_git`] at the time of this clock.
+pub(crate) fn real_git_at(clock: Arc<FakeClock>) -> Git {
+    real_git_over(clock).0
+}
+
+fn real_git_over(clock: Arc<FakeClock>) -> (Git, Arc<Reports>) {
     let platform = Platform::current();
     let files = Arc::new(SystemFiles);
     let reports = Arc::new(Reports::default());
-    let told = Arc::clone(&reports);
     let git = Git::new(GitParts {
         off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
         files: files.clone(),
         platform,
         environment: Arc::new(process_environment),
         look_up: look_up_on_path(files, Arc::new(process_environment), platform),
-        clock: Arc::new(FakeClock::default()),
-        create_reporter: Arc::new(move |source| {
-            Arc::new(FakeReporter {
-                source,
-                reports: Arc::clone(&told),
-            })
-        }),
+        clock,
+        reports: Arc::clone(&reports) as _,
+        start_line_count_worker: Arc::new(|| Err(PlainError::new("the test has no worker"))),
+        line_count_policy: line_count_policy(),
         resolve_shell_launch: Arc::new(shell_line),
     });
     (git, reports)

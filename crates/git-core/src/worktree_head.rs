@@ -3,6 +3,7 @@
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_analytics_push::analytics::handled_report::ReportLevel;
 use kangentic_shared_domain::js;
 
 use crate::base_ref::{TAG_REF_PREFIX, is_option_shaped_ref};
@@ -11,7 +12,7 @@ use crate::git::Git;
 use crate::git_client::{GitClient, leading_number};
 use crate::git_command_error::is_not_a_repository_error;
 use crate::git_read_queue::GitReadPriority;
-use crate::git_worktree_report::ReportLevel;
+use crate::git_worktree_report::report;
 use crate::push_command::is_safe_branch_name;
 
 /// `HOST_SHA_SHAPE`, and `HEX_SHA_PATTERN`, which is the same.
@@ -283,8 +284,7 @@ impl Git {
                 && (self.remote_git_runner_for(repo_cwd).is_some() || !self.is_git_repo(repo_cwd).await);
             if !matches!(error, GitError::DirectoryMissing(_)) && !is_plain_folder {
                 let tags = [("stage", "refs_read")];
-                self.worktree_reporter()
-                    .report(&error, &tags, ReportLevel::Warning);
+                report(self.worktree_reporter(), &error, &tags, ReportLevel::Warning);
             }
             RefsPointingAtSha::default()
         })
@@ -709,7 +709,7 @@ mod tests {
         assert_eq!(found, RefsPointingAtSha::default());
         assert_eq!(
             checkout.fake.reports.all(),
-            ["git_worktree: fatal: bad revision [stage=refs_read] Warning"]
+            ["stage=refs_read source=git_worktree error_name=Error warning"]
         );
     }
 
@@ -737,7 +737,10 @@ mod tests {
 
         assert_eq!(read(&head, "broken").await, RefsPointingAtSha::default());
         let report = reports.all().remove(0);
-        assert!(report.ends_with("[stage=refs_read] Warning"), "{report}");
+        assert!(
+            report.contains(" stage=refs_read ") && report.ends_with(" warning"),
+            "{report}"
+        );
 
         // A folder with no repository is nothing to report.
         let plain = tempfile::tempdir().unwrap();

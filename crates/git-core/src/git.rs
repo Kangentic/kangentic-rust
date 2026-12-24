@@ -11,11 +11,14 @@ use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::shared::cached_singleton::CachedSingleton;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
+use kangentic_analytics_push::analytics::handled_report::{ChokepointReporter, ErrorReports};
 
 use crate::branch_adds_nothing::AddsNothing;
 use crate::fetch_throttle::Fetches;
 use crate::git_read_queue::GitReadQueue;
-use crate::git_worktree_report::{ChokepointReporter, CreateReporter};
+use crate::git_worktree_report::GIT_WORKTREE_SOURCE;
+use crate::line_count::line_count_client::{LineCountClient, StartLineCountWorker};
 use crate::remote_git::RemoteGitResolver;
 use crate::spawn_with_abort::ResolveShellLaunch;
 
@@ -33,8 +36,12 @@ pub struct GitParts {
     pub look_up: ProgramLookup,
     /// `Date.now()`
     pub clock: Arc<dyn Clock>,
-    /// `createChokepointReporter`
-    pub create_reporter: CreateReporter,
+    /// Where a failure is reported that nobody is shown.
+    pub reports: Arc<dyn ErrorReports>,
+    /// Starts the worker that counts the lines of many files.
+    pub start_line_count_worker: StartLineCountWorker,
+    /// When it may start again. Made with [`crate::line_count::line_count_client::line_count_policy_options`].
+    pub line_count_policy: UtilityRestartPolicy,
     /// `resolveShellLaunch`
     pub resolve_shell_launch: ResolveShellLaunch,
 }
@@ -52,13 +59,18 @@ struct Inner {
     fetches: Fetches,
     adds_nothing: AddsNothing,
     installed_version: CachedSingleton<String, ()>,
-    reporter: Arc<dyn ChokepointReporter>,
+    reporter: Arc<ChokepointReporter>,
+    line_counts: LineCountClient,
 }
 
 impl Git {
     /// Git over the app's own parts.
     #[must_use]
     pub fn new(parts: GitParts) -> Self {
+        let reporter = Arc::new(ChokepointReporter::new(
+            GIT_WORKTREE_SOURCE,
+            Arc::clone(&parts.reports),
+        ));
         Self {
             inner: Arc::new(Inner {
                 remote: RwLock::new(None),
@@ -66,7 +78,12 @@ impl Git {
                 fetches: Fetches::default(),
                 adds_nothing: AddsNothing::default(),
                 installed_version: CachedSingleton::new(),
-                reporter: (parts.create_reporter)("git_worktree"),
+                line_counts: LineCountClient::new(
+                    Arc::clone(&parts.start_line_count_worker),
+                    parts.line_count_policy.clone(),
+                    Arc::clone(&reporter),
+                ),
+                reporter,
                 parts,
             }),
         }
@@ -80,8 +97,14 @@ impl Git {
 
     /// `gitWorktreeReporter`
     #[must_use]
-    pub fn worktree_reporter(&self) -> &Arc<dyn ChokepointReporter> {
+    pub fn worktree_reporter(&self) -> &Arc<ChokepointReporter> {
         &self.inner.reporter
+    }
+
+    /// `lineCountClient`. The app disposes of it when it quits.
+    #[must_use]
+    pub fn line_count_client(&self) -> &LineCountClient {
+        &self.inner.line_counts
     }
 
     pub(crate) fn platform(&self) -> Platform {
@@ -113,15 +136,23 @@ impl Git {
         &self,
         work: impl FnOnce(&dyn Files) -> T + Send + 'static,
     ) -> T {
-        let files = Arc::clone(&self.inner.parts.files);
-        match tokio::task::spawn_blocking(move || work(&*files)).await {
-            Ok(value) => value,
-            Err(error) => match error.try_into_panic() {
-                Ok(panic) => std::panic::resume_unwind(panic),
-                // The runtime is shutting down, so nothing waits for this any more.
-                Err(_) => std::future::pending().await,
-            },
-        }
+        on_disk(&self.inner.parts.files, work).await
+    }
+}
+
+/// [`Git::on_disk`] for what has a disk and no git.
+pub(crate) async fn on_disk<T: Send + 'static>(
+    files: &Arc<dyn Files>,
+    work: impl FnOnce(&dyn Files) -> T + Send + 'static,
+) -> T {
+    let files = Arc::clone(files);
+    match tokio::task::spawn_blocking(move || work(&*files)).await {
+        Ok(value) => value,
+        Err(error) => match error.try_into_panic() {
+            Ok(panic) => std::panic::resume_unwind(panic),
+            // The runtime is shutting down, so nothing waits for this any more.
+            Err(_) => std::future::pending().await,
+        },
     }
 }
 

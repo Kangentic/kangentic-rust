@@ -14,6 +14,7 @@ sources = [
     "src/main/git/branch-adds-nothing.ts",
     "src/main/git/branch-summary.ts",
     "src/main/git/commit-graph.ts",
+    "src/main/git/diff-service.ts",
     "src/main/git/fetch-throttle.ts",
     "src/main/git/file-history.ts",
     "src/main/git/git-checks.ts",
@@ -27,6 +28,9 @@ sources = [
     "src/main/git/git-version.ts",
     "src/main/git/git-worktree-report.ts",
     "src/main/git/kangentic-worktree-path.ts",
+    "src/main/git/line-count/count-lines.ts",
+    "src/main/git/line-count/line-count-client.ts",
+    "src/main/git/line-count/line-count-worker.ts",
     "src/main/git/push-command.ts",
     "src/main/git/remote-git.ts",
     "src/main/git/spawn-with-abort.ts",
@@ -37,8 +41,6 @@ sources = [
     "src/main/git/worktree-head.ts",
 ]
 open = [
-    { name = "ChokepointReporter", from = "src/main/analytics/handled-report.ts" },
-    { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
     { name = "resolveShellLaunch", from = "src/main/pty/spawn/shell-launch.ts" },
 ]
 
@@ -50,11 +52,13 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util = "0.7"
@@ -67,6 +71,5 @@ libc = "0.2"
 kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
 rusqlite.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
