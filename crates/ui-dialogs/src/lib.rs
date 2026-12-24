@@ -7,6 +7,7 @@
 //!   root, and [`app::DialogPieces`]. Any screen can draw one.
 //! - **A dialog that reads a store** needs a [`app::DialogsApp`] above it. `app` has what else it takes.
 
+pub mod add_project_dialogs;
 pub mod advanced_overrides_section;
 pub mod app;
 pub mod branch_picker;

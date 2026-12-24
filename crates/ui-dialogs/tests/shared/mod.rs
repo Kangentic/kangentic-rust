@@ -21,7 +21,7 @@ use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_helpers_text::project_probe::{ProjectPaths, ProjectProbes};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error;
-use kangentic_ui_hooks::use_add_project::AddProjectWindow;
+use kangentic_ui_hooks::use_add_project::{AddProject, AddProjectWindow};
 use kangentic_ui_hooks::use_base_ref_kind::{BaseRefWindow, BaseRefs};
 use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_hooks::use_leftover_recheck::LeftoverRecheckPage;
@@ -32,6 +32,7 @@ use kangentic_ui_stores::config::{ConfigState, ConfigWindow, Configs};
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::leftover_processes::{LeftoverProcesses, LeftoverProcessesWindow};
 use kangentic_ui_stores::projects::{ProjectWindow, Projects, ProjectsState};
+use kangentic_ui_stores::ssh::{SshHosts, SshState, SshWindow};
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores::{Board, Shared, Store, Subscription};
@@ -246,6 +247,26 @@ impl ProjectWindow for FakeWindow {
     }
 }
 
+impl SshWindow for FakeWindow {
+    asks! {
+        fn detect_ssh_client(options: Option<SshDetectClientOptions>) -> SshClientStatus = "ssh.detectClient";
+        fn list_ssh_hosts() -> Vec<SshHostStatus> = "ssh.listHosts";
+        fn probe_host_key(destination: &str) -> SshHostKeyProbe = "ssh.probeHostKey";
+        fn list_ssh_config_hosts() -> Vec<SshConfigHost> = "ssh.listConfigHosts";
+        fn add_ssh_host(input: &SshHostAddInput) -> SshHostStatus = "ssh.addHost";
+        fn remove_ssh_host(host_id: &str) -> () = "ssh.removeHost";
+        fn clear_ssh_host_data(host_id: &str) -> SshClearHostDataResult = "ssh.clearHostData";
+        fn update_ssh_host(host_id: &str, input: &SshHostUpdateInput) -> SshHostStatus = "ssh.updateHost";
+        fn reconnect_ssh_host(host_id: &str) -> SshHostStatus = "ssh.reconnectHost";
+        fn ssh_host_program(host_id: &str) -> SshHostProgram = "ssh.hostProgram";
+        fn check_key_file(path: &str) -> () = "ssh.checkKeyFile";
+        fn probe_changed_key(host_id: &str) -> SshHostKeyProbe = "ssh.probeChangedKey";
+        fn trust_new_key(host_id: &str, shown_fingerprint: &str) -> SshHostStatus = "ssh.trustNewKey";
+        fn probe_remote_folder(host_id: &str, path: &str) -> SshRemoteFolderProbe = "ssh.probeRemoteFolder";
+        fn list_remote_directories(host_id: &str, path: &str) -> SshDirectoryListing = "ssh.listDirectories";
+    }
+}
+
 impl LeftoverProcessesWindow for FakeWindow {
     asks! {
         fn stop_leftover_process(id: &str) -> LeftoverStopOutcome = "leftoverProcesses.stop";
@@ -361,6 +382,18 @@ impl Pieces for FakePieces {
         };
         rsx! {
             Icon { icon, size, class: "shrink-0" }
+        }
+    }
+
+    fn reported_error(&self, error: &str, test_id: &'static str) -> Element {
+        rsx! {
+            div { class: "mt-1 flex",
+                span {
+                    class: "select-text rounded border border-edge px-2 py-px text-xs leading-[18px] text-fg-muted [overflow-wrap:anywhere]",
+                    "data-testid": test_id,
+                    {ipc_error::capitalize_first_word(error)}
+                }
+            }
         }
     }
 
@@ -502,6 +535,7 @@ pub struct FakeApp {
     pub recheck: LeftoverRecheckPage,
     pub branches: BranchSettingsPage,
     pub pieces: DialogPieces,
+    pub add_project: AddProject,
     pub app: DialogsApp,
 }
 
@@ -537,8 +571,14 @@ impl FakeApp {
             probes: ProjectProbes::new(window.clone(), still, window.clone()),
             base_refs: BaseRefs::new(window.clone()),
         };
+        let hosts = SshHosts::new(Store::new(SshState::default()), window.clone(), projects.clone());
+        let add_project = AddProject {
+            window: window.clone(),
+            ssh: hosts.store().clone(),
+        };
         let app = DialogsApp::new(DialogsParts {
             window: window.clone(),
+            hosts: hosts.clone(),
             board: Board::new(Store::default(), Store::default(), window.clone()),
             configs,
             projects,
@@ -552,6 +592,7 @@ impl FakeApp {
             recheck,
             branches,
             pieces: DialogPieces(Rc::new(FakePieces)),
+            add_project,
             app,
         }
     }
@@ -562,6 +603,7 @@ impl FakeApp {
         use_context_provider(|| self.branches.clone());
         use_context_provider(|| self.branches.base_refs.clone());
         use_context_provider(|| self.pieces.clone());
+        use_context_provider(|| self.add_project.clone());
         use_dialogs_app_provider(|| self.app.clone());
     }
 

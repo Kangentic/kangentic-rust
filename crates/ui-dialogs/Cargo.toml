@@ -11,9 +11,11 @@ open = [
     { name = "BaseKindIcon", from = "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx" },
     { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
     { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
+    { name = "ReportedError", from = "src/renderer/components/settings/shared.tsx" },
     { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
 ]
 sources = [
+    "src/renderer/components/dialogs/AddProjectDialogs.tsx",
     "src/renderer/components/dialogs/AdvancedOverridesSection.tsx",
     "src/renderer/components/dialogs/BranchPicker.tsx",
     "src/renderer/components/dialogs/Combobox.tsx",

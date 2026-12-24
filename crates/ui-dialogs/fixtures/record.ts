@@ -1,5 +1,6 @@
 // What the components draw first, and what the plain functions beside them answer. What a click and a key do is
 // compared in the browser: examples/original draws the originals, examples/pages the port.
+import { addProjectChoice, choiceInputs, remoteInputs, remoteProject } from './record/add-project';
 import { branchMenu, branchPicker, branchRow, howItRuns, menuInputs, pickerInputs, rowInputs, runInputs } from './record/branch';
 import { markup, names } from './record/markup';
 import { field, fieldNames, fontMenu, modelMenu, optionMenu } from './record/menus';
@@ -34,6 +35,8 @@ export default {
   'branch-menu': { call: branchMenu, inputs: menuInputs },
   'branch-row': { call: branchRow, inputs: rowInputs },
   'how-it-runs': { call: howItRuns, inputs: runInputs },
+  'add-project-choice': { call: addProjectChoice, inputs: choiceInputs },
+  'remote-project': { call: remoteProject, inputs: remoteInputs },
   'split-typed-directory': {
     call: splitTypedDirectory,
     inputs: ['', '  ', '~', ' ~ ', '~/', 'src', ' src ', '~/src', '~/src/', '~/src/app', '/', '/srv', '/srv//www', 'a/b', '~x', '\u{feff}~/été/日本', '~/a b/c d', 'C:\\work'].map((text): [string] => [text]),

@@ -10,6 +10,7 @@ use kangentic_ui_hooks::use_add_project::AddProjectWindow;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::leftover_processes::LeftoverProcesses;
 use kangentic_ui_stores::projects::Projects;
+use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::{Board, Running, start};
 use kangentic_ui_stores_board::pop_out::app::ChangesPanel;
 
@@ -18,6 +19,7 @@ pub struct DialogsParts {
     pub window: Rc<dyn AddProjectWindow>,
     pub board: Board,
     pub configs: Configs,
+    pub hosts: SshHosts,
     pub projects: Projects,
     pub leftovers: LeftoverProcesses,
     pub elsewhere: Rc<dyn Elsewhere>,
@@ -86,6 +88,9 @@ pub trait Pieces {
 
     /// `<Select>`
     fn select(&self, field: SelectField) -> Element;
+
+    /// `<ReportedError>`: a failure in the words of the program that failed.
+    fn reported_error(&self, error: &str, test_id: &'static str) -> Element;
 }
 
 /// The root gives one as a context.
