@@ -8,9 +8,13 @@
 //! - **A dialog that reads a store** needs a [`app::DialogsApp`] above it. `app` has what else it takes.
 
 pub mod app;
+pub mod combobox;
 pub mod description_limit_note;
+mod field_menu;
+pub mod font_combobox;
 pub mod icon_picker_dialog;
 pub mod leftover_processes_dialog;
+pub mod model_combobox;
 pub mod project_path_missing_dialog;
 pub mod remote_directory;
 pub mod task_changes_dialog;

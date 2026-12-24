@@ -1,6 +1,7 @@
 // What the components draw first, and what the plain functions beside them answer. What a click and a key do is
 // compared in the browser: examples/original draws the originals, examples/pages the port.
 import { markup, names } from './record/markup';
+import { field, fieldNames, fontMenu, modelMenu, optionMenu } from './record/menus';
 import { breadcrumbOf, chooseFolder, matchingFolders, splitTypedDirectory } from '../../../src/renderer/components/dialogs/remote-directory';
 import { runSettingsFrom, showsPlannedTaskRows } from '../../../src/renderer/components/dialogs/workflow-task-form';
 
@@ -12,6 +13,21 @@ export default {
     inputs: names.map((name): [string] => [name]),
     // Ten minutes after the reports.
     now: '2026-11-02T09:10:00.000Z',
+  },
+  'field-markup': { call: field, inputs: fieldNames.map((name): [string] => [name]) },
+  'option-menu': {
+    call: optionMenu,
+    inputs: [['', '', 'combobox'], ['zh-cn', '', 'combobox'], ['en', 'CN', ''], ['', 'ish', 'agent'], ['', '"q', 'agent'], ['en', ' ', 'agent'], ['en', 'none', 'agent']] as [string, string, string][],
+  },
+  'font-menu': {
+    call: fontMenu,
+    inputs: [['', ''], ['Courier New', ''], ['Con', 'Con'], ['x', 'MONO'], ['x', 'no "such" font']] as [string, string][],
+  },
+  'model-menu': {
+    call: modelMenu,
+    inputs: ['', 'opus', 'claude-opus-5-5', 'claude-opus-5-5[1m]', 'claude-sonnet-5', 'claude-sonnet-5[1m]', 'claude-haiku-4-5-20250901', 'gemini-2.5-pro[1m]', 'unknown-1']
+      .flatMap((value) => [[value, '', false, true], [value, '', true, true], [value, '', false, false], [value, '', true, false]] as [string, string, boolean, boolean][])
+      .concat(['OPUS', 'Sonnet 5.5', 'sonnet 5', '20250901', '2025', 'haiku', 'gemini', 'best', 'claude ', 'no "such"'].flatMap((typed) => [[typed, typed, false, true], ['claude-sonnet-5', typed, false, false], ['', typed, true, true]] as [string, string, boolean, boolean][])),
   },
   'split-typed-directory': {
     call: splitTypedDirectory,

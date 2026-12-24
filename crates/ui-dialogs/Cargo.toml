@@ -12,9 +12,12 @@ open = [
     { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
 ]
 sources = [
+    "src/renderer/components/dialogs/Combobox.tsx",
     "src/renderer/components/dialogs/DescriptionLimitNote.tsx",
+    "src/renderer/components/dialogs/FontCombobox.tsx",
     "src/renderer/components/dialogs/IconPickerDialog.tsx",
     "src/renderer/components/dialogs/LeftoverProcessesDialog.tsx",
+    "src/renderer/components/dialogs/ModelCombobox.tsx",
     "src/renderer/components/dialogs/ProjectPathMissingDialog.tsx",
     "src/renderer/components/dialogs/TaskChangesDialog.tsx",
     "src/renderer/components/dialogs/WorktreePlacementControl.tsx",
@@ -39,6 +42,10 @@ kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+
+[dependencies.web-sys]
+workspace = true
+features = ["Element", "Event", "EventTarget", "FocusEvent", "HtmlElement", "Node"]
 
 [dev-dependencies]
 # What an example page needs to run by itself.
