@@ -204,6 +204,11 @@ impl Step {
         self.0[0].as_str().unwrap()
     }
 
+    /// All that follows the name.
+    pub fn values(&self) -> &[Value] {
+        &self.0[1..]
+    }
+
     pub fn text(&self, index: usize) -> &str {
         self.0[index].as_str().unwrap()
     }

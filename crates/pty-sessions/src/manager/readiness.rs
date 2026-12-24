@@ -1,0 +1,291 @@
+//! Whether an agent is there to be shown and typed to, and sessions nobody may see yet.
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use indexmap::IndexMap;
+use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_READY_CEILING_MS;
+use kangentic_shared_types::SessionStatus;
+use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
+
+use super::SessionManager;
+use crate::events::{EventKind, ManagerEvent};
+use crate::turns::{Answer, begin, settled};
+use crate::typing::output_settle::{SettleOptions, wait_for_output_settle};
+
+const ALT_SCREEN_POLL: Duration = Duration::from_millis(100);
+const STARTUP_DRAWN_IDLE: Duration = Duration::from_millis(600);
+const STARTUP_DRAWN_CAP: Duration = Duration::from_secs(5);
+
+fn is_cancelled(signal: Option<&CancellationToken>) -> bool {
+    signal.is_some_and(CancellationToken::is_cancelled)
+}
+
+impl SessionManager {
+    /// `isHiddenUntilAdopted(sessionId)`
+    #[must_use]
+    pub fn is_hidden(&self, session_id: &str) -> bool {
+        self.hidden.borrow().contains(session_id)
+    }
+
+    /// `adoptSession(sessionId)`: the windows hear of a hidden session from now on. `false` when there is none
+    /// that runs.
+    pub fn adopt_session(&self, session_id: &str) -> bool {
+        let Some(session) = self.registry.get(session_id) else {
+            return false;
+        };
+        let runs = session.pty.borrow().is_some() && session.status.get() == SessionStatus::Running;
+        if !runs || !self.is_hidden(session_id) {
+            return false;
+        }
+        self.hidden.borrow_mut().remove(session_id);
+        self.session_changed(&session);
+        if !self.telemetry.restart_idle_clock(session_id)
+            && let Some(activity) = self.telemetry.activity_cache().get(session_id).copied()
+        {
+            self.emit(&ManagerEvent::Activity {
+                session_id: session_id.to_owned(),
+                activity,
+                reason: self.activity_reason(session_id),
+            });
+        }
+        let usage = self.telemetry.usage_cache().get(session_id).cloned();
+        if let Some(usage) = usage {
+            self.emit(&ManagerEvent::Usage {
+                session_id: session_id.to_owned(),
+                usage: Box::new(usage),
+            });
+        }
+        if self.first_output.has_emitted(session_id) {
+            self.emit(&ManagerEvent::FirstOutput {
+                session_id: session_id.to_owned(),
+            });
+        }
+        true
+    }
+
+    pub(super) fn without_hidden<T>(&self, mut entries: IndexMap<String, T>) -> IndexMap<String, T> {
+        let hidden = self.hidden.borrow();
+        entries.retain(|session_id, _| !hidden.contains(session_id));
+        entries
+    }
+
+    /// `awaitAgentReady(sessionId, timeoutMs)`: whether the agent could be shown in that time. It listens from
+    /// this call on.
+    pub fn await_agent_ready(self: &Rc<Self>, session_id: &str, timeout: Duration) -> Answer<bool> {
+        if self.first_output.has_emitted(session_id) {
+            return settled(true);
+        }
+        let (send, answered) = oneshot::channel();
+        let answer = Rc::new(Cell::new(Some(send)));
+        let finish = move |is_ready: bool| {
+            if let Some(answer) = answer.take() {
+                // Nobody waits any more when this fails.
+                let _ = answer.send(is_ready);
+            }
+        };
+        let (id, on_ready) = (session_id.to_owned(), finish.clone());
+        let hears_ready = self.events.on(EventKind::FirstOutput, move |event| {
+            if event.first_session_id() == Some(&id) {
+                on_ready(true);
+            }
+        });
+        let hears_exit = [EventKind::Exit, EventKind::HiddenSessionExit].map(|kind| {
+            let (id, on_exit) = (session_id.to_owned(), finish.clone());
+            self.events.on(kind, move |event| {
+                if event.first_session_id() == Some(&id) {
+                    on_exit(false);
+                }
+            })
+        });
+        let id = session_id.to_owned();
+        let timer = self.after(timeout, move |manager| {
+            finish(manager.first_output.has_emitted(&id));
+        });
+        let timers = self.parts.main.timers.clone();
+        begin(&self.parts.main, async move {
+            let is_ready = answered.await.unwrap_or(false);
+            timers.clear(timer);
+            drop((hears_ready, hears_exit));
+            is_ready
+        })
+    }
+
+    pub(super) fn has_alt_screen(&self, session_id: &str) -> bool {
+        self.in_alt_screen.borrow().get(session_id) == Some(&true)
+    }
+
+    /// `awaitAltScreen(sessionId, timeoutMs, signal)`
+    pub fn await_alt_screen(
+        self: &Rc<Self>,
+        session_id: &str,
+        timeout: Duration,
+        signal: Option<CancellationToken>,
+    ) -> Answer<bool> {
+        if self.has_alt_screen(session_id) {
+            return settled(true);
+        }
+        if timeout.is_zero() || is_cancelled(signal.as_ref()) || !self.has_terminal(session_id) {
+            return settled(false);
+        }
+        let (manager, id) = (self.clone(), session_id.to_owned());
+        let deadline = self.now() + timeout.as_secs_f64() * 1000.0;
+        let signal = signal.unwrap_or_default();
+        begin(&self.parts.main, async move {
+            loop {
+                tokio::select! {
+                    biased;
+                    () = signal.cancelled() => return false,
+                    () = manager.parts.main.sleep(ALT_SCREEN_POLL) => {}
+                }
+                if manager.has_alt_screen(&id) {
+                    return true;
+                }
+                if manager.now() >= deadline || !manager.has_terminal(&id) {
+                    return false;
+                }
+            }
+        })
+    }
+
+    /// `awaitInputReady(sessionId, timeoutMs, signal)`: some agents take keys only once they have the whole
+    /// screen.
+    pub fn await_input_ready(
+        self: &Rc<Self>,
+        session_id: &str,
+        timeout: Duration,
+        signal: Option<CancellationToken>,
+    ) -> Answer<bool> {
+        if !self.input_in_alternate_screen.borrow().contains(session_id) {
+            return settled(true);
+        }
+        let (manager, id) = (self.clone(), session_id.to_owned());
+        let deadline = self.now() + timeout.as_secs_f64() * 1000.0;
+        begin(&self.parts.main, async move {
+            loop {
+                if manager.has_alt_screen(&id) || manager.took_prompt.borrow().contains(&id) {
+                    return true;
+                }
+                let Some(session) = manager.registry.get(&id) else {
+                    return false;
+                };
+                if session.status.get() != SessionStatus::Queued && session.pty.borrow().is_none() {
+                    return false;
+                }
+                if is_cancelled(signal.as_ref()) || manager.now() >= deadline {
+                    return false;
+                }
+                manager.parts.main.sleep(ALT_SCREEN_POLL).await;
+            }
+        })
+    }
+
+    /// `awaitStartupDrawn(sessionId, signal)`: the agent has drawn its first screen, or the wait was given up.
+    pub fn await_startup_drawn(
+        self: &Rc<Self>,
+        session_id: &str,
+        signal: &CancellationToken,
+    ) -> impl Future<Output = ()> + 'static {
+        let needs_wait = !self.input_in_alternate_screen.borrow().contains(session_id);
+        let drawn = needs_wait.then(|| {
+            let options = SettleOptions {
+                idle: STARTUP_DRAWN_IDLE,
+                cap: STARTUP_DRAWN_CAP,
+                until: None,
+                floor: Duration::ZERO,
+            };
+            wait_for_output_settle(&self.parts.main.timers, &**self, session_id, options, signal)
+        });
+        async move {
+            if let Some(drawn) = drawn {
+                // Giving up is an end like any other here.
+                let _ = drawn.await;
+            }
+        }
+    }
+
+    /// `isAgentLaunching(sessionId)`: its terminal is there, and it is still covered.
+    #[must_use]
+    pub fn is_agent_launching(&self, session_id: &str) -> bool {
+        let Some(session) = self.registry.get(session_id) else {
+            return false;
+        };
+        #[expect(clippy::cast_precision_loss, reason = "a small constant")]
+        let ceiling = AGENT_READY_CEILING_MS as f64;
+        session.status.get() == SessionStatus::Running
+            && session.pty.borrow().is_some()
+            // A start time that cannot be read is no reason to stop waiting.
+            && !matches!(
+                (self.now() - session.started_at_ms()).partial_cmp(&ceiling),
+                Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
+            )
+            && !self.first_output.has_emitted(session_id)
+    }
+
+    /// `awaitAgentLaunched(sessionId, timeoutMs, signal)`
+    pub fn await_agent_launched(
+        self: &Rc<Self>,
+        session_id: &str,
+        timeout: Duration,
+        signal: Option<CancellationToken>,
+    ) -> Answer<bool> {
+        let (manager, id) = (self.clone(), session_id.to_owned());
+        let deadline = self.now() + timeout.as_secs_f64() * 1000.0;
+        begin(&self.parts.main, async move {
+            loop {
+                let Some(session) = manager.registry.get(&id) else {
+                    return false;
+                };
+                if session.status.get() != SessionStatus::Queued {
+                    if session.status.get() != SessionStatus::Running || session.pty.borrow().is_none() {
+                        return false;
+                    }
+                    if !manager.is_agent_launching(&id) {
+                        return true;
+                    }
+                }
+                drop(session);
+                if is_cancelled(signal.as_ref()) || manager.now() >= deadline {
+                    return false;
+                }
+                manager.parts.main.sleep(ALT_SCREEN_POLL).await;
+            }
+        })
+    }
+
+    pub(super) fn mark_agent_ready(&self, session_id: &str) {
+        let Some(session) = self.registry.get(session_id) else {
+            return;
+        };
+        let has_ended = matches!(
+            session.status.get(),
+            SessionStatus::Exited | SessionStatus::Suspended
+        );
+        if session.intentional_exit.get() || has_ended || !self.first_output.mark_emitted(session_id) {
+            return;
+        }
+        self.emit(&ManagerEvent::FirstOutput {
+            session_id: session_id.to_owned(),
+        });
+    }
+
+    /// An agent that never says it is ready is shown after a while all the same.
+    pub(super) fn arm_agent_ready_ceiling(&self, session_id: &str) {
+        let Some(session) = self.registry.get(session_id) else {
+            return;
+        };
+        if session.agent.is_none() || session.status.get() != SessionStatus::Running {
+            return;
+        }
+        let (this, id) = (self.this.clone(), session_id.to_owned());
+        let ceiling = Duration::from_millis(AGENT_READY_CEILING_MS);
+        self.first_output.arm_ceiling(session_id, ceiling, move || {
+            if let Some(manager) = this.upgrade() {
+                manager.set_once(&session.ready_ceiling_at);
+                manager.mark_agent_ready(&id);
+            }
+        });
+    }
+}

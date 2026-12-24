@@ -5,6 +5,7 @@
 
 pub mod agent;
 pub mod events;
+pub mod manager;
 pub mod queue;
 pub mod registry;
 pub mod reports;

@@ -7,6 +7,8 @@ use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::local_time::parse_date;
 use kangentic_agent_launch::hooks::HookNodeState;
+use kangentic_analytics_push::analytics::run_state::Tags;
+use kangentic_pty_host::processes::agent_presence::AgentProcessPresence;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::pty_handle::{PtyDisposable, PtyHandle};
 use kangentic_pty_lifecycle::session_row::{
@@ -22,6 +24,7 @@ use kangentic_shared_types::{
 };
 
 use crate::agent::SessionAgent;
+use crate::reports::launch::OutputUnreadable;
 use crate::reports::network::NetworkState;
 use crate::reports::output_class::LaunchOutputClass;
 use crate::turns::Answer;
@@ -197,6 +200,32 @@ pub struct ManagedSession {
     /// The network when the terminal started.
     #[cfg_attr(test, serde(skip))]
     pub network_at_spawn: Cell<Option<NetworkState>>,
+    /// The shell ended on its own before it ran or printed anything.
+    pub shell_died_before_launch: Cell<bool>,
+    /// Whether the agent ran just before the app ended the terminal.
+    #[cfg_attr(test, serde(skip))]
+    pub agent_process_at_end: RefCell<Option<Answer<AgentProcessPresence>>>,
+    /// What the terminal had printed by then.
+    #[cfg_attr(test, serde(skip))]
+    pub launch_output_at_end: RefCell<Option<Answer<Result<String, OutputUnreadable>>>>,
+    /// What the output said when a start that takes long was last looked at.
+    #[cfg_attr(test, serde(skip))]
+    pub launch_output_seen: RefCell<Option<(LaunchOutputClass, Tags)>>,
+    /// The shell of a host was back at its prompt, which is how the failed start was seen. Otherwise the output
+    /// named its cause.
+    #[cfg_attr(test, serde(skip))]
+    pub launch_failure_by_prompt: Cell<bool>,
+    /// When a hook said that the agent ends, until one says that it starts.
+    pub agent_announced_end_at: Cell<Option<f64>>,
+    /// The conversation a session start hook named, and its transcript.
+    #[cfg_attr(test, serde(skip))]
+    pub session_start_transcript: RefCell<Option<(String, String)>>,
+    /// A Design agent was sent something, so what it does from then on is a turn.
+    pub design_agent_messaged: Cell<bool>,
+    /// Its size changed before its program could see that.
+    pub resize_applied_before_tui_ready: Cell<bool>,
+    /// The host told of its first output.
+    pub first_output_detected: Cell<bool>,
 }
 
 impl ManagedSession {
@@ -293,6 +322,16 @@ impl ManagedSession {
             has_system_submit: Cell::default(),
             program_status: Cell::default(),
             network_at_spawn: Cell::default(),
+            shell_died_before_launch: Cell::default(),
+            agent_process_at_end: RefCell::default(),
+            launch_output_at_end: RefCell::default(),
+            launch_output_seen: RefCell::default(),
+            launch_failure_by_prompt: Cell::default(),
+            agent_announced_end_at: Cell::default(),
+            session_start_transcript: RefCell::default(),
+            design_agent_messaged: Cell::default(),
+            resize_applied_before_tui_ready: Cell::default(),
+            first_output_detected: Cell::default(),
         }
     }
 

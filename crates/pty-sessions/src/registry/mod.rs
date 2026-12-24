@@ -7,6 +7,7 @@ use std::rc::{Rc, Weak};
 
 use indexmap::IndexMap;
 use kangentic_activity_tracking::local_time::iso_text;
+use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::session_row::{NewSession, SessionRow, SessionRows};
 use kangentic_shared_domain::sessions::{is_live_session_status, takes_no_agent_slot};
 use kangentic_shared_types::{
@@ -15,6 +16,7 @@ use kangentic_shared_types::{
 };
 use serde::Serialize;
 
+use crate::agent::SessionAgent;
 pub use managed_session::{AgentRanBy, LauncherPresence, ManagedSession};
 
 /// Whether the app made this event with no hook behind it: the stand-in for a prompt that the output tracker
@@ -149,9 +151,32 @@ pub struct SessionRegistry {
     rows: RefCell<IndexMap<String, Rc<ManagedSession>>>,
     /// Every row that somebody still holds, those that have left `rows` included.
     made: RefCell<Vec<Weak<ManagedSession>>>,
+    agents: RefCell<Vec<Weak<dyn SessionAgent>>>,
+}
+
+fn address_of<T: ?Sized>(pointer: *const T) -> *const () {
+    pointer.cast()
 }
 
 impl SessionRegistry {
+    /// An agent that a start is about to be made with. The row of that start then holds it as this crate's
+    /// kind of agent too.
+    pub(crate) fn note_agent(&self, agent: &Rc<dyn SessionAgent>) {
+        let mut agents = self.agents.borrow_mut();
+        agents.retain(|known| known.strong_count() > 0);
+        let address = address_of(Rc::as_ptr(agent));
+        if !agents.iter().any(|known| address_of(known.as_ptr()) == address) {
+            agents.push(Rc::downgrade(agent));
+        }
+    }
+
+    fn agent_of(&self, parser: &Rc<dyn AgentParser>) -> Option<Rc<dyn SessionAgent>> {
+        let address = address_of(Rc::as_ptr(parser));
+        let agents = self.agents.borrow();
+        let known = agents.iter().find(|known| address_of(known.as_ptr()) == address);
+        known.and_then(Weak::upgrade)
+    }
+
     /// A row with this id is replaced, and the new one takes its place in the order.
     pub fn set(&self, session: ManagedSession) -> Rc<ManagedSession> {
         let session = Rc::new(session);
@@ -179,6 +204,11 @@ impl SessionRegistry {
         self.rows.borrow().contains_key(session_id)
     }
 
+    pub fn clear(&self) {
+        let rows = self.rows.take();
+        drop(rows);
+    }
+
     /// The rows as they are now.
     pub fn values(&self) -> Vec<Rc<ManagedSession>> {
         self.rows.borrow().values().cloned().collect()
@@ -186,12 +216,11 @@ impl SessionRegistry {
 
     /// The row that a contract of the spawn crate handed back, which may have left the registry. An id would
     /// not do, because a later session can take it.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the manager asks"))]
     pub(crate) fn row_of(&self, row: &Rc<dyn SessionRow>) -> Option<Rc<ManagedSession>> {
-        let address = Rc::as_ptr(row).cast::<()>();
+        let address = address_of(Rc::as_ptr(row));
         let made = self.made.borrow();
         made.iter()
-            .find(|known| known.as_ptr().cast::<()>() == address)
+            .find(|known| address_of(known.as_ptr()) == address)
             .and_then(Weak::upgrade)
     }
 
@@ -336,7 +365,14 @@ impl SessionRows for SessionRegistry {
     }
 
     fn add(&self, session: NewSession) -> Rc<dyn SessionRow> {
-        self.set(session.into())
+        let agent = session
+            .agent_parser
+            .as_ref()
+            .and_then(|parser| self.agent_of(parser));
+        self.set(ManagedSession {
+            agent,
+            ..session.into()
+        })
     }
 
     fn delete(&self, session_id: &str) {

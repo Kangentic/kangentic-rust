@@ -3,6 +3,7 @@
 use kangentic_port_fixtures::Case;
 
 mod launches;
+mod manager;
 mod outputs;
 mod reaps;
 mod rows;

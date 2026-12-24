@@ -1,20 +1,30 @@
 //! An agent that finds in its output what the recording says it does.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 
-use kangentic_activity_tracking::SessionParser;
+use kangentic_activity_tracking::{ActivitySource, SessionParser};
 use kangentic_agent_launch::hooks::HookNodeState;
+use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
+use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdStrategy;
 use kangentic_pty_lifecycle::spawn::typed_launch::TypedLaunchRoute;
 use kangentic_shared_content::error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
-use kangentic_shared_types::{AgentStartupScreen, StartupScreenFacts};
+use kangentic_shared_types::{
+    AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdLoginEvidence, SessionIdStoreEvidence,
+    SessionStartReport, SessionUsagePatch, StartupScreenFacts, StoredCliTarget,
+};
+use regex::Regex;
 use serde::{Deserialize, Deserializer};
 use serde_json::json;
 
-use crate::agent::SessionAgent;
+use super::StoryLog;
+use crate::agent::{
+    Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, ReadScreen, SessionAgent, StoreQuery,
+};
 
 /// `Agent` of the recordings.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct FakeAgent {
     setup: Option<RecordedSetup>,
@@ -22,7 +32,76 @@ pub struct FakeAgent {
     screen: Option<AgentStartupScreen>,
     waits: bool,
     records_turns: bool,
+    name: Option<String>,
+    activity: Option<String>,
+    reports_start: bool,
+    graceful: bool,
+    pause_loses: bool,
+    usage: Option<SessionUsagePatch>,
+    end_keys: String,
+    holding: Option<String>,
+    approves: Option<String>,
+    queues: bool,
+    long_paste: Option<(usize, String)>,
+    shell_file: Option<String>,
+    ended: Vec<String>,
+    rejected: Vec<String>,
+    store: Option<SessionIdStoreEvidence>,
+    login: Option<SessionIdLoginEvidence>,
+    hook_load: Option<SessionIdHookLoadEvidence>,
+    /// Where a story of the manager notes what the agent is asked.
+    #[serde(skip)]
+    log: Option<StoryLog>,
 }
+
+impl FakeAgent {
+    pub fn with_log(mut self, log: &StoryLog) -> Self {
+        self.log = Some(log.clone());
+        self
+    }
+
+    fn note(&self, entry: serde_json::Value) {
+        if let Some(log) = &self.log {
+            log.note(entry);
+        }
+    }
+}
+
+/// How the agent's activity is read.
+struct FakeParser(Option<ActivitySource>);
+
+impl SessionParser for FakeParser {
+    fn session_id_from_hook(&self, _hook_context: &str) -> Option<String> {
+        None
+    }
+
+    fn follows_session_start_moves(&self) -> bool {
+        false
+    }
+
+    fn reads_session_start_hooks(&self) -> bool {
+        false
+    }
+
+    fn session_start_of_line(&self, _line: &str) -> Option<SessionStartReport> {
+        None
+    }
+
+    fn confirms_background_moves(&self) -> bool {
+        false
+    }
+
+    fn activity_source(&self) -> Option<ActivitySource> {
+        self.0
+    }
+
+    fn idle_prompt_ends_open_turn(&self) -> bool {
+        false
+    }
+}
+
+/// It gives no id in any way.
+impl SessionIdStrategy for FakeAgent {}
 
 #[derive(Debug, Clone, Deserialize)]
 struct RecordedSetup {
@@ -31,8 +110,37 @@ struct RecordedSetup {
 }
 
 impl AgentParser for FakeAgent {
+    fn name(&self) -> Option<String> {
+        Some(self.name.clone().unwrap_or_else(|| "claude".to_owned()))
+    }
+
     fn session_parser(&self) -> Option<Rc<dyn SessionParser>> {
-        None
+        let source = self.activity.as_deref().map(|activity| match activity {
+            "hooks" => ActivitySource::Hooks,
+            "pty" => ActivitySource::Pty,
+            _ => ActivitySource::HooksAndPty,
+        });
+        Some(Rc::new(FakeParser(source)))
+    }
+
+    fn session_id(&self) -> Option<&dyn SessionIdStrategy> {
+        Some(self)
+    }
+
+    fn console_close_is_graceful(&self, _platform: Platform) -> bool {
+        self.graceful
+    }
+
+    fn pause_loses_conversation(&self) -> bool {
+        self.pause_loses
+    }
+
+    fn reports_background_commands(&self) -> bool {
+        self.shell_file.is_some()
+    }
+
+    fn reports_agent_start(&self) -> bool {
+        self.reports_start
     }
 }
 
@@ -66,6 +174,107 @@ impl SessionAgent for FakeAgent {
 
     fn records_every_turn(&self, _: Option<&str>) -> bool {
         self.records_turns
+    }
+
+    fn session_id_store(&self) -> Option<Look<StoreQuery, SessionIdStoreEvidence>> {
+        let (evidence, this) = (self.store?, self.clone());
+        Some(Rc::new(move |_| {
+            this.note(json!(["agent", "store"]));
+            Box::pin(std::future::ready(evidence))
+        }))
+    }
+
+    fn session_id_login(&self) -> Option<Look<LoginQuery, SessionIdLoginEvidence>> {
+        let (evidence, this) = (self.login?, self.clone());
+        Some(Rc::new(move |query| {
+            this.note(json!(["agent", "login", {
+                "cliPath": query.cli_path, "cliTarget": query.cli_target, "accountHome": query.account_home,
+            }]));
+            Box::pin(std::future::ready(evidence))
+        }))
+    }
+
+    fn session_id_hook_load(&self) -> Option<Look<HookLoadQuery, SessionIdHookLoadEvidence>> {
+        let (evidence, this) = (self.hook_load?, self.clone());
+        Some(Rc::new(move |_| {
+            this.note(json!(["agent", "hookLoad"]));
+            Box::pin(std::future::ready(evidence))
+        }))
+    }
+
+    fn background_shell_output_file(
+        &self,
+        cwd: &str,
+        shell_id: &str,
+        cli_target: Option<&StoredCliTarget>,
+    ) -> Option<PathBuf> {
+        let file = self.shell_file.as_ref()?;
+        self.note(json!(["agent", "outputFile", {
+            "cwd": cwd, "shellId": shell_id, "cliTarget": cli_target,
+        }]));
+        Some(file.into())
+    }
+
+    fn terminated_shells(&self, conversation: Conversation<'_>, shell_ids: &[String]) -> Vec<String> {
+        if self.shell_file.is_some() {
+            self.note(json!(["agent", "endedShells", {
+                "cwd": conversation.cwd,
+                "agentSessionId": conversation.agent_session_id,
+                "cliTarget": conversation.cli_target,
+                "transcriptPath": conversation.transcript_path,
+                "shellIds": shell_ids,
+            }]));
+        }
+        self.ended.clone()
+    }
+
+    fn rejected_prompt_tools(
+        &self,
+        conversation: Conversation<'_>,
+        tool_ids: &[&str],
+        since_ms: Number,
+    ) -> Vec<String> {
+        self.note(json!(["agent", "rejected", {
+            "cwd": conversation.cwd,
+            "agentSessionId": conversation.agent_session_id,
+            "cliTarget": conversation.cli_target,
+            "transcriptPath": conversation.transcript_path,
+            "toolIds": tool_ids,
+            "sinceMs": since_ms,
+        }]));
+        self.rejected.clone()
+    }
+
+    fn paste_queues_mid_turn(&self) -> bool {
+        self.queues
+    }
+
+    fn long_paste_shown_as(&self) -> Option<LongPaste> {
+        let (over_characters, pattern) = self.long_paste.as_ref()?;
+        Some(LongPaste {
+            over_characters: *over_characters,
+            pattern: Regex::new(pattern).unwrap(),
+        })
+    }
+
+    fn usage_reader(&self) -> Option<ReadScreen<SessionUsagePatch>> {
+        let usage = self.usage.clone()?;
+        Some(Rc::new(move |_| Some(usage.clone())))
+    }
+
+    fn prompt_end_keys(&self) -> String {
+        self.end_keys.clone()
+    }
+
+    fn screen_blocker(&self) -> Option<ReadScreen<String>> {
+        let holding = self.holding.clone()?;
+        Some(Rc::new(move |frame| {
+            frame.contains(&holding).then(|| "a dialog is open".to_owned())
+        }))
+    }
+
+    fn may_approve_plan_tool(&self, tool: &str) -> bool {
+        self.approves.as_deref() == Some(tool)
     }
 }
 

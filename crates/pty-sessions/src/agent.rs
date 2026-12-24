@@ -1,8 +1,81 @@
 //! What the session manager asks of an agent, beyond what the start of its terminal needs.
 
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use futures_util::future::LocalBoxFuture;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
-use kangentic_shared_types::{AgentStartupScreen, StartupScreenFacts};
+use kangentic_shared_types::{
+    AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdHookLoadPhase, SessionIdLoginEvidence,
+    SessionIdStoreEvidence, SessionUsagePatch, StartupScreenFacts, StoredCliTarget,
+};
+use regex::Regex;
+
+/// The arguments of `sessionId.storeEvidence`.
+#[derive(Debug, Clone)]
+pub struct StoreQuery {
+    pub cwd: String,
+    pub cli_target: Option<StoredCliTarget>,
+    /// Milliseconds since 1970.
+    pub spawned_at: Option<f64>,
+    /// Conversations that other sessions have.
+    pub claimed_session_ids: HashSet<String>,
+}
+
+/// The arguments of `sessionId.loginEvidence`.
+#[derive(Debug, Clone)]
+pub struct LoginQuery {
+    pub cli_path: Option<String>,
+    pub cli_target: Option<StoredCliTarget>,
+    pub account_home: Option<String>,
+}
+
+/// The arguments of `sessionId.hookLoadEvidence`.
+#[derive(Debug, Clone)]
+pub struct HookLoadQuery {
+    pub cwd: String,
+    pub events_output_path: Option<String>,
+    pub cli_target: Option<StoredCliTarget>,
+    /// Milliseconds since 1970.
+    pub spawned_at: Option<f64>,
+    pub phase: SessionIdHookLoadPhase,
+}
+
+/// Looks for evidence in the agent's own files.
+pub type Look<Query, Evidence> = Rc<dyn Fn(Query) -> LocalBoxFuture<'static, Evidence>>;
+
+/// Reads something from what is on the screen.
+pub type ReadScreen<T> = Rc<dyn Fn(&str) -> Option<T>>;
+
+/// The conversation of a session, for a look into its transcript.
+#[derive(Debug, Clone, Copy)]
+pub struct Conversation<'a> {
+    pub cwd: &'a str,
+    pub agent_session_id: &'a str,
+    pub cli_target: Option<&'a StoredCliTarget>,
+    /// The file the agent itself named.
+    pub transcript_path: Option<&'a str>,
+}
+
+/// The arguments of `statusFile.confirmsBackgroundMove`.
+#[derive(Debug, Clone)]
+pub struct BackgroundMove {
+    pub cwd: String,
+    pub from_agent_session_id: String,
+    pub to_agent_session_id: String,
+    pub cli_target: Option<StoredCliTarget>,
+    pub transcript_path: Option<String>,
+}
+
+/// `longPasteShownAs`: how an agent shows a paste that is longer than this.
+#[derive(Debug, Clone)]
+pub struct LongPaste {
+    /// In UTF-16 units.
+    pub over_characters: usize,
+    pub pattern: Regex,
+}
 
 /// The parts of `AgentParser` that this crate reads and `pty-lifecycle` does not. An agent that lacks one
 /// keeps the default.
@@ -30,6 +103,92 @@ pub trait SessionAgent: AgentParser {
     /// `runtime.streamOutput.recordsEveryTurn`: a version of it that notes each turn in its records, so none
     /// noted means none ran.
     fn records_every_turn(&self, _cli_version: Option<&str>) -> bool {
+        false
+    }
+
+    /// `runtime.streamOutput.suppressesPtyFallback`: what it reports in its output makes a guess from the
+    /// output needless.
+    fn stream_suppresses_output_guess(&self) -> bool {
+        true
+    }
+
+    /// `runtime.sessionHistory.suppressesPtyFallback`
+    fn history_suppresses_output_guess(&self) -> bool {
+        true
+    }
+
+    /// `runtime.sessionId.storeEvidence`
+    fn session_id_store(&self) -> Option<Look<StoreQuery, SessionIdStoreEvidence>> {
+        None
+    }
+
+    /// `runtime.sessionId.loginEvidence`
+    fn session_id_login(&self) -> Option<Look<LoginQuery, SessionIdLoginEvidence>> {
+        None
+    }
+
+    /// `runtime.sessionId.hookLoadEvidence`
+    fn session_id_hook_load(&self) -> Option<Look<HookLoadQuery, SessionIdHookLoadEvidence>> {
+        None
+    }
+
+    /// `runtime.backgroundShells.resolveOutputFile`
+    fn background_shell_output_file(
+        &self,
+        _cwd: &str,
+        _shell_id: &str,
+        _cli_target: Option<&StoredCliTarget>,
+    ) -> Option<PathBuf> {
+        None
+    }
+
+    /// `runtime.backgroundShells.reportTerminatedShells`: which of these shells its transcript says ended.
+    fn terminated_shells(&self, _conversation: Conversation<'_>, _shell_ids: &[String]) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// `runtime.permissionPrompts.reportRejectedPromptTools`: which of these tool calls the user refused.
+    fn rejected_prompt_tools(
+        &self,
+        _conversation: Conversation<'_>,
+        _tool_ids: &[&str],
+        _since_ms: Number,
+    ) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// `runtime.statusFile.confirmsBackgroundMove`. A look that fails answers `false`.
+    fn confirm_background_move(&self, _moved: BackgroundMove) -> Option<LocalBoxFuture<'static, bool>> {
+        None
+    }
+
+    /// `runtime.pasteQueuesMidTurn`
+    fn paste_queues_mid_turn(&self) -> bool {
+        false
+    }
+
+    /// `runtime.longPasteShownAs`
+    fn long_paste_shown_as(&self) -> Option<LongPaste> {
+        None
+    }
+
+    /// `usageFromOutput`
+    fn usage_reader(&self) -> Option<ReadScreen<SessionUsagePatch>> {
+        None
+    }
+
+    /// `promptEndKeys`: what moves the cursor to the end of its prompt.
+    fn prompt_end_keys(&self) -> String {
+        String::new()
+    }
+
+    /// `promptHoldingKeys`: tells from the screen why keys would not reach the prompt.
+    fn screen_blocker(&self) -> Option<ReadScreen<String>> {
+        None
+    }
+
+    /// `mayApprovePlanTool`
+    fn may_approve_plan_tool(&self, _tool: &str) -> bool {
         false
     }
 }

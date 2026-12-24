@@ -3,7 +3,10 @@
 
 pub mod agent;
 pub mod disk;
+pub mod engine_replay;
+pub mod host;
 pub mod outside;
+pub mod shutdown;
 pub mod thrown;
 
 use std::any::Any;
@@ -55,7 +58,7 @@ impl ManualClock {
 /// What happened in a story, in order. Each entry starts with its time.
 #[derive(Clone)]
 pub struct StoryLog {
-    clock: ManualClock,
+    pub clock: ManualClock,
     entries: Arc<Mutex<Vec<Value>>>,
 }
 
@@ -82,9 +85,15 @@ impl StoryLog {
     /// Every other thread of the program has a listener too, whose lines nobody reads. Without it, a test
     /// that reaches a log line first makes `tracing` remember for all threads that nobody listens.
     pub fn with_lines<T>(&self, body: impl FnOnce() -> T) -> T {
+        let _listening = self.listen();
+        body()
+    }
+
+    /// [`Self::with_lines`], until the answer is dropped.
+    pub fn listen(&self) -> tracing::subscriber::DefaultGuard {
         static EVERY_THREAD_LISTENS: Once = Once::new();
         EVERY_THREAD_LISTENS.call_once(|| tracing::subscriber::set_global_default(Lines(None)).unwrap());
-        tracing::subscriber::with_default(Lines(Some(self.clone())), body)
+        tracing::subscriber::set_default(Lines(Some(self.clone())))
     }
 }
 
@@ -174,10 +183,16 @@ impl Wake for Woken {
 struct FakeTasks {
     tasks: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     woken: Arc<Woken>,
+    /// Tokio runs them, together with those that other crates start on it.
+    is_on_local_set: bool,
 }
 
 impl Tasks for FakeTasks {
     fn spawn(&self, task: LocalBoxFuture<'static, ()>) {
+        if self.is_on_local_set {
+            tokio::task::spawn_local(task);
+            return;
+        }
         self.tasks.borrow_mut().push(task);
         self.woken.0.store(true, Ordering::Relaxed);
     }
@@ -210,6 +225,12 @@ impl FileWatches for NoWatches {
     }
 }
 
+/// Lets every task of the `LocalSet` go on until it waits for something. Tokio's paused clock moves only when
+/// nothing else can run.
+pub async fn rest() {
+    tokio::time::sleep(Duration::from_millis(1)).await;
+}
+
 pub struct FakeMain {
     files: Arc<dyn SessionFiles>,
     clock: ManualClock,
@@ -237,6 +258,17 @@ impl FakeMain {
         }
     }
 
+    /// Its tasks run on the `LocalSet` of the test, whose clock has to be paused.
+    pub fn on_local_set(files: Arc<dyn SessionFiles>) -> Self {
+        Self {
+            tasks: Rc::new(FakeTasks {
+                is_on_local_set: true,
+                ..FakeTasks::default()
+            }),
+            ..Self::on(files)
+        }
+    }
+
     pub fn main(&self) -> MainThread {
         MainThread {
             timers: self.timers.clone(),
@@ -254,6 +286,18 @@ impl FakeMain {
             self.move_to(deadline);
             self.timers.run_due();
             self.tasks.settle();
+        }
+        self.move_to(end);
+    }
+
+    /// [`Self::advance`] on a `LocalSet`.
+    pub async fn advance_on_local_set(&self, milliseconds: u64) {
+        rest().await;
+        let end = Duration::from_millis(self.clock.milliseconds() + milliseconds);
+        while let Some(deadline) = self.timers.next_deadline().filter(|deadline| *deadline <= end) {
+            self.move_to(deadline);
+            self.timers.run_due();
+            rest().await;
         }
         self.move_to(end);
     }

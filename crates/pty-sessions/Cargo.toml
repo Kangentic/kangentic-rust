@@ -26,6 +26,20 @@ sources = [
   "src/main/pty/task-reap-failure-report.ts",
   "src/main/pty/terminal-trace.ts",
 ]
+partial = [
+  { path = "src/main/pty/session-manager.ts", left = "the recorded stories of most of it" },
+]
+open = [
+  { name = "killAllSessions", from = "src/main/pty/shutdown/session-shutdown.ts" },
+  { name = "writeExitSequence", from = "src/main/pty/shutdown/session-shutdown.ts" },
+  # Defined here, as what the end of all sessions answers. Whoever ports the shutdown uses this one.
+  { name = "PtyKillReport", from = "src/main/pty/shutdown/session-shutdown.ts" },
+  { name = "awaitSessionExit", from = "src/main/pty/shutdown/session-suspend.ts" },
+  { name = "gracefulPtyShutdown", from = "src/main/pty/shutdown/session-suspend.ts" },
+  { name = "PTY_EXIT_DRAIN_DEADLINE_MS", from = "src/main/pty/shutdown/exit-callback-drain.ts" },
+  { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
+  { name = "QuitBy", from = "src/main/quit-cause.ts" },
+]
 
 [lints]
 workspace = true
@@ -37,13 +51,16 @@ kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-transitions = { path = "../transitions" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
@@ -51,7 +68,7 @@ regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tokio-util = "0.7"
 tracing.workspace = true
 uuid.workspace = true
@@ -59,3 +76,4 @@ uuid.workspace = true
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }
