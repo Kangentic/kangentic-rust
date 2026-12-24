@@ -32,6 +32,8 @@ interface Registering {
 }
 type RelayStep = { together?: boolean } & (
   | { do: 'here'; path: string; text: string | null; times?: number }
+  /** Deletes a folder, so that a recording does not hold every file in it. */
+  | { do: 'empty'; path: string }
   /** Later writes to this path fail, or work again. */
   | { do: 'refuse' | 'allow'; path: string }
   | ({ do: 'register'; as: string } & Registering)
@@ -165,6 +167,9 @@ async function runRelay(folders: { project: string; mirror: string }, steps: Rel
           if (step.text === null) memory().delete(disk(step.path));
           else memory().set(disk(step.path), Buffer.from(step.text.repeat(step.times ?? 1)));
           break;
+        case 'empty':
+          for (const file of [...memory().keys()]) if (file.startsWith(`${disk(step.path)}/`)) memory().delete(file);
+          break;
         case 'refuse': refused.add(disk(step.path)); break;
         case 'allow': refused.delete(disk(step.path)); break;
         case 'register': answer(step.as, relay.register(registrationOf(step))); break;
@@ -276,6 +281,8 @@ const RELAYS: RelayStep[][] = [
   [register(), ...['../../x.rec', '1700000000000000000-5.req', '170000000000000000-5.rec', '1700000000000000000-.rec', '1700000000000000000-5.rec\n', 'x1700000000000000000-5.rec', '1700000000000000000-5xrec'].map((name) => hook('inbox', name, true)), hook('requests', INBOX), hook('status', 'other.json'), advance(50)],
   [register(), { do: 'refuse', path: `${S1}/wsl-hooks/inbox/${INBOX}` }, hook('inbox', INBOX, true), advance(100), { do: 'allow', path: `${S1}/wsl-hooks/inbox/${INBOX}` }, hook('inbox', INBOX, true), advance(50)],
   [register(), { do: 'refuse', path: `${S1}/wsl-hooks/signal` }, hook('inbox', INBOX, true), advance(50)],
+  // It remembers 2,000 records. The first of 2,001 is stored again, and the last is not.
+  [register(), hook('inbox', '1700000000000000000-#.rec', true, { times: 2_001 }), hook('inbox', '1700000000000000000-2000.rec', true), hook('inbox', '1700000000000000000-0.rec', true), { do: 'empty', path: `${S1}/wsl-hooks/inbox` }, { do: 'dispose' }],
   [register(), hook('requests', REQUEST, true)],
   [register(), answered('removeFiles', { removed: 0 }), hook('requests', REQUEST, true)],
   [register(), throwing('removeFiles', 'the link is down'), hook('requests', REQUEST, true)],

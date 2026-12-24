@@ -369,7 +369,7 @@ const badAnswers: Reply[] = [
 const transfers: Array<[Transfer, Reply[]]> = [
   ...badAnswers.map((reply): [Transfer, Reply[]] => [read(), [reply]]),
   [read({ within: '/home/dev/lab/.app/artifacts' }), [said('KG:refused\n')]], [read({ within: '' }), [said('KG:refused\n')]],
-  [read(), [{ holds: CHUNK + 5 }]], [read(), [{ holds: 10, atMost: 4 }]], [read(), [{ holds: 10, atMost: 4 }, { holds: 11, atMost: 4 }]],
+  [read(), [{ holds: CHUNK + 5 }]], [read(), [{ holds: 10, atMost: 4 }]], [read(), [{ holds: 10, atMost: 0 }]], [read(), [{ holds: 10, atMost: 4 }, { holds: 10, atMost: 0 }]], [read(), [{ holds: 10, atMost: 4 }, { holds: 11, atMost: 4 }]],
   ...badAnswers.map((reply): [Transfer, Reply[]] => [range(0, 4), [reply]]),
   [range(2, 3, '/home/dev/lab/x'), [{ holds: 10 }]], [range(8, 30), [{ holds: 10 }]], [range(10, 3), [{ holds: 10 }]], [range(0, 0), [{ holds: 10 }]], [range(0, 4, '/w/x'), [said('KG:refused\n')]],
   [range(7, CHUNK * 6), [{ holds: CHUNK * 5 + 100 }]], [range(0, 10), [{ holds: 10, atMost: 4 }]], [range(0, CHUNK * 2), [{ holds: CHUNK * 3 }, { holds: CHUNK * 3 + 1 }]], [range(0, CHUNK * 2), [{ holds: CHUNK * 3 }, said('KG:missing\n')]],

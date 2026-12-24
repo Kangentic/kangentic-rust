@@ -102,6 +102,9 @@ enum RelayStep {
         text: Option<String>,
         times: Option<usize>,
     },
+    Empty {
+        path: String,
+    },
     Refuse {
         path: String,
     },
@@ -129,6 +132,7 @@ enum RelayStep {
         name: String,
         content: String,
         claim: Option<bool>,
+        times: Option<usize>,
     },
     Chunk {
         session: String,
@@ -522,6 +526,7 @@ impl Run {
                     .unwrap();
             }
             RelayStep::Here { path, .. } => drop(self.disk.remove_file(&here(&path))),
+            RelayStep::Empty { path } => self.disk.remove_tree(&here(&path)).unwrap(),
             RelayStep::Refuse { path } => self.disk.refuse_to_write(&here(&path)),
             RelayStep::Allow { path } => self.disk.allow_to_write(&here(&path)),
             RelayStep::Register(registering) => {
@@ -549,15 +554,19 @@ impl Run {
                 name,
                 content,
                 claim,
+                times,
             } => {
-                let mut event = json!({
-                    "type": "hookFile", "sessionId": session, "folder": folder, "name": name, "content": content,
-                });
-                if let Some(claim) = claim {
-                    event["claim"] = claim.into();
+                for index in 0..times.unwrap_or(1) {
+                    let name = name.replace('#', &index.to_string());
+                    let mut event = json!({
+                        "type": "hookFile", "sessionId": session, "folder": folder, "name": name, "content": content,
+                    });
+                    if let Some(claim) = claim {
+                        event["claim"] = claim.into();
+                    }
+                    let event = serde_json::from_value(event).unwrap();
+                    self.relay.deliver(HookFileEvent::read(&event).unwrap());
                 }
-                let event = serde_json::from_value(event).unwrap();
-                self.relay.deliver(HookFileEvent::read(&event).unwrap());
             }
             RelayStep::Chunk {
                 session,
