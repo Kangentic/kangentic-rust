@@ -304,7 +304,7 @@ function settingsInputs(): Json[] {
     { agent: { idleTimeoutMinutes: 0 } },
     { agent: 'text', knowledgeGraph: null, mobileBridge: [], windowLightDismiss: null },
     ...[
-      { relayUrl: BRIDGE_URL }, { relayUrl: '' }, { relayUrl: 5 }, { relayMode: 'local' }, { relayMode: 'local', relayUrl: BRIDGE_URL },
+      { relayUrl: BRIDGE_URL }, { relayUrl: '' }, { relayUrl: 5 }, { relayUrl: [''] }, { relayUrl: [] }, { relayMode: 'local' }, { relayMode: 'local', relayUrl: BRIDGE_URL },
       { relayMode: '', relayUrl: BRIDGE_URL }, { relayMode: null }, { relayMode: 0, relayUrl: BRIDGE_URL }, { relayMode: 'hosted', relayUrl: BRIDGE_URL },
       { relayMode: 5 }, { relayMode: true },
     ].map((mobileBridge) => ({ mobileBridge })),

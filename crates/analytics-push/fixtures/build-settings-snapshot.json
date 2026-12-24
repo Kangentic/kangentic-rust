@@ -10,6 +10,8 @@
     {"input":[{"mobileBridge":{"relayUrl":"wss://leak.example.internal:8443/token"}}],"output":{"mobileBridge.relayMode":"custom"}},
     {"input":[{"mobileBridge":{"relayUrl":""}}],"output":{}},
     {"input":[{"mobileBridge":{"relayUrl":5}}],"output":{}},
+    {"input":[{"mobileBridge":{"relayUrl":[""]}}],"output":{"mobileBridge.relayMode":"custom"}},
+    {"input":[{"mobileBridge":{"relayUrl":[]}}],"output":{}},
     {"input":[{"mobileBridge":{"relayMode":"local"}}],"output":{}},
     {"input":[{"mobileBridge":{"relayMode":"local","relayUrl":"wss://leak.example.internal:8443/token"}}],"output":{}},
     {"input":[{"mobileBridge":{"relayMode":"","relayUrl":"wss://leak.example.internal:8443/token"}}],"output":{"mobileBridge.relayMode":"custom"}},

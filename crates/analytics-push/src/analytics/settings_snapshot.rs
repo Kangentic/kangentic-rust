@@ -161,9 +161,12 @@ fn relay_mode(config: &Value, is_dev_build: bool) -> Value {
     let bridge = AppConfigMobileBridge {
         enabled: None,
         relay_mode: saved.and_then(Value::as_str).map(OrUnknown::from_text),
-        relay_url: member(config, "mobileBridge.relayUrl")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+        // The original asks only whether its `length` is over 0, which a list in a hand-edited file has too.
+        relay_url: member(config, "mobileBridge.relayUrl").and_then(|url| match url {
+            Value::String(text) => Some(text.clone()),
+            Value::Array(items) if !items.is_empty() => Some("a list".to_owned()),
+            _ => None,
+        }),
     };
     json!(resolve_relay_mode(Some(&bridge), is_dev_build))
 }

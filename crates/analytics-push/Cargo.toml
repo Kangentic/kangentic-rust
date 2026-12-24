@@ -69,6 +69,8 @@ open = [
     { name = "getDescriptorKindsContext", from = "src/main/diagnostics/descriptor-table.ts" },
     { name = "SQLITE_BUSY_REPORT_DELAY_MS", from = "src/main/diagnostics/sqlite-busy-holders.ts" },
     { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
+    # The settings count holds its three defaults until then.
+    { name = "resolveBrowserAutomationConfig", from = "src/main/browser/browser-automation-config.ts" },
     # Its facts come in as fixed words, and any other word is left out of the report.
     { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
     # The notifier is handed the events of these two. The task that joins them subscribes it.
