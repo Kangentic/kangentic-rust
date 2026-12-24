@@ -55,6 +55,9 @@ sources = [
     "src/renderer/window-manager/tiling/resolve-layout.ts",
     "src/renderer/window-manager/tiling/tree-ops.ts",
 ]
+partial = [
+    { path = "src/renderer/window-manager/components/WindowLayer.tsx", left = "the board's windows inside BoardTaskDetailHost" },
+]
 # WindowViews has a method for each.
 open = [
     { name = "CommandTerminalWindow", from = "src/renderer/components/command-bar/CommandTerminalWindow.tsx" },
