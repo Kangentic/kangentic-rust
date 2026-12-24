@@ -15,6 +15,7 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::agent::cli_target::{SshCliPlace, local_path_to_host, root_path_to_host};
 use kangentic_agent_common::agent::wsl_hook_transport::{WslHookPaths, wsl_hook_paths};
 use kangentic_agent_common::{Platform, SharedAnswer};
+use kangentic_agent_launch::launch::is_plain_relative_path;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, HostFileSearch, HostFileWrite, HostWriteResult, RemoveFilesResult,
@@ -204,7 +205,6 @@ pub struct RemoteSessionRelayDeps {
     pub clock: Clock,
     pub reporter: Arc<dyn Reporter>,
     pub log: Log,
-    pub is_plain_relative_path: fn(&str) -> bool,
     /// Whether a rename failed because another program holds the target open, which is no defect.
     pub is_rename_onto_held_file: fn(&HostError) -> bool,
     /// `oversizeAnswer(answer, sizeBytes, limitBytes)`: the error an agent gets in place of an answer that is
@@ -707,7 +707,7 @@ impl Relay {
             files.extend(self.file_to_send(&path, to_host(&path), 0o600).await?);
         }
         for relative in &registration.extra_files {
-            if !(self.deps.is_plain_relative_path)(relative) {
+            if !is_plain_relative_path(relative) {
                 return Err(HostError::new(format!(
                     "{relative} is not a plain path inside the session folder, so it was not sent to the host."
                 )));

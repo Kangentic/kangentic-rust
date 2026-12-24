@@ -1,5 +1,3 @@
-use std::collections::{HashMap, HashSet, VecDeque};
-
 use base64::Engine;
 use kangentic_agent_common::agent::cli_target::SshRoot;
 use kangentic_agent_common::files::Files;
@@ -12,11 +10,12 @@ use kangentic_shared_types::{
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::oneshot;
 
 use super::*;
 use crate::disk::MemoryDisk;
-use crate::testing::{describe_error, outcome_of, run_in_order, settle, settle_in_order, sum};
+use crate::testing::{
+    Answer, Answers, describe_error, outcome_of, run_in_order, settle, settle_in_order, sum,
+};
 
 const START_MS: u64 = 1_000_000;
 
@@ -93,12 +92,6 @@ struct Registering {
     seed: Option<RemoteResumeSeed>,
     #[serde(default)]
     reattach: bool,
-}
-
-#[derive(Clone, Deserialize)]
-struct Answer {
-    value: Option<Value>,
-    throws: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -219,18 +212,12 @@ fn shown(text: &str) -> Value {
     }
 }
 
-#[derive(Default)]
-struct Asked {
-    calls: Vec<Value>,
-    next: HashMap<Method, VecDeque<Answer>>,
-    always: HashMap<Method, Answer>,
-    holding: HashSet<Method>,
-    gates: VecDeque<oneshot::Sender<()>>,
-}
-
 /// A host that notes what it is asked, and answers as the steps say.
 #[derive(Clone, Default)]
-struct FakeFiles(Arc<Mutex<Asked>>);
+struct FakeFiles {
+    calls: Arc<Mutex<Vec<Value>>>,
+    answers: Answers<Method>,
+}
 
 impl FakeFiles {
     fn ask<T: DeserializeOwned + Send + 'static>(
@@ -241,41 +228,9 @@ impl FakeFiles {
         detail: &Value,
         usual: Value,
     ) -> Later<Result<T>> {
-        let mut asked = lock(&self.0);
-        asked.calls.push(json!([call, host_id, detail]));
-        let gate = asked.holding.contains(&method).then(|| {
-            let (free, freed) = oneshot::channel();
-            asked.gates.push_back(free);
-            freed
-        });
-        let state = self.0.clone();
-        let pick = move || {
-            let mut asked = lock(&state);
-            let next = asked.next.get_mut(&method).and_then(VecDeque::pop_front);
-            let answer = next.or_else(|| asked.always.get(&method).cloned());
-            match answer {
-                Some(Answer {
-                    throws: Some(message),
-                    ..
-                }) => Err(HostError::new(message)),
-                Some(Answer { value, .. }) => Ok(value.unwrap_or_default()),
-                None => Ok(usual),
-            }
-        };
-        drop(asked);
-        let read = |answer: Result<Value>| answer.map(|value| serde_json::from_value(value).unwrap());
-        match gate {
-            None => {
-                let answer = pick();
-                Box::pin(async move { read(answer) })
-            }
-            Some(gate) => Box::pin(async move {
-                gate.await.unwrap();
-                read(pick())
-            }),
-        }
+        lock(&self.calls).push(json!([call, host_id, detail]));
+        self.answers.ask(method, move || Ok(usual))
     }
-
     fn told(&self, method: Method, call: &str, host_id: &str, detail: &Value) -> Later<Result<()>> {
         done(self.ask::<Value>(method, call, host_id, detail, json!({})))
     }
@@ -494,10 +449,6 @@ impl Places {
     }
 }
 
-fn is_plain_relative_path(path: &str) -> bool {
-    !path.starts_with('/') && path.split('/').all(|part| !matches!(part, "" | "." | ".."))
-}
-
 /// As `isRenameOntoHeldFile` answers on Windows.
 fn is_held_on_windows(error: &HostError) -> bool {
     error.syscall.as_deref() == Some("rename") && matches!(error.code(), Some("EPERM" | "EACCES" | "EBUSY"))
@@ -539,7 +490,6 @@ impl Run {
             clock: Arc::new(|| START_MS),
             reporter: Arc::new(TellReports(told.clone())),
             log: Arc::new(move |line| lock(&logged).push(json!({ "log": reason(line) }))),
-            is_plain_relative_path,
             is_rename_onto_held_file: if platform.is_windows() {
                 is_held_on_windows
             } else {
@@ -645,25 +595,12 @@ impl Run {
             RelayStep::Dispose => self.relay.dispose(),
             RelayStep::Answer {
                 method,
-                always: true,
+                always,
                 answer,
-            } => {
-                lock(&self.files.0).always.insert(method, answer);
-            }
-            RelayStep::Answer { method, answer, .. } => {
-                lock(&self.files.0)
-                    .next
-                    .entry(method)
-                    .or_default()
-                    .push_back(answer);
-            }
-            RelayStep::Hold { method } => {
-                lock(&self.files.0).holding.insert(method);
-            }
-            RelayStep::Unhold { method } => {
-                lock(&self.files.0).holding.remove(&method);
-            }
-            RelayStep::Free => lock(&self.files.0).gates.pop_front().unwrap().send(()).unwrap(),
+            } => self.files.answers.queue(method, answer, always),
+            RelayStep::Hold { method } => self.files.answers.hold(method),
+            RelayStep::Unhold { method } => self.files.answers.unhold(method),
+            RelayStep::Free => self.files.answers.free(),
             RelayStep::Advance { ms } => {
                 for _ in 0..ms.div_ceil(50) {
                     tokio::time::advance(Duration::from_millis(50)).await;
@@ -676,7 +613,7 @@ impl Run {
     fn result(&self) -> Value {
         let has = ["s1", "s2"].map(|session| self.relay.has(session));
         json!({
-            "answers": *lock(&self.answers), "readers": *lock(&self.readers), "calls": lock(&self.files.0).calls, "told": *lock(&self.told),
+            "answers": *lock(&self.answers), "readers": *lock(&self.readers), "calls": *lock(&self.files.calls), "told": *lock(&self.told),
             "has": has,
         })
     }

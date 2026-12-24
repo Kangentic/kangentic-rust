@@ -28,6 +28,39 @@ export const describeError = (error: unknown): unknown => {
 };
 export const outcomeOf = async (work: Promise<unknown>): Promise<unknown> => work.then((returned) => ({ returned: returned ?? null }), (error: unknown) => ({ threw: describeError(error) }));
 
+export type AnswerStep<Method> =
+  /** The next answer to this method, or with `always` every later one. */
+  | { do: 'answer'; method: Method; value?: unknown; throws?: string; always?: boolean }
+  /** Later calls of this method wait until a `free` lets the oldest go on. */
+  | { do: 'hold' | 'unhold'; method: Method }
+  | { do: 'free' };
+/** Answers by method, which steps queue, hold and let go. */
+export function answersInTurn<Method extends string>(): { ask(method: Method, usual: () => unknown): Promise<never>; take(step: AnswerStep<Method>): void } {
+  const next = new Map<Method, Array<{ value?: unknown; throws?: string }>>();
+  const always = new Map<Method, { value?: unknown; throws?: string }>();
+  const holding = new Set<Method>();
+  const gates: Array<() => void> = [];
+  return {
+    async ask(method, usual) {
+      if (holding.has(method)) await new Promise<void>((resolve) => { gates.push(resolve); });
+      const answer = next.get(method)?.shift() ?? always.get(method) ?? { value: usual() };
+      if (answer.throws !== undefined) throw new Error(answer.throws);
+      return answer.value as never;
+    },
+    take(step) {
+      switch (step.do) {
+        case 'answer':
+          if (step.always) always.set(step.method, step);
+          else next.set(step.method, [...(next.get(step.method) ?? []), step]);
+          break;
+        case 'hold': holding.add(step.method); break;
+        case 'unhold': holding.delete(step.method); break;
+        case 'free': gates.shift()!(); break;
+      }
+    },
+  };
+}
+
 // ---- The host service, one step after the other, with every install and every request held until a step ends it.
 
 type ServiceHost = Pick<SshHost, 'name' | 'destination' | 'key_path' | 'removed_at'>;

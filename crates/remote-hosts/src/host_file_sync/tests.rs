@@ -7,6 +7,7 @@ use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, HostWriteResult, JsonPatchRequest, JsonPatchResult,
     ReadFileResult, RemoveFilesResult,
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
 use tokio::sync::oneshot;
@@ -43,6 +44,29 @@ struct AfterRead {
     every: bool,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Declared {
+    home: Vec<String>,
+    project: Vec<String>,
+    private: Vec<String>,
+}
+
+impl Declared {
+    /// An adapter's declaration is part of the program, so a test's stays for good.
+    fn kept(&self) -> RemoteFileDeclaration {
+        let keep = |paths: &[String]| -> &'static [&'static str] {
+            let paths = paths.iter().map(|path| &*path.clone().leak());
+            paths.collect::<Vec<_>>().leak()
+        };
+        RemoteFileDeclaration {
+            home: keep(&self.home),
+            project: keep(&self.project),
+            private: keep(&self.private),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Pull {
@@ -53,7 +77,7 @@ struct Pull {
     #[serde(default)]
     no_files: bool,
     #[serde(flatten)]
-    declared: RemoteFileDeclaration,
+    declared: Declared,
 }
 
 #[derive(Deserialize)]
@@ -293,11 +317,6 @@ impl HostFiles for FakeFiles {
 }
 
 /// As the original has it, whose own task ports it.
-fn is_plain_relative_path(relative: &str) -> bool {
-    let is_plain = |part: &str| !part.is_empty() && part != "..";
-    !relative.contains('\\') && relative.split('/').all(is_plain)
-}
-
 type Told = Arc<Mutex<Vec<Value>>>;
 
 struct TellReports(Told);
@@ -356,7 +375,6 @@ impl Run {
             clock: Arc::new(move || clock.load(Ordering::Relaxed)),
             log: Arc::new(move |line| lock(&lines).push(json!({ "log": line }))),
             reporter: Arc::new(TellReports(told.clone())),
-            is_plain_relative_path,
         });
         Self {
             folders,
@@ -407,7 +425,7 @@ impl Run {
         };
         let from = pull.from.map(|from| self.here(&from));
         let directory = from.as_deref().unwrap_or(&self.folders.project);
-        let pulling = self.syncs.pull(&pull.declared, directory, &place);
+        let pulling = self.syncs.pull(&pull.declared.kept(), directory, &place);
         let (pulled, name) = (self.pulled.clone(), pull.name.clone());
         self.answer(pull.name, async move {
             let sync = pulling.await?;
@@ -554,7 +572,7 @@ fn a_file_with_a_secret_is_its_owners_only() {
             from: None,
             host: None,
             no_files: false,
-            declared: RemoteFileDeclaration {
+            declared: Declared {
                 home: vec![".agent.json".to_owned()],
                 project: vec!["open.json".to_owned(), "secret.json".to_owned()],
                 private: vec!["secret.json".to_owned()],
@@ -607,10 +625,10 @@ fn only_an_agent_with_files_on_a_host_is_pulled_for() {
             },
             linux_cli_path: None,
         });
-        let declares = |home: &[&str], project: &[&str]| RemoteFileDeclaration {
-            home: home.iter().map(|path| (*path).to_owned()).collect(),
-            project: project.iter().map(|path| (*path).to_owned()).collect(),
-            private: Vec::new(),
+        let declares = |home, project| RemoteFileDeclaration {
+            home,
+            project,
+            private: &[],
         };
         let (nothing, project) = (declares(&[], &[]), declares(&[], &[".cursor/mcp.json"]));
         let home = declares(&[".gemini/trustedFolders.json"], &[]);

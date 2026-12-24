@@ -16,9 +16,9 @@ use kangentic_agent_common::agent::cli_target::{
     CliPlace, SshCliPlace, SshRoot, is_under_local_root, local_path_to_host,
 };
 use kangentic_agent_common::{Platform, SharedAnswer};
+use kangentic_agent_launch::launch::{RemoteFileDeclaration, is_plain_relative_path};
 use kangentic_remote_link::protocol::messages::{HostFileWrite, PathPresence};
 use kangentic_shared_domain::js::trim;
-use serde::Deserialize;
 use serde::de::IgnoredAny;
 
 use crate::disk::Disk;
@@ -66,18 +66,6 @@ fn unreadable(host_path: &str) -> HostError {
             "{host_path} is not plain JSON (it may hold comments), so Kangentic did not rewrite it. Remove the comments, or move the file aside, and start the session again."
         ),
     )
-}
-
-/// `RemoteFileDeclaration`: the files an adapter's code edits, each a path with `/` between its parts.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RemoteFileDeclaration {
-    /// From the CLI's home on the host.
-    pub home: Vec<String>,
-    /// From the folder the agent starts in.
-    pub project: Vec<String>,
-    /// The ones that hold a secret, which only their owner may read.
-    pub private: Vec<String>,
 }
 
 /// What a push does about a file that changed on the host meanwhile.
@@ -150,8 +138,6 @@ pub struct HostFileSyncDeps {
     pub clock: Clock,
     pub log: Log,
     pub reporter: Arc<dyn Reporter>,
-    /// `isPlainRelativePath`: whether a path stays inside the folder it is joined to.
-    pub is_plain_relative_path: fn(&str) -> bool,
 }
 
 #[derive(Default)]
@@ -260,15 +246,15 @@ impl HostFileSyncs {
             ));
         }
         let working_directory = platform.resolve(&[working_directory]);
-        for relative in &declaration.private {
+        for relative in declaration.private {
             if !declaration.home.contains(relative) && !declaration.project.contains(relative) {
                 return Err(HostError::refusal(format!(
                     "{relative} is marked private but is not a declared host file."
                 )));
             }
         }
-        let track = |kind: FileKind, relative: &String| {
-            if !(self.0.deps.is_plain_relative_path)(relative) {
+        let track = |kind: FileKind, relative: &&str| {
+            if !is_plain_relative_path(relative) {
                 return Err(HostError::refusal(format!(
                     "{relative} is not a plain relative path, so it cannot be declared as a host file."
                 )));
@@ -288,7 +274,7 @@ impl HostFileSyncs {
             Ok(TrackedFile {
                 id: self.next_id(),
                 kind,
-                relative: relative.clone(),
+                relative: (*relative).to_owned(),
                 secret: declaration.private.contains(relative),
                 local_path,
                 key: (place.host_id.clone(), host_path.clone()),

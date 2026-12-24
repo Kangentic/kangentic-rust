@@ -5,7 +5,7 @@ import { remoteRelayReporter } from '../../../src/main/remote/remote-report';
 import { nextSnapshotDelayMs, readSnapshotAnswer, RemoteSessionRelay, type RemoteSessionFiles, type RemoteSessionRegistration, type RemoteTranscriptSource } from '../../../src/main/remote/remote-session-relay';
 import type { HostCommandRequest, HostFileWrite } from '../../../src/main/remote/protocol/messages';
 import type { RemoteTranscriptFile } from '../../../src/shared/types';
-import { describeError, outcomeOf, settle, sumOf } from './host-access';
+import { answersInTurn, describeError, outcomeOf, settle, sumOf, type AnswerStep } from './host-access';
 
 // ---- The files of sessions on hosts, step by step. A path of this computer that starts with `~/` is in the
 // mirror of the host's home, one with `/` elsewhere, and any other in the project's folder.
@@ -40,11 +40,7 @@ type RelayStep = { together?: boolean } & (
   | { do: 'hook'; session: string; folder: 'inbox' | 'requests' | 'status'; name: string; content: string; claim?: boolean; times?: number }
   | { do: 'chunk'; session: string; key: string; offset: number; text: string; size?: number; reset?: boolean }
   | { do: 'dispose' }
-  /** The next answer to this method, or with `always` every later one. */
-  | { do: 'answer'; method: Method; value?: unknown; throws?: string; always?: boolean }
-  /** Later calls of this method wait until a `free` lets the oldest go on. */
-  | { do: 'hold' | 'unhold'; method: Method }
-  | { do: 'free' }
+  | AnswerStep<Method>
   | { do: 'advance'; ms: number }
 );
 
@@ -102,16 +98,10 @@ async function runRelay(folders: { project: string; mirror: string }, steps: Rel
     }
     return set.call(this, file, bytes);
   };
-  const next = new Map<Method, Array<{ value?: unknown; throws?: string }>>();
-  const always = new Map<Method, { value?: unknown; throws?: string }>();
-  const holding = new Set<Method>();
-  const gates: Array<() => void> = [];
+  const turns = answersInTurn<Method>();
   const ask = async (method: Method, hostId: string, detail: unknown, usual: unknown): Promise<never> => {
     calls.push([method, hostId, detail]);
-    if (holding.has(method)) await new Promise<void>((resolve) => { gates.push(resolve); });
-    const answer = next.get(method)?.shift() ?? always.get(method) ?? { value: usual ?? DEFAULTS[method] ?? {} };
-    if (answer.throws !== undefined) throw new Error(answer.throws);
-    return answer.value as never;
+    return turns.ask(method, () => usual ?? DEFAULTS[method] ?? {});
   };
   const shownWrites = (files: HostFileWrite[]): unknown => files.map((file) => ({ ...file, content: shown(file.content) }));
   const shownRequest = ({ file, args, cwd, timeoutMs }: HostCommandRequest): unknown => ({ file, args: args.map(shown), cwd: cwd ?? null, timeoutMs });
@@ -196,13 +186,7 @@ async function runRelay(folders: { project: string; mirror: string }, steps: Rel
           relay.deliverChunk({ type: 'fileChunk', sessionId: step.session, key: step.key, offset: step.offset, reset: step.reset ?? false, ...(step.size === undefined ? {} : { size: step.size }), data: Buffer.from(step.text).toString('base64') } as never);
           break;
         case 'dispose': relay.dispose(); break;
-        case 'answer':
-          if (step.always) always.set(step.method, step);
-          else next.set(step.method, [...(next.get(step.method) ?? []), step]);
-          break;
-        case 'hold': holding.add(step.method); break;
-        case 'unhold': holding.delete(step.method); break;
-        case 'free': gates.shift()!(); break;
+        case 'answer': case 'hold': case 'unhold': case 'free': turns.take(step); break;
         case 'advance':
           for (let ms = 0; ms < step.ms; ms += 50) {
             mock.timers.tick(50);

@@ -1,20 +1,27 @@
 //! What the tests of several modules share: the words of an error, and a host that answers from a list, as
 //! `fixtures/host-access.ts` has them.
 
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::hash::Hash;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use indexmap::IndexMap;
 use kangentic_analytics_push::analytics::handled_report::RanForBucket;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
-    HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
+    HostCommandRequest, HostCommandResult, HostFileWrite, HostWriteResult, JsonPatchRequest, JsonPatchResult,
+    PathPresence, ReadFileResult, RemoveFilesResult,
 };
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use tokio::sync::oneshot;
 
 use crate::error::{HostError, Result};
+use crate::host_files::HostFiles;
 use crate::host_transfer::{HostAccess, HostCommandAccess};
 use crate::lock;
 use crate::report::{ReportSource, Reporter};
@@ -125,6 +132,110 @@ impl Reply {
             timed_out: self.timed_out,
             error: self.error.clone(),
         })
+    }
+}
+
+/// What a step says one answer is.
+#[derive(Clone, Deserialize)]
+pub struct Answer {
+    pub value: Option<Value>,
+    pub throws: Option<String>,
+}
+
+struct InTurn<Method> {
+    next: HashMap<Method, VecDeque<Answer>>,
+    always: HashMap<Method, Answer>,
+    holding: HashSet<Method>,
+    gates: VecDeque<oneshot::Sender<()>>,
+}
+
+/// Answers by method, which a test queues, holds and lets go.
+pub struct Answers<Method>(Arc<Mutex<InTurn<Method>>>);
+
+impl<Method> Clone for Answers<Method> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<Method> Default for Answers<Method> {
+    fn default() -> Self {
+        Self(Arc::new(Mutex::new(InTurn {
+            next: HashMap::new(),
+            always: HashMap::new(),
+            holding: HashSet::new(),
+            gates: VecDeque::new(),
+        })))
+    }
+}
+
+impl<Method: Copy + Eq + Hash + Send + 'static> Answers<Method> {
+    /// The next answer that was queued for the method, or else the `usual` one.
+    pub fn ask<T: DeserializeOwned + Send + 'static>(
+        &self,
+        method: Method,
+        usual: impl FnOnce() -> Result<Value> + Send + 'static,
+    ) -> Later<Result<T>> {
+        let gate = {
+            let mut state = lock(&self.0);
+            state.holding.contains(&method).then(|| {
+                let (free, freed) = oneshot::channel();
+                state.gates.push_back(free);
+                freed
+            })
+        };
+        let state = self.0.clone();
+        let pick = move || {
+            let queued = {
+                let mut state = lock(&state);
+                let next = state.next.get_mut(&method).and_then(VecDeque::pop_front);
+                next.or_else(|| state.always.get(&method).cloned())
+            };
+            let answer = match queued {
+                Some(Answer {
+                    throws: Some(message),
+                    ..
+                }) => Err(HostError::new(message)),
+                Some(Answer { value, .. }) => Ok(value.unwrap_or_default()),
+                None => usual(),
+            };
+            answer.map(|value| serde_json::from_value(value).unwrap())
+        };
+        // An `await` in the original gives way once, however soon the answer is there.
+        let Some(gate) = gate else {
+            let (picked, turn) = (pick(), tokio::spawn(async {}));
+            return Box::pin(async move {
+                turn.await.unwrap();
+                picked
+            });
+        };
+        Box::pin(async move {
+            gate.await.unwrap();
+            pick()
+        })
+    }
+
+    pub fn queue(&self, method: Method, answer: Answer, always: bool) {
+        let mut state = lock(&self.0);
+        if always {
+            state.always.insert(method, answer);
+        } else {
+            state.next.entry(method).or_default().push_back(answer);
+        }
+    }
+
+    pub fn hold(&self, method: Method) {
+        lock(&self.0).holding.insert(method);
+    }
+
+    pub fn unhold(&self, method: Method) {
+        lock(&self.0).holding.remove(&method);
+    }
+
+    /// Lets the oldest held call go on.
+    pub fn free(&self) {
+        let gate = lock(&self.0).gates.pop_front().unwrap();
+        gate.send(()).unwrap();
     }
 }
 
@@ -249,6 +360,32 @@ impl HostCommandAccess for FakeAccess {
             lock(&host.at_once).0 -= 1;
             answer
         })
+    }
+}
+
+impl HostFiles for FakeAccess {
+    fn read_file(&self, _host_path: &str) -> Later<Result<ReadFileResult>> {
+        panic!("no test asks this")
+    }
+
+    fn json_patch(&self, _request: &JsonPatchRequest) -> Later<Result<JsonPatchResult>> {
+        panic!("no test asks this")
+    }
+
+    fn write_files(&self, _files: Vec<HostFileWrite>) -> Later<Result<HostWriteResult>> {
+        panic!("no test asks this")
+    }
+
+    fn remove_files_as(
+        &self,
+        _paths: Vec<String>,
+        _expect: Option<IndexMap<String, String>>,
+    ) -> Later<Result<RemoveFilesResult>> {
+        panic!("no test asks this")
+    }
+
+    fn presence_of(&self, _paths: Vec<String>) -> Later<Result<Vec<PathPresence>>> {
+        panic!("no test asks this")
     }
 }
 
