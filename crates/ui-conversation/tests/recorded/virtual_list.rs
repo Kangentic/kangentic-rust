@@ -275,12 +275,12 @@ impl Host {
                 self.page.move_to(self.page.top.get());
                 self.has_new_outer = true;
             }
-            "at" => {
+            other => {
+                assert_eq!(other, "at");
                 let item = self.list.item_at_offset(read(&values[0]));
                 let item = item.map(|item| json!([item.index, number(item.start), number(item.size)]));
                 self.page.note(json!(["item", item]));
             }
-            _ => panic!("no step {name}"),
         }
     }
 }

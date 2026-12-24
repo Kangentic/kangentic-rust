@@ -8,6 +8,11 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/conversation/ConversationBody.tsx",
+    "src/renderer/components/conversation/ConversationScrollbar.tsx",
+    "src/renderer/components/conversation/ConversationSearchBar.tsx",
+    "src/renderer/components/conversation/ConversationSkeleton.tsx",
+    "src/renderer/components/conversation/ConversationView.tsx",
     "src/renderer/components/conversation/conversation-paging.ts",
     "src/renderer/components/conversation/display-rows.ts",
     "src/renderer/components/conversation/route-slice.ts",
@@ -25,6 +30,7 @@ workspace = true
 dioxus.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+js-sys.workspace = true
 kangentic-core-link = { path = "../core-link" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
@@ -38,13 +44,31 @@ kangentic-ui-kit.workspace = true
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
+wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["Clipboard", "Navigator", "Window"]
+features = [
+    "AddEventListenerOptions",
+    "Clipboard",
+    "ClipboardEvent",
+    "DataTransfer",
+    "Element",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlInputElement",
+    "Navigator",
+    "PointerEvent",
+    "Screen",
+    "ScrollBehavior",
+    "ScrollToOptions",
+    "Selection",
+    "Window",
+]
 
 [dev-dependencies]
+dioxus-ssr.workspace = true
 jiff.workspace = true
 # For the player of recorded steps, which is that of ui-hooks.
 kangentic-ui-stores = { path = "../ui-stores" }

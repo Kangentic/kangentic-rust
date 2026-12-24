@@ -3,8 +3,11 @@
 //! An entry is a [`Shared`](kangentic_ui_stores_board::Shared) one everywhere. The original tells an unchanged turn
 //! by `===`, and so does this: a poll that brings the same turn again has to bring the same `Shared`.
 
+pub mod conversation_body;
 pub mod conversation_paging;
 pub mod conversation_scrollbar;
+pub mod conversation_search_bar;
+pub mod conversation_skeleton;
 pub mod conversation_view;
 pub mod display_rows;
 pub mod entry;

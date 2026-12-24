@@ -87,6 +87,7 @@ pub struct DisplayRow {
     /// How long the input of each tool call is as JSON. Writing it takes long, so it is kept for the same turn.
     input_lengths: Rc<[usize]>,
     search: OnceCell<SearchIndex>,
+    lower_search_text: OnceCell<String>,
 }
 
 impl DisplayRow {
@@ -99,6 +100,7 @@ impl DisplayRow {
             signature,
             input_lengths,
             search: OnceCell::new(),
+            lower_search_text: OnceCell::new(),
         }
     }
 
@@ -111,6 +113,12 @@ impl DisplayRow {
     #[must_use]
     pub fn search_text(&self) -> &str {
         &self.search().text
+    }
+
+    /// The search text in small letters. Kept, because every row is searched for each letter the user types.
+    pub fn lower_search_text(&self) -> &str {
+        self.lower_search_text
+            .get_or_init(|| self.search_text().to_lowercase())
     }
 }
 

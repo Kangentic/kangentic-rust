@@ -1,0 +1,450 @@
+//! The element the turns scroll in: what it tells the [`VirtualList`], and what the list and the view do to it.
+
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
+use std::sync::Arc;
+
+use dioxus::prelude::MountedEvent;
+use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, Resized, SizeWatch, Timeout};
+use wasm_bindgen::JsCast;
+use web_sys::{Element, HtmlElement, ScrollBehavior, ScrollToOptions};
+
+use super::ConversationViewPaging;
+use crate::conversation::conversation_paging::WindowEdge;
+use crate::conversation::display_rows::{DisplayRows, Row};
+use crate::conversation::scrollbar_math::{
+    BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, MeasuredRow, ScrollGeometry, is_scrolled_to_bottom,
+};
+use crate::conversation::settle_scroll::{SettleAlign, compute_settle_scroll_top};
+use crate::conversation::use_conversation_paging::EdgeStatus;
+use crate::conversation::virtual_list::{DrawnRows, ListOptions, ListRows, ScrollPage, VirtualList};
+use crate::page::{PassiveListener, set_scroll_top};
+
+/// The library takes the list to rest after this long without a scroll.
+const SCROLL_RESTS_AFTER_MS: i32 = 150;
+/// History is asked for when the reader is this many windows away from it.
+const PREFETCH_VIEWPORTS: f64 = 2.0;
+const MAX_SETTLE_TICKS: u32 = 12;
+const SETTLE_TICK_MS: i32 = 16;
+const STABLE_TICKS_NEEDED: u32 = 2;
+
+impl ListRows for Vec<Row> {
+    fn count(&self) -> usize {
+        self.len()
+    }
+
+    fn key(&self, index: usize) -> &str {
+        &self[index].uuid
+    }
+
+    fn estimated_height(&self, index: usize) -> f64 {
+        self[index].estimated_height
+    }
+}
+
+struct Page(Element);
+
+impl Page {
+    fn height(&self) -> f64 {
+        f64::from(self.0.client_height())
+    }
+
+    fn offset(&self) -> f64 {
+        page::scroll_offset(&self.0, "scrollTop")
+    }
+
+    fn geometry(&self) -> ScrollGeometry {
+        ScrollGeometry {
+            scroll_top: self.offset(),
+            scroll_height: f64::from(self.0.scroll_height()),
+            client_height: self.height(),
+        }
+    }
+}
+
+impl ScrollPage for Page {
+    fn max_offset(&self) -> f64 {
+        f64::from(self.0.scroll_height() - self.0.client_height())
+    }
+
+    fn scroll_to(&self, offset: f64, is_smooth: bool) {
+        let options = ScrollToOptions::new();
+        options.set_top(offset);
+        if is_smooth {
+            options.set_behavior(ScrollBehavior::Smooth);
+        }
+        self.0.scroll_to_with_scroll_to_options(&options);
+    }
+}
+
+fn laid_out_height(element: &Element) -> f64 {
+    let element = element.dyn_ref::<HtmlElement>();
+    element.map_or(0.0, |element| f64::from(element.offset_height()))
+}
+
+/// The rows among the elements that changed, by their place, and how high each is now.
+fn changed_rows(changed: &[Resized]) -> Vec<(usize, f64)> {
+    let row = |changed: &Resized| {
+        let index = changed.element.get_attribute("data-index")?.parse().ok()?;
+        // One that has just left the page says 0.
+        let is_there = changed.element.is_connected();
+        is_there.then_some((index, changed.height.round()))
+    };
+    changed.iter().filter_map(row).collect()
+}
+
+/// Where the view goes when it opens, or when somebody asks for a turn.
+#[derive(Clone)]
+pub enum SettleTarget {
+    /// The middle of this row to the middle of the view.
+    Row(String),
+    Start,
+    End,
+}
+
+/// A way to a [`SettleTarget`]. The rows on the way are measured as they are drawn, which moves the target.
+struct Settling {
+    target: SettleTarget,
+    is_instant: bool,
+    previous: Option<f64>,
+    stable_ticks: u32,
+    tick: u32,
+}
+
+/// What listens to the element. It ends when the element leaves the page.
+struct Attached {
+    element: Element,
+    rows: Option<SizeWatch>,
+    _outer: Option<SizeWatch>,
+    _scroll: Listener,
+}
+
+/// The list of one view. It is there as long as the view is.
+pub struct ListView {
+    itself: Weak<Self>,
+    redraw: Arc<dyn Fn() + Send + Sync>,
+    pub container: ElementRef,
+    list: RefCell<VirtualList<Vec<Row>>>,
+    /// As of the last drawing.
+    rows: RefCell<DisplayRows>,
+    paging: RefCell<Option<ConversationViewPaging>>,
+    /// The rows that came into the page with the last drawing.
+    arrived: RefCell<Vec<(usize, Element)>>,
+    attached: RefCell<Option<Attached>>,
+    frame: RefCell<Option<Frame>>,
+    rest: RefCell<Option<Timeout>>,
+    settle_timer: RefCell<Option<Timeout>>,
+    is_settling: Cell<bool>,
+    pub is_at_bottom: Cell<bool>,
+}
+
+impl ListView {
+    pub fn new(redraw: Arc<dyn Fn() + Send + Sync>) -> Rc<Self> {
+        Rc::new_cyclic(|itself| Self {
+            itself: itself.clone(),
+            redraw,
+            container: ElementRef::default(),
+            list: RefCell::default(),
+            rows: RefCell::default(),
+            paging: RefCell::default(),
+            arrived: RefCell::default(),
+            attached: RefCell::default(),
+            frame: RefCell::default(),
+            rest: RefCell::default(),
+            settle_timer: RefCell::default(),
+            is_settling: Cell::new(false),
+            is_at_bottom: Cell::new(true),
+        })
+    }
+
+    fn page(&self) -> Option<Page> {
+        self.container.get().map(Page)
+    }
+
+    /// Calls `run` with this view as long as it is there.
+    fn later(&self, run: impl Fn(&Self) + 'static) -> impl Fn() + 'static {
+        let itself = self.itself.clone();
+        move || {
+            if let Some(view) = itself.upgrade() {
+                run(&view);
+            }
+        }
+    }
+
+    /// The rows for the drawing that starts now, and the height of all.
+    pub fn draw(&self, rows: DisplayRows, options: ListOptions) -> (Option<DrawnRows>, f64) {
+        let mut list = self.list.borrow_mut();
+        list.set_rows(rows, options);
+        (list.drawn_rows(), list.total_size())
+    }
+
+    pub fn item(&self, index: usize) -> Option<MeasuredRow> {
+        self.list.borrow_mut().item(index)
+    }
+
+    pub fn item_at_offset(&self, offset: f64) -> Option<MeasuredRow> {
+        self.list.borrow_mut().item_at_offset(offset)
+    }
+
+    /// The scroll offset of the end.
+    pub fn end_offset(&self) -> f64 {
+        let height = self.page().map_or(0.0, |page| page.height());
+        (self.list.borrow_mut().total_size() - height).max(0.0)
+    }
+
+    /// `onmounted` of a row.
+    pub fn row_arrived(&self, index: usize, event: &MountedEvent) {
+        if let Some(row) = page::mounted(event) {
+            self.arrived.borrow_mut().push((index, row));
+        }
+    }
+
+    /// The page shows the last drawing. `is_shown` is false for a view with no list in it.
+    pub fn after_draw(&self, rows: DisplayRows, paging: Option<ConversationViewPaging>, is_shown: bool) {
+        self.rows.replace(rows);
+        self.paging.replace(paging);
+        let arrived = self.arrived.take();
+        if !is_shown {
+            self.container.set(None);
+        }
+        let Some(page) = self.page() else {
+            if self.attached.take().is_some() {
+                self.list.borrow_mut().detach();
+            }
+            return;
+        };
+        let known = self
+            .attached
+            .borrow()
+            .as_ref()
+            .map(|attached| attached.element.clone());
+        let is_new = known.as_ref() != Some(&page.0);
+        if is_new {
+            let attached = self.listen(&page.0);
+            self.attached.replace(Some(attached));
+        }
+        for (index, row) in arrived {
+            if let Some(sizes) = self
+                .attached
+                .borrow()
+                .as_ref()
+                .and_then(|attached| attached.rows.as_ref())
+            {
+                sizes.watch(&row);
+            }
+            let height = laid_out_height(&row);
+            self.list.borrow_mut().row_mounted(index, height, &page);
+        }
+        if is_new {
+            let outer = laid_out_height(&page.0);
+            self.list.borrow_mut().attach(outer, page.offset(), &page);
+        }
+        self.list.borrow_mut().after_draw(&page);
+        self.follow();
+    }
+
+    fn listen(&self, element: &Element) -> Attached {
+        let scrolled = self.later(|view| {
+            view.scrolled(true);
+            let rest = Timeout::new(SCROLL_RESTS_AFTER_MS, view.later(|view| view.scrolled(false)));
+            // Each scroll calls the timer of the one before off.
+            drop(view.rest.replace(rest));
+        });
+        let resized = self.later(|view| {
+            view.tell(|list, page| list.resize_outer(laid_out_height(&page.0)));
+        });
+        let outer = SizeWatch::new(resized);
+        if let Some(outer) = &outer {
+            outer.watch(element);
+        }
+        Attached {
+            element: element.clone(),
+            rows: self.watch_rows(),
+            _outer: outer,
+            _scroll: Listener::bubble(element, "scroll", move |_| scrolled()),
+        }
+    }
+
+    fn watch_rows(&self) -> Option<SizeWatch> {
+        let itself = self.itself.clone();
+        SizeWatch::of_each(move |changed| {
+            if let Some(view) = itself.upgrade() {
+                view.tell(|list, page| list.measured(&changed_rows(&changed), page));
+            }
+        })
+    }
+
+    /// Tells the list about the page, and does what it asks for then.
+    fn tell(&self, news: impl FnOnce(&mut VirtualList<Vec<Row>>, &Page)) {
+        if let Some(page) = self.page() {
+            news(&mut self.list.borrow_mut(), &page);
+            self.follow();
+        }
+    }
+
+    fn scrolled(&self, is_scrolling: bool) {
+        self.tell(|list, page| list.scrolled(page.offset(), is_scrolling, page));
+    }
+
+    fn follow(&self) {
+        let asks = self.list.borrow_mut().take_asks();
+        if asks.redraw {
+            (self.redraw)();
+        }
+        if asks.frame {
+            let frame = Frame::new(self.later(|view| view.tell(|list, page| list.frame(page::now(), page))));
+            drop(self.frame.replace(frame));
+        }
+        if asks.measure {
+            // Chromium tells nothing of an element it watches already, so a new watch asks for each.
+            let sizes = self.watch_rows();
+            let rows = self
+                .container
+                .get()
+                .map(|container| page::all_in(&container, ":scope > * > [data-index]"));
+            if let Some(sizes) = &sizes {
+                rows.iter().flatten().for_each(|row| sizes.watch(row));
+            }
+            if let Some(attached) = self.attached.borrow_mut().as_mut() {
+                attached.rows = sizes;
+            }
+        }
+    }
+
+    pub fn scroll_to_end(&self, is_smooth: bool) {
+        self.tell(|list, page| list.scroll_to_end(is_smooth, page::now(), page));
+    }
+
+    /// The button under the turns.
+    pub fn jump_to_latest(&self) {
+        let paging = self.paging.borrow().clone();
+        if let Some(paging) = paging.filter(|paging| !paging.window.reaches_tail()) {
+            paging.pager.jump_to_latest();
+            return;
+        }
+        let total = self.list.borrow_mut().total_size();
+        let distance = self
+            .page()
+            .map_or(0.0, |page| total - (page.offset() + page.height()));
+        self.scroll_to_end(distance <= FAR_FROM_BOTTOM_PX);
+    }
+
+    pub fn read_is_at_bottom(&self) {
+        if let Some(page) = self.page() {
+            let is_at_bottom = is_scrolled_to_bottom(page.geometry(), BOTTOM_EPSILON_PX);
+            self.is_at_bottom.set(is_at_bottom);
+        }
+    }
+
+    /// Tells the pager where the reader is, and asks for the history they come near to.
+    pub fn check_paging(&self) {
+        let paging = self.paging.borrow().clone();
+        let (Some(page), Some(paging)) = (self.page(), paging) else {
+            return;
+        };
+        let viewport = page.height();
+        if self.is_settling.get() || viewport <= 0.0 {
+            return;
+        }
+        let item = self.item_at_offset(page.offset() + 1.0);
+        let row = item.and_then(|item| self.rows.borrow().get(item.index).cloned());
+        paging
+            .pager
+            .reader_moved(row.as_ref().map(|row| row.uuid.as_str()));
+        let near = PREFETCH_VIEWPORTS * viewport;
+        let ScrollGeometry {
+            scroll_top,
+            scroll_height,
+            ..
+        } = page.geometry();
+        if paging.top_edge == Some(EdgeStatus::Loading) && scroll_top < near {
+            paging.pager.near_edge(WindowEdge::Top);
+        }
+        if paging.bottom_edge == Some(EdgeStatus::Loading) && scroll_height - scroll_top - viewport < near {
+            paging.pager.near_edge(WindowEdge::Bottom);
+        }
+    }
+
+    /// Calls `run` for a wheel or a press on the element, as long as what comes back is kept.
+    pub fn on_user_scroll(&self) -> Option<[PassiveListener; 2]> {
+        let element = self.container.get()?;
+        let listen = |name| PassiveListener::new(&element, name, self.later(Self::stop_settling));
+        Some([listen("wheel"), listen("pointerdown")])
+    }
+
+    fn stop_settling(&self) {
+        self.settle_timer.take();
+        self.is_settling.set(false);
+    }
+
+    pub fn is_settling(&self) -> bool {
+        self.is_settling.get()
+    }
+
+    /// Scrolls to a place, again and again until it stays there.
+    pub fn settle_to(&self, target: SettleTarget, is_instant: bool) {
+        self.stop_settling();
+        self.is_settling.set(true);
+        self.settle(Settling {
+            target,
+            is_instant,
+            previous: None,
+            stable_ticks: 0,
+            tick: 0,
+        });
+    }
+
+    fn settle(&self, mut way: Settling) {
+        let Some(page) = self.page() else {
+            return;
+        };
+        match &way.target {
+            SettleTarget::End => set_scroll_top(&page.0, f64::from(page.0.scroll_height())),
+            SettleTarget::Start => set_scroll_top(&page.0, 0.0),
+            SettleTarget::Row(uuid) => {
+                let rows = self.rows.borrow().clone();
+                let Some(index) = rows.iter().position(|row| row.uuid == *uuid) else {
+                    self.finish_settling();
+                    return;
+                };
+                let drawn = self.list.borrow_mut().drawn_item(index);
+                let estimated_height = |index: usize| rows.get(index).map(|row| row.estimated_height);
+                let top = compute_settle_scroll_top(
+                    SettleAlign::Center,
+                    index,
+                    estimated_height,
+                    drawn,
+                    page.height(),
+                );
+                set_scroll_top(&page.0, top);
+            }
+        }
+        set_scroll_top(&page.0, page.offset().floor());
+        if way.is_instant {
+            self.finish_settling();
+            return;
+        }
+        let top = page.offset();
+        let is_stable = way.previous.is_some_and(|previous| (top - previous).abs() < 1.0);
+        way.stable_ticks = if is_stable { way.stable_ticks + 1 } else { 0 };
+        way.previous = Some(top);
+        way.tick += 1;
+        if way.stable_ticks >= STABLE_TICKS_NEEDED || way.tick >= MAX_SETTLE_TICKS {
+            self.finish_settling();
+            return;
+        }
+        let itself = self.itself.clone();
+        let timer = Timeout::new(SETTLE_TICK_MS, move || {
+            if let Some(view) = itself.upgrade() {
+                view.settle(way);
+            }
+        });
+        drop(self.settle_timer.replace(timer));
+    }
+
+    fn finish_settling(&self) {
+        self.is_settling.set(false);
+        self.settle_timer.take();
+        self.check_paging();
+    }
+}

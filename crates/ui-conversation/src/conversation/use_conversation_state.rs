@@ -92,6 +92,13 @@ pub struct ConversationState {
     conversation: Rc<Conversation>,
 }
 
+/// Never equal: the original draws the body again each time its host is drawn.
+impl PartialEq for ConversationState {
+    fn eq(&self, _: &Self) -> bool {
+        false
+    }
+}
+
 impl ConversationState {
     pub fn select_tab(&self, tab: &str) {
         self.conversation.select_tab(tab);

@@ -388,6 +388,13 @@ impl<Rows: ListRows> VirtualList<Rows> {
         })
     }
 
+    /// A row, when it is one that would be drawn now.
+    pub fn drawn_item(&mut self, index: usize) -> Option<MeasuredRow> {
+        let in_view = self.in_view()?;
+        let is_drawn = index + OVERSCAN >= in_view.first && index <= in_view.last + OVERSCAN;
+        self.item(index).filter(|_| is_drawn)
+    }
+
     /// The height of all rows, drawn or not.
     pub fn total_size(&mut self) -> f64 {
         self.drawn_end = self.total();
