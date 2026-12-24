@@ -4,7 +4,7 @@ import type { Step } from './drive';
 export type GridCase = [size: [number, number], scrollback: number, steps: Step[]];
 
 /** The same numbers for the same seed (mulberry32). */
-function randomFrom(seed: number): (limit: number) => number {
+export function randomFrom(seed: number): (limit: number) => number {
   let state = seed >>> 0;
   return (limit) => {
     state = (state + 0x6d2b79f5) >>> 0;

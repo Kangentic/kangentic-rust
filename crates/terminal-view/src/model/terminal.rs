@@ -165,8 +165,21 @@ pub enum Event {
     Colors(Vec<ColorRequest>),
     /// The program asked to hear about focus, so the page sends the state it has now.
     FocusWanted,
-    /// The program moved to the other screen.
+    /// The program moved to the other screen, or a reset put the first one back.
     ScreenChanged,
+    /// The program asked for mouse reports, or for none. It is told every time, also when nothing changed.
+    MouseWanted(MouseProtocol),
+    /// Everything was put back to the start.
+    Reset,
+}
+
+/// What a write did that the content itself no longer shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Activity {
+    /// The line at the top of the view after the last scroll, and the last one before it that differs.
+    pub tops: [Option<i32>; 2],
+    pub line_feed: bool,
+    pub history_cleared: bool,
 }
 
 /// Rows of the screen that changed, first and last.
@@ -241,6 +254,7 @@ pub struct Content {
     preceding: Preceding,
     links: Links,
     dirty: Option<Dirty>,
+    activity: Activity,
     events: Vec<Event>,
 }
 
@@ -301,6 +315,23 @@ impl Terminal {
         mem::take(&mut self.content.events)
     }
 
+    /// What the writes since the last call did.
+    pub const fn take_activity(&mut self) -> Activity {
+        mem::replace(
+            &mut self.content.activity,
+            Activity {
+                tops: [None; 2],
+                line_feed: false,
+                history_cleared: false,
+            },
+        )
+    }
+
+    /// Ends a frame the program holds back, when it takes too long to end it itself.
+    pub const fn stop_waiting(&mut self) {
+        self.content.modes.synchronized_output = false;
+    }
+
     /// The rows of the screen that changed since the last call.
     pub const fn take_dirty(&mut self) -> Option<Dirty> {
         self.content.dirty.take()
@@ -329,6 +360,7 @@ impl Content {
             preceding: Preceding::NONE,
             links: Links::new(),
             dirty: None,
+            activity: Activity::default(),
             events: Vec::new(),
         }
     }
@@ -480,7 +512,6 @@ impl Content {
 
     /// The hidden cursor and the new line mode outlive a reset, as they do in xterm.
     pub(super) fn reset(&mut self) {
-        let was_alternate = self.on_alternate;
         (self.normal, self.alternate) = Self::screens(self.columns, self.rows, self.options.scrollback);
         self.on_alternate = false;
         self.attributes = Attributes::default();
@@ -492,9 +523,16 @@ impl Content {
         self.preceding = Preceding::NONE;
         self.dirty = None;
         self.mark_all();
-        if was_alternate {
-            self.events.push(Event::ScreenChanged);
-        }
+        self.events.extend([
+            Event::ScreenChanged,
+            Event::MouseWanted(MouseProtocol::None),
+            Event::Reset,
+        ]);
+    }
+
+    fn want_mouse(&mut self, protocol: MouseProtocol) {
+        self.mouse_protocol = protocol;
+        self.events.push(Event::MouseWanted(protocol));
     }
 
     fn scroll_lines(&mut self, count: i32) {
@@ -531,6 +569,10 @@ impl Content {
         }
         if !user_scrolling {
             buffer.display_top = buffer.base;
+        }
+        let top = Some(buffer.display_top);
+        if self.activity.tops[0] != top {
+            self.activity.tops = [top, self.activity.tops[0]];
         }
         self.mark_margins();
     }
@@ -732,6 +774,7 @@ impl Content {
             let row = buffer.y;
             buffer.set_wrapped(row, false);
         }
+        self.activity.line_feed = true;
         let buffer = self.buffer_mut();
         if buffer.x >= columns {
             buffer.x -= 1;
@@ -1059,6 +1102,7 @@ impl Content {
                     if is_normal {
                         self.user_scrolling = false;
                     }
+                    self.activity.history_cleared = true;
                     self.mark_all();
                 }
             }
@@ -1102,13 +1146,13 @@ impl Content {
                 self.set_cursor(0, 0);
             }
             7 => self.modes.wraparound = true,
-            9 => self.mouse_protocol = MouseProtocol::X10,
+            9 => self.want_mouse(MouseProtocol::X10),
             25 => self.cursor_hidden = false,
             45 => self.modes.reverse_wraparound = true,
             66 => self.modes.application_keypad = true,
-            1000 => self.mouse_protocol = MouseProtocol::Vt200,
-            1002 => self.mouse_protocol = MouseProtocol::Drag,
-            1003 => self.mouse_protocol = MouseProtocol::Any,
+            1000 => self.want_mouse(MouseProtocol::Vt200),
+            1002 => self.want_mouse(MouseProtocol::Drag),
+            1003 => self.want_mouse(MouseProtocol::Any),
             1004 => {
                 self.modes.send_focus = true;
                 self.events.push(Event::FocusWanted);
@@ -1136,7 +1180,7 @@ impl Content {
                 self.set_cursor(0, 0);
             }
             7 => self.modes.wraparound = false,
-            9 | 1000 | 1002 | 1003 => self.mouse_protocol = MouseProtocol::None,
+            9 | 1000 | 1002 | 1003 => self.want_mouse(MouseProtocol::None),
             25 => self.cursor_hidden = true,
             45 => self.modes.reverse_wraparound = false,
             66 => self.modes.application_keypad = false,

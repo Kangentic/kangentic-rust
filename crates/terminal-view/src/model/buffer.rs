@@ -78,6 +78,36 @@ impl Buffer {
         usize::try_from(self.base + row).ok()?.checked_rem(self.max_len)
     }
 
+    /// Whether lines above the screen can be scrolled to.
+    #[must_use]
+    pub const fn has_scrollback(&self) -> bool {
+        self.scrollback.is_some() && self.max_len > self.rows
+    }
+
+    /// The line at an index from the top of the history. xterm's ring of lines starts over at both ends,
+    /// though above the first line only as far as the ring's own first slot.
+    #[must_use]
+    pub fn line_at(&self, index: i32) -> Option<&Line> {
+        if !self.has_slot(index) {
+            return None;
+        }
+        self.lines.get(index.rem_euclid(signed(self.max_len)) as usize)
+    }
+
+    /// Whether xterm's ring has a slot for the index. Where it has one and there is no line, xterm still
+    /// finds a line it dropped.
+    #[must_use]
+    pub const fn has_slot(&self, index: i32) -> bool {
+        self.max_len > 0 && signed(self.ring_start % self.max_len) + index >= 0
+    }
+
+    /// Whether the cursor's line is in view.
+    #[must_use]
+    pub const fn is_cursor_in_view(&self) -> bool {
+        let row = self.base + self.y - self.display_top;
+        row >= 0 && row < signed(self.rows)
+    }
+
     #[must_use]
     pub fn line(&self, row: i32) -> Option<&Line> {
         self.lines.get(self.index_of(row)?)

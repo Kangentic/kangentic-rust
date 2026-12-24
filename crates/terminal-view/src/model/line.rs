@@ -140,6 +140,28 @@ impl Line {
         self.content(column) & content::HAS_CONTENT_MASK != 0
     }
 
+    /// How long the cell's text is in JavaScript, which counts in UTF-16 units.
+    #[must_use]
+    pub fn units(&self, column: usize) -> usize {
+        let content = self.content(column);
+        if content & content::IS_COMBINED != 0 {
+            let text = self.combined.get(column).map_or("", String::as_str);
+            text.encode_utf16().count()
+        } else {
+            match content & content::CODEPOINT_MASK {
+                0 => 0,
+                0x1_0000.. => 2,
+                _ => 1,
+            }
+        }
+    }
+
+    /// Whether a space was printed in the cell. An empty cell is not one.
+    #[must_use]
+    pub fn is_space(&self, column: usize) -> bool {
+        self.content(column) & content::HAS_CONTENT_MASK == u32::from(' ')
+    }
+
     fn is_protected(&self, column: usize) -> bool {
         self.cells
             .get(column)
