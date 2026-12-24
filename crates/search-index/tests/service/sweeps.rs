@@ -1,5 +1,6 @@
 //! What the worker is asked to read, and when.
 
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -368,6 +369,21 @@ async fn skips_a_project_that_was_left_before_its_turn() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn sweeps_a_project_again_that_is_opened_twice() {
+    let app = App::new(&["one"]);
+    let first = app.worker.hold("index.sweep");
+    app.opens("one");
+    settle().await;
+    app.opens("one");
+    settle().await;
+    // The sweep that runs is of the same project, so it goes on.
+    assert!(app.worker.cancelled().is_empty());
+    first.send(Ok(json!({}))).unwrap();
+    settle().await;
+    assert_eq!(ids(&app.worker.asked("index.sweep"), "projectId"), ["one", "one"]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn sweeps_the_open_project_again_after_a_restart() {
     let app = attached(&["one"]);
     app.worker.tells(&RetrievalEvent::Ready);
@@ -459,25 +475,30 @@ async fn sweeps_no_project_that_is_gone() {
 
 #[tokio::test(start_paused = true)]
 async fn reads_a_whole_branch_only_a_minute_after_the_launch() {
-    let app = App::new(&["project"]);
-    let deferred = json!({ "commits": { "deferred": true }, "code": { "deferred": true } });
-    app.worker.answers("index.sweep", Ok(deferred));
-    app.service.refresh_records("project");
-    app.service.refresh_records("project");
-    pass(BRANCH_FULL_READ_DELAY - MARGIN).await;
-    assert_eq!(app.worker.asked("index.sweep").len(), 2);
-    app.worker.answers("index.sweep", Ok(json!({})));
-    pass(MARGIN * 2).await;
-    let sweeps = app.worker.asked("index.sweep");
-    assert_eq!(sweeps.len(), 3);
     let allowed = |sweep: &Value| {
         [
             sweep["commits"]["allowFullRead"].clone(),
             sweep["code"]["allowFullRead"].clone(),
         ]
     };
-    assert_eq!(allowed(&sweeps[1]), [false, false]);
-    assert_eq!(allowed(&sweeps[2]), [true, true]);
+    for deferred in [
+        json!({ "commits": { "deferred": true } }),
+        json!({ "code": { "deferred": true } }),
+        json!({ "commits": { "deferred": true }, "code": { "deferred": true } }),
+    ] {
+        let app = App::new(&["project"]);
+        app.worker.answers("index.sweep", Ok(deferred));
+        app.service.refresh_records("project");
+        app.service.refresh_records("project");
+        pass(BRANCH_FULL_READ_DELAY - MARGIN).await;
+        assert_eq!(app.worker.asked("index.sweep").len(), 2);
+        app.worker.answers("index.sweep", Ok(json!({})));
+        pass(MARGIN * 2).await;
+        let sweeps = app.worker.asked("index.sweep");
+        assert_eq!(sweeps.len(), 3);
+        assert_eq!(allowed(&sweeps[1]), [false, false]);
+        assert_eq!(allowed(&sweeps[2]), [true, true]);
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -524,6 +545,50 @@ async fn upgrades_the_storage_until_it_is_stopped() {
             }
         }
     }
+}
+
+/// The worker forgets a cancel for a job it has not got yet.
+#[tokio::test(start_paused = true)]
+async fn cancels_again_what_was_stopped_on_its_way() {
+    for (method, stopped) in [
+        ("index.sweep", Some("project")),
+        ("archive.sweep", Some("project")),
+        ("transcripts.convertLegacy", None),
+        ("vec.migrateLayout", None),
+        ("index.buildWhenQuiet", None),
+    ] {
+        let app = App::new(&["project"]);
+        app.set("indexingEnabled", method == "index.sweep");
+        let service = Arc::clone(&app.service);
+        app.worker.before(method, move || service.stop(stopped));
+        app.opens("project");
+        settle().await;
+        let job = app.worker.asked(method)[0]["jobId"].clone();
+        let cancels = app.worker.cancelled().into_iter().filter(|id| *id == job);
+        assert_eq!(cancels.count(), 2, "{method}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn sends_no_sweep_of_a_project_that_was_left_while_it_was_made() {
+    let app = App::new(&["project"]);
+    let service = Arc::clone(&app.service);
+    *app.desk.on_branch.lock().unwrap() = Some(Box::new(move || service.stop(Some("project"))));
+    app.opens("project");
+    settle().await;
+    assert!(app.worker.methods().is_empty());
+    assert!(app.worker.cancelled().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn goes_on_after_a_job_that_panicked() {
+    let app = App::new(&["project"]);
+    app.worker
+        .before("index.sweep", || unreachable!("a mistake in a job"));
+    app.service.refresh_records("project");
+    app.service.refresh_records("project");
+    settle().await;
+    assert_eq!(app.worker.asked("index.sweep").len(), 1);
 }
 
 #[tokio::test(start_paused = true)]

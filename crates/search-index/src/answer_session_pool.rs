@@ -73,7 +73,14 @@ pub struct PooledAnswerSession<Primed> {
     /// What the first answer was made from. None until there is one.
     pub primed: Mutex<Option<Primed>>,
     directory: String,
-    idle_timer: Mutex<Option<AbortHandle>>,
+    idle_timer: Mutex<IdleTimer>,
+}
+
+/// The wait for a question that runs. Its number tells it from one that was started over just as it ended.
+#[derive(Default)]
+struct IdleTimer {
+    number: u64,
+    task: Option<AbortHandle>,
 }
 
 /// What the first question of a chat was asked with. A question over the same scope uses the same table, so a
@@ -138,6 +145,9 @@ impl<Primed: Send + 'static> AnswerSessionPool<Primed> {
     ///
     /// # Errors
     /// When there is no folder to be had, and with what `open` failed with.
+    ///
+    /// `open` runs while no other call of the pool can, so that a chat cannot end in between. It must not call
+    /// the pool.
     pub fn take(
         &self,
         chat_id: &str,
@@ -184,7 +194,7 @@ impl<Primed: Send + 'static> AnswerSessionPool<Primed> {
             session,
             primed: Mutex::new(None),
             directory,
-            idle_timer: Mutex::new(None),
+            idle_timer: Mutex::default(),
         });
         state.sessions.push(Arc::clone(&pooled));
         pool.touch(&pooled);
@@ -201,7 +211,10 @@ impl<Primed: Send + 'static> AnswerSessionPool<Primed> {
 
     /// Ends a session whose answer failed.
     pub fn discard(&self, pooled: &Arc<PooledAnswerSession<Primed>>) {
-        self.0.discard(pooled);
+        let mut state = lock(&self.0.state);
+        if let Some(index) = index_of(&state, pooled) {
+            self.0.drop_at(&mut state, index);
+        }
     }
 
     /// The chat ended, or the Knowledge Graph closed.
@@ -255,27 +268,33 @@ impl<Primed: Send + 'static> Pool<Primed> {
     fn touch(self: &Arc<Self>, pooled: &Arc<PooledAnswerSession<Primed>>) {
         let (pool, waiting) = (Arc::downgrade(self), Arc::downgrade(pooled));
         let idle = self.idle;
+        let mut idle_timer = lock(&pooled.idle_timer);
+        idle_timer.number += 1;
+        let number = idle_timer.number;
         let timer = self.runtime.spawn(async move {
             tokio::time::sleep(idle).await;
             if let (Some(pool), Some(pooled)) = (pool.upgrade(), waiting.upgrade()) {
-                pool.discard(&pooled);
+                pool.end_idle(&pooled, number);
             }
         });
-        if let Some(earlier) = lock(&pooled.idle_timer).replace(timer.abort_handle()) {
+        if let Some(earlier) = idle_timer.task.replace(timer.abort_handle()) {
             earlier.abort();
         }
     }
 
-    fn discard(&self, pooled: &Arc<PooledAnswerSession<Primed>>) {
+    /// Ends a session that waited in vain. A question that came just now started the wait over, and then this
+    /// one is too late.
+    fn end_idle(&self, pooled: &Arc<PooledAnswerSession<Primed>>, number: u64) {
         let mut state = lock(&self.state);
-        if let Some(index) = index_of(&state, pooled) {
+        let is_current = lock(&pooled.idle_timer).number == number;
+        if let Some(index) = index_of(&state, pooled).filter(|_| is_current) {
             self.drop_at(&mut state, index);
         }
     }
 
     fn drop_at(&self, state: &mut State<Primed>, index: usize) {
         let pooled = state.sessions.remove(index);
-        if let Some(timer) = lock(&pooled.idle_timer).take() {
+        if let Some(timer) = lock(&pooled.idle_timer).task.take() {
             timer.abort();
         }
         pooled.session.dispose();

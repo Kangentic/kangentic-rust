@@ -283,6 +283,10 @@ async fn work_that_is_told_to_stop_never_touches_a_closed_database() {
         .await
         .unwrap();
     assert!(!open.get());
+    // And one that was told before it began.
+    reconcile_vec_orphans(&database, || ready(()), || false)
+        .await
+        .unwrap();
 
     // Nobody told this one.
     let database = orphaned();

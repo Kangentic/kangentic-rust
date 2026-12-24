@@ -36,6 +36,8 @@ pub(super) struct ModelDownload {
     /// From 0 to 1.
     progress: f64,
     model_id: Option<&'static str>,
+    /// How many downloads have ended.
+    ended: u64,
 }
 
 impl ModelDownload {
@@ -66,25 +68,33 @@ fn humanize_backend(device: String) -> String {
 }
 
 impl Inner {
-    /// Downloads the model of Settings, unless it is there or on its way.
-    pub(super) fn ensure_model_download(self: &Arc<Self>) {
+    /// Downloads the model of Settings, unless it is there or on its way. `retries` says whether to try again
+    /// after a download that failed.
+    pub(super) fn ensure_model_download(self: &Arc<Self>, retries: bool) {
         if self.is_disposed() || !self.is_semantic_enabled() {
             return;
         }
         let model = self.selected_model();
-        if self.parts.embedding_models.is_present(model) {
-            return;
-        }
-        {
-            let mut state = lock(&self.state);
-            if state.download.is_of(model) {
+        loop {
+            let ended = lock(&self.state).download.ended;
+            if self.parts.embedding_models.is_present(model) {
                 return;
             }
-            state.download = ModelDownload {
-                state: DownloadState::Downloading,
-                progress: 0.0,
-                model_id: Some(model.id),
-            };
+            let mut state = lock(&self.state);
+            let download = &mut state.download;
+            if download.is_of(model) || (!retries && download.state == DownloadState::Failed) {
+                return;
+            }
+            // One that ended since may have brought the model.
+            if download.ended == ended {
+                *download = ModelDownload {
+                    state: DownloadState::Downloading,
+                    progress: 0.0,
+                    model_id: Some(model.id),
+                    ended,
+                };
+                break;
+            }
         }
         let service = Arc::downgrade(self);
         let on_progress = Arc::new(move |progress| {
@@ -103,6 +113,7 @@ impl Inner {
                         let mut state = lock(&service.state);
                         state.download.state = DownloadState::Idle;
                         state.download.progress = 1.0;
+                        state.download.ended += 1;
                     }
                     if let Some(open) = service.open_project_id().filter(|open| !open.is_empty()) {
                         service.parts.embed_engine.mark_dirty(&open);
@@ -123,7 +134,9 @@ impl Inner {
                     };
                     service.reporter.report(&caught, details);
                     tracing::warn!("[retrieval] embedding model download failed: {message}");
-                    lock(&service.state).download.state = DownloadState::Failed;
+                    let mut state = lock(&service.state);
+                    state.download.state = DownloadState::Failed;
+                    state.download.ended += 1;
                 }
             }
         });
@@ -172,7 +185,7 @@ impl Inner {
         let (documents, chunks, embedded) = code.map_or((Number::ZERO, Number::ZERO, Number::ZERO), |code| {
             (code.documents, code.chunks, code.embedded_chunks)
         });
-        // Nothing of any project is indexed: the open one says how much there would be.
+        // While nothing of any project is indexed, the open one says how much there would be.
         let branch_size = if documents == 0.0 {
             let open = self.open_project_id().filter(|open| !open.is_empty())?;
             let path = self.project_path(&open).filter(|path| !path.is_empty())?;
@@ -222,8 +235,8 @@ impl Inner {
                 {
                     engine.mark_dirty(&open);
                 }
-            } else if lock(&self.state).download.state != DownloadState::Failed {
-                self.ensure_model_download();
+            } else {
+                self.ensure_model_download(false);
             }
         }
         let model_present = models.is_present(model);

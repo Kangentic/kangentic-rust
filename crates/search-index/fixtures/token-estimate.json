@@ -28,6 +28,8 @@
     {"input":["x\u0000y"],"output":1},
     {"input":["one two three"],"output":4},
     {"input":["½ ² ٣ Ⅷ"],"output":2},
+    {"input":["𠀀 𝔸 x"],"output":2},
+    {"input":["fix \""],"output":2},
     {"input":["four"],"output":1},
     {"input":["fives"],"output":2}
   ]

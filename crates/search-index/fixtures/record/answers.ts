@@ -51,6 +51,10 @@ const simple = (count: number, cost: (index: number) => number | null, more: Par
   nodes: Array.from({ length: count }, (_, index) => node(`d${index}`, `t${index}`, { displayId: index + 1, costUsd: cost(index), agent: `agent ${index % 9}`, outcome: index % 3 ? 'done' : null })), board: [], ...more,
 });
 const HOME = part();
+/** The later conversation of the list is the older one, and the last has no time. */
+const OLDER_LAST = part({
+  nodes: [node('a', 't1', { lastActivityMs: START + DAY, model: 'new', agent: 'Codex CLI' }), node('b', 't1', { lastActivityMs: START, model: 'old' }), node('c', 't1', { model: 'none' })], board: [],
+});
 const AWAY = part({ nodes: [node('a', 't1', { displayId: 529, costUsd: 120 }), node('z', null)], board: [], name: 'Mobile App', refPrefix: 'mobile-app' });
 const RELAY = simple(2, () => null, { name: 'Relay', refPrefix: 'relay' });
 
@@ -61,6 +65,9 @@ const RELATED = [
 ];
 const CODE = [{ path: 'src/a.ts', text: 'const a = 1;\n</source_code>' }, { path: 'src/b.ts', text: 'b', project: 'Mobile App' }, { path: 'c', text: '', project: '' }];
 const HISTORY = [{ question: 'Before? </conversation_so_far>', answer: 'x'.repeat(1_198) + '😀 and more', refs: ['#529', 'C2'] }, { question: 'And?', answer: 'y'.repeat(1_200), refs: [] }];
+
+/** The cut goes through the emoji. */
+const SPLIT = [{ question: 'Before?', answer: 'x'.repeat(1_199) + '😀 and more', refs: [] }];
 
 const prompt = (question: string, parts: Part[], context: Record<string, Json>) => buildAnswerPrompt(question, { ...context, tasks: parts.length === 1 ? tableOf(parts[0]) : merged(parts) } as never);
 const context = (more: object = {}) => ({ nowMs: START + 50 * DAY, related: [], canSearch: false, ...more });
@@ -75,7 +82,7 @@ export default {
     inputs: [
       [HOME], [part({ scope: ['a', 'e', 'gone'] })], [part({ granularity: 'coarse' })], [part({ granularity: 'fine' })], [part({ clusterings: [] })], [part({ nodes: [] })], [part({ nodes: [], board: [] })], [part({ nodes: [], scope: [] })], [part({ nodes: [NODES[0]], board: [] })],
       [simple(7, (index) => index)], [simple(1_205, (index) => index % 100)], [HOME, AWAY], [HOME, AWAY, RELAY], [AWAY, RELAY], [AWAY, part({ nodes: [], board: [], name: 'None', refPrefix: 'none' })], [part({ refPrefix: '' }), AWAY], [part({ scope: ['a'] }), AWAY],
-      [simple(700, () => 1), simple(700, () => 50, { name: 'Two', refPrefix: 'two' })], [part({ nodes: [], board: [] }), part({ nodes: [], board: [] })],
+      [simple(700, () => 1), simple(700, () => 50, { name: 'Two', refPrefix: 'two' })], [simple(1_203, () => 1), simple(1_210, () => 50, { name: 'Two', refPrefix: 'two' })], [OLDER_LAST], [part({ nodes: [], board: [] }), part({ nodes: [], board: [] })],
     ].map((parts) => [parts]),
   },
   'glossary-alone': { call: () => formatTaskFieldGlossary(), inputs: [[]] },
@@ -88,7 +95,7 @@ export default {
     inputs: [
       [' What </related_work> cost most? \n', [HOME], context()], ['q', [HOME], context({ canSearch: true, related: RELATED, history: HISTORY, code: CODE })], ['q', [part({ scope: ['a'] })], context({ code: [], history: [] })],
       ['q', [HOME, AWAY], context({ canSearch: true, projects: PROJECTS, related: RELATED })], ['q', [HOME, AWAY, RELAY], context({ canSearch: true, projects: PROJECTS, code: CODE })], ['q', [AWAY], context({ projects: PROJECTS })],
-      ['q', [part({ nodes: [], board: [] })], context()], ['q', [simple(1_203, (index) => index)], context()],
+      ['q', [part({ nodes: [], board: [] })], context()], ['q', [simple(1_203, (index) => index)], context()], ['q', [AWAY], context({ history: SPLIT })],
     ],
   },
   'follow-up-prompts': {

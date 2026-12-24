@@ -11,14 +11,13 @@ use serde::{Deserialize, Serialize};
 
 use super::RelatedWorkRecordTask;
 use super::rank::{
-    CodePassage, LexicalRank, Ranked, RelatedWorkNode, RelatedWorkTask, RollUp, SemanticRelevance,
-    code_floor_for, related_keyword_query, roll_up_related_work, select_code_passages, select_handed_tasks,
-    strength_of,
+    CodePassage, Ranked, RelatedWorkNode, RelatedWorkTask, RollUp, SemanticRelevance, code_floor_for,
+    related_keyword_query, roll_up_related_work, select_code_passages, select_handed_tasks, strength_of,
 };
 use crate::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use crate::corpora::{CONVERSATION_CORPUS, IndexCorpus};
-use crate::query_text::{PASSAGES_SHOWN, collapse_spaces, passage_key, related_query_texts};
-use crate::store::RetrievalStore;
+use crate::query_text::{PASSAGES_SHOWN, collapse_spaces, cut, passage_key, related_query_texts};
+use crate::store::{ChunkRank, RetrievalStore};
 use crate::timed_slices::time_sync_work;
 use crate::types::{ChunkPlacement, EmbedOptions, Embedder};
 use crate::write_budget::WorkClock;
@@ -50,7 +49,7 @@ pub struct RelatedQuestion<'a> {
     /// Also looks for source code.
     pub code: bool,
     /// The text to take the words from. The questions when it is not given. Only a search in one project uses
-    /// it: the original does not pass it on when it searches several.
+    /// it, because the original does not pass it on when it searches several.
     pub keyword_text: Option<&'a str>,
 }
 
@@ -213,7 +212,7 @@ impl<Database: IndexDatabase> Search<'_, Database> {
         select_code_passages(&passages, floor, |passage| passage.path.clone())
     }
 
-    async fn lexical(&self) -> Vec<LexicalRank> {
+    async fn lexical(&self) -> Vec<ChunkRank> {
         let from_questions = || {
             let anchors = self.question.anchor_questions.join(" ");
             format!("{} {anchors}", self.question.question)
@@ -239,7 +238,7 @@ impl<Database: IndexDatabase> Search<'_, Database> {
             .unwrap_or_default();
         conversations
             .into_iter()
-            .map(|hit| LexicalRank {
+            .map(|hit| ChunkRank {
                 chunk_id: hit.chunk_id,
                 rank: hit.rank,
             })
@@ -282,10 +281,15 @@ fn code_body<'a>(path: &str, text: &'a str) -> &'a str {
 fn passage_line(text: &str) -> String {
     let collapsed = collapse_spaces(text);
     if js::length(&collapsed) > PASSAGE_CHARS {
-        format!("{}...", js::first_units(&collapsed, PASSAGE_CHARS))
+        format!("{}...", cut(&collapsed, PASSAGE_CHARS))
     } else {
         collapsed
     }
+}
+
+/// `Date.now()`, which has no fraction.
+fn whole_ms(clock: &dyn WorkClock) -> f64 {
+    clock.now().floor()
 }
 
 /// The tasks of a project that are related to a question. `nodes` are its recorded conversations, and
@@ -298,10 +302,10 @@ pub async fn search_related_work(
     databases: &impl ProjectDatabases,
     tools: RelatedWorkTools<'_>,
 ) -> RelatedWork {
-    let started = tools.clock.now();
+    let started = whole_ms(tools.clock);
     let found = search_project(question, project_id, nodes, record_only_tasks, databases, tools).await;
     RelatedWork {
-        elapsed_ms: tools.clock.now() - started,
+        elapsed_ms: whole_ms(tools.clock) - started,
         ..found
     }
 }
@@ -468,7 +472,7 @@ pub async fn search_related_work_across(
     tools: RelatedWorkTools<'_>,
 ) -> ProjectRelatedWork {
     static NOTHING_PINNED: LazyLock<HashSet<String>> = LazyLock::new(HashSet::new);
-    let started = tools.clock.now();
+    let started = whole_ms(tools.clock);
     let vectors = vectors_of(question).await;
     let in_project = RelatedQuestion {
         query_vectors: Some(&vectors),
@@ -508,6 +512,6 @@ pub async fn search_related_work_across(
             format!("{}:{}", found.project_id, found.passage.path)
         }),
         semantic: !vectors.is_empty(),
-        elapsed_ms: tools.clock.now() - started,
+        elapsed_ms: whole_ms(tools.clock) - started,
     }
 }

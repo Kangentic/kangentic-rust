@@ -80,6 +80,7 @@ open = [
 workspace = true
 
 [dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
@@ -103,7 +104,6 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

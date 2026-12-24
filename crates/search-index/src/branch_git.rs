@@ -8,7 +8,6 @@ use kangentic_agent_common::process::{ChildEvent, NodeError, SpawnOptions};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions};
 use kangentic_shared_domain::js;
-use serde::Serialize;
 use serde_json::Value;
 
 use crate::connection::IndexError;
@@ -16,18 +15,16 @@ use crate::store::RetrievalStore;
 
 const MAX_OUTPUT_BYTES: usize = 256 * 1024 * 1024;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BranchHead {
     /// The branch in the short form, such as `origin/main`.
-    #[serde(rename = "ref")]
     pub reference: String,
     pub sha: String,
 }
 
 /// The head the index was read at, and the version of the reader that read it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct IndexedBranchHead {
-    #[serde(flatten)]
     pub head: BranchHead,
     pub version: f64,
 }
@@ -60,7 +57,7 @@ pub fn write_indexed_head(
 }
 
 /// A file of a commit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeEntry {
     pub path: String,
     /// The id of its content.
@@ -200,7 +197,7 @@ impl BranchGit {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedRef {
     pub sha: String,
     /// The ref it stands for, or nothing.

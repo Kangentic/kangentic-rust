@@ -1,6 +1,8 @@
 //! What Settings shows of the index, and the download of the model.
 
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use kangentic_search_index::calls::CallError;
 use kangentic_search_index::retrieval_service::{BranchReading, DownloadProgress, EmbedEngineState};
@@ -394,6 +396,55 @@ async fn downloads_the_model_that_is_missing() {
         (&json!("hybrid"), None)
     );
     assert!(app.reports.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn downloads_the_model_that_was_chosen_meanwhile() {
+    let app = App::new(&["project"]);
+    app.models.present.store(false, Ordering::Relaxed);
+    let (first, _second) = (app.models.hold_download(), app.models.hold_download());
+    status(&app).await;
+    app.set("localModel", "bge-small");
+    status(&app).await;
+    status(&app).await;
+    let downloads = app.models.downloads.lock().unwrap().clone();
+    let models: Vec<&str> = downloads.iter().map(|(model, _)| *model).collect();
+    assert_eq!(models, ["granite-r2", "bge-small"]);
+
+    // As in the original, the end of the first counts for the second, which is then started again.
+    first.send(Ok(())).unwrap();
+    settle().await;
+    status(&app).await;
+    assert_eq!(app.models.downloads.lock().unwrap().len(), 3);
+}
+
+/// The download ends between the look for the model and the start of another.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn downloads_a_model_once_when_the_download_just_ended() {
+    for fails in [false, true] {
+        let app = App::new(&["project"]);
+        app.models.present.store(false, Ordering::Relaxed);
+        let end = app.models.hold_download();
+        status(&app).await;
+        let (models, engine, reports) = (
+            Arc::clone(&app.models),
+            Arc::clone(&app.engine),
+            Arc::clone(&app.reports),
+        );
+        let ends = move || {
+            models.present.store(!fails, Ordering::Relaxed);
+            let result = if fails { Err(caught("no disk")) } else { Ok(()) };
+            assert!(end.send(result).is_ok());
+            while engine.marked().is_empty() && reports.0.lock().unwrap().is_empty() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        // The first look is that of the status itself.
+        *app.models.on_look.lock().unwrap() = Some((1, Box::new(ends)));
+        status(&app).await;
+        assert!(app.models.on_look.lock().unwrap().is_none());
+        assert_eq!(app.models.downloads.lock().unwrap().len(), 1, "fails: {fails}");
+    }
 }
 
 #[tokio::test(start_paused = true)]

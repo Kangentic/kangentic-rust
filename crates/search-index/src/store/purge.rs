@@ -214,6 +214,9 @@ pub async fn reconcile_vec_orphans<Turn: Future<Output = ()>>(
     await_turn: impl Fn() -> Turn,
     should_continue: impl Fn() -> bool,
 ) -> Result<(), IndexError> {
+    if !should_continue() {
+        return Ok(());
+    }
     let corpora = database.with(|connection| Ok(RetrievalStore::new(connection).vec_tables.take()))?;
     for corpus in corpora {
         if !should_continue() {
@@ -247,7 +250,7 @@ fn remove_orphans(
 ) -> Result<(), IndexError> {
     let store = RetrievalStore::new(connection);
     store.write(|| {
-        // Read again: a piece may have got its vector since.
+        // A piece may have got its vector since, so this is read again.
         let sql = format!(
             "SELECT id FROM memory_chunks
              WHERE corpus = '{corpus}' AND embedded_model IS NOT NULL AND id IN ({})",

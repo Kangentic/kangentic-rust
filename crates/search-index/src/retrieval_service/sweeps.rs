@@ -15,7 +15,7 @@ use super::{
     IndexSweepResult, IndexSweepSteps, Inner, LIVE_INDEX_DEBOUNCE, MigrateVecLayout, Purge, StorageUpkeep,
     TASK_RECORD_DEBOUNCE,
 };
-use crate::calls::{CallError, CallTimeout, call, notify};
+use crate::calls::{CallError, CallTimeout, RetrievalRequest, call, notify};
 use crate::connection::lock;
 use crate::remote_targets::{RemoteTargets, collect_remote_targets};
 
@@ -26,15 +26,15 @@ impl Inner {
         collect_remote_targets(&*self.parts.remote_agents)
     }
 
+    /// A sweep nobody can stop.
     pub(super) async fn sweep_in_worker(
         &self,
         project_id: &str,
         steps: IndexSweepSteps,
-        job_id: Option<String>,
     ) -> Result<IndexSweepResult, CallError> {
         let request = IndexSweep {
             project_id: project_id.to_owned(),
-            job_id,
+            job_id: None,
             steps,
             remote_targets: self.remote_targets(),
         };
@@ -203,11 +203,33 @@ impl Inner {
         is_active && self.is_open(project_id)
     }
 
-    fn begin_sweep(&self, kind: &str) -> String {
+    /// Names a sweep that can be stopped from here on. None when the project was left meanwhile. The request is
+    /// made before, because the app may leave the project while it is asked for the parts of one.
+    fn begin_sweep(&self, project_id: &str, kind: &str) -> Option<String> {
+        if !self.is_open(project_id) {
+            return None;
+        }
         let mut state = lock(&self.state);
+        if state.disposed || state.active_sweep_project_id.as_deref() != Some(project_id) {
+            return None;
+        }
         let job_id = format!("{kind}-{}", state.next_job());
         state.active_sweep_job_id = Some(job_id.clone());
-        job_id
+        Some(job_id)
+    }
+
+    /// Sends a sweep that [`Self::begin_sweep`] named. The worker forgets a cancel for a job it has not got yet,
+    /// so one that was stopped just before it was sent is cancelled again.
+    fn send_sweep<Request: RetrievalRequest>(
+        &self,
+        request: &Request,
+        job_id: &str,
+    ) -> impl Future<Output = Result<Request::Answer, CallError>> + use<Request> {
+        let swept = call(&*self.parts.calls, request, CallTimeout::Never);
+        if lock(&self.state).active_sweep_job_id.as_deref() != Some(job_id) {
+            self.cancel_job(Some(job_id.to_owned()));
+        }
+        swept
     }
 
     fn end_sweep(&self, job_id: &str) {
@@ -217,11 +239,15 @@ impl Inner {
         }
     }
 
-    pub(super) fn cancel_active_sweep(&self) {
-        let cancelled = lock(&self.state).active_sweep_job_id.take();
-        if let Some(job_id) = cancelled {
+    pub(super) fn cancel_job(&self, job_id: Option<String>) {
+        if let Some(job_id) = job_id {
             notify(&*self.parts.calls, &CancelJob { job_id });
         }
+    }
+
+    pub(super) fn cancel_active_sweep(&self) {
+        let cancelled = lock(&self.state).active_sweep_job_id.take();
+        self.cancel_job(cancelled);
     }
 
     fn schedule_archive_sweep(self: &Arc<Self>, project_id: String) {
@@ -230,13 +256,16 @@ impl Inner {
             if !service.is_sweeping(&project_id) {
                 return Ok(());
             }
-            let job_id = service.begin_sweep("archive");
+            let remote_targets = service.remote_targets();
+            let Some(job_id) = service.begin_sweep(&project_id, "archive") else {
+                return Ok(());
+            };
             let request = ArchiveSweep {
                 project_id,
                 job_id: job_id.clone(),
-                remote_targets: service.remote_targets(),
+                remote_targets,
             };
-            let swept = call(&*service.parts.calls, &request, CallTimeout::Never).await;
+            let swept = service.send_sweep(&request, &job_id).await;
             service.end_sweep(&job_id);
             let swept = swept?;
             if swept.archived > 0 || swept.purged > 0 {
@@ -252,11 +281,13 @@ impl Inner {
             return;
         }
         self.attach();
-        let is_another = lock(&self.state).active_sweep_project_id.as_ref() != Some(&project.id);
-        if is_another {
-            self.cancel_active_sweep();
-        }
-        lock(&self.state).active_sweep_project_id = Some(project.id.clone());
+        let left = {
+            let mut state = lock(&self.state);
+            let before = state.active_sweep_project_id.replace(project.id.clone());
+            let is_another = before.as_ref() != Some(&project.id);
+            is_another.then(|| state.active_sweep_job_id.take()).flatten()
+        };
+        self.cancel_job(left);
         let service = Arc::clone(self);
         let project = project.clone();
         // Later, so that opening a project does not wait for it.
@@ -277,14 +308,13 @@ impl Inner {
             return;
         }
         if self.is_semantic_enabled() {
-            self.ensure_model_download();
+            self.ensure_model_download(true);
         }
         let service = Arc::clone(self);
         self.chain(async move {
             if !service.is_sweeping(&project.id) {
                 return Ok(());
             }
-            let job_id = service.begin_sweep("open");
             let steps = IndexSweepSteps {
                 reconcile_vec: true,
                 purge: Some(Purge::Chunks),
@@ -297,9 +327,17 @@ impl Inner {
                 commits: service.commit_step(Some(&project.path)),
                 code: Some(service.code_step(Some(&project.path))),
             };
-            let result = service
-                .sweep_in_worker(&project.id, steps, Some(job_id.clone()))
-                .await?;
+            let remote_targets = service.remote_targets();
+            let Some(job_id) = service.begin_sweep(&project.id, "open") else {
+                return Ok(());
+            };
+            let request = IndexSweep {
+                project_id: project.id.clone(),
+                job_id: Some(job_id.clone()),
+                steps,
+                remote_targets,
+            };
+            let result = service.send_sweep(&request, &job_id).await?;
             service.end_sweep(&job_id);
             service.after_sweep(&project.id, &result);
             if !service.is_disposed() && service.is_open(&project.id) {
@@ -389,7 +427,7 @@ impl Inner {
                 changes: Some(ChangeStep { project_path }),
                 ..IndexSweepSteps::default()
             };
-            let result = service.sweep_in_worker(&project_id, steps, None).await?;
+            let result = service.sweep_in_worker(&project_id, steps).await?;
             service.after_sweep(&project_id, &result);
             let tasks = result.tasks.unwrap_or_default();
             let changes = result.changes.unwrap_or_default();
@@ -434,9 +472,25 @@ impl Inner {
         let cancelled = lock(&self.state)
             .storage_upkeep
             .take_if(|upkeep| project_id.is_none_or(|project_id| upkeep.project_id == project_id));
-        if let Some(StorageUpkeep { job_id, .. }) = cancelled {
-            notify(&*self.parts.calls, &CancelJob { job_id });
+        self.cancel_job(cancelled.map(|upkeep| upkeep.job_id));
+    }
+
+    /// Sends a step of an upkeep. As with a sweep, one that was stopped just before is cancelled again.
+    fn send_upkeep_step<Request: RetrievalRequest>(
+        &self,
+        run: u64,
+        request: &Request,
+        job_id: String,
+    ) -> impl Future<Output = Result<Request::Answer, CallError>> + use<Request> {
+        let done = call(&*self.parts.calls, request, CallTimeout::Never);
+        let runs_on = lock(&self.state)
+            .storage_upkeep
+            .as_ref()
+            .is_some_and(|upkeep| upkeep.run == run);
+        if !runs_on {
+            self.cancel_job(Some(job_id));
         }
+        done
     }
 
     /// Names the next step of an upkeep. None once the upkeep was stopped.
@@ -453,34 +507,31 @@ impl Inner {
     /// Brings what an older release stored into today's form. It does not wait in the chain, because it can
     /// take minutes. The next open goes on where it stopped.
     fn upgrade_project_storage(self: &Arc<Self>, project_id: &str) {
-        let is_running = lock(&self.state)
-            .storage_upkeep
-            .as_ref()
-            .is_some_and(|upkeep| upkeep.project_id == project_id);
-        if is_running {
-            return;
-        }
-        self.cancel_storage_upkeep(None);
-        let (run, job_id) = {
+        let mut other_project_ids = self.registered_project_ids();
+        other_project_ids.retain(|id| id != project_id);
+        let (run, job_id, replaced) = {
             let mut state = lock(&self.state);
+            let running = state.storage_upkeep.as_ref();
+            if running.is_some_and(|upkeep| upkeep.project_id == project_id) {
+                return;
+            }
             let run = state.next_job();
             let job_id = format!("upkeep-{run}");
-            state.storage_upkeep = Some(StorageUpkeep {
+            let replaced = state.storage_upkeep.replace(StorageUpkeep {
                 run,
                 project_id: project_id.to_owned(),
                 job_id: job_id.clone(),
             });
-            (run, job_id)
+            (run, job_id, replaced)
         };
-        let mut other_project_ids = self.registered_project_ids();
-        other_project_ids.retain(|id| id != project_id);
+        self.cancel_job(replaced.map(|upkeep| upkeep.job_id));
         let first = ConvertLegacyTranscripts {
             project_id: project_id.to_owned(),
             other_project_ids,
-            job_id,
+            job_id: job_id.clone(),
         };
         // Sent here and not in the task, so that it arrives before the archive sweep that comes next.
-        let converted = call(&*self.parts.calls, &first, CallTimeout::Never);
+        let converted = self.send_upkeep_step(run, &first, job_id);
         let service = Arc::clone(self);
         self.runtime.spawn(async move {
             if let Err(error) = service.run_storage_upkeep(run, first.project_id, converted).await {
@@ -498,7 +549,6 @@ impl Inner {
         project_id: String,
         converted: impl Future<Output = Result<ConvertedTranscripts, CallError>>,
     ) -> Result<(), CallError> {
-        let calls = &*self.parts.calls;
         let converted = converted.await?;
         if converted.converted > 0 {
             let megabytes = (converted.bytes.get() / BYTES_PER_MB).round();
@@ -512,14 +562,17 @@ impl Inner {
         };
         let layout = MigrateVecLayout {
             project_id: project_id.clone(),
-            job_id,
+            job_id: job_id.clone(),
         };
-        call(calls, &layout, CallTimeout::Never).await?;
+        self.send_upkeep_step(run, &layout, job_id).await?;
         let Some(job_id) = self.next_upkeep_step(run) else {
             return Ok(());
         };
-        let indexes = BuildIndexesWhenQuiet { project_id, job_id };
-        call(calls, &indexes, CallTimeout::Never).await?;
+        let indexes = BuildIndexesWhenQuiet {
+            project_id,
+            job_id: job_id.clone(),
+        };
+        self.send_upkeep_step(run, &indexes, job_id).await?;
         Ok(())
     }
 }

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::answer_tasks::{
     AnswerTaskTable, format_task_field_glossary, format_task_table, summarize_task_table,
 };
-use crate::query_text::{defuse_prompt_tags, prompt_tag_pattern, single_spaced};
+use crate::query_text::{cut, defuse_prompt_tags, prompt_tag_pattern};
 
 /// The tags the prompt has. Text of the user that holds one is defused.
 pub const ANSWER_PROMPT_TAGS: [&str; 6] = [
@@ -227,7 +227,8 @@ fn format_rules(context: &AnswerPromptContext<'_>) -> String {
     rules.join("\n")
 }
 
-/// The day in UTC. Empty for no time, and for one no date can name.
+/// The day in UTC. Empty for no time, and for one past the year 9999, which the app never writes. The original
+/// has a longer year for that one.
 fn iso_date(time: Option<Number>) -> String {
     let time = time.and_then(|time| Number::new(time.get().trunc()).as_i64());
     let time = time.and_then(|time| Timestamp::from_millisecond(time).ok());
@@ -268,7 +269,7 @@ fn format_span(table: &AnswerTaskTable, now_ms: Number) -> String {
 }
 
 fn cell_text(text: &str) -> String {
-    single_spaced(&defuse_answer_tags(text)).replace('|', "/")
+    js::join_spaces(&defuse_answer_tags(text)).replace('|', "/")
 }
 
 /// The text in quotes. Empty when there is none.
@@ -332,7 +333,7 @@ pub fn format_code_passages(passages: &[CodePromptPassage]) -> String {
 fn format_history(history: &[AnswerHistoryTurn]) -> String {
     let turn = |turn: &AnswerHistoryTurn| {
         let answer = if js::length(&turn.answer) > HISTORY_ANSWER_CHARS {
-            format!("{}...", js::first_units(&turn.answer, HISTORY_ANSWER_CHARS))
+            format!("{}...", cut(&turn.answer, HISTORY_ANSWER_CHARS))
         } else {
             turn.answer.clone()
         };

@@ -28,6 +28,8 @@
     {"input":["x\u0000y",[]],"output":["x\u0000y"]},
     {"input":["one two three",[]],"output":["one two three","one two three"]},
     {"input":["½ ² ٣ Ⅷ",[]],"output":["½ ² ٣ Ⅷ"]},
+    {"input":["𠀀 𝔸 x",[]],"output":["𠀀 𝔸 x","𠀀 𝔸"]},
+    {"input":["fix \"",[]],"output":["fix \"","fix"]},
     {"input":["relay",[]],"output":["relay"]},
     {"input":["  relay  ",["relay"]],"output":["relay"]},
     {"input":["and that?",["What is the relay?","Which phone pairs"]],"output":["and that?","relay phone pairs"]},

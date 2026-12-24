@@ -15,6 +15,8 @@ mod vectors;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use indexmap::IndexMap;
+use kangentic_app_config::databases::table_exists;
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::Number;
 use rusqlite::types::ValueRef;
@@ -30,7 +32,7 @@ pub use vectors::*;
 use crate::connection::IndexError;
 use crate::corpora::{COMMAND_TERMINAL_CORPUS, INDEX_CORPORA, IndexCorpus};
 use crate::types::{ChunkInput, CorpusDocumentRef, IndexStateRow, StoredChunk};
-use crate::vec::{has_vec_support, table_exists};
+use crate::vec::has_vec_support;
 
 /// The most pieces one transaction inserts.
 pub const CHUNKS_PER_TRANSACTION: usize = 16;
@@ -178,11 +180,6 @@ impl<'connection> RetrievalStore<'connection> {
             store.vec_tables.replace(present);
         }
         store
-    }
-
-    #[must_use]
-    pub fn connection(&self) -> &'connection Connection {
-        self.connection
     }
 
     fn rows<T>(
@@ -695,14 +692,14 @@ impl<'connection> RetrievalStore<'connection> {
         )
     }
 
-    /// Where each document of the corpus came from, by its id.
+    /// Where each document of the corpus came from, by its id, in the order the database gives them.
     ///
     /// # Errors
     /// When the database does not answer.
     pub fn index_signatures(
         &self,
         corpus: IndexCorpus,
-    ) -> Result<HashMap<String, SourceSignature>, IndexError> {
+    ) -> Result<IndexMap<String, SourceSignature>, IndexError> {
         let rows = self.rows(
             "SELECT doc_id, source_path, source_mtime_ms FROM memory_index_state WHERE corpus = ?",
             [corpus.as_str()],
@@ -751,6 +748,7 @@ fn document_key(row: &Row<'_>) -> rusqlite::Result<DocumentKey> {
     })
 }
 
+/// The app writes the time of every commit. The original would pass on a missing one as null.
 fn commit_record(row: &Row<'_>) -> rusqlite::Result<CommitRecord> {
     Ok(CommitRecord {
         sha: row.get("sha")?,

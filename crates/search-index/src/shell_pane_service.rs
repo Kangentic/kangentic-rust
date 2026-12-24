@@ -10,7 +10,7 @@ use kangentic_app_config::outside::Later;
 use kangentic_shared_domain::sessions::find_live_command_terminal_session;
 use kangentic_shared_types::{LaunchStartPath, Session, ShellPaneOwner, SpawnRemote, SpawnSessionInput};
 use tokio::runtime::Handle;
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
 use crate::app::{Caught, KnownProjects, path_exists};
@@ -204,17 +204,20 @@ impl Inner {
         }
     }
 
-    /// Asks all of them to end before it waits for any.
+    /// Asks all of them to end before it waits for any. The first that fails is the answer, and the others go on
+    /// ending.
     async fn end_all(&self, shells: Vec<String>) -> Result<(), ShellPaneError> {
-        let ends: Vec<_> = shells
-            .iter()
-            .map(|shell| self.runtime.spawn(self.sessions.end_shell_pane(shell)))
-            .collect();
-        for end in ends {
-            // One that does not come back was cancelled with the runtime.
-            if let Ok(ended) = end.await {
-                ended?;
-            }
+        let (ended, mut ends) = mpsc::unbounded_channel();
+        for shell in &shells {
+            let (end, ended) = (self.sessions.end_shell_pane(shell), ended.clone());
+            self.runtime.spawn(async move {
+                // Nobody waits any more once another has failed.
+                let _ = ended.send(end.await);
+            });
+        }
+        drop(ended);
+        while let Some(end) = ends.recv().await {
+            end?;
         }
         Ok(())
     }
@@ -292,17 +295,20 @@ impl ShellPaneService {
         }))
     }
 
-    /// `startShellPane`: the live shell of the owner, or a new one. Two quick presses start one, and it starts
-    /// also when nobody waits for it.
+    /// `startShellPane`: the live shell of the owner, or a new one. Two quick presses start one. It starts with
+    /// this call, whether or not anyone waits for the answer, so that ending the owner finds it.
     ///
     /// # Errors
     /// When the owner is gone or the shell does not start.
-    pub async fn start(&self, project_id: &str, owner: &ShellPaneOwner) -> Started {
-        if let Some(live) = self.0.sessions.live_shell_pane(project_id, owner) {
-            return Ok(live);
+    pub fn start(&self, project_id: &str, owner: &ShellPaneOwner) -> impl Future<Output = Started> + use<> {
+        let live = self.0.sessions.live_shell_pane(project_id, owner);
+        let outcome = live.ok_or_else(|| self.begin(project_id, owner));
+        async move {
+            match outcome {
+                Ok(live) => Ok(live),
+                Err(starting) => outcome_of(starting).await,
+            }
         }
-        let outcome = self.begin(project_id, owner);
-        outcome_of(outcome).await
     }
 
     fn begin(&self, project_id: &str, owner: &ShellPaneOwner) -> watch::Receiver<Option<Started>> {

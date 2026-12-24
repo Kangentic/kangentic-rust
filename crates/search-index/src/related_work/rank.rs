@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::RelatedWorkRecordTask;
 use crate::memory_search::SEMANTIC_RELEVANCE_CUTOFF;
 use crate::query_text::{UNTITLED_CONVERSATION, content_words};
+use crate::store::ChunkRank;
 use crate::types::ChunkPlacement;
 
 /// What each doubling of the pieces that matched adds to a task's score.
@@ -80,12 +81,10 @@ pub struct SemanticRelevance {
     pub relevance: f64,
 }
 
-pub use crate::store::ChunkRank as LexicalRank;
-
 /// What [`roll_up_related_work`] starts from.
 pub struct RollUp<'a> {
     pub semantic: &'a [SemanticRelevance],
-    pub lexical: &'a [LexicalRank],
+    pub lexical: &'a [ChunkRank],
     pub placements: &'a HashMap<i64, ChunkPlacement>,
     pub nodes_by_doc_key: &'a IndexMap<String, RelatedWorkNode>,
     pub record_only_tasks: &'a HashMap<String, RelatedWorkRecordTask>,

@@ -57,12 +57,16 @@ struct App {
     may_start: watch::Sender<bool>,
     start_fails: Mutex<bool>,
     ended: Arc<Mutex<Vec<String>>>,
+    /// How the ends of these shells go. One without an answer never ends.
+    ends: Mutex<HashMap<&'static str, Option<&'static str>>>,
     tasks: Mutex<HashMap<String, Option<String>>>,
     is_open: Mutex<bool>,
     /// A shell whose start ends right after somebody looked for it.
     late: Mutex<Option<Session>>,
     is_remote: Mutex<bool>,
     place: Mutex<Option<SpawnRemote>>,
+    /// The project and the folder the place was asked for.
+    asked_for: Mutex<Vec<[String; 2]>>,
 }
 
 impl ShellSessions for App {
@@ -123,7 +127,18 @@ impl ShellSessions for App {
     fn end_shell_pane(&self, session_id: &str) -> Later<Result<(), Caught>> {
         let (sessions, ended) = (Arc::clone(&self.sessions), Arc::clone(&self.ended));
         let id = session_id.to_owned();
+        let goes = self.ends.lock().unwrap().get(session_id).copied();
         Box::pin(async move {
+            match goes {
+                Some(Some(message)) => {
+                    return Err(Box::new(CaughtError {
+                        message: message.to_owned(),
+                        ..CaughtError::default()
+                    }));
+                }
+                Some(None) => std::future::pending().await,
+                None => {}
+            }
             sessions.lock().unwrap().retain(|session| session.id != id);
             ended.lock().unwrap().push(id);
             Ok(())
@@ -144,7 +159,9 @@ impl ShellPlaces for App {
         }))
     }
 
-    fn shell_remote(&self, _: &str, _: &str) -> Later<Result<Option<SpawnRemote>, Caught>> {
+    fn shell_remote(&self, project_path: &str, cwd: &str) -> Later<Result<Option<SpawnRemote>, Caught>> {
+        let asked_for = [project_path, cwd].map(str::to_owned);
+        self.asked_for.lock().unwrap().push(asked_for);
         let place = self.place.lock().unwrap().clone();
         Box::pin(async move { Ok(place) })
     }
@@ -184,10 +201,12 @@ fn app(sessions: Vec<Session>) -> (Arc<App>, ShellPaneService) {
             "task-1".to_owned(),
             Some("/mock/worktree".to_owned()),
         )])),
+        ends: Mutex::default(),
         is_open: Mutex::new(true),
         late: Mutex::default(),
         is_remote: Mutex::new(false),
         place: Mutex::default(),
+        asked_for: Mutex::default(),
     });
     let service = ShellPaneService::new(
         app.clone(),
@@ -261,6 +280,7 @@ async fn starts_in_the_project_when_the_worktree_is_gone() {
     service.start(PROJECT, &task("task-1")).await.unwrap();
     let input = app.spawned().remove(0);
     assert_eq!((input.cwd.as_str(), input.remote), ("/mock/missing", Some(place)));
+    assert_eq!(*app.asked_for.lock().unwrap(), [[PROJECT_PATH, "/mock/missing"]]);
 }
 
 #[tokio::test]
@@ -372,6 +392,44 @@ async fn an_end_waits_for_a_shell_that_starts() {
     let mut ended = app.ended();
     ended.sort();
     assert_eq!(ended, started);
+}
+
+/// Two projects may each have a Command Terminal in the same slot.
+#[tokio::test]
+async fn an_end_waits_for_no_start_of_another_project() {
+    let terminals = vec![session("terminal-1", json!({ "commandTerminalSlot": "slot-1" }))];
+    let (app, service) = app(terminals);
+    app.may_start.send_replace(false);
+    let _starting = service.start(PROJECT, &terminal("slot-1"));
+    settle().await;
+    service
+        .end_of_command_terminal("project-2", "slot-1")
+        .await
+        .unwrap();
+    assert_eq!((app.spawned().len(), app.ended().len()), (1, 0));
+}
+
+#[tokio::test]
+async fn an_end_finds_a_start_nobody_waits_for() {
+    let (app, service) = app(Vec::new());
+    drop(service.start(PROJECT, &task("task-1")));
+    service.end_of_task("task-1").await.unwrap();
+    assert_eq!(app.ended(), ["shell-1"]);
+}
+
+/// The first failure is the answer, and it does not wait for a shell that takes its time.
+#[tokio::test]
+async fn an_end_that_fails_says_so_at_once() {
+    let shell = |id: &str| session(id, json!({ "shellFor": { "kind": "task", "taskId": "task-1" } }));
+    let (app, service) = app(vec![shell("slow"), shell("stuck"), shell("last")]);
+    app.ends
+        .lock()
+        .unwrap()
+        .extend([("slow", None), ("stuck", Some("it did not end"))]);
+    let failed = service.end_of_task("task-1").await.unwrap_err();
+    assert_eq!(failed.to_string(), "it did not end");
+    settle().await;
+    assert_eq!(app.ended(), ["last"]);
 }
 
 #[tokio::test]

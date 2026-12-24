@@ -74,6 +74,9 @@ pub fn caught(message: &str) -> Caught {
 
 pub type Answer = Result<Value, CallError>;
 
+/// What else happens at a certain moment, as another thread of the app could do it.
+pub type Hook = Box<dyn FnOnce() + Send>;
+
 /// Plays the search worker.
 #[derive(Default)]
 pub struct Worker {
@@ -83,6 +86,8 @@ pub struct Worker {
     pub notes: Mutex<Vec<(&'static str, Value)>>,
     /// What the index holds, for each project that has a conversation.
     index: Mutex<HashMap<String, Value>>,
+    /// Runs just before the next call of the method reaches the worker.
+    before: Mutex<HashMap<&'static str, Hook>>,
     pub unavailable: Mutex<Option<String>>,
     listeners: Mutex<Vec<RetrievalListener>>,
 }
@@ -97,6 +102,17 @@ impl Worker {
         let (answer, held) = oneshot::channel();
         self.held.lock().unwrap().insert(method, held);
         answer
+    }
+
+    pub fn before(&self, method: &'static str, hook: impl FnOnce() + Send + 'static) {
+        self.before.lock().unwrap().insert(method, Box::new(hook));
+    }
+
+    /// The jobs the worker was told to cancel.
+    pub fn cancelled(&self) -> Vec<Value> {
+        let notes = self.notes.lock().unwrap();
+        let cancels = notes.iter().filter(|(method, _)| *method == "job.cancel");
+        cancels.map(|(_, params)| params["jobId"].clone()).collect()
     }
 
     pub fn indexes(&self, project_id: &str, held: &Held) {
@@ -166,6 +182,10 @@ impl Worker {
 
 impl RetrievalCalls for Worker {
     fn send(&self, method: &'static str, params: Value, timeout: CallTimeout) -> Later<Answer> {
+        let before = self.before.lock().unwrap().remove(method);
+        if let Some(before) = before {
+            before();
+        }
         let set = self.answers.lock().unwrap().get(method).cloned();
         let answer = set.unwrap_or_else(|| Ok(self.usual_answer(method, &params)));
         self.calls.lock().unwrap().push((method, params, timeout));
@@ -248,6 +268,8 @@ pub struct Desk {
     pub get_fails: AtomicBool,
     /// A read takes long enough for a job on another thread to start.
     pub is_slow: AtomicBool,
+    /// Runs while the base branch of a project is read.
+    pub on_branch: Mutex<Option<Hook>>,
 }
 
 impl Desk {
@@ -451,6 +473,8 @@ impl EmbedEngine for Engine {
 pub struct Models {
     pub supported: AtomicBool,
     pub present: AtomicBool,
+    /// Runs while somebody looks for the model, after so many others did.
+    pub on_look: Mutex<Option<(usize, Hook)>>,
     pub downloads: Mutex<Vec<(&'static str, OnDownloadProgress)>>,
     /// How the next downloads end. Without one, a download is done at once.
     pub ends: Mutex<VecDeque<oneshot::Receiver<Result<(), Caught>>>>,
@@ -470,7 +494,21 @@ impl EmbeddingModels for Models {
     }
 
     fn is_present(&self, _: &EmbeddingModelDef) -> bool {
-        self.present.load(Ordering::Relaxed)
+        let is_present = self.present.load(Ordering::Relaxed);
+        let mut on_look = self.on_look.lock().unwrap();
+        let hook = match on_look.take() {
+            Some((0, hook)) => Some(hook),
+            Some((others, hook)) => {
+                *on_look = Some((others - 1, hook));
+                None
+            }
+            None => None,
+        };
+        drop(on_look);
+        if let Some(hook) = hook {
+            hook();
+        }
+        is_present
     }
 
     fn download(
@@ -732,7 +770,7 @@ pub struct App {
     pub ledger: Arc<Mutex<Vec<Recorded>>>,
     pub work: Arc<dyn SummaryWork>,
     pub clock: Arc<dyn Clock>,
-    pub service: RetrievalService,
+    pub service: Arc<RetrievalService>,
 }
 
 /// Every switch of the Knowledge Graph is on.
@@ -761,6 +799,7 @@ impl App {
             list_fails: AtomicBool::new(false),
             get_fails: AtomicBool::new(false),
             is_slow: AtomicBool::new(false),
+            on_branch: Mutex::default(),
         });
         let worker = Arc::new(Worker::default());
         let calls: Arc<dyn RetrievalCalls> = worker.clone();
@@ -769,6 +808,7 @@ impl App {
         let models = Arc::new(Models {
             supported: AtomicBool::new(true),
             present: AtomicBool::new(true),
+            on_look: Mutex::default(),
             downloads: Mutex::default(),
             ends: Mutex::default(),
         });
@@ -849,15 +889,24 @@ impl App {
                     answer
                 })
             }),
-            base_branch: Arc::new(|path| match path {
-                "/mock/trunk" => Ok("trunk".to_owned()),
-                _ => Err(caught("no settings")),
+            base_branch: Arc::new({
+                let desk = Arc::clone(&desk);
+                move |path| {
+                    let hook = desk.on_branch.lock().unwrap().take();
+                    if let Some(hook) = hook {
+                        hook();
+                    }
+                    match path {
+                        "/mock/trunk" => Ok("trunk".to_owned()),
+                        _ => Err(caught("no settings")),
+                    }
+                }
             }),
             files,
             clock: Arc::clone(&clock),
             reports: reports.clone(),
         };
-        let service = RetrievalService::new(parts, Handle::current());
+        let service = Arc::new(RetrievalService::new(parts, Handle::current()));
         let work = work.lock().unwrap().take().unwrap();
         Self {
             worker,

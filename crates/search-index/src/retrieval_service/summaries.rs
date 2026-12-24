@@ -9,7 +9,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::{AgentJob, task_summaries_on};
 use kangentic_shared_content::retrieval::index_summary::SummaryActivity;
 use kangentic_shared_types::{BackgroundCallJob, KnowledgeGraphSummaryCountsState, Number, SummaryChoice};
-use tokio::sync::watch;
+use tokio::sync::oneshot;
 
 use super::schedule::Timer;
 use super::{
@@ -22,14 +22,18 @@ use crate::calls::{CallError, CallTimeout, call};
 use crate::connection::lock;
 
 /// What a map's line about the summaries changes on. The time of the next try is not in it.
-pub(super) type ActivityKey = (KnowledgeGraphSummaryCountsState, usize);
+pub(super) type ActivityKey = (KnowledgeGraphSummaryCountsState, Number);
+
+const fn key_of(activity: &SummaryActivity) -> ActivityKey {
+    (activity.state, activity.skipped)
+}
 
 #[derive(Default)]
 pub(super) struct Summaries {
     /// What a summary would be written with now.
     choice: Option<SummaryChoice>,
-    /// Closes when the search for it that runs now has ended.
-    refresh: Option<watch::Receiver<()>>,
+    /// The search for it runs.
+    is_refreshing: bool,
     /// A refresh counts only while no newer one was started.
     generation: u64,
     /// What a refresh last found for each project. A change of the settings is compared with it.
@@ -208,7 +212,7 @@ impl Inner {
         };
         let service = Arc::clone(&self);
         let project = project_id.clone();
-        self.on_chain(async move { service.sweep_in_worker(&project, changes, None).await })
+        self.on_chain(async move { service.sweep_in_worker(&project, changes).await })
             .await?;
         tokio::time::sleep(self.until_branch_full_reads()).await;
         let service = Arc::clone(&self);
@@ -217,7 +221,7 @@ impl Inner {
                 commits: service.commit_step(project_path.as_deref()),
                 ..IndexSweepSteps::default()
             };
-            let result = service.sweep_in_worker(&project_id, commits, None).await?;
+            let result = service.sweep_in_worker(&project_id, commits).await?;
             service.after_sweep(&project_id, &result);
             Ok(())
         })
@@ -249,58 +253,75 @@ impl Inner {
         Ok(projects.into_iter().next().map(|project| project.id))
     }
 
-    /// Finds out again what a summary would be written with. `force` starts over: the search that runs now has
-    /// read older settings.
-    fn refresh_summary_choice(self: &Arc<Self>, force: bool) {
-        let project_id = self.open_project_id().filter(|id| !id.is_empty());
-        let enabled = self.summaries_enabled();
-        let mut state = lock(&self.state);
-        if state.disposed || (state.summaries.refresh.is_some() && !force) {
-            return;
-        }
-        let summaries = &mut state.summaries;
-        summaries.generation += 1;
-        let generation = summaries.generation;
-        let Some(project_id) = project_id.filter(|_| enabled) else {
-            summaries.choice = None;
-            summaries.refresh = None;
-            if !enabled {
-                summaries.refresh_found_writer = false;
+    /// Finds out again what a summary would be written with. `force` starts over, because the search that runs now
+    /// has read older settings.
+    ///
+    /// Answers with what the search found once that was taken over. None when none was started, and an answer
+    /// that never comes when a newer one took its place.
+    fn refresh_summary_choice(
+        self: &Arc<Self>,
+        force: bool,
+    ) -> Option<oneshot::Receiver<Option<SummaryChoice>>> {
+        let (generation, project_id) = loop {
+            let seen = lock(&self.state).summaries.generation;
+            let project_id = self.open_project_id().filter(|id| !id.is_empty());
+            let enabled = self.summaries_enabled();
+            let mut state = lock(&self.state);
+            if state.disposed || (state.summaries.is_refreshing && !force) {
+                return None;
             }
-            return;
+            let summaries = &mut state.summaries;
+            if summaries.generation != seen {
+                // Another began meanwhile, maybe with newer settings than were read here.
+                continue;
+            }
+            summaries.generation += 1;
+            let Some(project_id) = project_id.filter(|_| enabled) else {
+                summaries.choice = None;
+                summaries.is_refreshing = false;
+                if !enabled {
+                    summaries.refresh_found_writer = false;
+                }
+                return None;
+            };
+            summaries.is_refreshing = true;
+            break (summaries.generation, project_id);
         };
-        let (refreshing, refresh) = watch::channel(());
-        summaries.refresh = Some(refresh);
-        drop(state);
+        let (refreshed, found) = oneshot::channel();
         let service = Arc::clone(self);
         self.runtime.spawn(async move {
             let resolved = service.resolve_summary_run(&project_id).await;
             let choice = resolved.ok().flatten().as_ref().map(choice_of);
-            service
-                .take_refreshed_choice(generation, project_id, choice)
-                .await;
-            drop(refreshing);
+            if service
+                .take_refreshed_choice(generation, project_id, choice.clone())
+                .await
+            {
+                // Only a change of the settings waits for it.
+                let _ = refreshed.send(choice);
+            }
         });
+        Some(found)
     }
 
+    /// False when a newer refresh took its place.
     async fn take_refreshed_choice(
         self: &Arc<Self>,
         generation: u64,
         project_id: String,
         choice: Option<SummaryChoice>,
-    ) {
+    ) -> bool {
         let newly_found = {
             let mut state = lock(&self.state);
             let summaries = &mut state.summaries;
             if generation != summaries.generation {
-                return;
+                return false;
             }
             let found = choice.is_some();
             if let Some(choice) = &choice {
                 summaries.resolved.insert(project_id, choice.clone());
             }
             summaries.choice = choice;
-            summaries.refresh = None;
+            summaries.is_refreshing = false;
             let found_before = std::mem::replace(&mut summaries.refresh_found_writer, found);
             found && !found_before
         };
@@ -308,6 +329,7 @@ impl Inner {
         if newly_found && self.may_read_whole_branches() {
             self.request_every_project().await;
         }
+        true
     }
 
     pub(super) fn reconcile_embed_worker(self: &Arc<Self>) {
@@ -319,33 +341,21 @@ impl Inner {
             let resolved = &state.summaries.resolved;
             project_id.as_ref().and_then(|id| resolved.get(id).cloned())
         };
-        self.refresh_summary_choice(true);
+        let refreshed = self.refresh_summary_choice(true);
         let Some(project_id) = project_id.filter(|id| !id.is_empty()) else {
             return;
         };
-        let (generation, refresh) = {
-            let state = lock(&self.state);
-            (state.summaries.generation, state.summaries.refresh.clone())
-        };
         self.summary_scheduler.request(&project_id);
         // The first writer found for a project is no change of the settings.
-        if let Some(previous) = previous {
+        if let (Some(previous), Some(refreshed)) = (previous, refreshed) {
             let service = Arc::clone(self);
             let project_id = project_id.clone();
             self.runtime.spawn(async move {
-                if let Some(mut refresh) = refresh {
-                    // It says nothing: it closes.
-                    while refresh.changed().await.is_ok() {}
-                }
-                let has_changed = {
-                    let state = lock(&service.state);
-                    let choice = state.summaries.choice.as_ref();
-                    !state.disposed
-                        && generation == state.summaries.generation
-                        && choice.is_some_and(|choice| *choice != previous)
-                };
+                // Compared with what this refresh found, because a newer one may have begun since.
+                let found = refreshed.await.ok().flatten();
+                let has_changed = found.is_some_and(|choice| choice != previous);
                 // Another writer may do what the last one could not.
-                if has_changed {
+                if has_changed && !service.is_disposed() {
                     service.summary_scheduler.end_backoff(&project_id);
                     service.summary_scheduler.request(&project_id);
                 }
@@ -372,11 +382,6 @@ impl Inner {
         }
     }
 
-    fn activity_key(&self, project_id: &str) -> ActivityKey {
-        let scheduler = &self.summary_scheduler;
-        (scheduler.status(project_id).state, scheduler.skipped(project_id))
-    }
-
     pub(super) fn summary_activity(&self, project_id: &str) -> SummaryActivity {
         let status = self.summary_scheduler.status(project_id);
         #[expect(
@@ -399,8 +404,8 @@ impl Inner {
 
     /// The same, for a map that shows it from now on.
     pub(super) fn show_summary_activity(&self, project_id: &str) -> SummaryActivity {
-        let key = self.activity_key(project_id);
         let activity = self.summary_activity(project_id);
+        let key = key_of(&activity);
         let mut state = lock(&self.state);
         state.shown_summary_activity.insert(project_id.to_owned(), key);
         activity
@@ -415,7 +420,7 @@ impl Inner {
             project_id,
             SUMMARY_PUSH_DEBOUNCE,
             move |service| {
-                let key = service.activity_key(&project);
+                let key = key_of(&service.summary_activity(&project));
                 let is_new = {
                     let mut state = lock(&service.state);
                     // No map shows a project that none has read.
@@ -433,7 +438,8 @@ impl Inner {
     pub(super) fn ensure_summary_choice(self: &Arc<Self>) {
         let is_unknown = lock(&self.state).summaries.choice.is_none();
         if is_unknown {
-            self.refresh_summary_choice(false);
+            // The status shows it once it is known.
+            drop(self.refresh_summary_choice(false));
         }
     }
 }

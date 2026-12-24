@@ -136,6 +136,26 @@ const OTHER_MODEL: World = { ...AWAY, id: 'other', model: 'old@4' };
 const MANY: World = {
   id: 'many', sql: '', model: 'm@4', docs: Array.from({ length: 30 }, (_, index) => ({ corpus: 'conversation', docId: `d${index}`, sessionId: `s${index}`, taskId: null, pieces: [{ text: `relay ${'word '.repeat(index)}`, vector: [1, index / 40, 0, 0], at: index }] })),
 };
+/** Its cards match far less than its conversations, or far more. */
+const uneven = (id: string, conversation: number[], card: number[]): World => ({
+  id, sql: BOARD, model: 'm@4', docs: [
+    { corpus: 'conversation', docId: 'd1', sessionId: 's1', taskId: 't1', pieces: [{ text: 'a talk', vector: conversation, at: 1 }] }, { corpus: 'task', docId: 't3', taskId: 't3', pieces: [{ text: 'a card', vector: card }] },
+  ],
+});
+const LOW_CARDS = uneven('low-cards', [1, 0, 0, 0], [0.4, 0.9, 0, 0]);
+const HIGH_CARDS = uneven('high-cards', [0.3, 0.95, 0, 0], [1, 0, 0, 0]);
+/** Forty better matches of no task come before those of the task. */
+const BUSY: World = {
+  id: 'busy', sql: BOARD, model: 'm@4', docs: [
+    ...Array.from({ length: 40 }, (_, index) => ({ corpus: 'conversation', docId: `x${index}`, sessionId: `x${index}`, taskId: null, pieces: [{ text: 'relay relay', vector: [1, index / 100, 0, 0], at: index }] })),
+    { corpus: 'conversation', docId: 'd1', sessionId: 's1', taskId: 't1', pieces: [{ text: `relay ${'word '.repeat(60)}`, vector: [0.5, 0.8, 0, 0], at: 1 }] },
+  ],
+};
+/** The cut of a snippet and that of a passage go through an emoji. */
+const SPLIT: World = {
+  id: 'split', sql: BOARD, model: 'm@4', docs: [159, 219].map((length, index) => ({ corpus: 'conversation', docId: `d${index}`, sessionId: `s${index + 1}`, taskId: `t${index + 1}`, pieces: [{ text: `${'x'.repeat(length)}😀 end`, vector: [1, index / 10, 0, 0], at: 1 }] })),
+};
+const WORLDS = [HOME, AWAY, EMPTY, OTHER_MODEL, MANY, LOW_CARDS, HIGH_CARDS, BUSY, SPLIT];
 const model = (noiseFloor = 0, vectors: Model['vectors'] = [[1, 0, 0, 0]], modelTag = 'm@4'): Model => ({ modelTag, noiseFloor, vectors });
 
 const search = (query: string, projects: string[], used: Model | null, more: object = {}) => ({ query, projects, model: used, ...more });
@@ -161,7 +181,8 @@ export default {
       search('relay', ['home'], model(0.6, null)), search('relay', ['home'], model(0.6, 'fails')), search('relay', ['home'], model(0.6, [])), search('relay', ['home'], model(0, [[1, 0, 0, 0]], 'other@4')),
       search('relay', ['home', 'none', 'away', 'empty', 'other'], model(0.3)), search('relay', ['home'], model(0.3), { taskId: 't1' }), search('relay', ['away', 'home'], model(0.3), { taskId: 't2' }), search('relay', ['home'], null, { taskId: 'nobody' }), search('relay', ['home'], null, { taskId: '' }),
       search('relay', ['many'], model()), search('relay', ['many'], null, { k: 3 }), search('relay', ['many', 'home'], null, { k: 0 }),
-    ].map((input) => [[HOME, AWAY, EMPTY, OTHER_MODEL, MANY].filter((world) => input.projects.includes(world.id)), input]),
+      search('relay', ['busy'], model(), { taskId: 't1' }), search('relay', ['busy'], null, { taskId: 't1' }), search('zzz', ['busy'], model(), { taskId: 't1' }), search('zzz', ['split'], model()),
+    ].map((input) => [WORLDS.filter((world) => input.projects.includes(world.id)), input]),
   },
   'related-work': {
     call: related,
@@ -172,7 +193,8 @@ export default {
       ask('relay', ['home'], model(0.3), { vectors: [[0, 1, 0, 0]] }), ask('relay', ['none'], model()), ask('relay', ['empty'], model()), ask('relay', ['many'], model(0), { pinned: ['conversation:conversation::d29', 'nobody'] }),
       ask('relay', ['home', 'away', 'none', 'empty'], model(0.3), { code: true, pinned: ['t2'], keywordText: 'phone' }), ask('relay phone', ['away', 'home'], null), ask('phone', ['home', 'other'], model(0.6), { code: true, anchorQuestions: ['relay'] }), ask('relay', ['none', 'empty'], null),
       ask('relay', ['many', 'home'], model(0.9), { code: true, pinned: ['conversation:conversation::d29'] }),
-    ].map((input) => [[HOME, AWAY, EMPTY, OTHER_MODEL, MANY].filter((world) => input.projects.includes(world.id)), input]),
+      ask('zzz', ['low-cards'], model()), ask('zzz', ['high-cards'], model()), ask('zzz', ['split'], model()),
+    ].map((input) => [WORLDS.filter((world) => input.projects.includes(world.id)), input]),
   },
   'mark-range': {
     call: (snippet: string, query: string) => { const range = markRange(snippet, query); return [range.start, range.end]; },
@@ -195,7 +217,7 @@ export default {
         [placement(1, 'a', { taskId: 't1' }), placement(2, 't1', { corpus: 'task', taskId: 't1' }), placement(3, 'sha', { corpus: 'commit', taskId: 't2' }), placement(4, 'loose', { corpus: 'commit' }), placement(5, 'sha2', { corpus: 'commit', taskId: 't9' })],
         [node('a', 't1')], [{ taskId: 't1', displayId: 1, title: 'Board one' }, { taskId: 't2', displayId: null, title: 'Board two' }] as never],
       [[near(1, 0.5), near(2, 0.5)], [], [placement(1, 'a'), placement(2, 'b')], [node('a', 't1'), node('b', 't2')]], [[], [], [], []], [[near(1, 0)], [word(1, 201)], [placement(1, 'a')], [node('a', 't1')]],
-      // Every count of pieces a task can have adds what the original's logarithm says.
+      // What the original's logarithm adds for each count of pieces from 1 to 50.
       [Array.from({ length: 1_275 }, (_, index) => near(index, 0.5)), [], Array.from({ length: 1_275 }, (_, index) => placement(index, `d${Math.floor((Math.sqrt(8 * index + 1) - 1) / 2)}`, { tsStart: null })), Array.from({ length: 50 }, (_, index) => node(`d${index}`, null))],
     ],
   },

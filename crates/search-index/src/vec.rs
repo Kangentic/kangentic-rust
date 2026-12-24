@@ -10,9 +10,10 @@ use std::sync::LazyLock;
 use std::sync::atomic::Ordering;
 
 use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_app_config::databases::table_exists;
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::connection::{lock, state_of};
+use crate::connection::{IndexError, lock, state_of};
 
 /// The one call into the extension.
 mod extension {
@@ -55,7 +56,7 @@ mod extension {
 ///
 /// # Errors
 /// When the extension does not start.
-pub fn load_vec_extension(connection: &Connection) -> rusqlite::Result<()> {
+pub fn load_vec_extension(connection: &Connection) -> Result<(), IndexError> {
     if has_vec_support(connection) {
         return Ok(());
     }
@@ -94,12 +95,6 @@ impl VecLayout {
         conversation_table: CONVERSATION_VEC_TABLE,
         copy_target: None,
     };
-}
-
-pub(crate) fn table_exists(connection: &Connection, name: &str) -> rusqlite::Result<bool> {
-    let mut statement =
-        connection.prepare_cached("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")?;
-    statement.exists([name])
 }
 
 /// The layout, read the first time and remembered with the connection.
@@ -143,7 +138,7 @@ pub fn set_vec_layout(connection: &Connection, layout: VecLayout) {
 ///
 /// # Errors
 /// When the database does not answer.
-pub fn legacy_conversation_vec_pending(connection: &Connection) -> rusqlite::Result<bool> {
+pub fn legacy_conversation_vec_pending(connection: &Connection) -> Result<bool, IndexError> {
     let unused = vec_layout(connection).conversation_table != LEGACY_CONVERSATION_VEC_TABLE;
     Ok(unused && table_exists(connection, LEGACY_CONVERSATION_VEC_TABLE)?)
 }

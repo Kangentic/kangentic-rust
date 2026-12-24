@@ -35,7 +35,7 @@ use crate::calls::{CallError, CallTimeout, call};
 use crate::connection::lock;
 use crate::retrieval_client::RetrievalEvent;
 use crate::types::Embedder;
-use schedule::{JobChain, Timer, Timers};
+use schedule::{JobChain, Timer, TimerQueue, Timers};
 use status::ModelDownload;
 use summaries::{Summaries, Work};
 
@@ -116,6 +116,7 @@ struct Inner {
     reporter: ChokepointReporter,
     runtime: Handle,
     jobs: JobChain,
+    timer_queue: TimerQueue,
     /// In milliseconds since 1970.
     branch_full_reads_from: i64,
     state: std::sync::Mutex<State>,
@@ -355,6 +356,7 @@ impl RetrievalService {
             summary_scheduler: summary_scheduler(Arc::new(Work(Weak::clone(service)))),
             reporter: ChokepointReporter::new("retrieval_service", reports),
             jobs: JobChain::start(&runtime),
+            timer_queue: TimerQueue::start(Weak::clone(service), &runtime),
             runtime,
             branch_full_reads_from,
             state: std::sync::Mutex::default(),
@@ -480,14 +482,15 @@ const NOTHING_TO_REWRITE: KnowledgeGraphRebuildPlan = KnowledgeGraphRebuildPlan 
 impl Inner {
     fn stop(&self, project_id: Option<&str>) {
         self.cancel_storage_upkeep(project_id);
-        {
+        let stopped = {
             let mut state = lock(&self.state);
             if project_id.is_some() && project_id != state.active_sweep_project_id.as_deref() {
                 return;
             }
             state.active_sweep_project_id = None;
-        }
-        self.cancel_active_sweep();
+            state.active_sweep_job_id.take()
+        };
+        self.cancel_job(stopped);
     }
 
     async fn rebuild_plan(&self) -> Result<KnowledgeGraphRebuildPlan, RebuildError> {

@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use kangentic_app_config::databases::table_exists;
 use rusqlite::{params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +14,7 @@ use crate::types::StoredChunk;
 use crate::vec::{
     CONVERSATION_VEC_COPY_KEY, CONVERSATION_VEC_TABLE, LEGACY_CONVERSATION_VEC_BLOCKS,
     LEGACY_CONVERSATION_VEC_TABLE, VecLayout, has_vec_support, legacy_conversation_vec_pending,
-    set_vec_layout, table_exists, vec_layout,
+    set_vec_layout, vec_layout,
 };
 
 /// How many vectors `vec0` keeps in one block. A search reads whole blocks, and its own 1024 made a small
@@ -25,7 +26,7 @@ pub const VEC_MODEL_KEY: &str = "vec_model";
 pub const VEC_DIMENSIONS_KEY: &str = "vec_dims";
 
 /// The next conversations to copy. The `+` keeps `SQLite` on the order of the ids.
-pub const CONVERSATION_VEC_COPY_IDS_SQL: &str = "SELECT id FROM memory_chunks WHERE +corpus = 'conversation' AND embedded_model IS NOT NULL AND id > ? ORDER BY id LIMIT ?";
+const CONVERSATION_VEC_COPY_IDS_SQL: &str = "SELECT id FROM memory_chunks WHERE +corpus = 'conversation' AND embedded_model IS NOT NULL AND id > ? ORDER BY id LIMIT ?";
 
 /// A vector for a piece whose text had this hash when it was read.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -448,7 +449,7 @@ impl RetrievalStore<'_> {
     }
 
     /// Frees one block of the table that is no longer used, and drops the table when it has none left. True
-    /// while there is more to do: dropping it at once would hold the write lock for long.
+    /// while there is more to do, because dropping it at once would hold the write lock for long.
     ///
     /// # Errors
     /// When the database cannot be written.

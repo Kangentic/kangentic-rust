@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use common::{RecordedStamps, Shared, no_timer, query};
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
-use kangentic_search_index::connection::{IndexDatabase, IndexError};
+use kangentic_search_index::connection::IndexError;
 use kangentic_search_index::corpora::IndexCorpus;
 use kangentic_search_index::index_builds::{build_retrieval_index, missing_retrieval_indexes};
 use kangentic_search_index::index_counts::{IndexCountsOptions, SummaryCountSource, read_index_counts};
@@ -31,8 +31,11 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-/// The arguments of one recorded step.
-struct Arguments(Vec<Value>);
+/// The arguments of one recorded step, and the zone of the computer.
+struct Arguments(Vec<Value>, TimeZone);
+
+/// The steps that wait in between. What does the work asks for the connection anew after each wait.
+const LONG_STEPS: [&str; 3] = ["purgeCorpora", "deleteDocSums", "reconcileVecOrphans"];
 
 impl Arguments {
     /// An argument that was left out reads as `null`.
@@ -133,12 +136,7 @@ impl TaskRecords for Records {
     }
 }
 
-/// The steps that wait in between. None for any other.
-async fn long_step(
-    database: &Shared,
-    name: &str,
-    arguments: &Arguments,
-) -> Option<Result<Value, IndexError>> {
+async fn long_step(database: &Shared, name: &str, arguments: &Arguments) -> Result<Value, IndexError> {
     let turns = Cell::new(0_u64);
     let stop_at = |index: usize| arguments.get::<Option<u64>>(index).unwrap_or(u64::MAX);
     let turn = || {
@@ -160,25 +158,24 @@ async fn long_step(
                 .await
                 .map(|()| Value::Null)
         }
-        "reconcileVecOrphans" => {
+        _ => {
             let stop_at = stop_at(0);
             let going = || turns.get() < stop_at;
             reconcile_vec_orphans(database, turn, going)
                 .await
                 .map(|()| Value::Null)
         }
-        _ => return None,
     };
-    Some(answer.map(|answer| json!([answer, turns.get()])))
+    answer.map(|answer| json!([answer, turns.get()]))
 }
 
 /// The steps that are no method of the store. None for any other.
 fn other_step(
     connection: &Connection,
+    store: &RetrievalStore<'_>,
     name: &str,
     arguments: &Arguments,
 ) -> Option<Result<Value, IndexError>> {
-    let store = RetrievalStore::new(connection);
     let nothing = Ok(Value::Null);
     Some(match name {
         "sql" => {
@@ -212,7 +209,7 @@ fn other_step(
                 fail: arguments.get(1),
             };
             recorded(read_index_counts(
-                &store,
+                store,
                 &summaries,
                 &store.corpus_totals().unwrap(),
                 options,
@@ -407,7 +404,7 @@ fn read_step(store: &RetrievalStore<'_>, name: &str, arguments: &Arguments) -> R
         "projectIndexSummary" => recorded(store.project_index_summary()?),
         "conversationOwners" => recorded(store.conversation_owners()?),
         "boardTaskTitles" => recorded(store.board_task_titles()?),
-        "boardTaskFacts" => recorded(store.board_task_facts(&TimeZone::UTC)?),
+        "boardTaskFacts" => recorded(store.board_task_facts(&arguments.1)?),
         "summaryCounts" => recorded(store.summary_counts()?),
         "docSumPrefix" => recorded(store.doc_sum_prefix(corpus(), &second())?),
         "docSumsPage" => recorded(store.doc_sums_page(corpus(), &second(), arguments.get(2))?),
@@ -415,29 +412,54 @@ fn read_step(store: &RetrievalStore<'_>, name: &str, arguments: &Arguments) -> R
     }
 }
 
-async fn run_step(database: &Shared, name: &str, arguments: &Arguments) -> Value {
-    let answer = match long_step(database, name, arguments).await {
-        Some(answer) => answer,
-        None => database.with(|connection| {
-            let store = RetrievalStore::new(connection);
-            other_step(connection, name, arguments)
-                .or_else(|| write_step(&store, name, arguments))
-                .or_else(|| search_step(&store, name, arguments))
-                .unwrap_or_else(|| read_step(&store, name, arguments))
-        }),
+fn short_step(
+    connection: &Connection,
+    store: &RetrievalStore<'_>,
+    name: &str,
+    arguments: &Arguments,
+) -> Result<Value, IndexError> {
+    other_step(connection, store, name, arguments)
+        .or_else(|| write_step(store, name, arguments))
+        .or_else(|| search_step(store, name, arguments))
+        .unwrap_or_else(|| read_step(store, name, arguments))
+}
+
+/// The answers of all steps. One store does them until a step opens another, as in the original.
+async fn run(database: &Shared, steps: Vec<(String, Arguments)>) -> Vec<Value> {
+    let is_long = |name: &str| LONG_STEPS.contains(&name);
+    let mut answers = Vec::new();
+    let mut steps = steps.into_iter().peekable();
+    while steps.peek().is_some() {
+        if let Some((name, arguments)) = steps.next_if(|(name, _)| is_long(name)) {
+            answers.push(long_step(database, &name, &arguments).await);
+        }
+        database.on(|connection| {
+            let mut store = RetrievalStore::new(connection);
+            while let Some((name, arguments)) = steps.next_if(|(name, _)| !is_long(name)) {
+                answers.push(short_step(connection, &store, &name, &arguments));
+                if name == "open" || name == "vectors" {
+                    store = RetrievalStore::new(connection);
+                }
+            }
+        });
+    }
+    let plain = |answer: Result<Value, IndexError>| {
+        answer.unwrap_or_else(|error| json!({ "error": error.to_string() }))
     };
-    answer.unwrap_or_else(|error| json!({ "error": error.to_string() }))
+    answers.into_iter().map(plain).collect()
 }
 
 #[tokio::test]
 async fn does_what_the_original_does() {
-    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "store") {
-        let database = Shared::project();
-        let mut answers = Vec::new();
-        for mut step in case.argument::<Vec<Vec<Value>>>(0) {
-            let name = step.remove(0);
-            answers.push(run_step(&database, name.as_str().unwrap(), &Arguments(step)).await);
+    for (recording, zone) in [("store", "UTC"), ("store-new-york", "America/New_York")] {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), recording) {
+            let zone = TimeZone::get(zone).unwrap();
+            let steps = case.argument::<Vec<Vec<Value>>>(0).into_iter().map(|mut step| {
+                let name = step.remove(0).as_str().unwrap().to_owned();
+                (name, Arguments(step, zone.clone()))
+            });
+            let answers = run(&Shared::project(), steps.collect()).await;
+            case.assert_returns(&answers);
         }
-        case.assert_returns(&answers);
     }
 }

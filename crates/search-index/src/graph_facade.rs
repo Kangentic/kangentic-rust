@@ -183,58 +183,65 @@ impl GraphService {
         });
     }
 
-    /// Builds the map again. Answers how far a first build is, when one runs.
-    pub async fn mark_dirty(
+    /// Builds the map again. Answers how far a first build is, when one runs. The request is sent before this
+    /// returns.
+    pub fn mark_dirty(
         &self,
         project_id: &str,
         model_tag: &str,
         dimensions: Number,
-    ) -> Option<KnowledgeGraphBuildProgress> {
+    ) -> impl Future<Output = Option<KnowledgeGraphBuildProgress>> + use<> {
         let request = RefreshGraph {
             project_id: project_id.to_owned(),
             model_tag: model_tag.to_owned(),
             dimensions,
             summary_names_on: self.summary_names_on(),
         };
-        match call(&*self.calls, &request, CallTimeout::Interactive).await {
-            Ok(progress) => progress,
-            Err(error) => {
+        let refreshed = call(&*self.calls, &request, CallTimeout::Interactive);
+        async move {
+            refreshed.await.unwrap_or_else(|error| {
                 warn_unavailable("a map refresh", &error);
                 None
-            }
+            })
         }
     }
 
+    /// The map as it is. The request is sent before this returns.
+    ///
     /// # Errors
     /// When the worker cannot answer. The screen keeps the map it has.
-    pub async fn snapshot_wire(
+    pub fn snapshot_wire(
         &self,
         project_id: &str,
         model_tag: &str,
         known_projection_key: Option<&str>,
-    ) -> Result<KnowledgeGraphSnapshotWire, CallError> {
+    ) -> impl Future<Output = Result<KnowledgeGraphSnapshotWire, CallError>> + use<> {
         let request = ReadGraphSnapshot {
             project_id: project_id.to_owned(),
             model_tag: model_tag.to_owned(),
             summary_names_on: self.summary_names_on(),
             known_projection_key: known_projection_key.map(str::to_owned),
         };
-        let mut wire = call(&*self.calls, &request, CallTimeout::Interactive).await?;
-        let waiting = waiting_corpora_of(&wire.index.corpora);
-        if wire.semantic_available && !waiting.is_empty() {
-            current(&self.listeners.on_embeddings_waiting)(project_id, &waiting);
+        let read = call(&*self.calls, &request, CallTimeout::Interactive);
+        let listeners = Arc::clone(&self.listeners);
+        async move {
+            let mut wire = read.await?;
+            let waiting = waiting_corpora_of(&wire.index.corpora);
+            if wire.semantic_available && !waiting.is_empty() {
+                current(&listeners.on_embeddings_waiting)(&request.project_id, &waiting);
+            }
+            let SummaryActivity {
+                skipped,
+                state,
+                retry_in_ms,
+                choice,
+            } = current(&listeners.summary_activity)(&request.project_id);
+            let summaries = &mut wire.index.summaries;
+            summaries.skipped = skipped;
+            summaries.state = state;
+            summaries.retry_in_ms = retry_in_ms;
+            summaries.choice = choice;
+            Ok(wire)
         }
-        let SummaryActivity {
-            skipped,
-            state,
-            retry_in_ms,
-            choice,
-        } = current(&self.listeners.summary_activity)(project_id);
-        let summaries = &mut wire.index.summaries;
-        summaries.skipped = skipped;
-        summaries.state = state;
-        summaries.retry_in_ms = retry_in_ms;
-        summaries.choice = choice;
-        Ok(wire)
     }
 }

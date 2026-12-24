@@ -82,7 +82,7 @@ pub struct BuiltIndex {
 ///
 /// # Errors
 /// When the database does not answer.
-pub fn missing_retrieval_indexes(connection: &Connection) -> rusqlite::Result<Vec<RetrievalIndex>> {
+pub fn missing_retrieval_indexes(connection: &Connection) -> Result<Vec<RetrievalIndex>, IndexError> {
     let mut statement = connection
         .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'memory_chunks'")?;
     let present: Vec<String> = statement
@@ -102,7 +102,7 @@ pub fn build_retrieval_index(
     connection: &Connection,
     index: RetrievalIndex,
     timer: &SyncWorkTimer,
-) -> rusqlite::Result<f64> {
+) -> Result<f64, IndexError> {
     let started_at = Instant::now();
     time_sync_work(timer, "index:build", || connection.execute_batch(index.sql))?;
     Ok((started_at.elapsed().as_secs_f64() * 1000.0).round())
@@ -157,12 +157,12 @@ pub async fn build_missing_indexes_when_quiet(
     timer: &SyncWorkTimer,
 ) -> Result<Vec<BuiltIndex>, IndexError> {
     let mut built = Vec::new();
-    for index in database.with(|connection| Ok(missing_retrieval_indexes(connection)?))? {
+    for index in database.with(missing_retrieval_indexes)? {
         let after = wait_for_quiet_database(database, clock, &should_continue, timing).await?;
         if after == QuietWait::Stopped {
             break;
         }
-        let ms = database.with(|connection| Ok(build_retrieval_index(connection, index, timer)?))?;
+        let ms = database.with(|connection| build_retrieval_index(connection, index, timer))?;
         built.push(BuiltIndex {
             name: index.name,
             ms,

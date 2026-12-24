@@ -3,12 +3,12 @@
 use std::collections::HashMap;
 
 use jiff::tz::TimeZone;
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{KnowledgeGraphNodeOutcome, Number};
 use rusqlite::{Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use super::{RetrievalStore, as_row_count, number, placeholders};
-use crate::board_task_facts::{BoardTaskFacts, board_task_facts};
+use crate::board_task_facts::{BoardTaskFacts, board_task_facts, outcome_of};
 use crate::connection::IndexError;
 use crate::corpora::IndexCorpus;
 
@@ -39,8 +39,7 @@ pub struct DocumentMetadata {
     pub cost_usd: Option<Number>,
     pub tokens: Option<Number>,
     pub last_activity_ms: Option<Number>,
-    /// `done` or `active`.
-    pub outcome: Option<String>,
+    pub outcome: Option<KnowledgeGraphNodeOutcome>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -232,6 +231,7 @@ impl RetrievalStore<'_> {
              LIMIT ?",
             params![after_doc_id, limit.map_or(-1, as_row_count)],
             |row| {
+                let outcome: Option<String> = row.get("outcome")?;
                 Ok(DocumentMetadata {
                     corpus: row.get("corpus")?,
                     doc_id: row.get("docId")?,
@@ -246,7 +246,7 @@ impl RetrievalStore<'_> {
                     cost_usd: number(row, "costUsd")?,
                     tokens: number(row, "tokens")?,
                     last_activity_ms: number(row, "lastActivityMs")?,
-                    outcome: row.get("outcome")?,
+                    outcome: outcome.as_deref().map(outcome_of),
                 })
             },
         )
@@ -409,7 +409,7 @@ impl RetrievalStore<'_> {
     /// # Errors
     /// When the database does not answer.
     pub fn board_task_facts(&self, zone: &TimeZone) -> Result<Vec<BoardTaskFacts>, IndexError> {
-        Ok(board_task_facts(self.connection, zone)?)
+        board_task_facts(self.connection, zone)
     }
 }
 

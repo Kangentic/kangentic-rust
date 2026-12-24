@@ -157,6 +157,18 @@ async fn has_the_worker_checkpoint_while_it_runs() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn starts_the_time_over_with_each_worker() {
+    let (worker, _databases, _driver) = driver(Ok(json!([])), &["project-1"]);
+    worker.tells(&RetrievalEvent::Ready);
+    advance(CHECKPOINT_INTERVAL / 2).await;
+    worker.tells(&RetrievalEvent::Ready);
+    advance(CHECKPOINT_INTERVAL / 2).await;
+    assert_eq!(worker.call_count(), 0);
+    advance(CHECKPOINT_INTERVAL / 2).await;
+    assert_eq!(worker.call_count(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn asks_for_one_checkpoint_at_a_time() {
     let (worker, _databases, _driver) = driver(Ok(json!([])), &["project-1"]);
     let (done, waits_for) = oneshot::channel();
@@ -291,6 +303,11 @@ async fn asks_for_a_map_to_be_built_again() {
         ("graph.refresh", params, CallTimeout::Interactive)
     };
     assert_eq!(map.worker.calls(), [sent(false), sent(true), sent(false)]);
+
+    // Each is sent with the call, also when nobody waits for its answer.
+    drop(map.service.mark_dirty(PROJECT_ID, "test-model", dimensions));
+    drop(map.service.snapshot_wire(PROJECT_ID, "test-model", None));
+    assert_eq!(map.worker.call_count(), 5);
 }
 
 #[tokio::test]

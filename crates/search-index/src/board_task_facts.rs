@@ -7,6 +7,7 @@ use kangentic_shared_types::{KnowledgeGraphNodeOutcome, Number};
 use rusqlite::{Connection, Row};
 use serde::{Deserialize, Serialize};
 
+use crate::connection::IndexError;
 use crate::store::number;
 
 /// One row for each task. A conversation that was resumed has several sessions, and each counts its cost from
@@ -127,10 +128,19 @@ impl BoardTaskFacts {
 ///
 /// # Errors
 /// When the database does not answer.
-pub fn board_task_facts(connection: &Connection, zone: &TimeZone) -> rusqlite::Result<Vec<BoardTaskFacts>> {
+pub fn board_task_facts(connection: &Connection, zone: &TimeZone) -> Result<Vec<BoardTaskFacts>, IndexError> {
     let mut statement = connection.prepare_cached(BOARD_TASK_FACTS_SQL)?;
     let rows = statement.query_map([], |row| read_facts(row, zone))?;
-    rows.collect()
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Both queries that give an outcome say `done` or `active`.
+pub(crate) fn outcome_of(text: &str) -> KnowledgeGraphNodeOutcome {
+    if text == "done" {
+        KnowledgeGraphNodeOutcome::Done
+    } else {
+        KnowledgeGraphNodeOutcome::Active
+    }
 }
 
 #[expect(
@@ -144,11 +154,7 @@ fn read_facts(row: &Row<'_>, zone: &TimeZone) -> rusqlite::Result<BoardTaskFacts
         task_id: row.get("taskId")?,
         display_id: number(row, "displayId")?,
         title: row.get("title")?,
-        outcome: if outcome == "done" {
-            KnowledgeGraphNodeOutcome::Done
-        } else {
-            KnowledgeGraphNodeOutcome::Active
-        },
+        outcome: outcome_of(&outcome),
         sessions: number(row, "sessions")?.unwrap_or(Number::ZERO),
         cost_usd: number(row, "costUsd")?,
         duration_ms: number(row, "durationMs")?,

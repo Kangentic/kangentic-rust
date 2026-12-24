@@ -12,7 +12,7 @@ import { vecLoadCause } from '../../../../src/main/retrieval/vec-load-cause';
 const TEXTS = [
   '', ' ', '\t\n', 'one', 'fix the relay', '  many   spaces\there  ', '"', '" "', 'say "hello" now', '"unbalanced', 'a-b - c', 'NEAR(a b)', 'x AND y OR z', 'text:word', 'wild* card*',
   'Größe ΟΔΟΣ İstanbul ſtrange \u212Aelvin', 'e\u0301clair naïve', '\u00A0no\u2003break\uFEFFspace\u0085next\u180Emark', 'emoji 😀 family 👨‍👩‍👧', '日本語 のテキスト', 'snake_case kebab-case --flag -',
-  'What does the relay do when the phone is away?', 'a b c d', 'I 😀', 'x\u0000y', 'one\u2028two\u2029three', '½ ² ٣ Ⅷ',
+  'What does the relay do when the phone is away?', 'a b c d', 'I 😀', 'x\u0000y', 'one\u2028two\u2029three', '½ ² ٣ Ⅷ', '𠀀 𝔸 x', 'fix "',
 ];
 
 const hit = (chunkId: number, rank: number) => ({ chunkId, rank, bm25: -rank, snippet: `s${chunkId}` });

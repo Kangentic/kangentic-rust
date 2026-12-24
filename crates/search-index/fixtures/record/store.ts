@@ -135,6 +135,8 @@ const cases: Step[][] = [
   // The same text: only the owner and the anchors change.
   [upsert('d1', chunks(3)), upsert('d1', chunks(3)), upsert('d1', chunks(3), { sessionId: 's2', taskId: null }), PLACES,
     upsert('d1', [chunk(0, 'piece 0', { turnUuidStart: 'v0' }), chunk(1, 'piece 1', { turnUuidEnd: null }), chunk(2, 'new')], { sessionId: 's2', taskId: null }), CHUNKS],
+  // Only the task changes, only the session does, and both from a later piece on.
+  [upsert('d1', chunks(3)), upsert('d1', chunks(3), { taskId: 't2' }), PLACES, upsert('d1', chunks(3), { taskId: 't2', sessionId: 's2' }), PLACES, upsert('d1', chunks(2, 1), { taskId: 't3', sessionId: 's3' }, 1), PLACES],
   // Pieces whose places have a gap, or do not start where the call says.
   [upsert('d1', [chunk(0, 'a'), chunk(2, 'c')]), upsert('d1', [chunk(0, 'a'), chunk(2, 'c')]), PLACES, upsert('d1', [chunk(1, 'b')], {}, 1), PLACES],
   [upsert('d1', [chunk(0, 'x', { tsStart: 1.5, tsEnd: null, turnUuidStart: null }), chunk(1, 'ünï 😀')], { metaJson: '{"a":1}', agentSessionId: null }), CHUNKS],
@@ -143,6 +145,9 @@ const cases: Step[][] = [
     ['getIndexState', 'conversation', 'd1'], ['getIndexState', 'conversation', 'd2'], ['getIndexState', 'task', 'd1'], ['deleteDocument', 'conversation', 'd1'], ['getIndexState', 'conversation', 'd1'],
     ['documentChunkCount', 'conversation', 'd1'], ['documentChunkCount', 'conversation', 'd2'], ['documentChunkCountBelow', 'conversation', 'd2', 1], ['setIndexState', state('d2', { status: 'error', entryCount: 9 })], STATES,
     ['listIndexState', 'conversation'], ['indexSignatures', 'conversation'], ['documentIndexTimes', 'conversation'], ['documentIds', 'conversation'], ['resetIndexState'], STATES, PLACES],
+  // More states than one transaction deletes, and a state that is written anew in full.
+  [['sql', "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 150) INSERT INTO memory_index_state (corpus, doc_id, session_id, source_path, source_mtime_ms, source_size, entry_count, chunk_count, status, indexed_at) SELECT 'conversation', 'd' || i, NULL, NULL, NULL, NULL, 0, 0, 'ok', 'x' FROM n"],
+    ['resetIndexState'], STATES, ['setIndexState', state('d1', { resumePoint: '{"x":1}' })], ['setIndexState', { corpus: 'conversation', docId: 'd1', sessionId: 's9', sourcePath: '/u.jsonl', sourceMtimeMs: 99, sourceSize: 98, entryCount: 97, chunkCount: 96, status: 'error', indexedAt: NOW, resumePoint: '{"y":2}' }], STATES],
   // Sessions and Command Terminals that are gone.
   [BOARD, session('s1', 't1', { agent_session_id: 'd1' }), upsert('d1', chunks(1)), upsert('d2', chunks(1), { sessionId: 's2' }), upsert('d3', chunks(1), { sessionId: 's3' }), upsert('d4', chunks(1), { sessionId: 'old' }), upsert('d5', chunks(1), { sessionId: null }),
     ['setIndexState', state('d1')], ['setIndexState', state('d2', { sessionId: 's2' })], ['setIndexState', state('d4')], ['setIndexState', state('d5', { sessionId: null })],
@@ -205,6 +210,9 @@ const cases: Step[][] = [
   [upsert('d1', chunks(150)), upsert('t1', chunks(1), { corpus: 'task' }), ['setIndexState', state('d1')], ['setIndexState', state('t1', { corpus: 'task' })], ['vectors', 'memory_vec_conversation', 'memory_vec_task'], ['sql', "INSERT INTO memory_vec_conversation VALUES (1, x'00'), (999, x'00')"],
     ['writeDocSums', 'conversation', Array.from({ length: 6 }, (_, index) => ({ docId: `x${index}`, ...SUM, chunkCount: 0, embeddedCount: 0 }))], ['writeDocSums', 'task', [{ docId: 't1', ...SUM, chunkCount: 1, embeddedCount: 0 }]],
     ['purgeCorpora', [], null], ['purgeCorpora', ['conversation'], 1], PLACES, STATES, ['purgeCorpora', ['conversation', 'change'], null], PLACES, STATES, vectorsIn('memory_vec_conversation'), ['query', 'SELECT corpus, doc_id FROM memory_doc_sums ORDER BY 1, 2']],
+  // Stopped at each turn a purge takes, up to the one after its sums.
+  ...[0, 1, 2, 3, 4, 5].map((stopAt): Step[] => [upsert('d1', chunks(2)), ['setIndexState', state('d1')], ['writeDocSums', 'conversation', Array.from({ length: 9 }, (_, index) => ({ docId: `x${index}`, ...SUM, chunkCount: 0, embeddedCount: 0 }))],
+    ['purgeCorpora', ['conversation'], stopAt], ['query', 'SELECT doc_id FROM memory_chunks'], ['query', 'SELECT doc_id FROM memory_index_state'], ['query', 'SELECT doc_id FROM memory_doc_sums ORDER BY 1']]),
   // The sums of a document, and the triggers that empty them.
   [...SUMMED, ...SUMS, ['sql', 'DELETE FROM memory_chunks WHERE seq = 3'], ...SUMS, ['sql', 'DELETE FROM memory_chunks WHERE seq = 2'], ...SUMS, ['docSumPrefix', 'conversation', 'none'], ['docSumsPage', 'conversation', 'd1', 10]],
   [...SUMMED, ['sql', "UPDATE memory_chunks SET embedded_model = 'b' WHERE seq = 4"], ...SUMS, ['chunkStatesAfter', 'conversation', 'd1', 1, 2], ['sql', "UPDATE memory_chunks SET text = 'café', embedded_model = NULL WHERE seq = 4"], ['chunkStatesAfter', 'conversation', 'd1', 3, 10], ['sql', "UPDATE memory_doc_sums SET full_sum = x'0011', prefix_sum = x''"], ...SUMS],
@@ -220,9 +228,19 @@ const cases: Step[][] = [
     ['sql', "CREATE TABLE memory_chunks_vec_vector_chunks00 (rowid INTEGER PRIMARY KEY, vectors BLOB); INSERT INTO memory_chunks_vec_vector_chunks00 VALUES (1, x'00'), (2, x'00')"], ['freeLegacyConversationVecStep'], ['freeLegacyConversationVecStep'], ['freeLegacyConversationVecStep'],
     ['query', "SELECT name FROM sqlite_master WHERE name LIKE 'memory_chunks_vec%' ORDER BY name"], ['freeLegacyConversationVecStep']],
   [upsert('d1', chunks(5)), ['setMeta', 'vec_conversation_copy_through', 'far'], ['vectors', ...LEGACY, 'memory_vec_conversation'], ...EMBED_ALL, ['copyConversationVecBatch', 2], ['purgeCorpora', ['conversation'], null], vectorsIn('memory_vec_conversation'), vectorsIn('memory_chunks_vec')],
+  // A connection that cannot open vectors starts no copy, and frees the blocks of an old table but not the table.
+  [upsert('d1', chunks(2)), ['sql', 'CREATE TABLE memory_chunks_vec (rowid INTEGER PRIMARY KEY, embedding BLOB)'], ['open'], ['layout'], ['beginConversationVecCopy'], ['layout'], ['freeLegacyConversationVecStep']],
+  [['sql', "CREATE TABLE memory_chunks_vec (rowid INTEGER PRIMARY KEY, embedding BLOB); CREATE TABLE memory_vec_conversation (rowid INTEGER PRIMARY KEY, embedding BLOB); CREATE TABLE memory_chunks_vec_vector_chunks00 (rowid INTEGER PRIMARY KEY, vectors BLOB); INSERT INTO memory_chunks_vec_vector_chunks00 VALUES (1, x'00')"],
+    ['open'], ['layout'], ['freeLegacyConversationVecStep'], ['freeLegacyConversationVecStep'], ['query', "SELECT name FROM sqlite_master WHERE name LIKE 'memory_chunks_vec%' ORDER BY name"]],
   // Both tables, and no copy under way: the new one counts.
   [['vectors', ...LEGACY, 'memory_vec_conversation'], ['copyConversationVecBatch', 2], ['beginConversationVecCopy'], ['freeLegacyConversationVecStep'], ['query', "SELECT name FROM sqlite_master WHERE name LIKE 'memory_%vec%' ORDER BY name"]],
   [['vectors', 'memory_chunks_vec'], ['beginConversationVecCopy'], ['layout'], ['hasVec'], ['query', "SELECT name FROM sqlite_master WHERE name LIKE 'memory_%vec%'"]],
 ];
 
-export default { store: { now: NOW, call: run, inputs: cases.map((steps) => [steps]) } };
+/** A time without a zone is one of the computer's own, in winter and in summer. */
+const LOCAL_TIMES: Step[] = [BOARD, leg('l1', 't1', 'a', 9, 1, null, 10, 1, { exited_at: '2026-12-03T00:00:00' }), leg('l2', 't2', 'b', 9, 1, null, 10, 1, { exited_at: '2027-07-03T00:00:00' }), ['boardTaskFacts']];
+
+export default {
+  store: { now: NOW, call: run, inputs: cases.map((steps) => [steps]) },
+  'store-new-york': { now: NOW, timeZone: 'America/New_York', call: run, inputs: [[LOCAL_TIMES]] },
+};

@@ -1,4 +1,4 @@
-//! The app's side of the search worker (`retrieval-client.ts`): it starts the process, asks it, and ends one that
+//! The app's side of the search worker (`retrieval-client.ts`). It starts the process, asks it, and ends one that
 //! no longer answers.
 //!
 //! A worker that hangs may hold the lock every write of the app waits for, so a call without an answer ends the
@@ -30,14 +30,14 @@ use kangentic_app_config::platform::AppNapCheckResult;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::KnowledgeGraphBuildProgress;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::io::AsyncRead;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
 
 use crate::app::Caught;
-use crate::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure, call, request};
+use crate::calls::{CallError, CallTimeout, RetrievalCalls, RetrievalRequest, WorkerFailure, call, request};
 use crate::connection::lock;
 use crate::worker_messages::{
     EventMessage, FromWorkerMessage, LogLevel, ReplyMessage, RetrievalEventName, ToWorkerMessage,
@@ -109,7 +109,8 @@ pub trait RetrievalEvents: Send + Sync {
     fn listen(&self, listener: RetrievalListener);
 }
 
-/// Starts the search worker.
+/// Starts the search worker. It is asked while no other call of the client can go on, so it must not call the
+/// client, nor wait for the process.
 pub trait RetrievalWorkerLauncher: Send + Sync {
     /// # Errors
     /// When the system does not start it.
@@ -159,7 +160,7 @@ pub type WriteLockProbe = Arc<dyn Fn() -> Result<bool, Caught> + Send + Sync>;
 
 pub struct RetrievalClientParts {
     pub launcher: Arc<dyn RetrievalWorkerLauncher>,
-    /// Made with [`retrieval_policy_options`].
+    /// Made with [`retrieval_policy_options`]. What hears of a crash from it must not call the client.
     pub restart_policy: UtilityRestartPolicy,
     pub clock: Arc<dyn Clock>,
     pub reports: Arc<dyn ErrorReports>,
@@ -487,8 +488,8 @@ impl Inner {
             wait.rearmed = true;
             wait.late_before_ms = late_ms;
             tracing::info!(
-                "[retrieval] the retrieval worker's ready timer fired {:.0} s late; main's loop did not run, waiting again",
-                late_ms / 1_000.0
+                "[retrieval] the retrieval worker's ready timer fired {} s late; main's loop did not run, waiting again",
+                (late_ms / 1_000.0).round()
             );
             return true;
         }
@@ -565,7 +566,10 @@ impl Inner {
                 let replaces_another = worker.replaces_another;
                 state.previous_not_scheduled = false;
                 state.is_up = true;
-                for call in std::mem::take(&mut state.queued) {
+                // In the original a call with a time limit waits one step longer, so the others go first.
+                let mut queued = std::mem::take(&mut state.queued);
+                queued.sort_by_key(|call| call.timeout.is_some());
+                for call in queued {
                     stop(call.timer);
                     self.post(&mut state, call.method, call.params, call.timeout, call.answer);
                 }
@@ -577,9 +581,10 @@ impl Inner {
             FromWorkerMessage::Reply(reply) => {
                 let method = state.pending.get(&reply.id).map(|call| call.method);
                 let (id, answer) = answer_of(reply);
-                state.settle(id, answer.clone().map_err(CallError::Failed));
+                let failure = answer.as_ref().err().cloned();
+                state.settle(id, answer.map_err(CallError::Failed));
                 drop(state);
-                if let (Err(failure), Some(method)) = (answer, method) {
+                if let (Some(failure), Some(method)) = (failure, method) {
                     self.reports.failed_call(method, &failure);
                 }
             }
@@ -655,6 +660,67 @@ impl Inner {
         self.tell();
     }
 
+    /// Asks the worker that is there. It gets the call now, or once it is ready.
+    fn ask(
+        self: &Arc<Self>,
+        state: &mut State,
+        method: &'static str,
+        params: Value,
+        timeout: CallTimeout,
+    ) -> Later<Answer> {
+        let timeout = match timeout {
+            CallTimeout::Interactive => Some(INTERACTIVE_TIMEOUT),
+            CallTimeout::After(timeout) => Some(timeout),
+            CallTimeout::Never => None,
+        };
+        let (sender, answer) = oneshot::channel();
+        if state.worker.as_ref().is_some_and(|worker| worker.is_ready) {
+            self.post(state, method, params, timeout, sender);
+        } else {
+            self.queue(state, method, params, timeout, sender);
+        }
+        Box::pin(async move {
+            answer
+                .await
+                .unwrap_or_else(|_| Err(unavailable("The retrieval worker exited")))
+        })
+    }
+
+    /// Keeps a call until the worker is ready, or until its time is up.
+    fn queue(
+        self: &Arc<Self>,
+        state: &mut State,
+        method: &'static str,
+        params: Value,
+        timeout: Option<Duration>,
+        answer: oneshot::Sender<Answer>,
+    ) {
+        state.last_call_id += 1;
+        let id = state.last_call_id;
+        let timer = timeout.map(|timeout| {
+            let inner = Arc::clone(self);
+            let task = self.runtime.spawn(async move {
+                tokio::time::sleep(timeout).await;
+                let mut state = lock(&inner.state);
+                if let Some(index) = state.queued.iter().position(|call| call.id == id) {
+                    let call = state.queued.remove(index);
+                    let _ = call
+                        .answer
+                        .send(Err(unavailable("The retrieval worker has not started")));
+                }
+            });
+            task.abort_handle()
+        });
+        state.queued.push(QueuedCall {
+            id,
+            method,
+            params,
+            timeout,
+            answer,
+            timer,
+        });
+    }
+
     /// Sends a call to the worker, which is ready.
     fn post(
         self: &Arc<Self>,
@@ -718,8 +784,8 @@ impl Inner {
             };
             if late_ms > MAIN_TIMER_LATE_MS && !timer.rearmed {
                 tracing::info!(
-                    "[retrieval] {method}'s timer fired {:.0} s late; main's loop did not run, waiting again",
-                    late_ms / 1_000.0
+                    "[retrieval] {method}'s timer fired {} s late; main's loop did not run, waiting again",
+                    (late_ms / 1_000.0).round()
                 );
                 let timer = CallTimer {
                     rearmed: true,
@@ -883,18 +949,18 @@ impl RetrievalClient {
     /// Makes the worker let go of a project's database, before its files are deleted. Starts none for that. One
     /// that does not let go is ended, and this waits until it is gone.
     pub async fn close_project(&self, project_id: &str) {
-        let Some((worker_id, mut exited)) = lock(&self.0.state)
-            .worker
-            .as_ref()
-            .map(|worker| (worker.id, worker.exited.clone()))
-        else {
-            return;
+        let params = json!({ "projectId": project_id });
+        let (worker_id, mut exited, closed) = {
+            let mut state = lock(&self.0.state);
+            let Some(worker) = &state.worker else {
+                return;
+            };
+            let (worker_id, exited) = (worker.id, worker.exited.clone());
+            let timeout = CallTimeout::After(CLOSE_PROJECT_TIMEOUT);
+            let closed = self.0.ask(&mut state, CloseProject::METHOD, params, timeout);
+            (worker_id, exited, closed)
         };
-        let request = CloseProject {
-            project_id: project_id.to_owned(),
-        };
-        let timeout = CallTimeout::After(CLOSE_PROJECT_TIMEOUT);
-        let Err(error) = call(self, &request, timeout).await else {
+        let Err(error) = closed.await else {
             return;
         };
         tracing::warn!(
@@ -957,57 +1023,19 @@ impl RetrievalEvents for RetrievalClient {
 impl RetrievalCalls for RetrievalClient {
     /// The request is on its way when this returns, whether or not anyone waits for the answer.
     fn send(&self, method: &'static str, params: Value, timeout: CallTimeout) -> Later<Answer> {
-        let timeout = match timeout {
-            CallTimeout::Interactive => Some(INTERACTIVE_TIMEOUT),
-            CallTimeout::After(timeout) => Some(timeout),
-            CallTimeout::Never => None,
-        };
         let mut state = lock(&self.0.state);
         if !self.0.ensure_started(&mut state) {
             let reason = self.0.unavailable_reason(&state);
             let error = unavailable(reason.as_deref().unwrap_or("The retrieval worker is unavailable"));
             return Box::pin(std::future::ready(Err(error)));
         }
-        let (sender, answer) = oneshot::channel();
-        if state.worker.as_ref().is_some_and(|worker| worker.is_ready) {
-            self.0.post(&mut state, method, params, timeout, sender);
-        } else {
-            state.last_call_id += 1;
-            let id = state.last_call_id;
-            let timer = timeout.map(|timeout| {
-                let inner = Arc::clone(&self.0);
-                let task = self.0.runtime.spawn(async move {
-                    tokio::time::sleep(timeout).await;
-                    let mut state = lock(&inner.state);
-                    if let Some(index) = state.queued.iter().position(|call| call.id == id) {
-                        let call = state.queued.remove(index);
-                        let _ = call
-                            .answer
-                            .send(Err(unavailable("The retrieval worker has not started")));
-                    }
-                });
-                task.abort_handle()
-            });
-            state.queued.push(QueuedCall {
-                id,
-                method,
-                params,
-                timeout,
-                answer: sender,
-                timer,
-            });
-        }
-        drop(state);
-        Box::pin(async move {
-            answer
-                .await
-                .unwrap_or_else(|_| Err(unavailable("The retrieval worker exited")))
-        })
+        self.0.ask(&mut state, method, params, timeout)
     }
 
     fn notify_running(&self, method: &'static str, params: Value) {
-        if self.is_running() {
-            drop(self.send(method, params, CallTimeout::Interactive));
+        let mut state = lock(&self.0.state);
+        if state.worker.is_some() {
+            drop(self.0.ask(&mut state, method, params, CallTimeout::Interactive));
         }
     }
 

@@ -21,7 +21,7 @@ use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_search_index::retrieval_client::{
     CHECKPOINT_HOLD_MAX, INTERACTIVE_TIMEOUT, READY_TIMEOUT, RetrievalApp, RetrievalClient,
     RetrievalClientParts, RetrievalEvent, RetrievalEvents, RetrievalWorkerEvent, RetrievalWorkerLauncher,
-    RetrievalWorkerProcess, StartedRetrievalWorker, WriteLockProbe,
+    RetrievalWorkerProcess, StartedRetrievalWorker, WriteLockProbe, retrieval_policy_options,
 };
 use kangentic_search_index::worker_messages::{ToWorkerMessage, write_hold_message_for};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -438,15 +438,17 @@ async fn holds_a_call_until_the_worker_is_ready() {
     worker.answers(rows.clone()).await;
     assert_eq!(answer.await.unwrap(), Ok(rows));
 
-    // Every call that waited goes out, in the order they came.
+    // Every call that waited goes out. Those without a time limit go first, each group in the order they came.
     let setup = Setup::new();
     setup.ask_for("first", CallTimeout::Interactive).await;
     setup.ask_for("second", CallTimeout::Never).await;
-    setup.worker().is_ready().await;
     setup.ask_for("third", CallTimeout::Interactive).await;
+    setup.ask_for("fourth", CallTimeout::Never).await;
+    setup.worker().is_ready().await;
+    setup.ask_for("fifth", CallTimeout::Interactive).await;
     let requests = setup.worker().sent("request");
     let methods: Vec<&Value> = requests.iter().map(|request| &request["method"]).collect();
-    assert_eq!(methods, ["first", "second", "third"]);
+    assert_eq!(methods, ["second", "fourth", "first", "third", "fifth"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -848,6 +850,22 @@ async fn tells_of_the_first_that_is_ready_after_any_failed_start() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn gives_up_after_three_starts_that_failed() {
+    let options = retrieval_policy_options();
+    assert_eq!(options.service, "kangentic-retrieval");
+    let setup = Setup::with_policy(options.max_crashes, vec![0]);
+    *setup.launcher.failures.lock().unwrap() = 3;
+    for _ in 0..3 {
+        assert!(!setup.policy.exhausted());
+        refusal(setup.ask().await).await;
+    }
+    assert!(setup.policy.exhausted());
+    let refused = refusal(setup.ask().await).await;
+    assert_eq!(refused, "The retrieval worker stopped (failed to start)");
+    assert_eq!(setup.started(), 0);
+}
+
+#[tokio::test(start_paused = true)]
 async fn gives_up_after_too_many_crashes_and_says_why() {
     let setup = Setup::with_policy(2, vec![0]);
     for _ in 0..2 {
@@ -962,6 +980,15 @@ async fn closes_a_project_only_in_a_worker_that_runs() {
     advance(Duration::from_secs(3)).await;
     assert_eq!((worker.kills(), closed.is_finished()), (1, false));
     worker.exits(1).await;
+    assert!(closed.is_finished());
+
+    // So is one that says it could not.
+    let worker = setup.ready_worker().await;
+    let closed = closing(&setup);
+    settle().await;
+    worker.fails(json!({ "error": "database is locked" })).await;
+    assert_eq!((worker.kills(), closed.is_finished()), (1, false));
+    worker.exits(0).await;
     assert!(closed.is_finished());
 
     // One that exits meanwhile holds nothing any more.

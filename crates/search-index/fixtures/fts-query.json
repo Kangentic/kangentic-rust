@@ -27,6 +27,8 @@
     {"input":["I 😀"],"output":"\"I\" \"😀\"*"},
     {"input":["x\u0000y"],"output":"\"x\u0000y\"*"},
     {"input":["one two three"],"output":"\"one\" \"two\" \"three\"*"},
-    {"input":["½ ² ٣ Ⅷ"],"output":"\"½\" \"²\" \"٣\" \"Ⅷ\"*"}
+    {"input":["½ ² ٣ Ⅷ"],"output":"\"½\" \"²\" \"٣\" \"Ⅷ\"*"},
+    {"input":["𠀀 𝔸 x"],"output":"\"𠀀\" \"𝔸\" \"x\"*"},
+    {"input":["fix \""],"output":"\"fix\"*"}
   ]
 }

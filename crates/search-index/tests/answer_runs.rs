@@ -4,6 +4,7 @@
 #![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
 use std::io;
 use std::num::NonZeroUsize;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -24,7 +25,9 @@ use kangentic_search_index::answer_run::{
     AnswerAgent, AnswerRequest, AnswerRun, AnswerRunFor, AnswerRuns, AnswerSearch, AnswerSessionInput,
     BackgroundRunAccount, NoAnswerRun,
 };
-use kangentic_search_index::answer_session_pool::{AnswerSessionPool, PooledAnswerSession, RunDirectories};
+use kangentic_search_index::answer_session_pool::{
+    AnswerSessionPool, PooledAnswerSession, RunDirectories, TempRunDirectories,
+};
 use kangentic_search_index::app::{Caught, KnownProjects, SearchSettings};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::AgentJob;
@@ -405,6 +408,8 @@ async fn another_account_is_another_session() {
 
 struct FakeSession {
     alive: AtomicBool,
+    /// How long it takes to say whether it lives.
+    says_after: Mutex<Duration>,
     busy: AtomicBool,
     disposed: AtomicUsize,
     exit: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
@@ -416,6 +421,7 @@ impl FakeSession {
         let (exit, exited) = tokio::sync::oneshot::channel();
         Self {
             alive: AtomicBool::new(true),
+            says_after: Mutex::default(),
             busy: AtomicBool::new(false),
             disposed: AtomicUsize::new(0),
             exit: Mutex::new(Some(exit)),
@@ -438,6 +444,7 @@ impl AnswerSession for FakeSession {
     }
 
     fn is_alive(&self) -> bool {
+        std::thread::sleep(*self.says_after.lock().unwrap());
         self.alive.load(Ordering::SeqCst)
     }
 
@@ -530,6 +537,40 @@ impl Pool {
     }
 }
 
+/// `answer-run-directory.ts` gives the start of the name, and the sweep looks for it.
+#[tokio::test]
+async fn makes_and_removes_the_folder_of_a_session() {
+    let root = tempfile::tempdir().unwrap();
+    let temp_directory = root.path().to_string_lossy().into_owned();
+    let platform = Platform::current();
+    let directories = TempRunDirectories {
+        files: Arc::new(SystemFiles),
+        directories: Arc::new(AnswerDirectories::new(
+            Arc::new(SystemFiles),
+            Arc::new(StoppedClock),
+            platform,
+            None,
+            temp_directory.clone(),
+        )),
+        platform,
+        temp_directory,
+    };
+    let made = [directories.make().unwrap(), directories.make().unwrap()].map(PathBuf::from);
+    assert_ne!(made[0], made[1]);
+    for folder in &made {
+        let name = folder.file_name().unwrap().to_str().unwrap();
+        assert!(name.starts_with("kangentic-answer-"), "{name}");
+        assert_eq!(folder.parent(), Some(root.path()));
+        std::fs::write(folder.join("token"), "secret").unwrap();
+    }
+    directories.remove(made[0].to_str().unwrap());
+    // It is not there any more, and that is no failure.
+    directories.remove(made[0].to_str().unwrap());
+    // The clock stands before the folder was made, so it is not old yet.
+    directories.sweep_stale().await;
+    assert_eq!(made.map(|folder| folder.exists()), [false, true]);
+}
+
 const MINUTE: Duration = Duration::from_secs(60);
 
 #[tokio::test]
@@ -613,6 +654,19 @@ async fn ends_a_session_nobody_asks() {
     tokio::time::sleep(Duration::from_millis(2_001)).await;
     assert_eq!(pool.session(0).disposed(), 1);
     assert!(pool.pool.is_empty());
+}
+
+/// Its time runs out while the question is handed over, on another thread.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn keeps_a_session_whose_question_came_just_in_time() {
+    let idle = Duration::from_secs(1);
+    let pool = Pool::new(idle, 4);
+    pool.take("chat-1", "key");
+    *pool.session(0).says_after.lock().unwrap() = idle * 3 / 2;
+    pool.take("chat-1", "key");
+    tokio::time::sleep(idle / 5).await;
+    assert_eq!((pool.opened(), pool.session(0).disposed()), (1, 0));
+    assert_eq!(pool.pool.len(), 1);
 }
 
 #[tokio::test]

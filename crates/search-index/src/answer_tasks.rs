@@ -6,13 +6,14 @@ use indexmap::IndexMap;
 use kangentic_shared_content::retrieval::task_fields::{
     KnowledgeGraphTaskFacts, KnowledgeGraphTaskField, KnowledgeGraphTaskFieldKind, constant_fields,
 };
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     KnowledgeGraphClustering, KnowledgeGraphGranularity, KnowledgeGraphNode, Number,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::board_task_facts::BoardTaskFacts;
-use crate::query_text::{UNTITLED_CONVERSATION, single_spaced};
+use crate::query_text::UNTITLED_CONVERSATION;
 
 /// The most tasks a table holds. The cheapest are left out.
 pub const MAX_TASK_ROWS: usize = 1_200;
@@ -357,7 +358,7 @@ pub fn format_task_table(table: &AnswerTaskTable) -> String {
         lines[0].push_str(field.as_str());
     }
     for (index, row) in table.rows.iter().enumerate() {
-        let title = single_spaced(&row.title).replace('|', "/");
+        let title = js::join_spaces(&row.title).replace('|', "/");
         let mut line = format!("{}|{title}", row_ref((index, row)));
         for field in &columns {
             line.push('|');
@@ -374,14 +375,14 @@ fn sum_of(rows: &[AnswerTaskRow], field: KnowledgeGraphTaskField) -> Option<Numb
         .fold(None, |total, value| add_metric(total, Some(value)))
 }
 
-fn top_refs(rows: &[AnswerTaskRow], field: KnowledgeGraphTaskField, limit: usize) -> String {
+fn top_refs(rows: &[AnswerTaskRow], field: KnowledgeGraphTaskField) -> String {
     let mut ranked: Vec<(f64, String)> = rows
         .iter()
         .enumerate()
         .filter_map(|(index, row)| Some((field.sort_value(&row.facts)?.get(), row_ref((index, row)))))
         .collect();
     ranked.sort_by(|left, right| right.0.total_cmp(&left.0));
-    let refs: Vec<String> = ranked.into_iter().take(limit).map(|(_, name)| name).collect();
+    let refs: Vec<String> = ranked.into_iter().take(5).map(|(_, name)| name).collect();
     refs.join(" ")
 }
 
@@ -417,7 +418,7 @@ fn numbers_line(rows: &[AnswerTaskRow], field: KnowledgeGraphTaskField) -> Optio
     {
         parts.push(format!("total {}", total_cell(field, total)));
     }
-    let head = top_refs(rows, field, 5);
+    let head = top_refs(rows, field);
     if !head.is_empty() {
         parts.push(format!("highest first {head}"));
     }
