@@ -14,7 +14,7 @@ use kangentic_agent_claude::claude::repository_root::claude_repository_root;
 use kangentic_agent_claude::claude::transcript_carry::*;
 use kangentic_agent_claude::claude::transcript_locator::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::accounts::ConversationCarryInput;
@@ -23,6 +23,7 @@ use kangentic_shared_types::StoredCliTarget;
 use serde::Deserialize;
 
 use crate::conversation::place_of;
+use crate::droid::stored_host;
 use crate::fake_disk::FakeDisk;
 use crate::{Computer, Step, each_case};
 
@@ -221,6 +222,20 @@ fn a_linked_or_locked_git_folder_is_no_repository() {
 }
 
 #[test]
+fn a_worktree_whose_main_checkout_cannot_be_read_is_no_repository() {
+    let computer = linux();
+    computer
+        .disk
+        .put("/tree/.git", "gitdir: /repo/.git/worktrees/tree\n");
+    let common = "/repo/.git/worktrees/tree/commondir";
+    computer.disk.put(common, "../..\n");
+    let root = || claude_repository_root(&computer.machine, "/tree", &[]);
+    assert_eq!(root().as_deref(), Some("/repo"));
+    computer.disk.fail("read", common, ErrorKind::PermissionDenied);
+    assert_eq!(root(), None);
+}
+
+#[test]
 fn names_the_memory_folder_of_a_project() {
     each_case("memory-project-folder", |case| {
         let machine = Computer::of(case).machine;
@@ -335,6 +350,22 @@ fn the_first_read_of_a_long_conversation_takes_its_end() {
 }
 
 #[test]
+fn a_conversation_that_could_not_be_opened_is_read_later() {
+    let computer = linux();
+    let path = format!("{PROJECTS}/-work/{SESSION}.jsonl");
+    let ended = "<task-notification><task-id>b1</task-id><status>completed</status></task-notification>\n";
+    computer.disk.put(&path, ended);
+    computer
+        .disk
+        .fail_times("read", &path, ErrorKind::PermissionDenied, 1);
+    let notifications = shells_of(&computer);
+    let query = ClaudeTranscriptQuery::new(SESSION, "/work");
+    let report = || notifications.report_terminated(&query, &["b1".to_owned()]);
+    assert_eq!(report(), [""; 0]);
+    assert_eq!(report(), ["b1"]);
+}
+
+#[test]
 fn finds_the_output_of_a_command() {
     each_case("tasks-cwd-slug", |case| {
         case.assert_returns(&claude_tasks_cwd_slug(&case.argument::<String>(0)));
@@ -381,6 +412,25 @@ fn follows_a_conversation_into_the_background_and_back() {
         let answers: Vec<_> = case.argument::<Vec<String>>(1).into_iter().map(answer).collect();
         case.assert_returns(&answers);
     });
+}
+
+/// Of a Claude on a host, whose home is copied to a folder here.
+#[test]
+fn follows_a_conversation_of_a_host() {
+    const NEXT: &str = "8c4cb30b-352c-4d33-ba24-3c53324bfd49";
+    let computer = linux();
+    let text = format!(r#"{{"type":"continued-in","continuedInSessionId":"{NEXT}"}}"#);
+    let path = format!("/mirror/.claude/projects/-work/{SESSION}.jsonl");
+    computer.disk.put(&path, text);
+    let locator = ClaudeTranscriptLocator::new(computer.machine);
+    let place = place_from_stored(&stored_host()).unwrap();
+    let session_of = |place| claude_background_session_of(&locator, SESSION, "/work", place);
+    assert_eq!(session_of(Some(&place)).as_deref(), Some(NEXT));
+    assert_eq!(session_of(None), None);
+    // The one in the background has no turn yet, so a resume goes by the id before it.
+    let resumable = |place| resolve_claude_resumable_session_id(&locator, NEXT, "/work", place);
+    assert_eq!(resumable(Some(&place)), SESSION);
+    assert_eq!(resumable(None), NEXT);
 }
 
 #[test]
@@ -493,6 +543,35 @@ fn a_plan_that_goes_away_does_not_stop_the_others() {
     let files = computer.disk.files();
     assert_eq!(files["/accounts/2/plans/calm-river-agent-a1.md"], "stays");
     assert!(!files.contains_key("/accounts/2/plans/calm-river.md"));
+}
+
+#[test]
+fn a_plan_that_cannot_be_copied_is_an_error_unless_it_is_there() {
+    let transcript = format!("/config/projects/-project/{SESSION}.jsonl");
+    let carry = |to: &str, kind| {
+        let computer = linux();
+        computer.disk.put(&transcript, "{\"slug\":\"calm-river\"}\n");
+        for name in ["calm-river.md", "calm-river-agent-a1.md"] {
+            computer.disk.put(&format!("/accounts/3/plans/{name}"), "plan");
+        }
+        // The first of the two.
+        let first = format!("{to}/plans/calm-river-agent-a1.md");
+        computer.disk.fail("write", &first, kind);
+        let carry = Carry {
+            to: to.to_owned(),
+            ..Carry::default()
+        };
+        let carried = carry_claude_plan_files(&computer.machine, &carry.input());
+        let second = format!("{to}/plans/calm-river.md");
+        (
+            carried.map_err(|error| error.kind()),
+            computer.disk.files().contains_key(&second),
+        )
+    };
+    let refused = ErrorKind::PermissionDenied;
+    assert_eq!(carry("/accounts/2", refused), (Err(refused), false));
+    // Another resume added it to the default home a moment ago.
+    assert_eq!(carry("/config", ErrorKind::AlreadyExists), (Ok(()), true));
 }
 
 #[test]

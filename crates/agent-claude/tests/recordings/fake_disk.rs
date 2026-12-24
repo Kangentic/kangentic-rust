@@ -330,9 +330,10 @@ impl Files for FakeDisk {
     fn remove_tree(&self, path: &str) -> io::Result<()> {
         let mut state = self.call("remove", path)?;
         let (path, inside) = (key(path), format!("{}/", key(path)));
-        state
-            .files
-            .retain(|file, _| *file != path && !file.starts_with(&inside));
+        if state.files.contains_key(&path) {
+            return error(ErrorKind::NotADirectory);
+        }
+        state.files.retain(|file, _| !file.starts_with(&inside));
         state
             .folders
             .retain(|folder| *folder != path && !folder.starts_with(&inside));

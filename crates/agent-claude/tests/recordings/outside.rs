@@ -292,13 +292,13 @@ thread_local! {
     static WARNINGS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The warnings of this thread, from here on.
+/// The warnings and errors of this thread, from here on.
 ///
 /// Every test shares the one that listens. With one for each test, `tracing` can remember a line as unheard,
 /// because a test without any got to that line first.
 pub struct Warnings(());
 
-/// Keeps each warning for the thread it came from.
+/// Keeps each warning and error for the thread it came from.
 struct Listener;
 
 struct Message<'a>(&'a mut String);
@@ -313,7 +313,7 @@ impl Visit for Message<'_> {
 
 impl Subscriber for Listener {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target().starts_with("kangentic_agent_claude") && *metadata.level() == tracing::Level::WARN
+        metadata.target().starts_with("kangentic_agent_claude") && *metadata.level() <= tracing::Level::WARN
     }
 
     fn new_span(&self, _span: &Attributes<'_>) -> Id {
@@ -343,7 +343,7 @@ impl Warnings {
         Self(())
     }
 
-    /// Every warning so far.
+    /// Every one so far.
     pub fn all(&self) -> Vec<String> {
         WARNINGS.with_borrow(Clone::clone)
     }

@@ -9,6 +9,7 @@ use kangentic_agent_claude::claude::background_sessions::StopBackgroundSession;
 use kangentic_agent_claude::claude::cli_run::{ClaudeCli, ClaudeCliError};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_common::utility_process::off_main_exec::{ExecFailure, ExecFailureKind};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
@@ -112,6 +113,35 @@ async fn a_run_that_fails_says_why() {
     assert_eq!(failed.to_string(), "exit 2");
 }
 
+/// `claude auth status` ends with 1 when nobody is signed in, and says so in what it prints.
+#[tokio::test]
+async fn a_run_that_fails_in_a_distro_keeps_what_it_printed() {
+    for (killed, printed) in [(false, "signed out"), (true, "")] {
+        let failure = ExecFailure {
+            message: "Command failed".to_owned(),
+            code: None,
+            exit_code: (!killed).then_some(1),
+            killed,
+            signal: None,
+            stdout: "signed out".to_owned(),
+            stderr: String::new(),
+            cmd: None,
+        };
+        let (cli, _) = claude_cli(Platform::Windows, Environment::default(), move |_| {
+            Answer::ends(failure.clone())
+        });
+        let failed = cli.run(DISTRO_CLI, &["auth", "status"], TIMEOUT, None).await;
+        let failed = failed.unwrap_err();
+        assert_eq!(failed.printed(), printed);
+        let kind = if killed {
+            ExecFailureKind::Timeout
+        } else {
+            ExecFailureKind::ExitCode
+        };
+        assert_eq!(failed.run_failure().kind, kind);
+    }
+}
+
 const MOVED: &str = "8c4cb30b-352c-4d33-ba24-3c53324bfd49";
 const LIST: &str = r#"/usr/bin/claude ["agents", "--json"]"#;
 const STOP: &str = r#"/usr/bin/claude ["stop", "8c4cb30b"]"#;
@@ -199,6 +229,20 @@ async fn stops_the_session_that_holds_the_conversation() {
     assert_eq!(done.lines, [LIST, &of("aaaa1111"), &of("bbbb2222"), LIST]);
 }
 
+/// Claude cuts the name of a session, which can go through an emoji.
+#[tokio::test(start_paused = true)]
+async fn stops_a_session_beside_one_with_a_cut_name() {
+    let listed = alive().result.unwrap();
+    let cut = listed.replacen(
+        '[',
+        r#"[{"id":"aaaa1111","kind":"background","name":"Fix \ud83d"},"#,
+        1,
+    );
+    let done = stop_through(MOVED, vec![Answer::prints(cut), stopped(), gone()]).await;
+    assert!(done.answer);
+    assert_eq!(done.lines, [LIST, STOP, LIST]);
+}
+
 #[tokio::test(start_paused = true)]
 async fn stops_nothing_else() {
     let mut interactive = session("8c4cb30b", MOVED, true);
@@ -212,6 +256,7 @@ async fn stops_nothing_else() {
         session("--all", MOVED, true),
         session("", MOVED, true),
         json!({ "pid": 1, "kind": "background", "sessionId": MOVED }),
+        json!({ "pid": "101", "id": "8c4cb30b", "kind": "background", "sessionId": MOVED }),
         json!(null),
     ];
     let done = stop_through(MOVED, vec![listing(&others)]).await;

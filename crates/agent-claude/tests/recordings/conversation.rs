@@ -117,6 +117,20 @@ fn a_conversation_that_cannot_be_read_has_no_entries() {
     assert_eq!(first.len(), 1);
 }
 
+#[test]
+fn a_read_of_new_lines_that_fails_starts_over() {
+    let computer = Computer::with(FakeDisk::default(), Platform::Linux);
+    let line = r#"{"type":"user","uuid":"u","message":{"content":"hi"}}"#;
+    computer.disk.put(FILE, format!("{line}\n"));
+    let transcripts = ClaudeTranscripts::new(computer.machine);
+    assert_eq!(transcripts.parse(FILE).len(), 1);
+    computer.disk.put(FILE, format!("{line}\n{line}\n"));
+    computer
+        .disk
+        .fail_times("read", FILE, ErrorKind::PermissionDenied, 1);
+    assert_eq!(transcripts.parse(FILE).len(), 2);
+}
+
 /// Reads of one conversation at once give each line one entry.
 #[test]
 fn reads_of_one_conversation_take_turns() {

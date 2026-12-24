@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::conversation::place_of;
 use crate::fake_disk::FakeDisk;
+use crate::outside::Warnings;
 use crate::{Computer, Step, assert_constant, each_case};
 
 fn hook() -> AgentHook {
@@ -112,6 +113,27 @@ fn takes_its_hooks_out_of_a_folder() {
         remove_hooks(&computer.machine, &hook(), "/repo");
         case.assert_files(&computer.disk.files());
     });
+}
+
+/// The original fails on such an entry, and logs that.
+#[test]
+fn says_when_a_folder_has_a_broken_hook() {
+    const PATH: &str = "/repo/.claude/settings.local.json";
+    for hooks in [
+        json!([null]),
+        json!([{ "hooks": "text" }]),
+        json!([{ "hooks": [null] }]),
+    ] {
+        let computer = Computer::with(FakeDisk::default(), Platform::Linux);
+        let text = json!({ "hooks": { "Stop": hooks } }).to_string();
+        computer.disk.put(PATH, &text);
+        let warnings = Warnings::listen();
+        remove_hooks(&computer.machine, &hook(), "/repo");
+        let said = warnings.all();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with(&format!("[removeHooks] Failed to update {PATH}: ")));
+        assert_eq!(computer.disk.files()[PATH], text);
+    }
 }
 
 #[test]

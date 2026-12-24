@@ -109,6 +109,8 @@ const checks = [
   refused(), refused({ api_error_code: 'oauth_org_not_allowed' }), refused({ api_error_code: 'model_not_enabled' }), refused({ api_error_code: undefined }), refused({ is_error: false }), refused({ is_error: 'true' }), refused({ type: 'text' }),
   ...['A'.repeat(400), `${'B'.repeat(299)}.`, 'C'.repeat(300), 'Your plan has lapsed', 'Your plan has lapsed \u00b7 Renew at https://example.com/billing', ' Lapsed! ', 'Lapsed?', '   ', ' \u00b7 Renew', 'Lapsed\u00b7now', 42, null].map((result) => refused({ result })),
   ` ${refused()}\n`, 'not json', '', '[]', 'null',
+  // The cut goes through an emoji, and half of one is in the answer.
+  refused({ result: `${'D'.repeat(296)}\u{1F600} and more` }), refused({ result: 'Lapsed \ud83d' }), `${refused({ result: 'Lapsed \ud83d' })}\u00a0`,
 ];
 
 // The login of a home, read again only when its file changed.
@@ -160,6 +162,8 @@ export default {
   'auth-status': { call: parseClaudeAuthStatus, inputs: each(statusOutputs) },
   'state-login': { call: (state: unknown) => [claudeStateLogin(state), claudePlanDisplayName(state)], inputs: each<unknown>(loginStates) },
   'cached-usage': { call: usage, inputs: usages.map(([state, age]) => (age === undefined ? [state] : [state, age])) as [unknown, number?][] },
+  // A time without an offset is one of this computer.
+  'cached-usage-zone': { timeZone: 'America/New_York', call: usage, inputs: each(['2026-11-19T00:00:00', '2026-11-19', '2026-11-19T00:00:00Z'].map((resetsAt) => cached({ seven_day: { utilization: 1, resets_at: resetsAt } }))) },
   'plan-refusal': { call: isClaudePlanRefusal, inputs: each(['oauth_org_not_allowed', ' account_on_hold\n', 'billing_error', 'rate_limit', '', 'billing_error x']) },
   'plan-check': { call: parseClaudePlanCheck, inputs: each(checks) },
 };

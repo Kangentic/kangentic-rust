@@ -181,3 +181,32 @@ async fn a_writer_that_stops_waiting_leaves_no_lock() {
     assert!(tokio::time::timeout(Duration::from_secs(1), work).await.is_err());
     assert!(!locked.is_there());
 }
+
+/// The original holds a lock for stale only when it is older than ten seconds.
+#[tokio::test(start_paused = true)]
+async fn a_lock_of_ten_seconds_still_counts() {
+    let locked = on(Platform::Linux).held(-CLAUDE_JSON_LOCK_STALE_MS);
+    let failed = locked.lock.with_lock(None, async {}).await.unwrap_err();
+    assert!(matches!(failed, ClaudeJsonLockError::Held { .. }));
+    assert!(locked.is_there());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stale_lock_that_cannot_be_removed_is_held() {
+    let locked = on(Platform::Linux).held(-HOUR_MS);
+    let disk = &locked.computer.disk;
+    disk.fail("remove", &locked.path, ErrorKind::PermissionDenied);
+    let failed = locked.lock.with_lock(None, async {}).await.unwrap_err();
+    assert!(matches!(failed, ClaudeJsonLockError::Held { .. }));
+    assert!(locked.is_there());
+}
+
+/// `rmSync` takes a plain file as well as a folder.
+#[tokio::test(start_paused = true)]
+async fn takes_a_stale_lock_that_is_a_plain_file() {
+    let locked = on(Platform::Linux);
+    let disk = &locked.computer.disk;
+    disk.put_at(&locked.path, "", RECORDED_AT_MS - HOUR_MS, 1);
+    locked.lock.with_lock(None, async {}).await.unwrap();
+    assert!(!locked.is_there());
+}

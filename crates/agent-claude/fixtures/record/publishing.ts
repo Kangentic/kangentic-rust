@@ -24,6 +24,7 @@ const canvases: Board[][] = [
   [flat({ css: fontCss, files: [['files/a.woff2', 'font a'], ['files/b.OTF', 'font b'], ['files/c.png', 'picture'], ['files/d.ttf', 'font d'], ['files/.woff', 'x']] })],
   [flat({ files: [['a.png', 'one'], ['b.png', 'two']] }), flat({ files: [['a.png', 'three'], ['Main.dc.html', 'mine'], ['canvas.json', '{}']] })],
   ...[39.5, 39.4, 40, 8000, 8000.4, 8000.5, 0, -50].map((width) => [flat({ width })]), ...[39, 39.1, 40, 8000, 8000.1].map((height) => [flat(), flat({ height })]),
+  [flat({ css: ['woff', 'ttf', 'otf', 'WOFF2'].map((kind) => `@font-face{src:url(./files/e.${kind})}`).join(''), files: ['woff', 'ttf', 'otf', 'WOFF2'].map((kind): [string, string] => [`files/e.${kind}`, `font ${kind}`]) })],
 ];
 
 const MEGABYTE = 1024 * 1024;

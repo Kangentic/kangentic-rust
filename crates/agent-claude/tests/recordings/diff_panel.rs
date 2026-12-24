@@ -55,12 +55,13 @@ async fn closes_the_panel_and_keeps_the_rest() {
 
 #[tokio::test(start_paused = true)]
 async fn writes_nothing_when_there_is_nothing_to_close_or_to_read() {
-    // Closed already, torn while Claude writes it, and no object.
+    // Closed already, torn while Claude writes it, no object, and half an emoji, which the original keeps.
     for text in [
         r#"{"diffSidebarOpen":false}"#,
         r#"{"oauthAccount": {"#,
         "[]",
         "null",
+        r#"{"name":"a\ud83d"}"#,
     ] {
         let computer = holding(Some(text));
         assert_eq!(closed(&computer).await, only(text));

@@ -117,6 +117,8 @@ const transcripts: Record<string, string | null> = {
   times: [1712620800000, 'soon', '', null, undefined, '2026-04-09', '2026-04-09T02:00:00+02:00'].map((timestamp) => message('user', [text('x')], { timestamp })).join(''),
   models: message('assistant', [text('x')], { model: 'top' }) + line({ type: 'message', id: 'm', timestamp: '2026-04-09T00:00:00Z', message: { role: 'assistant', model: 'inner', usage: { input_tokens: 1 }, content: [text('x')] } }),
   'no line end': message('user', [text('é漢')]) + message('user', [text('last')]).trimEnd(),
+  // Written out, because JavaScript would put the keys and the numbers in its own form.
+  'input as written': '{"type":"message","id":"m-1","timestamp":"2026-04-09T00:00:00Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"Bash","input":{"b":1.0,"2":12345678901234567890,"a":[1e21,-0.0,0.1,1e-7],"1":{"10":1,"9":2.50}}}]}}\n',
 };
 const turns = Array.from({ length: 12 }, (_, turn) => message('user', [text(`question ${turn} ${'é漢'.repeat(turn % 5)}`)], turn % 3 === 0 ? { id: undefined } : { id: `u-${turn}` }) + line({ type: 'todo_state' }) + message('assistant', [text(`answer ${turn}`)], { id: `a-${turn}` })).join('');
 const pages = async (_text: string | null, requests: TranscriptPageReadRequest[]) => {

@@ -100,11 +100,11 @@ fn reads_who_is_signed_in() {
 
 #[test]
 fn reads_the_usage_claude_keeps() {
-    each_case("cached-usage", |case| {
+    let check = |case: &Case, zone: &TimeZone| {
         let max_age_ms = case
             .raw_argument(1)
             .map_or(IDLE_USAGE_MAX_AGE_MS, |_| case.argument(1));
-        let read = read_claude_cached_usage(&case.argument(0), RECORDED_AT_MS, max_age_ms, &TimeZone::UTC);
+        let read = read_claude_cached_usage(&case.argument(0), RECORDED_AT_MS, max_age_ms, zone);
         case.assert_returns(&match read {
             Ok(reading) => {
                 json!({ "windows": reading.windows, "absentWindowIds": reading.absent_window_ids })
@@ -115,7 +115,10 @@ fn reads_the_usage_claude_keeps() {
             Err(UsageReadError::Unreadable(unreadable)) => json!({ "unreadable": unreadable.keys }),
             Err(UsageReadError::Other(error)) => unreachable!("{error}"),
         });
-    });
+    };
+    each_case("cached-usage", |case| check(case, &TimeZone::UTC));
+    let new_york = TimeZone::get("America/New_York").unwrap();
+    each_case("cached-usage-zone", |case| check(case, &new_york));
 }
 
 #[test]
@@ -632,4 +635,16 @@ async fn the_state_of_an_account_is_written_under_claudes_lock() {
     });
     lock.unwrap()(STATE, work).await.unwrap();
     assert!(!is_locked());
+}
+
+#[tokio::test]
+async fn a_login_that_could_not_be_read_is_read_again() {
+    let state = json!({ "oauthAccount": { "emailAddress": "dev@example.com" } });
+    let accounts = Accounts::answering(|_| Answer::prints("")).with_state(&state);
+    let disk = &accounts.computer.disk;
+    disk.fail_times("read", STATE, io::ErrorKind::PermissionDenied, 1);
+    let read = accounts.support.read_home_identity.as_ref().unwrap();
+    assert_eq!(read(Some(HOME)).await, None);
+    let login = read(Some(HOME)).await.unwrap();
+    assert_eq!(login.email, "dev@example.com");
 }

@@ -266,3 +266,26 @@ fn a_new_agent_changes_the_signature_and_its_description_does_not() {
         .put(&format!("{FOLDER}/agent-b.jsonl"), "");
     assert_ne!(conversation.signature().unwrap(), signature);
 }
+
+/// Claude writes a message more than once. Its time is the earliest that can be read, and a model that is known stays.
+#[test]
+fn a_message_takes_its_earliest_time() {
+    let at = |timestamp: Value, model: Value| {
+        record("m-1", [0, 1, 0, 0], |record| {
+            record["timestamp"] = timestamp.clone();
+            record["message"]["model"] = model.clone();
+        })
+    };
+    let text = [
+        at(json!("soon"), Value::Null),
+        at(json!("2026-09-01T00:00:09.000Z"), json!("claude-sonnet-5")),
+        at(json!("2026-09-01T00:00:01.000Z"), json!("claude-other-6")),
+        at(Value::Null, Value::Null),
+    ];
+    let parsed = with(&[("agent-a", &text.concat())]).parse();
+    assert_eq!(parsed.turns.len(), 1);
+    assert_eq!(parsed.turns[0].ts.unwrap().get(), 1_788_220_801_000.0);
+    assert_eq!(parsed.turns[0].model.as_deref(), Some("claude-sonnet-5"));
+    let parsed = with(&[("agent-a", &text[0])]).parse();
+    assert_eq!((parsed.turns[0].ts, &parsed.turns[0].model), (None, &None));
+}

@@ -6,6 +6,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use indexmap::IndexMap;
 use kangentic_agent_claude::adapter::{HeadlessModel, SpawnCommandOptions};
 use kangentic_agent_claude::droid::browser_servers::droid_browser_server_names;
@@ -25,7 +27,8 @@ use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::agent::cli_target::place_from_stored;
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_shared_types::{EventType, StoredCliTarget, TranscriptEntry};
+use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_shared_types::{EventType, StoredCliTarget, TranscriptEntry, TranscriptPageDirection};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -327,6 +330,24 @@ fn takes_the_conversations_along_when_a_project_moves() {
     assert_eq!(disk.files(), BTreeMap::from(moved));
 }
 
+#[test]
+fn a_folder_that_cannot_be_moved_does_not_stop_the_others() {
+    let computer = linux();
+    let disk = &computer.disk;
+    disk.put_folder("/p/new/.kangentic/worktrees/feat-x");
+    let sessions = "/home/dev/.factory/sessions";
+    let project = format!("{sessions}/-p-old");
+    disk.put(&format!("{project}/a.jsonl"), "a");
+    disk.put(&format!("{project}-.kangentic-worktrees-feat-x/w.jsonl"), "w");
+    disk.fail("rename", &project, ErrorKind::PermissionDenied);
+    let warnings = Warnings::listen();
+    droid(&computer).on_project_relocated("/p/old", "/p/new");
+    let files: Vec<String> = disk.files().into_keys().collect();
+    let worktree = format!("{sessions}/-p-new-.kangentic-worktrees-feat-x/w.jsonl");
+    assert_eq!(files, [worktree, format!("{project}/a.jsonl")]);
+    assert!(warnings.all()[0].starts_with("[DROID_RELOCATE] Failed to migrate sessions for /p/old: "));
+}
+
 const MCP_FILE: &str = "/work/.factory/mcp.json";
 
 /// A session with the app's MCP server, in `/work`.
@@ -348,6 +369,61 @@ fn session(pty_session_id: &str) -> SpawnCommandOptions {
 fn in_work(computer: &Computer) -> Option<Value> {
     let text = computer.disk.files().remove(MCP_FILE)?;
     Some(serde_json::from_str(&text).unwrap())
+}
+
+/// Not recorded, because the original's commands have the folder of its scripts in them. What each hook says is
+/// recorded in `droid-hook-settings`. This is what a session on this computer puts in.
+#[test]
+fn a_session_on_this_computer_gets_its_hooks_in_a_file() {
+    for (platform, folder, events) in [
+        (Platform::Linux, "/s/a", "/s/a/events.jsonl"),
+        (Platform::Windows, "C:/s/a", r"C:\s\a\events.jsonl"),
+    ] {
+        let computer = Computer::with(FakeDisk::default(), platform);
+        let servers = json!({ "mcpServers": { "e2e-browser": { "args": ["@playwright/mcp"] } } });
+        computer.disk.put(MCP_FILE, servers.to_string());
+        let hooks_of = |options: &SpawnCommandOptions| {
+            let _ = droid(&computer).build_command(options);
+            let text = computer
+                .disk
+                .files()
+                .remove(&format!("{folder}/droid-settings.json"));
+            serde_json::from_str::<Value>(&text.unwrap()).unwrap()["hooks"].take()
+        };
+        let command = |entry: &Value| entry["hooks"][0]["command"].as_str().unwrap().to_owned();
+        let mut options = session("a");
+        options.events_output_path = Some(events.to_owned());
+        let plain = hooks_of(&options);
+        assert_eq!(plain["PreToolUse"].as_array().unwrap().len(), 2);
+        options.capture_prompt_text = true;
+        options.edit_folders = Some(vec!["/work/.kangentic/drawings/1".to_owned()]);
+        let hooks = hooks_of(&options);
+        let [tool, browser, design] = hooks["PreToolUse"].as_array().unwrap().as_slice() else {
+            unreachable!("three entries")
+        };
+        let events = format!("{folder}/events.jsonl");
+        assert!(command(tool).contains("event-bridge") && command(tool).contains(&events));
+        for (entry, script, held) in [
+            (
+                browser,
+                "browser-policy-bridge",
+                ["e2e-browser", r"C:\\data\\config.json"],
+            ),
+            (
+                design,
+                "design-edit-bridge",
+                ["/work/.kangentic/drawings/1", "file_path"],
+            ),
+        ] {
+            let command = command(entry);
+            assert!(command.contains(script), "{command}");
+            let spec = command.split(' ').next_back().unwrap().trim_matches(['"', '\'']);
+            let spec = String::from_utf8(STANDARD.decode(spec).unwrap()).unwrap();
+            assert!(held.iter().all(|part| spec.contains(part)), "{spec}");
+        }
+        let prompt = |hooks: &Value| command(&hooks["UserPromptSubmit"][0]);
+        assert!(prompt(&hooks).len() > prompt(&plain).len());
+    }
 }
 
 /// The entry names no session, so the second session leaves the file its neighbor has read alone.
@@ -388,6 +464,15 @@ fn keeps_the_servers_of_the_user() {
     assert_eq!(servers.as_object().unwrap().len(), 2);
     adapter.remove_hooks("/work", Some("a"));
     assert_eq!(in_work(&computer), Some(mine));
+    // JavaScript spreads a text by its UTF-16 units, so the emoji is two. Not recorded, because the original writes each
+    // half, which Rust's text cannot hold.
+    computer
+        .disk
+        .put(MCP_FILE, json!({ "mcpServers": "a😀" }).to_string());
+    let _ = adapter.build_command(&session("b"));
+    let servers = in_work(&computer).unwrap()["mcpServers"].take();
+    let names: Vec<&String> = servers.as_object().unwrap().keys().collect();
+    assert_eq!(names, ["0", "1", "2", "kangentic"]);
 }
 
 /// From `droid-adapter.test.ts` and `droid-wsl.test.ts`: what cannot be written costs the session that part alone.
@@ -427,7 +512,7 @@ fn starts_without_what_it_cannot_write() {
 }
 
 /// A Droid on a host, whose home is copied to a folder here, as the row of its session has it.
-fn stored_host() -> StoredCliTarget {
+pub fn stored_host() -> StoredCliTarget {
     let target = json!({
         "kind": "ssh", "hostId": "host-1", "home": "/home/dev", "shellName": "bash",
         "localHome": "/mirror", "roots": [],
@@ -466,6 +551,26 @@ async fn waits_for_the_file_of_a_conversation() {
     let looked = adapter.locate_session_history_file("c-1", "/home/dev/app", Some(&place));
     assert_eq!(looked.await, None);
     assert_eq!(start.elapsed(), Duration::ZERO);
+
+    let copied = FILE.replace("/home/dev", "/mirror");
+    let content = json!([{ "type": "text", "text": "hi" }]);
+    let message = json!({ "type": "message", "message": { "role": "user", "content": content } });
+    computer.disk.put(&copied, format!("{message}\n"));
+    let looked = adapter.locate_session_history_file("c-1", "/home/dev/app", Some(&place));
+    assert_eq!(looked.await.as_ref(), Some(&copied));
+    let parsed = adapter.parse_transcript("c-1", "/home/dev/app", Some(&place));
+    assert_eq!((parsed.source_path, parsed.entries.len()), (copied, 1));
+    let request = TranscriptPageReadRequest {
+        direction: TranscriptPageDirection::After,
+        cursor: Some("j:0".to_owned()),
+        position: None,
+        until_position: None,
+        max_bytes: 1_000,
+        source_token: None,
+        probe: false,
+    };
+    let page = adapter.read_transcript_page("c-1", "/home/dev/app", &request, Some(&place));
+    assert!(matches!(page, TranscriptPageRead::Page(_)));
 }
 
 #[tokio::test(start_paused = true)]
@@ -542,6 +647,34 @@ async fn asks_droid_for_its_models_once() {
     assert_eq!(answer["modelDisplayNames"]["claude-opus-5"], "Opus 5");
     let levels = answer["effortLevelsByModel"]["claude-opus-5"].as_array();
     assert!(levels.unwrap().contains(&json!("xhigh")));
+}
+
+#[tokio::test]
+async fn asks_a_droid_on_windows_and_in_a_distro() {
+    let computer = Computer::with(FakeDisk::default(), Platform::Windows);
+    let help = recorded_help();
+    let outside = Outside::answering(Platform::Windows, move |_| Answer::prints(help.clone()));
+    let adapter = droid_on(&computer, &outside);
+    for cli_path in [
+        r"C:\Users\dev\my tools\droid.cmd",
+        r"\\wsl.localhost\Ubuntu\home\dev\.local\bin\droid",
+    ] {
+        let answer = adapter.discover_capabilities(cli_path, false).await;
+        assert_eq!(answer.models.unwrap().len(), 8, "{cli_path}");
+    }
+    let lines = outside.runs.lines();
+    assert_eq!(lines[0], r#""C:\Users\dev\my tools\droid.cmd" exec --help"#);
+    assert!(
+        lines[1].contains("wsl") && lines[1].contains("Ubuntu"),
+        "{}",
+        lines[1]
+    );
+    assert!(lines[1].contains("/home/dev/.local/bin/droid"), "{}", lines[1]);
+    for run in outside.runs.all() {
+        assert_eq!(run.options.timeout, Some(Duration::from_secs(5)));
+        assert_eq!(run.options.max_buffer, Some(1024 * 1024));
+    }
+    assert!(outside.runs.all()[0].options.windows_hide);
 }
 
 #[tokio::test(start_paused = true)]
@@ -636,6 +769,15 @@ fn names_the_conversation_to_copy_from_a_host() {
             .remote_transcript_files("../x", "/home/dev/app", &stored)
             .is_empty()
     );
+    // One in a distro is read where it is.
+    let distro: StoredCliTarget = serde_json::from_value(json!({
+        "kind": "wsl", "distro": "Ubuntu", "homeLinux": "/home/dev",
+        "homeUnc": r"\\wsl.localhost\Ubuntu\home\dev", "uncRoot": r"\\wsl.localhost\Ubuntu",
+    }))
+    .unwrap();
+    assert!(place_from_stored(&distro).is_some());
+    let files = adapter.remote_transcript_files(ID, "/home/dev/app", &distro);
+    assert_eq!(files, [""; 0]);
 }
 
 #[expect(dead_code, reason = "the adapter is held by many threads")]

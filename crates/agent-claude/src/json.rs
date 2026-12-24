@@ -128,4 +128,12 @@ mod tests {
             Some(json!({ "a": "\u{fffd}" }))
         );
     }
+
+    /// The recordings hold these numbers too, but they are compared by value, and there 1.0 passes for 1.
+    #[test]
+    fn holds_a_number_as_javascript_does() {
+        let read = parse(r#"{"b":1.0,"2":12345678901234567890,"1":[2.50,1e-7]}"#).unwrap();
+        let held = json!({ "1": [2.5, 1e-7], "2": 12_345_678_901_234_567_000.0, "b": 1 });
+        assert_eq!(as_javascript_holds_it(&read), held);
+    }
 }

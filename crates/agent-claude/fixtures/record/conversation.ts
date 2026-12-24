@@ -64,6 +64,8 @@ const texts: Record<string, string> = {
     + assistant([call('t', 'Read', { b: 1, a: { 2: 'x', 1: 'y', z: [{ 10: 1, 9: 2 }] }, 0: null }), { type: 'tool_use', input: 'text' }, { type: 'tool_use', id: 7, name: 7, input: [] }, call('q', 'AskUserQuestion', { questions: [] }), call('', '', 1.5)]) + assistant([]) + assistant('text') + assistant([{ type: 'other' }]),
   usage: assistant([text('1')]) + assistant([text('2')]) + assistant([], { id: 'm-2' }) + assistant([text('3')], { id: 'm-2' }) + assistant([text('4')], { id: 'm-3', usage: null }) + assistant([text('5')], { id: 'm-3' }) + assistant([text('6')], { id: 'm-3' })
     + assistant([text('7')], { id: '' }) + assistant([text('8')], { id: '' }) + assistant([text('9')], { id: 7, model: 7 }) + assistant([text('10')], { id: 'm-4', usage: { input_tokens: '5', output_tokens: null, cache_read_input_tokens: -1.5 } }) + assistant([text('11')], { id: 'm-5', usage: [] }),
+  // Written out, because JavaScript would put the keys and the numbers in its own form.
+  'input as written': '{"type":"assistant","uuid":"a","timestamp":"2026-10-04T22:52:20Z","message":{"id":"m","content":[{"type":"tool_use","id":"t","name":"Read","input":{"b":1.0,"2":12345678901234567890,"a":[1e21,-0.0,0.1,1e-7],"1":{"10":1,"9":2.50}}}]}}\n',
 };
 
 const slugs = [

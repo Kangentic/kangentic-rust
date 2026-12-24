@@ -24,6 +24,9 @@
     {"input":["not json"],"output":null},
     {"input":[""],"output":null},
     {"input":["[]"],"output":null},
-    {"input":["null"],"output":null}
+    {"input":["null"],"output":null},
+    {"input":["{\"type\":\"result\",\"is_error\":true,\"api_error_status\":403,\"api_error_code\":\"oauth_not_allowed_for_organization\",\"result\":\"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD😀 and more\"}"],"output":{"outcome":"refused","text":{"$js":"utf16","value":[68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,55357,46,46,46]}}},
+    {"input":["{\"type\":\"result\",\"is_error\":true,\"api_error_status\":403,\"api_error_code\":\"oauth_not_allowed_for_organization\",\"result\":\"Lapsed \\ud83d\"}"],"output":{"outcome":"refused","text":{"$js":"utf16","value":[76,97,112,115,101,100,32,55357,46]}}},
+    {"input":["{\"type\":\"result\",\"is_error\":true,\"api_error_status\":403,\"api_error_code\":\"oauth_not_allowed_for_organization\",\"result\":\"Lapsed \\ud83d\"} "],"output":{"outcome":"refused","text":{"$js":"utf16","value":[76,97,112,115,101,100,32,55357,46]}}}
   ]
 }
