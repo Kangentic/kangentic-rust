@@ -23,6 +23,8 @@ sources = [
     "src/renderer/stores/ssh-store.ts",
     "src/renderer/stores/toast-store.ts",
     "src/renderer/stores/updater-store.ts",
+    "src/renderer/stores/workflow-store.ts",
+    "src/renderer/stores/workflows-page-store.ts",
 ]
 open = [
     { name = "LeftoverStopState", from = "src/renderer/lib/leftover-processes.ts" },
@@ -32,8 +34,9 @@ open = [
     { name = "describePlanStillRefused", from = "src/renderer/lib/account-toasts.ts" },
     { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
     { name = "nextProjectToOpen", from = "src/renderer/utils/next-project.ts" },
-    { name = "readPanelPlaces", from = "src/renderer/utils/command-terminal-panel.ts" },
+    { name = "openTaskFromNotification", from = "src/renderer/utils/open-task-from-notification.ts" },
     { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
+    { name = "workflowsWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
 ]
 
 [lints]
@@ -47,6 +50,7 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 serde.workspace = true
 serde_json.workspace = true
 

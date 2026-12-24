@@ -24,7 +24,7 @@ struct Timer {
 }
 
 pub struct FakeWindow {
-    pub log: RefCell<Vec<Value>>,
+    pub log: Rc<RefCell<Vec<Value>>>,
     replies: Value,
     waiting: RefCell<Vec<(String, Settled)>>,
     work: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
@@ -39,7 +39,7 @@ pub struct FakeWindow {
 impl FakeWindow {
     pub fn new(replies: Value) -> Self {
         Self {
-            log: RefCell::default(),
+            log: Rc::default(),
             replies,
             waiting: RefCell::default(),
             work: RefCell::default(),
@@ -195,8 +195,15 @@ impl Window for FakeWindow {
 
     fn add_toast(&self, toast: Toast) {
         let toasts = self.toasts.borrow().clone().unwrap();
+        let on_open = toast.opens.map(|task| {
+            let log = Rc::clone(&self.log);
+            Callback::new(move || {
+                log.borrow_mut()
+                    .push(json!(["open task", task.project_id, task.task_id]));
+            })
+        });
         toasts.add_toast(NewToast {
-            on_open: toast.opens.map(|_| Callback::new(|| {})),
+            on_open,
             reported: toast.reported == Some(true),
             ..NewToast::timed(toast.variant, toast.title, toast.message)
         });

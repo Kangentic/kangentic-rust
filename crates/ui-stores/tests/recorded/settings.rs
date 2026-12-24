@@ -5,9 +5,8 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 use kangentic_shared_types::{
     AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult, AgentAccountSwitchResult,
-    AgentAccountsCard, AgentAccountsList, AgentDetectionInfo, AppConfig, CommandTerminalPanelPlaces,
-    ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult, Number, OrUnknown, SerializedWorkspace,
-    ThemeMode,
+    AgentAccountsCard, AgentAccountsList, AgentDetectionInfo, AppConfig, ConfigPatch, ConfigSetResult,
+    DesignGuideEdit, GitDetectResult, Number, OrUnknown, SerializedWorkspace, ThemeMode,
 };
 use kangentic_ui_stores::accounts::{AccountsWindow, account_name_for, artifact_account_name_for};
 use kangentic_ui_stores::config::{ConfigState, ConfigWindow, OverrideEdit};
@@ -288,10 +287,6 @@ impl ConfigWindow for FakeWindow {
 
     fn agents(&self, force_refresh: Option<bool>) -> Answer<Vec<AgentDetectionInfo>> {
         self.call("agents.list", vec![json!(force_refresh)])
-    }
-
-    fn read_panel_places(&self, saved: &CommandTerminalPanelPlaces) -> CommandTerminalPanelPlaces {
-        saved.clone()
     }
 
     fn leave_settings_field(&self) {

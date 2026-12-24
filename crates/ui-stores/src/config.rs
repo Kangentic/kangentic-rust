@@ -14,6 +14,7 @@ use kangentic_shared_types::{
     ConfigSetResult, DesignGuideEdit, GitDetectResult, Number, OnboardingBaseline, OnboardingStepKey,
     OrUnknown, SerializedWorkspace, ThemeChoice, ThemeMode,
 };
+use kangentic_ui_helpers_board::command_terminal_panel::read_panel_places;
 use serde_json::{Map, Value, json};
 
 use crate::handle::{Latest, after_this_moment, handle, state};
@@ -46,9 +47,6 @@ pub trait ConfigWindow: Window {
     fn detect_git(&self, force_refresh: Option<bool>) -> Answer<GitDetectResult>;
     /// `agents.list`. `None` leaves the argument out.
     fn agents(&self, force_refresh: Option<bool>) -> Answer<Vec<AgentDetectionInfo>>;
-
-    /// `readPanelPlaces`: the places the panel can use, under the shapes it knows.
-    fn read_panel_places(&self, saved: &CommandTerminalPanelPlaces) -> CommandTerminalPanelPlaces;
 
     /// Takes the focus from a field inside the settings panel, if one has it, so that it saves what was typed.
     fn leave_settings_field(&self);
@@ -381,9 +379,7 @@ impl Configs {
 
     pub fn save_command_terminal_panel_places(&self, entries: CommandTerminalPanelPlaces) {
         let saved = &self.get().global_config;
-        let mut places = self
-            .window()
-            .read_panel_places(&saved.command_terminal_panel_by_shape);
+        let mut places = read_panel_places(&json!(saved.command_terminal_panel_by_shape));
         places.extend(entries);
         self.save_both("commandTerminalPanelByShape", json!(places), |config| {
             config.command_terminal_panel_by_shape.clone_from(&places);

@@ -1,5 +1,6 @@
 //! Every store a scenario can act on, under its name in the recordings.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use kangentic_ui_stores::accounts::{Accounts, AccountsState};
@@ -14,12 +15,14 @@ use kangentic_ui_stores::projects::{Projects, ProjectsState};
 use kangentic_ui_stores::ssh::{SshHosts, SshState};
 use kangentic_ui_stores::toasts::{Toasts, ToastsState};
 use kangentic_ui_stores::updater::{Updater, UpdaterState};
+use kangentic_ui_stores::workflows::{DetailWatch, Workflows, WorkflowsState};
+use kangentic_ui_stores::workflows_page::{WorkflowsPage, WorkflowsPageState};
 use kangentic_ui_stores::{Shared, State, Store, Subscription};
 use serde_json::{Map, Value};
 
 use crate::fake_window::FakeWindow;
 use crate::play::{Arguments, Gave, Shown, fields, read, settings_of};
-use crate::{projects, settings, small_stores};
+use crate::{projects, settings, small_stores, workflows};
 
 /// Lists the stores once: how the stage holds each, and how its changes are written.
 macro_rules! stage {
@@ -28,6 +31,8 @@ macro_rules! stage {
             $(pub $name: $kind,)+
             pub window: Rc<FakeWindow>,
             _appearance: Subscription,
+            /// The windows that watch a workflow, the oldest first.
+            pub watches: RefCell<Vec<DetailWatch>>,
         }
 
         /// The states of one moment.
@@ -100,6 +105,19 @@ stage! {
     projects "projects": Projects, ProjectsState,
         Shown { ordered: &["pausedTasksByProject"], rows: Some(projects::project_rows), ..Shown::default() };
     ssh "ssh": SshHosts, SshState, ordered(&[]);
+    workflows "workflows": Workflows, WorkflowsState, Shown {
+        ordered: &[
+            "supersededBy",
+            "homeSummaries",
+            "watchedDetails",
+            "agentUnavailable",
+            "agentSetupNeeded",
+            "agentStartsOnRequest",
+        ],
+        rows: Some(workflows::workflow_rows),
+        ..Shown::default()
+    };
+    workflows_page "workflowsPage": WorkflowsPage, WorkflowsPageState, ordered(&[]);
 }
 
 /// Puts what a scenario starts with in the fields of a state, by their names in the original.
@@ -130,12 +148,21 @@ impl Stage {
         window.toasts.replace(Some(toasts.clone()));
         let projects = Projects::new(Store::default(), window.clone(), config.clone());
         window.projects.replace(Some(projects.clone()));
+        let pop_out = PopOuts::new(Store::default(), window.clone());
+        let workflows = Workflows::new(Store::default(), window.clone());
         let stage = Self {
             agent_drive: Store::default(),
             announcements: Announcements::new(Store::default(), window.clone()),
             leftover_processes: LeftoverProcesses::new(Store::default(), window.clone()),
             mobile: Mobile::new(Store::default(), window.clone()),
-            pop_out: PopOuts::new(Store::default(), window.clone()),
+            workflows_page: WorkflowsPage::new(
+                Store::default(),
+                window.clone(),
+                (workflows.clone(), pop_out.clone()),
+            ),
+            workflows,
+            watches: RefCell::default(),
+            pop_out,
             pr_sign_in: PrSignIns::new(
                 started!(start["prSignIn"], PrSignInState; missing_by_url "missingByUrl"),
                 window.clone(),
@@ -157,6 +184,7 @@ impl Stage {
         small_stores::act(self, name, arguments)
             .or_else(|| settings::act(self, name, arguments))
             .or_else(|| projects::act(self, name, arguments))
+            .or_else(|| workflows::act(self, name, arguments))
             .unwrap_or_else(|| panic!("no action {name}"))
     }
 }

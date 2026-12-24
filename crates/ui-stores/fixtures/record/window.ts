@@ -14,7 +14,8 @@ export const main: { call: (name: string, args: unknown[]) => unknown; note: (..
 };
 
 const group = (groupName: string) => new Proxy({}, {
-  get: (_target, method) => (...args: unknown[]) => main.call(`${groupName}.${String(method)}`, args),
+  // Which window this is. The main one, and no call a store makes.
+  get: (_target, method) => (...args: unknown[]) => method === 'getDescriptor' ? null : main.call(`${groupName}.${String(method)}`, args),
 });
 const groups = new Map<string, unknown>();
 const electronAPI = new Proxy({}, {

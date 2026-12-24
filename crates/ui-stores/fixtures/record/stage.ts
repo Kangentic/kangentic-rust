@@ -30,6 +30,8 @@ export interface Part {
   sets?: string[];
   /** Large objects, of which only the members that differ from before are written. */
   differences?: string[];
+  /** Fields the port compares by content: the same content again is no change. */
+  byContent?: string[];
   /** Actions that are functions of their own, not of the store. */
   actions?: Record<string, Action>;
   /** Forgets what the module remembers besides the state. */
@@ -180,7 +182,8 @@ export function playOn(parts: Record<string, Part>) {
         await settle();
         const changed: Data = {};
         for (const [name, part] of Object.entries(parts)) {
-          const fields = Object.entries(dataOf(part.store.getState())).filter(([field, value]) => !Object.is(earlier[name][field], value));
+          const fields = Object.entries(dataOf(part.store.getState())).filter(([field, value]) => (
+            part.byContent?.includes(field) ? JSON.stringify(value) !== JSON.stringify(earlier[name][field]) : !Object.is(earlier[name][field], value)));
           if (fields.length > 0) changed[name] = Object.fromEntries(fields.sort(([left], [right]) => (left < right ? -1 : 1)).map(([field, value]) => [field, shown(part, field, value, earlier[name][field])]));
         }
         outcome.push({

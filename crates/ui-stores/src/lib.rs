@@ -30,5 +30,7 @@ pub mod session_lifecycle_hooks;
 pub mod ssh;
 pub mod toasts;
 pub mod updater;
+pub mod workflows;
+pub mod workflows_page;
 
 pub use base::{ById, Ids, Rows, Running, Shared, State, Store, Subscription, rows, start, window};

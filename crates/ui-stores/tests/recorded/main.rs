@@ -12,6 +12,7 @@ mod projects;
 mod settings;
 mod small_stores;
 mod stage;
+mod workflows;
 
 use std::rc::Rc;
 
