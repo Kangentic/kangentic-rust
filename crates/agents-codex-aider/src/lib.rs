@@ -14,6 +14,7 @@
 pub mod aider;
 pub mod codex;
 pub mod handoff;
+mod json;
 pub mod launch;
 mod machine;
 mod shared;

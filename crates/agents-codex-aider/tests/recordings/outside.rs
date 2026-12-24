@@ -8,13 +8,17 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
 use kangentic_agent_common::agent::wsl_distro::{WslDistros, WslExec};
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError, SignalTarget,
+    SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
     ExecCommand, ExecError, ExecFailure, ExecOutput, HostExecRequest,
 };
 use serde_json::{Value, json};
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
@@ -99,6 +103,127 @@ pub fn failed(how: &str) -> Result<ExecOutput, ExecError> {
         stderr: String::new(),
         cmd: None,
     })))
+}
+
+/// What an app-server writes when it reads a message: its method and its params.
+type Reply = Arc<dyn Fn(&str, &Value) -> Vec<Value> + Send + Sync>;
+
+/// One `codex app-server` that a test plays. It runs until it is stopped.
+pub struct AppServerRun {
+    pub command: String,
+    pub args: Vec<String>,
+    pub options: SpawnOptions,
+    reply: Reply,
+    messages: Mutex<Vec<Value>>,
+    ended: Mutex<ExitStatus>,
+    events: Mutex<Option<UnboundedSender<ChildEvent>>>,
+}
+
+impl AppServerRun {
+    /// Every message it read.
+    pub fn messages(&self) -> Vec<Value> {
+        self.messages.lock().unwrap().clone()
+    }
+
+    pub fn methods(&self) -> Vec<String> {
+        let method = |message: &Value| message["method"].as_str().unwrap().to_owned();
+        self.messages().iter().map(method).collect()
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        *self.ended.lock().unwrap() != ExitStatus::default()
+    }
+
+    pub fn tell(&self, event: ChildEvent) {
+        if let Some(events) = &*self.events.lock().unwrap() {
+            events.send(event).ok();
+        }
+    }
+
+    pub fn exits(&self, code: i64) {
+        let status = ExitStatus {
+            code: Some(code),
+            signal: None,
+        };
+        *self.ended.lock().unwrap() = status.clone();
+        self.tell(ChildEvent::Exit(status.clone()));
+        self.tell(ChildEvent::Close(status));
+        *self.events.lock().unwrap() = None;
+    }
+}
+
+impl ChildHandle for AppServerRun {
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        self.ended.lock().unwrap().clone()
+    }
+
+    fn write_stdin(&self, chunk: &[u8]) {
+        let message: Value = serde_json::from_slice(chunk).unwrap();
+        let replies = (self.reply)(message["method"].as_str().unwrap(), &message["params"]);
+        for mut reply in replies {
+            // A notification has a method of its own, and an answer the id of what it answers.
+            if reply.get("method").is_none() {
+                reply["id"] = message["id"].clone();
+            }
+            self.tell(ChildEvent::Stdout(format!("{reply}\n").into_bytes()));
+        }
+        self.messages.lock().unwrap().push(message);
+    }
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _signal: Signal) -> bool {
+        unreachable!("a hosted run is stopped with what it started")
+    }
+
+    fn is_hosted(&self) -> bool {
+        true
+    }
+
+    fn stop_tree(&self, _mode: CliStopMode) {
+        self.exits(0);
+    }
+}
+
+/// Every app-server that was started, oldest first.
+#[derive(Clone, Default)]
+pub struct AppServers(Arc<Mutex<Vec<Arc<AppServerRun>>>>);
+
+impl AppServers {
+    /// Plays each app-server `off_main` starts from now on.
+    pub fn played_by(
+        off_main: &OffMain,
+        reply: impl Fn(&str, &Value) -> Vec<Value> + Send + Sync + 'static,
+    ) -> Self {
+        let servers = Self::default();
+        let (started, reply) = (servers.clone(), Arc::new(reply) as Reply);
+        off_main.set_cli_spawner(Some(Arc::new(move |command, args, options| {
+            let (events, receiver) = unbounded_channel();
+            let run = Arc::new(AppServerRun {
+                command: command.to_owned(),
+                args: args.to_vec(),
+                options: options.clone(),
+                reply: Arc::clone(&reply),
+                messages: Mutex::default(),
+                ended: Mutex::default(),
+                events: Mutex::new(Some(events)),
+            });
+            started.0.lock().unwrap().push(Arc::clone(&run));
+            Child {
+                handle: run,
+                events: receiver,
+            }
+        })));
+        servers
+    }
+
+    pub fn started(&self) -> Vec<Arc<AppServerRun>> {
+        self.0.lock().unwrap().clone()
+    }
 }
 
 /// Enough of the tags of a task's processes to start something in a distro.

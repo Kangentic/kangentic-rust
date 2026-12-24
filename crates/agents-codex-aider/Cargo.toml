@@ -17,6 +17,14 @@ sources = [
     "src/main/agent/adapters/aider/session-history-parser.ts",
     "src/main/agent/adapters/aider/transcript-cleanup.ts",
     "src/main/agent/adapters/aider/transcript-parser.ts",
+    "src/main/agent/adapters/codex/app-server-rpc.ts",
+    "src/main/agent/adapters/codex/config-toml.ts",
+    "src/main/agent/adapters/codex/model-catalog.ts",
+    "src/main/agent/adapters/codex/model-command.ts",
+    "src/main/agent/adapters/codex/permissions.ts",
+    "src/main/agent/adapters/codex/program-status-parser.ts",
+    "src/main/agent/adapters/codex/rate-limits.ts",
+    "src/main/agent/adapters/codex/startup-failure.ts",
     "src/main/agent/adapters/codex/transcript-cleanup.ts",
     "src/main/agent/handoff/index.ts",
     "src/main/agent/handoff/session-history-reference.ts",
@@ -47,6 +55,7 @@ workspace = true
 [dependencies]
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 

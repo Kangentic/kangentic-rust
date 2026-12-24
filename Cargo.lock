@@ -2414,6 +2414,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-port-fixtures",
+ "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "proptest",
