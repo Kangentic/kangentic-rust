@@ -44,10 +44,10 @@ use crate::turn_end::{
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct World {
-    replies: Replies,
-    sessions: BTreeMap<String, SessionMembers>,
-    sql: Vec<String>,
+pub(super) struct World {
+    pub(super) replies: Replies,
+    pub(super) sessions: BTreeMap<String, SessionMembers>,
+    pub(super) sql: Vec<String>,
 }
 
 /// Small rules that other tasks port.
@@ -157,10 +157,10 @@ impl CommentHost for TestHost {
     }
 }
 
-struct App {
-    terminal: Rc<Terminal>,
-    database: Rc<Connection>,
-    held: Rc<HeldMessages>,
+pub(super) struct App {
+    pub(super) terminal: Rc<Terminal>,
+    pub(super) database: Rc<Connection>,
+    pub(super) held: Rc<HeldMessages>,
     messages: Rc<AgentMessages>,
     recaps: Rc<RecapTurns>,
     passes: Rc<TurnEndPasses>,
@@ -206,7 +206,7 @@ fn report(outcome: &str, changes: Value) -> InjectionReport {
 }
 
 impl App {
-    fn new(bench: &Rc<Bench>, world: World) -> Self {
+    pub(super) fn new(bench: &Rc<Bench>, world: World) -> Self {
         let database = database(&**bench, &world.sql);
         let terminal = Terminal::new(bench, world.replies, world.sessions);
         let parts = Rc::new(terminal.parts.clone());

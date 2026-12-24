@@ -31,6 +31,7 @@ mod run_outcome;
 mod runner;
 mod sent_message_runs;
 mod started;
+pub mod stop_script;
 mod stopped_mark;
 pub mod turn_app;
 pub mod turn_end;

@@ -16,6 +16,7 @@ use kangentic_db_repositories::RecordBackgroundCallInput;
 use kangentic_shared_types::{
     AgentCallUsage, AgentCapabilities, AnswerCapabilities, NotificationInput, Secret,
 };
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 /// Why another part of the app failed. Its text is what the original shows.
@@ -23,6 +24,15 @@ pub type Failure = Box<dyn Error>;
 
 /// Hears what a run cost, once or more often. The last one counts.
 pub type OnUsage = Box<dyn FnMut(AgentCallUsage) + Send>;
+
+/// The app as a whole.
+pub trait AppState {
+    /// `isShuttingDown`
+    fn is_shutting_down(&self) -> bool;
+
+    /// `getOpenProjectDb`: the project's database when it is open.
+    fn open_database(&self, project_id: &str) -> Option<Rc<Connection>>;
+}
 
 /// `src/main/retrieval/prompt-tags.ts`
 pub trait PromptTags {

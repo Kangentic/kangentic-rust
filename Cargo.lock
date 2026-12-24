@@ -3759,6 +3759,7 @@ dependencies = [
  "kangentic-db-repositories",
  "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-pty-output",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",

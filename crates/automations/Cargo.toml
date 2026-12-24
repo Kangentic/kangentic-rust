@@ -42,6 +42,12 @@ sources = [
   "src/main/held-messages/held-messages.ts",
   "src/main/held-messages/send-target.ts",
   "src/main/held-messages/task-edit-note-delivery.ts",
+  "src/main/stop-script/held-off-stops.ts",
+  "src/main/stop-script/parked-stop-service.ts",
+  "src/main/stop-script/parked-stop.ts",
+  "src/main/stop-script/run-stop-script.ts",
+  "src/main/stop-script/stop-script-failure.ts",
+  "src/main/stop-script/terminal-stop.ts",
 ]
 open = [
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
@@ -80,6 +86,11 @@ open = [
   { name = "sessionCaptureDir", from = "src/main/ipc/helpers/session-captures.ts" },
   { name = "resolveProjectContext", from = "src/main/ipc/helpers/project-repos.ts" },
   { name = "remoteGitRunnerFor", from = "src/main/git/remote-git.ts" },
+  { name = "spawnWithAbort", from = "src/main/git/spawn-with-abort.ts" },
+  { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
+  { name = "getOpenProjectDb", from = "src/main/db/database.ts" },
+  { name = "destroyLanesForTask", from = "src/main/browser/browser-lane-manager.ts" },
+  { name = "closeDesignBrowser", from = "src/main/browser/design-browser.ts" },
 ]
 
 [lints]
@@ -95,6 +106,7 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-pty-output = { path = "../pty-output" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

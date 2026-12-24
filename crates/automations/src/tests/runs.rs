@@ -23,7 +23,7 @@ use kangentic_db_repositories::{AutomationRunRepository, RepositoryError};
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_types::{
     AutomationConfig, AutomationRunFailure, AutomationRunFailureStatus, AutomationTrigger, AutomationType,
-    ColumnAutomation, NotificationInput, Swimlane, Task,
+    ColumnAutomation, NotificationInput, StopScriptFailedEvent, Swimlane, Task,
 };
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::Databases;
@@ -900,6 +900,8 @@ impl FailureWindow for FakeWindow {
     fn automation_run_failed(&self, _: &AutomationRunFailure) {
         self.sent.set(self.sent.get() + 1);
     }
+
+    fn stop_script_failed(&self, _: &StopScriptFailedEvent) {}
 }
 
 #[test]

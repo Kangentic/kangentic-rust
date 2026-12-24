@@ -5,6 +5,7 @@ mod bench;
 mod messages;
 mod rules;
 mod runs;
+mod stop_script;
 mod terminal;
 
 use std::cell::Cell;

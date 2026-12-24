@@ -6,7 +6,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use kangentic_activity_tracking::Timers;
-use kangentic_shared_types::AutomationRunFailure;
+use kangentic_shared_types::{AutomationRunFailure, StopScriptFailedEvent};
 
 const FAILURE_COOLDOWN_MS: f64 = 60_000.0;
 
@@ -17,6 +17,9 @@ pub trait FailureWindow {
 
     /// Sends `automation:runFailed`.
     fn automation_run_failed(&self, failure: &AutomationRunFailure);
+
+    /// Sends `IPC.STOP_SCRIPT_FAILED`.
+    fn stop_script_failed(&self, event: &StopScriptFailedEvent);
 }
 
 pub struct AutomationFailureNotices {

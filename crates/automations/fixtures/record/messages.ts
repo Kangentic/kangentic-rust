@@ -262,7 +262,7 @@ function app(world: World, log: Log): Methods {
 const live = { session: {} };
 const MOVED = `UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role = 'done')`;
 const WORKING = 'UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role IS NULL ORDER BY position LIMIT 1)';
-const RECORD = (changes: Record<string, string | null>) => {
+export const RECORD = (changes: Record<string, string | null>) => {
   const row: Record<string, string | null> = { id: 'record', task_id: 'task', session_type: 'claude_agent', agent_session_id: 'conversation', command: 'c', cwd: '/', status: 'suspended', started_at: 't', ...changes };
   return `INSERT INTO sessions (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map((value) => (value === null ? 'NULL' : `'${value}'`)).join(', ')})`;
 };
